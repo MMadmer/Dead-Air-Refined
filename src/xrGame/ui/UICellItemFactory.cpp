@@ -1,6 +1,10 @@
 #include "StdAfx.h"
 #include "UICellItemFactory.h"
 #include "UICellCustomItems.h"
+#include "inventory_item.h"
+#include "ui/UICellItem.h"
+#include "Weapon.h"
+#include "WeaponAmmo.h"
 
 CUICellItem* create_cell_item(CInventoryItem* itm)
 {

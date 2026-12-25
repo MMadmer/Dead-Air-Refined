@@ -4,10 +4,15 @@
 #include "xrServer_Objects_ALife.h"
 #include "xrPhysics/IPHStaticGeomShell.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "xrServerEntities/xrMessages.h"
 
 #include "xrEngine/xr_collide_form.h"
 #include "Include/xrRender/Kinematics.h"
+#include "debris_body.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "Level.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction

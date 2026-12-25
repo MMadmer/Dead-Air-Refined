@@ -1,5 +1,9 @@
 #pragma once
 
+class CWound;
+namespace combat { struct Harm; }
+namespace combat { struct Load; }
+
 class NET_Packet;
 class CEntityAlive;
 class CLevel;

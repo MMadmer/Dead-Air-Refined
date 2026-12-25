@@ -12,6 +12,7 @@
 #include "entity_alive.h"
 #include "CustomMonster.h"
 #include "xrScriptEngine/script_callback_ex.h"
+#include "xrEngine/ObjectRef.h"
 
 class CAI_Stalker;
 

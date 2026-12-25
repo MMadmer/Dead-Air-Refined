@@ -10,6 +10,9 @@
 
 #include "danger_explosive.h"
 
+class CExplosive;
+class CGameObject;
+
 class CAgentManager;
 class CMemberOrder;
 

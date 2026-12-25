@@ -11,6 +11,12 @@
 #include "Include/xrRender/UIShader.h"
 #include "Include/xrRender/UIRender.h"
 #include "xrUICore/Cursor/UICursor.h"
+#include "xrUICore/Static/UIStaticItem.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/uiabstract.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 extern bool bShowPauseString;
 

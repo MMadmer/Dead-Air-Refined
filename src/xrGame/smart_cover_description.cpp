@@ -8,7 +8,6 @@
 #include "pch_script.h"
 
 #include "smart_cover_description.h"
-#include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "Common/object_broker.h"
 #include "smart_cover_entry.h"

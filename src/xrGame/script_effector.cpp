@@ -10,7 +10,6 @@
 
 #include "script_effector.h"
 #include "Actor.h"
-#include "ActorEffector.h"
 
 CScriptEffector::~CScriptEffector()
 {

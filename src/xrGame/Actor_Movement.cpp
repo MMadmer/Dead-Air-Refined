@@ -3,23 +3,38 @@
 
 #include "Actor.h"
 #include "Inventory.h"
-#include "Weapon.h"
 #include "xrEngine/CameraBase.h"
-#include "xrMessages.h"
 #include "ActorBackpack.h"
 
 #include "Level.h"
-#include "GameUI.h"
 #include "ActorCondition.h"
-#include "game_cl_base.h"
 #include "WeaponMagazined.h"
 #include "CustomOutfit.h"
 #include "CharacterPhysicsSupport.h"
 #include "ActorEffector.h"
-#include "static_cast_checked.hpp"
 #include "player_hud.h"
 #include "PHMovementControl.h"
 #include "da_water_actor.h"
+#include "actor_defs.h"
+#include "Actor_Flags.h"
+#include "CameraEffector.h"
+#include "Common/world/BodyFrame.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "item_list.h"
+#include "player/Gait.h"
+#include "player/HandsDirector.h"
+#include "player/HandsHold.h"
+#include "player/PlayerCommand.h"
+#include "player/PlayerMovement.h"
+#include "Screen.h"
+#include "seats/SeatOccupant.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrEngine/Feel_Touch.h"
+#include "script_game_object.h"
 
 namespace
 {
@@ -181,7 +196,7 @@ void CActor::AnswerMovement(u32 news)
     if (news & PlayerMovement::Stopped)
     {
         if (conditions().IsCantWalk())
-            CurrentGameUI()->AddCustomStatic("cant_walk", true);
+            screen::notice("cant_walk", true);
         StopAnyMove();
     }
     if (news & PlayerMovement::LadderLeft)

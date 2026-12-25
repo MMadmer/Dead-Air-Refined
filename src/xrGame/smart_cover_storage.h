@@ -5,6 +5,10 @@
 //	Description : Smart cover storage class
 ////////////////////////////////////////////////////////////////////////////
 
+#include "smart_cover.h"
+
+namespace smart_cover { class description; }
+
 #ifndef SMART_COVER_STORAGE_H_INCLUDED
 #define SMART_COVER_STORAGE_H_INCLUDED
 

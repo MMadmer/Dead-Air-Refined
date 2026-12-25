@@ -11,6 +11,9 @@
 #include "UIXmlInit.h"
 #include "xrUICore/ProgressBar/UIProgressBar.h"
 #include "UIHelper.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 u32 const color_green = 0xff00FF00;
 u32 const color_red = 0xffFF0000;

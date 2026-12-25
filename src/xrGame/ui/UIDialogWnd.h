@@ -4,6 +4,7 @@
 
 #include "UIDialogHolder.h"
 #include "xrEngine/xr_level_controller.h"
+#include "xrUICore/UIMessages.h"
 
 // What a button of the gamepad does in a window: "sign words" at the bottom of the screen.
 struct SPadHint

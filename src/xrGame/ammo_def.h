@@ -5,7 +5,9 @@
 #pragma once
 
 #include "Cartridge.h"
-#include "section_defs.h"
+
+// The material a bullet strikes with.
+constexpr pcstr bullet_material = "objects" DELIMITER "bullet";
 
 class AmmoDef
 {

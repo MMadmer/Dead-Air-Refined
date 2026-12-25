@@ -24,6 +24,25 @@
 #include "PHDestroyable.h"
 #include "DelayedActionFuse.h"
 #include "vehicles/Chassis.h"
+#include "BlastWave.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CEntityAlive;
+class CParticlesObject;
+class CParticlesPlayer;
+class CSE_Abstract;
+class CScriptGameObject;
+class ICollisionDamageReceiver;
+struct ControlIntent;
+struct GameEvent;
+struct SHit;
+struct SeatDef;
+struct SeatDrive;
+namespace combat { struct BlastSource; }
+
 // refs
 class CActor;
 class CInventory;

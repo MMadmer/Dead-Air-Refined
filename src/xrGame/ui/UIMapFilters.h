@@ -1,6 +1,9 @@
 #pragma once
 
 #include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/UIMessages.h"
+
+class CUIXml;
 
 class CUICheckButton;
 

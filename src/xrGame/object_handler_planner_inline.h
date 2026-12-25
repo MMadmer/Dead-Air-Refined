@@ -8,6 +8,10 @@
 
 #pragma once
 
+#include "action_planner.h"
+
+class CAI_Stalker;
+
 IC CAI_Stalker& CObjectHandlerPlanner::object() const
 {
     VERIFY(m_object);

@@ -10,6 +10,11 @@
 #include "xrEngine/ObjectRef.h"
 #include "xrSound/SoundEvent.h"
 #include "xrPhysics/PHUpdateObject.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CGameObject;
+class CParticlesObject;
+class CSE_Abstract;
 
 class CRocketLauncher;
 struct SRoketContact

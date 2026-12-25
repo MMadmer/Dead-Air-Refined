@@ -8,6 +8,14 @@
 #include "UICellItem.h"
 #include "xrEngine/ObjectRef.h"
 #include "upgrade_graph.h"
+#include "ui/UIActorMenuHotkeys.h"
+#include "xrUICore/UIMessages.h"
+
+class CGameObject;
+class CInventoryItem;
+class CScriptGameObject;
+class CUIWindow;
+class CUIXml;
 
 class CUICharacterInfo;
 class CUIDragDropListEx;

@@ -7,6 +7,10 @@
 #include "StdAfx.h"
 
 #include "ExplosiveItem.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "ParticlesPlayer.h"
 
 CExplosiveItem::CExplosiveItem() {}
 CExplosiveItem::~CExplosiveItem() {}

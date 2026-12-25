@@ -4,6 +4,7 @@
 
 #include "ZoneCampfire.h"
 #include "anomaly/Zones.h"
+#include "GameObject.h"
 
 void CMosquitoBald::script_register(lua_State* luaState)
 {

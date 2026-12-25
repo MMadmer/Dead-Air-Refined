@@ -10,7 +10,8 @@
 
 #include "ai/stalker/ai_stalker_impl.h"
 #include "agent_manager.h"
-#include "agent_location_manager.h"
+
+class CCoverPoint;
 
 class CAI_Stalker;
 

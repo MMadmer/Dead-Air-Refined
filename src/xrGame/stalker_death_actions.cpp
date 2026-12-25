@@ -10,16 +10,19 @@
 #include "stalker_death_actions.h"
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_decision_space.h"
-#include "script_game_object.h"
 #include "GameObject.h"
-#include "movement_manager_space.h"
-#include "detail_path_manager_space.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "Inventory.h"
 #include "Weapon.h"
 #include "xrEngine/xr_level_controller.h"
-#include "clsid_game.h"
 #include "CharacterPhysicsSupport.h"
+#include "action_base.h"
+#include "Entity.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "movement_manager.h"
+#include "object_handler.h"
+#include "xrServerEntities/inventory_space.h"
 
 using namespace StalkerDecisionSpace;
 

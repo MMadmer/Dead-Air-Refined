@@ -5,10 +5,16 @@
 #include "ai/monsters/parts/vampirism.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "Actor.h"
-#include "ActorEffector.h"
 #include "EntityCondition.h"
 #include "sound_player.h"
 #include "xrEngine/EffectorPP.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/control_manager_custom.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "CameraEffector.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
 
 namespace
 {

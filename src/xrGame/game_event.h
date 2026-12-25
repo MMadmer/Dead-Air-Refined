@@ -6,12 +6,12 @@
 // same with an M_EVENT packet, which is read into an event at the door.
 #pragma once
 
-#include "alife_space.h"
 #include "Hit.h"
-#include "xrMessages.h"
 
 #include <optional>
 #include <variant>
+#include "xrServerEntities/restriction_space.h"
+#include "xrEngine/Feel_Touch.h"
 
 class NET_Packet;
 

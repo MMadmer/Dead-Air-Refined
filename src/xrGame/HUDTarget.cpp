@@ -7,7 +7,6 @@
 #include "xrEngine/GameFont.h"
 #include "Entity.h"
 #include "Level.h"
-#include "game_cl_base.h"
 #include "xrEngine/IGame_Persistent.h"
 
 #include "xrUICore/ui_base.h"
@@ -18,10 +17,15 @@
 #include "entity_alive.h"
 
 #include "inventory_item.h"
-#include "Inventory.h"
 
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai/monsters/parts/unseen.h"
+#include "factions.h"
+#include "GameObject.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrUICore/FontManager/FontManager.h"
 
 namespace detail::hud_target
 {

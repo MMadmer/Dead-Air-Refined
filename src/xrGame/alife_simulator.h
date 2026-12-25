@@ -11,6 +11,11 @@
 #include "alife_update_manager.h"
 #include "xrCommon/xr_unordered_map.h"
 
+class CSE_ALifeMonsterAbstract;
+class CSE_ALifeObject;
+class CSE_ALifeSchedulable;
+class xrServer;
+
 class CALifeSimulator : public CALifeUpdateManager
 {
 protected:

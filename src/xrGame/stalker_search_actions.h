@@ -6,6 +6,11 @@
 //	Description : stalker search enemy action classes
 ////////////////////////////////////////////////////////////////////////////
 
+#include "stalker_combat_action_base.h"
+
+class CAI_Stalker;
+class CPropertyStorage;
+
 #ifndef STALKER_SEARCH_ACTIONS_H_INCLUDED
 #define STALKER_SEARCH_ACTIONS_H_INCLUDED
 

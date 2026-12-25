@@ -6,6 +6,9 @@
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/IPhysicsShellHolder.h"
 #include "xrPhysics/ph_ice.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
 
 namespace
 {

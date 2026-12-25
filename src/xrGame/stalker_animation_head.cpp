@@ -12,8 +12,11 @@
 #include "ai/stalker/ai_stalker_space.h"
 #include "sound_player.h"
 #include "stalker_animation_data.h"
-#include "GameUI.h"
-#include "ui/UITalkWnd.h"
+#include "ai/ai_monsters_anims.h"
+#include "CustomMonster.h"
+#include "Screen.h"
+#include "stalker_animation_pair.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 void CStalkerAnimationManager::head_play_callback(CBlend* blend)
 {
@@ -28,15 +31,8 @@ MotionID CStalkerAnimationManager::assign_head_animation()
 {
     const ANIM_VECTOR& animations = m_data_storage->m_head_animations.A;
 
-    CGameUI* gameUi = CurrentGameUI();
-    if (gameUi && gameUi->TalkMenu->IsShown())
-    {
-        if (gameUi->TalkMenu->OthersInvOwner() == m_object)
-        {
-            if (gameUi->TalkMenu->playing_sound())
-                return (animations[1]);
-        }
-    }
+    if (screen::is_heard(*m_object))
+        return (animations[1]);
 
     CSoundPlayer& sound = object().sound();
     if (!sound.active_sound_count(true))

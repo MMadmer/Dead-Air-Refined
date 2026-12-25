@@ -7,6 +7,8 @@
 
 #include "ai/monsters/creature_part.h"
 
+class CBaseMonster;
+
 class MindControl final : public CreaturePart
 {
     u32 m_most{};

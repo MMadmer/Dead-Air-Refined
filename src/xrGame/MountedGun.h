@@ -8,7 +8,10 @@
 #include "BoneMount.h"
 #include "HudSound.h"
 #include "ShootingObject.h"
-#include "WeaponAmmo.h"
+#include "Cartridge.h"
+#include "xrEngine/Feel_Touch.h"
+
+namespace combat { struct Line; }
 
 struct SeatGun;
 

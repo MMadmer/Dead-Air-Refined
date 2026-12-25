@@ -1,5 +1,9 @@
 #include "StdAfx.h"
 #include "WeaponSVD.h"
+#include "combat/WeaponCore.h"
+#include "HudItem.h"
+#include "ShootingObject.h"
+#include "Weapon.h"
 
 CWeaponSVD::CWeaponSVD() {}
 CWeaponSVD::~CWeaponSVD() {}

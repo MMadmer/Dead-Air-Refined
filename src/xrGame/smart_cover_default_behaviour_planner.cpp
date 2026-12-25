@@ -7,14 +7,14 @@
 
 #include "pch_script.h"
 #include "smart_cover_default_behaviour_planner.hpp"
-#include "script_game_object.h"
 #include "smart_cover_animation_planner.h"
 #include "smart_cover_planner_target_provider.h"
 #include "smart_cover_evaluators.h"
 #include "stalker_decision_space.h"
-#include "ai/stalker/ai_stalker.h"
-#include "stalker_property_evaluators.h"
-#include "script_game_object.h"
+#include "action_base.h"
+#include "action_planner.h"
+#include "property_storage.h"
+#include "xrAICore/Components/problem_solver.h"
 
 
 namespace smart_cover

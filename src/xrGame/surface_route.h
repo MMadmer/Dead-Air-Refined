@@ -12,6 +12,12 @@
 #include "xrNav/SurfaceSearch.h"
 
 #include <optional>
+#include "xrNav/Path.h"
+#include "xrEngine/Feel_Touch.h"
+
+struct MotionTarget;
+namespace Nav { class SurfaceFloor; }
+namespace Nav { class SurfaceSpace; }
 
 class CGameObject;
 class CRestrictedObject;

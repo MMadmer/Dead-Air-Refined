@@ -8,6 +8,15 @@
 
 #pragma once
 
+#include "ai_space.h"
+#include "safe_map_iterator.h"
+#include "xrServerEntities/alife_movement_manager_holder.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+
+class CALifeLevelRegistry;
+
 IC CALifeLevelRegistry& CALifeGraphRegistry::level() const
 {
     VERIFY(m_level);

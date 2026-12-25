@@ -12,6 +12,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include "xrEngine/Feel_Touch.h"
 
 class CCustomMonster;
 class CFlight;

@@ -2,14 +2,18 @@
 #include "PDA.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Entity.h"
-#include "Actor.h"
 
-#include "xrServer.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "Level.h"
 
-#include "alife_registry_wrappers.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 CPda::CPda()
 {

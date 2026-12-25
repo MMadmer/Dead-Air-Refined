@@ -17,6 +17,17 @@
 #include "xrUICore/ComboBox/UIComboBox.h"
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/Static/UIStatic.h"
+#include "item_def.h"
+#include "section_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrUICore/Buttons/UIButton.h"
+#include "xrUICore/FontManager/FontManager.h"
+#include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/uiabstract.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 namespace
 {

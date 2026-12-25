@@ -7,16 +7,18 @@
 #include "ai_space.h"
 #include "alife_object_registry.h"
 #include "alife_simulator.h"
-#include "Level.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 #include "xrEngine/xr_object.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrScriptEngine/script_engine.hpp"
-#include "xrServer_Objects_ALife.h"
 
 #include <atomic>
 #include <memory>
+#include "alife_simulator_base.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 namespace AiTrace
 {
@@ -69,7 +71,7 @@ void collect_names(Trace& trace)
         xr_sprintf(text, "%s|%s|%s", class_name, section, name);
         trace.names.emplace(id, text);
     };
-    CObjectList& online = Level().Objects;
+    CObjectList& online = g_pGameLevel->Objects;
     for (u32 index = 0, count = online.o_count(); index < count; ++index)
     {
         IGameObject* object = online.o_get_by_iterator(index);
@@ -202,7 +204,7 @@ void detail::frame()
 {
     if (g_mode & mode_armed)
     {
-        if (Device.dwPrecacheFrame == 0 && g_actor)
+        if (Device.dwPrecacheFrame == 0 && g_pGameLevel && g_pGameLevel->CurrentEntity())
             start();
     }
     else if (tracing() &&

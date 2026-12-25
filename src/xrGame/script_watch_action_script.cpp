@@ -11,6 +11,8 @@
 #include "script_watch_action.h"
 #include "script_game_object.h"
 #include "sight_manager_space.h"
+#include "script_abstract_action.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CScriptWatchAction::script_register(lua_State* luaState)
 {

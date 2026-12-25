@@ -2,12 +2,12 @@
 
 #include "IKLimbsController.h"
 
-#include "CharacterPhysicsSupport.h"
 #include "PhysicsShellHolder.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrCore/Animation/Motion.hpp"
 #include "xrEngine/EnnumerateVertices.h"
+#include "GameObject.h"
 
 #ifdef DEBUG
 #include "PHDebug.h"

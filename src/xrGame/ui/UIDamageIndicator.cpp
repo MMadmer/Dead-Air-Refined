@@ -4,6 +4,9 @@
 #include "StdAfx.h"
 #include "UIDamageIndicator.h"
 #include "xrUICore/Static/UIShape.h"
+#include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
 
 int g_dar_damage_indicator = 1;
 

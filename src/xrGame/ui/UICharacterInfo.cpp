@@ -20,6 +20,13 @@
 #include "xrServer.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 #include "UIHelper.h"
+#include "alife_simulator_base.h"
+#include "factions.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "date_text.h"
 
 using namespace InventoryUtilities;
 

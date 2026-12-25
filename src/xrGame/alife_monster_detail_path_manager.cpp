@@ -11,14 +11,16 @@
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "alife_time_manager.h"
-#include "xrServer_Objects_ALife_Monsters.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "alife_smart_terrain_task.h"
 #include "alife_graph_registry.h"
 #include "xrAICore/Navigation/graph_engine.h"
-#include "alife_monster_brain.h"
+#include "alife_simulator_base.h"
+#include "xrServerEntities/alife_movement_manager_holder.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 CALifeMonsterDetailPathManager::CALifeMonsterDetailPathManager(object_type* object)
 {

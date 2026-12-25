@@ -4,6 +4,7 @@
 #include "StdAfx.h"
 #include "UICommunityPanel.h"
 #include "xrServices/RemoteConfig.h"
+#include "xrUICore/ui_base.h"
 
 int g_dar_community_links = 1;
 

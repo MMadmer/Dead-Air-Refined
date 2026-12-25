@@ -1,7 +1,8 @@
 #include "StdAfx.h"
 #include "ai/monsters/pseudodog/psy_dog_state_psy_attack.h"
-#include "ai/monsters/state_monster.h"
 #include "psy_dog_state_psy_attack_hide.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
 
 std::span<const StateNode> CStatePsyDogPsyAttack::tree()
 {

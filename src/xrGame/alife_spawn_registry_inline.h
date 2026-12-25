@@ -8,6 +8,12 @@
 
 #pragma once
 
+#include "alife_spawn_registry_header.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+
 IC const CALifeSpawnHeader& CALifeSpawnRegistry::header() const { return (m_header); }
 IC void CALifeSpawnRegistry::assign_artefact_position(
     CSE_ALifeAnomalousZone* anomaly, CSE_ALifeDynamicObject* object) const

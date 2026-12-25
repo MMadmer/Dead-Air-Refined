@@ -10,6 +10,9 @@
 #include "xrPhysics/PhysicsShell.h"
 
 #include <cmath>
+#include "vehicles/ChassisDef.h"
+#include "xrPhysics/Solver/SolverJoint.h"
+#include "xrPhysics/Solver/SolverVehicle.h"
 
 namespace
 {

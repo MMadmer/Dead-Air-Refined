@@ -8,8 +8,11 @@
 
 #pragma once
 
-#include "object_handler.h"
 #include "object_handler_space.h"
+#include "action_base.h"
+#include "ai/stalker/ai_stalker.h"
+#include "HudItem.h"
+#include "property_storage.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CObjectActionBase

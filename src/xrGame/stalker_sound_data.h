@@ -8,6 +8,8 @@
 
 #pragma once
 
+class CSound_UserDataVisitor;
+
 class CAI_Stalker;
 
 class CStalkerSoundData : public CSound_UserData

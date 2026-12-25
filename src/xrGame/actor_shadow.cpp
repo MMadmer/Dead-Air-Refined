@@ -5,8 +5,13 @@
 #include "Actor.h"
 #include "CustomOutfit.h"
 #include "Include/xrRender/Kinematics.h"
-#include "Inventory.h"
 #include "Level.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "seats/SeatOccupant.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/Feel_Touch.h"
 
 // The left-handed hud's sign (xr_ioc_cmd.cpp).
 extern float g_hud_mirror;

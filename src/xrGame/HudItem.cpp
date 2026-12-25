@@ -1,9 +1,6 @@
 #include "StdAfx.h"
 #include "HudItem.h"
 #include "physic_item.h"
-#include "Actor.h"
-#include "ActorEffector.h"
-#include "Missile.h"
 #include "xrMessages.h"
 #include "Level.h"
 #include "Inventory.h"
@@ -18,8 +15,21 @@
 #include "xrUICore/ui_base.h"
 #include "xrUICore/Windows/UIWindow.h"
 #include "Include/xrRender/UIRender.h"
-#include "ui/UIXmlInit.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+#include "attachment_owner.h"
+#include "Entity.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "script_game_object.h"
+#include "section_defs.h"
+#include "xrCore/MotionFlags.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+#include "xrEngine/env/WeatherFrame.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrUICore/ui_defs.h"
+#include "entity_alive.h"
 
 class CUIHudUI final : public CUIWindow
 {
@@ -42,13 +52,13 @@ public:
 
         CUIXml xml;
         xml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "hud_ui_3d.xml");
-        CUIXmlInit::InitWindow(xml, tag, 0, this);
+        CUIXmlInitBase::InitWindow(xml, tag, 0, this);
 
         string256 canvas_path;
         xr_sprintf(canvas_path, "%s:canvas", tag);
 
         m_canvas = xr_new<CUIWindow>("3D HUD UI canvas");
-        CUIXmlInit::InitWindow(xml, canvas_path, 0, m_canvas);
+        CUIXmlInitBase::InitWindow(xml, canvas_path, 0, m_canvas);
         m_canvas->SetAutoDelete(true);
         AttachChild(m_canvas);
 
@@ -201,9 +211,9 @@ void CHudItem::OnStateSwitch(u32 S, u32 oldState)
 
 void CHudItem::OnAnimationEnd(u32 state)
 {
-    if (const auto actor = smart_cast<CActor*>(object().H_Parent()))
+    if (IPlayer* const player = HoldingActor())
     {
-        if (const auto& listener = actor->callback(GameObject::eActorHudAnimationEnd))
+        if (const auto& listener = player->body().callback(GameObject::eActorHudAnimationEnd))
             listener(smart_cast<CGameObject*>(this)->lua_game_object(), hud_sect.c_str(), m_current_motion.c_str(),
                 state, animation_slot());
     }
@@ -271,7 +281,7 @@ bool CHudItem::Action(u16 cmd, u32 flags)
     if (kept && flags & CMD_START)
     {
         m_input.forget(cmd);
-        if (!Listens(cmd) && smart_cast<CActor*>(object().H_Parent()))
+        if (!Listens(cmd) && HoldingActor())
             m_input.press(cmd, Device.dwTimeGlobal);
     }
     else if (kept)
@@ -347,8 +357,8 @@ bool CHudItem::CutByPlayer() const
 
     if (!m_timeline.given(combat::Moment::Sprint))
         return false;
-    const CActor* actor = smart_cast<const CActor*>(object().H_Parent());
-    return actor && actor->MovingState() & ACTOR_DEFS::mcSprint;
+    const IPlayer* const player = HoldingActor();
+    return player && player->MovingState() & ACTOR_DEFS::mcSprint;
 }
 
 void CHudItem::GiveKeptPress()
@@ -393,7 +403,7 @@ void CHudItem::Reset3dUI()
 
 void CHudItem::OnH_A_Chield()
 {
-    if (hud_sect.size() && smart_cast<CActor*>(object().H_Parent()))
+    if (hud_sect.size() && HoldingActor())
         player_hud::announce_item(hud_sect);
 }
 void CHudItem::OnH_B_Chield() { StopCurrentAnimWithoutCallback(); }
@@ -560,13 +570,13 @@ void CHudItem::StopCurrentAnimWithoutCallback()
     m_current_motion_def = nullptr;
 }
 
-CActor* CHudItem::HoldingActor() const { return smart_cast<CActor*>(object().H_Parent()); }
+IPlayer* CHudItem::HoldingActor() const { return player_of(object().H_Parent()); }
 IRenderable& CHudItem::DrawnAs(IRenderable& /*hands*/) { return object(); }
 
 BOOL CHudItem::GetHUDmode()
 {
-    const CActor* const actor = HoldingActor();
-    return actor && actor->HUDview() && HudItemData();
+    const IPlayer* const player = HoldingActor();
+    return player && player->HUDview() && HudItemData();
 }
 
 void CHudItem::RestHands(bool cut_clip)
@@ -587,17 +597,17 @@ bool CHudItem::TryPlayAnimIdle()
 {
     if (MovingAnimAllowedNow())
     {
-        CActor* pActor = smart_cast<CActor*>(object().H_Parent());
-        if (pActor)
+        IPlayer* const player = HoldingActor();
+        if (player)
         {
             CEntity::SEntityState st;
-            pActor->g_State(st);
+            player->body().g_State(st);
             if (st.bSprint)
             {
                 PlayAnimIdleSprint();
                 return true;
             }
-            if (pActor->AnyMove())
+            if (player->AnyMove())
             {
                 if (!st.bCrouch && isHUDAnimationExist("anm_idle_moving"))
                 {
@@ -701,7 +711,7 @@ shared_str CHudItem::SprintTransition(const shared_str& motion)
 extern float psHUD_FOV;
 void CHudItem::TransformPosFromWorldToHud(Fvector& worldPos)
 {
-    CActor* actor = smart_cast<CActor*>(object().H_Parent());
+    IPlayer* const actor = HoldingActor();
 
     Fmatrix mView;
     mView.set(Device.mView);
@@ -724,7 +734,7 @@ void CHudItem::TransformPosFromWorldToHud(Fvector& worldPos)
 
 void CHudItem::TransformDirFromWorldToHud(Fvector& worldDir)
 {
-    CActor* actor = smart_cast<CActor*>(object().H_Parent());
+    IPlayer* const actor = HoldingActor();
 
     Fmatrix mView;
     mView.set(Device.mView);

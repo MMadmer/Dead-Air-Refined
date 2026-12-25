@@ -8,6 +8,8 @@
 
 #include "Include/xrRender/Kinematics.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
 
 namespace Perception
 {

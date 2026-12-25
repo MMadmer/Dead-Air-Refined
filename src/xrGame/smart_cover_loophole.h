@@ -6,6 +6,12 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+
+#include "smart_cover_action.h"
+#include "xrEngine/Feel_Touch.h"
+
+namespace smart_cover::detail { class entry; }
+
 #ifndef SMART_COVER_LOOPHOLE_H_INCLUDED
 #define SMART_COVER_LOOPHOLE_H_INCLUDED
 

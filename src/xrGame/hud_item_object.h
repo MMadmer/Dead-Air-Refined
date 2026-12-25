@@ -3,6 +3,10 @@
 #include "inventory_item_object.h"
 #include "HudItem.h"
 
+class CSE_Abstract;
+struct GameEvent;
+struct SInvItemPlace;
+
 class CHudItemObject : public CInventoryItemObject, public CHudItem
 {
 protected: //чтоб нельзя было вызвать на прямую

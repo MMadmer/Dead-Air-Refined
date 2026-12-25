@@ -8,11 +8,11 @@
 
 #pragma once
 
-#include "Level.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "xrScriptEngine/script_callback_ex.h"
+#include "xrEngine/Feel_Touch.h"
 
 template <typename _return_type>
 class CScriptCallbackEx;

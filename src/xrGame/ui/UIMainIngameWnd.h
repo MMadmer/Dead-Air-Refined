@@ -1,8 +1,10 @@
 #pragma once
-#include "UIGameLog.h"
 #include "HudSound.h"
-#include "xrServerEntities/alife_space.h"
-#include "EntityCondition.h"
+#include "condition/Vitals.h"
+#include "xrUICore/Windows/UIWindow.h"
+
+class CUIStatic;
+class CUIXml;
 
 class CUIPdaMsgListItem;
 class CUIZoneMap;

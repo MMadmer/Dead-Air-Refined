@@ -2,7 +2,6 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-#include "alife_space.h"
 
 #include <array>
 

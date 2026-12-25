@@ -15,8 +15,18 @@
 #include "object_handler_space.h"
 #include "object_handler_planner.h"
 #include "stalker_movement_manager_smart_cover.h"
-#include "EntityCondition.h"
 #include "stalker_animation_data.h"
+#include "ai/ai_monsters_anims.h"
+#include "ai_monster_space.h"
+#include "GameObject.h"
+#include "HudItem.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "object_handler.h"
+#include "stalker_animation_pair.h"
+#include "stalker_animation_state.h"
+#include "stalker_movement_manager_base.h"
+
 #include "stalker_animation_manager_impl.h"
 
 const u32 need_look_back_time_interval = 2000;

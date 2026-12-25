@@ -10,6 +10,7 @@
 #include "ef_storage.h"
 #include "ef_primary.h"
 #include "ef_pattern.h"
+#include "ef_base.h"
 
 CEF_Storage::CEF_Storage()
 {

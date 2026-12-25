@@ -5,6 +5,10 @@
 #include "xrPhysics/PHCharacter.h"
 #include "xrPhysics/MathUtils.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "GameObject.h"
+#include "xrServerEntities/ShapeData.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+
 #ifdef DEBUG
 #include "debug_renderer.h"
 #include "Level.h"

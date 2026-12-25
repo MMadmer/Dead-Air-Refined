@@ -5,6 +5,8 @@
 //	Description : Loophole class inline functions
 ////////////////////////////////////////////////////////////////////////////
 
+#include "xrEngine/Feel_Touch.h"
+
 #ifndef SMART_COVER_LOOPHOLE_INLINE_H_INCLUDED
 #define SMART_COVER_LOOPHOLE_INLINE_H_INCLUDED
 

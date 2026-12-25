@@ -2,6 +2,8 @@
 
 #include "ai/monsters/state.h"
 
+struct StateNode;
+
 // Keeps by the one that has taken it (parts/mind_control.h).
 class CStateMonsterControlled : public CState
 {

@@ -1,5 +1,6 @@
 #pragma once
 #include "control_combase.h"
+#include "ai/monsters/control_com_defs.h"
 
 struct SControlCriticalWoundData : public ControlCom::IComData
 {

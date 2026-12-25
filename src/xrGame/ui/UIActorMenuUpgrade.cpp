@@ -8,11 +8,13 @@
 #include "inventory_item.h"
 #include "UICellItem.h"
 #include "InventoryOwner.h"
-#include "Inventory.h"
-#include "Actor.h"
 #include "GameUI.h"
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "UITalkWnd.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrUICore/Buttons/UIButton.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 void CUIActorMenu::InitUpgradeMode()
 {

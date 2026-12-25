@@ -10,6 +10,7 @@
 
 #include "stalker_animation_state.h"
 #include "stalker_animation_names.h"
+#include "ai/ai_monsters_anims.h"
 
 class CStalkerAnimationData
 {

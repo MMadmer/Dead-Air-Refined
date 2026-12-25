@@ -2,8 +2,12 @@
 
 #include "ai/monsters/state.h"
 #include "xrEngine/ObjectRef.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/control_com_defs.h"
+#include "xrEngine/Feel_Touch.h"
 
-#include "ai/weighted_random.h"
+class CEntityAlive;
+
 
 class CStateMonsterAttackOnRun : public CState
 {

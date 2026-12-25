@@ -16,6 +16,7 @@
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Include/xrRender/RenderVisual.h"
+#include "level_sounds.h"
 
 // One model: a renderable of its own in the spatial tree, so the sectors, the shadows and the
 // lighting of the level take it like any object.

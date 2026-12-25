@@ -12,9 +12,9 @@
 #include "agent_member_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "entity_alive.h"
 #include "memory_space_impl.h"
 #include "da_ai_comms.h"
+#include "xrEngine/ObjectRef.h"
 
 void CAgentMemoryManager::update()
 {

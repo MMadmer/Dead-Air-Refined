@@ -12,7 +12,6 @@
 #include "xrCore/Animation/Motion.hpp"
 #include "Include/xrRender/Kinematics.h"
 #include "script_entity_action.h"
-#include "Weapon.h"
 #include "ParticlesObject.h"
 #include "script_game_object.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -26,6 +25,19 @@
 #include "movement_manager.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrEngine/game_object_space.h"
+#include "ai_space.h"
+#include "detail_path_manager_space.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "script_abstract_action.h"
+#include "script_animation_action.h"
+#include "script_movement_action.h"
+#include "script_particle_action.h"
+#include "script_sound_action.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrNav/Path.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 void ActionCallback(IKinematics* tpKinematics);
 

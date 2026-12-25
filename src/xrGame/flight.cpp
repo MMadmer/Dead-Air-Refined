@@ -9,6 +9,11 @@
 #include "xrSound/SoundEvent.h"
 
 #include <algorithm>
+#include "GameObject.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrNav/AirPilot.h"
 
 namespace
 {

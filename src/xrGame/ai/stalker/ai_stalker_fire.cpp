@@ -9,12 +9,11 @@
 #include "pch_script.h"
 #include "ai_stalker.h"
 #include "ai_stalker_impl.h"
-#include "script_entity_action.h"
 #include "Inventory.h"
 #include "ef_storage.h"
 #include "stalker_decision_space.h"
 #include "script_game_object.h"
-#include "CustomZone.h"
+#include "space_restrictor.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "agent_manager.h"
 #include "stalker_animation_manager.h"
@@ -25,7 +24,6 @@
 #include "enemy_manager.h"
 #include "item_manager.h"
 #include "stalker_movement_manager_smart_cover.h"
-#include "EntityCondition.h"
 #include "sound_player.h"
 #include "cover_point.h"
 #include "agent_member_manager.h"
@@ -60,6 +58,39 @@
 #include "da_ai_tactics.h"
 #include "da_ai_senses.h" // [ai:sense] hook
 #include "ai/perception/transparency.h"
+#include "action_planner.h"
+#include "action_planner_action_script.h"
+#include "ai_monster_space.h"
+#include "ai_space.h"
+#include "combat/Damage.h"
+#include "combat/WeaponMount.h"
+#include "CustomMonster.h"
+#include "danger_location.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "game_cl_base.h"
+#include "Hit.h"
+#include "HudItem.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "item_list.h"
+#include "Level.h"
+#include "member_order.h"
+#include "movement_manager.h"
+#include "object_handler.h"
+#include "object_manager.h"
+#include "PHMovementControl.h"
+#include "property_storage.h"
+#include "seats/SeatOccupant.h"
+#include "stalker_animation_pair.h"
+#include "stalker_animation_script.h"
+#include "stalker_movement_manager_base.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/Feel_Touch.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrMaterialSystem/GameMtlLib.h"
 
 using namespace StalkerSpace;
 
@@ -705,7 +736,7 @@ bool CAI_Stalker::inside_anomaly()
 {
     for (IGameObject* object : feel_touch)
     {
-        CCustomZone* zone = smart_cast<CCustomZone*>(object);
+        const CSpaceRestrictor* const zone = anomaly_of(object);
         if (zone && zone->HarmsCreatures())
             return (true);
     }

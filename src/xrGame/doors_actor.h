@@ -4,6 +4,12 @@
 //	Copyright (C) GSC Game World - 2009
 ////////////////////////////////////////////////////////////////////////////
 
+#include "doors.h"
+#include "xrCore/Memory/Scratch.h"
+#include "xrEngine/Feel_Touch.h"
+
+namespace doors { class door; }
+
 #ifndef DOORS_ACTOR_H_INCLUDED
 #define DOORS_ACTOR_H_INCLUDED
 

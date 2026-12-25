@@ -3,6 +3,8 @@
 #include "ActivatingCharCollisionDelay.h"
 #include "CharacterPhysicsSupport.h"
 #include "PHMovementControl.h"
+#include "xrEngine/Feel_Touch.h"
+
 #ifdef DEBUG
 #include "PHDebug.h"
 #endif

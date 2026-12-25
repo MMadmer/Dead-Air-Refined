@@ -3,6 +3,9 @@
 #include "RocketLauncher.h"
 #include "WeaponShotgun.h"
 
+class CSE_Abstract;
+struct GameEvent;
+
 class CWeaponRG6 : public CRocketLauncher, public CWeaponShotgun
 {
     using inheritedRL = CRocketLauncher;

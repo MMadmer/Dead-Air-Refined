@@ -10,7 +10,11 @@
 
 #include "setup_manager.h"
 #include "sight_control_action.h"
-#include "xrServer_Space.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CGameObject;
+class CSightAction;
+struct StalkerBones;
 
 namespace LevelGraph
 {

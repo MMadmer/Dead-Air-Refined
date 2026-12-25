@@ -3,6 +3,12 @@
 #include "xrEngine/CustomHUD.h"
 #include "HitMarker.h"
 #include "ui/UIDamageIndicator.h"
+#include "Level.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CGrenade;
+class CUIStatic;
 
 class CHUDTarget;
 class CGameUI;

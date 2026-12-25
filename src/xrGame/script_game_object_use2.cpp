@@ -12,6 +12,13 @@
 #include "script_monster_hit_info.h"
 #include "ai/monsters/monster_home.h"
 #include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/monster_hit_memory.h"
+#include "ai/monsters/monster_sound_memory.h"
+#include "entity_alive.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

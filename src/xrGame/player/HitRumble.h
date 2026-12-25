@@ -4,7 +4,6 @@
 #pragma once
 
 #include "xrCore/xrCore.h"
-#include "alife_space.h"
 
 #include <optional>
 

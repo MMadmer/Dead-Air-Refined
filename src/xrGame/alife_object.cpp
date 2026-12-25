@@ -12,6 +12,10 @@
 #include "xrServer_Objects_ALife_Items.h"
 #include "xrScriptEngine/script_function.hpp"
 #include "xrCommon/xr_vector.h"
+#include "ai_space.h"
+#include "alife_simulator_base.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 void CSE_ALifeObject::spawn_supplies() { spawn_supplies(m_ini_string.c_str()); }
 

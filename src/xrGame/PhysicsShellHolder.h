@@ -8,6 +8,15 @@
 #include "xrPhysics/IPhysicsShellHolder.h"
 
 #include <optional>
+#include "xrEngine/Feel_Touch.h"
+
+class CPHSynchronize;
+class CSE_Abstract;
+class ICollisionDamageReceiver;
+class ICollisionForm;
+struct SHit;
+namespace SaveBytes { class Reader; }
+namespace SaveBytes { class Writer; }
 
 class CPHDestroyable;
 class CPHCollisionDamageReceiver;

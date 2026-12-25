@@ -3,6 +3,10 @@
 #pragma once
 
 #include "ai/monsters/creature_part.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CSE_Abstract;
+struct SHit;
 
 class CParticlesObject;
 class HoverDrive;

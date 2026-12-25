@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "xrServerEntities/alife_space.h"
+
 IC CScriptActionCondition::CScriptActionCondition(u32 dwFlags, double dTime)
 {
     m_dwFlags = dwFlags;

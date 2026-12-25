@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/monster_state_attack.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/brain_rows.h"
 #include "monster_state_attack_camp.h"
 #include "monster_state_attack_melee.h"
@@ -11,6 +10,20 @@
 #include "monster_state_home_point_attack.h"
 #include "monster_state_steal.h"
 #include "state_hide_from_point.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/ai_monster_squad.h"
+#include "ai/monsters/ai_monster_squad_manager.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/melee_checker.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/state.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
+#include "ai/monsters/states/state_data.h"
+#include "entity_alive.h"
+#include "xrEngine/ObjectRef.h"
 
 std::span<const StateNode> CStateMonsterAttack::tree()
 {

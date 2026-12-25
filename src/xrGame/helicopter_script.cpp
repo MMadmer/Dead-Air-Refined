@@ -2,6 +2,8 @@
 
 #include "helicopter.h"
 #include "script_game_object.h"
+#include "GameObject.h"
+#include "xrEngine/Feel_Touch.h"
 
 int CHelicopter::GetMovementState() { return m_movement.type; }
 int CHelicopter::GetHuntState() { return m_enemy.type; }

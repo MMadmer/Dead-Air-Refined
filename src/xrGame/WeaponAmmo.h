@@ -1,6 +1,11 @@
 #pragma once
 #include "ammo_def.h"
 #include "inventory_item_object.h"
+#include "inventory_item.h"
+
+class CCartridge;
+class CInventory;
+class CSE_Abstract;
 
 class CWeaponAmmo : public CInventoryItemObject
 {

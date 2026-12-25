@@ -7,6 +7,10 @@
 #include "da_ai_knowledge.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrCommon/xr_hash_map.h"
+#include "ai/perception/beliefs.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CEntityAlive;
 
 // Sense lane: the awareness meter, full-test line of sight, hearing with occlusion and masking, the noise bus,
 // muzzle flash, torch beams and near misses. The engine stimulus hooks (da_ai_sense_*) are declared in da_ai.h.

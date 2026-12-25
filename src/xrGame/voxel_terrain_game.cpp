@@ -7,7 +7,6 @@
 
 #include "CharacterPhysicsSupport.h"
 #include "entity_alive.h"
-#include "Level.h"
 #include "PhysicsShellHolder.h"
 #include "da_shells.h"
 #include "debris.h"
@@ -20,6 +19,12 @@
 #include "xrScriptEngine/script_engine.hpp"
 
 #include <memory>
+#include "PHMovementControl.h"
+#include "xrCore/XMS/xms_luadata.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrVoxel/xrVoxel.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

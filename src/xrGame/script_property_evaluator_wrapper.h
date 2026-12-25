@@ -10,6 +10,8 @@
 
 #include "property_evaluator.h"
 
+class CPropertyStorage;
+
 class CScriptGameObject;
 
 using CScriptPropertyEvaluator = CPropertyEvaluator<CScriptGameObject>;

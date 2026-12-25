@@ -7,6 +7,9 @@
 #include "parts/object_parts.h"
 #include "xrPhysics/PHUpdateObject.h"
 #include "xrSound/Sound.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CGameObject;
 
 class CArtefact;
 class CPatrolPath;

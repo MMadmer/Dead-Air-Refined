@@ -3,6 +3,7 @@
 #include "StdAfx.h"
 #include "artefact_def.h"
 #include "section_reader.h"
+#include "xrMaterialSystem/GameMtlLib.h"
 
 namespace
 {

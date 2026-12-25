@@ -1,5 +1,9 @@
 #pragma once
 
+#include "xrUICore/Static/UIStatic.h"
+
+class CUIXml;
+
 class CUITradeBar final : public CUIStatic
 {
     CUIStatic* m_TradeCaption{};

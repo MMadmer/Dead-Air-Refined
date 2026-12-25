@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "ai/stalker/ai_stalker.h"
+
 IC CStalkerSoundData::CStalkerSoundData(CAI_Stalker* object)
 {
     VERIFY(object);

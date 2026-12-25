@@ -10,6 +10,12 @@
 
 #include "InventoryOwner.h"
 #include "xrAICore/Navigation/graph_engine_space.h"
+#include "ai_monster_space.h"
+#include "xrServerEntities/alife_space.h"
+
+class CGameObject;
+class CInventoryItem;
+class CSE_Abstract;
 
 namespace MonsterSpace
 {

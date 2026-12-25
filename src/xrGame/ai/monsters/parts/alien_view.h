@@ -4,7 +4,6 @@
 
 #include "ai/monsters/creature_part.h"
 #include "ai/monsters/controlled_actor.h"
-#include "CameraEffector.h"
 #include "player/HandsHold.h"
 #include "xrCore/PostProcess/PPInfo.hpp"
 

@@ -13,6 +13,45 @@
 #include "AI_PhraseDialogManager.h"
 #include "step_manager.h"
 #include "xrEngine/ObjectRef.h"
+#include "action_base.h"
+#include "action_planner.h"
+#include "ai/perception/eye.h"
+#include "GameObject.h"
+#include "property_evaluator.h"
+#include "stalker_animation_names.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CAttachmentOwner;
+class CEnemyManager;
+class CEntity;
+class CEntityAlive;
+class CInventory;
+class CInventoryItem;
+class CInventoryOwner;
+class CItemManager;
+class CMemoryManager;
+class CMovementManager;
+class CPHDestroyable;
+class CPHSynchronize;
+class CParticlesPlayer;
+class CPhraseDialogManager;
+class CPhysicsShellHolder;
+class CSE_Abstract;
+class CScriptEntity;
+class CScriptEntityAction;
+class CScriptGameObject;
+class CSound_UserDataVisitor;
+class Seat;
+struct GameEvent;
+struct SHit;
+namespace MonsterSpace { struct SBoneRotation; }
+namespace Perception { struct Belief; }
+namespace Perception { struct Estimate; }
+namespace combat { class IWeaponMount; }
+namespace combat { struct Line; }
 
 template <typename _object_type>
 class CActionBase;
@@ -82,6 +121,7 @@ protected:
     using inherited = CCustomMonster;
 
 public:
+    void begin_talk_with(const shared_str& dialog) override { SetFirstDialog(dialog); }
     using inherited::useful;
     using inherited::evaluate;
 

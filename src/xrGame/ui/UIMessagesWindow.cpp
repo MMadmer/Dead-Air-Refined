@@ -11,9 +11,15 @@
 #include "UIGameLog.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "UIXmlInit.h"
-#include "UIInventoryUtilities.h"
 #include "game_news.h"
 #include "UIPdaMsgListItem.h"
+#include "xrUICore/ScrollView/UIScrollView.h"
+#include "xrUICore/Static/UILanimController.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "date_text.h"
 
 
 CUIMessagesWindow::CUIMessagesWindow() : CUIWindow("CUIMessagesWindow")

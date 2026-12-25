@@ -5,14 +5,19 @@
 #include "da_hud_obstacle.h"
 
 #include "player_hud.h"
-#include "HudItem.h"
-#include "physic_item.h"
-#include "Actor.h"
 #include "Level.h"
 #include "GamePersistent.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Include/xrRender/RenderVisual.h"
+#include "InHands.h"
+#include "IPlayer.h"
+#include "seats/SeatOccupant.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrCDB/ICollisionForm.h"
+#include "entity_alive.h"
 
 int g_hud_wall_reaction = 1;
 
@@ -101,9 +106,9 @@ bool hud_obstacle::serves(const InHands& item) const
 void hud_obstacle::apply(const attachable_hud_item& item, const Fmatrix& view, float aim, Fmatrix& trans)
 {
     const InHands& held = *item.m_parent_hud_item;
-    CActor* actor = Actor();
-    if (!serves(held) || !actor || held.HoldingActor() != actor || !actor->HUDview() ||
-        GamePersistent().GetHudTuner().is_active())
+    IPlayer* const player = the_player();
+    if (!serves(held) || !player || held.HoldingActor() != player || !player->HUDview() ||
+        GamePersistent().IsTuningHud())
     {
         reset();
         return;
@@ -121,9 +126,9 @@ void hud_obstacle::apply(const attachable_hud_item& item, const Fmatrix& view, f
 
     const float share = 1.f - clampr(aim, 0.f, 1.f);
     float target = 0.f;
-    if (measured && share > 0.f && !actor->sitting() && !item.m_parent->scene_active())
+    if (measured && share > 0.f && !player->body().sitting() && !item.m_parent->scene_active())
     {
-        target = overhang(view, actor);
+        target = overhang(view, &player->body());
         if (m_shot_hold > 0.f)
             target *= shot_share;
     }

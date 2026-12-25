@@ -1,6 +1,10 @@
 #pragma once
 #include "PhysicsShellHolder.h"
 #include "xrPhysics/IClimableObject.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CSE_Abstract;
+
 class IPHStaticGeomShell;
 class CPHCharacter;
 

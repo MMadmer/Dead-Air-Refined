@@ -1,12 +1,23 @@
 #include "StdAfx.h"
 #include "xrCommon/xr_hash_map.h"
 #include "Bolt.h"
-#include "Actor.h"
 #include "Inventory.h"
 #include "Level.h"
-#include "ParticlesObject.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrEngine/xr_level_controller.h"
+#include "Actor_Flags.h"
+#include "Entity.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "IPlayer.h"
+#include "item_brief.h"
+#include "PhysicsShellHolder.h"
+#include "xrAICore/Navigation/ai_object_location.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrServerEntities/xrMessages.h"
+#include "entity_alive.h"
 
 namespace
 {
@@ -31,16 +42,17 @@ void RequestInfiniteBoltRestock()
     infiniteBoltRestockRequestFrame = Device.dwFrame;
 }
 
-void EnsureInfiniteBoltRestock(CActor& actor)
+void EnsureInfiniteBoltRestock(IPlayer& player)
 {
+    const CEntityAlive& actor = player.body();
     if (!infiniteBoltRestockRequested || psActorFlags.test(AF_FINITE_BOLTS) || !actor.g_Alive() ||
-        !actor.use_bolts() ||
+        !player.carrier().use_bolts() ||
         Device.dwFrame - infiniteBoltRestockRequestFrame < 2)
     {
         return;
     }
 
-    for (CInventoryItem* item : actor.inventory().m_all)
+    for (CInventoryItem* item : player.carrier().inventory().m_all)
     {
         CBolt* bolt = smart_cast<CBolt*>(item);
         if (bolt && !bolt->getDestroy())
@@ -103,9 +115,9 @@ void CBolt::Throw()
             Level().Post({ GEG_PLAYER_ITEM2SLOT, owner->ID(), GameEvent::ItemToSlot{ next->ID(), next->BaseSlot() } });
             inventory->SetActiveSlot(next->BaseSlot());
         }
-        else if (CActor* actor = smart_cast<CActor*>(inventory->GetOwner()))
+        else if (IPlayer* const player = inventory->OwnerActor())
         {
-            actor->OnPrevWeaponSlot();
+            player->OnPrevWeaponSlot();
         }
     }
 

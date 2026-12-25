@@ -22,8 +22,16 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "agent_enemy_manager.h"
-#include "script_game_object.h"
 #include "da_ai_knowledge.h"
+#include "ai/perception/beliefs.h"
+#include "CustomMonster.h"
+#include "da_ai.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "object_manager.h"
+#include "xrEngine/ObjectRef.h"
+#include "sound_user_data_visitor.h"
 
 CMemoryManager::CMemoryManager(CEntityAlive* entity_alive, CSound_UserDataVisitor* visitor)
 {

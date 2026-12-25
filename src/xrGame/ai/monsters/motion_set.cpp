@@ -4,6 +4,7 @@
 
 #include "ai/monsters/motion_set.h"
 #include "ai/monsters/monster_velocity_space.h"
+#include "xrNet/Text.h"
 
 namespace
 {

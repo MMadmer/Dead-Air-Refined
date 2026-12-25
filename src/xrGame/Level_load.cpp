@@ -7,12 +7,10 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "Level.h"
 #include "level_air.h"
-#include "voxel_terrain_game.h"
 #include "game_cl_base.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrPhysics/PhysicsCommon.h"
 #include "level_sounds.h"
-#include "GamePersistent.h"
 #include "xrEngine/Rain.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/VoxelTerrain.h"
@@ -23,6 +21,15 @@
 #include "xrSound/SoundRender_Environment.h"
 
 #include <array>
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/env/Openness.h"
+#include "xrEngine/env/Water.h"
+#include "xrEngine/env/Weather.h"
+#include "xrEngine/gametype_chooser.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

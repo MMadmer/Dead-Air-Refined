@@ -3,6 +3,12 @@
 #include "basemonster/base_monster.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrEngine/xr_collide_form.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "xrCDB/ICollisionForm.h"
+#include "xrEngine/Feel_Touch.h"
 
 #define MAX_TRACE_ENEMY_RANGE 6.f
 

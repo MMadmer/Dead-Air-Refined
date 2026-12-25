@@ -11,6 +11,12 @@
 #include "xrEngine/xr_input.h"
 #include "xrUICore/EditBox/UIEditBox.h"
 #include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/Buttons/UIButton.h"
+#include "xrUICore/EditBox/UICustomEdit.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 namespace
 {

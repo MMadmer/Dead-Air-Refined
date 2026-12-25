@@ -34,6 +34,11 @@
 #include "ai/monsters/states/monster_state_steal.h"
 #include "ai/monsters/states/state_hide_from_point.h"
 #include "ai/monsters/zombie/zombie_state_attack_run.h"
+#include "ai/monsters/creature_moves.h"
+#include "ai/monsters/monster_brain.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
+#include "GameObject.h"
 
 namespace Brains
 {

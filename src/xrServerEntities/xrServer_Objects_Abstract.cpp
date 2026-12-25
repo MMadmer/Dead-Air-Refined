@@ -10,7 +10,6 @@
 #pragma hdrstop
 
 #include "xrServer_Objects_Abstract.h"
-#include "xrMessages.h"
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_Visual

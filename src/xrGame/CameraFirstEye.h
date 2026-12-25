@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrEngine/CameraBase.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CCameraFirstEye : public CCameraBase
 {

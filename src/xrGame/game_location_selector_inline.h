@@ -8,6 +8,11 @@
 
 #pragma once
 
+#include "abstract_location_selector.h"
+#include "ai_space.h"
+#include "location_manager.h"
+#include "selection_type.h"
+
 #define TEMPLATE_SPECIALIZATION \
     template <typename _VertexEvaluator, typename _vertex_id_type\
 >

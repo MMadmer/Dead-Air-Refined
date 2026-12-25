@@ -36,6 +36,19 @@
 #include "WeaponAmmo.h"
 #include "WeaponBinoculars.h"
 #include "WeaponKnife.h"
+#include "ammo_def.h"
+#include "GameObject.h"
+#include "item_def.h"
+#include "script_game_object.h"
+#include "section_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrUICore/Buttons/UIButton.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/uiabstract.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 using namespace item_compare;
 

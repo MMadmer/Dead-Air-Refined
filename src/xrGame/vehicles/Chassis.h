@@ -12,6 +12,11 @@
 #include "xrPhysics/PHUpdateObject.h"
 
 #include <optional>
+#include "vehicles/DriveTrain.h"
+
+class CGameObject;
+namespace SaveBytes { class Reader; }
+namespace SaveBytes { class Writer; }
 
 class ChassisMover;
 class EngineSound;

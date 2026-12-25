@@ -4,6 +4,8 @@
 #include "Level.h"
 #include "date_time.h"
 #include "xrUICore/XML/UITextureMaster.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 CUISleepStatic::CUISleepStatic() : CUIStatic("CUISleepStatic") {}
 

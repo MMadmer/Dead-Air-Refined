@@ -9,6 +9,8 @@
 #include "parts/fragile_part.h"
 #include "parts/object_kind.h"
 #include "xrScriptEngine/ScriptExporter.hpp"
+#include "Explosive.h"
+#include "GameObject.h"
 
 // The items the game has class ids and script names for, whose sections say all there is to tell of them.
 using CMedkit = ObjectKind<CEatableItemObject, "CMedkit">;

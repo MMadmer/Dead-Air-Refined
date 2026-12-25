@@ -3,6 +3,7 @@
 #include "StdAfx.h"
 
 #include "ai/monsters/row_text.h"
+#include "xrNet/Text.h"
 
 namespace RowText
 {

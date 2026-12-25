@@ -4,7 +4,6 @@
 #include "StdAfx.h"
 #include "surface_fx.h"
 
-#include "GamePersistent.h"
 #include "Level.h"
 #include "ParticlesObject.h"
 #include "PHSoundPlayer.h"
@@ -18,6 +17,14 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrSound/MaterialSounds.h"
 #include "xrPhysics/PhysicsCommon.h"
+#include "GameObject.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/env/Water.h"
+#include "xrEngine/env/Wind.h"
+#include "xrEngine/Environment.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/xr_object_list.h"
 
 extern float psHUDStepSoundVolume;
 
@@ -105,7 +112,7 @@ void throw_dust(pcstr name, const Fvector& point, const Fvector& normal)
     Fvector::generate_orthonormal_basis(place.k, place.j, place.i);
     place.c = point;
     dust->UpdateParent(place, Fvector{});
-    GamePersistent().ps_schedule_play(dust);
+    g_pGamePersistent->ps_schedule_play(dust);
 }
 
 void play_step(const SurfaceContact& contact, SGameMtlPair& pair)

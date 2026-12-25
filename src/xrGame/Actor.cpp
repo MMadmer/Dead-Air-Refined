@@ -1,17 +1,13 @@
 #include "pch_script.h"
 #include "Actor_Flags.h"
-#include "HUDManager.h"
 
 #ifdef DEBUG
 #include "PHDebug.h"
 #endif // DEBUG
 
-#include "alife_space.h"
 #include "Hit.h"
 #include "PHDestroyable.h"
-#include "seats/Seat.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "xrServer_Objects_ALife_Monsters.h"
 #include "CameraLook.h"
 #include "CameraFirstEye.h"
 #include "EffectorFall.h"
@@ -19,31 +15,23 @@
 #include "ActorEffector.h"
 #include "EffectorZoomInertion.h"
 #include "xrEngine/camera/CameraRig.h"
-#include "character_info.h"
 #include "CustomOutfit.h"
 #include "ActorCondition.h"
-#include "GameUI.h"
 #include "xrPhysics/matrix_utils.h"
-#include "clsid_game.h"
 #include "Grenade.h"
-#include "Torch.h"
 
 // breakpoints
 #include "xrEngine/xr_input.h"
 //
 #include "Actor.h"
-#include "ActorAnimation.h"
 #include "actor_anim_defs.h"
 #include "HudItem.h"
 #include "xrSound/SoundTypes.h"
-#include "ai_space.h"
 #include "Bolt.h"
 #include "Inventory.h"
 
 #include "Level.h"
-#include "GamePersistent.h"
 #include "game_cl_base.h"
-#include "xrMessages.h"
 #include "xrCDB/Intersect.hpp"
 
 #include "alife_registry_wrappers.h"
@@ -52,38 +40,53 @@
 #include "CharacterPhysicsSupport.h"
 #include "material_manager.h"
 #include "xrPhysics/IColisiondamageInfo.h"
-#include "ui/UIMainIngameWnd.h"
-#include "ui/UIArtefactPanel.h"
-#include "map_manager.h"
-#include "GametaskManager.h"
 #include "actor_memory.h"
 #include "script_game_object.h"
 #include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrScriptEngine/script_function.hpp"
-#include "InventoryBox.h"
 #include "location_manager.h"
 #include "player_hud.h"
 #include "hazard_sense.h"
 #include "player/CameraClearance.h"
-#include "ui/UIDamageIndicator.h"
 #include "presence.h"
 #include "da_script_cam.h"
 #include "PHMovementControl.h"
 #include "xrEngine/XR_IOConsole.h"
-#include "ai/monsters/basemonster/base_monster.h"
 
 
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "ui/UIMotionIcon.h"
-#include "ui/UIActorMenu.h"
 #include "ActorHelmet.h"
-#include "ui/UIDragDropReferenceList.h"
 #include "xrCore/xr_token.h"
 
 
 //Alundaio
 #include "script_hit.h"
+#include "attachable_item.h"
+#include "attachment_owner.h"
+#include "CameraEffector.h"
+#include "Common/world/BodyFrame.h"
+#include "condition/Vitals.h"
+#include "damage_manager.h"
+#include "EntityCondition.h"
+#include "game_event.h"
+#include "hit_immunity.h"
+#include "inventory_item.h"
+#include "inventory_item_object.h"
+#include "item_list.h"
+#include "PhysicsShellHolder.h"
+#include "player/HandsDirector.h"
+#include "Screen.h"
+#include "seats/SeatOccupant.h"
+#include "vision_client.h"
+#include "visual_memory_manager.h"
+#include "Weapon.h"
+#include "xrCore/AnyButLast.h"
+#include "xrEngine/CustomHUD.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/inventory_space.h"
+
 //-Alundaio
 
 extern int g_first_person_death;
@@ -481,7 +484,7 @@ void CActor::Hit(SHit* pHDS)
             m_movement.StopSprint();
     }
     // the stock hit mark is the damage indicator's when that is on
-    if (!m_disabled_hitmarks && !g_dar_damage_indicator)
+    if (!m_disabled_hitmarks && !screen::shows_damage())
     {
         bool b_fireWound = (pHDS->hit_type == ALife::eHitTypeFireWound || pHDS->hit_type == ALife::eHitTypeWound_2);
         b_initiated = b_initiated && (pHDS->hit_type == ALife::eHitTypeStrike);
@@ -532,11 +535,11 @@ void CActor::Hit(SHit* pHDS)
 void CActor::DamageIndicate(const SHit& hit, float lost)
 {
     // a side to show: not the actor's own (a fall), not a dose or the psy field; a hit that hurt
-    if (!g_dar_damage_indicator || m_disabled_hitmarks || !g_Alive() || Level().CurrentEntity() != this || hit.who == this || lost <= EPS_L)
+    if (!screen::shows_damage() || m_disabled_hitmarks || !g_Alive() || Level().CurrentEntity() != this || hit.who == this || lost <= EPS_L)
         return;
     if (hit.hit_type == ALife::eHitTypeRadiation || hit.hit_type == ALife::eHitTypeTelepatic)
         return;
-    HUD().DamageMarked(Fvector(hit.dir).invert(), lost / std::max(conditions().GetMaxHealth(), EPS_L));
+    screen::mark_damage(Fvector(hit.dir).invert(), lost / std::max(conditions().GetMaxHealth(), EPS_L));
 }
 
 void CActor::HitMark(float P, Fvector dir, IGameObject* who_object, s16 element, Fvector position_in_bone_space,
@@ -546,7 +549,7 @@ void CActor::HitMark(float P, Fvector dir, IGameObject* who_object, s16 element,
     if (/*(hit_type==ALife::eHitTypeFireWound||hit_type==ALife::eHitTypeWound_2) && */
         g_Alive() && (Level().CurrentEntity() == this))
     {
-        HUD().HitMarked(dir);
+        screen::mark_hit(dir);
 
         CEffectorCam* ce = Cameras().GetCamEffector((ECamEffectorType)effFireHit);
         if (ce)
@@ -599,7 +602,7 @@ void CActor::HitMark(float P, Fvector dir, IGameObject* who_object, s16 element,
 
         string64 sect_name;
         xr_sprintf(sect_name, "effector_fire_hit_%d", id);
-        AddEffector(this, effFireHit, sect_name, P * 0.001f);
+        AddEffector(Cameras(), effFireHit, sect_name, P * 0.001f);
 
     } // if hit_type
 }
@@ -690,7 +693,7 @@ void CActor::Die(IGameObject* who)
         corpse_visual += ".ogf";
     ChangeVisual(corpse_visual.c_str());
 
-    CurrentGameUI()->HideShownDialogs();
+    screen::hide_dialogs();
     start_tutorial("game_over");
 
     m_command = {};
@@ -857,7 +860,7 @@ void CActor::UpdateCL()
 
     if (g_Alive() && Level().CurrentViewEntity() == this)
     {
-        if (CurrentGameUI() && !CurrentGameUI()->TopInputReceiver() && !sitting())
+        if (screen::exists() && !screen::has_dialog() && !sitting())
         {
             const bool allowed = psActorFlags.test(AF_MULTI_ITEM_PICKUP);
 
@@ -932,10 +935,10 @@ void CActor::UpdateCL()
 
             fire_disp_full = m_fdisp_controller.GetCurrentDispertion();
 
-            HUD().SetCrosshairDisp(fire_disp_full, 0.02f);
-            HUD().ShowCrosshair(pWeapon->use_crosshair());
+            screen::spread_crosshair(fire_disp_full);
+            screen::show_crosshair(pWeapon->use_crosshair());
 #ifdef DEBUG
-            HUD().SetFirstBulletCrosshairDisp(pWeapon->GetFirstBulletDisp());
+            screen::spread_first_bullet(pWeapon->GetFirstBulletDisp());
 #endif
 
             BOOL B = true;
@@ -955,8 +958,8 @@ void CActor::UpdateCL()
             SteadyAim();
         if (Level().CurrentEntity() && this->ID() == Level().CurrentEntity()->ID())
         {
-            HUD().SetCrosshairDisp(0.f);
-            HUD().ShowCrosshair(false);
+            screen::close_crosshair();
+            screen::show_crosshair(false);
         }
     }
 
@@ -1233,7 +1236,6 @@ void CActor::shedule_Update(u32 DT)
     UpdateArtefactsOnBeltAndOutfit();
     m_pPhysics_support->in_shedule_Update(DT);
 };
-#include "debug_renderer.h"
 // ---- landing roll -------------------------------------------------------------------------
 
 bool CActor::FallRollAllowsCommand(int cmd) const
@@ -1398,7 +1400,7 @@ void CActor::OnItemDrop(CInventoryItem* inventory_item, bool just_before_destroy
     CCustomOutfit* outfit = smart_cast<CCustomOutfit*>(inventory_item);
     if (outfit && inventory_item->m_ItemCurrPlace.type == eItemPlaceSlot)
     {
-        outfit->ApplySkinModel(this, false, false);
+        outfit->ApplySkinModel(*this, false, false);
     }
 
     CWeapon* weapon = smart_cast<CWeapon*>(inventory_item);
@@ -1475,8 +1477,8 @@ void CActor::MoveArtefactBelt(const CArtefact* artefact, bool on_belt)
         VERIFY(it != m_ArtefactsOnBelt.end());
         m_ArtefactsOnBelt.erase(it);
     }
-    if (Level().CurrentViewEntity() && Level().CurrentViewEntity() == this && CurrentGameUI()->UIMainIngameWnd->UIArtefactPanel)
-        CurrentGameUI()->UIMainIngameWnd->UIArtefactPanel->InitIcons(m_ArtefactsOnBelt);
+    if (Level().CurrentViewEntity() && Level().CurrentViewEntity() == this)
+        screen::show_artefacts(m_ArtefactsOnBelt);
 }
 
 void CActor::UpdateArtefactsOnBeltAndOutfit()
@@ -1591,28 +1593,25 @@ void CActor::AnimTorsoPlayCallBack(CBlend* B)
 
 void CActor::UpdateMotionIcon(u32 mstate_rl)
 {
-    CUIMotionIcon* motion_icon = CurrentGameUI()->UIMainIngameWnd->MotionIcon();
+    using screen::Gait;
+    const bool accelerated = isActorAccelerated(mstate_rl, IsZoomAimingMode());
+
     if (mstate_rl & mcClimb)
-    {
-        motion_icon->ShowState(CUIMotionIcon::stClimb);
-    }
+        screen::show_gait(Gait::Climb);
+    else if (mstate_rl & mcCrouch)
+        screen::show_gait(accelerated ? Gait::Crouch : Gait::Creep);
+    else if (mstate_rl & mcSprint)
+        screen::show_gait(Gait::Sprint);
     else
-    {
-        if (mstate_rl & mcCrouch)
-        {
-            if (!isActorAccelerated(mstate_rl, IsZoomAimingMode()))
-                motion_icon->ShowState(CUIMotionIcon::stCreep);
-            else
-                motion_icon->ShowState(CUIMotionIcon::stCrouch);
-        }
-        else if (mstate_rl & mcSprint)
-            motion_icon->ShowState(CUIMotionIcon::stSprint);
-        else if (mstate_rl & mcAnyMove && isActorAccelerated(mstate_rl, IsZoomAimingMode()))
-            motion_icon->ShowState(CUIMotionIcon::stRun);
-        else
-            motion_icon->ShowState(CUIMotionIcon::stNormal);
-    }
+        screen::show_gait(mstate_rl & mcAnyMove && accelerated ? Gait::Run : Gait::Normal);
 }
+
+IPlayer* the_player() { return g_actor; }
+IPlayer* player_of(IGameObject* const who) { return smart_cast<CActor*>(who); }
+const IPlayer* player_of(const IGameObject* const who) { return smart_cast<const CActor*>(who); }
+IPlayer* player_of(CInventoryOwner* const who) { return smart_cast<CActor*>(who); }
+
+void CActor::DropShell() { character_physics_support()->SetRemoved(); }
 
 CPHDestroyable* CActor::ph_destroyable() { return smart_cast<CPHDestroyable*>(character_physics_support()); }
 CEntityConditionSimple* CActor::create_entity_condition(CEntityConditionSimple* ec)
@@ -1816,7 +1815,7 @@ void CActor::On_SetEntity()
     if (!pOutfit)
         g_player_hud->load_default();
     else
-        pOutfit->ApplySkinModel(this, true, true);
+        pOutfit->ApplySkinModel(*this, true, true);
 }
 
 bool CActor::unlimited_ammo() { return !!psActorFlags.test(AF_UNLIMITEDAMMO); }

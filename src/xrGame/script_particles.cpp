@@ -9,6 +9,7 @@
 #include "StdAfx.h"
 #include "script_particles.h"
 #include "xrEngine/ObjectAnimator.h"
+#include "ShootingObject.h"
 
 CScriptParticlesCustom::CScriptParticlesCustom(CScriptParticles* owner, LPCSTR caParticlesName)
     : CParticlesObject(caParticlesName, FALSE, true)

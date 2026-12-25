@@ -4,9 +4,16 @@
 #include "cover_manager.h"
 #include "cover_evaluators.h"
 #include "ai/monsters/basemonster/base_monster.h"
-#include "detail_path_manager.h"
-#include "level_path_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/control_combase.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_path_builder.h"
+#include "ai_space.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "restricted_object.h"
+#include "xrEngine/Feel_Touch.h"
 
 const float pmt_find_point_dist = 30.f;
 const u32 pmt_find_random_pos_attempts = 5;

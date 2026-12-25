@@ -4,6 +4,9 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/LightAnimLibrary.h"
 #include "player_hud.h"
+#include "firedeps.h"
+#include "HudItem.h"
+#include "light_fixture.h"
 
 void CSimpleDetector::CreateUI()
 {

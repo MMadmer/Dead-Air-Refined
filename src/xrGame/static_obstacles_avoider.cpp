@@ -13,6 +13,9 @@
 #include "stalker_movement_manager_obstacles.h"
 #include "ai/stalker/ai_stalker.h"
 #include "moving_object.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
+#include "stalker_movement_manager_base.h"
 
 const CAI_Stalker& static_obstacles_avoider::object() const { return (movement_manager().object()); }
 void static_obstacles_avoider::query(const Fvector& start_position, const Fvector& dest_position)

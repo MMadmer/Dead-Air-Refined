@@ -8,10 +8,11 @@
 
 #include "StdAfx.h"
 #include "detail_path_manager.h"
-#include "ai_space.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "GameObject.h"
+#include "restricted_object.h"
+#include "xrNav/Path.h"
 
 #ifdef DEBUG
 #include "CustomMonster.h"

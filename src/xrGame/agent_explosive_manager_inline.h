@@ -8,6 +8,8 @@
 
 #pragma once
 
+class CAgentManager;
+
 IC CAgentExplosiveManager::CAgentExplosiveManager(CAgentManager* object)
 {
     VERIFY(object);

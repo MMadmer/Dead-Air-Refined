@@ -10,6 +10,7 @@
 #include <algorithm>
 #include "ai_space.h"
 #include "xrCore/Events/Notifier.h"
+#include "xrServerEntities/object_item_abstract.h"
 
 IC const CObjectFactory& object_factory()
 {

@@ -4,6 +4,7 @@
 
 #include "Include/xrRender/RenderVisual.h"
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "ai/monsters/control_com_defs.h"
 
 struct SAnimationPart
 {

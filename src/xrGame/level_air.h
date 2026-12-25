@@ -6,6 +6,7 @@
 #pragma once
 
 #include "xrNav/AirSpace.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CFlightRoute;
 

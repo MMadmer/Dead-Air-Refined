@@ -8,7 +8,10 @@
 
 #pragma once
 
-#include "stalker_combat_actions.h"
+#include "stalker_combat_action_base.h"
+
+class CAI_Stalker;
+
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionDangerBySoundTakeCover

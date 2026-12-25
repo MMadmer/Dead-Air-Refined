@@ -9,6 +9,12 @@
 #include "UIHelper.h"
 #include "xrCommon/xr_hash_map.h"
 #include "xrUICore/Static/UIShape.h"
+#include "Level.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 namespace
 {

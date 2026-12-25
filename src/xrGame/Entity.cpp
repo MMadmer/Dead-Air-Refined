@@ -4,7 +4,6 @@
 
 #include "StdAfx.h"
 #include "Entity.h"
-#include "Actor.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "Entity.h"
 #include "Level.h"
@@ -17,6 +16,19 @@
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "alife_time_manager.h"
+#include "alife_simulator_base.h"
+#include "entity_alive.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "IPlayer.h"
+#include "ParticlesPlayer.h"
+#include "seats/SeatOccupant.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 #define BODY_REMOVE_TIME 600000
 
@@ -227,15 +239,15 @@ void CEntity::net_Destroy()
 
 void CEntity::KillEntity(u16 whoID, bool bypass_actor_check)
 {
-    if (this->ID() == Actor()->ID())
+    if (IPlayer* const player = the_player(); this == &player->body())
     {
-        Actor()->sitting().leave(SeatManner::Forced);
+        player->body().sitting().leave(SeatManner::Forced);
         //AVO: allow scripts to process actor condition and prevent actor's death or kill him if desired.
         //IMPORTANT: if you wish to kill actor you need to call db.actor:kill(level:object_by_id(whoID), true) in actor_before_death callback, to ensure all objects are properly destroyed
         // this will bypass below if block and go to normal KillEntity routine.
         if (bypass_actor_check == false)
         {
-            Actor()->callback(GameObject::eActorBeforeDeath)(whoID);
+            callback(GameObject::eActorBeforeDeath)(whoID);
             return;
         }
         //-AVO

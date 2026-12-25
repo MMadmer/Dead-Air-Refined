@@ -1,7 +1,12 @@
 #include "StdAfx.h"
 #include "ai/monsters/burer/burer_state_attack_antiaim.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/anti_aim_ability.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_com_defs.h"
+#include "ai/monsters/control_combase.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/state.h"
 
 void CStateBurerAntiAim::initialize()
 {

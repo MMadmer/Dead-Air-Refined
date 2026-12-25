@@ -12,6 +12,10 @@
 #include "doors_manager.h"
 #include "drives/ground_drive.h"
 #include "movers.h"
+#include "Common/world/Mover.h"
+#include "GameObject.h"
+#include "xrNav/Path.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

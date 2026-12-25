@@ -1,11 +1,17 @@
 #include "StdAfx.h"
 #include "ZoneCampfire.h"
 
-#include "GamePersistent.h"
-#include "Level.h"
 #include "ParticlesObject.h"
 
 #include "xrEngine/env/EnvironmentFrame.h"
+#include "anomaly/Cycle.h"
+#include "anomaly/Kernels.h"
+#include "anomaly/Show.h"
+#include "GameObject.h"
+#include "ShootingObject.h"
+#include "xrEngine/da_snow_field.h"
+#include "xrEngine/env/WeatherFrame.h"
+#include "xrEngine/IGame_Level.h"
 
 //  Whether rain puts campfires out.
 int g_dar_rain_douses_fires = 1;

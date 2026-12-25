@@ -3,6 +3,7 @@
 #include "xrScriptEngine/script_engine.hpp"
 
 #include "GameTask.h"
+#include "GameTaskDefs.h"
 
 void CGameTask::AddObjective_script(SGameTaskObjective* O)
 {

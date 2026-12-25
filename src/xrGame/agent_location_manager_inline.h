@@ -8,6 +8,8 @@
 
 #pragma once
 
+class CAgentManager;
+
 IC CAgentLocationManager::CAgentLocationManager(CAgentManager* object)
 {
     VERIFY(object);

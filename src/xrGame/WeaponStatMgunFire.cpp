@@ -1,11 +1,16 @@
 #include "StdAfx.h"
 #include "WeaponStatMgun.h"
-#include "Level.h"
 #include "entity_alive.h"
-#include "Actor.h"
-#include "ActorEffector.h"
 #include "EffectorShot.h"
-#include "Weapon.h"
+#include "BoneMount.h"
+#include "CameraEffector.h"
+#include "combat/CameraRecoil.h"
+#include "combat/WeaponMount.h"
+#include "GameObject.h"
+#include "IPlayer.h"
+#include "MountedGun.h"
+#include "ParticlesObject.h"
+#include "ShootingObject.h"
 
 void CWeaponStatMgun::FireStart()
 {
@@ -81,7 +86,7 @@ void CWeaponStatMgun::Shoot(const combat::Line& line)
 void CWeaponStatMgun::AddShotEffector()
 {
     CEntityAlive* const shooter = gunner();
-    if (CActor* const actor = shooter ? shooter->cast_actor() : nullptr)
+    if (IPlayer* const actor = player_of(shooter))
     {
         CCameraShotEffector* S = smart_cast<CCameraShotEffector*>(actor->Cameras().GetCamEffector(eCEShot));
         CameraRecoil camera_recoil;
@@ -106,6 +111,6 @@ void CWeaponStatMgun::AddShotEffector()
 
 void CWeaponStatMgun::RemoveShotEffector(CEntityAlive* const gunner)
 {
-    if (CActor* const actor = gunner ? gunner->cast_actor() : nullptr)
+    if (IPlayer* const actor = player_of(gunner))
         actor->Cameras().RemoveCamEffector(eCEShot);
 }

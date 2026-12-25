@@ -2,6 +2,8 @@
 #include "ai/monsters/state.h"
 #include "alife_smart_terrain_task.h"
 
+struct StateNode;
+
 class CStateMonsterSmartTerrainTask : public CState
 {
     using inherited = CState;

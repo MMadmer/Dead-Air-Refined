@@ -1,5 +1,9 @@
 #pragma once
 
+#include "xrEngine/Feel_Touch.h"
+
+class CSE_Abstract;
+
 class CParticlesObject;
 
 #include "hud_item_object.h"

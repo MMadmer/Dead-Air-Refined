@@ -8,6 +8,17 @@
 #include "Actor.h"
 #include "actor_memory.h"
 #include "ai_trace.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/monster_beliefs.h"
+#include "ai/monsters/monster_enemy_memory.h"
+#include "ai/monsters/monster_sound_memory.h"
+#include "ai_space.h"
+#include "creature_drive.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "vision_client.h"
 
 namespace
 {

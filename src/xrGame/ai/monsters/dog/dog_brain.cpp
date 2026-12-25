@@ -17,6 +17,19 @@
 #include "ai/monsters/states/monster_state_hitted.h"
 #include "CharacterPhysicsSupport.h"
 #include "PHMovementControl.h"
+#include "ai/monsters/dog/dog_state.h"
+#include "ai/monsters/monster_corpse_manager.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_hit_memory.h"
+#include "ai/monsters/skills.h"
+#include "ai/monsters/state.h"
+#include "ai/monsters/state_choice.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
 
 static std::span<const StateNode> dog_states()
 {

@@ -1,3 +1,5 @@
+#include "xrEngine/Feel_Touch.h"
+
 #ifndef GLOBAL_FEEL_TOUCH_HPP
 #define GLOBAL_FEEL_TOUCH_HPP
 

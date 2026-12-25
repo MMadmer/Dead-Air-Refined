@@ -13,6 +13,8 @@
 #include "GameObject.h"
 #include "entity_alive.h"
 #include "danger_object.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
 
 CScriptGameObject* not_yet_visible_object(const MemorySpace::CNotYetVisibleObject& object)
 {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "xrUICore/ui_base.h"
+
 pcstr GetLoadingScreenXML();
 pcstr GetLoadingScreenTexturesDescr();
 

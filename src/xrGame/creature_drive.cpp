@@ -15,6 +15,11 @@
 
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/MathUtils.h"
+#include "Common/world/BodyFrame.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "xrNav/Leap.h"
+#include "xrNav/Path.h"
 
 Fmatrix CreatureDrive::looking(float yaw, float pitch) const
 {

@@ -16,6 +16,15 @@
 #include "xrPhysics/IPHWorld.h"
 
 #include <algorithm>
+#include "ai_monster_space.h"
+#include "Common/world/MotionTarget.h"
+#include "creature_drive.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrNav/Leap.h"
 
 namespace
 {

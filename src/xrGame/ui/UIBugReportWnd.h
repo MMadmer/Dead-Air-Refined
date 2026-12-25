@@ -5,6 +5,9 @@
 
 #include "UIDialogWnd.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
+#include "xrUICore/UIMessages.h"
+
+class CUIWindow;
 
 class CUI3tButton;
 class CUICheckButton;

@@ -8,6 +8,10 @@
 
 #pragma once
 
+#include "ai_monster_space.h"
+#include "script_abstract_action.h"
+#include "xrScriptEngine/script_enum.hpp"
+
 IC CScriptAnimationAction::CScriptAnimationAction(LPCSTR caAnimationToPlay, bool use_animation_movement_controller)
 {
     SetAnimation(caAnimationToPlay);

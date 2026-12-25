@@ -11,6 +11,9 @@
 #include "UIInventoryUpgradeWnd.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "UIXmlInit.h"
+#include "ui/UIInvUpgrade.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 void CUIInventoryUpgradeWnd::LoadCellsBacks(CUIXml& uiXml)
 {

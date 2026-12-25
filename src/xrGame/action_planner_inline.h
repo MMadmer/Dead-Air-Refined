@@ -9,6 +9,7 @@
 #pragma once
 #include "ai_space.h"
 #include "ai_trace.h"
+#include "property_storage.h"
 
 #define TEMPLATE_SPECIALIZATION                                                                                     \
     template <typename _object_type, bool _reverse_search, typename _world_operator, typename _condition_evaluator, \

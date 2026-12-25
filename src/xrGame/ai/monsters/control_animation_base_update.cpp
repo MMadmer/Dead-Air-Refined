@@ -8,6 +8,21 @@
 #include "detail_path_manager.h"
 #include "monster_velocity_space.h"
 #include "ai/monsters/control_path_builder_base.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/control_com_defs.h"
+#include "ai/monsters/control_combase.h"
+#include "ai/monsters/control_direction.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_movement.h"
+#include "ai/monsters/control_path_builder.h"
+#include "ai/monsters/motion_set.h"
+#include "CustomMonster.h"
+#include "detail_path_manager_space.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "xrNav/Path.h"
+#include "xrEngine/Feel_Touch.h"
 
 // DEBUG purpose only
 

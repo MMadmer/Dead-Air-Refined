@@ -8,6 +8,12 @@
 
 #pragma once
 
+#include "ai/stalker/ai_stalker.h"
+#include "member_order.h"
+#include "memory_space.h"
+
+class CAgentManager;
+
 class CMemberPredicate
 {
 protected:

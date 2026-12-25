@@ -4,6 +4,14 @@
 #include "Grenade.h"
 #include "Actor.h"
 #include "xrCore/xr_ini.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "item_list.h"
+#include "Level.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrMessages.h"
 
 static u32 const ammo_to_cost_map_koef = 3;
 class next_weapon_searcher

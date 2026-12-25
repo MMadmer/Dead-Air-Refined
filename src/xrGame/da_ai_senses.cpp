@@ -19,10 +19,24 @@
 #include "stalker_movement_manager_smart_cover.h"
 #include "visual_memory_manager.h"
 #include "xrEngine/Environment.h"
-#include "GamePersistent.h"
 
 #include <atomic>
 #include <mutex>
+#include "ai/perception/eye.h"
+#include "ai_monster_space.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "Level.h"
+#include "stalker_movement_manager_base.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+#include "xrEngine/env/WeatherFrame.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/alife_space.h"
 
 namespace DaAi::Sense
 {

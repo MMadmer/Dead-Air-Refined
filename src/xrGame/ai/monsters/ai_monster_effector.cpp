@@ -1,5 +1,6 @@
 #include "StdAfx.h"
 #include "ai_monster_effector.h"
+#include "CameraEffector.h"
 
 #define MONSTER_EFFECTOR_TYPE_ID 5
 

@@ -2,6 +2,8 @@
 #define CAR_LIGHTS_H
 #pragma once
 
+class LightFixture;
+
 #include "light_fixture.h"
 
 class CCar;

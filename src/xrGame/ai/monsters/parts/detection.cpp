@@ -9,6 +9,11 @@
 #include "ActorEffector.h"
 #include "CameraEffector.h"
 #include "Hit.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "hit_immunity.h"
+#include "IPlayer.h"
 
 void SetActorVisibility(u16 who, float value);
 
@@ -92,13 +97,13 @@ void Detection::show_picture()
     m_picture_id = effPoltergeistTeleDetectStartEffect;
     while (Actor()->Cameras().GetPPEffector(EEffectorPPType(m_picture_id)))
         ++m_picture_id;
-    AddEffector(Actor(), m_picture_id, m_picture, MakeDelegate<&Detection::share>(this));
+    AddEffector(the_player()->Cameras(), m_picture_id, m_picture, MakeDelegate<&Detection::share>(this));
 }
 
 void Detection::take_picture_off()
 {
     if (m_picture_id && Actor())
-        RemoveEffector(Actor(), m_picture_id);
+        RemoveEffector(the_player()->Cameras(), m_picture_id);
     m_picture_id = 0;
 }
 

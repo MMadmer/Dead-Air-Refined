@@ -3,6 +3,8 @@
 #include "ActorCondition.h"
 #include "script_hit.h"
 #include "Wound.h"
+#include "condition/Vitals.h"
+#include "EntityCondition.h"
 
 void CActorCondition::script_register(lua_State* luaState)
 {

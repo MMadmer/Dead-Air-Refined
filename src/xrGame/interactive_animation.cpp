@@ -5,6 +5,7 @@
 #include "xrPhysics/PhysicsShell.h"
 
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "PhysicsShellHolder.h"
 
 interactive_animation::interactive_animation(CPhysicsShellHolder* O, const BlendRef& b)
     : physics_shell_animated(O, false), blend(b)

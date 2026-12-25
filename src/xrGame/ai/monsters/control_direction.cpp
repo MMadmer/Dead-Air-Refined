@@ -7,9 +7,17 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "detail_path_manager_space.h"
-#include "CharacterPhysicsSupport.h"
 #include "PHMovementControl.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/control_movement.h"
+#include "ai/monsters/control_path_builder.h"
+#include "ai/monsters/creature_traits.h"
+#include "ai_monster_space.h"
+#include "creature_drive.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "xrNav/Path.h"
 
 void CControlDirection::reinit()
 {

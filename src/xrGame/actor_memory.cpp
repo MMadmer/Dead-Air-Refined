@@ -10,7 +10,8 @@
 #include "actor_memory.h"
 #include "Actor.h"
 #include "xrEngine/CameraBase.h"
-#include "GamePersistent.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+#include "xrEngine/env/WeatherFrame.h"
 
 CActorMemory::CActorMemory(CActor* actor) : inherited(actor, 100), m_actor(actor) { VERIFY(m_actor); }
 Perception::Notice CActorMemory::eye_notices(IGameObject& object)

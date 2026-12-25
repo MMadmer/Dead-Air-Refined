@@ -10,6 +10,8 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/xr_collide_form.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrCDB/ICollisionForm.h"
 
 namespace LevelTriggers
 {

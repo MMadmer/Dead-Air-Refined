@@ -3,6 +3,8 @@
 #include "basemonster/base_monster.h"
 #include "control_manager.h"
 #include "ai_trace.h"
+#include "GameObject.h"
+#include "step_manager.h"
 
 void SAnimationPart::set_motion(MotionID const& m)
 {

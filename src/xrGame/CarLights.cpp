@@ -2,6 +2,8 @@
 #include "CarLights.h"
 #include "Car.h"
 #include "Include/xrRender/Kinematics.h"
+#include "GameObject.h"
+#include "light_fixture.h"
 
 void CCarLights::Load(CCar& car)
 {

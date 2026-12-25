@@ -15,6 +15,10 @@
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "GameObject.h"
+#include "script_game_object.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/Feel_Touch.h"
 
 extern xr_vector<CLevelChanger*> g_lchangers;
 

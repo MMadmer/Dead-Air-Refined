@@ -1,7 +1,14 @@
 #include "StdAfx.h"
 #include "ai/monsters/burer/burer_state_attack_gravi.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/parts/gravi_wave.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/control_direction.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/state.h"
+#include "GameObject.h"
+#include "script_entity.h"
 
 CStateBurerAttackGravi::CStateBurerAttackGravi(CBaseMonster* monster)
     : inherited(monster), m_wave(monster->part<GraviWave>())

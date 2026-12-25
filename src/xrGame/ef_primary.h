@@ -10,6 +10,8 @@
 
 #include "ef_base.h"
 
+class CEF_Storage;
+
 class CDistanceFunction : public CBaseFunction
 {
 public:

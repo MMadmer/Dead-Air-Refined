@@ -5,6 +5,8 @@
 //	Description : Transition class for smart_cover
 ////////////////////////////////////////////////////////////////////////////
 
+#include "ai_monster_space.h"
+
 #ifndef SMART_COVER_TRANSITION_HPP_INCLUDED
 #define SMART_COVER_TRANSITION_HPP_INCLUDED
 #include "Common/Noncopyable.hpp"

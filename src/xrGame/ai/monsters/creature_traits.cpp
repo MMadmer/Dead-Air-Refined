@@ -4,6 +4,9 @@
 
 #include "ai/monsters/creature_traits.h"
 #include "ai/monsters/brains.h"
+#include "ai/monsters/creature_part.h"
+#include "da_snow_profile.h"
+#include "xrNet/Text.h"
 
 using namespace std::string_view_literals;
 

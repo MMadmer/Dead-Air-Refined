@@ -14,10 +14,12 @@
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "UIXmlInit.h"
 
-#include "ai_space.h"
 #include "upgrade_rules.h"
 
 #include "UIInventoryUpgradeWnd.h"
+#include "inventory_item.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 UIUpgrade::UIUpgrade(CUIInventoryUpgradeWnd* parent_wnd, bool cellBorder)
     : CUIWindow("UIInvUpgrade"), m_point(nullptr)

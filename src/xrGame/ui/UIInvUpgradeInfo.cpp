@@ -8,7 +8,6 @@
 
 #include "pch_script.h"
 #include "UIInvUpgradeInfo.h"
-#include "Actor.h"
 
 #include "xrUICore/Static/UIStatic.h"
 #include "UIXmlInit.h"
@@ -19,6 +18,9 @@
 #include "upgrade_rules.h"
 #include "xrScriptEngine/script_function.hpp"
 #include "UIHelper.h"
+#include "inventory_item.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 UIInvUpgradeInfo::UIInvUpgradeInfo() : CUIWindow(UIInvUpgradeInfo::GetDebugType()) {}
 

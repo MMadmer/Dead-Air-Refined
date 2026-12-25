@@ -1,10 +1,19 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/monster_state_smart_terrain_task_graph_walk.h"
-#include "ai/monsters/state_monster.h"
 #include "alife_object_registry.h"
 #include "alife_simulator.h"
 #include "xrServerEntities/alife_monster_brain.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_path_builder_base.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai_space.h"
+#include "alife_simulator_base.h"
+#include "alife_smart_terrain_task.h"
+#include "GameObject.h"
+#include "xrAICore/Navigation/ai_object_location.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 void CStateMonsterSmartTerrainTaskGraphWalk::initialize()
 {

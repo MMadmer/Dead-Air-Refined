@@ -14,6 +14,7 @@
 // Scheme after the Monolith engine's CFPCamEffector (demonized); rewritten for CEffectorCam.
 
 #include "xrEngine/Effector.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CDaScriptCamEffector final : public CEffectorCam
 {

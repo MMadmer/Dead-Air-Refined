@@ -8,6 +8,10 @@
 
 #pragma once
 
+#include "setup_manager.h"
+
+class CSightAction;
+
 IC bool CSightManager::use_torso_look() const
 {
     if (!m_actions.empty())

@@ -1,7 +1,20 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_attack_run.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/monster_velocity_space.h"
+#include "ai/monsters/ai_monster_squad.h"
+#include "ai/monsters/ai_monster_squad_manager.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/control_movement_base.h"
+#include "ai/monsters/control_path_builder_base.h"
+#include "ai/monsters/melee_checker.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_home.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/state.h"
+#include "ai_space.h"
+#include "GameObject.h"
+#include "xrAICore/Navigation/ai_object_location.h"
 
 void CStateGroupAttackRun::initialize()
 {

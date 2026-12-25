@@ -8,8 +8,14 @@
 
 #pragma once
 
-#include "xrServer_Objects_ALife_All.h"
 #include "alife_level_registry.h"
+#include "safe_map_iterator.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CSE_ALifeDynamicObject;
+class CSE_ALifeMonsterAbstract;
+class CSE_Abstract;
 
 class CSE_ALifeCreatureActor;
 class CSE_ALifeInventoryItem;
@@ -68,5 +74,9 @@ public:
     template <typename F>
     IC void iterate_objects(GameGraph::_GRAPH_ID game_vertex_id, const F& f);
 };
+
+// Where a new game begins when the scripts have said so.
+extern int g_start_game_vertex_id;
+extern Fvector g_start_position;
 
 #include "alife_graph_registry_inline.h"

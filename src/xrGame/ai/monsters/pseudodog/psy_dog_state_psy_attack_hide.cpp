@@ -1,8 +1,21 @@
 #include "StdAfx.h"
 #include "ai/monsters/pseudodog/psy_dog_state_psy_attack_hide.h"
-#include "ai/monsters/state_monster.h"
 #include "ai_space.h"
 #include "cover_point.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_path_builder.h"
+#include "ai/monsters/control_path_builder_base.h"
+#include "ai/monsters/monster_cover_manager.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
+#include "sound_player.h"
+#include "xrAICore/Navigation/ai_object_location.h"
 
 void CStatePsyDogHide::initialize()
 {

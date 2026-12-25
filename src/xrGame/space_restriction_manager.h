@@ -9,6 +9,9 @@
 #include "xrServerEntities/restriction_space.h"
 #include "space_restriction.h"
 
+class CRestrictionSnapshot;
+class IRestrictor;
+
 class CSpaceRestrictionShape;
 class CSpaceRestrictor;
 

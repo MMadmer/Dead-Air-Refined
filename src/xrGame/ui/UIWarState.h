@@ -8,6 +8,8 @@
 
 #include "xrUICore/Hint/UIHint.h"
 
+class CUIWindow;
+
 class CUIXml;
 class CUIStatic;
 

@@ -1,9 +1,10 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/monster_state_hitted.h"
-#include "ai/monsters/state_monster.h"
 #include "monster_state_hitted_hide.h"
 #include "monster_state_hitted_moveout.h"
 #include "monster_state_home_point_danger.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
 
 std::span<const StateNode> CStateMonsterHitted::tree()
 {

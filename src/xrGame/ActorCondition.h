@@ -4,8 +4,12 @@
 #pragma once
 
 #include "EntityCondition.h"
-#include "actor_defs.h"
 #include "player/HandsHold.h"
+#include "condition/Vitals.h"
+#include "xrServerEntities/alife_space.h"
+
+class CWound;
+struct SHit;
 
 class CActor;
 class CActorDeathEffector;

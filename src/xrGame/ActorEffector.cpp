@@ -6,8 +6,10 @@
 #include "xrEngine/ObjectAnimator.h"
 #include "Common/object_broker.h"
 #include "Actor.h"
+#include "CameraEffector.h"
+#include "xrCore/Animation/PostProcess.hpp"
 
-void AddEffector(CActor* A, int type, const shared_str& sect_name)
+void AddEffector(CameraRig& cameras, int type, const shared_str& sect_name)
 {
     if (pSettings->line_exist(sect_name, "pp_eff_name"))
     {
@@ -22,7 +24,7 @@ void AddEffector(CActor* A, int type, const shared_str& sect_name)
 
         LPCSTR fn = pSettings->r_string(sect_name, "pp_eff_name");
         pp_anm->Load(fn);
-        A->Cameras().AddPPEffector(pp_anm);
+        cameras.AddPPEffector(pp_anm);
     }
     if (pSettings->line_exist(sect_name, "cam_eff_name"))
     {
@@ -39,11 +41,11 @@ void AddEffector(CActor* A, int type, const shared_str& sect_name)
 
         LPCSTR fn = pSettings->r_string(sect_name, "cam_eff_name");
         cam_anm->Start(fn);
-        A->Cameras().AddCamEffector(cam_anm);
+        cameras.AddCamEffector(cam_anm);
     }
 }
 
-void AddEffector(CActor* A, int type, const shared_str& sect_name, CEffectorController* ec)
+void AddEffector(CameraRig& cameras, int type, const shared_str& sect_name, CEffectorController* ec)
 {
     if (pSettings->line_exist(sect_name, "pp_eff_name"))
     {
@@ -54,7 +56,7 @@ void AddEffector(CActor* A, int type, const shared_str& sect_name, CEffectorCont
         pp_anm->bOverlap = pSettings->read_if_exists<bool>(sect_name, "pp_eff_overlap", false);
         LPCSTR fn = pSettings->r_string(sect_name, "pp_eff_name");
         pp_anm->Load(fn);
-        A->Cameras().AddPPEffector(pp_anm);
+        cameras.AddPPEffector(pp_anm);
     }
     if (pSettings->line_exist(sect_name, "cam_eff_name"))
     {
@@ -71,11 +73,11 @@ void AddEffector(CActor* A, int type, const shared_str& sect_name, CEffectorCont
 
         LPCSTR fn = pSettings->r_string(sect_name, "cam_eff_name");
         cam_anm->Start(fn);
-        A->Cameras().AddCamEffector(cam_anm);
+        cameras.AddCamEffector(cam_anm);
     }
 }
 
-void AddEffector(CActor* A, int type, const shared_str& sect_name, GET_KOEFF_FUNC k_func)
+void AddEffector(CameraRig& cameras, int type, const shared_str& sect_name, GET_KOEFF_FUNC k_func)
 {
     if (pSettings->line_exist(sect_name, "pp_eff_name"))
     {
@@ -87,7 +89,7 @@ void AddEffector(CActor* A, int type, const shared_str& sect_name, GET_KOEFF_FUN
         LPCSTR fn = pSettings->r_string(sect_name, "pp_eff_name");
         pp_anm->SetFactorFunc(k_func);
         pp_anm->Load(fn);
-        A->Cameras().AddPPEffector(pp_anm);
+        cameras.AddPPEffector(pp_anm);
     }
     if (pSettings->line_exist(sect_name, "cam_eff_name"))
     {
@@ -105,11 +107,11 @@ void AddEffector(CActor* A, int type, const shared_str& sect_name, GET_KOEFF_FUN
 
         LPCSTR fn = pSettings->r_string(sect_name, "cam_eff_name");
         cam_anm->Start(fn);
-        A->Cameras().AddCamEffector(cam_anm);
+        cameras.AddCamEffector(cam_anm);
     }
 };
 
-void AddEffector(CActor* A, int type, const shared_str& sect_name, float factor)
+void AddEffector(CameraRig& cameras, int type, const shared_str& sect_name, float factor)
 {
     clamp(factor, 0.001f, 1.5f);
     if (pSettings->line_exist(sect_name, "pp_eff_name"))
@@ -122,7 +124,7 @@ void AddEffector(CActor* A, int type, const shared_str& sect_name, float factor)
         pp_anm->bOverlap = pSettings->read_if_exists<bool>(sect_name, "pp_eff_overlap", false);
         LPCSTR fn = pSettings->r_string(sect_name, "pp_eff_name");
         pp_anm->Load(fn);
-        A->Cameras().AddPPEffector(pp_anm);
+        cameras.AddPPEffector(pp_anm);
     }
     if (pSettings->line_exist(sect_name, "cam_eff_name"))
     {
@@ -140,14 +142,14 @@ void AddEffector(CActor* A, int type, const shared_str& sect_name, float factor)
 
         LPCSTR fn = pSettings->r_string(sect_name, "cam_eff_name");
         cam_anm->Start(fn);
-        A->Cameras().AddCamEffector(cam_anm);
+        cameras.AddCamEffector(cam_anm);
     }
 };
 
-void RemoveEffector(CActor* A, int type)
+void RemoveEffector(CameraRig& cameras, int type)
 {
-    A->Cameras().RemoveCamEffector((ECamEffectorType)type);
-    A->Cameras().RemovePPEffector((EEffectorPPType)type);
+    cameras.RemoveCamEffector((ECamEffectorType)type);
+    cameras.RemovePPEffector((EEffectorPPType)type);
 }
 
 CEffectorController::~CEffectorController() { R_ASSERT(!m_ce && !m_pe); }
@@ -234,7 +236,7 @@ SndShockEffector::~SndShockEffector()
 {
     psSoundVFactor = m_stored_volume;
     if (m_actor && (m_ce || m_pe))
-        RemoveEffector(m_actor, effHit);
+        RemoveEffector(m_actor->Cameras(), effHit);
 
     R_ASSERT(!m_ce && !m_pe);
 }
@@ -266,7 +268,7 @@ void SndShockEffector::Start(CActor* A, float snd_length, float power)
     m_life_time = power * xxx;
     m_end_time = Device.fTimeGlobal + m_life_time;
 
-    AddEffector(A, effHit, "snd_shock_effector", this);
+    AddEffector(A->Cameras(), effHit, "snd_shock_effector", this);
 }
 
 void SndShockEffector::Update()

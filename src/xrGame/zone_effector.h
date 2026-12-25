@@ -1,6 +1,5 @@
 #pragma once
 
-#include "xrServerEntities/alife_space.h"
 #include "xrEngine/ObjectRef.h"
 class CActor;
 class CPostprocessAnimatorLerp;

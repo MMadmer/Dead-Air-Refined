@@ -3,10 +3,13 @@
 #include "StdAfx.h"
 
 #include "ai/monsters/state.h"
-#include "ai/monsters/state_monster.h"
 
 #include <algorithm>
 #include <atomic>
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/state_tree.h"
+#include "ai_trace.h"
+#include "GameObject.h"
 
 namespace
 {

@@ -8,4 +8,6 @@
 
 #pragma once
 
+#include "script_effector.h"
+
 IC CScriptEffectorWrapper::CScriptEffectorWrapper(int iType, float fTime) : CScriptEffector(iType, fTime) {}

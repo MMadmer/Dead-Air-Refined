@@ -17,6 +17,15 @@
 #include "xrAICore/Navigation/game_graph.h"
 #include "xrServer.h"
 #include "xrScriptEngine/script_function.hpp"
+#include "ai_space.h"
+#include "alife_level_registry.h"
+#include "alife_simulator_base.h"
+#include "alife_switch_manager.h"
+#include "IPlayedLevel.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Items.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CSE_ALifeDynamicObject::on_spawn()
 {
@@ -38,15 +47,13 @@ void CSE_ALifeDynamicObject::on_register()
 }
 
 void CSE_ALifeDynamicObject::on_before_register() {}
-#include "Level.h"
-#include "map_manager.h"
 
 void CSE_ALifeDynamicObject::on_unregister()
 {
     static CScriptFunction<void> funct("_G.CSE_ALifeDynamicObject_on_unregister");
     if (funct.find())
         funct(ID);
-    Level().MapManager().RemoveMapLocationByObjectID(ID);
+    played_level()->ForgetMarksOf(ID);
 }
 
 void CSE_ALifeDynamicObject::switch_online()

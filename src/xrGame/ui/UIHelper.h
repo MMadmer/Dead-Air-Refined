@@ -5,6 +5,8 @@
 //	Description : UI Helper class
 ////////////////////////////////////////////////////////////////////////////
 
+class CUIListBox;
+
 #ifndef UI_HELPER_H_INCLUDED
 #define UI_HELPER_H_INCLUDED
 

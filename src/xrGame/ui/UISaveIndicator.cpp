@@ -6,6 +6,8 @@
 
 #include "alife_storage_manager.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+#include "xrUICore/Static/UIShape.h"
+#include "xrUICore/ui_base.h"
 
 namespace
 {

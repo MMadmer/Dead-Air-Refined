@@ -1,6 +1,7 @@
 #pragma once
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/Static/UIStaticItem.h"
+#include "xrUICore/ui_defs.h"
 
 class CUIXml;
 class CArtefact;

@@ -5,6 +5,10 @@
 #include "space_restriction_shape.h"
 
 #include "space_restrictor.h"
+#include "ai_space.h"
+#include "Common/math/Volume.h"
+#include "GameObject.h"
+#include "xrEngine/xr_collide_form.h"
 
 const CRegionNodes& CSpaceRestrictionShape::nodes() const
 {

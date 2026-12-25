@@ -20,6 +20,16 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "Common/math/Volume.h"
+#include "Entity.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "ShootingObject.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrCDB/ICollisionForm.h"
 
 namespace
 {

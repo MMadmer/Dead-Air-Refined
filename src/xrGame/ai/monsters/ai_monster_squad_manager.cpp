@@ -4,6 +4,7 @@
 
 #include "ai/monsters/ai_monster_squad_manager.h"
 #include "Entity.h"
+#include "ai/monsters/ai_monster_squad.h"
 
 namespace
 {

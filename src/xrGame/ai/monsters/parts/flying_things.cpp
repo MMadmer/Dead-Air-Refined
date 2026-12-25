@@ -12,6 +12,14 @@
 #include "PhysicsShellHolder.h"
 #include "xrPhysics/IColisiondamageInfo.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "ai/monsters/telekinetic_object.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

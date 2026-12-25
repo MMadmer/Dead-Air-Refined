@@ -6,6 +6,9 @@
 #include "UIDialogWnd.h"
 #include "xrServices/UpdateService.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
+#include "xrUICore/UIMessages.h"
+
+class CUIWindow;
 
 class CUIStatic;
 class CUI3tButton;

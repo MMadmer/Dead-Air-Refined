@@ -5,6 +5,13 @@
 #include "basemonster/base_monster.h"
 #include "monster_velocity_space.h"
 #include "detail_path_manager.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/control_com_defs.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_movement.h"
+#include "detail_path_manager_space.h"
+#include "movement_manager.h"
+#include "xrNav/Path.h"
 
 using namespace MonsterMovement;
 

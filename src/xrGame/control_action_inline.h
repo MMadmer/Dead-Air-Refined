@@ -8,6 +8,8 @@
 
 #pragma once
 
+class CAI_Stalker;
+
 IC void CControlAction::set_object(CAI_Stalker* object)
 {
     VERIFY(object);

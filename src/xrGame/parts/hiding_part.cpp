@@ -10,6 +10,11 @@
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "artefact_def.h"
+#include "GameObject.h"
+#include "ParticlesPlayer.h"
+#include "PhysicsShellHolder.h"
+#include "section_defs.h"
 
 namespace Parts
 {

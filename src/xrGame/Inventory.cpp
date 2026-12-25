@@ -1,32 +1,36 @@
 #include "pch_script.h"
 #include "Inventory.h"
 #include "inventory_holder.h"
-#include "Actor.h"
 #include "CustomOutfit.h"
 #include "Weapon.h"
 #include "WeaponAmmo.h"
 #include "Grenade.h"
 
-#include "ui/UIInventoryUtilities.h"
-#include "ui/UIActorMenu.h"
+#include "item_room.h"
 
 #include "eatable_item.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrMessages.h"
 #include "xrEngine/xr_level_controller.h"
 #include "Level.h"
-#include "ai_space.h"
-#include "EntityCondition.h"
-#include "game_base_space.h"
-#include "GameUI.h"
-#include "clsid_game.h"
-#include "static_cast_checked.hpp"
 #include "player_hud.h"
 #include "player/HandsHold.h"
 
 #include <atomic>
+#include "Entity.h"
+#include "entity_alive.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "HudItem.h"
+#include "InventoryOwner.h"
+#include "item_def.h"
+#include "player/HandsDirector.h"
+#include "Screen.h"
+#include "section_defs.h"
+#include "WeaponMagazined.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
 
-using namespace InventoryUtilities;
 
 int g_auto_ammo_unload = 0;
 
@@ -40,7 +44,7 @@ CInventory::CInventory(IInventoryHolder& holder)
 CInventory::~CInventory() {}
 
 CInventoryOwner* CInventory::GetOwner() const { return m_holder.holder_character(); }
-CActor* CInventory::OwnerActor() const { return smart_cast<CActor*>(GetOwner()); }
+IPlayer* CInventory::OwnerActor() const { return player_of(GetOwner()); }
 bool CInventory::IsOfViewEntity() const { return Level().CurrentViewEntity() == &m_holder.holder_object(); }
 
 void CInventory::Clear()
@@ -142,12 +146,7 @@ void CInventory::Take(CGameObject* pObj, bool bNotActivate, bool strict_placemen
     pIItem->object().processing_deactivate();
     VERIFY(pIItem->CurrPlace() != eItemPlaceUndefined);
 
-    if (CGameUI* ui = CurrentGameUI())
-    {
-        const CUIActorMenu& menu = ui->GetActorMenu();
-        if (IsOfViewEntity() || (menu.GetMenuMode() == mmDeadBodySearch && menu.Searched() == &m_holder))
-            ui->OnInventoryAction(pIItem, GE_OWNERSHIP_TAKE);
-    }
+    screen::item_taken(pIItem, m_holder, IsOfViewEntity());
 }
 
 bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont_create_shell)
@@ -182,8 +181,8 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
         VERIFY(InSlot(pIItem));
         if (m_iActiveSlot == pIItem->CurrSlot())
         {
-            const CActor* pActor = OwnerActor();
-            if (!pActor || pActor->g_Alive())
+            IPlayer* const player = OwnerActor();
+            if (!player || player->body().g_Alive())
             {
                 if (just_before_destroy)
                 {
@@ -216,8 +215,8 @@ bool CInventory::DropItem(CGameObject* pObj, bool just_before_destroy, bool dont
     m_holder.OnItemDrop(pIItem, just_before_destroy);
     m_drop_last_frame = true;
 
-    if (CurrentGameUI() && IsOfViewEntity())
-        CurrentGameUI()->OnInventoryAction(pIItem, GE_OWNERSHIP_REJECT);
+    if (IsOfViewEntity())
+        screen::item_lost(pIItem);
 
     pObj->H_SetParent(nullptr, dont_create_shell);
     return true;
@@ -372,7 +371,7 @@ bool CInventory::Ruck(PIItem pIItem, bool strict_placement)
 bool CInventory::RepackBelt()
 {
     TIItemContainer candidates = m_belt.items();
-    std::sort(candidates.begin(), candidates.end(), GreaterRoomInRuck);
+    std::sort(candidates.begin(), candidates.end(), item_room::greater);
 
     TIItemContainer packed;
     TIItemContainer overflow;
@@ -380,7 +379,7 @@ bool CInventory::RepackBelt()
 
     for (PIItem item : candidates)
     {
-        if (width && packed.size() < width && FreeRoom_inBelt(packed, item, width, 1))
+        if (width && packed.size() < width && item_room::fits(packed, item, width, 1))
             packed.push_back(item);
         else
             overflow.push_back(item);
@@ -483,30 +482,23 @@ PIItem CInventory::ItemFromSlot(u16 slot) const
 
 void CInventory::SendActionEvent(u16 cmd, u32 flags)
 {
-    CActor* pActor = OwnerActor();
-    if (!pActor)
+    IPlayer* const player = OwnerActor();
+    if (!player)
         return;
 
-    Level().Post({ GE_INV_ACTION, pActor->ID(),
-        GameEvent::Action{ cmd, flags, pActor->GetZoomRndSeed(), pActor->GetShotRndSeed() } });
+    Level().Post({ GE_INV_ACTION, player->body().ID(),
+        GameEvent::Action{ cmd, flags, player->GetZoomRndSeed(), player->GetShotRndSeed() } });
 };
 
 bool CInventory::Action(u16 cmd, u32 flags)
 {
-    CActor* pActor = OwnerActor();
-
-    if (pActor)
+    if (IPlayer* const player = OwnerActor())
     {
-        switch (cmd)
-        {
-        case kWPN_FIRE: { pActor->SetShotRndSeed();
-        }
-        break;
-        case kWPN_ZOOM: { pActor->SetZoomRndSeed();
-        }
-        break;
-        };
-    };
+        if (cmd == kWPN_FIRE)
+            player->SetShotRndSeed();
+        else if (cmd == kWPN_ZOOM)
+            player->SetZoomRndSeed();
+    }
 
     if (ActiveItem() && ActiveItem()->Action(cmd, flags))
         return true;
@@ -813,16 +805,13 @@ bool CInventory::Eat(PIItem pIItem)
             return false;
     }
 
-    CActor* pActor = smart_cast<CActor*>(Level().CurrentEntity());
-    if (pActor && pActor->m_inventory == this)
+    IPlayer* const player = player_of(Level().CurrentEntity());
+    if (player && player->carrier().m_inventory == this)
     {
-        if (const auto& listener = pActor->callback(GameObject::eUseObject))
+        if (const auto& listener = player->body().callback(GameObject::eUseObject))
             listener(smart_cast<CGameObject*>(pIItem)->lua_game_object());
 
-        if (pItemToEat->IsUsingCondition() && pItemToEat->GetRemainingUses() < 1 && pItemToEat->CanDelete())
-            CurrentGameUI()->GetActorMenu().RefreshCurrentItemCell();
-
-        CurrentGameUI()->GetActorMenu().SetCurrentItem(nullptr);
+        screen::item_eaten(pItemToEat->IsUsingCondition() && pItemToEat->GetRemainingUses() < 1 && pItemToEat->CanDelete());
     }
 
     if (pItemToEat->Empty())
@@ -879,7 +868,7 @@ bool CInventory::CanPutInBelt(PIItem pIItem) const
     if (m_belt.size() >= BeltWidth())
         return false;
 
-    return FreeRoom_inBelt(m_belt.items(), pIItem, BeltWidth(), 1);
+    return item_room::fits(m_belt.items(), pIItem, BeltWidth(), 1);
 }
 //проверяет можем ли поместить вещь в рюкзак,
 //при этом реально ничего не меняется
@@ -920,16 +909,9 @@ bool CInventory::CanTakeItem(CInventoryItem* inventory_item) const
 
 u32 CInventory::BeltWidth() const
 {
-    CActor* pActor = OwnerActor();
-    if (pActor)
-    {
-        CCustomOutfit* outfit = pActor->GetOutfit();
-        if (outfit)
-        {
-            return outfit->get_artefact_count();
-        }
-    }
-    return 0; // m_iMaxBelt;
+    IPlayer* const player = OwnerActor();
+    const CCustomOutfit* const outfit = player ? player->carrier().GetOutfit() : nullptr;
+    return outfit ? outfit->get_artefact_count() : 0;
 }
 
 u32 CInventory::BeltMaxWidth() const
@@ -1011,13 +993,13 @@ void CInventory::Items_SetCurrentEntityHud(bool current_entity)
 
 const hands::Director* CInventory::Hands() const
 {
-    return &m_holder.holder_object() == Actor() ? player_hands() : nullptr;
+    return OwnerActor() ? player_hands() : nullptr;
 }
 
 void CInventory::FollowHands()
 {
     const hands::Director* const hands = Hands();
-    if (!hands || hands->revision() == m_hands_seen || !Actor()->g_Alive())
+    if (!hands || hands->revision() == m_hands_seen || !OwnerActor()->body().g_Alive())
         return;
     m_hands_seen = hands->revision();
     LowerShutSlot(hands->at_once());

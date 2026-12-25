@@ -10,6 +10,14 @@
 #include "WeaponKnife.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
+#include "combat/CameraRecoil.h"
+#include "combat/WeaponStats.h"
+#include "Entity.h"
+#include "EntityCondition.h"
+#include "HudItem.h"
+#include "InventoryOwner.h"
+#include "ShootingObject.h"
+#include "Weapon.h"
 
 namespace GamepadFeel
 {

@@ -12,6 +12,13 @@
 #include "xrNav/RoadPilot.h"
 
 #include <optional>
+#include "xrNav/RoadSearch.h"
+#include "xrNav/Vehicle.h"
+#include "xrEngine/Feel_Touch.h"
+
+struct ControlIntent;
+namespace Nav { class RoadSpace; }
+namespace Nav { struct Traveller; }
 
 class CGameObject;
 class CRestrictedObject;

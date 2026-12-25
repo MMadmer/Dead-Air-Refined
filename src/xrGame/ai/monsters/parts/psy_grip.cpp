@@ -14,11 +14,23 @@
 #include "ActorCondition.h"
 #include "ActorEffector.h"
 #include "CharacterPhysicsSupport.h"
-#include "HUDManager.h"
 #include "Level.h"
 #include "PHMovementControl.h"
 #include "player/HandsHold.h"
 #include "xrEngine/CameraBase.h"
+#include "ai/monsters/control_com_defs.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "CameraEffector.h"
+#include "Common/world/BodyFrame.h"
+#include "creature_drive.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "hit_immunity.h"
+#include "player/HandsDirector.h"
+#include "Screen.h"
+#include "xrEngine/Feel_Touch.h"
 
 class PsyGrip::Control final : public CControl_ComCustom<>
 {
@@ -228,7 +240,7 @@ void PsyGrip::Control::seize()
         return;
     }
 
-    HUD().SetRenderable(false);
+    screen::show_hands(false);
     m_held.install();
     m_held.dont_need_turn();
 
@@ -272,7 +284,7 @@ void PsyGrip::Control::strike()
 
 void PsyGrip::Control::let_go()
 {
-    HUD().SetRenderable(true);
+    screen::show_hands(true);
     if (m_held.is_controlling())
         m_held.release();
     if (Actor() && Actor()->Cameras().GetCamEffector(eCEControllerPsyHit))

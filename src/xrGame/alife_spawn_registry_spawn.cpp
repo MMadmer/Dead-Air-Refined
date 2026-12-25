@@ -8,6 +8,9 @@
 
 #include "StdAfx.h"
 #include "alife_spawn_registry.h"
+#include "server_entity_wrapper.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 IC bool CALifeSpawnRegistry::enabled_spawn(CSE_Abstract& abstract) const
 {

@@ -8,6 +8,8 @@
 
 #pragma once
 
+class CAgentManager;
+
 IC CAgentMemoryManager::CAgentMemoryManager(CAgentManager* object)
 {
     VERIFY(object);

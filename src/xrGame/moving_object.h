@@ -6,6 +6,11 @@
 //	Description : moving objects
 ////////////////////////////////////////////////////////////////////////////
 
+#include "obstacles_query.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CEntityAlive;
+
 #ifndef MOVING_OBJECT_H
 #define MOVING_OBJECT_H
 

@@ -9,11 +9,10 @@
 #include "StdAfx.h"
 #include "aimers_weapon.h"
 #include "Include/xrRender/Kinematics.h"
-#include "animation_movement_controller.h"
 #include "xrEngine/game_object_space.h"
 #include "GameObject.h"
-#include "animation_movement_controller.h"
 #include "Weapon.h"
+#include "weapon_def.h"
 
 using aimers::weapon;
 

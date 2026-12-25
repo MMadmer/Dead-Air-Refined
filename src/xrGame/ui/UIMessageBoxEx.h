@@ -2,6 +2,8 @@
 #include "UIDialogWnd.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 
+class CUIWindow;
+
 class CUIMessageBox;
 
 class CUIMessageBoxEx final : public CUIDialogWnd, public CUIWndCallback

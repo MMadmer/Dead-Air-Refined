@@ -14,6 +14,9 @@
 #include "Missile.h"
 #include "object_handler_planner_impl.h"
 #include "ai/stalker/ai_stalker.h"
+#include "action_base.h"
+#include "action_planner.h"
+#include "GameObject.h"
 
 using namespace ObjectHandlerSpace;
 

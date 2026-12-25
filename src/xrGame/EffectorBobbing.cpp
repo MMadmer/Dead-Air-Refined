@@ -1,8 +1,9 @@
 #include "StdAfx.h"
 #include "EffectorBobbing.h"
 
-#include "Actor.h"
 #include "actor_defs.h"
+#include "CameraEffector.h"
+#include "player/PlayerMovement.h"
 
 #define BOBBING_SECT "bobbing_effector"
 

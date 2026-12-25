@@ -7,7 +7,6 @@
 #include "UICellItemFactory.h"
 #include "UIHelper.h"
 #include "Actor.h"
-#include "ActorCondition.h"
 #include "Inventory.h"
 #include "Level.h"
 #include "WeaponMagazined.h"
@@ -15,6 +14,19 @@
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "ui/UICellItem.h"
+#include "Weapon.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrUICore/Static/UIShape.h"
+#include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
 
 struct CUIWeaponWheel::Place
 {

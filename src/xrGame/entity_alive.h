@@ -2,6 +2,22 @@
 
 #include "Entity.h"
 #include "seats/SeatOccupant.h"
+#include "GameObject.h"
+#include "xrEngine/Feel_Touch.h"
+#include "xrServerEntities/alife_space.h"
+
+class IPlayer;
+
+class CActor;
+class CEntityConditionSimple;
+class CIKLimbsController;
+class CPHSoundPlayer;
+class CPHSynchronize;
+class CSE_Abstract;
+class CWound;
+class Seat;
+struct Interaction;
+struct SHit;
 
 using STR_VECTOR = xr_vector<shared_str>;
 
@@ -88,6 +104,14 @@ public:
     virtual float ffGetRange() const = 0;
 
     virtual bool human_being() const { return false; }
+    // What it does to those near it by being there.
+    struct Aura
+    {
+        float psy{}, radiation{}, fire{};
+    };
+    [[nodiscard]] virtual Aura aura() { return {}; }
+    // Away from what it stands on.
+    [[nodiscard]] virtual Fvector up() const { return {0.f, 1.f, 0.f}; }
 public:
     // IC	CPHMovementControl*					PMovement					()						{return
     // m_PhysicMovementControl;}
@@ -174,7 +198,7 @@ public:
     }
 
 protected:
-    [[nodiscard]] Interaction own_interaction(CActor& player) override;
+    [[nodiscard]] Interaction own_interaction(IPlayer& player) override;
 
     u32 m_ef_creature_type;
     u32 m_ef_weapon_type;

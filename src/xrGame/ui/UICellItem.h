@@ -2,8 +2,10 @@
 
 #include "xrEngine/ObjectRef.h"
 #include "xrUICore/Static/UIStatic.h"
-#include "UIDialogWnd.h"
 #include "UIItemPicture.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 class CInventoryItem;
 class CUIDragItem;

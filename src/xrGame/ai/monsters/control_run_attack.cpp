@@ -2,9 +2,18 @@
 #include "control_run_attack.h"
 #include "basemonster/base_monster.h"
 #include "monster_velocity_space.h"
-#include "control_animation_base.h"
-#include "control_direction_base.h"
 #include "control_movement_base.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/control_animation.h"
+#include "ai/monsters/control_direction.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_movement.h"
+#include "ai/monsters/control_path_builder.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CControlRunAttack::load(LPCSTR section)
 {

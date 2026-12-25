@@ -10,6 +10,7 @@
 
 #include "GameObject.h"
 #include "Explosive.h"
+#include "xrEngine/ObjectRef.h"
 
 class CExplosive;
 class CGameObject;

@@ -5,6 +5,11 @@
 #pragma once
 
 #include "xrNav/Mover.h"
+#include "xrEngine/Feel_Touch.h"
+
+struct MotionTarget;
+namespace Nav { struct PathPoint; }
+namespace Nav { struct Step; }
 
 class CCustomMonster;
 class CPHMovementControl;

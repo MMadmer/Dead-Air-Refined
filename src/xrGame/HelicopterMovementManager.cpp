@@ -4,11 +4,17 @@
 #include "saved_value.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
-#include "script_game_object.h"
 #include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 
 #include <algorithm>
+#include "ai_space.h"
+#include "flight.h"
+#include "GameObject.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrNav/FlightBody.h"
+#include "xrEngine/Feel_Touch.h"
 
 void SHeliMovementState::Load(LPCSTR section)
 {

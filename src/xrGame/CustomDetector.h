@@ -3,6 +3,13 @@
 #include "detector_def.h"
 #include "hud_item_object.h"
 #include "light_fixture.h"
+#include "Artefact.h"
+#include "GameObject.h"
+#include "HudItem.h"
+
+class CParticlesObject;
+class CSE_Abstract;
+struct SInvItemPlace;
 
 class CUIArtefactDetectorBase;
 

@@ -9,6 +9,7 @@
 #pragma once
 
 #include "xrUICore/ScrollView/UIScrollView.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 class CUIXml;
 class CUIPdaMsgListItem;

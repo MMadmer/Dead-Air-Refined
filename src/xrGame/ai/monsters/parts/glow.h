@@ -5,6 +5,8 @@
 #include "ai/monsters/creature_part.h"
 #include "light_fixture.h"
 
+class CSE_Abstract;
+
 // The living creature sheds light, from its head unless the section names another bone.
 class Glow final : public CreaturePart
 {

@@ -2,7 +2,6 @@
 
 #include "PHMovementControl.h"
 #include "xrCDB/Intersect.hpp"
-#include "xrServerEntities/alife_space.h"
 
 #include "xrPhysics/PHCharacter.h"
 #include "xrPhysics/IPHCapture.h"
@@ -13,7 +12,6 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/IPHWorld.h"
 
-#include "detail_path_manager.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrEngine/xr_object.h"
 #include "CaptureBoneCallback.h"
@@ -26,6 +24,12 @@
 #endif
 
 #include "Include/xrRender/Kinematics.h"
+#include "GameObject.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrNav/Path.h"
+#include "xrPhysics/PHSynchronize.h"
+#include "detail_path_manager_space.h"
 
 #define GROUND_FRICTION 10.0f
 #define AIR_FRICTION 0.01f
@@ -284,65 +288,8 @@ void CPHMovementControl::UpdateCollisionDamage()
 
 }
 
-#include <ai/monsters/basemonster/base_monster.h>
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrCore/_vector3d_ext.h"
-
-bool CPHMovementControl::MakeJumpPath(
-    xr_vector<DetailPathManager::STravelPathPoint>& out_path, u32& travel_point, Fvector& out_deviation)
-{
-    if (!m_character->JumpState())
-        return false;
-
-    CBaseMonster* monster = smart_cast<CBaseMonster*>(pObject);
-    if (!monster)
-        return false;
-
-    CControlJump* jump_control = monster->com_man().get_jump_control();
-    if (!jump_control || !jump_control->in_auto_aim())
-        return false;
-
-    CEntityAlive const* const enemy = monster->EnemyMan.get_enemy();
-    if (!enemy)
-        return false;
-
-    Fvector self_vel = {0, 0, 0};
-    m_character->GetVelocity(self_vel);
-
-    if (self_vel.magnitude() < 0.00001f)
-        return false;
-
-    Fvector const self_pos = monster->Position();
-    Fvector const enemy_pos = enemy->Position();
-
-    Fvector const self_to_enemy = enemy_pos - self_pos;
-
-    if (angle_between_vectors(self_vel, self_to_enemy) > deg2rad(90.f))
-        return false;
-
-    Fvector const self_vel_normalized = normalize(self_vel);
-    Fvector const self_to_enemy_projection_on_self_vel =
-        self_vel_normalized * dotproduct(self_to_enemy, self_vel_normalized);
-    Fvector const deviation = self_to_enemy - self_to_enemy_projection_on_self_vel;
-
-    float const factor = jump_control->relative_time();
-
-    out_deviation = Frame().flat(deviation * 8.f * factor);
-
-    DetailPathManager::STravelPathPoint start_point, target_point;
-    start_point.position = self_pos;
-    start_point.vertex_id = monster->ai_location().level_vertex_id();
-    start_point.velocity = 0;
-    out_path.push_back(start_point);
-
-    target_point.position = enemy_pos;
-    target_point.vertex_id = enemy->ai_location().level_vertex_id();
-    target_point.velocity = 0;
-    out_path.push_back(target_point);
-    travel_point = 0;
-
-    return true;
-}
 
 void CPHMovementControl::Calculate(
     const xr_vector<DetailPathManager::STravelPathPoint>& in_path, float speed, u32& travel_point, float& precision)

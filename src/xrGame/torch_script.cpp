@@ -5,6 +5,8 @@
 #include "SimpleDetector.h"
 #include "EliteDetector.h"
 #include "AdvancedDetector.h"
+#include "GameObject.h"
+#include "CustomZone.h"
 
 void CTorch::script_register(lua_State* luaState)
 {

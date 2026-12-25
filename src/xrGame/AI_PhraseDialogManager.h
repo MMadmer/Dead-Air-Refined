@@ -3,6 +3,7 @@
 #pragma once
 
 #include "PhraseDialogManager.h"
+#include "PhraseDialog.h"
 
 // A person who answers the actor by himself.
 class CAI_PhraseDialogManager : public CPhraseDialogManager
@@ -15,6 +16,11 @@ public:
     const shared_str& GetStartDialog() const { return m_start_dialog; }
     void SetStartDialog(const shared_str& dialog_id) { m_start_dialog = dialog_id; }
     void SetDefaultStartDialog(const shared_str& dialog_id) { m_default_start_dialog = dialog_id; }
+    void SetFirstDialog(const shared_str& dialog_id)
+    {
+        if (!m_start_dialog.size())
+            m_start_dialog = m_default_start_dialog = dialog_id;
+    }
     void RestoreDefaultStartDialog() { m_start_dialog = m_default_start_dialog; }
 
 private:

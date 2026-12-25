@@ -11,6 +11,7 @@
 #include "script_binder_object.h"
 #include "script_binder_object_wrapper.h"
 #include "xrServer_Objects_ALife.h"
+#include "script_game_object.h"
 
 void CScriptBinderObject::script_register(lua_State* luaState)
 {

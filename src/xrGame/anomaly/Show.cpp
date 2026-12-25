@@ -4,7 +4,6 @@
 #include "anomaly/Show.h"
 
 #include "GameObject.h"
-#include "GamePersistent.h"
 #include "ParticlesObject.h"
 #include "ParticlesPlayer.h"
 #include "carried_sounds.h"
@@ -14,6 +13,9 @@
 #include "xrEngine/FireLight.h"
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrEngine/env/EnvironmentFrame.h"
+#include "ShootingObject.h"
+#include "xrEngine/env/Wind.h"
+#include "xrEngine/Environment.h"
 
 namespace anomaly
 {

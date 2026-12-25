@@ -3,6 +3,12 @@
 #include "control_combase.h"
 #include "basemonster/base_monster.h"
 #include "ai_trace.h"
+#include "ai/monsters/control_animation.h"
+#include "ai/monsters/control_direction.h"
+#include "ai/monsters/control_movement.h"
+#include "ai/monsters/control_path_builder.h"
+#include "Entity.h"
+#include "GameObject.h"
 
 // Lain: added
 #ifdef DEBUG

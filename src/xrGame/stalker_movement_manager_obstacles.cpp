@@ -8,18 +8,20 @@
 
 #include "StdAfx.h"
 #include "stalker_movement_manager_obstacles.h"
-#include "stalker_movement_manager_space.h"
 #include "ai_space.h"
 #include "ai/stalker/ai_stalker.h"
 #include "restricted_object_obstacle.h"
 #include "level_path_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "detail_path_manager.h"
 #include "drives/ground_drive.h"
 #include "stalker_animation_manager.h"
 #include "ground_route.h"
 
 #include "ai_debug.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "restricted_object.h"
+#include "xrNav/Profile.h"
 
 static const u32 fail_check_time = 1000;
 

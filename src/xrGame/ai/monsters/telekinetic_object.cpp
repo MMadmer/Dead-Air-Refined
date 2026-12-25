@@ -4,7 +4,6 @@
 #include "carried_sounds.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrPhysics/MathUtils.h"
-#include "Level.h"
 #include "GameObject.h"
 
 #define KEEP_IMPULSE_UPDATE 200

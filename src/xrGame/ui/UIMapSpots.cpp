@@ -14,6 +14,17 @@
 #include "xrUICore/ui_base.h"
 
 #include <algorithm>
+#include "GameObject.h"
+#include "GameTaskDefs.h"
+#include "map_location.h"
+#include "map_location_list.h"
+#include "map_route.h"
+#include "map_spot_style.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

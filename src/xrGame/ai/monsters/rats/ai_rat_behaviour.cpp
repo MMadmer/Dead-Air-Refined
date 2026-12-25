@@ -14,6 +14,12 @@
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/game_graph.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "Level.h"
+#include "seniority_hierarchy_holder.h"
+#include "squad_hierarchy_holder.h"
+#include "team_hierarchy_holder.h"
 
 void CAI_Rat::update_home_position()
 {

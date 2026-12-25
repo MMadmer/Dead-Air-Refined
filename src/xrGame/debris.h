@@ -6,6 +6,7 @@
 #include "debris_body.h"
 
 #include <functional>
+#include "xrEngine/Feel_Touch.h"
 
 // What a broken thing falls into, as far as it is only seen and heard: boards of a crate, shards of a pane. Not objects of
 // the level: they have no number, no script and no place in a save, cost two or three short rays a frame until they rest

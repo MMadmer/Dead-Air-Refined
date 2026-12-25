@@ -7,6 +7,13 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+
+#include "ai_monster_space.h"
+#include "detail_path_manager_space.h"
+#include "movement_manager_space.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
+
 #ifndef STALKER_MOVEMENT_PARAMS_H_INCLUDED
 #define STALKER_MOVEMENT_PARAMS_H_INCLUDED
 

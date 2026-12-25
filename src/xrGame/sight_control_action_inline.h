@@ -8,6 +8,13 @@
 
 #pragma once
 
+#include "GameObject.h"
+#include "sight_manager_space.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CSightAction;
+
 IC CSightControlAction::CSightControlAction(float weight, u32 inertia_time, const CSightAction& sight_action)
     : m_weight(weight), m_inertia_time(inertia_time)
 {

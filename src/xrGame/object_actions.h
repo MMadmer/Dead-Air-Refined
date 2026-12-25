@@ -10,6 +10,8 @@
 
 #include "action_base.h"
 
+class CPropertyStorage;
+
 class CAI_Stalker;
 class CInventoryItem;
 class CWeaponMagazined;

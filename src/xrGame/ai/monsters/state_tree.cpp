@@ -3,6 +3,7 @@
 #include "StdAfx.h"
 
 #include "ai/monsters/state.h"
+#include "ai/monsters/state_tree.h"
 
 namespace
 {

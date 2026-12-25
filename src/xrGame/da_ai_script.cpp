@@ -19,6 +19,13 @@
 #include "script_game_object.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "ai/perception/beliefs.h"
+#include "CustomMonster.h"
+#include "danger_object.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "xrEngine/Feel_Touch.h"
 
 // Lua API of the human NPC AI: game object methods (one binding per name, so a loose call never falls through an
 // ambiguous overload set) and globals. The beliefs are those of people and mutants, the rest is the people's: whoever has

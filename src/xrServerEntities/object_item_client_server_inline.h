@@ -11,6 +11,18 @@
 
 #pragma once
 
+#include "xrServerEntities/object_factory_space.h"
+
+#include "xrServerEntities/object_factory_space.h"
+
+#include "xrServerEntities/object_factory_space.h"
+
+#include "xrServerEntities/object_factory_space.h"
+
+#include "xrServerEntities/object_factory_space.h"
+
+#include "xrServerEntities/object_factory_space.h"
+
 #define TEMPLATE_SPECIALIZATION template <typename _client_type, typename _server_type>
 #define CSObjectItemClientServer CObjectItemClientServer<_client_type, _server_type>
 

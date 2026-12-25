@@ -7,6 +7,10 @@
 #include "ParticlesPlayer.h"
 #include "PhysicsShellHolder.h"
 #include "sound_player.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/telekinetic_object.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
 
 namespace
 {

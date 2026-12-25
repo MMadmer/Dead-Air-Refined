@@ -3,12 +3,12 @@
 
 #include "PHDebug.h"
 #endif
-#include "alife_space.h"
-#include "Hit.h"
-#include "PHDestroyable.h"
 #include "Car.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/IPHWorld.h"
+#include "GameObject.h"
+#include "ParticlesObject.h"
+#include "xrEngine/Feel_Touch.h"
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 CCar::SExhaust::~SExhaust() { CParticlesObject::Destroy(p_pgobject); }

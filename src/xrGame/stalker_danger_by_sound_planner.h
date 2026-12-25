@@ -10,6 +10,8 @@
 
 #include "action_planner_action_script.h"
 
+class CPropertyStorage;
+
 class CAI_Stalker;
 
 class CStalkerDangerBySoundPlanner : public CActionPlannerActionScript<CAI_Stalker>

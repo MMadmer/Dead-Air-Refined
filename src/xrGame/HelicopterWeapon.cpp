@@ -2,7 +2,18 @@
 #include "helicopter.h"
 #include "xrMessages.h"
 #include "Include/xrRender/Kinematics.h"
-#include "Level.h"
+#include "BoneMount.h"
+#include "combat/Turret.h"
+#include "combat/WeaponMount.h"
+#include "Entity.h"
+#include "Explosive.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "HudSound.h"
+#include "MountedGun.h"
+#include "RocketLauncher.h"
+#include "ShootingObject.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CHelicopter::OnEvent(const GameEvent& event)
 {

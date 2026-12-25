@@ -5,6 +5,12 @@
 #include "visual_memory_manager.h"
 #include "item_manager.h"
 #include "xrEngine/ObjectRef.h"
+#include "ai/monsters/monster_beliefs.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "object_manager.h"
 
 using Perception::Belief;
 

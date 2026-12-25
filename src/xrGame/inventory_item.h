@@ -13,10 +13,14 @@
 #include "item_brief.h"
 #include "item_def.h"
 #include "attachable_item.h"
-#include "xrServer_Objects_ALife.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "xrCommon/xr_deque.h"
 #include "xrEngine/ObjectRef.h"
+#include "xrServerEntities/alife_space.h"
+
+class CInventory;
+struct GameEvent;
+
 #ifdef DEBUG
 #include "xrEngine/pure.h"
 #endif

@@ -9,19 +9,12 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "PHMovementControl.h"
 #include "ai/monsters/ai_monster_squad_manager.h"
-#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 #include "cover_evaluators.h"
-#include "seniority_hierarchy_holder.h"
-#include "team_hierarchy_holder.h"
-#include "squad_hierarchy_holder.h"
-#include "group_hierarchy_holder.h"
 #include "PHDestroyable.h"
 #include "Include/xrRender/KinematicsAnimated.h"
-#include "detail_path_manager.h"
 #include "memory_manager.h"
 #include "visual_memory_manager.h"
 #include "ai/monsters/monster_velocity_space.h"
-#include "EntityCondition.h"
 #include "sound_player.h"
 #include "Level.h"
 #include "ai/monsters/monster_brain.h"
@@ -35,7 +28,6 @@
 #include "ai/monsters/monster_cover_manager.h"
 #include "ai/monsters/monster_home.h"
 #include "Inventory.h"
-#include "xrServer.h"
 #include "ai/monsters/ai_monster_squad.h"
 #include "Actor.h"
 #include "xrAICore/Navigation/ai_object_location.h"
@@ -46,8 +38,36 @@
 #include "ai/monsters/anti_aim_ability.h"
 
 // Lain: added
-#include "level_debug.h"
 #include "Common/LevelStructure.hpp"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/control_animation.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_path_builder.h"
+#include "ai/monsters/creature_part.h"
+#include "ai/monsters/creature_traits.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/state.h"
+#include "ai_trace.h"
+#include "combat/Damage.h"
+#include "Common/world/BodyFrame.h"
+#include "creature_drive.h"
+#include "Entity.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "movement_manager.h"
+#include "ParticlesObject.h"
+#include "restricted_object.h"
+#include "seats/SeatOccupant.h"
+#include "ShootingObject.h"
+#include "steering_behaviour.h"
+#include "xrEngine/Feel_Touch.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrMessages.h"
+#include "item_manager.h"
+
 #ifdef DEBUG
 #include "debug_text_tree.h"
 #endif
@@ -920,9 +940,10 @@ float CBaseMonster::get_attack_on_move_prepare_time()
     return override_if_debug("aom_prepare_time", m_attack_on_move_params.prepare_time);
 }
 
-float CBaseMonster::get_psy_influence() { return m_psy_aura.calculate(); }
-float CBaseMonster::get_radiation_influence() { return m_radiation_aura.calculate(); }
-float CBaseMonster::get_fire_influence() { return m_fire_aura.calculate(); }
+CEntityAlive::Aura CBaseMonster::aura()
+{
+    return {m_psy_aura.calculate(), m_radiation_aura.calculate(), m_fire_aura.calculate()};
+}
 void CBaseMonster::play_detector_sound()
 {
     m_psy_aura.play_detector_sound();

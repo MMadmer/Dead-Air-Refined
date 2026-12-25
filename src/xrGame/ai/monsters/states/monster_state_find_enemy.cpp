@@ -1,10 +1,11 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/monster_state_find_enemy.h"
-#include "ai/monsters/state_monster.h"
 #include "monster_state_find_enemy_run.h"
 #include "monster_state_find_enemy_angry.h"
 #include "monster_state_find_enemy_walk.h"
 #include "monster_state_find_enemy_look.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
 
 std::span<const StateNode> CStateMonsterFindEnemy::tree()
 {

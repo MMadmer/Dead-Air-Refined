@@ -6,7 +6,6 @@
 #pragma once
 
 #include "hit_immunity.h"
-#include "section_defs.h"
 
 #include <array>
 

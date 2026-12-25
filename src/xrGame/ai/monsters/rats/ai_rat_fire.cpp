@@ -14,6 +14,14 @@
 #include "enemy_manager.h"
 #include "item_manager.h"
 #include "sound_player.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "Level.h"
+#include "xrEngine/Feel_Touch.h"
 
 using namespace RatSpace;
 

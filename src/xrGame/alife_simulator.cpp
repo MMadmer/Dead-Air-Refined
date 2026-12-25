@@ -12,17 +12,15 @@
 #include "ai_space.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "MainMenu.h"
-#include "object_factory.h"
 #include "alife_object_registry.h"
 #include "alife_graph_registry.h"
 #include "alife_schedule_registry.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrEngine/XR_IOConsole.h"
-
-#ifdef DEBUG
-#include "moving_objects.h"
-#endif // DEBUG
+#include "alife_simulator_base.h"
+#include "xrServer.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 LPCSTR alife_section = "alife";
 

@@ -8,6 +8,16 @@
 
 #pragma once
 
+#include "cover_point.h"
+#include "EffectorShot.h"
+#include "InventoryOwner.h"
+#include "stalker_planner.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CSightManager;
+class CStalkerAnimationManager;
+class stalker_movement_manager_smart_cover;
+
 IC bool CAI_Stalker::UsedAI_Locations() { return (true); }
 IC CStalkerAnimationManager& CAI_Stalker::animation() const
 {

@@ -8,6 +8,13 @@
 
 #pragma once
 
+#include "ai_space.h"
+#include "GameObject.h"
+#include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CRestrictedObject;
+
 IC CPatrolPathManager::CPatrolPathManager(CRestrictedObject* object, CGameObject* game_object)
 {
     m_object = object;

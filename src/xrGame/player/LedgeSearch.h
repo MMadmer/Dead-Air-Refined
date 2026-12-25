@@ -7,6 +7,7 @@
 #pragma once
 
 #include "Common/world/BodyFrame.h"
+#include "xrEngine/Feel_Touch.h"
 
 struct LedgeFace
 {

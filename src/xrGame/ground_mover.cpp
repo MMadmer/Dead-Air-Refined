@@ -11,6 +11,15 @@
 #include "xrPhysics/IColisiondamageInfo.h"
 
 #include <utility>
+#include "Common/world/BodyFrame.h"
+#include "Common/world/MotionTarget.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrNav/Path.h"
 
 #ifdef DEBUG
 #include "PHDebug.h"

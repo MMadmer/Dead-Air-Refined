@@ -3,7 +3,14 @@
 #include "UIRankingsCoC.h"
 #include "UIXmlInit.h"
 #include "UIHelper.h"
-#include "../ai_space.h"
+#include "xrUICore/Cursor/UICursor.h"
+#include "xrUICore/Hint/UIHint.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/ScrollView/UIScrollView.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 CUIRankingsCoC::CUIRankingsCoC(CUIScrollView* parent)
     : CUIWindow("CUIRankingsCoC"), m_parent(parent) {}

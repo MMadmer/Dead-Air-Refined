@@ -8,6 +8,9 @@
 
 #pragma once
 
+
+class CALifeSimulator;
+
 IC CEF_Storage& CAI_Space::ef_storage() const
 {
     VERIFY(m_ef_storage);

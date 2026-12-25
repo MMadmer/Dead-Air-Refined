@@ -3,6 +3,7 @@
 #include "StdAfx.h"
 
 #include "ai/monsters/brain_rows.h"
+#include "ai/monsters/row_text.h"
 
 namespace BrainRows
 {

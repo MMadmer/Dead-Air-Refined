@@ -8,6 +8,10 @@
 
 #pragma once
 
+#include "obstacles_query.h"
+
+class stalker_movement_manager_obstacles;
+
 IC static_obstacles_avoider::static_obstacles_avoider() : m_need_path_to_rebuild(false)
 {
 #ifdef DEBUG

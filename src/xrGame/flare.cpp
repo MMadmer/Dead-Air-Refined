@@ -1,6 +1,12 @@
 #include "StdAfx.h"
 #include "flare.h"
 #include "player_hud.h"
+#include "firedeps.h"
+#include "GameObject.h"
+#include "HudItem.h"
+#include "inventory_item.h"
+#include "ParticlesObject.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 void CFlare::Load(LPCSTR section)
 {

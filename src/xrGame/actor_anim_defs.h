@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "actor_defs.h"
 
 struct SAnimState
 {

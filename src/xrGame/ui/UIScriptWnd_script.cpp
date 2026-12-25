@@ -9,6 +9,19 @@
 #include "xrUICore/Buttons/UIRadioButton.h"
 #include "xrUICore/MessageBox/UIMessageBox.h"
 #include "xrUICore/PropertiesBox/UIPropertiesBox.h"
+#include "script_game_object.h"
+#include "ui/UIDialogWnd.h"
+#include "xrScriptEngine/script_method.hpp"
+#include "xrUICore/Buttons/UIButton.h"
+#include "xrUICore/EditBox/UIEditBox.h"
+#include "xrUICore/ListBox/UIListBox.h"
+#include "xrUICore/ProgressBar/UIProgressBar.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/ui_debug.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/Windows/UIFrameLineWnd.h"
+#include "xrUICore/Windows/UIFrameWindow.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 #if LUA_VERSION_NUM < 502
 #   define lua_getuservalue lua_getfenv

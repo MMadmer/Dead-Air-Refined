@@ -7,8 +7,9 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
+#include "GameObject.h"
+#include "smart_cover_object.h"
 
-#include "smart_cover.h"
 
 namespace smart_cover
 {

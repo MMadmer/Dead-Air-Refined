@@ -2,7 +2,8 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-#include "WeaponCustomPistol.h"
+class CSE_Abstract;
+
 
 // A gun of the kind of `Base` that remembers every round of its magazine and may be loaded shell by shell: it opens, takes
 // one shell after another while there is room and nobody fires, and closes.

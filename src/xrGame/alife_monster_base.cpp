@@ -9,8 +9,11 @@
 #include "StdAfx.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "alife_simulator.h"
-#include "xrServer.h"
 #include "alife_monster_brain.h"
+#include "alife_simulator_base.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 void CSE_ALifeMonsterBase::on_spawn()
 {

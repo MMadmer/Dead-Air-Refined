@@ -6,6 +6,9 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "anomaly/Show.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
 
 CTorridZone::CTorridZone() : CCustomZone(anomaly::Force::burst) { m_show.set_wandering(); }
 

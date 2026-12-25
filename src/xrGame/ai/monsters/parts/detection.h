@@ -3,6 +3,10 @@
 #pragma once
 
 #include "ai/monsters/creature_part.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CBaseMonster;
+struct SHit;
 
 // The creature feels the player by how fast he moves, the nearer the better, and forgets him while he is still. He sees
 // on himself how close it is to finding him.

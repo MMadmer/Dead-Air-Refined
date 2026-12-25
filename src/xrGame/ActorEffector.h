@@ -1,18 +1,22 @@
 #pragma once
 
-#include "CameraEffector.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CActor;
+class CEffectorPP;
+
 
 class CObjectAnimator;
 class CEffectorController;
-class CActor;
+class CameraRig;
 
 using GET_KOEFF_FUNC = Delegate<float()>;
 
-void AddEffector(CActor* A, int type, const shared_str& sect_name);
-void AddEffector(CActor* A, int type, const shared_str& sect_name, float factor);
-void AddEffector(CActor* A, int type, const shared_str& sect_name, GET_KOEFF_FUNC);
-void AddEffector(CActor* A, int type, const shared_str& sect_name, CEffectorController*);
-void RemoveEffector(CActor* A, int type);
+void AddEffector(CameraRig& cameras, int type, const shared_str& sect_name);
+void AddEffector(CameraRig& cameras, int type, const shared_str& sect_name, float factor);
+void AddEffector(CameraRig& cameras, int type, const shared_str& sect_name, GET_KOEFF_FUNC);
+void AddEffector(CameraRig& cameras, int type, const shared_str& sect_name, CEffectorController*);
+void RemoveEffector(CameraRig& cameras, int type);
 
 class CEffectorController
 {

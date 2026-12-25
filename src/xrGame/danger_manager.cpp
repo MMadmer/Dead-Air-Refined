@@ -17,6 +17,13 @@
 #include "ai/stalker/ai_stalker.h"
 #include "da_ai_knowledge.h"
 #include "ai_trace.h"
+#include "danger_object.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrEngine/Feel_Touch.h"
 
 struct CRemoveByTimePredicate
 {

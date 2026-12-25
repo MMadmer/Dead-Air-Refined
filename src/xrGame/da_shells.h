@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "xrEngine/Feel_Touch.h"
+
 // Spent cartridge cases: a model per calibre thrown from the ejection port, bouncing off the
 // level and the objects in it and lying where they land, kicked aside by feet. The stock shell
 // was a sprite particle in hud space that fell through the world.

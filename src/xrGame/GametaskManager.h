@@ -4,6 +4,7 @@
 #include "Common/object_interfaces.h"
 #include "map_location.h"
 #include "task_round.h"
+#include "xrServerEntities/alife_space.h"
 
 class CGameTaskWrapper;
 class CGameTask;

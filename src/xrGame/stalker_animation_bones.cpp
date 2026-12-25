@@ -13,6 +13,12 @@
 #include "sight_manager.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "EffectorShot.h"
+#include "GameObject.h"
+#include "section_defs.h"
+#include "stalker_animation_pair.h"
+#include "stalker_movement_manager_base.h"
+#include "stalker_movement_params.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CStalkerAnimationManager::declare_bone_turns()
 {

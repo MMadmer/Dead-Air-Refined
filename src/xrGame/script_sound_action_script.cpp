@@ -9,6 +9,11 @@
 #include "pch_script.h"
 
 #include "script_sound_action.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai_monster_space.h"
+#include "script_abstract_action.h"
+#include "script_sound.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CScriptSoundAction::script_register(lua_State* luaState)
 {

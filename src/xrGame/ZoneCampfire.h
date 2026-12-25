@@ -2,6 +2,8 @@
 
 #include "CustomZone.h"
 
+namespace anomaly { struct Living; }
+
 class CParticlesObject;
 
 // A fire flares up and goes out over a few seconds; the rain puts it out, and it thaws the snow round it.

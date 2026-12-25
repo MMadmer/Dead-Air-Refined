@@ -19,6 +19,12 @@
 #include "visual_memory_manager.h"
 #include "danger_object_location.h"
 #include "da_ai_tactics.h"
+#include "CustomMonster.h"
+#include "danger_explosive.h"
+#include "GameObject.h"
+#include "memory_space.h"
+#include "Missile.h"
+#include "xrEngine/ObjectRef.h"
 
 const float GRENADE_RADIUS = 10.f;
 const u32 AFTER_GRENADE_DESTROYED_INTERVAL = 1000;

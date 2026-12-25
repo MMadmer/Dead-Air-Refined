@@ -1,5 +1,8 @@
 #pragma once
 #include "burer_state.h"
+#include "ai/monsters/ai_monster_defs.h"
+
+class CBaseMonster;
 
 class Shield;
 

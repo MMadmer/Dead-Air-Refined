@@ -8,6 +8,8 @@
 
 #pragma once
 
+class CAgentManager;
+
 IC CAgentCorpseManager::CAgentCorpseManager(CAgentManager* object)
 {
     VERIFY(object);

@@ -5,6 +5,12 @@
 //	Description : Target provider for target selector
 ////////////////////////////////////////////////////////////////////////////
 
+#include "action_base.h"
+#include "stalker_decision_space.h"
+
+class CPropertyStorage;
+namespace smart_cover { class animation_planner; }
+
 #ifndef SMART_COVER_PLANNER_TARGET_PROVIDER_H_INCLUDED
 #define SMART_COVER_PLANNER_TARGET_PROVIDER_H_INCLUDED
 

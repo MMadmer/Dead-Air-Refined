@@ -16,6 +16,7 @@
 #include "xrCore/Memory/Scratch.h"
 
 #include <mutex>
+#include "GameObject.h"
 
 const bool use_additional_radius = true;
 

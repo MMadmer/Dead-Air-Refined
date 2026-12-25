@@ -12,7 +12,10 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "ai_space.h"
+#include "GameObject.h"
+#include "stalker_animation_pair.h"
+#include "stalker_animation_script.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CStalkerAnimationManager::script_play_callback(CBlend* blend)
 {

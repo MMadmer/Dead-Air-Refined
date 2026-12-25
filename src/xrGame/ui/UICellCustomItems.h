@@ -2,6 +2,11 @@
 #include "UICellItem.h"
 #include "Weapon.h"
 
+class CInventoryItem;
+class CUIDragDropListEx;
+class CUIStatic;
+class CWeaponAmmo;
+
 struct SIconLayer
 {
     pcstr m_name;

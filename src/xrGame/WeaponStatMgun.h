@@ -4,6 +4,17 @@
 #include "PhysicsShellHolder.h"
 #include "parts/object_kind.h"
 #include "seats/Seat.h"
+#include "BoneMount.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CEntityAlive;
+class CParticlesObject;
+class CSE_Abstract;
+struct ControlIntent;
+struct SHit;
+struct SeatDef;
+struct SeatGun;
+namespace combat { struct Line; }
 
 #define DESIRED_DIR 1
 

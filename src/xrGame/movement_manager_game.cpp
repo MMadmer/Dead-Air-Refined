@@ -8,9 +8,6 @@
 
 #include "StdAfx.h"
 #include "movement_manager.h"
-#include "alife_simulator.h"
-#include "alife_graph_registry.h"
-#include "alife_level_registry.h"
 #include "game_location_selector.h"
 #include "game_path_manager.h"
 #include "level_path_manager.h"
@@ -19,6 +16,14 @@
 #include "CustomMonster.h"
 #include "ground_route.h"
 #include "mt_config.h"
+#include "abstract_location_selector.h"
+#include "abstract_path_manager.h"
+#include "ai_space.h"
+#include "GameObject.h"
+#include "Level.h"
+#include "location_manager.h"
+#include "restricted_object.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CMovementManager::show_game_path_info()
 {

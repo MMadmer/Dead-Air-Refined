@@ -3,7 +3,8 @@
 #include "xrEngine/Feel_Touch.h"
 #include "inventory_item_object.h"
 
-#include "character_info_defs.h"
+class CSE_Abstract;
+
 
 class CInventoryOwner;
 class CPda;

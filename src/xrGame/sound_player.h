@@ -11,6 +11,7 @@
 #include "xrSound/SoundTypes.h"
 #include "xrCore/AnyButLast.h"
 #include "xrCommon/xr_flat_map.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CSoundPlayer
 {

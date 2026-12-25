@@ -19,6 +19,22 @@
 #include "stalker_decision_space.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "stalker_property_evaluators.h"
+#include "action_base.h"
+#include "action_script_base.h"
+#include "ai_monster_space.h"
+#include "CustomMonster.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "member_order.h"
+#include "movement_manager.h"
+#include "property_evaluator.h"
+#include "script_game_object.h"
+#include "sight_action.h"
+#include "sight_manager_space.h"
+#include "stalker_base_action.h"
+#include "stalker_movement_manager_base.h"
+#include "wrapper_abstract.h"
+#include "xrEngine/Feel_Touch.h"
 
 using namespace MonsterSpace;
 using namespace StalkerDecisionSpace;

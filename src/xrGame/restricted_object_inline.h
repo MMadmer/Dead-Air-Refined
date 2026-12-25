@@ -8,6 +8,8 @@
 
 #pragma once
 
+class CCustomMonster;
+
 IC CRestrictedObject::CRestrictedObject(CCustomMonster* object)
 {
     VERIFY(object);

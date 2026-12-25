@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "xrServerEntities/alife_space.h"
+
 IC void CALifeTimeManager::set_time_factor(float time_factor)
 {
     m_game_time = game_time();

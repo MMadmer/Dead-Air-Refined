@@ -2,9 +2,6 @@
 
 #include "death_anims.h"
 
-#include "Actor.h"
-#include "ai/stalker/ai_stalker.h"
-#include "stalker_movement_manager_smart_cover.h"
 #include "WeaponShotgun.h"
 #include "WeaponAutomaticShotgun.h"
 #include "Explosive.h"
@@ -12,6 +9,17 @@
 #include "CharacterPhysicsSupport.h"
 #include "animation_utils.h"
 #include "xrCore/xr_token.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "Level.h"
+#include "PHMovementControl.h"
+#include "PhysicsShellHolder.h"
+#include "Weapon.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrEngine/Feel_Touch.h"
+
 #ifdef DEBUG
 extern const xr_token motion_dirs[];
 #endif

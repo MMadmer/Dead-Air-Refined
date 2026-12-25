@@ -1,8 +1,11 @@
 #include "pch_script.h"
 
-#include "alife_space.h"
 #include "Car.h"
 #include "script_game_object.h"
+#include "GameObject.h"
+#include "seats/Seat.h"
+#include "seats/Turrets.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CCar::script_register(lua_State* luaState)
 {

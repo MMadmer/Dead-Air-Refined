@@ -1,13 +1,21 @@
 #include "pch_script.h"
 #include "xrServer.h"
 #include "xrMessages.h"
-#include "xrServer_Objects_ALife_All.h"
-#include "Level.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "game_sv_base.h"
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
+#include "alife_storage_manager.h"
+#include "alife_switch_manager.h"
+#include "alife_update_manager.h"
+#include "game_event.h"
+#include "Include/xrAPI/IPerformanceAlert.hpp"
+#include "IPlayedLevel.h"
+#include "message_queue.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Space.h"
 
 xrServer::~xrServer() { entities.clear(); }
 
@@ -45,19 +53,19 @@ void xrServer::Update()
 void xrServer::Tell(const GameEvent& event)
 {
     if (m_client)
-        Level().Hear(event);
+        played_level()->Hear(event);
 }
 
 void xrServer::Tell(const SpawnNotice& spawn)
 {
     if (m_client)
-        Level().Hear(spawn);
+        played_level()->Hear(spawn);
 }
 
 void xrServer::Tell(const LevelRestart& restart)
 {
     if (m_client)
-        Level().Hear(restart);
+        played_level()->Hear(restart);
 }
 
 void xrServer::Enter(CSE_Abstract& entity)

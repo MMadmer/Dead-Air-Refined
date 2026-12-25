@@ -10,6 +10,8 @@
 
 #include "stalker_base_action.h"
 
+class CAI_Stalker;
+
 class CCoverPoint;
 
 class CStalkerActionCombatBase : public CStalkerActionBase

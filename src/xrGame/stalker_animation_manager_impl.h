@@ -9,6 +9,10 @@
 #pragma once
 
 #include "CharacterPhysicsSupport.h"
+#include "ai/stalker/ai_stalker.h"
+#include "ai_monster_space.h"
+#include "object_handler.h"
+#include "stalker_movement_manager_smart_cover.h"
 
 IC CStalkerAnimationManager::EBodyState CStalkerAnimationManager::body_state() const
 {

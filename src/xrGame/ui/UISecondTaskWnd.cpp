@@ -18,14 +18,20 @@
 #include "xrUICore/Windows/UIFrameLineWnd.h"
 #include "xrUICore/ScrollBar/UIFixedScrollBar.h"
 #include "xrUICore/Hint/UIHint.h"
-#include "GameTaskDefs.h"
 #include "GameTask.h"
 #include "map_location.h"
 #include "map_manager.h"
-#include "UIInventoryUtilities.h"
 #include "Level.h"
 #include "GametaskManager.h"
-#include "Actor.h"
+#include "xrUICore/Buttons/UIButton.h"
+#include "xrUICore/Cursor/UICursor.h"
+#include "xrUICore/FontManager/FontManager.h"
+#include "xrUICore/InteractiveBackground/UIInteractiveBackground.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/ScrollBar/UIScrollBar.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_focus.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 // geometry of one sub-objective row, in the same base units the task layout uses
 static constexpr float OBJECTIVE_ROW_H = 16.0f;

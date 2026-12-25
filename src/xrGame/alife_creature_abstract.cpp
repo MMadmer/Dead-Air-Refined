@@ -9,10 +9,9 @@
 #include "StdAfx.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "factions.h"
-#include "Level.h"
-#include "ai_space.h"
-#include "alife_simulator.h"
-#include "alife_time_manager.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 void CSE_ALifeCreatureAbstract::on_spawn()
 {

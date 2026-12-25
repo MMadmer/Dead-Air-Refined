@@ -8,6 +8,6 @@
 
 #include "StdAfx.h"
 #include "server_entity_wrapper.h"
-#include "xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Space.h"
 
 CServerEntityWrapper::~CServerEntityWrapper() { F_entity_Destroy(m_object); }

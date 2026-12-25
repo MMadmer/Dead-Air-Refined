@@ -7,7 +7,6 @@
 #include "save_components.h"
 #include "xms_game.h"
 
-#include "Actor.h"
 #include "ActorHelmet.h"
 #include "Artefact.h"
 #include "Weapon.h"
@@ -22,6 +21,13 @@
 
 #include <cmath>
 #include <limits>
+#include "alife_simulator_base.h"
+#include "artefact_overrides.h"
+#include "object_ids.h"
+#include "save_extension_chunk_ids.h"
+#include "xrEngine/Environment.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "alife_object_registry.h"
 
 namespace SaveExtensionGameplay
 {

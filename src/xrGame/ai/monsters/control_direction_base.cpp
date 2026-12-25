@@ -1,7 +1,14 @@
 #include "StdAfx.h"
 #include "control_direction_base.h"
 #include "basemonster/base_monster.h"
-#include "detail_path_manager.h"
+#include "ai/monsters/control_com_defs.h"
+#include "ai/monsters/control_direction.h"
+#include "ai/monsters/control_manager.h"
+#include "ai_monster_space.h"
+#include "creature_drive.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
+#include "movement_manager.h"
 
 void CControlDirectionBase::reinit()
 {

@@ -15,6 +15,11 @@
 #include "smart_cover.h"
 #include "ai_space.h"
 #include "cover_manager.h"
+#include "cover_point.h"
+#include "Entity.h"
+#include "stalker_movement_manager_base.h"
+#include "stalker_movement_params.h"
+#include "xrEngine/Feel_Touch.h"
 
 bool CScriptGameObject::use_smart_covers_only() const
 {

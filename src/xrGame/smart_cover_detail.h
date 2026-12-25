@@ -6,6 +6,9 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+
+namespace RestrictionSpace { struct CTimeIntrusiveBase; }
+
 #ifndef SMART_COVER_DETAIL_H_INCLUDED
 #define SMART_COVER_DETAIL_H_INCLUDED
 #include "restriction_space.h"

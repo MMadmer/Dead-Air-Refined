@@ -12,6 +12,7 @@
 #include "agent_manager_actions.h"
 #include "agent_manager_properties.h"
 #include "agent_manager_planner.h"
+#include "xrAICore/Components/problem_solver.h"
 
 using namespace AgentManager;
 

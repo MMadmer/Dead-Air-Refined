@@ -3,6 +3,8 @@
 
 #include "StdAfx.h"
 #include "game_event.h"
+#include "Hit.h"
+#include "xrServerEntities/xrMessages.h"
 
 namespace
 {

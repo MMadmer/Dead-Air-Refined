@@ -10,9 +10,12 @@
 #include "StdAfx.h"
 #include "rat_states.h"
 #include "ai/monsters/rats/ai_rat.h"
-#include "ai/monsters/ai_monster_squad_manager.h"
-#include "ai/monsters/ai_monster_squad.h"
 #include "entity_alive.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "Level.h"
+#include "rat_state_manager.h"
+#include "xrServerEntities/xrMessages.h"
 
 ////////////////////////////////////////////////////////////////////////////
 // rat_state_death

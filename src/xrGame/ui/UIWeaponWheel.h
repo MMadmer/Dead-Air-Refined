@@ -6,6 +6,7 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Static/UIShape.h"
 #include "UICellItem.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 struct ControllerAxisState;
 class CActor;

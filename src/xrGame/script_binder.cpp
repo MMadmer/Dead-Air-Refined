@@ -7,7 +7,6 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "pch_script.h"
-#include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "script_binder.h"
 #include "xrServer_Objects_ALife.h"
@@ -18,6 +17,7 @@
 #include "xrEngine/ObjectRef.h"
 
 #include <ranges>
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 namespace
 {

@@ -13,6 +13,16 @@
 #include "actor_statistic_mgr.h"
 #include "factions.h"
 #include "relation_registry.h"
+#include "actor_statistic_defs.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "xrServerEntities/character_info_defs.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/ScrollView/UIScrollView.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/Windows/UIFrameWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 constexpr cpcstr ACTOR_STATISTIC_XML = "actor_statistic.xml";
 constexpr cpcstr ACTOR_CHARACTER_XML = "pda_dialog_character.xml";

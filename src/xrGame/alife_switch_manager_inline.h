@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "xrServer.h"
+
 IC CALifeSwitchManager::CALifeSwitchManager(xrServer* server, LPCSTR section) : inherited(server, section)
 {
     m_switch_distance = pSettings->r_float(section, "switch_distance");

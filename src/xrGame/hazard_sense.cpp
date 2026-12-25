@@ -11,6 +11,15 @@
 #include "PDA.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "detect_list.h"
+#include "condition/Vitals.h"
+#include "CustomZone.h"
+#include "detector_signal.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "HudSound.h"
+#include "InventoryOwner.h"
+#include "xrEngine/Feel_Touch.h"
+#include "xrServerEntities/inventory_space.h"
 
 namespace
 {

@@ -3,6 +3,10 @@
 #include "script_object.h"
 #include "light_fixture.h"
 #include "mounted_turn.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CSE_Abstract;
+class CScriptEntityAction;
 
 class CProjector : public CScriptObject
 {

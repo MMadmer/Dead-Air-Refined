@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "property_storage.h"
+
 #define TEMPLATE_SPECIALIZATION template <typename _object_type>
 #define CEvaluator CPropertyEvaluator<_object_type>
 

@@ -16,9 +16,9 @@
 #include "cover_point.h"
 #include "Common/object_broker.h"
 #include "smart_cover.h"
-#include "smart_cover_loophole.h"
 #include "smart_cover_storage.h"
 #include "smart_cover_object.h"
+#include "GameObject.h"
 
 #define MIN_COVER_VALUE 16
 

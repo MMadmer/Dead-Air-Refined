@@ -4,6 +4,9 @@
 //	Copyright (C) GSC Game World - 2009
 ////////////////////////////////////////////////////////////////////////////
 
+#include "doors.h"
+#include "quadtree.h"
+
 #ifndef DOORS_MANAGER_H_INCLUDED
 #define DOORS_MANAGER_H_INCLUDED
 

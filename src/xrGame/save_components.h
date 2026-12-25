@@ -7,6 +7,7 @@
 #include "save_extension_gameplay.h"
 
 #include <array>
+#include "save_extension_container.h"
 
 class CALifeObjectRegistry;
 

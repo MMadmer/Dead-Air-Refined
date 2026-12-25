@@ -1,3 +1,5 @@
+#include "PHDestroyableNotificate.h"
+
 #ifndef PH_SKELETON_H
 #define PH_SKELETON_H
 

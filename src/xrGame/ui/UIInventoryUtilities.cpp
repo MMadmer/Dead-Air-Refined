@@ -1,21 +1,19 @@
 #include "pch_script.h"
 #include "UIInventoryUtilities.h"
-#include "WeaponAmmo.h"
 #include "xrUICore/Static/UIStaticItem.h"
 #include "xrUICore/Static/UIStatic.h"
-#include "eatable_item.h"
 #include "Level.h"
-#include "date_time.h"
 #include "Inventory.h"
 #include "InventoryOwner.h"
-#include "game_base_space.h"
 #include "Actor.h"
-#include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "Include/xrRender/UIShader.h"
 #include "UIPdaLayout.h"
 #include "UIItemPicture.h"
 #include "xrCore/Memory/Scratch.h"
+#include "item_def.h"
+#include "section_defs.h"
+#include "xrEngine/IGame_Level.h"
 
 #define BUY_MENU_TEXTURE "ui" DELIMITER "ui_mp_buy_menu"
 #define EQUIPMENT_ICONS  "ui" DELIMITER "ui_icon_equipment"
@@ -27,10 +25,6 @@ const LPCSTR relationsLtxSection = "game_relations";
 const LPCSTR ratingField = "rating_names";
 const LPCSTR reputationgField = "reputation_names";
 const LPCSTR goodwillField = "goodwill_names";
-
-const LPCSTR st_months[12] = // StringTable for GetDateAsString()
-    {"month_january", "month_february", "month_march", "month_april", "month_may", "month_june", "month_july",
-        "month_august", "month_september", "month_october", "month_november", "month_december"};
 
 namespace
 {
@@ -75,98 +69,6 @@ void InventoryUtilities::DestroyShaders()
         xr_delete(shader);
     g_ItemIconsShaders.clear();
     CUIPdaLayout::DestroyShader();
-}
-
-bool InventoryUtilities::GreaterRoomInRuck(PIItem item1, PIItem item2)
-{
-    Ivector2 r1, r2;
-    r1 = item1->GetInvGridRect().rb;
-    r2 = item2->GetInvGridRect().rb;
-
-    if (r1.x > r2.x)
-        return true;
-
-    if (r1.x == r2.x)
-    {
-        if (r1.y > r2.y)
-            return true;
-
-        if (r1.y == r2.y)
-        {
-            if (item1->object().cNameSect() == item2->object().cNameSect())
-                return (item1->object().ID() > item2->object().ID());
-            else
-                return (item1->object().cNameSect() > item2->object().cNameSect());
-        }
-
-        return false;
-    }
-    return false;
-}
-
-bool InventoryUtilities::FreeRoom_inBelt(TIItemContainer item_list, PIItem _item, int width, int height)
-{
-    const ScratchScope scratch;
-    ScratchVector<bool> ruck_room(scratch);
-    ruck_room.resize(width * height);
-
-    int i, j, k, m;
-    int place_row = 0, place_col = 0;
-    bool found_place;
-    bool can_place;
-
-    item_list.push_back(_item);
-    std::sort(item_list.begin(), item_list.end(), GreaterRoomInRuck);
-
-    found_place = true;
-
-    for (xr_vector<PIItem>::iterator it = item_list.begin(); (item_list.end() != it) && found_place; ++it)
-    {
-        PIItem pItem = *it;
-        Ivector2 iWH = pItem->GetInvGridRect().rb;
-        //проверить можно ли разместить элемент,
-        //проверяем последовательно каждую клеточку
-        found_place = false;
-
-        for (i = 0; (i < height - iWH.y + 1) && !found_place; ++i)
-        {
-            for (j = 0; (j < width - iWH.x + 1) && !found_place; ++j)
-            {
-                can_place = true;
-
-                for (k = 0; (k < iWH.y) && can_place; ++k)
-                {
-                    for (m = 0; (m < iWH.x) && can_place; ++m)
-                    {
-                        if (ruck_room[(i + k) * width + (j + m)])
-                            can_place = false;
-                    }
-                }
-
-                if (can_place)
-                {
-                    found_place = true;
-                    place_row = i;
-                    place_col = j;
-                }
-            }
-        }
-
-        //разместить элемент на найденном месте
-        if (found_place)
-        {
-            for (k = 0; k < iWH.y; ++k)
-            {
-                for (m = 0; m < iWH.x; ++m)
-                {
-                    ruck_room[(place_row + k) * width + place_col + m] = true;
-                }
-            }
-        }
-    }
-
-    //для какого-то элемента места не нашлось
-    return found_place;
 }
 
 const ui_shader& InventoryUtilities::GetBuyMenuShader()
@@ -268,132 +170,6 @@ shared_str InventoryUtilities::Get_GameTimeAndDate_AsString()
 }
 
 //////////////////////////////////////////////////////////////////////////
-
-shared_str InventoryUtilities::GetTimeAsString(
-    ALife::_TIME_ID time, ETimePrecision timePrec, char timeSeparator, bool full_mode)
-{
-    string32 bufTime;
-
-    memset(bufTime, 0, sizeof(bufTime));
-
-    u32 year = 0, month = 0, day = 0, hours = 0, mins = 0, secs = 0, milisecs = 0;
-
-    split_time(time, year, month, day, hours, mins, secs, milisecs);
-
-    // Time
-    switch (timePrec)
-    {
-    case etpTimeToHours: xr_sprintf(bufTime, "%02i", hours); break;
-    case etpTimeToMinutes:
-        if (full_mode || hours > 0)
-        {
-            xr_sprintf(bufTime, "%02i%c%02i", hours, timeSeparator, mins);
-            break;
-        }
-        xr_sprintf(bufTime, "0%c%02i", timeSeparator, mins);
-        break;
-    case etpTimeToSeconds:
-        if (full_mode || hours > 0)
-        {
-            xr_sprintf(bufTime, "%02i%c%02i%c%02i", hours, timeSeparator, mins, timeSeparator, secs);
-            break;
-        }
-        if (mins > 0)
-        {
-            xr_sprintf(bufTime, "%02i%c%02i", mins, timeSeparator, secs);
-            break;
-        }
-        xr_sprintf(bufTime, "0%c%02i", timeSeparator, secs);
-        break;
-    case etpTimeToMilisecs:
-        xr_sprintf(bufTime, "%02i%c%02i%c%02i%c%02i", hours, timeSeparator, mins, timeSeparator, secs, timeSeparator,
-            milisecs);
-        break;
-    case etpTimeToSecondsAndDay:
-    {
-        int total_day = (int)(time / (1000 * 60 * 60 * 24));
-        xr_sprintf(bufTime, sizeof(bufTime), "%dd %02i%c%02i%c%02i", total_day, hours, timeSeparator, mins,
-            timeSeparator, secs);
-        break;
-    }
-    default: R_ASSERT(!"Unknown type of date precision");
-    }
-
-    return bufTime;
-}
-
-shared_str InventoryUtilities::GetDateAsString(ALife::_TIME_ID time, EDatePrecision datePrec, char dateSeparator, bool numericMonth)
-{
-    string64 bufDate;
-
-    memset(bufDate, 0, sizeof(bufDate));
-
-    u32 year = 0, month = 0, day = 0, hours = 0, mins = 0, secs = 0, milisecs = 0;
-
-    split_time(time, year, month, day, hours, mins, secs, milisecs);
-    VERIFY(1 <= month && month <= 12);
-    const shared_str month_str = StringTable().translate(st_months[month - 1]);
-
-    // Date
-    switch (datePrec)
-    {
-    case edpDateToYear:
-        xr_sprintf(bufDate, "%04i", year);
-        break;
-    case edpDateToMonth:
-        if (numericMonth)
-        {
-            xr_sprintf(bufDate, "%02i%c%04i", month, dateSeparator, year);
-            break;
-        }
-        xr_sprintf(bufDate, "%s%c% 04i", month_str.c_str(), dateSeparator, year);
-        break;
-    case edpDateToDay:
-        if (numericMonth)
-        {
-            xr_sprintf(bufDate, "%02i%c%02i%c%04i", day, dateSeparator, month, dateSeparator, year);
-            break;
-        }
-        xr_sprintf(bufDate, "%s %d%c %04i", month_str.c_str(), day, dateSeparator, year);
-        break;
-
-    default: R_ASSERT(!"Unknown type of date precision");
-    }
-
-    return bufDate;
-}
-
-LPCSTR InventoryUtilities::GetTimePeriodAsString(pstr _buff, u32 buff_sz, ALife::_TIME_ID _from, ALife::_TIME_ID _to)
-{
-    u32 year1, month1, day1, hours1, mins1, secs1, milisecs1;
-    u32 year2, month2, day2, hours2, mins2, secs2, milisecs2;
-
-    split_time(_from, year1, month1, day1, hours1, mins1, secs1, milisecs1);
-    split_time(_to, year2, month2, day2, hours2, mins2, secs2, milisecs2);
-
-    int cnt = 0;
-    _buff[0] = 0;
-
-    const u32 yrdiff = (year2 - year1) * 12;
-
-    if (month1 != month2 || yrdiff > 0)
-        cnt = xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", month2 + (yrdiff - month1), CStringTable().translate("ui_st_months").c_str());
-
-    if (!cnt && day1 != day2)
-        cnt = xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", day2 - day1, StringTable().translate("ui_st_days").c_str());
-
-    if (!cnt && hours1 != hours2)
-        cnt =
-            xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", hours2 - hours1, StringTable().translate("ui_st_hours").c_str());
-
-    if (!cnt && mins1 != mins2)
-        cnt = xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", mins2 - mins1, StringTable().translate("ui_st_mins").c_str());
-
-    if (!cnt && secs1 != secs2)
-        cnt = xr_sprintf(_buff + cnt, buff_sz - cnt, "%d %s", secs2 - secs1, StringTable().translate("ui_st_secs").c_str());
-
-    return _buff;
-}
 
 void InventoryUtilities::UpdateWeight(CUIStatic& wnd, CInventoryOwner* pInvOwner, bool withPrefix /*= false*/)
 {

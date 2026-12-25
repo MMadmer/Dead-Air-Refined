@@ -1,6 +1,10 @@
 #pragma once
 
 #include "WeaponCustomPistol.h"
+#include "WeaponMagazined.h"
+
+class CSE_Abstract;
+struct ItemBrief;
 
 class CUIFrameWindow;
 class CUIStatic;

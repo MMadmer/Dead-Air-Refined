@@ -33,7 +33,7 @@ add_link_options(-fuse-ld=lld -rdynamic $<$<CONFIG:Release>:-Wl,--gc-sections,--
 # The library of C++ goes with the programs: a system of a player has the one of its own compiler, which may be older. Its names
 # stay inside of them, for what they load brings its own.
 if (NOT XRAY_USE_ASAN)
-    add_link_options(-static-libstdc++ -static-libgcc -Wl,--exclude-libs,libstdc++.a:libgcc.a:libgcc_eh.a)
+    add_link_options($<$<LINK_LANGUAGE:CXX>:-static-libstdc++> -static-libgcc -Wl,--exclude-libs,libstdc++.a:libgcc.a:libgcc_eh.a)
 endif()
 
 # A Release program ships without its debug information, which lies beside it as <file>.debug: a debugger finds it by the link.

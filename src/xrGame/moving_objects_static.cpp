@@ -11,6 +11,14 @@
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "moving_object.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "Level.h"
+#include "obstacles_query.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/Feel_Touch.h"
+
 #include "moving_objects_impl.h"
 
 moving_objects::StaticQueryScratch& moving_objects::static_query_scratch()

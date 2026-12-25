@@ -14,6 +14,8 @@ class xms_registrator
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
 
+class CALifeSimulatorBase;
+
 namespace SaveExtensionGameplay
 {
 struct ChunkMutation;
@@ -90,13 +92,13 @@ bool ComposedCrossTable(u32 level_id, xr_vector<u8>& table);
 // Runs inside the can_register_objects(false) window of BOTH paths: on a new
 // game everything is freshly spawned, so it only seeds the ledger.
 // Returns how many objects were created.
-u32 LateSpawnCompose(class CALifeSimulatorBase& sim);
+u32 LateSpawnCompose(CALifeSimulatorBase& sim);
 
 // Re-runs the spawn composer and then the late pass. For the Lua-side mode
 // restore on LEGACY saves: the manifestless save's modes become known only
 // once the game world is up, which is long after spawns().load composed with
 // an empty set. Exposed to Lua as xms_native_recompose_spawns().
-u32 RecomposeAndLateSpawn(class CALifeSimulatorBase& sim);
+u32 RecomposeAndLateSpawn(CALifeSimulatorBase& sim);
 
 // ---- module console commands ------------------------------------------------
 // The [commands] of every enabled module become console commands that call the
@@ -112,7 +114,6 @@ void UnregisterModuleCommands();
 void NoteComposedGraph(u32 base_vertex_count, const xr_vector<std::pair<u8, xr_string>>& module_levels);
 }
 
-class CALifeSimulatorBase;
 class CALifeObjectRegistry;
 class CSE_ALifeDynamicObject;
 class NET_Packet;

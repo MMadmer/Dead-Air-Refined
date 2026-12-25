@@ -26,6 +26,12 @@
 
 #include "Actor.h"
 #include "ai_debug.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "Level.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
 
 CHitMemoryManager::~CHitMemoryManager()
 {

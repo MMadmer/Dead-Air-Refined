@@ -10,6 +10,8 @@
 
 #include "script_object_action.h"
 #include "script_game_object.h"
+#include "ai_monster_space.h"
+#include "script_abstract_action.h"
 
 void CScriptObjectAction::script_register(lua_State* luaState)
 {

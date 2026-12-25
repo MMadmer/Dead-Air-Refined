@@ -11,6 +11,8 @@
 #include "script_abstract_action.h"
 #include "detail_path_manager_space.h"
 #include "xrEngine/ObjectRef.h"
+#include "ai_monster_space.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace MonsterSpace
 {

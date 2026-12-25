@@ -1,8 +1,10 @@
 #include "StdAfx.h"
 #include "xrServer.h"
-#include "game_event.h"
-#include "xrServer_Objects.h"
 #include "game_sv_base.h"
+#include "xrEngine/gametype_chooser.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Space.h"
 
 CSE_Abstract* xrServer::Process_spawn(NET_Packet& P)
 {

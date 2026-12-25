@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "script_object.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 CScriptObject::CScriptObject() {}
 CScriptObject::~CScriptObject() {}

@@ -4,6 +4,7 @@
 #include "ai_monster_defs.h"
 #include "motion_set.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "ai/monsters/control_com_defs.h"
 
 struct SEventVelocityBounce : public ControlCom::IEventData
 {

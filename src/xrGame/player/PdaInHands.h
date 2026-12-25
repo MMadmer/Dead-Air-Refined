@@ -17,6 +17,11 @@
 
 #include <initializer_list>
 #include <optional>
+#include "actor_defs.h"
+#include "IPlayer.h"
+#include "player/HandsDirector.h"
+
+class CActor;
 
 class WeaponDef;
 
@@ -54,7 +59,7 @@ public:
     [[nodiscard]] float Zoom() const;
 
     const shared_str& HudSection() const override { return m_hud_section; }
-    CActor* HoldingActor() const override { return &m_holder; }
+    IPlayer* HoldingActor() const override;
     void RestHands(bool cut_clip) override;
     void OnMovementChanged(ACTOR_DEFS::EMoveCommand cmd) override;
     u8 GetCurrentHudOffsetIdx() override { return m_raised || m_share > 0.f ? 1 : 0; }

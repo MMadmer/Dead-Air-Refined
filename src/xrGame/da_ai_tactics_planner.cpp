@@ -26,6 +26,23 @@
 #include "detail_path_manager_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/ai_object_location.h"
+#include "action_base.h"
+#include "ai_monster_space.h"
+#include "CustomMonster.h"
+#include "da_ai.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "property_evaluator.h"
+#include "property_storage.h"
+#include "script_game_object.h"
+#include "sight_action.h"
+#include "sight_manager_space.h"
+#include "stalker_base_action.h"
+#include "stalker_movement_manager_base.h"
+#include "wrapper_abstract.h"
+#include "xrEngine/Feel_Touch.h"
 
 using namespace StalkerDecisionSpace;
 using namespace MonsterSpace;

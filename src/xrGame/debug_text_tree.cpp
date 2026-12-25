@@ -8,9 +8,9 @@
 
 #include "StdAfx.h"
 #include "debug_text_tree.h"
-#include "Level.h"
 #include "xrUICore/ui_base.h"
 #include "xrEngine/GameFont.h"
+#include "xrUICore/FontManager/FontManager.h"
 
 namespace debug
 {

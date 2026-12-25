@@ -5,7 +5,6 @@
 #include "ai/monsters/parts/flames.h"
 #include "ai/monsters/ai_monster_utils.h"
 #include "ai/monsters/basemonster/base_monster.h"
-#include "ai/monsters/control_path_builder_base.h"
 #include "ai/monsters/parts/detection.h"
 #include "Actor.h"
 #include "ai_space.h"
@@ -14,7 +13,14 @@
 #include "ParticlesObject.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "xrServerEntities/xrMessages.h"
+#include "ai/monsters/control_manager.h"
+#include "Entity.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
 
 void Flames::load(pcstr section)
 {

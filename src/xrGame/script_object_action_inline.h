@@ -8,6 +8,10 @@
 
 #pragma once
 
+#include "ai_monster_space.h"
+#include "script_abstract_action.h"
+#include "script_game_object.h"
+
 IC CScriptObjectAction::CScriptObjectAction(
     CScriptGameObject* tpLuaGameObject, MonsterSpace::EObjectAction tObjectActionType, u32 dwQueueSize)
 {

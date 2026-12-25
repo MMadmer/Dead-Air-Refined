@@ -5,6 +5,7 @@
 #include "message_queue.h"
 
 #include <algorithm>
+#include "game_event.h"
 
 namespace
 {

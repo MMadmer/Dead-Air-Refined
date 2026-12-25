@@ -9,6 +9,10 @@
 #pragma once
 
 #include "memory_space.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CSound_UserDataVisitor;
 
 #ifdef DEBUG
 #endif

@@ -1,6 +1,13 @@
 #pragma once
 #include "WeaponMagazined.h"
 #include "RocketLauncher.h"
+#include "Cartridge.h"
+#include "Weapon.h"
+#include "xrServerEntities/inventory_space.h"
+
+class CSE_Abstract;
+struct GameEvent;
+struct ItemBrief;
 
 class CWeaponFakeGrenade;
 

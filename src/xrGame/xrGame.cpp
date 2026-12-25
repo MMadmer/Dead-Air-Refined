@@ -10,6 +10,7 @@
 
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "xrUICore/ui_styles.h"
+#include "xrEngine/IGame_Persistent.h"
 
 void CCC_RegisterCommands();
 

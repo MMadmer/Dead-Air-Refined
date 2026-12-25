@@ -3,6 +3,10 @@
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 #include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/UIMessages.h"
+
+class CUIProgressBar;
 
 class CUICellContainer;
 class CUIScrollBar;

@@ -11,6 +11,11 @@
 #include "xrNav/FlightFigures.h"
 
 #include <variant>
+#include "xrNav/AirSpace.h"
+#include "xrNav/FlightBody.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CGameObject;
 
 class SoundEvent;
 

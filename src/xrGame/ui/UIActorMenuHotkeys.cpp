@@ -33,6 +33,22 @@
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "xrUICore/ui_base.h"
 #include "xrCore/Text/PathParts.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "script_game_object.h"
+#include "ui/UIActorMenuTools.h"
+#include "xrAICore/Navigation/ai_object_location.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Space.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/uiabstract.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 namespace
 {

@@ -9,7 +9,6 @@
 #include "StdAfx.h"
 #include "xrServer_Objects.h"
 #include "xrMessages.h"
-#include "game_base_space.h"
 #include "clsid_game.h"
 #include "xrCore/xr_token.h"
 #include <parallel_hashmap/phmap.h>
@@ -18,6 +17,7 @@
 
 #include "ai_space.h"
 #include "alife_simulator.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 LPCSTR script_section = "script";
 LPCSTR current_version = "current_server_entity_version";

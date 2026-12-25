@@ -5,6 +5,9 @@
 //	Description : Animation selector for smart covers inline functions
 ////////////////////////////////////////////////////////////////////////////
 
+#include "property_storage.h"
+#include "smart_cover_animation_planner.h"
+
 #ifndef SMART_COVER_ANIMATION_SELECTOR_INLINE_H_INCLUDED
 #define SMART_COVER_ANIMATION_SELECTOR_INLINE_H_INCLUDED
 

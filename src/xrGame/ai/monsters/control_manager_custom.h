@@ -5,6 +5,8 @@
 #include "control_jump.h"
 #include "control_rotation_jump.h"
 #include "creature_moves.h"
+#include "ai/monsters/control_com_defs.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CAnimationSequencer;
 class CControlRotationJump;

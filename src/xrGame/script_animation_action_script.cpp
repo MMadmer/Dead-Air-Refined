@@ -9,6 +9,8 @@
 #include "pch_script.h"
 
 #include "script_animation_action.h"
+#include "ai_monster_space.h"
+#include "script_abstract_action.h"
 
 void CScriptAnimationAction::script_register(lua_State* luaState)
 {

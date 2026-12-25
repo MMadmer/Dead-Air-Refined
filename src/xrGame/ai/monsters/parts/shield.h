@@ -7,6 +7,8 @@
 
 #include "ai/monsters/creature_part.h"
 
+struct SHit;
+
 class Shield final : public CreaturePart
 {
 public:

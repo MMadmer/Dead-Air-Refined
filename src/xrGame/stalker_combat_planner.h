@@ -10,6 +10,9 @@
 
 #include "action_planner_action_script.h"
 
+class CCoverPoint;
+class CPropertyStorage;
+
 class CAI_Stalker;
 
 class CStalkerCombatPlanner : public CActionPlannerActionScript<CAI_Stalker>

@@ -12,6 +12,13 @@
 #include "stalker_animation_data_storage.h"
 #include "stalker_animation_data.h"
 #include "stalker_movement_manager_smart_cover.h"
+#include "ai/ai_monsters_anims.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "stalker_animation_state.h"
+#include "stalker_movement_manager_base.h"
+#include "xrServerEntities/character_definitions.h"
 
 // TODO:
 // stalker animation manager consists of 5 independent managers,

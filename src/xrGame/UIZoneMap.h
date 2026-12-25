@@ -1,6 +1,9 @@
 #pragma once
 
 #include "xrUICore/Static/UIStatic.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CUIWindow;
 
 class CActor;
 class CUIMiniMap;

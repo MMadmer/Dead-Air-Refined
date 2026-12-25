@@ -5,6 +5,9 @@
 //	Description : Smart cover evaluators classes
 ////////////////////////////////////////////////////////////////////////////
 
+#include "property_evaluator.h"
+#include "wrapper_abstract.h"
+
 #ifndef SMART_COVER_EVALUATORS_H_INCLUDED
 #define SMART_COVER_EVALUATORS_H_INCLUDED
 

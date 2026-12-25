@@ -10,6 +10,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "seats/SeatOccupant.h"
+#include "xrNav/Avoidance.h"
 
 namespace
 {

@@ -1,19 +1,21 @@
 #include "StdAfx.h"
 #include "WeaponBinocularsVision.h"
-#include "WeaponBinoculars.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
 #include "entity_alive.h"
 #include "visual_memory_manager.h"
-#include "Actor.h"
-#include "actor_memory.h"
 #include "relation_registry.h"
 #include "Common/object_broker.h"
 
-#include "game_base_space.h"
-#include "Level.h"
-#include "game_cl_base.h"
-#include "ai/monsters/basemonster/base_monster.h"
 #include "xrEngine/IGame_Persistent.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "IPlayer.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/uiabstract.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace detail::weapon::binoculars::vision
 {
@@ -143,17 +145,16 @@ void SBinocVisibleObj::Update()
             u32 clr = subst_alpha(m_lt.GetTextureColor(), 255);
 
             //-----------------------------------------------------
-            CActor* pActor = nullptr;
-            pActor = Actor();
-            if (pActor)
+            IPlayer* const player = the_player();
+            if (player)
             {
                 //-----------------------------------------------------
 
-                CInventoryOwner* our_inv_owner = smart_cast<CInventoryOwner*>(pActor);
+                CInventoryOwner* const our_inv_owner = &player->carrier();
                 CInventoryOwner* others_inv_owner = smart_cast<CInventoryOwner*>(object);
-                CBaseMonster* monster = smart_cast<CBaseMonster*>(object);
+                const bool monster = object->cast_base_monster();
 
-                if (our_inv_owner && others_inv_owner && !monster)
+                if (others_inv_owner && !monster)
                 {
                     switch (RELATION_REGISTRY().GetRelationType(others_inv_owner, our_inv_owner))
                     {
@@ -185,12 +186,11 @@ CBinocularsVision::~CBinocularsVision() { delete_data(m_active_objects); }
 void CBinocularsVision::Update()
 {
     //-----------------------------------------------------
-    const CActor* pActor = nullptr;
-    pActor = Actor();
-    if (!pActor)
+    IPlayer* const player = the_player();
+    if (!player)
         return;
     //-----------------------------------------------------
-    const CVisualMemoryManager::VISIBLES& vVisibles = pActor->memory().visual().objects();
+    const CVisualMemoryManager::VISIBLES& vVisibles = player->body().visual_memory()->objects();
 
     VIS_OBJECTS_IT it = m_active_objects.begin();
     for (; it != m_active_objects.end(); ++it)
@@ -200,7 +200,7 @@ void CBinocularsVision::Update()
     for (; v_it != vVisibles.end(); ++v_it)
     {
         const IGameObject* _object_ = (*v_it).m_object;
-        if (!_object_ || !pActor->memory().visual().visible_right_now(smart_cast<const CGameObject*>(_object_)))
+        if (!_object_ || !player->body().visual_memory()->visible_right_now(smart_cast<const CGameObject*>(_object_)))
             continue;
 
         IGameObject* object_ = const_cast<IGameObject*>(_object_);

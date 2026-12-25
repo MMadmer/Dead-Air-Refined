@@ -6,10 +6,14 @@
 #include "map_manager.h"
 #include "map_location.h"
 #include "Actor.h"
-#include "GameUI.h"
 #include "known_infos.h"
 
 #include <limits>
+#include "alife_registry_wrapper.h"
+#include "definitions.h"
+#include "InventoryOwner.h"
+#include "Screen.h"
+#include "task_definitions.h"
 
 TASK_ID g_active_task_id[eTaskTypeCount];
 
@@ -154,8 +158,7 @@ CGameTask* CGameTaskManager::GiveGameTaskToActor(CGameTask* t, u32 timeToComplet
     }
 
     //установить флажок необходимости прочтения тасков в PDA
-    if (CurrentGameUI())
-        CurrentGameUI()->UpdatePda();
+    screen::refresh_pda();
 
     t->ChangeStateCallback();
 
@@ -184,8 +187,7 @@ void CGameTaskManager::SetTaskState(CGameTask* task, ETaskState state, TASK_OBJE
         task->SetActiveObjective(objective_id + 1);
     }
 
-    if (CurrentGameUI())
-        CurrentGameUI()->UpdatePda();
+    screen::refresh_pda();
 }
 
 void CGameTaskManager::SetTaskState(const TASK_ID& id, ETaskState state, TASK_OBJECTIVE_ID objective_id /*= ROOT_TASK_OBJECTIVE*/)

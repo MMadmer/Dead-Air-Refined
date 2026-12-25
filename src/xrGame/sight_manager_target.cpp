@@ -15,6 +15,15 @@
 #include "ai/stalker/ai_stalker_space.h"
 #include "detail_path_manager.h"
 #include "da_ai_knowledge.h"
+#include "ai_monster_space.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "setup_manager.h"
+#include "stalker_movement_manager_base.h"
+#include "xrNav/Path.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CSightManager::SetPointLookAngles(
     const Fvector& tPosition, float& yaw, float& pitch, Fvector const& look_position, const CGameObject* object)

@@ -11,6 +11,10 @@
 #include "xrUICore/Buttons/UICheckButton.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "xrUICore/Static/UIStatic.h"
+#include "xrServices/UpdateService.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 CUIMajorUpdateWnd::CUIMajorUpdateWnd() : CUIDialogWnd(CUIMajorUpdateWnd::GetDebugType())
 {

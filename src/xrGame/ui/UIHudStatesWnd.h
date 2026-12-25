@@ -4,6 +4,7 @@
 #include "hazard_sense.h"
 
 #include <optional>
+#include "xrServerEntities/alife_space.h"
 
 class CUIStatic;
 class CUIProgressBar;

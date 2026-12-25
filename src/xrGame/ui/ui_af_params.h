@@ -3,6 +3,7 @@
 #include "xrUICore/Windows/UIWindow.h"
 
 #include "xrServerEntities/alife_space.h"
+#include "xrUICore/Static/UIStatic.h"
 
 class CInventoryItem;
 class CUIXml;

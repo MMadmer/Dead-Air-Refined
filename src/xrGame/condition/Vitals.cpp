@@ -4,6 +4,7 @@
 #include "condition/Vitals.h"
 
 #include <tuple>
+#include "Wound.h"
 
 namespace vitals
 {

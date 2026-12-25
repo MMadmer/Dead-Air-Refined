@@ -3,6 +3,14 @@
 #include "inventory_space.h"
 #include "Inventory.h"
 #include "GameObject.h"
+#include "item_list.h"
+
+class IPlayer;
+
+class CActor;
+class CSE_Abstract;
+struct GameEvent;
+struct Interaction;
 
 class CInventoryBox : public CGameObject, public IInventoryHolder
 {
@@ -39,6 +47,6 @@ public:
     IC bool closed() const { return m_closed; }
 protected:
     // Its words are always said by whoever closes and opens it.
-    [[nodiscard]] Interaction own_interaction(CActor& player) override;
+    [[nodiscard]] Interaction own_interaction(IPlayer& player) override;
     void SE_update_status();
 };

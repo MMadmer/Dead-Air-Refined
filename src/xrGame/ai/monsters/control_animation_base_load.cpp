@@ -2,6 +2,10 @@
 #include "control_animation_base.h"
 #include "control_movement_base.h"
 #include "basemonster/base_monster.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/control_combase.h"
+#include "ai/monsters/motion_set.h"
+#include "GameObject.h"
 
 bool CControlAnimationBase::AddAnim(EMotionAnim ma, pcstr tn, int s_id, SVelocityParam* vel, EPState p_s,
     const SAnimItem::Effects& fxs, bool required /*= true*/)

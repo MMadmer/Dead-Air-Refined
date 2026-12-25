@@ -16,6 +16,12 @@
 #include "alife_graph_registry.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/level_graph.h"
+#include "alife_simulator_base.h"
+#include "alife_switch_manager.h"
+#include "xrServerEntities/alife_movement_manager_holder.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Items.h"
 
 void CSE_ALifeGroupAbstract::switch_online()
 {

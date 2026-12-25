@@ -1,5 +1,7 @@
 #pragma once
 #include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/UIMessages.h"
 
 class CUIStatic;
 class CUIXml;

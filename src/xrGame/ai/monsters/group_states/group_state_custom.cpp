@@ -1,7 +1,15 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_custom.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/states/state_custom_action.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/parts/pack_scenes.h"
+#include "ai/monsters/state.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
+#include "ai/monsters/states/state_data.h"
 
 std::span<const StateNode> CStateCustomGroup::tree()
 {

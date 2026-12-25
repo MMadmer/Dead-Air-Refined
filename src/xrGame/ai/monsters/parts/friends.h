@@ -6,6 +6,8 @@
 
 #include "ai/monsters/creature_part.h"
 
+class CEntityAlive;
+
 class Friends final : public CreaturePart
 {
     xr_vector<shared_str> m_communities;

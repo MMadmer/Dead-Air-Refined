@@ -9,6 +9,9 @@
 #pragma once
 
 #include "member_enemy.h"
+#include "memory_space.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrServerEntities/alife_space.h"
 
 class CAgentManager;
 class CMemberOrder;

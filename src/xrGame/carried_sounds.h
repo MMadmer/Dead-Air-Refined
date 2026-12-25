@@ -5,6 +5,7 @@
 
 #include "xrCore/Animation/Bone.hpp"
 #include "xrSound/SoundEvent.h"
+#include "xrEngine/Feel_Touch.h"
 
 class IGameObject;
 

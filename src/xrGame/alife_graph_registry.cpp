@@ -9,8 +9,18 @@
 #include "StdAfx.h"
 #include "alife_graph_registry.h"
 #include "xrServerEntities/xrMessages.h"
+#include "ai_space.h"
+#include "alife_level_registry.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Items.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 
 using namespace ALife;
+
+int g_start_game_vertex_id = 0;
+Fvector g_start_position{};
 
 CALifeGraphRegistry::CALifeGraphRegistry()
 {

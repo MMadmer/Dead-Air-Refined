@@ -8,7 +8,8 @@
 
 #include "StdAfx.h"
 #include "alife_smart_terrain_registry.h"
-#include "xrServer_Objects_ALife_Monsters.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 CALifeSmartTerrainRegistry::~CALifeSmartTerrainRegistry() {}
 void CALifeSmartTerrainRegistry::add(CSE_ALifeDynamicObject* object)

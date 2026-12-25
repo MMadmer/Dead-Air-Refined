@@ -2,9 +2,6 @@
 #include "da_gamepad_feedback.h"
 
 #include "WeaponKnife.h"
-#include "game_cl_base.h"
-#include "Entity.h"
-#include "Actor.h"
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
 #include "Include/xrRender/Kinematics.h"
@@ -12,8 +9,23 @@
 #include "Level_Bullet_Manager.h"
 #include "xrSound/SoundTypes.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
-#include "player_hud.h"
-#include "ActorEffector.h"
+#include "Cartridge.h"
+#include "combat/StateTimeline.h"
+#include "combat/WeaponMount.h"
+#include "combat/WeaponStats.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "HudSound.h"
+#include "IPlayer.h"
+#include "item_brief.h"
+#include "section_defs.h"
+#include "ShootingObject.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/xr_collide_form.h"
+#include "xrServerEntities/inventory_space.h"
+
 #ifdef DEBUG
 #include <iterator>
 #endif
@@ -522,7 +534,7 @@ u32 CWeaponKnife::SelectHitsToShot(shot_targets_t& dst_dirs, Fvector const& f_po
 bool CWeaponKnife::SelectBestHitVictim(
     Fvector const& f_pos, Fmatrix& parent_xform, Fvector& fendpos_dest, Fsphere& query_sphere)
 {
-    CActor* tmp_parent = smart_cast<CActor*>(H_Parent());
+    IPlayer* const tmp_parent = player_of(H_Parent());
     VERIFY(tmp_parent);
     if (!tmp_parent)
         return false;
@@ -547,7 +559,7 @@ bool CWeaponKnife::SelectBestHitVictim(
     if (AsHeavy() && !m_spartial_query_res.empty())
     {
         spartial_base_t::value_type tmp_best_victim = nullptr;
-        best_victim_selector tmp_selector(tmp_parent->ID(), fendpos_dest, spartial_prefetch_radius, tmp_best_victim);
+        best_victim_selector tmp_selector(H_Parent()->ID(), fendpos_dest, spartial_prefetch_radius, tmp_best_victim);
         std::for_each(m_spartial_query_res.begin(), m_spartial_query_res.end(), tmp_selector);
         m_spartial_query_res.clear();
         if (tmp_best_victim)
@@ -555,7 +567,7 @@ bool CWeaponKnife::SelectBestHitVictim(
     }
     else
     {
-        victim_filter tmp_filter(tmp_parent->ID(), fendpos_dest, spartial_prefetch_radius);
+        victim_filter tmp_filter(H_Parent()->ID(), fendpos_dest, spartial_prefetch_radius);
         m_spartial_query_res.erase(std::remove_if(m_spartial_query_res.begin(), m_spartial_query_res.end(), tmp_filter),
             m_spartial_query_res.end());
     }

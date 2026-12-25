@@ -1,5 +1,11 @@
 #pragma once
 
+#include "xrUICore/Windows/UIWindow.h"
+
+class CInventoryOwner;
+class CUIStatic;
+class CUIXml;
+
 class CUIWeightLoad;
 class UIHint;
 

@@ -1,9 +1,22 @@
 #include "StdAfx.h"
 #include "ai/monsters/controller/controller_state_attack.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/states/monster_state_attack_melee.h"
 #include "ai/monsters/states/monster_state_attack_run.h"
 #include "ai/monsters/states/monster_state_home_point_attack.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/control_direction.h"
+#include "ai/monsters/control_direction_base.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
+#include "Common/world/BodyFrame.h"
+#include "creature_drive.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
+#include "xrEngine/Feel_Touch.h"
 
 std::span<const StateNode> CStateControllerAttack::tree()
 {

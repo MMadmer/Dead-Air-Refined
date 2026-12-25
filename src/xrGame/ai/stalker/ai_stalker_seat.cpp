@@ -13,6 +13,17 @@
 #include "stalker_animation_manager.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "stalker_planner.h"
+#include "action_planner.h"
+#include "ai_monster_space.h"
+#include "CustomMonster.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "object_handler.h"
+#include "seats/SeatOccupant.h"
+#include "sight_manager_space.h"
+#include "stalker_movement_manager_base.h"
+#include "xrEngine/Feel_Touch.h"
 
 // A stalker in a seat. His brain rests there, his hands are empty, and his body plays the motion of the seat.
 

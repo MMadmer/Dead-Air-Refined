@@ -1,15 +1,11 @@
 #include "StdAfx.h"
 #include "Weapon.h"
 #include "frame_systems.h"
-#include "game_cl_base.h"
 #include "ParticlesObject.h"
 #include "entity_alive.h"
 #include "inventory_item_impl.h"
 #include "Inventory.h"
 #include "xrServer_Objects_ALife_Items.h"
-#include "Actor.h"
-#include "ActorEffector.h"
-#include "HUDManager.h"
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
 #include "Include/xrRender/Kinematics.h"
@@ -18,10 +14,6 @@
 #include "player_hud.h"
 #include "GamePersistent.h"
 #include "EffectorFall.h"
-#include "debug_renderer.h"
-#include "static_cast_checked.hpp"
-#include "clsid_game.h"
-#include "WeaponKnife.h"
 #include "WeaponBinocularsVision.h"
 #include "item_kinds.h"
 #include "save_bytes.h"
@@ -35,6 +27,33 @@
 #include "alife_object_registry.h"
 
 #include <bit>
+#include "Actor_Flags.h"
+#include "alife_simulator_base.h"
+#include "ammo_def.h"
+#include "attachment_owner.h"
+#include "combat/CameraRecoil.h"
+#include "combat/WeaponMount.h"
+#include "da_hud_obstacle.h"
+#include "Entity.h"
+#include "game_event.h"
+#include "Hit.h"
+#include "HudSound.h"
+#include "InventoryOwner.h"
+#include "IPlayer.h"
+#include "item_def.h"
+#include "PhysicsShellHolder.h"
+#include "Screen.h"
+#include "section_defs.h"
+#include "WeaponAmmo.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/Frame/WorkQueue.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Space.h"
 
 constexpr pcstr WPN_SCOPE = "wpn_scope";
 constexpr pcstr WPN_SILENCER = "wpn_silencer";
@@ -887,10 +906,10 @@ void CWeapon::UpdateCL()
 
     if ((GetNextState() == GetState()) && H_Parent() == Level().CurrentEntity())
     {
-        CActor* pActor = smart_cast<CActor*>(H_Parent());
-        if (pActor && !pActor->AnyMove() && this == pActor->inventory().ActiveItem())
+        const IPlayer* const player = player_of(H_Parent());
+        if (player && !player->AnyMove() && m_pInventory && this == m_pInventory->ActiveItem())
         {
-            if (!GamePersistent().GetHudTuner().is_active() && GetState() == eIdle && (Device.dwTimeGlobal - m_dw_curr_substate_time > 20000) &&
+            if (!GamePersistent().IsTuningHud() && GetState() == eIdle && (Device.dwTimeGlobal - m_dw_curr_substate_time > 20000) &&
                 !IsZoomed() && g_player_hud->attached_item(1) == nullptr)
             {
                 if (AllowBore())
@@ -903,7 +922,7 @@ void CWeapon::UpdateCL()
 
     if (m_zoom_params.m_pNight_vision && !need_renderable())
     {
-        CActor* pA = smart_cast<CActor*>(H_Parent());
+        IPlayer* const pA = player_of(H_Parent());
         if (pA && !m_zoom_params.m_pNight_vision->IsActive())
         {
             if (pA->GetNightVisionStatus())
@@ -926,9 +945,9 @@ void CWeapon::UpdateCL()
 }
 void CWeapon::EnableActorNVisnAfterZoom()
 {
-    CActor* pA = smart_cast<CActor*>(H_Parent());
+    IPlayer* pA = player_of(H_Parent());
     if (!pA)
-        pA = g_actor;
+        pA = the_player();
 
     if (pA)
         pA->RestoreNightVision();
@@ -1166,7 +1185,7 @@ int CWeapon::GetAmmoCount_forType(shared_str const& ammo_type) const
 
 bool CWeapon::UsesAmmoBelt() const
 {
-    return smart_cast<const CActor*>(H_Parent()) && CInventory::AmmoBeltUsed();
+    return player_of(H_Parent()) && CInventory::AmmoBeltUsed();
 }
 
 CWeaponAmmo* CWeapon::GetAmmoForReload(const shared_str& ammo_section) const
@@ -1380,7 +1399,7 @@ void CWeapon::on_b_hud_detach()
 
 void CWeapon::UpdateHUDAddonsVisibility()
 {
-    if (GamePersistent().GetHudTuner().is_active())
+    if (GamePersistent().IsTuningHud())
     {
         // The tuner rewrites every bone each frame, so forget the applied state and re-drive the
         // scope bones once it lets go.
@@ -1444,7 +1463,7 @@ void CWeapon::UpdateHUDAddonsVisibility()
 
 void CWeapon::UpdateAddonsVisibility()
 {
-    if (GamePersistent().GetHudTuner().is_active())
+    if (GamePersistent().IsTuningHud())
         return;
 
     static shared_str wpn_scope = WPN_SCOPE;
@@ -1525,15 +1544,8 @@ void CWeapon::OnZoomIn()
 
     if (m_zoom_params.m_sUseZoomPostprocess.size() && IsScopeAttached())
     {
-        CActor* pA = smart_cast<CActor*>(H_Parent());
-        if (pA)
-        {
-            if (nullptr == m_zoom_params.m_pNight_vision)
-            {
-                m_zoom_params.m_pNight_vision =
-                    xr_new<CNightVisionEffector>(m_zoom_params.m_sUseZoomPostprocess /*"device_torch"*/);
-            }
-        }
+        if (player_of(H_Parent()) && !m_zoom_params.m_pNight_vision)
+            m_zoom_params.m_pNight_vision = xr_new<CNightVisionEffector>(m_zoom_params.m_sUseZoomPostprocess /*"device_torch"*/);
     }
 }
 
@@ -1716,8 +1728,8 @@ bool CWeapon::ready_to_kill() const
 
 void CWeapon::UpdateHudAdditonal(Fmatrix& trans)
 {
-    CActor* pActor = smart_cast<CActor*>(H_Parent());
-    if (!pActor)
+    const IPlayer* const player = player_of(H_Parent());
+    if (!player)
         return;
 
     if ((IsZoomed() && m_zoom_params.m_fZoomRotationFactor <= 1.f) ||
@@ -1729,7 +1741,7 @@ void CWeapon::UpdateHudAdditonal(Fmatrix& trans)
 
         // Aiming runs at the weapon's configured rotate time. Scaling it by the item's control
         // inertion is part of the Dead Air 1.0 weapon slowdown, which is not applied here.
-        const float zoomDirection = pActor->IsZoomAimingMode() ? 1.f : -1.f;
+        const float zoomDirection = player->IsZoomAimingMode() ? 1.f : -1.f;
         m_zoom_params.m_fZoomRotationFactor += zoomDirection * Device.fTimeDelta / m_weapon_def->zoom_time;
 
         clamp(m_zoom_params.m_fZoomRotationFactor, 0.f, 1.f);
@@ -1858,18 +1870,7 @@ float CWeapon::GetConditionToShow() const
     return (GetCondition()); // powf(GetCondition(),4.0f));
 }
 
-BOOL CWeapon::ParentIsActor()
-{
-    IGameObject* O = H_Parent();
-    if (!O)
-        return FALSE;
-
-    CEntityAlive* EA = smart_cast<CEntityAlive*>(O);
-    if (!EA)
-        return FALSE;
-
-    return EA->cast_actor() != nullptr;
-}
+BOOL CWeapon::ParentIsActor() { return !!player_of(H_Parent()); }
 
 void CWeapon::OnStateSwitch(u32 S, u32 oldState)
 {
@@ -1877,7 +1878,7 @@ void CWeapon::OnStateSwitch(u32 S, u32 oldState)
 
     if (S == eReload)
     {
-        CActor* current_actor = smart_cast<CActor*>(H_Parent());
+        IPlayer* const current_actor = player_of(H_Parent());
         if (current_actor && H_Parent() == Level().CurrentEntity())
         {
             const Fvector4& reloadDof = iAmmoElapsed == 0 ? m_weapon_def->empty_reload_dof : m_weapon_def->reload_dof;
@@ -1890,8 +1891,7 @@ void CWeapon::OnStateSwitch(u32 S, u32 oldState)
 void CWeapon::OnAnimationEnd(u32 state) { inherited::OnAnimationEnd(state); }
 u8 CWeapon::GetCurrentHudOffsetIdx()
 {
-    CActor* pActor = smart_cast<CActor*>(H_Parent());
-    if (!pActor)
+    if (!player_of(H_Parent()))
         return 0;
 
     bool b_aiming = ((IsZoomed() && m_zoom_params.m_fZoomRotationFactor <= 1.f) ||
@@ -1910,7 +1910,7 @@ float CWeapon::GetHudFov()
     else if (ParentIsActor() && Level().CurrentViewEntity() == H_Parent())
     {
         const WeaponDef::NearWall& wall = m_weapon_def->near_wall;
-        float distance = HUD().GetCurrentRayQuery().range;
+        float distance = screen::looked_at().range;
         clamp(distance, wall.nearest, wall.farthest);
 
         // A weapon that goes back and turns in front of a wall keeps its field of view: one answer to the wall.

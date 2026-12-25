@@ -10,7 +10,6 @@
 #include "UIInventoryUtilities.h"
 #include "UIXmlInit.h"
 #include "Actor.h"
-#include "Level.h"
 #include "GameUI.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
@@ -18,6 +17,16 @@
 #include "xrUICore/EditBox/UIEditBox.h"
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/Static/UIStatic.h"
+#include "item_def.h"
+#include "section_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrUICore/EditBox/UICustomEdit.h"
+#include "xrUICore/ScrollView/UIScrollView.h"
+#include "xrUICore/Static/UIStaticItem.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 using luabind::object;
 

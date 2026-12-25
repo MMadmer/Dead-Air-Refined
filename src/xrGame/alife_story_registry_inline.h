@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+
 IC void CALifeStoryRegistry::remove(ALife::_STORY_ID id, bool no_assert)
 {
     if (id == INVALID_STORY_ID)

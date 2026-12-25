@@ -4,6 +4,8 @@
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "UIXmlInit.h"
 #include "UIHelper.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 void CUIPdaMsgListItem::SetFont(CGameFont* pFont)
 {

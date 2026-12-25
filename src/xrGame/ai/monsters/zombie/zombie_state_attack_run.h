@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ai/monsters/state.h"
+#include "ai/monsters/ai_monster_defs.h"
 
 class CStateZombieAttackRun : public CState
 {

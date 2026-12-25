@@ -8,6 +8,9 @@
 #include "detail_path_manager.h"
 #include "movement_manager.h"
 #include "xrNav/Path.h"
+#include "Common/world/BodyFrame.h"
+#include "creature_drive.h"
+#include "GameObject.h"
 
 namespace
 {

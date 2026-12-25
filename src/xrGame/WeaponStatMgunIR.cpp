@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "WeaponStatMgun.h"
 #include "Common/world/ControlIntent.h"
+#include "seats/Seat.h"
 
 void CWeaponStatMgun::operate(Seat& seat, const ControlIntent& intent)
 {

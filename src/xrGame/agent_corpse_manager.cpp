@@ -14,6 +14,10 @@
 #include "visual_memory_manager.h"
 #include "agent_manager.h"
 #include "agent_member_manager.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
+#include "member_corpse.h"
+#include "xrEngine/ObjectRef.h"
 
 struct CRemoveMemberCorpsesPredicate
 {

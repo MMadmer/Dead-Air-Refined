@@ -1,6 +1,10 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/state_custom_action.h"
-#include "ai/monsters/state_monster.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_animation_base.h"
+#include "CustomMonster.h"
+#include "sound_player.h"
 
 void CStateMonsterCustomAction::execute()
 {

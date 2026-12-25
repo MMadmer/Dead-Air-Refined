@@ -9,7 +9,6 @@
 #include "pch_script.h"
 
 #include "saved_game_wrapper.h"
-#include "ai_space.h"
 #include "xr_time.h"
 
 void CSavedGameWrapper::script_register(lua_State* luaState)

@@ -11,6 +11,7 @@
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "obstacles_query.h"
+#include "CustomMonster.h"
 
 using AREA = obstacles_query::AREA;
 

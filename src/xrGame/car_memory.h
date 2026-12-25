@@ -6,6 +6,10 @@
 //	Description : car memory
 ////////////////////////////////////////////////////////////////////////////
 
+#include "ai/perception/eye.h"
+#include "vision_client.h"
+#include "xrEngine/Feel_Touch.h"
+
 #ifndef CAR_MEMORY_H
 #define CAR_MEMORY_H
 

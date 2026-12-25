@@ -4,22 +4,35 @@
 #include "ActorEffector.h"
 #include "Inventory.h"
 #include "Level.h"
-#include "game_base_space.h"
-#include "xrServer.h"
-#include "ai_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "script_game_object.h"
 #include "xrEngine/game_object_space.h"
 #include "Common/object_broker.h"
 #include "Weapon.h"
 #include "hazard_sense.h"
-#include "CustomZone.h"
 
 #include "PDA.h"
-#include "ai/monsters/basemonster/base_monster.h"
-#include "GameUI.h"
-#include "ui/UIMainIngameWnd.h"
 #include "xrUICore/Static/UIStatic.h"
+#include "actor_defs.h"
+#include "Actor_Flags.h"
+#include "CameraEffector.h"
+#include "combat/Damage.h"
+#include "Entity.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "player/HandsDirector.h"
+#include "Screen.h"
+#include "Wound.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+#include "xrEngine/env/Water.h"
+#include "xrEngine/Feel_Touch.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrMaterialSystem/GameMtlLib.h"
+#include "xrServerEntities/inventory_space.h"
+#include "entity_alive.h"
+#include "space_restrictor.h"
 
 namespace
 {
@@ -165,9 +178,9 @@ void CActorCondition::ShowEffects()
     if (drunk != !!object().Cameras().GetCamEffector(ECamEffectorType(effAlcohol)))
     {
         if (drunk)
-            AddEffector(m_object, effAlcohol, "effector_alcohol", MakeDelegate<&CActorCondition::GetAlcohol>(this));
+            AddEffector(m_object->Cameras(), effAlcohol, "effector_alcohol", MakeDelegate<&CActorCondition::GetAlcohol>(this));
         else
-            RemoveEffector(m_object, effAlcohol);
+            RemoveEffector(m_object->Cameras(), effAlcohol);
     }
 
     if (GodMode() || !m_psy_effect)
@@ -176,16 +189,16 @@ void CActorCondition::ShowEffects()
     if (troubled != !!object().Cameras().GetPPEffector(EEffectorPPType(effPsyHealth)))
     {
         if (troubled)
-            AddEffector(m_object, effPsyHealth, m_psy_effect, MakeDelegate<&CActorCondition::GetPsy>(this));
+            AddEffector(m_object->Cameras(), effPsyHealth, m_psy_effect, MakeDelegate<&CActorCondition::GetPsy>(this));
         else
-            RemoveEffector(m_object, effPsyHealth);
+            RemoveEffector(m_object->Cameras(), effPsyHealth);
     }
 }
 
 void CActorCondition::ShowMedicines() const
 {
     if (m_object == Level().CurrentViewEntity())
-        CurrentGameUI()->UIMainIngameWnd->UpdateBoosterIndicators(m_needs.medicines);
+        screen::show_medicines(m_needs.medicines);
 }
 
 void CActorCondition::UpdateCondition()
@@ -318,13 +331,14 @@ void CActorCondition::AffectDamage_InjuriousMaterialAndMonstersInfluence()
 
         for (monsters::const_iterator it = pda->feel_touch.begin(); it != pda->feel_touch.end(); ++it)
         {
-            CBaseMonster* const monster = smart_cast<CBaseMonster*>(*it);
-            if (!monster || !monster->g_Alive())
+            CEntityAlive* const creature = *it ? (*it)->cast_entity_alive() : nullptr;
+            if (!creature || !creature->g_Alive())
                 continue;
 
-            psy_influence += monster->get_psy_influence();
-            radiation_influence += monster->get_radiation_influence();
-            fire_influence += monster->get_fire_influence();
+            const auto [psy, radiation, fire] = creature->aura();
+            psy_influence += psy;
+            radiation_influence += radiation;
+            fire_influence += fire;
         }
     }
 
@@ -438,7 +452,7 @@ CWound* CActorCondition::ConditionHit(SHit* pHDS)
     // and lying down there for the night is what the sleep forecast has to answer for. Radiation and
     // psy are fields whoever deals them; anything else only when an anomaly deals it.
     if (pHDS->hit_type == ALife::eHitTypeRadiation || pHDS->hit_type == ALife::eHitTypeTelepatic ||
-        smart_cast<CCustomZone*>(pHDS->who))
+        anomaly_of(pHDS->who))
     {
         DecayExposure();
         m_exposure.radiation += std::max(m_body.pending.radiation - before.radiation, 0.f);
@@ -833,7 +847,7 @@ CActorDeathEffector::CActorDeathEffector(CActorCondition* parent, LPCSTR sect) /
     m_hands.take({.owner = hands::Owner::Faint});
     hide_indicators();
 
-    AddEffector(Actor(), effActorDeath, sect);
+    AddEffector(Actor()->Cameras(), effActorDeath, sect);
     disable_input();
     LPCSTR snd = pSettings->r_string(sect, "snd");
     m_death_sound.create(snd, st_Effect, 0);
@@ -855,7 +869,7 @@ void CActorDeathEffector::OnPPEffectorReleased()
 
 void CActorDeathEffector::Stop()
 {
-    RemoveEffector(Actor(), effActorDeath);
+    RemoveEffector(Actor()->Cameras(), effActorDeath);
     m_death_sound.destroy();
     enable_input();
     show_indicators();

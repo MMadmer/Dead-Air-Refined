@@ -17,6 +17,15 @@
 #include "upgrade_rules.h"
 #include "Level.h"
 #include "WeaponMagazinedWGrenade.h"
+#include "game_event.h"
+#include "hit_immunity.h"
+#include "upgrade_graph.h"
+#include "Weapon.h"
+#include "WeaponMagazined.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Items.h"
 
 extern int g_normalize_mouse_sens;
 extern int g_normalize_upgrade_mouse_sens;

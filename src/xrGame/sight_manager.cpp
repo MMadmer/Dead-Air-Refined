@@ -15,6 +15,20 @@
 #include "stalker_animation_manager.h"
 #include "stalker_bones.h"
 #include "Weapon.h"
+#include "ai_monster_space.h"
+#include "animation_movement_controller.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "object_handler.h"
+#include "script_game_object.h"
+#include "section_defs.h"
+#include "sight_action.h"
+#include "sight_control_action.h"
+#include "sight_manager_space.h"
+#include "stalker_movement_manager_base.h"
 
 using MonsterSpace::SBoneRotation;
 

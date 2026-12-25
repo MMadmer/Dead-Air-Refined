@@ -4,6 +4,17 @@
 #include "Weapon.h"
 #include "UIDragDropListEx.h"
 #include "xrUICore/ProgressBar/UIProgressBar.h"
+#include "GameObject.h"
+#include "Include/xrRender/UIModelPicture.h"
+#include "inventory_item.h"
+#include "item_def.h"
+#include "section_defs.h"
+#include "ui/UIItemPicture.h"
+#include "WeaponAmmo.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 #define INV_GRID_WIDTHF 50.0f
 #define INV_GRID_HEIGHTF 50.0f

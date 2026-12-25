@@ -5,6 +5,8 @@
 #include "xrNav/Leap.h"
 
 #include <optional>
+#include "ai/monsters/control_com_defs.h"
+#include "xrEngine/Feel_Touch.h"
 
 struct SControlJumpData : public ControlCom::IComData
 {

@@ -10,6 +10,9 @@
 
 #include "script_action_planner_action_wrapper.h"
 #include "script_game_object.h"
+#include "action_base.h"
+#include "action_planner.h"
+#include "action_planner_action_script.h"
 
 void CScriptActionPlannerActionExport::script_register(lua_State* luaState)
 {

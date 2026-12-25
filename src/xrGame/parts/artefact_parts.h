@@ -6,6 +6,9 @@
 #include "parts/object_parts.h"
 #include "xrEngine/ObjectRef.h"
 
+class CGameObject;
+struct SHit;
+
 class CEntityAlive;
 class CParticlesObject;
 struct SPHContactEvent;

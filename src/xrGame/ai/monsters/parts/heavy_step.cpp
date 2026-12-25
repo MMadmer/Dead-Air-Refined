@@ -5,9 +5,10 @@
 #include "ai/monsters/parts/heavy_step.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "Actor.h"
-#include "ActorEffector.h"
 #include "CameraEffector.h"
 #include "Level.h"
+#include "GameObject.h"
+#include "xrEngine/IGame_Level.h"
 
 namespace
 {

@@ -2,10 +2,18 @@
 #include "EliteDetector.h"
 #include "player_hud.h"
 #include "Include/xrRender/UIRender.h"
-#include "ui/UIXmlInit.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "ui/ArtefactDetectorUI.h"
+#include "Artefact.h"
+#include "GameObject.h"
+#include "HudItem.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrEngine/Feel_Touch.h"
+#include "CustomZone.h"
 
 static const shared_str& artefact_sign()
 {
@@ -69,13 +77,13 @@ void CUIArtefactDetectorElite::construct(CEliteDetector* p)
     string512 buff;
     xr_strcpy(buff, p->ui_xml_tag());
 
-    CUIXmlInit::InitWindow(uiXml, buff, 0, this);
+    CUIXmlInitBase::InitWindow(uiXml, buff, 0, this);
 
     m_wrk_area = xr_new<CUIWindow>("Work area");
 
     xr_sprintf(buff, "%s:wrk_area", p->ui_xml_tag());
 
-    CUIXmlInit::InitWindow(uiXml, buff, 0, m_wrk_area);
+    CUIXmlInitBase::InitWindow(uiXml, buff, 0, m_wrk_area);
     m_wrk_area->SetAutoDelete(true);
     AttachChild(m_wrk_area);
 
@@ -91,7 +99,7 @@ void CUIArtefactDetectorElite::construct(CEliteDetector* p)
             CUIStatic* S = xr_new<CUIStatic>("Palette");
             shared_str name = uiXml.ReadAttrib("palette", idx, "id");
             m_palette[name] = S;
-            CUIXmlInit::InitStatic(uiXml, "palette", idx, S);
+            CUIXmlInitBase::InitStatic(uiXml, "palette", idx, S);
             S->SetAutoDelete(true);
             m_wrk_area->AttachChild(S);
             S->SetCustomDraw(true);
@@ -101,7 +109,7 @@ void CUIArtefactDetectorElite::construct(CEliteDetector* p)
     {
         CUIStatic* S = xr_new<CUIStatic>("Palette");
         m_palette[artefact_sign()] = S;
-        CUIXmlInit::InitStatic(uiXml, artefact_sign().c_str(), 0, S);
+        CUIXmlInitBase::InitStatic(uiXml, artefact_sign().c_str(), 0, S);
         S->SetAutoDelete(true);
         m_wrk_area->AttachChild(S);
         S->SetCustomDraw(true);

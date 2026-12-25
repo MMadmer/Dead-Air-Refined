@@ -2,15 +2,27 @@
 #include "WeaponMagazinedWGrenade.h"
 #include "da_ai.h"
 #include "Entity.h"
-#include "ParticlesObject.h"
 #include "xrServer_Objects_ALife_Items.h"
-#include "ExplosiveRocket.h"
-#include "Actor.h"
 #include "xrEngine/xr_level_controller.h"
-#include "Level.h"
 #include "Common/object_broker.h"
-#include "game_base_space.h"
 #include "player_hud.h"
+#include "ammo_def.h"
+#include "combat/WeaponMount.h"
+#include "combat/WeaponStats.h"
+#include "da_hud_obstacle.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "HudItem.h"
+#include "inventory_item.h"
+#include "IPlayer.h"
+#include "item_brief.h"
+#include "section_defs.h"
+#include "ShootingObject.h"
+#include "weapon_def.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "entity_alive.h"
 
 CWeaponMagazinedWGrenade::CWeaponMagazinedWGrenade(ESoundTypes eSoundType) : CWeaponMagazined(eSoundType)
 {
@@ -199,7 +211,6 @@ bool CWeaponMagazinedWGrenade::Action(u16 cmd, u32 flags)
 }
 
 #include "Inventory.h"
-#include "InventoryOwner.h"
 void CWeaponMagazinedWGrenade::state_Fire(float dt)
 {
     VERIFY(m_stats.interval > 0.f);
@@ -494,13 +505,13 @@ void CWeaponMagazinedWGrenade::PlayAnimIdle()
                 crouch
             };
             state act_state = state::idle;
-            if (const auto actor = smart_cast<CActor*>(H_Parent()))
+            if (IPlayer* const player = player_of(H_Parent()))
             {
                 CEntity::SEntityState st;
-                actor->g_State(st);
+                player->body().g_State(st);
                 if (st.bSprint)
                     act_state = state::sprint;
-                else if (actor->AnyMove())
+                else if (player->AnyMove())
                 {
                     if (st.bCrouch)
                         act_state = state::crouch;

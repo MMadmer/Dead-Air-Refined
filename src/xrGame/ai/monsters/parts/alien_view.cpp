@@ -6,12 +6,18 @@
 #include "ai/monsters/basemonster/base_monster.h"
 #include "Common/math/Damp.h"
 #include "Actor.h"
-#include "ActorEffector.h"
-#include "HudItem.h"
-#include "Inventory.h"
-#include "Level.h"
 #include "sound_player.h"
 #include "xrEngine/CustomHUD.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_enemy_memory.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/perception/beliefs.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
+#include "player/HandsDirector.h"
+#include "xrEngine/EffectorPP.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

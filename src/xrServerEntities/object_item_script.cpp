@@ -12,7 +12,7 @@
 #include "xrScriptEngine/Functor.hpp"
 
 #include "object_item_script.h"
-#include "object_factory.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 ObjectFactory::ClientObjectBaseClass* CObjectItemScript::client_object() const
 {

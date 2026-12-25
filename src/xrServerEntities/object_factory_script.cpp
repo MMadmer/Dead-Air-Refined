@@ -13,6 +13,8 @@
 #include "ai_space.h"
 
 #include "xrScriptEngine/script_engine.hpp"
+#include "script_game_object.h"
+#include "xrServerEntities/object_item_abstract.h"
 
 void CObjectFactory::register_script_class(LPCSTR client_class, LPCSTR server_class, LPCSTR clsid, LPCSTR script_clsid)
 {

@@ -12,14 +12,15 @@
 #include "alife_simulator.h"
 #include "alife_group_registry.h"
 #include "alife_time_manager.h"
-#include "alife_graph_registry.h"
 #include "xrAICore/Navigation/game_graph.h"
-#include "alife_object_registry.h"
-#include "ef_storage.h"
-#include "ef_pattern.h"
 #include "alife_monster_brain.h"
 #include "alife_monster_movement_manager.h"
 #include "alife_monster_detail_path_manager.h"
+#include "alife_simulator_base.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CSE_ALifeMonsterAbstract::add_online(const bool& update_registries)
 {

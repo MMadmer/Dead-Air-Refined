@@ -12,10 +12,9 @@
 #include "team_hierarchy_holder.h"
 #include "squad_hierarchy_holder.h"
 #include "group_hierarchy_holder.h"
-#include "EffectorShot.h"
-#include "stalker_movement_manager_smart_cover.h"
-#include "smart_cover_animation_selector.h"
-#include "smart_cover_animation_planner.h"
+#include "agent_manager.h"
+#include "Entity.h"
+#include "xrEngine/Feel_Touch.h"
 
 IC CAgentManager& CAI_Stalker::agent_manager() const
 {

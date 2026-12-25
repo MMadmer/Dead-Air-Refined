@@ -19,9 +19,9 @@
 #include "xrUICore/Buttons/UICheckButton.h"
 #include "xrUICore/Windows/UIFrameLineWnd.h"
 #include "xrUICore/Hint/UIHint.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
-#include "UIInventoryUtilities.h"
-#include "Level.h"
 
 UIMapLegend::UIMapLegend() : CUIWindow("UIMapLegend") {}
 UIMapLegend::~UIMapLegend() { xr_delete(m_list); }

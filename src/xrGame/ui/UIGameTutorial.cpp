@@ -8,13 +8,15 @@
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "ai_space.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "GameUI.h"
 #include "MainMenu.h"
 #include "UIActorMenu.h"
 #include "UIPdaWnd.h"
 #include "xrScriptEngine/Functor.hpp"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 extern bool bShowPauseString;
 

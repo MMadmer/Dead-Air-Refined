@@ -3,13 +3,16 @@
 #include "Common/object_interfaces.h"
 #include "inventory_space.h"
 #include "UIDialogHolder.h"
-#include "UITimeDilator.h"
 #include "xrCore/Events/Notifier.h"
 #include "xrEngine/CustomHUD.h"
 #include "script_game_object.h"
 #include "xrCommon/xr_string.h"
 #include "ui/UIDialogWnd.h"
 #include "xrAICore/Navigation/game_graph_space.h"
+#include "xrUICore/UIMessages.h"
+#include "xrEngine/Feel_Touch.h"
+
+struct CUIDebugState;
 
 // fwd. decl.
 class game_cl_GameState;

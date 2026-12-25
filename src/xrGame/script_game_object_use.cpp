@@ -9,12 +9,19 @@
 #include "xrEngine/game_object_space.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
-#include "movement_manager.h"
-#include "patrol_path_manager.h"
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/PHCommander.h"
 #include "xrPhysics/PHScriptCall.h"
 #include "xrPhysics/PHSimpleCalls.h"
+#include "action_planner.h"
+#include "Actor_Flags.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "Level.h"
+#include "PhysicsShellHolder.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CScriptGameObject::SetTipText(LPCSTR tip_text) { object().set_tip_text(tip_text); }
 void CScriptGameObject::SetTipTextDefault() { object().set_tip_text_default(); }

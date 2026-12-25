@@ -1,7 +1,19 @@
 #include "StdAfx.h"
 #include "WeaponRG6.h"
-#include "ExplosiveRocket.h"
-#include "Level.h"
+#include "ammo_def.h"
+#include "Cartridge.h"
+#include "combat/Damage.h"
+#include "combat/WeaponMount.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "HudItem.h"
+#include "section_defs.h"
+#include "Weapon.h"
+#include "WeaponMagazined.h"
+#include "WeaponShellLoaded.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServices/BugReportService.h"
 
 CWeaponRG6::~CWeaponRG6() {}
 bool CWeaponRG6::net_Spawn(CSE_Abstract* DC)

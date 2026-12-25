@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "xrEngine/Feel_Touch.h"
+
 #define TEMPLATE_SPECIALIZATION template <typename _object_type>
 #define CSQuadTree CQuadTree<_object_type>
 

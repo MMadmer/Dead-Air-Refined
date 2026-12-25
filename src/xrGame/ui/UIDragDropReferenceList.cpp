@@ -13,6 +13,16 @@
 #include "xrUICore/Cursor/UICursor.h"
 #include "UICellItemFactory.h"
 #include "UIHelper.h"
+#include "item_def.h"
+#include "Level.h"
+#include "ui/UIItemPicture.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrUICore/Callbacks/UIWndCallback.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 CUIDragDropReferenceList::CUIDragDropReferenceList()
 {

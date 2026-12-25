@@ -10,6 +10,11 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "character_definitions.h"
 #include "xrCore/ReadAhead.h"
+#include "Level.h"
+#include "message_queue.h"
+#include "xrAssets/Lane.h"
+#include "xrServer.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 namespace
 {

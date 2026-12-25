@@ -2,6 +2,16 @@
 #include "Missile.h"
 #include "Explosive.h"
 #include "xrEngine/Feel_Touch.h"
+#include "hud_item_object.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrServerEntities/alife_space.h"
+
+class CGameObject;
+class CHudItem;
+class CSE_Abstract;
+struct GameEvent;
+struct ItemBrief;
+struct SHit;
 
 class CGrenade : public CMissile, public CExplosive
 {

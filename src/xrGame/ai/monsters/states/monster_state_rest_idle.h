@@ -2,6 +2,8 @@
 
 #include "ai/monsters/state.h"
 
+struct StateNode;
+
 class CStateMonsterRestIdle : public CState
 {
     using inherited = CState;

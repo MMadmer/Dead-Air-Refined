@@ -3,9 +3,10 @@
 #include "UIXmlInit.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "game_news.h"
-#include "date_time.h"
 #include "UIInventoryUtilities.h"
 #include "UIHelper.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 CUINewsItemWnd::CUINewsItemWnd() : CUIWindow("CUINewsItemWnd") {}
 

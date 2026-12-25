@@ -1,15 +1,14 @@
 #include "StdAfx.h"
 #include "step_manager.h"
-#include "CustomMonster.h"
 #include "Include/xrRender/Kinematics.h"
-#include "Level.h"
 #include "material_manager.h"
 #include "IKLimbsController.h"
-#include "CharacterPhysicsSupport.h"
-#include "PHMovementControl.h"
 #include "surface_fx.h"
 #include "surface_trace.h"
 #include "xrPhysics/ph_ice.h"
+#include "Common/world/BodyFrame.h"
+#include "entity_alive.h"
+#include "GameObject.h"
 
 #ifdef DEBUG
 BOOL debug_step_info = FALSE;
@@ -281,8 +280,7 @@ SurfaceContact CStepManager::foot_contact(ELegType leg, float power, bool own)
     contact.power = power;
     contact.point = get_foot_position(leg);
 
-    const CCustomMonster* const creature = m_object->cast_custom_monster();
-    const Fvector up = creature ? creature->drive().frame().up : Fvector{0.f, 1.f, 0.f};
+    const Fvector up = m_object->up();
     const Fvector from = Fvector().mad(contact.point, up, foot_reach);
     SurfaceHit hit;
     if (trace_surface(SurfaceTrace::Foot, from, Fvector().mul(up, -1.f), 2.f * foot_reach, m_object, hit))

@@ -2,7 +2,6 @@
 
 #include "PhysicsShellHolder.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "xrMessages.h"
 #include "ph_shell_interface.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrScriptEngine/script_callback_ex.h"
@@ -10,8 +9,6 @@
 #include "xrPhysics/PHCommander.h"
 #include "xrPhysics/PHScriptCall.h"
 #include "da_snow_deformers.h"
-#include "CustomRocket.h"
-#include "Grenade.h"
 
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/IActivationShape.h"
@@ -19,8 +16,16 @@
 #include "CharacterPhysicsSupport.h"
 #include "PHMovementControl.h"
 #include "physics_shell_animated.h"
-#include "PHCollisionDamageReceiver.h"
 #include "xrPhysics/IPhysicsShell.h"
+#include "Hit.h"
+#include "parts/object_parts.h"
+#include "PHSoundPlayer.h"
+#include "save_bytes.h"
+#include "xrPhysics/icollisiondamagereceiver.h"
+#include "xrPhysics/PHNetState.h"
+#include "xrPhysics/PHSynchronize.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+
 #ifdef DEBUG
 #include "xrEngine/ObjectDump.h"
 

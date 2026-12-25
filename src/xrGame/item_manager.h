@@ -11,6 +11,8 @@
 #include "object_manager.h"
 #include "GameObject.h"
 
+class CAI_Stalker;
+
 class CCustomMonster;
 
 class CItemManager : public CObjectManager<const CGameObject>

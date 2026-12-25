@@ -9,10 +9,13 @@
 #include "StdAfx.h"
 #include "physic_item.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "xrServer_Objects.h"
 #include "Include/xrRender/RenderVisual.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Include/xrRender/Kinematics.h"
+#include "GameObject.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrEngine/Feel_Touch.h"
+
 #define CHOOSE_MAX(x, inst_x, y, inst_y, z, inst_z) \
     if (x > y)                                      \
         if (x > z)                                  \

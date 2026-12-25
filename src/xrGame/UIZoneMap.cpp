@@ -3,18 +3,26 @@
 
 #include "PDA.h"
 
-#include "Grenade.h"
 #include "Level.h"
-#include "game_cl_base.h"
 
 #include "Actor.h"
-#include "ai_space.h"
 #include "xrAICore/Navigation/game_graph.h"
 
 #include "ui/UIMap.h"
 #include "ui/UIXmlInit.h"
 #include "ui/UIHelper.h"
 #include "ui/UIInventoryUtilities.h"
+#include "InventoryOwner.h"
+#include "xrEngine/CustomHUD.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrUICore/Static/UILanimController.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
+#include "date_text.h"
+
 //////////////////////////////////////////////////////////////////////////
 
 void CUIZoneMap::Init(bool motionIconAttached)

@@ -2,6 +2,8 @@
 
 #include "ai/monsters/state.h"
 
+class CALifeSmartTerrainTask;
+
 class CStateMonsterSmartTerrainTaskGraphWalk : public CState
 {
     using inherited = CState;

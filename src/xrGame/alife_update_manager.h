@@ -8,10 +8,13 @@
 
 #pragma once
 
-#include "alife_switch_manager.h"
-#include "alife_surge_manager.h"
 #include "alife_storage_manager.h"
 #include "xrEngine/ISheduled.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/restriction_space.h"
+#include "xrEngine/Feel_Touch.h"
+
+class xrServer;
 
 namespace RestrictionSpace
 {

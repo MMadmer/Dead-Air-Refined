@@ -7,6 +7,10 @@
 #include "ai/monsters/control_movement_base.h"
 #include "EntityCondition.h"
 #include "Hit.h"
+#include "ai/monsters/anim_triple.h"
+#include "ai/monsters/control_manager_custom.h"
+#include "Entity.h"
+#include "entity_alive.h"
 
 namespace
 {

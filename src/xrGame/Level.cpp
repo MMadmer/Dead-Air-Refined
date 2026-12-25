@@ -20,12 +20,9 @@
 #include "HUDManager.h"
 #include "xrServer.h"
 #include "game_cl_base.h"
-#include "entity_alive.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "alife_time_manager.h"
-#include "ai_debug.h"
-#include "ShootingObject.h"
 #include "GametaskManager.h"
 #include "Level_Bullet_Manager.h"
 #include "xrScriptEngine/script_process.hpp"
@@ -34,19 +31,14 @@
 #include "date_time.h"
 #include "space_restriction_manager.h"
 #include "seniority_hierarchy_holder.h"
-#include "space_restrictor.h"
 #include "client_spawn_manager.h"
 #include "spawner.h"
-#include "ClimableObject.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "mt_config.h"
 #include "map_manager.h"
 #include "xrEngine/camera/CameraRig.h"
 #include "level_sounds.h"
-#include "Car.h"
-#include "MainMenu.h"
 #include "xrEngine/XR_IOConsole.h"
-#include "Actor.h"
 #include "player_hud.h"
 #include "ui/UIGameTutorial.h"
 #include "ui/UIMapSpots.h"
@@ -55,6 +47,14 @@
 #include "xrPhysics/console_vars.h"
 #include "xrEngine/GameFont.h"
 #include "xrCore/Debug/CrashReport.h"
+#include "alife_simulator_base.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "script_binder.h"
+#include "xrEngine/env/Weather.h"
+#include "xrEngine/Frame/WorkQueue.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/xrMessages.h"
 
 #ifdef DEBUG
 #include "level_debug.h"
@@ -525,6 +525,21 @@ void CLevel::SetEnvironmentGameTimeFactor(u64 const& GameTime, float const& fTim
         return;
     game->SetGameTimeFactor(GameTime, fTimeFactor);
 }
+
+IPlayedLevel* played_level() { return static_cast<CLevel*>(g_pGameLevel); }
+
+void CLevel::Hear(const GameEvent& event) { m_messages.Push(event); }
+void CLevel::Hear(const SpawnNotice& spawn) { m_messages.Push(spawn); }
+void CLevel::Hear(const LevelRestart& restart) { m_messages.Push(restart); }
+
+void CLevel::ForgetMarksOf(const u16 object_id) { MapManager().RemoveMapLocationByObjectID(object_id); }
+#ifdef DEBUG
+bool CLevel::ShowsUnexpected(const u16 object_id)
+{
+    IGameObject* const object = Objects.net_Find(object_id);
+    return object && !object->getDestroy() && !Objects.dump_all_objects();
+}
+#endif
 
 void CLevel::OnAlifeSimulatorUnLoaded()
 {

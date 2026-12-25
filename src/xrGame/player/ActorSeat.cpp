@@ -4,10 +4,8 @@
 #include "StdAfx.h"
 
 #include "Actor.h"
-#include "ActorEffector.h"
 #include "CharacterPhysicsSupport.h"
 #include "Include/xrRender/KinematicsAnimated.h"
-#include "GameUI.h"
 #include "HudItem.h"
 #include "Inventory.h"
 #include "Level.h"
@@ -20,6 +18,22 @@
 #include "xrEngine/StringTable/StringTable.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrUICore/Static/UIStatic.h"
+#include "attachment_owner.h"
+#include "CameraEffector.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "player/HandsDirector.h"
+#include "player/HandsHold.h"
+#include "Screen.h"
+#include "seats/SeatDef.h"
+#include "seats/SeatOccupant.h"
+#include "step_manager.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/clsid_game.h"
+#include "xrEngine/Feel_Touch.h"
 
 // The player in a seat of an object. What he sits on is not known here: the seat and its host have it all.
 
@@ -66,8 +80,8 @@ void CActor::LeaveSeat()
     {
     case SeatAnswer::Done: FinishHandsState(); break;
     case SeatAnswer::NoRoom:
-        if (CGameUI* const ui = CurrentGameUI())
-            ui->AddCustomStatic("item_used", true)->wnd()->SetText(StringTable().translate("st_seat_no_room").c_str());
+        if (CUIStatic* const notice = screen::notice("item_used", true))
+            notice->SetText(StringTable().translate("st_seat_no_room").c_str());
         break;
     case SeatAnswer::Refused: break;
     }

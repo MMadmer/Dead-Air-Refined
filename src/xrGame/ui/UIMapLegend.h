@@ -5,6 +5,8 @@
 //	Description : UI Map Legend Wnd (PDA : Task) class
 ////////////////////////////////////////////////////////////////////////////
 
+#include "xrUICore/Windows/UIWindow.h"
+
 #ifndef UI_MAP_LEGEND_WND_H_INCLUDED
 #define UI_MAP_LEGEND_WND_H_INCLUDED
 

@@ -8,14 +8,8 @@
 #include "seats/Seat.h"
 #include "frame_systems.h"
 #include "ai_space.h"
-#include "ai/monsters/basemonster/base_monster.h"
 #include "xrServer_Objects_ALife_Monsters.h"
-#include "xrServer.h"
-#include "seniority_hierarchy_holder.h"
-#include "team_hierarchy_holder.h"
-#include "squad_hierarchy_holder.h"
-#include "group_hierarchy_holder.h"
-#include "CustomZone.h"
+#include "space_restrictor.h"
 #include "Include/xrRender/Kinematics.h"
 #include "detail_path_manager.h"
 #include "memory_manager.h"
@@ -33,28 +27,35 @@
 #include "EntityCondition.h"
 #include "sound_player.h"
 #include "Level.h"
-#include "level_debug.h"
 #include "material_manager.h"
 #include "sound_user_data_visitor.h"
 #include "mt_config.h"
 #include "PHMovementControl.h"
-#include "date_time.h"
 #include "CharacterPhysicsSupport.h"
-#include "GamePersistent.h"
-#include "Actor.h"
-#include "alife_simulator.h"
-#include "alife_object_registry.h"
 #include "client_spawn_manager.h"
 #include "moving_object.h"
-#include "level_path_manager.h"
 
 // Lain: added
 #include "xrEngine/IGame_Level.h"
 #include "xrCore/_vector3d_ext.h"
-#include "debug_text_tree.h"
 #include "xrPhysics/IPHWorld.h"
 #include "ai/stalker/ai_stalker.h"
 #include "da_ai_senses.h"
+#include "ai/perception/sight.h"
+#include "ai_monster_space.h"
+#include "Common/world/BodyFrame.h"
+#include "danger_object.h"
+#include "Entity.h"
+#include "Hit.h"
+#include "PhysicsShellHolder.h"
+#include "restricted_object.h"
+#include "visual_memory_params.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+#include "xrEngine/env/WeatherFrame.h"
+#include "xrEngine/Frame/WorkQueue.h"
+#include "xrServerEntities/alife_movement_manager_holder.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 #ifdef DEBUG
 #include "debug_renderer.h"
@@ -309,7 +310,6 @@ float CCustomMonster::shedule_Scale() const
 
 void CCustomMonster::update_sound_player() { sound().update(client_update_fdelta()); }
 #include "xrEngine/Environment.h"
-#include "ai_trace.h"
 #include "presence.h"
 
 void CCustomMonster::UpdateCL()
@@ -570,10 +570,11 @@ void CCustomMonster::net_Destroy()
 }
 
 bool CCustomMonster::UsedAI_Locations() { return true; }
+Fvector CCustomMonster::up() const { return drive().frame().up; }
 
 bool CCustomMonster::feel_touch_on_contact(IGameObject* O)
 {
-    CCustomZone* custom_zone = smart_cast<CCustomZone*>(O);
+    const CSpaceRestrictor* const custom_zone = anomaly_of(O);
     if (!custom_zone)
         return true;
 
@@ -588,7 +589,7 @@ bool CCustomMonster::feel_touch_on_contact(IGameObject* O)
 
 bool CCustomMonster::feel_touch_contact(IGameObject* O)
 {
-    CCustomZone* custom_zone = smart_cast<CCustomZone*>(O);
+    const CSpaceRestrictor* const custom_zone = anomaly_of(O);
     if (!custom_zone)
         return true;
 

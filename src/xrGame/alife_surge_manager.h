@@ -8,8 +8,11 @@
 
 #pragma once
 
-#include "alife_simulator_base.h"
-#include "xrServer_Space.h"
+#include "alife_switch_manager.h"
+#include "xrServerEntities/alife_space.h"
+
+class xrServer;
+
 
 class CSE_ALifeTrader;
 

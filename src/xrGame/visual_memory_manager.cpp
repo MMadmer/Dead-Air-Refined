@@ -21,8 +21,6 @@
 #include "ai_space.h"
 #include "Actor.h"
 #include "xrEngine/CameraBase.h"
-#include "GamePersistent.h"
-#include "actor_memory.h"
 #include "client_spawn_manager.h"
 #include "client_spawn_manager.h"
 #include "memory_manager.h"
@@ -33,6 +31,20 @@
 
 #include "Actor.h"
 #include "ai_debug.h"
+#include "ai/perception/eye.h"
+#include "ai_monster_space.h"
+#include "creature_drive.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "Level.h"
+#include "stalker_movement_manager_base.h"
+#include "vision_client.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrEngine/Feel_Touch.h"
 
 void SetActorVisibility(u16 who, float value);
 

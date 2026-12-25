@@ -6,6 +6,8 @@
 //	Description : smart cover object class
 ////////////////////////////////////////////////////////////////////////////
 
+namespace smart_cover { class cover; }
+
 #ifndef SMART_COVER_OBJECT_INLINE_H_INCLUDED
 #define SMART_COVER_OBJECT_INLINE_H_INCLUDED
 

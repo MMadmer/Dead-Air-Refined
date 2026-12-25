@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 #include "UIPdaWnd.h"
-#include "PDA.h"
 #include "da_pda3d.h"
 #include "xrEngine/xr_level_controller.h"
 
@@ -18,7 +17,6 @@
 #include "UIMapWnd.h"
 #include "xrUICore/Windows/UIFrameLineWnd.h"
 #include "Common/object_broker.h"
-#include "UIMessagesWindow.h"
 #include "UIMainIngameWnd.h"
 #include "xrUICore/TabControl/UITabButton.h"
 #include "xrUICore/Static/UIAnimatedStatic.h"
@@ -34,6 +32,18 @@
 #include "UIScriptWnd.h"
 #include "UIPdaLayout.h"
 #include "xms_pda.h"
+#include "InventoryOwner.h"
+#include "UIDialogHolder.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrUICore/Buttons/UI3tButton.h"
+#include "xrUICore/Buttons/UIButton.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/ui_focus.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "date_text.h"
 
 #define PDA_XML "pda.xml"
 

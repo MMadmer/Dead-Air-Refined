@@ -6,6 +6,14 @@
 #include "anomaly/Kernels.h"
 #include "anomaly/Show.h"
 #include "triggers/TriggerWorld.h"
+#include "anomaly/Cycle.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CGameObject;
+class CSE_Abstract;
+struct GameEvent;
+struct SHit;
 
 class CArtefact;
 class CZoneEffector;
@@ -58,8 +66,7 @@ public:
 
     const anomaly::Archetype& kind() const { return *m_kind; }
     ALife::EHitType GetHitType() const { return kind().hit_type; }
-    // Whether creatures have a reason to keep out of it.
-    bool HarmsCreatures() const { return m_kernel->harms_creatures(); }
+    bool HarmsCreatures() const override { return m_kernel->harms_creatures(); }
     // Whether they feel it when they are told to (g_ai_die_in_anomaly).
     virtual bool FeltByCreatures() const { return HarmsCreatures(); }
 

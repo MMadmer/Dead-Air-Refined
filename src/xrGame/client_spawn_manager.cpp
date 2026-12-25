@@ -8,11 +8,12 @@
 
 #include "pch_script.h"
 #include "client_spawn_manager.h"
-#include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "Level.h"
 #include "GameObject.h"
 #include "script_game_object.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
 
 CClientSpawnManager::~CClientSpawnManager() { VERIFY(m_registry.empty()); }
 void CClientSpawnManager::add(ALife::_OBJECT_ID requesting_id, ALife::_OBJECT_ID requested_id,

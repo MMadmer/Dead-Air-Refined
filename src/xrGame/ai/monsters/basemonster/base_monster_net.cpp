@@ -2,10 +2,10 @@
 #include "base_monster.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/game_graph.h"
-#include "ai_space.h"
-#include "Hit.h"
-#include "PHDestroyable.h"
 #include "CharacterPhysicsSupport.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
 
 void CBaseMonster::net_Save(NET_Packet& P)
 {

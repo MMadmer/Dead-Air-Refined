@@ -5,6 +5,8 @@
 #include "Include/xrRender/Kinematics.h"
 #include "raypick.h"
 #include "Level.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
 
 CRayPick::CRayPick()
 {

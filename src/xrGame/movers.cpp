@@ -12,6 +12,8 @@
 #include "xrCore/Animation/Bone.hpp"
 #include "xrEngine/device.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
 
 namespace movers
 {

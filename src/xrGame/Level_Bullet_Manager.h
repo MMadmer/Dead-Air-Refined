@@ -4,7 +4,6 @@
 
 #pragma once
 
-#include "WeaponAmmo.h"
 #include "Tracer.h"
 #include "xrCDB/xrCDB.h"
 #include "xrCDB/xr_collide_defs.h"
@@ -16,6 +15,9 @@
 #include "combat/Ballistics.h"
 #include "combat/Behind.h"
 #include "combat/Volley.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CCartridge;
 
 // What a shot is from the muzzle to the end: what the thing it strikes is told of it.
 struct SShot

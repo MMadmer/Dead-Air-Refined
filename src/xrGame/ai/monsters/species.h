@@ -6,6 +6,7 @@
 #pragma once
 
 #include "ai/monsters/basemonster/base_monster.h"
+#include "GameObject.h"
 
 class CAI_Bloodsucker final : public CBaseMonster
 {

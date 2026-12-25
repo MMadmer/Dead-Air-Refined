@@ -8,6 +8,7 @@
 #include "map_spot_style.h"
 
 #include <array>
+#include "map_location.h"
 
 class CInventoryOwner;
 class CMapLocationWrapper;

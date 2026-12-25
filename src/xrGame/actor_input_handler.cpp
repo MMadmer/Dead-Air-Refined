@@ -2,6 +2,7 @@
 #include "actor_input_handler.h"
 #include "Actor.h"
 #include "Level.h"
+#include "xrEngine/IGame_Level.h"
 
 void CActorInputHandler::reinit() { m_actor = nullptr; }
 void CActorInputHandler::install()

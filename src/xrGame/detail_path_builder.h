@@ -8,6 +8,7 @@
 #include "detail_path_manager_space.h"
 
 #include <span>
+#include "PHMovementControl.h"
 
 class CRestrictedObject;
 

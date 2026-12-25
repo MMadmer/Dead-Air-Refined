@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include "action_base.h"
+#include "script_game_object.h"
+
 IC CScriptActionWrapper::CScriptActionWrapper(CScriptGameObject* object, LPCSTR action_name)
     : CScriptActionBase(object, action_name)
 {

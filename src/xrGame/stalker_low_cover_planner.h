@@ -6,6 +6,10 @@
 //	Description : Stalker low cover planner
 ////////////////////////////////////////////////////////////////////////////
 
+#include "action_planner_action_script.h"
+
+class CPropertyStorage;
+
 #ifndef STALKER_LOW_COVER_PLANNER_H_INCLUDED
 #define STALKER_LOW_COVER_PLANNER_H_INCLUDED
 

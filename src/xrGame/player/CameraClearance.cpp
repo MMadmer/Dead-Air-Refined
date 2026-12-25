@@ -13,6 +13,11 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/camera/CameraPose.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "Common/math/BoxSweep.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/SkeletonCollider.h"
+#include "xrEngine/xr_collide_form.h"
 
 namespace
 {

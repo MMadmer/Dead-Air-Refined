@@ -6,6 +6,8 @@
 //	Description : stalker movement manager class with smart covers inline functions
 ////////////////////////////////////////////////////////////////////////////
 
+#include "property_storage.h"
+
 #ifndef STALKER_MOVEMENT_MANAGER_SMART_COVER_INLINE_H_INCLUDED
 #define STALKER_MOVEMENT_MANAGER_SMART_COVER_INLINE_H_INCLUDED
 

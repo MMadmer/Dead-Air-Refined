@@ -5,6 +5,10 @@
 #pragma once
 
 #include "drives/ground_drive.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CPHMovementControl;
+struct BodyFrame;
 
 class WalkDrive final : public GroundDrive
 {

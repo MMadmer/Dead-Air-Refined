@@ -4,6 +4,11 @@
 #include "parts/object_kind.h"
 #include "seats/Seat.h"
 
+class CEntityAlive;
+class CSE_Abstract;
+struct SHit;
+struct SeatDef;
+
 // A thing that stands where it was put and somebody sits on: a chair, a bench, a post to look from. What there is to say
 // of its seats its section says.
 class CHolderEntityObject final : public WithParts<CPhysicsShellHolder, Parts::Seats>, public SeatHost

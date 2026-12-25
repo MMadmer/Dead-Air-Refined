@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "xrEngine/ObjectRef.h"
+
 #define TEMPLATE_SPECIALIZATION \
     template <typename T\
 >

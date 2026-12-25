@@ -1,7 +1,14 @@
 #include "StdAfx.h"
 #include "ai/monsters/burer/burer_state_attack_shield.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/parts/shield.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/state.h"
+#include "GameObject.h"
+#include "ParticlesPlayer.h"
+#include "script_entity.h"
+#include "xrEngine/Feel_Touch.h"
 
 CStateBurerShield::CStateBurerShield(CBaseMonster* monster) : inherited(monster), m_shield(monster->part<Shield>()) {}
 

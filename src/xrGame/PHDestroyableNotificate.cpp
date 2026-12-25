@@ -1,13 +1,13 @@
 #include "StdAfx.h"
 #include "PHDestroyableNotificate.h"
-#include "alife_space.h"
-#include "Hit.h"
 #include "PHDestroyable.h"
 #include "Level.h"
 #include "xrServer_Object_Base.h"
 #include "xrEngine/xr_object.h"
-#include "PhysicsShellHolder.h"
 #include "xrServer_Objects.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+
 void CPHDestroyableNotificate::spawn_notificate(CSE_Abstract* so)
 {
     CPHDestroyableNotificator* D = nullptr;

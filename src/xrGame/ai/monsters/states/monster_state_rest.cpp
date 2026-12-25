@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/monster_state_rest.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/anomaly_detector.h"
 #include "ai/monsters/brain_rows.h"
 #include "monster_state_home_point_rest.h"
@@ -12,6 +11,11 @@
 #include "monster_state_squad_rest.h"
 #include "monster_state_squad_rest_follow.h"
 #include "state_move_to_restrictor.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/state.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
 
 static constexpr TTime lie_time = 60000; // ms
 static constexpr TTime stroll_time = 30000; // ms

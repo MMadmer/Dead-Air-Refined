@@ -9,6 +9,7 @@
 #pragma once
 
 #include "ParticlesObject.h"
+#include "xrEngine/Feel_Touch.h"
 
 // refs
 class CObjectAnimator;

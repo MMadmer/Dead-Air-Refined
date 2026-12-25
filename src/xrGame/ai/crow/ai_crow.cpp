@@ -20,6 +20,10 @@
 #include "xrEngine/game_object_space.h"
 #include "script_game_object.h"
 #include "Hit.h"
+#include "PhysicsShellHolder.h"
+#include "xrNav/FlightBody.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+
 #ifdef DEBUG
 
 #endif

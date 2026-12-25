@@ -10,6 +10,7 @@
 
 #include <array>
 #include <span>
+#include "xrEngine/Feel_Touch.h"
 
 namespace combat
 {

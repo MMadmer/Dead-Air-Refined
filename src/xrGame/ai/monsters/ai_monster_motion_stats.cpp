@@ -1,6 +1,10 @@
 #include "StdAfx.h"
 #include "ai_monster_motion_stats.h"
 #include "basemonster/base_monster.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_movement.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
 
 void CMotionStats::update()
 {

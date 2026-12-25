@@ -2,6 +2,8 @@
 #include "xrUICore/Windows/UIFrameWindow.h"
 #include "xrCommon/xr_flat_map.h"
 
+class CUIWindow;
+
 class CUIStatic;
 class CUIXml;
 class CGameTask;

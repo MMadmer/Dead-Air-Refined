@@ -8,6 +8,7 @@
 #include "PHMovementControl.h"
 #include "level_path_manager.h"
 #include "movement_manager.h"
+#include "PhysicsShellHolder.h"
 
 void GroundDrive::update()
 {

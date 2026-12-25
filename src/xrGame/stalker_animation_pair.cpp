@@ -11,12 +11,15 @@
 #include "stalker_animation_manager.h"
 #include "stalker_animation_manager_impl.h"
 #include "xrCore/Animation/Motion.hpp"
-#include "ai_debug.h"
 #include "ai/stalker/ai_stalker.h"
-#include "ai/ai_monsters_anims.h"
 #include "animation_movement_controller.h"
 #include "ai_trace.h"
 #include "xrCore/Memory/Scratch.h"
+#include "GameObject.h"
+#include "seats/SeatOccupant.h"
+#include "step_manager.h"
+#include "xrCore/MotionFlags.h"
+
 #ifdef DEBUG
 #include "PHDebug.h"
 #endif

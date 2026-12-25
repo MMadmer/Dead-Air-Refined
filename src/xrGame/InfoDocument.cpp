@@ -5,10 +5,13 @@
 #include "StdAfx.h"
 #include "InfoDocument.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "PDA.h"
 #include "InventoryOwner.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "xrServerEntities/xrMessages.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "Level.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 CInfoDocument::CInfoDocument() = default;
 

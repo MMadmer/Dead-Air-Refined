@@ -7,6 +7,10 @@
 
 #include "xrCommon/xr_hash_map.h"
 
+class CSE_Abstract;
+struct SpawnNotice;
+namespace Assets { struct Ticket; }
+
 class CLevel;
 
 // Makes the level's objects of the entities the server announces (docs/dead-air/ENGINE_ARCHITECTURE.md, section 3): in

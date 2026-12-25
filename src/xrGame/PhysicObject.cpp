@@ -2,8 +2,6 @@
 #include "PhysicObject.h"
 #include "xrPhysics/PhysicsShell.h"
 
-#include "xrServer_Objects_ALife.h"
-#include "Level.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrEngine/xr_collide_form.h"
@@ -15,6 +13,12 @@
 #include "movers.h"
 
 #include "moving_bones_snd_player.h"
+#include "script_binder.h"
+#include "xrPhysics/PHNetState.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
+
 #ifdef DEBUG
 #include "PHDebug.h"
 #include "xrEngine/ObjectDump.h"

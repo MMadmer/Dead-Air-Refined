@@ -4,6 +4,7 @@
 
 #include "ai/monsters/creature_moves.h"
 #include "ai/monsters/motion_set.h"
+#include "xrNet/Text.h"
 
 using namespace std::string_view_literals;
 

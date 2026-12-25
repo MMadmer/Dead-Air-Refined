@@ -13,7 +13,6 @@
 #include "presence.h"
 #include "relation_registry.h"
 #include "saved_game_wrapper.h"
-#include "seniority_hierarchy_holder.h"
 #include "space_restriction_manager.h"
 #include "spawner.h"
 #include "stalker_animation_data_storage.h"
@@ -26,6 +25,17 @@
 #include "xrEngine/da_ice.h"
 #include "xrPhysics/PHCommander.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "game_event.h"
+#include "GameObject.h"
+#include "message_queue.h"
+#include "xrEngine/Frame/WorkQueue.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServer.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrEngine/Feel_Touch.h"
 
 extern bool g_b_ClearGameCaptions;
 extern CUISequencer* g_tutorial;

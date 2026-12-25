@@ -17,7 +17,6 @@
 #include "UICellItem.h"
 #include "UICellItemFactory.h"
 #include "UIDragDropReferenceList.h"
-#include "UIInventoryUtilities.h"
 
 #include "Actor.h"
 #include "ai_space.h"
@@ -38,6 +37,20 @@
 #include "ActorHelmet.h"
 #include "ActorBackpack.h"
 #include "Artefact.h"
+#include "GameObject.h"
+#include "item_list.h"
+#include "item_room.h"
+#include "xrAICore/Navigation/ai_object_location.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrUICore/Buttons/UIButton.h"
+#include "xrUICore/Callbacks/UIWndCallback.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 namespace
 {
@@ -425,9 +438,9 @@ void inventory_tools::sort_items(xr_vector<CInventoryItem*>& items)
     // The default order breaks every tie, then the section, so equal items keep their place.
     const auto fallback = [](CInventoryItem* left, CInventoryItem* right)
     {
-        if (InventoryUtilities::GreaterRoomInRuck(left, right))
+        if (item_room::greater(left, right))
             return true;
-        if (InventoryUtilities::GreaterRoomInRuck(right, left))
+        if (item_room::greater(right, left))
             return false;
         return xr_strcmp(left->object().cNameSect(), right->object().cNameSect()) < 0;
     };

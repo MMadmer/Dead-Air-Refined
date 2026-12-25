@@ -1,7 +1,12 @@
 #pragma once
 #include "UIDragDropListEx.h"
 #include "UIItemPicture.h"
-#include "xrServerEntities/inventory_space.h"
+
+class CUICellItem;
+class CUIStatic;
+class CUIWindow;
+class CUIXml;
+
 class CInventoryOwner;
 
 class CUIDragDropReferenceList final : public CUIDragDropListEx

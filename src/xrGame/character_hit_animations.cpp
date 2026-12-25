@@ -7,6 +7,8 @@
 
 #include "Include/xrRender/Kinematics.h"
 #include "animation_utils.h"
+#include "GameObject.h"
+
 #ifdef DEBUG
 #include "PHDebug.h"
 #endif

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/Static/UILanimController.h"
 
 class CUIPdaMsgListItem final : public CUIColorAnimConrollerContainer
 {

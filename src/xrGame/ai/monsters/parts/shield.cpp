@@ -4,11 +4,17 @@
 
 #include "ai/monsters/parts/shield.h"
 #include "ai/monsters/basemonster/base_monster.h"
-#include "GamePersistent.h"
 #include "Hit.h"
 #include "Inventory.h"
 #include "ParticlesObject.h"
 #include "Weapon.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "entity_alive.h"
+#include "HudItem.h"
+#include "InventoryOwner.h"
+#include "ParticlesPlayer.h"
+#include "ShootingObject.h"
+#include "xrEngine/IGame_Persistent.h"
 
 void Shield::load(pcstr section)
 {
@@ -33,7 +39,7 @@ bool Shield::takes(const SHit& hit)
         CParticlesPlayer::MakeXFORM(&body, hit.bone(), hit.dir, hit.p_in_bone_space, place);
         CParticlesObject* const particles = CParticlesObject::Create(m_numbers.sparkle, TRUE);
         particles->UpdateParent(place, zero_vel);
-        GamePersistent().ps_schedule_play(particles);
+        g_pGamePersistent->ps_schedule_play(particles);
     }
     return false;
 }

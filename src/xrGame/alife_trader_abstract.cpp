@@ -12,11 +12,15 @@
 #include "character_definitions.h"
 #include "ai_space.h"
 #include "alife_object_registry.h"
-#include "ai_debug.h"
 #include "alife_graph_registry.h"
 #include "xrServer.h"
 #include "alife_schedule_registry.h"
-#include "xrServerEntities/xrMessages.h"
+#include "alife_simulator_base.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/character_info_defs.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Items.h"
 
 #ifdef DEBUG
 extern Flags32 psAI_Flags;

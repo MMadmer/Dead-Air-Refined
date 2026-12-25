@@ -3,6 +3,7 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "entity_alive.h"
 #include "xrCore/xr_token.h"
+#include "Hit.h"
 
 #ifdef DEBUG
 BOOL death_anim_debug = FALSE;

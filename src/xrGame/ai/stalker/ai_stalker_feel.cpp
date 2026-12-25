@@ -13,9 +13,16 @@
 #include "visual_memory_manager.h"
 #include "sight_manager.h"
 #include "stalker_movement_manager_smart_cover.h"
-#include "stalker_animation_manager.h"
 #include "da_ai_knowledge.h"
 #include "da_ai_senses.h"
+#include "ai/perception/beliefs.h"
+#include "ai/perception/eye.h"
+#include "ai_monster_space.h"
+#include "CustomMonster.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "stalker_movement_manager_base.h"
 
 #ifdef DEBUG
 #include "ai_debug.h"

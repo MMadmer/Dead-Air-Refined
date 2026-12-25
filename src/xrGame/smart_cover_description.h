@@ -6,6 +6,11 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+
+#include "smart_cover_detail.h"
+
+namespace smart_cover::detail { class entry; }
+
 #ifndef SMART_COVER_DESCRIPTION_H_INCLUDED
 #define SMART_COVER_DESCRIPTION_H_INCLUDED
 

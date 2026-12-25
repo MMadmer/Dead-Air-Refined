@@ -1,58 +1,64 @@
 #include "pch_script.h"
 #include "Actor.h"
-#include "HUDManager.h"
 #include "Actor_Flags.h"
 #include "Inventory.h"
 #include "xrServer_Objects_ALife_Monsters.h"
-#include "xrServer.h"
 #include "xrEngine/CustomHUD.h"
-#include "CameraLook.h"
-#include "CameraFirstEye.h"
 
 #include "ActorEffector.h"
 
 #include "xrPhysics/IPHWorld.h"
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
-#include "game_cl_base.h"
 #include "alife_registry_wrappers.h"
 #include "Include/xrRender/Kinematics.h"
 #include "client_spawn_manager.h"
-#include "Hit.h"
-#include "PHDestroyable.h"
 #include "CharacterPhysicsSupport.h"
-#include "Grenade.h"
-#include "WeaponMagazined.h"
-#include "WeaponKnife.h"
 #include "CustomOutfit.h"
 #include "ActorBackpack.h"
 #include "da_pda3d.h"
 
 #include "actor_anim_defs.h"
 
-#include "GameUI.h"
-#include "ui/UIPdaWnd.h"
-#include "ui/UITaskWnd.h"
 
 #include "map_manager.h"
-#include "ui/UIMainIngameWnd.h"
-#include "ui/UIArtefactPanel.h"
-#include "GamePersistent.h"
 #include "xrEngine/game_object_space.h"
-#include "GametaskManager.h"
-#include "game_base_kill_type.h"
 #include "seats/Seat.h"
-#include "actor_memory.h"
 #include "actor_statistic_mgr.h"
 #include "CharacterPhysicsSupport.h"
 #include "xrEngine/xr_collide_form.h"
+#include "actor_defs.h"
+#include "alife_registry_wrapper.h"
+#include "attachment_owner.h"
+#include "damage_manager.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "PHMovementControl.h"
+#include "PhysicsShellHolder.h"
+#include "player/Adrenaline.h"
+#include "player/HandsDirector.h"
+#include "player/HandsHold.h"
+#include "player/PdaInHands.h"
+#include "player/PlayerMovement.h"
+#include "Screen.h"
+#include "seats/SeatDef.h"
+#include "seats/SeatOccupant.h"
+#include "step_manager.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrEngine/Feel_Touch.h"
+
 #ifdef DEBUG
 #include "debug_renderer.h"
 #include "xrPhysics/phvalide.h"
 #endif
 
-int g_start_game_vertex_id = 0;
-Fvector g_start_position{};
 CActor* g_actor = nullptr;
 
 CActor* Actor()
@@ -291,8 +297,8 @@ void CActor::net_Destroy()
     processing_deactivate();
 
     m_ArtefactsOnBelt.clear();
-    if (Level().CurrentViewEntity() == this && CurrentGameUI()->UIMainIngameWnd->UIArtefactPanel)
-        CurrentGameUI()->UIMainIngameWnd->UIArtefactPanel->InitIcons(m_ArtefactsOnBelt);
+    if (Level().CurrentViewEntity() == this)
+        screen::show_artefacts(m_ArtefactsOnBelt);
 
     SetDefaultVisualOutfit(nullptr);
 
@@ -382,11 +388,11 @@ void CActor::save(NET_Packet& output_packet)
     inherited::save(output_packet);
     CInventoryOwner::save(output_packet);
     output_packet.w_u8(u8(m_bOutBorder));
-    CUITaskWnd* task_wnd = HUD().GetGameUI()->GetPdaMenu().pUITaskWnd;
-    output_packet.w_u8(task_wnd && task_wnd->IsTreasuresEnabled() ? 1 : 0);
-    output_packet.w_u8(task_wnd && task_wnd->IsQuestNpcsEnabled() ? 1 : 0);
-    output_packet.w_u8(task_wnd && task_wnd->IsSecondaryTasksEnabled() ? 1 : 0);
-    output_packet.w_u8(task_wnd && task_wnd->IsPrimaryObjectsEnabled() ? 1 : 0);
+    const screen::TaskMarks marks = screen::task_marks();
+    output_packet.w_u8(marks.treasures);
+    output_packet.w_u8(marks.quest_people);
+    output_packet.w_u8(marks.secondary_tasks);
+    output_packet.w_u8(marks.primary_objects);
 
     output_packet.w_stringZ(g_quick_use_slots[0]);
     output_packet.w_stringZ(g_quick_use_slots[1]);
@@ -400,19 +406,12 @@ void CActor::load(IReader& input_packet)
     CInventoryOwner::load(input_packet);
     m_bOutBorder = !!(input_packet.r_u8());
 
-    const bool treasures = !!input_packet.r_u8();
-    const bool questNpcs = !!input_packet.r_u8();
-    const bool secondaryTasks = !!input_packet.r_u8();
-    const bool primaryObjects = !!input_packet.r_u8();
-
-    CUITaskWnd* task_wnd = HUD().GetGameUI()->GetPdaMenu().pUITaskWnd;
-    if (task_wnd)
-    {
-        task_wnd->TreasuresEnabled(treasures);
-        task_wnd->QuestNpcsEnabled(questNpcs);
-        task_wnd->SecondaryTasksEnabled(secondaryTasks);
-        task_wnd->PrimaryObjectsEnabled(primaryObjects);
-    }
+    screen::TaskMarks marks;
+    marks.treasures = !!input_packet.r_u8();
+    marks.quest_people = !!input_packet.r_u8();
+    marks.secondary_tasks = !!input_packet.r_u8();
+    marks.primary_objects = !!input_packet.r_u8();
+    screen::set_task_marks(marks);
 
     input_packet.r_stringZ(g_quick_use_slots[0], sizeof(g_quick_use_slots[0]));
     input_packet.r_stringZ(g_quick_use_slots[1], sizeof(g_quick_use_slots[1]));

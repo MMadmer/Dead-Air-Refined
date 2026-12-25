@@ -3,8 +3,9 @@
 #include "StdAfx.h"
 
 #include "ai/monsters/state_choice.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/monster_brain.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/row_text.h"
 
 void CStateChoice::read_skills(Skills::Overlay& overlay, xr_vector<Skills::Table>& tables) const
 {

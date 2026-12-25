@@ -10,9 +10,10 @@
 
 #include "safe_map_iterator.h"
 #include "xrServer_Objects_ALife.h"
-#include "ai_debug.h"
 #include "ai_trace.h"
 #include "alife_pace.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 class CALifeScheduleRegistry
     : public CSafeMapIterator<ALife::_OBJECT_ID, CSE_ALifeSchedulable, std::less<ALife::_OBJECT_ID>, false>

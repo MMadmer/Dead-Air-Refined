@@ -5,6 +5,9 @@
 #include "ai/monsters/parts/glow.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "Include/xrRender/Kinematics.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 void Glow::on_spawn(const CSE_Abstract& /*server*/)
 {

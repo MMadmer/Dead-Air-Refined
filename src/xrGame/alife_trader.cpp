@@ -8,9 +8,9 @@
 
 #include "StdAfx.h"
 #include "xrServer_Objects_ALife_Monsters.h"
-#include "ai_space.h"
-#include "alife_simulator.h"
-#include "alife_object_registry.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Items.h"
 
 void CSE_ALifeTrader::spawn_supplies()
 {

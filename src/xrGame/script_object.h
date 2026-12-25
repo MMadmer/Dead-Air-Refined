@@ -11,6 +11,8 @@
 #include "GameObject.h"
 #include "script_entity.h"
 
+class CSE_Abstract;
+
 class CScriptObject : public CGameObject, public CScriptEntity
 {
 public:

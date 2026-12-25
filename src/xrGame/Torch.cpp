@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "Torch.h"
 #include "da_ai.h"
-#include "Entity.h"
 #include "Actor.h"
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrPhysics/PhysicsShell.h"
@@ -13,14 +12,24 @@
 #include "xrEngine/CameraBase.h"
 #include "xrEngine/xr_collide_form.h"
 #include "Inventory.h"
-#include "game_base_space.h"
 
-#include "GameUI.h"
 #include "ActorEffector.h"
 #include "EffectorBobbing.h"
 #include "CustomOutfit.h"
 #include "ActorHelmet.h"
 #include "xrCommon/xr_hash_map.h"
+#include "actor_defs.h"
+#include "attachable_item.h"
+#include "attachment_owner.h"
+#include "CameraEffector.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "PhysicsShellHolder.h"
+#include "player/PlayerMovement.h"
+#include "xrEngine/EffectorPP.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
 
 constexpr pcstr TORCH_DEFINITION = "torch_definition";
 static const float TORCH_INERTION_SPEED_MIN = 0.5f;
@@ -746,14 +755,20 @@ CNightVisionEffector::CNightVisionEffector(const shared_str& section)
         section.c_str(), "snd_night_vision_broken", "NightVisionBrokenSnd", false, SOUND_TYPE_ITEM_USING);
 }
 
-void CNightVisionEffector::Start(const shared_str& sect, CActor* pA, bool play_sound)
+CEffectorPP* CNightVisionEffector::Shown() const
 {
-    m_pActor = pA;
-    if (!m_pActor)
+    IPlayer* const player = player_of(m_wearer.get());
+    return player ? player->Cameras().GetPPEffector(EEffectorPPType(effNightvision)) : nullptr;
+}
+
+void CNightVisionEffector::Start(const shared_str& sect, IPlayer* const wearer, bool play_sound)
+{
+    m_wearer = wearer ? &wearer->body() : nullptr;
+    if (!wearer)
         return;
 
     if (!IsActive())
-        AddEffector(m_pActor, effNightvision, sect);
+        AddEffector(wearer->Cameras(), effNightvision, sect);
 
     if (play_sound)
     {
@@ -767,28 +782,19 @@ void CNightVisionEffector::Stop(const float factor, bool play_sound)
     m_sounds.StopSound("NightVisionOnSnd");
     m_sounds.StopSound("NightVisionIdleSnd");
 
-    if (!m_pActor)
-        return;
-    CEffectorPP* pp = m_pActor->Cameras().GetPPEffector((EEffectorPPType)effNightvision);
-    if (pp)
+    if (CEffectorPP* const shown = Shown())
     {
-        pp->Stop(factor);
+        shown->Stop(factor);
         if (play_sound)
             PlaySounds(eStopSound);
     }
 }
 
-bool CNightVisionEffector::IsActive()
-{
-    if (!m_pActor)
-        return false;
-    CEffectorPP* pp = m_pActor->Cameras().GetPPEffector((EEffectorPPType)effNightvision);
-    return pp;
-}
+bool CNightVisionEffector::IsActive() { return Shown(); }
 
-void CNightVisionEffector::OnDisabled(CActor* pA, bool play_sound)
+void CNightVisionEffector::OnDisabled(IPlayer* const wearer, bool play_sound)
 {
-    m_pActor = pA;
+    m_wearer = wearer ? &wearer->body() : nullptr;
     m_sounds.StopSound("NightVisionOnSnd");
     m_sounds.StopSound("NightVisionIdleSnd");
     if (play_sound)
@@ -797,24 +803,25 @@ void CNightVisionEffector::OnDisabled(CActor* pA, bool play_sound)
 
 void CNightVisionEffector::PlaySounds(EPlaySounds which)
 {
-    if (!m_pActor)
+    const IPlayer* const player = player_of(m_wearer.get());
+    if (!player)
         return;
 
-    bool bPlaySoundFirstPerson = !!m_pActor->HUDview();
+    const bool bPlaySoundFirstPerson = !!player->HUDview();
     switch (which)
     {
-    case eStartSound: { m_sounds.PlaySound("NightVisionOnSnd", m_pActor->Position(), nullptr, bPlaySoundFirstPerson);
+    case eStartSound: { m_sounds.PlaySound("NightVisionOnSnd", m_wearer->Position(), nullptr, bPlaySoundFirstPerson);
     }
     break;
-    case eStopSound: { m_sounds.PlaySound("NightVisionOffSnd", m_pActor->Position(), nullptr, bPlaySoundFirstPerson);
+    case eStopSound: { m_sounds.PlaySound("NightVisionOffSnd", m_wearer->Position(), nullptr, bPlaySoundFirstPerson);
     }
     break;
     case eIdleSound:
     {
-        m_sounds.PlaySound("NightVisionIdleSnd", m_pActor->Position(), nullptr, bPlaySoundFirstPerson, true);
+        m_sounds.PlaySound("NightVisionIdleSnd", m_wearer->Position(), nullptr, bPlaySoundFirstPerson, true);
     }
     break;
-    case eBrokeSound: { m_sounds.PlaySound("NightVisionBrokenSnd", m_pActor->Position(), nullptr, bPlaySoundFirstPerson);
+    case eBrokeSound: { m_sounds.PlaySound("NightVisionBrokenSnd", m_wearer->Position(), nullptr, bPlaySoundFirstPerson);
     }
     break;
     default: NODEFAULT;

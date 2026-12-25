@@ -1,6 +1,9 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/monster_state_find_enemy_angry.h"
-#include "ai/monsters/state_monster.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/monster_sound_defs.h"
 
 void CStateMonsterFindEnemyAngry::execute()
 {

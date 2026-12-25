@@ -5,13 +5,25 @@
 #include "Entity.h"
 #include "PHSkeleton.h"
 #include "hit_immunity.h"
-#include "memory_manager.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "PHDestroyable.h"
 #include "Explosive.h"
 #include "light_fixture.h"
 #include "flight.h"
 #include "xrSound/SoundEvent.h"
+#include "BlastWave.h"
+#include "BoneMount.h"
+#include "GameObject.h"
+#include "HudSound.h"
+#include "PhysicsShellHolder.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CParticlesObject;
+class CSE_Abstract;
+struct GameEvent;
+struct SHit;
+namespace combat { struct BlastSource; }
+namespace combat { struct Line; }
 
 class CScriptGameObject;
 class CHelicopter;

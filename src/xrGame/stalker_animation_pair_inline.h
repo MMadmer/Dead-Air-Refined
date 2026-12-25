@@ -8,6 +8,8 @@
 
 #pragma once
 
+class CAI_Stalker;
+
 IC CStalkerAnimationPair::CStalkerAnimationPair(CAI_Stalker* object)
     : m_step_dependence(false), m_global_animation(false), m_target_matrix(nullptr), m_callback_on_collision(false),
       m_object(object)

@@ -1,6 +1,7 @@
 #pragma once
 #include "SoundLayers.h"
 #include "xrCore/AnyButLast.h"
+#include "xrEngine/Feel_Touch.h"
 
 // What a sound is for: what the creatures take it for, and the rule of its use (dead_air_x64_sound_rules.ltx). Without
 // one its name and type tell.

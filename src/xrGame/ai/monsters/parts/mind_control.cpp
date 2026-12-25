@@ -5,6 +5,10 @@
 #include "ai/monsters/parts/mind_control.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai/monsters/controlled_entity.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_enemy_memory.h"
+#include "Entity.h"
+#include "entity_alive.h"
 
 void MindControl::load(pcstr section)
 {

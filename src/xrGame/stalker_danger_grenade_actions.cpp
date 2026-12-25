@@ -10,7 +10,6 @@
 #include "stalker_danger_grenade_actions.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/ai_stalker_impl.h"
-#include "script_game_object.h"
 #include "GameObject.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "sight_manager.h"
@@ -25,6 +24,17 @@
 #include "agent_member_manager.h"
 #include "Inventory.h"
 #include "Weapon.h"
+#include "action_base.h"
+#include "ai_monster_space.h"
+#include "CustomMonster.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "member_order.h"
+#include "movement_manager.h"
+#include "sight_action.h"
+#include "sight_manager_space.h"
+#include "stalker_base_action.h"
+#include "stalker_movement_manager_base.h"
 
 using namespace StalkerDecisionSpace;
 

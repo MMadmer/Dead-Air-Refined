@@ -8,12 +8,13 @@
 
 #include "StdAfx.h"
 #include "alife_monster_patrol_path_manager.h"
-#include "xrServer_Objects_ALife_Monsters.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_point.h"
 #include "xrAICore/Navigation/game_graph.h"
+#include "xrServerEntities/alife_movement_manager_holder.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 CALifeMonsterPatrolPathManager::CALifeMonsterPatrolPathManager(object_type* object)
 {

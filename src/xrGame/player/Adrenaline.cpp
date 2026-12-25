@@ -10,9 +10,14 @@
 #include "alife_object_registry.h"
 #include "alife_simulator.h"
 #include "xrCommon/xr_hash_map.h"
-#include "xrServer_Objects_ALife_Monsters.h"
 
 #include <cmath>
+#include "alife_simulator_base.h"
+#include "GameObject.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 namespace
 {

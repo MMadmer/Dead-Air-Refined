@@ -8,7 +8,8 @@
 
 #pragma once
 
-#include "alife_space.h"
+#include "xrEngine/Feel_Touch.h"
+
 
 class CScriptGameObject;
 

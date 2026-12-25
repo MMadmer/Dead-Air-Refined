@@ -3,8 +3,9 @@
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "xrUICore/Windows/UIFrameLineWnd.h"
 #include "UICharacterInfo.h"
-#include "UIItemInfo.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 class CUIScrollView;
 class CUIXml;

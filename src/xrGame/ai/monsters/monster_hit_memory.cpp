@@ -1,6 +1,12 @@
 #include "StdAfx.h"
 #include "monster_hit_memory.h"
 #include "basemonster/base_monster.h"
+#include "creature_drive.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "xrEngine/ObjectRef.h"
 
 void CMonsterHitMemory::init_external(CBaseMonster* M, TTime mem_time)
 {

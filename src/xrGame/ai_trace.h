@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "xrEngine/Feel_Touch.h"
+
 // The decision trace: what the creatures and the offline world decide, record by record and in the order it is
 // decided, for a comparison of two runs (tools/qa/ai/Read-AiTrace.py). Off, a hook costs one predictable branch.
 // Replay fixes what else makes two runs differ: the time step, the random sequences, the budgets of the wall clock.

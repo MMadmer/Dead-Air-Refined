@@ -8,6 +8,11 @@
 
 #pragma once
 
+#include "stalker_animation_data.h"
+
+class CAI_Stalker;
+class CStalkerAnimationPair;
+
 IC const CStalkerAnimationManager::SCRIPT_ANIMATIONS& CStalkerAnimationManager::script_animations() const
 {
     return (m_script_animations);

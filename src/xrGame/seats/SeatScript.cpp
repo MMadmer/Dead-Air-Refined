@@ -12,6 +12,8 @@
 #include "seats/Seat.h"
 #include "seats/SeatDriver.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "seats/SeatDef.h"
+#include "seats/SeatOccupant.h"
 
 namespace
 {

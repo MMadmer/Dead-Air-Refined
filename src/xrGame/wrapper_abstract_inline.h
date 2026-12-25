@@ -8,6 +8,7 @@
 
 #pragma once
 #include "xrGame/script_game_object.h"
+#include "property_storage.h"
 
 #define TEMPLATE_SPECIALIZATION \
 	template <\

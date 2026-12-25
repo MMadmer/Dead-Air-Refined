@@ -12,6 +12,7 @@
 
 #include "object_item_abstract.h"
 #include "object_factory_spawner.h"
+#include "xrServerEntities/object_factory_space.h"
 
 class CObjectFactory
     : public xray::editor::ide_tool

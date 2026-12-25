@@ -10,6 +10,7 @@
 
 #include "script_action_wrapper.h"
 #include "script_game_object.h"
+#include "action_base.h"
 
 void CScriptActionBaseExport::script_register(lua_State* luaState)
 {

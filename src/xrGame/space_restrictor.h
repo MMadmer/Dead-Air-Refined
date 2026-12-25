@@ -10,6 +10,9 @@
 
 #include "GameObject.h"
 #include "restriction_space.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CSE_Abstract;
 
 class CSpaceRestrictor : public CGameObject
 {
@@ -32,6 +35,8 @@ public:
     virtual CSpaceRestrictor* cast_restrictor() { return this; }
     virtual bool register_schedule() const { return false; }
     IC RestrictionSpace::ERestrictorTypes restrictor_type() const;
+    // Whether creatures have a reason to keep out of it.
+    [[nodiscard]] virtual bool HarmsCreatures() const { return false; }
 
 public:
 #ifdef DEBUG
@@ -41,5 +46,11 @@ public:
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION(CGameObject);
 };
+
+// The object as an anomaly, if it is one.
+[[nodiscard]] inline CSpaceRestrictor* anomaly_of(IGameObject* object)
+{
+    return object && object->cast_custom_zone() ? object->cast_restrictor() : nullptr;
+}
 
 #include "space_restrictor_inline.h"

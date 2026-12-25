@@ -28,7 +28,6 @@
 #include "da_snow_profile.h"
 #include "entity_alive.h"
 #include "Level.h"
-#include "GamePersistent.h"
 #include "PhysicsShellHolder.h"
 #include "presence.h"
 #include "xms_level_dress.h"
@@ -40,6 +39,12 @@
 #include "Actor.h"
 #include "actor_defs.h"
 #include "ZoneCampfire.h"
+#include "ai/monsters/creature_traits.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/xr_object_list.h"
 
 namespace
 {

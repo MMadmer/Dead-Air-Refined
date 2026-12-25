@@ -10,6 +10,8 @@
 
 #include "xrServer_Objects_ALife_Items.h"
 #include "xrServer_script_macroses.h"
+#include "script_game_object.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 void CSE_ALifeItemPDA::script_register(lua_State* luaState)
 {

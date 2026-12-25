@@ -18,8 +18,6 @@
 #include "StdAfx.h"
 #include "da_snow_bake.h"
 #include "da_snow_deformers.h"
-#include "Level.h"
-#include "GamePersistent.h"
 #include "xrEngine/da_snow_field.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/VoxelTerrain.h"
@@ -34,6 +32,10 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

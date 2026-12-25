@@ -10,6 +10,9 @@
 #include "xrAICore/Navigation/level_graph.h"
 
 #include <memory>
+#include "level_faces.h"
+#include "xrNav/RoadSpace.h"
+#include "xrNav/Vehicle.h"
 
 namespace LevelRoads
 {

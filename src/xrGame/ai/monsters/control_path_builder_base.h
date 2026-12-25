@@ -1,7 +1,8 @@
 #pragma once
-#include "ai_monster_defs.h"
 #include "control_combase.h"
 #include "movement_manager_space.h"
+#include "ai/monsters/control_com_defs.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CMotionStats;
 class CCoverEvaluatorCloseToEnemy;

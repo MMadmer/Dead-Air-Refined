@@ -1,9 +1,20 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/monster_state_squad_rest_follow.h"
-#include "ai/monsters/state_monster.h"
 #include "state_custom_action.h"
 #include "state_move_to_point.h"
 #include "../ai_monster_squad.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/ai_monster_squad_manager.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
+#include "ai/monsters/states/state_data.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "restricted_object.h"
 
 std::span<const StateNode> CStateMonsterSquadRestFollow::tree()
 {

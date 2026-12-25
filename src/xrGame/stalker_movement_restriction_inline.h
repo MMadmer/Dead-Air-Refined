@@ -8,6 +8,11 @@
 
 #pragma once
 
+#include "agent_location_manager.h"
+#include "agent_manager.h"
+#include "ai/stalker/ai_stalker.h"
+#include "cover_point.h"
+
 IC CStalkerMovementRestrictor::CStalkerMovementRestrictor(
     CAI_Stalker* object, bool use_enemy_info, bool notify_agent_manager)
 {

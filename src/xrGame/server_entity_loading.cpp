@@ -6,10 +6,10 @@
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrServerEntities/object_factory.h"
 #include "xrServerEntities/xrMessages.h"
-#include "xrServer_Objects.h"
 
 #include <algorithm>
 #include <cstring>
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 namespace
 {

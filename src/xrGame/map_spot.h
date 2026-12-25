@@ -3,6 +3,7 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "alife_space.h"
 #include "map_location.h"
+#include "xrUICore/ui_defs.h"
 
 class CUIXml;
 

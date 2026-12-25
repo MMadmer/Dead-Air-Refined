@@ -11,6 +11,7 @@
 #include "action_planner_script.h"
 #include "action_script_base.h"
 #include "action_planner_action_script.h"
+#include "action_planner.h"
 
 class CAI_Stalker;
 

@@ -16,6 +16,9 @@
 
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
+#include "ai_monster_space.h"
+#include "GameObject.h"
+#include "xrNav/Profile.h"
 
 namespace
 {

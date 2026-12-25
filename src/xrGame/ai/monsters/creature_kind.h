@@ -17,6 +17,8 @@
 #include "creature_traits.h"
 #include "motion_set.h"
 
+namespace RowText { struct Row; }
+
 struct CreatureKind
 {
     MotionSet motions;

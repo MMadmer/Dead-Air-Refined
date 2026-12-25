@@ -3,6 +3,10 @@
 #include "ui/ArtefactDetectorUI.h"
 #include "Include/xrRender/Kinematics.h"
 #include "player_hud.h"
+#include "Artefact.h"
+#include "GameObject.h"
+#include "HudItem.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CAdvancedDetector::CreateUI()
 {

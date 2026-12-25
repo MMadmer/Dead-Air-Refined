@@ -17,6 +17,7 @@
 #include "entity_alive.h"
 #include "ef_base.h"
 #include "xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 CEF_Storage* ef_storage() { return (&ai().ef_storage()); }
 float evaluate(CEF_Storage* ef_storage, LPCSTR function, CScriptGameObject* _0, CScriptGameObject* _1,

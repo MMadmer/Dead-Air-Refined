@@ -9,6 +9,7 @@
 #include "pch_script.h"
 
 #include "alife_human_brain.h"
+#include "xrServerEntities/alife_monster_brain.h"
 
 void CALifeHumanBrain::script_register(lua_State* luaState)
 {

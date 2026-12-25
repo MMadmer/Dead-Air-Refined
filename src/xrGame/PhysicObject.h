@@ -2,11 +2,13 @@
 
 #include "GameObject.h"
 #include "PhysicsShellHolder.h"
-#include "PhysicsSkeletonObject.h"
 #include "PHSkeleton.h"
 #include "animation_script_callback.h"
 #include "xrServer_Objects_ALife.h"
 #include "xrCommon/xr_deque.h"
+#include "xrServerEntities/xrServer_Space.h"
+
+class CSE_Abstract;
 
 class CSE_ALifeObjectPhysic;
 class CPhysicsElement;

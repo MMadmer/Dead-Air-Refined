@@ -5,11 +5,16 @@
 #include "StdAfx.h"
 
 #include "Actor.h"
-#include "CharacterPhysicsSupport.h"
 #include "Level.h"
 #include "player/LedgeSearch.h"
 #include "xrEngine/CameraBase.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "GameObject.h"
+#include "player/PlayerMovement.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

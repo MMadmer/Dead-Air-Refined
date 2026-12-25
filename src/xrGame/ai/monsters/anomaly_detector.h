@@ -1,5 +1,7 @@
 #pragma once
 
+#include "xrEngine/ObjectRef.h"
+
 class CBaseMonster;
 
 class CAnomalyDetector

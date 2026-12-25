@@ -9,9 +9,6 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrSound/MaterialSounds.h"
 #include "Level.h"
-#include "GamePersistent.h"
-#include "game_cl_base.h"
-#include "xrMessages.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Actor.h"
 #include "ai/stalker/ai_stalker.h"
@@ -24,6 +21,20 @@
 #include "xrEngine/da_climate.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
+#include "combat/Ballistics.h"
+#include "combat/Behind.h"
+#include "combat/Volley.h"
+#include "game_event.h"
+#include "Hit.h"
+#include "ParticlesObject.h"
+#include "ShootingObject.h"
+#include "xrCDB/xr_area.h"
+#include "xrCore/AnyButLast.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+#include "xrEngine/env/Water.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrEngine/Feel_Touch.h"
 
 extern int ps_r__WallmarksOnSkeleton;
 
@@ -341,7 +352,7 @@ void CBulletManager::PlayExplodePS(const Fmatrix& xf)
     shared_str const& ps_name = Random.pick(m_ExplodeParticles);
     CParticlesObject* const ps = CParticlesObject::Create(ps_name.c_str(), TRUE);
     ps->UpdateParent(xf, zero_vel);
-    GamePersistent().ps_schedule_play(ps);
+    g_pGamePersistent->ps_schedule_play(ps);
 }
 
 void CBulletManager::PlaySoundAt(ref_sound sound, u16 parent_id, const Fvector& point, float loudness)
@@ -464,7 +475,7 @@ void CBulletManager::FireShotmark(
             CParticlesObject* ps = CParticlesObject::Create(ps_name, TRUE);
 
             ps->UpdateParent(pos, zero_vel);
-            GamePersistent().ps_schedule_play(ps);
+            g_pGamePersistent->ps_schedule_play(ps);
         }
 
         if (shot.explosive && bStatic)

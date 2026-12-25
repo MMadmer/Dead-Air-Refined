@@ -10,13 +10,17 @@
 #include "stalker_danger_unknown_planner.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/ai_stalker_impl.h"
-#include "ai/stalker/ai_stalker_space.h"
-#include "script_game_object.h"
-#include "GameObject.h"
 #include "stalker_danger_property_evaluators.h"
 #include "agent_manager.h"
 #include "agent_member_manager.h"
 #include "stalker_danger_unknown_actions.h"
+#include "action_planner.h"
+#include "action_planner_action.h"
+#include "member_order.h"
+#include "property_storage.h"
+#include "stalker_base_action.h"
+#include "stalker_decision_space.h"
+#include "xrAICore/Components/problem_solver.h"
 
 using namespace StalkerDecisionSpace;
 

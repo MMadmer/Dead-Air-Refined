@@ -4,6 +4,7 @@
 
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrCore/Animation/Motion.hpp"
+#include "xrCore/MotionFlags.h"
 
 IC bool is_in(const motion_marks::interval& i, float v)
 {

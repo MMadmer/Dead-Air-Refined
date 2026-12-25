@@ -1,5 +1,10 @@
 #include "StdAfx.h"
 #include "hud_item_object.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 CHudItemObject::CHudItemObject() {}
 CHudItemObject::~CHudItemObject() {}

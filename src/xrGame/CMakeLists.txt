@@ -398,6 +398,8 @@ target_sources(xrGame PRIVATE
     danger_object_location.cpp
     danger_object_location.h
     danger_object_location_inline.h
+    date_text.cpp
+    date_text.h
     date_time.cpp
     date_time.h
     DBG_Car.cpp
@@ -537,6 +539,11 @@ target_sources(xrGame PRIVATE
     group_hierarchy_holder_inline.h
     HangingLamp.cpp
     HangingLamp.h
+    interaction_offers.cpp
+    IPlayedLevel.h
+    IPlayer.h
+    item_room.cpp
+    item_room.h
     light_fixture.cpp
     light_fixture.h
     movers.cpp
@@ -547,6 +554,10 @@ target_sources(xrGame PRIVATE
     debris_body.h
     presence.cpp
     presence.h
+    relation_mark.cpp
+    Screen.cpp
+    Screen.h
+    selection_type.h
     surface_fx.cpp
     surface_fx.h
     surface_route.cpp
@@ -1018,6 +1029,7 @@ target_sources(xrGame PRIVATE
     server_entity_wrapper.cpp
     server_entity_wrapper.h
     server_entity_wrapper_inline.h
+    worn_protection.cpp
     xms_game.cpp
     xms_game.h
     xms_graph_composer.cpp
@@ -1550,6 +1562,7 @@ target_sources(xrGame PRIVATE
     ai/monsters/creature_rows.h
     ai/monsters/creature_traits.cpp
     ai/monsters/creature_traits.h
+    ai/monsters/jump_path.cpp
     ai/monsters/melee_checker.cpp
     ai/monsters/melee_checker.h
     ai/monsters/melee_checker_inline.h

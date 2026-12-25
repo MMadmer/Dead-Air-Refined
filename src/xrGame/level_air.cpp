@@ -10,6 +10,11 @@
 
 #include <cmath>
 #include <memory>
+#include "Level.h"
+#include "level_faces.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrNav/AirSpace.h"
 
 namespace LevelAir
 {

@@ -3,16 +3,21 @@
 #include "UITalkDialogWnd.h"
 #include "Actor.h"
 #include "GameUI.h"
-#include "PDA.h"
-#include "xrServerEntities/character_info.h"
-#include "Level.h"
-#include "PhraseDialog.h"
 #include "PhraseDialogManager.h"
-#include "game_cl_base.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/CameraBase.h"
-#include "UIXmlInit.h"
 #include "xrUICore/Buttons/UI3tButton.h"
+#include "attachment_owner.h"
+#include "dialog_definitions.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "ui/UICharacterInfo.h"
+#include "ui/UIInventoryUtilities.h"
+#include "UIDialogHolder.h"
+#include "xrServerEntities/character_definitions.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrEngine/Feel_Touch.h"
 
 CUITalkWnd::CUITalkWnd() : CUIDialogWnd(CUITalkWnd::GetDebugType())
 {
@@ -455,8 +460,7 @@ void CUITalkWnd::PlaySnd(LPCSTR text)
     StopSnd();
     if (FS.exist("$game_sounds$", fn))
     {
-        VERIFY(m_pActor);
-        if (!m_pActor->OnDialogSoundHandlerStart(m_pOthersInvOwner, fn))
+        if (!m_pOthersInvOwner->say(fn))
         {
             CGameObject* pOtherGO = smart_cast<CGameObject*>(m_pOthersInvOwner);
             Fvector P = pOtherGO->Position();
@@ -469,7 +473,7 @@ void CUITalkWnd::PlaySnd(LPCSTR text)
 
 void CUITalkWnd::StopSnd()
 {
-    if (m_pActor && m_pActor->OnDialogSoundHandlerStop(m_pOthersInvOwner))
+    if (m_pActor && m_pOthersInvOwner && m_pOthersInvOwner->stop_saying())
         return;
 
     if (m_sound._feedback())

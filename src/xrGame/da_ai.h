@@ -4,6 +4,7 @@
 #pragma once
 
 #include <chrono>
+#include "xrEngine/Feel_Touch.h"
 
 // Human NPC AI: feature switches, counters, timers, the ray budget and every hook the engine calls. Mutants never
 // reach this code: each hook is placed on a CAI_Stalker path, and state exists only for alive online stalkers.

@@ -13,6 +13,10 @@
 #include "xrUICore/Static/UIStatic.h"
 
 #include <algorithm>
+#include "xrUICore/Buttons/UIButton.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 namespace
 {

@@ -6,6 +6,14 @@
 
 #include "state_choice.h"
 #include "brain_plan.h"
+#include "ai/monsters/row_text.h"
+#include "ai/monsters/skills.h"
+#include "ai/monsters/state.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
+
+class CBaseMonster;
+namespace Pack { struct Role; }
 
 // A species as data: the states it has and the skills it chooses between.
 struct BrainKind

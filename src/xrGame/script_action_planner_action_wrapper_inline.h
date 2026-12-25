@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include "action_planner_action.h"
+#include "script_game_object.h"
+
 IC CScriptActionPlannerActionWrapper::CScriptActionPlannerActionWrapper(CScriptGameObject* object, LPCSTR action_name)
     : inherited(object, action_name)
 {

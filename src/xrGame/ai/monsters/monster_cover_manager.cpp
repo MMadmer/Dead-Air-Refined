@@ -8,12 +8,20 @@
 #include "xrAICore/Navigation/game_graph.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "Level.h"
-#include "level_debug.h"
 #include "cover_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "ai_monster_squad.h"
 #include "ai_monster_squad_manager.h"
 #include <functional>
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/control_manager.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "restricted_object.h"
+#include "smart_cover.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CControllerCoverEvaluator

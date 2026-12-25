@@ -10,6 +10,7 @@
 
 #include "script_effector.h"
 #include "script_effector_wrapper.h"
+#include "script_game_object.h"
 
 void CScriptEffector::script_register(lua_State* luaState)
 {

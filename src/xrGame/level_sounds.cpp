@@ -5,6 +5,7 @@
 #include "level_sounds.h"
 #include "carried_sounds.h"
 #include "xrCore/XMS/xms_level_things.h"
+#include "SoundLayers.h"
 
 //-----------------------------------------------------------------------------
 // static level sounds

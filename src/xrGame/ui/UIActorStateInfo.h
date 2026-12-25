@@ -5,6 +5,9 @@
 //	Description : UI actor state window class
 ////////////////////////////////////////////////////////////////////////////
 
+#include "xrUICore/Hint/UIHint.h"
+#include "xrUICore/Windows/UIWindow.h"
+
 #ifndef UI_ACTOR_STATE_INFO_H_INCLUDED
 #define UI_ACTOR_STATE_INFO_H_INCLUDED
 

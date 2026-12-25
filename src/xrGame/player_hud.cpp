@@ -3,14 +3,23 @@
 #include "xrCore/Prof.h"
 #include "HudItem.h"
 #include "xrUICore/ui_base.h"
-#include "Actor.h"
 #include "physic_item.h"
-#include "static_cast_checked.hpp"
 #include "ActorEffector.h"
 #include "WeaponMagazinedWGrenade.h" // XXX: move somewhere
 #include "GamePersistent.h"
 #include "xrAssets/Lane.h"
 #include "xrCore/Animation/Motion.hpp"
+#include "CameraEffector.h"
+#include "firedeps.h"
+#include "GameObject.h"
+#include "InHands.h"
+#include "IPlayer.h"
+#include "Level.h"
+#include "Weapon.h"
+#include "xrCore/MotionFlags.h"
+#include "xrEngine/CustomHUD.h"
+#include "xrEngine/IGame_Level.h"
+#include "entity_alive.h"
 
 player_hud* g_player_hud = nullptr;
 
@@ -156,7 +165,7 @@ void attachable_hud_item::advance()
 
 void attachable_hud_item::pose()
 {
-    if (GamePersistent().GetHudTuner().is_active())
+    if (GamePersistent().IsTuningHud())
         m_measures.update(m_attach_offset);
     m_parent->calc_transform(m_attach_place_idx, m_attach_offset, m_item_transform);
     m_model->CalculateBones(TRUE);
@@ -191,7 +200,7 @@ void attachable_hud_item::lean_offset(float aim, Fmatrix& trans) const
     const Fvector& lean_rot = m_measures.m_lean_offset[1];
     if (lean_pos.square_magnitude() < EPS_S && lean_rot.square_magnitude() < EPS_S)
         return;
-    const CActor* actor = m_parent_hud_item->HoldingActor();
+    const IPlayer* const actor = m_parent_hud_item->HoldingActor();
     if (!actor)
         return;
     const float lean = actor->LookoutFactor() * (1.f - clampr(aim, 0.f, 1.f));
@@ -605,8 +614,8 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
     }
 
     R_ASSERT2(m_parent_hud_item, "parent hud item is NULL");
-    CActor* const current_actor = m_parent_hud_item->HoldingActor();
-    if (current_actor && current_actor == Level().CurrentEntity())
+    IPlayer* const current_actor = m_parent_hud_item->HoldingActor();
+    if (current_actor && &current_actor->body() == Level().CurrentEntity())
     {
         string_path ce_path;
         string_path anm_name;
@@ -853,7 +862,7 @@ void player_hud::update(const Fmatrix& cam_trans)
     Fmatrix trans = cam_trans;
     // only while the first-person hud is what is seen: in third person or a vehicle the actor's
     // shadow and everything else stay as they are
-    CActor* viewer = smart_cast<CActor*>(Level().CurrentViewEntity());
+    const IPlayer* const viewer = player_of(Level().CurrentViewEntity());
     g_hud_mirror = psHUD_Flags.test(HUD_LEFT_HANDED) && viewer && viewer->HUDview() ? -1.f : 1.f;
     if (g_hud_mirror < 0.f)
     {

@@ -17,6 +17,10 @@
 
 #include <algorithm>
 #include <chrono>
+#include "ai/perception/body_points.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrCDB/ICollisionForm.h"
 
 BOOL g_ai_use_old_vision = 0;
 

@@ -7,6 +7,8 @@
 #include "InventoryOwner.h"
 #include "factions.h"
 #include "xrServerEntities/character_info.h"
+#include "entity_alive.h"
+#include "GameObject.h"
 
 namespace
 {

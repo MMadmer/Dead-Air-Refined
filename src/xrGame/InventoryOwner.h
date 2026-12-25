@@ -4,7 +4,6 @@
 //////////////////////////////////////////////////////
 
 #pragma once
-#include "pda_space.h"
 #include "attachment_owner.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrScriptEngine/script_space_forward.hpp"
@@ -13,6 +12,11 @@
 #include "inventory_holder.h"
 #include "ActorBackpack.h"
 #include "trade_terms.h"
+#include "factions.h"
+#include "xrServerEntities/character_info_defs.h"
+
+struct CharacterDefinition;
+struct GameEvent;
 
 class CSE_Abstract;
 class CInventory;
@@ -72,6 +76,11 @@ public:
     virtual void StartTalk(CInventoryOwner* talk_partner, bool start_trade = true);
     virtual void StopTalk();
     virtual bool IsTalking();
+    // The dialog of its profile, for who has none of his own yet.
+    virtual void begin_talk_with(const shared_str& /*dialog*/) {}
+    // Its own voice says the phrase; false when it has none, and the talk plays the sound itself.
+    virtual bool say(pcstr /*sound*/) { return false; }
+    virtual bool stop_saying() { return false; }
 
     void StartTrading();
     void StopTrading();

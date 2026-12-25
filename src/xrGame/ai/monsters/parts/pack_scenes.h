@@ -9,6 +9,8 @@
 
 #include <array>
 
+class CBaseMonster;
+
 class CBlend;
 
 class PackScenes final : public CreaturePart

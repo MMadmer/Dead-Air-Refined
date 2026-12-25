@@ -10,6 +10,9 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "UIXmlInit.h"
 #include "UIHelper.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 UIWarState::UIWarState()
 {

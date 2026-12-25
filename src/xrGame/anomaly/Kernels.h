@@ -5,9 +5,9 @@
 #include "anomaly/Cycle.h"
 
 #include "Common/Noncopyable.hpp"
-#include "alife_space.h"
 
 #include <memory>
+#include "xrEngine/Feel_Touch.h"
 
 class CCustomZone;
 class CEntityAlive;

@@ -6,13 +6,20 @@
 #include "alife_simulator.h"
 #include "alife_time_manager.h"
 #include "Common/object_broker.h"
-#include "GamePersistent.h"
 #include "Level.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrScriptEngine/script_process.hpp"
 #include "xrServer.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "xrServer_Objects_ALife_Monsters.h"
+#include "alife_level_registry.h"
+#include "alife_simulator_base.h"
+#include "alife_update_manager.h"
+#include "xrEngine/env/Weather.h"
+#include "xrEngine/Environment.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 u64 g_qwStartGameTime = 12 * 60 * 60 * 1000;
 float g_fTimeFactor = 10;

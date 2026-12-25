@@ -17,6 +17,11 @@
 #include "xrPhysics/ph_ice.h"
 
 #include <optional>
+#include "debris_body.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/ObjectRef.h"
 
 // Bodies that may exist at once; the quality preset sets it (xrRender_sync_preset_derived).
 extern int ps_debris_max;

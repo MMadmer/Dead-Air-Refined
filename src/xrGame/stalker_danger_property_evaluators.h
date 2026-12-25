@@ -11,7 +11,8 @@
 #include "wrapper_abstract.h"
 #include "property_evaluator_const.h"
 #include "property_evaluator_member.h"
-#include "danger_object.h"
+#include "property_evaluator.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CAI_Stalker;
 

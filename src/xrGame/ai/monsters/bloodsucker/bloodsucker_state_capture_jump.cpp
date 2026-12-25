@@ -1,7 +1,10 @@
 #include "StdAfx.h"
 #include "ai/monsters/bloodsucker/bloodsucker_state_capture_jump.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/states/state_custom_action.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
+#include "ai/monsters/states/state_data.h"
 
 std::span<const StateNode> CStateCaptureJumpBloodsucker::tree()
 {

@@ -7,7 +7,6 @@
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai/monsters/parts/phantoms.h"
 #include "Actor.h"
-#include "ActorEffector.h"
 #include "ai_space.h"
 #include "Hit.h"
 #include "Level.h"
@@ -15,6 +14,18 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "ai/monsters/control_direction.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_manager_custom.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "ParticlesPlayer.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrEngine/Feel_Touch.h"
 
 void Phantom::load(pcstr section)
 {

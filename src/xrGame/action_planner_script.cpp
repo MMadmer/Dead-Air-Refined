@@ -11,6 +11,8 @@
 #include "script_action_planner_wrapper.h"
 #include "script_game_object.h"
 #include "action_base.h"
+#include "action_planner_script.h"
+#include "xrAICore/Components/problem_solver.h"
 
 void set_goal_world_state(CScriptActionPlanner* action_planner, CScriptActionPlanner::CState* world_state)
 {

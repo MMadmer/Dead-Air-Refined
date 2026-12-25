@@ -11,6 +11,7 @@
 #include "smart_cover_description.h"
 
 #include "Common/object_broker.h"
+#include "xrServerEntities/restriction_space.h"
 
 namespace smart_cover
 {

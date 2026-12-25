@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "da_ai.h"
 
 // Behaviour profiles of the human NPC AI, resolved from configs/dead_air_x64_ai.ltx by specific character, community
 // and rank band; weapon and armour classes; the radio trait rolled once per NPC lifetime (.scov chunk AIT1).

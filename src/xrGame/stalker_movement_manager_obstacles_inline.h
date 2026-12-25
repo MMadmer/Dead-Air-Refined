@@ -6,6 +6,8 @@
 //	Description : stalker movement manager class with obstacles avoiding inline functions
 ////////////////////////////////////////////////////////////////////////////
 
+class CRestrictedObjectObstacle;
+
 #ifndef STALKER_MOVEMENT_MANAGER_OBSTACLES_INLINE_H_INCLUDED
 #define STALKER_MOVEMENT_MANAGER_OBSTACLES_INLINE_H_INCLUDED
 

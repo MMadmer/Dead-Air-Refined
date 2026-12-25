@@ -10,6 +10,11 @@
 
 #include "action_planner.h"
 #include "ai/stalker/ai_stalker.h"
+#include "action_base.h"
+#include "ai_monster_space.h"
+#include "object_handler_space.h"
+
+class CGameObject;
 
 class CAI_Stalker;
 class CInventoryItem;

@@ -13,14 +13,14 @@
 #include "xrUICore/Windows/UIFrameLineWnd.h"
 #include "UIHelper.h"
 
-#include "FactionState.h"
-#include "UIPdaWnd.h"
 #include "UICharacterInfo.h"
 
-#include "Actor.h"
-#include "PDA.h"
-#include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "ui/UIWarState.h"
+#include "xrUICore/Hint/UIHint.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 constexpr pcstr PDA_FACTION_WAR_XML = "pda_fraction_war.xml";
 

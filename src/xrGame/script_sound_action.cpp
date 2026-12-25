@@ -8,7 +8,6 @@
 
 #include "StdAfx.h"
 #include "script_sound_action.h"
-#include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 CScriptSoundAction::~CScriptSoundAction() {}

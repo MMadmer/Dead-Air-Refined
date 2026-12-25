@@ -11,12 +11,15 @@
 #include "xrServer_Objects_ALife.h"
 #include "Level.h"
 #include "space_restriction_manager.h"
-#include "restriction_space.h"
 #include "ai_space.h"
 #include "CustomZone.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xrScriptEngine/Functor.hpp"
 #include "xrEngine/GameFont.h"
+#include "xrServerEntities/ShapeData.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrCDB/ICollisionForm.h"
+
 #ifdef DEBUG
 #include "debug_renderer.h"
 #endif

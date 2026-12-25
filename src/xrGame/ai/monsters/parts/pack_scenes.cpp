@@ -10,6 +10,11 @@
 #include "date_time.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Level.h"
+#include "ai/monsters/control_com_defs.h"
+#include "ai/monsters/control_combase.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_manager_custom.h"
+#include "GameObject.h"
 
 namespace
 {

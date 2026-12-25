@@ -3,7 +3,6 @@
 #pragma once
 
 #include "combat/StateTimeline.h"
-#include "section_defs.h"
 
 // What a hud section says of one motion of its item:
 //     marks_reload = act 0.62, fire 0.8, sprint 0.62

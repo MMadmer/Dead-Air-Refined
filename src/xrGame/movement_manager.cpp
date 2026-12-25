@@ -8,7 +8,6 @@
 
 #include "pch_script.h"
 #include "movement_manager.h"
-#include "movement_manager_space.h"
 #include "game_location_selector.h"
 #include "game_path_manager.h"
 #include "level_path_manager.h"
@@ -21,9 +20,17 @@
 #include "ground_route.h"
 #include "mt_config.h"
 #include "doors_actor.h"
+#include "abstract_path_manager.h"
+#include "ai_space.h"
+#include "detail_path_manager_space.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "Level.h"
+#include "restricted_object.h"
+#include "xrNav/Path.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 // Lain: added
-#include "steering_behaviour.h"
 
 using namespace MovementManager;
 

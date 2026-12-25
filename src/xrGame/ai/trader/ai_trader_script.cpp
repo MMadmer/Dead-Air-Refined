@@ -1,5 +1,6 @@
 #include "pch_script.h"
 #include "ai_trader.h"
+#include "GameObject.h"
 
 void CAI_Trader::script_register(lua_State* luaState)
 {

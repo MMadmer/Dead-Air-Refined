@@ -23,6 +23,14 @@
 #include "UIHelper.h"
 
 #include <bit>
+#include "GameObject.h"
+#include "ui/UIItemPicture.h"
+#include "WeaponAmmo.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrUICore/Static/UIStaticItem.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 extern const LPCSTR g_inventory_upgrade_xml;
 

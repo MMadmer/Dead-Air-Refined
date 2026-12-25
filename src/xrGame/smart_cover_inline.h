@@ -5,6 +5,12 @@
 //	Description : Smart cover class inline functions
 ////////////////////////////////////////////////////////////////////////////
 
+#include "GameObject.h"
+#include "smart_cover_loophole.h"
+#include "xrEngine/Feel_Touch.h"
+
+namespace smart_cover { class object; }
+
 #ifndef SMART_COVER_H_INLINE_INCLUDED
 #define SMART_COVER_H_INLINE_INCLUDED
 

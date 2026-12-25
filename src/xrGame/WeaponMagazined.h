@@ -5,6 +5,10 @@
 #include "xrSound/SoundTypes.h"
 
 #include <span>
+#include "combat/WeaponMount.h"
+#include "item_brief.h"
+#include "weapon_def.h"
+#include "xrServerEntities/inventory_space.h"
 
 class CMotionDef;
 

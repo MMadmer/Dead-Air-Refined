@@ -20,11 +20,15 @@
 #include "UIInventoryUtilities.h"
 #include "Actor.h"
 #include "game_news.h"
-#include "alife_time_manager.h"
 #include "alife_registry_wrappers.h"
 #include "UINewsItemWnd.h"
 #include "xrEngine/xr_input.h"
-#include "date_time.h"
+#include "alife_registry_wrapper.h"
+#include "InventoryOwner.h"
+#include "Level.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "date_text.h"
 
 constexpr pcstr PDA_LOGS_XML = "pda_logs.xml";
 

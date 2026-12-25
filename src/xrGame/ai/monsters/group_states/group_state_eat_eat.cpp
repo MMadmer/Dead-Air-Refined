@@ -1,6 +1,21 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_eat_eat.h"
-#include "ai/monsters/state_monster.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/ai_monster_squad.h"
+#include "ai/monsters/ai_monster_squad_manager.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/parts/pack_scenes.h"
+#include "ai/monsters/state.h"
+#include "CharacterPhysicsSupport.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "PHMovementControl.h"
+#include "PhysicsShellHolder.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CStateGroupEating::initialize()
 {

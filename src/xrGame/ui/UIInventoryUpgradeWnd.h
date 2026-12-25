@@ -6,6 +6,17 @@
 //	Description : inventory upgrade UI window class
 ////////////////////////////////////////////////////////////////////////////
 
+#include "ui/UIInvUpgrade.h"
+#include "upgrade_graph.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/Windows/UIWindow.h"
+
+class CUICellItem;
+class CUIItemIcon;
+class CUIStatic;
+class CUIXml;
+
 #ifndef UI_INVENTORY_UPGRADE_WND_H_INCLUDED
 #define UI_INVENTORY_UPGRADE_WND_H_INCLUDED
 

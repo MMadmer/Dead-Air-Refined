@@ -8,6 +8,13 @@
 
 #pragma once
 
+#include "memory_space.h"
+#include "sound_user_data_visitor.h"
+#include "xrEngine/ObjectRef.h"
+
+class CAI_Stalker;
+class CCustomMonster;
+
 IC CSoundMemoryManager::CSoundMemoryManager(
     CCustomMonster* object, CAI_Stalker* stalker, CSound_UserDataVisitor* visitor)
 {

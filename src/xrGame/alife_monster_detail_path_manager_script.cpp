@@ -10,6 +10,7 @@
 
 #include "alife_monster_detail_path_manager.h"
 #include "alife_smart_terrain_task.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CALifeMonsterDetailPathManager::script_register(lua_State* luaState)
 {

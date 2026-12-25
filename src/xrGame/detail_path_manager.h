@@ -10,6 +10,11 @@
 
 #include "restricted_object.h"
 #include "detail_path_manager_space.h"
+#include "movement_manager.h"
+#include "PHMovementControl.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CGameObject;
 
 using namespace DetailPathManager;
 

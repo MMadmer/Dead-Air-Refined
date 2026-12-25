@@ -1,6 +1,7 @@
 #pragma once
 #include "xrCore/_vector3d.h"
 #include "xrCore/_quaternion.h"
+#include "xrEngine/Feel_Touch.h"
 
 class poses_interpolation
 {

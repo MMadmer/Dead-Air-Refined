@@ -16,6 +16,14 @@
 #include "seats/ExitSearch.h"
 #include "seats/Seat.h"
 #include "xrScriptEngine/script_callback_ex.h"
+#include "Common/math/BoxSweep.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "seats/SeatDef.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
 
 namespace
 {

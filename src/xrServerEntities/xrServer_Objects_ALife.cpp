@@ -9,7 +9,6 @@
 #include "StdAfx.h"
 #include "xrServer_Objects_ALife.h"
 #include "xrServer_Objects_ALife_Monsters.h"
-#include "game_base_space.h"
 #include "Common/object_broker.h"
 #include "restriction_space.h"
 #include "xrCore/xr_token.h"
@@ -19,8 +18,9 @@
 
 #include "xrEngine/Render.h"
 
-#include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "alife_simulator.h"
+#include "xrServerEntities/xrServer_Space.h"
 
 ////////////////////////////////////////////////////////////////////////////
 // CSE_ALifeGraphPoint

@@ -15,6 +15,9 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include "xrNet/Client.h"
+#include "xrNet/Transport.h"
+#include "xrNet/Url.h"
 
 namespace
 {

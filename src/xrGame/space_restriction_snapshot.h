@@ -12,6 +12,7 @@
 
 #include <mutex>
 #include <span>
+#include "xrEngine/Feel_Touch.h"
 
 // Whether the corners and the middle of a node are inside: all of them, or with `partially` any.
 template <typename Region>

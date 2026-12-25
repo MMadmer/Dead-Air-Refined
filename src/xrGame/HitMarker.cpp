@@ -10,6 +10,8 @@
 
 #include "Include/xrRender/UIRender.h"
 #include "Include/xrRender/UIShader.h"
+#include "Explosive.h"
+#include "GameObject.h"
 
 //--------------------------------------------------------------------
 CHitMarker::CHitMarker()

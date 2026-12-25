@@ -1,6 +1,10 @@
 #pragma once
 
 #include "ai/monsters/state_choice.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/skills.h"
+
+struct StateNode;
 
 class CStateMonsterRest : public CStateChoice
 {

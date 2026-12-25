@@ -11,6 +11,8 @@
 #include "action_base.h"
 #include "action_planner.h"
 
+class CPropertyStorage;
+
 class CScriptGameObject;
 
 template <typename _object_type>

@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "seniority_hierarchy_space.h"
+
 IC CSeniorityHierarchyHolder::CSeniorityHierarchyHolder()
 {
     SeniorityHierarchy::assign_svector(m_teams, max_team_count, 0);

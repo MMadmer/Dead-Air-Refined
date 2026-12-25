@@ -10,10 +10,21 @@
 #include "ai/monsters/controlled_entity.h"
 #include "ai/monsters/creature_kind.h"
 #include "ai/monsters/monster_home.h"
-#include "ai/monsters/state_monster.h"
 #include "Actor.h"
 #include "EntityCondition.h"
 #include "alife_simulator.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_manager_custom.h"
+#include "ai/monsters/creature_traits.h"
+#include "ai/monsters/monster_corpse_manager.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_hit_memory.h"
+#include "ai/monsters/monster_morale.h"
+#include "ai/monsters/pack.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
 
 namespace
 {

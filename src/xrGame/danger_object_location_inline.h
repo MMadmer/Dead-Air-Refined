@@ -8,6 +8,10 @@
 
 #pragma once
 
+#include "danger_location.h"
+#include "GameObject.h"
+#include "xrEngine/ObjectRef.h"
+
 IC CDangerObjectLocation::CDangerObjectLocation(
     const CGameObject* object, u32 level_time, u32 interval, float radius, const squad_mask_type& mask)
 {

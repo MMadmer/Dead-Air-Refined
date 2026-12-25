@@ -14,6 +14,7 @@
 #include "CustomMonster.h"
 #include "ground_route.h"
 #include "mt_config.h"
+#include "GameObject.h"
 
 void CMovementManager::process_level_path()
 {

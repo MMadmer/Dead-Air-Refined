@@ -1,8 +1,13 @@
 #include "StdAfx.h"
-#include "UIMainIngameWnd.h"
 #include "UIMotionIcon.h"
 #include "UIXmlInit.h"
 #include "UIHelper.h"
+#include "xrUICore/ProgressBar/UIProgressBar.h"
+#include "xrUICore/ProgressBar/UIProgressShape.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 constexpr pcstr MOTION_ICON_XML = "motion_icon.xml";
 

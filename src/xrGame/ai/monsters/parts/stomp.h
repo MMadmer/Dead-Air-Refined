@@ -4,6 +4,7 @@
 
 #include "ai/monsters/creature_part.h"
 #include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/control_com_defs.h"
 
 class CActor;
 

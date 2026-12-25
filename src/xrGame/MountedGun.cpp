@@ -6,6 +6,13 @@
 #include "Level.h"
 #include "seats/SeatGunner.h"
 #include "xrSound/SoundTypes.h"
+#include "combat/WeaponCore.h"
+#include "combat/WeaponMount.h"
+#include "combat/WeaponStats.h"
+#include "section_defs.h"
+#include "weapon_def.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
 
 void CMountedGun::LoadGun(LPCSTR section, CBoneMount& mount)
 {

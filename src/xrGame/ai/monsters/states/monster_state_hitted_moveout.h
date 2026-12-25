@@ -1,6 +1,6 @@
 #pragma once
 #include "ai/monsters/state.h"
-#include "detail_path_manager.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CStateMonsterHittedMoveOut : public CState
 {

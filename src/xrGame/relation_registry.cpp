@@ -23,6 +23,14 @@
 #include "team_hierarchy_holder.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrServer_Objects_ALife_Monsters.h"
+#include "alife_simulator_base.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/character_info.h"
 
 namespace
 {

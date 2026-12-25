@@ -8,6 +8,7 @@
 #include "Include/xrRender/Kinematics.h"
 
 #include "xrEngine/game_object_space.h"
+#include "GameObject.h"
 
 void interactive_motion_diagnostic(LPCSTR message, const MotionID& m, CPhysicsShell* s)
 {

@@ -9,8 +9,6 @@
 #include "StdAfx.h"
 #include "sound_player.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "ai/stalker/ai_stalker_space.h"
-#include "ai_space.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrEngine/xr_object.h"
 #include "xrCore/Animation/Bone.hpp"

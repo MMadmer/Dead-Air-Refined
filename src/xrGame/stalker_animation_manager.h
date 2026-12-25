@@ -14,6 +14,9 @@
 #include "ai_monster_space.h"
 #include "xrAICore/Navigation/graph_engine_space.h"
 #include "xrCommon/xr_deque.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CAniVector;
 
 class CMotionDef;
 class CBlend;

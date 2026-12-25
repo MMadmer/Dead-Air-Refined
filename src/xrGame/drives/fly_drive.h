@@ -17,6 +17,10 @@
 #include "flight.h"
 
 #include "xrSound/SoundEvent.h"
+#include "xrNav/FlightBody.h"
+#include "xrEngine/Feel_Touch.h"
+
+struct BodyFrame;
 
 class FlyDrive final : public GroundDrive
 {

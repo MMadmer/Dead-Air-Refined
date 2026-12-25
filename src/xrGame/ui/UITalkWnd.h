@@ -6,6 +6,9 @@
 #include "xrUICore/Windows/UIFrameWindow.h"
 #include "xrEngine/ObjectRef.h"
 #include "PhraseDialog.h"
+#include "xrUICore/UIMessages.h"
+
+class CUIWindow;
 
 class CActor;
 class CInventoryOwner;

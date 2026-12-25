@@ -10,6 +10,11 @@
 #include "Actor.h"
 #include "actor_memory.h"
 #include "visual_memory_manager.h"
+#include "Common/math/BoxSweep.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "vision_client.h"
 
 namespace
 {

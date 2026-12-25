@@ -6,6 +6,7 @@
 
 #include "Actor.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "InventoryOwner.h"
 
 namespace
 {

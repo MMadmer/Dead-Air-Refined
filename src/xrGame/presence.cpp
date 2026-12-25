@@ -5,7 +5,6 @@
 #include "presence.h"
 
 #include "CharacterPhysicsSupport.h"
-#include "GamePersistent.h"
 #include "Level.h"
 #include "PHMovementControl.h"
 #include "PhysicsShellHolder.h"
@@ -18,6 +17,18 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrCommon/xr_hash_map.h"
 #include "xrEngine/da_snow_field.h"
+#include "Common/world/BodyFrame.h"
+#include "creature_drive.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+#include "xrEngine/env/Visor.h"
+#include "xrEngine/env/Water.h"
+#include "xrEngine/env/Wind.h"
+#include "xrEngine/env/WindSources.h"
+#include "xrEngine/Environment.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
 
 namespace presence
 {

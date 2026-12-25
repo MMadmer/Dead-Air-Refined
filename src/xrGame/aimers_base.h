@@ -6,6 +6,8 @@
 //	Description : aimers base class
 ////////////////////////////////////////////////////////////////////////////
 
+#include "xrEngine/Feel_Touch.h"
+
 #ifndef AIMERS_BASE_H_INCLUDED
 #define AIMERS_BASE_H_INCLUDED
 

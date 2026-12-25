@@ -4,6 +4,7 @@
 
 #include "xrCore/XMS/xms_level_things.h"
 #include "level_sounds.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CParticlesObject;
 

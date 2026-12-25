@@ -1,6 +1,10 @@
 #include "StdAfx.h"
 #include "UITradeBar.h"
 #include "UIHelper.h"
+#include "ui/UIXmlInit.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 void CUITradeBar::init_from_xml(CUIXml& uiXml, pcstr path)
 {

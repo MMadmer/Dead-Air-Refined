@@ -25,9 +25,7 @@
 #include "alife_simulator.h"
 #include "alife_spawn_registry.h"
 #include "alife_object_registry.h"
-#include "alife_graph_registry.h"
 #include "server_entity_loading.h"
-#include "xrServer.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Items.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
@@ -44,6 +42,15 @@
 
 #include "xrCore/Platform/File.h"
 #include <string_view>
+#include "alife_abstract_registry.h"
+#include "script_game_object.h"
+#include "server_entity_wrapper.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
+#include "xrServerEntities/xrServer_Space.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace XmsGame
 {

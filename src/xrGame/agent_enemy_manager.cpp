@@ -19,11 +19,16 @@
 
 #include "memory_manager.h"
 #include "visual_memory_manager.h"
-#include "sound_memory_manager.h"
 #include "hit_memory_manager.h"
 #include "enemy_manager.h"
 #include "memory_space_impl.h"
 #include "da_ai_knowledge.h"
+#include "CustomMonster.h"
+#include "da_ai.h"
+#include "ef_base.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "member_enemy.h"
 
 extern const float wounded_enemy_reached_distance;
 

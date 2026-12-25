@@ -13,6 +13,10 @@
 #include "memory_space_impl.h"
 #include "xrCommon/xr_vector.h"
 #include "xrCommon/xr_hash_map.h"
+#include "xrServerEntities/alife_space.h"
+
+class CGameObject;
+namespace Perception { class Eye; }
 
 
 class CCustomMonster;

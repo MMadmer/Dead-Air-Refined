@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrPhysics/icollisiondamagereceiver.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CPhysicsShellHolder;
 

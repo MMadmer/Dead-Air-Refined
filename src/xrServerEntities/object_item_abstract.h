@@ -7,6 +7,9 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+
+#include "xrServerEntities/object_factory_space.h"
+
 #ifndef object_item_abstractH
 #define object_item_abstractH
 

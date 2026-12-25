@@ -10,7 +10,6 @@
 #include "Weapon.h"
 #include "entity_alive.h"
 #include "InventoryOwner.h"
-#include "alife_simulator.h"
 #include "ef_storage.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/game_graph.h"
@@ -18,6 +17,15 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "ef_primary.h"
 #include "alife_human_brain.h"
+#include "ammo_def.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "section_defs.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Items.h"
 
 namespace
 {

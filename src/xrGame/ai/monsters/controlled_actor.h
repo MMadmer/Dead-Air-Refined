@@ -1,5 +1,9 @@
 #pragma once
 #include "actor_input_handler.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CActor;
 
 class CControlledActor : public CActorInputHandler
 {

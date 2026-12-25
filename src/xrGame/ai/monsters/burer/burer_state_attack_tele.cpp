@@ -1,10 +1,26 @@
 #include "StdAfx.h"
 #include "ai/monsters/burer/burer_state_attack_tele.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/parts/telekinesis_part.h"
 #include "Level.h"
 
 #include <algorithm>
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/state.h"
+#include "ai/monsters/telekinesis.h"
+#include "ai/monsters/telekinetic_object.h"
+#include "CustomMonster.h"
+#include "entity_alive.h"
+#include "EntityCondition.h"
+#include "GameObject.h"
+#include "Grenade.h"
+#include "inventory_item.h"
+#include "PhysicsShellHolder.h"
+#include "script_entity.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
 
 CStateBurerAttackTele::CStateBurerAttackTele(CBaseMonster* monster)
     : inherited(monster), m_tele(monster->part<TelekinesisPart>())

@@ -10,12 +10,14 @@
 #include "agent_manager_properties.h"
 #include "agent_manager.h"
 #include "agent_member_manager.h"
-#include "agent_manager_space.h"
 #include "ai/stalker/ai_stalker.h"
 #include "memory_manager.h"
 #include "item_manager.h"
 #include "enemy_manager.h"
 #include "danger_manager.h"
+#include "CustomMonster.h"
+#include "member_order.h"
+#include "object_manager.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CAgentManagerPropertyEvaluatorGlobal

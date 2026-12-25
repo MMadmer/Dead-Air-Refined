@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include "property_evaluator.h"
+#include "script_game_object.h"
+
 IC CScriptPropertyEvaluatorWrapper::CScriptPropertyEvaluatorWrapper(CScriptGameObject* object, LPCSTR evaluator_name)
     : CScriptPropertyEvaluator(object, evaluator_name)
 {

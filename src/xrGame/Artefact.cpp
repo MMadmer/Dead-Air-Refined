@@ -11,6 +11,19 @@
 #include "parts/hiding_part.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "alife_simulator_base.h"
+#include "attachable_item.h"
+#include "game_event.h"
+#include "inventory_item.h"
+#include "ParticlesPlayer.h"
+#include "PhysicsShellHolder.h"
+#include "section_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 namespace
 {

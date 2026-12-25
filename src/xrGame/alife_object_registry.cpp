@@ -16,6 +16,9 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 
 #include <bit>
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Space.h"
 
 CALifeObjectRegistry::CALifeObjectRegistry(LPCSTR section) {}
 CALifeObjectRegistry::~CALifeObjectRegistry()

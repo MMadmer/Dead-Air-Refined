@@ -1,6 +1,12 @@
 #include "StdAfx.h"
 #include "monster_corpse_manager.h"
 #include "basemonster/base_monster.h"
+#include "ai/monsters/monster_beliefs.h"
+#include "ai/monsters/monster_corpse_memory.h"
+#include "ai/perception/beliefs.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
 
 CMonsterCorpseManager::CMonsterCorpseManager()
 {

@@ -6,11 +6,18 @@
 #include "detail_path_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "ai_space.h"
-#include "movement_manager_space.h"
-#include "level_path_manager.h"
 #include "Actor.h"
 #include "actor_memory.h"
 #include "visual_memory_manager.h"
+#include "Common/world/BodyFrame.h"
+#include "creature_drive.h"
+#include "CustomMonster.h"
+#include "detail_path_manager_space.h"
+#include "GameObject.h"
+#include "restricted_object.h"
+#include "selection_type.h"
+#include "vision_client.h"
+#include "xrNav/Path.h"
 
 #ifdef DEBUG
 extern bool show_restrictions(CRestrictedObject* object);

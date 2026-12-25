@@ -11,7 +11,6 @@
 #include "property_storage.h"
 
 #include "xrAICore/Components/operator_abstract.h"
-#include "alife_space.h"
 
 class CScriptGameObject;
 

@@ -11,6 +11,7 @@
 #include "Entity.h"
 #include "visual_memory_manager.h"
 #include "frame_systems.h"
+#include "ai/perception/sight.h"
 
 IC const CEntity& vision_client::object() const
 {

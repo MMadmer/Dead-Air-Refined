@@ -3,14 +3,17 @@
 
 #include "PHDebug.h"
 #endif
-#include "alife_space.h"
-#include "Hit.h"
-#include "PHDestroyable.h"
 #include "Car.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/MathUtils.h"
 #include "xrEngine/game_object_space.h"
 #include "saved_value.h"
+#include "DamagableItem.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrEngine/Feel_Touch.h"
+
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 bool CCar::DoorHit(float P, s16 element, ALife::EHitType hit_type)
 {

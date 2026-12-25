@@ -4,6 +4,8 @@
 
 #include "ai/monsters/creature_part.h"
 
+class CEntity;
+
 // Now and then a blow of the creature throws who it strikes.
 class CriticalBlows final : public CreaturePart
 {

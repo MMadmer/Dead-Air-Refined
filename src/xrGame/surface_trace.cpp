@@ -9,6 +9,10 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "actor_defs.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
 
 namespace
 {

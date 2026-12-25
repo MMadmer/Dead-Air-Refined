@@ -5,6 +5,9 @@
 //	Description : Smart cover animation planner class inline functions
 ////////////////////////////////////////////////////////////////////////////
 
+#include "action_planner.h"
+#include "property_storage.h"
+
 #ifndef SMART_COVER_ANIMATION_PLANNER_INLINE_H_INCLUDED
 #define SMART_COVER_ANIMATION_PLANNER_INLINE_H_INCLUDED
 

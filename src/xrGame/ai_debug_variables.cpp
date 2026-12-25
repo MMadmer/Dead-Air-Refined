@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "ai_debug_variables.h"
 
 namespace ai_dbg
 {

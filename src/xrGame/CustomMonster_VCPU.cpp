@@ -1,6 +1,10 @@
 #include "StdAfx.h"
 #include "CustomMonster.h"
 #include "movement_manager.h"
+#include "ai_monster_space.h"
+#include "creature_pose.h"
+#include "GameObject.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CCustomMonster::mk_rotation(Fvector& dir, SRotation& R)
 {

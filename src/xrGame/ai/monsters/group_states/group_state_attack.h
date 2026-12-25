@@ -3,6 +3,9 @@
 #include "ai/monsters/dog/dog_state.h"
 #include "xrEngine/ObjectRef.h"
 
+class CEntityAlive;
+struct StateNode;
+
 class CStateGroupAttack : public CDogState
 {
 protected:

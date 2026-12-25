@@ -3,6 +3,14 @@
 #include "inventory_item_object.h"
 
 #include "BoneProtections.h"
+#include "GameObject.h"
+#include "hit_immunity_space.h"
+#include "IPlayer.h"
+
+class CActor;
+class CSE_Abstract;
+struct SInvItemPlace;
+namespace combat { struct Worn; }
 
 class CCustomOutfit : public CInventoryItemObject
 {
@@ -69,7 +77,7 @@ public:
     u32 get_artefact_count() const { return m_artefact_count; }
     bool net_Spawn(CSE_Abstract* DC) override;
     void net_Export(NET_Packet& P) override;
-    void ApplySkinModel(CActor* pActor, bool bDress, bool bHUDOnly);
+    void ApplySkinModel(IPlayer& player, bool bDress, bool bHUDOnly);
     void ReloadBonesProtection();
     void AddBonesProtection(LPCSTR bones_section);
 

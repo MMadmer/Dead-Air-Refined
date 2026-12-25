@@ -11,6 +11,7 @@
 #include "xrServer_Object_Base.h"
 #include "ShapeData.h"
 #include "xrPhysics/PHNetState.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
 
 //------------------------------------------------------------------------------
 // Version history

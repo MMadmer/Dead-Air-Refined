@@ -1,22 +1,14 @@
 #include "StdAfx.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "entity_alive.h"
-#include "game_sv_base.h"
-#include "alife_simulator.h"
-#include "alife_simulator_header.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrEngine/FDemoRecord.h"
 #include "ui/UIWeaponWheel.h"
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
-#include "game_cl_base.h"
-#include "stalker_movement_manager_smart_cover.h"
-#include "Inventory.h"
-#include "xrServer.h"
 #include "xrScriptEngine/script_callback_ex.h"
 
 #include "Actor.h"
-#include "HudItem.h"
 #include "seats/Seat.h"
 #include "GameUI.h"
 #include "ui/UIDialogWnd.h"
@@ -25,6 +17,14 @@
 #include "saved_game_wrapper.h"
 
 #include "Include/xrRender/DebugRender.h"
+#include "Actor_Flags.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "seats/SeatOccupant.h"
+#include "UIDialogHolder.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrEngine/Feel_Touch.h"
 
 #ifdef DEBUG
 #include "ai/monsters/basemonster/base_monster.h"
@@ -231,7 +231,6 @@ void CLevel::IR_OnMouseMove(float dx, float dy)
 extern bool g_block_pause;
 
 #include "xrScriptEngine/script_engine.hpp"
-#include "ai_space.h"
 
 void CLevel::IR_OnKeyboardPress(int key)
 {

@@ -10,6 +10,7 @@
 #include "smart_cover_loophole.h"
 #include "smart_cover_entry.h"
 #include "Common/object_broker.h"
+#include "smart_cover_detail.h"
 
 namespace smart_cover
 {

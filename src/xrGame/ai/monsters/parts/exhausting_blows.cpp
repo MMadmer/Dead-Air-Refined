@@ -7,6 +7,11 @@
 #include "ActorCondition.h"
 #include "Inventory.h"
 #include "xrEngine/xr_level_controller.h"
+#include "Actor_Flags.h"
+#include "Entity.h"
+#include "EntityCondition.h"
+#include "InventoryOwner.h"
+#include "xrServerEntities/inventory_space.h"
 
 void ExhaustingBlows::load(pcstr section)
 {

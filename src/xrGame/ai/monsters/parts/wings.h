@@ -3,6 +3,9 @@
 #pragma once
 
 #include "ai/monsters/creature_part.h"
+#include "ai/monsters/control_com_defs.h"
+
+struct SHit;
 
 class CreatureDrive;
 class FlyDrive;

@@ -4,6 +4,8 @@
 #pragma once
 
 #include "xrUICore/Static/UIShape.h"
+#include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/ui_defs.h"
 
 // The save indicator: an ash-white gas mask on a dark disc at the middle of the screen's right edge, computed per
 // pixel by the xms_ui_shape shader, big and bright enough to be caught from the corner of the eye. It slides in when

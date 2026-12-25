@@ -4,6 +4,8 @@
 
 #include "ai/monsters/species.h"
 #include "ai/monsters/parts/veil.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "GameObject.h"
 
 namespace
 {

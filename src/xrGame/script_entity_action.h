@@ -17,6 +17,8 @@
 #include "script_action_condition.h"
 #include "script_monster_action.h"
 
+class CScriptAbstractAction;
+
 class CScriptEntityAction final
 {
 public:

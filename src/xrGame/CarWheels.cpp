@@ -3,12 +3,14 @@
 
 #include "PHDebug.h"
 #endif
-#include "alife_space.h"
-#include "Hit.h"
-#include "PHDestroyable.h"
 #include "Car.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "CarDamageParticles.h"
+#include "DamagableItem.h"
+#include "PhysicsShellHolder.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrEngine/Feel_Touch.h"
 
 bool CCar::WheelHit(float P, s16 element, ALife::EHitType hit_type)
 {

@@ -16,7 +16,6 @@
 #include "agent_member_manager.h"
 #include "ai_space.h"
 #include "factions.h"
-#include "cover_manager.h"
 #include "cover_point.h"
 #include "danger_manager.h"
 #include "danger_object.h"
@@ -34,6 +33,18 @@
 #include "Torch.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
+#include "action_planner.h"
+#include "CustomMonster.h"
+#include "da_ai.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "item_list.h"
+#include "memory_space.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/inventory_space.h"
 
 namespace DaAi::Search
 {

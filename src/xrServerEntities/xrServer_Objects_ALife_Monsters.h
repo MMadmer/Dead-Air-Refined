@@ -7,6 +7,20 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+
+#include "xrPhysics/PHNetState.h"
+#include "xrServerEntities/alife_movement_manager_holder.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/character_info_defs.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Items.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CALifeSmartTerrainTask;
+class CSE_Abstract;
+
 #ifndef xrServer_Objects_ALife_MonstersH
 #define xrServer_Objects_ALife_MonstersH
 

@@ -5,6 +5,7 @@
 #include "vehicles/ChassisDef.h"
 
 #include "Include/xrRender/Kinematics.h"
+#include "vehicles/DriveTrain.h"
 
 namespace
 {

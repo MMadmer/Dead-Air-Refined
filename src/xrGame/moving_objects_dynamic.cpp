@@ -8,14 +8,15 @@
 
 #include "StdAfx.h"
 #include "moving_objects.h"
-#include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "moving_object.h"
 #include "moving_objects_impl.h"
-#include "ai_obstacle.h"
 
 #include "ai_debug.h"
 #include "xrCore/Memory/Scratch.h"
+#include "obstacles_query.h"
+#include "quadtree.h"
+#include "xrEngine/Feel_Touch.h"
 
 struct priority
 {

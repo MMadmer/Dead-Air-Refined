@@ -10,6 +10,7 @@
 
 #include "xrCore/PostProcess/PPInfo.hpp"
 #include "xrEngine/Effector.h"
+#include "xrEngine/EffectorPP.h"
 
 class CScriptEffector : public CEffectorPP
 {

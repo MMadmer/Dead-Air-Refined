@@ -8,6 +8,9 @@
 #include "Level.h"
 
 #include "Include/xrRender/Kinematics.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrSound/SoundEvent.h"
 
 namespace
 {

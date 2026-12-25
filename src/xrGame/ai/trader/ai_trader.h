@@ -8,12 +8,28 @@
 
 #pragma once
 
-#include "CustomMonster.h"
 #include "InventoryOwner.h"
 #include "script_entity.h"
 #include "HandsMount.h"
 #include "sound_player.h"
 #include "AI_PhraseDialogManager.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CAttachmentOwner;
+class CEntity;
+class CPHSynchronize;
+class CParticlesPlayer;
+class CPhysicsShellHolder;
+class CSE_Abstract;
+class CScriptEntityAction;
+struct GameEvent;
+struct SHit;
+namespace combat { class IWeaponMount; }
+namespace combat { struct Line; }
 
 class CInventoryItem;
 class CArtefact;
@@ -104,8 +120,9 @@ public:
     bool AllowItemToTrade(CInventoryItem const* item, const SInvItemPlace& place) const override;
     bool CanPutInSlot(PIItem item, u32 slot) override { return (slot == PDA_SLOT); }
 
-    void dialog_sound_start(LPCSTR phrase);
-    void dialog_sound_stop();
+    void begin_talk_with(const shared_str& dialog) override { SetFirstDialog(dialog); }
+    bool say(pcstr sound) override;
+    bool stop_saying() override;
 
 private:
     CHandsMount<CAI_Trader> m_hands{*this};

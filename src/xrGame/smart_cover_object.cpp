@@ -10,15 +10,14 @@
 
 #include "smart_cover_object.h"
 #include "xrServerEntities/xrServer_Objects_Alife_Smartcovers.h"
-#include "Level.h"
-#include "debug_renderer.h"
 #include "ai_space.h"
 #include "cover_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "smart_cover.h"
-#include "smart_cover_description.h"
-#include "smart_cover_loophole.h"
 #include "xrEngine/xr_collide_form.h"
+#include "xrServerEntities/ShapeData.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrCDB/ICollisionForm.h"
 
 #ifdef DEBUG
 void dbg_draw_frustum(float FOV, float _FAR, float A, Fvector& P, Fvector& D, Fvector& U);

@@ -1,10 +1,6 @@
 #include "pch_script.h"
-#include "PHCollisionDamageReceiver.h"
 #include "PhysicObject.h"
 #include "Hit.h"
-#include "PHDestroyable.h"
-#include "hit_immunity.h"
-#include "damage_manager.h"
 #include "DestroyablePhysicsObject.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Include/xrRender/Kinematics.h"
@@ -13,6 +9,14 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "script_game_object.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "GameObject.h"
+#include "ParticlesPlayer.h"
+#include "PhysicsShellHolder.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Space.h"
+#include "xrEngine/Feel_Touch.h"
+
 #ifdef DEBUG
 #include "xrPhysics/IPHWorld.h"
 

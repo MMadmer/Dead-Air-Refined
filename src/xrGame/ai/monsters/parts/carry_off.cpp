@@ -15,6 +15,15 @@
 #include "Level.h"
 #include "PHMovementControl.h"
 #include "xrPhysics/IPHCapture.h"
+#include "ai/monsters/control_manager_custom.h"
+#include "ai/monsters/creature_moves.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "CustomMonster.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "sound_player.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
 
 void CarryOff::load(pcstr section)
 {

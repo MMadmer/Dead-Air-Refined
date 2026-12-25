@@ -3,6 +3,11 @@
 #pragma once
 
 #include "ai/monsters/creature_part.h"
+#include "ai/monsters/control_com_defs.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrEngine/Feel_Touch.h"
+
+struct SHit;
 
 class CBlend;
 class CEntityAlive;

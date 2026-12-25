@@ -9,11 +9,11 @@
 #pragma once
 
 #include "xrScriptEngine/ScriptExportMacros.hpp"
-#include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrScriptEngine/script_space.hpp"
 #include "luabind/error.hpp"
 #include "alife_smart_terrain_task.h"
+#include "xrScriptEngine/script_method.hpp"
 
 //#define USE_WRITER_READER
 class CSE_Abstract;

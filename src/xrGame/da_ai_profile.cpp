@@ -20,6 +20,15 @@
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 
 #include <cmath>
+#include "alife_simulator_base.h"
+#include "da_ai.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "hit_immunity.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 namespace DaAi
 {

@@ -10,6 +10,9 @@
 #include "xrUICore/Static/UIShape.h"
 
 #include <unordered_map>
+#include "xrUICore/UIMessages.h"
+
+class CUIWindow;
 
 // A module's name, description or author as the interface shows it.
 xr_string ModsDisplayText(const xr_string& text);

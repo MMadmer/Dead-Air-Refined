@@ -19,6 +19,11 @@
 #include "xrUICore/Static/UIPadGlyph.h"
 
 #include <utility>
+#include "Entity.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/inventory_space.h"
 
 namespace
 {
@@ -26,6 +31,8 @@ namespace
 constexpr u32 missing_motion_ms = 100;
 constexpr u32 bored_after_ms = 20000;
 } // namespace
+
+IPlayer* PdaInHands::HoldingActor() const { return &m_holder; }
 
 void PdaInHands::Update()
 {
@@ -164,7 +171,7 @@ void PdaInHands::Hold()
     if (pushed)
         Rest(false);
     AnswerHeadgear();
-    if (m_raised || m_holder.AnyMove() || GamePersistent().GetHudTuner().is_active() ||
+    if (m_raised || m_holder.AnyMove() || GamePersistent().IsTuningHud() ||
         Device.dwTimeGlobal - m_stirred < bored_after_ms)
         return;
     Stir();

@@ -7,6 +7,10 @@
 #include "vehicles/ChassisMover.h"
 
 #include <optional>
+#include "vehicles/DriveTrain.h"
+#include "xrEngine/Feel_Touch.h"
+
+struct ControlIntent;
 
 class CPhysicsShell;
 namespace Nav

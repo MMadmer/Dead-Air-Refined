@@ -7,8 +7,17 @@
 #include "ActorHelmet.h"
 #include "Actor.h"
 #include "ActorCondition.h"
-#include "player_hud.h"
 #include "UIHelper.h"
+#include "BoneProtections.h"
+#include "combat/Damage.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "Level.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 constexpr std::tuple<ALife::EHitType, cpcstr, cpcstr> immunity_names[] =
 {

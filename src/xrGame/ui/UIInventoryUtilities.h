@@ -1,7 +1,11 @@
 #pragma once
-#include "inventory_item.h"
+
+#include "date_text.h"
 #include "character_info_defs.h"
 #include "xrUICore/ui_defs.h"
+#include "xrServerEntities/alife_space.h"
+
+class CInventoryOwner;
 
 class CUIStatic;
 
@@ -24,12 +28,6 @@ class CUIStatic;
 
 namespace InventoryUtilities
 {
-//сравнивает элементы по пространству занимаемому ими в рюкзаке
-//для сортировки
-bool GreaterRoomInRuck(PIItem item1, PIItem item2);
-//для проверки свободного места
-bool FreeRoom_inBelt(TIItemContainer item_list, PIItem item, int width, int height);
-
 // get shader for BuyWeaponWnd
 const ui_shader& GetBuyMenuShader();
 //получить shader на иконки инвенторя
@@ -47,34 +45,11 @@ const ui_shader& GetWeaponUpgradeIconsShader();
 void DestroyShaders();
 void CreateShaders();
 
-// Получить значение времени в текстовом виде
-
-// Точность возвращаемого функцией GetGameDateTimeAsString значения: до часов, до минут, до секунд
-enum ETimePrecision
-{
-    etpTimeToHours = 0,
-    etpTimeToMinutes,
-    etpTimeToSeconds,
-    etpTimeToMilisecs,
-    etpTimeToSecondsAndDay
-};
-
-// Точность возвращаемого функцией GetGameDateTimeAsString значения: до года, до месяца, до дня
-enum EDatePrecision
-{
-    edpDateToDay,
-    edpDateToMonth,
-    edpDateToYear
-};
-
 shared_str GetGameDateAsString(EDatePrecision datePrec, char dateSeparator = ',', bool numericMonth = false);
 shared_str GetGameTimeAsString(ETimePrecision timePrec, char timeSeparator = ':', bool full_mode = true);
-shared_str GetDateAsString(ALife::_TIME_ID time, EDatePrecision datePrec, char dateSeparator = ',', bool numericMonth = false);
-shared_str GetTimeAsString(ALife::_TIME_ID time, ETimePrecision timePrec, char timeSeparator = ':', bool full_mode = true);
 shared_str GetTimeAndDateAsString(ALife::_TIME_ID time);
 shared_str Get_GameTimeAndDate_AsString();
 
-LPCSTR GetTimePeriodAsString(pstr _buff, u32 buff_sz, ALife::_TIME_ID _from, ALife::_TIME_ID _to);
 // Отобразить вес, который несет (*pInvOwner)
 void UpdateWeight(CUIStatic& wnd, CInventoryOwner* pInvOwner, bool withPrefix = false);
 void UpdateWeightStr(CUIStatic& wnd, CUIStatic& wnd_max, CInventoryOwner* pInvOwner);

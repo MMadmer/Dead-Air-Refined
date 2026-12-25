@@ -9,6 +9,7 @@
 #include "xrCore/xrCore.h"
 #include "xrCommon/xr_vector.h"
 #include "Common/world/ObjectHandle.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace Perception
 {

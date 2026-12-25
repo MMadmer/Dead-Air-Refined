@@ -3,6 +3,7 @@
 #include "ai/monsters/controlled_entity.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai/monsters/parts/mind_control.h"
+#include "Entity.h"
 
 const CBaseMonster& CControlledEntity::master() const { return m_control->master(); }
 

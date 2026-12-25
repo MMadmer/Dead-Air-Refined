@@ -8,7 +8,6 @@
 
 #include "StdAfx.h"
 #include "ai/monsters/rats/ai_rat.h"
-#include "ai/ai_monsters_misc.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
@@ -30,7 +29,21 @@
 #include "ai/monsters/ai_monster_squad.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
-#include "Actor.h"
+#include "ai_monster_space.h"
+#include "ai_trace.h"
+#include "creature_pose.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "group_hierarchy_holder.h"
+#include "Hit.h"
+#include "inventory_item.h"
+#include "Level.h"
+#include "PhysicsShellHolder.h"
+#include "script_entity.h"
+#include "seniority_hierarchy_holder.h"
+#include "squad_hierarchy_holder.h"
+#include "team_hierarchy_holder.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 using namespace RatSpace;
 

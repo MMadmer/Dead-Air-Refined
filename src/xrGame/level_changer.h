@@ -9,8 +9,14 @@
 #pragma once
 
 #include "GameObject.h"
+#include "Screen.h"
 #include "triggers/TriggerWorld.h"
 #include "xrAICore/Navigation/game_graph_space.h"
+
+#include <optional>
+#include "xrEngine/Feel_Touch.h"
+
+class CSE_Abstract;
 
 class CLevelChanger : public CGameObject, public TriggerVolume
 {
@@ -28,7 +34,8 @@ private:
 
     void update_actor_invitation();
     bool m_bSilentMode;
-    bool get_reject_pos(Fvector& p, Fvector& r);
+    void AskCrossing();
+    [[nodiscard]] std::optional<screen::Placement> RejectPlace() const;
 
 protected:
     // The living player alone.

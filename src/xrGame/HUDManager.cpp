@@ -5,7 +5,6 @@
 #include "Actor.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_input.h"
-#include "GamePersistent.h"
 #include "MainMenu.h"
 #include "ui/UISaveIndicator.h"
 #include "Grenade.h"
@@ -17,6 +16,17 @@
 #include "seats/Seat.h"
 #include "ui/UIPdaWnd.h"
 #include "xrUICore/Static/UIStatic.h"
+#include "actor_defs.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "HUDCrosshair.h"
+#include "player/InteractionFocus.h"
+#include "UIDialogHolder.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrUICore/FontManager/FontManager.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 extern CGameUI* CurrentGameUI() { return HUD().GetGameUI(); }
 

@@ -4,7 +4,8 @@
 #include "xrUICore/Callbacks/callback_info.h"
 #include "GameUI.h"
 #include "UIMainIngameWnd.h"
-#include "Level.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 CUIDialogWndEx::CUIDialogWndEx() : CUIDialogWnd("CUIDialogWndEx") {}
 CUIDialogWndEx::~CUIDialogWndEx() { delete_data(m_callbacks); }

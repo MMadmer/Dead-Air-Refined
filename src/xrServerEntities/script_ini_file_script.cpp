@@ -16,6 +16,8 @@
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrScriptEngine/script_protect.hpp"
 #include "xrScriptEngine/Functor.hpp"
+#include "script_game_object.h"
+#include "section_defs.h"
 
 bool r_line(const CScriptIniFile* self, pcstr S, int L, luabind::string& N, luabind::string& V)
 {

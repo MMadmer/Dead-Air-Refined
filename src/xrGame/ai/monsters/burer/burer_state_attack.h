@@ -1,5 +1,10 @@
 #pragma once
 #include "burer_state.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/control_com_defs.h"
+
+class CBaseMonster;
+struct StateNode;
 
 class CStateBurerAttack : public CBurerState
 {

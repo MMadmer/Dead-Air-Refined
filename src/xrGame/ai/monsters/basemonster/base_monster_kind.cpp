@@ -13,6 +13,23 @@
 #include "ai/monsters/monster_velocity_space.h"
 #include "Actor.h"
 #include "sound_player.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/control_com_defs.h"
+#include "ai/monsters/control_manager_custom.h"
+#include "ai/monsters/creature_moves.h"
+#include "ai/monsters/creature_part.h"
+#include "ai/monsters/creature_traits.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/state.h"
+#include "ai/monsters/state_defs.h"
+#include "Common/world/BodyFrame.h"
+#include "creature_drive.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

@@ -1,9 +1,12 @@
 #include "StdAfx.h"
 #include "control_threaten.h"
 #include "basemonster/base_monster.h"
-#include "control_animation_base.h"
-#include "control_direction_base.h"
-#include "control_movement_base.h"
+#include "ai/monsters/control_animation.h"
+#include "ai/monsters/control_direction.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "entity_alive.h"
+#include "GameObject.h"
 
 void CControlThreaten::reinit() { inherited::reinit(); }
 void CControlThreaten::activate()

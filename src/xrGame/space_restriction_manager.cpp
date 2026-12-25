@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <utility>
+#include "GameObject.h"
+#include "space_restriction_snapshot.h"
 
 namespace
 {

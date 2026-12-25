@@ -5,6 +5,8 @@
 //	Description : Smart cover planner action classes
 ////////////////////////////////////////////////////////////////////////////
 
+#include "stalker_combat_action_base.h"
+
 #ifndef SMART_COVER_PLANNER_ACTIONS_H_INCLUDED
 #define SMART_COVER_PLANNER_ACTIONS_H_INCLUDED
 

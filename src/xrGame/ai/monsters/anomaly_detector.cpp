@@ -2,9 +2,15 @@
 #include "anomaly_detector.h"
 #include "basemonster/base_monster.h"
 #include "restricted_object.h"
-#include "CustomZone.h"
+#include "space_restrictor.h"
 #include "Level.h"
 #include "space_restriction_manager.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/control_manager.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "xrEngine/Feel_Touch.h"
+#include "xrServerEntities/restriction_space.h"
 
 CAnomalyDetector::CAnomalyDetector(CBaseMonster* monster) : m_object(monster) {}
 CAnomalyDetector::~CAnomalyDetector() {}
@@ -69,7 +75,7 @@ void CAnomalyDetector::on_contact(IGameObject* obj)
     if (!m_active)
         return;
 
-    CCustomZone* custom_zone = smart_cast<CCustomZone*>(obj);
+    const CSpaceRestrictor* const custom_zone = anomaly_of(obj);
     if (!custom_zone)
         return;
 
@@ -81,7 +87,7 @@ void CAnomalyDetector::on_contact(IGameObject* obj)
             m_object->control().path_builder().restrictions().in_restrictions(), custom_zone->cName()))
         return;
 
-    auto it = std::find(m_storage.begin(), m_storage.end(), custom_zone);
+    auto it = std::find(m_storage.begin(), m_storage.end(), obj);
     if (it != m_storage.end())
         return;
 

@@ -7,6 +7,18 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+
+#include "dynamic_obstacles_avoider.h"
+#include "obstacles_query.h"
+#include "stalker_movement_manager_base.h"
+#include "static_obstacles_avoider.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CAI_Stalker;
+class CGroundRoute;
+class CRestrictedObject;
+class GroundDrive;
+
 #ifndef STALKER_MOVEMENT_MANAGER_OBSTACLES_H_INCLUDED
 #define STALKER_MOVEMENT_MANAGER_OBSTACLES_H_INCLUDED
 

@@ -8,6 +8,16 @@
 
 #pragma once
 
+#include "ai_monster_space.h"
+#include "ground_route.h"
+#include "level_path_manager.h"
+#include "location_manager.h"
+#include "restricted_object.h"
+
+class CCustomMonster;
+class CDetailPathManager;
+class CPatrolPathManager;
+
 IC bool CMovementManager::actual() const { return (m_path_actuality); }
 IC void CMovementManager::set_path_type(EPathType path_type)
 {

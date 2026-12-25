@@ -4,6 +4,7 @@
 
 #include "character_definitions.h"
 #include "factions.h"
+#include "xrServerEntities/character_info_defs.h"
 
 class CSE_ALifeTraderAbstract;
 class NET_Packet;

@@ -14,6 +14,21 @@
 #include "UIInventoryUtilities.h"
 #include "xrUICore/XML/UITextureMaster.h"
 #include "xrEngine/CustomHUD.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "hazard_math.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "item_brief.h"
+#include "item_def.h"
+#include "Level.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrUICore/FontManager/FontManager.h"
+#include "xrUICore/Static/UILanimController.h"
+#include "xrUICore/Static/UIStaticItem.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 CUIHudStatesWnd::CUIHudStatesWnd() : CUIWindow(CUIHudStatesWnd::GetDebugType())
 {

@@ -13,8 +13,11 @@
 #include "stalker_decision_space.h"
 #include "stalker_property_evaluators.h"
 #include "ai/stalker/ai_stalker.h"
-#include "script_game_object.h"
-#include "GameObject.h"
+#include "action_planner.h"
+#include "action_planner_action.h"
+#include "property_storage.h"
+#include "stalker_base_action.h"
+#include "xrAICore/Components/problem_solver.h"
 
 using namespace StalkerDecisionSpace;
 

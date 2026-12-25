@@ -12,7 +12,17 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/game_graph.h"
-#include "PHDestroyable.h"
+#include "GameObject.h"
+#include "parts/object_parts.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrPhysics/PHNetState.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
+#include "xrServerEntities/xrServer_Space.h"
+#include "xrEngine/Feel_Touch.h"
 
 #define F_MAX 3.402823466e+38F
 

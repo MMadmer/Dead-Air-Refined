@@ -7,6 +7,44 @@
 #pragma once
 
 #include "GameObject.h"
+#include "light_fixture.h"
+#include "PHSkeleton.h"
+#include "PhysicsShellHolder.h"
+#include "xrEngine/Feel_Touch.h"
+
+#include "GameObject.h"
+#include "light_fixture.h"
+#include "PHSkeleton.h"
+#include "PhysicsShellHolder.h"
+#include "xrEngine/Feel_Touch.h"
+
+#include "GameObject.h"
+#include "light_fixture.h"
+#include "PHSkeleton.h"
+#include "PhysicsShellHolder.h"
+#include "xrEngine/Feel_Touch.h"
+
+#include "GameObject.h"
+#include "light_fixture.h"
+#include "PHSkeleton.h"
+#include "PhysicsShellHolder.h"
+#include "xrEngine/Feel_Touch.h"
+
+#include "GameObject.h"
+#include "light_fixture.h"
+#include "PHSkeleton.h"
+#include "PhysicsShellHolder.h"
+#include "xrEngine/Feel_Touch.h"
+
+#include "GameObject.h"
+#include "light_fixture.h"
+#include "PHSkeleton.h"
+#include "PhysicsShellHolder.h"
+
+class CSE_Abstract;
+struct SHit;
+
+#include "GameObject.h"
 #include "PhysicsShellHolder.h"
 #include "PHSkeleton.h"
 #include "light_fixture.h"

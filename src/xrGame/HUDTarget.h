@@ -1,6 +1,7 @@
 #pragma once
 
 #include "HUDCrosshair.h"
+#include "xrUICore/ui_defs.h"
 
 class CHUDTarget
 {

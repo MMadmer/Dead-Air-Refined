@@ -6,6 +6,8 @@
 #include "script_hit.h"
 
 #include "Include/xrRender/Kinematics.h"
+#include "GameObject.h"
+#include "xrEngine/IGame_Level.h"
 
 namespace
 {

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "xrCore/Animation/Bone.hpp"
+#include "xrEngine/Feel_Touch.h"
 
 class InHands;
 class IGameObject;

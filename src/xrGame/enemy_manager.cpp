@@ -15,7 +15,6 @@
 #include "ef_pattern.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "Level.h"
 #include "script_game_object.h"
 #include "ai_space.h"
 #include "Actor.h"
@@ -26,6 +25,12 @@
 #include "agent_enemy_manager.h"
 #include "da_ai_knowledge.h"
 #include "ai_trace.h"
+#include "CustomMonster.h"
+#include "ef_base.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "memory_space.h"
 
 static const u32 ENEMY_INERTIA_TIME_TO_SOMEBODY = 3000;
 static const u32 ENEMY_INERTIA_TIME_TO_ACTOR = 0;

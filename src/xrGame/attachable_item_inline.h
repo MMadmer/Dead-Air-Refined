@@ -8,6 +8,8 @@
 
 #pragma once
 
+class CInventoryItem;
+
 IC CAttachableItem::CAttachableItem()
 {
     m_item = 0;

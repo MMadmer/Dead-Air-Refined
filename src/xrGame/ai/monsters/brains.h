@@ -7,6 +7,9 @@
 
 #include "monster_brain.h"
 
+class CBaseMonster;
+struct StateNode;
+
 namespace Brains
 {
 bool known(std::string_view mind);

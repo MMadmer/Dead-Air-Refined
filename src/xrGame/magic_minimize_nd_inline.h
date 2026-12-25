@@ -1,5 +1,7 @@
 #pragma once
 
+#include "magic_minimize_1d.h"
+
 #define TEMPLATE_SPECIALIZATION template <int m_iDimensions>
 #define _MinimizeND MinimizeND<m_iDimensions>
 

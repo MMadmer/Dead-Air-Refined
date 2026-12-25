@@ -6,6 +6,8 @@
 //	Description : rat states classes
 ////////////////////////////////////////////////////////////////////////////
 
+#include "rat_state_base.h"
+
 #ifndef RAT_STATES_H_INCLUDED
 #define RAT_STATES_H_INCLUDED
 

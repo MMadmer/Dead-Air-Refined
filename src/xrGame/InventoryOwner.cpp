@@ -2,26 +2,34 @@
 #include "InventoryOwner.h"
 #include "entity_alive.h"
 #include "PDA.h"
-#include "Actor.h"
 #include "Inventory.h"
 #include "xrServer_Objects_ALife_Items.h"
-#include "character_info.h"
 #include "script_game_object.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "AI_PhraseDialogManager.h"
 #include "Level.h"
-#include "game_base_space.h"
-#include "xrServer.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "alife_registry_wrappers.h"
-#include "relation_registry.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrEngine/game_object_space.h"
-#include "ai/monsters/basemonster/base_monster.h"
 #include "alife_object_registry.h"
 #include "CustomOutfit.h"
 #include "Bolt.h"
+#include "ActorBackpack.h"
+#include "ai_space.h"
+#include "alife_registry_wrapper.h"
+#include "alife_simulator_base.h"
+#include "Entity.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "Screen.h"
+#include "Weapon.h"
+#include "xrServerEntities/character_definitions.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Space.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 CInventoryOwner::CInventoryOwner()
     : m_inventory(xr_new<CInventory>(*this)),
@@ -104,12 +112,7 @@ bool CInventoryOwner::net_Spawn(CSE_Abstract* DC)
     m_known_info_registry->registry().init(E->ID);
     //-------------------------------------
 
-    CAI_PhraseDialogManager* dialog_manager = smart_cast<CAI_PhraseDialogManager*>(this);
-    if (dialog_manager && !dialog_manager->GetStartDialog().size())
-    {
-        dialog_manager->SetStartDialog(CharacterInfo().StartDialog());
-        dialog_manager->SetDefaultStartDialog(CharacterInfo().StartDialog());
-    }
+    begin_talk_with(CharacterInfo().StartDialog());
     m_game_name = pTrader->m_character_name;
 
     m_deadbody_can_take = pTrader->m_deadbody_can_take;
@@ -210,17 +213,13 @@ void CInventoryOwner::StartTalk(CInventoryOwner* talk_partner, bool start_trade)
     m_bTalking = true;
     m_pTalkPartner = {talk_partner, talk_partner ? talk_partner->cast_game_object() : nullptr};
 }
-#include "GameUI.h"
-#include "ui/UITalkWnd.h"
 
 void CInventoryOwner::StopTalk()
 {
     m_pTalkPartner = nullptr;
     m_bTalking = false;
 
-    CGameUI* gameUi = CurrentGameUI();
-    if (gameUi && gameUi->TalkMenu->IsShown())
-        gameUi->TalkMenu->Stop();
+    screen::stop_talk();
 }
 
 bool CInventoryOwner::IsTalking() { return m_bTalking; }
@@ -229,11 +228,7 @@ void CInventoryOwner::StopTrading()
 {
     m_bTrading = false;
 
-    CGameUI* gameUi = CurrentGameUI();
-    if (gameUi)
-    {
-        gameUi->HideActorMenu();
-    }
+    screen::end_trade();
 }
 
 bool CInventoryOwner::IsTrading() { return m_bTrading; }
@@ -288,7 +283,7 @@ void CInventoryOwner::spawn_supplies()
 {
     CGameObject* game_object = smart_cast<CGameObject*>(this);
     VERIFY(game_object);
-    if (smart_cast<CBaseMonster*>(this))
+    if (game_object->cast_base_monster())
         return;
 
     if (use_bolts())

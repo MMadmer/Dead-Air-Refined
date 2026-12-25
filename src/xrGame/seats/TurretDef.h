@@ -10,6 +10,7 @@
 
 #include <optional>
 #include <span>
+#include "combat/Turret.h"
 
 class CInifile;
 class IKinematics;

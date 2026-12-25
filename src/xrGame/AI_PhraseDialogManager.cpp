@@ -4,10 +4,11 @@
 #include "StdAfx.h"
 #include "AI_PhraseDialogManager.h"
 
-#include "GameUI.h"
 #include "InventoryOwner.h"
 #include "relation_registry.h"
-#include "ui/UITalkWnd.h"
+#include "dialog_definitions.h"
+#include "Screen.h"
+#include "xrServerEntities/character_info_defs.h"
 
 void CAI_PhraseDialogManager::ReceivePhrase(DIALOG_SHARED_PTR& dialog)
 {
@@ -27,7 +28,7 @@ void CAI_PhraseDialogManager::ReceivePhrase(DIALOG_SHARED_PTR& dialog)
         phrases, std::back_inserter(alike), [goodwill](const CPhrase* phrase) { return phrase->goodwill == goodwill; });
     const CPhrase* const answer = ::Random.pick(alike);
 
-    CurrentGameUI()->TalkMenu->AddAnswer(dialog->GetPhraseText(answer->id), we->Name());
+    screen::hear_answer(dialog->GetPhraseText(answer->id), we->Name());
     SayPhrase(dialog, answer->id);
 }
 

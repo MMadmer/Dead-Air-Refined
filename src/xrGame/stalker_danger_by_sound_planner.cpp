@@ -9,11 +9,14 @@
 #include "StdAfx.h"
 #include "stalker_danger_by_sound_planner.h"
 #include "ai/stalker/ai_stalker.h"
-#include "script_game_object.h"
-#include "GameObject.h"
 #include "stalker_danger_by_sound_actions.h"
 #include "stalker_decision_space.h"
 #include "stalker_danger_property_evaluators.h"
+#include "action_planner.h"
+#include "action_planner_action.h"
+#include "property_storage.h"
+#include "stalker_base_action.h"
+#include "xrAICore/Components/problem_solver.h"
 
 using namespace StalkerDecisionSpace;
 

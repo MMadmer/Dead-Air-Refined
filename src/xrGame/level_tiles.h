@@ -12,6 +12,8 @@
 
 #include <memory>
 #include <type_traits>
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
 
 // What the tiles of one size of body may take, in bytes.
 constexpr size_t LevelTilesRoom = 24u << 20;

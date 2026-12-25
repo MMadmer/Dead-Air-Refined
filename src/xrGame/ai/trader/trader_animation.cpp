@@ -4,6 +4,7 @@
 #include "ai_trader.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrEngine/game_object_space.h"
+#include "GameObject.h"
 
 /////////////////////////////////////////////////////////////////////////////////////////
 // Startup

@@ -3,7 +3,6 @@
 #include "UIWeightBar.h"
 #include "UIDragDropListEx.h"
 #include "UICharacterInfo.h"
-#include "UIInventoryUtilities.h"
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "UICellItem.h"
 #include "UICellItemFactory.h"
@@ -17,6 +16,16 @@
 #include "InventoryBox.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "xrScriptEngine/script_callback_ex.h"
+#include "alife_registry_wrapper.h"
+#include "attachment_owner.h"
+#include "game_event.h"
+#include "known_infos.h"
+#include "Level.h"
+#include "script_game_object.h"
+#include "ui/UIActorMenuTools.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 void move_item_from_to(u16 from_id, u16 to_id, u16 what_id)
 {

@@ -14,11 +14,17 @@
 #include "GameTask.h"
 #include "map_location.h"
 #include "map_manager.h"
-#include "UIInventoryUtilities.h"
 #include "Level.h"
 #include "GametaskManager.h"
-#include "Actor.h"
 #include "xrUICore/Buttons/UICheckButton.h"
+#include "GameTaskDefs.h"
+#include "xrUICore/Buttons/UIButton.h"
+#include "xrUICore/Cursor/UICursor.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
+#include "xrEngine/Feel_Touch.h"
 
 CUITaskWnd::CUITaskWnd(UIHint* hint) : CUIWindow("CUITaskWnd"), hint_wnd(hint) {}
 

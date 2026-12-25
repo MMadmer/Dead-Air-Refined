@@ -11,6 +11,12 @@
 #include "memory_manager.h"
 #include "enemy_manager.h"
 #include "xrSound/SoundTypes.h"
+#include "ai/perception/eye.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
 
 Perception::Notice CAI_Rat::eye_notices(IGameObject& object)
 {

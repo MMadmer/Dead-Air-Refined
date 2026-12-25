@@ -6,6 +6,12 @@
 #include "xrEngine/XR_IOConsole.h"
 #include "xrUICore/Static/UIPadGlyph.h"
 #include "xrUICore/XML/UITextureMaster.h"
+#include "xrUICore/FontManager/FontManager.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/Static/UILanimController.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_focus.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 CUIEditKeyBind::CUIEditKeyBind(bool primary, bool isGamepadBinds /*= false*/)
     : CUIStatic("CUIEditKeyBind")

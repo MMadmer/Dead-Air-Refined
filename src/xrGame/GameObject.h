@@ -3,6 +3,18 @@
 //////////////////////////////////////////////////////////////////////
 
 #pragma once
+
+#include "object_callbacks.h"
+#include "parts/object_parts.h"
+#include "script_binder.h"
+#include "xrEngine/Feel_Touch.h"
+#include "xrServerEntities/alife_space.h"
+
+class CScriptBinderObject;
+class ICollisionForm;
+struct GameEvent;
+struct SHit;
+
 #if !defined(AFX_GAMEOBJECT_H__3DA72D03_C759_4688_AEBB_89FA812AA873__INCLUDED_)
 #define AFX_GAMEOBJECT_H__3DA72D03_C759_4688_AEBB_89FA812AA873__INCLUDED_
 
@@ -27,6 +39,7 @@ class CEntity;
 class CEntityAlive;
 class CInventoryOwner;
 class CActor;
+class IPlayer;
 class CPhysicsShellHolder;
 class CParticlesPlayer;
 class CCustomZone;
@@ -349,13 +362,13 @@ public:
     virtual bool nonscript_usable() override;
     virtual void set_nonscript_usable(bool usable) override;
     // What it offers a player who looks at it. The words of a script go before its own.
-    [[nodiscard]] Interaction interaction(CActor& player);
+    [[nodiscard]] Interaction interaction(IPlayer& player);
     virtual CScriptBinderObject* GetScriptBinderObject() override { return scriptBinder.object(); }
     virtual void SetScriptBinderObject(CScriptBinderObject* object) override { scriptBinder.set_object(object); }
     [[nodiscard]] CScriptBinder& script_binder() { return scriptBinder; }
 
 protected:
-    [[nodiscard]] virtual Interaction own_interaction(CActor& player);
+    [[nodiscard]] virtual Interaction own_interaction(IPlayer& player);
     virtual void spawn_supplies();
     // For the constructor of a class whose objects always have the part.
     template <typename Part>

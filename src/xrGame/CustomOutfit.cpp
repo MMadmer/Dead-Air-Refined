@@ -4,14 +4,16 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "inventory_space.h"
 #include "Inventory.h"
-#include "Actor.h"
-#include "game_cl_base.h"
 #include "Level.h"
-#include "BoneProtections.h"
 #include "Include/xrRender/Kinematics.h"
 #include "player_hud.h"
-#include "ActorHelmet.h"
 #include "xrAssets/Lane.h"
+#include "combat/Damage.h"
+#include "hit_immunity.h"
+#include "inventory_item.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "entity_alive.h"
 
 CCustomOutfit::CCustomOutfit()
 {
@@ -39,7 +41,7 @@ void CCustomOutfit::net_Export(NET_Packet& P)
 void CCustomOutfit::OnH_A_Chield()
 {
     inherited::OnH_A_Chield();
-    if (!smart_cast<CActor*>(H_Parent()))
+    if (!player_of(H_Parent()))
         return;
     if (m_ActorVisual.size())
         GEnv.Render->model_Announce(m_ActorVisual.c_str(), {});
@@ -176,36 +178,36 @@ void CCustomOutfit::OnMoveToSlot(const SInvItemPlace& prev)
 {
     if (m_pInventory)
     {
-        CActor* pActor = smart_cast<CActor*>(H_Parent());
-        if (pActor)
+        IPlayer* const player = player_of(H_Parent());
+        if (player)
         {
-            ApplySkinModel(pActor, true, false);
+            ApplySkinModel(*player, true, false);
             if (prev.type == eItemPlaceSlot && !bIsHelmetAvaliable)
             {
-                if (pActor->GetNightVisionStatus())
-                    pActor->SwitchNightVision(true, false);
+                if (player->GetNightVisionStatus())
+                    player->SwitchNightVision(true, false);
             }
-            PIItem pHelmet = pActor->inventory().ItemFromSlot(HELMET_SLOT);
+            PIItem pHelmet = m_pInventory->ItemFromSlot(HELMET_SLOT);
             if (pHelmet && !bIsHelmetAvaliable)
-                pActor->inventory().Ruck(pHelmet, false);
+                m_pInventory->Ruck(pHelmet, false);
 
-            PIItem pBackpack = pActor->inventory().ItemFromSlot(BACKPACK_SLOT);
+            PIItem pBackpack = m_pInventory->ItemFromSlot(BACKPACK_SLOT);
             if (pBackpack && !bIsBackpackAvaliable)
-                pActor->inventory().Ruck(pBackpack, false);
+                m_pInventory->Ruck(pBackpack, false);
         }
     }
 }
 
-void CCustomOutfit::ApplySkinModel(CActor* pActor, bool bDress, bool bHUDOnly)
+void CCustomOutfit::ApplySkinModel(IPlayer& player, bool bDress, bool bHUDOnly)
 {
     if (bDress)
     {
         if (!bHUDOnly && m_ActorVisual.size())
         {
-            pActor->ChangeVisual(m_ActorVisual);
+            player.ChangeVisual(m_ActorVisual);
         }
 
-        if (pActor == Level().CurrentViewEntity())
+        if (&player.body() == Level().CurrentViewEntity())
         {
             if (pSettings->line_exist(cNameSect(), "player_hud_section"))
                 g_player_hud->load(pSettings->r_string(cNameSect(), "player_hud_section"));
@@ -217,14 +219,14 @@ void CCustomOutfit::ApplySkinModel(CActor* pActor, bool bDress, bool bHUDOnly)
     {
         if (!bHUDOnly && m_ActorVisual.size())
         {
-            shared_str DefVisual = pActor->GetDefaultVisualOutfit();
+            shared_str DefVisual = player.GetDefaultVisualOutfit();
             if (DefVisual.size())
             {
-                pActor->ChangeVisual(DefVisual);
+                player.ChangeVisual(DefVisual);
             };
         }
 
-        if (pActor == Level().CurrentViewEntity())
+        if (&player.body() == Level().CurrentViewEntity())
             g_player_hud->load_default();
     }
 }
@@ -233,12 +235,12 @@ void CCustomOutfit::OnMoveToRuck(const SInvItemPlace& prev)
 {
     if (m_pInventory && prev.type == eItemPlaceSlot)
     {
-        CActor* pActor = smart_cast<CActor*>(H_Parent());
-        if (pActor)
+        IPlayer* const player = player_of(H_Parent());
+        if (player)
         {
-            ApplySkinModel(pActor, false, false);
+            ApplySkinModel(*player, false, false);
             if (!bIsHelmetAvaliable)
-                pActor->SwitchNightVision(false);
+                player->SwitchNightVision(false);
         }
     }
 };

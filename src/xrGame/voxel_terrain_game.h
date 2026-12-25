@@ -7,6 +7,7 @@
 #pragma once
 
 #include "save_extension_gameplay.h"
+#include "save_extension_container.h"
 
 namespace VoxelGame
 {

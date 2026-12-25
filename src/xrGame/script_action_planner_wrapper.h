@@ -10,6 +10,8 @@
 
 #include "action_planner.h"
 
+class CScriptGameObject;
+
 class CScriptActionPlannerWrapper : public CScriptActionPlanner, public luabind::wrap_base
 {
 public:

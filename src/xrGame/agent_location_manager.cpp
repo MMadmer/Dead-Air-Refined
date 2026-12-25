@@ -14,6 +14,12 @@
 #include "ai/stalker/ai_stalker.h"
 #include "cover_point.h"
 #include "da_ai_tactics.h"
+#include "danger_location.h"
+#include "GameObject.h"
+#include "member_enemy.h"
+#include "member_order.h"
+#include "memory_space.h"
+#include "xrEngine/ObjectRef.h"
 
 const float MIN_SUITABLE_ENEMY_DISTANCE = 3.f; // 10.f;
 

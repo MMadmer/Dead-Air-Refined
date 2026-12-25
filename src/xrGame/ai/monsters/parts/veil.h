@@ -3,6 +3,7 @@
 #pragma once
 
 #include "ai/monsters/creature_part.h"
+#include "ai/monsters/control_com_defs.h"
 
 // The creature hides from its enemy: from afar it cannot be seen at all, nearer it wears the look of who is hidden, and
 // close by it is itself, as it is with no enemy.

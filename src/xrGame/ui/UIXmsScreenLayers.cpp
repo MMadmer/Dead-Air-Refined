@@ -8,6 +8,7 @@
 #include "xrEngine/da_media.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrCore/DiskFiles.h"
+#include "xrUICore/ui_defs.h"
 
 
 namespace

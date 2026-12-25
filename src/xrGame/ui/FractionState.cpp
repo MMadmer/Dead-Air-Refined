@@ -13,8 +13,11 @@
 #include "../Actor.h"
 #include "../factions.h"
 #include "../relation_registry.h"
-#include "../ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "InventoryOwner.h"
+#include "Level.h"
+#include "script_game_object.h"
+#include "xrEngine/IGame_Level.h"
 
 FractionState::FractionState():
 	member_count(0),

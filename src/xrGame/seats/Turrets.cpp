@@ -6,6 +6,9 @@
 
 #include "GameObject.h"
 #include "Include/xrRender/Kinematics.h"
+#include "seats/TurretDef.h"
+#include "ShootingObject.h"
+#include "weapon_def.h"
 
 namespace
 {

@@ -2,10 +2,15 @@
 #include "WeaponAmmo.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrServer_Objects_ALife_Items.h"
-#include "Actor_Flags.h"
 #include "Inventory.h"
 #include "Weapon.h"
-#include "Level.h"
+#include "ammo_def.h"
+#include "Cartridge.h"
+#include "GameObject.h"
+#include "physic_item.h"
+#include "section_defs.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 void CCartridge::Load(const shared_str& section, u8 LocalAmmoType)
 {

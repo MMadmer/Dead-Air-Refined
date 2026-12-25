@@ -1,4 +1,10 @@
 #pragma once
+
+#include "xrPhysics/PHNetState.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+
 ////////////////////////////////////////////////////////////////////////////
 //	Module 		: xrServer_Objects_ALife_Items.h
 //	Created 	: 19.09.2002

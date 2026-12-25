@@ -23,6 +23,18 @@
 #include "Weapon.h"
 #include "Hit.h"
 #include "xrScriptEngine/script_function.hpp"
+#include "CustomMonster.h"
+#include "da_ai.h"
+#include "danger_object.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "HudItem.h"
+#include "InventoryOwner.h"
+#include "Level.h"
+#include "sound_player.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
 
 namespace DaAi::Comms
 {

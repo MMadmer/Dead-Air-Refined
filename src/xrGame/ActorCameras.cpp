@@ -5,15 +5,12 @@
 #ifdef DEBUG
 #include "PHDebug.h"
 #endif
-#include "Hit.h"
-#include "PHDestroyable.h"
 #include "seats/Seat.h"
 
 #include "Weapon.h"
 #include "Inventory.h"
 
 #include "xrEngine/camera/CameraRig.h"
-#include "ActorEffector.h"
 #include "Level.h"
 
 #include "CharacterPhysicsSupport.h"
@@ -21,12 +18,23 @@
 
 #include "PHMovementControl.h"
 #include "xrPhysics/IElevatorState.h"
-#include "IKLimbsController.h"
-#include "GamePersistent.h"
 #include "Actor_Flags.h"
 #include "player/CameraClearance.h"
 #include "Common/math/Damp.h"
 #include "xrEngine/camera/CameraPose.h"
+#include "actor_defs.h"
+#include "CameraEffector.h"
+#include "Common/math/BoxSweep.h"
+#include "entity_alive.h"
+#include "EntityCondition.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "player/PdaInHands.h"
+#include "player/PlayerMovement.h"
+#include "seats/SeatDef.h"
+#include "seats/SeatOccupant.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

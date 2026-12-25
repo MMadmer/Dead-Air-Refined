@@ -1,6 +1,9 @@
 #pragma once
 
-#include "monster_beliefs.h"
+#include "ai/perception/beliefs.h"
+
+class CEntityAlive;
+
 
 class CBaseMonster;
 

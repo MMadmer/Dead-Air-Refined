@@ -1,6 +1,10 @@
 #pragma once
 
 #include "ai/monsters/state.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CBaseMonster;
+struct StateNode;
 
 class CStatePoltergeistAttackHidden : public CState
 {

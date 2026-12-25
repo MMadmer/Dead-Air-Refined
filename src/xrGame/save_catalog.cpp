@@ -18,6 +18,9 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include "alife_simulator_base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Space.h"
 
 extern LPCSTR alife_section;
 

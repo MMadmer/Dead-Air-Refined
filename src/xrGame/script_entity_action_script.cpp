@@ -9,6 +9,14 @@
 #include "pch_script.h"
 
 #include "script_entity_action.h"
+#include "script_action_condition.h"
+#include "script_animation_action.h"
+#include "script_monster_action.h"
+#include "script_movement_action.h"
+#include "script_object_action.h"
+#include "script_particle_action.h"
+#include "script_sound_action.h"
+#include "script_watch_action.h"
 
 void CScriptEntityAction::script_register(lua_State* luaState)
 {

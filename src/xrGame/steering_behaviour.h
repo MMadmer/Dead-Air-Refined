@@ -7,6 +7,9 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+
+#include "xrEngine/Feel_Touch.h"
+
 #ifndef STEERING_BEHAVIOUR_INCLUDED
 #define STEERING_BEHAVIOUR_INCLUDED
 

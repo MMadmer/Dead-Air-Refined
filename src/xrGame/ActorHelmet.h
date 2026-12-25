@@ -3,6 +3,12 @@
 #include "inventory_item_object.h"
 
 #include "BoneProtections.h"
+#include "GameObject.h"
+#include "hit_immunity_space.h"
+
+class CSE_Abstract;
+struct SInvItemPlace;
+namespace combat { struct Worn; }
 
 struct SHelmetFilterSaveState
 {

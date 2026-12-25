@@ -1,13 +1,19 @@
 #include "pch_script.h"
 #include "UIWpnParams.h"
 #include "UIXmlInit.h"
-#include "Level.h"
-#include "game_base_space.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "inventory_item_object.h"
 #include "UIInventoryUtilities.h"
 #include "Weapon.h"
 #include "UIHelper.h"
+#include "ai_space.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "item_def.h"
+#include "section_defs.h"
+#include "xrCore/Events/Notifier.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 struct SLuaWpnParams
 {

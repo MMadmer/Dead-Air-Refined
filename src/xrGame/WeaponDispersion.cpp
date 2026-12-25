@@ -6,12 +6,14 @@
 
 #include "Weapon.h"
 #include "InventoryOwner.h"
-#include "Actor.h"
+#include "Cartridge.h"
+#include "combat/WeaponStats.h"
+#include "GameObject.h"
+#include "ShootingObject.h"
+#include "weapon_def.h"
+
 #include "inventory_item_impl.h"
 
-#include "ActorEffector.h"
-#include "EffectorShot.h"
-#include "EffectorShotX.h"
 
 //возвращает 1, если оружие в отличном состоянии и >1 если повреждено
 float CWeapon::GetConditionDispersionFactor() const

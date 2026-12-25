@@ -8,6 +8,14 @@
 #include "xrUICore/Cursor/UICursor.h"
 //Alundaio
 #include "Inventory.h"
+#include "inventory_item.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrUICore/FontManager/FontManager.h"
+#include "xrUICore/ProgressBar/UIProgressBar.h"
+#include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/ui_base.h"
+
 //-Alundaio
 
 extern int g_inv_highlight_equipped;

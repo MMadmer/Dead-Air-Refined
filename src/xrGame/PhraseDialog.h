@@ -5,6 +5,9 @@
 #include "dialog_definitions.h"
 #include "xrCore/intrusive_ptr.h"
 #include "xrEngine/ObjectRef.h"
+#include "definitions.h"
+
+class CGameObject;
 
 class CPhraseDialog;
 class CPhraseDialogManager;

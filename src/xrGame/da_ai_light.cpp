@@ -16,6 +16,17 @@
 #include "Torch.h"
 #include "Weapon.h"
 #include "xrEngine/CameraBase.h"
+#include "ai/perception/beliefs.h"
+#include "CustomMonster.h"
+#include "da_ai.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace DaAi::Sense
 {

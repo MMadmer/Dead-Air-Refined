@@ -10,6 +10,15 @@
 #include "restricted_object.h"
 
 #include <algorithm>
+#include "ai_space.h"
+#include "Common/world/BodyFrame.h"
+#include "Common/world/MotionTarget.h"
+#include "xrNav/Avoidance.h"
+#include "xrNav/Floor.h"
+#include "xrNav/SurfaceFloor.h"
+#include "xrNav/SurfaceSpace.h"
+#include "xrNav/SurfaceTile.h"
+#include "xrNav/TileStore.h"
 
 // ---- The ground ----
 

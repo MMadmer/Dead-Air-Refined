@@ -5,6 +5,7 @@
 #include "ai/monsters/creature_kind.h"
 #include "ai/monsters/creature_rows.h"
 #include "section_defs.h"
+#include "ai/monsters/row_text.h"
 
 namespace
 {

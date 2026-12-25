@@ -4,8 +4,8 @@
 #include "pch_script.h"
 #include "script_evaluator_list.h"
 
-#include "script_game_object.h"
 #include "script_property_evaluator_wrapper.h"
+#include "xrAICore/Components/evaluator_list.h"
 
 namespace
 {

@@ -9,7 +9,6 @@
 #pragma once
 
 #include "property_storage.h"
-#include "script_evaluator_list.h"
 
 class CScriptGameObject;
 namespace luabind

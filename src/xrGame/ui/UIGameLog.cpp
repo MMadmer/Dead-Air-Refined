@@ -7,9 +7,12 @@
 //=============================================================================
 #include "StdAfx.h"
 #include "UIGameLog.h"
-#include "UIXmlInit.h"
 #include "UIPdaMsgListItem.h"
 #include "xrUICore/Lines/UILines.h"
+#include "xrUICore/FontManager/FontManager.h"
+#include "xrUICore/Static/UILanimController.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/ui_base.h"
 
 CUIGameLog::CUIGameLog()
 {

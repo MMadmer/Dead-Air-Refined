@@ -5,6 +5,7 @@
 #include "player/HandsHold.h"
 
 #include "player_hud.h"
+#include "player/HandsDirector.h"
 
 hands::Director* player_hands() { return g_player_hud ? &g_player_hud->director() : nullptr; }
 

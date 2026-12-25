@@ -5,6 +5,7 @@
 
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "xrEngine/Feel_Touch.h"
 
 // Whether a cycle that takes over from another one starts where it meets the pose: 0 no, 1 yes, 2 and the log says where.
 extern int g_hud_cycle_match;

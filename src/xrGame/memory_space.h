@@ -9,11 +9,10 @@
 #pragma once
 
 #include "xrSound/SoundTypes.h"
-#include "xrServer_Space.h"
-#include "alife_space.h"
 #include "xrCore/_flags.h"
 #include "xrCommon/misc_math_types.h"
 #include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CEntityAlive;
 class CGameObject;

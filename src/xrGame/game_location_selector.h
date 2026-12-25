@@ -9,15 +9,11 @@
 #pragma once
 
 #include "abstract_location_selector.h"
+#include "selection_type.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "location_manager.h"
 
-enum ESelectionType
-{
-    eSelectionTypeMask = u32(0),
-    eSelectionTypeRandomBranching,
-    eSelectionTypeDummy = u32(-1),
-};
+class CRestrictedObject;
 
 template <typename _VertexEvaluator, typename _vertex_id_type>
 class CBaseLocationSelector<CGameGraph, _VertexEvaluator, _vertex_id_type>

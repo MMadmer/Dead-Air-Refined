@@ -1,6 +1,7 @@
 #pragma once
 #include "xrUICore/ProgressBar/UIProgressBar.h"
 #include "xrUICore/ProgressBar/UIProgressShape.h"
+#include "xrUICore/Static/UIStatic.h"
 
 class CUIMotionIcon final : public CUIStatic
 {

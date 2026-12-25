@@ -8,5 +8,7 @@
 
 #pragma once
 
+#include "xrEngine/Feel_Touch.h"
+
 IC bool CDangerLocation::operator==(const Fvector& position) const { return (!!this->position().similar(position)); }
 IC const CDangerLocation::flags& CDangerLocation::mask() const { return (m_mask); }

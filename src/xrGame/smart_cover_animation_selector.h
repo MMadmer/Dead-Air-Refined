@@ -5,6 +5,8 @@
 //	Description : Animation selector for smart covers
 ////////////////////////////////////////////////////////////////////////////
 
+namespace smart_cover { class animation_planner; }
+
 #ifndef SMART_COVER_ANIMATION_SELECTOR_H_INCLUDED
 #define SMART_COVER_ANIMATION_SELECTOR_H_INCLUDED
 

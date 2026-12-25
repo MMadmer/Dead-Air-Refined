@@ -1,12 +1,17 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/monster_state_panic.h"
-#include "ai/monsters/state_monster.h"
 #include "state_data.h"
-#include "state_move_to_point.h"
-#include "state_custom_action.h"
 #include "state_look_unprotected_area.h"
 #include "monster_state_panic_run.h"
 #include "monster_state_home_point_attack.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_hit_memory.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
 
 std::span<const StateNode> CStateMonsterPanic::tree()
 {

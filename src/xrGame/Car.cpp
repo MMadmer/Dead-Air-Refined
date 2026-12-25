@@ -2,30 +2,38 @@
 #include "Car.h"
 //#if 0
 
-#include "ParticlesObject.h"
 
 #ifdef DEBUG
 #include "xrEngine/StatGraph.h"
 #include "PHDebug.h"
 #endif // DEBUG
 
-#include "PHDestroyable.h"
 
-#include "Actor.h"
-#include "ActorEffector.h"
 #include <cmath>
-#include "script_entity_action.h"
 #include "Inventory.h"
-#include "xrServer_Objects_ALife_Items.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
-#include "ui/UIMainIngameWnd.h"
 #include "xrEngine/game_object_space.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
-#include "CharacterPhysicsSupport.h"
 #include "car_memory.h"
 #include "xrPhysics/IPHWorld.h"
+#include "damage_manager.h"
+#include "entity_alive.h"
+#include "game_event.h"
+#include "Hit.h"
+#include "inventory_item.h"
+#include "seats/SeatDef.h"
+#include "vehicles/ChassisDef.h"
+#include "vehicles/DriveTrain.h"
+#include "vehicles/VehicleText.h"
+#include "vision_client.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+
 BONE_P_MAP CCar::bone_map = BONE_P_MAP();
 
 CCar::CCar() : SeatHost(*part<Parts::Seats>())

@@ -11,6 +11,7 @@
 #include "space_restrictor.h"
 #include "triggers/TriggerWorld.h"
 #include "xrScriptEngine/script_space_forward.hpp"
+#include "GameObject.h"
 
 class CScriptGameObject;
 

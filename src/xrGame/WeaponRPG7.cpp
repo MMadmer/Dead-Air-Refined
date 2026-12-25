@@ -1,9 +1,19 @@
 #include "StdAfx.h"
 #include "WeaponRPG7.h"
-#include "xrServer_Objects_ALife_Items.h"
-#include "ExplosiveRocket.h"
-#include "Level.h"
 #include "player_hud.h"
+#include "combat/WeaponCore.h"
+#include "combat/WeaponMount.h"
+#include "da_hud_obstacle.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "HudItem.h"
+#include "section_defs.h"
+#include "ShootingObject.h"
+#include "Weapon.h"
+#include "weapon_def.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 CWeaponRPG7::CWeaponRPG7() {}
 CWeaponRPG7::~CWeaponRPG7() {}

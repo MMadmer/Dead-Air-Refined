@@ -8,18 +8,21 @@
 
 #include "StdAfx.h"
 #include "stalker_movement_manager_obstacles.h"
-#include "stalker_movement_manager_space.h"
-#include "ai_space.h"
 #include "ai/stalker/ai_stalker.h"
-#include "restricted_object_obstacle.h"
 #include "level_path_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "moving_objects.h"
 #include "detail_path_manager.h"
 #include "ground_route.h"
-#include "ai_obstacle.h"
 
 #include "ai_debug.h"
+#include "detail_path_manager_space.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "obstacles_query.h"
+#include "stalker_movement_manager_base.h"
+#include "static_obstacles_avoider.h"
+#include "xrNav/Path.h"
+#include "xrEngine/Feel_Touch.h"
 
 static const float check_time_delta = 1.f;
 

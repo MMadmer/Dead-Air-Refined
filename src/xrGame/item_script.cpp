@@ -8,6 +8,8 @@
 #include "InventoryBox.h"
 #include "WeaponAmmo.h"
 #include "parts/object_kind_script.h"
+#include "Explosive.h"
+#include "GameObject.h"
 
 void ItemClasses::script_register(lua_State* luaState)
 {

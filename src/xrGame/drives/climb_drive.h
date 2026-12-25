@@ -19,6 +19,14 @@
 
 #include "xrNav/ClimbBody.h"
 #include "xrNav/Foothold.h"
+#include "Common/world/BodyFrame.h"
+#include "xrNav/Path.h"
+#include "xrNav/SurfaceSearch.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CCustomMonster;
+struct MotionTarget;
+namespace Nav { class Leap; }
 
 class CPHMovementControl;
 

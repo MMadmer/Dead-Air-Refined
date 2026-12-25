@@ -12,6 +12,8 @@
 #include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "script_game_object.h"
+#include "Hit.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction

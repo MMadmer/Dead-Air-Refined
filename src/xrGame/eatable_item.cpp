@@ -8,14 +8,13 @@
 
 #include "StdAfx.h"
 #include "eatable_item.h"
-#include "xrMessages.h"
 #include "physic_item.h"
-#include "Level.h"
 #include "entity_alive.h"
 #include "EntityCondition.h"
 #include "InventoryOwner.h"
-#include "GameUI.h"
-#include "ui/UIActorMenu.h"
+#include "condition/Vitals.h"
+#include "GameObject.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 CEatableItem::CEatableItem() : m_fWeightFull(0), m_fWeightEmpty(0)
 {

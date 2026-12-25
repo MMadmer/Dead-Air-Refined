@@ -11,9 +11,10 @@
 #include "ai_stalker.h"
 #include "stalker_decision_space.h"
 #include "ai_stalker_space.h"
-#include "script_game_object.h"
 #include "stalker_planner.h"
 #include "da_ai_ids.h"
+#include "action_planner.h"
+#include "GameObject.h"
 
 void CAI_Stalker::script_register(lua_State* luaState)
 {

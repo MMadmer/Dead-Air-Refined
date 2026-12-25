@@ -3,7 +3,7 @@
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 #include "xrCommon/xr_flat_map.h"
-#include "GameTaskDefs.h"
+#include "xrUICore/UIMessages.h"
 
 class CUIMapWnd;
 class CUIMapFilters;

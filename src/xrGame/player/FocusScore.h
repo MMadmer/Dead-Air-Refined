@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <optional>
 #include <span>
+#include "xrEngine/Feel_Touch.h"
 
 namespace focus
 {

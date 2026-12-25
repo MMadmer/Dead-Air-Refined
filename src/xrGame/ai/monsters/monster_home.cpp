@@ -8,8 +8,11 @@
 #include "cover_point.h"
 #include "monster_cover_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
-#include "restricted_object.h"
 #include "xrAICore/Navigation/game_graph.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_path_builder.h"
+#include "GameObject.h"
+#include "movement_manager.h"
 
 #ifdef _DEBUG
 

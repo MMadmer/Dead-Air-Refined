@@ -7,7 +7,6 @@
 
 #include "xrCore/xrCore.h"
 #include "xrCore/Animation/Bone.hpp"
-#include "xrServerEntities/alife_space.h"
 
 #include <algorithm>
 #include <array>

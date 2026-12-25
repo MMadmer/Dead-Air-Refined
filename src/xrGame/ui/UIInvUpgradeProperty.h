@@ -6,6 +6,13 @@
 //	Description : inventory upgrade property UIWindow class
 ////////////////////////////////////////////////////////////////////////////
 
+#include "inventory_item.h"
+#include "upgrade_graph.h"
+#include "xrUICore/Windows/UIWindow.h"
+
+class CUIStatic;
+class CUIXml;
+
 #ifndef UI_INVENTORY_UPGRADE_PROPERTY_H_INCLUDED
 #define UI_INVENTORY_UPGRADE_PROPERTY_H_INCLUDED
 

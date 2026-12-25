@@ -13,6 +13,8 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Windows/UIWindow.h"
 
+class CUIProgressBar;
+
 class CApplication;
 class CUIXmsScreenLayers;
 

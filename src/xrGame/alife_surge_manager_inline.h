@@ -8,4 +8,6 @@
 
 #pragma once
 
+#include "xrServer.h"
+
 IC CALifeSurgeManager::CALifeSurgeManager(xrServer* server, LPCSTR section) : inherited(server, section) {}

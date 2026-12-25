@@ -12,6 +12,7 @@
 #include "save_catalog.h"
 #include "save_files.h"
 #include "xrCore/Platform/System.h"
+#include "xrScriptEngine/script_method.hpp"
 
 LPCSTR get_file_age_str(CLocatorAPI* fs, LPCSTR nm);
 CLocatorAPI* getFS() { return &FS; }

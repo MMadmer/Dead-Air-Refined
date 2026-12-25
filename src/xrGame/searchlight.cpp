@@ -5,6 +5,15 @@
 #include "xrServer_Objects_ALife.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/game_object_space.h"
+#include "ai_monster_space.h"
+#include "GameObject.h"
+#include "script_abstract_action.h"
+#include "script_entity.h"
+#include "script_object_action.h"
+#include "script_watch_action.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
 
 void CProjector::Aim()
 {

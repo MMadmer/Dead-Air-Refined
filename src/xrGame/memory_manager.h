@@ -9,6 +9,7 @@
 #pragma once
 
 #include "enemy_manager.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CVisualMemoryManager;
 class CSoundMemoryManager;

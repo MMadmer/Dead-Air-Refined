@@ -6,6 +6,8 @@
 //	Description : vision client inline functions
 ////////////////////////////////////////////////////////////////////////////
 
+#include "visual_memory_manager.h"
+
 #ifndef VISION_CLIENT_INLINE_H
 #define VISION_CLIENT_INLINE_H
 

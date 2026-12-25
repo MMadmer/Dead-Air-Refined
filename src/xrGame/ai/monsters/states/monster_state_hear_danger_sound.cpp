@@ -1,10 +1,19 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/monster_state_hear_danger_sound.h"
-#include "ai/monsters/state_monster.h"
 #include "state_hide_from_point.h"
 #include "state_look_unprotected_area.h"
 #include "state_custom_action.h"
 #include "monster_state_home_point_danger.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/monster_sound_memory.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
+#include "ai/monsters/states/state_data.h"
+#include "GameObject.h"
+#include "xrEngine/Feel_Touch.h"
 
 std::span<const StateNode> CStateMonsterHearDangerousSound::tree()
 {

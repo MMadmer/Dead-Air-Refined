@@ -9,6 +9,17 @@
 #include "StdAfx.h"
 #include "base_monster.h"
 #include "EntityCondition.h"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/monster_corpse_manager.h"
+#include "ai/monsters/monster_corpse_memory.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_enemy_memory.h"
+#include "ai/monsters/monster_hit_memory.h"
+#include "ai/monsters/monster_sound_memory.h"
+#include "ai/perception/eye.h"
+#include "CustomMonster.h"
+#include "entity_alive.h"
+#include "xrEngine/ObjectRef.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Входные воздействия

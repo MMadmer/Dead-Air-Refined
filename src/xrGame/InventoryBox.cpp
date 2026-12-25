@@ -2,12 +2,18 @@
 #include "InventoryBox.h"
 #include "player/Interaction.h"
 #include "Level.h"
-#include "Actor.h"
 #include "xrEngine/game_object_space.h"
 
 #include "xrScriptEngine/script_callback_ex.h"
 #include "script_game_object.h"
 #include "inventory_item.h"
+#include "game_event.h"
+#include "IPlayer.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "entity_alive.h"
 
 CInventoryBox::CInventoryBox() : m_inventory(*this)
 {
@@ -59,7 +65,7 @@ void CInventoryBox::OnEvent(const GameEvent& event)
             object->H_SetParent(nullptr, dont_create_shell);
 
         if (m_in_use)
-            if (const auto& listener = Actor()->callback(GameObject::eInvBoxItemTake))
+            if (const auto& listener = the_player()->body().callback(GameObject::eInvBoxItemTake))
                 listener(lua_game_object(), object->lua_game_object());
     }
     break;
@@ -117,7 +123,7 @@ void CInventoryBox::set_closed(bool status, LPCSTR reason)
     SE_update_status();
 }
 
-Interaction CInventoryBox::own_interaction(CActor& /*player*/) { return {Interaction::Kind::Box}; }
+Interaction CInventoryBox::own_interaction(IPlayer& /*player*/) { return {Interaction::Kind::Box}; }
 
 void CInventoryBox::SE_update_status()
 {

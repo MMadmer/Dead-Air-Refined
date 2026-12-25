@@ -8,6 +8,12 @@
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_animation_manager.h"
 #include "stalker_property_evaluators.h"
+#include "da_ai.h"
+#include "GameObject.h"
+#include "property_evaluator.h"
+#include "property_storage.h"
+#include "script_game_object.h"
+#include "wrapper_abstract.h"
 
 namespace
 {

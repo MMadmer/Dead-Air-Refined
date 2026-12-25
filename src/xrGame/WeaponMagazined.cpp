@@ -3,24 +3,37 @@
 #include "WeaponMagazined.h"
 #include "da_shells.h"
 #include "da_ai.h"
-#include "Actor.h"
-#include "ParticlesObject.h"
 #include "item_kinds.h"
 #include "Inventory.h"
 #include "InventoryOwner.h"
 #include "xrServer_Objects_ALife_Items.h"
-#include "ActorEffector.h"
 #include "xrEngine/xr_level_controller.h"
-#include "GameUI.h"
 #include "Common/object_broker.h"
-#include "ui/UIXmlInit.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "script_game_object.h"
-#include "HudSound.h"
 
 #include <bit>
+#include "Cartridge.h"
+#include "combat/StateTimeline.h"
+#include "combat/WeaponCore.h"
+#include "combat/WeaponStats.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "HudItem.h"
+#include "inventory_item.h"
+#include "inventory_item_object.h"
+#include "IPlayer.h"
+#include "Level.h"
+#include "PhysicsShellHolder.h"
+#include "Screen.h"
+#include "section_defs.h"
+#include "ShootingObject.h"
+#include "WeaponAmmo.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrEngine/Feel_Touch.h"
 
 CWeaponMagazined::CWeaponMagazined(ESoundTypes eSoundType)
     : CWeapon(), m_sound_kind(eSoundType), m_bStopedAfterQueueFired(false)
@@ -153,8 +166,8 @@ void CWeaponMagazined::FireStart()
                 listener(object->lua_game_object(), this->lua_game_object());
         }
 
-        if (smart_cast<CActor*>(this->H_Parent()) && (Level().CurrentViewEntity() == H_Parent()))
-            CurrentGameUI()->AddCustomStatic("gun_jammed", true);
+        if (player_of(H_Parent()) && (Level().CurrentViewEntity() == H_Parent()))
+            screen::notice("gun_jammed", true);
 
         OnEmptyClick();
     }
@@ -185,7 +198,7 @@ bool CWeaponMagazined::TryReload()
         if (ParentIsActor())
         {
             int AC = GetSuitableAmmoTotal();
-            if (const auto& listener = Actor()->callback(GameObject::eWeaponNoAmmoAvailable))
+            if (const auto& listener = the_player()->body().callback(GameObject::eWeaponNoAmmoAvailable))
                 listener(lua_game_object(), AC);
         }
 
@@ -240,7 +253,7 @@ void CWeaponMagazined::OnMagazineEmpty()
     if (ParentIsActor())
     {
         int AC = GetSuitableAmmoTotal();
-        if (const auto& listener = Actor()->callback(GameObject::eOnWeaponMagazineEmpty))
+        if (const auto& listener = the_player()->body().callback(GameObject::eOnWeaponMagazineEmpty))
             listener(lua_game_object(), AC);
     }
 
@@ -299,7 +312,7 @@ void CWeaponMagazined::UnloadMagazine(bool spawn_ammo)
     if (ParentIsActor())
     {
         int AC = GetSuitableAmmoTotal();
-        if (const auto& listener = Actor()->callback(GameObject::eOnWeaponMagazineEmpty))
+        if (const auto& listener = the_player()->body().callback(GameObject::eOnWeaponMagazineEmpty))
             listener(lua_game_object(), AC);
     }
 
@@ -448,8 +461,8 @@ void CWeaponMagazined::OnStateSwitch(u32 S, u32 oldState)
     case eIdle: switch2_Idle(); break;
     case eFire: switch2_Fire(); break;
     case eMisfire:
-        if (smart_cast<CActor*>(this->H_Parent()) && (Level().CurrentViewEntity() == H_Parent()))
-            CurrentGameUI()->AddCustomStatic("gun_jammed", true);
+        if (player_of(H_Parent()) && (Level().CurrentViewEntity() == H_Parent()))
+            screen::notice("gun_jammed", true);
         break;
     case eMagEmpty: switch2_Empty(); break;
     case eReload:
@@ -887,10 +900,6 @@ void CWeaponMagazined::switch2_Idle()
     PlayAnimIdle();
 }
 
-#ifdef DEBUG
-#include "ai/stalker/ai_stalker.h"
-#include "object_handler_planner.h"
-#endif
 void CWeaponMagazined::switch2_Fire()
 {
     // Dropping the request while the weapon is still in eFire made the single-shot rate depend
@@ -908,22 +917,6 @@ void CWeaponMagazined::switch2_Fire()
             io->inventory().ActiveItem() ? io->inventory().ActiveItem()->object().cName().c_str() : "no_active_item");
         return;
     }
-
-#ifdef DEBUG
-    if (ii != io->inventory().ActiveItem())
-        Msg("! not an active item, item %s, owner %s, active item %s", cName().c_str(), H_Parent()->cName().c_str(),
-            io->inventory().ActiveItem() ? io->inventory().ActiveItem()->object().cName().c_str() : "no_active_item");
-
-    if (!(io && (ii == io->inventory().ActiveItem())))
-    {
-        if (const auto stalker = smart_cast<CAI_Stalker*>(H_Parent()))
-        {
-            stalker->planner().show();
-            stalker->planner().show_current_world_state();
-            stalker->planner().show_target_world_state();
-        }
-    }
-#endif // DEBUG
 
     m_bStopedAfterQueueFired = false;
     m_bFireSingleShot = true;
@@ -1246,8 +1239,8 @@ void CWeaponMagazined::OnZoomIn()
             listener(object->lua_game_object(), this->lua_game_object());
     }
 
-    if (CActor* pActor = smart_cast<CActor*>(H_Parent()))
-        pActor->StartAimSway(cNameSect());
+    if (IPlayer* const player = player_of(H_Parent()))
+        player->StartAimSway(cNameSect());
 }
 void CWeaponMagazined::OnZoomOut()
 {
@@ -1266,8 +1259,8 @@ void CWeaponMagazined::OnZoomOut()
             listener(object->lua_game_object(), this->lua_game_object());
     }
 
-    if (CActor* pActor = smart_cast<CActor*>(H_Parent()))
-        pActor->StopAimSway();
+    if (IPlayer* const player = player_of(H_Parent()))
+        player->StopAimSway();
 }
 
 //переключение режимов стрельбы одиночными и очередями
@@ -1327,8 +1320,7 @@ void CWeaponMagazined::OnH_A_Chield()
 {
     if (HasFireModes())
     {
-        CActor* actor = smart_cast<CActor*>(H_Parent());
-        if (!actor)
+        if (!player_of(H_Parent()))
             SetQueueSize(-1);
         else
             SetQueueSize(GetCurrentFireMode());

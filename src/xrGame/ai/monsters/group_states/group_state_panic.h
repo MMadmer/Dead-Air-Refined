@@ -2,6 +2,8 @@
 
 #include "ai/monsters/dog/dog_state.h"
 
+struct StateNode;
+
 class CStateGroupPanic : public CDogState
 {
     using inherited = CDogState;

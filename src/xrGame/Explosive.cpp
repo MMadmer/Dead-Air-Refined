@@ -8,14 +8,11 @@
 #include "Explosive.h"
 
 #include "xrPhysics/PhysicsShell.h"
-#include "Entity.h"
 
 #include "ParticlesObject.h"
 
 //для вызова статических функций поражения осколками
-#include "Weapon.h"
 
-#include "Actor.h"
 #include "ActorEffector.h"
 #include "Level.h"
 #include "Level_Bullet_Manager.h"
@@ -31,7 +28,6 @@
 
 #include "xrPhysics/IActivationShape.h"
 #include "xrPhysics/IPHWorld.h"
-#include "game_base_space.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrCDB/xr_collide_defs.h"
@@ -42,6 +38,23 @@
 #include "xrEngine/da_particle_suppress.h"
 
 #include "Include/xrRender/Kinematics.h"
+#include "ammo_def.h"
+#include "CameraEffector.h"
+#include "combat/Blast.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "IPlayer.h"
+#include "PhysicsShellHolder.h"
+#include "ShootingObject.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+#include "xrEngine/env/Water.h"
+#include "xrEngine/env/Wind.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/alife_space.h"
+#include "entity_alive.h"
+
 #define EFFECTOR_RADIUS 30.f
 
 CExplosive::CExplosive()
@@ -104,7 +117,7 @@ void CExplosive::Load(CInifile const* ini, LPCSTR section)
     m_fragment.param_s.kAP = 1.f;
     m_fragment.param_s.fWallmarkSize = ini->r_float(section, "wm_size");
     R_ASSERT(m_fragment.param_s.fWallmarkSize > 0);
-    m_fragment.bullet_material_idx = GMLib.GetMaterialIdx(WEAPON_MATERIAL_NAME);
+    m_fragment.bullet_material_idx = GMLib.GetMaterialIdx(bullet_material);
     m_fragment.m_flags.set(CCartridge::cfTracer, FALSE);
 
     m_sExplodeParticles = ini->r_string(section, "explode_particles");
@@ -326,14 +339,12 @@ void CExplosive::Explode()
 #endif
     //////////////////////////////////////////////////////////////////////////
     // Explode Effector	//////////////
-    CGameObject* GO = smart_cast<CGameObject*>(Level().CurrentEntity());
-    CActor* pActor = smart_cast<CActor*>(GO);
-    if (pActor)
+    if (IPlayer* const player = player_of(Level().CurrentEntity()))
     {
-        float dist_to_actor = pActor->Position().distance_to(pos);
+        float dist_to_actor = player->body().Position().distance_to(pos);
         float max_dist = EFFECTOR_RADIUS;
         if (dist_to_actor < max_dist)
-            AddEffector(pActor, effExplodeHit, effector.effect_sect_name, (max_dist - dist_to_actor) / max_dist);
+            AddEffector(player->Cameras(), effExplodeHit, effector.effect_sect_name, (max_dist - dist_to_actor) / max_dist);
     }
 }
 

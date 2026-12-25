@@ -8,6 +8,12 @@
 
 #pragma once
 
+#include "ai_monster_space.h"
+#include "detail_path_manager_space.h"
+#include "script_abstract_action.h"
+#include "script_game_object.h"
+#include "xrEngine/Feel_Touch.h"
+
 IC CScriptMovementAction::CScriptMovementAction(MonsterSpace::EBodyState tBodyState,
     MonsterSpace::EMovementType tMovementType, DetailPathManager::EDetailPathType tPathType,
     CScriptGameObject* tpObjectToGo, float fSpeed)

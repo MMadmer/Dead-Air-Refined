@@ -7,6 +7,7 @@
 #include "entity_alive.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrEngine/ObjectRef.h"
+#include "GameObject.h"
 
 namespace MonsterBeliefs
 {

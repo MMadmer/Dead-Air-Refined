@@ -9,6 +9,10 @@
 #pragma once
 
 #include "stalker_combat_action_base.h"
+#include "ai_monster_space.h"
+#include "xrServerEntities/alife_space.h"
+
+class CAI_Stalker;
 
 class CCoverPoint;
 

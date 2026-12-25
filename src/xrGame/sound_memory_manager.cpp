@@ -29,6 +29,15 @@
 
 #include "Actor.h"
 #include "ai_debug.h"
+#include "ai/perception/beliefs.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "Level.h"
+#include "script_entity.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/xr_object_list.h"
 
 #define SILENCE
 

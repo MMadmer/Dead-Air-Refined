@@ -7,6 +7,17 @@
 #include "control_animation_base.h"
 #include "Inventory.h"
 #include "Weapon.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/control_animation.h"
+#include "ai/monsters/control_com_defs.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "script_entity.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace detail::anti_aim_ability
 {
@@ -245,8 +256,6 @@ float anti_aim_ability::calculate_angle() const
     return _max(0.f, deviation - max_deviation);
 }
 
-#include "level_debug.h"
-#include "debug_text_tree.h"
 
 extern CActor* g_actor;
 

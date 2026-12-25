@@ -8,6 +8,10 @@
 
 #pragma once
 
+#include "danger_object.h"
+
+class CCustomMonster;
+
 IC CDangerManager::CDangerManager(CCustomMonster* object)
 {
     VERIFY(object);

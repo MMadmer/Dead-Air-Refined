@@ -1,6 +1,7 @@
 #pragma once
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/ProgressBar/UIDoubleProgressBar.h"
+#include "xrUICore/Static/UIStatic.h"
 
 class CUIXml;
 class CInventoryItem;

@@ -12,6 +12,7 @@
 #include "xrMessages.h"
 #include "ui/UIXmlInit.h"
 #include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 void _attach_child(CUIWindow* child, CUIWindow* parent);
 

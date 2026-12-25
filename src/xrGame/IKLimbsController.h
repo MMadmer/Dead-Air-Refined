@@ -5,6 +5,7 @@
 #include "ik_anim_state.h"
 #include "limb_ground.h"
 #include "limb_holds.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CBoneData;
 class CGameObject;

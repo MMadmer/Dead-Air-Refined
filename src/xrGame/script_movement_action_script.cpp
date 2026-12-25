@@ -15,6 +15,8 @@
 
 #include "xrAICore/Navigation/PatrolPath/patrol_path_params.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
+#include "script_abstract_action.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CScriptMovementAction::script_register(lua_State* luaState)
 {

@@ -26,6 +26,13 @@
 #include "xrUICore/ProgressBar/UIProgressBar.h"
 #include "xrUICore/ui_base.h"
 #include "UIOutfitSlot.h"
+#include "ui/UIDialogWnd.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/ui_focus.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/Windows/UIFrameWindow.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 namespace detail::actor_menu
 {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/uiabstract.h"
 
 class CUIFrameWindow;
 class CUIFrameLineWnd;

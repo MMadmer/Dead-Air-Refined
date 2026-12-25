@@ -15,7 +15,6 @@
 #include "ef_storage.h"
 #include "ai_space.h"
 #include "cover_manager.h"
-#include "cover_point.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "object_factory.h"
 #include "alife_simulator.h"

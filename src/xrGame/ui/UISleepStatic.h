@@ -1,5 +1,6 @@
 #pragma once
 #include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/Static/UIStaticItem.h"
 
 class CUISleepStatic final : public CUIStatic
 {

@@ -8,6 +8,13 @@
 
 #include "StdAfx.h"
 #include "inventory_item_object.h"
+#include "eatable_item.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "inventory_item.h"
+#include "PhysicsShellHolder.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 template <typename Item>
 IFactoryObject* ItemObject<Item>::_construct()

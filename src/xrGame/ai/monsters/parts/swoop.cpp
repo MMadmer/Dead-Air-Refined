@@ -6,6 +6,15 @@
 #include "ai/monsters/ai_monster_utils.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "drives/fly_drive.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "flight.h"
+#include "GameObject.h"
+#include "xrNav/FlightBody.h"
+#include "xrEngine/Feel_Touch.h"
 
 void Swoop::load(pcstr section)
 {

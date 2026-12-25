@@ -10,6 +10,10 @@
 
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServer_script_macroses.h"
+#include "script_game_object.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 void CSE_ALifeCreatureCrow::script_register(lua_State* luaState)
 {

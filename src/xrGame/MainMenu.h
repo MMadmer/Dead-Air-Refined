@@ -1,5 +1,11 @@
 #pragma once
 
+#include "ui/UIDialogWnd.h"
+#include "xrCore/Events/Notifier.h"
+#include "xrUICore/Windows/UIWindow.h"
+
+struct CUIDebugState;
+
 class CUIWindow;
 class CUIDialogWnd;
 class CUICursor;
@@ -19,7 +25,6 @@ class CUIXmsScreenLayers;
 #include "UIDialogHolder.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 #include "xrUICore/ui_base.h"
-#include "ai_space.h"
 
 class CMainMenu : public IMainMenu,
                   public IInputReceiver,

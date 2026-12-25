@@ -1,5 +1,6 @@
 #pragma once
 #include "ai/monsters/state.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CStateMonsterDrag : public CState
 {

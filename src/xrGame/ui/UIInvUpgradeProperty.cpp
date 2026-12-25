@@ -8,7 +8,6 @@
 
 #include "pch_script.h"
 #include "UIInvUpgradeProperty.h"
-#include "UIInvUpgradeInfo.h"
 
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
@@ -16,6 +15,7 @@
 
 #include "upgrade_rules.h"
 #include "UIHelper.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 UIProperty::UIProperty() : CUIWindow(UIProperty::GetDebugType()) {}
 

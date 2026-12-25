@@ -11,6 +11,7 @@
 #include "script_game_object.h"
 #include "ai_debug.h"
 #include "xrScriptEngine/script_call.hpp"
+#include "xrScriptEngine/script_method.hpp"
 
 void CScriptActionPlannerWrapper::setup(CScriptGameObject* object)
 {

@@ -9,6 +9,8 @@
 #include "ui/UIPdaWnd.h"
 #include "GameUI.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "script_game_object.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 namespace
 {

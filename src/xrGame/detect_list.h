@@ -6,10 +6,11 @@
 #pragma once
 
 #include "Artefact.h"
-#include "CustomZone.h"
 #include "HudSound.h"
 #include "detector_signal.h"
 #include "xrEngine/Feel_Touch.h"
+
+class CCustomZone;
 
 class DetectListBase : public Feel::Touch
 {

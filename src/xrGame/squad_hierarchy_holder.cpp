@@ -10,8 +10,6 @@
 #include "squad_hierarchy_holder.h"
 #include "group_hierarchy_holder.h"
 #include "Common/object_broker.h"
-#include "seniority_hierarchy_space.h"
-#include "memory_space.h"
 
 CSquadHierarchyHolder::~CSquadHierarchyHolder() { delete_data(m_groups); }
 CGroupHierarchyHolder& CSquadHierarchyHolder::group(u32 group_id) const

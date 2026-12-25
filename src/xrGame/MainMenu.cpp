@@ -2,7 +2,6 @@
 #include "MainMenu.h"
 #include "da_gamepad_feedback.h"
 #include "xms_menu_world.h"
-#include "ui/UIDialogWnd.h"
 #include "ui/UIBugReportWnd.h"
 #include "ui/UIUpdateWnd.h"
 #include "ui/UIMajorUpdateWnd.h"
@@ -19,7 +18,6 @@
 #include "xrEngine/camera/CameraRig.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrUICore/XML/UITextureMaster.h"
-#include "ui/UIXmlInit.h"
 #include <SDL3/SDL.h>
 #include "xrUICore/Buttons/UIBtnHint.h"
 #include "xrUICore/Cursor/UICursor.h"
@@ -33,7 +31,6 @@
 #include "xrCore/XMS/xms_catalog.h"
 
 
-
 #include "Common/object_broker.h"
 
 #include "xrEngine/xr_input.h"
@@ -42,6 +39,12 @@
 #include "ui/UICommunityPanel.h"
 #include "ui/UIInterfaceColorsWnd.h"
 #include "xrUICore/ComboBox/UIComboBox.h"
+#include "ai_space.h"
+#include "xrUICore/FontManager/FontManager.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_debug.h"
+#include "xrUICore/UIMessages.h"
 
 // fwd. decl.
 extern bool bShowPauseString;

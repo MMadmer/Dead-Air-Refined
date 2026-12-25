@@ -11,6 +11,12 @@
 #include "xrUICore/EditBox/UICustomEdit.h"
 #include "xrUICore/Static/UIPadGlyph.h"
 #include "xrUICore/Static/UIShape.h"
+#include "xrUICore/FontManager/FontManager.h"
+#include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 namespace
 {

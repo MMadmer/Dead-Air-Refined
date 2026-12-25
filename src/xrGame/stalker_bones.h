@@ -2,7 +2,6 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-#include "section_defs.h"
 
 // The bones a stalker aims with and holds a weapon by, as his section names them.
 struct StalkerBones

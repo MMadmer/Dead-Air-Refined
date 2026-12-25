@@ -11,6 +11,9 @@
 #include "FactionState.h"
 #include "UIWarState.h"
 
+class CUIFrameWindow;
+class UIHint;
+
 class CUIStatic;
 class CGameTask;
 class CUIXml;

@@ -7,7 +7,6 @@
 #include "Actor.h"
 #include "CharacterPhysicsSupport.h"
 #include "CustomZone.h"
-#include "GamePersistent.h"
 #include "PHDestroyableNotificate.h"
 #include "PHMovementControl.h"
 #include "TeleWhirlwind.h"
@@ -19,6 +18,16 @@
 #include "xrEngine/xr_collide_form.h"
 #include "xrPhysics/PHUpdateObject.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "ai/monsters/telekinesis.h"
+#include "anomaly/Archetype.h"
+#include "Common/math/Volume.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "space_restrictor.h"
+#include "xrEngine/env/Wind.h"
+#include "xrEngine/env/WindSources.h"
+#include "xrEngine/Environment.h"
 
 namespace anomaly
 {

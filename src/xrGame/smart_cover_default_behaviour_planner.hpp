@@ -5,6 +5,10 @@
 //	Description : Default behaviour planner for target selector
 ////////////////////////////////////////////////////////////////////////////
 
+#include "action_planner_action.h"
+
+class CPropertyStorage;
+
 #ifndef SMART_COVER_DEFAULT_BEHAVIOUR_PLANNER_HPP_INCLUDED
 #define SMART_COVER_DEFAULT_BEHAVIOUR_PLANNER_HPP_INCLUDED
 

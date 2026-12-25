@@ -4,7 +4,6 @@
 
 #include "ai/monsters/parts/unseen.h"
 #include "ai/monsters/basemonster/base_monster.h"
-#include "ai/monsters/control_movement_base.h"
 #include "ai/monsters/creature_kind.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "Actor.h"
@@ -17,6 +16,15 @@
 #include "ParticlesObject.h"
 #include "visual_memory_manager.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "ai/monsters/creature_traits.h"
+#include "CustomMonster.h"
+#include "detail_path_manager_space.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "PhysicsShellHolder.h"
+#include "vision_client.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 void Unseen::load(pcstr section)
 {

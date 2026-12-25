@@ -8,6 +8,16 @@
 #include "monster_home.h"
 #include "Actor.h"
 #include "actor_memory.h"
+#include "ai/monsters/creature_traits.h"
+#include "ai/monsters/monster_hit_memory.h"
+#include "ai/monsters/monster_sound_memory.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "object_manager.h"
+#include "vision_client.h"
+#include "xrEngine/ObjectRef.h"
 
 using Perception::Belief;
 using Perception::Source;

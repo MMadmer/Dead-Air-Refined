@@ -5,6 +5,9 @@
 #include "StdAfx.h"
 #include "EffectorShot.h"
 #include "Weapon.h"
+#include "CameraEffector.h"
+#include "ShootingObject.h"
+#include "weapon_def.h"
 
 //-----------------------------------------------------------------------------
 // Weapon shot effector

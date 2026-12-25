@@ -1,23 +1,11 @@
 #include "pch_script.h"
 #include "Actor.h"
-#include "GameUI.h"
-#include "PDA.h"
 #include "Level.h"
 #include "PhraseDialog.h"
-#include "character_info.h"
 #include "relation_registry.h"
-#include "ai_space.h"
-#include "alife_simulator.h"
-#include "alife_registry_container.h"
 #include "script_game_object.h"
-#include "game_cl_base.h"
-#include "xrServer.h"
-#include "xrServer_Objects_ALife_Monsters.h"
 #include "alife_registry_wrappers.h"
 #include "map_manager.h"
-#include "ui/UIMainIngameWnd.h"
-#include "ui/UIPdaWnd.h"
-#include "ui/UITalkWnd.h"
 #include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "encyclopedia_article.h"
@@ -25,10 +13,23 @@
 #include "InfoPortion.h"
 #include "Inventory.h"
 #include "CustomDetector.h"
-#include "ai/monsters/basemonster/base_monster.h"
-#include "ai/trader/ai_trader.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "alife_registry_wrapper.h"
+#include "definitions.h"
+#include "encyclopedia_article_defs.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "game_news.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "known_infos.h"
+#include "PhraseDialogManager.h"
+#include "Screen.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/character_definitions.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 namespace
 {
@@ -107,8 +108,7 @@ void CActor::LearnArticles(const InfoDefinition& info) const
             continue;
         if (const auto& listener = callback(GameObject::eArticleInfo))
             listener(lua_game_object(), article->group.c_str(), article->name.c_str(), int(article->type));
-        if (CurrentGameUI())
-            CurrentGameUI()->UpdatePda();
+        screen::refresh_pda();
     }
 }
 
@@ -117,10 +117,7 @@ void CActor::AddGameNews(GAME_NEWS_DATA&& news_data)
     // Assign timestamp before passing the news to UI
     news_data.receive_time = Level().GetGameTime();
 
-    if (CurrentGameUI())
-    {
-        CurrentGameUI()->UIMainIngameWnd->ReceiveNews(&news_data);
-    }
+    screen::show_news(news_data);
 
     game_news_registry->registry().objects().Add(std::move(news_data));
 }
@@ -146,17 +143,9 @@ bool CActor::OnReceiveInfo(shared_str info_id) const
     if (const auto& listener = callback(GameObject::eInventoryInfo))
         listener(lua_game_object(), info_id.c_str());
 
-    if (!CurrentGameUI())
+    if (!screen::exists())
         return false;
-    //только если находимся в режиме single
-    CGameUI* gameUi = CurrentGameUI();
-    if (!gameUi)
-        return false;
-
-    if (gameUi->TalkMenu->IsShown())
-    {
-        gameUi->TalkMenu->NeedUpdateQuestions();
-    }
+    screen::refresh_questions();
 
     return true;
 }
@@ -165,27 +154,14 @@ void CActor::OnDisableInfo(shared_str info_id) const
 {
     CInventoryOwner::OnDisableInfo(info_id);
 
-    if (!CurrentGameUI())
-        return;
-
-    //только если находимся в режиме single
-    CGameUI* gameUi = CurrentGameUI();
-    if (!gameUi)
-        return;
-
-    if (gameUi->TalkMenu->IsShown())
-        gameUi->TalkMenu->NeedUpdateQuestions();
+    screen::refresh_questions();
 }
 
 void CActor::ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog)
 {
-    //только если находимся в режиме single
-    CGameUI* gameUi = CurrentGameUI();
-    if (!gameUi)
+    if (!screen::exists())
         return;
-
-    if (gameUi->TalkMenu->IsShown())
-        gameUi->TalkMenu->NeedUpdateQuestions();
+    screen::refresh_questions();
 
     CPhraseDialogManager::ReceivePhrase(phrase_dialog);
 }
@@ -235,10 +211,8 @@ void CActor::RunTalkDialog(CInventoryOwner* talk_partner, bool disable_break)
     {
         StartTalk(talk_partner);
 
-        if (CurrentGameUI()->TopInputReceiver())
-            CurrentGameUI()->TopInputReceiver()->HideDialog();
-
-        CurrentGameUI()->StartTalk(talk_partner->bDisableBreakDialog);
+        screen::hide_top_dialog();
+        screen::start_talk(talk_partner->bDisableBreakDialog);
     }
 }
 
@@ -260,7 +234,7 @@ void CActor::NewPdaContact(CInventoryOwner* pInvOwner)
     auto entityAlive = smart_cast<CEntityAlive*>(pInvOwner);
     const bool isAlive = !!entityAlive->g_Alive();
     const bool isMonster = entityAlive->cast_base_monster(); // no sound for monsters
-    CurrentGameUI()->UIMainIngameWnd->AnimateContacts(isAlive && !isMonster);
+    screen::show_contacts(isAlive && !isMonster);
 
 }
 
@@ -297,26 +271,6 @@ void CActor::UpdateDefferedMessages()
         else
             break;
     }
-}
-
-bool CActor::OnDialogSoundHandlerStart(CInventoryOwner* inv_owner, LPCSTR phrase)
-{
-    CAI_Trader* trader = smart_cast<CAI_Trader*>(inv_owner);
-    if (!trader)
-        return false;
-
-    trader->dialog_sound_start(phrase);
-    return true;
-}
-
-bool CActor::OnDialogSoundHandlerStop(CInventoryOwner* inv_owner)
-{
-    CAI_Trader* trader = smart_cast<CAI_Trader*>(inv_owner);
-    if (!trader)
-        return false;
-
-    trader->dialog_sound_stop();
-    return true;
 }
 
 #ifdef DEBUG

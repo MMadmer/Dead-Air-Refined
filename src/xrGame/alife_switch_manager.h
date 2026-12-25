@@ -8,6 +8,10 @@
 
 #pragma once
 #include "alife_simulator_base.h"
+#include "xrServerEntities/alife_space.h"
+
+class CSE_ALifeDynamicObject;
+class xrServer;
 
 class CALifeSwitchManager : public CALifeSimulatorBase
 {

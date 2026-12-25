@@ -1,6 +1,9 @@
 #include "StdAfx.h"
 #include "monster_sound_memory.h"
 #include "basemonster/base_monster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
 
 #define CHECK_SOUND_TYPE(a, b, c) \
     {                             \

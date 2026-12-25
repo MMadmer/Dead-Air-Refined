@@ -13,6 +13,10 @@
 #include "inventory_item.h"
 #include "xrCommon/xr_set.h"
 #include "xrCommon/xr_unordered_map.h"
+#include "GameObject.h"
+#include "Include/xrRender/UIModelPicture.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 int g_ui_icons_3d = 1;
 

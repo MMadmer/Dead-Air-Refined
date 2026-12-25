@@ -2,7 +2,6 @@
 #include "UIMapWnd.h"
 #include "UIMap.h"
 #include "UIXmlInit.h"
-#include "Actor.h"
 #include "map_manager.h"
 #include "UIInventoryUtilities.h"
 #include "map_spot.h"
@@ -13,7 +12,6 @@
 #include "xrUICore/TabControl/UITabControl.h"
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "UIMapWndActions.h"
-#include "UIMapWndActionsSpace.h"
 #include "xrUICore/Hint/UIHint.h"
 #include "map_hint.h"
 #include "xrUICore/Cursor/UICursor.h"
@@ -21,6 +19,17 @@
 #include "xrUICore/ListBox/UIListBoxItem.h"
 #include "xrEngine/xr_input.h" //remove me !!!
 #include "UIHelper.h"
+#include "action_planner.h"
+#include "Level.h"
+#include "property_storage.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrUICore/ScrollBar/UIScrollBar.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
+#include "xrEngine/Feel_Touch.h"
 
 // Every map window alive: the task window's and, with a module PDA layout, the layout's.
 static xr_vector<CUIMapWnd*> g_map_wnds;
@@ -801,7 +810,6 @@ void CUIMapWnd::Reset()
 }
 
 #include "GametaskManager.h"
-#include "Actor.h"
 #include "map_spot.h"
 #include "GameTask.h"
 

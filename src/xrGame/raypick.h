@@ -3,6 +3,7 @@
 #include "script_game_object.h"
 #include "GameObject.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/Feel_Touch.h"
 
 struct script_rq_result
 {

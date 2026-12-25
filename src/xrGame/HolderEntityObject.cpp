@@ -5,6 +5,12 @@
 #include "Include/xrRender/Kinematics.h"
 
 #include "xrPhysics/PhysicsShell.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "PhysicsShellHolder.h"
+#include "seats/SeatDef.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 CHolderEntityObject::CHolderEntityObject() : SeatHost(*part<Parts::Seats>()) {}
 

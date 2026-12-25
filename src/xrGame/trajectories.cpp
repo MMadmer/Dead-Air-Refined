@@ -2,9 +2,11 @@
 #include "trajectories.h"
 #include "Level.h"
 #include "xrPhysics/IPHWorld.h"
-#include "xrGame/ai_debug_variables.h"
 #include "xrEngine/xr_object.h"
 #include "xrCore/_vector3d_ext.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
 
 static void trajectory_get_position(
     Fvector& result, const Fvector& start_position, const Fvector& velocity, const Fvector& gravity, const float& time)

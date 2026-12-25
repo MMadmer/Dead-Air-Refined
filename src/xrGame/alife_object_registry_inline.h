@@ -8,6 +8,10 @@
 
 #pragma once
 
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+
 IC void CALifeObjectRegistry::add(CSE_ALifeDynamicObject* object)
 {
     const auto [iterator, inserted] = m_objects.emplace(object->ID, object);

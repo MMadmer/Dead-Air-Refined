@@ -2,6 +2,8 @@
 
 #include "inventory_item.h"
 
+class CSE_Abstract;
+
 class CPhysicItem;
 class CEntityAlive;
 

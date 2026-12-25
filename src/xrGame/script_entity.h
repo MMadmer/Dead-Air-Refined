@@ -10,6 +10,7 @@
 #include "script_entity_space.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrCommon/xr_deque.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CSE_Abstract;
 class CGameObject;

@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "parts/object_parts.h"
 
 #include <algorithm>
 

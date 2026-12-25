@@ -8,6 +8,10 @@
 #include "ai/monsters/ai_monster_defs.h"
 #include "ai/monsters/creature_part.h"
 
+class CBaseMonster;
+class CSE_Abstract;
+struct SHit;
+
 class Phantoms;
 
 class Phantom final : public CreaturePart

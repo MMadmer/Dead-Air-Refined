@@ -10,6 +10,8 @@
 #include <emmintrin.h>
 #include <tuple>
 #include <utility>
+#include "Common/math/Volume.h"
+#include "xrEngine/ObjectRef.h"
 
 namespace
 {

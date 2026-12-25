@@ -18,6 +18,13 @@
 #include "xrEngine/da_loading_presenter.h"
 #include "UIXmsScreenLayers.h"
 #include "xms_screens.h"
+#include "Actor_Flags.h"
+#include "ui/UIXmlInit.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/Static/UIStaticItem.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 UILoadingScreen::UILoadingScreen()
     : CUIWindow("UILoadingScreen"),

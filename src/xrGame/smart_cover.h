@@ -6,6 +6,15 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+
+#include "cover_point.h"
+#include "smart_cover_description.h"
+#include "smart_cover_detail.h"
+#include "xrEngine/Feel_Touch.h"
+
+namespace smart_cover { class loophole; }
+namespace smart_cover { class object; }
+
 #ifndef SMART_COVER_H_INCLUDED
 #define SMART_COVER_H_INCLUDED
 

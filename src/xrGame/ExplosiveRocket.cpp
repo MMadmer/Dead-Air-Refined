@@ -6,8 +6,10 @@
 #include "StdAfx.h"
 #include "Include/xrRender/Kinematics.h"
 #include "ExplosiveRocket.h"
-#include "PhysicsShellHolder.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "game_event.h"
+#include "physic_item.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 CExplosiveRocket::CExplosiveRocket() {}
 CExplosiveRocket::~CExplosiveRocket() {}

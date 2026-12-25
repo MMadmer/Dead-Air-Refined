@@ -16,6 +16,16 @@
 #include "Actor.h"
 #include "alife_registry_wrappers.h"
 #include "UIHelper.h"
+#include "alife_registry_wrapper.h"
+#include "xrUICore/Buttons/UIButton.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/ScrollBar/UIScrollBar.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/ui_focus.h"
+#include "xrUICore/Windows/UIFrameLineWnd.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 // dar_dialog_position: the window at the screen's left edge (0), where its layout puts it (1) or at the right edge (2).
 int g_dar_dialog_position = 1;

@@ -1,7 +1,8 @@
 #include "StdAfx.h"
 #include "WeaponPistol.h"
-#include "ParticlesObject.h"
-#include "Actor.h"
+#include "HudItem.h"
+#include "Weapon.h"
+#include "WeaponMagazined.h"
 
 CWeaponPistol::CWeaponPistol()
 {

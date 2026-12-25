@@ -14,7 +14,18 @@
 #include "xrEngine/Feel_Touch.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCommon/xr_flat_map.h"
-#include "trajectories.h"
+#include "GameObject.h"
+#include "seats/SeatOccupant.h"
+
+class CEntity;
+class CPHSynchronize;
+class CParticlesPlayer;
+class CPhysicsShellHolder;
+class CSE_Abstract;
+class CSound_UserDataVisitor;
+class CVisualMemoryManager;
+class Seat;
+struct SHit;
 
 namespace Perception
 {
@@ -135,6 +146,7 @@ protected:
 public:
     // The one its body moves by now.
     [[nodiscard]] CreatureDrive& drive() const { return *m_drive; }
+    [[nodiscard]] Fvector up() const override;
 
     template <class Drive>
     [[nodiscard]] Drive* drive_of() const

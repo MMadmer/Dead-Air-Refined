@@ -8,6 +8,11 @@
 
 #pragma once
 
+#include "alife_pace.h"
+#include "safe_map_iterator.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+
 IC CALifeScheduleRegistry::CALifeScheduleRegistry() { m_objects_per_update = 1; }
 IC const u32& CALifeScheduleRegistry::objects_per_update() const { return (m_objects_per_update); }
 IC void CALifeScheduleRegistry::objects_per_update(const u32& objects_per_update)

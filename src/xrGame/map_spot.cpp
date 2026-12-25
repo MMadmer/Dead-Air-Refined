@@ -1,12 +1,9 @@
 #include "StdAfx.h"
 #include "map_spot.h"
-#include "map_location.h"
 #include "map_manager.h"
 
-#include "ui/UIXmlInit.h"
-#include "ui/UIMapWnd.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 #include "Level.h"
-#include "ui/UIInventoryUtilities.h"
 #include "xrEngine/xr_object.h"
 #include "Common/object_broker.h"
 #include "xrUICore/XML/UITextureMaster.h"
@@ -15,12 +12,20 @@
 #include "Include/xrRender/UIShader.h"
 #include "GametaskManager.h"
 #include "GameTask.h"
+#include "date_text.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/Static/UILanimController.h"
+#include "xrUICore/Static/UIStaticItem.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 CMapSpot::CMapSpot() : CUIStatic("Map Spot") {}
 
 void CMapSpot::Load(CUIXml& xml, LPCSTR path)
 {
-    CUIXmlInit::InitStatic(xml, path, 0, this);
+    CUIXmlInitBase::InitStatic(xml, path, 0, this);
     if (!Heading())
     {
         SetWidth(GetWidth() * UI().get_current_kx());
@@ -183,7 +188,7 @@ CUIStaticOrig* CComplexMapSpot::CreateStaticOrig(CUIXml& xml, LPCSTR ui_path)
     CUIStaticOrig* ui = xr_new<CUIStaticOrig>();
     AttachChild(ui);
     ui->SetAutoDelete(true);
-    CUIXmlInit::InitStatic(xml, ui_path, 0, ui);
+    CUIXmlInitBase::InitStatic(xml, ui_path, 0, ui);
     ui->InitWndOrigin();
     return ui;
 }

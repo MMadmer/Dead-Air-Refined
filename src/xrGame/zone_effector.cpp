@@ -4,10 +4,16 @@
 #include "xrEngine/xr_object.h"
 #include "xrEngine/camera/CameraRig.h"
 #include "Actor.h"
-#include "ActorEffector.h"
 #include "ActorHelmet.h"
 #include "PostprocessAnimator.h"
 #include "CustomOutfit.h"
+#include "Entity.h"
+#include "Inventory.h"
+#include "InventoryOwner.h"
+#include "xrCore/Animation/PostProcess.hpp"
+#include "xrEngine/EffectorPP.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/inventory_space.h"
 
 static EEffectorPPType next_effector_type()
 {

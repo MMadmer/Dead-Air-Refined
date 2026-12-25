@@ -12,6 +12,16 @@
 #include "restricted_object.h"
 
 #include <algorithm>
+#include "Common/world/ControlIntent.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrNav/Avoidance.h"
+#include "xrNav/Floor.h"
+#include "xrNav/Pursuit.h"
+#include "xrNav/RoadPilot.h"
+#include "xrNav/RoadSpace.h"
+#include "xrNav/TileStore.h"
 
 namespace
 {

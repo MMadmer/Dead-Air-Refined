@@ -4,12 +4,23 @@
 
 #include "ai/monsters/parts/veil.h"
 #include "ai/monsters/basemonster/base_monster.h"
-#include "ai/monsters/control_animation_base.h"
-#include "ai/monsters/control_movement_base.h"
 #include "ai/monsters/monster_velocity_space.h"
 #include "CharacterPhysicsSupport.h"
 #include "detail_path_manager.h"
 #include "sound_player.h"
+#include "ai/monsters/control_animation.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "CustomMonster.h"
+#include "damage_manager.h"
+#include "detail_path_manager_space.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "ParticlesPlayer.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

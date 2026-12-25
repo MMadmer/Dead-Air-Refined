@@ -13,6 +13,9 @@
 #include "Common/object_broker.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/game_graph.h"
+#include "server_entity_wrapper.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 CALifeSpawnRegistry::CALifeSpawnRegistry(LPCSTR section)
 {

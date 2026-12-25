@@ -8,12 +8,11 @@
 #include "ShootingObject.h"
 
 #include "ParticlesObject.h"
-#include "WeaponAmmo.h"
 
-#include "Actor.h"
 #include "game_cl_base.h"
 #include "Level.h"
 #include "Level_Bullet_Manager.h"
+#include "Cartridge.h"
 
 #define HIT_POWER_EPSILON 0.05f
 #define WALLMARK_SIZE 0.04f

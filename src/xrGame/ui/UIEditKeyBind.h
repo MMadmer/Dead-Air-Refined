@@ -2,6 +2,7 @@
 
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Options/UIOptionsItem.h"
+#include "xrUICore/UIMessages.h"
 
 struct game_action;
 struct keyboard_key;

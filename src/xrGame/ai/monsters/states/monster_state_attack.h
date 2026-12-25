@@ -1,6 +1,9 @@
 #pragma once
 
 #include "ai/monsters/state_choice.h"
+#include "ai/monsters/skills.h"
+
+struct StateNode;
 
 class CStateMonsterAttack : public CStateChoice
 {

@@ -3,6 +3,8 @@
 #include "StdAfx.h"
 #include "detect_list.h"
 #include "xrSound/SoundTypes.h"
+#include "Artefact.h"
+#include "CustomZone.h"
 
 DetectListBase::~DetectListBase()
 {

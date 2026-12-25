@@ -8,6 +8,17 @@
 
 #pragma once
 
+#include "enemy_manager.h"
+#include "entity_alive.h"
+#include "item_manager.h"
+#include "visual_memory_manager.h"
+
+class CAI_Stalker;
+class CCustomMonster;
+class CDangerManager;
+class CHitMemoryManager;
+class CSoundMemoryManager;
+
 template <typename T, typename _predicate>
 IC void CMemoryManager::fill_enemies(const xr_vector<T>& objects, const _predicate& predicate) const
 {

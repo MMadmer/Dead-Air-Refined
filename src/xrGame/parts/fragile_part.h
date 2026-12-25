@@ -6,6 +6,10 @@
 #include "parts/object_parts.h"
 #include "xrSound/Sound.h"
 
+class CGameObject;
+struct GameEvent;
+struct SHit;
+
 namespace Parts
 {
 // Breaks to pieces of a hit worth the name: `break_sound`, `break_particles`, and it is gone.

@@ -14,6 +14,11 @@
 #include "xrPhysics/PhysicsShell.h"
 
 #include <cmath>
+#include "save_bytes.h"
+#include "vehicles/ChassisDef.h"
+#include "vehicles/ChassisMover.h"
+#include "xrNav/Vehicle.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace Parts
 {

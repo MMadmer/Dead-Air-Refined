@@ -1,5 +1,10 @@
 #include "StdAfx.h"
 #include "weaponBM16.h"
+#include "HudItem.h"
+#include "Weapon.h"
+#include "WeaponMagazined.h"
+#include "WeaponShellLoaded.h"
+#include "xrServices/BugReportService.h"
 
 CWeaponBM16::~CWeaponBM16() {}
 bool CWeaponBM16::TakeSounds(const shared_str& section, bool test)

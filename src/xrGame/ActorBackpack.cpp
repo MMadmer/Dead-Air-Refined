@@ -1,7 +1,7 @@
 #include "StdAfx.h"
 #include "ActorBackpack.h"
-#include "Actor.h"
-#include "Inventory.h"
+#include "hit_immunity.h"
+#include "inventory_item.h"
 
 CBackpack::CBackpack()
 {

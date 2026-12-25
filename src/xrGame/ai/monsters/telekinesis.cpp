@@ -1,7 +1,10 @@
 #include "StdAfx.h"
 #include "telekinesis.h"
-#include "entity_alive.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "ai/monsters/telekinetic_object.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "xrEngine/ObjectRef.h"
 
 CTelekinesis::CTelekinesis() { active = false; }
 CTelekinesis::~CTelekinesis()

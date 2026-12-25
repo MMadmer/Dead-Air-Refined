@@ -11,6 +11,12 @@
 #include "xrServer_script_macroses.h"
 #include "alife_human_brain.h"
 #include "relation_registry.h"
+#include "script_game_object.h"
+#include "xrServerEntities/alife_monster_brain.h"
+#include "xrServerEntities/alife_movement_manager_holder.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 CALifeMonsterBrain* monster_brain(CSE_ALifeMonsterAbstract* monster)
 {

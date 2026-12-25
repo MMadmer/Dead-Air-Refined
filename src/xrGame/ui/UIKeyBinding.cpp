@@ -9,6 +9,10 @@
 #include "xrUICore/ui_base.h"
 #include "xrEngine/StringTable/StringTable.h"
 #include "xrEngine/xr_level_controller.h"
+#include "script_game_object.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 CUIKeyBinding::CUIKeyBinding()
     : CUIWindow(CUIKeyBinding::GetDebugType()),

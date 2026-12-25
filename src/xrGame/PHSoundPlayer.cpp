@@ -3,6 +3,7 @@
 #include "PHSoundPlayer.h"
 #include "PhysicsShellHolder.h"
 #include "xrSound/MaterialSounds.h"
+#include "xrMaterialSystem/GameMtlLib.h"
 
 CPHSoundPlayer::CPHSoundPlayer(CPhysicsShellHolder* obj) { m_object = obj; }
 CPHSoundPlayer::~CPHSoundPlayer()

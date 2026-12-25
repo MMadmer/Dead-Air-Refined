@@ -9,6 +9,7 @@
 #pragma once
 
 #include "cover_tree.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CCoverPoint;
 

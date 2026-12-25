@@ -10,8 +10,9 @@
 #include "movers.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "script_game_object.h"
-#include "doors.h"
 #include "doors_actor.h"
+#include "Common/world/Mover.h"
+#include "GameObject.h"
 
 using doors::door;
 using doors::actor;

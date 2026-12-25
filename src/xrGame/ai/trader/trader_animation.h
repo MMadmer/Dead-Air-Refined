@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CAI_Trader;
 

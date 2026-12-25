@@ -1,8 +1,16 @@
 #pragma once
 
-#include "WeaponCustomPistol.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xrCore/Memory/Scratch.h"
+#include "HudItem.h"
+#include "Weapon.h"
+#include "weapon_def.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/SkeletonCollider.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CEntityAlive;
+struct ItemBrief;
 
 class CWeaponKnife : public CWeapon
 {

@@ -7,6 +7,7 @@
 #include "HUDCrosshair.h"
 #include "xrUICore/ui_base.h"
 #include "xrUICore/UIQuads.h"
+#include "xrEngine/CustomHUD.h"
 
 namespace
 {

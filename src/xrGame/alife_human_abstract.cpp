@@ -9,9 +9,9 @@
 #include "StdAfx.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "alife_human_brain.h"
-#include "ai_space.h"
-#include "alife_simulator.h"
-#include "relation_registry.h"
+#include "xrServerEntities/alife_monster_brain.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 void CSE_ALifeHumanAbstract::update()
 {

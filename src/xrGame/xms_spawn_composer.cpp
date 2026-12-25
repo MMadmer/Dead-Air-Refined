@@ -12,11 +12,17 @@
 #include "xrServerEntities/xrServer_Objects_ALife.h"	// CSE_ALifeObjectPhysic: fixed_bones
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h" // world rules: who is population
 #include "xrServerEntities/xrServer_Objects_Alife_Smartcovers.h" // CSE_SmartCover: animpoint description
-#include "xms_game.h"
 #include "xms_world.h"
 #include "xrCore/Platform/File.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_names.h"
+#include "server_entity_wrapper.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/ShapeData.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
+#include "xrServerEntities/xrServer_Space.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

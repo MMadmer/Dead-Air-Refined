@@ -5,7 +5,6 @@
 #include "da_shells.h"
 
 #include "Level.h"
-#include "Actor.h"
 #include "da_script_cam.h"
 #include "loose_things.h"
 #include "surface_trace.h"
@@ -15,6 +14,13 @@
 #include "xrCDB/ISpatial.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Include/xrRender/RenderVisual.h"
+#include "GameObject.h"
+#include "IPlayer.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/xr_object_list.h"
+#include "entity_alive.h"
 
 // Cases that may exist at once; the quality preset sets it (xrRender_sync_preset_derived).
 extern int ps_shells_max;
@@ -890,9 +896,9 @@ void look(float height)
     dir.sub(centre, pos).normalize();
     float h, p;
     dir.getHP(h, p);
-    if (CActor* actor = Actor())
+    if (IPlayer* const player = the_player())
     {
-        CDaScriptCamEffector* cam = actor->script_cam_init();
+        CDaScriptCamEffector* cam = player->script_cam_init();
         cam->m_position = pos;
         cam->m_hpb.set(h, p, 0.f);
     }
@@ -902,14 +908,15 @@ void look(float height)
 
 void approach(float distance)
 {
-    CActor* actor = Actor();
-    if (!actor)
+    IPlayer* const player = the_player();
+    if (!player)
         return;
+    const CEntityAlive& actor = player->body();
     Fvector centre{};
     u32 count = 0;
     for (const Shell& s : shells)
     {
-        if (s.shooter == actor->ID())
+        if (s.shooter == actor.ID())
         {
             centre.add(s.pos);
             ++count;
@@ -919,7 +926,7 @@ void approach(float distance)
         return;
     centre.div(float(count));
     Fvector dir;
-    dir.sub(centre, actor->Position());
+    dir.sub(centre, actor.Position());
     dir.y = 0.f;
     if (dir.square_magnitude() < EPS_S)
         dir = Device.vCameraDirection;
@@ -927,18 +934,18 @@ void approach(float distance)
     dir.normalize_safe();
     Fvector pos;
     pos.mad(centre, dir, -distance);
-    pos.y = actor->Position().y;
+    pos.y = actor.Position().y;
     // MoveActor takes the heading and the pitch, not a direction
     float h, p;
     dir.getHP(h, p);
-    actor->MoveActor(pos, Fvector{p, h, 0.f});
+    player->MoveActor(pos, Fvector{p, h, 0.f});
     Msg("* [shells] the player stands %.1f m before the cases at %.2f %.2f %.2f", distance, centre.x, centre.y, centre.z);
 }
 
 void report()
 {
     u32 flying = 0, ground = 0, resting = 0, own = 0;
-    const u16 actor = Actor() ? Actor()->ID() : u16(-1);
+    const u16 actor = the_player() ? the_player()->body().ID() : u16(-1);
     for (const Shell& s : shells)
     {
         (s.resting ? resting : (s.ground ? ground : flying))++;

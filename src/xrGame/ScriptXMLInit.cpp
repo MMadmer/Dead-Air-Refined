@@ -20,6 +20,12 @@
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "xrUICore/ListWnd/UIListWnd.h"
 #include "xrUICore/ProgressBar/UIProgressBar.h"
+#include "xrUICore/Buttons/UI3tButton.h"
+#include "xrUICore/ListBox/UIListBox.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/Windows/UIFrameLineWnd.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 void _attach_child(CUIWindow* _child, CUIWindow* _parent)
 {

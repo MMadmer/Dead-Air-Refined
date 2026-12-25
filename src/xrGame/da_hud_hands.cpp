@@ -8,6 +8,7 @@
 
 #include <optional>
 #include <string_view>
+#include "xrCore/MotionFlags.h"
 
 int g_hud_cycle_match = 1;
 

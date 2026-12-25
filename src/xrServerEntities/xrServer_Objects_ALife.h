@@ -6,6 +6,15 @@
 //  Description : Server objects for ALife simulator
 ////////////////////////////////////////////////////////////////////////////
 
+#include "xrEngine/Feel_Touch.h"
+#include "xrPhysics/PHNetState.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
+
+class CSE_ALifeMonsterAbstract;
+
 #ifndef xrServer_Objects_ALifeH
 #define xrServer_Objects_ALifeH
 //#include "pch_script.h" - No, no NO!

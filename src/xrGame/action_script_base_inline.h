@@ -8,6 +8,8 @@
 
 #pragma once
 #include "script_game_object.h"
+#include "action_base.h"
+#include "property_storage.h"
 
 #define TEMPLATE_SPECIALIZATION template <typename _object_type>
 #define CScriptBaseAction CActionScriptBase<_object_type>

@@ -6,6 +6,7 @@
 
 // XXX: include "xrScriptEngine/script_space_forward.hpp" into Functor.hpp, define functor
 #include "xrScriptEngine/Functor.hpp"
+#include "xrServerEntities/alife_space.h"
 
 class CGameTaskManager;
 class CGameTask;

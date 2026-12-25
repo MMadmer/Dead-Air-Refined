@@ -6,6 +6,11 @@
 //	Description : bone aimer class
 ////////////////////////////////////////////////////////////////////////////
 
+#include "aimers_base.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CGameObject;
+
 #ifndef AIMERS_BONE_H_INCLUDED
 #define AIMERS_BONE_H_INCLUDED
 

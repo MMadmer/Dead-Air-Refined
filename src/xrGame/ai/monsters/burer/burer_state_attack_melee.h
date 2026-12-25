@@ -1,6 +1,5 @@
 #pragma once
 
-#include "ai/monsters/state.h"
 #include "ai/monsters/states/monster_state_attack.h"
 
 class CStateBurerAttackMelee : public CStateMonsterAttack

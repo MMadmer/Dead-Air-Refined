@@ -14,6 +14,9 @@
 #include "script_ini_file.h"
 #include "xrScriptEngine/script_call.hpp"
 #include "xrScriptEngine/script_engine.hpp"
+#include "script_game_object.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
 
 // A script-held cse_abstract is a raw pointer that nothing invalidates on release, and the
 // accessors read or dispatch straight through it - on a released object that walks memory the

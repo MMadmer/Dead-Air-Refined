@@ -3,6 +3,10 @@
 #include "basemonster/base_monster.h"
 #include "Actor.h"
 #include "ActorEffector.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "IPlayer.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace detail::monster_aura
 {
@@ -107,7 +111,7 @@ void monster_aura::remove_pp_effector()
 {
     if (m_pp_index != 0 && Actor())
     {
-        RemoveEffector(Actor(), m_pp_index);
+        RemoveEffector(the_player()->Cameras(), m_pp_index);
         m_pp_index = 0;
 
         m_sound.stop();
@@ -186,13 +190,12 @@ void monster_aura::update_schedule()
         if (!m_pp_index)
         {
             m_pp_index = Actor()->Cameras().RequestPPEffectorId();
-            AddEffector(
-                Actor(), m_pp_index, m_pp_effector_name, MakeDelegate<&monster_aura::get_post_process_factor>(this));
+            AddEffector(the_player()->Cameras(), m_pp_index, m_pp_effector_name, MakeDelegate<&monster_aura::get_post_process_factor>(this));
         }
     }
     else if (m_pp_index != 0)
     {
-        RemoveEffector(Actor(), m_pp_index);
+        RemoveEffector(the_player()->Cameras(), m_pp_index);
         m_pp_index = 0;
     }
 }

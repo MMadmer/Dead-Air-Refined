@@ -3,6 +3,11 @@
 #include "UIMapFilters.h"
 #include "UIHelper.h"
 #include "xrUICore/Buttons/UICheckButton.h"
+#include "ui/UIXmlInit.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_focus.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 CUIMapFilters::CUIMapFilters() : CUIWindow("Map locations filters") {}
 

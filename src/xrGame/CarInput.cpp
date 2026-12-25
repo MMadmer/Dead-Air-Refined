@@ -4,16 +4,26 @@
 
 #include "PHDebug.h"
 #endif
-#include "alife_space.h"
-#include "Hit.h"
-#include "PHDestroyable.h"
 #include "Car.h"
-#include "Actor.h"
 #include "script_entity_action.h"
 #include "Common/world/ControlIntent.h"
 #include "xrEngine/xr_level_controller.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
+#include "ai_monster_space.h"
+#include "CarLights.h"
+#include "light_fixture.h"
+#include "PhysicsShellHolder.h"
+#include "script_abstract_action.h"
+#include "script_movement_action.h"
+#include "script_object_action.h"
+#include "seats/Turrets.h"
+#include "vehicles/Chassis.h"
+#include "vision_client.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/Feel_Touch.h"
 
 bool CCar::bfAssignMovement(CScriptEntityAction* tpEntityAction)
 {

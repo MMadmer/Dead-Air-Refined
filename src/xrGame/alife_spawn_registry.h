@@ -13,7 +13,10 @@
 #include "xrAICore/Navigation/game_graph.h"
 #include "xrAICore/Navigation/graph_abstract.h"
 #include "server_entity_wrapper.h"
-#include "ai_debug.h"
+#include "xrServerEntities/alife_space.h"
+
+class CSE_ALifeDynamicObject;
+class CSE_Abstract;
 
 class CServerEntityWrapper;
 class CGameGraph;

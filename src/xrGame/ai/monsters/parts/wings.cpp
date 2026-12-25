@@ -10,6 +10,14 @@
 #include "drives/walk_drive.h"
 #include "level_path_manager.h"
 #include "xrAICore/Navigation/level_graph.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_path_builder.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "flight.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "xrEngine/Feel_Touch.h"
 
 void Wings::load(pcstr section) { m_from = pSettings->read_if_exists<float>(section, "wings_from", 25.f); }
 

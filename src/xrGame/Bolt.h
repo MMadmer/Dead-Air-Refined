@@ -3,9 +3,12 @@
 #include "xrPhysics/DamageSource.h"
 
 class CActor;
+struct ItemBrief;
+
+class IPlayer;
 
 void RequestInfiniteBoltRestock();
-void EnsureInfiniteBoltRestock(CActor& actor);
+void EnsureInfiniteBoltRestock(IPlayer& player);
 
 class CBolt : public CMissile, public IDamageSource
 {

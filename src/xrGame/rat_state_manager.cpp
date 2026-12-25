@@ -10,6 +10,7 @@
 #include "rat_state_manager.h"
 #include "Common/object_broker.h"
 #include "rat_state_base.h"
+#include "ai/monsters/rats/ai_rat.h"
 
 rat_state_manager::rat_state_manager() : m_object(nullptr), m_last_state_id(u32(-1)) {}
 rat_state_manager::~rat_state_manager() { delete_data(m_states); }

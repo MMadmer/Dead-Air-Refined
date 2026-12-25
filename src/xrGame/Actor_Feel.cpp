@@ -1,21 +1,29 @@
 #include "StdAfx.h"
 #include "Actor.h"
-#include "Weapon.h"
-#include "Inventory.h"
-#include "character_info.h"
 #include "xrEngine/xr_level_controller.h"
-#include "CustomZone.h"
 #include "inventory_item.h"
 #include "player/InteractionFocus.h"
-#include "ui/UIMainIngameWnd.h"
 #include "xrEngine/GameFont.h"
 #include "xrUICore/ui_base.h"
-#include "GameUI.h"
 #include "Grenade.h"
-#include "game_cl_base.h"
 #include "Level.h"
-#include "clsid_game.h"
-#include "HUDManager.h"
+#include "Actor_Flags.h"
+#include "Explosive.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "Missile.h"
+#include "PhysicsShellHolder.h"
+#include "Screen.h"
+#include "script_game_object.h"
+#include "space_restrictor.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/CustomHUD.h"
+#include "xrEngine/Feel_Touch.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrUICore/FontManager/FontManager.h"
 
 void CActor::feel_touch_new(IGameObject* O)
 {
@@ -49,7 +57,7 @@ bool CActor::feel_touch_contact(IGameObject* O)
 
 bool CActor::feel_touch_on_contact(IGameObject* O)
 {
-    CCustomZone* custom_zone = smart_cast<CCustomZone*>(O);
+    const CSpaceRestrictor* const custom_zone = anomaly_of(O);
     if (!custom_zone)
         return (true);
 
@@ -140,10 +148,8 @@ void CActor::Feel_Grenade_Update(float rad)
         {
             continue;
         }
-        if (HUD().AddGrenade_ForMark(grn))
-        {
-        }
+        screen::mark_grenade(*grn);
     } // for it
 
-    HUD().Update_GrenadeView(pos_actor);
+    screen::turn_grenade_marks(pos_actor);
 }

@@ -18,7 +18,6 @@
 #include "alife_registry_container.h"
 #include "xrServer.h"
 #include "Level.h"
-#include "GameObject.h"
 #include "saved_game_wrapper.h"
 #include "save_extension_container.h"
 #include "save_extension_gameplay.h"
@@ -42,6 +41,14 @@
 #include <mutex>
 #include <span>
 #include <vector>
+#include "alife_simulator_base.h"
+#include "object_ids.h"
+#include "script_game_object.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrCore/Threading/OwnThread.h"
 
 using namespace ALife;
 

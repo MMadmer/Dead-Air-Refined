@@ -9,9 +9,9 @@
 #include "pch_script.h"
 #include "script_property_evaluator_wrapper.h"
 #include "script_game_object.h"
-#include "ai_space.h"
 #include "xrScriptEngine/script_call.hpp"
 #include "xrScriptEngine/script_engine.hpp"
+#include "property_storage.h"
 
 void CScriptPropertyEvaluatorWrapper::setup(CScriptGameObject* object, CPropertyStorage* storage)
 {

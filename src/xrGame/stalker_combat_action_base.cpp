@@ -10,7 +10,6 @@
 #include "stalker_combat_action_base.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/ai_stalker_impl.h"
-#include "script_game_object.h"
 #include "GameObject.h"
 #include "sound_player.h"
 #include "ai/stalker/ai_stalker_space.h"
@@ -25,6 +24,14 @@
 #include "smart_cover.h"
 #include "da_ai_knowledge.h"
 #include "da_ai_tactics.h"
+#include "ai_monster_space.h"
+#include "cover_point.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "stalker_movement_manager_base.h"
+#include "stalker_movement_params.h"
+#include "xrEngine/Feel_Touch.h"
 
 using namespace StalkerSpace;
 

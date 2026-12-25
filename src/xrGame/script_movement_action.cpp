@@ -9,9 +9,7 @@
 #include "StdAfx.h"
 #include "script_movement_action.h"
 #include "script_game_object.h"
-#include "detail_path_manager_space.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_params.h"
-#include "ai_monster_space.h"
 #include "xrScriptEngine/script_enum.hpp"
 
 CScriptMovementAction::CScriptMovementAction(MonsterSpace::EScriptMonsterMoveAction tAct,

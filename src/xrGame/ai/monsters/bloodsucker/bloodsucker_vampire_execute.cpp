@@ -1,13 +1,29 @@
 #include "StdAfx.h"
 #include "ai/monsters/bloodsucker/bloodsucker_vampire_execute.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai/monsters/parts/vampirism.h"
 #include "ai/monsters/parts/veil.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Actor.h"
 #include "xrEngine/CameraBase.h"
-#include "HUDManager.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/control_direction.h"
+#include "ai/monsters/control_direction_base.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_manager_custom.h"
+#include "ai/monsters/control_path_builder_base.h"
+#include "ai/monsters/controlled_actor.h"
+#include "ai/monsters/melee_checker.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai_space.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "player/HandsDirector.h"
+#include "Screen.h"
+#include "xrAICore/Navigation/ai_object_location.h"
+#include "xrEngine/Feel_Touch.h"
 
 static constexpr u32 vampire_hold_time = 4000; // ms
 static constexpr float vampire_hit_impulse = 40.f;
@@ -35,7 +51,7 @@ void CStateBloodsuckerVampireExecute::initialize()
 
     m_vampirism.seize();
 
-    HUD().SetRenderable(false);
+    screen::show_hands(false);
     if (Actor())
     {
         m_hands.take({.owner = hands::Owner::Beast});
@@ -106,7 +122,7 @@ void CStateBloodsuckerVampireExecute::execute()
 
 void CStateBloodsuckerVampireExecute::show_hud()
 {
-    HUD().SetRenderable(true);
+    screen::show_hands(true);
     m_hands.give_back();
 }
 

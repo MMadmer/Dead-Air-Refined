@@ -19,6 +19,9 @@
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "da_ai_tactics.h"
+#include "restricted_object.h"
+#include "stalker_movement_manager_base.h"
+#include "stalker_movement_params.h"
 
 float g_smart_cover_factor = 1.f;
 

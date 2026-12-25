@@ -12,6 +12,20 @@
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "xrServer_Objects_ALife_Monsters.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "ParticlesPlayer.h"
+#include "PhysicsShellHolder.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/ShapeData.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Space.h"
+#include "xrEngine/Feel_Touch.h"
 
 ArtefactActivation::ArtefactActivation(CArtefact& artefact, const ArtefactDef& def, const u16 owner)
     : m_artefact(artefact), m_def(def), m_owner(owner)

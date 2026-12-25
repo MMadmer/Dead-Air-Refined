@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 #include "UIXmlInit.h"
-#include "Level.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
 #include "xrUICore/Buttons/UICheckButton.h"
 #include "xrUICore/SpinBox/UICustomSpin.h"
@@ -14,13 +13,14 @@
 #include "xrUICore/ListBox/UIListBox.h"
 #include "xrUICore/ComboBox/UIComboBox.h"
 #include "xrUICore/TrackBar/UITrackBar.h"
-#include "game_base_space.h"
 
 #include "xrUICore/XML/UITextureMaster.h"
 #include "UIDragDropListEx.h"
-#include "UIDragDropReferenceList.h"
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/Lines/UILines.h"
+#include "xrUICore/Hint/UIHint.h"
+#include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 bool CUIXmlInit::InitDragDropListEx(CUIXml& xml_doc, LPCSTR path, int index, CUIDragDropListEx* pWnd)
 {

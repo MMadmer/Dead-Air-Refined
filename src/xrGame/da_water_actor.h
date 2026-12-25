@@ -15,10 +15,12 @@
 #include "xrCore/xr_ini.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/Environment.h"
-#include "GamePersistent.h"
 #include "ParticlesObject.h"
 #include "xrEngine/da_ice.h"
 #include "xrEngine/da_particle_suppress.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+#include "xrEngine/env/Water.h"
+#include "xrEngine/Feel_Touch.h"
 
 struct SDaWaterActorCfg
 {
@@ -166,5 +168,5 @@ inline void da_water_splash(const Fvector& pos, const shared_str& ps_name)
     Fvector::generate_orthonormal_basis(xform.k, xform.j, xform.i);
     xform.c.set(pos);
     ps->UpdateParent(xform, Fvector().set(0.f, 0.f, 0.f));
-    GamePersistent().ps_schedule_play(ps);
+    g_pGamePersistent->ps_schedule_play(ps);
 }

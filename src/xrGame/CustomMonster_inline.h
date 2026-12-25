@@ -1,5 +1,13 @@
 #pragma once
 
+#include "moving_object.h"
+#include "sound_player.h"
+#include "sound_user_data_visitor.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CMemoryManager;
+class CMovementManager;
+
 IC bool CCustomMonster::angle_lerp_bounds(float& a, float b, float c, float d)
 {
     if (c * d >= angle_difference(a, b))

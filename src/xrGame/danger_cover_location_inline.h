@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include "cover_point.h"
+#include "danger_location.h"
+
 IC CDangerCoverLocation::CDangerCoverLocation(
     const CCoverPoint* cover, u32 level_time, u32 interval, float radius, const squad_mask_type& mask)
 {

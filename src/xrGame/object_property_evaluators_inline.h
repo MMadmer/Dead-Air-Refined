@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include "ai/stalker/ai_stalker.h"
+#include "property_evaluator.h"
+
 template <typename _item_type>
 IC CObjectPropertyEvaluatorBase<_item_type>::CObjectPropertyEvaluatorBase(_item_type* item, CAI_Stalker* owner)
 {

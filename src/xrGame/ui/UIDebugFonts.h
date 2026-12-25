@@ -10,6 +10,7 @@
 
 #include "xrUICore/Static/UIStatic.h"
 #include "UIDialogWnd.h"
+#include "xrUICore/UIMessages.h"
 
 class CUIDebugFonts final : public CUIDialogWnd
 {

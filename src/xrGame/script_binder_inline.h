@@ -8,4 +8,6 @@
 
 #pragma once
 
+#include "script_binder_object.h"
+
 IC CScriptBinderObject* CScriptBinder::object() { return (m_object); }

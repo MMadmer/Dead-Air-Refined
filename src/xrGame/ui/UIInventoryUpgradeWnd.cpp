@@ -12,9 +12,7 @@
 
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "UIXmlInit.h"
-#include "Actor.h"
 #include "xrScriptEngine/script_process.hpp"
-#include "Inventory.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "upgrade_rules.h"
@@ -30,6 +28,16 @@
 #include "CustomOutfit.h"
 #include "ActorHelmet.h"
 #include "script_game_object.h" //Alundaio
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "ui/UICellItem.h"
+#include "ui/UIItemPicture.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrUICore/Buttons/UIButton.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/Static/UIStaticItem.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 const LPCSTR g_inventory_upgrade_xml = "inventory_upgrade.xml";
 

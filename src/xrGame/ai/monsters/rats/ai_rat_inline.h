@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include "Entity.h"
+#include "xrEngine/Feel_Touch.h"
+
 IC void CAI_Rat::vfChangeGoal()
 {
     Fvector vP;

@@ -8,6 +8,8 @@
 
 #include "GameObject.h"
 #include "xrPhysics/matrix_utils.h"
+#include "xrEngine/Feel_Touch.h"
+
 #ifdef DEBUG
 #include "PHDebug.h"
 #endif

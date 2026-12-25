@@ -9,6 +9,8 @@
 #include "Entity.h"
 #include "entity_alive.h"
 #include "ai_trace.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "GameObject.h"
 
 namespace
 {

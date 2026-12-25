@@ -6,6 +6,11 @@
 //	Description : moving objects
 ////////////////////////////////////////////////////////////////////////////
 #pragma once
+
+#include "obstacles_query.h"
+#include "quadtree.h"
+#include "xrEngine/Feel_Touch.h"
+
 #ifndef MOVING_OBJECTS_H
 #define MOVING_OBJECTS_H
 

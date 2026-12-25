@@ -14,6 +14,15 @@
 #include "seats/SeatDrive.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
+#include "drive_route.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "seats/SeatDef.h"
+#include "seats/SeatOccupant.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrNav/Vehicle.h"
 
 namespace
 {

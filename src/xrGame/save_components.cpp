@@ -6,6 +6,7 @@
 #include "save_extension_chunk_ids.h"
 
 #include "alife_object_registry.h"
+#include "save_bytes.h"
 
 namespace SaveComponents
 {

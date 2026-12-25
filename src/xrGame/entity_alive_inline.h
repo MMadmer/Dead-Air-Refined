@@ -1,5 +1,7 @@
 #pragma once
 
+#include "EntityCondition.h"
+
 IC CEntityCondition& CEntityAlive::conditions() const
 {
     VERIFY(m_entity_condition);

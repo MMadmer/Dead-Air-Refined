@@ -1,6 +1,8 @@
 #pragma once
 #include "UIDialogWnd.h"
-#include "encyclopedia_article_defs.h"
+#include "xrUICore/UIMessages.h"
+
+class CUIWindow;
 
 class CInventoryOwner;
 class CUIFrameLineWnd;

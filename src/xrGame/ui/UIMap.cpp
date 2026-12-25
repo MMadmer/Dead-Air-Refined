@@ -1,11 +1,14 @@
 #include "StdAfx.h"
-#include "Level.h"
 #include "map_spot.h"
 #include "UIMap.h"
 #include "UIMapWnd.h"
 #include "xrUICore/UIQuads.h"
 #include "xrEngine/xr_input.h" //remove me !!!
 #include "xrCore/_fbox2.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrUICore/Static/UIStaticItem.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
 
 CUICustomMap::CUICustomMap() : CUIStatic("Custom Map")
 {

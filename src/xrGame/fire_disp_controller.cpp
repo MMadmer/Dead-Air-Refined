@@ -1,9 +1,11 @@
 #include "StdAfx.h"
 #include "fire_disp_controller.h"
-#include "Actor.h"
 #include "Inventory.h"
 #include "Weapon.h"
 #include "Level.h"
+#include "InventoryOwner.h"
+#include "IPlayer.h"
+#include "xrEngine/IGame_Level.h"
 
 float const CFireDispertionController::default_inertion = 5.91f; // time to pass value of dispertion = 1
 
@@ -30,10 +32,9 @@ float CFireDispertionController::GetCurrentDispertion() const { return current_d
 void CFireDispertionController::Update()
 {
     float tmp_inertion = default_inertion;
-    CActor* tmp_actor = smart_cast<CActor*>(Level().CurrentEntity());
-    if (tmp_actor)
+    if (IPlayer* const player = player_of(Level().CurrentEntity()))
     {
-        CWeapon* tmp_weapon = smart_cast<CWeapon*>(tmp_actor->inventory().ActiveItem());
+        CWeapon* tmp_weapon = smart_cast<CWeapon*>(player->carrier().inventory().ActiveItem());
         if (tmp_weapon)
         {
             tmp_inertion = tmp_weapon->GetCrosshairInertion();

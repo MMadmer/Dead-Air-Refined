@@ -3,17 +3,17 @@
 #include "StdAfx.h"
 #include "map_manager.h"
 
-#include "Actor.h"
 #include "GameObject.h"
 #include "GametaskManager.h"
-#include "InventoryOwner.h"
 #include "Level.h"
 #include "alife_registry_wrappers.h"
 #include "xrEngine/game_object_space.h"
-#include "relation_registry.h"
-#include "xrServer.h"
 
 #include "xrScriptEngine/script_callback_ex.h"
+#include "alife_registry_wrapper.h"
+#include "entity_alive.h"
+#include "IPlayer.h"
+#include "xrEngine/IGame_Level.h"
 
 CMapManager::CMapManager() : m_locations_wrapper(xr_new<CMapLocationWrapper>())
 {
@@ -53,32 +53,9 @@ MapLocationId CMapManager::Add(CMapLocation location)
 MapLocationId CMapManager::AddMapLocation(const shared_str& type, const u16 object_id)
 {
     const MapLocationId id = Add({type, object_id});
-    if (g_actor)
-        Actor()->callback(GameObject::eMapLocationAdded)(type.c_str(), object_id);
+    if (IPlayer* const player = the_player())
+        player->body().callback(GameObject::eMapLocationAdded)(type.c_str(), object_id);
     return id;
-}
-
-MapLocationId CMapManager::AddRelationLocation(CInventoryOwner* person)
-{
-    CInventoryOwner* viewer = smart_cast<CInventoryOwner*>(Level().CurrentViewEntity());
-    const CEntityAlive* body = smart_cast<CEntityAlive*>(person);
-    if (!viewer || !body)
-        return {};
-
-    const u16 object_id = person->object_id();
-    ALife::ERelationType relation = RELATION_REGISTRY().GetRelationType(person, viewer);
-    const shared_str& type =
-        body->g_Alive() ? RELATION_REGISTRY().GetSpotName(relation) : RELATION_REGISTRY().GetDeadSpotName();
-
-    // One of these over a person is enough whatever he was to the player when it was added: two would hide each other.
-    CMapLocation* location = Locations().FindOf(object_id, &CMapLocation::IsRelation);
-    if (!location)
-        location = GetMapLocation(type, object_id);
-    if (!location)
-        return Add({type, object_id, viewer->object_id()});
-
-    location->RestartTTL(m_styles);
-    return location->Id();
 }
 
 void CMapManager::RemoveMapLocation(const MapLocationId id)

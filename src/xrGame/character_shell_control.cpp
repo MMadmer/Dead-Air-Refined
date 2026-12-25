@@ -8,7 +8,10 @@
 #include "xrPhysics/PhysicsShell.h"
 
 #include "Level.h"
-#include "CustomZone.h"
+#include "Hit.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
+#include "space_restrictor.h"
 
 #ifdef DEBUG
 extern BOOL death_anim_debug;
@@ -50,7 +53,7 @@ void character_shell_control::apply_start_velocity_factor(IGameObject* who, Fvec
     velocity.mul(1.3f);
     velocity.mul(1.25f * m_after_death_velocity_factor);
     // set shell params
-    if (!smart_cast<CCustomZone*>(who))
+    if (!anomaly_of(who))
     {
         velocity.mul(1.25f * m_after_death_velocity_factor);
     }

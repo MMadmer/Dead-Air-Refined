@@ -28,6 +28,19 @@
 #include "xrUICore/Cursor/UICursor.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "ai/stalker/ai_stalker.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "UIDialogHolder.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServices/ContentService.h"
+#include "xrServices/UpdateService.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

@@ -7,6 +7,15 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+
+#include "stalker_movement_manager_base.h"
+#include "stalker_movement_manager_obstacles.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CAI_Stalker;
+namespace smart_cover { class loophole; }
+
 #ifndef STALKER_MOVEMENT_MANAGER_SMART_COVER_H_INCLUDED
 #define STALKER_MOVEMENT_MANAGER_SMART_COVER_H_INCLUDED
 

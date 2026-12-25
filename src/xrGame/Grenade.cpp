@@ -2,14 +2,26 @@
 #include "Grenade.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "Entity.h"
-#include "ParticlesObject.h"
-#include "Actor.h"
 #include "Inventory.h"
 #include "Level.h"
 #include "xrMessages.h"
 #include "xrEngine/xr_level_controller.h"
-#include "game_cl_base.h"
 #include "xrServer_Objects_ALife.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "HudItem.h"
+#include "HudSound.h"
+#include "inventory_item.h"
+#include "inventory_item_object.h"
+#include "InventoryOwner.h"
+#include "IPlayer.h"
+#include "item_brief.h"
+#include "PhysicsShellHolder.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrEngine/Feel_Touch.h"
+#include "entity_alive.h"
 
 #define GRENADE_REMOVE_TIME 30000
 const float default_grenade_detonation_threshold_hit = 100;
@@ -166,8 +178,7 @@ void CGrenade::SendHiddenItem()
     {
         Throw();
     }
-    CActor* pActor = smart_cast<CActor*>(m_pInventory->GetOwner());
-    if (pActor && (GetState() == eReady || GetState() == eThrow))
+    if (m_pInventory->OwnerActor() && (GetState() == eReady || GetState() == eThrow))
     {
         return;
     }
@@ -187,7 +198,7 @@ void CGrenade::Throw()
     VERIFY(pGrenade);
 
     u32 destroyTime = m_dwDestroyTimeMax;
-    if (!smart_cast<CActor*>(m_pInventory->GetOwner()))
+    if (!m_pInventory->OwnerActor())
         destroyTime += 1500;
 
     if (pGrenade)
@@ -249,8 +260,7 @@ void CGrenade::PutNextToSlot()
 
         VERIFY(pNext != this);
 
-        CActor* actor = smart_cast<CActor*>(m_pInventory->GetOwner());
-        if (!actor && pNext && m_pInventory->Slot(pNext->BaseSlot(), pNext))
+        if (!m_pInventory->OwnerActor() && pNext && m_pInventory->Slot(pNext->BaseSlot(), pNext))
         {
             const GameEvent::ItemToSlot to_slot{ pNext->ID(), pNext->BaseSlot() };
             Level().Post({ GEG_PLAYER_ITEM2SLOT, pNext->H_Parent()->ID(), to_slot });
@@ -326,17 +336,10 @@ void CGrenade::DeactivateItem()
             CGrenade* pGrenade = smart_cast<CGrenade*>(m_fake_missile.get());
             if (pGrenade)
             {
-                if (m_pInventory->GetOwner())
+                if (IPlayer* const player = m_pInventory->OwnerActor(); player && !player->body().g_Alive())
                 {
-                    CActor* pActor = smart_cast<CActor*>(m_pInventory->GetOwner());
-                    if (pActor)
-                    {
-                        if (!pActor->g_Alive())
-                        {
-                            m_constpower = false;
-                            m_fThrowForce = 0;
-                        }
-                    }
+                    m_constpower = false;
+                    m_fThrowForce = 0;
                 }
                 Throw();
             };

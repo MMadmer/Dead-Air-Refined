@@ -1,6 +1,7 @@
 #pragma once
 #include "xrEngine/Effector.h"
 #include "xrEngine/camera/CameraRig.h"
+#include "xrEngine/EffectorPP.h"
 
 class CPPEffectorCustom : public CEffectorPP
 {

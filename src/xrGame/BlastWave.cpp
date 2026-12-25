@@ -13,6 +13,11 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "GameObject.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/Frame/WorkQueue.h"
+#include "xrEngine/IGame_Level.h"
 
 namespace
 {

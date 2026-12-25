@@ -5,13 +5,15 @@
 #include "StdAfx.h"
 #include "Weapon.h"
 #include "ParticlesObject.h"
-#include "Entity.h"
-#include "Actor.h"
+#include "Cartridge.h"
+#include "combat/WeaponCore.h"
+#include "combat/WeaponMount.h"
+#include "combat/WeaponStats.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "ShootingObject.h"
+#include "weapon_def.h"
 
-#include "ActorEffector.h"
-#include "EffectorShot.h"
-
-#include "Level_Bullet_Manager.h"
 
 #define FLAME_TIME 0.05f
 

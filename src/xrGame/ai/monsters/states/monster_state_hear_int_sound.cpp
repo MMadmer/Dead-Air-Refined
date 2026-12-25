@@ -1,8 +1,19 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/monster_state_hear_int_sound.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/states/state_move_to_point.h"
 #include "state_custom_action_look.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/monster_cover_manager.h"
+#include "ai/monsters/monster_home.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/monster_sound_memory.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
+#include "ai/monsters/states/state_data.h"
+#include "ai_space.h"
+#include "GameObject.h"
 
 std::span<const StateNode> CStateMonsterHearInterestingSound::tree()
 {

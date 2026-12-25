@@ -8,6 +8,10 @@
 #include "Level.h"
 #include "PHMovementControl.h"
 #include "entity_alive.h"
+#include "Entity.h"
+#include "PhysicsShellHolder.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
 
 std::span<const Walker> walkers_near()
 {

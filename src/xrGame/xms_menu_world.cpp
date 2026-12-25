@@ -23,6 +23,12 @@
 
 #include <ctime>
 #include <optional>
+#include "xrCDB/xr_area.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+#include "xrEngine/env/Weather.h"
+#include "xrEngine/env/WeatherFrame.h"
+#include "xrEngine/Load/LoadGraph.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

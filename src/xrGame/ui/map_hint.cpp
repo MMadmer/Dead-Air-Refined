@@ -4,11 +4,17 @@
 #include "UIXmlInit.h"
 #include "map_location.h"
 #include "map_spot.h"
-#include "Actor.h"
 #include "GametaskManager.h"
 #include "GameTask.h"
 #include "UIInventoryUtilities.h"
 #include "UIHelper.h"
+#include "GameTaskDefs.h"
+#include "Level.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
+#include "date_text.h"
 
 constexpr cpcstr HINT_ITEM_XML = "hint_item.xml";
 

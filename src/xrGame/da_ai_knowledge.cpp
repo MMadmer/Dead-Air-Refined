@@ -25,6 +25,19 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrEngine/CameraBase.h"
 #include "Include/xrRender/Kinematics.h"
+#include "ai_monster_space.h"
+#include "CustomMonster.h"
+#include "da_ai.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "object_manager.h"
+#include "stalker_movement_manager_base.h"
+#include "visual_memory_params.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/alife_space.h"
 
 namespace DaAi
 {

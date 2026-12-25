@@ -1,6 +1,14 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/state_move_to_point.h"
-#include "ai/monsters/state_monster.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_path_builder.h"
+#include "ai/monsters/control_path_builder_base.h"
+#include "ai_space.h"
+#include "GameObject.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CStateMonsterMoveToPoint::initialize()
 {

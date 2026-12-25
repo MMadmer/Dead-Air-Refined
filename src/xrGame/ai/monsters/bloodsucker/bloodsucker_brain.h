@@ -2,6 +2,9 @@
 
 #include "ai/monsters/monster_brain.h"
 
+class CBaseMonster;
+namespace Skills { struct Condition; }
+
 class CarryOff;
 
 class CBloodsuckerBrain : public CMonsterBrain

@@ -3,7 +3,6 @@
 #include "StdAfx.h"
 #include "ammo_def.h"
 #include "section_reader.h"
-#include "ShootingObject.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
 AmmoDef::AmmoDef(const CInifile& ini, const shared_str& section)
@@ -14,7 +13,7 @@ AmmoDef::AmmoDef(const CInifile& ini, const shared_str& section)
         return;
 
     round.m_ammoSect = section;
-    round.bullet_material_idx = GMLib.GetMaterialIdx(WEAPON_MATERIAL_NAME);
+    round.bullet_material_idx = GMLib.GetMaterialIdx(bullet_material);
 
     SCartridgeParam& param = round.param_s;
     param.kDist = ini.r_float(from, "k_dist");

@@ -21,6 +21,17 @@
 #include "xrUICore/EditBox/UIEditBox.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "xrUICore/Static/UIStatic.h"
+#include "xrServices/ModCatalog.h"
+#include "xrServices/ModRelease.h"
+#include "xrUICore/Buttons/UIButton.h"
+#include "xrUICore/EditBox/UICustomEdit.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/Static/UIShape.h"
+#include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 namespace
 {

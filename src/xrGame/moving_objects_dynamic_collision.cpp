@@ -8,12 +8,13 @@
 
 #include "StdAfx.h"
 #include "moving_objects.h"
-#include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "moving_object.h"
 #include "moving_objects_impl.h"
 #include "magic_box3.h"
 #include "ai_obstacle.h"
+#include "GameObject.h"
+#include "xrEngine/Feel_Touch.h"
 
 #define MSG(...)
 

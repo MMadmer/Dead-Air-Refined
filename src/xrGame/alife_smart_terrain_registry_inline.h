@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+
 IC const CALifeSmartTerrainRegistry::OBJECTS& CALifeSmartTerrainRegistry::objects() const { return (m_objects); }
 IC CSE_ALifeSmartZone* CALifeSmartTerrainRegistry::object(const ALife::_OBJECT_ID& id) const
 {

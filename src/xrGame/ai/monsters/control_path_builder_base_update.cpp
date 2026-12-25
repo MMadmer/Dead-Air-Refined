@@ -1,7 +1,13 @@
 #include "StdAfx.h"
 #include "ai/monsters/control_path_builder_base.h"
-#include "basemonster/base_monster.h"
 #include "detail_path_manager.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/control_com_defs.h"
+#include "ai/monsters/control_combase.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_path_builder.h"
+#include "movement_manager.h"
+#include "movement_manager_space.h"
 
 void CControlPathBuilderBase::update_frame()
 {

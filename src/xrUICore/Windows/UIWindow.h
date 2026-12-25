@@ -7,6 +7,7 @@
 #include "xrUICore/UIMessages.h"
 #include "xrUICore/uiabstract.h"
 #include "xrUICore/ui_debug.h"
+#include "xrUICore/ui_defs.h"
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 

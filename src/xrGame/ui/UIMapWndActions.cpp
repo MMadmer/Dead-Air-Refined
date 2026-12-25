@@ -3,6 +3,11 @@
 #include "UIMapWndActionsSpace.h"
 #include "UIMap.h"
 #include "UIMapWnd.h"
+#include "action_base.h"
+#include "property_evaluator.h"
+#include "property_storage.h"
+#include "xrAICore/Components/problem_solver.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 using WORLD_OPERATOR = CActionBase<CUIMapWnd>;
 static const float map_resize_speed = 350.f; // y.e./sec

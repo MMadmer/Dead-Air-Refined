@@ -6,6 +6,7 @@
 
 #include "Inventory.h"
 #include "inventory_item.h"
+#include "item_list.h"
 
 namespace
 {

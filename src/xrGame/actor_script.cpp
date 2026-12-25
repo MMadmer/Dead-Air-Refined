@@ -11,6 +11,7 @@
 #include "Actor.h"
 #include "ActorCondition.h"
 #include "level_changer.h"
+#include "GameObject.h"
 
 void CActor::script_register(lua_State* luaState)
 {

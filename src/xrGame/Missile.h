@@ -1,7 +1,13 @@
 #pragma once
 #include "hud_item_object.h"
-#include "HudSound.h"
 #include "xrEngine/ObjectRef.h"
+#include "HudItem.h"
+#include "inventory_item.h"
+#include "inventory_item_object.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CSE_Abstract;
+struct GameEvent;
 
 class CMissile : public CHudItemObject
 {

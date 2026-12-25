@@ -14,6 +14,11 @@
 #include "level_path_manager.h"
 
 #include "xrPhysics/IPHWorld.h"
+#include "ai_space.h"
+#include "GameObject.h"
+#include "xrNav/Crossing.h"
+#include "xrNav/Profile.h"
+#include "xrEngine/Feel_Touch.h"
 
 float CMovementManager::speed(CPHMovementControl* movement_control) const
 {

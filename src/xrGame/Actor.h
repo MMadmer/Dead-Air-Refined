@@ -6,7 +6,6 @@
 #include "xrCore/AnyButLast.h"
 #include "xrEngine/IInputReceiver.h"
 #include "Include/xrRender/KinematicsAnimated.h"
-#include "Actor_Flags.h"
 #include "actor_defs.h"
 #include "fire_disp_controller.h"
 #include "da_aim_assist.h"
@@ -14,9 +13,9 @@
 #include "xrEngine/xr_input.h"
 #include "entity_alive.h"
 #include "game_news.h"
-#include "PHMovementControl.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "InventoryOwner.h"
+#include "IPlayer.h"
 #include "HandsMount.h"
 #include "xrEngine/StatGraph.h"
 #include "PhraseDialogManager.h"
@@ -32,6 +31,25 @@
 #include "player/InteractionFocus.h"
 #include "player/PdaInHands.h"
 #include "player/PlayerMovement.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "PhraseDialog.h"
+#include "xrServerEntities/alife_space.h"
+
+class CAttachmentOwner;
+class CEntityConditionSimple;
+class CInventoryItem;
+class CPHDestroyable;
+class CSE_Abstract;
+class CVisualMemoryManager;
+class CWeapon;
+class Seat;
+struct GameEvent;
+struct SHit;
+struct SInvItemPlace;
+namespace combat { class IWeaponMount; }
+namespace combat { struct Line; }
+namespace vitals { struct Worn; }
 
 using namespace ACTOR_DEFS;
 
@@ -87,7 +105,8 @@ class CActor : public CEntityAlive,
                public CInventoryOwner,
                public CPhraseDialogManager,
                public CStepManager,
-               public Feel::Sound
+               public Feel::Sound,
+               public IPlayer
 #ifdef DEBUG
                ,
                public pureRender
@@ -108,6 +127,11 @@ public:
     virtual CInventoryOwner* cast_inventory_owner() override { return this; }
     virtual CActor* cast_actor() override { return this; }
     virtual CGameObject* cast_game_object() override { return this; }
+
+    CEntityAlive& body() override { return *this; }
+    const CEntityAlive& body() const override { return *this; }
+    CInventoryOwner& carrier() override { return *this; }
+    void DropShell() override;
     virtual IInputReceiver* cast_input_receiver() override { return this; }
     virtual CCharacterPhysicsSupport* character_physics_support() override { return m_pPhysics_support; }
     virtual CCharacterPhysicsSupport* character_physics_support() const override { return m_pPhysics_support; }
@@ -186,8 +210,6 @@ public:
     // PhraseDialogManager
     virtual void ReceivePhrase(DIALOG_SHARED_PTR& phrase_dialog) override;
     virtual void UpdateAvailableDialogs(CPhraseDialogManager* partner) override;
-    bool OnDialogSoundHandlerStart(CInventoryOwner* inv_owner, LPCSTR phrase);
-    bool OnDialogSoundHandlerStop(CInventoryOwner* inv_owner);
 
     virtual void reinit() override;
     virtual void reload(LPCSTR section) override;
@@ -274,13 +296,13 @@ private:
 public:
     bool m_bAllowDeathRemove;
 
-    void SetZoomRndSeed(s32 Seed = 0);
-    s32 GetZoomRndSeed() { return m_ZoomRndSeed; };
+    void SetZoomRndSeed(s32 Seed = 0) override;
+    s32 GetZoomRndSeed() const override { return m_ZoomRndSeed; }
     // What is held to the eye never stands still: `section` says how much it goes.
-    void StartAimSway(const shared_str& section);
-    void StopAimSway();
-    void SetShotRndSeed(s32 Seed = 0);
-    s32 GetShotRndSeed() { return m_ShotRndSeed; };
+    void StartAimSway(const shared_str& section) override;
+    void StopAimSway() override;
+    void SetShotRndSeed(s32 Seed = 0) override;
+    s32 GetShotRndSeed() const override { return m_ShotRndSeed; }
     [[nodiscard]] Adrenaline& adrenaline() { return m_adrenaline; }
     [[nodiscard]] const Adrenaline& adrenaline() const { return m_adrenaline; }
 public:
@@ -356,14 +378,14 @@ public:
 
 public:
     void OnHUDDraw(SceneParts& hands) override;
-    BOOL HUDview() const;
+    BOOL HUDview() const override;
 
     // visiblity
     virtual float ffGetFov() const override { return 90.f; }
     virtual float ffGetRange() const override { return 500.f; }
 public:
     // The view of the world he is in: his effects lie over it.
-    CameraRig& Cameras();
+    CameraRig& Cameras() override;
     // He looks through this camera in this frame.
     void see_through(const CCameraBase& camera);
     IC CCameraBase* cam_Active() { return cameras[cam_active]; }
@@ -372,7 +394,7 @@ public:
 
     // Script-owned camera (the ledge climb, scenes): the one there is, and the one there is or a new one.
     CDaScriptCamEffector* script_cam();
-    CDaScriptCamEffector* script_cam_init();
+    CDaScriptCamEffector* script_cam_init() override;
     void script_cam_remove();
 
     EActorCameras active_cam() const { return cam_active; } // KD: we need to know which cam is active outside actor methods
@@ -435,7 +457,7 @@ public:
     void g_Orientate(u32 mstate_rl, float dt);
     bool g_LadderOrient();
     // How far the player leans out right now: -1 full left .. 1 full right (the head roll).
-    float LookoutFactor() const;
+    float LookoutFactor() const override;
     void UpdateMotionIcon(u32 mstate_rl);
 
     float CameraHeight();
@@ -444,8 +466,8 @@ public:
     void StopAnyMove();
 
     // The movement as bits of EMoveCommand.
-    u32 MovingState() const { return m_movement.Bits(); }
-    bool AnyMove() const { return MovingState() & mcAnyMove; }
+    u32 MovingState() const override { return m_movement.Bits(); }
+    bool AnyMove() const override { return MovingState() & mcAnyMove; }
     bool is_jump() const;
 
     [[nodiscard]]
@@ -515,7 +537,7 @@ public:
     // A frame with something held to the eye. The breath held for it takes strength.
     void SteadyAim();
     // Nothing else can be taken into them.
-    [[nodiscard]] bool AreHandsBusy() const;
+    [[nodiscard]] bool AreHandsBusy() const override;
 
 private:
     // Whether the body takes the player's word for it now.
@@ -557,7 +579,7 @@ public:
     bool may_fire() const;
     virtual BOOL g_State(SEntityState& state) const override;
     virtual float GetWeaponAccuracy() const override;
-    bool IsZoomAimingMode() const { return m_bZoomAimingMode; }
+    bool IsZoomAimingMode() const override { return m_bZoomAimingMode; }
     virtual float MaxCarryWeight() const override;
     bool UnlimitedWeight() const override { return true; }
     float MaxWalkWeight() const;
@@ -644,16 +666,16 @@ public:
     virtual void ForceTransform(const Fmatrix& m) override;
     void ForceTransformAndDirection(const Fmatrix& m) override;
     void SetPhPosition(const Fmatrix& pos);
-    virtual void MoveActor(Fvector NewPos, Fvector NewDir);
+    void MoveActor(Fvector NewPos, Fvector NewDir) override;
 
     virtual void SpawnAmmoForWeapon(CInventoryItem* pIItem);
     virtual void RemoveAmmoForWeapon(CInventoryItem* pIItem);
     virtual void spawn_supplies() override;
     virtual bool human_being() const override { return true; }
-    virtual shared_str GetDefaultVisualOutfit() const { return m_DefaultVisualOutfit; };
+    shared_str GetDefaultVisualOutfit() const override { return m_DefaultVisualOutfit; }
     virtual void SetDefaultVisualOutfit(shared_str DefaultOutfit) { m_DefaultVisualOutfit = DefaultOutfit; };
     virtual void UpdateAnimation() { g_SetAnimation(MovingState()); };
-    virtual void ChangeVisual(shared_str NewVisual);
+    void ChangeVisual(shared_str NewVisual) override;
     virtual void OnChangeVisual() override;
 
     //////////////////////////////////////////////////////////////////////////
@@ -710,11 +732,11 @@ public:
 
     virtual bool InventoryAllowSprint();
     virtual void OnNextWeaponSlot();
-    virtual void OnPrevWeaponSlot();
+    void OnPrevWeaponSlot() override;
     void SwitchNightVision();
-    void SwitchNightVision(bool visionOn, bool useSounds = true);
-    void RestoreNightVision();
-    bool GetNightVisionStatus() const;
+    void SwitchNightVision(bool visionOn, bool useSounds = true) override;
+    void RestoreNightVision() override;
+    bool GetNightVisionStatus() const override;
     void SwitchTorch();
     // A script lets the body play its kick.
     void SetKicks(bool kicks) { m_kicks = kicks; }
@@ -756,7 +778,7 @@ private:
     CLocationManager* m_location_manager;
 
 public:
-    IC const CLocationManager& locations() const
+    const CLocationManager& locations() const override
     {
         VERIFY(m_location_manager);
         return (*m_location_manager);
@@ -793,7 +815,5 @@ IC CActorCondition& CActor::conditions() const
     return (*m_entity_condition);
 }
 
-extern Fvector g_start_position;
-extern int g_start_game_vertex_id;
 extern CActor* g_actor;
 CActor* Actor();

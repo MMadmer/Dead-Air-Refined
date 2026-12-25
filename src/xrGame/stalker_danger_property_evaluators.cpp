@@ -25,6 +25,14 @@
 #include "stalker_movement_restriction.h"
 #include "enemy_manager.h"
 #include "stalker_animation_manager.h"
+#include "agent_location_manager.h"
+#include "CustomMonster.h"
+#include "danger_object.h"
+#include "entity_alive.h"
+#include "member_order.h"
+#include "movement_manager.h"
+#include "property_storage.h"
+#include "xrServerEntities/alife_space.h"
 
 using namespace StalkerDecisionSpace;
 

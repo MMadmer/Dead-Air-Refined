@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "alife_simulator_header.h"
+#include "xrServerEntities/alife_space.h"
 
 CALifeSimulatorHeader::~CALifeSimulatorHeader() {}
 void CALifeSimulatorHeader::save(IWriter& memory_stream)

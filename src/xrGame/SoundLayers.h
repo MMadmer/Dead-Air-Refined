@@ -7,6 +7,7 @@
 #include "xrCore/AnyButLast.h"
 
 #include <memory>
+#include "xrEngine/Feel_Touch.h"
 
 // What a loud sound is heard as beside its own recording, by how far it is and what place it is made in: what is left
 // of it far away, what the open country answers. One for all sounds of a kind, a section of dead_air_x64_sounds.ltx.

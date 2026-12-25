@@ -20,10 +20,23 @@
 #include "alife_registry_container.h"
 #include "xrServer.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "Level.h"
 #include "save_extension_gameplay.h"
 #include "ai_trace.h"
 #include "xrCore/Memory/Scratch.h"
+#include "ai_space.h"
+#include "alife_level_registry.h"
+#include "IPlayedLevel.h"
+#include "save_extension_container.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/alife_movement_manager_holder.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Items.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "xrServerEntities/xrServer_Space.h"
+#include "game_news.h"
 
 #ifdef DEBUG
 #include "alife_simulator_base_inline.h"
@@ -68,8 +81,8 @@ void CALifeSimulatorBase::unload()
     xr_delete(m_registry_container);
     m_initialized = false;
 
-    if (g_pGameLevel)
-        Level().OnAlifeSimulatorUnLoaded();
+    if (IPlayedLevel* const level = played_level())
+        level->OnAlifeSimulatorUnLoaded();
 }
 
 void CALifeSimulatorBase::reload(LPCSTR section)

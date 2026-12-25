@@ -7,6 +7,7 @@
 
 #include "Actor.h"
 #include "GameObject.h"
+#include "PhraseScript.h"
 
 shared_str CPhraseDialog::DialogCaption() const { return m_dialog->caption.size() ? m_dialog->caption : GetPhraseText("0"); }
 

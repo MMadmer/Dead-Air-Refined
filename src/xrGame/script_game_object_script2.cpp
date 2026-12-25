@@ -11,24 +11,18 @@
 #include "alife_space.h"
 #include "script_entity_space.h"
 #include "movement_manager_space.h"
-#include "pda_space.h"
-#include "memory_space.h"
 #include "cover_point.h"
 #include "script_hit.h"
-#include "script_binder_object.h"
-#include "script_ini_file.h"
 #include "script_sound_info.h"
 #include "script_monster_hit_info.h"
 #include "script_entity_action.h"
 #include "action_planner.h"
-#include "detail_path_manager_space.h"
 
-#include "helicopter.h"
-#include "script_zone.h"
-#include "relation_registry.h"
 #include "danger_object.h"
-#include "smart_cover_object.h"
 #include "xrScriptEngine/Functor.hpp"
+#include "selection_type.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrEngine/Feel_Touch.h"
 
 extern CScriptActionPlanner* script_action_planner(CScriptGameObject* obj);
 

@@ -7,6 +7,12 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #pragma once
+
+#include "GameObject.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CSE_Abstract;
+
 #ifndef SMART_COVER_OBJECT_H_INCLUDED
 #define SMART_COVER_OBJECT_H_INCLUDED
 

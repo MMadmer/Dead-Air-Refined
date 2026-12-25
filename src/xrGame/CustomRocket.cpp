@@ -9,13 +9,16 @@
 #include "ParticlesObject.h"
 #include "xrPhysics/PhysicsShell.h"
 
-#include "Level.h"
-#include "xrMessages.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
 #include "Include/xrRender/RenderVisual.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "ShootingObject.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
-#include "Actor.h"
 #ifdef DEBUG
 #include "PHDebug.h"
 #include "game_base_space.h"

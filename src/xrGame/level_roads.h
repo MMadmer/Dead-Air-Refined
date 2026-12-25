@@ -7,6 +7,8 @@
 
 #include "xrNav/RoadSpace.h"
 
+namespace Nav { struct RoadBody; }
+
 namespace LevelRoads
 {
 // The space of a body. It lives as long as the level.

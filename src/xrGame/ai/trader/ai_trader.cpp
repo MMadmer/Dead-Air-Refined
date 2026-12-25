@@ -9,11 +9,8 @@
 #include "pch_script.h"
 #include "ai_trader.h"
 #include "script_entity_action.h"
-#include "script_game_object.h"
 #include "Inventory.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
-#include "Artefact.h"
-#include "xrServer.h"
 #include "relation_registry.h"
 #include "Common/object_broker.h"
 #include "sound_player.h"
@@ -23,6 +20,15 @@
 #include "trader_animation.h"
 #include "ai_trace.h"
 #include "xrServerEntities/clsid_game.h"
+#include "combat/WeaponMount.h"
+#include "Entity.h"
+#include "game_event.h"
+#include "inventory_item.h"
+#include "PhysicsShellHolder.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 CAI_Trader::CAI_Trader() { AnimMan = xr_new<CTraderAnimation>(this); }
 CAI_Trader::~CAI_Trader()
@@ -288,5 +294,13 @@ bool CAI_Trader::AllowItemToTrade(CInventoryItem const* item, const SInvItemPlac
     return (CInventoryOwner::AllowItemToTrade(item, place));
 }
 
-void CAI_Trader::dialog_sound_start(LPCSTR phrase) { animation().external_sound_start(phrase); }
-void CAI_Trader::dialog_sound_stop() { animation().external_sound_stop(); }
+bool CAI_Trader::say(const pcstr sound)
+{
+    animation().external_sound_start(sound);
+    return true;
+}
+bool CAI_Trader::stop_saying()
+{
+    animation().external_sound_stop();
+    return true;
+}

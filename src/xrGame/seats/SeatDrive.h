@@ -3,6 +3,7 @@
 #pragma once
 
 #include "xrNav/Vehicle.h"
+#include "xrEngine/Feel_Touch.h"
 
 // What a driver knows in a frame of the object he drives. Its host tells him (SeatHost::drive_of).
 struct SeatDrive

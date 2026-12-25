@@ -13,6 +13,11 @@
 #include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "stalker_movement_manager_smart_cover.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "stalker_animation_pair.h"
+#include "stalker_animation_script.h"
+#include "stalker_movement_manager_base.h"
 
 /*IC*/ void CStalkerAnimationManager::play_delayed_callbacks() // XXX: can't compile Release because of "inline"
 {

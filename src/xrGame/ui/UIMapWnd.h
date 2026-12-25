@@ -3,6 +3,7 @@
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 #include "xrGame/map_location.h"
+#include "xrUICore/UIMessages.h"
 
 class CUICustomMap;
 class CUIGlobalMap;

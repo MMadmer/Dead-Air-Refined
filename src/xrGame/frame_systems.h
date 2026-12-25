@@ -9,7 +9,8 @@
 #include "xrEngine/Frame/WorkQueue.h"
 #include "xrNav/Service.h"
 
-#include "ai/perception/sight.h"
+namespace Perception { class Sight; }
+
 
 namespace GameFrame
 {

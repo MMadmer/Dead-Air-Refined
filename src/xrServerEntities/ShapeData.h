@@ -1,4 +1,7 @@
 #pragma once
+
+#include "Common/math/Volume.h"
+
 #ifndef ShapeDataH
 #define ShapeDataH
 #include "xrCore/xr_types.h"

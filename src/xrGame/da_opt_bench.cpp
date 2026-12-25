@@ -3,7 +3,6 @@
 
 #include "pch_script.h"
 
-#include "da_opt_bench.h"
 
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
@@ -20,6 +19,12 @@
 #include "xrEngine/xr_level_controller.h"
 
 #include <algorithm>
+#include "GameObject.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

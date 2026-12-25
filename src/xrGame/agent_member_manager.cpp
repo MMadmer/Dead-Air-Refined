@@ -16,6 +16,10 @@
 #include "cover_point.h"
 #include "da_ai_comms.h" // [ai:comms] hook
 #include "da_ai_tactics.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "member_order.h"
 
 class CMemberPredicate2
 {

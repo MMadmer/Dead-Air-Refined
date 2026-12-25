@@ -6,6 +6,11 @@
 //  Description : Server objects smartcovers for ALife simulator
 ////////////////////////////////////////////////////////////////////////////
 
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+
+class IServerEntityShape;
+
 #ifndef xrServer_Objects_ALife_SmartcoversH
 #define xrServer_Objects_ALife_SmartcoversH
 

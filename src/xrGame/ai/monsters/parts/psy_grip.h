@@ -7,6 +7,8 @@
 
 #include "ai/monsters/creature_part.h"
 
+class CBaseMonster;
+
 class PsyGrip final : public CreaturePart
 {
     // Leads the body while the grip lasts.

@@ -7,9 +7,7 @@
 // the field, so a save carries none of it.
 
 #include "StdAfx.h"
-#include "voxel_terrain_game.h"
 
-#include "Level.h"
 #include "xrEngine/VoxelTerrain.h"
 #include "CustomMonster.h"
 #include "ai_space.h"
@@ -20,6 +18,13 @@
 #include "xrCommon/xr_unordered_map.h"
 #include "xrCore/Threading/ParallelFor.hpp"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrVoxel/xrVoxel.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

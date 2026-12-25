@@ -11,6 +11,7 @@
 #include "xrServer_Objects_ALife.h"
 
 #include <array>
+#include "xrServerEntities/alife_space.h"
 
 class ServerEntityLoading;
 

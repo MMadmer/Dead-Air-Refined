@@ -10,6 +10,7 @@
 
 #include "property_evaluator_const.h"
 #include "property_evaluator_member.h"
+#include "property_evaluator.h"
 
 class CAgentManager;
 

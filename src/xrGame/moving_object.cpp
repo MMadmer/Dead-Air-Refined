@@ -10,6 +10,8 @@
 #include "moving_object.h"
 #include "ai_space.h"
 #include "moving_objects.h"
+#include "entity_alive.h"
+#include "GameObject.h"
 
 moving_object::moving_object(const CEntityAlive* object)
 {

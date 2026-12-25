@@ -4,6 +4,16 @@
 #include "HudSound.h"
 #include "light_fixture.h"
 #include "xrEngine/ObjectRef.h"
+#include "GameObject.h"
+#include "IPlayer.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CEffectorPP;
+class CEntityAlive;
+
+class CActor;
+class CSE_Abstract;
+struct SInvItemPlace;
 
 class CLAItem;
 class CNightVisionEffector;
@@ -154,8 +164,10 @@ private:
 
 class CNightVisionEffector
 {
-    ObjectRef<CActor> m_pActor;
+    ObjectRef<CEntityAlive> m_wearer;
     HUD_SOUND_COLLECTION m_sounds;
+
+    [[nodiscard]] CEffectorPP* Shown() const;
 
 public:
     enum EPlaySounds
@@ -166,9 +178,9 @@ public:
         eBrokeSound
     };
     CNightVisionEffector(const shared_str& sect);
-    void Start(const shared_str& sect, CActor* pA, bool play_sound = true);
+    void Start(const shared_str& sect, IPlayer* wearer, bool play_sound = true);
     void Stop(const float factor, bool play_sound = true);
     bool IsActive();
-    void OnDisabled(CActor* pA, bool play_sound = true);
+    void OnDisabled(IPlayer* wearer, bool play_sound = true);
     void PlaySounds(EPlaySounds which);
 };

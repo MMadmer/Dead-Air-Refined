@@ -1,8 +1,9 @@
 #pragma once
 
 #include "ai/monsters/dog/dog_state.h"
-#include "EntityCondition.h"
-#include "ai/monsters/states/state_data.h"
+
+struct StateNode;
+
 class CStateGroupRest : public CDogState
 {
 protected:

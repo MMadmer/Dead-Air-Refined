@@ -10,6 +10,9 @@
 
 #include "danger_object.h"
 
+class CCustomMonster;
+class CGameObject;
+
 namespace MemorySpace
 {
 struct CVisibleObject;

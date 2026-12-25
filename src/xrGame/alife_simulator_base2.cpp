@@ -8,8 +8,6 @@
 
 #include "StdAfx.h"
 #include "alife_simulator_base.h"
-#include "relation_registry.h"
-#include "alife_registry_wrappers.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "alife_graph_registry.h"
 #include "alife_object_registry.h"
@@ -18,6 +16,11 @@
 #include "alife_smart_terrain_registry.h"
 #include "alife_group_registry.h"
 #include "save_extension_gameplay.h"
+#include "alife_level_registry.h"
+#include "alife_registry_container.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 
 using namespace ALife;
 

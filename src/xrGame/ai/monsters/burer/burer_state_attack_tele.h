@@ -2,6 +2,11 @@
 #include "burer_state.h"
 #include "Grenade.h"
 #include "xrEngine/ObjectRef.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CBaseMonster;
+class CPhysicsShellHolder;
 
 class TelekinesisPart;
 

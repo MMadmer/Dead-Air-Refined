@@ -5,6 +5,10 @@
 //	Description : Target selector for smart covers animation planner
 ////////////////////////////////////////////////////////////////////////////
 
+#include "action_planner_action.h"
+
+class CPropertyStorage;
+
 #ifndef SMART_COVER_PLANNER_TARGET_SELECTOR_H_INCLUDED
 #define SMART_COVER_PLANNER_TARGET_SELECTOR_H_INCLUDED
 

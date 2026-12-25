@@ -6,6 +6,8 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/ObjectRef.h"
+#include "xrEngine/env/Water.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace ALife
 {

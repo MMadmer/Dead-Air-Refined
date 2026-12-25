@@ -12,6 +12,20 @@
 #include "PhysicsShellHolder.h"
 #include "sound_player.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/perception/eye.h"
+#include "Common/world/BodyFrame.h"
+#include "creature_drive.h"
+#include "CustomMonster.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "ParticlesPlayer.h"
+#include "ShootingObject.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
 
 namespace
 {

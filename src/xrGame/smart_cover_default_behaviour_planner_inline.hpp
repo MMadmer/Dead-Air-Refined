@@ -5,6 +5,8 @@
 //	Description : Default behaviour planner for target selector inline functions
 ////////////////////////////////////////////////////////////////////////////
 
+#include "smart_cover_default_behaviour_planner.hpp"
+
 #ifndef SMART_COVER_DEFAULT_BEHAVIOUR_PLANNER_INLINE_HPP_INCLUDED
 #define SMART_COVER_DEFAULT_BEHAVIOUR_PLANNER_INLINE_HPP_INCLUDED
 

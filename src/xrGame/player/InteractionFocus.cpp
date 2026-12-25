@@ -17,6 +17,16 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 
 #include <algorithm>
+#include "actor_defs.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "GlobalFeelTouch.hpp"
+#include "seats/SeatOccupant.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+#include "xrEngine/env/WeatherFrame.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {

@@ -8,6 +8,12 @@
 
 #pragma once
 
+#include "memory_space.h"
+#include "xrEngine/ObjectRef.h"
+
+class CAI_Stalker;
+class CCustomMonster;
+
 IC CHitMemoryManager::CHitMemoryManager(CCustomMonster* object, CAI_Stalker* stalker)
 {
     VERIFY(object);

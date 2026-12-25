@@ -10,6 +10,7 @@
 #include "stalker_sound_data.h"
 #include "sound_user_data_visitor.h"
 #include "ai/stalker/ai_stalker.h"
+#include "GameObject.h"
 
 CStalkerSoundData::~CStalkerSoundData() {}
 void CStalkerSoundData::accept(CSound_UserDataVisitor* visitor)

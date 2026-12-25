@@ -1,9 +1,10 @@
 #include "StdAfx.h"
 #include "control_critical_wound.h"
 #include "basemonster/base_monster.h"
-#include "control_animation_base.h"
-#include "control_direction_base.h"
-#include "control_movement_base.h"
+#include "ai/monsters/control_animation.h"
+#include "ai/monsters/control_manager.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
 
 void CControlCriticalWound::activate()
 {

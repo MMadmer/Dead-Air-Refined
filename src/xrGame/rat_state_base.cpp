@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "rat_state_base.h"
+#include "ai/monsters/rats/ai_rat.h"
 
 void rat_state_base::construct(CAI_Rat* object)
 {

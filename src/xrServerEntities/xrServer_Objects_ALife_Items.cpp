@@ -7,11 +7,11 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
-#include "xrMessages.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "clsid_game.h"
 #include "Common/object_broker.h"
 #include "xrCore/Animation/Bone.hpp"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
 
 constexpr u32 weaponSidecarConditionSaveMask = (1u << 25) | (1u << 26);
 static_assert((weaponSidecarConditionSaveMask & 0x78000000u) == 0);

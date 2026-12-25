@@ -5,6 +5,7 @@
 #include "xrCore/xr_ini.h"
 #include "xrCore/xr_trims.h"
 #include "xrEngine/device.h"
+#include "xrEngine/Feel_Touch.h"
 
 // проверить, находится ли объект entity на ноде
 // возвращает позицию объекта, если он находится на ноде, или центр его ноды

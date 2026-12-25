@@ -6,6 +6,8 @@
 //	Description : obstacles query inline functions
 ////////////////////////////////////////////////////////////////////////////
 
+#include "xrEngine/Feel_Touch.h"
+
 #ifndef OBSTACLES_QUERY_INLINE_H
 #define OBSTACLES_QUERY_INLINE_H
 

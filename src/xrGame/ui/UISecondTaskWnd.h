@@ -5,6 +5,11 @@
 //	Description : UI Secondary Task Wnd class
 ////////////////////////////////////////////////////////////////////////////
 
+#include "GameTaskDefs.h"
+#include "xrUICore/Callbacks/UIWndCallback.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/Windows/UIWindow.h"
+
 #ifndef UI_SECOND_TASK_WND_H_INCLUDED
 #define UI_SECOND_TASK_WND_H_INCLUDED
 

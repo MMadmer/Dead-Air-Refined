@@ -7,11 +7,11 @@
 #pragma once
 
 #include "combat/WeaponStats.h"
-#include "section_defs.h"
 #include "xrServerEntities/alife_space.h"
 
 #include <cmath>
 #include <optional>
+#include "xrEngine/Feel_Touch.h"
 
 // The light of a shot.
 struct MuzzleFlash

@@ -8,7 +8,9 @@
 #include "actor_defs.h"
 
 class CActor;
+
 class CHudItem;
+class IPlayer;
 class IRenderable;
 
 class InHands
@@ -19,7 +21,7 @@ public:
     // The item of the inventory it is.
     virtual CHudItem* cast_hud_item() { return nullptr; }
     // Whose hands they are; null when they are not a player's.
-    virtual CActor* HoldingActor() const = 0;
+    virtual IPlayer* HoldingActor() const = 0;
     // Who hears that its model was drawn in those hands.
     virtual IRenderable& DrawnAs(IRenderable& hands) { return hands; }
 

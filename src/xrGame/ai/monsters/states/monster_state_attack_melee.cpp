@@ -1,6 +1,13 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/monster_state_attack_melee.h"
-#include "ai/monsters/state_monster.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_direction.h"
+#include "ai/monsters/control_direction_base.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/melee_checker.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_sound_defs.h"
 
 void CStateMonsterAttackMelee::execute()
 {

@@ -11,6 +11,13 @@
 #include "xrEngine/xr_input.h"
 #include "xrUICore/Static/UIPadGlyph.h"
 #include "xrUICore/Static/UIShape.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/ui_focus.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 dlgItem::dlgItem(CUIWindow* pWnd)
 {

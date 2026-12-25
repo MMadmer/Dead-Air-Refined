@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "control_sequencer.h"
 #include "control_manager.h"
+#include "ai/monsters/control_animation.h"
 
 void CAnimationSequencer::reset_data() { m_data.motions.clear(); }
 void CAnimationSequencer::on_capture()

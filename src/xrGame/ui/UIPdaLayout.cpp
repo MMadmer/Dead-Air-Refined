@@ -6,7 +6,6 @@
 #include "PdaButton.h"
 #include "UIPdaWnd.h"
 #include "UIMapWnd.h"
-#include "UIXmlInit.h"
 #include "UIInventoryUtilities.h"
 #include "xms_pda.h"
 
@@ -15,7 +14,6 @@
 #include "GametaskManager.h"
 #include "GameTask.h"
 #include "map_location.h"
-#include "map_manager.h"
 #include "map_spot.h"
 #include "UIMap.h"
 
@@ -25,6 +23,17 @@
 #include "xrUICore/Buttons/UIBtnHint.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "factions.h"
+#include "InventoryOwner.h"
+#include "ui/UIMapSpots.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/character_info.h"
+#include "xrUICore/FontManager/FontManager.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/uiabstract.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
+#include "date_text.h"
 
 namespace
 {

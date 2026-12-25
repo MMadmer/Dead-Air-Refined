@@ -3,6 +3,11 @@
 #include "item_list.h"
 
 #include <optional>
+#include "IPlayer.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/inventory_space.h"
+
+class CGameObject;
 
 class CInventory;
 class CInventoryItem;
@@ -169,11 +174,12 @@ public:
     // Whether the player's weapons are loaded from the belt alone.
     static bool AmmoBeltUsed() { return rules().ammo_belt; }
 
+    // The player when it is his; nullptr when it is anybody else's.
+    [[nodiscard]] IPlayer* OwnerActor() const;
+
 protected:
     void UpdateDropTasks();
     float SumWeight() const;
-
-    CActor* OwnerActor() const;
     bool IsOfViewEntity() const;
 
     // What a quick slot uses: the useful items of the section's kind on the belt and in the ruck, with the uses left.

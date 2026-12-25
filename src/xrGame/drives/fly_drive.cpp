@@ -12,6 +12,12 @@
 #include "movement_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
+#include "ai_monster_space.h"
+#include "Common/world/BodyFrame.h"
+#include "creature_drive.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "xrNav/Path.h"
 
 namespace
 {

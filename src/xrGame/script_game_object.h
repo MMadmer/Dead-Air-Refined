@@ -14,8 +14,14 @@
 #include "xr_time.h"
 #include "character_info_defs.h"
 #include "xrAICore/Navigation/game_graph_space.h"
-#include "game_location_selector.h"
 #include "GameTaskDefs.h"
+#include "ai_monster_space.h"
+#include "detail_path_manager_space.h"
+#include "movement_manager_space.h"
+#include "selection_type.h"
+#include "sight_manager_space.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrEngine/Feel_Touch.h"
 
 // fwd. decl.
 namespace ALife

@@ -5,6 +5,15 @@
 #include "xrCore/Animation/Motion.hpp"
 #include "Include/xrRender/RenderVisual.h"
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "ParticlesObject.h"
+#include "PhysicsShellHolder.h"
+#include "ShootingObject.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
 
 CPhantom::CPhantom() : m_fly_particles(nullptr)
 {

@@ -8,11 +8,16 @@
 #include "xrEngine/Feel_Touch.h"
 #include "xrEngine/ObjectRef.h"
 #include "Cartridge.h"
-#include "inventory_item.h"
 #include "xrSound/SoundTypes.h"
 #include "xrPhysics/DamageSource.h"
 #include "BlastWave.h"
 #include "ParticlesObject.h"
+#include "HudSound.h"
+
+class CGameObject;
+class CPhysicsShellHolder;
+struct GameEvent;
+namespace combat { struct BlastSource; }
 
 class IRender_Light;
 

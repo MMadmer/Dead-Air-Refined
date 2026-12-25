@@ -7,13 +7,19 @@
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 #include "GameUI.h"
-#include "Level.h"
 #include "UIPdaWnd.h"
 #include "UIActorMenu.h"
 #include "UITalkWnd.h"
 #include "MainMenu.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "ai_space.h"
+#include "UITimeDilator.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/Static/UILanimController.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 extern bool bShowPauseString;
 

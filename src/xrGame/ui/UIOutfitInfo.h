@@ -1,7 +1,7 @@
 #pragma once
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/ProgressBar/UIDoubleProgressBar.h"
-#include "xrServerEntities/alife_space.h"
+#include "xrUICore/Static/UIStatic.h"
 
 class CCustomOutfit;
 class CHelmet;

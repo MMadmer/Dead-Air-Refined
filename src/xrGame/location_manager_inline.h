@@ -8,6 +8,7 @@
 
 #pragma once
 
+
 IC CLocationManager::CLocationManager(CGameObject* object)
 {
     VERIFY(object);

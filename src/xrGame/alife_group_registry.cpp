@@ -9,6 +9,8 @@
 #include "StdAfx.h"
 #include "alife_group_registry.h"
 #include "xrServer_Objects_ALife_Monsters.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 CALifeGroupRegistry::~CALifeGroupRegistry() {}
 void CALifeGroupRegistry::add(CSE_ALifeDynamicObject* object)

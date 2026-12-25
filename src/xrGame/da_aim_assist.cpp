@@ -10,6 +10,13 @@
 #include "entity_alive.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrEngine/IGame_Persistent.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
 
 u32 g_gamepad_aim_assist = AimAssistFull;
 

@@ -9,6 +9,9 @@
 #pragma once
 
 #include "stalker_base_action.h"
+#include "xrServerEntities/alife_space.h"
+
+class CAI_Stalker;
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionGetOutOfAnomaly

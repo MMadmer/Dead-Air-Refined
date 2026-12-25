@@ -2,6 +2,12 @@
 
 #include "WeaponCustomPistol.h"
 #include "RocketLauncher.h"
+#include "WeaponMagazined.h"
+
+class CSE_Abstract;
+class ScopeDef;
+struct GameEvent;
+namespace combat { struct Line; }
 
 class CWeaponRPG7 : public CWeaponCustomPistol, public CRocketLauncher
 {

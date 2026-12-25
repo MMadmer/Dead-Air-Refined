@@ -1,5 +1,12 @@
 #pragma once
 
+#include "actor_defs.h"
+#include "IPlayer.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CActor;
+struct GameEvent;
+
 class CSE_Abstract;
 class CPhysicItem;
 class NET_Packet;
@@ -110,7 +117,7 @@ public:
     virtual bool Action(u16 cmd, u32 flags);
     void OnMovementChanged(ACTOR_DEFS::EMoveCommand cmd) override;
     void RestHands(bool cut_clip) override;
-    CActor* HoldingActor() const override;
+    IPlayer* HoldingActor() const override;
     IRenderable& DrawnAs(IRenderable& hands) override;
 
     virtual void TransformPosFromWorldToHud(Fvector& worldPos);

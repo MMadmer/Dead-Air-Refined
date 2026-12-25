@@ -1,15 +1,10 @@
 #include "StdAfx.h"
-#include "alife_space.h"
-#include "Hit.h"
 #include "PHDestroyable.h"
 #include "PhysicsShellHolder.h"
 #include "xrMessages.h"
-#include "object_factory.h"
 #include "xrServer_Objects_ALife.h"
 #include "Level.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "Actor.h"
-#include "CharacterPhysicsSupport.h"
 #include "debris.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "ai_space.h"
@@ -21,6 +16,17 @@
 #endif
 
 #include "Include/xrRender/Kinematics.h"
+#include "debris_body.h"
+#include "GameObject.h"
+#include "IPlayer.h"
+#include "PHDestroyableNotificate.h"
+#include "PHSkeleton.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
+#include "xrServerEntities/xrServer_Space.h"
+#include "xrEngine/Feel_Touch.h"
+
 /*
 [impulse_transition_to_parts]
 random_min              =1       ; х массу объекта = величина случайно направленного импульса
@@ -168,10 +174,9 @@ void CPHDestroyable::PhysicallyRemoveSelf()
 {
     CPhysicsShellHolder* obj = PPhysicsShellHolder();
 
-    CActor* A = smart_cast<CActor*>(obj);
-    if (A)
+    if (IPlayer* const player = player_of(obj))
     {
-        A->character_physics_support()->SetRemoved();
+        player->DropShell();
     }
     else
     {

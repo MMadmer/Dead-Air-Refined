@@ -3,6 +3,7 @@
 #include "StdAfx.h"
 
 #include "ai/monsters/pack.h"
+#include "xrNet/Text.h"
 
 namespace Pack
 {

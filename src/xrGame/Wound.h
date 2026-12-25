@@ -4,7 +4,6 @@
 
 #pragma once
 
-#include "xrServerEntities/alife_space.h"
 
 #include <array>
 

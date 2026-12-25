@@ -13,11 +13,9 @@
 #include "xrEngine/Feel_Sound.h"
 #include "Include/xrRender/RenderVisual.h"
 #include "Include/xrRender/Kinematics.h"
-#include "ai/stalker/ai_stalker.h"
+#include "GameObject.h"
 
 // Include files below to force the linker to include the symbols
-#include "script_effector.h"
-#include "script_particles.h"
 
 void CGameObject::script_register(lua_State* luaState)
 {

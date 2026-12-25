@@ -3,6 +3,7 @@
 #include "StdAfx.h"
 
 #include "player/LedgeSearch.h"
+#include "Common/world/BodyFrame.h"
 
 namespace
 {

@@ -13,6 +13,7 @@
 #include "xrEngine/xr_input.h"
 
 #include <span>
+#include "xrEngine/Feel_Touch.h"
 
 enum class MoveMode : u8
 {

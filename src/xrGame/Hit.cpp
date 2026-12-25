@@ -1,5 +1,4 @@
 #include "StdAfx.h"
-#include "alife_space.h"
 #include "Hit.h"
 
 #include "xrCore/Animation/Bone.hpp"

@@ -10,6 +10,8 @@
 
 #include "member_corpse.h"
 
+class CAI_Stalker;
+
 class CAgentManager;
 class CMemberOrder;
 

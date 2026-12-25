@@ -10,6 +10,8 @@
 
 #include "property_evaluator.h"
 
+class CPropertyStorage;
+
 template <typename _object_type>
 class CPropertyEvaluatorMember : public CPropertyEvaluator<_object_type>
 {

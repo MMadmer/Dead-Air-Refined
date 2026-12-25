@@ -1,6 +1,10 @@
 #pragma once
 
 #include "monster_beliefs.h"
+#include "ai/perception/beliefs.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CEntityAlive;
 
 class CBaseMonster;
 

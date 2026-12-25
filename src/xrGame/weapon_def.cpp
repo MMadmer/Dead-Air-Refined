@@ -3,6 +3,7 @@
 #include "StdAfx.h"
 #include "weapon_def.h"
 #include "section_reader.h"
+#include "section_defs.h"
 
 namespace
 {

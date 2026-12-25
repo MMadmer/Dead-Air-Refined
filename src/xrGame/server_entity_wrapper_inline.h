@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "xrServerEntities/xrServer_Object_Base.h"
+
 IC CServerEntityWrapper::CServerEntityWrapper(CSE_Abstract* object) { m_object = object; }
 IC CSE_Abstract& CServerEntityWrapper::object() const
 {

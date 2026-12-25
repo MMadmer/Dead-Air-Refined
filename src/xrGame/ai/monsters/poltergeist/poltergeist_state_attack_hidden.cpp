@@ -1,9 +1,22 @@
 #include "StdAfx.h"
 #include "ai/monsters/poltergeist/poltergeist_state_attack_hidden.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/states/monster_state_home_point_attack.h"
 #include "sound_player.h"
 #include "xrCore/_vector3d_ext.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/control_path_builder_base.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
+#include "ai_space.h"
+#include "CustomMonster.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "xrAICore/Navigation/ai_object_location.h"
 
 std::span<const StateNode> CStatePoltergeistAttackHidden::tree()
 {

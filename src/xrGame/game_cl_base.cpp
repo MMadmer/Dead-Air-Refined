@@ -1,11 +1,12 @@
 #include "StdAfx.h"
 #include "game_cl_base.h"
 #include "Actor.h"
-#include "GamePersistent.h"
 #include "Level.h"
 #include "GameUI.h"
 #include "game_sv_base.h"
 #include "xrServer.h"
+#include "xrEngine/gametype_chooser.h"
+#include "xrEngine/IGame_Persistent.h"
 
 ESingleGameDifficulty g_SingleGameDifficulty = egdStalker;
 

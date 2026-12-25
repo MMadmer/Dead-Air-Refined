@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 #include "ai/monsters/group_states/group_state_rest.h"
-#include "ai/monsters/state_monster.h"
 #include "ai/monsters/states/monster_state_rest_sleep.h"
 #include "ai/monsters/states/state_move_to_restrictor.h"
 #include "ai/monsters/anomaly_detector.h"
@@ -8,6 +7,14 @@
 #include "ai/monsters/states/monster_state_smart_terrain_task.h"
 #include "group_state_rest_idle.h"
 #include "group_state_custom.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/monster_home.h"
+#include "ai/monsters/parts/pack_scenes.h"
+#include "ai/monsters/state.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
+#include "GameObject.h"
 
 std::span<const StateNode> CStateGroupRest::tree()
 {

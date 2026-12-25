@@ -10,6 +10,13 @@
 #include "Inventory.h"
 #include "Weapon.h"
 #include "xrEngine/xr_level_controller.h"
+#include "Actor_Flags.h"
+#include "EntityCondition.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "PhysicsShellHolder.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrEngine/Feel_Touch.h"
 
 void Disarm::load(pcstr section)
 {

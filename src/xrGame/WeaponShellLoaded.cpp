@@ -3,9 +3,18 @@
 #include "StdAfx.h"
 #include "WeaponShellLoaded.h"
 #include "da_ai.h"
-#include "Entity.h"
-#include "Inventory.h"
 #include "xrEngine/xr_level_controller.h"
+#include "Cartridge.h"
+#include "combat/StateTimeline.h"
+#include "HudItem.h"
+#include "inventory_item.h"
+#include "Weapon.h"
+#include "WeaponAmmo.h"
+#include "WeaponCustomPistol.h"
+#include "WeaponMagazined.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Items.h"
 
 template <typename Base>
 bool CWeaponShellLoaded<Base>::net_Spawn(CSE_Abstract* DC)

@@ -8,6 +8,15 @@
 #include "Common/object_broker.h"
 #include "UIXmlInit.h"
 #include "UIHelper.h"
+#include "GameObject.h"
+#include "hit_immunity.h"
+#include "Level.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrMaterialSystem/GameMtlLib.h"
+#include "xrUICore/Lines/UILines.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 constexpr pcstr af_params = "af_params";
 

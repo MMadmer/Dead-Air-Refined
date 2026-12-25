@@ -14,6 +14,16 @@
 #include "danger_object.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
+#include "ai/perception/beliefs.h"
+#include "CustomMonster.h"
+#include "da_ai.h"
+#include "da_ai_knowledge.h"
+#include "da_ai_profile.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace DaAi::Comms
 {

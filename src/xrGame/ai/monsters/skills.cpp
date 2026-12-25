@@ -4,6 +4,7 @@
 
 #include "ai/monsters/skills.h"
 #include "ai/monsters/state_defs.h"
+#include "xrNet/Text.h"
 
 namespace Skills
 {

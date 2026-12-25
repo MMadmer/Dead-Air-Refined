@@ -14,6 +14,10 @@
 
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrScriptEngine/script_space_forward.hpp"
+#include "xrUICore/UIMessages.h"
+
+class CUIScrollView;
+class CUIStatic;
 
 class CUIPdaWnd;
 class CUIMapWnd;

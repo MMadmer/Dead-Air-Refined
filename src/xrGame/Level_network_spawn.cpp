@@ -1,7 +1,5 @@
 #include "pch_script.h"
-#include "xrServer_Objects_ALife_All.h"
 #include "Level.h"
-#include "game_cl_base.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/level_graph.h"
@@ -9,6 +7,20 @@
 #include "xrCore/Hitches.h"
 #include "xrEngine/xr_object.h"
 #include "xrEngine/IGame_Persistent.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "message_queue.h"
+#include "parts/object_parts.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServer.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Items.h"
+#include "xrServerEntities/xrServer_Space.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CLevel::cl_Process_Spawn(const SpawnNotice& spawn)
 {

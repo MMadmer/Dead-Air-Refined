@@ -11,6 +11,24 @@
 
 #pragma once
 
+#include "xrServerEntities/object_factory_space.h"
+#include "xrServerEntities/object_item_abstract.h"
+
+#include "xrServerEntities/object_factory_space.h"
+#include "xrServerEntities/object_item_abstract.h"
+
+#include "xrServerEntities/object_factory_space.h"
+#include "xrServerEntities/object_item_abstract.h"
+
+#include "xrServerEntities/object_factory_space.h"
+#include "xrServerEntities/object_item_abstract.h"
+
+#include "xrServerEntities/object_factory_space.h"
+#include "xrServerEntities/object_item_abstract.h"
+
+#include "xrServerEntities/object_factory_space.h"
+#include "xrServerEntities/object_item_abstract.h"
+
 #include "object_factory_space.h"
 #include "object_item_abstract.h"
 

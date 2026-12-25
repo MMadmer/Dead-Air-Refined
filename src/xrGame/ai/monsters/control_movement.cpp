@@ -2,6 +2,10 @@
 #include "control_movement.h"
 #include "basemonster/base_monster.h"
 #include "control_manager.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "creature_drive.h"
+#include "CustomMonster.h"
+#include "movement_manager.h"
 
 void CControlMovement::reinit()
 {

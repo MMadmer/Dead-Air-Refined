@@ -16,6 +16,15 @@
 #include "alife_object_registry.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "CustomMonster.h"
+#include "alife_simulator_base.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "space_restriction_snapshot.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 CRestrictedObject::~CRestrictedObject() {}
 IC void construct_string(pstr result, u32 const result_size, const xr_vector<ALife::_OBJECT_ID>& restrictions)

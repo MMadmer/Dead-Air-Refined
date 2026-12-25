@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "GameObject.h"
+
 IC CGameObject& CScriptEntity::object() const
 {
     VERIFY(m_object);

@@ -6,6 +6,7 @@
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 #include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/UIMessages.h"
 
 class CInventoryItem;
 class CUIXml;

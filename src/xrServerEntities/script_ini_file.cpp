@@ -9,12 +9,12 @@
 #include "StdAfx.h"
 #include "script_ini_file.h"
 #include "xrScriptEngine/script_engine.hpp"
-#include "ai_space.h"
 #include "object_factory.h"
 #include "xrCore/xrDebug.h"
 #include "xrCore/XMS/xms_ltx.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrScriptEngine/script_protect.hpp"
+#include "xrServerEntities/script_token_list.h"
 
 namespace
 {

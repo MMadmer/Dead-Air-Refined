@@ -20,7 +20,6 @@
 #include "entity_alive.h"
 #include "WeaponMagazined.h"
 #include "ActorHelmet.h"
-#include "xrMessages.h"
 #include "Inventory.h"
 #include "script_ini_file.h"
 #include "Include/xrRender/Kinematics.h"
@@ -38,8 +37,6 @@
 #include "smart_cover_object.h"
 #include "smart_cover.h"
 #include "smart_cover_description.h"
-#include "CharacterPhysicsSupport.h" //Alundaio: For set_visual
-#include "damage_manager.h" //Alundaio: For set_visual
 #include "ai/phantom/phantom.h"
 
 #include <stdexcept>
@@ -48,6 +45,13 @@
 #include "ui/UIActorMenu.h"
 #include "InventoryBox.h"
 #include "HudItem.h"
+#include "Entity.h"
+#include "inventory_item.h"
+#include "restricted_object.h"
+#include "vision_client.h"
+#include "Weapon.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "script_binder_object.h"
 
 class CScriptBinderObject;
 

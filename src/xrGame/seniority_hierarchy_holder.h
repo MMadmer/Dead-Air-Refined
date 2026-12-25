@@ -8,7 +8,6 @@
 
 #pragma once
 
-#include "seniority_hierarchy_space.h"
 
 class CTeamHierarchyHolder;
 

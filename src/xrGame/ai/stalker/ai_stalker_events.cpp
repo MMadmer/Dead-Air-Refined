@@ -8,13 +8,26 @@
 
 #include "StdAfx.h"
 #include "ai_stalker.h"
-#include "PDA.h"
 #include "Inventory.h"
 #include "xrServerEntities/xrMessages.h"
 #include "ShootingObject.h"
 #include "Level.h"
 #include "ai_monster_space.h"
 #include "CharacterPhysicsSupport.h"
+#include "AI_PhraseDialogManager.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "object_handler.h"
+#include "PhraseDialogManager.h"
+#include "script_entity.h"
+#include "xrEngine/Feel_Touch.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/xr_object_list.h"
 
 using namespace StalkerSpace;
 using namespace MonsterSpace;

@@ -7,6 +7,7 @@
 
 #include "ai/monsters/creature_part.h"
 #include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CEntityAlive;
 

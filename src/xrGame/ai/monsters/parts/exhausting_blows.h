@@ -6,6 +6,8 @@
 
 #include "ai/monsters/creature_part.h"
 
+class CEntity;
+
 class ExhaustingBlows final : public CreaturePart
 {
     float m_breath{}; // 0..1

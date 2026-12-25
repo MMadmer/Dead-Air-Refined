@@ -1,6 +1,16 @@
 #include "StdAfx.h"
 #include "ai/monsters/burer/burer_state_attack_run_around.h"
-#include "ai/monsters/state_monster.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_utils.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_direction_base.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_path_builder.h"
+#include "ai/monsters/control_path_builder_base.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/state.h"
+#include "GameObject.h"
 
 static constexpr float run_around_step = 10.f; // m
 

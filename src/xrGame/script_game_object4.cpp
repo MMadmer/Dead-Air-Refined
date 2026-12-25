@@ -6,11 +6,8 @@
 #include "script_game_object.h"
 #include "GameObject.h"
 
-#include "script_zone.h"
 #include "ai/trader/ai_trader.h"
 
-#include "ai_space.h"
-#include "alife_simulator.h"
 
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_movement_manager_smart_cover.h"
@@ -32,9 +29,26 @@
 //#include "CustomZone.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "item_kinds.h"
-#include "Torch.h"
-#include "searchlight.h"
 #include "WeaponMagazinedWGrenade.h"
+#include "ai_monster_space.h"
+#include "CustomMonster.h"
+#include "CustomZone.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "HudItem.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "movement_manager.h"
+#include "ParticlesPlayer.h"
+#include "setup_manager.h"
+#include "sight_action.h"
+#include "sound_player.h"
+#include "space_restrictor.h"
+#include "stalker_movement_manager_base.h"
+#include "Weapon.h"
+#include "WeaponAmmo.h"
+#include "WeaponMagazined.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CWeapon;
 

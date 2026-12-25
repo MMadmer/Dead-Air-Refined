@@ -9,6 +9,7 @@
 #include "xrEngine/ObjectRef.h"
 
 #include <utility>
+#include "xrEngine/Feel_Touch.h"
 
 class CEntity;
 class CEntityAlive;

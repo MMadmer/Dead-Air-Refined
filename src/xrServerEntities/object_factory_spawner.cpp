@@ -7,6 +7,22 @@
 #include "object_factory_spawner.h"
 
 #include "alife_smart_terrain_registry.h"
+#include "ai_space.h"
+#include "alife_simulator.h"
+#include "alife_simulator_base.h"
+#include "definitions.h"
+#include "Level.h"
+#include "ui/UIInventoryUtilities.h"
+#include "xrAICore/Navigation/ai_object_location.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/character_definitions.h"
+#include "xrServerEntities/ShapeData.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Space.h"
+#include "xrEngine/Feel_Touch.h"
 
 extern CSE_Abstract* CALifeSimulator__spawn_item2(CALifeSimulator* self,
     pcstr section, const Fvector& position, u32 level_vertex_id,

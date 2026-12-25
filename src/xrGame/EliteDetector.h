@@ -1,5 +1,8 @@
 #pragma once
 #include "CustomDetector.h"
+#include "detect_list.h"
+
+class CArtefact;
 
 class CUIArtefactDetectorElite;
 

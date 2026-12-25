@@ -17,6 +17,7 @@
 #include <format>
 #include <mutex>
 #include <thread>
+#include "xrServerEntities/alife_space.h"
 
 namespace SaveFiles
 {

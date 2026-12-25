@@ -6,6 +6,7 @@
 #include "xrEngine/ObjectRef.h"
 
 #include <optional>
+#include "xrEngine/Feel_Touch.h"
 
 // What the small things that lie about have in common - cartridge cases, debris: what one of them lies on, and which of
 // them goes when there are too many. Who walks into them: walkers.h, what is under them: surface_trace.h.

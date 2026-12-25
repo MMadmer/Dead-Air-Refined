@@ -8,6 +8,11 @@
 
 #pragma once
 
+#include "Entity.h"
+#include "entity_alive.h"
+#include "object_manager.h"
+#include "xrEngine/ObjectRef.h"
+
 IC u32 CEnemyManager::last_enemy_time() const { return (m_last_enemy_time); }
 IC const CEntityAlive* CEnemyManager::last_enemy() const { return (m_last_enemy); }
 IC CEnemyManager::USEFULE_CALLBACK& CEnemyManager::useful_callback() { return (m_useful_callback); }

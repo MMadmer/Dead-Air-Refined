@@ -12,6 +12,8 @@
 #include "entity_alive.h"
 #include "CharacterPhysicsSupport.h"
 #include "Include/xrRender/Kinematics.h"
+#include "PhysicsShellHolder.h"
+#include "xrMaterialSystem/GameMtlLib.h"
 
 CMaterialManager::CMaterialManager(IGameObject* object, CPHMovementControl* movement_control)
 {

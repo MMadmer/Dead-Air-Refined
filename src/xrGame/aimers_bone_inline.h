@@ -6,6 +6,10 @@
 //	Description : bone aimer class inline functions
 ////////////////////////////////////////////////////////////////////////////
 
+#include "aimers_base.h"
+#include "GameObject.h"
+#include "xrEngine/Feel_Touch.h"
+
 #ifndef AIMERS_BONE_INLINE_H_INCLUDED
 #define AIMERS_BONE_INLINE_H_INCLUDED
 

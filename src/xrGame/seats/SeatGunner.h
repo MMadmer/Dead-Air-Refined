@@ -6,6 +6,7 @@
 #include "xrCore/xrCore.h"
 
 #include <optional>
+#include "xrEngine/Feel_Touch.h"
 
 struct ControlIntent;
 

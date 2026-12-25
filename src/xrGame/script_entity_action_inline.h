@@ -8,6 +8,16 @@
 
 #pragma once
 
+#include "script_abstract_action.h"
+#include "script_action_condition.h"
+#include "script_animation_action.h"
+#include "script_monster_action.h"
+#include "script_movement_action.h"
+#include "script_object_action.h"
+#include "script_particle_action.h"
+#include "script_sound_action.h"
+#include "script_watch_action.h"
+
 IC CScriptEntityAction::CScriptEntityAction(const CScriptEntityAction* entity_action) { *this = *entity_action; }
 
 template <typename T>

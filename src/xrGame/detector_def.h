@@ -5,7 +5,6 @@
 // item of it.
 #pragma once
 
-#include "section_defs.h"
 
 struct DetectorDef
 {

@@ -27,6 +27,11 @@
 
 #include "xrEngine/EngineAPI.h"
 #include "xrPhysics/IPHWorld.h"
+#include "ai/perception/sight.h"
+#include "xrCDB/xr_area.h"
+#include "xrEngine/Frame/WorkQueue.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/IGame_Persistent.h"
 
 namespace GameFrame
 {

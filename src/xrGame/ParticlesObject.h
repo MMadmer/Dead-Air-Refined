@@ -1,6 +1,7 @@
 #pragma once
 
 #include "xrEngine/PS_instance.h"
+#include "xrEngine/Feel_Touch.h"
 
 class IParticleCustom;
 

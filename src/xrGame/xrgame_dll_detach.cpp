@@ -6,7 +6,6 @@
 
 #include "entity_alive.h"
 #include "ui/UIInventoryUtilities.h"
-#include "ui/UIXmlInit.h"
 #include "xrUICore/XML//UITextureMaster.h"
 
 #include "InfoPortion.h"

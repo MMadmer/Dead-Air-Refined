@@ -15,6 +15,21 @@
 #include "seats/SeatDriver.h"
 #include "visual_memory_manager.h"
 #include "xrEngine/CameraBase.h"
+#include "ai_monster_space.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "object_manager.h"
+#include "PhysicsShellHolder.h"
+#include "seats/SeatDef.h"
+#include "seats/SeatGunner.h"
+#include "seats/SeatOccupant.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrEngine/Feel_Touch.h"
 
 // A creature in a seat: it is carried, does what it was told, drives, and aims what the seat has at its enemy.
 

@@ -12,7 +12,6 @@
 #include "stalker_danger_property_evaluators.h"
 #include "ai/stalker/ai_stalker.h"
 #include "stalker_decision_space.h"
-#include "script_game_object.h"
 #include "GameObject.h"
 #include "stalker_alife_planner.h"
 #include "stalker_anomaly_planner.h"
@@ -20,6 +19,9 @@
 #include "stalker_danger_planner.h"
 #include "stalker_alife_actions.h"
 #include "stalker_combat_planner.h"
+#include "ai_debug.h"
+#include "stalker_base_action.h"
+#include "xrAICore/Components/problem_solver.h"
 
 using namespace StalkerDecisionSpace;
 

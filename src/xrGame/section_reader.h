@@ -5,6 +5,7 @@
 #include "xrCore/xrCore.h"
 
 #include <optional>
+#include "xrEngine/Feel_Touch.h"
 
 // Reads a section by its lower-case name, the one the configuration knows it by.
 class SectionReader

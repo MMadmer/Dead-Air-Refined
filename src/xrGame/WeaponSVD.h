@@ -1,6 +1,7 @@
 #pragma once
 
 #include "WeaponCustomPistol.h"
+#include "WeaponMagazined.h"
 
 class CWeaponSVD : public CWeaponCustomPistol
 {

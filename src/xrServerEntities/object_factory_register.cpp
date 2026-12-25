@@ -12,7 +12,6 @@
 #include "object_factory_impl.h"
 
 // server entities includes
-#include "xrServer_Objects_ALife_All.h"
 #include "xrServer_Objects_Alife_Smartcovers.h"
 #include "clsid_game.h"
 
@@ -34,8 +33,6 @@
 #include "PHDebug.h"
 #endif // DEBUG
 
-#include "Hit.h"
-#include "PHDestroyable.h"
 #include "Car.h"
 
 #include "helicopter.h"
@@ -58,7 +55,6 @@
 #include "ExplosiveItem.h"
 
 #include "InfoDocument.h"
-#include "attachable_item.h"
 
 #include "ActorHelmet.h"
 #include "ActorBackpack.h"
@@ -94,6 +90,16 @@
 #include "InventoryBox.h"
 
 #include "smart_cover_object.h"
+#include "Artefact.h"
+#include "GameObject.h"
+#include "inventory_item_object.h"
+#include "WeaponMagazined.h"
+#include "WeaponMagazinedWGrenade.h"
+#include "xrServerEntities/object_item_client_server.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Items.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 
 #define ADD(a, b, c, d) add<a, b>(c, d)
 

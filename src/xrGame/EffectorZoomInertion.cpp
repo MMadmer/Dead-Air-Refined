@@ -4,6 +4,7 @@
 
 #include "StdAfx.h"
 #include "EffectorZoomInertion.h"
+#include "CameraEffector.h"
 
 #define EFFECTOR_ZOOM_SECTION "zoom_inertion_effector"
 

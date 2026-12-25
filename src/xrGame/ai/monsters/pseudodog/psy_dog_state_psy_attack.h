@@ -2,6 +2,8 @@
 
 #include "ai/monsters/state.h"
 
+struct StateNode;
+
 class CStatePsyDogPsyAttack : public CState
 {
 protected:

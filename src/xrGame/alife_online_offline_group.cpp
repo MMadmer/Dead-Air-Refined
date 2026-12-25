@@ -16,9 +16,15 @@
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "alife_online_offline_group_brain.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "alife_monster_movement_manager.h"
-#include "alife_monster_detail_path_manager.h"
 #include "xrCore/Memory/Scratch.h"
+#include "alife_level_registry.h"
+#include "alife_simulator_base.h"
+#include "alife_switch_manager.h"
+#include "xrServerEntities/alife_movement_manager_holder.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrEngine/Feel_Touch.h"
 
 extern void setup_location_types_line(GameGraph::TERRAIN_VECTOR& m_vertex_types, LPCSTR string);
 

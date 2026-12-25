@@ -5,13 +5,13 @@
 
 #include "known_infos.h"
 #include "encyclopedia_article_defs.h"
-#include "character_info_defs.h"
 #include "relations.h"
 #include "GameTaskDefs.h"
-#include "game_news.h"
 #include "map_location_list.h"
 #include "actor_statistic_defs.h"
 #include "alife_abstract_registry.h"
+
+class NewsLog;
 
 // What the simulation remembers by the id of whom it is about.
 using CInfoPortionRegistry = CALifeAbstractRegistry<u16, KnownInfos>; // the infos everybody knows

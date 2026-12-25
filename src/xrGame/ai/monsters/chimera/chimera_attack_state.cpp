@@ -1,8 +1,21 @@
 #include "StdAfx.h"
 #include "ai/monsters/chimera/chimera_attack_state.h"
-#include "ai/monsters/state_monster.h"
 #include "section_defs.h"
-#include "debug_renderer.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/control_direction.h"
+#include "ai/monsters/control_direction_base.h"
+#include "ai/monsters/control_jump.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_manager_custom.h"
+#include "ai/monsters/control_path_builder_base.h"
+#include "ai/monsters/melee_checker.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai_space.h"
+#include "creature_drive.h"
+#include "CustomMonster.h"
+#include "entity_alive.h"
+#include "GameObject.h"
 
 float const num_scan_points = 10;
 float const scan_angle = deg2rad(360.f) / num_scan_points;

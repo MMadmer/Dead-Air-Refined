@@ -4,6 +4,10 @@
 #include "artefact_overrides.h"
 #include "hud_item_object.h"
 #include "light_fixture.h"
+#include "GameObject.h"
+#include "hit_immunity.h"
+#include "HudItem.h"
+#include "xrEngine/Feel_Touch.h"
 
 class ArtefactActivation;
 class CSE_Abstract;

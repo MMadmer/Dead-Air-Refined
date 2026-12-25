@@ -8,7 +8,6 @@
 
 #include "StdAfx.h"
 #include "level_changer.h"
-#include "Hit.h"
 #include "Actor.h"
 #include "xrServer_Objects_ALife.h"
 #include "Level.h"
@@ -17,10 +16,13 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 
-#include "GameUI.h"
 #include "triggers/LevelTriggers.h"
 #include "xrEngine/xr_collide_form.h"
 #include "xms_world.h"
+#include "Entity.h"
+#include "xrServerEntities/ShapeData.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrCDB/ICollisionForm.h"
 
 // The changers of the level that is played: the world rules open and close them (xms_world.cpp).
 xr_vector<CLevelChanger*> g_lchangers;
@@ -100,38 +102,36 @@ void CLevelChanger::entered(IGameObject*)
             Level().ChangeLevel(m_game_vertex_id, m_level_vertex_id, m_position, m_angles);
         return;
     }
-    Fvector p, r;
-    bool b = get_reject_pos(p, r);
-    CGameUI* gameUi = CurrentGameUI();
-    if (gameUi)
-        gameUi->ChangeLevel(
-            m_game_vertex_id, m_level_vertex_id, m_position, m_angles, p, r, b, m_invite_str, m_b_enabled);
+    AskCrossing();
+}
 
+void CLevelChanger::AskCrossing()
+{
+    screen::ask_crossing({
+        .game_vertex = m_game_vertex_id,
+        .level_vertex = m_level_vertex_id,
+        .position = m_position,
+        .angles = m_angles,
+        .back = RejectPlace(),
+        .question = m_invite_str,
+        .allowed = m_b_enabled,
+    });
     m_entrance_time = Device.fTimeGlobal;
 }
 
-bool CLevelChanger::get_reject_pos(Fvector& p, Fvector& r)
+std::optional<screen::Placement> CLevelChanger::RejectPlace() const
 {
-    p.set(0, 0, 0);
-    r.set(0, 0, 0);
+    if (!m_ini_file || !m_ini_file->section_exist("pt_move_if_reject"))
+        return {};
 
-    if (m_ini_file && m_ini_file->section_exist("pt_move_if_reject"))
-    {
-        LPCSTR p_name = m_ini_file->r_string("pt_move_if_reject", "path");
-        const CPatrolPath* patrol_path = ai().patrol_paths().path(p_name);
-        VERIFY(patrol_path);
-
-        const CPatrolPoint* pt;
-        pt = &patrol_path->vertex(0)->data();
-        p = pt->position();
-
-        Fvector tmp;
-        pt = &patrol_path->vertex(1)->data();
-        tmp.sub(pt->position(), p);
-        tmp.getHP(r.y, r.x);
-        return true;
-    }
-    return false;
+    const CPatrolPath* const path =
+        ai().patrol_paths().path(m_ini_file->r_string("pt_move_if_reject", "path"));
+    VERIFY(path);
+    screen::Placement back{path->vertex(0)->data().position(), {}};
+    Fvector look;
+    look.sub(path->vertex(1)->data().position(), back.position);
+    look.getHP(back.angles.y, back.angles.x);
+    return back;
 }
 
 bool CLevelChanger::takes(IGameObject* thing)
@@ -154,15 +154,7 @@ void CLevelChanger::update_actor_invitation()
 
         if (m_entrance_time + 5.0f < Device.fTimeGlobal)
         {
-            CGameUI* gameUi = CurrentGameUI();
-            Fvector p, r;
-            bool b = get_reject_pos(p, r);
-
-            if (gameUi)
-                gameUi->ChangeLevel(
-                    m_game_vertex_id, m_level_vertex_id, m_position, m_angles, p, r, b, m_invite_str, m_b_enabled);
-
-            m_entrance_time = Device.fTimeGlobal;
+            AskCrossing();
         }
     }
 }

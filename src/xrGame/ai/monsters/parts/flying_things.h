@@ -5,6 +5,8 @@
 #include "ai/monsters/creature_part.h"
 #include "ai/monsters/telekinesis.h"
 
+class CPhysicsShellHolder;
+
 // Things near the player and near the creature rise into the air and fly at his head, once the creature has found him
 // (detection.h).
 class FlyingThings final : public CreaturePart

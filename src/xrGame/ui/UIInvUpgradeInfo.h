@@ -6,6 +6,9 @@
 //	Description : inventory upgrade UI info window class
 ////////////////////////////////////////////////////////////////////////////
 
+#include "upgrade_graph.h"
+#include "xrUICore/Windows/UIWindow.h"
+
 #ifndef UI_INVENTORY_UPGRADE_INFO_H_INCLUDED
 #define UI_INVENTORY_UPGRADE_INFO_H_INCLUDED
 

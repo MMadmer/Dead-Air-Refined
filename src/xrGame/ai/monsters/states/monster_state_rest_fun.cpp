@@ -1,7 +1,18 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/monster_state_rest_fun.h"
-#include "ai/monsters/state_monster.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/control_path_builder_base.h"
+#include "ai/monsters/monster_corpse_manager.h"
+#include "ai/monsters/monster_home.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CStateMonsterRestFun::initialize()
 {

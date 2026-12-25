@@ -8,6 +8,13 @@
 #include "memory_manager.h"
 #include "enemy_manager.h"
 #include "stalker_property_evaluators.h"
+#include "CustomMonster.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "property_evaluator.h"
+#include "property_storage.h"
+#include "script_game_object.h"
+#include "wrapper_abstract.h"
 
 namespace
 {

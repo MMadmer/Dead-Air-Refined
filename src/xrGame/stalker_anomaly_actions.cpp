@@ -9,10 +9,9 @@
 #include "pch_script.h"
 #include "stalker_anomaly_actions.h"
 #include "ai/stalker/ai_stalker.h"
-#include "script_game_object.h"
 #include "GameObject.h"
 #include "stalker_decision_space.h"
-#include "CustomZone.h"
+#include "space_restrictor.h"
 #include "Inventory.h"
 #include "movement_manager_space.h"
 #include "detail_path_manager_space.h"
@@ -26,6 +25,22 @@
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "action_base.h"
+#include "ai_monster_space.h"
+#include "ai_space.h"
+#include "alife_simulator_base.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "movement_manager.h"
+#include "object_handler.h"
+#include "sight_manager_space.h"
+#include "stalker_movement_manager_base.h"
+#include "xrEngine/Feel_Touch.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/restriction_space.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;
@@ -99,7 +114,7 @@ void CStalkerActionGetOutOfAnomaly::execute()
     xr_vector<IGameObject*>::const_iterator E = object().feel_touch.end();
     for (; I != E; ++I)
     {
-        CCustomZone* zone = smart_cast<CCustomZone*>(*I);
+        const CSpaceRestrictor* const zone = anomaly_of(*I);
         if (zone && (zone->restrictor_type() != RestrictionSpace::eRestrictorTypeNone))
         {
             if (!zone->HarmsCreatures())

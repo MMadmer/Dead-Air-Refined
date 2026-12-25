@@ -10,6 +10,11 @@
 #include "ui/UIPdaWnd.h"
 #include "UITimeDilator.h"
 #include "player_hud.h"
+#include "Entity.h"
+#include "UIDialogHolder.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrEngine/Feel_Touch.h"
 
 extern Fvector4 g_pda_screen_affects;
 extern Fvector4 g_pda_screen_rect;

@@ -2,10 +2,29 @@
 #define GamePersistentH
 #pragma once
 
+#include "xrEngine/Feel_Touch.h"
 #include "xrEngine/IGame_Persistent.h"
-#include "player_hud_tune.h"
+
+#include "xrEngine/Feel_Touch.h"
+#include "xrEngine/IGame_Persistent.h"
+
+#include "xrEngine/Feel_Touch.h"
+#include "xrEngine/IGame_Persistent.h"
+
+#include "xrEngine/Feel_Touch.h"
+#include "xrEngine/IGame_Persistent.h"
+
+#include "xrEngine/Feel_Touch.h"
+#include "xrEngine/IGame_Persistent.h"
+
+#include "xrEngine/IGame_Persistent.h"
+
+class IGame_Level;
+
+#include "xrEngine/IGame_Persistent.h"
 
 class Task;
+class CHudTuner;
 class CMainMenu;
 class CUICursor;
 class CParticlesObject;
@@ -35,7 +54,7 @@ private:
     Delegate<void()> m_intro_event;
 
     // hud tuner
-    CHudTuner m_hudTuner;
+    xr_unique_ptr<CHudTuner> m_hudTuner;
 
     void start_logo_intro();
     void update_logo_intro();
@@ -97,10 +116,8 @@ public:
     void OnSectorChanged(IRender_Sector::sector_id_t sector) override;
     void OnAssetsChanged() override;
 
-    // By reference: returning a copy ran the whole tool through its copy constructor and
-    // destructor on every query - two xr_map copies each, from a dozen call sites per frame,
-    // with the temporary's ~ide_tool reaching into the editor's tool registry.
-    CHudTuner& GetHudTuner() { return m_hudTuner; }
+    // The hands stand still under the tool that places what they hold.
+    [[nodiscard]] bool IsTuningHud() const;
 };
 
 IC CGamePersistent& GamePersistent() { return *((CGamePersistent*)g_pGamePersistent); }

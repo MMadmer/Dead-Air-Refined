@@ -1,9 +1,6 @@
 #include "StdAfx.h"
 
 #include "CharacterPhysicsSupport.h"
-#include "alife_space.h"
-#include "Hit.h"
-#include "PHDestroyable.h"
 #include "PHMovementControl.h"
 #include "CustomMonster.h"
 
@@ -18,7 +15,6 @@
 #include "xrPhysics/IPHWorld.h"
 
 #include "IKLimbsController.h"
-#include "Actor.h"
 #include "ai/stalker/ai_stalker.h"
 #include "imotion_position.h"
 #include "imotion_velocity.h"
@@ -38,6 +34,21 @@ extern BOOL death_anim_debug;
 #endif // DEBUG
 
 #include "xrEngine/device.h"
+#include "Common/world/BodyFrame.h"
+#include "creature_drive.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "interactive_motion.h"
+#include "inventory_item.h"
+#include "ParticlesPlayer.h"
+#include "physics_shell_animated.h"
+#include "seats/SeatOccupant.h"
+#include "stalker_animation_pair.h"
+#include "stalker_movement_manager_base.h"
+#include "stalker_movement_params.h"
+#include "xrPhysics/PHSynchronize.h"
+#include "xrServerEntities/inventory_space.h"
 
 #define USE_SMART_HITS
 

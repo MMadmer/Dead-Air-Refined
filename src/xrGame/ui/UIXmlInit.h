@@ -1,6 +1,10 @@
 #pragma once
 #include "xrUICore/XML/UIXmlInitBase.h"
 
+class CUIDragDropListEx;
+class CUIXml;
+class UIHintWindow;
+
 class CUIDragDropList;
 class CUISleepStatic;
 

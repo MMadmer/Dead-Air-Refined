@@ -5,6 +5,12 @@
 //	Description : UI Logs (PDA) window class
 ////////////////////////////////////////////////////////////////////////////
 
+#include "xrServerEntities/alife_space.h"
+#include "xrUICore/Callbacks/UIWndCallback.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
+
 #ifndef UI_PDA_LOGS_WND_H_INCLUDED
 #define UI_PDA_LOGS_WND_H_INCLUDED
 

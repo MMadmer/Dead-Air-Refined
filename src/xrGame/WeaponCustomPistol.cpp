@@ -1,5 +1,8 @@
 #include "StdAfx.h"
 #include "WeaponCustomPistol.h"
+#include "combat/WeaponCore.h"
+#include "HudItem.h"
+#include "ShootingObject.h"
 
 CWeaponCustomPistol::CWeaponCustomPistol() : CWeaponMagazined(SOUND_TYPE_WEAPON_PISTOL) {}
 CWeaponCustomPistol::~CWeaponCustomPistol() {}

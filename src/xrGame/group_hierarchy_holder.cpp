@@ -18,6 +18,8 @@
 #include "visual_memory_manager.h"
 #include "sound_memory_manager.h"
 #include "hit_memory_manager.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
 
 CGroupHierarchyHolder::~CGroupHierarchyHolder()
 {

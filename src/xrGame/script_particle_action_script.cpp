@@ -9,6 +9,8 @@
 #include "pch_script.h"
 
 #include "script_particle_action.h"
+#include "particle_params.h"
+#include "script_abstract_action.h"
 
 void CScriptParticleAction::script_register(lua_State* luaState)
 {

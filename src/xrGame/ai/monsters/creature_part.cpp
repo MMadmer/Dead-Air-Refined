@@ -31,6 +31,9 @@
 #include "ai/monsters/parts/veil.h"
 #include "ai/monsters/parts/wings.h"
 #include "sound_player.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
 
 void CreaturePart::add_sound(pcstr line, u32 priority, u32 channels, u32 id) const
 {

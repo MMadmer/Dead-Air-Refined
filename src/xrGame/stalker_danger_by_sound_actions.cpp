@@ -9,13 +9,15 @@
 #include "StdAfx.h"
 #include "stalker_danger_by_sound_actions.h"
 #include "ai/stalker/ai_stalker.h"
-#include "script_game_object.h"
-#include "GameObject.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "sight_manager.h"
 #include "object_handler.h"
 #include "movement_manager_space.h"
 #include "detail_path_manager_space.h"
+#include "ai_monster_space.h"
+#include "sight_manager_space.h"
+#include "stalker_base_action.h"
+#include "stalker_movement_manager_base.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CStalkerActionDangerBySoundTakeCover

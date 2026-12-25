@@ -2,6 +2,9 @@
 
 #include "UIDialogWnd.h"
 #include "xrScriptEngine/script_space_forward.hpp"
+#include "GameObject.h"
+
+class CUIWindow;
 
 struct SCallbackInfo;
 

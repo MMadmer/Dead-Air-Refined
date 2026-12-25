@@ -6,6 +6,16 @@
 //	Description : stalker movement manager base class inline functions
 ////////////////////////////////////////////////////////////////////////////
 
+#include "ai_monster_space.h"
+#include "detail_path_manager_space.h"
+#include "GameObject.h"
+#include "movement_manager.h"
+#include "movement_manager_space.h"
+#include "stalker_movement_params.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CAI_Stalker;
+
 #ifndef STALKER_MOVEMENT_MANAGER_BASE_INLINE_H_INCLUDED
 #define STALKER_MOVEMENT_MANAGER_BASE_INLINE_H_INCLUDED
 

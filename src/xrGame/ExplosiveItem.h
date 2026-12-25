@@ -9,6 +9,16 @@
 #include "Explosive.h"
 #include "inventory_item_object.h"
 #include "DelayedActionFuse.h"
+#include "BlastWave.h"
+#include "inventory_item.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CGameObject;
+class CSE_Abstract;
+struct GameEvent;
+struct SHit;
+namespace combat { struct BlastSource; }
+
 class CExplosiveItem : public CInventoryItemObject, public CDelayedActionFuse, public CExplosive
 {
 private:

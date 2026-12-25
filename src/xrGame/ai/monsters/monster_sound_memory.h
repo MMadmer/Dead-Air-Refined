@@ -2,6 +2,8 @@
 
 #include "ai_monster_defs.h"
 #include "xrSound/SoundTypes.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CBaseMonster;
 

@@ -1,3 +1,8 @@
+#include "PHSkeleton.h"
+#include "PhysicsShellHolder.h"
+
+class CSE_Abstract;
+
 #ifndef PHYSICS_SKELETON_OBJECT_H
 #define PHYSICS_SKELETON_OBJECT_H
 #include "PhysicsShellHolder.h"

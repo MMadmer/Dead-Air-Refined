@@ -1,3 +1,5 @@
+#include "ph_shell_interface.h"
+
 #ifndef PHSHELL_CREATOR_H
 #define PHSHELL_CREATOR_H
 

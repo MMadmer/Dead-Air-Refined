@@ -34,7 +34,6 @@
 #include "alife_simulator.h"
 #include "alife_time_manager.h"
 #include "ui/UIGameTutorial.h"
-#include "ui/UIInventoryUtilities.h"
 #include "alife_object_registry.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "HUDManager.h"
@@ -46,8 +45,32 @@
 #include "xrPhysics/console_vars.h"
 #include "xrUICore/ui_defs.h"
 #include "ui/UIMainIngameWnd.h"
-#include "UIZoneMap.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "actor_defs.h"
+#include "Actor_Flags.h"
+#include "alife_simulator_base.h"
+#include "date_text.h"
+#include "factions.h"
+#include "UIDialogHolder.h"
+#include "xr_time.h"
+#include "xrCDB/xr_area.h"
+#include "xrCore/Animation/PostProcess.hpp"
+#include "xrEngine/CustomHUD.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+#include "xrEngine/env/Timeline.h"
+#include "xrEngine/env/Weather.h"
+#include "xrEngine/env/WeatherFrame.h"
+#include "xrEngine/env/WeatherKeys.h"
+#include "xrEngine/env/Wind.h"
+#include "xrEngine/env/WindSources.h"
+#include "xrEngine/Environment.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/character_info_defs.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrEngine/Feel_Touch.h"
 
 LPCSTR command_line() { return Core.Params; }
 bool IsDynamicMusic() { return !!psActorFlags.test(AF_DYNAMIC_MUSIC); }
@@ -613,8 +636,8 @@ void add_actor_points_str(LPCSTR sect, LPCSTR detail_key, LPCSTR str_value)
 
 int get_actor_points(LPCSTR sect) { return Actor()->StatisticMgr().GetSectionPoints(sect); }
 #include "ActorEffector.h"
-void add_complex_effector(LPCSTR section, int id) { AddEffector(Actor(), id, section); }
-void remove_complex_effector(int id) { RemoveEffector(Actor(), id); }
+void add_complex_effector(LPCSTR section, int id) { AddEffector(Actor()->Cameras(), id, section); }
+void remove_complex_effector(int id) { RemoveEffector(Actor()->Cameras(), id); }
 #include "PostprocessAnimator.h"
 void add_pp_effector(LPCSTR fn, int id, bool cyclic)
 {

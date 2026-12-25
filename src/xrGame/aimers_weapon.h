@@ -6,6 +6,11 @@
 //	Description : weapon aimer class
 ////////////////////////////////////////////////////////////////////////////
 
+#include "aimers_base.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CGameObject;
+
 #ifndef AIMERS_WEAPON_H_INCLUDED
 #define AIMERS_WEAPON_H_INCLUDED
 

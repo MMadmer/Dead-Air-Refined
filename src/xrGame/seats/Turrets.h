@@ -6,6 +6,11 @@
 #include "MountedGun.h"
 #include "parts/object_parts.h"
 #include "seats/TurretDef.h"
+#include "BoneMount.h"
+#include "combat/Turret.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CGameObject;
 
 // A gun on a turret of an object. The one who sits at it points it and pulls the trigger, or a script does.
 class TurretGun final : public CMountedGun

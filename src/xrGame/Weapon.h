@@ -2,15 +2,30 @@
 
 #include "xrPhysics/PhysicsShell.h"
 #include "WeaponAmmo.h"
-#include "PHShellCreator.h"
 
 #include "ShootingObject.h"
 #include "hud_item_object.h"
-#include "Actor_Flags.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "firedeps.h"
-#include "game_cl_base.h"
 #include "save_extension_chunk_ids.h"
+#include "Cartridge.h"
+#include "combat/WeaponStats.h"
+#include "GameObject.h"
+#include "HudItem.h"
+#include "inventory_item.h"
+#include "inventory_item_object.h"
+#include "weapon_def.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CInventory;
+class CSE_Abstract;
+struct GameEvent;
+struct SHit;
+namespace combat { class IWeaponMount; }
+namespace combat { struct Line; }
 
 class CEntity;
 class CMotionDef;

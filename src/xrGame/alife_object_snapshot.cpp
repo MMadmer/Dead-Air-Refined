@@ -10,6 +10,8 @@
 #include "xrServerEntities/xrMessages.h"
 
 #include <mutex>
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 namespace
 {

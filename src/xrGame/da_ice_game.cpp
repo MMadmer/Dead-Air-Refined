@@ -23,7 +23,15 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
-#include "GamePersistent.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "ShootingObject.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+#include "xrEngine/env/Water.h"
+#include "xrEngine/IGame_Level.h"
 
 namespace
 {

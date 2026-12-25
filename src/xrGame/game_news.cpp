@@ -7,13 +7,7 @@
 #include "game_news.h"
 #include "Common/object_broker.h"
 
-#include "ai_space.h"
-#include "alife_simulator.h"
-#include "alife_object_registry.h"
 #include "xrAICore/Navigation/game_graph.h"
-
-#include "date_time.h"
-#include "xrServer_Objects_ALife_Monsters.h"
 
 
 void GAME_NEWS_DATA::save(IWriter& stream)

@@ -7,13 +7,15 @@
 #include "xrUICore/ComboBox/UIComboBox.h"
 
 // Including CScriptXmlInit to prevent it being optimized out by the linker
-#include "ScriptXMLInit.h" // don't remove!
 
 
-#include "ui/UIScriptWnd.h"
 #include "ui/UIMessageBoxEx.h"
 #include "ui/UIMMShniaga.h"
 #include "ui/UISleepStatic.h"
+#include "ui/UIDialogWnd.h"
+#include "UIDialogHolder.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 void CDialogHolder::script_register(lua_State* luaState)
 {

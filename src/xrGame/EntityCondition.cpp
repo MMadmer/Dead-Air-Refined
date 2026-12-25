@@ -1,16 +1,14 @@
 #include "StdAfx.h"
 #include "EntityCondition.h"
-#include "InventoryOwner.h"
-#include "CustomOutfit.h"
-#include "Inventory.h"
 #include "Level.h"
-#include "game_cl_base.h"
 #include "entity_alive.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Common/object_broker.h"
-#include "ActorHelmet.h"
-#include "ActorBackpack.h"
+#include "combat/Damage.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "Wound.h"
 
 CEntityCondition::CEntityCondition(CEntityAlive* object) : m_object(object)
 {
@@ -116,30 +114,6 @@ vitals::Around CEntityCondition::around() const { return {.now = Device.fTimeGlo
 //вычисление параметров с ходом игрового времени
 void CEntityCondition::UpdateCondition() { vitals::pass(m_body, m_body.rates, m_nature, around(), m_fDeltaTime); }
 
-void CEntityCondition::HitOutfitEffect(combat::Load& load, bool wears)
-{
-    CInventoryOwner* pInvOwner = smart_cast<CInventoryOwner*>(m_object);
-    if (!pInvOwner)
-        return;
-
-    const auto meet = [&](auto* worn)
-    {
-        if (!worn)
-            return;
-        const float power = load.power;
-        if (combat::through_worn(load, worn->ArmourAgainst(load.type, load.bone)) && wears)
-            worn->Hit(power, load.type);
-    };
-    meet(pInvOwner->GetOutfit());
-    meet(smart_cast<CHelmet*>(pInvOwner->inventory().ItemFromSlot(HELMET_SLOT)));
-
-    if (bDebug)
-    {
-        Msg("new_hit_power = %.3f  hit_type = %s  ap = %.3f", load.power, ALife::g_cafHitType2String(load.type),
-            load.piercing);
-    }
-}
-
 combat::Harm CEntityCondition::HarmOf(const combat::Load& load) const
 {
     const combat::HitKind& kind = combat::hit_kind(load.type);
@@ -151,25 +125,6 @@ combat::Harm CEntityCondition::HarmOf(const combat::Load& load) const
             .health_share = m_fHealthHitPart,
             .bone_share = m_fHitBoneScale,
         });
-}
-
-float CEntityCondition::HitPowerEffect(float power_loss)
-{
-    CInventoryOwner* pInvOwner = smart_cast<CInventoryOwner*>(m_object);
-    if (!pInvOwner)
-        return power_loss;
-
-    const CCustomOutfit* outfit = pInvOwner->GetOutfit();
-    const CHelmet* helmet = smart_cast<CHelmet*>(pInvOwner->inventory().ItemFromSlot(HELMET_SLOT));
-    const CBackpack* backpack = pInvOwner->GetBackpack();
-
-    float equipmentFactor = outfit ? outfit->GetPowerLoss() : 0.5f;
-    if (helmet)
-        equipmentFactor *= helmet->m_fPowerLoss;
-    if (backpack)
-        equipmentFactor *= backpack->m_fPowerLoss;
-
-    return power_loss * equipmentFactor;
 }
 
 CWound* CEntityCondition::AddWound(float hit_power, ALife::EHitType hit_type, u16 element)

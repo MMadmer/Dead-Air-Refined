@@ -2,13 +2,21 @@
 #include "ActorHelmet.h"
 #include "Actor.h"
 #include "Inventory.h"
-#include "BoneProtections.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCommon/xr_hash_map.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "xrServer_Objects_ALife_Items.h"
+#include "alife_simulator_base.h"
+#include "combat/Damage.h"
+#include "hit_immunity.h"
+#include "inventory_item.h"
+#include "Level.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 namespace
 {

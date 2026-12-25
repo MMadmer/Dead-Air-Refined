@@ -7,6 +7,8 @@
 
 #include "inventory_item_object.h"
 
+class CSE_Abstract;
+
 class CInfoDocument : public CInventoryItemObject
 {
 private:

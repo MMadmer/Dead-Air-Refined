@@ -2,6 +2,8 @@
 #include "ai/monsters/state.h"
 #include "xrEngine/ObjectRef.h"
 
+class CEntityAlive;
+
 class CStateMonsterEating : public CState
 {
 protected:

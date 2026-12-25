@@ -4,45 +4,39 @@
 #include "Include/xrRender/RenderVisual.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "ai_space.h"
-#include "CustomMonster.h"
-#include "PhysicObject.h"
-#include "HangingLamp.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "game_sv_base.h"
 #include "xrAICore/Navigation/level_graph.h"
-#include "ph_shell_interface.h"
 #include "script_game_object.h"
 #include "xrServer_Objects_ALife.h"
 #include "xrServer_Objects_ALife_Items.h"
-#include "game_cl_base.h"
 #include "object_factory.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/ai_object_location_impl.h"
 #include "xrAICore/Navigation/game_graph.h"
-#include "ai_debug.h"
 #include "xrEngine/IGame_Level.h"
 #include "Level.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrPhysics/MathUtils.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "ai_obstacle.h"
-#include "magic_box3.h"
 #include "animation_movement_controller.h"
 #include "xrEngine/xr_collide_form.h"
 #include "script_game_object.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrEngine/game_object_space.h"
-#include "attachment_owner.h"
-#include "attachable_item.h"
-#include "inventory_item.h"
-#include "player/Interaction.h"
-#include "seats/Seat.h"
-#include "InventoryOwner.h"
-#include "Inventory.h"
-#include "HudItem.h"
 #include "triggers/LevelTriggers.h"
 #include "triggers/TriggerWorld.h"
+#include "game_event.h"
+#include "Hit.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServer.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
+#include "xrServerEntities/xrServer_Space.h"
 
 #ifdef DEBUG
 #include "debug_renderer.h"
@@ -1441,26 +1435,3 @@ void CGameObject::set_tip_text_default() { m_sTipText = nullptr; }
 bool CGameObject::nonscript_usable() { return m_bNonscriptUsable; }
 void CGameObject::set_nonscript_usable(bool usable) { m_bNonscriptUsable = usable; }
 
-Interaction CGameObject::interaction(CActor& player)
-{
-    Interaction offer = own_interaction(player);
-    if (m_sTipText)
-        offer.tip = m_sTipText;
-    return offer;
-}
-
-Interaction CGameObject::own_interaction(CActor& /*player*/)
-{
-    static const shared_str get_in = "car_character_use", take = "inventory_item_use";
-    if (Parts::Seats* const seats = part<Parts::Seats>())
-    {
-        Interaction offer{Interaction::Kind::Seat, {}, seats->host().reach()};
-        const Seat* const seat = seats->host().holds_together() ? seats->first_free() : nullptr;
-        if (seat)
-            offer.tip = seat->def().hint.empty() ? get_in : seat->def().hint;
-        return offer;
-    }
-    if (const CInventoryItem* const item = cast_inventory_item(); item && item->CanTake())
-        return {Interaction::Kind::Item, take};
-    return {};
-}

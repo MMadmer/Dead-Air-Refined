@@ -4,9 +4,12 @@
 #include "xrCore/xr_ini.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "Level.h"
+#include "PhysicsShellHolder.h"
 
-#include "xrMessages.h"
-#include "CharacterPhysicsSupport.h"
 void CPHCollisionDamageReceiver::BoneInsert(u16 id, float k)
 {
     R_ASSERT2(FindBone(id) == m_controled_bones.end(), "duplicate bone!");

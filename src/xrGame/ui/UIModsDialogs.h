@@ -6,6 +6,11 @@
 #include "UIDialogWnd.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 #include "xrUICore/Static/UIShape.h"
+#include "xrServices/ModCatalog.h"
+#include "xrUICore/UIMessages.h"
+
+class CUIWindow;
+struct SUIShapeStyle;
 
 class CUIEditBox;
 class CUIStatic;

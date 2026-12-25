@@ -2,7 +2,19 @@
 #include "Weapon.h"
 
 #include "xrUICore/Windows/UIWindow.h"
-#include "ui/UIXmlInit.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "Actor_Flags.h"
+#include "Cartridge.h"
+#include "combat/WeaponStats.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "inventory_item_object.h"
+#include "section_defs.h"
+#include "ShootingObject.h"
+#include "weapon_def.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 static class CUIWpnScopeXmlManager : public pureUIReset
 {
@@ -170,6 +182,6 @@ void CWeapon::SetReticle(const shared_str& reticle)
     m_UIScope = xr_new<CUIWindow>("Scope UI");
     pWpnScopeXml.Init();
     // A weapon pack whose configs name a reticle its scopes.xml lacks zooms without one instead of ending the game.
-    if (!CUIXmlInit::InitWindow(*pWpnScopeXml, reticle.c_str(), 0, m_UIScope, false))
+    if (!CUIXmlInitBase::InitWindow(*pWpnScopeXml, reticle.c_str(), 0, m_UIScope, false))
         Msg("! weapon [%s]: scope [%s] is not in scopes.xml, zoomed without a reticle", cNameSect().c_str(), reticle.c_str());
 }

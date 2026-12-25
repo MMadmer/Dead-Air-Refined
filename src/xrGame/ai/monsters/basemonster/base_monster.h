@@ -12,13 +12,41 @@
 #include "ai/monsters/melee_checker.h"
 #include "ai/monsters/monster_morale.h"
 #include "ai/monsters/control_manager.h"
-#include "ai/monsters/control_sequencer.h"
 #include "ai/monsters/ai_monster_utils.h"
 #include "ai/monsters/control_manager_custom.h"
 #include "ai/monsters/creature_part.h"
 #include "ai/monsters/ai_monster_shared_data.h"
-#include "ai/monsters/monster_sound_defs.h"
 #include "ai/monsters/monster_aura.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/control_com_defs.h"
+#include "ai/perception/eye.h"
+#include "InventoryOwner.h"
+#include "xrEngine/ObjectRef.h"
+#include "entity_alive.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CControlPathBuilder;
+class CEntity;
+class CEntityAlive;
+class CGameObject;
+class CInventoryItem;
+class CItemManager;
+class CPHDestroyable;
+class CPHSynchronize;
+class CParticlesObject;
+class CParticlesPlayer;
+class CPhysicsShellHolder;
+class CSE_Abstract;
+class CScriptEntity;
+class CScriptEntityAction;
+class ObjectPart;
+class Seat;
+struct GameEvent;
+struct SHit;
+namespace CreatureDrives { struct Kind; }
+namespace Perception { struct Belief; }
+namespace Perception { struct Estimate; }
+namespace steering_behaviour { class manager; }
 
 class CCharacterPhysicsSupport;
 class CCoverEvaluatorFarFromEnemy;
@@ -563,9 +591,7 @@ public:
     // CBaseMonster's  Auras
     //-------------------------------------------------------------------
 public:
-    float get_psy_influence();
-    float get_radiation_influence();
-    float get_fire_influence();
+    [[nodiscard]] Aura aura() override;
     void play_detector_sound();
 
 private:
@@ -623,7 +649,6 @@ public:
 // CBaseMonster's  debug template functions
 //-------------------------------------------------------------------
 
-#include "ai_debug_variables.h"
 
 #ifdef DEBUG
 template <class Type>

@@ -9,6 +9,8 @@
 #include "pch_script.h"
 
 #include "client_spawn_manager.h"
+#include "script_game_object.h"
+#include "xrServerEntities/alife_space.h"
 
 void CClientSpawnManager::script_register(lua_State* luaState)
 {

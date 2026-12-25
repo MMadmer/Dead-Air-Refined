@@ -4,6 +4,7 @@
 #pragma once
 
 #include "xrAICore/Components/evaluator_list.h"
+#include "property_evaluator.h"
 
 struct lua_State;
 class CScriptGameObject;

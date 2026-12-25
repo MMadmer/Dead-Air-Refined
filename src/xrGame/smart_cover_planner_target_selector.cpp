@@ -9,14 +9,18 @@
 #include "smart_cover_planner_target_selector.h"
 #include "smart_cover_animation_planner.h"
 #include "script_game_object.h"
-#include "stalker_property_evaluators.h"
 #include "smart_cover_planner_target_provider.h"
 #include "stalker_decision_space.h"
-#include "smart_cover_loophole.h"
-#include "stalker_movement_manager_smart_cover.h"
 #include "smart_cover_evaluators.h"
 #include "ai/stalker/ai_stalker.h"
 #include "smart_cover_default_behaviour_planner.hpp"
+#include "action_base.h"
+#include "action_planner.h"
+#include "action_planner_script.h"
+#include "GameObject.h"
+#include "property_evaluator_member.h"
+#include "property_storage.h"
+#include "xrAICore/Components/problem_solver.h"
 
 namespace smart_cover
 {

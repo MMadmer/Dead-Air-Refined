@@ -2,10 +2,8 @@
 #include "Missile.h"
 #include "combat/WeaponMount.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "Actor.h"
 #include "xrEngine/CameraBase.h"
 #include "xrServer_Objects_ALife.h"
-#include "ActorEffector.h"
 #include "Level.h"
 #include "xrEngine/xr_level_controller.h"
 #include "Include/xrRender/Kinematics.h"
@@ -21,9 +19,26 @@
 #define PLAYING_ANIM_TIME 10000
 
 #include "xrUICore/ProgressBar/UIProgressShape.h"
-#include "ui/UIXmlInit.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 #include "PhysicsShellHolder.h"
-#include "GamePersistent.h"
+#include "attachable_item.h"
+#include "attachment_owner.h"
+#include "combat/StateTimeline.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "IPlayer.h"
+#include "PHMovementControl.h"
+#include "PHShellCreator.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Space.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 CUIProgressShape* g_MissileForceShape = nullptr;
 
@@ -34,7 +49,7 @@ void create_force_progress()
     uiXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "grenade.xml");
 
     g_MissileForceShape = xr_new<CUIProgressShape>();
-    CUIXmlInit::InitProgressShape(uiXml, "progress", 0, g_MissileForceShape);
+    CUIXmlInitBase::InitProgressShape(uiXml, "progress", 0, g_MissileForceShape);
 }
 
 CMissile::CMissile() { m_dwStateTime = 0; }
@@ -170,8 +185,7 @@ void CMissile::UpdateCL()
         }
         else
         {
-            CActor* actor = smart_cast<CActor*>(H_Parent());
-            if (actor)
+            if (player_of(H_Parent()))
             {
                 m_fThrowForce += (m_fForceGrowSpeed * Device.dwTimeDelta) * .001f;
                 clamp(m_fThrowForce, m_fMinForce, m_fMaxForce);
@@ -615,13 +629,12 @@ u32 CMissile::ef_weapon_type() const
 bool CMissile::render_item_ui_query()
 {
     bool b_is_active_item = m_pInventory->ActiveItem() == this;
-    return b_is_active_item && (GetState() == eReady) && !m_throw && smart_cast<CActor*>(H_Parent());
+    return b_is_active_item && (GetState() == eReady) && !m_throw && player_of(H_Parent());
 }
 
 void CMissile::render_item_ui()
 {
-    CActor* actor = smart_cast<CActor*>(H_Parent());
-    R_ASSERT(actor);
+    R_ASSERT(player_of(H_Parent()));
 
     if (!g_MissileForceShape)
         create_force_progress();

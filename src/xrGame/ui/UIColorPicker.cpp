@@ -8,6 +8,10 @@
 #include "xrUICore/EditBox/UIEditBox.h"
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+#include "xrUICore/EditBox/UICustomEdit.h"
+#include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 namespace
 {

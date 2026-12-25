@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 #include "Level.h"
-#include "HUDManager.h"
 #include "Level_Bullet_Manager.h"
 #include "ai_space.h"
 #include "alife_graph_registry.h"
@@ -20,6 +19,16 @@
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/device.h"
 #include "xrPhysics/IPHWorld.h"
+#include "alife_simulator_base.h"
+#include "alife_switch_manager.h"
+#include "safe_map_iterator.h"
+#include "xrEngine/CustomHUD.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/Load/LoadGraph.h"
+#include "xrServer.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
+#include "xrEngine/Feel_Touch.h"
 
 bool CLevel::net_Start(const char* op_server, const char* op_client)
 {

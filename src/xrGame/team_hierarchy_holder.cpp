@@ -10,7 +10,6 @@
 #include "team_hierarchy_holder.h"
 #include "squad_hierarchy_holder.h"
 #include "Common/object_broker.h"
-#include "seniority_hierarchy_space.h"
 
 CTeamHierarchyHolder::~CTeamHierarchyHolder() { delete_data(m_squads); }
 CSquadHierarchyHolder& CTeamHierarchyHolder::squad(u32 squad_id) const

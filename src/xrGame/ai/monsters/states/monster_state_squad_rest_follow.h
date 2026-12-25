@@ -1,6 +1,9 @@
 #pragma once
 
 #include "ai/monsters/state.h"
+#include "xrEngine/Feel_Touch.h"
+
+struct StateNode;
 
 class CStateMonsterSquadRestFollow : public CState
 {

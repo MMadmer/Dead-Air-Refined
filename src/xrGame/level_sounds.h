@@ -4,6 +4,23 @@
 #pragma once
 
 #include "sound_obstacles.h"
+#include "xrEngine/Feel_Touch.h"
+
+#include "sound_obstacles.h"
+#include "xrEngine/Feel_Touch.h"
+
+#include "sound_obstacles.h"
+#include "xrEngine/Feel_Touch.h"
+
+#include "sound_obstacles.h"
+#include "xrEngine/Feel_Touch.h"
+
+#include "sound_obstacles.h"
+#include "xrEngine/Feel_Touch.h"
+
+#include "sound_obstacles.h"
+
+#include "sound_obstacles.h"
 
 struct SStaticSound
 {

@@ -1,7 +1,17 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/monster_state_eat_drag.h"
-#include "ai/monsters/state_monster.h"
 #include "xrPhysics/IPHCapture.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/control_path_builder_base.h"
+#include "ai/monsters/monster_corpse_manager.h"
+#include "ai/monsters/monster_cover_manager.h"
+#include "CharacterPhysicsSupport.h"
+#include "cover_point.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "PHMovementControl.h"
 
 void CStateMonsterDrag::initialize()
 {

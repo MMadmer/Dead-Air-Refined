@@ -6,8 +6,11 @@
 #include "xrUICore/Hint/UIHint.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Cursor/UICursor.h"
-#include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_focus.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 CUIAchievements::CUIAchievements(CUIScrollView* parent)
     : CUIWindow(CUIAchievements::GetDebugType()), m_parent(parent)

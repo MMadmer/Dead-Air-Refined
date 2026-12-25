@@ -4,12 +4,12 @@
 
 #include "PHDebug.h"
 #endif
-#include "alife_space.h"
-#include "Hit.h"
-#include "PHDestroyable.h"
 #include "Car.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/IPHWorld.h"
+#include "GameObject.h"
+#include "ParticlesPlayer.h"
+#include "xrEngine/Feel_Touch.h"
 
 void read_bones(IKinematics* K, LPCSTR S, xr_vector<u16>& bones)
 {

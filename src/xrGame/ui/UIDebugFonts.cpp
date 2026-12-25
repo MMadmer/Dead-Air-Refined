@@ -9,6 +9,11 @@
 #include "StdAfx.h"
 
 #include "UIDebugFonts.h"
+#include "xrUICore/FontManager/FontManager.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/uiabstract.h"
+#include "xrUICore/Windows/UIWindow.h"
 
 CUIDebugFonts::CUIDebugFonts()
     : CUIDialogWnd(CUIDebugFonts::GetDebugType()),

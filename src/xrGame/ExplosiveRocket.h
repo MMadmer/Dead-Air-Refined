@@ -8,6 +8,16 @@
 #include "CustomRocket.h"
 #include "Explosive.h"
 #include "inventory_item.h"
+#include "attachable_item.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CRocketLauncher;
+class CSE_Abstract;
+class CWeapon;
+struct GameEvent;
+struct SHit;
 
 class CExplosiveRocket : public CCustomRocket, public CInventoryItem, public CExplosive
 {

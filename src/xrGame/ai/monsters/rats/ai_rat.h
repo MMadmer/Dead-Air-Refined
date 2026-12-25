@@ -9,11 +9,24 @@
 #pragma once
 #include "CustomMonster.h"
 #include "eatable_item.h"
-#include "seniority_hierarchy_holder.h"
-#include "team_hierarchy_holder.h"
-#include "squad_hierarchy_holder.h"
-#include "group_hierarchy_holder.h"
 #include "xrAICore/Navigation/game_graph_space.h"
+#include "ai/perception/eye.h"
+#include "attachable_item.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CEntity;
+class CEntityAlive;
+class CGameObject;
+class CInventoryItem;
+class CItemManager;
+class CPHSynchronize;
+class CParticlesPlayer;
+class CPhysicsShellHolder;
+class CSE_Abstract;
+class CScriptEntity;
+class CWeapon;
+struct SHit;
 
 class CPatrolPath;
 enum ESoundTypes : u32;

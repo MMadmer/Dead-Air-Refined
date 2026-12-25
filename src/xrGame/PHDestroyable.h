@@ -1,3 +1,5 @@
+#include "Hit.h"
+
 #ifndef PH_DESTROYABLE
 #define PH_DESTROYABLE
 

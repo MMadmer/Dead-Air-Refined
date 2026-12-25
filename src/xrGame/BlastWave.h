@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <utility>
+#include "xrEngine/Feel_Touch.h"
 
 class CPhysicsShellHolder;
 class IGameObject;

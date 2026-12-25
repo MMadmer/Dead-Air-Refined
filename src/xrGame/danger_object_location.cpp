@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "danger_object_location.h"
+#include "GameObject.h"
 
 const Fvector& CDangerObjectLocation::position() const { return (m_object->Position()); }
 bool CDangerObjectLocation::useful() const { return (true); }

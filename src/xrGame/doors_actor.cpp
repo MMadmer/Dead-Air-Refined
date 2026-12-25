@@ -10,9 +10,8 @@
 #include "Common/world/Mover.h"
 #include "CustomMonster.h"
 #include "movement_manager.h"
-#include "Level.h"
-#include "debug_renderer.h"
 #include "script_game_object.h" //Alundaio
+#include "GameObject.h"
 
 using doors::actor;
 using doors::door;

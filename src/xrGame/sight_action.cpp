@@ -14,6 +14,15 @@
 #include "stalker_movement_manager_smart_cover.h"
 #include "Inventory.h"
 #include "da_ai_knowledge.h"
+#include "ai/perception/eye.h"
+#include "ai_monster_space.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "movement_manager.h"
+#include "stalker_movement_manager_base.h"
 
 CSightAction::CSightAction(const CGameObject* object_to_look, bool torso_look, bool fire_object, bool no_pitch)
     : m_sight_type(fire_object ? SightManager::eSightTypeFireObject : SightManager::eSightTypeObject),

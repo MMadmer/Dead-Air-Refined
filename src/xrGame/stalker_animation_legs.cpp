@@ -12,10 +12,14 @@
 #include "sight_manager.h"
 #include "stalker_movement_manager_smart_cover.h"
 #include "stalker_animation_data.h"
+#include "ai/ai_monsters_anims.h"
+#include "ai_monster_space.h"
+#include "CustomMonster.h"
+#include "movement_manager.h"
+#include "stalker_animation_pair.h"
+#include "stalker_animation_state.h"
+#include "stalker_movement_manager_base.h"
 
-#include "Weapon.h"
-#include "Missile.h"
-#include "Inventory.h"
 #include "stalker_animation_manager_impl.h"
 
 const float right_forward_angle = PI_DIV_4;

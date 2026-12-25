@@ -8,6 +8,11 @@
 
 #pragma once
 
+#include "ai/stalker/ai_stalker.h"
+#include "Explosive.h"
+#include "GameObject.h"
+#include "xrEngine/ObjectRef.h"
+
 IC CDangerExplosive::CDangerExplosive(
     const CExplosive* grenade, const CGameObject* game_object, CAI_Stalker* reactor, u32 time)
     : m_grenade(grenade, game_object), m_game_object(game_object)

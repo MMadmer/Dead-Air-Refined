@@ -8,6 +8,15 @@
 
 #pragma once
 
+#include "agent_manager_planner.h"
+
+class CAgentCorpseManager;
+class CAgentEnemyManager;
+class CAgentExplosiveManager;
+class CAgentLocationManager;
+class CAgentMemberManager;
+class CAgentMemoryManager;
+
 IC shared_str CAgentManager::cName() const { return ("agent_manager"); }
 IC CAgentCorpseManager& CAgentManager::corpse() const
 {

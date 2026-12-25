@@ -9,6 +9,10 @@
 #include "xrUICore/Hint/UIHint.h"
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
+#include "xrUICore/Static/UIShapeStyle.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
 
 // The player's load drawn against the limits of Dead Air's movement: up to the weight he carries
 // without strain (MaxCarryWeight), then the overload up to the weight he still walks under at full

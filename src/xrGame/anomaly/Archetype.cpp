@@ -3,6 +3,7 @@
 #include "StdAfx.h"
 #include "anomaly/Archetype.h"
 #include "section_reader.h"
+#include "xrServerEntities/alife_space.h"
 
 namespace anomaly
 {

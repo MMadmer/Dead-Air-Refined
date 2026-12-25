@@ -6,18 +6,18 @@
 
 #pragma once
 
-#include "alife_space.h"
 #include "xrEngine/Render.h"
 #include "combat/WeaponCore.h"
 #include "weapon_def.h"
+#include "combat/WeaponMount.h"
+#include "combat/WeaponStats.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CCartridge;
 class CParticlesObject;
 class IRender_Sector;
 
 extern const Fvector zero_vel;
-
-#define WEAPON_MATERIAL_NAME "objects" DELIMITER "bullet"
 
 class CShootingObject
 {

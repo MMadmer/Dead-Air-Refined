@@ -8,7 +8,6 @@
 
 #include "StdAfx.h"
 #include "visual_memory_params.h"
-#include "memory_space.h"
 
 void CVisionParameters::Load(pcstr section, bool not_a_stalker)
 {

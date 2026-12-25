@@ -20,6 +20,12 @@
 #include "xrEngine/xr_ioc_cmd.h"
 
 #include <array>
+#include "CustomMonster.h"
+#include "enemy_manager.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "memory_manager.h"
 
 namespace DaAi
 {

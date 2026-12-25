@@ -13,6 +13,10 @@
 #include "ai/monsters/states/monster_state_hitted.h"
 #include "ai/monsters/states/monster_state_panic.h"
 #include "ai/monsters/states/monster_state_rest.h"
+#include "ai/monsters/skills.h"
+#include "ai/monsters/state_choice.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
 
 static std::span<const StateNode> bloodsucker_states()
 {

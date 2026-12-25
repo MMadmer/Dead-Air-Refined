@@ -5,6 +5,7 @@
 #include "PhraseDialogManager.h"
 
 #include "GameObject.h"
+#include "dialog_definitions.h"
 
 CPhraseDialogManager::CPhraseDialogManager() = default;
 CPhraseDialogManager::~CPhraseDialogManager() = default;

@@ -8,6 +8,10 @@
 
 #pragma once
 
+#include "Entity.h"
+#include "seniority_hierarchy_space.h"
+#include "team_hierarchy_holder.h"
+
 IC CSquadHierarchyHolder::CSquadHierarchyHolder(CTeamHierarchyHolder* team)
 {
     VERIFY(team);

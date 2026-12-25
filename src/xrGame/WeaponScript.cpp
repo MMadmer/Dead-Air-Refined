@@ -10,6 +10,10 @@
 #include "parts/object_kind_script.h"
 #include "weaponBM16.h"
 #include "weapon_kinds.h"
+#include "GameObject.h"
+#include "Weapon.h"
+#include "WeaponMagazined.h"
+#include "WeaponMagazinedWGrenade.h"
 
 void CWeapon::script_register(lua_State* luaState)
 {

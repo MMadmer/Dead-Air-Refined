@@ -9,6 +9,7 @@
 #include "pch_script.h"
 
 #include "ai/crow/ai_crow.h"
+#include "GameObject.h"
 
 void CAI_Crow::script_register(lua_State* luaState)
 {

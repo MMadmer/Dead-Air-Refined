@@ -2,6 +2,10 @@
 #include "actor_statistic_mgr.h"
 #include "alife_registry_wrappers.h"
 #include "alife_simulator_header.h"
+#include "ai_space.h"
+#include "alife_registry_wrapper.h"
+#include "alife_simulator_base.h"
+
 /*
 xr_token actor_stats_token[]={
     {"total",				100},

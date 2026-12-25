@@ -1,6 +1,5 @@
 #include "StdAfx.h"
 #include "ai/monsters/states/monster_state_smart_terrain_task.h"
-#include "ai/monsters/state_monster.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
@@ -8,6 +7,18 @@
 #include "state_move_to_point.h"
 #include "state_custom_action.h"
 #include "monster_state_smart_terrain_task_graph_walk.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/state_defs.h"
+#include "ai/monsters/state_tree.h"
+#include "ai/monsters/states/state_data.h"
+#include "ai_space.h"
+#include "alife_simulator_base.h"
+#include "alife_smart_terrain_task.h"
+#include "GameObject.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 std::span<const StateNode> CStateMonsterSmartTerrainTask::tree()
 {

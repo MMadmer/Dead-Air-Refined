@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include "entity_alive.h"
+#include "xrEngine/ObjectRef.h"
+
 IC CMemberEnemy::CMemberEnemy(const CEntityAlive* object, squad_mask_type mask) : m_level_time(0)
 {
     m_object = object;

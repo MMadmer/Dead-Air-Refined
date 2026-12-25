@@ -10,14 +10,20 @@
 #include "object_handler_planner.h"
 #include "object_property_evaluators.h"
 #include "object_actions.h"
-#include "ai_monster_space.h"
-#include "object_handler_space.h"
 #include "ai/stalker/ai_stalker.h"
-#include "Inventory.h"
 #include "object_handler_planner_impl.h"
 #include "WeaponMagazined.h"
 #include "Missile.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "ai_debug.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "Level.h"
+#include "property_storage.h"
+#include "Weapon.h"
+#include "xrAICore/Components/problem_solver.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
 
 using namespace ObjectHandlerSpace;
 

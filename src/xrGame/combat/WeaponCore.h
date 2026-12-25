@@ -11,6 +11,7 @@
 #include "Ballistics.h"
 #include "FireClock.h"
 #include "WeaponMount.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace combat
 {

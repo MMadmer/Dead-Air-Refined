@@ -20,6 +20,7 @@
 #include "xrAICore/Navigation/level_graph.h"
 
 #include "space_restriction_manager.h"
+#include "Level.h"
 
 static void show_restrictions(LPCSTR restrictions)
 {

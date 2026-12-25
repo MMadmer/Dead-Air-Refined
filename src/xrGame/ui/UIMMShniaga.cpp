@@ -6,14 +6,19 @@
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "UIXmlInit.h"
 #include "MMSound.h"
-#include "game_base_space.h"
-#include "Level.h"
 #include "Common/object_broker.h"
 #include <cmath>
 #include "Actor.h"
 #include "save_catalog.h"
 #include "MainMenu.h"
 #include "UIHelper.h"
+#include "Entity.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_defs.h"
+#include "xrUICore/uiabstract.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 extern string_path g_last_saved_game;
 

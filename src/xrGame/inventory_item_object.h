@@ -12,6 +12,17 @@
 #include "inventory_item.h"
 #include "physic_item.h"
 
+class CAttachableItem;
+class CGameObject;
+class CHudItem;
+class CMissile;
+class CPhysicsShellHolder;
+class CSE_Abstract;
+class CWeapon;
+class CWeaponAmmo;
+struct GameEvent;
+struct SHit;
+
 // An item that is an object of the level: what happens to it is told to the item and to its body, each in its turn.
 template <typename Item>
 class ItemObject : public Item, public CPhysicItem

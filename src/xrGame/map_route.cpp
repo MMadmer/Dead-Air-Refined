@@ -3,7 +3,6 @@
 #include "StdAfx.h"
 #include "map_route.h"
 
-#include "Actor.h"
 #include "ai_space.h"
 #include "location_manager.h"
 
@@ -12,11 +11,14 @@
 #include "xrAICore/Navigation/graph_engine.h"
 
 #include <algorithm>
+#include "GameObject.h"
+#include "IPlayer.h"
+#include "entity_alive.h"
 
-const Fvector* MapRoutes::WayOut(const CActor& traveller, const GameGraph::_GRAPH_ID to)
+const Fvector* MapRoutes::WayOut(const IPlayer& traveller, const GameGraph::_GRAPH_ID to)
 {
     const CGameGraph& graph = ai().game_graph();
-    const GameGraph::_GRAPH_ID from = traveller.ai_location().game_vertex_id();
+    const GameGraph::_GRAPH_ID from = traveller.body().ai_location().game_vertex_id();
     if (!graph.valid_vertex_id(from) || !graph.valid_vertex_id(to))
         return nullptr;
 
@@ -36,7 +38,7 @@ const Fvector* MapRoutes::WayOut(const CActor& traveller, const GameGraph::_GRAP
 }
 
 const MapRoutes::Route& MapRoutes::Find(
-    const CActor& traveller, const GameGraph::_GRAPH_ID from, const GameGraph::_GRAPH_ID to)
+    const IPlayer& traveller, const GameGraph::_GRAPH_ID from, const GameGraph::_GRAPH_ID to)
 {
     const auto known =
         std::ranges::find_if(m_routes, [&](const Route& route) { return route.from == from && route.to == to; });

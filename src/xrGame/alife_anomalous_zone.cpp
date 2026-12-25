@@ -10,9 +10,13 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "ai_space.h"
 #include "alife_simulator.h"
-#include "alife_time_manager.h"
 #include "alife_spawn_registry.h"
 #include "alife_graph_registry.h"
+#include "alife_simulator_base.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Items.h"
+#include "xrEngine/Feel_Touch.h"
 
 bool CSE_ALifeAnomalousZone::bfActive() { return fis_zero(m_maxPower,EPS_L) || !interactive(); }
 

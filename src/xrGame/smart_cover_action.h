@@ -5,6 +5,8 @@
 //	Description : Action class for smart cover
 ////////////////////////////////////////////////////////////////////////////
 
+namespace smart_cover::detail { class entry; }
+
 #ifndef SMART_COVER_ACTION_H_INCLUDED
 #define SMART_COVER_ACTION_H_INCLUDED
 

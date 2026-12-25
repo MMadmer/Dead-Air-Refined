@@ -7,7 +7,6 @@
 ////////////////////////////////////////////////////////////////////////////
 
 #include "StdAfx.h"
-#include "xrServer_Objects_ALife_Items.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "Common/object_broker.h"
 #include "alife_human_brain.h"
@@ -17,21 +16,22 @@
 #include "factions.h"
 
 #include "alife_time_manager.h"
-#include "ef_storage.h"
 #include "xrAICore/Navigation/game_graph.h"
 #include "ai_space.h"
 #include "alife_group_registry.h"
 #include "alife_simulator.h"
 #include "alife_registry_container.h"
-#include "ef_primary.h"
 #include "alife_online_offline_group_brain.h"
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "date_time.h"
-#include "CustomMonster.h"
-#include "movement_manager.h"
-#include "location_manager.h"
-#include "Level.h"
+#include "alife_abstract_registry.h"
+#include "alife_simulator_base.h"
+#include "alife_smart_terrain_task.h"
+#include "definitions.h"
+#include "IPlayedLevel.h"
+#include "xrServerEntities/alife_monster_brain.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 void setup_location_types_section(GameGraph::TERRAIN_VECTOR& m_vertex_types, CInifile const* ini, LPCSTR section)
 {
@@ -718,7 +718,7 @@ u32 CSE_ALifeCreatureAbstract::ef_detector_type() const
 
 void CSE_ALifeCreatureAbstract::on_death(CSE_Abstract*)
 {
-    m_game_death_time = ai().get_alife() ? alife().time_manager().game_time() : Level().GetGameTime();
+    m_game_death_time = ai().get_alife() ? alife().time_manager().game_time() : played_level()->GetGameTime();
     fHealth = -1.f;
 }
 

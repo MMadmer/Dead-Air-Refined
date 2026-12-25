@@ -4,6 +4,9 @@
 #pragma once
 
 #include "da_ai_knowledge.h"
+#include "ai/perception/beliefs.h"
+#include "property_evaluator.h"
+#include "xrEngine/Feel_Touch.h"
 
 // Morale lane: confidence and fear from what the NPC knows, casualties and leader death by perception, retreat
 // styles, surrender, fanatics, wounds and fatigue.

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "state.h"
+#include "ai/monsters/skills.h"
 
 class CStateChoice : public CState, protected Skills::Chooser
 {

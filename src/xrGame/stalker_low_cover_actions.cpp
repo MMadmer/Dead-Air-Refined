@@ -20,12 +20,22 @@
 #include "stalker_decision_space.h"
 #include "sound_player.h"
 #include "ai/stalker/ai_stalker_space.h"
-#include "script_game_object.h"
 #include "GameObject.h"
 #include "stalker_combat_planner.h"
 #include "stalker_planner.h"
 #include "da_ai_knowledge.h"
 #include "da_ai_tactics.h"
+#include "action_base.h"
+#include "action_planner.h"
+#include "ai_monster_space.h"
+#include "CustomMonster.h"
+#include "property_storage.h"
+#include "sight_action.h"
+#include "sight_manager_space.h"
+#include "stalker_base_action.h"
+#include "stalker_movement_manager_base.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
 
 using namespace StalkerDecisionSpace;
 

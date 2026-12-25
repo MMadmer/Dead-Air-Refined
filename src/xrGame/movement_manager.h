@@ -17,6 +17,10 @@
 #include "xrNav/Profile.h"
 
 #include <optional>
+#include "abstract_location_selector.h"
+#include "game_path_manager.h"
+#include "movement_manager_space.h"
+#include "xrEngine/Feel_Touch.h"
 
 class IGameObject;
 class CSE_Abstract;

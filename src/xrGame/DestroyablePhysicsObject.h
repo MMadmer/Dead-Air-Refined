@@ -1,5 +1,17 @@
 #pragma once
 
+#include "damage_manager.h"
+#include "hit_immunity.h"
+#include "PHCollisionDamageReceiver.h"
+#include "PHDestroyable.h"
+
+class CParticlesPlayer;
+class CPhysicObject;
+class CPhysicsShellHolder;
+class CSE_Abstract;
+class ICollisionDamageReceiver;
+struct SHit;
+
 class CDestroyablePhysicsObject : public CPhysicObject,
                                   public CPHDestroyable,
                                   public CPHCollisionDamageReceiver,

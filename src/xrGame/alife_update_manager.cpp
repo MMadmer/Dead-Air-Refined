@@ -8,7 +8,6 @@
 
 #include "StdAfx.h"
 #include "alife_update_manager.h"
-#include "alife_simulator_header.h"
 #include "alife_time_manager.h"
 #include "alife_graph_registry.h"
 #include "alife_schedule_registry.h"
@@ -18,14 +17,27 @@
 #include "xrServer.h"
 #include "Level.h"
 #include "xrAICore/Navigation/graph_engine.h"
-#include "restriction_space.h"
 #include "xms_game.h"
-#include "alife_storage_manager.h"
 #include "saved_game_wrapper.h"
 #include "xms_world.h"
 #include "Actor.h"
 
 #include <optional>
+#include "ai_space.h"
+#include "alife_level_registry.h"
+#include "alife_simulator_base.h"
+#include "alife_surge_manager.h"
+#include "alife_switch_manager.h"
+#include "GameObject.h"
+#include "safe_map_iterator.h"
+#include "script_game_object.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrPhysics/PHNetState.h"
+#include "xrServerEntities/alife_movement_manager_holder.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 
 using namespace ALife;
 

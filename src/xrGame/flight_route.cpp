@@ -9,6 +9,11 @@
 #include "level_air.h"
 
 #include <algorithm>
+#include "xrNav/AirPilot.h"
+#include "xrNav/AirSpace.h"
+#include "xrNav/Avoidance.h"
+#include "xrNav/Path.h"
+#include "xrNav/TileStore.h"
 
 namespace
 {

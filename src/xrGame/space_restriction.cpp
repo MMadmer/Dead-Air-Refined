@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <utility>
+#include "space_restriction_snapshot.h"
 
 static xr_vector<shared_str> in_order(xr_vector<shared_str> names)
 {

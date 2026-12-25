@@ -8,6 +8,10 @@
 
 #pragma once
 
+#include "entity_alive.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
+
 IC CDangerObject::CDangerObject(const CEntityAlive* object, const Fvector& position, u32 time, const EDangerType& type,
     const EDangerPerceiveType& perceive_type, const IGameObject* dependent_object)
 {

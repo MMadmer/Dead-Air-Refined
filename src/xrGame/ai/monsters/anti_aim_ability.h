@@ -1,3 +1,6 @@
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/control_combase.h"
+
 #ifndef ANTI_AIM_ABILITY_H_INCLUDED
 #define ANTI_AIM_ABILITY_H_INCLUDED
 

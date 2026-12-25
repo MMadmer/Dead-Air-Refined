@@ -8,11 +8,13 @@
 
 #pragma once
 
-#include "alife_simulator_base.h"
 
 #include <deque>
 #include <span>
 #include <string>
+#include "alife_surge_manager.h"
+
+class xrServer;
 
 class NET_Packet;
 struct AsyncSaveJob;

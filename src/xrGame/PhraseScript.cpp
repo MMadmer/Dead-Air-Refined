@@ -6,12 +6,12 @@
 
 #include "Actor.h"
 #include "GameObject.h"
-#include "ai_debug.h"
 #include "definitions.h"
 #include "script_game_object.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 #include <optional>
+#include "InventoryOwner.h"
 
 namespace
 {

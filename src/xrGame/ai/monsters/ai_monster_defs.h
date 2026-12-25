@@ -3,6 +3,7 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrEngine/camera/CameraRig.h"
 #include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
 
 using TTime = u32;
 

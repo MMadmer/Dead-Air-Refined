@@ -8,32 +8,49 @@
 #include "PHDebug.h"
 #endif
 
-#include "Hit.h"
-#include "PHDestroyable.h"
 #include "player/Interaction.h"
 #include "seats/Seat.h"
 #include "xrPhysics/PhysicsShell.h"
-#include "GameUI.h"
 #include "Inventory.h"
 #include "Level.h"
-#include "game_cl_base.h"
 #include "xrEngine/xr_level_controller.h"
-#include "ActorCondition.h"
 #include "actor_input_handler.h"
 #include "xrUICore/Static/UIStatic.h"
-#include "ui/UIActorMenu.h"
-#include "ui/UIDragDropReferenceList.h"
 #include "CharacterPhysicsSupport.h"
 #include "InventoryBox.h"
 #include "player_hud.h"
 #include "xrEngine/xr_input.h"
-#include "flare.h"
 #include "CustomDetector.h"
 #include "clsid_game.h"
 #include "HudItem.h"
 #include "Weapon.h"
 #include "GamePersistent.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "actor_defs.h"
+#include "Actor_Flags.h"
+#include "attachable_item.h"
+#include "attachment_owner.h"
+#include "da_aim_assist.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "PHMovementControl.h"
+#include "PhysicsShellHolder.h"
+#include "player/InteractionFocus.h"
+#include "player/LandingRoll.h"
+#include "player/PdaInHands.h"
+#include "player/PlayerCommand.h"
+#include "player/PlayerMovement.h"
+#include "Screen.h"
+#include "seats/SeatDef.h"
+#include "seats/SeatOccupant.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrEngine/Feel_Touch.h"
 
 namespace
 {
@@ -60,7 +77,7 @@ CTorch* FindNightVisionDevice(const CActor& actor)
 
 bool CActor::Heeds(EGameActions action)
 {
-    return g_Alive() && !IsTalking() && !GamePersistent().GetHudTuner().is_active() &&
+    return g_Alive() && !IsTalking() && !GamePersistent().IsTuningHud() &&
         (!m_input_external_handler || m_input_external_handler->authorized(action)) &&
         (!m_movement.Rolls() || FallRollAllowsCommand(action));
 }
@@ -190,7 +207,7 @@ void CActor::PressAction(EGameActions action, float depth)
         PIItem itm = nullptr;
         if (quickSlot)
         {
-            if (!CurrentGameUI()->GetActorMenu().m_pQuickSlot)
+            if (!screen::has_quick_slots())
                 break;
             const shared_str& item_name = g_quick_use_slots[action - kQUICK_USE_1];
             if (item_name.size())
@@ -203,14 +220,13 @@ void CActor::PressAction(EGameActions action, float depth)
         {
             inventory().Eat(itm);
 
-            const bool compat = false;
-            StaticDrawableWrapper* _s = CurrentGameUI()->AddCustomStatic("item_used", true, compat ? 3.0f : -1.0f);
 
             string1024 str;
             strconcat(sizeof(str), str, StringTable().translate("st_item_used").c_str(), ": ", itm->NameItem());
-            _s->wnd()->SetText(str);
+            if (CUIStatic* const notice = screen::notice("item_used", true))
+                notice->SetText(str);
             if (quickSlot)
-                CurrentGameUI()->GetActorMenu().m_pQuickSlot->ReloadReferences(this);
+                screen::refresh_quick_slots(*this);
         }
     }
     break;
@@ -220,7 +236,7 @@ void CActor::PressAction(EGameActions action, float depth)
 
 void CActor::IR_OnMouseWheel(float x, float y)
 {
-    if (fis_zero(y) || GamePersistent().GetHudTuner().is_active())
+    if (fis_zero(y) || GamePersistent().IsTuningHud())
         return;
     if (m_movement.Rolls())
         return;
@@ -299,7 +315,7 @@ bool CActor::HoldStick(EGameActions action, const ControllerAxisState& stick)
     case kLOOK_AROUND:
     {
         // a tumbling player looks around all the same
-        if (IsTalking() || GamePersistent().GetHudTuner().is_active() ||
+        if (IsTalking() || GamePersistent().IsTuningHud() ||
             (m_input_external_handler && !m_input_external_handler->authorized(action)))
             return true;
         Fvector2 turn = m_gamepad_look.Turn(stick, IsZoomAimingMode(), LookZoom());
@@ -355,7 +371,7 @@ float CActor::LookZoom()
 
 void CActor::IR_OnMouseMove(float dx, float dy)
 {
-    if (GamePersistent().GetHudTuner().is_active())
+    if (GamePersistent().IsTuningHud())
         return;
 
     const float scale = LookZoom() * psMouseSens * psMouseSensScale / 50.f;
@@ -434,14 +450,13 @@ void CActor::ActorUse()
 
     // Its scripts have had their say: it may be another thing by now, or none.
     CGameObject* const object = m_focus.Object();
-    CGameUI* const ui = CurrentGameUI();
     if (!object || !object->nonscript_usable())
         return;
     switch (object->interaction(*this).kind)
     {
     case Interaction::Kind::Box:
-        if (CInventoryBox* const box = smart_cast<CInventoryBox*>(object); ui && !box->closed())
-            ui->StartCarBody(this, box);
+        if (CInventoryBox* const box = smart_cast<CInventoryBox*>(object); !box->closed())
+            screen::search(*this, *box);
         break;
     case Interaction::Kind::Talk:
         if (!IsTalking())
@@ -452,9 +467,9 @@ void CActor::ActorUse()
         constexpr u32 certainly_dead_ms = 3000;
         CInventoryOwner* const person = object->cast_inventory_owner();
         const CEntityAlive* const body = object->cast_entity_alive();
-        if (ui && person && !person->deadbody_closed_status() && body->AlreadyDie() &&
+        if (person && !person->deadbody_closed_status() && body->AlreadyDie() &&
             body->GetLevelDeathTime() + certainly_dead_ms < Device.dwTimeGlobal)
-            ui->StartCarBody(this, person);
+            screen::search(*this, *person);
         break;
     }
     case Interaction::Kind::Seat:

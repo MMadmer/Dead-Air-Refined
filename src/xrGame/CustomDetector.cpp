@@ -9,6 +9,18 @@
 #include "Torch.h"
 #include "Weapon.h"
 #include "player_hud.h"
+#include "detector_signal.h"
+#include "firedeps.h"
+#include "HudSound.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "ParticlesPlayer.h"
+#include "player/HandsDirector.h"
+#include "section_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrEngine/Feel_Touch.h"
 
 // The part of the compatibility rule that does not depend on the moment: a one-handed item
 // from a slot the detector may share. Reused once the show cycle is over (see OnAnimationEnd).

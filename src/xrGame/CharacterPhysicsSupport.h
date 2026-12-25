@@ -1,3 +1,17 @@
+#include "character_hit_animations.h"
+#include "character_shell_control.h"
+#include "death_anims.h"
+#include "Hit.h"
+#include "PHDestroyable.h"
+#include "PHSkeleton.h"
+#include "PHSoundPlayer.h"
+#include "PhysicsShellHolder.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CEntityAlive;
+class CPHSynchronize;
+class CSE_Abstract;
 
 #ifndef CHARACTER_PHYSICS_SUPPORT
 #define CHARACTER_PHYSICS_SUPPORT

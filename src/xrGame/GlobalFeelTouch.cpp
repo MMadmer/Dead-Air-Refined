@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "GlobalFeelTouch.hpp"
 #include <functional>
+#include "xrEngine/ObjectRef.h"
 
 GlobalFeelTouch::GlobalFeelTouch() {}
 GlobalFeelTouch::~GlobalFeelTouch() {}

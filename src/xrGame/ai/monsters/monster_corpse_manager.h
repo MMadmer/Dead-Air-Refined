@@ -1,5 +1,9 @@
 #pragma once
-#include "ai_monster_defs.h"
+
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CEntityAlive;
 
 class CBaseMonster;
 

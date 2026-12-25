@@ -1,6 +1,6 @@
 #pragma once
 #include "xrUICore/Windows/UIWindow.h"
-#include "EntityCondition.h"
+#include "condition/Vitals.h"
 
 class CUIXml;
 class CUIStatic;

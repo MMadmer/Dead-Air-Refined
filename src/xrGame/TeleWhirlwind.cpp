@@ -2,12 +2,11 @@
 #include "TeleWhirlwind.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "PhysicsShellHolder.h"
-#include "Level.h"
-#include "Hit.h"
 #include "PHDestroyable.h"
-#include "xrMessages.h"
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "GameObject.h"
+#include "ParticlesPlayer.h"
 
 CTeleWhirlwind::CTeleWhirlwind()
 {

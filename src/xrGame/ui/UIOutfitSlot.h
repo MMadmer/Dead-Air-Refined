@@ -1,6 +1,9 @@
 #pragma once
 #include "UIDragDropListEx.h"
 
+class CUICellItem;
+class CUIStatic;
+
 class CUIOutfitDragDropList final : public CUIDragDropListEx
 {
     using inherited = CUIDragDropListEx;

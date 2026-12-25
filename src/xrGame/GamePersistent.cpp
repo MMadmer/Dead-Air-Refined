@@ -9,22 +9,17 @@
 #include "Include/xrRender/Kinematics.h"
 #include "MainMenu.h"
 #include "xrUICore/Cursor/UICursor.h"
-#include "game_base_space.h"
 #include "Level.h"
 #include "ParticlesObject.h"
-#include "game_base_space.h"
 #include "stalker_animation_data_storage.h"
 #include "stalker_velocity_holder.h"
 
-#include "ActorEffector.h"
 #include "Actor.h"
 
 #include "xrUICore/XML/UITextureMaster.h"
 
-#include "ai_space.h"
 
 #include "seats/Seat.h"
-#include "game_cl_base.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "xrServerEntities/xrServer_Object_Base.h"
 #include "ui/UIGameTutorial.h"
@@ -43,11 +38,26 @@
 
 #include "CustomMonster.h"
 
-#include "ai_debug.h"
 
 #include "xrEngine/xr_level_controller.h"
+#include "Actor_Flags.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "Include/xrAPI/IPerformanceAlert.hpp"
+#include "seats/SeatOccupant.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/env/Weather.h"
+#include "xrEngine/env/WeatherKeys.h"
+#include "xrEngine/env/Wind.h"
+#include "xrEngine/Environment.h"
+#include "xrEngine/gametype_chooser.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_debug.h"
+#include "player_hud_tune.h"
 
-CGamePersistent::CGamePersistent()
+CGamePersistent::CGamePersistent() : m_hudTuner(xr_make_unique<CHudTuner>())
 {
     m_game_params.m_e_game_type = eGameIDNoGame;
 
@@ -68,6 +78,8 @@ CGamePersistent::CGamePersistent()
     const Fvector3* DofValue = Console->GetFVectorPtr("r2_dof");
     SetBaseDof(*DofValue);
 }
+
+bool CGamePersistent::IsTuningHud() const { return m_hudTuner->is_active(); }
 
 CGamePersistent::~CGamePersistent()
 {

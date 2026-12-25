@@ -1,7 +1,18 @@
 #include "StdAfx.h"
 #include "ai/monsters/zombie/zombie_state_attack_run.h"
-#include "ai/monsters/state_monster.h"
 #include "sound_player.h"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/ai_monster_squad.h"
+#include "ai/monsters/ai_monster_squad_manager.h"
+#include "ai/monsters/basemonster/base_monster.h"
+#include "ai/monsters/control_animation_base.h"
+#include "ai/monsters/control_path_builder_base.h"
+#include "ai/monsters/melee_checker.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_hit_memory.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "CustomMonster.h"
+#include "GameObject.h"
 
 void CStateZombieAttackRun::initialize()
 {

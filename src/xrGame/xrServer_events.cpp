@@ -1,7 +1,6 @@
 #include "StdAfx.h"
 #include "xrServer.h"
 #include "game_event.h"
-#include "xrServer_Objects.h"
 #include "xrServer_Objects_ALife_Items.h"
 #include "xrServer_Objects_ALife_Monsters.h"
 #include "game_sv_base.h"
@@ -10,6 +9,14 @@
 #include "ai_space.h"
 #include "GameObject.h"
 #include "Level.h"
+#include "alife_simulator_base.h"
+#include "alife_update_manager.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/xrMessages.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_Abstract.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 namespace
 {

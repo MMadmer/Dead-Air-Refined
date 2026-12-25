@@ -4,6 +4,10 @@
 #include "UIXmlInit.h"
 
 #include "../Artefact.h"
+#include "GameObject.h"
+#include "item_def.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 CUIArtefactPanel::CUIArtefactPanel() : CUIWindow(CUIArtefactPanel::GetDebugType())
 {

@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include "seniority_hierarchy_holder.h"
+#include "seniority_hierarchy_space.h"
+
 IC CTeamHierarchyHolder::CTeamHierarchyHolder(CSeniorityHierarchyHolder* seniority_manager)
 {
     VERIFY(seniority_manager);

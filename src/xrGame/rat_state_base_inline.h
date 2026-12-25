@@ -6,6 +6,8 @@
 //	Description : rat state base class inline functions
 ////////////////////////////////////////////////////////////////////////////
 
+#include "ai/monsters/rats/ai_rat.h"
+
 #ifndef RAT_STATE_BASE_INLINE_H_INCLUDED
 #define RAT_STATE_BASE_INLINE_H_INCLUDED
 

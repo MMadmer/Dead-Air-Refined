@@ -1,6 +1,8 @@
 #include "pch_script.h"
 #include "artefact_kinds.h"
 #include "parts/object_kind_script.h"
+#include "Artefact.h"
+#include "GameObject.h"
 
 void CArtefact::script_register(lua_State* luaState)
 {

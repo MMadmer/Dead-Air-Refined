@@ -13,6 +13,10 @@
 #include "Inventory.h"
 #include "Missile.h"
 #include "WeaponMagazined.h"
+#include "HudItem.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "xrServerEntities/inventory_space.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CObjectPropertyEvaluatorState

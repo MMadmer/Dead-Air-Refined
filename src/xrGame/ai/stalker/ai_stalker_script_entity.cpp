@@ -18,7 +18,22 @@
 #include "xrScriptEngine/script_engine.hpp"
 #include "sight_manager.h"
 #include "stalker_movement_manager_smart_cover.h"
-#include "ai_space.h"
+#include "ai_monster_space.h"
+#include "GameObject.h"
+#include "HudItem.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "object_handler.h"
+#include "script_abstract_action.h"
+#include "script_animation_action.h"
+#include "script_entity.h"
+#include "script_movement_action.h"
+#include "script_object_action.h"
+#include "script_watch_action.h"
+#include "sight_manager_space.h"
+#include "stalker_animation_pair.h"
+#include "stalker_movement_manager_base.h"
+#include "xrEngine/ObjectRef.h"
 
 CWeapon* CAI_Stalker::GetCurrentWeapon() const { return (smart_cast<CWeapon*>(inventory().ActiveItem())); }
 u32 CAI_Stalker::GetWeaponAmmo() const

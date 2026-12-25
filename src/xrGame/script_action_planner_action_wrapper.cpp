@@ -10,6 +10,9 @@
 #include "script_action_planner_action_wrapper.h"
 #include "script_game_object.h"
 #include "xrScriptEngine/script_call.hpp"
+#include "action_base.h"
+#include "property_storage.h"
+#include "xrScriptEngine/script_method.hpp"
 
 void CScriptActionPlannerActionWrapper::setup(CScriptGameObject* object, CPropertyStorage* storage)
 {

@@ -8,6 +8,12 @@
 #include "GameTask.h"
 #include "xms_game.h"
 #include "xrServer_Objects_ALife_Items.h"
+#include "game_news.h"
+#include "GameTaskDefs.h"
+#include "known_infos.h"
+#include "map_location.h"
+#include "relations.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 namespace
 {

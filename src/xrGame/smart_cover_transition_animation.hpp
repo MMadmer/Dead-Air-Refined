@@ -5,6 +5,9 @@
 //	Description : Animation transition class for smart_cover
 ////////////////////////////////////////////////////////////////////////////
 
+#include "ai_monster_space.h"
+#include "xrEngine/Feel_Touch.h"
+
 #ifndef SMART_COVER_TRANSITION_ANIMATION_HPP_INCLUDED
 #define SMART_COVER_TRANSITION_ANIMATION_HPP_INCLUDED
 

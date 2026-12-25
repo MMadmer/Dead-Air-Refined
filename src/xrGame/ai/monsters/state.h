@@ -7,7 +7,7 @@
 #include "state_tree.h"
 #include "states/state_data.h"
 #include "control_com_defs.h"
-#include "ai_trace.h"
+#include "ai/monsters/ai_monster_defs.h"
 
 #ifdef DEBUG
 #include "debug_text_tree.h"

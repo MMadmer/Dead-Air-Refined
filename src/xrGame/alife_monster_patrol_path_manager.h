@@ -10,6 +10,7 @@
 
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CMovementManagerHolder;
 class CPatrolPath;

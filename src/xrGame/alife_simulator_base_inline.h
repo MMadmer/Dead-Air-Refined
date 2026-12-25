@@ -8,6 +8,18 @@
 
 #pragma once
 #include "alife_simulator_base.h"
+#include "alife_group_registry.h"
+#include "alife_object_registry.h"
+#include "alife_schedule_registry.h"
+#include "alife_simulator_header.h"
+#include "alife_smart_terrain_registry.h"
+#include "alife_spawn_registry.h"
+#include "alife_story_registry.h"
+#include "alife_time_manager.h"
+#include "xrServer.h"
+
+class CALifeGraphRegistry;
+class CALifeRegistryContainer;
 
 #ifdef DEBUG // for debug builds, the functions are instantiated by alife_simulator_base.cpp
 #define ASB_INL

@@ -1,5 +1,8 @@
 #pragma once
 #include "burer_state.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CBaseMonster;
 
 class CStateBurerAttackRunAround : public CBurerState
 {

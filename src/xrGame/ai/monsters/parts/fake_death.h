@@ -7,6 +7,8 @@
 
 #include <array>
 
+struct SHit;
+
 // Shot low enough, the creature falls down as if it were dead and stands up again a while later. A script may have it
 // fall and stand up too.
 class FakeDeath final : public CreaturePart

@@ -3,6 +3,15 @@
 //	Description : AI Behaviour for monster "Crow"
 ////////////////////////////////////////////////////////////////////////////
 
+#include "Entity.h"
+#include "flight.h"
+#include "GameObject.h"
+#include "xrCore/AnyButLast.h"
+#include "xrEngine/Feel_Touch.h"
+
+class CSE_Abstract;
+struct SHit;
+
 #ifndef __XRAY_AI_CROW__
 #define __XRAY_AI_CROW__
 

@@ -24,6 +24,12 @@
 #include "vehicles/Chassis.h"
 #include "vehicles/WheelMover.h"
 #include "xrPhysics/PhysicsShell.h"
+#include "alife_simulator_base.h"
+#include "Entity.h"
+#include "MountedGun.h"
+#include "save_bytes.h"
+#include "seats/TurretDef.h"
+#include "xrNav/Vehicle.h"
 
 namespace
 {

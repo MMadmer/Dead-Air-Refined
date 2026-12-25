@@ -7,14 +7,18 @@
 #include "eatable_item.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/xr_input.h"
-#include "Level.h"
 #include "Common/object_broker.h"
 #include "UIXmlInit.h"
 #include "xrUICore/ProgressBar/UIProgressBar.h"
-#include "Weapon.h"
-#include "CustomOutfit.h"
-#include "ActorHelmet.h"
 #include "UIHelper.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrUICore/Static/UIStaticItem.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/ui_focus.h"
+#include "xrUICore/XML/UIXmlInitBase.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
 
 CUICellItem* CUICellItem::m_mouse_selected_item = nullptr;
 

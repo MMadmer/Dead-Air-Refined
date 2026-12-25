@@ -7,13 +7,15 @@
 
 #include "pch_script.h"
 #include "smart_cover_planner_target_provider.h"
-#include "script_game_object.h"
 #include "smart_cover_animation_planner.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/ai_stalker_impl.h"
 #include "agent_manager.h"
 #include "agent_enemy_manager.h"
 #include "Weapon.h"
+#include "action_planner_script.h"
+#include "property_storage.h"
+#include "xrEngine/ObjectRef.h"
 
 namespace smart_cover
 {

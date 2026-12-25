@@ -10,6 +10,8 @@
 #include "ai/monsters/creature_part.h"
 #include "xrEngine/ObjectRef.h"
 
+class CBaseMonster;
+
 class CActor;
 class Phantom;
 class PhantomAura;

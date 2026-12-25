@@ -11,6 +11,12 @@
 #include "xrEngine/xr_level_controller.h"
 
 #include <span>
+#include "limb_holds.h"
+#include "seats/ControlPace.h"
+#include "xrEngine/Feel_Touch.h"
+
+namespace SaveBytes { class Reader; }
+namespace SaveBytes { class Writer; }
 
 class CCameraBase;
 class CEntityAlive;

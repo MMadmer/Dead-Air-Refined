@@ -2,13 +2,17 @@
 
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/IGame_Persistent.h"
-#include "xrMessages.h"
 #include "alife_space.h"
 #include "xrCore/xrDebug.h"
 #include "xrServer.h"
 #include "message_queue.h"
 #include "game_cl_base.h"
 #include "GlobalFeelTouch.hpp"
+#include "IPlayedLevel.h"
+#include "xrEngine/Feel_Touch.h"
+
+class XmsLevelDress;
+struct GameEvent;
 
 class CHUDManager;
 class CParticlesObject;
@@ -34,7 +38,7 @@ class CBulletManager;
 class CMapManager;
 class MapSpotsFile;
 
-class CLevel : public IGame_Level
+class CLevel : public IGame_Level, public IPlayedLevel
 {
 public:
     struct AIStatistics
@@ -228,11 +232,9 @@ public:
     // A packet to the server: a spawn, the state of the level's objects, whatever a script says.
     void Send(NET_Packet& P);
     // The server's answers: an event, an object to make, a restart.
-    template <typename Message>
-    void Hear(const Message& message)
-    {
-        m_messages.Push(message);
-    }
+    void Hear(const GameEvent& event) override;
+    void Hear(const SpawnNotice& spawn) override;
+    void Hear(const LevelRestart& restart) override;
     void ChangeLevel(u16 game_vertex, u32 level_vertex, const Fvector& position, const Fvector& angles);
 private:
     Fvector2 m_script_mouse{}; // moved and not told of to the scripts, which hear of whole steps
@@ -265,7 +267,7 @@ public:
 
     // gets the time from the game simulation
     ALife::_TIME_ID GetStartGameTime();
-    ALife::_TIME_ID GetGameTime();
+    ALife::_TIME_ID GetGameTime() override;
 
     // возвращает время для энвайронмента в милисекундах относительно начала игры
     ALife::_TIME_ID GetEnvironmentGameTime() const override;
@@ -300,7 +302,11 @@ public:
     MapSpotsFile& MapSpots() const { return *m_map_spots; }
     CGameTaskManager& GameTaskManager() const { return *m_game_task_manager; }
     void OnAlifeSimulatorLoaded();
-    void OnAlifeSimulatorUnLoaded();
+    void OnAlifeSimulatorUnLoaded() override;
+    void ForgetMarksOf(u16 object_id) override;
+#ifdef DEBUG
+    [[nodiscard]] bool ShowsUnexpected(u16 object_id) override;
+#endif
 
 protected:
     CBulletManager* m_pBulletManager;

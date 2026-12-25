@@ -6,6 +6,13 @@
 //	Description : Stalker movement parameters class inline functions
 ////////////////////////////////////////////////////////////////////////////
 
+#include "GameObject.h"
+#include "smart_cover.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/Feel_Touch.h"
+
+class stalker_movement_manager_smart_cover;
+
 #ifndef STALKER_MOVEMENT_PARAMS_INLINE_H_INCLUDED
 #define STALKER_MOVEMENT_PARAMS_INLINE_H_INCLUDED
 

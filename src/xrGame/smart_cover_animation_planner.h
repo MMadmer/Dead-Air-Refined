@@ -5,6 +5,9 @@
 //	Description : Smart cover animation planner class
 ////////////////////////////////////////////////////////////////////////////
 
+#include "action_planner_script.h"
+#include "stalker_decision_space.h"
+
 #ifndef SMART_COVER_ANIMATION_PLANNER_H_INCLUDED
 #define SMART_COVER_ANIMATION_PLANNER_H_INCLUDED
 

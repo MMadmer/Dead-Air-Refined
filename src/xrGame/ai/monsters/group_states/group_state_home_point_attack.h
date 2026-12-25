@@ -1,5 +1,8 @@
 #pragma once
 #include "ai/monsters/dog/dog_state.h"
+#include "ai/monsters/ai_monster_defs.h"
+
+struct StateNode;
 
 class CStateGroupAttackMoveToHomePoint : public CDogState
 {

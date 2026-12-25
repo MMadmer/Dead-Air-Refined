@@ -3,6 +3,7 @@
 
 #include "pch_script.h"
 #include "dialog_definitions.h"
+#include "PhraseScript.h"
 
 void CDialogScriptHelper::script_register(lua_State* luaState)
 {

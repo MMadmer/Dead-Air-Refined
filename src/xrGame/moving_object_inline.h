@@ -6,6 +6,11 @@
 //	Description : moving object inline functions
 ////////////////////////////////////////////////////////////////////////////
 
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "obstacles_query.h"
+#include "xrEngine/Feel_Touch.h"
+
 #ifndef MOVING_OBJECT_INLINE_H
 #define MOVING_OBJECT_INLINE_H
 

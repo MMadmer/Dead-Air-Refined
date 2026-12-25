@@ -5,6 +5,7 @@
 #include "character_info.h"
 
 #include "xrServer_Objects_ALife_Monsters.h"
+#include "xrServerEntities/character_definitions.h"
 
 void CCharacterInfo::Init(CSE_ALifeTraderAbstract* person)
 {

@@ -19,6 +19,19 @@
 #include "object_handler_planner.h"
 #include "object_handler_planner_impl.h"
 #include "da_ai_tactics.h"
+#include "ai_monster_space.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "HudItem.h"
+#include "inventory_item.h"
+#include "InventoryOwner.h"
+#include "item_list.h"
+#include "Level.h"
+#include "object_handler.h"
+#include "property_storage.h"
+#include "stalker_animation_pair.h"
+#include "WeaponAmmo.h"
+#include "xrServerEntities/inventory_space.h"
 
 //////////////////////////////////////////////////////////////////////////
 // CObjectActionCommand

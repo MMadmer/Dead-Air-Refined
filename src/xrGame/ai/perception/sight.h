@@ -21,6 +21,7 @@
 #include "xrCDB/xrCDB.h"
 
 #include <mutex>
+#include "xrEngine/Feel_Touch.h"
 
 class CStatTimer;
 class IKinematics;

@@ -10,6 +10,10 @@
 
 #include "alife_registry_container.h"
 #include "alife_registry_wrapper.h"
+#include "actor_statistic_defs.h"
+#include "map_location_list.h"
+
+struct CGameTaskRegistry;
 
 //реестр статей энциклопедии, о которых знает актер
 // typedef CALifeRegistryWrapper<CEncyclopediaRegistry> ENCYCLOPEDIA_REGISTRY;

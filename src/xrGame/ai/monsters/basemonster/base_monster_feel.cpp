@@ -17,14 +17,41 @@
 #include "xrScriptEngine/script_callback_ex.h"
 #include "script_game_object.h"
 #include "xrEngine/game_object_space.h"
-#include "ai_monster_space.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/creature_kind.h"
-#include "GameUI.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "ActorEffector.h"
 #include "xrEngine/CameraBase.h"
+#include "ai/monsters/ai_monster_defs.h"
+#include "ai/monsters/ai_monster_shared_data.h"
+#include "ai/monsters/control_com_defs.h"
+#include "ai/monsters/control_manager.h"
+#include "ai/monsters/control_manager_custom.h"
+#include "ai/monsters/creature_part.h"
+#include "ai/monsters/creature_traits.h"
+#include "ai/monsters/monster_enemy_manager.h"
+#include "ai/monsters/monster_enemy_memory.h"
+#include "ai/monsters/monster_hit_memory.h"
+#include "ai/monsters/monster_morale.h"
+#include "ai/monsters/monster_sound_defs.h"
+#include "ai/monsters/monster_sound_memory.h"
+#include "ai/perception/beliefs.h"
+#include "ai/perception/eye.h"
+#include "CameraEffector.h"
+#include "CustomMonster.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "game_event.h"
+#include "GameObject.h"
+#include "Hit.h"
+#include "IPlayer.h"
+#include "Screen.h"
+#include "script_entity.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/alife_space.h"
+#include "xrUICore/Windows/UIWindow.h"
+#include "xrEngine/Feel_Touch.h"
 
 void CBaseMonster::feel_sound_new(IGameObject* who, int eType, const CSound_UserDataPtr& user_data,
     const Fvector& position, float power)
@@ -118,19 +145,18 @@ void CBaseMonster::HitEntity(
 
         if (pEntityNC == Actor() && draw_hit_marks)
         {
-            const bool compat = false;
-            StaticDrawableWrapper* s = CurrentGameUI()->AddCustomStatic("monster_claws", false, compat ? 3.0f : -1.0f);
+            CUIStatic* const claws = screen::notice("monster_claws", false);
 
             float h1, p1;
             Device.vCameraDirection.getHP(h1, p1);
             Fvector hd = hit_dir;
             hd.mul(-1);
             float d = -h1 + hd.getH();
-            s->wnd()->SetHeading(d);
-            Fvector2 wnd_pos = s->wnd()->GetWndPos();
+            claws->SetHeading(d);
+            Fvector2 wnd_pos = claws->GetWndPos();
             wnd_pos.y -= 400.0f * _cos(d);
             wnd_pos.x -= 500.0f * _sin(d);
-            s->wnd()->SetWndPos(wnd_pos);
+            claws->SetWndPos(wnd_pos);
 
             // SetAttackEffector			();
 
@@ -199,7 +225,7 @@ void CBaseMonster::HitEntity(
                     string64 sect_name;
 
                     xr_sprintf(sect_name, "%s_%d", eff_sect.c_str(), id);
-                    AddEffector(Actor(), effBigMonsterHit, sect_name, fDamage);
+                    AddEffector(the_player()->Cameras(), effBigMonsterHit, sect_name, fDamage);
                 }
             }
             //////////////////////////////////////////////////////////////////////////

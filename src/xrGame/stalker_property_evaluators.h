@@ -11,9 +11,8 @@
 #include "wrapper_abstract.h"
 #include "property_evaluator_const.h"
 #include "property_evaluator_member.h"
-#include "danger_object.h"
-#include "smart_cover.h"
 #include "xrGame/ai/stalker/ai_stalker.h"
+#include "property_evaluator.h"
 
 class CAI_Stalker;
 

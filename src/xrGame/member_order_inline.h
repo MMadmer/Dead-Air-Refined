@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include "ai/stalker/ai_stalker.h"
+#include "cover_point.h"
+
 IC CMemberOrder::CMemberOrder(CAI_Stalker* object) : m_object(object), m_initialized(true)
 {
     VERIFY(m_object);

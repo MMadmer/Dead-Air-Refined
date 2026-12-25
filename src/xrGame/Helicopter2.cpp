@@ -14,6 +14,26 @@
 
 #include "Actor.h"
 #include "physics_game.h"
+#include "combat/WeaponStats.h"
+#include "Entity.h"
+#include "Explosive.h"
+#include "flight.h"
+#include "Hit.h"
+#include "hit_immunity.h"
+#include "Level.h"
+#include "light_fixture.h"
+#include "ParticlesObject.h"
+#include "PHDestroyable.h"
+#include "PhysicsShellHolder.h"
+#include "ShootingObject.h"
+#include "weapon_def.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrNav/FlightBody.h"
+#include "xrSound/SoundEvent.h"
+#include "xrEngine/Feel_Touch.h"
 
 bool CHelicopter::isObjectVisible(IGameObject* O)
 {
@@ -195,10 +215,6 @@ void CHelicopter::PHHit(SHit& H)
         inherited::PHHit(H);
 }
 
-#include "group_hierarchy_holder.h"
-#include "seniority_hierarchy_holder.h"
-#include "team_hierarchy_holder.h"
-#include "squad_hierarchy_holder.h"
 
 static void on_wreck_contact(const SPHContactEvent& contact)
 {

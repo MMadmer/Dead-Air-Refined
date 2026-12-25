@@ -8,6 +8,14 @@
 #include "WeaponBinocularsVision.h"
 #include "Common/object_broker.h"
 #include "Inventory.h"
+#include "GameObject.h"
+#include "HudItem.h"
+#include "HudSound.h"
+#include "inventory_item.h"
+#include "item_brief.h"
+#include "Weapon.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 CWeaponBinoculars::CWeaponBinoculars()
 {

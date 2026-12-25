@@ -9,6 +9,7 @@
 #pragma once
 
 #include "sound_user_data_visitor.h"
+#include "xrEngine/Feel_Touch.h"
 
 class CAI_Stalker;
 class CStalkerSoundData;

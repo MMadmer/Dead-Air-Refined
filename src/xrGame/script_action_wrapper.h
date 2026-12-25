@@ -10,6 +10,9 @@
 
 #include "action_base.h"
 
+class CPropertyStorage;
+class CScriptGameObject;
+
 class CScriptActionWrapper : public CScriptActionBase, public luabind::wrap_base
 {
 public:

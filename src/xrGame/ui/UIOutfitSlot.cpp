@@ -4,6 +4,11 @@
 #include "CustomOutfit.h"
 #include "Actor.h"
 #include "Level.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrUICore/Static/UIStatic.h"
+#include "xrUICore/Windows/UIWindow.h"
+
 //#include "UIInventoryUtilities.h"
 
 CUIOutfitDragDropList::CUIOutfitDragDropList()

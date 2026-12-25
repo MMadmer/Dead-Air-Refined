@@ -17,6 +17,12 @@
 #include "alife_simulator.h"
 #include "alife_object_registry.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
+#include "alife_simulator_base.h"
+#include "da_ai.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
 
 namespace DaAi
 {

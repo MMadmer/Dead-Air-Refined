@@ -3,8 +3,6 @@
 
 #include "StdAfx.h"
 
-#include "alife_space.h"
-#include "Hit.h"
 #include "PHDestroyable.h"
 #include "Car.h"
 #include "Common/world/ControlIntent.h"
@@ -14,6 +12,18 @@
 #include "seats/SeatDrive.h"
 
 #include <cmath>
+#include "CarLights.h"
+#include "Entity.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "seats/Seat.h"
+#include "seats/SeatDef.h"
+#include "vehicles/Chassis.h"
+#include "vehicles/VehicleText.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/Feel_Touch.h"
 
 // Who sits in the car, how he gets in and out, and what his controls reach.
 

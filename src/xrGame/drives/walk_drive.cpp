@@ -9,6 +9,11 @@
 #include "detail_path_manager.h"
 #include "ground_mover.h"
 #include "movement_manager.h"
+#include "Common/world/BodyFrame.h"
+#include "creature_drive.h"
+#include "GameObject.h"
+#include "PhysicsShellHolder.h"
+#include "xrNav/Path.h"
 
 CPHMovementControl& WalkDrive::control() const { return *body.character_physics_support()->movement(); }
 

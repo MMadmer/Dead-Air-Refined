@@ -1,6 +1,7 @@
 #pragma once
 
 #include "control_combase.h"
+#include "ai/monsters/control_com_defs.h"
 
 struct SControlMovementData : public ControlCom::IComData
 {

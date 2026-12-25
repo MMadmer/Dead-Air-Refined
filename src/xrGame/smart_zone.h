@@ -9,6 +9,7 @@
 #pragma once
 
 #include "space_restrictor.h"
+#include "GameObject.h"
 
 class CSmartZone : public CSpaceRestrictor
 {

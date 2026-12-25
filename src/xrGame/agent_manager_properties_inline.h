@@ -8,6 +8,9 @@
 
 #pragma once
 
+#include "agent_manager.h"
+#include "property_evaluator.h"
+
 IC CAgentManagerPropertyEvaluatorItem::CAgentManagerPropertyEvaluatorItem(CAgentManager* object, LPCSTR evaluator_name)
     : inherited(object, evaluator_name)
 {

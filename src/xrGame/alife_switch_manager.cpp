@@ -10,16 +10,17 @@
 #include "alife_switch_manager.h"
 #include "ai_trace.h"
 #include "xrServer_Objects_ALife.h"
-#include "alife_graph_registry.h"
 #include "alife_object_registry.h"
-#include "alife_schedule_registry.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrServer.h"
 #include "ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
+#include "ai_debug.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
+#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
 
 #ifdef DEBUG
-#include "Level.h"
+#include "IPlayedLevel.h"
 #include "xrCore/Memory/Scratch.h"
 #endif // DEBUG
 
@@ -178,8 +179,7 @@ void CALifeSwitchManager::try_switch_online(CSE_ALifeDynamicObject* I)
     }
 
     VERIFY2((ai().game_graph().vertex(I->m_tGraphID)->level_id() != ai().level_graph().level_id()) ||
-            !Level().Objects.net_Find(I->ID) || Level().Objects.net_Find(I->ID)->getDestroy() ||
-            Level().Objects.dump_all_objects(),
+            !played_level() || !played_level()->ShowsUnexpected(I->ID),
         make_string("frame [%d] time [%d] object [%s] with id [%d] is offline, but is on the level", Device.dwFrame,
             Device.dwTimeGlobal, I->name_replace(), I->ID));
 

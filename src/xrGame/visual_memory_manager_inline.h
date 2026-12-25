@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "visual_memory_params.h"
+
 IC const CVisualMemoryManager::VISIBLES& CVisualMemoryManager::objects() const { return (*m_objects); }
 IC const CVisualMemoryManager::RAW_VISIBLES& CVisualMemoryManager::raw_objects() const { return (m_visible_objects); }
 IC const CVisualMemoryManager::NOT_YET_VISIBLES& CVisualMemoryManager::not_yet_visible_objects() const

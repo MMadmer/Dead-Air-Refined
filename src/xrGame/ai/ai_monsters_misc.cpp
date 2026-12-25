@@ -24,6 +24,12 @@
 #include "agent_manager.h"
 #include "agent_member_manager.h"
 #include "stalker/ai_stalker.h"
+#include "ef_base.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "object_manager.h"
+#include "xrEngine/ObjectRef.h"
 
 static bool bfGetActionSuccessProbability(GroupHierarchyHolder::MEMBER_REGISTRY& Members,
     const CEnemyManager::OBJECTS& VisibleEnemies, float fMinProbability, CBaseFunction& fSuccessProbabilityFunction)

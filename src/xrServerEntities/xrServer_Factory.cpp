@@ -8,6 +8,7 @@
 
 #include "StdAfx.h"
 #include "object_factory.h"
+#include "xrServerEntities/xrServer_Object_Base.h"
 
 CSE_Abstract* F_entity_Create(LPCSTR section)
 {

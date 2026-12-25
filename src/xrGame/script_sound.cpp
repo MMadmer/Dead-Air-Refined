@@ -10,7 +10,6 @@
 #include "script_sound.h"
 #include "script_game_object.h"
 #include "GameObject.h"
-#include "ai_space.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 CScriptSound::CScriptSound(LPCSTR caSoundName, ESoundTypes sound_type)

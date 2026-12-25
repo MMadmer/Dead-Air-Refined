@@ -17,6 +17,16 @@
 #include "xrServer_Objects_ALife_Monsters.h"
 
 #include "xrAICore/Navigation/game_graph.h"
+#include "alife_simulator_base.h"
+#include "Entity.h"
+#include "entity_alive.h"
+#include "GameObject.h"
+#include "InventoryOwner.h"
+#include "vision_client.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "xrServerEntities/inventory_space.h"
+#include "xrServerEntities/xrServer_Objects_ALife.h"
 
 namespace
 {
