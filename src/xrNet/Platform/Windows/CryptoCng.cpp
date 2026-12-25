@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "Crypto.h"
-#include "Hash.h"
+#include "xrNet/Crypto.h"
+#include "xrNet/Hash.h"
 
 #include <algorithm>
 

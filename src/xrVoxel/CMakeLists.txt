@@ -32,5 +32,5 @@ target_compile_definitions(xrVoxel PRIVATE XRVOXEL_EXPORTS)
 target_compile_options(xrVoxel PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/fp:precise,-ffp-model=precise>)
 
 # The core's proof and its measurements: xrVoxelTest [bench].
-add_executable(xrVoxelTest EXCLUDE_FROM_ALL tests/voxel_test.cpp)
+add_executable(xrVoxelTest EXCLUDE_FROM_ALL ../tests/voxel/voxel_test.cpp)
 target_link_libraries(xrVoxelTest PRIVATE xrVoxel)

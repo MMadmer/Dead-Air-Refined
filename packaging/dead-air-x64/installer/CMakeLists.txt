@@ -30,5 +30,5 @@ endfunction()
 
 add_installed_program(DeadAirLauncher "Uninstall Dead Air Refined" "Dead Air: Refined uninstaller" UninstallLauncher.cpp)
 
-add_installed_program(DeadAirUpdater "DeadAirUpdater" "Dead Air: Refined updater" DeadAirUpdater.cpp)
+add_installed_program(DeadAirUpdater "DeadAirUpdater" "Dead Air: Refined updater" DeadAirUpdater.cpp Workers.cpp)
 target_link_libraries(DeadAirUpdater PRIVATE xrContentSync_alone)

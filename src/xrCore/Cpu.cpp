@@ -11,9 +11,7 @@
 #include <immintrin.h>
 #include <string_view>
 
-#ifdef _MSC_VER
-#include <intrin.h>
-#else
+#ifndef _MSC_VER
 #include <cpuid.h>
 #endif
 

@@ -4,12 +4,13 @@
 #include "UpdateFiles.h"
 
 #include "Inflater.h"
+#include "Workers.h"
 #include "xrNet/Hash.h"
 
 #include <algorithm>
 #include <iterator>
+#include <memory>
 #include <mutex>
-#include <thread>
 #include <utility>
 
 namespace
@@ -306,15 +307,15 @@ Outcome UpdateFiles::Load(const std::vector<Need>& needs, std::atomic<std::uint6
             error = outcome == Outcome::NoRanges ? "the server does not answer ranged requests" : reason;
         }
     };
-    std::vector<std::jthread> workers;
-    for (std::size_t index = 1; index < std::min<std::size_t>(Connections, pieces.size()); ++index)
-        workers.emplace_back([&]
-        {
-            Net::Client client = AssetClient();
-            work(client);
-        });
+    // The calling thread is the first of them.
+    const std::size_t connections = std::clamp<std::size_t>(pieces.size(), 1, Connections);
+    std::shared_ptr<void> workers = ContentSync::StartWorkers(connections - 1, [&]
+    {
+        Net::Client client = AssetClient();
+        work(client);
+    });
     work(m_client);
-    workers.clear();
+    workers.reset();
     return result;
 }
 

@@ -38,7 +38,7 @@ constexpr u32 da_vendor_nvidia = 0x10DE;
 struct streamline_state
 {
     // slInit runs on a thread of its own; everything below is that thread's until sl_settle has waited for it.
-    std::thread start;
+    Threading::OwnThread start;
     std::atomic<bool> started{};
     std::atomic<bool> mayInit{}; // the game's instance exists, or nobody makes one until slInit is over
     gvk::NativeDeviceInfo native; // the device made meanwhile

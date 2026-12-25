@@ -18,7 +18,7 @@ module changes of it is text laid over the ground ("A module's changes"). The en
 | Ray tracing | `src/Layers/Vulkan/Deferred/da_rt_scene.cpp`, `r3\rt\rt_geometry.hlsli` |
 | Ground window, snow, grass | `da_ground.cpp`, `da_grass_blades.cpp`, `DetailManager*`, `r3\da_voxel_ground.h` |
 | AI map, physics, saves, scripts | `src/xrGame/voxel_terrain_game.*`, `voxel_terrain_ai.cpp`, `src/xrAICore/Navigation/level_graph_terrain.cpp` |
-| Proofs and measurements | `src/xrVoxel/tests/voxel_test.cpp` (`xrVoxelTest`, `xrVoxelTest bench`), `tools/qa/water/voxel.lua` |
+| Proofs and measurements | `src/tests/voxel/voxel_test.cpp` (`xrVoxelTest`, `xrVoxelTest bench`), `tools/qa/water/voxel.lua` |
 
 **One core for the game and for every tool.** `xrVoxel.dll` depends on nothing of the engine and speaks plain C: a tool
 loads the library of the game it works for and gets the game's own field, edits, meshes and file, to the bit (the library is

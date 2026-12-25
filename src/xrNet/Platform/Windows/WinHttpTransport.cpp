@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-#include "Transport.h"
-#include "Url.h"
+#include "xrNet/Transport.h"
+#include "xrNet/Url.h"
 
 #include <condition_variable>
 #include <mutex>

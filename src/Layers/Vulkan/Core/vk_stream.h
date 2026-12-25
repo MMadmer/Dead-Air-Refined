@@ -24,6 +24,8 @@
 //   timeline value.
 #pragma once
 
+#include "xrCore/Threading/OwnThread.h"
+
 #include <chrono>
 #include <condition_variable>
 #include <deque>
@@ -168,7 +170,7 @@ private:
 
     Device* m_device;
     Context* m_target = nullptr;
-    std::thread m_thread;
+    Threading::OwnThread m_thread;
     std::thread::id m_threadId;
     std::atomic<bool> m_running{false};
 

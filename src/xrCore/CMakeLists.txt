@@ -471,8 +471,10 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Threading"
     FILES
+    Threading/ContentWorkers.cpp
     Threading/Lock.cpp
     Threading/Lock.hpp
+    Threading/OwnThread.h
     Threading/ParallelFor.hpp
     Threading/ScopeLock.hpp
     Threading/SharedLock.hpp

@@ -11,6 +11,7 @@
 #include "xrCore/Platform/Program.h"
 #include "xrCore/ProductVersion.h"
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/Threading/OwnThread.h"
 
 #include "xrContentSync/AssetClient.h"
 #include "xrContentSync/ContentDownload.h"
@@ -43,7 +44,6 @@ int g_dar_major_update_notice = 1;
 #include <optional>
 #include <ranges>
 #include <string_view>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -129,7 +129,7 @@ struct ServiceState
     std::string digest;
     std::filesystem::path archivePath;
 
-    std::jthread worker;
+    Threading::OwnThread worker;
 };
 
 ServiceState& service()
@@ -951,7 +951,7 @@ void start_task(const Task& task)
     instance.stop.request_stop();
     // (A thread that said it works no longer has left or is leaving.)
     if (!std::exchange(instance.working, true))
-        instance.worker = std::jthread(run_tasks);
+        instance.worker = Threading::OwnThread("Updates", &run_tasks);
 }
 }
 

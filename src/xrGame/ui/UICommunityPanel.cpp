@@ -9,11 +9,11 @@ int g_dar_community_links = 1;
 
 #include "CommunityHtmlCanvas.h"
 #include "xrCore/Platform/Program.h"
+#include "xrCore/Threading/OwnThread.h"
 #include "xrEngine/da_media.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/Static/UIStaticItem.h"
 
-#include <thread>
 
 namespace
 {
@@ -45,7 +45,7 @@ void open_in_browser(const xr_string& url)
     }
     Msg("* [community] opening %s", url.c_str());
     // the shell may take a while to start a browser: not on the frame
-    std::thread([address = std::string(url.c_str())] { Platform::open_address(address); }).detach();
+    Threading::OwnThread("Browser", [address = std::string(url.c_str())] { Platform::open_address(address); }).detach();
 }
 } // namespace
 

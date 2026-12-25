@@ -16,6 +16,7 @@
 #include "xrCore/Platform/Program.h"
 #include "xrCore/Platform/System.h"
 #include "xrCore/ProductVersion.h"
+#include "xrCore/Threading/OwnThread.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrNet/Hash.h"
@@ -46,7 +47,6 @@ void ModUpdateService::SetAnyGameVersion(bool on)
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -150,7 +150,7 @@ struct ModService
     std::atomic_bool restartPrompt{};
     std::atomic<u64> progressDone{};
     std::atomic<u64> progressTotal{};
-    std::jthread worker;
+    Threading::OwnThread worker;
 };
 
 ModService& mod_service()
@@ -1742,7 +1742,7 @@ void mod_wake_worker(ModService& service)
         return;
     service.workerRunning = true;
     // a worker that cleared the flag has nothing left to do but return, and is waited for here
-    service.worker = std::jthread(mod_worker);
+    service.worker = Threading::OwnThread("Module updates", &mod_worker);
 }
 
 // Why an installation cannot even start; with the mutex held.

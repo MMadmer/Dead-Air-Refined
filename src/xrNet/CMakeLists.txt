@@ -18,17 +18,26 @@ target_sources(xrNet PRIVATE
     Transport.h
     Url.cpp
     Url.h
+    Platform/Files.h
 )
 
 target_include_directories(xrNet PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
 if (WIN32)
-    target_sources(xrNet PRIVATE CryptoCng.cpp WinHttpTransport.cpp)
+    target_sources(xrNet PRIVATE
+        Platform/Windows/CryptoCng.cpp
+        Platform/Windows/Files.cpp
+        Platform/Windows/WinHttpTransport.cpp
+    )
     target_link_libraries(xrNet PRIVATE bcrypt winhttp)
 else()
     find_package(CURL 7.85 REQUIRED)
     find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
-    target_sources(xrNet PRIVATE CryptoOpenSsl.cpp CurlTransport.cpp)
+    target_sources(xrNet PRIVATE
+        Platform/Linux/CryptoOpenSsl.cpp
+        Platform/Linux/CurlTransport.cpp
+        Platform/Linux/Files.cpp
+    )
     target_link_libraries(xrNet PRIVATE CURL::libcurl OpenSSL::Crypto)
 endif()
 

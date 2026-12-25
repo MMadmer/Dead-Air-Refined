@@ -7,6 +7,7 @@
 #include "xrCore/Content/ContentPin.h"
 #include "xrCore/DiskFiles.h"
 #include "xrCore/Platform/Program.h"
+#include "xrCore/Threading/OwnThread.h"
 #include "xrContentSync/ContentCommit.h"
 #include "xrContentSync/ContentDownload.h"
 #include "xrContentSync/ContentManifest.h"
@@ -20,7 +21,6 @@
 #include <cwctype>
 #include <filesystem>
 #include <mutex>
-#include <thread>
 
 namespace
 {
@@ -56,7 +56,7 @@ struct ServiceState
     size_t initialProblems{};
     // Told to stop and waited for before another one is started and when the process ends: the
     // verifier can be started without a main menu ever existing.
-    std::jthread worker;
+    Threading::OwnThread worker;
 };
 
 ServiceState& service()
@@ -376,9 +376,9 @@ bool guarded(const Pass& pass)
 }
 
 template <class Pass>
-std::jthread start_pass(Pass pass)
+Threading::OwnThread start_pass(Pass pass)
 {
-    return std::jthread([pass = std::move(pass)](const std::stop_token& stop) { guarded([&] { pass(stop); }); });
+    return Threading::OwnThread("Content", [pass = std::move(pass)](const std::stop_token& stop) { guarded([&] { pass(stop); }); });
 }
 
 // The cheap pass, split out from the public entry point so that every early return still gets

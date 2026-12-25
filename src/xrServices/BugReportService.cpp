@@ -10,12 +10,12 @@
 #include "xrCore/Platform/File.h"
 #include "xrCore/Platform/System.h"
 #include "xrCore/Text/CodePage.h"
+#include "xrCore/Threading/OwnThread.h"
 #include "xrNet/Json.h"
 
 #include <array>
 #include <atomic>
 #include <chrono>
-#include <thread>
 
 namespace
 {
@@ -23,9 +23,9 @@ struct ServiceState
 {
     std::atomic<BugReportService::State> state{BugReportService::State::Idle};
     std::atomic<BugReportService::Failure> failure{BugReportService::Failure::None}; // stands before the state says Failed
-    std::jthread worker;
+    Threading::OwnThread worker;
     std::atomic<BugReportService::Availability> availability{BugReportService::Availability::Unavailable};
-    std::jthread availabilityWorker;
+    Threading::OwnThread availabilityWorker;
 };
 
 ServiceState& service()
@@ -188,7 +188,7 @@ void BugReportService::Submit(pcstr title, pcstr description, pcstr attachmentPa
     instance.state.store(State::Sending, std::memory_order_release);
     // A report on its way is not given up when the game closes: it is sent to its end, within the client's timeouts.
     // What escapes the thread ends the process: a failed allocation of the attachment's copy is a failed send, not a crash.
-    instance.worker = std::jthread([utf8Title, utf8Description, path]
+    instance.worker = Threading::OwnThread("Bug report", [utf8Title, utf8Description, path]
     {
         try
         {
@@ -227,7 +227,7 @@ void BugReportService::CheckAvailability()
     if (instance.availability.load(std::memory_order_acquire) == Availability::Checking)
         return;
     instance.availability.store(Availability::Checking, std::memory_order_release);
-    instance.availabilityWorker = std::jthread([](const std::stop_token& stop)
+    instance.availabilityWorker = Threading::OwnThread("Bug report address", [](const std::stop_token& stop)
     {
         ServiceState& instance = service();
         bool available = false;

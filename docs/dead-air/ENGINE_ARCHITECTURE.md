@@ -313,9 +313,12 @@ chassis, a hiding place - is an `ObjectPart`, in a creature too. `part<>()` of a
   so nobody adds a job under a lock the job takes. A service that sends itself the next job under its own lock does it by
   `AddServiceJob`: after `Stop()` such a job is over without having run.
 
-A subsystem makes a thread of its own only when it waits on a device, the network or the operating system. Lua runs on the
-thread that owns it. `src/tests/jobs_tests.cpp` holds the rules; its suite `jobs_bench` measures how long a job somebody waits
-for takes to begin and a loop of the frame to end, alone and beside a background that is full.
+A subsystem makes a thread of its own only when it waits on a device, the network or the operating system: a
+`Threading::OwnThread` (`src/xrCore/Threading/OwnThread.h`), or `Threading::RunThread` where it computes with the engine's
+numbers. `xrContentSync`, which stands before the base, is given its threads by the program that uses it
+(`src/xrContentSync/Workers.h`). Lua runs on the thread that owns it. `src/tests/jobs_tests.cpp` holds the rules; its suite
+`jobs_bench` measures how long a job somebody waits for takes to begin and a loop of the frame to end, alone and beside a
+background that is full.
 
 **Scratch memory.** A list that is built, read and forgotten within one call is a `ScratchVector` in a `ScratchScope`
 (`src/xrCore/Memory/Scratch.h`): room in an arena of the calling thread, given back when the scope ends, so what runs
@@ -1066,7 +1069,8 @@ form: `xrEngine/Platform` (the window beyond what SDL knows of it, the frames of
 pages of modules), `xrServices/Platform` (the secrets kept for the user and the key a review is signed with),
 `Layers/Vulkan/Platform` (the surface of a window, the display's own modes, the loading screen's window, the taskbar's preview, and
 the vendors' SDKs - DLSS, FSR's frame generation, XeSS, Reflex -, which ship for Windows alone and are not offered elsewhere),
-`xrContentSync/Platform` (files changed under other programs) and `xr_3da/Platform` (how the program begins and says it runs).
+`xrContentSync/Platform` (files changed under other programs), `xrNet/Platform` (the transport, the cryptography and a file
+read while nobody writes to it) and `xr_3da/Platform` (how the program begins and says it runs).
 `Common.hpp` and `xrCore.h` bring none, and no file outside these folders includes one.
 
 The preset `linux-x64` builds with Clang the whole game, its shader compiler and `GrizzlyTests`, whose suites pass there against

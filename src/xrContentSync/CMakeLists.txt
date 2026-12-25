@@ -43,6 +43,7 @@ target_sources(xrContentSync PRIVATE
     UpdateJournal.h
     UpdatePack.cpp
     UpdatePack.h
+    Workers.h
     Platform/Files.h
 )
 if (WIN32)
