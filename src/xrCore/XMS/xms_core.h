@@ -169,6 +169,10 @@ struct ScreenDecl
     bool weather_shuffle{false};
     // Who drives the weather: -1 the game's options, 0 AtmosFear's own graphs, 1 the climate.
     s8 weather_engine{-1};
+    // The pause menu only: the screen stands on the game's own frame, held still as the player left it, without the
+    // game's interface; how strongly it is blurred, 0..1.
+    bool game_frame{false};
+    float game_frame_blur{1.f};
     xr_vector<ScreenLayer> layers; // bottom first
 };
 

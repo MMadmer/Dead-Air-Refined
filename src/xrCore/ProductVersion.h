@@ -52,6 +52,8 @@
 //   shuffled with no track again before every other has played, or as written (MODDING.md, "Screens and music").
 // - menu-worlds: a main menu screen may stand on a level, drawn by the renderer under its layers, looking from
 //   one of the level's cameras (MODDING.md, "A level under the main menu").
+// - pause-frame: a pause menu screen may stand on the game's own still frame, blurred as its `game_frame_blur` says
+//   (MODDING.md, "Screens and music", `game_frame`).
 // - font-faces: a font of the interface may be a TrueType font of a module (FONTS.md, "A module's own font").
 // - level-links: overlay.things names jumps, ladders and doors over a level's AI map, and a creature goes by the
 //   kinds its section names in `nav_links` (MODDING.md, "Ways over a gap").
@@ -67,7 +69,7 @@
 // - turrets: any object may carry weapons on turrets of its model, one for each gunner's seat or commanded by a script
 //   (MODDING.md, "Weapons on an object").
 #define DAR_ENGINE_ABILITIES \
-    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds font-faces level-links sound-events object-parts seats chassis turrets"
+    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds pause-frame font-faces level-links sound-events object-parts seats chassis turrets"
 
 #ifndef RC_INVOKED
 namespace DeadAirRefined

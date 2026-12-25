@@ -335,6 +335,9 @@ public:
     virtual void RSSetScissorRects(u32 NumRects, const gvk::Rect* pRects) = 0;
     virtual void CopySubresourceRegion(gvk::Resource* pDstResource, u32 DstSubresource, u32 DstX, u32 DstY, u32 DstZ, gvk::Resource* pSrcResource, u32 SrcSubresource, const gvk::Box* pSrcBox) = 0;
     virtual void CopyResource(gvk::Resource* pDstResource, gvk::Resource* pSrcResource) = 0;
+    // Fills every mip below the first from the one above it, by halves with a linear filter: a colour texture that is
+    // not block-compressed.
+    virtual void GenerateMips(gvk::Resource* pResource) = 0;
     virtual void UpdateSubresource(gvk::Resource* pDstResource, u32 DstSubresource, const gvk::Box* pDstBox, const void* pSrcData, u32 SrcRowPitch, u32 SrcDepthPitch) = 0;
     // Clears a view at once; a view that is an attachment of the open pass is cleared in its pass.
     virtual void ClearView(gvk::RenderTargetView* pRenderTargetView, const float ColorRGBA[4]) = 0;

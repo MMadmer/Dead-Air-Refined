@@ -18,7 +18,6 @@
 #include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
-extern bool bShowPauseString;
 
 void CallFunction(shared_str const& func)
 {
@@ -186,10 +185,7 @@ bool CUISequencer::Start(LPCSTR tutor_name)
     m_flags.set(etsStoredPauseState, Device.Paused());
 
     if (m_flags.test(etsNeedPauseOn) && !m_flags.test(etsStoredPauseState))
-    {
         Device.Pause(TRUE, TRUE, TRUE, "tutorial_start");
-        bShowPauseString = FALSE;
-    }
 
     if (m_flags.test(etsNeedPauseOff) && m_flags.test(etsStoredPauseState))
         Device.Pause(FALSE, TRUE, FALSE, "tutorial_start");

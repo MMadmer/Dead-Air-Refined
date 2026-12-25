@@ -181,6 +181,8 @@ void add_screens(Report& r, const XMS::ScreensRules& s)
             r.line(std::format("    weather {} hours {:g} shuffle {} engine {}", Report::joined(d.weathers).c_str(), d.weather_hours,
                 d.weather_shuffle, d.weather_engine));
         }
+        if (d.game_frame)
+            r.line(std::format("    the game's frame, blur {:g}", d.game_frame_blur));
         for (const XMS::ScreenLayer& l : d.layers)
             r.line(std::format("    layer {} as {} kind {} fit {} sound {} opacity {:g} at {:g} {:g} {:g} {:g}", l.file.c_str(), l.name.c_str(), int(l.kind),
                 int(l.fit), l.sound, l.opacity, l.x, l.y, l.w, l.h));

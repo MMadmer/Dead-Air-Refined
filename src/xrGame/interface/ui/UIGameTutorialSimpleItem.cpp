@@ -21,7 +21,6 @@
 #include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
-extern bool bShowPauseString;
 
 CUISequenceSimpleItem::~CUISequenceSimpleItem()
 {
@@ -235,10 +234,7 @@ void CUISequenceSimpleItem::Start()
     m_flags.set(etiStoredPauseState, Device.Paused());
 
     if (m_flags.test(etiNeedPauseOn) && !m_flags.test(etiStoredPauseState))
-    {
         Device.Pause(TRUE, TRUE, FALSE, "simpleitem_start");
-        bShowPauseString = FALSE;
-    }
 
     if (m_flags.test(etiNeedPauseOff) && m_flags.test(etiStoredPauseState))
         Device.Pause(FALSE, TRUE, FALSE, "simpleitem_start");

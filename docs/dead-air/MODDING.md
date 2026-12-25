@@ -5318,7 +5318,9 @@ stay either way. A pause menu over the blurred game, in a mod's `ui_mm_main_16.x
 </auto_static>
 ```
 
-with `my_blur.ps` sampling `s_base` at `I.HPos.xy * screen_res.zw` with a blur of its choice.
+with `my_blur.ps` sampling `s_base` at `I.HPos.xy * screen_res.zw` with a blur of its choice. The target has six mips,
+each half of the one above it, for a wide blur of few samples. An XMS module needs no layout and no shader for this:
+`game_frame = true` on its screen (*Screens and music* below), whose frame is taken without the game's interface.
 
 **The loading screen** is `ui_mm_loading_screen.xml` and `ui_mm_loading_screen_16.xml`: the engine's built-in
 layouts node for node, the bar a thin line low on the screen without the black frame (the built-in layouts drew
@@ -5423,6 +5425,12 @@ weather_hours = 3          ; hours of the level's clock each weather of a list l
 weather_order = list       ; list (the default): in the order written; shuffle: in a new order each pass
 weather_engine = atmosfear  ; who drives the weather: player (the default: the game's options), atmosfear (its
                            ; own graphs and drifts of the season) or climate
+
+[screen.stopped]
+show    = pause            ; a screen on the game's frame is the pause menu's alone
+game_frame = true          ; the screen stands on the game as the player left it: one still frame, without the
+                           ; game's interface, under the layers. No layer is needed
+game_frame_blur = 0.6      ; how strongly it is blurred, 0 (as it is) to 1 (the default)
 
 [track.rain]
 file   = music\rain.ogg
@@ -5533,6 +5541,9 @@ says `music = video`; on `sound = false` a layer keeps quiet even then. In the m
 `xms_screens` lists what the modules declare - screens, tracks, playlists - and what would be chosen now, the
 radio's tracks and playlists among it; `xms_screens_force <loading|menu|pause> <game|<module id>.<screen id>|off>`
 fixes what the next showings get.
+
+A screen with `game_frame` that names other surfaces is narrowed to the pause menu, and the log says so; on a screen
+with `world` it is left out.
 
 ### A level under the main menu
 

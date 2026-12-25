@@ -18,7 +18,6 @@
 #include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
-extern bool bShowPauseString;
 
 //-----------------------------------------------------------------------------
 // Tutorial Item
@@ -196,10 +195,7 @@ void CUISequenceVideoItem::Start()
     m_flags.set(etiStoredPauseState, Device.Paused());
 
     if (m_flags.test(etiNeedPauseOn) && !m_flags.test(etiStoredPauseState))
-    {
         Device.Pause(TRUE, TRUE, TRUE, "videoitem_start");
-        bShowPauseString = FALSE;
-    }
 
     if (m_flags.test(etiNeedPauseOff) && m_flags.test(etiStoredPauseState))
         Device.Pause(FALSE, TRUE, TRUE, "videoitem_start");

@@ -11,6 +11,9 @@ namespace
 bool requested = false;
 ref_texture frame;
 gvk::Texture2D* surface = nullptr;
+
+// The frame halved down to a 32nd: a wide blur reads a small level with few samples (da_game_frame.ps).
+constexpr u32 Levels = 6;
 } // namespace
 
 void da_menu_frame_request() { requested = true; }
@@ -36,7 +39,7 @@ void da_menu_frame_capture()
     if (!surface || have.Width != desc.Width || have.Height != desc.Height || have.Format != desc.Format)
     {
         gvk::Texture2DDesc copy = desc;
-        copy.MipLevels = 1;
+        copy.MipLevels = Levels;
         copy.ArraySize = 1;
         copy.SampleDesc.Count = 1;
         copy.SampleDesc.Quality = 0;
@@ -57,7 +60,9 @@ void da_menu_frame_capture()
             frame.create("$user$game_frame");
         frame->surface_set(surface);
     }
-    HW.get_context(CHW::IMM_CTX_ID)->CopyResource(surface, source);
+    auto* context = HW.get_context(CHW::IMM_CTX_ID);
+    context->CopySubresourceRegion(surface, 0, 0, 0, 0, source, 0, nullptr);
+    context->GenerateMips(surface);
     _RELEASE(resource);
 }
 

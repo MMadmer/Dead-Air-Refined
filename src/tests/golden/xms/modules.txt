@@ -20,6 +20,7 @@
   brings the mode qa_first: The first mode
   brings the mode qa_second_mode: st_second_mode
   mounts textures/from_vfs from pictures
+  mounts textures\xms_screens\qa_first\paused_0.dds from pictures\night.dds
   mounts textures\xms_screens\qa_first\night_0.dds from pictures\night.dds
   mounts sounds\xms_screens\qa_first\calm.ogg from music\calm.ogg
   mounts sounds\xms_radio\qa_first\calm.ogg from music\calm.ogg
@@ -45,6 +46,9 @@
   screen level: show 2 weight 1 music 0 hide 0 important false dates
     world l_small camera gate time 1290 runs true speed 4 date 2 day 364 run true
     weather clear, storm hours 6 shuffle true engine 1
+  screen paused: show 4 weight 1 music 0 hide 0 important false dates
+    the game's frame, blur 0.6
+    layer pictures\night.dds as xms_screens\qa_first\paused_0 kind 1 fit 2 sound true opacity 1 at 0 0 100 100
   track calm: file 'music\calm.ogg' sound '' as xms_screens\qa_first\calm play 2 radio true 'xms_radio\qa_first\calm' weight 3 volume 0.5
   track loud: file '' sound 'music\loud' as music\loud play 0 radio false 'music\loud' weight 1 volume 1
   playlist evening: Evening shuffle false play 4 radio true: loud, calm
@@ -76,6 +80,7 @@ gamedata\textures\wall\brick.texasset of qa.first: modules\first\gamedata\textur
 gamedata\textures\wall\plain.texasset of qa.first: modules\first\gamedata\textures\wall\plain.texasset
 gamedata\textures\from_vfs\first.dds of qa.first: modules\first\pictures\first.dds
 gamedata\textures\from_vfs\night.dds of qa.first: modules\first\pictures\night.dds
+gamedata\textures\xms_screens\qa_first\paused_0.dds of qa.first: modules\first\pictures\night.dds
 gamedata\textures\xms_screens\qa_first\night_0.dds of qa.first: modules\first\pictures\night.dds
 gamedata\sounds\xms_screens\qa_first\calm.ogg of qa.first: modules\first\music\calm.ogg
 gamedata\sounds\xms_radio\qa_first\calm.ogg of qa.first: modules\first\music\calm.ogg

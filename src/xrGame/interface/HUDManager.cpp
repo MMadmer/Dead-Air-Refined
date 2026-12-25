@@ -195,7 +195,6 @@ bool CHUDManager::RenderPdaScreenUI()
     return true;
 }
 
-extern bool bShowPauseString;
 //отрисовка элементов интерфейса
 void CHUDManager::RenderUI()
 {
@@ -204,6 +203,9 @@ void CHUDManager::RenderUI()
         return;
 
     if (!b_online)
+        return;
+
+    if (MainMenu() && MainMenu()->TakesCleanFrame())
         return;
 
     if (true /*|| psHUD_Flags.is(HUD_DRAW | HUD_DRAW_RT)*/)
@@ -235,20 +237,6 @@ void CHUDManager::RenderUI()
     }
 
     m_pHUDTarget->Render();
-
-    if (Device.Paused() && bShowPauseString)
-    {
-        CGameFont* pFont = UI().Font().pFontGraffiti50Russian;
-        pFont->SetColor(0x80FF0000);
-        const shared_str _str = StringTable().translate("st_game_paused");
-
-        Fvector2 _pos;
-        _pos.set(UI_BASE_WIDTH / 2.0f, UI_BASE_HEIGHT / 2.0f);
-        UI().ClientToScreenScaled(_pos);
-        pFont->SetAligment(CGameFont::alCenter);
-        pFont->Out(_pos.x, _pos.y, _str.c_str());
-        pFont->OnRender();
-    }
 }
 
 void CHUDManager::OnEvent(EVENT E, u64 P1, u64 P2) {}

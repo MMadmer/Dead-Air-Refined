@@ -29,6 +29,7 @@ public:
     pcstr GetDebugType() override { return "CUIXmsScreenLayers"; }
 
 private:
+    void AddGameFrame(float blur);
     void AddLayer(const XMS::Module& module, const XMS::ScreenLayer& layer, bool video_sound);
     bool AddPage(const XMS::Module& module, const XMS::ScreenLayer& layer, CUIStatic* st, const Frect& place);
 

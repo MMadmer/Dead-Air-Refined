@@ -352,6 +352,11 @@ float number_of(pcstr value, float fallback, float lo, float hi)
     return end == value ? fallback : std::clamp(number, lo, hi);
 }
 
+bool switched_on(pcstr value)
+{
+    return 0 == xr_stricmp(value, "true") || 0 == xr_stricmp(value, "1") || 0 == xr_stricmp(value, "yes") || 0 == xr_stricmp(value, "on");
+}
+
 void parse_screens_key(ScreensRules& s, pcstr key, pcstr value)
 {
     const bool only = 0 == xr_stricmp(value, "only");
@@ -418,9 +423,13 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
     else if (0 == xr_strcmp(key, "weight"))
         d.weight = number_of(value, 1.f, 0.f, 1000.f);
     else if (0 == xr_strcmp(key, "important"))
-        d.important = 0 == xr_stricmp(value, "true") || 0 == xr_stricmp(value, "1") || 0 == xr_stricmp(value, "yes") || 0 == xr_stricmp(value, "on");
+        d.important = switched_on(value);
     else if (0 == xr_strcmp(key, "dates"))
         parse_dates(value, d.dates);
+    else if (0 == xr_strcmp(key, "game_frame"))
+        d.game_frame = switched_on(value);
+    else if (0 == xr_strcmp(key, "game_frame_blur"))
+        d.game_frame_blur = number_of(value, 1.f, 0.f, 1.f);
     else if (0 == xr_strcmp(key, "world"))
         d.world = xr_lowered(value);
     else if (0 == xr_strcmp(key, "camera"))
@@ -641,6 +650,19 @@ void finish_screens(Module& m)
                     d.id.c_str());
                 d.show = 1u << ScreenMenu;
             }
+        }
+        // The game's frame is there only while a game is paused.
+        if (d.game_frame && !d.world.empty())
+        {
+            Msg("! XMS: module [%s] screen [%s] stands on a level: the game's frame is the pause menu's, it is left out",
+                m.id.c_str(), d.id.c_str());
+            d.game_frame = false;
+        }
+        else if (d.game_frame && d.show & ~(1u << ScreenPause))
+        {
+            Msg("* XMS: module [%s] screen [%s] stands on the game's frame: it shows on the pause menu only", m.id.c_str(),
+                d.id.c_str());
+            d.show = 1u << ScreenPause;
         }
         u32 n = 0;
         for (ScreenLayer& layer : d.layers)

@@ -43,6 +43,8 @@ void CUIXmsScreenLayers::Build(const XMS::Module& module, const XMS::ScreenDecl&
     m_video_sound = video_sound;
     m_width = Device.dwWidth;
     m_height = Device.dwHeight;
+    if (screen.game_frame)
+        AddGameFrame(screen.game_frame_blur);
     for (const XMS::ScreenLayer& layer : screen.layers)
         AddLayer(module, layer, video_sound);
 }
@@ -56,6 +58,20 @@ void CUIXmsScreenLayers::FollowDisplay()
 bool CUIXmsScreenLayers::Silent(const CUIWindow* window) const
 {
     return m_screen && window->GetParent() == this && std::find(m_heard.begin(), m_heard.end(), window) == m_heard.end();
+}
+
+// The frame the menu took as it opened (CMainMenu::Activate). It covers whatever is under it, so its colour is free to
+// tell da_game_frame.ps how strongly to blur.
+void CUIXmsScreenLayers::AddGameFrame(float blur)
+{
+    auto* st = xr_new<CUIStatic>("xms game frame");
+    st->SetAutoDelete(true);
+    st->SetStretchTexture(true);
+    st->InitTextureEx("$user$game_frame", "da_game_frame");
+    st->SetWndRect(Frect().set(0.f, 0.f, UI_BASE_WIDTH, UI_BASE_HEIGHT));
+    const u32 strength = u32(iFloor(blur * 255.f + 0.5f));
+    st->SetTextureColor(color_argb(255, strength, strength, strength));
+    AttachChild(st);
 }
 
 void CUIXmsScreenLayers::AddLayer(const XMS::Module& module, const XMS::ScreenLayer& layer, bool video_sound)

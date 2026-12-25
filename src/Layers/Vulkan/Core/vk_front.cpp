@@ -395,6 +395,11 @@ void FrontContext::CopyResource(gvk::Resource* dst, gvk::Resource* src)
     NoteStagingWrite(dst);
 }
 
+void FrontContext::GenerateMips(gvk::Resource* resource)
+{
+    m_stream->Run([resource](Context& c) { c.Context::GenerateMips(resource); });
+}
+
 // ---- updates and maps ---------------------------------------------------------------------------
 
 void FrontContext::UpdateSubresource(gvk::Resource* dst, u32 dstSub, const gvk::Box* box, const void* data,

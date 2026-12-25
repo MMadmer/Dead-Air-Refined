@@ -63,7 +63,7 @@ bool world_drawn(const ScreenDecl& d)
 
 bool shows(const ScreenDecl& d, ScreenSurface surface, pcstr level)
 {
-    if (!(d.show & (1u << surface)) || d.weight <= 0.f || (!has_layer(d) && d.world.empty()) || !in_season(d) ||
+    if (!(d.show & (1u << surface)) || d.weight <= 0.f || (!has_layer(d) && d.world.empty() && !d.game_frame) || !in_season(d) ||
         !world_drawn(d))
         return false;
     // the main menu belongs to no game and no level
@@ -221,7 +221,7 @@ bool forced_choice(XmsScreens::Choice& c, ScreenSurface surface)
         return false;
     const xr_string id = forced.substr(dot + 1);
     for (const ScreenDecl& d : m->screens.screens)
-        if (d.id == id && (has_layer(d) || XmsScreens::DrawsWorld(d)))
+        if (d.id == id && (has_layer(d) || XmsScreens::DrawsWorld(d) || (d.game_frame && surface == ScreenPause)))
         {
             c.module = m;
             c.screen = &d;
@@ -361,12 +361,13 @@ void XmsScreens::Describe()
             for (const auto& [from, to] : d.dates)
                 days += xr_string(days.empty() ? "" : ", ") + std::to_string(from / 100).c_str() + "-" + std::to_string(from % 100).c_str() +
                     ".." + std::to_string(to / 100).c_str() + "-" + std::to_string(to % 100).c_str();
-            Msg("*   screen %s: %u layer(s), shows on%s%s%s, weight %.2f%s%s%s%s%s%s%s", d.id.c_str(), u32(d.layers.size()),
+            Msg("*   screen %s: %u layer(s), shows on%s%s%s, weight %.2f%s%s%s%s%s%s%s%s", d.id.c_str(), u32(d.layers.size()),
                 d.show & (1u << ScreenLoading) ? " loading" : "", d.show & (1u << ScreenMenu) ? " menu" : "",
                 d.show & (1u << ScreenPause) ? " pause" : "", d.weight, d.important ? ", important" : "",
                 days.empty() ? "" : ", on ", days.c_str(), !days.empty() && !in_season(d) ? " (not now)" : "",
                 d.world.empty() ? "" : ", stands on ", d.world.c_str(),
-                d.world.empty() ? "" : (world_drawn(d) ? "" : " (not drawn here)"));
+                d.world.empty() ? "" : (world_drawn(d) ? "" : " (not drawn here)"),
+                d.game_frame ? ", stands on the game's frame" : "");
         }
         for (const TrackDecl& t : s.tracks)
         {

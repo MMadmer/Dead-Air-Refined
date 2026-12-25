@@ -45,9 +45,6 @@
 #include "xrUICore/ui_debug.h"
 #include "xrUICore/UIMessages.h"
 
-// fwd. decl.
-extern bool bShowPauseString;
-
 static bool s_modsDialogRequested = false;
 
 
@@ -168,8 +165,6 @@ void CMainMenu::Activate(bool bActivate)
 
         Console->Hide();
 
-        m_Flags.set(flRestorePauseStr, bShowPauseString);
-        bShowPauseString = FALSE;
         // A world under the menu goes on living: its fire burns, its clock runs.
         if (!m_Flags.test(flRestorePause) && !XmsMenuWorld::Wanted())
             Device.Pause(TRUE, TRUE, FALSE, "mm_activate2");
@@ -226,8 +221,6 @@ void CMainMenu::Activate(bool bActivate)
 
         if (!m_Flags.test(flRestorePause))
             Device.Pause(FALSE, TRUE, FALSE, "mm_deactivate1");
-
-        bShowPauseString = m_Flags.test(flRestorePauseStr);
 
         if (m_Flags.test(flRestoreCursor))
             GetUICursor().Show();
@@ -313,6 +306,12 @@ bool CMainMenu::CanSkipSceneRendering()
 }
 
 bool CMainMenu::ShowsWorld() const { return IsActive() && XmsMenuWorld::Shown(); }
+
+bool CMainMenu::TakesCleanFrame() const
+{
+    const XmsScreens::Choice& choice = XmsScreens::CurrentMenu();
+    return m_Flags.test(flFrameCapture) && choice.screen && choice.screen->game_frame;
+}
 
 void CMainMenu::IR_OnActivate()
 {

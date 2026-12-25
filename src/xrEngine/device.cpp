@@ -667,8 +667,6 @@ void CRenderDevice::FixView()
     OnCameraUpdated();
 }
 
-bool bShowPauseString = true;
-
 void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] pcstr reason)
 {
     static int snd_emitters_ = -1;
@@ -677,17 +675,6 @@ void CRenderDevice::Pause(bool bOn, bool bTimer, bool bSound, [[maybe_unused]] p
 
     if (bOn)
     {
-        if (!Paused())
-        {
-            if (editor_mode())
-                bShowPauseString = false;
-#ifdef DEBUG
-            else if (xr_strcmp(reason, "li_pause_key_no_clip") == 0)
-                bShowPauseString = false;
-#endif
-            else
-                bShowPauseString = true;
-        }
         if (bTimer)
         {
             g_pauseMngr().Pause(true);

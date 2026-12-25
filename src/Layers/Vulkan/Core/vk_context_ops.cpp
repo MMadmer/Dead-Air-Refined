@@ -2046,6 +2046,28 @@ void Context::CopyResource(gvk::Resource* dst, gvk::Resource* src)
         CopyRegion(*this, d, sub, 0, 0, 0, s, sub, nullptr);
 }
 
+void Context::GenerateMips(gvk::Resource* resource)
+{
+    Resource* r = resource ? Resource::From(resource) : nullptr;
+    if (!r || !r->image || r->dimension != gvk::RESOURCE_DIMENSION_TEXTURE2D || r->mipLevels < 2 || !PrepareTransfer(*this))
+        return;
+    const VkImageLayout from = TransferLayout(r, false), to = TransferLayout(r, true);
+    for (u32 mip = 1; mip < r->mipLevels; ++mip)
+    {
+        RequireImage(r, {mip - 1, 1, 0, r->arraySize}, from, VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+        RequireImage(r, {mip, 1, 0, r->arraySize}, to, VK_PIPELINE_STAGE_2_BLIT_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+        FlushBarriers();
+        const VkExtent3D above = MipExtent(r, mip - 1), below = MipExtent(r, mip);
+        VkImageBlit blit{};
+        blit.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, mip - 1, 0, r->arraySize};
+        blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, mip, 0, r->arraySize};
+        blit.srcOffsets[1] = {i32(above.width), i32(above.height), 1};
+        blit.dstOffsets[1] = {i32(below.width), i32(below.height), 1};
+        g_vk.vkCmdBlitImage(Cmd(), r->image, from, r->image, to, 1, &blit, VK_FILTER_LINEAR);
+    }
+    NoteWrite(*this);
+}
+
 void Context::CopySubresourceRegion(gvk::Resource* dst, u32 dstSub, u32 x, u32 y, u32 z,
     gvk::Resource* src, u32 srcSub, const gvk::Box* box)
 {

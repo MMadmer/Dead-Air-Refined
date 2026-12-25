@@ -402,9 +402,9 @@ The full binary contract and evolution rules are described in
    after the first actor update and the actual level load.
 5. Right after `actor_on_first_update` execute `g_pause_in_background 0`,
    `main_menu off`, and `device():pause(false)`. Then call
-   `device():pause(false)` every frame until the test ends. On a loaded level
-   there must be no red pause caption; the loading screen does not count for
-   this check.
+   `device():pause(false)` every frame until the test ends. The game draws no
+   caption while it is paused, so check on a loaded level that the game's time
+   runs; the loading screen does not count for this check.
 6. Preserve the original pitch and the initial horizontal camera angle. Rotate
    yaw only, at the given positive or negative speed; do not point the actor
    at the floor and do not change its position. For continuous rotation use

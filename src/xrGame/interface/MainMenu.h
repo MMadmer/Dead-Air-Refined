@@ -39,16 +39,15 @@ class CMainMenu : public IMainMenu,
     {
         flRestoreConsole = (1 << 0),
         flRestorePause = (1 << 1),
-        flRestorePauseStr = (1 << 2),
-        flActive = (1 << 3),
-        flNeedChangeCapture = (1 << 4),
-        flRestoreCursor = (1 << 5),
-        flGameSaveScreenshot = (1 << 6),
-        flNeedVidRestart = (1 << 7),
-        flNeedUIRestart = (1 << 8),
+        flActive = (1 << 2),
+        flNeedChangeCapture = (1 << 3),
+        flRestoreCursor = (1 << 4),
+        flGameSaveScreenshot = (1 << 5),
+        flNeedVidRestart = (1 << 6),
+        flNeedUIRestart = (1 << 7),
         // the menu opened over a level: the level draws once more, without the menu, for the render
         // target of the game's frame ($user$game_frame)
-        flFrameCapture = (1 << 9),
+        flFrameCapture = (1 << 8),
     };
     Flags16 m_Flags;
     string_path m_screenshot_name;
@@ -87,6 +86,8 @@ public:
     bool IsActive() const override;
     bool CanSkipSceneRendering() override;
     bool ShowsWorld() const override;
+    // The frame being drawn is the one a module's screen stands on: the game's interface keeps out of it.
+    bool TakesCleanFrame() const;
 
     bool IgnorePause() override { return true; }
 

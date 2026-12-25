@@ -1636,6 +1636,7 @@ public:
     void CopySubresourceRegion(gvk::Resource* dst, u32 dstSub, u32 x, u32 y, u32 z,
         gvk::Resource* src, u32 srcSub, const gvk::Box* box) override;
     void CopyResource(gvk::Resource* dst, gvk::Resource* src) override;
+    void GenerateMips(gvk::Resource* resource) override;
     void UpdateSubresource(gvk::Resource* dst, u32 dstSub, const gvk::Box* box,
         const void* data, u32 rowPitch, u32 depthPitch) override;
     void ClearView(gvk::RenderTargetView* rtv, const float color[4]) override;
