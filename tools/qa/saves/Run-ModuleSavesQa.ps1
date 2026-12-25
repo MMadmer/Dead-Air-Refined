@@ -91,9 +91,9 @@ function Assert-That {
 }
 
 function Copy-Tree {
-    param([string]$Source, [string]$Destination)
+    param([string]$Source, [string]$Destination, [switch]$Mirror)
     New-Item -ItemType Directory -Path $Destination -Force | Out-Null
-    & robocopy $Source $Destination /S /NFL /NDL /NJH /NJS /NP /R:2 /W:1 | Out-Null
+    & robocopy $Source $Destination $(if ($Mirror) { '/MIR' } else { '/S' }) /NFL /NDL /NJH /NJS /NP /R:2 /W:1 | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy '$Source' failed ($LASTEXITCODE)" }
     $global:LASTEXITCODE = 0
 }
@@ -121,6 +121,19 @@ function Update-Runtime {
     }
     Get-ChildItem -LiteralPath $GameRoot -File -Filter '*.dll' | Where-Object { $manifest -notcontains $_.Name } |
         ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $qaRoot $_.Name) -Force }
+}
+
+# The engine and its data are of one build: an older root's shaders do not compile for it, its list of bundles
+# leaves the new ones out.
+function Update-Data {
+    $meta = Join-Path $qaRoot '.dead-air-x64'
+    New-Item -ItemType Directory -Path $meta -Force | Out-Null
+    foreach ($f in @('content-manifest.txt', 'content-state.txt')) {
+        $s = Join-Path $GameRoot ".dead-air-x64\$f"
+        if (Test-Path -LiteralPath $s) { Copy-Item -LiteralPath $s -Destination $meta -Force }
+    }
+    Copy-Tree (Join-Path $GameRoot 'gamedata') $qaGameData -Mirror
+    Copy-Tree $compatGameData $qaGameData
 }
 
 # The older release whole: its programs, its archive beside the original's, and of the loose files of today nothing but
@@ -162,18 +175,10 @@ function New-Root {
     }
     New-Item -ItemType Junction -Path (Join-Path $qaRoot 'database') -Target (Join-Path $GameRoot 'database') | Out-Null
     Copy-Item -LiteralPath (Join-Path $GameRoot 'fsgame.ltx') -Destination (Join-Path $qaRoot 'fsgame.ltx') -Force
-    $meta = Join-Path $qaRoot '.dead-air-x64'
-    New-Item -ItemType Directory -Path $meta -Force | Out-Null
-    foreach ($f in @('content-manifest.txt', 'content-state.txt')) {
-        $s = Join-Path $GameRoot ".dead-air-x64\$f"
-        if (Test-Path -LiteralPath $s) { Copy-Item -LiteralPath $s -Destination $meta -Force }
-    }
     foreach ($c in @('shaders_cache', 'shaders_cache_grizzly', 'shaders_cache_oxr', 'render-hardware.cache')) {
         $s = Join-Path $GameRoot "appdata\$c"
         if (Test-Path -LiteralPath $s) { Copy-Item -LiteralPath $s -Destination $qaAppData -Recurse -Force }
     }
-    Copy-Tree (Join-Path $GameRoot 'gamedata') $qaGameData
-    Copy-Tree $compatGameData $qaGameData
 }
 
 function Set-UserLtx {
@@ -361,7 +366,7 @@ function Install-Modules {
 
 if ($RebuildRoot -or -not (Test-Path -LiteralPath (Join-Path $qaRoot 'fsgame.ltx'))) { New-Root }
 Update-Runtime
-Copy-Tree $compatGameData $qaGameData
+Update-Data
 Get-ChildItem -LiteralPath $qaModules -Directory -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force
 Get-ChildItem -LiteralPath $qaSaves -File -Filter 'saves_qa*' -ErrorAction SilentlyContinue | Remove-Item -Force
 Set-Disabled @()
