@@ -186,6 +186,19 @@ The Release programs, Setup with its whole content manifest, a mirror of every f
 | A new game as a player starts it | the menu, its new-game screen, Start; both systems, the start pressed from a window's own update as well | Pass: the start level, then the house on the Cordon. The update's case brought both systems down before `CDialogHolder::OnFrame` learned to walk a list that a window empties |
 | `-start server(all/single/alife/new)` without that screen | both systems | The player stays on `fake_start`: the start is what the screen writes into `axr_options.ltx`, in the original too |
 
+## The vendors' features under Linux (1.7.0)
+
+The Dev build of clang 21, Ubuntu 24.04 in WSL2, 25.12.2026. The only Vulkan device there is lavapipe (llvmpipe, Mesa 25.2.8), a
+device on the processor: what a card's own driver does was not seen, and the game itself was not run.
+
+| Test | How | Result |
+|---|---|---|
+| FSR upscaling | `GrizzlyTests upscale`: a still picture, 192x108 to 384x216, through the renderer's own upscaler | Pass: 31.5 dB against the picture drawn at the full size, 27.1 dB for a plain stretch. AMD's DLL on an RTX 3070 Laptop under Windows gives the same two numbers |
+| FSR frame generation | `GrizzlyTests framegen`: AMD's swap chain on a surface without a window, a square that moves, 24 frames, composed on the queue that presents and on the game's | Pass: 24 pictures generated and 48 presented each time, the square of every picture from the fifth on within a pixel of half way. The four queues are four names of the one lavapipe has |
+| NVIDIA's features without an NVIDIA card | `GrizzlyTests nvidia`: the program's own calls of NGX on lavapipe that names itself NVIDIA's | Pass: NGX refuses with `NVSDK_NGX_Result_FAIL_PlatformError`, the log says so, the device is made and runs |
+| DLSS, DLAA, Reflex with a card | a GeForce RTX under Linux with NVIDIA's driver | Not run: no such machine |
+| FSR frame generation with a card | a Radeon under RADV, whose compute queues present, and a GeForce | Not run: no such machine |
+
 ## Upscalers and frame generation (1.5.0)
 
 Stand: `D:\Games\Dead Air\_qa\lightdiag`, RTX 3070 Laptop, 1920x1080, `-always_active`. Scenarios in

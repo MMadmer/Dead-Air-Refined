@@ -28,6 +28,16 @@ set_target_properties(NVIDIA::NGX PROPERTIES
     INTERFACE_LINK_LIBRARIES "${CMAKE_DL_LIBS}"
 )
 
+xray_join_licenses(
+    "NVIDIA DLSS (libnvidia-ngx-dlss.so)|dlss/LICENSE.txt"
+    "AMD FidelityFX SDK (inside xrEngine)|fidelityfx-sdk/license.md"
+    "AMD FidelityFX SDK: third parties|fidelityfx-sdk/3rdpartynotice.md"
+    "Microsoft DirectX Shader Compiler (libdxcompiler.so)|dxc/LICENSE-MS.txt"
+    "DirectX Shader Compiler: LLVM|dxc/LICENSE-LLVM.txt"
+    "DirectX Shader Compiler: MIT|dxc/LICENCE-MIT.txt"
+    "Zstandard, decoder|zstd/LICENSE"
+)
+
 # What lies beside a program that compiles shaders.
 function(xray_stage_shader_compiler target)
     add_custom_command(TARGET ${target} POST_BUILD
@@ -41,7 +51,7 @@ function(xray_stage_runtime target)
     xray_stage_shader_compiler(${target})
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${XRAY_DLSS_RUNTIME_FILE}" "$<TARGET_FILE_DIR:${target}>"
+            "${XRAY_DLSS_RUNTIME_FILE}" "${XRAY_THIRD_PARTY_LICENSES}" "$<TARGET_FILE_DIR:${target}>"
         VERBATIM
     )
 endfunction()

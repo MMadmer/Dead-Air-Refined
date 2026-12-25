@@ -1059,7 +1059,7 @@ all of them, and CMake takes the folder of the system it builds for. A Windows h
 form: `xrEngine/Platform` (the window beyond what SDL knows of it, the frames of an AVI), `xrGame/Platform` (what paints the
 pages of modules), `xrServices/Platform` (the secrets kept for the user and the key a review is signed with),
 `Layers/Vulkan/Platform` (the surface of a window, the display's own modes, the loading screen's window, the taskbar's preview, and
-the vendors' SDKs - DLSS, FSR's frame generation, XeSS, Reflex -, which ship for Windows alone and are not offered elsewhere),
+the vendors' SDKs - DLSS, Reflex, XeSS and the way FSR is reached -; [`LINUX.md`](LINUX.md) says what each system offers),
 `xrContentSync/Platform` (files changed under other programs) and `xr_3da/Platform` (how the program begins and says it runs).
 `Common.hpp` and `xrCore.h` bring none, and no file outside these folders includes one.
 

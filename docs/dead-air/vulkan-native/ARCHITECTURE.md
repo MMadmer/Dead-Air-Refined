@@ -95,7 +95,7 @@ The parts of the layer that are already native and proven:
 - Vulkan 1.3 baseline: dynamic rendering, synchronization2, timeline semaphores; optional
   abilities behind capability flags (ray query and acceleration structures, fragment shading
   rate, descriptor indexing, host query reset, swap chain maintenance, present wait, AMD's
-  anti-lag).
+  anti-lag, NVIDIA's low latency mode).
 - Three threads: the game thread writes a command stream, a recording thread replays it into
   command buffers, a submit thread submits and presents. Deferred contexts record at call time
   on the worker that fills them.

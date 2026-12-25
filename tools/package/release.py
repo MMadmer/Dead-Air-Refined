@@ -134,9 +134,11 @@ def linux(options):
     here = ROOT / "packaging/dead-air-x64"
     held = {f"files/{name}": path for name, path in files_of(options.folder)
             if path.suffix not in (".exe", ".dll") and name not in (MANIFEST, ".dead-air-x64/runtime-files.txt")}
-    programs = {f"files/{name}": options.programs / name for name in ("xrEngine", "libxrVoxel.so", "libdxcompiler.so")}
+    dlss, = options.programs.glob("libnvidia-ngx-dlss.so.*")
+    programs = {f"files/{name}": options.programs / name for name in ("xrEngine", "libxrVoxel.so", "libdxcompiler.so", dlss.name)}
     programs["dead-air-setup"] = options.programs / "dead-air-setup"
     held |= programs | {"game-files.txt": options.game_files, "README.txt": here / "linux/README.txt"}
+    held["files/ThirdPartyLicenses.txt"] = options.programs / "ThirdPartyLicenses.txt"
     held["files/.dead-air-x64/port-version.txt"] = f"{version()}\n".encode()
     held["files/.dead-air-x64/dead-air-refined.png"] = picture(ROOT / "src/xr_3da/Platform/Windows/stalker_cop.ico")
     for path in programs.values():
