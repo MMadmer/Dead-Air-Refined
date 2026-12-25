@@ -23,6 +23,9 @@ void da_snow_deform_settled(CPhysicsShellHolder& object);
 // a body dragged or kicked), the campfires melt the snow round them, and objects lying at rest that enter the stamp
 // window (or were there when the snow came) get their footprint.
 void da_snow_deform_frame();
+// The depth of the snow over a point of the static world, m: 0 where it is bare, thinner than 2 cm, under a roof, on an
+// upper floor or in the air.
+float da_snow_depth_over(const Fvector& point);
 // QA (qa_snow_probe): what the snow's gates see at a point - the tops round it, its cover, the depths.
 void da_snow_probe(const Fvector& p);
 // What the level's dress presses into the snow alone - its fires, its trodden patches -, for a level nobody walks: a

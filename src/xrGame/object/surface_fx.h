@@ -59,7 +59,7 @@ struct Rings
 };
 
 // The contacts of a frame as they come in, from any thread. When there are more than it has room for, the farthest are left
-// out and counted. The steps have a room of their own: a creature that hears does not depend on how much falls that frame.
+// out and counted. The steps have a room of their own: whether they are heard does not depend on how much falls that frame.
 class Gathering
 {
 public:
@@ -68,7 +68,7 @@ public:
     void add(const SurfaceContact& contact, float distance2);
     struct Taken
     {
-        u32 steps, contacts; // the steps come first
+        u32 contacts; // the steps come first
         u32 left_out;
     };
     // Gives everything away; `contacts` has room for contacts_max.
@@ -102,7 +102,7 @@ Answer answer(const SurfaceContact& contact, u32 flags, float distance2, const R
 u32 plan(const SurfaceContact* contacts, u32 count, const Fvector& eye, u32 (*flags_of)(u16 material), Planned* planned,
     const Rings& rings = {});
 
-// A step is always taken: creatures hear it at any distance. Of the others only what will get an answer is.
+// Only what will get an answer is taken.
 void submit(const SurfaceContact& contact);
 void play();
 // The contacts go with the objects of their game.

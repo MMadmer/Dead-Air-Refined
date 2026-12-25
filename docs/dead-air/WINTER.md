@@ -269,6 +269,22 @@ Craters have no pack: their floor is bare ground.
 up to the snow lying there, `da_snow_open_depth_at`), so the actor, the NPCs and the monsters leave their prints
 on the snow the shells lay on the roofs as well (SNOW.md, the roof map).
 
+## Steps
+
+A foot that comes down in snow of 2 cm and more is heard by the snow and not by the ground under it (`underfoot` in
+`surface_fx.cpp`, `da_snow_depth_over`): on the ground, on a roof or a trailer that carries snow, not under a roof, on
+an upper floor or in open water. Only the sound of the step changes; how loud it is and how far the creatures hear it
+are the game's own for a step on grass.
+
+The sound is the pair of the creature's material with `materials\snow`, which the game makes at load like the ice
+(`CGameMtlLibrary::AppendSnow`): a copy of the `source` of `[snow]` in `dead_air_x64_water.ltx` with the steps the
+section names by the material of the creature. The others - mutants, whose steps are recordings of their own - walk as
+on the source, earth. A `gamemtl.xr` that has a `materials\snow` keeps it with its pairs, and without the section or the
+material a step in snow sounds as the ground does.
+
+The recordings are six steps in deep snow (`sounds\dead_air_x64\snow`, CC0, `tools/audio/snow_step_sounds.py`,
+ASSET_CREDITS.md), one set with the distances of the player's steps and one with those of the people's.
+
 ## Other code
 
 - `da_snow_depth_at(x, z)`, `da_snow_surface_y(x, z)`: the season snow (no trails) bilinear at a point, x (1 -

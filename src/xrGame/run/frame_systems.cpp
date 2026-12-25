@@ -141,7 +141,7 @@ constexpr System game_systems[]{
     {"player's body", Phase::PostPhysics, &run_body, Data::Bodies, Data::Objects},
     {"movers", Phase::PostPhysics, &movers::update, Data::Clock | Data::Objects | Data::Bodies, Data::Objects | Data::Poses},
     {"debris", Phase::PostPhysics, &debris::update, Data::Clock | Data::Objects | Data::Bodies, Data::Poses | Data::Picture},
-    {"surface contacts", Phase::Camera, &surface_fx::play, Data::Clock | Data::Objects | Data::Bodies,
+    {"surface contacts", Phase::Camera, &surface_fx::play, Data::Clock | Data::Weather | Data::Objects | Data::Bodies,
         Data::Minds | Data::Sounds | Data::Picture, "player"},
     {"bodies in the world", Phase::Camera, &presence::answer, Data::Clock | Data::Objects | Data::Poses | Data::View,
         Data::Weather | Data::Bodies | Data::Sounds | Data::Picture, "player"},

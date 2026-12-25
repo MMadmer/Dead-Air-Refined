@@ -9,6 +9,8 @@
 
 #include <atomic>
 
+class CInifile;
+
 class CGameMtlLibrary;
 
 constexpr u32 GAMEMTLS_CHUNK_VERSION      = 0x1000;
@@ -42,6 +44,8 @@ constexpr u32 GAMEMTL_NONE_ID             = u32(-1);
 constexpr u32 GAMEMTL_NONE_IDX            = u16(-1);
 
 constexpr pcstr GAMEMTL_FILENAME          = "gamemtl.xr";
+// What a foot in the season's snow treads on; a library or a mod may have its own of this name.
+constexpr pcstr GAMEMTL_SNOW              = "materials\\snow";
 
 enum EGameMtlVersion : s32
 {
@@ -224,8 +228,13 @@ private:
 
     EGameMtlVersion m_version{};
 
-    // Materials the game makes itself after the library (GameMtlLib_Engine.cpp): the frozen water.
+    // Materials the game makes itself after the library (GameMtlLib_Engine.cpp): the frozen water, the snow.
     void AppendRuntimeMaterials();
+    void AppendIce(const CInifile& ini);
+    void AppendSnow(const CInifile& ini);
+    // A copy of `source` under a name of its own, with a copy of each of its pairs as `dress(pair, other)` leaves it.
+    template <typename Dress>
+    SGameMtl& AppendCopy(const SGameMtl& source, pcstr name, pcstr desc, const Dress& dress);
     // Finds the pair of two materials by their places in the library; a pair of a material it lacks is no pair.
     void IndexPairs();
 

@@ -234,6 +234,33 @@ bool in_snow(const SSnowField& f, float x, float z, float y)
     return f.cover[i] && y >= f.top[i] - 0.8f && y <= f.top[i] + da_snow_open_depth_at(x, z) + contact_slack;
 }
 
+// The snow over a point of the static world: on the ground or on a cover's top - a roof, a trailer.
+struct SnowOver
+{
+    float depth{}; // none under 2 cm
+    float surface{};
+    bool roof{};
+};
+
+SnowOver snow_over(const SSnowField& f, const Fvector& p)
+{
+    // (the surface bilinear at the very point: the lowest of the texels round it lies well under a slope's ground, and
+    // everything on a slope under shallow snow reads as over the snow)
+    const float depth = da_snow_depth_at(p.x, p.z);
+    const float surface = da_snow_surface_y(p.x, p.z);
+    if (depth >= 0.02f && p.y >= surface - depth - under_roof && p.y <= surface + 0.08f)
+        return {depth, surface, false};
+    if (f.cover.size() != size_t(f.dim_x) * f.dim_z)
+        return {};
+    const int cx = clampr(iFloor((p.x - f.origin.x) / f.texel), 0, int(f.dim_x) - 1);
+    const int cz = clampr(iFloor((p.z - f.origin.y) / f.texel), 0, int(f.dim_z) - 1);
+    const size_t i = size_t(cz) * f.dim_x + cx;
+    const float open = da_snow_open_depth_at(p.x, p.z);
+    if (!f.cover[i] || open < 0.02f || p.y < f.top[i] - 0.8f || p.y > f.top[i] + open + 0.08f)
+        return {};
+    return {open, p.y + open, true};
+}
+
 bool in_window(const Fvector& p, float radius = stamp_window)
 {
     const Fvector& cam = Device.vCameraPosition;
@@ -528,26 +555,9 @@ bool da_snow_deform_bullet(const Fvector& point, const Fvector& dir, float wallm
     const SSnowField* field = da_snow_field();
     if (!field || !da_snow_frame().active || !in_window(point, 60.f))
         return false;
-    // (the surface bilinear at the very point: the lowest of the texels round it lay well under a slope's ground, and
-    // every strike into shallow snow on a slope read as over the snow and left nothing)
-    float depth = da_snow_depth_at(point.x, point.z);
-    float surface = da_snow_surface_y(point.x, point.z);
-    bool roof = false;
-    if (depth < 0.02f || point.y < surface - depth - under_roof || point.y > surface + 0.08f)
-    {
-        // A cover's top - a roof, a trailer: the shells' snow, pressed into the roof map (da_snow_stamp.cs) as the
-        // boots are; judged against the ground's snow alone, every strike there was over the snow and left nothing.
-        if (field->cover.size() != size_t(field->dim_x) * field->dim_z)
-            return false;
-        const int cx = clampr(iFloor((point.x - field->origin.x) / field->texel), 0, int(field->dim_x) - 1);
-        const int cz = clampr(iFloor((point.z - field->origin.y) / field->texel), 0, int(field->dim_z) - 1);
-        const size_t i = size_t(cz) * field->dim_x + cx;
-        depth = da_snow_open_depth_at(point.x, point.z);
-        if (!field->cover[i] || depth < 0.02f || point.y < field->top[i] - 0.8f || point.y > field->top[i] + depth + 0.08f)
-            return false;
-        surface = point.y + depth;
-        roof = true;
-    }
+    const auto [depth, surface, roof] = snow_over(*field, point);
+    if (depth <= 0.f)
+        return false;
     // where it went in: back along its flight to the snow's surface, a metre at most
     const float t = std::min(std::max(surface - point.y, 0.f) / std::max(-dir.y, 0.05f), 1.f);
     Fvector in;
@@ -851,6 +861,12 @@ void da_snow_deform_dress()
         dress_frame(*da_snow_field());
 }
 
+float da_snow_depth_over(const Fvector& point)
+{
+    const SSnowField* field = da_snow_field();
+    return field && da_snow_frame().active ? snow_over(*field, point).depth : 0.f;
+}
+
 void da_snow_probe(const Fvector& p)
 {
     const SSnowField* f = da_snow_field();
@@ -862,9 +878,9 @@ void da_snow_probe(const Fvector& p)
     const int cx = clampr(iFloor((p.x - f->origin.x) / f->texel), 0, int(f->dim_x) - 1);
     const int cz = clampr(iFloor((p.z - f->origin.y) / f->texel), 0, int(f->dim_z) - 1);
     const size_t i = size_t(cz) * f->dim_x + cx;
-    Msg("* [qa] snow probe at %.2f %.2f %.2f: top under %.2f, texel top %.2f ground %.2f cover %u, depth %.3f open %.3f, in snow %s",
+    Msg("* [qa] snow probe at %.2f %.2f %.2f: top under %.2f, texel top %.2f ground %.2f cover %u, depth %.3f open %.3f, in snow %s, a step in %.3f of it",
         p.x, p.y, p.z, top_under(*f, p.x, p.z), f->top[i], f->ground[i], f->cover.empty() ? 0u : u32(f->cover[i]),
-        da_snow_depth_at(p.x, p.z), da_snow_open_depth_at(p.x, p.z), in_snow(*f, p.x, p.z, p.y) ? "yes" : "no");
+        da_snow_depth_at(p.x, p.z), da_snow_open_depth_at(p.x, p.z), in_snow(*f, p.x, p.z, p.y) ? "yes" : "no", snow_over(*f, p).depth);
 }
 
 void da_snow_deform_settled(CPhysicsShellHolder& object)

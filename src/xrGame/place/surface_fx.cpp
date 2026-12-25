@@ -8,7 +8,7 @@
 #include "object/ParticlesObject.h"
 #include "object/PHSoundPlayer.h"
 #include "object/PhysicsShellHolder.h"
-#include "level/da_ai.h"
+#include "object/da_snow_deformers.h"
 #include "object/da_water_actor.h"
 #include "level/da_water_impact.h"
 #include "Include/xrRender/FactoryPtr.h"
@@ -49,7 +49,7 @@ struct Rules
 };
 
 constexpr Rules rules[] = {
-    {20.f, 0.f, 0.f, 0.f, flt_max, 24, 16, 0}, // steps
+    {200.f, 0.f, 0.f, 0.f, flt_max, 24, 16, 0}, // steps, as far as in Dead Air: creatures hear them too
     {70.f, 20.f, 60.f, 60.f, 100.f, 12, 12, 4}, // bodies
     {70.f, 10.f, 15.f, 15.f / 4.f, 30.f, 24, 24, 16}, // things
 };
@@ -136,6 +136,20 @@ void play_step(const SurfaceContact& contact, SGameMtlPair& pair)
         Level().Objects.net_Find(contact.object), contact.own ? sm_2D : 0, 0, &place, &volume);
 }
 
+// A foot in the snow is heard by the snow, whatever lies under it; in open water by the water.
+SGameMtlPair& underfoot(const SurfaceContact& contact, SGameMtlPair& ground)
+{
+    static const u16 snow =
+        GMLib.GetMaterial(GAMEMTL_SNOW) ? GMLib.GetMaterialIdx(GAMEMTL_SNOW) : u16(GAMEMTL_NONE_IDX);
+    if (snow == GAMEMTL_NONE_IDX || flags_of(contact.surface) & SGameMtl::flLiquid ||
+        da_snow_depth_over(contact.point) <= 0.f)
+    {
+        return ground;
+    }
+    SGameMtlPair* pair = GMLib.GetMaterialPairByIndices(contact.material, snow);
+    return pair && pair->src_step.size() ? *pair : ground;
+}
+
 void play_knock(const SurfaceContact& contact, SGameMtlPair& pair)
 {
     PairSounds& sounds = material_sounds.of(pair);
@@ -207,7 +221,7 @@ void carry_out(const SurfaceContact& contact, const Answer& wanted, float distan
             space.GetStaticTris() + contact.triangle, space.GetStaticVerts());
     }
     if (wanted.sound)
-        contact.kind == Kind::Step ? play_step(contact, *pair) : play_knock(contact, *pair);
+        contact.kind == Kind::Step ? play_step(contact, underfoot(contact, *pair)) : play_knock(contact, *pair);
     if (wanted.own_voice)
         play_own_voice(contact, *pair);
     if (wanted.dust && !pair->CollideParticles.empty() && (!wanted.once || first_splash(contact.point)))
@@ -304,17 +318,19 @@ Gathering::Taken Gathering::take(SurfaceContact* to)
     const std::scoped_lock lock(m_lock);
     Taken taken;
     taken.left_out = m_steps.left_out + m_knocks.left_out;
-    taken.steps = m_steps.take(to);
-    taken.contacts = taken.steps + m_knocks.take(to + taken.steps);
+    taken.contacts = m_steps.take(to);
+    taken.contacts += m_knocks.take(to + taken.contacts);
     return taken;
 }
 
 void submit(const SurfaceContact& contact)
 {
     const float distance2 = Device.vCameraPosition.distance_to_sqr(contact.point);
-    if (contact.kind != Kind::Step &&
-        (contact.power < least_power || !answer(contact, flags_of(contact.surface), distance2, rings).any()))
+    if ((contact.kind != Kind::Step && contact.power < least_power) ||
+        !answer(contact, flags_of(contact.surface), distance2, rings).any())
+    {
         return;
+    }
     gathering.add(contact, distance2);
 }
 
@@ -330,12 +346,6 @@ void play()
     {
         most_left_out = taken.left_out;
         Msg("! [surface_fx] %u contacts of one frame had no room", taken.left_out);
-    }
-    // The creatures hear a step at any distance from the eye.
-    for (u32 i = 0; i < taken.steps; ++i)
-    {
-        if (IGameObject* walker = Level().Objects.net_Find(contacts[i].object))
-            da_ai_sense_on_step(*walker, contacts[i].power, contacts[i].surface);
     }
     const u32 total = plan(contacts, taken.contacts, Device.vCameraPosition, &flags_of, planned, rings);
     for (u32 i = 0; i < total; ++i)

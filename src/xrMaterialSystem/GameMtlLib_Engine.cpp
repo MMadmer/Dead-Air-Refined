@@ -52,16 +52,57 @@ void SGameMtlPair::Load(IReader& fs)
 }
 
 // ---- Runtime materials ------------------------------------------------------------------------------------------
-// The frozen water (docs/dead-air/WEATHER.md, ice): a liquid triangle carries a weight where the season's ice is thick
-// enough, and the physics, the bullets and the steps then see this material instead of the water. It starts as a copy
-// of a solid material of the library ([ice] source of dead_air_x64_water.ltx) and its pairs, and wears its own steps,
-// bullet hits and particles. A library that already has a material of that name keeps it.
+// Made of the solid materials of the library by dead_air_x64_water.ltx. A library that already has a material of that
+// name keeps it.
 void CGameMtlLibrary::AppendRuntimeMaterials()
 {
     string_path path;
     if (!FS.exist(path, "$game_config$", "dead_air_x64_water.ltx"))
         return;
     const CInifile ini(path, true);
+    AppendIce(ini);
+    AppendSnow(ini);
+    IndexPairs();
+}
+
+template <typename Dress>
+SGameMtl& CGameMtlLibrary::AppendCopy(const SGameMtl& source, pcstr name, pcstr desc, const Dress& dress)
+{
+    SGameMtl& copy = Append(source);
+    copy.m_Name = name;
+    copy.m_Desc = desc;
+    const size_t pairs = material_pairs.size();
+    for (const SGameMtl* other : materials)
+    {
+        const int other_id = other == &copy ? source.ID : other->ID;
+        const SGameMtlPair* from = nullptr;
+        for (size_t i = 0; i < pairs && !from; ++i)
+            if (material_pairs[i]->IsPair(source.ID, other_id))
+                from = material_pairs[i];
+        SGameMtlPair* pair = material_pairs.emplace_back(xr_new<SGameMtlPair>(this));
+        pair->SetPair(copy.ID, other->ID);
+        pair->ID = material_pair_index++;
+        pair->ID_parent = GAMEMTL_NONE_ID;
+        pair->OwnProps.one();
+        pair->src_breaking = from ? from->src_breaking : shared_str("");
+        pair->src_step = from ? from->src_step : shared_str("");
+        pair->src_collide = from ? from->src_collide : shared_str("");
+        pair->src_particles = from ? from->src_particles : shared_str("");
+        // No marks: a decal on the triangles under it would stay when the season takes the material away.
+        pair->src_marks = "";
+        dress(*pair, *other);
+        CreatePSs(pair->CollideParticles, pair->src_particles.c_str());
+    }
+    Msg("* [%s] runtime material '%s' (from '%s'), %u pairs", desc, name, source.m_Name.c_str(),
+        u32(material_pairs.size() - pairs));
+    return copy;
+}
+
+// The frozen water (docs/dead-air/WEATHER.md, ice): a liquid triangle carries a weight where the season's ice is thick
+// enough, and the physics, the bullets and the steps then see this material instead of the water. It wears its own
+// steps, bullet hits and particles.
+void CGameMtlLibrary::AppendIce(const CInifile& ini)
+{
     constexpr pcstr sect = "ice";
     if (!ini.section_exist(sect))
         return;
@@ -79,61 +120,45 @@ void CGameMtlLibrary::AppendRuntimeMaterials()
         return;
     }
 
-    SGameMtl* ice = &Append(*source);
-    ice->m_Name = name;
-    ice->m_Desc = "frozen water (runtime)";
-    ice->Flags.set(SGameMtl::flPassable | SGameMtl::flLiquid | SGameMtl::flSlowDown | SGameMtl::flInjurious |
-        SGameMtl::flDynamic | SGameMtl::flClimable, false);
-    ice->Flags.set(SGameMtl::flBounceable | SGameMtl::flSuppressWallmarks, true);
-    ice->fPHFriction = rf("friction", source->fPHFriction * 0.6f);
-    ice->fShootFactor = rf("shoot_factor", 0.f);
-    ice->fFlotationFactor = 1.f;
-    ice->fInjuriousSpeed = 0.f;
-
-    // Pairs: the source's with every material, with the steps of creatures, the bullet's hit and the collisions'
-    // particles of the ice.
     const pcstr steps = rs("steps", "");
     const pcstr bullet_sounds = rs("bullet_sounds", "");
     const pcstr bullet_particles = rs("bullet_particles", "");
     const pcstr collide_sounds = rs("collide_sounds", "");
     const pcstr bullet = rs("bullet_material", "objects\\bullet");
-    const int source_id = source->ID;
-    u32 made = 0;
-    const size_t count = materials.size();
-    for (size_t i = 0; i < count; ++i)
-    {
-        SGameMtl* other = materials[i];
-        const int other_id = other == ice ? source_id : other->ID;
-        const SGameMtlPair* from = nullptr;
-        for (const SGameMtlPair* p : material_pairs)
-            if (p->IsPair(source_id, other_id))
-            {
-                from = p;
-                break;
-            }
-        SGameMtlPair* pair = material_pairs.emplace_back(xr_new<SGameMtlPair>(this));
-        pair->SetPair(ice->ID, other == ice ? ice->ID : other->ID);
-        pair->ID = material_pair_index++;
-        pair->ID_parent = GAMEMTL_NONE_ID;
-        pair->OwnProps.one();
-        const bool creature = !strncmp(other->m_Name.c_str(), "creatures\\", 10);
-        const bool is_bullet = !xr_strcmp(other->m_Name, bullet);
-        pair->src_breaking = from ? from->src_breaking : shared_str("");
-        pair->src_step = creature && steps[0] ? shared_str(steps) : from ? from->src_step : shared_str("");
-        pair->src_collide = is_bullet && bullet_sounds[0] ? shared_str(bullet_sounds) :
-            !is_bullet && collide_sounds[0]                ? shared_str(collide_sounds) :
-            from                                            ? from->src_collide :
-                                                              shared_str("");
-        pair->src_particles = is_bullet && bullet_particles[0] ? shared_str(bullet_particles) :
-            from                                                ? from->src_particles :
-                                                                  shared_str("");
-        // No marks: a decal on the water's triangles would stay when the ice goes (the ice draws its own).
-        pair->src_marks = "";
-        CreatePSs(pair->CollideParticles, pair->src_particles.c_str());
-        ++made;
-    }
+    SGameMtl& ice = AppendCopy(*source, name, "ice", [&](SGameMtlPair& pair, const SGameMtl& other) {
+        const bool is_bullet = !xr_strcmp(other.m_Name, bullet);
+        if (steps[0] && !strncmp(other.m_Name.c_str(), "creatures\\", 10))
+            pair.src_step = steps;
+        if (const pcstr sounds = is_bullet ? bullet_sounds : collide_sounds; sounds[0])
+            pair.src_collide = sounds;
+        if (is_bullet && bullet_particles[0])
+            pair.src_particles = bullet_particles;
+    });
+    ice.Flags.set(SGameMtl::flPassable | SGameMtl::flLiquid | SGameMtl::flSlowDown | SGameMtl::flInjurious |
+        SGameMtl::flDynamic | SGameMtl::flClimable, false);
+    ice.Flags.set(SGameMtl::flBounceable | SGameMtl::flSuppressWallmarks, true);
+    ice.fPHFriction = rf("friction", source->fPHFriction * 0.6f);
+    ice.fShootFactor = rf("shoot_factor", 0.f);
+    ice.fFlotationFactor = 1.f;
+    ice.fInjuriousSpeed = 0.f;
+}
 
-    IndexPairs();
-    Msg("* [ice] runtime material '%s' (from '%s', index %u), %u pairs", name, source_name,
-        u32(GetMaterialIdx(name)), made);
+// The snow (docs/dead-air/WINTER.md, steps): a foot in the season's snow is heard by the pair of its creature with this
+// material instead of the ground's. [snow] names the steps by the creature; the others walk as on the source.
+void CGameMtlLibrary::AppendSnow(const CInifile& ini)
+{
+    constexpr pcstr sect = "snow";
+    if (!ini.section_exist(sect) || GetMaterial(GAMEMTL_SNOW))
+        return;
+    const pcstr source_name = ini.r_string(sect, "source");
+    const SGameMtl* source = GetMaterial(source_name);
+    if (!source)
+    {
+        Msg("! [snow] no source material '%s' - no snow material", source_name);
+        return;
+    }
+    AppendCopy(*source, GAMEMTL_SNOW, "snow", [&](SGameMtlPair& pair, const SGameMtl& other) {
+        if (ini.line_exist(sect, other.m_Name.c_str()))
+            pair.src_step = ini.r_string(sect, other.m_Name.c_str());
+    });
 }

@@ -236,6 +236,13 @@ rad_move_speed          = 3.0
 drops_rise              = 2.5   ; per second while the eye is under
 drops_fall              = 0.25  ; per second once it is out
 
+; What a foot in the season's snow (2 cm and deeper) is heard by: a copy of the source material with these steps, by the
+; material of the creature. A creature without a line walks as on the source.
+[snow]
+source                 = materials\earth
+creatures\actor        = dead_air_x64\snow\step_actor_1, dead_air_x64\snow\step_actor_2, dead_air_x64\snow\step_actor_3, dead_air_x64\snow\step_actor_4, dead_air_x64\snow\step_actor_5, dead_air_x64\snow\step_actor_6
+creatures\human        = dead_air_x64\snow\step_human_1, dead_air_x64\snow\step_human_2, dead_air_x64\snow\step_human_3, dead_air_x64\snow\step_human_4, dead_air_x64\snow\step_human_5, dead_air_x64\snow\step_human_6
+
 ; The season's ice under a weight and under fire (docs/dead-air/WEATHER.md, ice). Where the climate's ice holds,
 ; a contact on the water's liquid triangle is a contact on a material the game makes at load: a copy of `source`
 ; with its pairs and steps (the source's recorded hard steps, every creature), its own bullet hits and collisions
