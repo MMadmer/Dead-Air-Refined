@@ -1859,16 +1859,12 @@ void da_veg_render_light(CBackend& cmd, const void* light)
     }
 }
 
-void da_veg_replaced_visuals(xr_vector<dxRender_Visual*>& out)
+bool da_veg_rays(DaVegRays& out)
 {
-    out.clear();
-    plants().replaced_visuals(out);
-    da_reeds_replaced_visuals(out);
-}
-
-bool da_veg_stand_in(const dxRender_Visual* visual, DaVegStandIn& out)
-{
-    return plants().detached && plants().stand_in(visual, out.species, out.tmpl, out.dead);
+    out = {};
+    if (plants().detached)
+        plants().rays(out);
+    return !out.plants.empty();
 }
 
 bool da_veg_rt_tables(gvk::Buffer*& buffer, u32& prof_f4, u32& seas_first, u32& seas_f4, float& snow)

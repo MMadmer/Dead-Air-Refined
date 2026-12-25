@@ -211,7 +211,7 @@ struct DaRtAccel;
 struct DaRtSizeQuery;
 
 constexpr u32 da_rt_bindless_invalid = ~0u;
-// One mesh of a bottom-level build: float3 positions (or four snorm16, xyz used), 16-bit indices.
+// One mesh of a bottom-level build: float3 positions (or four snorm16, xyz used), 16-bit indices (or 32-bit ones).
 struct DaRtTriangles
 {
     DaRtAddress vb{};
@@ -220,6 +220,7 @@ struct DaRtTriangles
     u32 index_count{};
     bool alpha{}; // any-hit candidates reach the query loops (each once); else opaque
     bool snorm16{};
+    bool index32{};
 };
 // gvk::RaytracingInstanceDesc, whose layout VkAccelerationStructureInstanceKHR shares.
 struct DaRtInstanceDesc

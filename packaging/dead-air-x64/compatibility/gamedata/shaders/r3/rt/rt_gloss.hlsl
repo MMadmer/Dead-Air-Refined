@@ -74,7 +74,7 @@ float4 gl_previous( float3 p )
 	return float4( c, rf_edge_fade( prev.xy ) );
 }
 
-// The crowns' cards between the surface and what its ray found, where the rays proper pass the crowns (below Ultra): the
+// The crowns' leaves between the surface and what its ray found, where the rays proper pass the crowns (below Ultra): the
 // light a canopy lets through, as the global illumination takes it. Without it the rays under a tree came back with the
 // sunlit world beyond, a glare on every wet stone.
 float gl_canopy( float3 origin, float3 dir, float tmax )

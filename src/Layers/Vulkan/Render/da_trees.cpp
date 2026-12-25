@@ -10,7 +10,7 @@
 // community's (a habitat's tree the level's own community's), every stock bush one or more placements on the ground; one
 // template a species and model - the species' SpeedTree model (gamedata/meshes/da/trees, da/shrubs) nearest the stock model
 // in height and form, fitted to its height -, every template of a model wearing the model's one GPU mesh; the stock FLOD
-// leaves its hierarchy whole, its parts staying alive as wind roots and ray tracing stand-ins. Per frame a plant in the
+// leaves its hierarchy whole, its parts staying alive as wind roots. Per frame a plant in the
 // view takes its mesh's level by its height on the render, then its billboard from the module's atlas; each sun cascade a
 // coarser level, the rain map its crown, the shadowed local lights near the camera a level of their own; a tree's record
 // carries its stock root's oscillator as the trunk's sway, a bush bends by its model's bones (r3\da_tree_mesh_bend.h).
@@ -693,8 +693,6 @@ public:
     string64 species_pin{}, bush_pin{};
     xr_vector<Placement> placements;
     xr_vector<Hull> hulls; // a template's collision
-    xr_flat_hash_set<const dxRender_Visual*> replaced;
-    xr_flat_hash_map<const dxRender_Visual*, u32> stand; // a stand-in -> its instance
     // The billboards: the atlas pair, each template's cells, the facets' shader, this frame's billboards.
     ref_rt bb_d, bb_nm;
     u32 bb_w{}, bb_h{}, bb_cell{};
@@ -1013,26 +1011,45 @@ public:
         }
     }
 
-    void replaced_visuals(xr_vector<dxRender_Visual*>& out) const override
+    void rays(DaVegRays& out) const override
     {
-        if (!detached)
+        if (!mesh_geom)
             return;
-        out.reserve(out.size() + replaced.size());
-        for (const dxRender_Visual* v : replaced)
-            out.push_back(const_cast<dxRender_Visual*>(v));
-    }
-
-    bool stand_in(const dxRender_Visual* visual, u32& species, u32& tmpl, bool& dead) const override
-    {
-        const auto it = stand.find(visual);
-        if (it == stand.end())
-            return false;
-        const Instance& I = instances[it->second];
-        species = I.species;
-        tmpl = I.tmpl;
-        // (A Red Forest pine's red stock cards are its red needles all year.)
-        dead = I.dead || I.red;
-        return true;
+        out.wood = mesh_v_b.buf;
+        out.foliage = mesh_lv_b.buf;
+        out.leaves = mesh_leaf_b.buf;
+        out.indices = mesh_ib;
+        // The share of a triangle its inscribed oval takes: pi / (3 sqrt 3).
+        constexpr float kOval = 0.6046f;
+        out.models.reserve(meshes.size());
+        for (const Mesh& M : meshes)
+        {
+            const MeshLevel &wood = M.lv[M.bb_level()], &leaves = M.lv[0];
+            const float cover = std::clamp(g_data.species[M.species].leaf_fit[3] * M.card_tri / kOval, 0.f, 1.f);
+            const u32 n = std::min(u32(std::ceil(float(M.leaf_n) * cover)), M.leaf_n);
+            out.models.push_back({{wood.vbase[0], wood.vcount[0], wood.ifirst, wood.icount},
+                {leaves.vbase[1], leaves.vcount[1], M.tri_first, n * 3}, M.leaf0});
+        }
+        out.plants.reserve(instances.size());
+        for (const Instance& I : instances)
+        {
+            DaVegRays::Plant& P = out.plants.emplace_back();
+            P.world.identity();
+            P.world.i.set(I.row[0][0], I.row[1][0], I.row[2][0]);
+            P.world.j.set(I.row[0][1], I.row[1][1], I.row[2][1]);
+            P.world.k.set(I.row[0][2], I.row[1][2], I.row[2][2]);
+            P.world.c.set(I.row[0][3], I.row[1][3], I.row[2][3]);
+            P.model = tmpl_mesh[I.tmpl];
+            P.species = I.species;
+            P.foot = I.row[1][3] + I.ground;
+            P.hemi = std::clamp(I.hemi, 0.f, 1.f);
+            P.youth = I.youth;
+            P.pheno = I.pheno;
+            P.lead = I.lead;
+            P.bush = I.bush;
+            P.dead = I.dead;
+            P.red = I.red;
+        }
     }
 
     // ---- Level load ----
@@ -3028,30 +3045,23 @@ public:
     }
 
     // The stock trees the trees replace leave (or rejoin) their parent hierarchy, whole: every consumer of the sector
-    // hierarchies is rid of them; their parts stay alive (the wind roots, the ray tracing stand-ins).
+    // hierarchies is rid of them; their parts stay alive (the wind roots).
     void set_detached(bool detach, bool announce) override
     {
         if (detached == detach)
             return;
-        replaced.clear();
-        stand.clear();
-        for (u32 i = 0; i < instances.size(); ++i)
+        for (const Instance& I : instances)
         {
-            const Placement& P = placements[instances[i].placement];
+            const Placement& P = placements[I.placement];
             if (!P.flod || !P.parent)
                 continue;
             auto& children = P.parent->children;
             const auto it = std::find(children.begin(), children.end(), P.flod);
+            // (A group's bushes share their stock model.)
             if (detach)
             {
-                // (A group's bushes share their stock model: the first stands in for it.)
-                if (!replaced.insert(P.flod).second)
-                    continue;
                 if (it != children.end())
                     children.erase(it);
-                stand.emplace(P.flod, i);
-                for (const dxRender_Visual* part : static_cast<FHierrarhyVisual*>(P.flod)->children)
-                    stand.emplace(part, i);
             }
             else if (it == children.end())
                 children.push_back(P.flod);
@@ -3134,8 +3144,6 @@ public:
         cells.clear();
         cell_items.clear();
         placements.clear();
-        replaced.clear();
-        stand.clear();
         frame_slot.clear();
         loaded = active = detached = failed = growing = false;
         max_height[0] = max_height[1] = 0.f;

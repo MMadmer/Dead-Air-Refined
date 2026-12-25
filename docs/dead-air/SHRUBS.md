@@ -184,8 +184,8 @@ bend with the bush.
 As the trees (`TREES.md`, "Drawing"), with the bushes' own measures: a bush goes over to its billboard at half the height
 on the render a tree does, never nearer than 25 m, and is gone under five pixels; the sun's cascades take a finer level of
 it than of a tree (it is small on the map), a local light its finest; it has no collision of its own (the stock
-hull is passable and stays); while ray tracing is on, the stock bush it replaced stands in for it in the rays' scene with
-the tint of the species' day.
+hull is passable and stays); while ray tracing is on, the rays' scene holds it as it is drawn, in the leaves of the
+species' day (`TREES.md`).
 
 **Textures** (`tools/shrubs/textures`: our own procedural sets, no photographs). **Leaves**: 89 layers of 512 px
 (BC7, two arrays), one per leaf of a species - an `a` and often a `b` leaf, a juniper's sprig, a spray's card and a compound leaf's leaflet - drawn from the species' botany: outline and margin (teeth, double serration, lobes, cordate

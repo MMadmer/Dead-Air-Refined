@@ -63,7 +63,7 @@ blades grow a reed bed instead (`src/Layers/Vulkan/Render/da_reeds.{h,cpp}`, `de
 - At level load (after the vegetation core's census, before the bake) every such model
   is a bed: its footprint (`footprint` x its mean half width), the bed under it (the static ground past the water),
   the water over that bed. The models leave their sector hierarchies (every view, shadow and the ray
-  tracing scene forget them; the ray tracing scene keeps them as stand-ins), the blades are set up again with the beds.
+  tracing scene forget them; the ray tracing scene keeps them, for the blades are in none of its structures), the blades are set up again with the beds.
 - The blades' copy of the slots carries them: each community takes a free object id at the top of the table, a slot
   under a bed gets that id with the bed's cover at its four palette corners (full within three quarters of the radius,
   none three quarters of a metre past it), the meadow's own objects giving way by as much, its box down to the bed (the

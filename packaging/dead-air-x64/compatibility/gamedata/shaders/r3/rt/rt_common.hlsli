@@ -23,8 +23,8 @@
 // around him, never of a lamp he carries; the light gathering rays pass it (the eye sits inside it).
 #define RT_MASK_ACTOR			0x80
 // Shadow rays see the static world, the moving objects and characters near the camera and the player's first-person
-// shadow model (the near and middle cascades leave all of those to them); never vegetation, whose drawn crowns and
-// blades are not the scene's stand-ins and keep their swaying cascades.
+// shadow model (the near and middle cascades leave all of those to them); never vegetation, whose crowns and blades
+// sway: they keep their cascades.
 #define RT_RAYS_SHADOW			( RT_MASK_STATIC | RT_MASK_STATIC_ALPHA | RT_MASK_DYNAMIC | RT_MASK_SKINNED | RT_MASK_ACTOR )
 #define RT_RAYS_SHADOW_LAMP_CARRIED	( RT_RAYS_SHADOW & ~RT_MASK_ACTOR )
 #define RT_RAYS_SHADOW_EYE		( RT_RAYS_SHADOW & ~RT_MASK_ACTOR )

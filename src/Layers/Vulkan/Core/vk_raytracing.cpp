@@ -89,7 +89,7 @@ VkAccelerationStructureGeometryKHR TrianglesOf(const AccelTriangles& t)
     d.vertexData.deviceAddress = t.vertexAddress;
     d.vertexStride = t.vertexStride;
     d.maxVertex = t.vertexCount ? t.vertexCount - 1 : 0;
-    d.indexType = VK_INDEX_TYPE_UINT16;
+    d.indexType = t.index32 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16;
     d.indexData.deviceAddress = t.indexAddress;
     return g;
 }

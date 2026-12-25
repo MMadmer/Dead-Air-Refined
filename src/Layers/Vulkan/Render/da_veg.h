@@ -72,20 +72,38 @@ struct DaVegLight
 void da_veg_lights_prepare(CBackend& cmd, const DaVegLight* lights, u32 count);
 bool da_veg_light_casts(const void* light);
 void da_veg_render_light(CBackend& cmd, const void* light);
-// The stock models standing replaced (their FLODs, out of the hierarchies): the ray tracing scene's stand-ins for the
-// vegetation, which lives in the frame's buffers and in no acceleration structure (da_rt_scene.cpp).
-void da_veg_replaced_visuals(xr_vector<dxRender_Visual*>& out);
-// What a stand-in of the ray tracing scene (a replaced FLOD or one of its parts) stands for: its species' row in the vegetation tables (r3\da_shrub_common.h shrub_prof, shrub_seas), its
-// template, and whether its stock cards keep their look all year (a dead plant, a Red Forest pine with its red
-// needles) - the season-aware stand-ins of da_rt_scene.cpp (their cards thinned by the day's leaf share, coloured by
-// the table).
-struct DaVegStandIn
+// The trees and the bushes for the ray tracing scene (da_rt_scene.cpp): their models out of the buffers the frame draws
+// them from - the wood at the level the billboards are baked from, the crown's leaves as one triangle each, as many of
+// them as cover what the leaves' textures do (a leaf is the oval inside its triangle) -, and each plant's place.
+struct DaVegRays
 {
-    u32 species{}, tmpl{};
-    bool dead{};
+    // A run of 32-bit indices, from its first vertex on.
+    struct Run
+    {
+        u32 vertex{}, vertices{}, index{}, indices{};
+    };
+    struct Model
+    {
+        Run wood, crown;
+        u32 leaf0{}; // the crown's first leaf's record: its triangles go by their leaves
+    };
+    struct Plant
+    {
+        Fmatrix world;
+        u32 model{}, species{}; // the species' row of the tables
+        float foot{};           // its ground at its trunk (world)
+        float hemi{}, youth{};
+        s8 pheno{};
+        u8 lead{};
+        bool bush{}, dead{}, red{};
+    };
+    gvk::Buffer *wood{}, *foliage{}, *leaves{}, *indices{};
+    xr_vector<Model> models;
+    xr_vector<Plant> plants;
 };
-bool da_veg_stand_in(const dxRender_Visual* visual, DaVegStandIn& out);
-// The vegetation tables for those stand-ins: the buffer of the species' profile and season rows
+// False while no plants stand.
+bool da_veg_rays(DaVegRays& out);
+// The vegetation tables for them: the buffer of the species' profile and season rows
 // (rewritten when the day moves), a species' profile rows, the season block's first float4 and a species' season
 // rows, the snow on the branches now; false while no plants stand.
 bool da_veg_rt_tables(gvk::Buffer*& buffer, u32& prof_f4, u32& seas_first, u32& seas_f4, float& snow);

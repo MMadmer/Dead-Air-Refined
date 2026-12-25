@@ -78,7 +78,9 @@ window 0. Grouped into BLASes by 256 m world grid cell x {opaque, alpha-tested}:
 Static builds prefer fast trace and allow compaction. Each visual gets `rt_static = true`.
 **MU/tree BLAS**: one per unique mesh of `FTreeVisual` (PM: window 0), instanced with `FTreeVisual::xform`. Per root:
 `rigid()` -> mask `STATIC` and `rt_static = true`; foliage tree: crown visuals (`_aref`) -> `FOLIAGE`, trunk visuals ->
-`TRUNK` (forced non-opaque), `rt_static` stays false (cascades keep them).
+`TRUNK` (forced non-opaque), `rt_static` stays false (cascades keep them). The drawn trees and bushes that stand for stock
+ones are such instances too, their wood and their crowns out of the vegetation's own buffers with 32-bit indices
+(`TREES.md`); a crown's triangle is a leaf, tested by the oval inside it, with no texture.
 **Instance masks** (`rt/rt_common.hlsli`): `0x01 STATIC`, `0x02 STATIC_ALPHA`, `0x04 FOLIAGE`, `0x08 TRUNK`,
 `0x10 DYNAMIC`, `0x20 SKINNED`, `0x40 NOSHADOW` (static geometry without a shadow pass), `0x80 ACTOR` (the player's
 shadow model). Ray masks: shadow `RT_RAYS_SHADOW` = static | static alpha | dynamic | skinned | actor (the eye ray and
@@ -237,8 +239,8 @@ The characters, the player and every moving object are in every effect, the sun'
 - **Sun rays** (`rt/rt_sun_shadow.hlsl`): spread over the sun's real disc (tan 0.0046542), `sun_rays` of them per pixel
   (2 on Ultra); a pixel shadowed by a moving caster writes its hit distance negative, and the temporal pass then takes
   at least half the new frame there (no ghost trailing a walking character).
-- Vegetation stays in the cascades: the drawn crowns, shrubs and grass are procedural, sway with the wind service, and
-  are not what the RT scene holds (stock stand-ins for AO, GI and reflections).
+- Vegetation stays in the cascades: the crowns, shrubs and grass sway with the wind service. The scene holds the drawn
+  trees and bushes standing still, for reflections, AO and GI (`TREES.md`), and the reeds as their stock models.
 
 ### 3.11 Diffuse global illumination (`r__rt_gi`; its consumer is 3.15)
 - **Trace** (`rt/rt_gi.hlsl`, half resolution): cosine rays around the G-buffer normal (`gi_rays`), `gi_tmax` metres,

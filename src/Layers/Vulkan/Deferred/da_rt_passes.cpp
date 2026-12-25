@@ -276,7 +276,7 @@ DaRtView da_rt_view(u32 flags)
     // is drawn into the depth range's top slice (rt_is_hud).
     const Fvector2 jitter = da_jitter_px();
     v.frame.set(jitter.x, jitter.y, float(ps_r__aref_quality) / 255.f, r2_hud_depth_limit);
-    // The stand-ins' crowns by their species' day (rt_geometry.hlsli rt_veg_*), the snow on the branches.
+    // The plants by their species' day (rt_geometry.hlsli rt_veg_*), the snow on the branches.
     gvk::Buffer* veg = nullptr;
     u32 prof = 0, seas_first = 0, seas = 0;
     float snow = 0.f;

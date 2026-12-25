@@ -34,7 +34,7 @@ their species pick, `SHRUBS.md`), `da_st9.{h,cpp}` (the
 `da_shrub_leaf.ps`, `da_shrub_leaf_shadow.ps`), `r3/da_tree_mesh_cut.cs` (the view's cut), `r3/da_tree_bake*` (the
 bake), the stock `lod.vs` with `r3/da_tree_lod.ps` (the billboards). Hooks: `r2_loader.cpp`, `r2_R_calculate.cpp`,
 `r2_R_render.cpp`, `render_phase_sun.cpp`, `r2_R_lights.cpp`, `r3_R_rain.cpp`
-(`src/Layers/Vulkan/Deferred/Base`), `da_rt_scene.cpp` (the ray tracing stand-ins). Tools: `tools/trees/`.
+(`src/Layers/Vulkan/Deferred/Base`), `da_rt_scene.cpp` (the plants in the ray tracing scene). Tools: `tools/trees/`.
 
 ## The vegetation core
 
@@ -84,16 +84,19 @@ oversize ones), the trees the rest that `[tree_kinds]` names `TREE` or `YOUNG`:
 - **Out of every pass at no cost per frame.** While the trees stand (`r__trees 1`) a replaced tree's FLOD leaves its
   parent hierarchy whole at level load: the views, the cascades, the lights, the rain map and the LOD billboards never
   meet it. Its parts stay loaded: they are the placements, the trees' wind roots (each tree sways on its stock root's
-  oscillator, `FTreeVisual::wind_state`) and the ray tracing scene's stand-ins (`da_veg_replaced_visuals`;
-  `da_veg_stand_in` tells a stand-in's population, species row, template and whether it stands dead); no pass draws
-  them. `r__trees 0` puts them back live.
-- **The ray tracing stand-ins follow the season**: a living tree's or bush's alpha-tested stand-in instance carries
-  its species' row (`kInstSeason`, the row + 1 in its flags' bits 8..15) and the frame's view the vegetation tables,
-  their layout and the snow (`da_veg_rt_tables`). The traced foliage keeps a share of its card's texels by a stable
-  hash - the leaves on, not fallen, grown (`rt_veg_leaves`: bare in winter, thin as they unfold) - in the species'
-  mean leaf colour now over the card's own mean (`rt_veg_colour`), the snow on the tree's tops; a dead one's stand-in
-  stays as it is. A stand-in's trunk occludes the ray traced ambient occlusion from outside only (its front faces,
-  `rt_ao.hlsl`): a ray that starts on the drawn tree's wood inside the stand-in leaves it through its back faces.
+  oscillator, `FTreeVisual::wind_state`); no pass draws them. `r__trees 0` puts them back live.
+- **The rays see the plants that are drawn** (`da_veg_rays`, `da_rt_scene.cpp` `da_rt_collect_plants`). A model gives two
+  bottom-level structures, built from the very buffers the frame draws it from: its wood at the level the billboards are
+  baked from, and its crown as one triangle a leaf - the oval inside the triangle is the leaf, and as many of the model's
+  first leaves are taken as cover what the leaves' textures do. Every tree and bush is an instance of them on its own
+  transform. The instance carries its species' row (`kInstPlant`, the row + 1 in its flags' bits 8..15), its own days
+  early or late, its spring lead and its youth; the frame's view the vegetation tables and the snow
+  (`da_veg_rt_tables`). So a traced leaf comes out, grows, colours and falls on the drawn leaf's day (`rt_leaf_day`,
+  `rt_leaf_colour`, `rt_crown_light` in `rt/rt_geometry.hlsli`, kept in sync with `da_shrub_leaf_vs.h` and
+  `da_shrub_common.h`); the wood wears its species' mean bark; a dead plant has no crown. They do not sway in the rays:
+  the crowns and the bushes' wood are foliage, which the shadow and occlusion rays skip. A tree's trunk occludes the
+  ray traced ambient occlusion from outside only (its front faces, `rt_ao.hlsl`): the drawn wood of a finer level may lie
+  inside it.
 
 ## Species, communities, youth
 

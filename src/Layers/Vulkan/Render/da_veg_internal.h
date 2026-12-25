@@ -17,6 +17,7 @@
 
 namespace xray::render
 {
+struct DaVegRays; // da_veg.h
 class CBackend;
 class dxRender_Visual;
 class FHierrarhyVisual;
@@ -388,8 +389,8 @@ public:
     // r__trees: the stock models stand replaced (out of their hierarchies) or back (QA).
     virtual bool wanted() const = 0;
     virtual void set_detached(bool detach, bool announce) = 0;
-    // The stock models replaced, their stand-ins in the ray tracing scene.
-    virtual void replaced_visuals(xr_vector<dxRender_Visual*>& out) const = 0;
+    // The plants for the ray tracing scene (da_veg_rays).
+    virtual void rays(DaVegRays& out) const = 0;
     // The preset's columns (0..4), from the next frame.
     virtual void apply_preset(u32 preset) = 0;
     // The species' rows of the tables at the day.
@@ -412,9 +413,6 @@ public:
     virtual bool light_end() = 0;
     virtual void lights_upload(CBackend& cmd) = 0;
     virtual void render_light(CBackend& cmd, const void* key, const Fvector& to_light, float texel) = 0;
-    // The ray tracing stand-in visual (a replaced FLOD or one of its parts): the species row and template it stands
-    // for, and whether its stock cards keep their look all year (dead).
-    virtual bool stand_in(const dxRender_Visual* visual, u32& species, u32& tmpl, bool& dead) const = 0;
     // The farthest any pass needs an instance this frame, and the cascades the plants cast into (both from the preset's
     // columns).
     virtual float reach() const = 0;

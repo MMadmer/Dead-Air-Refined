@@ -14,11 +14,11 @@ struct RtGeometry
 {
 	uint	vb;			// bindless raw buffer of the vertices
 	uint	vb_offset;	// byte offset of vertex 0
-	uint	ib;			// bindless raw buffer of the 16-bit indices
+	uint	ib;			// bindless raw buffer of the indices, 16-bit or RT_GEOM_INDEX32
 	uint	ib_offset;	// byte offset of the first index
 	uint	layout;		// stride | normal offset << 8 | texcoord offset << 16 | texcoord kind << 24 | normal kind << 28
-	uint	layout2;	// tangent offset | binormal offset << 8 (255 = none)
-	uint	albedo;		// texture: static-range index, or absolute with RT_GEOM_ABSOLUTE; ~0 = none
+	uint	layout2;	// tangent offset | binormal offset << 8 (255 = none); a crown's: its leaves' records, a bindless buffer
+	uint	albedo;		// texture: static-range index, or absolute with RT_GEOM_ABSOLUTE; ~0 = none; a crown's: its first record
 	uint	flags;		// RT_GEOM_*
 };
 
@@ -39,11 +39,14 @@ struct RtInstance
 #define RT_GEOM_ALPHA			0x1u		// alpha-tested against the albedo's alpha
 #define RT_GEOM_EMISSIVE		0x2u		// self-lit (lamps, screens)
 #define RT_GEOM_ABSOLUTE		0x4u		// albedo is an absolute bindless index
+#define RT_GEOM_INDEX32			0x8u
 
 #define RT_INST_TRUNK			0x1u		// accepted by occlusion rays only near the root
 #define RT_INST_TREE			0x2u		// hemisphere from c_scale / c_bias
-#define RT_INST_SEASON			0x4u		// a vegetation stand-in's crown: follows its species' day (bits 8..15 its
-											// tables row + 1)
+#define RT_INST_PLANT			0x4u		// a tree or a bush as drawn: bits 8..15 its species' row of the tables + 1, 16..23
+											// its own days early or late (signed), 24..27 its spring lead, 28..31 its youth
+#define RT_INST_RED				0x8u		// a Red Forest pine: its red needles stay on all year
+#define RT_INST_DEAD			0x10u
 
 #define RT_TC_NONE				0u
 #define RT_TC_SHORT2_FRAC		1u			// level: ( s + T.w, B.w ) * 32 / 32768
@@ -55,6 +58,8 @@ struct RtInstance
 #define RT_N_FLOAT3				2u
 #define RT_N_UNORM10			3u			// ten bits an axis, z in the lowest (a skeleton's vertices)
 #define RT_N_VOXEL				4u			// a vertex of the voxel terrain as a whole (da_voxel_vs.h)
+#define RT_N_LEAF				5u			// of a plant's foliage, as a whole too (da_tree_mesh_vs.h tree_mesh_leaf_load)
+#define RT_N_WOOD				6u			// of a plant's wood (tree_mesh_load)
 
 // The tables by device address (rt_addresses: geometry, instances, their per-frame tables).
 RtGeometry rt_geometry_load( uint64_t address )
@@ -116,6 +121,8 @@ uint rt_load_u16( ByteAddressBuffer b, uint offset )
 uint3 rt_triangle( RtGeometry g, uint primitive )
 {
 	ByteAddressBuffer ib = rt_buffers[ NonUniformResourceIndex( g.ib ) ];
+	[branch] if ( g.flags & RT_GEOM_INDEX32 )
+		return ib.Load3( g.ib_offset + primitive * 12u );
 	const uint o = g.ib_offset + primitive * 6u;
 	return uint3( rt_load_u16( ib, o ), rt_load_u16( ib, o + 2u ), rt_load_u16( ib, o + 4u ) );
 }
@@ -138,7 +145,7 @@ bool rt_is_voxel( RtGeometry g )
 	return ( g.layout >> 28 ) == RT_N_VOXEL;
 }
 
-float3 rt_voxel_oct( float2 e )
+float3 rt_oct( float2 e )
 {
 	float3 n = float3( e.x, 1.0f - abs( e.x ) - abs( e.y ), e.y );
 	[flatten] if ( n.y < 0.0f )
@@ -164,7 +171,7 @@ RtVertex rt_vertex( RtGeometry g, uint index )
 		const uint4 w = vb.Load4( base );
 		const uint2 w2 = vb.Load2( base + 16u );
 		o.position = float3( int3( int( w.x ) << 16, int( w.x ), int( w.y ) << 16 ) >> 16 ) * ( 1.0f / 32767.0f );
-		o.normal = rt_voxel_oct( float2( int2( int( w2.x ) << 24, int( w2.x ) << 16 ) >> 24 ) * ( 1.0f / 127.0f ) );
+		o.normal = rt_oct( float2( int2( int( w2.x ) << 24, int( w2.x ) << 16 ) >> 24 ) * ( 1.0f / 127.0f ) );
 		o.hemi = float( ( w.y >> 16 ) & 0xFFu ) * ( 1.0f / 255.0f );
 		o.tc = float2( float( ( w2.y >> ( ( w.w >> 16 ) * 8u ) ) & 0xFFu ), 0.0f );
 		return o;
@@ -173,6 +180,21 @@ RtVertex rt_vertex( RtGeometry g, uint index )
 	o.normal = float3( 0.0f, 1.0f, 0.0f );
 	o.hemi = 1.0f;
 	o.tc = 0.0f;
+
+	// (tc: the leaf's orders of coming out and falling; hemi: its light, the wood's occlusion.)
+	[branch] if ( n_kind >= RT_N_LEAF )
+	{
+		const uint4 w = vb.Load4( base + 16u );
+		const bool leaf = n_kind == RT_N_LEAF;
+		o.normal = rt_oct( float2( rt_short2( leaf ? w.x : w.y ) ) * ( 1.0f / 32767.0f ) );
+		uint3 b = uint3( 0u, 0u, w.x >> 16 );
+		[branch] if ( leaf )
+			b = rt_buffers[ NonUniformResourceIndex( g.layout2 ) ].Load( w.w * 32u + 16u ) >> uint3( 0u, 8u, 16u );
+		const float3 u = float3( b & 0xFFu ) * ( 1.0f / 255.0f );
+		o.tc = u.xy;
+		o.hemi = u.z;
+		return o;
+	}
 
 	[branch] if ( n_kind == RT_N_COLOR )
 	{
@@ -277,14 +299,14 @@ float3 rt_voxel_albedo( RtGeometry g, RtTriangle t, float2 bary, float3x4 o2w, f
 	return rt_textures[ NonUniformResourceIndex( tex ) ].SampleLevel( rt_linear_wrap, uv, lod ).rgb;
 }
 
-// ---- the vegetation's season ----------------------------------------------------------------
-// A stand-in crown (a replaced bush or tree in the scene for its procedural plant) follows its species' day: its
-// cards keep the share of their leaf clumps the day has on, in the species' mean leaf colour of the day over the
-// card's own detail (da_veg_rt_tables: the procedural plants' tables, r3\da_shrub_common.h shrub_prof, shrub_seas).
+// ---- the trees and the bushes ---------------------------------------------------------------
+// The plants as they are drawn (da_trees.cpp, r3\da_tree_mesh_leaf_vs.h): each leaf comes out, colours and falls by its
+// own orders on its species' day (da_veg_rt_tables: the tables of r3\da_shrub_common.h shrub_prof, shrub_seas). A leaf is
+// the oval inside its triangle, the wood wears its species' mean bark.
 
-bool rt_veg_on( RtInstance inst, RtView v )
+bool rt_is_plant( RtGeometry g )
 {
-	return ( inst.flags & RT_INST_SEASON ) != 0u && v.veg.x != 0xFFFFFFFFu;
+	return ( g.layout >> 28 ) >= RT_N_LEAF;
 }
 
 float4 rt_veg_t4( RtView v, uint f4 )
@@ -302,42 +324,112 @@ float4 rt_veg_prof( RtInstance inst, RtView v, uint r )
 	return rt_veg_t4( v, ( ( ( inst.flags >> 8 ) & 0xFFu ) - 1u ) * ( v.veg.z >> 16 ) + r );
 }
 
-// The share of the crown's leaves on today: out, not fallen, grown.
-float rt_veg_leaves( RtInstance inst, RtView v )
+// The species' season row 0 as the plant has it (shrub_seas_lead).
+float4 rt_veg_season( RtInstance inst, RtView v )
 {
-	[branch] if ( !rt_veg_on( inst, v ) )
-		return 1.0f;
 	const float4 K0 = rt_veg_seas( inst, v, 0u );
-	return saturate( K0.x ) * ( 1.0f - saturate( K0.w ) ) * lerp( 0.4f, 1.0f, saturate( K0.y ) );
+	const uint lead = ( inst.flags >> 24 ) & 0xFu;
+	[branch] if ( lead == 0u )
+		return K0;
+	const float3 ahead = float3( rt_veg_seas( inst, v, 3u ).w, rt_veg_seas( inst, v, 4u ).w, rt_veg_seas( inst, v, 5u ).w );
+	const float k = float( lead ) * ( 1.0f / 15.0f );
+	return float4( lerp( K0.xy, ahead.xy, k ), K0.z, lerp( K0.w, ahead.z, k ) );
 }
 
-// The species' mean leaf colour today. Keep in sync with r3\da_shrub_common.h shrub_leaf_colour_mean (and its
-// shrub_live_green).
-float3 rt_veg_colour( RtInstance inst, RtView v )
+// A leaf's day (shrub_leaf_fate_of, shrub_leaf_grow). Keep in sync with r3\da_shrub_leaf_vs.h.
+struct RtLeaf
 {
-	const float4 K0 = rt_veg_seas( inst, v, 0u ), K2 = rt_veg_seas( inst, v, 2u );
-	const float4 P6 = rt_veg_prof( inst, v, 6u );
-	const float3 summer = rt_veg_seas( inst, v, 4u ).rgb;
-	const float y = dot( summer, DA_LUMINANCE );
-	const float3 live = max( y + ( summer - y ) * 1.08f, 0.0f );
-	const float3 c0 = lerp( rt_veg_seas( inst, v, 3u ).rgb, live, saturate( ( K0.x - 0.5f ) * 4.0f ) );
-	const float spread = max( K2.z, 0.02f );
-	const float a = saturate( ( K0.z - 0.5f * ( 1.0f - spread ) ) / spread );
-	const float3 autumn = lerp( rt_veg_seas( inst, v, 5u ).rgb, rt_veg_seas( inst, v, 6u ).rgb, saturate( P6.x ) );
-	const float3 c = lerp( c0, autumn, smoothstep( 0.0f, 0.6f, a ) );
-	return max( lerp( c, rt_veg_seas( inst, v, 7u ).rgb, smoothstep( 1.0f - 0.4f * P6.w, 1.0f, a ) * P6.w ), 0.0f );
+	float	rank, fall;	// its orders, by the plant's own days
+	float	grown;		// its size over a grown leaf's; 0 none
+	bool	withered;
+};
+
+RtLeaf rt_leaf_day( RtInstance inst, RtView v, float4 K0, float a, float b )
+{
+	RtLeaf l;
+	const float early = float( int( inst.flags << 8 ) >> 24 ) * ( 1.0f / ( 127.0f * 120.0f ) ) * rt_veg_prof( inst, v, 7u ).x;
+	l.rank = clamp( a - early, 0.025f, 0.975f );
+	l.fall = clamp( b - early * 0.5f, 0.025f, 0.975f );
+	const float stay = saturate( ( l.fall - K0.w ) * 40.0f );
+	const float marcescent = rt_veg_prof( inst, v, 18u ).x * lerp( 0.08f, 1.0f, float( inst.flags >> 28 ) * ( 1.0f / 15.0f ) );
+	l.withered = ( inst.flags & RT_INST_RED ) != 0u || ( b > 1.0f - marcescent && ( stay < 1.0f || K0.x < 0.02f ) );
+	const float expand = smoothstep( 0.0f, 0.25f, K0.x - l.rank + 0.25f * saturate( ( K0.x - 0.75f ) * 4.0f ) );
+	l.grown = l.withered ? 1.0f : K0.y * lerp( 0.35f, 1.0f, expand ) * saturate( ( K0.x - l.rank ) * 40.0f ) * stay;
+	return l;
 }
 
-// A hash of an instance, a triangle and a cell of the card (0..1): the same for every ray and frame.
-float rt_hash3( uint a, uint b, uint2 c )
+float3 rt_veg_green( float3 c )
 {
-	uint h = a * 0x9E3779B1u ^ b * 0x85EBCA77u ^ c.x * 0xC2B2AE3Du ^ c.y * 0x27D4EB2Fu;
-	h ^= h >> 15;
-	h *= 0x2C1B3C6Du;
-	h ^= h >> 12;
-	h *= 0x297A2D39u;
-	h ^= h >> 15;
-	return float( h >> 8 ) * ( 1.0f / 16777216.0f );
+	const float y = dot( c, DA_LUMINANCE );
+	return max( y + ( c - y ) * 1.08f, 0.0f );
+}
+
+// The season's colour of a leaf (shrub_leaf_colour_k), its hash h of its orders.
+float3 rt_leaf_colour( RtInstance inst, RtView v, float4 K0, RtLeaf l, float lit )
+{
+	const float4 P2 = rt_veg_prof( inst, v, 2u ), P6 = rt_veg_prof( inst, v, 6u );
+	const float h = frac( l.rank * 91.7f + l.fall * 37.3f );
+	const float3 dead = rt_veg_seas( inst, v, 7u ).rgb;
+	const float value = 1.0f + P2.z * ( frac( h * 13.7f ) * 2.0f - 1.0f );
+	[branch] if ( l.withered )
+		return dead * value;
+	const float age = saturate( ( K0.x - l.rank ) * 4.0f );
+	float3 c = lerp( rt_veg_seas( inst, v, 3u ).rgb, rt_veg_green( rt_veg_seas( inst, v, 4u ).rgb ), age );
+	const float spread = max( rt_veg_seas( inst, v, 2u ).z, 0.02f );
+	const float a = saturate( ( K0.z - l.fall * ( 1.0f - spread ) ) / spread );
+	const float b_share = saturate( P6.x + P6.y * ( lit - 0.5f ) + ( frac( h * 7.31f ) - 0.5f ) * 0.6f );
+	const float3 autumn = frac( h * 3.17f ) <= b_share ? rt_veg_seas( inst, v, 6u ).rgb : rt_veg_seas( inst, v, 5u ).rgb;
+	c = lerp( c, autumn, smoothstep( 0.0f, 0.6f, a ) );
+	c = lerp( c, dead, smoothstep( 1.0f - 0.4f * P6.w, 1.0f, a ) * P6.w ) * value;
+	return max( lerp( c, c.gbr * float3( 1.0f, 1.0f, 0.9f ), P2.w * frac( h * 29.3f ) * 0.5f ), 0.0f );
+}
+
+// The light inside a crown (shrub_crown_light): x what the hemisphere's light keeps there, yzw the factor of the albedo.
+float4 rt_crown_light( RtInstance inst, float4 K0, float lit, float3 leaf )
+{
+	const float grown = saturate( K0.y );
+	const float on = ( inst.flags & RT_INST_DEAD ) ? 0.0f : saturate( K0.x ) * ( 1.0f - saturate( K0.w ) ) * grown * grown;
+	const float sky = pow( max( lit, 1e-3f ), on * 1.2f );
+	const float y = max( dot( leaf, DA_LUMINANCE ), 1e-4f );
+	const float floor_k = 0.13f * clamp( y / 0.06f, 0.7f, 2.0f );
+	const float ao = lerp( floor_k, 1.0f, sky );
+	const float share = floor_k * ( 1.0f - sky ) / ao;
+	const float3 f = lerp( 1.0f, min( leaf / y, 2.0f ), 0.5f * share );
+	return float4( ao, f * min( y / max( dot( leaf * f, DA_LUMINANCE ), 1e-4f ), 4.0f ) );
+}
+
+// The albedo of a plant's hit and the share of the hemisphere's light that comes there. No shadow ray sees a crown: its
+// shade on itself is the far crowns' (shrub_far_shade). Encoded as the textures are (shrub_to_albedo).
+float3 rt_plant_albedo( RtGeometry g, RtInstance inst, RtTriangle t, float2 bary, RtView v, out float open )
+{
+	const float3 w = rt_bary3( bary );
+	const float lit = t.v0.hemi * w.x + t.v1.hemi * w.y + t.v2.hemi * w.z;
+	open = lit;
+	[branch] if ( v.veg.x == 0xFFFFFFFFu )
+		return 0.1f;
+	const float4 K0 = rt_veg_season( inst, v );
+	const bool leaf = ( g.layout >> 28 ) == RT_N_LEAF;
+	const float3 green = rt_veg_seas( inst, v, 4u ).rgb;
+	const float3 c = leaf ? rt_leaf_colour( inst, v, K0, rt_leaf_day( inst, v, K0, t.v0.tc.x, t.v0.tc.y ), lit ) : rt_veg_seas( inst, v, 9u ).rgb;
+	const float4 light = rt_crown_light( inst, K0, lit, leaf ? c : green );
+	open = light.x;
+	return pow( max( c * light.yzw * ( leaf ? lerp( 0.5f, 1.0f, lit ) : 1.0f ), 0.0f ), 1.0f / 2.2f );
+}
+
+// Whether a candidate on a leaf's triangle is on the leaf: in the oval inside the triangle, as large as it is grown today.
+bool rt_leaf_solid( RtGeometry g, RtInstance inst, uint primitive, float2 bary, RtView v )
+{
+	const float3 w = rt_bary3( bary );
+	const float r2 = ( dot( w, w ) - 1.0f / 3.0f ) * 6.0f;
+	[branch] if ( r2 >= 1.0f )
+		return false;
+	[branch] if ( v.veg.x == 0xFFFFFFFFu )
+		return true;
+	// (The crown's triangles go by its leaves: their records follow each other.)
+	const uint orders = rt_buffers[ NonUniformResourceIndex( g.layout2 ) ].Load( ( g.albedo + primitive ) * 32u + 16u );
+	const float grown = rt_leaf_day( inst, v, rt_veg_season( inst, v ), float( orders & 0xFFu ) * ( 1.0f / 255.0f ),
+		float( ( orders >> 8 ) & 0xFFu ) * ( 1.0f / 255.0f ) ).grown;
+	return r2 < grown * grown;
 }
 
 // ---- the alpha test --------------------------------------------------------------------------
@@ -352,6 +444,8 @@ bool rt_alpha_solid( uint instance_id, uint instance_index, uint geometry_index,
 	const RtGeometry g = rt_geometry_of( instance_id, geometry_index );
 	[branch] if ( !( g.flags & RT_GEOM_ALPHA ) )
 		return true;
+	[branch] if ( rt_is_plant( g ) )
+		return rt_leaf_solid( g, rt_instance_of( instance_index, v ), primitive, bary, v );
 	const uint tex = rt_texture_index( g, v );
 	[branch] if ( tex == 0xFFFFFFFFu )
 		return false;
@@ -361,13 +455,7 @@ bool rt_alpha_solid( uint instance_id, uint instance_index, uint geometry_index,
 	uint tw, th, levels;
 	rt_textures[ NonUniformResourceIndex( tex ) ].GetDimensions( 0, tw, th, levels );
 	const float lod = min( rt_cone_lod( t, o2w, cone_w, uint2( tw, th ) ), float( levels ) - 1.0f );
-	[branch] if ( rt_textures[ NonUniformResourceIndex( tex ) ].SampleLevel( rt_linear_wrap, tc, lod ).a < v.frame.z )
-		return false;
-	// A stand-in crown's leaves off today: whole clumps of a 32nd of the card drop out together.
-	const RtInstance inst = rt_instance_of( instance_index, v );
-	[branch] if ( rt_veg_on( inst, v ) )
-		return rt_hash3( instance_index, primitive, uint2( frac( tc ) * 32.0f ) ) < rt_veg_leaves( inst, v );
-	return true;
+	return rt_textures[ NonUniformResourceIndex( tex ) ].SampleLevel( rt_linear_wrap, tc, lod ).a >= v.frame.z;
 }
 
 #endif	//	rt_geometry_hlsli_included

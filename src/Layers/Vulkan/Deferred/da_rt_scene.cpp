@@ -29,6 +29,7 @@
 #include "Layers/Vulkan/Render/FSkinned.h"
 #include "Layers/Vulkan/Render/SkeletonCustom.h"
 #include "Layers/Vulkan/Render/r__sector.h"
+#include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -63,9 +64,10 @@ struct DaRtInstanceRecord
 static_assert(sizeof(DaRtInstanceRecord) == 16);
 
 constexpr u32 kNone = ~0u;
-constexpr u32 kGeomAlpha = 0x1, kGeomEmissive = 0x2, kGeomAbsolute = 0x4;
-// kInstSeason: a vegetation stand-in's crown following its species' day (bits 8..15 its tables row + 1).
-constexpr u32 kInstTrunk = 0x1, kInstTree = 0x2, kInstSeason = 0x4;
+constexpr u32 kGeomAlpha = 0x1, kGeomEmissive = 0x2, kGeomAbsolute = 0x4, kGeomIndex32 = 0x8;
+// kInstPlant: a tree or a bush of da_trees.cpp (bits 8..15 its species' row of the tables + 1, 16..23 its own days early
+// or late, 24..27 its spring lead, 28..31 its youth); kInstRed: a Red Forest pine; kInstDead: a dead one.
+constexpr u32 kInstTrunk = 0x1, kInstTree = 0x2, kInstPlant = 0x4, kInstRed = 0x8, kInstDead = 0x10;
 constexpr u32 kInstanceDynamic = 0x800000u;
 constexpr u32 kInstanceStill = 0x400000u; // its record is in the per-frame table, yet it never moves
 enum : u8
@@ -94,6 +96,8 @@ enum : u32
     kNormalFloat3,
     kNormalUnorm10,
     kNormalVoxel, // a vertex of the voxel terrain as a whole (rt_geometry.hlsli rt_vertex)
+    kNormalLeaf,  // of a plant's foliage, as a whole too
+    kNormalWood,  // of a plant's wood
 };
 
 // A vertex of a skeleton's part (SkinVertex.h SkinnedVertex), without the stride: float3 position, the normal in ten bits
@@ -133,6 +137,9 @@ struct DaRtMesh
     u32 layout{}, layout2{0xFFFFu};
     ref_texture albedo;
     u32 flags{}; // kGeom*
+    // A plant's crown: its leaves' records and the first triangle's.
+    gvk::Buffer* leaves{};
+    u32 leaf0{};
 };
 
 struct DaRtMeshKey
@@ -387,11 +394,10 @@ struct DaRtStaticItem
 
 struct DaRtTreeItem
 {
-    FTreeVisual* visual{};
     DaRtMesh mesh;
     u8 mask{};
-    bool trunk{};
-    u16 season_row{}; // a stand-in crown's vegetation tables row + 1 (0: none)
+    Fmatrix world;
+    DaRtInstanceRecord record{};
 };
 
 struct DaRtBlas
@@ -585,7 +591,7 @@ gvk::ShaderResourceView* da_rt_texture_view(CTexture* t)
     if (!t)
         return nullptr;
     // (The rays read it: the census counts it as drawn. Its chain never goes below 512 texels, so a reflection of
-    // what no pass draws - a stock tree standing in for the tree drawn in its place - stays sharp.)
+    // what no pass draws stays sharp.)
     t->m_bound_frame.store(Device.dwFrame, std::memory_order_relaxed);
     t->stream_floor(512);
     return t->get_SRView();
@@ -593,10 +599,8 @@ gvk::ShaderResourceView* da_rt_texture_view(CTexture* t)
 
 // ---- collection ---------------------------------------------------------------------------------
 
-// (stand_in: a replaced bush or tree standing in for the plant in its place - its swaying parts alone, never a shadow
-// ray's; veg: what it stands for, its crown's cards then follow the species' day.)
-void da_rt_collect_visual(dxRender_Visual* visual, xr_flat_hash_set<dxRender_Visual*>& visited, bool stand_in = false,
-    const DaVegStandIn* veg = nullptr)
+// (stand_in: a stock model of reeds, for the ones drawn in its place - its swaying parts alone, never a shadow ray's.)
+void da_rt_collect_visual(dxRender_Visual* visual, xr_flat_hash_set<dxRender_Visual*>& visited, bool stand_in = false)
 {
     if (!visual || !visited.insert(visual).second)
         return;
@@ -605,7 +609,7 @@ void da_rt_collect_visual(dxRender_Visual* visual, xr_flat_hash_set<dxRender_Vis
     case MT_HIERRARHY:
     case MT_LOD: // the billboard facets are the FLOD itself; its children are the models
         for (dxRender_Visual* child : static_cast<FHierrarhyVisual*>(visual)->children)
-            da_rt_collect_visual(child, visited, stand_in, veg);
+            da_rt_collect_visual(child, visited, stand_in);
         return;
     case MT_NORMAL:
     case MT_PROGRESSIVE:
@@ -639,7 +643,9 @@ void da_rt_collect_visual(dxRender_Visual* visual, xr_flat_hash_set<dxRender_Vis
         if (!element)
             return;
         DaRtTreeItem item;
-        item.visual = tree;
+        const FTreeVisualColors colors = tree->colors();
+        item.world = tree->world();
+        item.record = {item.world.c.y, colors.scale.w, colors.bias.w, kInstTree};
         if (!da_rt_tree_mesh(tree, element, item.mesh) || !da_rt_mask_known(item.mesh))
             return;
         if (tree->rigid() && !stand_in)
@@ -658,16 +664,57 @@ void da_rt_collect_visual(dxRender_Visual* visual, xr_flat_hash_set<dxRender_Vis
         else
         {
             item.mask = kMaskTrunk;
-            item.trunk = true;
+            item.record.flags |= kInstTrunk;
         }
-        // A living plant's crown cards follow its species' day; its trunk, a dead plant's cards and a Red Forest
-        // pine's red ones keep their look.
-        if (stand_in && veg && !veg->dead && (item.mesh.flags & kGeomAlpha))
-            item.season_row = u16(veg->species + 1);
         g_scene.trees.push_back(std::move(item));
         return;
     }
     default: return; // particles, fluid volumes, skeletons (none in the level geometry)
+    }
+}
+
+// The trees and the bushes as they are drawn (da_veg_rays): a crown is foliage, which the occlusion and shadow rays skip as
+// they skip every swaying crown, and so is a bush's wood; a tree's is a trunk.
+void da_rt_collect_plants()
+{
+    DaVegRays veg;
+    if (!da_veg_rays(veg))
+        return;
+    const auto mesh_of = [&veg](const DaVegRays::Run& run, bool crown, u32 leaf0) {
+        DaRtMesh m;
+        m.vb = crown ? veg.foliage : veg.wood;
+        m.stride = crown ? 32 : 36;
+        m.vb_offset = run.vertex * m.stride;
+        m.vertex_count = run.vertices;
+        m.ib = veg.indices;
+        m.ib_offset = run.index * u32(sizeof(u32));
+        m.index_count = run.indices;
+        m.layout = m.stride | ((crown ? kNormalLeaf : kNormalWood) << 28);
+        m.flags = kGeomIndex32 | (crown ? kGeomAlpha : 0u);
+        if (crown)
+        {
+            m.leaves = veg.leaves;
+            m.leaf0 = leaf0;
+        }
+        return m;
+    };
+    g_scene.trees.reserve(g_scene.trees.size() + veg.plants.size() * 2);
+    for (const DaVegRays::Plant& P : veg.plants)
+    {
+        const DaVegRays::Model& M = veg.models[P.model];
+        const u32 flags = kInstTree | kInstPlant | (P.red ? kInstRed : 0u) | (P.dead ? kInstDead : 0u) | ((P.species + 1) << 8) |
+            (u32(u8(P.pheno)) << 16) | (u32(P.lead >> 4) << 24) | (u32(std::clamp(P.youth, 0.f, 1.f) * 15.f + 0.5f) << 28);
+        for (const bool crown : {false, true})
+        {
+            const DaVegRays::Run& run = crown ? M.crown : M.wood;
+            if (run.indices < 3 || (crown && P.dead))
+                continue;
+            DaRtTreeItem& item = g_scene.trees.emplace_back();
+            item.mesh = mesh_of(run, crown, M.leaf0);
+            item.mask = crown || P.bush ? kMaskFoliage : kMaskTrunk;
+            item.world = P.world;
+            item.record = {P.foot, P.hemi, 0.f, flags | (item.mask == kMaskTrunk ? kInstTrunk : 0u)};
+        }
     }
 }
 
@@ -695,16 +742,12 @@ void da_rt_collect()
             continue;
         da_rt_collect_visual(sector->root(), visited);
     }
-    // The stock trees and bushes the plants replace stand in for them (docs/dead-air/TREES.md, SHRUBS.md): the plants live
-    // in the frame's buffers, in no acceleration structure, and the water and puddles reflected none. Their crowns are
-    // foliage, which the occlusion and shadow rays skip as they skip every swaying crown.
+    da_rt_collect_plants();
+    // (The reeds' blades live in the frame's buffers alone: their stock models stand for them.)
     xr_vector<dxRender_Visual*> stand_ins;
-    da_veg_replaced_visuals(stand_ins);
+    da_reeds_replaced_visuals(stand_ins);
     for (dxRender_Visual* v : stand_ins)
-    {
-        DaVegStandIn info;
-        da_rt_collect_visual(v, visited, true, da_veg_stand_in(v, info) ? &info : nullptr);
-    }
+        da_rt_collect_visual(v, visited, true);
     g_scene.collected = true;
     if (g_rt_retry.tries < kRetryLogged)
         Msg("* [rt] level: %u static meshes, %u multiple-use models collected (%.1f ms)", u32(g_scene.statics.size()),
@@ -763,6 +806,7 @@ bool da_rt_blas_inputs(const DaRtBlas& blas, xr_vector<DaRtTriangles>& out)
             return false;
         out.push_back(da_rt_triangles(vb + mesh.vb_offset, mesh.stride, mesh.vertex_count, ib + mesh.ib_offset, mesh.index_count,
             mesh.flags & kGeomAlpha));
+        out.back().index32 = mesh.flags & kGeomIndex32;
     }
     return true;
 }
@@ -778,6 +822,13 @@ DaRtGeometryRecord da_rt_record(const DaRtMesh& mesh, u32 texture_index, u32 ext
     r.layout2 = mesh.layout2;
     r.albedo = texture_index;
     r.flags = mesh.flags | extra_flags;
+    if (mesh.leaves)
+    {
+        r.layout2 = da_rt_buffer_slot(mesh.leaves);
+        r.albedo = mesh.leaf0;
+        if (r.layout2 == kNone)
+            r.vb = kNone;
+    }
     return r;
 }
 
@@ -1066,13 +1117,11 @@ bool da_rt_scene_build()
         if (drop_foliage && (item.mask & (kMaskFoliage | kMaskTrunk)))
             continue;
         const DaRtBlas& blas = g_scene.blases[tree_blas[i]];
-        const FTreeVisualColors colors = item.visual->colors();
         DaRtInstanceDesc& d = g_scene.instances.emplace_back();
         // A trunk reaches the occlusion rays' candidate loop, which accepts it near the root only.
-        da_rt_instance(d, item.visual->world(), blas.first_record, item.mask,
-            cull_none | (item.trunk ? da_rt_instance_force_non_opaque : 0u), 0);
-        g_scene.instance_records.push_back({item.visual->world().c.y, colors.scale.w, colors.bias.w,
-            kInstTree | (item.trunk ? kInstTrunk : 0u) | (item.season_row ? kInstSeason | (u32(item.season_row) << 8) : 0u)});
+        da_rt_instance(d, item.world, blas.first_record, item.mask,
+            cull_none | (item.record.flags & kInstTrunk ? da_rt_instance_force_non_opaque : 0u), 0);
+        g_scene.instance_records.push_back(item.record);
         instance_blas.push_back(tree_blas[i]);
     }
     // Only the structures an instance names are built (the budget may have left trees out).
@@ -1223,7 +1272,7 @@ bool da_rt_scene_build()
     g_scene.binding.tables[3] = 0;
     g_scene.binding.static_instances = u32(g_scene.instances.size());
     g_scene.binding.static_texture_base = g_scene.texture_base;
-    // The vegetation's species and season tables, read by the stand-ins' crowns (rt_geometry.hlsli rt_veg_*): the day's
+    // The vegetation's species and season tables, read by the plants' hits (rt_geometry.hlsli rt_veg_*): the day's
     // copy writes them.
     {
         gvk::Buffer* veg = nullptr;

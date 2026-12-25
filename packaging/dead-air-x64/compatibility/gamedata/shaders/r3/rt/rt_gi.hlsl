@@ -73,7 +73,7 @@ uint2 gi_trace_pixel( uint2 id )
 	return min( id * 2u + offset, uint2( view.size.xy ) - 1u );
 }
 
-// The crowns in a ray's way, as whole cards (no alpha test, the first one ends it): the sky a canopy lets through.
+// The crowns in a ray's way, their leaves as whole triangles (no test, the first one ends it): the sky a canopy lets through.
 float gi_canopy( float3 origin, float3 dir, float tmax )
 {
 	[branch] if ( gi2.x >= 0.999f )
@@ -89,9 +89,8 @@ float gi_canopy( float3 origin, float3 dir, float tmax )
 	return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? gi2.x : 1.0f;
 }
 
-// The light a ray brings back: (bounced light, reached the sky), and where it met the world. A blade, a leaf or a twig sits
-// inside its own plant's stand-in (the scene holds the stock model where the procedural one is drawn): its rays pass the
-// stand-ins' trunks and crowns.
+// The light a ray brings back: (bounced light, reached the sky), and where it met the world. A blade, a leaf or a twig sways
+// about its own plant's place in the scene: its rays pass the trunks and the crowns.
 float4 gi_ray( float3 origin, float3 dir, float cone0, bool foliage, float u, out GiFrom at )
 {
 	at.p = origin;

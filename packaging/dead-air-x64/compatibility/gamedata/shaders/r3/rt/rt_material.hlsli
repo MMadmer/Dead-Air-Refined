@@ -174,7 +174,8 @@ RtHitSurface rt_hit_shape( RtGeometry g, RtInstance inst, RtTriangle t, float2 b
 	return h;
 }
 
-// The albedo of a surface rt_hit_shape made: the texture at the cone's level, a stand-in crown's colour, the snow.
+// The albedo of a surface rt_hit_shape made: the texture at the cone's level, a plant's colour of the day (and the light
+// its crown lets to it), the snow.
 void rt_hit_albedo( inout RtHitSurface h, RtGeometry g, RtInstance inst, RtTriangle t, float2 bary, float3x4 o2w,
 	float cone_w, RtView v )
 {
@@ -184,20 +185,20 @@ void rt_hit_albedo( inout RtHitSurface h, RtGeometry g, RtInstance inst, RtTrian
 		return;
 	}
 	const float3 w = rt_bary3( bary );
-	const uint tex = rt_texture_index( g, v );
-	[branch] if ( tex != 0xFFFFFFFFu )
+	const uint tex = rt_is_plant( g ) ? 0xFFFFFFFFu : rt_texture_index( g, v );
+	[branch] if ( rt_is_plant( g ) )
+	{
+		float open;
+		h.albedo = rt_plant_albedo( g, inst, t, bary, v, open );
+		h.hemi = open * inst.hemi_scale;
+	}
+	else if ( tex != 0xFFFFFFFFu )
 	{
 		const float2 tc = t.v0.tc * w.x + t.v1.tc * w.y + t.v2.tc * w.z;
 		uint tw, th, levels;
 		rt_textures[ NonUniformResourceIndex( tex ) ].GetDimensions( 0, tw, th, levels );
 		const float lod = min( rt_cone_lod( t, o2w, cone_w, uint2( tw, th ) ), float( levels ) - 1.0f );
 		h.albedo = rt_textures[ NonUniformResourceIndex( tex ) ].SampleLevel( rt_linear_wrap, tc, lod ).rgb;
-		// A stand-in crown: its species' leaf colour of the day over the card's own detail (the card over its mean).
-		[branch] if ( rt_veg_on( inst, v ) )
-		{
-			const float3 mean = rt_textures[ NonUniformResourceIndex( tex ) ].SampleLevel( rt_linear_wrap, tc, float( levels ) - 1.0f ).rgb;
-			h.albedo = rt_veg_colour( inst, v ) * h.albedo / max( mean, 0.02f );
-		}
 	}
 	// The snow on the trees' upper faces, as the procedural crowns hold it.
 	const float snow = asfloat( v.veg.w );

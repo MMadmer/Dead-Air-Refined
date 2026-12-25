@@ -479,8 +479,9 @@ struct AccelTriangles
 {
     u64 vertexAddress = 0; // float3 positions, or four snorm16 (xyz used)
     u32 vertexStride = 0, vertexCount = 0;
-    u64 indexAddress = 0;  // 16-bit indices
+    u64 indexAddress = 0;
     u32 indexCount = 0;
+    bool index32 = false; // 32-bit indices, else 16-bit ones
     bool opaque = true;       // false: any-hit candidates reach the shader's query loop, each once
     bool snorm16 = false;
 };

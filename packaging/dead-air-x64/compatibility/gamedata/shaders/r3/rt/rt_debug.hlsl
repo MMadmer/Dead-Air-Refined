@@ -50,6 +50,12 @@ float3 dbg_primary_albedo( uint2 pixel )
 	[branch] if ( rt_is_voxel( g ) )
 		return rt_voxel_albedo( g, rt_fetch( g, q.CommittedPrimitiveIndex() ), q.CommittedTriangleBarycentrics(),
 			q.CommittedObjectToWorld3x4(), cone * q.CommittedRayT() );
+	[branch] if ( rt_is_plant( g ) )
+	{
+		float open;
+		return rt_plant_albedo( g, rt_instance_of( q.CommittedInstanceIndex(), view ), rt_fetch( g, q.CommittedPrimitiveIndex() ),
+			q.CommittedTriangleBarycentrics(), view, open );
+	}
 	const uint tex = rt_texture_index( g, view );
 	[branch] if ( tex == 0xFFFFFFFFu )
 		return float3( 1.0f, 0.0f, 1.0f );
@@ -60,15 +66,7 @@ float3 dbg_primary_albedo( uint2 pixel )
 	rt_textures[ NonUniformResourceIndex( tex ) ].GetDimensions( 0, tw, th, levels );
 	const float lod = min( rt_cone_lod( t, q.CommittedObjectToWorld3x4(), cone * q.CommittedRayT(), uint2( tw, th ) ),
 		float( levels ) - 1.0f );
-	const float3 albedo = rt_textures[ NonUniformResourceIndex( tex ) ].SampleLevel( rt_linear_wrap, tc, lod ).rgb;
-	// (A stand-in crown in its species' colour of the day, as the reflections draw it.)
-	const RtInstance inst = rt_instance_of( q.CommittedInstanceIndex(), view );
-	[branch] if ( rt_veg_on( inst, view ) )
-	{
-		const float3 mean = rt_textures[ NonUniformResourceIndex( tex ) ].SampleLevel( rt_linear_wrap, tc, float( levels ) - 1.0f ).rgb;
-		return rt_veg_colour( inst, view ) * albedo / max( mean, 0.02f );
-	}
-	return albedo;
+	return rt_textures[ NonUniformResourceIndex( tex ) ].SampleLevel( rt_linear_wrap, tc, lod ).rgb;
 }
 
 [numthreads( 8, 8, 1 )]

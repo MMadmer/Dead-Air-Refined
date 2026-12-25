@@ -23,6 +23,6 @@ void da_reeds_apply_switch();
 // CRender::Calculate, main thread, right after the main view's graph is built: the billboards of the replaced models
 // past the blades' radius into its LOD list, fading in over the last part of it as the blades fade out.
 void da_reeds_frame(R_dsgraph_structure& dsgraph);
-// The replaced models (the ray tracing scene's stand-ins, da_veg_replaced_visuals).
+// The replaced models: they stand for the reeds in the ray tracing scene (da_rt_scene.cpp).
 void da_reeds_replaced_visuals(xr_vector<dxRender_Visual*>& out);
 } // namespace xray::render
