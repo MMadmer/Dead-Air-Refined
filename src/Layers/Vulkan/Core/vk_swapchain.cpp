@@ -19,6 +19,7 @@ namespace gvk::impl
 namespace
 {
 constexpr u64 kPresentWaitNs = 100ull * 1000 * 1000;
+constexpr u64 kLatencyWaitNs = 100ull * 1000 * 1000;
 
 // What a surface may hold a back buffer in: its own format, else the one with the channels in another order (the copy into
 // the image reorders them), and the colours the format stands for (CarriesOutput, vk_api.h).
@@ -260,6 +261,10 @@ gvk::Result SwapChain::CreateNative(u32 syncInterval)
     info.presentMode = m_mode;
     info.clipped = VK_TRUE;
     info.oldSwapchain = m_swapchain;
+    VkSwapchainLatencyCreateInfoNV latency{VK_STRUCTURE_TYPE_SWAPCHAIN_LATENCY_CREATE_INFO_NV};
+    latency.latencyModeEnable = VK_TRUE;
+    if (dev->caps.lowLatency)
+        info.pNext = &latency;
     // sRGB views of the back buffer need a mutable swap chain.
     VkFormat viewFormats[2] = {chosen.format, SrgbOf(chosen.format)};
     VkImageFormatListCreateInfo formatList{VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO};
@@ -322,8 +327,8 @@ gvk::Result SwapChain::CreateNative(u32 syncInterval)
         if (result != VK_SUCCESS && (info.flags & VK_SWAPCHAIN_CREATE_MUTABLE_FORMAT_BIT_KHR))
         {
             info.flags &= ~VkSwapchainCreateFlagsKHR(VK_SWAPCHAIN_CREATE_MUTABLE_FORMAT_BIT_KHR);
-            info.pNext = m_switchModes ? &modesInfo : nullptr;
-            modesInfo.pNext = nullptr;
+            modesInfo.pNext = dev->caps.lowLatency ? &latency : nullptr;
+            info.pNext = m_switchModes ? &modesInfo : modesInfo.pNext;
             result = g_vk.vkCreateSwapchainKHR(dev->vk, &info, nullptr, &created);
         }
     }
@@ -382,6 +387,11 @@ gvk::Result SwapChain::CreateNative(u32 syncInterval)
     }
     m_acquired = false;
     m_outOfDate = false;
+    if (dev->caps.lowLatency && !m_chainProvider)
+    {
+        std::lock_guard lock(m_latencyLock);
+        m_latencyChain = m_swapchain;
+    }
     m_generation.fetch_add(1, std::memory_order_release);
     Log("* swap chain: %ux%u, %u images, %s, %s, %s", m_extent.width, m_extent.height, count,
         chosen.colorSpace == VK_COLOR_SPACE_HDR10_ST2084_EXT ? "HDR10" :
@@ -407,6 +417,10 @@ void SwapChain::DestroyNative(bool last)
     for (Texture2D* t : m_buffers)
         t->Release();
     m_buffers.clear();
+    {
+        std::lock_guard lock(m_latencyLock);
+        m_latencyChain = VK_NULL_HANDLE;
+    }
     if (m_swapchain)
     {
         const auto quiet = QuietForChange(dev);
@@ -511,6 +525,8 @@ u32 SwapChain::Release()
             if (s)
                 g_vk.vkDestroySemaphore(dev->vk, s, nullptr);
         }
+        if (m_latencyWake)
+            g_vk.vkDestroySemaphore(dev->vk, m_latencyWake, nullptr);
         if (m_surface)
             g_vk.vkDestroySurfaceKHR(dev->instance, m_surface, nullptr);
     }
@@ -907,6 +923,65 @@ void AntiLagUpdate(gvk::Device* device, AntiLagStage stage, u64 frame)
     data.mode = stage == AntiLagStage::Released ? VK_ANTI_LAG_MODE_DRIVER_CONTROL_AMD : VK_ANTI_LAG_MODE_ON_AMD;
     data.pPresentationInfo = stage == AntiLagStage::Released ? nullptr : &info;
     g_vk.vkAntiLagUpdateAMD(dev->vk, &data);
+}
+
+void SetLatencyMode(gvk::SwapChain* chain, bool on, bool boost)
+{
+    SwapChain* s = LayerChain(chain);
+    if (!s || s->m_device->lost)
+        return;
+    std::lock_guard lock(s->m_latencyLock);
+    if (!s->m_latencyChain)
+        return;
+    VkLatencySleepModeInfoNV mode{VK_STRUCTURE_TYPE_LATENCY_SLEEP_MODE_INFO_NV};
+    mode.lowLatencyMode = on;
+    mode.lowLatencyBoost = on && boost;
+    // No frame limit here: the engine's limiter holds the player's.
+    const VkResult result = g_vk.vkSetLatencySleepModeNV(s->m_device->vk, s->m_latencyChain, &mode);
+    if (result != VK_SUCCESS)
+        Log("! vkSetLatencySleepModeNV failed: %s", ResultText(result));
+}
+
+void LatencySleep(gvk::SwapChain* chain)
+{
+    SwapChain* s = LayerChain(chain);
+    if (!s || s->m_device->lost)
+        return;
+    const VkDevice vk = s->m_device->vk;
+    u64 value = 0;
+    {
+        std::lock_guard lock(s->m_latencyLock);
+        if (!s->m_latencyChain)
+            return;
+        if (!s->m_latencyWake)
+        {
+            constexpr VkSemaphoreTypeCreateInfo type{VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, nullptr, VK_SEMAPHORE_TYPE_TIMELINE};
+            const VkSemaphoreCreateInfo create{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, &type};
+            if (g_vk.vkCreateSemaphore(vk, &create, nullptr, &s->m_latencyWake) != VK_SUCCESS)
+                return;
+        }
+        value = ++s->m_latencySleeps;
+        const VkLatencySleepInfoNV sleep{VK_STRUCTURE_TYPE_LATENCY_SLEEP_INFO_NV, nullptr, s->m_latencyWake, value};
+        if (g_vk.vkLatencySleepNV(vk, s->m_latencyChain, &sleep) != VK_SUCCESS)
+            return;
+    }
+    // A chain replaced meanwhile may leave the wake unsaid.
+    const VkSemaphoreWaitInfo wait{VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO, nullptr, 0, 1, &s->m_latencyWake, &value};
+    g_vk.vkWaitSemaphores(vk, &wait, kLatencyWaitNs);
+}
+
+void MarkLatency(gvk::SwapChain* chain, LatencyMarker marker, u64 frame)
+{
+    static_assert(u32(LatencyMarker::SimulationStart) == VK_LATENCY_MARKER_SIMULATION_START_NV &&
+        u32(LatencyMarker::PresentEnd) == VK_LATENCY_MARKER_PRESENT_END_NV);
+    SwapChain* s = LayerChain(chain);
+    if (!s || s->m_device->lost)
+        return;
+    std::lock_guard lock(s->m_latencyLock);
+    if (!s->m_latencyChain)
+        return;
+    const VkSetLatencyMarkerInfoNV info{VK_STRUCTURE_TYPE_SET_LATENCY_MARKER_INFO_NV, nullptr, frame, VkLatencyMarkerNV(marker)};
+    g_vk.vkSetLatencyMarkerNV(s->m_device->vk, s->m_latencyChain, &info);
 }
 
 void SetSubmitThread(gvk::Device* device, bool enabled)

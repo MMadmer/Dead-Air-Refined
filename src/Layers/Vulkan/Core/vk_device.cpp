@@ -1856,6 +1856,10 @@ gvk::Result Device::Init(const DeviceCreateInfo& info)
     caps.antiLag = hasAntiLag && fAntiLag.antiLag;
     if (caps.antiLag)
         dext.push_back(VK_AMD_ANTI_LAG_EXTENSION_NAME);
+    // Its markers name the frames by the ids of their presents.
+    caps.lowLatency = external.lowLatency && caps.presentWait && ext.Has(VK_NV_LOW_LATENCY_2_EXTENSION_NAME);
+    if (caps.lowLatency)
+        dext.push_back(VK_NV_LOW_LATENCY_2_EXTENSION_NAME);
     // The driver's own dump is not asked for: the log takes its description, addresses and codes.
     deviceFault = hasFault && fFault.deviceFault;
     fFault.deviceFaultVendorBinary = VK_FALSE;
@@ -2229,10 +2233,10 @@ gvk::Result Device::Init(const DeviceCreateInfo& info)
         vertexInputDynamic ? "yes" : "no", gpl ? "libraries with fast linking" : "monolithic");
     Log("* commands: %s", stream ? "recorded on a thread of their own" : "recorded on the game thread");
     Log("* features: null descriptors %s, push descriptors %s, VRS %s, ray query %s, present wait %s, "
-        "multi draw %s, anti-lag %s, shaders without modules %s, D24S8 %s, account of a fault %s, marks of the passes %s",
+        "multi draw %s, low latency %s, shaders without modules %s, D24S8 %s, account of a fault %s, marks of the passes %s",
         nullDescriptor ? "yes" : "no", pushDescriptors ? "yes" : "no", vrs ? "yes" : "no",
         rayQuery ? "yes" : "no", caps.presentWait ? "yes" : "no", caps.multiDraw ? "yes" : "no",
-        caps.antiLag ? "yes" : "no", codeInStages ? "yes" : "no",
+        caps.antiLag ? "Anti-Lag" : caps.lowLatency ? "Reflex" : "no", codeInStages ? "yes" : "no",
         Format(gvk::FORMAT_D24_UNORM_S8_UINT).format == VK_FORMAT_D24_UNORM_S8_UINT ? "native" : "as D32S8",
         deviceFault ? "yes" : "no", trail.On() ? "yes" : "no");
     return gvk::Result::Ok;

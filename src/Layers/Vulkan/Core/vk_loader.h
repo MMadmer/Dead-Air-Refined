@@ -195,6 +195,9 @@ namespace gvk::impl
     X(vkCmdDrawMultiIndexedEXT) \
     X(vkWaitForPresentKHR) \
     X(vkAntiLagUpdateAMD) \
+    X(vkSetLatencySleepModeNV) \
+    X(vkLatencySleepNV) \
+    X(vkSetLatencyMarkerNV) \
     X(vkGetDeviceFaultInfoEXT) \
     X(vkCmdWriteBufferMarker2AMD) \
     X(vkGetBufferDeviceAddress) \

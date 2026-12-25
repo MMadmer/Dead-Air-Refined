@@ -75,6 +75,8 @@ struct ExternalRequirements
     // Queues of the first optical flow family (VK_NV_optical_flow), which the layer itself never uses: the SDK's
     // motion estimation records there natively. Left out where the device has no such family or feature.
     u32 opticalFlowQueues = 0;
+    // The layer drives NVIDIA's low latency mode itself (SetLatencyMode): no SDK here does.
+    bool lowLatency = false;
 };
 
 // The native objects of the device, for an SDK that records on them (Vulkan handles as pointers).
@@ -239,6 +241,23 @@ enum class AntiLagStage : u32
 };
 void AntiLagUpdate(gvk::Device* device, AntiLagStage stage, u64 frame);
 
+// NVIDIA Reflex without an SDK (VK_NV_low_latency2, NativeCaps::lowLatency). The mode belongs to the driver's chain and is
+// given again when SwapChainGeneration moved; on a provider's chain nothing happens. A frame is named by the id its present
+// carries (SetNextPresentId). LatencySleep holds the caller, right before the input of a frame is read, until the graphics
+// card is about to run out of work; with the mode off it returns at once.
+enum class LatencyMarker : u32
+{
+    SimulationStart,
+    SimulationEnd,
+    RenderSubmitStart,
+    RenderSubmitEnd,
+    PresentStart,
+    PresentEnd,
+};
+void SetLatencyMode(gvk::SwapChain* chain, bool on, bool boost);
+void LatencySleep(gvk::SwapChain* chain);
+void MarkLatency(gvk::SwapChain* chain, LatencyMarker marker, u64 frame);
+
 // Whether the adapter can run the Vulkan renderer: a Vulkan 1.3 device with the features the layer needs.
 // Creates and destroys a throw-away instance and device; `reason` gets a short text when it cannot.
 bool ProbeAdapter(const AdapterId& adapter, char* reason, size_t reasonSize);
@@ -332,6 +351,7 @@ struct NativeCaps
     bool bindless = false;            // the bindless arrays below, in compute and pixel shaders
     bool presentWait = false;         // VK_KHR_present_wait
     bool antiLag = false;             // VK_AMD_anti_lag
+    bool lowLatency = false;          // VK_NV_low_latency2, when ExternalRequirements::lowLatency asked for it
     bool memoryBudget = false;        // VK_EXT_memory_budget
     bool fragmentShaderInterlock = false; // rasterizer ordered views
     bool float16 = false, int16 = false, int64Atomics = false;
@@ -616,6 +636,10 @@ using impl::CarriesOutput;
 using impl::SwapChainGeneration;
 using impl::AntiLagStage;
 using impl::AntiLagUpdate;
+using impl::LatencyMarker;
+using impl::SetLatencyMode;
+using impl::LatencySleep;
+using impl::MarkLatency;
 using impl::ProbeAdapter;
 using impl::IsLayerDevice;
 using impl::SavePipelineCache;

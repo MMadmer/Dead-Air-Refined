@@ -2275,6 +2275,9 @@ private:
     friend void SetRefreshRate(gvk::SwapChain* chain, float hertz);
     friend bool CarriesOutput(gvk::SwapChain* chain);
     friend u32 SwapChainGeneration(gvk::SwapChain* chain);
+    friend void SetLatencyMode(gvk::SwapChain* chain, bool on, bool boost);
+    friend void LatencySleep(gvk::SwapChain* chain);
+    friend void MarkLatency(gvk::SwapChain* chain, LatencyMarker marker, u64 frame);
     friend bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider);
     friend void EndSwapChain(gvk::SwapChain* chain);
     friend void AdoptSdk(gvk::SwapChain* chain, void (*handOver)(), void* (*deviceProc)(const char* name));
@@ -2326,6 +2329,11 @@ private:
     std::atomic<gvk::Result> m_lastResult{gvk::Result::Ok};
     PresentMarker m_marker = nullptr;
     void* m_markerToken = nullptr;
+    // VK_NV_low_latency2: any thread tells the driver of its chain, which the recording thread may replace meanwhile.
+    std::mutex m_latencyLock;
+    VkSwapchainKHR m_latencyChain = VK_NULL_HANDLE; // null: a provider's, or the device has no such mode
+    VkSemaphore m_latencyWake = VK_NULL_HANDLE;     // timeline, signalled by the driver
+    u64 m_latencySleeps = 0;
 };
 
 // ============================================================================================
