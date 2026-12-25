@@ -7,6 +7,7 @@
 
 #include "xrCore/xrCore.h"
 #include "xrParticles/particle_effect.h"
+#include "xrParticles/particle_span.h"
 
 #include <array>
 #include <bit>
@@ -383,4 +384,28 @@ TEST(particles, a_picture_between_two_steps)
     CHECK(half.color == 0x7f7f4040, "%08x", half.color);
     // From the first frame back to the last one, not through all of them.
     CHECK(half.frame > to.frame && half.frame <= 8 * 255, "%u", half.frame);
+}
+
+// A campfire's flame is a group's effect from 0 to 0: it burns until the group is stopped.
+TEST(particles, a_group_begins_with_an_empty_step)
+{
+    const auto played = [](particles::Span span) {
+        float now = 0.f, first = -1.f, last = -1.f;
+        bool playing = false;
+        for (int frame = 0; frame < 256; ++frame)
+        {
+            const float step = frame ? 1.f / 64.f : 0.f;
+            if (playing ? span.ends(now, step) : span.begins(now, step))
+            {
+                playing = !playing;
+                (playing ? first : last) = now + step;
+            }
+            now += step;
+        }
+        return std::pair{first, last};
+    };
+    CHECK((played({0.f, 0.f}) == std::pair{0.f, -1.f}));
+    CHECK((played({0.f, 1.f}) == std::pair{0.f, 1.f}));
+    CHECK((played({0.5f, 2.f}) == std::pair{0.5f, 2.f}));
+    CHECK((played({0.5f, 0.f}) == std::pair{0.5f, -1.f}));
 }

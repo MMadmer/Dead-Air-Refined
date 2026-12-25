@@ -23,6 +23,7 @@ target_sources_grouped(
     "particle_effect.h"
     "particle_program.cpp"
     "particle_program.h"
+    "particle_span.h"
 )
 
 target_include_directories(xrParticles

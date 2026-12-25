@@ -47,6 +47,16 @@ step(500, function() shot("wheel") end)
 step(1200, function() pad("leftshoulder 0"); pad("righty 0") end)
 step(3500, function()
 	check("wheel-took", db.actor:active_slot() == 3, before .. " -> " .. db.actor:active_slot())
+	-- The wheel took what the save keeps there: the shot wants a gun with rounds in it.
+	for _, slot in ipairs({ db.actor:active_slot(), 2, 3 }) do
+		local w = db.actor:item_in_slot(slot)
+		if w and w:get_ammo_in_magazine() > 0 and system_ini():r_float_ex(w:section(), "fire_distance", 0) > 20 then
+			db.actor:activate_slot(slot)
+			break
+		end
+	end
+end)
+step(2500, function()
 	local w = db.actor:active_item()
 	before = w and w.get_ammo_in_magazine and w:get_ammo_in_magazine() or 0
 	pad("lefttrigger 1")

@@ -4,6 +4,7 @@
 #include "PSLibrary.h"
 #include "ParticleEffect.h"
 #include "xrEngine/da_particle_suppress.h"
+#include "xrParticles/particle_span.h"
 
 namespace xray::render
 {
@@ -333,24 +334,20 @@ void CParticleGroup::OnFrame(u32 u_dt)
     {
         float ct = m_CurrentTime;
         float f_dt = float(u_dt) / 1000.f;
-        for (CPGDef::EffectVec::const_iterator e_it = m_Def->m_Effects.begin(); e_it != m_Def->m_Effects.end(); ++e_it)
+        VERIFY(items.size() == m_Def->m_Effects.size());
+        for (size_t i = 0; i < items.size(); ++i)
         {
-            if ((*e_it)->m_Flags.is(CPGDef::SEffect::flEnabled))
+            const CPGDef::SEffect& effect = *m_Def->m_Effects[i];
+            if (!effect.m_Flags.is(CPGDef::SEffect::flEnabled))
+                continue;
+            const particles::Span span{ effect.m_Time0, effect.m_Time1 };
+            if (items[i].IsPlaying())
             {
-                VERIFY(items.size() == m_Def->m_Effects.size());
-                SItem& I = items[e_it - m_Def->m_Effects.begin()];
-                if (I.IsPlaying())
-                {
-                    if ((ct <= (*e_it)->m_Time1) && (ct + f_dt >= (*e_it)->m_Time1))
-                        I.Stop((*e_it)->m_Flags.is(CPGDef::SEffect::flDefferedStop));
-                }
-                else
-                {
-                    if (!m_RT_Flags.is(flRT_DefferedStop))
-                        if ((ct <= (*e_it)->m_Time0) && (ct + f_dt >= (*e_it)->m_Time0))
-                            I.Play();
-                }
+                if (span.ends(ct, f_dt))
+                    items[i].Stop(effect.m_Flags.is(CPGDef::SEffect::flDefferedStop));
             }
+            else if (!m_RT_Flags.is(flRT_DefferedStop) && span.begins(ct, f_dt))
+                items[i].Play();
         }
         m_CurrentTime += f_dt;
         if ((m_CurrentTime > m_Def->m_fTimeLimit) && (m_Def->m_fTimeLimit > 0.f))
