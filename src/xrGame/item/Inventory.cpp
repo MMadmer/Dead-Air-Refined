@@ -253,6 +253,11 @@ bool CInventory::Slot(u16 slot_id, PIItem pIItem, bool bNotActivate, bool strict
         return false;
     }
 
+    // A place kept in the save stands, even when the slot is taken already: by an item that had no place yet, or by one
+    // that claims the same slot in the save.
+    if (PIItem const other = ItemFromSlot(slot_id))
+        Ruck(other, true);
+
     m_slots[slot_id].m_pIItem = pIItem;
 
     //удалить из рюкзака или пояса

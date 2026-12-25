@@ -74,14 +74,12 @@ void CWeaponBM16::PlayAnimReload()
         PlayHUDMotion("anm_reload_2", "anim_reload", TRUE, this, GetState());
 }
 
-void CWeaponBM16::PlayAnimIdleMoving()
+shared_str CWeaponBM16::MovingClip(bool crouched) const
 {
-    switch (m_magazine.size())
-    {
-    case 0: PlayHUDMotion("anm_idle_moving_0", "anim_idle", TRUE, this, GetState()); break;
-    case 1: PlayHUDMotion("anm_idle_moving_1", "anim_idle_1", TRUE, this, GetState()); break;
-    case 2: PlayHUDMotion("anm_idle_moving_2", "anim_idle_2", TRUE, this, GetState()); break;
-    }
+    constexpr pcstr walk[]{ "anm_idle_moving_0", "anm_idle_moving_1", "anm_idle_moving_2" };
+    constexpr pcstr crouch[]{ "anm_idle_moving_crouch_0", "anm_idle_moving_crouch_1", "anm_idle_moving_crouch_2" };
+    const size_t loaded = std::min<size_t>(m_magazine.size(), 2);
+    return crouched ? crouch[loaded] : walk[loaded];
 }
 
 void CWeaponBM16::PlayAnimIdleSprint()

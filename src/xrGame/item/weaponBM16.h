@@ -15,7 +15,7 @@ protected:
     void PlayAnimReload() override;
     void PlayReloadSound() override;
     void PlayAnimIdle() override;
-    void PlayAnimIdleMoving() override;
+    shared_str MovingClip(bool crouched) const override;
     void PlayAnimIdleSprint() override;
     void PlayAnimShow() override;
     void PlayAnimHide() override;

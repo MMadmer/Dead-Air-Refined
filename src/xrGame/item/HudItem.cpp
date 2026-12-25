@@ -609,14 +609,10 @@ bool CHudItem::TryPlayAnimIdle()
             }
             if (player->AnyMove())
             {
-                if (!st.bCrouch && isHUDAnimationExist("anm_idle_moving"))
+                const shared_str clip = MovingClip(st.bCrouch);
+                if (isHUDAnimationExist(clip.c_str()))
                 {
-                    PlayAnimIdleMoving();
-                    return true;
-                }
-                if (st.bCrouch && isHUDAnimationExist("anm_idle_moving_crouch"))
-                {
-                    PlayAnimIdleMovingCrouch();
+                    PlayHUDMotion(clip, true, nullptr, GetState());
                     return true;
                 }
             }
@@ -657,8 +653,7 @@ pcstr CHudItem::WhichHUDAnimationExist(pcstr anim_name, pcstr anim_name2, bool s
     return nullptr;
 }
 
-void CHudItem::PlayAnimIdleMovingCrouch() { PlayHUDMotion("anm_idle_moving_crouch", "anim_idle", true, nullptr, GetState()); }
-void CHudItem::PlayAnimIdleMoving() { PlayHUDMotion("anm_idle_moving", "anim_idle", true, nullptr, GetState()); }
+shared_str CHudItem::MovingClip(bool crouched) const { return crouched ? "anm_idle_moving_crouch" : "anm_idle_moving"; }
 
 void CHudItem::PlayAnimIdleSprint()
 {

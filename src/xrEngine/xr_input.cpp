@@ -791,6 +791,14 @@ void CInput::ShowCursor(const bool show)
         SDL_HideCursor();
 }
 
+void CInput::MovesCursor(const bool cursor)
+{
+    if (mouseMovesCursor == cursor)
+        return;
+    mouseMovesCursor = cursor;
+    SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, cursor ? "1" : "0");
+}
+
 void CInput::SetCursor(const SDL_SystemCursor cursor)
 {
     SDL_Cursor* expected_cursor = mouseCursors[cursor] ? mouseCursors[cursor] : mouseCursors[SDL_SYSTEM_CURSOR_DEFAULT];

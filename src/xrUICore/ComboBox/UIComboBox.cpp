@@ -266,14 +266,9 @@ void CUIComboBox::SetItemToken(int tok_id)
         }
     }
 }
-void CUIComboBox::SetSelectedIDX(u32 idx) { m_list_box.SetSelectedIDX(idx); }
+void CUIComboBox::SetSelectedIDX(int idx) { m_list_box.SetSelectedIDX(idx); }
 
-u32 CUIComboBox::GetSelectedIDX()
-{
-    // the list box counts past its end when nothing is chosen
-    const u32 idx = m_list_box.GetSelectedIDX();
-    return idx < GetSize() ? idx : u32(-1);
-}
+int CUIComboBox::GetSelectedIDX() { return m_list_box.GetSelectedIDX(); }
 
 // A choice made by the player, from the list or by the arrows: the option changes (applied at once when
 // it is applied on change), and the owner hears of it when it differs.
@@ -296,7 +291,7 @@ bool CUIComboBox::SetNextItemSelected(bool next, bool loop)
     if (last < 0)
         return false;
 
-    int idx = int(GetSelectedIDX());
+    int idx = GetSelectedIDX();
     if (idx < 0)
         idx = next ? -1 : last + 1;
     if (next)
@@ -331,7 +326,7 @@ void CUIComboBox::Open()
     if (g_btnHint && g_btnHint->Owner() == this)
         g_btnHint->Discard();
 
-    const int current = int(GetSelectedIDX());
+    const int current = GetSelectedIDX();
     m_hoverRow = current;
     LayoutList();
     // the choice in sight, in the middle when it can
@@ -440,7 +435,7 @@ void CUIComboBox::DrawList()
     UIShape::Draw(m_listRect, m_listLook);
 
     const int count = int(GetSize());
-    const int current = int(GetSelectedIDX());
+    const int current = GetSelectedIDX();
     const bool scrolls = count > m_visibleRows;
     const float rowRight = m_listRect.rb.x - ListPad - (scrolls ? ScrollWidth + 3.f : 0.f);
     for (int i = 0; i < m_visibleRows && m_firstRow + i < count; ++i)
@@ -631,7 +626,7 @@ bool CUIComboBox::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         else if (m_hoverRow >= m_firstRow + m_visibleRows)
             ScrollTo(m_hoverRow - m_visibleRows + 1);
     };
-    const int from = m_hoverRow >= 0 ? m_hoverRow : int(GetSelectedIDX());
+    const int from = m_hoverRow >= 0 ? m_hoverRow : GetSelectedIDX();
     switch (dik)
     {
     case SDL_SCANCODE_HOME: move(0); return true;
@@ -672,7 +667,7 @@ bool CUIComboBox::OnControllerAction(int axis, const ControllerAxisState& state,
         if (std::abs(state.y) > 0.5f && std::abs(state.x) < 0.2f)
         {
             const int count = int(GetSize());
-            const int from = m_hoverRow >= 0 ? m_hoverRow : int(GetSelectedIDX());
+            const int from = m_hoverRow >= 0 ? m_hoverRow : GetSelectedIDX();
             m_hoverRow = std::clamp(from + (state.y > 0 ? 1 : -1), 0, count - 1);
             if (m_hoverRow < m_firstRow)
                 ScrollTo(m_hoverRow);

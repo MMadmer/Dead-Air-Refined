@@ -132,9 +132,9 @@ LPCSTR CUIListBox::GetSelectedText()
         return nullptr;
 }
 
-u32 CUIListBox::GetSelectedIDX()
+int CUIListBox::GetSelectedIDX()
 {
-    u32 _idx = 0;
+    int _idx = 0;
     CUIWindow* w = GetSelected();
 
     for (auto it = m_pad->GetChildWndList().begin(); m_pad->GetChildWndList().end() != it; ++it)
@@ -148,7 +148,7 @@ u32 CUIListBox::GetSelectedIDX()
             ++_idx;
         }
     }
-    return u32(-1);
+    return -1;
 }
 
 LPCSTR CUIListBox::GetText(int idx)
@@ -210,7 +210,7 @@ void CUIListBox::MoveSelectedDown()
     }
 }
 
-void CUIListBox::SetSelectedIDX(u32 idx) { SetSelected(GetItemByIDX(idx)); }
+void CUIListBox::SetSelectedIDX(int idx) { SetSelected(GetItemByIDX(idx)); }
 void CUIListBox::SetSelectedTAG(u32 tag_val) { SetSelected(GetItemByTAG(tag_val)); }
 void CUIListBox::SetSelectedText(LPCSTR txt) { SetSelected(GetItemByText(txt)); }
 int CUIListBox::GetIdxByTAG(u32 tag_val)

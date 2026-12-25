@@ -18,7 +18,7 @@ public:
     //анимации
     void PlayAnimShow() override;
     void PlayAnimIdle() override;
-    void PlayAnimIdleMoving() override;
+    shared_str MovingClip(bool crouched) const override;
     void PlayAnimIdleSprint() override;
     void PlayAnimHide() override;
     void PlayAnimShoot() override;

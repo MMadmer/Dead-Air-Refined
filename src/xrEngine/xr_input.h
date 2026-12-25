@@ -244,6 +244,7 @@ private:
 
     bool exclusiveInput;
     bool inputGrabbed;
+    bool mouseMovesCursor{};
 
     SDL_Cursor* mouseCursors[SDL_SYSTEM_CURSOR_COUNT]{};
     SDL_Cursor* lastCursor{};
@@ -269,6 +270,8 @@ public:
     bool InputIsGrabbed() const;
 
     void ShowCursor(const bool show);
+    // A grabbed mouse moves a cursor by the speed and the acceleration of the system's own pointer, a view by its counts.
+    void MovesCursor(bool cursor);
     void SetCursor(const SDL_SystemCursor cursor);
 
     void EnableTextInput();

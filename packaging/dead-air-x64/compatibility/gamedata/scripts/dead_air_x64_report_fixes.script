@@ -284,7 +284,20 @@ local function patch_logic_save()
 	logic_save_patched = true
 end
 
+-- A squad takes its next terrain for its own as soon as it sets out, and the simulation board goes on listing it at the
+-- former one. Removed, it left only the last list: the offline battles and the conditions of the terrains then asked a
+-- released object for its name.
+local function forget_squad(squad)
+	for id, smart in pairs(SIMBOARD.smarts) do
+		if id ~= squad.smart_id and smart.squads[squad.id] then
+			smart.squads[squad.id] = nil
+			smart.population = smart_terrain.smart_terrain_squad_count(smart.squads)
+		end
+	end
+end
+
 function on_game_start()
+	RegisterScriptCallback("squad_on_unregister", forget_squad)
 	patch_logic_save()
 	seed_actor_first_update_time()
 	patch_se_obj_storage()

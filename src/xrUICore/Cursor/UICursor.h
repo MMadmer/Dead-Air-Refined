@@ -18,14 +18,15 @@ class CUICursor : public pureRender, public CDeviceResetNotifier, public CUIRese
     bool m_in_rt_pass = false;
 
     void InitInternal();
+    void SetVisible(bool visible);
 
 public:
     void RenderToPdaScreen();
     CUICursor();
     ~CUICursor() override;
 
-    void Show() { bVisible = true; }
-    void Hide() { bVisible = false; }
+    void Show() { SetVisible(true); }
+    void Hide() { SetVisible(false); }
 
     [[nodiscard]]
     bool IsVisible() const { return bVisible; }

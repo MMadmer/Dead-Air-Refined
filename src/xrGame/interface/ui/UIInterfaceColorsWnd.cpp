@@ -203,7 +203,7 @@ void CUIInterfaceColorsWnd::BuildPreview()
         m_shown = nullptr;
     }
 
-    const int index = std::max(int(m_template->GetSelectedIDX()), 0);
+    const int index = std::max(m_template->GetSelectedIDX(), 0);
     const XML_NODE root = m_xml.GetLocalRoot();
     m_xml.SetLocalRoot(m_xml.NavigateToNode("templates", 0));
     auto* tpl = xr_new<CUIWindow>("template");

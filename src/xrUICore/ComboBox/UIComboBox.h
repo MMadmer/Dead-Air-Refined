@@ -48,8 +48,9 @@ public:
     void InitComboBox(Fvector2 pos, float width);
     void SetItemIDX(int idx);
     void SetItemToken(int tok);
-    u32 GetSelectedIDX();
-    void SetSelectedIDX(u32 idx);
+    // -1 while nothing is chosen.
+    int GetSelectedIDX();
+    void SetSelectedIDX(int idx);
 
     bool SetNextItemSelected(bool next, bool loop);
 

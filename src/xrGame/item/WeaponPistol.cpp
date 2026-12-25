@@ -51,16 +51,11 @@ void CWeaponPistol::PlayAnimIdleSprint()
     }
 }
 
-void CWeaponPistol::PlayAnimIdleMoving()
+shared_str CWeaponPistol::MovingClip(bool crouched) const
 {
-    if (iAmmoElapsed == 0)
-    {
-        PlayHUDMotion("anm_idle_moving_empty", "anim_empty", TRUE, nullptr, GetState());
-    }
-    else
-    {
-        inherited::PlayAnimIdleMoving();
-    }
+    if (iAmmoElapsed)
+        return inherited::MovingClip(crouched);
+    return crouched ? "anm_idle_moving_crouch_empty" : "anm_idle_moving_empty";
 }
 
 void CWeaponPistol::PlayAnimIdle()

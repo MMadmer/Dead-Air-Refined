@@ -29,8 +29,9 @@ public:
     float GetLongestLength();
 
     void SetSelected(CUIWindow* w) override { CUIScrollView::SetSelected(w); };
-    u32 GetSelectedIDX();
-    void SetSelectedIDX(u32 idx);
+    // -1 while nothing is chosen.
+    int GetSelectedIDX();
+    void SetSelectedIDX(int idx);
     void SetSelectedTAG(u32 tag_val);
     void SetSelectedText(LPCSTR txt);
     void SetImmediateSelection(bool f);

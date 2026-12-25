@@ -116,6 +116,12 @@ void publish_cursor(const Fvector2& pos)
 }
 } // namespace
 
+void CUICursor::SetVisible(bool visible)
+{
+    bVisible = visible;
+    pInput->MovesCursor(visible);
+}
+
 void CUICursor::SetUICursorPosition(Fvector2 pos)
 {
     vPos = pos;
@@ -131,14 +137,10 @@ void CUICursor::UpdateCursorPosition(Fvector2 pos)
     vPrevPos = vPos;
     if (pInput->IsExclusiveMode() || !m_bound_to_system_cursor)
     {
-        // correction maps a mouse count onto the UI canvas through the window it was
-        // measured in, so the sum below is exactly one desktop pixel per count whatever the
-        // resolution, window mode or canvas size - the cursor matches the system pointer by
-        // construction rather than by a tuned number. All that was missing was a way to ask
-        // for anything else: the rate used to be a hard-coded 1.0 that no setting could reach.
-        const float sens = psUICursorSens;
-        vPos.x += pos.x * sens * correction.x;
-        vPos.y += pos.y * sens * correction.y;
+        // The input gives desktop pixels at the speed of the system's pointer; the correction turns them into units of
+        // the canvas, so the cursor keeps pace with the pointer in any resolution and window mode.
+        vPos.x += pos.x * psUICursorSens * correction.x;
+        vPos.y += pos.y * psUICursorSens * correction.y;
     }
     else
     {

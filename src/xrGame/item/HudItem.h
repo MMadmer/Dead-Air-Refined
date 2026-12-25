@@ -156,7 +156,8 @@ public:
     virtual void PlayAnimBore();
     bool TryPlayAnimIdle();
     virtual bool MovingAnimAllowedNow() { return true; }
-    virtual void PlayAnimIdleMoving();
+    // The idle of a walk in the item's present condition; without it the hands keep the ordinary idle.
+    virtual shared_str MovingClip(bool crouched) const;
     virtual void PlayAnimIdleSprint();
 
     virtual void UpdateCL();
@@ -233,7 +234,6 @@ public:
     IC u32 animation_slot() { return m_animation_slot; }
 
     CHudItem* cast_hud_item() override { return this; }
-    void PlayAnimIdleMovingCrouch(); //AVO: new crouch idle animation
     bool isHUDAnimationExist(pcstr anim_name, bool silent = false) const;
     pcstr WhichHUDAnimationExist(pcstr anim_name, pcstr anim_name2, bool silent = false) const;
 };
