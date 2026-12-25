@@ -4,8 +4,8 @@
 
 Lists the DirectX modules the running process holds and says who brought each: the loaded modules whose
 import or delay-import table names it, and the engine's own modules whose bytes hold its file name (a
-module loaded by name at run time). The gate fails when a module of the engine does either; a vendor
-library, the graphics driver or Windows may load what they like.
+module loaded by name at run time). The gate fails when a module of the engine does either, but for what
+the SDL inside it loads; a vendor library, the graphics driver or Windows may load what they like.
 
 --engine is the folder the engine's modules were loaded from (the process's own folder by default).
 Exit code 1 when the gate fails.
@@ -25,6 +25,9 @@ DIRECTX = ("d3d8*.dll", "d3d9*.dll", "d3d10*.dll", "d3d11*.dll", "d3d12*.dll", "
 # Libraries of other vendors shipped beside the engine: they answer for their own imports.
 VENDOR = ("sl.*.dll", "nvngx*.dll", "nvlowlatencyvk.dll", "amd_fidelityfx*.dll", "ffx_*.dll", "libxess*.dll", "libxell*.dll",
           "igxess*.dll", "dxcompiler.dll", "openal*.dll", "sdl*.dll", "steam*.dll", "gfsdk*.dll", "nvtt*.dll")
+
+# SDL is linked into the engine and loads it by name: Windows tells the HDR state of a display through it alone.
+OF_SDL = ("dxgi.dll",)
 
 PROCESS_QUERY_INFORMATION = 0x0400
 PROCESS_VM_READ = 0x0010
@@ -105,13 +108,13 @@ def main():
         importers = sorted(os.path.basename(p) for p in paths if name in imports[p])
         by_engine = sorted(os.path.basename(p) for p in engine_modules if name in imports[p])
         named = sorted(os.path.basename(p) for p in engine_modules if names_in_bytes(p, [name]) and name not in imports[p])
-        verdict = "FAIL" if by_engine or named else "ok"
+        verdict = "FAIL" if by_engine or (named and name not in OF_SDL) else "ok"
         failed = failed or verdict == "FAIL"
         print("  %-22s %-4s imported by: %s" % (name, verdict, ", ".join(importers[:8]) or "nobody (loaded by name)"))
         if by_engine:
             print("  %-22s      the engine's importers: %s" % ("", ", ".join(by_engine)))
         if named:
-            print("  %-22s      named in the engine's: %s" % ("", ", ".join(named)))
+            print("  %-22s      named in the engine's: %s%s" % ("", ", ".join(named), " (SDL)" if name in OF_SDL else ""))
     print("modules: %s" % ("FAIL" if failed else "PASS"))
     return 1 if failed else 0
 

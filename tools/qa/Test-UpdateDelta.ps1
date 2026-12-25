@@ -195,6 +195,8 @@ if ($desktop -ne [IntPtr]::Zero) { [QaDesktop.Native]::CloseDesktop($desktop) | 
 
 # ---- the verdict ------------------------------------------------------------------------------
 $logs = @(Get-ChildItem -LiteralPath (Join-Path $Rig "appdata\logs") -Filter "$([IO.Path]::GetFileNameWithoutExtension((& "$PSScriptRoot\..\place.ps1" log_name)))*" -ErrorAction SilentlyContinue |
+    # The first start is the one that updates; the engine of the test's release is the installed one, so later starts look again.
+    Sort-Object LastWriteTime |
     ForEach-Object { Get-Content -LiteralPath $_.FullName -ErrorAction SilentlyContinue })
 $deltaLine = $logs | Where-Object { $_ -match '\* Update delta: ' } | Select-Object -First 1
 Write-Host "  log: $deltaLine"
