@@ -62,6 +62,19 @@ local function make_anomaly(section, pos, lv)
 	stpk_utils.set_anom_zone_data(data, se)
 	return se
 end
+-- (As the smart terrains make theirs.)
+local function make_helicopter(section, turn)
+	local se = make(section, turn, 25, 25)
+	local data = se and stpk_utils.get_heli_data(se)
+	if data then
+		data.visual_name = system_ini():r_string_ex(section, "visual")
+		data.motion_name = [[helicopter\aaa.anm]]
+		data.startup_animation, data.skeleton_name = "idle", "idle"
+		data.engine_sound = [[vehicles\helicopter\helicopter]]
+		stpk_utils.set_heli_data(data, se)
+	end
+	return { id = se and se.id }
+end
 local function remove(id)
 	local se = id and alife_object(id)
 	if se then alife():release(se, true) end
@@ -143,13 +156,30 @@ for first = 1, #ANOMALIES, AT_ONCE do
 	end)
 end
 
--- The car: the player gets in, starts it, drives off, turns, brakes and gets out; then it blows up.
-local car, car_from
+-- The car: the player gets in, starts it, drives off, turns, brakes and gets out; then it blows up. It stands along the
+-- longest straight way of the level's AI map from where the player is.
+local car, car_from, top = nil, nil, 0
+local function longest_way()
+	local best, dir, at = 0, nil, db.actor:position()
+	for i = 0, 23 do
+		local a = i * math.pi / 12
+		local d = vector():set(math.sin(a), 0, math.cos(a))
+		local far = level.vertex_position(level.vertex_in_direction(db.actor:level_vertex_id(), d, 60)):distance_to(at)
+		if far > best then best, dir = far, d end
+	end
+	return dir, best
+end
 add(800, function()
-	local se = make("veh_niva", 0, 9, 1.2)
+	local dir, far = longest_way()
+	local lv = level.vertex_in_direction(db.actor:level_vertex_id(), dir, 5)
+	local pos = level.vertex_position(lv)
+	pos.y = pos.y + 1
+	local se = alife():create("veh_niva", pos, lv, db.actor:game_vertex_id())
+	if se then se.angle = vector():set(0, -dir:getH(), 0) end
 	car = { id = se and se.id }
+	printf(string.format("[qa] car way of %.0f m", far))
 end)
-add(2500, function()
+add(3500, function()
 	local obj = online(car.id)
 	check("car", "online", obj ~= nil and obj:get_car() ~= nil, "")
 	if obj then
@@ -166,15 +196,25 @@ add(1500, function()
 		act("forward", true)
 	end
 end)
-add(4000, function()
+for i = 1, 10 do
+	add(500, function()
+		local obj = online(car.id)
+		if not obj then return end
+		local c = obj:get_car()
+		local v = c:CurrentVel():magnitude()
+		top = math.max(top, v)
+		printf(string.format("[qa] car %.1f s: %.1f m off, %.1f m/s, rpm %.0f, health %.2f", i * .5, obj:position():distance_to(car_from), v,
+			c:GetRPM(), c:GetfHealth()))
+	end)
+end
+add(100, function()
 	local obj = online(car.id)
 	if obj then
-		local far = obj:position():distance_to(car_from)
-		check("car", "drives", far > 3, string.format("%.1f m, %.1f m/s, rpm %.0f", far, obj:get_car():CurrentVel():magnitude(), obj:get_car():GetRPM()))
+		check("car", "drives", top > 4 and obj:position():distance_to(car_from) > 8, string.format("at most %.1f m/s", top))
 		act("lstrafe", true)
 	end
 end)
-add(1500, function()
+add(1000, function()
 	act("lstrafe", false)
 	act("forward", false)
 	act("jump", true)
@@ -195,39 +235,79 @@ add(1200, function()
 end)
 add(3000, function() remove(car.id) end)
 
--- The helicopter: it flies up to a point, fires at the player's enemy, is shot down and burns.
-local heli
+-- The helicopters: one the simulation flies (it climbs to its height by itself), and one of the scenario that flies to a
+-- point, is shot down and burns, while the first fights a bandit.
+local heli, simulated
 add(500, function()
-	local se = make("simulation_helicopter_weak", .1, 25, 25)
-	heli = { id = se and se.id }
+	heli = make_helicopter("helicopter", .1)
+	simulated = make_helicopter("simulation_helicopter_weak", .6)
 end)
 add(2500, function()
 	local obj = online(heli.id)
 	check("helicopter", "online", obj ~= nil and obj:get_helicopter() ~= nil, "")
 	if obj then
+		-- Farther off than the distance it takes a point for reached at.
+		local h = obj:get_helicopter()
+		local d = device().cam_dir
 		heli.from = vector():set(obj:position())
-		local p = place(.4, 40)
-		p.y = p.y + 30
-		obj:get_helicopter():TurnEngineSound(true)
-		obj:get_helicopter():SetMaxVelocity(15)
-		obj:get_helicopter():SetDestPosition(p)
+		local other = online(simulated.id)
+		simulated.from = other and vector():set(other:position())
+		heli.to = vector():set(heli.from.x + d.x * 160, heli.from.y + 25, heli.from.z + d.z * 160)
+		h:TurnEngineSound(true)
+		h:SetMaxVelocity(20)
+		h:SetSpeedInDestPoint(20)
+		h:SetDestPosition(heli.to)
 	end
 end)
-add(5000, function()
+add(9000, function()
 	local obj = online(heli.id)
 	if obj then
-		local far = obj:position():distance_to(heli.from)
-		check("helicopter", "flies", far > 5, string.format("%.1f m, health %.2f", far, obj:get_helicopter():GetfHealth()))
+		local far, left = obj:position():distance_to(heli.from), obj:position():distance_to(heli.to)
+		check("helicopter", "flies", far > 20 and left < heli.from:distance_to(heli.to), string.format("%.1f m, %.1f m left, %.1f m/s",
+			far, left, obj:get_helicopter():GetCurrVelocity()))
 		obj:get_helicopter():Die()
 	end
+	-- The simulated one is given an enemy the way the game's combat takes one.
+	local se = make("sim_default_bandit_1", 0, 30)
+	heli.enemy = se and se.id
 end)
-add(6000, function()
+add(1500, function()
+	local other, enemy = online(simulated.id), online(heli.enemy)
+	if not other or not enemy then return end
+	local se = alife_object(simulated.id)
+	se.community = se.community or "army"
+	db.storage[heli.enemy].heli_enemy_flag = true
+	local combat = db.storage[simulated.id].combat
+	-- The game sends it above the whole level, where no enemy near it is within the reach of its gun.
+	combat.safe_altitude = enemy:position().y + 30
+	combat:set_enemy(enemy)
+end)
+for i = 1, 16 do
+	add(1500, function()
+		local other, enemy = online(simulated.id), online(heli.enemy)
+		if not other or not enemy then return end
+		local h = other:get_helicopter()
+		simulated.hunts = simulated.hunts or h:GetHuntState() ~= CHelicopter.eEnemyNone
+		simulated.harm = math.min(simulated.harm or 1, enemy.health)
+		printf(string.format("[qa] helicopter %.1f s: %.0f m from him, %.1f m/s, sees him %s, hunts %s, his health %.2f", i * 1.5,
+			other:position():distance_to(enemy:position()), h:GetCurrVelocity(), tostring(h:isVisible(enemy)), tostring(h:GetHuntState()), enemy.health))
+	end)
+end
+add(500, function()
+	check("helicopter", "fights", simulated.hunts and (simulated.harm or 1) < 1, string.format("the enemy's health %.2f", simulated.harm or 1))
+	local other = online(simulated.id)
+	if other and simulated.from then
+		local up, far = other:position().y - simulated.from.y, other:position():distance_to(simulated.from)
+		check("helicopter", "simulated", up > 5 or far > 30, string.format("%.1f m up, %.1f m off", up, far))
+	end
 	local obj = online(heli.id)
 	check("helicopter", "falls", not obj or obj:get_helicopter():GetState() == CHelicopter.eDead, "")
+	remove(heli.enemy)
+	remove(simulated.id)
 	remove(heli.id)
 end)
 add(1500, function()
-	printf("[qa] creatures DONE %d/%d", passed, total)
+	printf("[qa] creatures DONE %s/%s", passed, total)
 	printf("DA_WATER_PROBE_DONE")
 	cmd("flush")
 	cmd("quit")

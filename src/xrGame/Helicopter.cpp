@@ -168,7 +168,11 @@ bool CHelicopter::net_Spawn(CSE_Abstract* DC)
     IKinematicsAnimated* A = smart_cast<IKinematicsAnimated*>(Visual());
     if (A)
     {
-        A->PlayCycle(heli->startup_animation.c_str());
+        // One a script has made names no motion until the script does.
+        if (const MotionID motion = A->ID_Cycle_Safe(heli->startup_animation); motion.valid())
+            A->PlayCycle(motion);
+        else
+            Msg("! The model of helicopter [%s] has no motion [%s]", cName().c_str(), heli->startup_animation.c_str());
         K->CalculateBones(TRUE);
     }
 
