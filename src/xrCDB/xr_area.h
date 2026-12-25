@@ -80,7 +80,6 @@ public:
     bool BoxQuery(Fvector const& box_center, Fvector const& box_z_axis, Fvector const& box_y_axis,
         Fvector const& box_sizes, xr_vector<Fvector>* out_tris);
 
-    int GetNearest(xr_vector<IGameObject*>& q_nearest, ICollisionForm* obj, float range);
     int GetNearest(xr_vector<IGameObject*>& q_nearest, const Fvector& point, float range, IGameObject* ignore_object);
     int GetNearest(xr_vector<ISpatial*>& q_spatial, xr_vector<IGameObject*>& q_nearest, const Fvector& point,
         float range, IGameObject* ignore_object);

@@ -1104,7 +1104,7 @@ public:
     void Execute(pcstr) override
     {
         if (g_pGamePersistent)
-            g_pGamePersistent->Environment().QaRainReport();
+            env::services().QaRainReport();
     }
 };
 

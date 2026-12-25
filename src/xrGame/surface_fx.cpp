@@ -16,6 +16,7 @@
 #include "Include/xrRender/WallMarkArray.h"
 #include "xrEngine/da_ice.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "xrSound/MaterialSounds.h"
 #include "xrPhysics/PhysicsCommon.h"
 
 extern float psHUDStepSoundVolume;
@@ -109,7 +110,8 @@ void throw_dust(pcstr name, const Fvector& point, const Fvector& normal)
 
 void play_step(const SurfaceContact& contact, SGameMtlPair& pair)
 {
-    const u32 count = u32(pair.StepSounds.size());
+    xr_vector<ref_sound>& steps = material_sounds.of(pair).steps;
+    const u32 count = u32(steps.size());
     if (!count)
         return;
     u8& last = last_step[contact.object % std::size(last_step)];
@@ -123,19 +125,20 @@ void play_step(const SurfaceContact& contact, SGameMtlPair& pair)
         place.set(0.f, 0.f, 0.f);
         volume *= psHUDStepSoundVolume;
     }
-    pair.StepSounds[last].play_no_feedback(
+    steps[last].play_no_feedback(
         Level().Objects.net_Find(contact.object), contact.own ? sm_2D : 0, 0, &place, &volume);
 }
 
 void play_knock(const SurfaceContact& contact, SGameMtlPair& pair)
 {
-    if (pair.CollideSounds.empty())
+    PairSounds& sounds = material_sounds.of(pair);
+    if (sounds.collisions.empty())
         return;
     // The power of ten tons at the greatest speed is the loudest.
     constexpr float loudest = 200.f, heaviest = 10000.f;
     float volume = contact.power * loudest / (_sqrt(heaviest) * default_l_limit - rules_of(contact.kind).sound);
     Fvector place = contact.point;
-    pair.next_collide_sound().play_no_feedback(nullptr, 0, 0, &place, &volume);
+    sounds.next_collision().play_no_feedback(nullptr, 0, 0, &place, &volume);
 }
 
 void play_own_voice(const SurfaceContact& contact, SGameMtlPair& pair)
@@ -144,7 +147,7 @@ void play_own_voice(const SurfaceContact& contact, SGameMtlPair& pair)
     if (!holder || holder->getDestroy() || (!holder->m_pPhysicsShell && !holder->character_physics_support()))
         return;
     // What throws up dust is heard in full, what is dragged through grass a third of it.
-    if (CPHSoundPlayer* voice = holder->ph_sound_player(); voice && !pair.CollideSounds.empty())
+    if (CPHSoundPlayer* voice = holder->ph_sound_player(); voice && !material_sounds.of(pair).collisions.empty())
         voice->Play(pair, contact.point, clampr(_sqrt(contact.power / rules_of(contact.kind).dust), 0.33f, 1.f));
 }
 
@@ -165,7 +168,7 @@ void make_ring(const SurfaceContact& contact, float distance2)
     if (!wet)
         return;
 
-    env::Water& pools = g_pGamePersistent->Environment().water;
+    env::Water& pools = env::services().water;
     const SDaWaterActorCfg& actor = da_water_actor_cfg();
     if (contact.kind == Kind::Step)
     {

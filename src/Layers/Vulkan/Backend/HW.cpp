@@ -6,17 +6,20 @@
 #include "xrEngine/renderer_required.h"
 
 #include "HW.h"
+#include "Settings.h"
 
 #include "StateManager/SamplerStateCache.h"
 #include "TextureUtils.h"
 
 #include <SDL3/SDL_video.h>
 
+#include "Layers/Vulkan/Core/gvk_interop.h"
+#include "Layers/Vulkan/Core/gvk_present.h"
 #include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Platform/da_xess_vk.h"
-#include "Layers/Vulkan/Deferred/da_streamline.h"
-#include "Layers/Vulkan/Deferred/da_native_caps.h"
-#include "Layers/Vulkan/Deferred/da_dxc.h"
+#include "Layers/Vulkan/Platform/da_streamline_vk.h"
+#include "NativeCaps.h"
+#include "da_dxc.h"
 
 extern int g_pause_in_background;
 

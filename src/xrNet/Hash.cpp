@@ -3,14 +3,11 @@
 
 #include "Hash.h"
 #include "Encoding.h"
+#include "Platform/Files.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <memory>
-
-#ifdef _WIN32
-#include <share.h>
-#endif
 
 namespace
 {
@@ -20,12 +17,7 @@ constexpr std::size_t FilePiece = 1024 * 1024;
 // `bytes` of nothing is the whole file.
 std::string hash_file(const std::filesystem::path& path, const std::uint64_t* bytes, const std::stop_token& cancel)
 {
-#ifdef _WIN32
-    std::FILE* const opened = _wfsopen(path.c_str(), L"rbS", _SH_DENYWR);
-#else
-    std::FILE* const opened = std::fopen(path.c_str(), "rb");
-#endif
-    const std::unique_ptr<std::FILE, int (*)(std::FILE*)> file(opened, &std::fclose);
+    const std::unique_ptr<std::FILE, int (*)(std::FILE*)> file(NetFiles::OpenToRead(path), &std::fclose);
     if (!file)
         return {};
     std::setvbuf(file.get(), nullptr, _IONBF, 0);

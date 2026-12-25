@@ -197,7 +197,7 @@ void press_grass(const Presence& body, CPhysicsShellHolder& object)
         return;
     const bool player = body.kind == Presence::Kind::Player;
     if (player || body.place.distance_to_sqr(Device.vCameraPosition) < _sqr(grass_reach))
-        g_pGamePersistent->Environment().wind.Press(body.place, body.breadth, body.press, player);
+        env::services().wind.Press(body.place, body.breadth, body.press, player);
 }
 
 // The friction of the ground eats the most of it: running against a gale is a touch heavier, and a jump drifts.
@@ -218,7 +218,7 @@ void stir_water(const Presence& body, CPhysicsShellHolder& /*object*/)
     if (!body.treads)
         return;
     const SDaWaterActorCfg& cfg = da_water_actor_cfg();
-    env::Water& pools = g_pGamePersistent->Environment().water;
+    env::Water& pools = env::services().water;
 
     // What a vehicle splashes is told by the contacts of its body (surface_fx.h).
     if (body.kind != Presence::Kind::Vehicle && body.splash > cfg.entry_speed_min)
@@ -296,7 +296,7 @@ void wet_visor()
     const SDaWaterActorCfg& cfg = da_water_actor_cfg();
     const bool under = env::frame().water.eye_depth > 0.f;
     eye_wet = clampr(eye_wet + (under ? cfg.drops_rise : -cfg.drops_fall) * Device.fTimeDelta, 0.f, 1.f);
-    g_pGamePersistent->Environment().visor.dunk = eye_wet;
+    env::services().visor.dunk = eye_wet;
 }
 } // namespace
 

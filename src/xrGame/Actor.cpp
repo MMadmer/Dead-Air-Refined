@@ -58,7 +58,7 @@
 #include "GametaskManager.h"
 #include "actor_memory.h"
 #include "script_game_object.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "xrScriptEngine/script_function.hpp"
 #include "InventoryBox.h"

@@ -4,7 +4,7 @@
 
 #include "LightTrack.h"
 
-#include "Layers/Vulkan/Core/vk_api.h"
+#include "Layers/Vulkan/Core/gvk_memory.h"
 
 namespace xray::render
 {

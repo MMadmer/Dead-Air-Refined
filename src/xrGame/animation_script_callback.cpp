@@ -3,7 +3,7 @@
 #include "animation_script_callback.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "GameObject.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 
 BlendRef PlayMotionByParts(

@@ -15,7 +15,7 @@
 #include "alife_simulator.h"
 #include "alife_story_registry.h"
 #include "GametaskManager.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "story_ids.h"
 #include "Common/object_broker.h"
 

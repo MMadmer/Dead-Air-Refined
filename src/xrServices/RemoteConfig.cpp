@@ -7,13 +7,13 @@
 #include "GameClient.h"
 
 #include "xrCore/Platform/File.h"
+#include "xrCore/Threading/OwnThread.h"
 #include "xrNet/Crypto.h"
 #include "xrNet/Text.h"
 
 #include <array>
 #include <mutex>
 #include <span>
-#include <thread>
 
 #if __has_include("RemoteConfigSecrets.local.h")
 #include "RemoteConfigSecrets.local.h"
@@ -54,7 +54,7 @@ struct State
     std::mutex lock;
     std::array<Slot, size_t(Document::Count)> slots;
     bool started{};
-    std::jthread worker;
+    Threading::OwnThread worker;
 };
 
 State& state()
@@ -186,7 +186,7 @@ void RemoteConfig::Start()
         }
     }
     // Anything that escaped the thread would end the process: the kept copies keep serving instead.
-    s.worker = std::jthread([](const std::stop_token& stop)
+    s.worker = Threading::OwnThread("Remote documents", [](const std::stop_token& stop)
     {
         try
         {

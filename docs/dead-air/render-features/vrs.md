@@ -39,10 +39,10 @@ part of the Video tab's RTX category.
 
 `scene_stage_guard` brackets the render-size stage; its destructor calls `da_vrs_reset`, so no shading
 rate leaves the scene stage on any exit. Work inside the frame that is no part of it (the fluid
-simulation's volumes, `Backend/3DFluid/FluidVolume.cpp`) runs under `da_vrs_pause`: full rate while in
+simulation's volumes, `Render/3DFluid/FluidVolume.cpp`) runs under `da_vrs_pause`: full rate while in
 scope, the previous rate after it.
 
-### 2.3 Presets and console (`src/Layers/Vulkan/Render/xrRender_console.cpp`)
+### 2.3 Presets and console (`src/Layers/Vulkan/Deferred/xrRender_console.cpp`)
 
 - `xrRender_sync_preset_derived()` writes `ps_r__vrs` from `vrs_by_preset[ps_Preset]` at every renderer
   start and logs it as `vrs=` in the `[preset]` line.
@@ -227,9 +227,9 @@ histogram. `CBackend::set_ShadingRate(base, combiner, image)` caches the last st
 | `Deferred/Base/r2_R_render.cpp` | `da_vrs_rate_pass` before the sun; reset in `scene_stage_guard` |
 | `Deferred/r4_rendertarget_accum_direct.cpp`, `Deferred/da_light_volumes.cpp`, `Deferred/r4_rendertarget_phase_froxels.cpp` | the light scopes |
 | `Deferred/r4_rendertarget_phase_combine.cpp` | the combine scopes, the luma passes, the overlay |
-| `Backend/3DFluid/FluidVolume.cpp` | `da_vrs_pause` |
+| `Render/3DFluid/FluidVolume.cpp` | `da_vrs_pause` |
 | `Backend/GpuTimers.h/.cpp` | `VrsRate`, `VrsLuma` (the `vrs=` field) |
-| `Render/xrRender_console.cpp` | ladder, `[preset]` field, `r__vrs*`, `r__caps` keys |
+| `Deferred/xrRender_console.cpp` | ladder, `[preset]` field, `r__vrs*`, `r__caps` keys |
 
 ## 5. Data and resources
 

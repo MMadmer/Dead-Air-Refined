@@ -1,7 +1,7 @@
 #include "stdafx.h"
-#include "r2.h"
+#include "Layers/Vulkan/Render/Renderer.h"
 #include "Layers/Vulkan/Render/ShaderResourceTraits.h"
-#include "da_dxc.h"
+#include "Layers/Vulkan/Backend/da_dxc.h"
 #include "xrEngine/da_watchdog.h"
 
 #include "gvk_shader_display.h"

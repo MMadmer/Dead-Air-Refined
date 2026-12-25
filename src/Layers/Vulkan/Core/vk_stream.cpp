@@ -28,7 +28,7 @@ bool CommandStream::Start(Context* target)
     try
     {
         std::lock_guard lock(m_lock);
-        m_thread = std::thread([this] { Loop(); });
+        m_thread = Threading::OwnThread("xrVulkan recording", [this] { Loop(); });
         // The thread reads nothing of this before it takes the lock for its first chunk.
         m_threadId = m_thread.get_id();
     }
@@ -261,7 +261,6 @@ void CommandStream::Progress()
 void CommandStream::Loop()
 {
     // The thread feeds the GPU.
-    Platform::set_thread_name("xrVulkan recording");
     Platform::set_thread_priority(Platform::ThreadPriority::above_normal);
     Platform::set_thread_pace(Platform::ThreadPace::fast);
     for (;;)

@@ -18,7 +18,7 @@
 #include "ui/UIMainIngameWnd.h"
 #include "ui/UIPdaWnd.h"
 #include "ui/UITalkWnd.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "encyclopedia_article.h"
 #include "GametaskManager.h"

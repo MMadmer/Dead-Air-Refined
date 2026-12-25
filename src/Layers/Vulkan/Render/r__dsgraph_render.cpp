@@ -4,6 +4,7 @@
 
 #include "xrEngine/IRenderable.h"
 #include "xrEngine/CustomHUD.h"
+#include "xrEngine/env/EnvironmentFrame.h"
 
 #include "FBasicVisual.h"
 #include "FTreeVisual.h"
@@ -17,7 +18,6 @@
 #include "FSkinned.h"
 #include "dxUIRender.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
-#include "Layers/Vulkan/Core/vk_api.h"
 
 extern float psHUD_FOV;
 

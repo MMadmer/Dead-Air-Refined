@@ -7,7 +7,7 @@
 #include "ActorEffector.h"
 #include "xrEngine/CameraBase.h"
 #include "xrEngine/xr_level_controller.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "Level.h"
 #include "seats/SeatGunner.h"
 

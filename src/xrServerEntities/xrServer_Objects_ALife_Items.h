@@ -11,7 +11,7 @@
 #define xrServer_Objects_ALife_ItemsH
 
 #include "xrServer_Objects_ALife.h"
-#include "PHSynchronize.h"
+#include "xrPhysics/PHSynchronize.h"
 #include "inventory_space.h"
 
 #include "character_info_defs.h"

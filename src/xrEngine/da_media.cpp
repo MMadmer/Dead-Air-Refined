@@ -17,7 +17,6 @@
 #include <limits>
 #include <mutex>
 #include <optional>
-#include <thread>
 
 namespace
 {
@@ -436,7 +435,7 @@ private:
 
     const xr_string m_path;
     const Use m_use;
-    std::thread m_thread;
+    Threading::OwnThread m_thread;
 
     // Under the lock.
     std::mutex m_lock;

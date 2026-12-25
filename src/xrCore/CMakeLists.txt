@@ -107,7 +107,15 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Debug core"
     FILES
+    Debug/CrashReport.cpp
     Debug/CrashReport.h
+    Debug/Report/Block.h
+    Debug/Report/Link.h
+    Debug/Report/Manifest.cpp
+    Debug/Report/Report.h
+    Debug/Report/Reporter.cpp
+    Debug/Report/Stacks.cpp
+    Debug/Report/Text.cpp
     Hitches.cpp
     Hitches.h
     Prof.cpp
@@ -232,7 +240,6 @@ target_sources_grouped(
 # The system's side of it. A file of its own each: the system's headers and macros stay in it.
 if (WIN32)
     set(XRAY_PLATFORM_SOURCES
-        Platform/Windows/CrashReport.cpp
         Platform/Windows/Fault.cpp
         Platform/Windows/File.cpp
         Platform/Windows/FileDetails.cpp
@@ -242,12 +249,10 @@ if (WIN32)
         Platform/Windows/Memory.cpp
         Platform/Windows/ProcessMemory.h
         Platform/Windows/Program.cpp
-        Platform/Windows/Report/Block.h
         Platform/Windows/Report/Dump.cpp
-        Platform/Windows/Report/Manifest.cpp
-        Platform/Windows/Report/Report.h
-        Platform/Windows/Report/Reporter.cpp
-        Platform/Windows/Report/Text.cpp
+        Platform/Windows/Report/Game.h
+        Platform/Windows/Report/Link.cpp
+        Platform/Windows/Report/Process.cpp
         Platform/Windows/Report/Threads.cpp
         Platform/Windows/Sampler.cpp
         Platform/Windows/Shortcuts.cpp
@@ -261,7 +266,6 @@ if (WIN32)
     )
 else()
     set(XRAY_PLATFORM_SOURCES
-        Platform/Linux/CrashReport.cpp
         Platform/Linux/Fault.cpp
         Platform/Linux/File.cpp
         Platform/Linux/FileDetails.cpp
@@ -270,7 +274,15 @@ else()
         Platform/Linux/Memory.cpp
         Platform/Linux/Names.cpp
         Platform/Linux/Names.h
+        Platform/Linux/ProcessMemory.h
         Platform/Linux/Program.cpp
+        Platform/Linux/Report/Dump.cpp
+        Platform/Linux/Report/ElfFile.cpp
+        Platform/Linux/Report/ElfFile.h
+        Platform/Linux/Report/Game.h
+        Platform/Linux/Report/Link.cpp
+        Platform/Linux/Report/Process.cpp
+        Platform/Linux/Report/Threads.cpp
         Platform/Linux/Sampler.cpp
         Platform/Linux/ScriptFiles.cpp
         Platform/Linux/Shortcuts.cpp
@@ -459,8 +471,10 @@ target_sources_grouped(
     TARGET xrCore
     NAME "Threading"
     FILES
+    Threading/ContentWorkers.cpp
     Threading/Lock.cpp
     Threading/Lock.hpp
+    Threading/OwnThread.h
     Threading/ParallelFor.hpp
     Threading/ScopeLock.hpp
     Threading/SharedLock.hpp

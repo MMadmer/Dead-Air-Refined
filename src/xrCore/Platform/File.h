@@ -42,6 +42,8 @@ struct FileInfo
 [[nodiscard]] bool name_exists(pcstr path);
 // The name for the standard library's own functions.
 [[nodiscard]] std::filesystem::path native_path(pcstr path);
+// The other way. Empty for what the engine's text page cannot say.
+[[nodiscard]] std::string engine_name(const std::filesystem::path& path);
 
 struct FolderEntry
 {

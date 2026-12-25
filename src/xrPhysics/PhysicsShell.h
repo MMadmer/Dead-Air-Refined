@@ -8,7 +8,7 @@
 #include "PhysicsCommon.h"
 #include "ContactRules.h"
 #include "CollideClasses.h"
-#include "xrServerEntities/alife_space.h"
+#include "Common/world/HitType.h"
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 

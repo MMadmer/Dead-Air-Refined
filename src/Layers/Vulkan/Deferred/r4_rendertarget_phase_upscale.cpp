@@ -37,14 +37,6 @@ bool CRenderTarget::upscale_ready() const
         rt_Render_Depth != rt_Base_Depth;
 }
 
-void CRenderTarget::u_setrt_scene_base(CBackend& cmd_list)
-{
-    if (!da_upscaler_active())
-        u_setrt(cmd_list, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
-    else
-        u_setrt(cmd_list, Device.dwRenderWidth, Device.dwRenderHeight, nullptr, nullptr, nullptr, rt_Render_Depth);
-}
-
 // What the upscaler cannot tell from the motion vectors: the pixels the forward passes painted
 // over the opaque scene - water, glass, particles, rain, fire, volumetric light. Their colour
 // moves on its own, so the history there is worth little and the current frame gets the weight.

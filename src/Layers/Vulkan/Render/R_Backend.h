@@ -2,7 +2,7 @@
 
 #define PGO(a)
 
-#include "Layers/Vulkan/Render/BufferUtils.h"
+#include "Layers/Vulkan/Backend/BufferUtils.h"
 
 #include "R_DStreams.h"
 #include "r_constants_cache.h"
@@ -11,8 +11,8 @@
 #include "R_Backend_tree.h"
 #include "R_Backend_draws.h"
 
-#include "Layers/Vulkan/Deferred/R_Backend_LOD.h"
-#include "Layers/Vulkan/Backend/StateManager/StateManager.h"
+#include "R_Backend_LOD.h"
+#include "StateManager.h"
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 #include "Layers/Vulkan/Backend/SlotBindings.h"
 

@@ -45,7 +45,7 @@ private:
 
     sound_event* sound_event_handler{};
 
-    CDB::MODEL* geom_ENV{};
+    sound_mesh::Owned geom_ENV;
     SoundGeometry m_geometry;
 
     int m_iPauseCounter{ 1 };

@@ -6,6 +6,7 @@
 #include "xms_net.h"
 
 #include "xrServices/GameClient.h"
+#include "xrCore/Threading/OwnThread.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_netmark.h"
 #include "xrScriptEngine/script_engine.hpp"
@@ -14,7 +15,6 @@
 #include <deque>
 #include <memory>
 #include <mutex>
-#include <thread>
 
 namespace
 {
@@ -93,7 +93,7 @@ void start_next_locked(Service& s);
 
 void fly(std::shared_ptr<Job> job)
 {
-    std::thread([job] {
+    Threading::OwnThread("Module request", [job] {
         try
         {
             run(*job);

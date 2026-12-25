@@ -10,6 +10,7 @@
 #include "voxel_terrain_game.h"
 
 #include "Level.h"
+#include "xrEngine/VoxelTerrain.h"
 #include "CustomMonster.h"
 #include "ai_space.h"
 #include "cover_manager.h"
@@ -50,7 +51,7 @@ class Navigation
 public:
     void queue(const Fbox& box, bool edited_only)
     {
-        const CVoxelTerrain& terrain = g_pGameLevel->Terrain;
+        const CVoxelTerrain& terrain = voxel_terrain(*g_pGameLevel);
         if (!ai().get_level_graph() || !ai().level_graph().has_spares() || !box.is_valid())
             return;
         if (!edited_only)
@@ -180,7 +181,7 @@ private:
         m_open[id] = !graph.closed(id);
         const Fvector p = graph.vertex_position(id);
         float floors[kFloors + 1];
-        const vox_field* const built_on = g_pGameLevel->Terrain.Built();
+        const vox_field* const built_on = voxel_terrain(*g_pGameLevel).Built();
         u32 count = vox_floors(built_on, p.x, p.z, 0.f, floors, kFloors);
         floors[count++] = vox_height_at(built_on, p.x, p.z); // a spare's, between two columns of a wall
         if (std::none_of(floors, floors + count, [&](float y) { return _abs(y - p.y) < kOnGround; }))
@@ -209,7 +210,7 @@ private:
     // The ground of a node's cell: the plane through the floors nearest to where the node was, raised to the highest.
     static Ground read(const vox_field* field, const Fvector& at, float half)
     {
-        const vox_desc& desc = g_pGameLevel->Terrain.Desc();
+        const vox_desc& desc = voxel_terrain(*g_pGameLevel).Desc();
         const auto first = [&](float v, u32 axis) { return iFloor((v - half - desc.origin[axis * 2]) / desc.voxel + 0.01f); };
         const auto last = [&](float v, u32 axis) { return iCeil((v + half - desc.origin[axis * 2]) / desc.voxel - 0.01f); };
         Fvector points[64];
@@ -277,7 +278,7 @@ private:
         const Fvector& low = graph.header().box().vMin;
         const int x0 = iFloor((rect.min.x - low.x) / cell), x1 = iCeil((rect.max.x - low.x) / cell);
         const int z0 = iFloor((rect.min.y - low.z) / cell), z1 = iCeil((rect.max.y - low.z) / cell);
-        const vox_field* const field = g_pGameLevel->Terrain.Field();
+        const vox_field* const field = voxel_terrain(*g_pGameLevel).Field();
         m_changed.clear();
         m_covered = 0;
         for (int x = x0; x <= x1; ++x)

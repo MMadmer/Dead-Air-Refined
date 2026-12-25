@@ -34,7 +34,9 @@ document first. What a subsystem is inside is its own document (`ENGINE_SURFACE.
 
 Each layer includes only what stands above it in this list. `tools/check/layers.py` holds the rule over the `#include`
 lines, module by module in the order it names (`ORDER`), and with it the names and headers that have one place (section 8).
-What draws the scene (`Render`, `Deferred`) speaks to the device by `gvk.h` and not by the core's own `vk_api.h`.
+What draws the scene (`Render`, `Deferred`) speaks to the device by `gvk.h` and the headers beside it, a subject each: the
+commands of a list, the memory, the bindless arrays, ray tracing, the presents, what the device can do. The device is made by
+`vk_api.h`, which is the backend's; its own handles (`gvk_interop.h`) are for the vendors' SDKs in `Layers/Vulkan/Platform`.
 What broke a rule when the check was made is written in `tools/check/layers_debt.txt`, which only shrinks: a new violation
 fails, and so does a row whose debt is paid, until `--settle` takes it out. `--graph` shows who includes whom.
 
@@ -55,9 +57,13 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 includes `Include/xrAPI/xrAPI.h`, where `GEnv` names them; `xrEngine/device.h` and `xrSound/Sound.h` do it for theirs.
 `xrCommon`, `Common` and `xrCore` are three folders of one module, and no two of its headers include each other.
 
-The renderer's own layers, bottom to top: device and memory (`Core`), the backend that binds and draws (`Backend`), the
-scene (proxies, instances, palettes, visibility: `Render`), features (trees, grass, snow, clusters, ray tracing), the
-frame (`Deferred`: its passes in their order, declared with the targets each makes and needs in `Render/FrameTargets.cpp`).
+The renderer's own layers, bottom to top: device and memory (`Core`), the backend that makes the device and keeps its
+geometry, states, compiled shaders and timers (`Backend`), the scene (the list of commands and its bindings, proxies,
+instances, palettes, visibility: `Render`), features (trees, grass, snow, clusters, ray tracing), the frame (`Deferred`: its
+passes in their order, declared with the targets each makes and needs in `Render/FrameTargets.cpp`). `Backend`, `Render` and
+`Deferred` are a target each (`xrRenderBackend`, `xrRenderScene`, `xrRender`) with a precompiled header of its own, which
+brings what stands beneath and nothing above. The scene knows the targets it draws into (`Render/SceneTargets.h`), of which
+the frame's (`Deferred/r4_rendertarget.h`) are the whole, and asks the frame by `Render/FrameAPI.h`.
 
 ### Start and end
 
@@ -307,9 +313,12 @@ chassis, a hiding place - is an `ObjectPart`, in a creature too. `part<>()` of a
   so nobody adds a job under a lock the job takes. A service that sends itself the next job under its own lock does it by
   `AddServiceJob`: after `Stop()` such a job is over without having run.
 
-A subsystem makes a thread of its own only when it waits on a device, the network or the operating system. Lua runs on the
-thread that owns it. `src/tests/jobs_tests.cpp` holds the rules; its suite `jobs_bench` measures how long a job somebody waits
-for takes to begin and a loop of the frame to end, alone and beside a background that is full.
+A subsystem makes a thread of its own only when it waits on a device, the network or the operating system: a
+`Threading::OwnThread` (`src/xrCore/Threading/OwnThread.h`), or `Threading::RunThread` where it computes with the engine's
+numbers. `xrContentSync`, which stands before the base, is given its threads by the program that uses it
+(`src/xrContentSync/Workers.h`). Lua runs on the thread that owns it. `src/tests/jobs_tests.cpp` holds the rules; its suite
+`jobs_bench` measures how long a job somebody waits for takes to begin and a loop of the frame to end, alone and beside a
+background that is full.
 
 **Scratch memory.** A list that is built, read and forgotten within one call is a `ScratchVector` in a `ScratchScope`
 (`src/xrCore/Memory/Scratch.h`): room in an arena of the calling thread, given back when the scope ends, so what runs
@@ -1060,7 +1069,8 @@ form: `xrEngine/Platform` (the window beyond what SDL knows of it, the frames of
 pages of modules), `xrServices/Platform` (the secrets kept for the user and the key a review is signed with),
 `Layers/Vulkan/Platform` (the surface of a window, the display's own modes, the loading screen's window, the taskbar's preview, and
 the vendors' SDKs - DLSS, Reflex, XeSS and the way FSR is reached -; [`LINUX.md`](LINUX.md) says what each system offers),
-`xrContentSync/Platform` (files changed under other programs) and `xr_3da/Platform` (how the program begins and says it runs).
+`xrContentSync/Platform` (files changed under other programs), `xrNet/Platform` (the transport, the cryptography and a file
+read while nobody writes to it) and `xr_3da/Platform` (how the program begins and says it runs).
 `Common.hpp` and `xrCore.h` bring none, and no file outside these folders includes one.
 
 The preset `linux-x64` builds with Clang the whole game, its shader compiler and `GrizzlyTests`, whose suites pass there against

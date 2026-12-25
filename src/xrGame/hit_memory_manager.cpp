@@ -18,7 +18,7 @@
 #include "agent_member_manager.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ai/stalker/ai_stalker_impl.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "client_spawn_manager.h"
 #include "memory_manager.h"
 #include "xrEngine/IGame_Persistent.h"

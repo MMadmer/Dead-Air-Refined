@@ -178,7 +178,7 @@ void CExplosive::Explode()
         Msg("* [wind] Explode at (%.0f, %.0f, %.0f)", pos.x, pos.y, pos.z);
     // The wind ring scales with THIS charge's authored lethal radius (Hopkinson-Cranz
     // cube-root scaling: bigger charge = same kick at proportionally larger distance).
-    g_pGamePersistent->Environment().wind.Impulse(pos, m_fBlastRadius, 1.15f);
+    env::services().wind.Impulse(pos, m_fBlastRadius, 1.15f);
     debris::blast(pos, m_fBlastRadius, m_fBlastHitImpulse);
     // ...and through the snow: a blast near the ground blows a ragged hole down to the ground.
     da_snow_deform_crater(pos, m_fBlastRadius);
@@ -197,7 +197,7 @@ void CExplosive::Explode()
             collide::rq_result rq;
             const Fvector down{0.f, -1.f, 0.f};
             const Fvector up{0.f, 1.f, 0.f};
-            env::Water& service = g_pGamePersistent->Environment().water;
+            env::Water& service = env::services().water;
             const env::WaterFrame& water = env::frame().water;
             const auto pick = [&](const Fvector& from, const Fvector& dir, float range, Fvector& hit, Fvector& hn,
                                   bool& liquid) {

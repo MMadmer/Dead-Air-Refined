@@ -450,7 +450,7 @@ DaLvAir da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const 
     cmd_list.set_Resource(gvk::Stage::VS, kFirstSlot, g.srv);
 
     {
-        const CRenderTarget& T = *RImplementation.Target;
+        const CRenderTarget& T = *frame_target();
         SGeometry* geoms[kTypes] = { T.volume_point()._get(), T.volume_spot()._get(), T.volume_omnipart()._get() };
         constexpr u32 vertices[kTypes] = { DU_SPHERE_NUMVERTEX, DU_CONE_NUMVERTEX, DU_SPHERE_PART_NUMVERTEX };
         constexpr u32 faces[kTypes] = { DU_SPHERE_NUMFACES, DU_CONE_NUMFACES, DU_SPHERE_PART_NUMFACES };

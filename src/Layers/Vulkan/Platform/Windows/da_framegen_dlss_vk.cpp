@@ -16,6 +16,8 @@
 
 #include "da_framegen.h"
 #include "da_streamline_sl.h"
+#include "Layers/Vulkan/Core/gvk_commands.h"
+#include "Layers/Vulkan/Core/gvk_interop.h"
 
 #include <vulkan/vulkan.h>
 

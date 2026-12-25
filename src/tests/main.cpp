@@ -453,7 +453,7 @@ static int run_suites(const std::vector<const Test*>& chosen, const std::string&
 
 static int run(int argc, char** argv)
 {
-    g_program = argv[0];
+    g_program = std::filesystem::absolute(argv[0]).string();
     if (argc > 2 && !strcmp(argv[1], "--as"))
     {
         for (const Role* role = g_first_role; role; role = role->next)

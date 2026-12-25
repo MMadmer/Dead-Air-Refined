@@ -7,7 +7,7 @@
 #include "da_streamline.h"
 #include "da_upscaler.h"
 
-#include "Layers/Vulkan/Core/vk_api.h"
+#include "Layers/Vulkan/Core/gvk_present.h"
 
 namespace xray::render
 {

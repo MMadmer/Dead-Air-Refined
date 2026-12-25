@@ -41,7 +41,6 @@
 #include <filesystem>
 #include <mutex>
 #include <span>
-#include <thread>
 #include <vector>
 
 using namespace ALife;
@@ -255,7 +254,7 @@ private:
     std::deque<AsyncSaveCompletion> completions;
     bool active{};
     bool stopping{};
-    std::thread worker;
+    Threading::OwnThread worker;
 };
 
 AsyncSaveCoordinator& async_save_coordinator()

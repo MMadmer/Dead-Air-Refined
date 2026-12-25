@@ -1,0 +1,255 @@
+#include "stdafx.h"
+#pragma hdrstop
+
+#include "Layers/Vulkan/Render/ResourceManager.h"
+#include "xrCore/xrPool.h"
+#include "Layers/Vulkan/Render/r_constants.h"
+#include "ConstantBuffer.h"
+
+#include "Layers/Vulkan/Shader/gvk_shader.h"
+
+namespace xray::render
+{
+namespace gs = gvk::shader;
+
+BOOL R_constant_table::parseConstants(const gs::ConstantBuffer& buffer, u32 destination)
+{
+    u16 members = 0;
+    for (const gs::Member& member : buffer.members)
+    {
+        // The members of a structure follow it; the engine's buffers hold none (a structure is refused below).
+        if (member.parent >= 0)
+            continue;
+        const u16 r_member = members++;
+
+        // What no code reads has no place in the table.
+        if (!member.read)
+            continue;
+
+        // Name
+        LPCSTR name = member.name.c_str();
+
+        // Type
+        // A bool member reads as uint in SPIR-V, min16float as float.
+        u16 type = u16(-1);
+        switch (member.type)
+        {
+        case gs::ScalarType::Float: type = RC_float; break;
+        case gs::ScalarType::Bool:
+        case gs::ScalarType::UInt: type = RC_bool; break;
+        case gs::ScalarType::Int: type = RC_int; break;
+        default: fatal("R_constant_table::parse: unexpected shader variable type.");
+        }
+
+        // Rindex,Rcount
+        //  Used as byte offset in constant buffer
+        VERIFY(member.offset < 0x10000);
+        u16 r_index = u16(member.offset);
+        u16 r_type = u16(-1);
+
+        // TypeInfo + class
+        switch (member.cls)
+        {
+        case gs::TypeClass::Scalar: r_type = RC_1x1; break;
+        case gs::TypeClass::Vector:
+        {
+            switch (member.columns)
+            {
+            case 4: r_type = RC_1x4; break;
+            case 3: r_type = RC_1x3; break;
+            case 2: r_type = RC_1x2; break;
+            default: fatal("Vector: 1 components is scalar - there is special case for this!!!!!"); break;
+            }
+        }
+        break;
+        case gs::TypeClass::MatrixRows:
+        {
+            switch (member.columns)
+            {
+            case 4:
+                switch (member.rows)
+                {
+                case 2: r_type = RC_2x4; break;
+                case 3: r_type = RC_3x4; break;
+                case 4: r_type = RC_4x4; break;
+                default: fatal("MATRIX_ROWS: unsupported number of Rows"); break;
+                }
+                break;
+            default: fatal("MATRIX_ROWS: unsupported number of Columns"); break;
+            }
+        }
+        break;
+        case gs::TypeClass::MatrixColumns: fatal("Pclass MATRIX_COLUMNS unsupported"); break;
+        case gs::TypeClass::Struct: fatal("Pclass D3DXPC_STRUCT unsupported"); break;
+        default: continue;
+        }
+
+        // We have determined all valuable info, search if constant already created
+        ref_constant C = get(name);
+        if (!C)
+        {
+            C = table.emplace_back(xr_new<R_constant>(name));
+            C->destination = destination;
+            C->type = type;
+            R_constant_load& L = C->get_load(destination);
+            L.index = r_index;
+            L.cls = r_type;
+            L.member = r_member;
+        }
+        else
+        {
+            C->destination |= destination;
+            VERIFY(C->type == type);
+            R_constant_load& L = C->get_load(destination);
+            L.index = r_index;
+            L.cls = r_type;
+            L.member = r_member;
+        }
+    }
+    return TRUE;
+}
+
+BOOL R_constant_table::parseResources(const gs::Reflection& reflection, u32 destination)
+{
+    for (const gs::Resource& resource : reflection.resources)
+    {
+        // Another view of a buffer (da_raw_buffer.h) and the bindless arrays are no slots of the engine's.
+        if (resource.aliasOf >= 0 || resource.set != 0 || resource.reg == gs::kNoRegister)
+            continue;
+
+        u16 type = 0;
+
+        switch (resource.kind)
+        {
+        case gs::ResourceKind::Texture:
+        case gs::ResourceKind::TypedBuffer: type = RC_dx11texture; break;
+        case gs::ResourceKind::Sampler: type = RC_sampler; break;
+        case gs::ResourceKind::RWTexture:
+        case gs::ResourceKind::RWTypedBuffer: type = RC_dx11UAV; break;
+        default: continue;
+        }
+
+        VERIFY(resource.count == 1);
+
+        u16 r_index = u16(-1);
+
+        if (destination & RC_dest_pixel)
+        {
+            r_index = u16(resource.reg + CTexture::rstPixel);
+        }
+        else if (destination & RC_dest_vertex)
+        {
+            r_index = u16(resource.reg + CTexture::rstVertex);
+        }
+        else if (destination & RC_dest_geometry)
+        {
+            r_index = u16(resource.reg + CTexture::rstGeometry);
+        }
+        else if (destination & RC_dest_hull)
+        {
+            r_index = u16(resource.reg + CTexture::rstHull);
+        }
+        else if (destination & RC_dest_domain)
+        {
+            r_index = u16(resource.reg + CTexture::rstDomain);
+        }
+        else if (destination & RC_dest_compute)
+        {
+            r_index = u16(resource.reg + CTexture::rstCompute);
+        }
+        else
+        {
+            VERIFY(0);
+        }
+
+        pcstr name = resource.name.c_str();
+        ref_constant C = get(name);
+        if (!C)
+        {
+            C = table.emplace_back(xr_new<R_constant>(name));
+            C->destination = RC_dest_sampler;
+            C->type = type;
+            R_constant_load& L = C->samp;
+            L.index = r_index;
+            L.cls = type;
+        }
+        else
+        {
+            R_ASSERT(C->destination == RC_dest_sampler);
+            R_ASSERT(C->type == type);
+            R_constant_load& L = C->samp;
+            R_ASSERT(L.index == r_index);
+            R_ASSERT(L.cls == type);
+        }
+    }
+    return TRUE;
+}
+
+IC u32 dest_to_shift_value(u32 destination)
+{
+    switch (destination & 0xFF)
+    {
+    case RC_dest_vertex: return RC_dest_vertex_cb_index_shift;
+    case RC_dest_pixel: return RC_dest_pixel_cb_index_shift;
+    case RC_dest_geometry: return RC_dest_geometry_cb_index_shift;
+    case RC_dest_hull: return RC_dest_hull_cb_index_shift;
+    case RC_dest_domain: return RC_dest_domain_cb_index_shift;
+    case RC_dest_compute: return RC_dest_compute_cb_index_shift;
+    default: FATAL("invalid enumeration for shader");
+    }
+    return 0;
+}
+
+IC gvk::Stage dest_to_stage(u32 destination)
+{
+    switch (destination & 0xFF)
+    {
+    case RC_dest_vertex: return gvk::Stage::VS;
+    case RC_dest_pixel: return gvk::Stage::PS;
+    case RC_dest_geometry: return gvk::Stage::GS;
+    case RC_dest_hull: return gvk::Stage::HS;
+    case RC_dest_domain: return gvk::Stage::DS;
+    case RC_dest_compute: return gvk::Stage::CS;
+    default: FATAL("invalid enumeration for shader");
+    }
+    return gvk::Stage::VS;
+}
+
+BOOL R_constant_table::parse(const gs::Reflection& reflection, u32 destination)
+{
+    if (!reflection.cbuffers.empty())
+    {
+        // The buffers in binding order; the slot is the register.
+        for (const gs::ConstantBuffer& buffer : reflection.cbuffers)
+        {
+            // Structured and byte-address buffers have no members the constant table can bind.
+            const gs::ResourceKind kind = buffer.resource < reflection.resources.size() ?
+                reflection.resources[buffer.resource].kind :
+                gs::ResourceKind::StructuredBuffer;
+            if (kind != gs::ResourceKind::ConstantBuffer && kind != gs::ResourceKind::TextureBuffer)
+                continue;
+            if (buffer.set != 0 || buffer.reg >= ConstantLayout::kSlots) // kNoRegister among them
+                continue;
+            const u32 slot = buffer.reg;
+            //  Encode buffer index into destination
+            u32 updatedDest = destination;
+            updatedDest |= slot << dest_to_shift_value(destination);
+
+            parseConstants(buffer, updatedDest);
+            cb_table_record& record = m_CBTable.emplace_back();
+            record.at = {dest_to_stage(destination), u8(slot)};
+            record.buffer = RImplementation.Resources->_CreateConstantBuffer(buffer, u32(kind));
+        }
+    }
+
+    parseResources(reflection, destination);
+
+    std::sort(table.begin(), table.end(), [](const ref_constant& C1, const ref_constant& C2)
+    {
+        return xr_strcmp(C1->name, C2->name) < 0;
+    });
+    rebuildConstantBufferBindings();
+    refresh_cached_lookups();
+    return TRUE;
+}
+} // namespace xray::render

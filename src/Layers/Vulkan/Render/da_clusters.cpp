@@ -14,7 +14,6 @@
 #include "ResourceManager.h"
 #include "xrAssets/Cooked.h"
 #include "xrAssets/Lane.h"
-#include "Layers/Vulkan/Core/vk_api.h"
 #include "xrCommon/xr_fnv.h"
 #include "xrCore/FMesh.hpp"
 

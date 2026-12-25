@@ -106,6 +106,7 @@ def msvc():
 SOURCES = ("src", "cmake", "Externals", "CMakeLists.txt")
 NEEDS = {
     "windows": Need("Windows", where=lambda: None if WINDOWS else "only on Windows"),
+    "linux": Need("Linux", where=lambda: "only on Linux" if WINDOWS else None),
     "gpu": Need("a graphics card with Vulkan", where=lambda: None if WINDOWS else "only on Windows"),
     "network": Need("the network", where=lambda: None),
     "history": Need("the history of the repository", where=history),
@@ -130,6 +131,8 @@ NEEDS = {
                  "Dev", SOURCES, "windows-x64-asan"),
     "updater": Need("DeadAirUpdater of Release", exe("DeadAirUpdater"), "DeadAirUpdater", "Release",
                     ("packaging/dead-air-x64/installer", "src/xrContentSync", "src/xrNet", "Externals/zlib", "Externals/zstd", "cmake")),
+    "setup_linux": Need("the setup of Linux", exe("dead-air-setup"), "DeadAirSetup",
+                        made_of=("packaging/dead-air-x64/linux", "src/xrContentSync", "src/xrNet", "Externals/zlib", "Externals/zstd", "cmake"), linux=True),
     "launcher": Need("the uninstaller of Release", exe("Uninstall Dead Air Refined"), "DeadAirLauncher", "Release",
                      ("packaging/dead-air-x64/installer", "src/xrCore/ProductVersion.h", "cmake")),
 }

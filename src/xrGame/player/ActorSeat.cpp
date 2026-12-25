@@ -13,7 +13,7 @@
 #include "Level.h"
 #include "Torch.h"
 #include "actor_anim_defs.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "script_game_object.h"
 #include "seats/Seat.h"
 #include "xrEngine/CameraBase.h"

@@ -3,8 +3,6 @@
 #include "PHScriptCall.h"
 #include "PHCommander.h"
 
-#include "xrEngine/xr_object.h"
-
 CPHScriptCondition::CPHScriptCondition(const luabind::functor<bool>& func)
 {
     m_lua_function = xr_new<luabind::functor<bool>>(func);

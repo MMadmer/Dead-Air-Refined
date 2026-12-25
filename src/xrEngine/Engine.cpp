@@ -17,8 +17,8 @@ void CEngine::Initialize()
 {
     eQuit = Event.Handler_Attach("KERNEL:quit", this);
 
-    // the game's systems come first in every phase
-    const std::array tables{xrGame::FrameTable(), xray::frame::engine_table()};
+    // the game's systems come first in every phase, the weather's next
+    const std::array tables{xrGame::FrameTable(), xray::weather::FrameTable(), xray::frame::engine_table()};
     const xr_string refusal = Frame.build(tables);
     R_ASSERT3(refusal.empty(), "The systems of the frame do not fit together", refusal.c_str());
 }

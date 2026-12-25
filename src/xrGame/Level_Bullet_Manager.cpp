@@ -179,7 +179,7 @@ Fvector CBulletManager::Launch(const SLaunch& launch, const Fvector& direction, 
 void CBulletManager::ShiverPlants(const SLaunch& launch, const Fvector& ways)
 {
     if (launch.shiver > 0.f && ways.magnitude() > EPS)
-        g_pGamePersistent->Environment().wind.Shot(
+        env::services().wind.Shot(
             launch.bullet.position, Fvector().normalize(ways), launch.shiver, 0.5f);
 }
 

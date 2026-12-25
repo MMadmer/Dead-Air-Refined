@@ -4,7 +4,7 @@
 #include "xrCore/ProductVersion.h"
 #include "xrCore/Platform/File.h"
 
-#include "Layers/Vulkan/Core/vk_api.h"
+#include "Layers/Vulkan/Core/gvk_caps.h"
 
 namespace xray::render
 {

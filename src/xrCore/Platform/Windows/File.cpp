@@ -226,6 +226,7 @@ std::optional<FileInfo> file_info(pcstr path)
 bool name_exists(pcstr path) { return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES || !nothing_there(GetLastError()); }
 
 std::filesystem::path native_path(pcstr path) { return WidenAnsi(path); }
+std::string engine_name(const std::filesystem::path& path) { return NarrowAnsi(path.native()); }
 
 std::vector<FolderEntry> folder_entries(pcstr folder)
 {

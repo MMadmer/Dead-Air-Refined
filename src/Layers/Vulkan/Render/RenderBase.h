@@ -43,14 +43,10 @@ public:
     virtual u32 GetCacheStatPolys() override;
     virtual void Begin() override;
     virtual void Clear() override;
-    virtual void End() override;
     virtual void ClearTarget() override;
     virtual void SetCacheXform(Fmatrix& mView, Fmatrix& mProject) override;
     virtual void OnAssetsChanged() override;
     virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
-    void OnFrameMarker(FrameMarker marker) override;
-    bool OwnFrameLimit(u32 fpsLimit) override;
-    u32 VsyncFrameLimit() const override;
     void OnDisplayChanged() override;
 
     xrImTextureData GetImGuiTextureId(pcstr texture_name) override;

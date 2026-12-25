@@ -7,6 +7,7 @@
 #pragma once
 
 #include "xrCore/Platform/Thread.h"
+#include "xrCore/Threading/OwnThread.h"
 
 #include <atomic>
 #include <condition_variable>
@@ -29,8 +30,7 @@ public:
         if (m_thread.joinable())
             return;
         m_stop = false;
-        m_thread = std::thread([this, run, name]() mutable {
-            Platform::set_thread_name(name);
+        m_thread = Threading::OwnThread(name, [this, run]() mutable {
             Platform::set_thread_priority(Platform::ThreadPriority::above_normal);
             Loop(run);
         });
@@ -106,6 +106,6 @@ private:
     std::atomic<bool> m_running{false};
     std::mutex m_lock;
     std::condition_variable m_wake, m_idle;
-    std::thread m_thread;
+    Threading::OwnThread m_thread;
 };
 } // namespace xrsubmit

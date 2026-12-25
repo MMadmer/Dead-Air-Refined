@@ -27,9 +27,12 @@ Version in `MAJOR.MINOR.PATCH` form. The release contains these assets:
   clients that would need one no longer exist on the 1.6 line, and every newer
   client builds its own;
 - `Dead-Air-Refined-MAJOR.MINOR.PATCH-Linux.tar.gz` — from 1.7.0 on: the package
-  for Linux ([`LINUX.md`](LINUX.md)). The game there offers a release that has it
-  and opens the page of the release: the player installs it by its setup. What
-  follows in this document is the update on Windows;
+  for Linux ([`LINUX.md`](LINUX.md)), for the installation;
+- `Dead-Air-Refined-MAJOR.MINOR.PATCH-Linux-Update.zip` and `-Linux-Update.pack` —
+  from 1.7.0 on: for Linux what `Update.zip` and `Update.pack` are for Windows, of
+  the same forms. The game there looks for these names, and a release without the
+  first is not offered to it. What follows holds for both systems; where they
+  differ it says so (*On Linux* below);
 - `Dead-Air-Refined-MAJOR.MINOR.PATCH-content-manifest.txt` — the content
   manifest of that version: the same file the payload installs as
   `.dead-air-x64\content-manifest.txt`. It is published on its own so a player
@@ -310,6 +313,18 @@ fails, the saved snapshot is restored. On success the snapshot is deleted. It
 is the transaction rollback for this one update — not a retained version and
 not a rollback target. Nothing read it afterwards and nothing pruned it, so
 `backups\` used to grow by the whole managed set on every single update.
+
+The steps 2 to 5 and 7, the snapshot and the recovery are one code for both systems
+(`src/xrContentSync/UpdateApply.h`, `UpdateArchive.h`).
+
+### On Linux
+
+The updater is `dead-air-setup` of the installation, copied into the cache as `apply-update`. It takes the same command line. Its
+list of the managed files is `.dead-air-x64/linux-files.txt`, a file of the payload. It has no maintenance program to run: in
+place of step 6 it asks the system's loader whether the new program finds all its libraries, and takes the update back
+when one is missing. It removes the cache itself, as a running program may be removed there, and starts the game with the
+words it had been started with. It waits until every game of the installation has ended, not the one alone that started it. What
+it has to tell the player it shows in a window, as on Windows.
 
 ### One step or none
 

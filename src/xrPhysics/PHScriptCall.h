@@ -3,8 +3,6 @@
 #include "PHReqComparer.h"
 #include "PHCommander.h"
 
-#include "xrEngine/xr_object.h"
-
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrScriptEngine/script_callback_ex.h"
 
@@ -118,10 +116,10 @@ class CPHScriptGameObjectCondition : public CPHScriptObjectConditionN
 
 public:
     CPHScriptGameObjectCondition(
-        const luabind::object& object, const luabind::functor<bool>& functor, IGameObject* gobj)
+        const luabind::object& object, const luabind::functor<bool>& functor, u16 object_id)
         : CPHScriptObjectConditionN(object, functor)
     {
-        m_object_id = gobj->ID();
+        m_object_id = object_id;
         b_obsolete = false;
     }
     bool is_true() override
@@ -139,10 +137,10 @@ class CPHScriptGameObjectAction : public CPHScriptObjectActionN
     u16 m_object_id;
 
 public:
-    CPHScriptGameObjectAction(const luabind::object& object, const luabind::functor<void>& functor, IGameObject* gobj)
+    CPHScriptGameObjectAction(const luabind::object& object, const luabind::functor<void>& functor, u16 object_id)
         : CPHScriptObjectActionN(object, functor)
     {
-        m_object_id = gobj->ID();
+        m_object_id = object_id;
     }
     bool compare(const CPHReqComparerV* v) const override { return v->compare(this); }
     virtual bool compare(const u16 object_id) const { return m_object_id == object_id; }
@@ -170,7 +168,7 @@ class CPHSriptReqGObjComparer : public CPHReqComparerV
     u16 m_object_id;
 
 public:
-    CPHSriptReqGObjComparer(IGameObject* object) { m_object_id = object->ID(); }
+    CPHSriptReqGObjComparer(u16 object_id) { m_object_id = object_id; }
     bool compare(const CPHScriptGameObjectAction* v) const override { return v->compare(m_object_id); }
     bool compare(const CPHScriptGameObjectCondition* v) const override { return v->compare(m_object_id); }
 };

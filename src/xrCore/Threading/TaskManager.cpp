@@ -213,7 +213,7 @@ struct TaskManager::Background
     xr_vector<u32> free;
 
     size_t count{};
-    std::unique_ptr<std::thread[]> threads;
+    std::unique_ptr<Threading::OwnThread[]> threads;
 
     ~Background()
     {
@@ -306,7 +306,7 @@ constinit thread_local TaskManager::Thread TaskManager::s_thread;
 TaskManager::TaskManager()
     : m_count(std::clamp(Platform::processors().threads, 1u, 64u)),
       m_cores_differ(Platform::processors().fast_cores < Platform::processors().cores),
-      m_workers(std::make_unique<Worker[]>(m_count + 1)), m_threads(std::make_unique<std::thread[]>(m_count)),
+      m_workers(std::make_unique<Worker[]>(m_count + 1)), m_threads(std::make_unique<Threading::OwnThread[]>(m_count)),
       m_background(std::make_unique<Background>())
 {
     u32 slot = 0;
@@ -332,7 +332,7 @@ TaskManager::TaskManager()
     Background& background = *m_background;
     background.count = std::max<size_t>(m_count - 1, 3);
     background.limit = background.count - 1;
-    background.threads = std::make_unique<std::thread[]>(background.count);
+    background.threads = std::make_unique<Threading::OwnThread[]>(background.count);
     for (size_t i = 0; i < background.count; ++i)
         background.threads[i] = Threading::RunThread("Background", &TaskManager::BackgroundLoop, this, m_count + i);
 }

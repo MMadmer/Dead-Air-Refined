@@ -3,6 +3,7 @@
 #include "xrCDB/xrCDB.h" // build_callback
 #include "PhysicsExternalCommon.h"
 
+struct FrameTimes;
 class CObjectSpace;
 class CGameMtlLibrary;
 class CPhysicsShell;
@@ -41,7 +42,8 @@ public:
     virtual void set_default_contact_shotmark(ContactCallbackFun* f) = 0;
     virtual void set_default_character_contact_shotmark(ContactCallbackFun* f) = 0;
     virtual void AddCall(CPHCondition* c, CPHAction* a) = 0;
-    virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) = 0;
+    // `frame_ms`: how long the engine's part of the frame took.
+    virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert, float frame_ms) = 0;
 #ifdef DEBUG
     virtual u16 ObjectsNumber() = 0;
     virtual u16 UpdateObjectsNumber() = 0;
@@ -50,6 +52,7 @@ public:
 };
 
 IPHWorld* physics_world();
-void create_physics_world(CObjectSpace* os, IPhysicsObjects* objects);
+// `times`: of the game's frame, read as long as the world lives.
+void create_physics_world(CObjectSpace* os, IPhysicsObjects* objects, const FrameTimes& times);
 void destroy_physics_world();
 void destroy_object_space(CObjectSpace*& os);

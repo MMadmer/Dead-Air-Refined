@@ -39,7 +39,7 @@ struct TargetSpec
 };
 
 using enum FrameTarget;
-constexpr gvk::LegacyFormat kScene = CRenderTarget::kSceneFormat;
+constexpr gvk::LegacyFormat kScene = SceneTargets::kSceneFormat;
 constexpr gvk::LegacyFormat kHalf4 = gvk::FMT_A16B16G16R16F, kHalf2 = gvk::FMT_G16R16F, kHalf1 = gvk::FMT_R16F;
 constexpr gvk::LegacyFormat kByte4 = gvk::FMT_A8R8G8B8;
 

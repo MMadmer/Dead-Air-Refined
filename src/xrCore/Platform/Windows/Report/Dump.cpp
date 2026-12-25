@@ -3,7 +3,7 @@
 
 #include "stdafx.h"
 
-#include "Report.h"
+#include "Game.h"
 
 #include <dbghelp.h>
 
@@ -317,7 +317,7 @@ bool sanitize_minidump(const HANDLE file)
 }
 } // namespace
 
-bool write_dump(const HANDLE game, const Question& question, const pcstr path)
+bool write_dump(const Game& game, const Modules&, const Question& question, const pcstr path)
 {
     const HMODULE library = LoadLibraryExW(L"dbghelp.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     const auto write = library ? reinterpret_cast<decltype(&MiniDumpWriteDump)>(GetProcAddress(library, "MiniDumpWriteDump")) : nullptr;
@@ -330,8 +330,7 @@ bool write_dump(const HANDLE game, const Question& question, const pcstr path)
         return false;
 
     // The copies are the reporter's: an earlier exception this one came of lies in the game and is not followed.
-    EXCEPTION_RECORD record = question.exception;
-    CONTEXT registers = question.registers;
+    auto [record, registers] = failure_of(question);
     record.ExceptionRecord = nullptr;
     EXCEPTION_POINTERS pointers{&record, &registers};
     MINIDUMP_EXCEPTION_INFORMATION exception{question.thread, &pointers, FALSE};
@@ -343,7 +342,7 @@ bool write_dump(const HANDLE game, const Question& question, const pcstr path)
     // contains_data_segments:false.
     const auto what = static_cast<MINIDUMP_TYPE>(MiniDumpNormal | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules |
         MiniDumpIgnoreInaccessibleMemory | MiniDumpWithFullMemoryInfo);
-    const bool written = write(game, GetProcessId(game), file, what, question.kind == Kind::Crash ? &exception : nullptr,
+    const bool written = write(game.process, GetProcessId(game.process), file, what, question.kind == Kind::Crash ? &exception : nullptr,
                              nullptr, &callback) &&
         sanitize_minidump(file);
     CloseHandle(file);

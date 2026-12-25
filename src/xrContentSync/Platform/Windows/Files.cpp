@@ -3,6 +3,8 @@
 
 #include "xrContentSync/Platform/Files.h"
 
+#include "xrNet/Text.h"
+
 #include <algorithm>
 #include <iterator>
 #include <utility>
@@ -109,6 +111,12 @@ bool MoveOver(const std::filesystem::path& from, const std::filesystem::path& to
     return MoveFileExW(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
 }
 
+bool Busy()
+{
+    const DWORD code = GetLastError();
+    return code == ERROR_SHARING_VIOLATION || code == ERROR_ACCESS_DENIED;
+}
+
 bool SameVolume(const std::filesystem::path& left, const std::filesystem::path& right)
 {
     wchar_t a[MAX_PATH]{};
@@ -120,6 +128,13 @@ std::string LastError()
 {
     const DWORD code = GetLastError();
     return code ? " (Windows error " + std::to_string(code) + ")" : std::string{};
+}
+
+std::string Key(const std::string_view path)
+{
+    std::string key = Net::Lowered(path);
+    std::ranges::replace(key, '\\', '/');
+    return key;
 }
 
 std::string Variable(const char* const name)

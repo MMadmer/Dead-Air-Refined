@@ -3,19 +3,18 @@
 
 #include "stdafx.h"
 
-#include "Report.h"
+#include "Game.h"
 
-#include "xrCore/Platform/System.h"
+#include "xrCore/Platform/WideText.h"
 
 #include <dbghelp.h>
 #include <tlhelp32.h>
 
 #include <algorithm>
 #include <array>
-#include <cstdarg>
-#include <cstdio>
 #include <cstring>
 #include <span>
+#include <string_view>
 #include <utility>
 
 namespace Report
@@ -36,24 +35,6 @@ struct Thread
     u64 stack_at{};
     std::vector<std::byte> stack;
 };
-
-// Appends formatted text, of any length.
-void add(xr_string& text, const pcstr format, ...)
-{
-    va_list args, again;
-    va_start(args, format);
-    va_copy(again, args);
-    const int length = std::vsnprintf(nullptr, 0, format, args);
-    va_end(args);
-    if (length > 0)
-    {
-        const size_t at = text.size();
-        text.resize(at + length + 1);
-        std::vsnprintf(text.data() + at, length + 1, format, again);
-        text.pop_back();
-    }
-    va_end(again);
-}
 
 // The system's reader of stacks and of symbols, at another process.
 class Debugger
@@ -215,41 +196,28 @@ std::vector<u64> walk(const Debugger& debugger, const HANDLE game, const Modules
     return addresses;
 }
 
-void tell(const Debugger& debugger, const Modules& modules, const std::span<const u64> addresses, xr_string& text)
+void tell_address(const Debugger& debugger, const Modules& modules, const u64 address, xr_string& text)
 {
-    for (const u64 address : addresses)
+    if (const Module* module = module_at(modules, address))
+        text += std::string_view(Platform::NarrowAnsi(module->path.native()));
+    append(text, " at %p", reinterpret_cast<const void*>(address));
+
+    u64 offset = 0;
+    if (const xr_string name = debugger.function(address, offset); !name.empty())
     {
-        if (const Module* module = module_at(modules, address))
-            text += ansi_of(module->path);
-        add(text, " at %p", reinterpret_cast<const void*>(address));
-
-        u64 offset = 0;
-        if (const xr_string name = debugger.function(address, offset); !name.empty())
-        {
-            add(text, " %s()", name.c_str());
-            if (offset)
-                add(text, " + %llu byte(s)", offset);
-        }
-
-        IMAGEHLP_LINE64 line;
-        DWORD line_offset = 0;
-        if (debugger.line(address, line, line_offset))
-        {
-            add(text, " in %s line %u", line.FileName, line.LineNumber);
-            if (line_offset)
-                add(text, " + %u byte(s)", line_offset);
-        }
-        text += '\n';
+        append(text, " %s()", name.c_str());
+        if (offset)
+            append(text, " + %llu byte(s)", offset);
     }
-}
 
-std::vector<Frame> frames_of(const Modules& modules, const std::span<const u64> addresses)
-{
-    std::vector<Frame> frames;
-    for (const u64 address : addresses)
-        if (const Module* module = module_at(modules, address))
-            frames.push_back({module, address - module->base});
-    return frames;
+    IMAGEHLP_LINE64 line;
+    DWORD line_offset = 0;
+    if (debugger.line(address, line, line_offset))
+    {
+        append(text, " in %s line %u", line.FileName, line.LineNumber);
+        if (line_offset)
+            append(text, " + %u byte(s)", line_offset);
+    }
 }
 
 // The thread stands still while this looks at it.
@@ -355,21 +323,12 @@ std::vector<Thread> copy_threads(const HANDLE game, const Question& question, st
         const auto copy = std::ranges::find(threads, thread.id, &Thread::id);
         if (wchar_t* name = nullptr; copy != threads.end() && SUCCEEDED(GetThreadDescription(thread.handle, &name)))
         {
-            copy->name = ansi_of(name);
+            copy->name = std::string_view(Platform::NarrowAnsi(name));
             LocalFree(name);
         }
         CloseHandle(thread.handle);
     }
     return threads;
-}
-
-xr_string called(const Thread& thread)
-{
-    xr_string text;
-    add(text, "%u", thread.id);
-    if (!thread.name.empty())
-        add(text, " \"%s\"", thread.name.c_str());
-    return text;
 }
 
 // What a thread does, from the function it is in.
@@ -402,95 +361,51 @@ pcstr doing(const Debugger& debugger, const Modules& modules, const std::span<co
     return "is in a call of the system";
 }
 
-// Threads that stand at the same places are told of once.
-struct Group
+class Reader final : public StackReader
 {
-    std::vector<const Thread*> threads;
-    std::vector<u64> addresses;
-};
+public:
+    Reader(const HANDLE game, const Modules& modules) : m_debugger(game), m_game(game), m_modules(modules) {}
+    explicit operator bool() const { return static_cast<bool>(m_debugger); }
 
-void tell_of_freeze(const Debugger& debugger, const Modules& modules, const u32 main, const std::vector<Thread>& threads,
-    const std::vector<Wait>& waits, const std::vector<Group>& groups, xr_string& text)
-{
-    for (const Group& group : groups)
+    std::vector<ThreadLook> threads(const Question& question) override
     {
-        text += "! [watchdog] ";
-        const Thread& one = *group.threads.front();
-        text += one.id == main ? "the main thread " : group.threads.size() > 1 ? "threads " : "thread ";
-        for (const Thread* thread : group.threads)
+        std::vector<Wait> waits;
+        std::vector<Thread> threads;
+        if (question.kind == Kind::Crash)
         {
-            if (thread != &one)
-                text += ", ";
-            text += called(*thread);
+            Thread& failed = threads.emplace_back();
+            failed.id = question.thread;
+            failed.registers = failure_of(question).registers;
         }
-
-        const auto wait = std::ranges::find(waits, one.id, &Wait::thread);
-        if (wait == waits.end())
-            add(text, " %s:\n", doing(debugger, modules, group.addresses));
         else
+            threads = copy_threads(m_game, question, waits);
+
+        std::vector<ThreadLook> looks;
+        for (const Thread& thread : threads)
         {
-            const auto owner = std::ranges::find(threads, wait->owner, &Thread::id);
-            text += " waits for a lock of thread ";
-            if (owner != threads.end())
-                text += called(*owner);
-            else
-                add(text, "%u", wait->owner);
-            text += ":\n";
+            ThreadLook& look = looks.emplace_back();
+            look.id = thread.id;
+            look.name = thread.name;
+            look.addresses = walk(m_debugger, m_game, m_modules, thread, looks.size() == 1 ? MOST_FRAMES : MOST_FRAMES_EACH);
+            look.doing = doing(m_debugger, m_modules, look.addresses);
+            if (const auto wait = std::ranges::find(waits, thread.id, &Wait::thread); wait != waits.end())
+                look.lock_owner = wait->owner;
         }
-        tell(debugger, modules, group.addresses, text);
+        return looks;
     }
-}
+
+    void tell(const u64 address, xr_string& text) override { tell_address(m_debugger, m_modules, address, text); }
+
+private:
+    Debugger m_debugger;
+    HANDLE m_game;
+    const Modules& m_modules;
+};
 } // namespace
 
-Stacks look_at_stacks(const HANDLE game, const Modules& modules, const Question& question)
+std::unique_ptr<StackReader> read_stacks(const Game& game, const Modules& modules)
 {
-    Stacks result;
-    std::vector<Wait> waits;
-    std::vector<Thread> threads;
-    if (question.kind == Kind::Crash)
-    {
-        Thread& failed = threads.emplace_back();
-        failed.id = question.thread;
-        failed.registers = question.registers;
-    }
-    else
-        threads = copy_threads(game, question, waits);
-    if (question.kind == Kind::Hang)
-        add(result.told, "! [watchdog] no frame for %llu s: the game has stopped (every thread's stack below, a hang report is written)\n",
-            question.silent_ms / 1000);
-
-    const Debugger debugger(game);
-    if (!debugger || threads.empty())
-        return result;
-
-    const std::vector<u64> first = walk(debugger, game, modules, threads.front(), MOST_FRAMES);
-    if (threads.front().id == question.thread)
-        result.frames = frames_of(modules, first);
-    if (question.kind == Kind::Crash && question.tell_stack)
-    {
-        result.told = "stack trace:\n\n";
-        tell(debugger, modules, first, result.told);
-        if (question.last_error)
-            add(result.told, "\n[error][%8d]: %s\n", question.last_error, Platform::error_text(question.last_error).c_str());
-    }
-    else if (question.kind == Kind::Hang)
-    {
-        std::vector<Group> groups(1);
-        groups.front().threads.push_back(&threads.front());
-        groups.front().addresses = first;
-        for (size_t i = 1; i < threads.size(); ++i)
-        {
-            std::vector<u64> addresses = walk(debugger, game, modules, threads[i], MOST_FRAMES_EACH);
-            // (The first group is the main thread's alone; one before a lock says whose it is.)
-            const bool waits_for_lock = std::ranges::find(waits, threads[i].id, &Wait::thread) != waits.end();
-            const auto same = std::ranges::find(groups.begin() + 1, groups.end(), addresses, &Group::addresses);
-            if (same == groups.end() || waits_for_lock)
-                groups.push_back({{&threads[i]}, std::move(addresses)});
-            else
-                same->threads.push_back(&threads[i]);
-        }
-        tell_of_freeze(debugger, modules, question.thread, threads, waits, groups, result.told);
-    }
-    return result;
+    auto reader = std::make_unique<Reader>(game.process, modules);
+    return *reader ? std::move(reader) : nullptr;
 }
 } // namespace Report

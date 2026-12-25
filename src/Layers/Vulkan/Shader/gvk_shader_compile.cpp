@@ -9,7 +9,6 @@
 // one DXC picked; spirv::AssignRegisters then gives every resource of space 0 the binding class base plus the register
 // the Direct3D compiler would give it (DXC's own choice for a resource without a register follows no class).
 #ifdef _WIN32
-#include <windows.h>
 #include <ole2.h>
 #include <dxcapi.h>
 #else

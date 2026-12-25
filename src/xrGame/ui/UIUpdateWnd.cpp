@@ -117,12 +117,7 @@ void CUIUpdateWnd::OnAction(CUIWindow*, void*)
     }
     const UpdateService::State state = UpdateService::GetSnapshot().state;
     if (state == UpdateService::State::Available || state == UpdateService::State::DownloadFailed)
-    {
         UpdateService::StartDownload();
-        // (The page of the release is open.)
-        if (UpdateService::GetSnapshot().state == UpdateService::State::Dismissed)
-            HideDialog();
-    }
     else if ((state == UpdateService::State::Ready || state == UpdateService::State::ApplyFailed) && UpdateService::RestartAndApply())
         Console->Execute("quit");
 }
@@ -144,7 +139,6 @@ void CUIUpdateWnd::OnCancel(CUIWindow*, void*)
 void CUIUpdateWnd::Refresh(const UpdateService::Snapshot& snapshot)
 {
     const bool available = snapshot.state == UpdateService::State::Available;
-    const bool byHand = !snapshot.texts->page.empty();
     const bool downloading = snapshot.state == UpdateService::State::Downloading;
     const bool ready = snapshot.state == UpdateService::State::Ready;
     const bool failed = snapshot.state == UpdateService::State::DownloadFailed ||
@@ -165,7 +159,7 @@ void CUIUpdateWnd::Refresh(const UpdateService::Snapshot& snapshot)
             xr_sprintf(text, sizeof(text), StringTable().translate("st_update_available_message").c_str(),
                 DeadAirRefined::Version, snapshot.texts->version.c_str());
             m_message->SetText(text);
-            m_action->SetText(StringTable().translate(byHand ? "st_update_major_open" : "st_update_download").c_str());
+            m_action->SetText(StringTable().translate("st_update_download").c_str());
             m_theme->SetText(theme.c_str());
             m_changesText->SetText(changes.c_str());
             m_changesText->AdjustHeightToText();
@@ -188,7 +182,7 @@ void CUIUpdateWnd::Refresh(const UpdateService::Snapshot& snapshot)
         else if (failed)
             xr_strcpy(text, StringTable().translate("st_update_failed").c_str());
         m_error->SetText(text);
-        m_size->Show(available && !byHand);
+        m_size->Show(available);
         m_theme->Show(available && !theme.empty());
         m_changes->Show(available && !changes.empty());
         m_progressText->Show(downloading || ready);

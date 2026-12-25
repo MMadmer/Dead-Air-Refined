@@ -138,7 +138,7 @@ void CLevel::AnnounceModels()
 
 void CLevel::LoadPhysics()
 {
-    create_physics_world(&ObjectSpace, &physics_objects());
+    create_physics_world(&ObjectSpace, &physics_objects(), Device);
     R_ASSERT(physics_world());
     physics_world()->set_default_contact_shotmark(ContactShotMark);
     physics_world()->set_default_character_contact_shotmark(CharacterContactShotMark);

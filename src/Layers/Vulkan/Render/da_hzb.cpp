@@ -5,7 +5,6 @@
 #include "stdafx.h"
 #include "da_hzb.h"
 #include "ResourceManager.h"
-#include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
 namespace xray::render

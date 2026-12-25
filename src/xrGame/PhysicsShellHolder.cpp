@@ -69,7 +69,7 @@ const IPhysicsElement* CPhysicsShellHolder::physics_character() const
 void CPhysicsShellHolder::net_Destroy()
 {
     // remove calls
-    CPHSriptReqGObjComparer cmpr(this);
+    CPHSriptReqGObjComparer cmpr(ID());
     Level().ph_commander_scripts().remove_calls(&cmpr);
     //удалить партиклы из ParticlePlayer
     CParticlesPlayer::net_DestroyParticles();

@@ -129,6 +129,8 @@ target_sources_grouped(
     Engine.h
     EngineAPI.cpp
     EngineAPI.h
+    game_object_space.h
+    gametype_chooser.h
     EventAPI.cpp
     EventAPI.h
 )
@@ -220,6 +222,7 @@ target_sources_grouped(
     Environment.cpp
     Environment.h
     Environment_editor.cpp
+    env/BodyWeather.cpp
     env/EnvironmentFrame.cpp
     env/EnvironmentFrame.h
     env/Lightning.cpp
@@ -238,6 +241,7 @@ target_sources_grouped(
     env/Water.h
     env/Weather.cpp
     env/Weather.h
+    env/WeatherAPI.cpp
     env/WeatherFrame.h
     env/WeatherKeys.cpp
     env/WeatherKeys.h
@@ -255,10 +259,10 @@ target_sources_grouped(
     FILES
     Rain.cpp
     RainSound.cpp
-    WindVegSound.cpp
+    env/WindVegSound.cpp
     Rain.h
     RainSound.h
-    WindVegSound.h
+    env/WindVegSound.h
     thunderbolt.cpp
     thunderbolt.h
     xr_efflensflare.cpp
@@ -419,7 +423,6 @@ target_sources_grouped(
     Device_imgui.cpp
     Device_Initialize.cpp
     Device_mode.cpp
-    IPerformanceAlert.hpp
     PerformanceAlert.cpp
     PerformanceAlert.hpp
     PictureSettings.cpp
@@ -465,7 +468,6 @@ target_sources_grouped(
     FILES
     GameFont.cpp
     GameFont.h
-    IGameFont.hpp
     Text/DistanceField.cpp
     Text/DistanceField.h
     Text/FontFaces.cpp

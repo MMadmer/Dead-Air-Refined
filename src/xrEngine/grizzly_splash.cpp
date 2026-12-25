@@ -6,6 +6,7 @@
 
 #include "xrCore/Platform/Library.h"
 #include "xrCore/Platform/Program.h"
+#include "xrCore/Threading/OwnThread.h"
 
 #include <SDL3/SDL.h>
 
@@ -227,7 +228,7 @@ void splash_size(int& width, int& height)
 struct
 {
     SDL_Window* window{};
-    std::thread thread;
+    Threading::OwnThread thread;
     std::atomic_bool over{};
 } splash;
 

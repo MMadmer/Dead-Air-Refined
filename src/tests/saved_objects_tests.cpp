@@ -6,7 +6,7 @@
 #include "xrGame/StdAfx.h"
 
 #include "ai_space.h"
-#include "xrServerEntities/PHNetState.h"
+#include "xrPhysics/PHNetState.h"
 #include "xrServerEntities/object_factory.h"
 #include "xrServerEntities/xrServer_Objects_ALife.h"
 #include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"

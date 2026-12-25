@@ -91,7 +91,7 @@ void break_at(const Fvector& surface, float radius, float volume)
     s_break.play(surface, volume);
     particles(cfg.ps_break, surface);
     particles(cfg.ps_splash, surface);
-    g_pGamePersistent->Environment().water.Ring(surface, radius * 1.6f);
+    env::services().water.Ring(surface, radius * 1.6f);
 }
 
 // Bodies farther from the eye than this are heard by nobody, and their holes would crowd out the near ones.

@@ -8,7 +8,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "script_game_object.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
@@ -327,7 +327,7 @@ void CHelicopter::UpdateRotorWash()
     wash.height = m_rotor_height;
     wash.strength = 1.6f;
     wash.rise = wash.fall = 0.5f;
-    g_pGamePersistent->Environment().wind.Hold(ID() + 1u, wash);
+    env::services().wind.Hold(ID() + 1u, wash);
 }
 
 void CHelicopter::shedule_Update(u32 time_delta)

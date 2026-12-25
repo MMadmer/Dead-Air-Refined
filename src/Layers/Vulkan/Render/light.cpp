@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "light.h"
-#include "Layers/Vulkan/Deferred/da_smap_cache.h"
-#include "Layers/Vulkan/Deferred/da_texload.h"
+#include "da_smap_cache.h"
+#include "da_texload.h"
 
 namespace xray::render
 {

@@ -9,12 +9,12 @@
 #include "xrCore/Debug/StackTrace.h"
 #include "xrCore/Platform/System.h"
 #include "xrCore/Platform/Thread.h"
+#include "xrCore/Threading/OwnThread.h"
 
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
-#include <thread>
 
 int g_dar_watchdog = 1;
 
@@ -23,7 +23,7 @@ namespace
 constexpr u64 kHangMs = 15000;
 
 std::atomic<u64> g_last_beat{0};
-std::thread g_thread;
+Threading::OwnThread g_thread;
 std::mutex g_lock;
 std::condition_variable g_wake;
 bool g_stop = false;
@@ -74,10 +74,7 @@ void da_watchdog_start()
     g_main_thread = Platform::thread_id();
     g_last_beat.store(now_ms(), std::memory_order_relaxed);
     g_stop = false;
-    g_thread = std::thread([] {
-        Platform::set_thread_name("X-RAY Watchdog");
-        run();
-    });
+    g_thread = Threading::OwnThread("X-RAY Watchdog", &run);
 }
 
 void da_watchdog_stop()

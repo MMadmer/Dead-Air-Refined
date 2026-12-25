@@ -92,7 +92,7 @@ void CRender::Calculate()
     // the reference tuning point: up to 75 both engines agree bit for bit, beyond it the
     // thresholds stay at the reference experience instead of shrinking further.
     float fov_factor = _sqr(90.f / _min(Device.fFOV, 75.f));
-    g_fSCREEN = float(Target->get_width(RCache) * Target->get_height(RCache)) * fov_factor * (EPS_S + ps_r__LOD);
+    g_fSCREEN = float(frame_target()->get_width(RCache) * frame_target()->get_height(RCache)) * fov_factor * (EPS_S + ps_r__LOD);
     r_ssaDISCARD = _sqr(ps_r__ssaDISCARD) / g_fSCREEN;
     r_ssaVEG_DISCARD = _sqr(ps_r__vegDISCARD) / g_fSCREEN;
     r_ssaDONTSORT = _sqr(ps_r__ssaDONTSORT / 3) / g_fSCREEN;

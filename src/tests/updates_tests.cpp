@@ -13,6 +13,8 @@
 #include "xrContentSync/ImagePatch.h"
 #include "xrContentSync/ModuleUpdate.h"
 #include "xrContentSync/RangeStore.h"
+#include "xrContentSync/UpdateApply.h"
+#include "xrContentSync/UpdateArchive.h"
 #include "xrContentSync/UpdateFiles.h"
 #include "xrContentSync/UpdateJournal.h"
 #include "xrContentSync/UpdatePack.h"
@@ -642,7 +644,8 @@ TEST(updates, a_journal_names_one_snapshot)
     const std::filesystem::path root = tests::scratch_path() / "updates" / "journal";
     const std::filesystem::path backup = UpdateJournal::Backups(root) / "2026-12-24_10-00-00_1.6.8";
     CHECK(!UpdateJournal::Unfinished(root) && UpdateJournal::Backup(root).empty());
-    CHECK(UpdateJournal::Begin(root, backup, put) && UpdateJournal::Unfinished(root));
+    std::filesystem::create_directories(root / ".dead-air-x64");
+    CHECK(UpdateJournal::Begin(root, backup) && UpdateJournal::Unfinished(root));
     CHECK(UpdateJournal::Backup(root).empty()); // there is no such snapshot
     std::filesystem::create_directories(backup / "files");
     CHECK(UpdateJournal::Backup(root) == backup);
@@ -661,6 +664,219 @@ TEST(updates, a_journal_names_one_snapshot)
 }
 
 std::string hash_of(std::string_view bytes) { return Net::HashText(bytes.data(), bytes.size()); }
+
+// ---- an update put in place ---------------------------------------------------------------------------------------------------
+
+using Files = std::map<std::string, std::string>; // what lies under each name
+
+std::string manifest_text(const Files& files, const std::string& version, const std::string& base = {})
+{
+    std::string text = "schema=dead-air-refined.update/" + std::string(base.empty() ? "1" : "2") + "\nversion=" + version + "\n";
+    if (!base.empty())
+        text += "kind=patch\nbase=" + base + "\n";
+    for (const auto& [name, bytes] : files)
+        text += hash_of(bytes) + "\t" + std::to_string(bytes.size()) + "\t" + name + "\n";
+    return text;
+}
+
+// A ZIP that packs nothing.
+std::string zip_of(const std::vector<std::pair<std::string, std::string>>& files)
+{
+    std::string bytes, directory;
+    for (const auto& [name, content] : files)
+    {
+        const std::string sizes = little_endian<std::uint32_t>(0) + little_endian(static_cast<std::uint32_t>(content.size())) +
+            little_endian(static_cast<std::uint32_t>(content.size())) + little_endian(static_cast<std::uint16_t>(name.size()));
+        const std::string fields = little_endian<std::uint16_t>(20) + std::string(8, '\0') + sizes;
+        directory += "PK\1\2" + little_endian<std::uint16_t>(20) + fields + std::string(12, '\0') +
+            little_endian(static_cast<std::uint32_t>(bytes.size())) + name;
+        bytes += "PK\3\4" + fields + little_endian<std::uint16_t>(0) + name + content;
+    }
+    const auto count = little_endian(static_cast<std::uint16_t>(files.size()));
+    return bytes + directory + "PK\5\6" + std::string(4, '\0') + count + count + little_endian(static_cast<std::uint32_t>(directory.size())) +
+        little_endian(static_cast<std::uint32_t>(bytes.size())) + std::string(2, '\0');
+}
+
+// An installation of 1.0.0 and the update to 1.0.1 that changes a file, adds one and drops one with its folder.
+struct Installed
+{
+    std::filesystem::path root;
+    Files before{{"game.bin", "one"}, {"gamedata/kept.lua", "the same"}, {"gamedata/old/gone.lua", "dropped"},
+        {".dead-air-x64/port-version.txt", "1.0.0\n"}};
+    Files after{{"game.bin", "two and more"}, {"gamedata/kept.lua", "the same"}, {"gamedata/new.lua", "added"},
+        {".dead-air-x64/port-version.txt", "1.0.1\n"}};
+
+    explicit Installed(const char* name) : root(tests::scratch_path() / "updates" / name)
+    {
+        std::filesystem::remove_all(root);
+        for (const auto& [file, bytes] : before)
+            lay(file, bytes);
+        lay("appdata/user.ltx", "of the player");
+    }
+
+    void lay(const std::string& name, const std::string& bytes) const
+    {
+        std::filesystem::create_directories((root / name).parent_path());
+        put(root / name, bytes);
+    }
+
+    bool holds(const Files& files) const
+    {
+        const auto same = [&](const auto& file) { return std::filesystem::exists(root / file.first) && content_of(root / file.first) == file.second; };
+        return std::ranges::all_of(files, same) && content_of(root / "appdata/user.ltx") == "of the player";
+    }
+    bool is_old() const { return holds(before) && !std::filesystem::exists(root / "gamedata/new.lua"); }
+    bool is_new() const { return holds(after) && !std::filesystem::exists(root / "gamedata/old"); }
+    bool clean() const { return !UpdateJournal::Unfinished(root) && (!std::filesystem::exists(UpdateJournal::Backups(root)) || std::filesystem::is_empty(UpdateJournal::Backups(root))); }
+
+    UpdateApply::Update update(const std::string& archive) const
+    {
+        lay(".dead-air-x64/update-cache/1.0.1/update.zip", archive);
+        UpdateApply::Update made{root, root / ".dead-air-x64/update-cache/1.0.1/update.zip", "1.0.1", "sha256:" + hash_of(archive), {}, {}};
+        for (const auto& [name, bytes] : before)
+            made.held.push_back(name);
+        return made;
+    }
+    std::string whole() const
+    {
+        std::vector<std::pair<std::string, std::string>> files(after.begin(), after.end());
+        files.emplace_back("appdata/", "");
+        files.emplace_back(UpdateArchive::ManifestName, manifest_text(after, "1.0.1"));
+        return zip_of(files);
+    }
+    std::string patch(std::string base = "1.0.0") const
+    {
+        return zip_of({{"game.bin", after.at("game.bin")}, {"gamedata/new.lua", "added"}, {".dead-air-x64/port-version.txt", "1.0.1\n"},
+            {UpdateArchive::ManifestName, manifest_text(after, "1.0.1", base)}});
+    }
+};
+
+TEST(updates, an_archive_brings_the_new_version_and_nothing_of_the_old_one)
+{
+    for (const bool patch : {false, true})
+    {
+        const Installed game("apply");
+        game.lay(".dead-air-x64/patch-rejected.txt", "1.0.1");
+        CHECK(UpdateApply::Run(game.update(patch ? game.patch() : game.whole())) == UpdateApply::Done);
+        CHECK(game.is_new() && game.clean());
+        CHECK(!std::filesystem::exists(game.root / ".dead-air-x64/patch-rejected.txt"));
+    }
+}
+
+TEST(updates, a_program_of_linux_is_marked_as_one)
+{
+    Installed game("apply_program");
+    game.after["game.bin"] = "\x7f" "ELF and the rest";
+    CHECK(UpdateApply::Run(game.update(game.whole())) == UpdateApply::Done && game.is_new());
+#ifndef _WIN32
+    const auto runs = [&](const char* name) { return (std::filesystem::status(game.root / name).permissions() & std::filesystem::perms::others_exec) != std::filesystem::perms::none; };
+    CHECK(runs("game.bin") && !runs("gamedata/new.lua"));
+#endif
+}
+
+TEST(updates, a_patch_that_does_not_fit_changes_nothing)
+{
+    const Installed game("apply_patch");
+    game.lay("gamedata/kept.lua", "changed by hand");
+    CHECK(UpdateApply::Run(game.update(game.patch())) == UpdateApply::PatchDoesNotFit);
+    CHECK(content_of(game.root / ".dead-air-x64/patch-rejected.txt") == "1.0.1");
+    CHECK(content_of(game.root / "game.bin") == "one" && content_of(game.root / "gamedata/kept.lua") == "changed by hand" && game.clean());
+    // The whole archive puts it right.
+    CHECK(UpdateApply::Run(game.update(game.whole())) == UpdateApply::Done && game.is_new() && game.clean());
+}
+
+TEST(updates, a_wrong_archive_changes_nothing)
+{
+    const Installed game("apply_wrong");
+    UpdateApply::Update update = game.update(game.whole());
+    update.digest.back() ^= 1;
+    CHECK(UpdateApply::Run(update) == UpdateApply::NoArchive && game.is_old());
+    CHECK(UpdateApply::Run(game.update("no archive at all, but longer than its end")) == UpdateApply::BrokenArchive && game.is_old());
+    CHECK(UpdateApply::Run(game.update(game.whole().substr(0, 200))) == UpdateApply::BrokenArchive && game.is_old());
+
+    const std::string manifest = manifest_text(game.after, "1.0.1");
+    std::vector<std::pair<std::string, std::string>> files(game.after.begin(), game.after.end());
+    files.emplace_back(UpdateArchive::ManifestName, manifest);
+    auto more = files, less = files, other = files;
+    more.emplace_back("gamedata/stowaway.lua", "x");
+    less.erase(less.begin());
+    other[1].second += "!";
+    for (const auto& wrong : {more, less, other})
+        CHECK(UpdateApply::Run(game.update(zip_of(wrong))) == UpdateApply::WrongContents && game.is_old());
+    for (const char* name : {"../outside.txt", "/outside.txt", "C:outside.txt", "gamedata/../../outside.txt", "gamedata//twice.lua"})
+    {
+        auto out = files;
+        out.emplace_back(name, "x");
+        CHECK(UpdateApply::Run(game.update(zip_of(out))) == UpdateApply::BrokenArchive && game.is_old(), "%s", name);
+    }
+    CHECK(!std::filesystem::exists(game.root.parent_path() / "outside.txt") && game.clean());
+}
+
+TEST(updates, the_work_between_is_put_right_or_undone)
+{
+    const Installed game("apply_between");
+    game.lay(".dead-air-x64/managed-files.txt", "old list");
+    UpdateApply::Update update = game.update(game.whole());
+    update.records = {".dead-air-x64/managed-files.txt"};
+    const auto work = [&](const int code)
+    {
+        return [&game, code](const std::filesystem::path& stage)
+        {
+            CHECK(game.is_new() && content_of(stage / "gamedata/new.lua") == "added");
+            std::filesystem::remove(game.root / "gamedata/new.lua");
+            game.lay("gamedata/kept.lua", "written over");
+            game.lay(".dead-air-x64/managed-files.txt", "new list");
+            return code;
+        };
+    };
+    CHECK(UpdateApply::Run(update, work(UpdateApply::MaintenanceFailed)) == UpdateApply::MaintenanceFailed);
+    CHECK(game.is_old() && content_of(game.root / ".dead-air-x64/managed-files.txt") == "old list" && game.clean());
+    CHECK(UpdateApply::Run(update, work(UpdateApply::Done)) == UpdateApply::Done);
+    CHECK(game.is_new() && content_of(game.root / ".dead-air-x64/managed-files.txt") == "new list" && game.clean());
+}
+
+TEST(updates, an_update_that_was_cut_off_is_put_back)
+{
+    // The work between ends as a power cut does: nothing after it is run.
+    struct Cut
+    {
+    };
+    const Installed game("apply_cut");
+    const auto cut = [&](const auto& archive)
+    {
+        try
+        {
+            UpdateApply::Run(game.update(archive), [](const std::filesystem::path&) -> int { throw Cut(); });
+        }
+        catch (const Cut&)
+        {
+        }
+        return UpdateJournal::Unfinished(game.root) && !game.is_old();
+    };
+    CHECK(cut(game.whole()));
+    CHECK(UpdateApply::Recover(game.root) && game.is_old() && game.clean());
+    CHECK(UpdateApply::Recover(game.root)); // nothing is left to put back
+
+    // The next update puts it back itself.
+    CHECK(cut(game.patch()) && UpdateApply::Run(game.update(game.patch())) == UpdateApply::Done && game.is_new() && game.clean());
+
+    // A snapshot that lacks a part is left as it is, and the player is told where the setup is.
+    const Installed broken("apply_broken");
+    UpdateApply::Update update = broken.update(broken.whole());
+    try
+    {
+        UpdateApply::Run(update, [](const std::filesystem::path&) -> int { throw Cut(); });
+    }
+    catch (const Cut&)
+    {
+    }
+    std::filesystem::remove(UpdateJournal::Backup(broken.root) / "files/game.bin");
+    CHECK(!UpdateApply::Recover(broken.root) && UpdateJournal::Unfinished(broken.root));
+    CHECK(UpdateApply::Run(update) == UpdateApply::NotRecovered);
+    CHECK(UpdateApply::FailureText(broken.root, UpdateApply::NotRecovered, false).contains(UpdateJournal::SetupPage));
+    UpdateApply::Forget(broken.root);
+    CHECK(broken.clean() && content_of(broken.root / "game.bin") == "two and more");
+}
 
 // The list of the game's own files, each with the bytes it is made of.
 std::string game_list(const std::vector<std::pair<std::string, std::string>>& files)

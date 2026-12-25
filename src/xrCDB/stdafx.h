@@ -4,5 +4,4 @@
 
 #include "xrCore/xrCore.h"
 
-#include "xrEngine/Engine.h"
 #include "xrVoxel/xrVoxel.h"

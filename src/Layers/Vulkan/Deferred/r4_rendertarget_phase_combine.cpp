@@ -194,7 +194,7 @@ void CRenderTarget::pass_combine(FrameEnd& end)
     // draw skybox
     {
         CGpuTimerScope gpu_clouds(CGpuTimers::Clouds);
-        g_pGamePersistent->Environment().RenderSky();
+        env::services().RenderSky();
 
         // The deck: a full-screen pass over the sky pixels, in place of the stock cloud dome
         // (whose cap never reached the zenith). See r4_rendertarget_phase_clouds.cpp.
@@ -553,7 +553,7 @@ void CRenderTarget::pass_display(FrameEnd& end)
     {
         // XMS: the modules' glows, under the lens flares
         xms_glows_render();
-        g_pGamePersistent->Environment().RenderFlares(); // lens-flares
+        env::services().RenderFlares(); // lens-flares
     }
 }
 
@@ -710,18 +710,6 @@ void CRenderTarget::phase_wallmarks()
 
 // The gloss lies in the albedo's alpha, the normal in the position target's xy: every other channel is kept by the
 // masks. phase_wallmarks undoes them.
-void CRenderTarget::phase_decals(CBackend& cmd_list, bool surface)
-{
-    u_setrt(cmd_list, rt_Color, surface ? rt_Position : ref_rt{}, nullptr, rt_Render_Depth);
-}
-
-// After the pass is set: its blend state discards any mask set before it (CStateManager::SetBlendState).
-void CRenderTarget::phase_decals_masks(CBackend& cmd_list)
-{
-    cmd_list.set_ColorWriteEnable(0, ps_r__wmark_gbuf > 1 ? gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_ALPHA : gvk::COLORWRITEENABLE_ALPHA);
-    cmd_list.set_ColorWriteEnable(1, gvk::COLORWRITEENABLE_RED | gvk::COLORWRITEENABLE_GREEN);
-}
-
 void CRenderTarget::phase_combine_volumetric()
 {
     PIX_EVENT(phase_combine_volumetric);

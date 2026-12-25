@@ -10,7 +10,6 @@
 #include "phvalide.h"
 
 #include "Include/xrRender/Kinematics.h"
-#include "xrEngine/xr_object.h"
 #include "xrCore/Animation/Bone.hpp"
 
 CPhysicsShell::~CPhysicsShell()

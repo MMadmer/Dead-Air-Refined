@@ -21,14 +21,14 @@
 // base cards), bound as the level_lods texture's surface; again whenever the texture latch moves.
 
 #include "stdafx.h"
-#include "Layers/Vulkan/Deferred/da_texload.h"
+#include "da_texload.h"
 #include "da_trees_bake.h"
 #include "da_trees.h"
 #include "da_veg.h"
 #include "da_veg_internal.h"
 #include "FTreeVisual.h"
 #include "FLOD.h"
-#include "BufferUtils.h"
+#include "Layers/Vulkan/Backend/BufferUtils.h"
 #include "ResourceManager.h"
 #include "xrRender_console.h"
 #include "xrEngine/da_season.h"

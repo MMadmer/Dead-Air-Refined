@@ -11,6 +11,7 @@
 #include "xrCore/DiskFiles.h"
 #include "xrCore/Platform/Program.h"
 #include "xrCore/Platform/System.h"
+#include "xrCore/Threading/OwnThread.h"
 #include "xrCore/Threading/TaskManager.hpp"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrCore/XMS/xms_core.h"
@@ -238,7 +239,7 @@ struct CatalogService
     std::mutex mutex;
     std::condition_variable wake;
     std::deque<Job> jobs;
-    std::jthread worker;
+    Threading::OwnThread worker;
     std::stop_source stop;
     // jobs queued or running: the deferred console commands wait for none
     std::atomic<u32> pending{};
@@ -309,7 +310,7 @@ void enqueue(std::function<void(Net::Client&)> run, std::function<void(pcstr)> f
     s.pending.fetch_add(1, std::memory_order_acq_rel);
     s.jobs.push_back({std::move(run), std::move(failed)});
     if (!s.worker.joinable())
-        s.worker = std::jthread(worker_loop);
+        s.worker = Threading::OwnThread("Mod Browser", &worker_loop);
     s.wake.notify_one();
 }
 

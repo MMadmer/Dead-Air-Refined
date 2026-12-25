@@ -14,7 +14,7 @@
 #    include "Layers/Vulkan/Render/blenders/blender_da_flash.h"
 #    include "Layers/Vulkan/Render/blenders/blender_da_scene_display.h"
 #    include "Layers/Vulkan/Render/blenders/blender_da_upscale.h"
-#    include "Layers/Vulkan/Deferred/da_smap_cache.h"
+#    include "Layers/Vulkan/Render/da_smap_cache.h"
 #    include "Layers/Vulkan/Deferred/da_light_grid.h"
 #    include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #    include "Layers/Vulkan/Deferred/da_upscaler.h"

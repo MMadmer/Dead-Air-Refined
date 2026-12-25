@@ -16,7 +16,7 @@
 #include "Level.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "script_game_object.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "ai_monster_space.h"
 #include "ai/monsters/control_animation_base.h"
 #include "ai/monsters/creature_kind.h"

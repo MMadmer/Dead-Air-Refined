@@ -33,12 +33,17 @@ target_sources(xrContentSync PRIVATE
     ModuleUpdate.h
     RangeStore.cpp
     RangeStore.h
+    UpdateApply.cpp
+    UpdateApply.h
+    UpdateArchive.cpp
+    UpdateArchive.h
     UpdateFiles.cpp
     UpdateFiles.h
     UpdateJournal.cpp
     UpdateJournal.h
     UpdatePack.cpp
     UpdatePack.h
+    Workers.h
     Platform/Files.h
 )
 if (WIN32)

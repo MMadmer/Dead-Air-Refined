@@ -10,7 +10,6 @@
 
 #include "da_rt.h"
 
-#include "Layers/Vulkan/Core/vk_api.h"
 
 namespace xray::render
 {

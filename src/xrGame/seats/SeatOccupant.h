@@ -4,7 +4,7 @@
 #pragma once
 
 #include "Common/world/ControlIntent.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "xrCore/xrCore.h"
 
 #include <span>

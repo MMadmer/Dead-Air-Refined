@@ -6,7 +6,8 @@
     python tools/package/release.py payload <folder>          its update-manifest.txt, and that time on all of its files
     python tools/package/release.py zip <folder> <archive>    the payload as the archive for a manual installation
     python tools/package/release.py linux <folder> <programs> <archive>
-                                                              the package for Linux: the payload with the programs built there
+                                                              the package for Linux: the payload with the programs built there,
+                                                              and beside it the archive the game there updates itself out of
     python tools/package/release.py profile                   the profile of the Release program is the committed one
     python tools/package/release.py programs <program> ...    programs that run alone import no library of the compiler
     python tools/package/release.py symbols <program> ...     programs and their .pdb, kept in artifacts/symbols
@@ -37,6 +38,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
+import elf  # noqa: E402
 import pe  # noqa: E402
 
 STORE = ROOT / "artifacts/symbols"
@@ -84,29 +86,49 @@ def stamp(paths):
 
 
 def payload(options):
-    rows = [f"{digest(path)}\t{path.stat().st_size}\t{name}\n" for name, path in files_of(options.folder) if name != MANIFEST]
-    (options.folder / MANIFEST).write_text(f"schema=dead-air-refined.update/1\nversion={version()}\n{''.join(rows)}", "utf-8", newline="\n")
+    held = {name: path for name, path in files_of(options.folder) if name != MANIFEST}
+    (options.folder / MANIFEST).write_text(rows_of(held), "utf-8", newline="\n")
     stamp(path for _, path in files_of(options.folder))
-    print(f"payload: {len(rows)} files")
+    print(f"payload: {len(held)} files")
 
 
-def archive(options):
-    part = options.archive.with_name(options.archive.name + ".part")
+def opened(source):
+    """What a package holds is a file, or bytes that lie nowhere."""
+    return io.BytesIO(source) if isinstance(source, bytes) else open(source, "rb")
+
+
+def rows_of(held):
+    """The manifest of an archive: what every file of it hashes to."""
+    def row(name, source):
+        size = len(source) if isinstance(source, bytes) else source.stat().st_size
+        return f"{hashlib.sha256(source).hexdigest() if isinstance(source, bytes) else digest(source)}\t{size}\t{name}\n"
+    return f"schema=dead-air-refined.update/1\nversion={version()}\n{''.join(row(name, held[name]) for name in sorted(held))}"
+
+
+def write_zip(target, held):
+    """`held` is what lies under each name; a name with a slash at its end is a folder."""
+    part = target.with_name(target.name + ".part")
     when = time.gmtime(moment())[:6]
     with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as made:
-        for path in sorted(options.folder.rglob("*"), key=lambda path: path.relative_to(options.folder).as_posix()):
-            entry = zipfile.ZipInfo(path.relative_to(options.folder).as_posix() + "/" * path.is_dir(), when)
+        for name in sorted(held):
+            entry = zipfile.ZipInfo(name, when)
             entry.create_system = 0
-            entry.external_attr = 0x10 if path.is_dir() else 0x20
-            if path.is_dir():
+            entry.external_attr = 0x10 if name.endswith("/") else 0x20
+            if name.endswith("/"):
                 made.writestr(entry, b"")
                 continue
             entry.compress_type = zipfile.ZIP_DEFLATED
-            entry.file_size = path.stat().st_size
-            with open(path, "rb") as source, made.open(entry, "w") as target:
-                shutil.copyfileobj(source, target, 1 << 20)
-    os.replace(part, options.archive)
-    print(f"{options.archive.name}: {options.archive.stat().st_size} bytes")
+            with opened(held[name]) as source:
+                entry.file_size = source.seek(0, os.SEEK_END)
+                source.seek(0)
+                with made.open(entry, "w") as written:
+                    shutil.copyfileobj(source, written, 1 << 20)
+    os.replace(part, target)
+    print(f"{target.name}: {len(held)} entries, {target.stat().st_size} bytes")
+
+
+def archive(options):
+    write_zip(options.archive, {path.relative_to(options.folder).as_posix() + "/" * path.is_dir(): path for path in options.folder.rglob("*")})
 
 
 def picture(icon):
@@ -128,9 +150,28 @@ def picture(icon):
             chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
 
 
+def debug_of(identity):
+    """Where the store has the symbols of a program of Linux, as its debuggers look for them."""
+    return STORE / ".build-id" / identity[:2] / f"{identity[2:]}.debug"
+
+
+def keep_debug(program):
+    symbols, identity = program.with_name(program.name + ".debug"), elf.build_id(program)
+    if not symbols.is_file() or elf.build_id(symbols) != identity:
+        raise SystemExit(f"{symbols} does not hold the symbols of {program.name}")
+    if not (target := debug_of(identity)).is_file():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        part = target.with_name(target.name + ".part")
+        shutil.copyfile(symbols, part)
+        os.replace(part, target)
+
+
 def linux(options):
-    """What the two systems share comes from the payload; what only Windows runs or reads stays out of it."""
+    """What the two systems share comes from the payload; what only Windows runs or reads stays out of it. The package installs
+    the game, and the archive beside it, of the files as they lie in an installation, is what the game updates itself out of."""
     top = f"Dead-Air-Refined-{version()}-Linux"
+    if options.archive.name != f"{top}.tar.gz":
+        raise SystemExit(f"The package is {top}.tar.gz")
     here = ROOT / "packaging/dead-air-x64"
     held = {f"files/{name}": path for name, path in files_of(options.folder)
             if path.suffix not in (".exe", ".dll") and name not in (MANIFEST, ".dead-air-x64/runtime-files.txt")}
@@ -141,10 +182,15 @@ def linux(options):
     held["files/ThirdPartyLicenses.txt"] = options.programs / "ThirdPartyLicenses.txt"
     held["files/.dead-air-x64/port-version.txt"] = f"{version()}\n".encode()
     held["files/.dead-air-x64/dead-air-refined.png"] = picture(ROOT / "src/xr_3da/Platform/Windows/stalker_cop.ico")
+    listed = "files/.dead-air-x64/linux-files.txt"
+    laid = sorted(name.removeprefix("files/") for name in (*held, listed) if name.startswith("files/") or name == "dead-air-setup")
+    held[listed] = "".join(f"{name}\n" for name in laid).encode()
     for path in programs.values():
-        with open(path, "rb") as file:
-            if file.read(4) != b"\x7fELF":
-                raise SystemExit(f"{path} is no program of Linux")
+        if not elf.build_id(path):
+            raise SystemExit(f"{path} is no program of Linux")
+        # (The compiler of the shaders comes built.)
+        if path.name != "libdxcompiler.so":
+            keep_debug(path)
 
     part = options.archive.with_name(options.archive.name + ".part")
     with (open(part, "wb") as raw, gzip.GzipFile("", "wb", 6, raw, moment()) as packed,
@@ -153,12 +199,15 @@ def linux(options):
             entry = tarfile.TarInfo(f"{top}/{name}")
             entry.mtime = moment()
             entry.mode = 0o755 if name in programs else 0o644
-            with io.BytesIO(held[name]) if isinstance(held[name], bytes) else open(held[name], "rb") as source:
+            with opened(held[name]) as source:
                 entry.size = source.seek(0, os.SEEK_END)
                 source.seek(0)
                 made.addfile(entry, source)
     os.replace(part, options.archive)
     print(f"{options.archive.name}: {len(held)} files, {options.archive.stat().st_size} bytes")
+
+    files = {name: held[f"files/{name}" if f"files/{name}" in held else name] for name in laid}
+    write_zip(options.archive.with_name(f"{top}-Update.zip"), files | {MANIFEST: rows_of(files).encode()})
 
 
 @functools.lru_cache(None)

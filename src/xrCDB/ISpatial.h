@@ -52,6 +52,7 @@ enum
 //////////////////////////////////////////////////////////////////////////
 
 //////////////////////////////////////////////////////////////////////////
+class ICollisionForm;
 class IGameObject;
 namespace Feel
 {
@@ -152,6 +153,8 @@ public:
     virtual void spatial_unregister() = 0;
     virtual void spatial_move() = 0;
     virtual Fvector spatial_sector_point() = 0;
+    // What a ray meets of the thing: none for one without a shape and for one that is about to be destroyed.
+    virtual ICollisionForm* spatial_collision() = 0;
     virtual IGameObject* dcast_GameObject() = 0;
     virtual Feel::Sound* dcast_FeelSound() = 0;
     virtual IRenderable* dcast_Renderable() = 0;
@@ -177,6 +180,7 @@ public:
     void spatial_unregister() override { spatial.leave(); }
     void spatial_move() override { spatial.follow(); }
     Fvector spatial_sector_point() override { return spatial.sphere.P; }
+    ICollisionForm* spatial_collision() override { return nullptr; }
 
     IGameObject* dcast_GameObject() override { return nullptr; }
     Feel::Sound* dcast_FeelSound() override { return nullptr; }

@@ -62,7 +62,7 @@ void render_sun::init()
 bool render_sun::cascade_cache_expired(u32 cascade_ind) const
 {
     const smap_cache& c = m_smap_cache[cascade_ind];
-    if (!c.valid || c.target != RImplementation.Target)
+    if (!c.valid || c.target != frame_target())
         return true;
 
     if (Device.dwTimeContinual - c.time_ms >= u32(ps_r__sun_cache_ms))
@@ -247,7 +247,7 @@ void render_sun::calculate()
         static bool draw_debug = false;
         if (draw_debug && cascade_ind == 0)
             for (u32 it = 0; it < cull_planes.size(); it++)
-                RImplementation.Target->dbg_addplane(cull_planes[it], it * 0xFFF);
+                frame_target()->dbg_addplane(cull_planes[it], it * 0xFFF);
 #endif
 
         Fvector cam_shifted = L_pos;
@@ -334,7 +334,7 @@ void render_sun::calculate()
                 c.cam_pos = Device.vCameraPosition;
                 c.cam_dir = Device.vCameraDirection;
                 c.sun_dir = sun->direction;
-                c.target = RImplementation.Target;
+                c.target = frame_target();
                 // (The last of two maps drawn together takes its turn half an interval early: decide_maps.)
                 const bool early = m_smap_stagger && cascade_ind + 1 == R__NUM_SUN_CASCADES;
                 c.time_ms = Device.dwTimeContinual - (early ? u32(ps_r__sun_cache_ms) / 2 : 0u);
@@ -449,7 +449,7 @@ void render_sun::render()
                     da_veg_cut_cascade(dsgraph.cmd_list, cascade_ind, sun->X.D[cascade_ind].combine);
                 if (terrain)
                     da_voxel_cut_cascade(dsgraph.cmd_list, cascade_ind, sun->X.D[cascade_ind].combine);
-                RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, sun, cascade_ind);
+                frame_target()->phase_smap_direct(dsgraph.cmd_list, sun, cascade_ind);
                 dsgraph.cmd_list.StateManager.OverrideDepthBias(true, ps_r__smap_depth_bias, ps_r__smap_slope_bias);
                 dsgraph.cmd_list.set_xform_world(Fidentity);
                 dsgraph.cmd_list.set_xform_view(Fidentity);
@@ -470,7 +470,7 @@ void render_sun::render()
                 {
                     VERIFY(RImplementation.o.Tshadows);
                     sun->X.D[cascade_ind].transluent = TRUE;
-                    RImplementation.Target->phase_smap_direct_tsh(dsgraph.cmd_list, sun, cascade_ind);
+                    frame_target()->phase_smap_direct_tsh(dsgraph.cmd_list, sun, cascade_ind);
                     dsgraph.render_graph(1); // normal level, secondary priority
                     dsgraph.render_sorted(); // strict-sorted geoms
                 }
@@ -482,7 +482,7 @@ void render_sun::render()
                 // their atlas into slice 0 last frame. An empty caster graph must therefore
                 // still clear its slice to "no shadow", or the whole sun contribution drowns
                 // in garbage shadows on view angles where the portal walk finds no casters.
-                RImplementation.Target->phase_smap_direct(dsgraph.cmd_list, sun, cascade_ind);
+                frame_target()->phase_smap_direct(dsgraph.cmd_list, sun, cascade_ind);
             }
 
         }
@@ -511,11 +511,11 @@ void render_sun::flush()
             }
             map.Invalidate();
             // The exact early-out's depth ranges apart from the accumulation, to be timed.
-            if (RImplementation.Target->gvk_sun_ranges_due(cascade_ind, m_smap_render[cascade_ind]))
+            if (frame_target()->gvk_sun_ranges_due(cascade_ind, m_smap_render[cascade_ind]))
             {
                 {
                     CGpuTimerScope gpu_mm(CGpuTimers::SunMinMax);
-                    RImplementation.Target->gvk_sun_minmax(map, cascade_ind);
+                    frame_target()->gvk_sun_minmax(map, cascade_ind);
                     map.submit();
                 }
                 map.Invalidate();
@@ -538,7 +538,7 @@ void render_sun::flush()
 void render_sun::accumulate_cascade(u32 cascade_ind)
 {
 
-    auto* target  = RImplementation.Target;
+    auto* target  = frame_target();
     auto& dsgraph = RImplementation.get_context(contexts_ids[cascade_ind]);
 
     if (!m_gvk_mm_done[cascade_ind] && target->gvk_sun_ranges_due(cascade_ind, m_smap_render[cascade_ind]))

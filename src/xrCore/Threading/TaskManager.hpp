@@ -177,7 +177,7 @@ private:
     const bool m_cores_differ;
     // One more than the workers: the last deque is that of all the other threads.
     std::unique_ptr<Worker[]> m_workers;
-    std::unique_ptr<std::thread[]> m_threads;
+    std::unique_ptr<Threading::OwnThread[]> m_threads;
     std::unique_ptr<Background> m_background;
 
     template <typename Function>

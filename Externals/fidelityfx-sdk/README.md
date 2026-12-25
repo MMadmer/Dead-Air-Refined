@@ -101,7 +101,7 @@ Linux (`CMakeLists.txt` of this folder):
   is made anew only when its shader, `ffx_shader_blobs` or the pinned DXC changes. The first build takes some minutes for
   it. Nothing generated is kept here: the same DXC makes the same headers.
 - `Platform/Linux/da_ffx_vk.cpp` of the renderer calls `ffxSetVulkanCalls` once the device is there and fills the same
-  `ffxFunctions` table as on Windows; everything after that is shared (`Deferred/da_upscaler_fsr_vk.cpp`,
+  `ffxFunctions` table as on Windows; everything after that is shared (`Platform/da_upscaler_fsr_vk.cpp`,
   `da_framegen_fsr_vk.cpp`).
 - `GrizzlyTests` proves it without a window on any driver, a software one included: the suite `upscale` upscales a known
   picture, the suite `framegen` presents through the swap chain and looks at the generated pictures.

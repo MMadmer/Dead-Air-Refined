@@ -9,7 +9,7 @@
 #include "Car.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrPhysics/MathUtils.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "saved_value.h"
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 bool CCar::DoorHit(float P, s16 element, ALife::EHitType hit_type)

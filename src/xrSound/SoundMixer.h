@@ -13,11 +13,11 @@
 #include "xrCommon/xr_smart_pointers.h"
 #include "xrCore/Platform/Thread.h"
 #include "xrCore/Threading/Lock.hpp"
+#include "xrCore/Threading/OwnThread.h"
 
 #include <chrono>
 #include <limits>
 #include <optional>
-#include <thread>
 
 // The mixer's side of the sound engine, on a thread of its own: the device, the voices, their samples and streams, the
 // music, the films. The game leaves it what is to sound (SoundFrame) and never waits for it, and it goes on by itself
@@ -108,7 +108,7 @@ private:
     SoundMusic m_music{ m_device, m_cache, m_effects };
     SoundFilms m_films{ m_device, m_cache, m_effects };
     std::chrono::steady_clock::time_point m_opened;
-    std::thread m_thread;
+    Threading::OwnThread m_thread;
     std::atomic_bool m_quit{};
 
     // Offline.

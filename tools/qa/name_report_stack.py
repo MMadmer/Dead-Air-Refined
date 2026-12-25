@@ -1,15 +1,19 @@
 """Names the stack of a crash report from the symbols of the build that crashed.
 
-    python tools/qa/name_report_stack.py <report.zip | report.json> [--bin <folder with the programs and their .pdb>]
+    python tools/qa/name_report_stack.py <report.zip | report.json> [--bin <folder with the programs and their symbols>]
 
 A crash report (`appdata\\session_reports\\dar-report-crash-*.zip`) holds its stack as modules and offsets, and what tells
 one build of a module from another (`report.json`, `stack` and `modules`). Each frame of a module of the game is named -
 function, file, line - by the program the report means: one of a release (`artifacts\\symbols`, tools/package/release.py)
-or the last one built (`bin\\x64\\Release` of this repository unless `--bin` says another).
+or the last one built (`bin\\x64\\Release` of this repository unless `--bin` says another). A program of Linux is known by its
+`build_id`, has its symbols in itself or in the `.debug` file beside it, and is read by `addr2line`: on Windows the one of WSL,
+of its default distribution unless `--wsl` names another.
 """
 import argparse
 import ctypes
 import json
+import os
+import subprocess
 import sys
 import zipfile
 from ctypes import wintypes
@@ -17,6 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/package")]
+import elf  # noqa: E402
 import pe  # noqa: E402
 import release  # noqa: E402
 
@@ -48,7 +53,7 @@ def report_of(path):
         with open(path, encoding="utf-8") as f:
             report = json.load(f)
     return ([(f.get("module", ""), int(str(f.get("rva", "0")), 16)) for f in report.get("stack", [])],
-            {module["name"]: module["timestamp"] for module in report.get("modules", [])})
+            {module["name"]: module for module in report.get("modules", [])})
 
 
 def program_of(name, stamp, folder):
@@ -59,13 +64,43 @@ def program_of(name, stamp, folder):
     return None
 
 
+def symbols_of(name, identity, folder):
+    """The file with the symbols of a program of Linux a report means, or None."""
+    for path in (folder / f"{name}.debug", folder / name, release.debug_of(identity)):
+        if path.is_file() and elf.build_id(path) == identity:
+            return path
+    return None
+
+
+def name_linux(stack, modules, folder, distribution):
+    named = {}
+    for module in {name for name, _ in stack}:
+        identity = modules.get(module, {}).get("build_id")
+        if not identity or not (symbols := symbols_of(module, identity, folder)):
+            continue
+        # Below the place that failed an address is the one after a call.
+        offsets = [(rva, rva - bool(place)) for place, (name, rva) in enumerate(stack) if name == module]
+        words = ["addr2line", "-Cfpe", symbols.name, *(hex(asked) for _, asked in offsets)]
+        inside = ["wsl.exe", *(["-d", distribution] if distribution else []), "--cd", str(symbols.parent.resolve()), "--"]
+        said = subprocess.run((inside if os.name == "nt" else []) + words,
+                              cwd=symbols.parent, capture_output=True, encoding="utf-8", errors="replace", check=True).stdout
+        named |= {(module, rva): line for (rva, _), line in zip(offsets, said.splitlines())}
+    for frame in stack:
+        print(f"{frame[0]}+{frame[1]:#x}  {named.get(frame, '')}".rstrip())
+    if not named:
+        sys.exit(f"No program of this report is in {folder} or in {release.STORE}.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("report")
     parser.add_argument("--bin", type=Path, default=ROOT / "bin/x64/Release")
+    parser.add_argument("--wsl")
     args = parser.parse_args()
-    stack, stamps = report_of(args.report)
-    programs = {name: program_of(name, stamps.get(name, 0), args.bin) for name in {name for name, _ in stack}}
+    stack, modules = report_of(args.report)
+    if any("build_id" in module for module in modules.values()):
+        return name_linux(stack, modules, args.bin, args.wsl)
+    programs = {name: program_of(name, modules.get(name, {}).get("timestamp", 0), args.bin) for name in {name for name, _ in stack}}
 
     dbghelp = ctypes.WinDLL("dbghelp", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)

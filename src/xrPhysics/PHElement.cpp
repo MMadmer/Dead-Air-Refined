@@ -7,15 +7,12 @@
 #include "PHWorld.h"
 #include "Solver/SolverWorld.h"
 #include "matrix_utils.h"
+#include "ph_wind.h"
 #include "phvalide.h"
 
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrCore/Threading/ScopeLock.hpp"
-#include "xrEngine/Environment.h"
-#include "xrEngine/IGame_Level.h"
-#include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/device.h"
 
 #ifdef DEBUG
 #include "debug_output.h"
@@ -385,20 +382,19 @@ void CPHElement::PhDataUpdate(float /*step*/)
 // wakes them.
 void CPHElement::ApplyWind()
 {
-    if (!g_pGamePersistent || !g_pGameLevel || !simulated() || motion() != Solver::Motion::free)
+    if (!ph_wind_blows() || !simulated() || motion() != Solver::Motion::free)
         return;
     const float mass = m_mass.amount;
     if (mass <= 0.f || mass > 15.f)
         return;
 
-    const env::WindFrame& air = env::frame().wind;
     const Fvector pos = mass_Center();
-    const float now = Device.fTimeGlobal;
+    const float now = ph_world->Times().fTimeGlobal;
     // The front of a blast passes in a tenth of a second: near a local source the air is asked at every step.
-    if (m_wind_stamp < 0.f || now - m_wind_stamp > 0.25f || air.sources.Reaches(pos))
+    if (m_wind_stamp < 0.f || now - m_wind_stamp > 0.25f || ph_wind_stirs(pos))
     {
         m_wind_stamp = now;
-        m_wind_ms = env::frame().AirAt(pos, 0.5f);
+        m_wind_ms = ph_wind_at(pos);
     }
     if (m_wind_ms.square_magnitude() < 0.25f)
         return;

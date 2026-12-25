@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "xrCommon/xr_smart_pointers.h"
 
 template <typename TResult>

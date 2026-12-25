@@ -23,8 +23,6 @@ CSoundRender_Scene::~CSoundRender_Scene()
         xr_delete(emit);
     }
     s_emitters.clear();
-
-    xr_delete(geom_ENV);
 }
 
 void CSoundRender_Scene::stop_emitters() const
@@ -69,7 +67,7 @@ void CSoundRender_Scene::set_obstacles(std::span<const SoundObstacle> obstacles,
 void CSoundRender_Scene::set_geometry_env(IReader* I)
 {
     ScopeLock world(&SoundRender->world_lock());
-    xr_delete(geom_ENV);
+    geom_ENV.reset();
     if (!I)
         return;
     const auto envLib = SoundRender->Parent.get_env_library();
@@ -111,8 +109,7 @@ void CSoundRender_Scene::set_geometry_env(IReader* I)
         R_ASSERT(id_back < (u16)ids.size());
         T->dummy = u32(ids[id_back] << 16) | u32(ids[id_front]);
     }
-    geom_ENV = xr_new<CDB::MODEL>();
-    geom_ENV->build(verts, H.vertcount, tris, H.facecount);
+    geom_ENV = sound_mesh::build(verts, H.vertcount, tris, H.facecount);
     geom_ch->close();
     geom->close();
     xr_free(_data);
@@ -218,10 +215,10 @@ const CSoundRender_Environment* CSoundRender_Scene::authored_environment(const F
 {
     constexpr Fvector down = { 0, -1, 0 };
     CDB::RAY_HIT hit;
-    if (!geom_ENV || !CDB::ray_nearest(0, *geom_ENV, P, down, 1000.f, nullptr, nullptr, hit))
+    if (!geom_ENV || !sound_mesh::nearest(*geom_ENV, P, down, 1000.f, nullptr, nullptr, hit))
         return nullptr;
     Fvector normal;
     normal.mknormal(hit.verts[0], hit.verts[1], hit.verts[2]);
-    const u32 zones = geom_ENV->get_tris()[hit.id].dummy; // of its front and of its back
+    const u32 zones = sound_mesh::faces(*geom_ENV)[hit.id].dummy; // of its front and of its back
     return SoundRender->Parent.get_env_library()->Get(down.dotproduct(normal) < 0 ? zones & 0xffff : zones >> 16);
 }

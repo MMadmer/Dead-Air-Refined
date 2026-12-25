@@ -7,6 +7,7 @@
 #include "vox_core.h"
 
 #include "xrCore/Platform/Thread.h"
+#include "xrCore/Threading/OwnThread.h"
 
 #include <condition_variable>
 #include <iterator>
@@ -81,7 +82,7 @@ struct vox_stream
     std::vector<std::unique_ptr<Job>> done;
     std::vector<Job*> working; // in the threads' hands
     bool stop = false;
-    std::vector<std::thread> threads;
+    std::vector<Threading::OwnThread> threads;
 
     float side(u32 level) const { return float(kChunk << level) * field->desc.voxel; }
     float reach(u32 level) const { return float(kChunk) * 4.f * field->desc.voxel * detail * float(1u << level); }
@@ -95,7 +96,6 @@ struct vox_stream
 
     void run()
     {
-        Platform::set_thread_name("voxel mesher");
         Platform::set_thread_priority(Platform::ThreadPriority::below_normal);
         std::unique_lock guard(lock);
         for (;;)
@@ -337,7 +337,7 @@ vox_stream* vox_stream_create(const vox_stream_desc* desc)
     s->detail = std::max(s->desc.detail, 1.f);
     const u32 n = s->desc.threads ? s->desc.threads : std::clamp(std::thread::hardware_concurrency() / 3, 1u, 6u);
     for (u32 i = 0; i < n; ++i)
-        s->threads.emplace_back([p = s.get()] { p->run(); });
+        s->threads.emplace_back("voxel mesher", [p = s.get()] { p->run(); });
     return s.release();
 }
 
@@ -351,7 +351,7 @@ void vox_stream_destroy(vox_stream* s)
         s->queue.clear();
     }
     s->wake.notify_all();
-    for (std::thread& t : s->threads)
+    for (Threading::OwnThread& t : s->threads)
         t.join();
     delete s;
 }

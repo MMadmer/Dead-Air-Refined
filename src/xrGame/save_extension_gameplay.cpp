@@ -315,7 +315,7 @@ bool capture(const CALifeObjectRegistry& world, ChunkMutationList& mutations)
     if (!encode(records, mutations))
         return false;
 
-    const float season = g_pGamePersistent ? g_pGamePersistent->Environment().season : 0.f;
+    const float season = g_pGamePersistent ? env::services().season : 0.f;
     if (!std::isfinite(season))
         return false;
     xr_vector<u8> seasonPayload;
@@ -435,7 +435,7 @@ void stage_chunks(const SaveExtensionContainer::ChunkList& chunks)
         SaveBytes::Reader reader(chunk->payload);
         const float season = reader.read<float>();
         if (reader.good() && reader.finished() && std::isfinite(season) && g_pGamePersistent)
-            g_pGamePersistent->Environment().SetSeason(season);
+            env::services().SetSeason(season);
         else
             report_invalid_chunk("SEA1");
     }
@@ -471,7 +471,7 @@ void clear_state()
     CArtefact::ClearOverrideSaveState();
     CWeapon::ClearExtendedSaveState();
     if (g_pGamePersistent)
-        g_pGamePersistent->Environment().SetSeason(0.f);
+        env::services().SetSeason(0.f);
     givenBackIds.clear();
     // [ai:know] begin clear_state
     DaAi::Know::clear_staged();

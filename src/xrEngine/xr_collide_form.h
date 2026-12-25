@@ -5,6 +5,7 @@
 #include <atomic>
 
 #include "SkeletonCollider.h"
+#include "xrCDB/ICollisionForm.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrCore/Threading/Lock.hpp"
 #include "xrCore/_obb.h"
@@ -78,47 +79,6 @@ struct clQueryCollision
         boxes.push_back(box);
     }
     IC void AddBox(const Fobb& B) { boxes.push_back(B); }
-};
-
-enum ECollisionFormType
-{
-    cftObject,
-    cftShape
-};
-
-//----------------------------------------------------------------------
-// Class : CXR_CFObject
-// Purpose : stores collision form
-//----------------------------------------------------------------------
-class ICollisionForm
-{
-    friend class CObjectSpace;
-
-protected:
-    IGameObject* owner; // владелец
-    u32 dwQueryID;
-
-    Fbox bv_box; // (Local) BBox объекта
-    Fsphere bv_sphere; // (Local) Sphere
-private:
-    ECollisionFormType m_type;
-
-public:
-    ICollisionForm(IGameObject* _owner, ECollisionFormType tp)
-      : owner(_owner), m_type(tp)
-    {
-        bv_sphere.identity();
-    }
-
-    virtual ~ICollisionForm() = default;
-
-    virtual bool _RayQuery(const collide::ray_defs& Q, collide::rq_results& R) = 0;
-
-    IC IGameObject* Owner() const { return owner; }
-    const Fbox& getBBox() const { return bv_box; }
-    float getRadius() const { return bv_sphere.R; }
-    const Fsphere& getSphere() const { return bv_sphere; }
-    ECollisionFormType Type() const { return m_type; }
 };
 
 // The shapes of the owner's bones. While the poses are only read (xrCore/Animation/PosePhase.h) they are made once, by

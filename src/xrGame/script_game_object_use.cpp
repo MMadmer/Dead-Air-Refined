@@ -6,7 +6,7 @@
 #include "ai/stalker/ai_stalker.h"
 #include "searchlight.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "memory_manager.h"
 #include "enemy_manager.h"
 #include "movement_manager.h"
@@ -229,7 +229,7 @@ void CScriptGameObject::RemoveCallback(GameObject::ECallbackType type, pcstr id)
 }
 void CScriptGameObject::set_fastcall(const luabind::functor<bool>& functor, const luabind::object& object)
 {
-    CGameObject* self = &this->object();
+    const u16 self = this->object().ID();
     CPHScriptGameObjectCondition* c = xr_new<CPHScriptGameObjectCondition>(object, functor, self);
     CPHDummiAction* a = xr_new<CPHDummiAction>();
     CPHSriptReqGObjComparer cmpr(self);

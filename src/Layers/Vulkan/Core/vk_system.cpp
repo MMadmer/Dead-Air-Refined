@@ -10,11 +10,11 @@
 
 #include "xrCore/Platform/Library.h"
 #include "xrCore/Platform/Thread.h"
+#include "xrCore/Threading/OwnThread.h"
 
 #include <algorithm>
 #include <cstring>
 #include <mutex>
-#include <thread>
 
 namespace gvk
 {
@@ -30,7 +30,7 @@ namespace
 struct AdapterList
 {
     std::once_flag read;
-    std::thread reader;
+    Threading::OwnThread reader;
     std::vector<AdapterDesc> adapters;
     impl::Api api; // a table of its own: a live device's functions stay as they are
     VkInstance instance = VK_NULL_HANDLE;
@@ -138,11 +138,7 @@ const std::vector<AdapterDesc>& Adapters()
 
 void StartAdapters()
 {
-    g_list.reader = std::thread([]
-    {
-        Platform::set_thread_name("Vulkan adapters");
-        Adapters();
-    });
+    g_list.reader = Threading::OwnThread("Vulkan adapters", [] { Adapters(); });
 }
 
 std::string LoaderFile()

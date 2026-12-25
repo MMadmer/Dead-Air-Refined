@@ -13,6 +13,7 @@
 #include "xrCore/xrCore.h"
 #include "xrCore/Platform/File.h"
 #include "xrCore/Platform/Thread.h"
+#include "xrCore/Threading/OwnThread.h"
 #include "xrEngine/Engine.h"
 #include "xrEngine/da_loading_presenter.h"
 #include "xrEngine/da_watchdog.h"
@@ -853,7 +854,7 @@ public:
     string_path captureDir{};
 
 private:
-    std::thread m_thread;
+    Threading::OwnThread m_thread;
 
     // the thread's own
     Gpu m_gpu;
@@ -891,7 +892,7 @@ public:
     void start()
     {
         aliveAt.store(CPU::Microseconds() / 1000);
-        m_thread = std::thread([this] {
+        m_thread = Threading::OwnThread("Loading screen", [this] {
             run();
             {
                 std::lock_guard guard(lock);

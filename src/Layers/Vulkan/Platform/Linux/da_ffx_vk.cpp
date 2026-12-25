@@ -5,7 +5,7 @@
 
 #include "stdafx.h"
 
-#include "Layers/Vulkan/Deferred/da_ffx_vk.h"
+#include "Layers/Vulkan/Platform/da_ffx_vk.h"
 #include "Layers/Vulkan/Deferred/da_streamline.h"
 #include "Layers/Vulkan/Platform/Surface.h"
 #include "xrCore/Platform/Library.h"

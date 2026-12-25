@@ -10,6 +10,7 @@
 // differ. They are fetched and made the cheapest way (UpdateFiles.h) and written into a patch archive
 // (schema /2, docs/dead-air/AUTO_UPDATE.md) that the installed updater applies like any other.
 
+#include "UpdateArchive.h"
 #include "UpdateFiles.h"
 
 class EngineUpdate
@@ -62,7 +63,7 @@ public:
         const std::stop_token& cancel, std::string& error);
 
 private:
-    struct Entry;
+    using Entry = UpdateArchive::Entry;
     class Archive;
 
     bool ReadArchive(const std::stop_token& cancel, std::string& error);

@@ -461,13 +461,13 @@ static void da_water_ripple_stats_one(pcstr name, const ref_rt& rt, pcstr dump =
 
 void da_water_ripple_stats()
 {
-    if (!RImplementation.Target)
+    if (!frame_target())
         return;
     Msg("* [ripple] active %d texels, step %u, accumulator %.3f", ps_r__water_ripple_active, g_ripple_step, g_ripple_acc);
     string64 dump;
     xr_sprintf(dump, "water_ripple_%u.pgm", g_ripple_step);
-    da_water_ripple_stats_one("state", RImplementation.Target->rt_WaterRipple, dump);
-    da_water_ripple_stats_one("scratch a", RImplementation.Target->rt_WaterRippleFFT[0]);
-    da_water_ripple_stats_one("scratch b", RImplementation.Target->rt_WaterRippleFFT[1]);
+    da_water_ripple_stats_one("state", frame_target()->rt_WaterRipple, dump);
+    da_water_ripple_stats_one("scratch a", frame_target()->rt_WaterRippleFFT[0]);
+    da_water_ripple_stats_one("scratch b", frame_target()->rt_WaterRippleFFT[1]);
 }
 } // namespace xray::render

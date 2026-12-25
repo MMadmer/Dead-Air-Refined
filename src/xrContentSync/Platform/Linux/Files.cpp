@@ -116,6 +116,8 @@ bool MoveOver(const std::filesystem::path& from, const std::filesystem::path& to
     return true;
 }
 
+bool Busy() { return false; }
+
 bool SameVolume(const std::filesystem::path& left, const std::filesystem::path& right)
 {
     struct stat a{};
@@ -128,6 +130,8 @@ std::string LastError()
     const int code = errno;
     return code ? " (" + std::string(std::strerror(code)) + ")" : std::string{};
 }
+
+std::string Key(const std::string_view path) { return std::string(path); }
 
 std::string Variable(const char* const name)
 {

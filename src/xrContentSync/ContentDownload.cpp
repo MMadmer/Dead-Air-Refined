@@ -8,6 +8,7 @@
 #include "ContentState.h"
 #include "Platform/Files.h"
 #include "UpdatePack.h"
+#include "Workers.h"
 #include "xrNet/Hash.h"
 
 #include <algorithm>
@@ -15,7 +16,6 @@
 #include <fstream>
 #include <memory>
 #include <mutex>
-#include <thread>
 #include <vector>
 
 namespace
@@ -74,18 +74,13 @@ void run_workers(unsigned count, const std::function<void()>& work, const std::f
     std::mutex mutex;
     std::condition_variable ended;
     unsigned running = count;
-    std::vector<std::jthread> workers;
-    workers.reserve(count);
-    for (unsigned index = 0; index < count; ++index)
+    const std::shared_ptr<void> workers = ContentSync::StartWorkers(count, [&]
     {
-        workers.emplace_back([&]
-        {
-            work();
-            std::lock_guard guard(mutex);
-            if (!--running)
-                ended.notify_one();
-        });
-    }
+        work();
+        std::lock_guard guard(mutex);
+        if (!--running)
+            ended.notify_one();
+    });
     std::unique_lock guard(mutex);
     do
     {
