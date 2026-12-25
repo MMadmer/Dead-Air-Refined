@@ -108,7 +108,11 @@ float4 main(v2p I, float4 pos2d : SV_Position) : SV_Target
 	// The deck is lit in the units of the sky's cube, a display's (sky2.ps); the scene is linear light (da_tone.h). The
 	// colour is premultiplied: what is converted is the cloud's own.
 	const float cover = max(1.0f - T, 1e-3f);
-	col = da_scene_from_display(col * scale / cover) * (cover * horizon);
+	const float3 own = col * scale / cover;
+	// The way back takes the white out of a bright colour, which the tone curve gives it again - where the cloud alone is
+	// there to be toned. A sunlit rim lies thinly over the sky: it keeps its hue, and is only as much brighter.
+	const float over = max(max(own.r, max(own.g, own.b)) / lerp(0.75f, 1.0f, cover), 1.0f);
+	col = da_scene_from_display(own / over) * (over * cover * horizon);
 	T = lerp(1.0f - overcast, T, horizon);
 	return float4(col, saturate(T));
 }
