@@ -333,7 +333,8 @@ void CActor::cam_Update(float dt, float fFOV)
         fPrevCamPos = height;
     const float late = height - fPrevCamPos;
 
-    const bool meets_things = current && !psActorFlags.test(AF_NO_CLIP);
+    // Who is carried (a climb over a ledge, a flight) goes through what he passes, his eye and the hands before it with him.
+    const bool meets_things = current && !psActorFlags.test(AF_NO_CLIP) && !m_movement.Carried();
     if (meets_things)
         LookAroundEye(xform, CurrentHeight, late, fFOV);
     if (current)

@@ -325,9 +325,13 @@ u32 PlayerMovement::Settle(
             news |= contact.hurts ? LandedHard : LandedSoft;
         }
         m_leap = Leap::None;
+        m_air_time = 0.f; // the touch comes a step of the physics before the ground does
         m_jump_spent = true;
         m_jump_rest = jump_rest_time;
     }
+    // Set down on the ground, he has come to it without a touch.
+    else if (sense.support != SupportKind::None && m_leap == Leap::Fall)
+        m_leap = Leap::None;
     if (!(wish & mcJump))
         m_jump_spent = false;
     if (sense.support != SupportKind::None && m_leap == Leap::Jump && jump_rest_time - m_jump_rest > jump_takeoff_time)

@@ -3348,10 +3348,44 @@ public:
         if (g_player_hud)
         {
             g_player_hud->pose();
+            // What is drawn of the hands and where it stands from the eye that sees it.
+            SceneParts drawn;
+            g_player_hud->scene_parts(*actor->H_Root(), drawn);
+            Msg("* [qa] hands: %u part(s) drawn, first person %d, script camera %d, hud_weapon %d", u32(drawn.all().size()),
+                actor->HUDview() ? 1 : 0, actor->script_cam() ? 1 : 0, psHUD_Flags.test(HUD_WEAPON) ? 1 : 0);
+            for (const ScenePart& part : drawn.all())
+            {
+                Fvector at;
+                Device.mView.transform_tiny(at, part.xform.c);
+                Msg("* [qa] hands: a part at view [%.3f, %.3f, %.3f]", at.x, at.y, at.z);
+            }
             IKinematicsAnimated* rig = g_player_hud->hands_model();
             Msg("* [qa] hands: rig [%s], %u motion slot(s)", g_player_hud->section_name().c_str(),
                 rig ? u32(rig->LL_MotionsSlotCount()) : 0u);
             Msg("* [qa] hands: scene #%u, active %d", g_player_hud->scene_id(), g_player_hud->scene_active() ? 1 : 0);
+            Msg("* [qa] hands: %u part(s) told to the picture, the weapon's flags %x",
+                g_pGameLevel->pHUD ? u32(g_pGameLevel->pHUD->Hands_Parts().size()) : 0u, psHUD_Flags.get());
+            if (rig && !drawn.all().empty())
+            {
+                IKinematics& bones = *rig->dcast_PKinematics();
+                for (const pcstr name : { "r_hand", "bip01_r_hand", "l_hand", "bip01_l_hand" })
+                {
+                    const u16 bone = bones.LL_BoneID(name);
+                    if (bone == BI_NONE)
+                        continue;
+                    Fvector at;
+                    drawn.all().front().xform.transform_tiny(at, bones.LL_GetTransform(bone).c);
+                    Device.mView.transform_tiny(at);
+                    Msg("* [qa] hands: bone %s at view [%.3f, %.3f, %.3f], visible %d", name, at.x, at.y, at.z,
+                        bones.LL_GetBoneVisible(bone) ? 1 : 0);
+                }
+                for (u32 i = 0; i < rig->LL_PartBlendsCount(0); ++i)
+                {
+                    if (const BlendRef blend = rig->LL_PartBlend(0, i))
+                        Msg("* [qa] hands: motion %u:%u at %.3f of %.3f s, weight %.2f", u32(blend->motionID.slot),
+                            u32(blend->motionID.idx), blend->timeCurrent, blend->timeTotal, blend->blendAmount);
+                }
+            }
             for (u16 i = 0; i < 2; ++i)
             {
                 const attachable_hud_item* it = g_player_hud->attached_item(i);

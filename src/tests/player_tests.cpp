@@ -335,6 +335,37 @@ TEST(player, who_may_not_walk_is_told_so_and_neither_walks_nor_jumps)
     CHECK(walker.movement.Bits() == (mcFwd | mcAccel) && !walker.request.runs);
 }
 
+// The body tells of the touch a step of the physics before it stands: an update may fall between the two.
+TEST(player, a_touch_ahead_of_the_ground_leaves_no_fall_behind)
+{
+    Walker walker;
+    walker.Update(mcJump);
+    walker.sense.support = SupportKind::None;
+    walker.Updates(0, 12);
+    CHECK(walker.movement.Bits() == mcFall);
+    walker.contact.landed = true;
+    walker.contact.speed = 3.f;
+    walker.Update(0);
+    CHECK(walker.movement.Bits() == 0);
+    walker.Update(0);
+    CHECK(walker.movement.Bits() == 0);
+    walker.sense.support = SupportKind::Ground;
+    walker.Updates(mcFwd, 3);
+    CHECK(walker.movement.Bits() == mcFwd);
+}
+
+// A climb lets go of him on the ledge, where he touches nothing anew.
+TEST(player, whoever_is_set_down_on_the_ground_does_not_fall)
+{
+    Walker walker;
+    CHECK(walker.movement.AskClimb());
+    walker.Update(0);
+    CHECK(walker.movement.Mode() == MoveMode::Climb);
+    walker.movement.EndClimb();
+    walker.Updates(mcFwd, 3);
+    CHECK(walker.movement.Mode() == MoveMode::Ground && walker.movement.Bits() == mcFwd);
+}
+
 TEST(player, a_jump_ends_in_a_fall_and_a_landing)
 {
     Walker walker;
