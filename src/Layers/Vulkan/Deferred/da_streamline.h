@@ -1,6 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
+// NVIDIA's side of the renderer. On Linux there is no Streamline, and Platform/Linux/da_nvidia.cpp answers with NGX and
+// the driver's own low latency extension; the rest of this account is of Windows.
+//
 // NVIDIA Streamline 2.14.16: the core of the renderer's use of it - loading the signed interposer, slInit in
 // manual-hooking mode, the device and swap chain hand-over, one frame token per frame, the Reflex/PCL latency markers,
 // and what the adapter runs (DLSS, DLSS frame generation, Reflex). Everything is optional: a missing or unsigned DLL,
@@ -17,6 +20,9 @@
 
 namespace xray::render
 {
+// Identifies the game to NVIDIA's services (OTA model updates, driver profiles). Never change it.
+constexpr pcstr da_nvidia_project_id = "5b0c3f7e-8a21-4d6b-9e44-2f7d1c9a6e38";
+
 // ---- the frame loop ------------------------------------------------------------------------
 
 void da_streamline_frame_marker(IRender::FrameMarker marker);

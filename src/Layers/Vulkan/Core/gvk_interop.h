@@ -22,6 +22,8 @@ struct ExternalRequirements
     // Queues of the first optical flow family (VK_NV_optical_flow), which the layer itself never uses: the SDK's
     // motion estimation records there natively. Left out where the device has no such family or feature.
     u32 opticalFlowQueues = 0;
+    // The layer drives NVIDIA's low latency mode itself (SetLatencyMode): no SDK here does.
+    bool lowLatency = false;
 };
 
 // The native objects of the device, for an SDK that records on them (Vulkan handles as pointers).
@@ -33,8 +35,8 @@ struct NativeDeviceInfo
     // The first of the extra queues made for the SDK (past the layer's own in the same family).
     u32 graphicsFamily = 0, graphicsQueueIndex = 0;
     u32 computeFamily = 0, computeQueueIndex = 0;
-    // The graphics-family queues kept for an SDK's presenter (DeviceCreateInfo::presentQueues), past the SDK's.
-    u32 presentQueueIndex = 0, presentQueueCount = 0;
+    // The queues kept for an SDK's presenter (DeviceCreateInfo::presentQueues), past the SDK's.
+    u32 presentFamily = 0, presentQueueIndex = 0, presentQueueCount = 0;
     // The optical flow queues the SDK asked for, from index 0 of their family (0 queues: there are none).
     u32 opticalFlowFamily = 0, opticalFlowQueueCount = 0;
 };

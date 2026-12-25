@@ -30,9 +30,6 @@ namespace xray::render
 {
 namespace
 {
-// Identifies the game to NVIDIA's services (OTA model updates, driver profiles). Never change it.
-constexpr pcstr da_sl_project_id = "5b0c3f7e-8a21-4d6b-9e44-2f7d1c9a6e38";
-
 constexpr u32 da_vendor_nvidia = 0x10DE;
 
 struct streamline_state
@@ -705,7 +702,7 @@ void sl_start()
     prefs.numFeaturesToLoad = u32(std::size(features));
     prefs.engine = sl::EngineType::eCustom;
     prefs.engineVersion = DAR_VERSION_STRING;
-    prefs.projectId = da_sl_project_id;
+    prefs.projectId = da_nvidia_project_id;
     prefs.renderAPI = sl::RenderAPI::eVulkan;
 
     sl::Result result;
@@ -855,6 +852,9 @@ void da_streamline_vk_requirements(gvk::ExternalRequirements& out)
     out.computeQueues += facts.computeQueues;
     out.opticalFlowQueues += facts.opticalFlowQueues;
 }
+
+// Streamline says all of it before the instance.
+void da_streamline_vk_device_extensions(void*, void*, std::vector<const char*>&) {}
 
 void da_streamline_vk_instance_created()
 {

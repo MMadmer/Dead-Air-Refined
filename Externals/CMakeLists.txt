@@ -39,6 +39,11 @@ add_subdirectory(zlib/contrib/minizip EXCLUDE_FROM_ALL)
 add_subdirectory(zstd)
 add_subdirectory(jolt)
 
+# (Windows has the libraries of AMD: cmake/XRay.Dependencies.Windows.cmake.)
+if (NOT WIN32)
+    add_subdirectory(fidelityfx-sdk)
+endif()
+
 add_subdirectory(LuaJIT-proj)
 set(XRAY_USE_LUAJIT ON) # luabind asks
 add_subdirectory(luabind)

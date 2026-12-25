@@ -133,7 +133,7 @@ OpenAL Soft.
 
 ## Upscaler and frame generation SDKs
 
-Added for 1.5.0 (DLSS, FSR and frame generation, see `VULKAN_RENDERER.md`, sections 5 and 7). All three are plain
+Added for 1.5.0 (DLSS, FSR and frame generation, see `VULKAN_RENDERER.md`, sections 5 and 7). All of them are plain
 vendor drops under `Externals/`, not submodules; each folder's `README.md` records the source URL,
 the SHA-256 of every file and how to update it. The CMake targets live in
 `cmake/XRay.Dependencies.Windows.cmake`, and `xray_stage_windows_runtime` copies the runtime DLLs next to
@@ -151,13 +151,24 @@ so the installer ships them and the uninstaller removes them.
 
 The package grows by 238,581,384 bytes (227.5 MiB) of SDK DLLs, uncompressed.
 
-CMake targets: `NVIDIA::Streamline` (headers, `sl.interposer.lib` delay-loaded),
+On Linux (`cmake/XRay.Dependencies.Linux.cmake`):
+
+| Component | Version | Location | Licence | Runtime files (package size) |
+| --- | --- | --- | --- | --- |
+| NVIDIA DLSS Super Resolution (NGX) | 310.9.16, tag `v310.9.16` of NVIDIA/DLSS | `Externals/dlss` | NVIDIA RTX SDKs licence (`LICENSE.txt`) | `libnvidia-ngx-dlss.so.310.9.16`: 59,481,944 bytes |
+| AMD FSR SDK (ffx-api) | 2.4.0, from its sources: FSR 3.1.6, frame generation of FSR 3 and its Vulkan swap chain | `Externals/fidelityfx-sdk/source`, `port` | MIT section of `license.md`, `3rdpartynotice.md` | none: inside the program |
+
+Its CMake targets are `NVIDIA::NGX` (the static library that finds NGX in the driver) and `AMD::FidelityFXAPI` (the static library
+`ffx_vulkan`, whose shaders the build compiles with the DXC of `Externals/dxc`).
+
+CMake targets on Windows: `NVIDIA::Streamline` (headers, `sl.interposer.lib` delay-loaded),
 `NVIDIA::StreamlineHeaders` (headers only, for `LoadLibrary` + `GetProcAddress`), `AMD::FidelityFXAPI`
 (headers only; the loader DLL is loaded by its absolute path at runtime) and `Intel::XeSS` (headers only;
 `libxess.dll` is loaded by its absolute path at runtime).
 
 The licence texts of these libraries travel with the game: CMake joins them into `ThirdPartyLicenses.txt`, which
-ships beside the executable. A library added here is added to that list (`cmake/XRay.Dependencies.Windows.cmake`).
+ships beside the executable. A library added here is added to the list of its system (`xray_join_licenses` in
+`cmake/XRay.Dependencies.Windows.cmake` and `XRay.Dependencies.Linux.cmake`).
 
 Obligations that come with the NVIDIA binaries (`nvngx_dlss.license.txt`, `reflex.license.txt`):
 
@@ -173,7 +184,7 @@ Obligations that come with the NVIDIA binaries (`nvngx_dlss.license.txt`, `refle
   commercial release of an application that uses the DLSS SDK, at
   https://developer.nvidia.com/sw-notification (company, publisher and developer, SDK used,
   application name, platform, ship date, link to the product). DLSS is licensed for systems with
-  NVIDIA GPUs only; the game offers it only where Streamline reports support.
+  NVIDIA GPUs only; the game offers it only where Streamline, or NGX on Linux, reports support.
 - Only the production binaries are shipped; `bin/x64/development` of Streamline is never vendored.
 
 The AMD binaries are redistributed under the MIT terms of `license.md`, whose notice goes into the

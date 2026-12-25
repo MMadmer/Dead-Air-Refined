@@ -41,9 +41,13 @@ xray_render_layer(xrRender Deferred ${XRAY_RENDER_FRAME_SOURCES} ${XRAY_RENDER_V
 target_include_directories(xrRender PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Deferred/Base")
 # The words of the systems' and the vendors' headers stay in the file that takes them.
 set_source_files_properties(${XRAY_RENDER_VK_PLATFORM_SOURCES} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+# AMD's FSR: the DLL on Windows, a library built from its sources elsewhere.
+target_link_libraries(xrRender PRIVATE AMD::FidelityFXAPI)
 if (WIN32)
     target_include_directories(xrRender PRIVATE "${CMAKE_SOURCE_DIR}/sdk/include/nvapi")
-    target_link_libraries(xrRender PRIVATE AMD::FidelityFXAPI Intel::XeSS NVIDIA::Streamline NVIDIA::NvAPI)
+    target_link_libraries(xrRender PRIVATE Intel::XeSS NVIDIA::Streamline NVIDIA::NvAPI)
+else()
+    target_link_libraries(xrRender PRIVATE NVIDIA::NGX)
 endif()
 
 unset(XRAY_RENDER_BACKEND_SOURCES)

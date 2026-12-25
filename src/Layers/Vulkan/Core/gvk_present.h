@@ -82,6 +82,23 @@ enum class AntiLagStage : u32
 };
 void AntiLagUpdate(gvk::Device* device, AntiLagStage stage, u64 frame);
 
+// NVIDIA Reflex without an SDK (VK_NV_low_latency2, NativeCaps::lowLatency). The mode belongs to the driver's chain and is
+// given again when SwapChainGeneration moved; on a provider's chain nothing happens. A frame is named by the id its present
+// carries (SetNextPresentId). LatencySleep holds the caller, right before the input of a frame is read, until the graphics
+// card is about to run out of work; with the mode off it returns at once.
+enum class LatencyMarker : u32
+{
+    SimulationStart,
+    SimulationEnd,
+    RenderSubmitStart,
+    RenderSubmitEnd,
+    PresentStart,
+    PresentEnd,
+};
+void SetLatencyMode(gvk::SwapChain* chain, bool on, bool boost);
+void LatencySleep(gvk::SwapChain* chain);
+void MarkLatency(gvk::SwapChain* chain, LatencyMarker marker, u64 frame);
+
 // How much longer than the thread that presents the recording thread was at a frame, up to the frame's last submission:
 // the newest frame both are done with, in nanoseconds. For the thread that presents.
 u64 FrameTail(gvk::Device* device);
@@ -101,5 +118,9 @@ using impl::CarriesOutput;
 using impl::SwapChainGeneration;
 using impl::AntiLagStage;
 using impl::AntiLagUpdate;
+using impl::LatencyMarker;
+using impl::SetLatencyMode;
+using impl::LatencySleep;
+using impl::MarkLatency;
 using impl::FrameTail;
 } // namespace gvk

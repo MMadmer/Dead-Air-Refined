@@ -39,6 +39,7 @@ struct NativeCaps
     bool bindless = false;            // the bindless arrays below, in compute and pixel shaders
     bool presentWait = false;         // VK_KHR_present_wait
     bool antiLag = false;             // VK_AMD_anti_lag
+    bool lowLatency = false;          // VK_NV_low_latency2, when ExternalRequirements::lowLatency asked for it
     bool memoryBudget = false;        // VK_EXT_memory_budget
     bool fragmentShaderInterlock = false; // rasterizer ordered views
     bool float16 = false, int16 = false, int64Atomics = false;

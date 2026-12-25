@@ -17,6 +17,8 @@ void da_streamline_init(const gvk::AdapterDesc& desc);
 // before either exists (known from an earlier start with the same driver, else slInit is waited for), then
 // slSetVulkanInfo on the native objects, now or once slInit is over.
 void da_streamline_vk_requirements(gvk::ExternalRequirements& out);
+// What NVIDIA's SDK asks of the device once the card is chosen: all of it, or DLSS is left out (gvk::DeviceCreateInfo).
+void da_streamline_vk_device_extensions(void* instance, void* physical_device, std::vector<const char*>& out);
 void da_streamline_vk_instance_created(); // slInit makes an instance of its own: not beside the game's
 void da_streamline_vk_device_created(const gvk::NativeDeviceInfo& device);
 // Streamline's entry points (the interposer's exports) for the calls it has to see: the swap chain's

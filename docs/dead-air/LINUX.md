@@ -12,7 +12,27 @@ same files, and a folder of the game can be carried from one system to the other
   OpenSSL 3 (the network), `libopenal`, `libvorbis`, `libogg`, `libtheora` (sound and video), `liblzo2` (archives). The setup names
   the ones that are missing. SDL and the library of C++ are inside the program.
 
-What Windows alone has is not offered there: DLSS and its frame generation, XeSS, Reflex, mods that bring a `.dll` of their own.
+What Windows alone has is not offered there: XeSS, DLSS frame generation (below), mods that bring a `.dll` of their own.
+
+## What the graphics cards add
+
+| Feature | Card and driver | How it differs from Windows |
+| --- | --- | --- |
+| AMD FSR upscaling | any | FSR 3.1.6, built into the program from AMD's sources ([`Externals/fidelityfx-sdk`](../../Externals/fidelityfx-sdk/README.md)). FSR 4 has no sources: its network ships in the Windows DLL alone |
+| AMD FSR frame generation | any whose driver gives two queues beside the renderer's | the same swap chain and generation, from the same sources |
+| NVIDIA DLSS, DLAA | GeForce RTX, NVIDIA's own driver from 510.60.02 on | NGX is called directly ([`Externals/dlss`](../../Externals/dlss/README.md)): NVIDIA makes no Streamline for Linux |
+| NVIDIA Reflex | a card whose driver has `VK_NV_low_latency2` | the layer calls the extension itself |
+| AMD Anti-Lag | a driver with `VK_AMD_anti_lag` | the same code |
+
+The settings and their values are those of Windows, and the options offer what the card says it can do (`r__caps`). What a card or
+its driver refuses is a line of the log that starts with `[DLSS]`, `[FFX]` or `[FSR FG]`.
+
+**DLSS frame generation is not offered.** NVIDIA has the library for Linux (`libnvidia-ngx-dlssg.so`), but not what carries it on
+Windows: there Streamline's `sl.dlss_g` holds the swap chain, paces the generated frames against the display, follows Reflex and
+changes the chain when the mode changes. NVIDIA's guide advises Streamline for all of it, names Windows 10 20H1 as the system it needs,
+and leaves an engine that calls NGX itself to present and pace every generated frame from a thread of its own. That presenter would
+be written blind: it needs a GeForce RTX 40 or newer under Linux to be seen at all, and a frame generation whose pacing nobody has seen
+is worse than none. AMD's generation runs on the same cards. **XeSS** has no library for Linux: Intel publishes the DLLs alone.
 
 ## Names of files
 

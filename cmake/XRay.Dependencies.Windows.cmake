@@ -71,7 +71,7 @@ set(XRAY_FIDELITYFX_SDK_DIR "${CMAKE_SOURCE_DIR}/Externals/fidelityfx-sdk")
 add_library(AMD::FidelityFXAPI INTERFACE IMPORTED GLOBAL)
 set_target_properties(AMD::FidelityFXAPI PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES
-        "${XRAY_FIDELITYFX_SDK_DIR}/include/api/include;${XRAY_FIDELITYFX_SDK_DIR}/include/upscalers/include;${XRAY_FIDELITYFX_SDK_DIR}/include/framegeneration/include"
+        "${XRAY_FIDELITYFX_SDK_DIR}/source/api/include;${XRAY_FIDELITYFX_SDK_DIR}/source/upscalers/include;${XRAY_FIDELITYFX_SDK_DIR}/source/framegeneration/include"
 )
 set(XRAY_FIDELITYFX_RUNTIME_FILES
     "${XRAY_FIDELITYFX_SDK_DIR}/bin/amd_fidelityfx_loader_vk.dll"
@@ -92,10 +92,7 @@ set(XRAY_XESS_RUNTIME_FILES "${XRAY_XESS_DIR}/bin/libxess.dll")
 set(XRAY_DXC_DIR "${CMAKE_SOURCE_DIR}/Externals/dxc")
 set(XRAY_DXC_RUNTIME_FILES "${XRAY_DXC_DIR}/bin/x64/dxcompiler.dll")
 
-# The terms of the vendored libraries, in one file that ships beside them.
-set(XRAY_THIRD_PARTY_LICENSES "${CMAKE_BINARY_DIR}/ThirdPartyLicenses.txt")
-set(_licenses "Third-party libraries shipped with Dead Air: Refined, under the terms of their authors.\n")
-foreach(_license
+xray_join_licenses(
     "Universal MFG Unlocker 1.8.0 (MFGUnlocker.dll), https://github.com/dashdogy/MFG-Unlocker|mfg-unlocker/license.txt"
     "Universal MFG Unlocker: notices|mfg-unlocker/NOTICE.md"
     "Universal MFG Unlocker: program data of Intel XeSS Frame Generation|mfg-unlocker/licenses/xess-frame-generation-programs.txt"
@@ -117,14 +114,6 @@ foreach(_license
     "OpenAL Soft: PFFFT|openal-soft/LICENSE-pffft"
     "Zstandard, decoder|zstd/LICENSE"
 )
-    string(REPLACE "|" ";" _license "${_license}")
-    list(GET _license 0 _title)
-    list(GET _license 1 _path)
-    file(READ "${CMAKE_SOURCE_DIR}/Externals/${_path}" _text)
-    string(REPEAT "=" 100 _rule)
-    string(APPEND _licenses "\n${_rule}\n${_title}\n${_rule}\n\n${_text}\n")
-endforeach()
-file(GENERATE OUTPUT "${XRAY_THIRD_PARTY_LICENSES}" CONTENT "${_licenses}")
 
 # What lies beside a program that compiles shaders.
 function(xray_stage_shader_compiler target)

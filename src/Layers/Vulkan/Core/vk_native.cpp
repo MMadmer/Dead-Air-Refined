@@ -158,6 +158,7 @@ bool GetNativeDevice(gvk::Device* device, NativeDeviceInfo& out, void** getDevic
     out.device = d->vk;
     out.graphicsFamily = d->graphicsFamily;
     out.computeFamily = d->computeFamily != ~0u ? d->computeFamily : d->graphicsFamily;
+    out.presentFamily = d->presentFamily;
     out.presentQueueIndex = d->presentQueueIndex;
     out.presentQueueCount = d->presentQueueCount;
     if (getDeviceProcAddr)

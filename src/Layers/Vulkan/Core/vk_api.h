@@ -87,8 +87,9 @@ struct DeviceCreateInfo
     // the swap chain calls, so it sees every present, and image creation, so it knows the images it is
     // handed. Null result = the driver's.
     void* (*deviceProc)(const char* name) = nullptr;
-    // Graphics-family queues nobody else submits to, for a presenter thread (AMD FSR frame generation presents
-    // and acquires on its own queues). As many as the family has.
+    // Queues nobody else submits to, for a presenter thread (AMD FSR frame generation presents and acquires on its own
+    // queues): of the graphics family, or of the compute family where the graphics one is too small (a Radeon has one
+    // graphics queue). As many as the family has.
     u32 presentQueues = 0;
     // The loading screen's presenter shares the device (GetLoadingDevice): a graphics-family queue of its own past
     // the presenters' above, where the family has one.

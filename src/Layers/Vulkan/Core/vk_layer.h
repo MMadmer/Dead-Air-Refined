@@ -2013,7 +2013,7 @@ public:
     // Queues: graphics (also presents), async compute, transfer. Families may coincide.
     u32 graphicsFamily = 0, computeFamily = ~0u, transferFamily = ~0u;
     VkQueue graphicsQueue = VK_NULL_HANDLE, computeQueue = VK_NULL_HANDLE, transferQueue = VK_NULL_HANDLE;
-    u32 presentQueueIndex = 0, presentQueueCount = 0; // graphics-family queues for an SDK's presenter
+    u32 presentFamily = 0, presentQueueIndex = 0, presentQueueCount = 0; // the queues for an SDK's presenter
     VkQueue loadingQueue = VK_NULL_HANDLE; // the loading screen's presenter's, when the family had one to spare
     bool loadingShared = false;            // the loading screen's presenter shares this device
     // Held by the loading screen's presenter around every use of its queue and by the game's thread around a swap
@@ -2281,6 +2281,9 @@ private:
     friend void SetRefreshRate(gvk::SwapChain* chain, float hertz);
     friend bool CarriesOutput(gvk::SwapChain* chain);
     friend u32 SwapChainGeneration(gvk::SwapChain* chain);
+    friend void SetLatencyMode(gvk::SwapChain* chain, bool on, bool boost);
+    friend void LatencySleep(gvk::SwapChain* chain);
+    friend void MarkLatency(gvk::SwapChain* chain, LatencyMarker marker, u64 frame);
     friend bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider);
     friend void EndSwapChain(gvk::SwapChain* chain);
     friend void AdoptSdk(gvk::SwapChain* chain, void (*handOver)(), void* (*deviceProc)(const char* name));
@@ -2332,6 +2335,11 @@ private:
     std::atomic<gvk::Result> m_lastResult{gvk::Result::Ok};
     PresentMarker m_marker = nullptr;
     void* m_markerToken = nullptr;
+    // VK_NV_low_latency2: any thread tells the driver of its chain, which the recording thread may replace meanwhile.
+    std::mutex m_latencyLock;
+    VkSwapchainKHR m_latencyChain = VK_NULL_HANDLE; // null: a provider's, or the device has no such mode
+    VkSemaphore m_latencyWake = VK_NULL_HANDLE;     // timeline, signalled by the driver
+    u64 m_latencySleeps = 0;
 };
 
 // ============================================================================================

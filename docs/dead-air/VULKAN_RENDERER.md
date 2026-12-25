@@ -79,8 +79,9 @@ renderers are removed. The documents of its features are in `render-features/`.
   until memory of it goes back, so the driver is not asked again for every allocation (1.6.2: a 2 GB card failed the
   level load, then the render targets).
 - **Device and queues.** One graphics queue, a compute queue and a transfer queue where the family exists
-  (`-vk_no_async`, `-vk_no_transfer`), two more graphics-family queues for FSR frame generation's presenter
-  (`DeviceCreateInfo::presentQueues`) and one for the loading screen's presenter (`DeviceCreateInfo::loadingQueue`).
+  (`-vk_no_async`, `-vk_no_transfer`), two more queues for FSR frame generation's presenter
+  (`DeviceCreateInfo::presentQueues`: of the graphics family, or of the compute family where the graphics one has too few, as on a
+  Radeon under Linux) and one for the loading screen's presenter (`DeviceCreateInfo::loadingQueue`).
   Creation-time uploads go through the transfer queue. The compute queue carries AMD FSR frame generation; the
   engine's own compute passes run on the graphics queue (section 9).
 - **Frames.** One timeline semaphore; three frames in flight (`kFramesInFlight`). Pools, frame memory,
@@ -261,9 +262,12 @@ renderers are removed. The documents of its features are in `render-features/`.
   thread, so the engine's thread does not wait for that thread each frame; an evaluate that fails is reported by the
   next one, a frame late. Every call Streamline does not state thread safe - the evaluate, the feature's options and
   optimal sizes, its release, Reflex's options - is made under one lock (`da_streamline_serial`): the engine's thread
-  asks the others while the recording thread evaluates.
+  asks the others while the recording thread evaluates. On Linux (`da_upscaler_dlss_ngx.cpp`, `da_nvidia.cpp`) NGX is
+  called without Streamline and gets the same inputs, exposure, qualities and models: it names its extensions before the
+  instance and the device are made, starts once the device is there, and the feature is created by the first evaluate, on
+  the recording thread.
 - **FSR** (`da_upscaler_fsr_vk.cpp`, `da_ffx_vk.cpp`): `amd_fidelityfx_loader_vk.dll` beside the executable (it picks
-  `amd_fidelityfx_upscaler_vk.dll`'s FSR 4.1 or 3.1.6), an ffx-api upscale context on the layer's device, dispatched
+  `amd_fidelityfx_upscaler_vk.dll`'s FSR 4.1 or 3.1.6), on Linux FSR 3.1.6 built into the program, an ffx-api upscale context on the layer's device, dispatched
   on the immediate command buffer between `BeginNative` and `EndNative`. ffx-api resolves extension aliases of core
   entry points (`vkGetBufferMemoryRequirements2KHR`) that a 1.3 device without those extensions answers null for, so
   it gets a resolver that falls back to the core names and stubs the debug labels.
@@ -504,14 +508,16 @@ that leaves it room, the rendered rate stays.
 
 ### 7.2 AMD FSR frame generation
 
-AMD FSR frame generation (`r__framegen st_fg_fsr`, `da_framegen_fsr_vk.cpp`, `amd_fidelityfx_framegeneration_vk.dll`):
+AMD FSR frame generation (`r__framegen st_fg_fsr`, `da_framegen_fsr_vk.cpp`, `amd_fidelityfx_framegeneration_vk.dll`, on Linux built
+into the program from the same SDK's sources):
 - **The queue.** The generation runs on the compute queue (`allowAsyncWorkloads`).
 - **The swap chain.** FFX's frame interpolation swap chain takes the place of the layer's VkSwapchainKHR through
   `gvk::SwapChainProvider`: the layer keeps the surface, the back buffer and its copy into the acquired image;
   FFX creates the chain, lists its images, acquires and presents, a generated frame between every two rendered
-  ones, from its presenter thread on two graphics-family queues the device keeps for it
+  ones, from its presenter thread on two queues the device keeps for it
   (`DeviceCreateInfo::presentQueues`). FFX submits to the layer's graphics and compute queues under the layer's
-  locks (`gvk::SubmitToQueue`). The UI composition runs on the present queue.
+  locks (`gvk::SubmitToQueue`). The UI composition runs on the present queue, on the game's where the present queue is of
+  the compute family.
 - **One context, several chains.** A resize or a vsync change destroys the chain and makes the next one under
   the same swap chain context (FFX holds one chain at a time); only the chain that ends frame generation, or one of
   other colours, takes the context with it.
@@ -584,6 +590,9 @@ objects and characters (the frame's skinned vertices, section 17), traced by inl
   Streamline starts with the renderer on an NVIDIA card for DLSS in any case, and the device and every chain have what
   Reflex needs: the mode costs no further module. DLSS frame generation holds it at On at least (section 7.1). The mode
   is sent when it changes and once to every new chain; the log says `* [Reflex] low latency mode: ...`.
+  Without Streamline, on Linux, the layer calls the extension itself: it puts the latency mode on its chains, sleeps on a
+  semaphore of its own (`gvk::SetLatencyMode`, `LatencySleep`) and sets the markers of the same places (`MarkLatency`). A
+  chain of FSR frame generation is not the layer's and has no latency mode.
 - **Anti-Lag.** With `VK_AMD_anti_lag` (the `antiLag` feature) `vkAntiLagUpdateAMD` is called before the frame's input
   is read and before its present, with the same frame index (`gvk::AntiLagUpdate`). Off hands the control back to
   AMD's driver and its own setting. The extension has no boost: On is all the row offers.

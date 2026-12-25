@@ -497,7 +497,7 @@ VkResult VKAPI_PTR SdkDeviceWaitIdle(VkDevice vk)
     for (u32 i = 0; i < d->presentQueueCount; ++i)
     {
         VkQueue queue = VK_NULL_HANDLE;
-        g_vk.vkGetDeviceQueue(d->vk, d->graphicsFamily, d->presentQueueIndex + i, &queue);
+        g_vk.vkGetDeviceQueue(d->vk, d->presentFamily, d->presentQueueIndex + i, &queue);
         add(queue);
     }
     return WaitForQueues(*d, queues, count);
@@ -1856,6 +1856,10 @@ gvk::Result Device::Init(const DeviceCreateInfo& info)
     caps.antiLag = hasAntiLag && fAntiLag.antiLag;
     if (caps.antiLag)
         dext.push_back(VK_AMD_ANTI_LAG_EXTENSION_NAME);
+    // Its markers name the frames by the ids of their presents.
+    caps.lowLatency = external.lowLatency && caps.presentWait && ext.Has(VK_NV_LOW_LATENCY_2_EXTENSION_NAME);
+    if (caps.lowLatency)
+        dext.push_back(VK_NV_LOW_LATENCY_2_EXTENSION_NAME);
     // The driver's own dump is not asked for: the log takes its description, addresses and codes.
     deviceFault = hasFault && fFault.deviceFault;
     fFault.deviceFaultVendorBinary = VK_FALSE;
@@ -1941,13 +1945,23 @@ gvk::Result Device::Init(const DeviceCreateInfo& info)
     native.graphicsQueueIndex = 1;
     // Without an async compute family the SDK's compute queues come after its graphics ones.
     const u32 computeHome = computeFamily != ~0u ? computeFamily : graphicsFamily;
-    // A presenter's queues come last in the graphics family.
-    const u32 presentBase = 1 + external.graphicsQueues + (computeHome == graphicsFamily ? external.computeQueues : 0);
+    // A presenter's queues come last in the graphics family, or in the compute family where that one alone has enough.
+    u32 presentBase = 1 + external.graphicsQueues + (computeHome == graphicsFamily ? external.computeQueues : 0);
+    const bool presentOnCompute = families[graphicsFamily].queueCount < presentBase + info.presentQueues &&
+        computeFamily != ~0u && families[computeFamily].queueCount >= 1 + external.computeQueues + info.presentQueues;
     // The loading screen's presenter's queue after them, where the family has one more.
-    const u32 loadingIndex = presentBase + info.presentQueues;
+    const u32 loadingIndex = presentBase + (presentOnCompute ? 0 : info.presentQueues);
     const u32 graphicsCount = addQueue(graphicsFamily, loadingIndex + (info.loadingQueue ? 1u : 0u), kPriorities);
-    presentQueueIndex = presentBase;
+    presentFamily = graphicsFamily;
     presentQueueCount = graphicsCount > presentBase ? (std::min)(graphicsCount - presentBase, info.presentQueues) : 0;
+    if (presentOnCompute)
+    {
+        presentFamily = computeFamily;
+        presentBase = 1 + external.computeQueues;
+        presentQueueCount = info.presentQueues;
+    }
+    presentQueueIndex = presentBase;
+    native.presentFamily = presentFamily;
     native.presentQueueIndex = presentQueueIndex;
     native.presentQueueCount = presentQueueCount;
     if (presentQueueCount < info.presentQueues)
@@ -1955,7 +1969,8 @@ gvk::Result Device::Init(const DeviceCreateInfo& info)
             info.presentQueues);
     if (computeFamily != ~0u)
     {
-        const u32 computeCount = addQueue(computeFamily, 1 + external.computeQueues, kPriorities);
+        const u32 computeCount =
+            addQueue(computeFamily, 1 + external.computeQueues + (presentOnCompute ? info.presentQueues : 0), kPriorities);
         if (computeCount < 1 + external.computeQueues)
             Log("~ the compute family has %u queue(s): an SDK asked for %u more", computeCount, external.computeQueues);
         native.computeFamily = computeFamily;
@@ -2229,10 +2244,10 @@ gvk::Result Device::Init(const DeviceCreateInfo& info)
         vertexInputDynamic ? "yes" : "no", gpl ? "libraries with fast linking" : "monolithic");
     Log("* commands: %s", stream ? "recorded on a thread of their own" : "recorded on the game thread");
     Log("* features: null descriptors %s, push descriptors %s, VRS %s, ray query %s, present wait %s, "
-        "multi draw %s, anti-lag %s, shaders without modules %s, D24S8 %s, account of a fault %s, marks of the passes %s",
+        "multi draw %s, low latency %s, shaders without modules %s, D24S8 %s, account of a fault %s, marks of the passes %s",
         nullDescriptor ? "yes" : "no", pushDescriptors ? "yes" : "no", vrs ? "yes" : "no",
         rayQuery ? "yes" : "no", caps.presentWait ? "yes" : "no", caps.multiDraw ? "yes" : "no",
-        caps.antiLag ? "yes" : "no", codeInStages ? "yes" : "no",
+        caps.antiLag ? "Anti-Lag" : caps.lowLatency ? "Reflex" : "no", codeInStages ? "yes" : "no",
         Format(gvk::FORMAT_D24_UNORM_S8_UINT).format == VK_FORMAT_D24_UNORM_S8_UINT ? "native" : "as D32S8",
         deviceFault ? "yes" : "no", trail.On() ? "yes" : "no");
     return gvk::Result::Ok;
