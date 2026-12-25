@@ -39,7 +39,7 @@ local function pda_key()
 end
 
 local function pda_up()
-	return db.actor:active_slot() == 13
+	return ActorMenu.get_pda_menu():IsShown()
 end
 
 local function on_update()

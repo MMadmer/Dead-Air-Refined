@@ -618,7 +618,6 @@ void CActor::HitSignal(float perc, Fvector& vLocalDir, IGameObject* who, s16 ele
         IRenderVisual* pV = Visual();
         IKinematicsAnimated* tpKinematics = smart_cast<IKinematicsAnimated*>(pV);
         VERIFY(tpKinematics);
-#pragma todo("Dima to Dima : forward-back bone impulse direction has been determined incorrectly!")
         MotionID motion_ID = m_anims->m_normal.m_damage[iFloor(HitMotion(element) +
             (angle_difference(r_model_yaw + r_model_yaw_delta, yaw) <= PI_DIV_2 ? 0 : 1))];
         float power_factor = perc / 100.f;

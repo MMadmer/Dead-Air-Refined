@@ -110,7 +110,6 @@ void loophole_action_base::process_fire_position(bool const& change_sight)
         object().sight().setup(CSightAction(SightManager::eSightTypeDirection,
             nearest_loophole_direction(*object().movement().current_params().cover_fire_position()), true));
 
-#pragma todo("insert here loophole selection")
         return;
     }
 
@@ -157,7 +156,6 @@ void loophole_action_base::process_fire_object(bool const& change_sight)
 
     object().sight().Exec_Look(0.f);
 
-#pragma todo("insert here loophole selection")
 }
 
 void loophole_action_base::process_default(bool const& change_sight)
@@ -181,7 +179,6 @@ void loophole_action_base::process_default(bool const& change_sight)
     if (object().movement().target_params().cover_loophole())
         return;
 
-#pragma todo("insert here loophole selection")
 }
 
 bool loophole_action_base::enemy_in_fov() const

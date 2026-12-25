@@ -30,13 +30,11 @@ u32 CAI_Stalker::GetWeaponAmmo() const
 
 CInventoryItem* CAI_Stalker::GetMedikit() const
 {
-#pragma todo("Dima to Dima : Return correct medikit")
     return nullptr;
 }
 
 CInventoryItem* CAI_Stalker::GetFood() const
 {
-#pragma todo("Dima to Dima : Return correct food")
     return nullptr;
 }
 

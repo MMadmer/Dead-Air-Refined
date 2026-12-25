@@ -47,9 +47,6 @@ IC void stalker_movement_manager_base::set_mental_state(EMentalState mental_stat
 {
     THROW((m_target.m_body_state != eBodyStateCrouch) || (mental_state != eMentalStateFree));
     m_target.m_mental_state = mental_state;
-    //#pragma todo("Dima to Dima: this is correct, commented just because of the October presentation, no time right now
-    // to fix it correctly, should be fixed sometimes later")
-    //.	m_path_actuality			= m_path_actuality && (m_target.m_mental_state == m_current.m_mental_state);
 }
 
 IC void stalker_movement_manager_base::set_path_type(EPathType path_type) { m_target.m_path_type = path_type; }

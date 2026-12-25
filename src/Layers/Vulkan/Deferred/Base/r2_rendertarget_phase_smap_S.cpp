@@ -31,7 +31,6 @@ void CRenderTarget::phase_smap_spot(CBackend& cmd_list, light* L)
     cmd_list.set_CullMode(CULL_CCW);
     cmd_list.set_Stencil(FALSE);
     // no transparency
-#pragma todo("can optimize for multi-lights covering more than say 50%...")
     cmd_list.set_ColorWriteEnable(FALSE);
 }
 

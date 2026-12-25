@@ -521,7 +521,6 @@ LPCSTR CObjectHandlerPlanner::property2string(const _condition_type& id)
 
 void CObjectHandlerPlanner::remove_evaluators(IGameObject* object)
 {
-#pragma todo("Dima to Dima : safe, but not optimal!")
     for (;;)
     {
         EVALUATORS::iterator I = m_evaluators.lower_bound(uid(object->ID(), 0));
@@ -533,7 +532,6 @@ void CObjectHandlerPlanner::remove_evaluators(IGameObject* object)
 
 void CObjectHandlerPlanner::remove_operators(IGameObject* object)
 {
-#pragma todo("Dima to Dima : safe, but not optimal!")
     for (;;)
     {
         OPERATOR_VECTOR::iterator I = std::lower_bound(m_operators.begin(), m_operators.end(), uid(object->ID(), 0));

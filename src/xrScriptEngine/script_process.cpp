@@ -73,7 +73,6 @@ void CScriptProcess::update()
 #if defined(DEBUG)
     try
     {
-#pragma todo("Dima cant find this function 'lua_setgcthreshold' ")
         lua_gc(scriptEngine->lua(), LUA_GCSTEP, 0);
     }
     catch (...)

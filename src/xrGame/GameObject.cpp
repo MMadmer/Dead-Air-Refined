@@ -218,7 +218,6 @@ void CGameObject::Load(LPCSTR section)
     ISpatial* self = smart_cast<ISpatial*>(this);
     if (self)
     {
-        // #pragma todo("to Dima: All objects are visible for AI ???")
         // self->spatial.type	|=	STYPE_VISIBLEFORAI;
         self->GetSpatialData().type &= ~STYPE_REACTTOSOUND;
     }

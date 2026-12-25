@@ -240,4 +240,7 @@
     <string id="st_loading_menu_world">
         <text>Loading the main menu world</text>
     </string>
+    <string id="ui_mm_quit2desktop">
+        <text>Quit to Desktop</text>
+    </string>
 </string_table>

@@ -52,6 +52,13 @@ std::deque<std::string> g_log;
 std::vector<void (*)()> g_at_end;
 
 constexpr int no_tests = 2, broken = 3, all_skipped = 77;
+
+// (A build that watches every access of the memory takes many times as long.)
+#ifdef __SANITIZE_ADDRESS__
+constexpr std::chrono::minutes LONGEST_SUITE{20};
+#else
+constexpr std::chrono::minutes LONGEST_SUITE{5};
+#endif
 } // namespace
 
 Test::Test(const char* suite_, const char* name_, void (*run_)()) : suite(suite_), name(name_), run(run_), next(g_first)
@@ -497,8 +504,8 @@ static int run(int argc, char** argv)
     // engine writes beside itself goes with the scratch folder.
     Platform::set_variable("GRIZZLY_UNATTENDED", "1");
     std::thread([] {
-        std::this_thread::sleep_for(std::chrono::minutes(5));
-        printf("    a suite ends within five minutes: this one hangs\n");
+        std::this_thread::sleep_for(LONGEST_SUITE);
+        printf("    a suite ends within %d minutes: this one hangs\n", int(LONGEST_SUITE.count()));
         fflush(stdout);
         Platform::end_process(broken);
     }).detach();

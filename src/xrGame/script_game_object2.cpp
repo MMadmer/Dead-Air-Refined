@@ -183,7 +183,6 @@ void CScriptGameObject::Hit(CScriptHit* tpLuaHit)
     Level().Post(GameEvent::Hit(object().ID(), HS));
 }
 
-#pragma todo("Dima to Dima : find out why user defined conversion operators work incorrect")
 
 CScriptGameObject::operator IGameObject*() { return (&object()); }
 CScriptGameObject* CScriptGameObject::GetBestEnemy()

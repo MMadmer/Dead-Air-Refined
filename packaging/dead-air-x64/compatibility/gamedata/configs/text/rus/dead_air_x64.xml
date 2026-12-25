@@ -240,4 +240,7 @@
     <string id="st_loading_menu_world">
         <text>Загрузка мира главного меню</text>
     </string>
+    <string id="ui_mm_quit2desktop">
+        <text>Выйти на рабочий стол</text>
+    </string>
 </string_table>

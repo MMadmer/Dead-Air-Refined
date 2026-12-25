@@ -52,7 +52,6 @@ void moving_objects::on_object_move(moving_object* moving_object)
     VERIFY2(m_objects.find(moving_object) != m_objects.end(),
         make_string("moving object %s is not yet registered", moving_object->id().c_str()));
 
-#pragma todo("this place can be optimized in case of slowdowns")
     VERIFY(m_tree);
 
     m_tree->remove(moving_object);

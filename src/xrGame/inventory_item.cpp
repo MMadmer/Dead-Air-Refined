@@ -382,7 +382,6 @@ void CInventoryItem::UpdateXForm()
     E->g_WeaponBones(boneL, boneR, boneR2);
     if (boneR == -1)
         return;
-#pragma todo("TO ALL: serious performance problem")
     V->CalculateBones();
     Fmatrix& mL = V->LL_GetTransform(u16(boneL));
     Fmatrix& mR = V->LL_GetTransform(u16(boneR));
@@ -460,7 +459,6 @@ ALife::_TIME_ID CInventoryItem::TimePassedAfterIndependant() const
 bool CInventoryItem::CanTrade() const
 {
     bool res = true;
-#pragma todo("Dima to Andy : why CInventoryItem::CanTrade can be called for the item, which doesn't have owner?")
     if (const CInventoryOwner* owner = inventory_owner())
         res = owner->AllowItemToTrade(this, m_ItemCurrPlace);
 

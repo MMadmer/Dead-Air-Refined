@@ -271,7 +271,6 @@ void CActor::net_Destroy()
 
     Level().MapManager().RemoveMapLocationByObjectID(ID());
 
-#pragma todo("Dima to MadMax : do not comment inventory owner net_Destroy!!!")
     CInventoryOwner::net_Destroy();
     cam_UnsetLadder();
     m_pda.Forget();

@@ -1,5 +1,5 @@
 -- A sleep that would kill is refused, and one that would not is slept to the health it was
--- forecast. On the stand's save (7 % radiation, radioactive artefacts carried):
+-- forecast. On a save with radiation (7 % and radioactive artefacts carried), or with -Globals 'qa_radiation = 0.6':
 --   1. the 4 h forecast is lethal, cause radiation, and the player's 4 h attempt - the dialog's own
 --      button method - leaves the clock where it was;
 --   2. three seconds of a radiation field turn the 1 h forecast lethal from the exposure alone;
@@ -28,6 +28,11 @@ local function on_update()
 	local now = time_global()
 
 	if stage == 0 then
+		-- (What is written into it is added at the end of the frame.)
+		if qa_radiation then
+			db.actor.radiation, qa_radiation, frames = qa_radiation, nil, 0
+			return
+		end
 		state("start")
 		forecast("start", 4)
 		-- The dialog stand-in: only what OnButtonSleep reads.

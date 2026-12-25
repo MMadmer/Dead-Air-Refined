@@ -248,6 +248,15 @@ void CStringTable::Init()
     }
     ReportClashes(clashes);
 
+#ifndef XR_PLATFORM_WINDOWS
+    // The menu of the original names Windows where it leaves to the system.
+    if (const auto desktop = pData->m_StringTable.find("ui_mm_quit2desktop"); desktop != pData->m_StringTable.end())
+    {
+        const STRING_VALUE words = desktop->second;
+        pData->m_StringTable.insert_or_assign("ui_mm_quit2windows", words);
+    }
+#endif
+
     if (!translate("st_currency", pData->m_sCurrency) &&
         !translate("ui_st_money_descr", pData->m_sCurrency) && // OGSR
         !translate("ui_st_money_regional", pData->m_sCurrency)) // xp-dev
