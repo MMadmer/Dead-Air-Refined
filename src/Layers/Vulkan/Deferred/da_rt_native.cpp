@@ -9,6 +9,10 @@
 #include "stdafx.h"
 
 #include "da_rt_device.h"
+#include "Layers/Vulkan/Core/gvk_bindless.h"
+#include "Layers/Vulkan/Core/gvk_commands.h"
+#include "Layers/Vulkan/Core/gvk_memory.h"
+#include "Layers/Vulkan/Core/gvk_raytracing.h"
 
 namespace xray::render
 {

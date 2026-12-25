@@ -15,6 +15,8 @@ target_sources_grouped(
     TARGET xrSound
     NAME "Core"
     FILES
+    MaterialSounds.cpp
+    MaterialSounds.h
     SoundEvent.cpp
     SoundEvent.h
     SoundMixTable.cpp
@@ -47,6 +49,7 @@ target_sources_grouped(
     SoundAcoustics.h
     SoundGeometry.cpp
     SoundGeometry.h
+    SoundMesh.h
     SoundPace.h
     SoundPath.cpp
     SoundPath.h

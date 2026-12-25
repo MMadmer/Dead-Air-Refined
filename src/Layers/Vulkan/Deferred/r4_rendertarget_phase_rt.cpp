@@ -41,7 +41,7 @@ void da_rt_fullscreen(CBackend& cmd_list, CRenderTarget& target)
 }
 } // namespace
 
-DaRtTargets* da_rt_targets() { return RImplementation.Target ? RImplementation.Target->m_da_rt : nullptr; }
+DaRtTargets* da_rt_targets() { return frame_target() ? frame_target()->m_da_rt : nullptr; }
 
 bool da_rt_targets_ready(RtEffect effect)
 {
@@ -55,13 +55,13 @@ bool da_rt_targets_ready(RtEffect effect)
             rt->sun_hist[0]->pUAView && rt->sun_hist[1] && rt->sun_hist[1]->pUAView;
     case RtEffect::AO:
     {
-        CRenderTarget& t = *RImplementation.Target;
+        CRenderTarget& t = *frame_target();
         const ref_rt& gtao = DaRtAccess::gtao_target(t);
         return rt->ao_raw && rt->ao_raw->pUAView && rt->ao_hist[0] && rt->ao_hist[0]->pUAView && rt->ao_hist[1] &&
             rt->ao_hist[1]->pUAView && DaRtAccess::gtao(t) && gtao && gtao->pUAView && DaRtAccess::ao_target(t);
     }
     case RtEffect::Reflections:
-        return rt->refl_req && rt->refl_req->pRT && rt->refl && rt->refl->pUAView && RImplementation.Target->rt_SSR;
+        return rt->refl_req && rt->refl_req->pRT && rt->refl && rt->refl->pUAView && frame_target()->rt_SSR;
     case RtEffect::GI:
         return rt->gi_raw && rt->gi_raw->pUAView && rt->gi_z && rt->gi_z->pUAView && rt->gi_hist[0] && rt->gi_hist[0]->pUAView &&
             rt->gi_hist[1] && rt->gi_hist[1]->pUAView && rt->gi_aux[0] && rt->gi_aux[0]->pUAView && rt->gi_aux[1] &&

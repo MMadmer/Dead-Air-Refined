@@ -512,7 +512,6 @@ target_sources(xrGame PRIVATE
     game_news.h
     GameObject.cpp
     GameObject.h
-    game_object_space.h
     game_path_manager.h
     game_path_manager_inline.h
     GamePersistent.cpp
@@ -2044,7 +2043,6 @@ target_sources(xrGame PRIVATE
     ../xrServerEntities/character_info.h
     ../xrServerEntities/clsid_game.h
     ../xrServerEntities/game_base_space.h
-    ../xrServerEntities/gametype_chooser.h
     ../xrServerEntities/inventory_space.h
     ../xrServerEntities/object_factory.cpp
     ../xrServerEntities/object_factory.h
@@ -2065,8 +2063,6 @@ target_sources(xrGame PRIVATE
     ../xrServerEntities/object_item_single_inline.h
     ../xrServerEntities/pch_script.cpp
     ../xrServerEntities/pch_script.h
-    ../xrServerEntities/PHNetState.h
-    ../xrServerEntities/PHSynchronize.h
     ../xrServerEntities/restriction_space.h
     ../xrServerEntities/script_fcolor_script.cpp
     ../xrServerEntities/script_flags_script.cpp

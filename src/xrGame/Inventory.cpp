@@ -763,7 +763,7 @@ u32 CInventory::dwfGetSameItemCount(const shared_str& section, bool SearchAll) c
 }
 
 //скушать предмет
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 #include "script_game_object.h"
 bool CInventory::Eat(PIItem pIItem)

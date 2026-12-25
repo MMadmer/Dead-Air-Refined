@@ -2,7 +2,7 @@
 #include "animation_movement_controller.h"
 
 #include "Include/xrRender/Kinematics.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "xrCore/Animation/AnimationBlendSettings.hpp"
 #ifdef DEBUG
 #include "PHDebug.h"

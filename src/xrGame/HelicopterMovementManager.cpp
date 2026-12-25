@@ -5,7 +5,7 @@
 #include "xrAICore/Navigation/PatrolPath/patrol_path.h"
 #include "xrAICore/Navigation/PatrolPath/patrol_path_storage.h"
 #include "script_game_object.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
 
 #include <algorithm>

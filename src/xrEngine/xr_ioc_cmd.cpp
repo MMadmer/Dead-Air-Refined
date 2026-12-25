@@ -10,95 +10,8 @@
 #include "xr_ioc_cmd.h"
 
 #include "camera/CameraRig.h"
-#include "Environment.h"
 #include "IGame_Persistent.h"
-#include "da_season.h"
-#include "da_climate.h"
 
-namespace
-{
-// Every weather cycle the environment loaded, by name: what set_weather accepts. The names
-// live in packed configs, so the log is the only place a QA rig can read them from.
-class CCC_WeatherList : public IConsole_Command
-{
-public:
-    CCC_WeatherList(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
-    void Execute(pcstr) override
-    {
-        if (!g_pGamePersistent)
-            return;
-        const env::Weather& weather = g_pGamePersistent->Environment().weather;
-        for (const auto& cycle : weather.cycles)
-            Msg("* [weather] cycle '%s' (%zu descriptors)", cycle.first.c_str(), cycle.second.size());
-        for (const auto& fx : weather.effects)
-            Msg("* [weather] fx '%s'", fx.first.c_str());
-    }
-};
-
-class CCC_WindSeed : public IConsole_Command
-{
-public:
-    CCC_WindSeed(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
-    void Execute(pcstr args) override
-    {
-        if (args && *args)
-        {
-            env::wind_settings.seed = float(atof(args)); // a session that has not begun yet starts from it
-            if (g_pGamePersistent)
-                g_pGamePersistent->Environment().wind.Reseed(env::wind_settings.seed);
-            return;
-        }
-        const env::WindFrame& air = env::frame().wind;
-        Msg("* [wind] seed %.1f, time %.1f s%s", air.seed, air.time, env::wind_settings.frozen ? " (frozen)" : "");
-    }
-    void Info(TInfo& I) override { xr_strcpy(I, "wind_seed [N] - show or pin the wind service seed"); }
-};
-
-// env_time_pin h:m[:s] holds the weather clock at that time of day (QA frame parity: the same sky,
-// sun and weather blend in every run); -1 or no argument releases it.
-class CCC_EnvTimePin : public IConsole_Command
-{
-public:
-    CCC_EnvTimePin(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
-    void Execute(pcstr args) override
-    {
-        int h = -1, m = 0, s = 0;
-        if (args && *args && scan(args, h, ':', m, ':', s) >= 2 && h >= 0 && h < 24)
-            g_env_time_pin = float(h * 3600 + m * 60 + s);
-        else
-            g_env_time_pin = -1.f;
-        Msg("* [env] weather clock %s", g_env_time_pin >= 0.f ? "pinned" : "released");
-    }
-    void Info(TInfo& I) override { xr_strcpy(I, "env_time_pin [h:m[:s]|-1] - hold or release the weather clock"); }
-};
-
-// wind_force N pins the weather ceiling (0 = dead calm, 1 = full gale, 1.25 = the storm
-// maximum) regardless of the cycle; -1 or no argument releases it. For tuning and QA.
-class CCC_WindForce : public IConsole_Command
-{
-public:
-    CCC_WindForce(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
-    void Execute(pcstr args) override
-    {
-        env::wind_settings.force = (args && *args) ? clampr(float(atof(args)), -1.f, 1.25f) : -1.f;
-        Msg("* [wind] force %s", env::wind_settings.force >= 0.f ? "pinned" : "released");
-    }
-    void Info(TInfo& I) override { xr_strcpy(I, "wind_force [0..1.25|-1] - pin or release the wind ceiling"); }
-};
-
-class CCC_WindFreeze : public IConsole_Command
-{
-public:
-    CCC_WindFreeze(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
-    void Execute(pcstr args) override
-    {
-        bool& frozen = env::wind_settings.frozen;
-        frozen = (args && *args) ? atoi(args) != 0 : !frozen;
-        Msg("* [wind] %s", frozen ? "frozen" : "running");
-    }
-    void Info(TInfo& I) override { xr_strcpy(I, "wind_freeze [0|1] - hold the wind field still"); }
-};
-} // namespace
 #include "xr_input.h"
 #include "CustomHUD.h"
 
@@ -961,10 +874,7 @@ void CCC_Register()
     CMD4(CCC_Float, "r__color_add_r", &ps_r__color_add_r, -0.5f, 0.5f);
     CMD4(CCC_Float, "r__color_add_g", &ps_r__color_add_g, -0.5f, 0.5f);
     CMD4(CCC_Float, "r__color_add_b", &ps_r__color_add_b, -0.5f, 0.5f);
-    // r__season and its QA commands (da_season.cpp).
-    da_season_register_commands();
-    // r__season_weather, r__season_daylight and the climate's QA commands (da_climate.cpp).
-    da_climate_register_console();
+    xray::weather::RegisterConsole();
 
     CMD1(CCC_Editor, "rs_editor");
 
@@ -981,7 +891,6 @@ void CCC_Register()
     CMD3(CCC_Mask, "rs_stats", &psDeviceFlags, rsStatistic);
     CMD3(CCC_Mask, "rs_fps", &psDeviceFlags, rsShowFPS);
     CMD3(CCC_Mask, "rs_fps_graph", &psDeviceFlags, rsShowFPSGraph);
-    CMD4(CCC_Float, "rs_vis_distance", &psVisDistance, 0.4f, 1.5f);
 
     CMD3(CCC_Mask, "rs_cam_pos", &psDeviceFlags, rsCameraPos);
 #ifdef DEBUG
@@ -1007,18 +916,6 @@ void CCC_Register()
     // Range = the crown envelope Rain.cpp clamps to, so no value in it is a no-op.
     CMD4(CCC_RuntimeFloat, "r__rain_splash_time", &ps_r__rain_splash_time, 0.06f, 0.20f);
     CMD4(CCC_Integer, "r__fps_log", &ps_r__fps_log, 0, 60);
-    {
-        // 1 = log the live service numbers; 2 = also self-spawn a test blast ring ahead of
-        // the camera every 5 s (verifies the ring chain without throwing grenades).
-        CMD4(CCC_Integer, "wind_dbg", &ps_e_wind_dbg, 0, 3);
-        // wind_seed N re-seeds the service and restarts its clock (the same N replays the
-        // same wind - benchmarks, screenshot comparisons); wind_freeze 1 holds the field.
-        CMD1(CCC_WindSeed, "wind_seed");
-        CMD1(CCC_WeatherList, "weather_list");
-        CMD1(CCC_WindFreeze, "wind_freeze");
-        CMD1(CCC_WindForce, "wind_force");
-        CMD1(CCC_EnvTimePin, "env_time_pin");
-    }
 
     // Texture manager
     CMD4(CCC_Integer, "texture_lod", &psTextureLOD, 0, 4);

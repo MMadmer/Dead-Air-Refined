@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // Skeletons under test: the game's own models without their meshes, posed by their own motions.
-#include "Layers/Vulkan/Module/stdafx.h"
+#include "Layers/Vulkan/Render/stdafx.h"
 
 #include "Layers/Vulkan/Render/SkeletonAnimated.h"
 #include "xrCore/Animation/AnimationBlendSettings.hpp"

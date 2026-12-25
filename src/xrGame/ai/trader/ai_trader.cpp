@@ -19,7 +19,7 @@
 #include "sound_player.h"
 #include "Level.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "trader_animation.h"
 #include "ai_trace.h"
 #include "xrServerEntities/clsid_game.h"

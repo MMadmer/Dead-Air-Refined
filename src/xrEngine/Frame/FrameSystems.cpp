@@ -8,10 +8,6 @@
 #include "IGame_Level.h"
 #include "IGame_Persistent.h"
 #include "XR_IOConsole.h"
-#include "da_climate.h"
-#include "da_ice.h"
-#include "da_season.h"
-#include "da_snow_field.h"
 #include "device.h"
 #include "xr_input.h"
 #include "xrAssets/Lane.h"
@@ -22,17 +18,6 @@ namespace xray::frame
 {
 namespace
 {
-// One season's day, one snow state and one list of its marks for everything of the frame. The weather and what it left
-// come before the snow that reads them (docs/dead-air/WEATHER.md).
-void run_seasons()
-{
-    da_season_frame();
-    da_climate_frame();
-    da_ice_frame();
-    da_snow_stamps_publish();
-    da_snow_frame_update();
-}
-
 void run_input()
 {
     if (pInput)
@@ -105,7 +90,6 @@ constexpr System systems[]{
     {"clock", Phase::Input, [] { Device.AdvanceClock(); }, 0, Data::Clock | Data::Windows},
     {"input", Phase::Input, &run_input, Data::Clock, Data::Devices | thinking},
 
-    {"seasons", Phase::Time, &run_seasons, Data::Clock | Data::Objects | Data::View, Data::Clock | Data::Weather},
     {"assets", Phase::Time, &run_assets, Data::Clock, Data::Picture},
     {"renderer", Phase::Time, [] { GEnv.Render->OnFrame(); }, Data::Clock | Data::Weather, Data::Picture},
     {"events", Phase::Time, [] { Engine.Event.OnFrame(); }, Data::Clock, thinking | Data::Picture},

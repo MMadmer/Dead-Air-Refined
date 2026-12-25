@@ -1,10 +1,9 @@
 #include "stdafx.h"
 
 #include "xr_area.h"
-#include "xrEngine/xr_object.h"
 #include "Common/LevelStructure.hpp"
 #include "Include/xrAPI/xrAPI.h"
-#include "xrEngine/xr_collide_form.h"
+#include "ISpatial.h"
 #include "xrCore/DiskFiles.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/XMS/xms_level_edits.h"
@@ -62,8 +61,7 @@ int CObjectSpace::GetNearest(xr_vector<ISpatial*>& q_spatial, xr_vector<IGameObj
             continue;
         if (O == ignore_object)
             continue;
-        Fsphere mS = {O->GetSpatialData().sphere.P, O->GetSpatialData().sphere.R};
-        if (Q.intersect(mS))
+        if (Q.intersect(it->GetSpatialData().sphere))
             q_nearest.push_back(O);
     }
 
@@ -75,13 +73,6 @@ int CObjectSpace::GetNearest(
     xr_vector<IGameObject*>& q_nearest, const Fvector& point, float range, IGameObject* ignore_object)
 {
     return (GetNearest(r_spatial, q_nearest, point, range, ignore_object));
-}
-
-//----------------------------------------------------------------------
-int CObjectSpace::GetNearest(xr_vector<IGameObject*>& q_nearest, ICollisionForm* obj, float range)
-{
-    IGameObject* O = obj->Owner();
-    return GetNearest(q_nearest, O->GetSpatialData().sphere.P, range + O->GetSpatialData().sphere.R, O);
 }
 
 //----------------------------------------------------------------------

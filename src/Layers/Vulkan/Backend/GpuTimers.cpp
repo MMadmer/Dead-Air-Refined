@@ -3,6 +3,7 @@
 
 #include "stdafx.h"
 #include "GpuTimers.h"
+#include "Settings.h"
 
 #include "xrCore/Prof.h"
 

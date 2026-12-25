@@ -404,7 +404,7 @@ Stage::Stage(const char* scene, const Ground& ground) : m_scene(scene)
     m_space.Edit({}, verts, ground.tris);
     Device.fTimeDelta = frame_time;
     Device.dwTimeGlobal = 0;
-    create_physics_world(&m_space, nullptr);
+    create_physics_world(&m_space, nullptr, Device);
 }
 
 Stage::~Stage()

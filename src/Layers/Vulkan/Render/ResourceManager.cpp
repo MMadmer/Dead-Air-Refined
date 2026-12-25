@@ -10,8 +10,8 @@
 #include "Blender.h"
 #include "Blender_Recorder.h"
 
-#include "Layers/Vulkan/Deferred/da_texload.h"
-#include "Layers/Vulkan/Deferred/da_rt.h"
+#include "da_texload.h"
+#include "Layers/Vulkan/Render/FrameAPI.h"
 #include "da_temporal.h"
 
 #include "xrEngine/da_season.h"

@@ -375,7 +375,7 @@ private:
         air.strength = clampr(*strength * 2.f, 0.4f, 1.f);
         air.rise = 0.3f;
         air.fall = 0.2f;
-        g_pGamePersistent->Environment().wind.Hold(zone.ID() + 1u, air);
+        env::services().wind.Hold(zone.ID() + 1u, air);
     }
 
     const WhirlDef* m_def{};

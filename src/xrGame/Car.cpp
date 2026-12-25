@@ -20,7 +20,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "Level.h"
 #include "ui/UIMainIngameWnd.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
 #include "CharacterPhysicsSupport.h"

@@ -9,7 +9,7 @@
 #include "PhysicsCommon.h"
 #include "PhysicsShell.h"
 
-#include "xrServerEntities/PHSynchronize.h"
+#include "PHSynchronize.h"
 
 struct SPHImpact;
 class CPHShell;

@@ -22,6 +22,7 @@
 #include "GamePersistent.h"
 #include "xrEngine/da_snow_field.h"
 #include "xrEngine/Environment.h"
+#include "xrEngine/VoxelTerrain.h"
 #include "xrEngine/env/TopRaster.h"
 #include "xrAssets/Cooked.h"
 #include "xrAssets/Lane.h"
@@ -800,7 +801,7 @@ SBakeSource bake_source(CObjectSpace& space, const CVoxelTerrain& terrain)
         }
     }
     if (g_pGamePersistent)
-        source.trees = g_pGamePersistent->Environment().level_trees;
+        source.trees = env::services().level_trees;
     return source;
 }
 
@@ -1650,7 +1651,7 @@ void da_snow_bake_level()
 
     CObjectSpace& space = world->ObjectSpace;
     const CDB::MODEL* model = space.GetStaticModel();
-    const CVoxelTerrain& terrain = world->Terrain;
+    const CVoxelTerrain& terrain = voxel_terrain(*world);
     if (!model || !model->get_tris() || !model->get_verts() || !(model->get_tris_count() || terrain.Exists()))
         return;
 

@@ -60,22 +60,22 @@ and the DirectX renderers built from it were removed later in 1.7.0.
 src/Layers/Vulkan/
   Core/       the device: loader, memory, objects, command stream, recording, pipelines,
               descriptors, swap chain, ray tracing, vendor interop (was xrRenderVK)
-              public: gvk*.h; vk_api.h, the device's making and what few callers need
+              public: gvk*.h, a subject each; vk_api.h, the device's making
   Shader/     HLSL -> SPIR-V front, SPIR-V reflection, shader container, pack reader
   Image/      DDS reader, mip chains, block compression, picture writers
-  Render/     scene code shared by every pipeline: models, visuals, shader manager, particles,
-              details, wallmarks (was xrRender)
-  Deferred/   the deferred pipeline, its phases and the da_* features (was xrRenderPC_R4)
+  Backend/    the renderer's device front: HW, geometry and its buffers, sampler states, compiled
+              shaders, timers (was a part of xrRenderDX11)
+  Render/     scene code shared by every pipeline: the list of commands and its bindings, textures,
+              models, visuals, shader manager, particles, details, wallmarks, fluid (was xrRender)
+  Deferred/   the deferred pipeline, its phases, the console and the entry point (was xrRenderPC_R4)
   Deferred/Base/  the part that came from xrRender_R2
-  Backend/    the renderer's device front: HW, state cache, buffers, textures, fluid, timers
-              (was xrRenderDX11)
-  Module/     precompiled header, entry point (was xrRenderPC_R6)
   CMakeLists.txt
 tools/vulkan_native/   the gates
 ```
 
 Targets: `xrVulkanCore` (static, was `xrVulkan`), `xrVulkanShader`, `xrVulkanImage` (static),
-`xrRender` (an object library linked into `xrEngine.exe`; the module `xrRender_R6.dll` until 1.7.0). The engine selects `renderer_r6` itself at the start; the `renderer` command is not
+`xrRenderBackend`, `xrRenderScene` and `xrRender` (object libraries of the folders `Backend`, `Render` and `Deferred`,
+linked into `xrEngine.exe`; the module `xrRender_R6.dll` until 1.7.0). The engine selects `renderer_r6` itself at the start; the `renderer` command is not
 saved, and a `renderer` line of an older `user.ltx` changes nothing).
 
 The shared tree (`xrRender`, `xrRender_R2`, `xrRenderPC_R4`, `xrRenderDX11`), `xrRenderVK`, `xrRenderPC_R6` and
@@ -126,12 +126,13 @@ Zero change of behaviour; the proof was frame parity.
   names, under `gvk` names, with the numeric values the code relies on. `gvk_format.h`:
   `gvk::Format`, an enumeration of the project (typeless and view formats included); the core
   maps it to `VkFormat` by table. `gvk.h`: the object interfaces with exactly the methods the
-  renderer calls (121 at the fork). `vk_api.h`: how the device is made and what few callers ask of it (ray
-  tracing, shading rate, vendor interop, statistics), under the names of `gvk` too.
+  renderer calls (121 at the fork). `gvk_commands.h`, `gvk_memory.h`, `gvk_bindless.h`, `gvk_raytracing.h`,
+  `gvk_present.h`, `gvk_caps.h`, `gvk_interop.h`: what few callers ask of the device beyond them, a subject each.
+  `vk_api.h`: how the device is made. All of them under the names of `gvk`.
 - **One sample.** An image of the core has one sample a texel: a description that asks for more is refused, the views have no
   multisampled kind, and neither a pipeline nor its line in the journal says a count. The mask of samples and alpha to
   coverage are states of a draw as before.
-- **What the device can do** is asked for by its name in `vk_api.h`; a question the answer of which is the same on every device
+- **What the device can do** is asked for by its name in `gvk_caps.h`; a question the answer of which is the same on every device
   has no call.
 - **Objects.** `gvk::Object` is the root: `AddRef` / `Release`, intrusive count. No `IUnknown`,
   no `QueryInterface`, no interface identifiers, no private data by GUID. A cast that
@@ -321,7 +322,7 @@ FidelityFX and XeSS stay: each is used through its Vulkan interface.
   the game draws its loading screen itself. The hang watchdog logs the presenter's stack like
   every thread's.
 - **One renderer.** It is a part of the program, and its hardware test runs at the start
-  (`Module/xrRender.cpp`); without an adapter it can run, the game says so in a window and ends
+  (`Deferred/xrRender.cpp`); without an adapter it can run, the game says so in a window and ends
   (`../VULKAN_RENDERER.md`, section 1). Before the fork the process held all three renderer
   modules whatever the choice, and `d3dcompiler_47.dll` with them.
 - **The crash report's memory figures** (`xrCore/Debug/CrashReport.h`) come from the active

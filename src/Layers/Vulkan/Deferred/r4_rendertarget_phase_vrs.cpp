@@ -113,7 +113,7 @@ constexpr const char* vrs_bin_names[7] = {"1x1", "1x2", "2x1", "2x2", "2x4", "4x
 
 DaVrsTargets* da_vrs_state()
 {
-    CRenderTarget* target = RImplementation.Target;
+    CRenderTarget* target = frame_target();
     return target ? target->m_da_vrs : nullptr;
 }
 
@@ -346,7 +346,7 @@ gvk::Texture2D* da_vrs_build_image(DaVrsTargets& s, CBackend& cmd_list, int mode
 
     PIX_EVENT(phase_vrs_rate);
     CGpuTimerScope gpu(CGpuTimers::VrsRate);
-    CRenderTarget& target = *RImplementation.Target;
+    CRenderTarget& target = *frame_target();
     const u32 current = frame & 1;
     const bool prev_valid = s.image_frame + 1 == frame;
     da_vrs_unbind_targets(cmd_list);
@@ -459,7 +459,7 @@ void da_vrs_debug_pass(CBackend& cmd_list)
     // The frame's rates; the next rate pass reads the same image as its previous one.
     da_vrs_point_alias(*s, image);
 
-    CRenderTarget& target = *RImplementation.Target;
+    CRenderTarget& target = *frame_target();
     u32 offset = 0;
     FVF::TL* pv = (FVF::TL*)RImplementation.Vertex.Lock(4, s->g_quad->vb_stride, offset);
     pv->set(-1.f, 1.f, 0.f, 1.f, 0u, 0.f, 0.f); pv++;

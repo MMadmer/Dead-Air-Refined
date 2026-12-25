@@ -6,7 +6,7 @@
 #include "stdafx.h"
 
 #include "da_ffx_vk.h"
-#include "Layers/Vulkan/Core/vk_api.h"
+#include "Layers/Vulkan/Core/gvk_interop.h"
 #include "da_streamline.h"
 #include "xrCore/Platform/Library.h"
 #include "xrCore/Platform/System.h"

@@ -93,7 +93,7 @@ void CDetailManager::cache_Decompress(Slot* S)
 
     // Where the voxel terrain is the ground, its material says whether anything grows there.
     const size_t own_tris = g_pWorld->ObjectSpace.GetStaticModel()->get_tris_count();
-    const CVoxelTerrain& terrain = g_pWorld->Terrain;
+    const CVoxelTerrain& terrain = voxel_terrain(*g_pWorld);
     struct Ground
     {
         const vox_field* field;

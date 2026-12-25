@@ -16,7 +16,7 @@
 #include "InfoPortion.h"
 #include "alife_registry_wrappers.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 
 void CInventoryOwner::OnEvent(const GameEvent& event)
 {

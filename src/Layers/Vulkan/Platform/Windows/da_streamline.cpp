@@ -14,6 +14,9 @@
 #include "da_upscaler.h"
 #include "xrCore/ProductVersion.h"
 #include "xrCore/Threading/ThreadUtil.h"
+#include "Layers/Vulkan/Core/gvk_commands.h"
+#include "Layers/Vulkan/Core/gvk_interop.h"
+#include "Layers/Vulkan/Core/gvk_present.h"
 
 #include <nvapi.h>
 #include <sl_matrix_helpers.h>

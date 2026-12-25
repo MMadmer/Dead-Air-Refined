@@ -9,7 +9,8 @@
 #include "stdafx.h"
 
 #include "da_upscaler.h"
-#include "Layers/Vulkan/Core/vk_api.h"
+#include "Layers/Vulkan/Core/gvk_commands.h"
+#include "Layers/Vulkan/Core/gvk_interop.h"
 
 #include "da_ffx_vk.h"
 

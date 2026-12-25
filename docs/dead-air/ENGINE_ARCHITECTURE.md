@@ -34,7 +34,9 @@ document first. What a subsystem is inside is its own document (`ENGINE_SURFACE.
 
 Each layer includes only what stands above it in this list. `tools/check/layers.py` holds the rule over the `#include`
 lines, module by module in the order it names (`ORDER`), and with it the names and headers that have one place (section 8).
-What draws the scene (`Render`, `Deferred`) speaks to the device by `gvk.h` and not by the core's own `vk_api.h`.
+What draws the scene (`Render`, `Deferred`) speaks to the device by `gvk.h` and the headers beside it, a subject each: the
+commands of a list, the memory, the bindless arrays, ray tracing, the presents, what the device can do. The device is made by
+`vk_api.h`, which is the backend's; its own handles (`gvk_interop.h`) are for the vendors' SDKs in `Layers/Vulkan/Platform`.
 What broke a rule when the check was made is written in `tools/check/layers_debt.txt`, which only shrinks: a new violation
 fails, and so does a row whose debt is paid, until `--settle` takes it out. `--graph` shows who includes whom.
 
@@ -55,9 +57,13 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 includes `Include/xrAPI/xrAPI.h`, where `GEnv` names them; `xrEngine/device.h` and `xrSound/Sound.h` do it for theirs.
 `xrCommon`, `Common` and `xrCore` are three folders of one module, and no two of its headers include each other.
 
-The renderer's own layers, bottom to top: device and memory (`Core`), the backend that binds and draws (`Backend`), the
-scene (proxies, instances, palettes, visibility: `Render`), features (trees, grass, snow, clusters, ray tracing), the
-frame (`Deferred`: its passes in their order, declared with the targets each makes and needs in `Render/FrameTargets.cpp`).
+The renderer's own layers, bottom to top: device and memory (`Core`), the backend that makes the device and keeps its
+geometry, states, compiled shaders and timers (`Backend`), the scene (the list of commands and its bindings, proxies,
+instances, palettes, visibility: `Render`), features (trees, grass, snow, clusters, ray tracing), the frame (`Deferred`: its
+passes in their order, declared with the targets each makes and needs in `Render/FrameTargets.cpp`). `Backend`, `Render` and
+`Deferred` are a target each (`xrRenderBackend`, `xrRenderScene`, `xrRender`) with a precompiled header of its own, which
+brings what stands beneath and nothing above. The scene knows the targets it draws into (`Render/SceneTargets.h`), of which
+the frame's (`Deferred/r4_rendertarget.h`) are the whole, and asks the frame by `Render/FrameAPI.h`.
 
 ### Start and end
 

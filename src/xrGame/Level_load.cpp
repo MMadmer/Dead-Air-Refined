@@ -15,6 +15,7 @@
 #include "GamePersistent.h"
 #include "xrEngine/Rain.h"
 #include "xrEngine/Environment.h"
+#include "xrEngine/VoxelTerrain.h"
 #include "da_snow_bake.h"
 #include "xrCore/XMS/xms_level_things.h"
 #include "xrCore/Threading/ParallelFor.hpp"
@@ -559,7 +560,7 @@ void bake_water_field(CObjectSpace& space, const env::OpennessFrame& openness, e
 
             // (A voxel terrain says its own height, finer than the grid's.)
             float base;
-            const bool grounded = g_pGameLevel->Terrain.Height(wx, wz, base) || details.base_at(wx, wz, base);
+            const bool grounded = voxel_terrain(*g_pGameLevel).Height(wx, wz, base) || details.base_at(wx, wz, base);
             if (grounded)
                 terrain[at] = base;
 
@@ -921,7 +922,7 @@ void measure_water_body(CObjectSpace& space, xr_vector<env::WaterBody>& bodies)
 // nobody asks for what it makes before the player is there.
 void da_bake_world_fields(CObjectSpace& space)
 {
-    CEnvironment& environment = g_pGamePersistent->Environment();
+    CEnvironment& environment = env::services();
     environment.openness.Load(*space.GetStaticModel(), space.GetBoundingVolume());
     env::WaterMap map;
     measure_water_body(space, map.bodies);
@@ -1039,8 +1040,8 @@ void CLevel::LoadThings()
         Sounds_Random_Enabled = FALSE;
     }
 
-    if (g_pGamePersistent->pEnvironment && g_pGamePersistent->pEnvironment->eff_Rain)
-        g_pGamePersistent->pEnvironment->eff_Rain->InvalidateState();
+    if (g_pGamePersistent->pEnvironment && env::services().eff_Rain)
+        env::services().eff_Rain->InvalidateState();
 
     if (FS.exist(fn_game, "$level$", "level.fog_vol"))
     {
@@ -1074,7 +1075,7 @@ void CLevel::LoadThings()
         scripts = "";
     scriptEngine.add_script_process(ScriptProcessor::Level, scriptEngine.CreateScriptProcess("level", scripts));
 
-    g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
+    env::services().weather.SetClock(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
 }
 
 namespace

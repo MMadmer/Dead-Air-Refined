@@ -903,7 +903,7 @@ void build_start()
     g_build->w = g.dim_x;
     g_build->h = g.dim_z;
     if (g_pGamePersistent)
-        g_build->trees = g_pGamePersistent->Environment().level_trees;
+        g_build->trees = env::services().level_trees;
     g_build_job = TaskScheduler->AddJob(JobPriority::Normal, "snow: level fields", [b = g_build.get()] { build_run(b); });
 }
 
@@ -1683,7 +1683,7 @@ void da_snow_apply_layer(CBackend& cmd_list)
 {
     if (!g.layer_on || !g.shaders_ok || !g.frame)
         return;
-    CRenderTarget* T = RImplementation.Target;
+    SceneTargets* T = RImplementation.Target;
     if (!T)
         return;
     const SSnowFrame& fr = *g.frame;

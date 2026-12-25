@@ -12,7 +12,6 @@
 
 #include "stdafx.h"
 
-#include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Render/blenders/blender_da_froxel.h"
 #include "Layers/Vulkan/Deferred/da_air_lamps.h"
 #include "Layers/Vulkan/Deferred/da_light_grid.h"

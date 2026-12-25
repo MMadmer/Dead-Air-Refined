@@ -2,7 +2,7 @@
 
 #include "xrCore/xr_resource.h"
 
-#include "Layers/Vulkan/Backend/ConstantBuffer.h"
+#include "ConstantBuffer.h"
 #include "Layers/Vulkan/Backend/ConstantNames.h"
 
 namespace gvk::shader
@@ -257,4 +257,4 @@ private:
 using ref_ctable = resptr_core<R_constant_table, resptr_base<R_constant_table>>;
 } // namespace xray::render
 
-#include "../Backend/ConstantBuffer_impl.h"
+#include "ConstantBuffer_impl.h"

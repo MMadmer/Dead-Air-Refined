@@ -23,6 +23,12 @@
 #pragma once
 
 #include "vk_api.h"
+#include "gvk_bindless.h"
+#include "gvk_caps.h"
+#include "gvk_commands.h"
+#include "gvk_memory.h"
+#include "gvk_present.h"
+#include "gvk_raytracing.h"
 #include "vk_loader.h"
 #include "gvk_shader.h"
 #include "constant_sets.h"

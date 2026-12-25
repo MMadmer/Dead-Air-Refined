@@ -12,12 +12,14 @@
 #include "da_voxel.h"
 #include "da_veg.h"
 #include "da_veg_internal.h"
-#include "RangeList.h"
+#include "Layers/Vulkan/Backend/RangeList.h"
 #include "SH_Texture.h"
 #include "xrRender_console.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
-#include "Layers/Vulkan/Core/vk_api.h"
-#include "Layers/Vulkan/Deferred/da_rt.h"
+#include "Layers/Vulkan/Core/gvk_bindless.h"
+#include "Layers/Vulkan/Core/gvk_caps.h"
+#include "Layers/Vulkan/Core/gvk_commands.h"
+#include "Layers/Vulkan/Render/FrameAPI.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/VoxelTerrain.h"
 #include "xrCDB/Frustum.h"
@@ -183,7 +185,7 @@ bool ready(const ref_shader& s, bool ps)
 
 const CVoxelTerrain* terrain()
 {
-    const CVoxelTerrain* T = g_pWorld ? &g_pWorld->Terrain : nullptr;
+    const CVoxelTerrain* T = g_pWorld ? &voxel_terrain(*g_pWorld) : nullptr;
     return T && T->Exists() ? T : nullptr;
 }
 

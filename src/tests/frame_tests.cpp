@@ -192,7 +192,7 @@ TEST(frame, tables_that_are_no_schedule_are_refused)
 // What the frame does, and when. A system that moves is moved here too, on purpose.
 TEST(frame, the_frame_of_the_game_is_in_order)
 {
-    const std::array tables{xrGame::FrameTable(), engine_table()};
+    const std::array tables{xrGame::FrameTable(), xray::weather::FrameTable(), engine_table()};
     Schedule schedule;
     const xr_string refusal = schedule.build(tables);
     CHECK(refusal.empty(), "%s", refusal.c_str());

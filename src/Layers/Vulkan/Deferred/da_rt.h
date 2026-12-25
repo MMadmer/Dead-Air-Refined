@@ -5,7 +5,7 @@
 // frame calls. Never part of a quality preset.
 #pragma once
 
-class IRenderable;
+#include "Layers/Vulkan/Render/FrameAPI.h"
 
 namespace xray::render
 {
@@ -40,22 +40,6 @@ bool da_rt_live(RtEffect effect);
 bool da_rt_ao_live();
 // r__rt_quality of this frame: 0 low, 1 medium, 2 high.
 u32 da_rt_quality();
-// The `da_rt` shader constant: x reflections, y sun shadows, z AO live this frame (0/1), w quality.
-Fvector4 da_rt_constants();
-// The `da_rt_gi` shader constant: x the traced global illumination this frame (0/1), y the share of the stock ambient's
-// shortfall of sky it takes away, z the least share it leaves, w the gain of its bounced light.
-Fvector4 da_rt_gi_constants();
-
-// Level lifetime (r2_loader.cpp): from the end of the load the visuals may be walked - there when an
-// effect is on, else on the first frame that wants one (a level played without RT is never walked);
-// freed first on unload.
-void da_rt_level_load();
-void da_rt_level_unload();
-
-// Textures were reloaded with new views (CResourceManager::SyncTextureSeason, main thread between
-// frames): the scene's bindless tables move to the new views now, while the replaced ones are still
-// alive, so no slot holds a released view.
-void da_rt_textures_replaced();
 
 // The frame (r2_R_render.cpp, phase_combine).
 void da_rt_frame_collect();                 // Calculate, once the main view's walk has posed the models: a worker's job
@@ -94,14 +78,9 @@ bool da_rt_air_lamps_live();
 void da_rt_air_lamps_pass(const Fvector4& grid, const Fvector4& range, const Fvector4& ray, gvk::UnorderedAccessView* out);
 
 // What the rest of the frame has to do for it.
-bool da_rt_skip_static_casters(); // the near and middle cascades leave static casters to the rays
 // The moving objects (and the player's first-person shadow model) the sun's rays trace this frame: the near and middle
 // cascades leave them out (chosen in da_rt_frame_collect, before the cascades are drawn).
 bool da_rt_moving_wanted();
-bool da_rt_traces_moving(IRenderable* root);
-// A visual the last top level traced for its object (its own model or what it carries; da_rt_traces_moving's objects).
-bool da_rt_traced_visual(IRenderVisual* visual);
-bool da_rt_traces_actor();
 bool da_rt_wants_motion();
 bool da_rt_needs_ao_targets();
 

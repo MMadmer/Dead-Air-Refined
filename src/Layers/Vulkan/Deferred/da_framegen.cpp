@@ -290,7 +290,7 @@ void da_framegen_destroy()
 void da_framegen_frame()
 {
     framegen_state& fg = g_da_fg;
-    CRenderTarget* target = RImplementation.Target;
+    CRenderTarget* target = frame_target();
     if (!fg.initialised || !target)
         return;
 

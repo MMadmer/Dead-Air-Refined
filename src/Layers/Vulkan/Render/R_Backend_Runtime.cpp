@@ -5,7 +5,7 @@
 #include "Skinning.h"
 #include "xrEngine/IRenderable.h"
 
-#include "Layers/Vulkan/Core/vk_api.h"
+#include "Layers/Vulkan/Core/gvk_commands.h"
 
 namespace xray::render
 {

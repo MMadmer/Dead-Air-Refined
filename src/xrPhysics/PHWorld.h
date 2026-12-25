@@ -7,6 +7,7 @@
 #include "PHUpdateObject.h"
 #include "PhysicsCommon.h"
 
+#include "xrCore/FrameClock.h"
 #include "xrCore/FTimer.h"
 #include "xrScriptEngine/ScriptExporter.hpp"
 
@@ -61,6 +62,7 @@ class CPHWorld final : public IPHWorld,
 
     CObjectSpace* m_object_space{};
     IPhysicsObjects* m_objects{};
+    const FrameTimes* m_times{};
     ContactCallbackFun* m_default_contact_shotmark{};
     ContactCallbackFun* m_default_character_contact_shotmark{};
 
@@ -73,7 +75,7 @@ public:
     CPHWorld();
     ~CPHWorld() override;
 
-    void Create(CObjectSpace* os, IPhysicsObjects* objects);
+    void Create(CObjectSpace* os, IPhysicsObjects* objects, const FrameTimes& times);
     void Destroy();
 
     Solver::World& Bodies() { return *m_bodies; }
@@ -97,7 +99,8 @@ public:
     u64 StepsNum() const override { return m_steps_num; }
     // How far the frame is between the two last steps.
     float FramePart() const { return m_frame_time / fixed_step; }
-    float FrameSeconds() const; // of the game's frame
+    const FrameTimes& Times() const { return *m_times; } // of the game's frame
+    float FrameSeconds() const { return Times().fTimeDelta; }
 
     ContactCallbackFun* default_contact_shotmark() { return m_default_contact_shotmark; }
     ContactCallbackFun* default_character_contact_shotmark() { return m_default_character_contact_shotmark; }
@@ -118,7 +121,7 @@ public:
         return *m_objects;
     }
 
-    void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
+    void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert, float frame_ms) override;
 #ifdef DEBUG
     u16 ObjectsNumber() override;
     u16 UpdateObjectsNumber() override { return m_update_objects.count(); }

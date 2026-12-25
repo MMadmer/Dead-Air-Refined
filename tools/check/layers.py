@@ -36,7 +36,7 @@ MODULES = [
     ("Include", ["src/Include/*"]),
     ("renderer frame", [VULKAN + name for name in ("Deferred/*", "Platform/*/da_*", "Platform/*/VendorSdks.cpp")]),
     ("renderer scene", [VULKAN + "Render/*"]),
-    ("renderer backend", [VULKAN + "Backend/*", VULKAN + "Module/*"]),
+    ("renderer backend", [VULKAN + "Backend/*"]),
     ("renderer device", [VULKAN + name for name in ("Core/*", "Shader/*", "Image/*", "Platform/*")]),
     ("game", ["src/xrGame/*", "src/xrServerEntities/*"]),
     ("tests", ["src/tests/*"]),
@@ -66,12 +66,15 @@ SEARCH = {
     "animation": ["src/xrCore"],
     "tests": ["src/xrGame", "src/xrServerEntities"],
     "tools": [VULKAN + "Shader"],
-} | {name: [VULKAN + folder for folder in ("Module", "Deferred", "Deferred/Base", "Core", "Shader", "Image")]
-     for name in ("renderer device", "renderer backend", "renderer scene", "renderer frame", "tests")}
+} | {name: [VULKAN + folder for folder in (*own, "Core", "Shader", "Image")] for name, own in (
+    ("renderer device", ()), ("renderer backend", ("Backend",)), ("renderer scene", ("Render",)),
+    ("renderer frame", ("Deferred", "Deferred/Base")), ("tests", ("Deferred", "Deferred/Base")))}
 SEARCH["tests"] += ["src/xrGame", "src/xrServerEntities"]
 
-# Vulkan's own handles and calls: what draws the scene speaks to the device by gvk.h.
+# Vulkan's own handles and calls: what draws the scene speaks to the device by gvk*.h. The device's handles, for the vendors'
+# SDKs, are for the platform's part of the renderer.
 DEVICE_CALLS = VULKAN + "Core/vk_api.h"
+DEVICE_HANDLES = VULKAN + "Core/gvk_interop.h"
 ABOVE_THE_BACKEND = ("renderer scene", "renderer frame")
 
 # The code of one system, and the compiler's words. The headers beside these folders are one for every system.
@@ -216,6 +219,8 @@ class Engine:
                 self.wrong.append(f"{path}:{line}: \"{name}\" is for the code of one system and for a module's own precompiled header")
             if found == DEVICE_CALLS and module in ABOVE_THE_BACKEND:
                 self.told["device", path, found].append((line, f"{module} includes {found}: what draws the scene speaks to the device by gvk.h"))
+            if found == DEVICE_HANDLES and module in ABOVE_THE_BACKEND and not path.startswith(VULKAN + "Platform/"):
+                self.told["device", path, found].append((line, f"{module} includes {found}: the device's own handles are for {VULKAN}Platform"))
             other = self.module(found)
             if other == module or not other:
                 continue

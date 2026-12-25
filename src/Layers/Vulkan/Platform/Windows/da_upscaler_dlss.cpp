@@ -9,6 +9,7 @@
 
 #include "da_upscaler.h"
 #include "da_streamline_sl.h"
+#include "Layers/Vulkan/Core/gvk_commands.h"
 #include <atomic>
 #include <mutex>
 
@@ -202,7 +203,7 @@ public:
         // frame that has them. Not a failure - that would end DLSS for the session.
         if (!frame.velocity)
         {
-            RImplementation.Target->phase_upscale_identity();
+            frame_target()->phase_upscale_identity();
             m_prevValid = false;
             return true;
         }

@@ -16,7 +16,7 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "script_entity_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 
 #include "space_restriction_manager.h"

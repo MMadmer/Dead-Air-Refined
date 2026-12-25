@@ -32,9 +32,9 @@ using InputElementDesc      = gvk::InputElementDesc;
 } // namespace xray::render
 
 #include "DisplayOutput.h"
-#include "Layers/Vulkan/Render/HWCaps.h"
+#include "HWCaps.h"
 #include "Layers/Vulkan/Platform/TaskbarPreview.h"
-#include "Layers/Vulkan/Render/stats_manager.h"
+#include "stats_manager.h"
 
 #include <SDL3/SDL.h>
 

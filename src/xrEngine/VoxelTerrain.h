@@ -6,6 +6,8 @@
 // data; the renderer, the AI map, the grass and the scripts read it through here.
 #pragma once
 
+#include "IGame_Level.h"
+
 #include "Common/Noncopyable.hpp"
 #include "xrCommon/xr_deque.h"
 #include "xrCommon/xr_vector.h"
@@ -13,9 +15,8 @@
 #include "xrCore/xrstring.h"
 #include "xrVoxel/xrVoxel.h"
 
-class CObjectSpace;
-
-class CVoxelTerrain : Noncopyable
+class CVoxelTerrain final : public IVoxelTerrain,
+                            Noncopyable
 {
 public:
     struct Material
@@ -27,11 +28,9 @@ public:
         u32 flags; // VOX_MATERIAL_*
     };
 
-    ~CVoxelTerrain();
+    ~CVoxelTerrain() override;
 
-    // The level's own file, if it has one, with what the modules lay over it, beside `space`'s static model. Within the
-    // level's loading, on any thread.
-    void Load(pcstr level, CObjectSpace& space);
+    void Load(pcstr level, CObjectSpace& space) override;
     void Unload();
 
     [[nodiscard]] bool Exists() const { return m_field != nullptr; }
@@ -67,7 +66,7 @@ public:
     // The level's own with a save's edits and nothing of what the game did since; `size` 0: a save without any.
     bool ReadEdits(const void* data, size_t size);
 
-    void OnFrame();
+    void OnFrame() override;
 
 private:
     void Adopt(vox_field* field, const vox_box& box);
@@ -90,3 +89,8 @@ private:
     bool m_edited{};
     mutable Lock m_lock; // the field's handle, for Acquire
 };
+
+[[nodiscard]] inline CVoxelTerrain& voxel_terrain(const IGame_Level& level)
+{
+    return static_cast<CVoxelTerrain&>(*level.Terrain);
+}

@@ -19,7 +19,7 @@
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrMaterialSystem/GameMtlLib.h"
-#include "Layers/Vulkan/Deferred/da_rt.h"
+#include "Layers/Vulkan/Render/FrameAPI.h"
 
 namespace xray::render
 {

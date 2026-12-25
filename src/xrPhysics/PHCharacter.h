@@ -12,7 +12,7 @@
 #include "Common/world/BodyFrame.h"
 #include "Solver/SolverRest.h"
 #include "xrMaterialSystem/GameMtlLib.h"
-#include "xrServerEntities/PHSynchronize.h"
+#include "PHSynchronize.h"
 #include <array>
 #include <memory>
 

@@ -10,7 +10,7 @@
 
 #include "xrServer_Object_Base.h"
 #include "ShapeData.h"
-#include "PHNetState.h"
+#include "xrPhysics/PHNetState.h"
 
 //------------------------------------------------------------------------------
 // Version history

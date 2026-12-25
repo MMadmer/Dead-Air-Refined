@@ -2,7 +2,7 @@
 #ifndef IGame_PersistentH
 #define IGame_PersistentH
 
-#include "xrServerEntities/gametype_chooser.h"
+#include "gametype_chooser.h"
 
 #include "xrCommon/xr_set.h"
 #include "xrCommon/xr_vector.h"
@@ -13,7 +13,6 @@
 #include "xrCDB/ISpatial.h"
 
 #include "pure.h"
-#include "Environment.h"
 #include "EngineAPI.h"
 #include "IGame_ObjectPool.h"
 #include "Load/LoadGraph.h"
@@ -169,8 +168,7 @@ public:
     SpatialIndex SpatialSpace{ "Spatial objects" };
 
     IGame_ObjectPool ObjectPool;
-    CEnvironment* pEnvironment;
-    CEnvironment& Environment() { return *pEnvironment; };
+    std::unique_ptr<IEnvironment> pEnvironment;
     void Prefetch();
     ILoadingScreen* m_pLoadingScreen{};
     ISoundScene* m_pSound{};

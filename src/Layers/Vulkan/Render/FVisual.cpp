@@ -3,7 +3,7 @@
 
 #include "xrCore/FMesh.hpp"
 #include "FVisual.h"
-#include "Layers/Vulkan/Render/BufferUtils.h"
+#include "Layers/Vulkan/Backend/BufferUtils.h"
 #include "ModelRest.h"
 
 namespace xray::render

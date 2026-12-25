@@ -24,15 +24,15 @@
 #include "Layers/Vulkan/Render/FProgressive.h"
 #include "Layers/Vulkan/Render/FTreeVisual.h"
 #include "xrEngine/Environment.h"
-#include "xrEngine/WindVegSound.h"
-#include "Layers/Vulkan/Deferred/da_smap_cache.h"
+#include "xrEngine/env/WindVegSound.h"
+#include "Layers/Vulkan/Render/da_smap_cache.h"
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
 #include "Layers/Vulkan/Render/r__sector.h"
 #include "Layers/Vulkan/Render/VisualCheck.h"
 
-#include "Layers/Vulkan/Backend/3DFluid/FluidVolume.h"
-#include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
+#include "Layers/Vulkan/Render/3DFluid/FluidVolume.h"
+#include "Layers/Vulkan/Render/3DFluid/FluidManager.h"
 #include "xrEngine/da_season.h"
 #include "Layers/Vulkan/Render/da_decals.h"
 #include "Layers/Vulkan/Render/da_ground.h"
@@ -47,8 +47,8 @@
 #include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Deferred/da_rt.h"
-#include "Layers/Vulkan/Deferred/da_dxc.h"
-#include "Layers/Vulkan/Deferred/da_texload.h"
+#include "Layers/Vulkan/Backend/da_dxc.h"
+#include "Layers/Vulkan/Render/da_texload.h"
 
 namespace xray::render
 {
@@ -209,7 +209,7 @@ void CRender::LoadGeometry()
 // The level's trees by their roots, for whoever has no visuals to look at (the plants' sound, the bake of the snow).
 void CRender::PublishTrees()
 {
-    auto& tree_out = g_pGamePersistent->Environment().level_trees;
+    auto& tree_out = env::services().level_trees;
     tree_out.clear();
     u32 rigid = 0, lying = 0;
     // -wvdbg: what the tree shader is bending, per level shader entry ("blender/texture"):
@@ -271,7 +271,7 @@ void CRender::FinishLevel()
     FluidManager.RebindResources();
     FluidManager.SetScreenSize(Device.dwRenderWidth, Device.dwRenderHeight);
 
-    // Headlamp projector warmup - see m_torch_projector_warm in r2.h. The texture name is the
+    // Headlamp projector warmup - see m_torch_projector_warm in Renderer.h. The texture name is the
     // TorchType 2 branch of xr_actor.script, i.e. exactly what the beam really uses.
     // If the texture is absent, create() just yields a stub - no warmup, no harm either.
     if (Target)
@@ -294,10 +294,10 @@ void CRender::level_Unload()
     // the published tree list points into this level's visuals - gone with them
     if (g_pGamePersistent)
     {
-        g_pGamePersistent->Environment().level_trees.clear();
+        env::services().level_trees.clear();
         env::feedback().green = 0.f;
-        if (g_pGamePersistent->Environment().eff_WindVeg)
-            g_pGamePersistent->Environment().eff_WindVeg->OnLevelUnload();
+        if (env::services().eff_WindVeg)
+            env::services().eff_WindVeg->OnLevelUnload();
     }
 
     if (!g_pWorld)

@@ -1,5 +1,5 @@
 #include "stdafx.h"
-#include "Layers/Vulkan/Render/BufferUtils.h"
+#include "BufferUtils.h"
 
 namespace xray::render
 {

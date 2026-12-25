@@ -9,8 +9,8 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/Environment.h"
 #include "xrCDB/xrCDB.h"
-#include "Layers/Vulkan/Backend/3DFluid/FluidData.h"
-#include "Layers/Vulkan/Backend/3DFluid/FluidManager.h"
+#include "Layers/Vulkan/Render/3DFluid/FluidData.h"
+#include "Layers/Vulkan/Render/3DFluid/FluidManager.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 
 #include <algorithm>

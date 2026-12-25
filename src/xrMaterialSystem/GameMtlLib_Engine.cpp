@@ -3,23 +3,6 @@
 
 namespace
 {
-void DestroySounds(xr_vector<ref_sound>& lst)
-{
-    for (auto it : lst)
-        it.destroy();
-}
-
-void DestroyPSs(xr_vector<shared_str>&) {}
-void CreateSounds(xr_vector<ref_sound>& lst, pcstr buf)
-{
-    string128 tmp;
-    const int cnt = _GetItemCount(buf);
-    R_ASSERT(cnt <= GAMEMTL_SUBITEM_COUNT + 2);
-    lst.resize(cnt);
-    for (int k = 0; k < cnt; ++k)
-        lst[k].create(_GetItem(buf, k, tmp), st_Effect, sg_SourceType);
-}
-
 void CreateMarks(IWallMarkArray* pMarks, pcstr buf)
 {
     string256 tmp;
@@ -39,15 +22,6 @@ void CreatePSs(xr_vector<shared_str>& lst, pcstr buf)
 }
 }
 
-SGameMtlPair::~SGameMtlPair()
-{
-    // destroy all media
-    DestroySounds(BreakingSounds);
-    DestroySounds(StepSounds);
-    DestroySounds(CollideSounds);
-    DestroyPSs(CollideParticles);
-}
-
 void SGameMtlPair::Load(IReader& fs)
 {
     shared_str buf;
@@ -63,15 +37,12 @@ void SGameMtlPair::Load(IReader& fs)
 
     R_ASSERT(fs.find_chunk(GAMEMTLPAIR_CHUNK_BREAKING));
     fs.r_stringZ(src_breaking);
-    CreateSounds(BreakingSounds, src_breaking.c_str());
 
     R_ASSERT(fs.find_chunk(GAMEMTLPAIR_CHUNK_STEP));
     fs.r_stringZ(src_step);
-    CreateSounds(StepSounds, src_step.c_str());
 
     R_ASSERT(fs.find_chunk(GAMEMTLPAIR_CHUNK_COLLIDE));
     fs.r_stringZ(src_collide);
-    CreateSounds(CollideSounds, src_collide.c_str());
 
     fs.r_stringZ(src_particles);
     CreatePSs(CollideParticles, src_particles.c_str());
@@ -158,9 +129,6 @@ void CGameMtlLibrary::AppendRuntimeMaterials()
                                                                   shared_str("");
         // No marks: a decal on the water's triangles would stay when the ice goes (the ice draws its own).
         pair->src_marks = "";
-        CreateSounds(pair->BreakingSounds, pair->src_breaking.c_str());
-        CreateSounds(pair->StepSounds, pair->src_step.c_str());
-        CreateSounds(pair->CollideSounds, pair->src_collide.c_str());
         CreatePSs(pair->CollideParticles, pair->src_particles.c_str());
         ++made;
     }

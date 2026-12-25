@@ -10,7 +10,7 @@
 #include "InventoryOwner.h"
 #include "Level.h"
 #include "ai/trader/ai_trader.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "relation_registry.h"
 #include "script_game_object.h"
 #include "xrMessages.h"

@@ -3,13 +3,14 @@
 
 #include "Environment.h"
 #include "Rain.h"
-#include "WindVegSound.h"
+#include "env/WindVegSound.h"
 #include "da_climate.h"
 #include "da_snow_field.h"
 #include "thunderbolt.h"
 #include "xr_efflensflare.h"
 
 #include "IGame_Level.h"
+#include "VoxelTerrain.h"
 #include "xrCore/Prof.h"
 
 CEnvironment::CEnvironment()
@@ -162,7 +163,7 @@ void CEnvironment::Publish()
     next.water = water.State();
     next.precipitation = da_precip();
     if (g_pWorld)
-        openness.Follow(g_pWorld->Terrain);
+        openness.Follow(voxel_terrain(*g_pWorld));
     next.openness = openness.State();
     env::WindField& sources = next.wind.sources;
     sources.skies.resize(sources.rows.size());
@@ -170,6 +171,13 @@ void CEnvironment::Publish()
         [&next](const env::WindSourceRow& row) { return next.openness.Sky(row.pos); });
     next.visor = visor;
     env::publish();
+}
+
+shared_str CEnvironment::SwitchCycle(const shared_str& cycle)
+{
+    const shared_str before = weather.CycleName();
+    weather.SetCycle(cycle, true);
+    return before;
 }
 
 void CEnvironment::ForgetWorld()

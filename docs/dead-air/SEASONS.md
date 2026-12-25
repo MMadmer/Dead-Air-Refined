@@ -101,7 +101,7 @@ changed folder and that have an overlay in the old or the new one, in chunks of 
 views alive until the new ones exist; the ray tracing scene moves its bindless tables to the new views
 before the old ones go (`da_rt_textures_replaced`, so no slot ever holds a released view), then TAA/upscaler history resets. About 0.1-0.2 s, seven times a year at most. Code: `CResourceManager::SyncTextureSeason`
 and the lookup `texture_season_overlay` (`src/Layers/Vulkan/Render/ResourceManager.cpp`), the resolver hook
-in `texture_resolve_name` (`src/Layers/Vulkan/Backend/Texture.cpp`). Log lines:
+in `texture_resolve_name` (`src/Layers/Vulkan/Render/Texture.cpp`). Log lines:
 `* [season] textures #<id> for day <D> (<why>): default=... trees=...` and
 `* Texture season #<old> -> #<new> (...): <n> textures reloaded in <ms> ms`.
 

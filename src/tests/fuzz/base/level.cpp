@@ -11,7 +11,7 @@
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrCDB/xr_area.h"
-#include "xrServerEntities/gametype_chooser.h"
+#include "xrEngine/gametype_chooser.h"
 
 #include <filesystem>
 

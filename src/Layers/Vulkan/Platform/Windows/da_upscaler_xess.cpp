@@ -10,7 +10,8 @@
 
 #include "da_upscaler.h"
 #include "da_xess.h"
-#include "Layers/Vulkan/Core/vk_api.h"
+#include "Layers/Vulkan/Core/gvk_commands.h"
+#include "Layers/Vulkan/Core/gvk_interop.h"
 
 namespace xray::render
 {
@@ -152,7 +153,7 @@ public:
         // has them. Not a failure - that would end XeSS for the session.
         if (!frame.velocity)
         {
-            RImplementation.Target->phase_upscale_identity();
+            frame_target()->phase_upscale_identity();
             m_resetNext = true;
             return true;
         }

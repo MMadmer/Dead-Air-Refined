@@ -26,7 +26,7 @@ HEADER_RULE = re.compile(
 FORBIDDEN_IMPORTS = ("d3d9.dll", "d3d10.dll", "d3d11.dll", "d3d12.dll", "dxgi.dll", "d3dcompiler_47.dll", "dxcompiler.dll",
                      "dxil.dll", "nvapi64.dll", "amd_ags_x64.dll", "dstorage.dll", "windowscodecs.dll")
 # The translation units of the renderer and of the three libraries of its own.
-UNIT_TARGETS = re.compile(r"(?i)/(?:xrRender|xrVulkanCore|xrVulkanShader|xrVulkanImage)\.dir/")
+UNIT_TARGETS = re.compile(r"(?i)/(?:xrRender(?:Backend|Scene)?|xrVulkanCore|xrVulkanShader|xrVulkanImage)\.dir/")
 INCLUDE_LINE = re.compile(r'\s*#\s*include\s*[<"]([^>"]+)[>"]')
 # The shader compiler's interface is COM, and DLSS frame generation asks NVIDIA which card it has.
 MAY_REACH = {"src/Layers/Vulkan/Shader/gvk_shader_compile.cpp", "src/Layers/Vulkan/Platform/Windows/da_streamline.cpp"}

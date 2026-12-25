@@ -5,7 +5,6 @@
 #include "IInputReceiver.h"
 #include "xr_object_list.h"
 #include "xrCDB/xr_area.h"
-#include "VoxelTerrain.h"
 #include "xrSound/Sound.h"
 #include "xrCore/AnyButLast.h"
 #include "xrCore/FixedVector.h"
@@ -63,7 +62,7 @@ public:
     CObjectList Objects;
     CObjectSpace ObjectSpace;
     // The voxel terrain, if the level has one; made after the space whose static model it stands beside.
-    CVoxelTerrain Terrain;
+    std::unique_ptr<IVoxelTerrain> Terrain{xray::weather::CreateVoxelTerrain()};
     // What the player sees, his own eyes and hands included.
     CameraRig& Cameras() { return *m_pCameras; }
     bool bReady;

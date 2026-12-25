@@ -7,6 +7,7 @@
 #include "Level_Bullet_Manager.h"
 #include "Entity.h"
 #include "xrMaterialSystem/GameMtlLib.h"
+#include "xrSound/MaterialSounds.h"
 #include "Level.h"
 #include "GamePersistent.h"
 #include "game_cl_base.h"
@@ -392,7 +393,7 @@ void CBulletManager::FireShotmark(
                 if (water_idx != u16(GAMEMTL_NONE_IDX))
                     mtl_pair = GMLib.GetMaterialPairByIndices(shot.material_idx, water_idx);
                 if (!through_ice && show.dust)
-                    g_pGamePersistent->Environment().water.Ring(vEnd, wcfg.ring_radius_bullet);
+                    env::services().water.Ring(vEnd, wcfg.ring_radius_bullet);
             }
         }
     }
@@ -434,8 +435,9 @@ void CBulletManager::FireShotmark(
     }
 
     //проиграть звук
-    if (show.loudness > 0.f && ShowMark && mtl_pair && !mtl_pair->CollideSounds.empty())
-        PlaySoundAt(mtl_pair->next_collide_sound(), shot.parent_id, vEnd, show.loudness);
+    if (show.loudness > 0.f && ShowMark && mtl_pair)
+        if (PairSounds& sounds = material_sounds.of(*mtl_pair); !sounds.collisions.empty())
+            PlaySoundAt(sounds.next_collision(), shot.parent_id, vEnd, show.loudness);
 
     if (!show.dust)
         return;

@@ -18,7 +18,7 @@
 #include "da_ground.h"
 #include "da_voxel.h"
 #include "DetailManager.h"
-#include "BufferUtils.h"
+#include "Layers/Vulkan/Backend/BufferUtils.h"
 #include "da_temporal.h"
 #include "ResourceManager.h"
 #include "xrRender_console.h"
@@ -29,7 +29,6 @@
 #include "xrCore/Memory/Scratch.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "blenders/uber_deffer.h"
-#include "Layers/Vulkan/Core/vk_api.h"
 
 #include <algorithm>
 #include <array>

@@ -30,6 +30,7 @@
 #include "ui/UIGameTutorial.h"
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
+#include "xrSound/MaterialSounds.h"
 #include "xrEngine/xr_input.h"
 #include "ui/UILoadingScreen.h"
 #include "alife_storage_manager.h"
@@ -101,6 +102,7 @@ void CGamePersistent::OnAppStart()
 {
     // load game materials
     GMLib.Load(); // XXX: not ready to be loaded in parallel. Crashes on Linux, rare crashes on Windows and bugs with water became mercury on Windows.
+    material_sounds.Load(GMLib);
     StartupProfileCheckpoint("the materials");
 
     // init game globals
@@ -136,6 +138,7 @@ void CGamePersistent::OnAppEnd()
 
     xr_delete(GEnv.UI);
 
+    material_sounds.Unload();
     GMLib.Unload();
 }
 
@@ -182,7 +185,7 @@ void CGamePersistent::WeathersUpdate()
         if (actor)
             bIndoor = actor->renderable_ROS()->get_luminocity_hemi() < 0.05f;
 
-        if (CEnvAmbient* env_amb = Environment().weather.now.env_ambient)
+        if (CEnvAmbient* env_amb = env::services().weather.now.env_ambient)
         {
             CEnvAmbient::SSndChannelVec& vec = env_amb->get_snd_channels();
 
@@ -226,7 +229,7 @@ void CGamePersistent::WeathersUpdate()
             {
                 if (CEnvAmbient::SEffect* eff = env_amb->get_rnd_effect(); eff)
                 {
-                    Environment().wind.SetGustRate(eff->wind_gust_factor);
+                    env::services().wind.SetGustRate(eff->wind_gust_factor);
                     ambient_effect_next_time = Device.dwTimeGlobal + env_amb->get_rnd_effect_time();
                     ambient_effect_stop_time = Device.dwTimeGlobal + eff->life_time;
                     ambient_particles = CParticlesObject::Create(eff->particles.c_str(), FALSE, false);
@@ -240,7 +243,7 @@ void CGamePersistent::WeathersUpdate()
                     // while it lasts.
                     if (eff->wind_blast_strength > 0.f)
                     {
-                        Environment().wind.Impulse(pos, 40.f, 0.9f);
+                        env::services().wind.Impulse(pos, 40.f, 0.9f);
 
                         env::WindSurge surge;
                         surge.strength = eff->wind_blast_strength;
@@ -248,7 +251,7 @@ void CGamePersistent::WeathersUpdate()
                         surge.rise = eff->wind_blast_in_time;
                         surge.hold = std::max(float(eff->life_time) * 0.001f - eff->wind_blast_in_time, 0.f);
                         surge.fall = eff->wind_blast_out_time;
-                        Environment().wind.Surge(surge);
+                        env::services().wind.Surge(surge);
                     }
                 }
             }
@@ -260,7 +263,7 @@ void CGamePersistent::WeathersUpdate()
             if (ambient_particles)
                 ambient_particles->Stop();
 
-            Environment().wind.SetGustRate(0.f);
+            env::services().wind.SetGustRate(0.f);
         }
 
         // if particles not playing - destroy
@@ -576,7 +579,7 @@ void CGamePersistent::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
 {
     IGame_Persistent::DumpStatistics(font, alert);
     if (physics_world())
-        physics_world()->DumpStatistics(font, alert);
+        physics_world()->DumpStatistics(font, alert, Device.GetStats().EngineTotal.result);
 }
 
 static BOOL bRestorePause = FALSE;

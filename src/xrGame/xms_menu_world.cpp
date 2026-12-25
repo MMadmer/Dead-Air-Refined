@@ -76,7 +76,7 @@ public:
             Start(m_rules);
             UpdateDate();
             UpdateWeather(true);
-            g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
+            env::services().weather.SetClock(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
         }});
         g_pGamePersistent->LoadStart();
         g_pGamePersistent->LoadRun();
@@ -112,7 +112,7 @@ public:
             m_look.x, m_look.y, m_look.z, m_fov, day_s / 3600, day_s / 60 % 60, m_rules.clock_runs ? "runs" : "stands",
             m_rules.clock_speed, date.tm_year + 1900, date.tm_mon + 1, date.tm_mday, dates[m_rules.date],
             m_rules.date == XMS::ScreenDecl::DateFixed && !m_rules.days_run ? ", held" : "", da_season_day(),
-            g_pGamePersistent->Environment().weather.Name().c_str(), u32(m_rules.weathers.size()),
+            env::services().weather.Name().c_str(), u32(m_rules.weathers.size()),
             m_rules.weather_hours, m_rules.weather_shuffle ? ", shuffled" : "",
             da_climate_enabled() ? "the climate" : "AtmosFear");
         Msg("* menu world: %u effect(s) of the level's own", u32(m_effects.size()));
@@ -163,7 +163,7 @@ public:
             return;
         UpdateDate();
         UpdateWeather(false);
-        g_pGamePersistent->Environment().weather.SetClock(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
+        env::services().weather.SetClock(GetEnvironmentGameDayTimeSec(), GetEnvironmentTimeFactor());
         if (m_effects_gone)
             PlayEffects();
         m_dress.Update();
@@ -327,7 +327,7 @@ private:
             }
         }
         const xr_string& name = list[m_weather_order[step % n]];
-        g_pGamePersistent->Environment().weather.SetCycle(name.c_str(), at_once);
+        env::services().weather.SetCycle(name.c_str(), at_once);
     }
 
     // The camera the screen names, else the level's first; a level that names none is looked at from above

@@ -7,8 +7,15 @@ target_sources(xrVulkanCore PRIVATE
     constant_sets.h
     descriptor_sets.h
     gvk.h
+    gvk_bindless.h
+    gvk_caps.h
+    gvk_commands.h
     gvk_format.h
+    gvk_interop.h
+    gvk_memory.h
     gvk_pass.h
+    gvk_present.h
+    gvk_raytracing.h
     gvk_result.h
     gvk_system.h
     gvk_types.h

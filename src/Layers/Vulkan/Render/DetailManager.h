@@ -6,6 +6,7 @@
 
 #include "xrCore/xrPool.h"
 #include "xrCore/Threading/Task.hpp"
+#include "xrEngine/env/Wind.h"
 #include "DetailFormat.h"
 #include "DetailModel.h"
 

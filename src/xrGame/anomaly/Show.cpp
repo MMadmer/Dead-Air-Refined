@@ -274,7 +274,7 @@ public:
         surge.strength = power;
         surge.rise = float(rise) * 0.001f;
         surge.fall = float(fall) * 0.001f;
-        g_pGamePersistent->Environment().wind.Surge(surge);
+        env::services().wind.Surge(surge);
     }
 };
 
@@ -289,7 +289,7 @@ public:
         constexpr float seen = 80.f;
         const Fvector middle = place();
         if (middle.distance_to_sqr(Device.vCameraPosition) < _sqr(seen))
-            g_pGamePersistent->Environment().wind.Impulse(middle, clampr(stage.zone.Radius() * 3.f, 3.f, 12.f),
+            env::services().wind.Impulse(middle, clampr(stage.zone.Radius() * 3.f, 3.f, 12.f),
                 clampr(std::get<BlastEmitter>(said.what).power * 2.f, 0.4f, 1.15f));
     }
 };

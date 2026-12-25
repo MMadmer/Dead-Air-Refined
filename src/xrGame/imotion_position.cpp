@@ -4,7 +4,7 @@
 #include "xrPhysics/MathUtils.h"
 #include "Include/xrRender/Kinematics.h"
 #include "PhysicsShellHolder.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #ifdef DEBUG
 #include "PHDebug.h"
 #endif

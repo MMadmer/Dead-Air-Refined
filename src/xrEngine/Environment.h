@@ -1,5 +1,7 @@
 #pragma once
 
+#include "EngineAPI.h"
+#include "IGame_Persistent.h"
 #include "editor_base.h"
 #include "env/EnvironmentFrame.h"
 #include "env/Sky.h"
@@ -15,7 +17,8 @@ class CLensFlare;
 // The owner of the environment's services: steps them in their order once a frame and publishes what they came to
 // (env::frame(), what everybody else reads). A service is told of things directly - a shot wakes the wind, a boot the
 // water, a script changes the weather.
-class CEnvironment : public xray::editor::ide_tool
+class CEnvironment final : public IEnvironment,
+                           public xray::editor::ide_tool
 {
 public:
     env::Weather weather;
@@ -38,13 +41,12 @@ public:
     CEnvironment();
     ~CEnvironment() override;
 
-    void load();
-    void unload();
-    // What a level has of its own: its weather and the materials of its water.
-    void LoadLevel(const shared_str& level);
+    void load() override;
+    void unload() override;
+    void LoadLevel(const shared_str& level) override;
     void save() const;
 
-    void OnFrame();
+    void OnFrame() override;
     // The weather of now under the camera, and its sky.
     void Mix();
     // What the weather says to the wind now.
@@ -53,8 +55,8 @@ public:
     env::WeatherFrame weather_frame() const;
     // This frame's state for everybody else (env::frame()).
     void Publish();
-    // The world is gone, a level's or the menu's: so are its water, its snow and its openness, for everybody.
-    void ForgetWorld();
+    void ForgetWorld() override;
+    shared_str SwitchCycle(const shared_str& cycle) override;
 
     void RenderSky();
     void RenderClouds();
@@ -75,3 +77,9 @@ public:
 private:
     pcstr tool_name() const override { return "Weather Editor"; }
 };
+
+namespace env
+{
+// The services themselves, for whoever tells them of something. There are some while there is a g_pGamePersistent.
+[[nodiscard]] inline CEnvironment& services() { return static_cast<CEnvironment&>(*g_pGamePersistent->pEnvironment); }
+} // namespace env

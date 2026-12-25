@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Layers/Vulkan/Render/ColorMapManager.h"
+#include "Layers/Vulkan/Render/Renderer.h"
+#include "Layers/Vulkan/Render/SceneTargets.h"
 
 namespace xray::render
 {
@@ -10,10 +12,8 @@ struct DaVrsTargets;
 struct DaRtTargets;
 class FrameMemory;
 
-class CRenderTarget
+class CRenderTarget final : public SceneTargets
 {
-    u32 dwWidth[R__NUM_CONTEXTS];
-    u32 dwHeight[R__NUM_CONTEXTS];
     u32 dwAccumulatorClearMark;
 
 public:
@@ -33,27 +33,13 @@ public:
     // What the targets of a part of the frame lie in (Render/FrameTargets.h names them).
     xr_unique_ptr<FrameMemory> frame_memory;
 
-    // Base targets: the finished picture and the interface, in a display's codes. The swap chain's own buffer, but with an
-    // HDR output half floats that go above 1, and the swap chain's buffer is rt_Output (phase_output).
-    xr_vector<ref_rt> rt_Base;
-    ref_rt rt_Base_Depth;
     ref_rt rt_Output;
     ref_rt rt_OutputSdr; // made by the first capture
 
     // MRT-path
     ref_rt rt_Depth; // Z-buffer like - initial depth
     ref_rt rt_Generic; // what the spatial and temporal passes draw the scene into; its image then becomes rt_Generic_0's
-    ref_rt rt_Position; // 64bit: the normal's xy, the view depth, the material and the hemisphere
-    ref_rt rt_Color; // 64/32bit,fat	(r,g,b,specular-gloss)	(or decompressed MET-8-8-8-8)
-
-    //
-    ref_rt rt_Accumulator; // 64bit		(r,g,b,specular)
     ref_rt rt_ui;        // 32bit		(r,g,b,a)				// 3D PDA: UI rasterized to texture ($user$ui)
-    // The scene from the sky to the output transform (da_display.h), linear light at the frame's exposure: rt_Generic_0,
-    // rt_Generic, rt_SSR (docs/dead-air/OUTPUT_TRANSFORM.md).
-    static constexpr gvk::LegacyFormat kSceneFormat = gvk::FMT_A16B16G16R16F;
-    ref_rt rt_Generic_0; // 64bit		(r,g,b)					// post-process, intermidiate results, etc.
-    ref_rt rt_Generic_1; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
     //	Igor: for volumetric lights
     ref_rt rt_Generic_2; // 32bit		(r,g,b,a)				// post-process, intermidiate results, etc.
     ref_rt rt_SSR; // the scene as combine_1 left it, for what the forward passes read and what is told against them
@@ -88,19 +74,13 @@ public:
     // one of the two and writes the other. They are there while it runs (taa_follow).
     ref_rt rt_taa_history;
     ref_rt rt_taa_resolve;
-    // Upscaling (da_upscaler.h). rt_Render_Depth is the scene depth at render size: the base depth itself unless an
-    // upscaler runs, then a target of its own, apart from the display-size base depth the back buffer, the flares, the
-    // tracers and the UI use.
-    ref_rt rt_Render_Depth;
+    // Upscaling (da_upscaler.h).
     ref_rt rt_Reactive; // R8, render size: how much the transparent passes changed each pixel
     ref_rt rt_Upscaled; // RGBA16F + UAV, display size: the upscaler's output
     ref_rt rt_Upscaled_display; // the same in display colours, with a last pass that states no light
     // The display's size, RGBA8, RGBA16F with an HDR output: combine_2 and the flares, phase_pp's input.
     ref_rt rt_PostDisplay;
     ref_texture t_velocity; // "$user$velocity": the motion vectors, when the velocity pass made them
-    // The motion vectors (shaders/r3/da_velocity.h): NDC(current) - NDC(previous), unjittered,
-    // y up, RG16F at render size. MRT 2 of the G-buffer on the frames that want them.
-    ref_rt rt_Velocity;
     // The exposure meter (r4_rendertarget_phase_exposure.cpp): the exposed light at 256x256, blurred while a distortion
     // that blurs is in the frame, the blur's second target, and the mean luminance of the picture's blocks.
     ref_rt rt_Bloom_1;
@@ -243,7 +223,6 @@ private:
     ref_rt rt_clouds[2]; // the volumetric march at half resolution: current, history
     ref_shader s_clouds_march;
     ref_shader s_clouds_composite;
-    ref_rt rt_depth_copy; // depth as the g-buffer left it, readable during light accumulation
     gvk::Texture2D* cloud_readback[2]{}; // one texel of the cloud map, the sun's column, two frames deep
     // The cloud map's halves (phase_cloud_map): the frame its pass last ran in, the half it drew. The target lives as
     // long as these do, so a target made anew starts with the whole map.
@@ -271,9 +250,6 @@ public:
     const ref_geom& volume_point() const { return g_accum_point; }
     const ref_geom& volume_spot() const { return g_accum_spot; }
     const ref_geom& volume_omnipart() const { return g_accum_omnipart; }
-    // The deck's transmittance between the camera and the sun, 1 = clear, read back from the cloud map: the lens flare,
-    // the sun's sprite and the shafts fade with it.
-    float cloud_sun_visibility{1.f};
 private:
     float im_noise_time;
     u32 im_noise_shift_w;
@@ -322,7 +298,7 @@ private:
 
 public:
     CRenderTarget();
-    ~CRenderTarget();
+    ~CRenderTarget() override;
 
     // The motion vectors were rendered this frame; rt_Velocity holds them.
     bool velocity_ready() const { return rt_Velocity && m_velocity_frame == Device.dwFrame; }
@@ -337,27 +313,6 @@ public:
     void accum_spot_geom_create();
     void accum_spot_geom_destroy();
 
-    gvk::RenderTargetView* get_base_rt() { return rt_Base[HW.CurrentBackBuffer]->pRT; }
-    gvk::DepthStencilView* get_base_zb() { return rt_Base_Depth->pZRT[CHW::IMM_CTX_ID]; }
-
-    void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, gvk::DepthStencilView* zb);
-    void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _3, const ref_rt& _zb)
-    {
-        u_setrt(cmd_list, _1, _2, _3, _zb ? _zb->pZRT[cmd_list.context_id] : nullptr);
-    }
-    void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, gvk::DepthStencilView* zb);
-    void u_setrt(CBackend& cmd_list, const ref_rt& _1, const ref_rt& _2, const ref_rt& _zb)
-    {
-        u_setrt(cmd_list, _1, _2, _zb ? _zb->pZRT[cmd_list.context_id] : nullptr);
-    }
-    void u_setrt(CBackend& cmd_list, u32 W, u32 H, gvk::RenderTargetView* _1, gvk::RenderTargetView* _2, gvk::RenderTargetView* _3,
-        gvk::DepthStencilView* zb);
-    void u_setrt(CBackend& cmd_list, u32 W, u32 H, gvk::RenderTargetView* _1, gvk::RenderTargetView* _2, gvk::RenderTargetView* _3,
-        const ref_rt& _zb)
-    {
-        u_setrt(cmd_list, W, H, _1, _2, _3, _zb ? _zb->pZRT[cmd_list.context_id] : nullptr);
-    }
-
     void u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& dest);
     void u_calc_tc_noise(Fvector2& p0, Fvector2& p1);
     void u_calc_tc_duality_ss(Fvector2& r0, Fvector2& r1, Fvector2& l0, Fvector2& l1);
@@ -367,16 +322,9 @@ public:
 
     void phase_scene_prepare();
     void phase_scene_begin();
-    // The same G-buffer targets and states on a parallel context that draws part of the scene
-    // (its list executes inside phase_scene_begin/phase_scene_end of the immediate context).
-    void phase_scene_begin_parallel(CBackend& cmd_list, bool velocity);
     void phase_scene_end();
     void phase_gtao(CBackend& cmd_list);
     void phase_wallmarks();
-    // The targets of the marks (da_decals.cpp): the albedo, or the gloss and the normal, whose masks are set after each
-    // draw's element.
-    void phase_decals(CBackend& cmd_list, bool surface);
-    void phase_decals_masks(CBackend& cmd_list);
 
     void phase_smap_direct(CBackend& cmd_list, light *L, u32 sub_phase);
     // A map of the rain's square (r3_R_rain.cpp) to draw into, seen by `combine`.
@@ -457,8 +405,6 @@ public:
     void dump_cloud_map();
     void phase_clouds_march();
     void phase_clouds_composite();
-    // The depth the G-buffer left, copied into $user$depth_copy.
-    void copy_depth(CBackend& cmd_list);
     // The frame after the lamps: its passes in the order of FramePass, and what they hand on to one another.
     void phase_combine();
     struct FrameEnd;
@@ -515,9 +461,6 @@ public:
     void phase_sky_velocity();
     void phase_water_velocity_collect();
     void phase_water_velocity();
-    // What the passes inside the scene leave bound for whatever renders next: the back buffer and
-    // its depth - or the scene depth alone while an upscaler runs (the sizes differ then).
-    void u_setrt_scene_base(CBackend& cmd_list);
 
     // One ripple step: the real-space pass, then the spectral dispatches.
     void phase_water_ripple_step(CBackend& cmd_list, const struct DaRippleStep& step, int index);
@@ -528,9 +471,6 @@ public:
     // The combine's own resources the ray tracing passes draw with (the AO slot's GTAO targets and
     // filter, the fullscreen quad, the puddle pass): r4_rendertarget_phase_rt.cpp.
     friend struct DaRtAccess;
-
-    u32 get_width(CBackend& cmd_list) { return dwWidth[cmd_list.context_id]; }
-    u32 get_height(CBackend& cmd_list) { return dwHeight[cmd_list.context_id]; }
 
     void set_blur(float f) { param_blur = f; }
     void set_gray(float f) { param_gray = f; }
@@ -603,4 +543,7 @@ public:
     void dbg_addplane(Fplane& /*P0*/, u32 /*c*/) {}
 #endif
 };
+
+// The targets the renderer has: the scene knows them as SceneTargets.
+[[nodiscard]] inline CRenderTarget* frame_target() { return static_cast<CRenderTarget*>(RImplementation.Target); }
 } // namespace xray::render

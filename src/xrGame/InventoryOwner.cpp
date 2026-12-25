@@ -17,7 +17,7 @@
 #include "relation_registry.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 #include "ai/monsters/basemonster/base_monster.h"
 #include "alife_object_registry.h"
 #include "CustomOutfit.h"

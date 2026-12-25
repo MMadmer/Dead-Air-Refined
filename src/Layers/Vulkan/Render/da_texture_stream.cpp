@@ -7,9 +7,9 @@
 // is short.
 #include "stdafx.h"
 #include "da_texture_stream.h"
-#include "Layers/Vulkan/Deferred/da_rt.h"
-#include "Layers/Vulkan/Core/vk_api.h"
-#include "Layers/Vulkan/Deferred/da_texload.h"
+#include "Layers/Vulkan/Render/FrameAPI.h"
+#include "Layers/Vulkan/Core/gvk_memory.h"
+#include "da_texload.h"
 #include "da_temporal.h"
 #include "CameraApproach.h"
 #include "xrAssets/Lane.h"

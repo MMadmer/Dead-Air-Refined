@@ -3,7 +3,7 @@
 #include "carried_sounds.h"
 #include "ai_trader.h"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "game_object_space.h"
+#include "xrEngine/game_object_space.h"
 
 /////////////////////////////////////////////////////////////////////////////////////////
 // Startup

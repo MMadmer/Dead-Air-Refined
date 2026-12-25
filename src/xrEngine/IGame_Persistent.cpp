@@ -8,14 +8,12 @@
 #include "StringTable/StringTable.h"
 #include "xrScriptEngine/script_engine.hpp"
 
-#include "Environment.h"
 #include "IGame_Level.h"
 #include "XR_IOConsole.h"
 #include "Render.h"
 #include "ObjectRef.h"
 #include "PS_instance.h"
 #include "CustomHUD.h"
-#include "da_media.h"
 #include "da_loading_presenter.h"
 #include "xrAssets/Lane.h"
 #include "xrCore/ReadAhead.h"
@@ -46,7 +44,7 @@ IGame_Persistent::IGame_Persistent()
     Device.seqAppActivate.Add(this);
     Device.seqAppDeactivate.Add(this);
 
-    pEnvironment = xr_new<CEnvironment>();
+    pEnvironment = xray::weather::CreateEnvironment();
 
     m_pGShaderConstants = xr_new<ShadersExternalData>(); //--#SM+#--
 
@@ -67,7 +65,7 @@ IGame_Persistent::~IGame_Persistent()
     Engine.Event.Handler_Detach(eStartLoad, this);
     Engine.Event.Handler_Detach(eStart, this);
 
-    xr_delete(pEnvironment);
+    pEnvironment.reset();
     xr_delete(m_pGShaderConstants); //--#SM+#--
 }
 
@@ -76,12 +74,12 @@ void IGame_Persistent::OnAppDeactivate() {}
 
 void IGame_Persistent::OnAppStart()
 {
-    Environment().load();
+    pEnvironment->load();
 }
 
 void IGame_Persistent::OnAppEnd()
 {
-    Environment().unload();
+    pEnvironment->unload();
     OnGameEnd();
 
     for (auto& level : Levels)
@@ -222,21 +220,21 @@ void IGame_Persistent::OnEvent(EVENT E, u64 P1, u64 P2)
         pstr op_client = pstr(P2);
         Level_Current = u32(-1);
         R_ASSERT(nullptr == g_pGameLevel);
-        g_load_asked.at = da_media_time();
+        g_load_asked.at = Device.TimeContinualNow();
         Console->Execute("main_menu off");
         Console->Hide();
-        g_load_asked.menu = da_media_time() - g_load_asked.at;
+        g_load_asked.menu = Device.TimeContinualNow() - g_load_asked.at;
         g_load_asked.screen_awaited = g_load_asked.level_awaited = true;
         // The screen is up before the first step: the level's object alone (the hands, their motions) takes seconds.
         LoadBegin();
         LoadShow();
-        const u32 shown = da_media_time();
+        const u32 shown = Device.TimeContinualNow();
         //-----------------------------------------------------------
         PreStart(op_server);
         //-----------------------------------------------------------
         g_pGameLevel = CreateLevel();
         R_ASSERT(g_pGameLevel);
-        Msg("* [loading] the level's object made in %u ms", da_media_time() - shown);
+        Msg("* [loading] the level's object made in %u ms", Device.TimeContinualNow() - shown);
         Start(op_server);
         g_pGameLevel->net_Start(op_server, op_client);
         LoadEnd();
@@ -501,7 +499,7 @@ void IGame_Persistent::LoadDraw() const
 {
     if (loaded)
         return;
-    m_load_drawn = da_media_time();
+    m_load_drawn = Device.TimeContinualNow();
 
     Device.dwFrame += 1;
 
@@ -517,13 +515,13 @@ void IGame_Persistent::LoadDraw() const
     Device.RenderEnd();
     if (std::exchange(g_load_asked.screen_awaited, false))
         Msg("* [loading] the screen's first frame %u ms after the level was asked for (the menu closed in %u ms)",
-            da_media_time() - g_load_asked.at, g_load_asked.menu);
+            Device.TimeContinualNow() - g_load_asked.at, g_load_asked.menu);
 }
 
 void IGame_Persistent::LoadShown()
 {
     if (std::exchange(g_load_asked.level_awaited, false))
-        Msg("* [loading] the level is in the picture %.2f s after it was asked for", (da_media_time() - g_load_asked.at) / 1000.f);
+        Msg("* [loading] the level is in the picture %.2f s after it was asked for", (Device.TimeContinualNow() - g_load_asked.at) / 1000.f);
 }
 
 // Between the steps of the loading and while its main line waits: what moves on the loading screen (a video, a GIF, a
@@ -533,18 +531,18 @@ void IGame_Persistent::LoadPump() const
     // A frame of the loading screen takes its share of the loading: at most a tenth, at most 30 a second.
     static u32 cost = 0;
     if (loaded || !ll_dwReference || load_screen_renderer.IsActive() || !m_pLoadingScreen->IsShown() || da_loading_presenter_shown() ||
-        da_media_time() - m_load_drawn < std::max(33u, 9 * cost))
+        Device.TimeContinualNow() - m_load_drawn < std::max(33u, 9 * cost))
         return;
-    const u32 began = da_media_time();
+    const u32 began = Device.TimeContinualNow();
     LoadDraw();
-    cost = da_media_time() - began;
+    cost = Device.TimeContinualNow() - began;
     ++m_load_pumps;
     m_load_pump_ms += cost;
 }
 
 void IGame_Persistent::load_draw_internal() const
 {
-    const u32 now = da_media_time();
+    const u32 now = Device.TimeContinualNow();
     if (load_frames.count++ && now - load_frames.last > load_frames.longest)
     {
         load_frames.longest = now - load_frames.last;
@@ -567,7 +565,7 @@ void IGame_Persistent::OnFrame()
     SpatialSpace.update();
 
     if (!Device.Paused() || Device.dwPrecacheFrame)
-        Environment().OnFrame();
+        pEnvironment->OnFrame();
 
     // Recursive lock: the delete below re-enters it from ~CPS_Instance.
     ScopeLock scope{ &ps_lock };

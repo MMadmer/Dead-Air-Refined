@@ -162,7 +162,7 @@ share of its chunks a light-space pyramid would hide (a CPU estimate from the ca
 stays within a node); `render_sun::decide_maps` (from `render_sun::init`) decides `m_smap_render`: with
 `r__sun_cache_ms` (default 0, off) the maps of cascades 1 and 2 are kept and each is drawn again when it expired
 (`cascade_cache_expired`: age in `Device.dwTimeContinual`, the camera turned by three quarters of `da_sun_cache_turn`
-(`r2.h`, 0.21 rad), a camera move of 1/32 of the cascade's distance, a sun turn of 0.05 degrees, other render
+(`Renderer.h`, 0.21 rad), a camera move of 1/32 of the cascade's distance, a sun turn of 0.05 degrees, other render
 targets); two maps due in one frame are staggered by half an interval, so they take turns. A kept map's casters are
 culled by the view turned `da_sun_cache_turn` every way (`widen` of `r2_R_sun_support.h`, `da_sun_maps_kept`; the
 plants and the grass blades the same way), so later views can sample it; `da_sun_cascade_renders` tells the
@@ -219,7 +219,7 @@ refreshed in turn, one cascade a frame). Every frame each cascade's slice is fir
 `da_grass_render_cascade`), the snow and the dynamic objects (`render_graph(0)` restricted to the dynamic lists).
 So the vegetation's shadows keep moving with it in every cascade and every frame; only geometry that cannot move is
 reused. The held matrix is the cached one (the same texel grid as the hysteresis already holds), and the near
-cascade is never cached. Changes: `render_sun::calculate`, `render_sun::render`, `smap_cache` (`r2.h`),
+cascade is never cached. Changes: `render_sun::calculate`, `render_sun::render`, `smap_cache` (`Renderer.h`),
 `phase_smap_direct`, the cascade's graph split into static and dynamic (`R_dsgraph_structure`'s `render_graph` by
 the visual's kind), the atlas's two extra slices (`r2_rendertarget.cpp`). Picture: identical while the matrix is
 held; on a refresh the map is the one a full render would make. Saving: the static share of `map1` + `map2` (1.41)
@@ -240,7 +240,7 @@ discarded); estimated 0.15-0.3 ms. Risk: low. Order: after S1, inside the same s
 
 ### 4.1 How it is drawn today
 
-`CDaFireEffect::fluid_render` runs `CFluidManager::Update` (`Backend/3DFluid/FluidManager.cpp`) per 60 Hz step over
+`CDaFireEffect::fluid_render` runs `CFluidManager::Update` (`Render/3DFluid/FluidManager.cpp`) per 60 Hz step over
 a 64x96x64 grid (`FluidManager.Initialize` in `r2.cpp`). With every compute kernel created (`ComputeReady`) the step is
 `SimulateDaFireCompute`: each stage a dispatch of its `fluid_step_*.cs` kernel (`fluid_kernel_names`); the pressure
 (Jacobi, `fluid_iterations = 12` in `configs\dead_air_x64_fire.ltx`, warm-started from the last step) runs two
@@ -389,7 +389,7 @@ measurement of each.
 | 7 | S3: one accumulation after three maps | 0.15-0.3 | low | `render_phase_sun.cpp`, `r4_rendertarget_accum_direct.cpp`, new `accum_sun_all.ps` | atlas transitions in `-vkstats` |
 | 8 | F2: simulation step as compute | 0.45-0.7 | medium | `dx113DFluidManager.cpp`, new `fluid_*.cs` | `ComputePressure` sub-slot |
 | 9 | V3: depth pass for alpha-tested vegetation, G-buffer depth-equal | 0.6-1.5 | medium | `da_veg.cpp`, `da_grass_blades.cpp`, leaf, mass, bloom, head shaders | `r__dbg_trees 65536`; overdraw >= 1.5 |
-| 10 | S2: static casters of cascades 1-2 cached | 0.3-0.6 | medium | `render_phase_sun.cpp`, `r2.h`, `r2_rendertarget.cpp`, the graph's split | `sun_veg`, `sun_grass` sub-slots |
+| 10 | S2: static casters of cascades 1-2 cached | 0.3-0.6 | medium | `render_phase_sun.cpp`, `Renderer.h`, `r2_rendertarget.cpp`, the graph's split | `sun_veg`, `sun_grass` sub-slots |
 | 11 | V4: grass generation from a cached seed | 0.3-0.6 | high | `da_grass_blades.cpp`, `da_grass_gen.cs`, `da_grass_common.h` | `grass_prep` / `grass_gen` split; kernel without wind |
 | 12 | V5: occlusion of vegetation shadow casters | unknown | medium-high | `da_veg.cpp`, `da_tree_cut.cs`, `render_phase_sun.cpp` | V5's light-space estimate |
 | - | the shorter frame's fewer fire steps (section 1) | 0.38 at 21.9 ms | none | none | not counted separately |

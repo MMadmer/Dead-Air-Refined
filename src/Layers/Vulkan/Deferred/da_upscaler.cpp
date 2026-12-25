@@ -59,7 +59,7 @@ public:
 
     bool Dispatch(const UpscaleFrame&) override
     {
-        RImplementation.Target->phase_upscale_identity();
+        frame_target()->phase_upscale_identity();
         return true;
     }
 
@@ -241,10 +241,10 @@ bool da_upscaler_create()
     }
 
     pcstr why = nullptr;
-    if (!RImplementation.Target || !RImplementation.Target->upscale_ready())
+    if (!frame_target() || !frame_target()->upscale_ready())
         why = "its targets or shaders are missing (a content archive older than the binaries?)";
     else if ((up.kind == UpscalerKind::DLSS || up.kind == UpscalerKind::XeSS) && !up.identity &&
-        !RImplementation.Target->rt_Velocity)
+        !frame_target()->rt_Velocity)
         why = "DLSS and XeSS need motion vectors, whose target could not be made";
     else if (!up.backend->Init(Device.dwWidth, Device.dwHeight, up.quality))
         why = "the backend did not initialise";
