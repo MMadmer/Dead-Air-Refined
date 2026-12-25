@@ -52,4 +52,4 @@ struct TreeWalkKernels
     void (*nearest)(const CDB::Node* nodes, const std::uint32_t (*triangles)[4], const float* start, const float* inverse,
         float range, void* taker, CDB::TakeNearest* take);
 };
-XR_KERNELS(TreeWalkKernels, tree_walk)
+XR_KERNELS_TO_AVX2(TreeWalkKernels, tree_walk)

@@ -63,7 +63,7 @@ target_sources_grouped(
     "Vehicle.h"
 )
 
-xray_kernels(xrNav AirCast.kernels.cpp)
+xray_kernels(xrNav TO_AVX2 AirCast.kernels.cpp)
 
 target_include_directories(xrNav
     PRIVATE

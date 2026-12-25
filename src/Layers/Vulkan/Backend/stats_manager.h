@@ -18,23 +18,20 @@ enum enum_stats_buffer_type
     enum_stats_buffer_type_COUNT
 };
 
+// What the owners of buffers and render targets hold: told as they make one and as they let go of it.
 class stats_manager
 {
 public:
-    ~stats_manager();
-    void increment_stats_vb(gvk::Buffer* buff);
-    void increment_stats_ib(gvk::Buffer* buff);
+    void increment_stats_rtarget(gvk::Texture2D* target);
+    void increment_stats_vb(gvk::Buffer* buffer);
+    void increment_stats_ib(gvk::Buffer* buffer);
 
-    void decrement_stats_rtarget(gvk::Texture2D* buff);
-    void decrement_stats_vb(gvk::Buffer* buff);
-    void decrement_stats_ib(gvk::Buffer* buff);
+    void decrement_stats_rtarget(gvk::Texture2D* target);
+    void decrement_stats_vb(gvk::Buffer* buffer);
+    void decrement_stats_ib(gvk::Buffer* buffer);
 
     // Buffers are made on the loaders' threads too.
-    std::atomic<u32> memory_usage_summary[enum_stats_buffer_type_COUNT][4];
-
-private:
-    void increment_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location, void* buff_ptr);
-    void decrement_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location, void* buff_ptr);
+    std::atomic<u32> memory_usage_summary[enum_stats_buffer_type_COUNT][4]{};
 }; // class stats_manager
 
 u32 get_format_pixel_size(gvk::Format format);

@@ -2,7 +2,9 @@
 # the program chooses by the processor it runs on. They stay out of link-time code generation, which could carry such an
 # instruction into a function every processor runs.
 #
-#   xray_kernels(xrCDB Cull.kernels.cpp)
+#   xray_kernels(xrCDB Cull.kernels.cpp TO_AVX2 TreeWalk.kernels.cpp)
+#
+# The files after TO_AVX2 gain nothing from AVX-512 and are compiled without it (XR_KERNELS_TO_AVX2).
 include_guard()
 
 if (MSVC)
@@ -15,12 +17,18 @@ else()
 endif()
 
 function(xray_kernels target)
+    cmake_parse_arguments(PARSE_ARGV 1 arg "" "" "TO_AVX2")
+    set(sources ${arg_UNPARSED_ARGUMENTS} ${arg_TO_AVX2})
     set(kernels "${target}_kernels")
     add_library(${kernels} STATIC)
-    foreach (source IN LISTS ARGN)
+    foreach (source IN LISTS sources)
         cmake_path(ABSOLUTE_PATH source BASE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" NORMALIZE OUTPUT_VARIABLE path)
         cmake_path(GET source STEM name)
-        foreach (level base avx2 avx512)
+        set(levels base avx2)
+        if (NOT source IN_LIST arg_TO_AVX2)
+            list(APPEND levels avx512)
+        endif()
+        foreach (level IN LISTS levels)
             set(unit "${CMAKE_CURRENT_BINARY_DIR}/kernels/${name}.${level}.cpp")
             file(CONFIGURE OUTPUT "${unit}" CONTENT "#define XR_LEVEL ${level}\n#include \"${path}\"\n" @ONLY)
             target_sources(${kernels} PRIVATE "${unit}")
@@ -30,6 +38,6 @@ function(xray_kernels target)
     target_include_directories(${kernels} PRIVATE "${CMAKE_SOURCE_DIR}/src")
     set_target_properties(${kernels} PROPERTIES INTERPROCEDURAL_OPTIMIZATION OFF INTERPROCEDURAL_OPTIMIZATION_RELEASE OFF)
     target_link_libraries(${target} PUBLIC ${kernels})
-    target_sources(${target} PRIVATE ${ARGN})
-    set_source_files_properties(${ARGN} PROPERTIES HEADER_FILE_ONLY ON)
+    target_sources(${target} PRIVATE ${sources})
+    set_source_files_properties(${sources} PROPERTIES HEADER_FILE_ONLY ON)
 endfunction()

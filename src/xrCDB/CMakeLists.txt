@@ -39,7 +39,7 @@ target_sources_grouped(
     xrCDB_tree.h
 )
 
-xray_kernels(xrCDB Cull.kernels.cpp TreeWalk.kernels.cpp)
+xray_kernels(xrCDB Cull.kernels.cpp TO_AVX2 TreeWalk.kernels.cpp)
 
 target_include_directories(xrCDB
     PRIVATE

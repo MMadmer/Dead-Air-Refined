@@ -67,9 +67,28 @@ void CDetailManager::cache_Task(int gx, int gz, Slot* D)
     }
 }
 
+void CDetailManager::GatherGroup(u32 group)
+{
+    SlotGroup& cells = m_groups[group];
+    cells.filled = 0;
+    Fbox whole;
+    whole.invalidate();
+    for (u32 i = 0; i < CullBoxes::COUNT; ++i)
+    {
+        Slot& slot = *cell(group % dm_cache1_line * dm_cache1_count + i % dm_cache1_count,
+            group / dm_cache1_line * dm_cache1_count + i / dm_cache1_count);
+        slot.group = u16(group);
+        slot.place = u8(i);
+        set_box(cells.boxes, i, slot.vis.box);
+        whole.merge(slot.vis.box);
+        cells.filled |= u16(!slot.empty) << i;
+    }
+    set_box(m_group_boxes[group / CullBoxes::COUNT], group % CullBoxes::COUNT, whole);
+}
+
 void CDetailManager::cache_Update(int v_x, int v_z, Fvector& view)
 {
-    bool bNeedMegaUpdate = (cache_cx != v_x) || (cache_cz != v_z);
+    bool moved = cache_cx != v_x || cache_cz != v_z;
     // ***** Cache shift
     while (cache_cx != v_x)
     {
@@ -144,6 +163,7 @@ void CDetailManager::cache_Update(int v_x, int v_z, Fvector& view)
     // Task performer
     if (cache_task.size() == dm_cache_size) // full unpack, first time
     {
+        moved = true;
         while (!cache_task.empty())
         {
             // Decompress and remove task
@@ -198,34 +218,18 @@ void CDetailManager::cache_Update(int v_x, int v_z, Fvector& view)
             {
                 // Decompress and remove task
                 cache_Decompress(cache_task[bestId]);
+                // Only now the slot knows how far its plants reach.
+                if (!moved)
+                    GatherGroup(cache_task[bestId]->group);
                 cache_task[bestId] = cache_task.back();
                 cache_task.pop_back();
             }
         }
     }
 
-    if (bNeedMegaUpdate)
-    {
-        const u32 across = dm_cache1_line;
-        for (u32 group = 0; group < across * across; ++group)
-        {
-            SlotGroup& cells = m_groups[group];
-            cells.filled = 0;
-            Fbox whole;
-            whole.invalidate();
-            for (u32 i = 0; i < CullBoxes::COUNT; ++i)
-            {
-                Slot& slot = *cell(group % across * dm_cache1_count + i % dm_cache1_count,
-                    group / across * dm_cache1_count + i / dm_cache1_count);
-                slot.group = u16(group);
-                slot.place = u8(i);
-                set_box(cells.boxes, i, slot.vis.box);
-                whole.merge(slot.vis.box);
-                cells.filled |= u16(!slot.empty) << i;
-            }
-            set_box(m_group_boxes[group / CullBoxes::COUNT], group % CullBoxes::COUNT, whole);
-        }
-    }
+    if (moved)
+        for (u32 group = 0; group < dm_cache1_line * dm_cache1_line; ++group)
+            GatherGroup(group);
 }
 
 // The slot of a place, empty past the edges of the grid. Of a model the level does not have nothing grows.

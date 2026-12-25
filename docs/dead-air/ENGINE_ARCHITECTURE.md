@@ -1146,5 +1146,6 @@ names the level, and `GRIZZLY_SIMD=base`, `avx2` or `avx512` in the environment 
 - A kernel includes `xrCore/Simd/Lanes.h` and headers that define no function. An inline function compiled there with
   AVX could be the one copy the linker keeps for the whole program, and an older processor would stop at it;
   `tools/check/layers.py` refuses such an include.
-- A wider version is written where it is measured to gain. A better order of the data comes first: it serves every
+- A wider version is written where it is measured to gain, and a kernel that AVX-512 does not make faster stops at AVX2
+  (`TO_AVX2`). A better order of the data comes first: it serves every
   processor.

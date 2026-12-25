@@ -30,4 +30,4 @@ struct AirCastKernels
     // `y * SIDE + z`.
     void (*add)(const float* triangles, std::size_t count, const Nav::AirCastGrid& grid, std::uint64_t* rows);
 };
-XR_KERNELS(AirCastKernels, air_cast)
+XR_KERNELS_TO_AVX2(AirCastKernels, air_cast)

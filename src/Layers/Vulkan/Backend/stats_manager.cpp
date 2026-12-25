@@ -9,92 +9,57 @@
 
 namespace xray::render
 {
-void stats_manager::increment_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location, void* buff_ptr)
+namespace
 {
-    R_ASSERT(buff_ptr);
-    R_ASSERT(type >= 0 && type < enum_stats_buffer_type_COUNT);
-    R_ASSERT(location >= 0 && location <= gvk::POOL_SCRATCH);
-    memory_usage_summary[type][location] += size;
-}
-
-void stats_manager::increment_stats_vb(gvk::Buffer* buff)
+u32 size_of(gvk::Buffer* buffer)
 {
-    if (!buff)
-        return;
-
     gvk::BufferDesc desc;
-    buff->GetDesc(&desc);
-    increment_stats(desc.ByteWidth, enum_stats_buffer_type_vertex, gvk::POOL_MANAGED, buff);
+    buffer->GetDesc(&desc);
+    return desc.ByteWidth;
 }
 
-void stats_manager::increment_stats_ib(gvk::Buffer* buff)
+u32 size_of(gvk::Texture2D* texture)
 {
-    if (!buff)
-        return;
-
-    gvk::BufferDesc desc;
-    buff->GetDesc(&desc);
-    increment_stats(desc.ByteWidth, enum_stats_buffer_type_index, gvk::POOL_MANAGED, buff);
-}
-
-void stats_manager::decrement_stats_rtarget(gvk::Texture2D* buff)
-{
-    if (!buff)
-        return;
-
-    buff->AddRef();
-    int refcnt = 0;
-    if ((refcnt = buff->Release()) > 1)
-        return;
-
-    gvk::Pool pool = gvk::POOL_DEFAULT;
     gvk::Texture2DDesc desc;
-    buff->GetDesc(&desc);
+    texture->GetDesc(&desc);
+    return desc.Height * desc.Width * get_format_pixel_size(desc.Format);
+}
+} // namespace
 
-    u32 size = desc.Height * desc.Width * get_format_pixel_size(desc.Format);
-    decrement_stats(size, enum_stats_buffer_type_rtarget, pool, buff);
+void stats_manager::increment_stats_rtarget(gvk::Texture2D* target)
+{
+    if (target)
+        memory_usage_summary[enum_stats_buffer_type_rtarget][gvk::POOL_DEFAULT] += size_of(target);
 }
 
-void stats_manager::decrement_stats_vb(gvk::Buffer* buff)
+void stats_manager::increment_stats_vb(gvk::Buffer* buffer)
 {
-    if (!buff)
-        return;
-
-    buff->AddRef();
-    int refcnt = 0;
-    if ((refcnt = buff->Release()) > 1)
-        return;
-
-    gvk::BufferDesc desc;
-    buff->GetDesc(&desc);
-    decrement_stats(desc.ByteWidth, enum_stats_buffer_type_vertex, gvk::POOL_MANAGED, buff);
+    if (buffer)
+        memory_usage_summary[enum_stats_buffer_type_vertex][gvk::POOL_MANAGED] += size_of(buffer);
 }
 
-void stats_manager::decrement_stats_ib(gvk::Buffer* buff)
+void stats_manager::increment_stats_ib(gvk::Buffer* buffer)
 {
-    if (!buff)
-        return;
-
-    buff->AddRef();
-    int refcnt = 0;
-    if ((refcnt = buff->Release()) > 1)
-        return;
-
-    gvk::BufferDesc desc;
-    buff->GetDesc(&desc);
-    decrement_stats(desc.ByteWidth, enum_stats_buffer_type_index, gvk::POOL_MANAGED, buff);
+    if (buffer)
+        memory_usage_summary[enum_stats_buffer_type_index][gvk::POOL_MANAGED] += size_of(buffer);
 }
 
-void stats_manager::decrement_stats(u32 size, enum_stats_buffer_type type, gvk::Pool location, void* buff_ptr)
+void stats_manager::decrement_stats_rtarget(gvk::Texture2D* target)
 {
-    if (!buff_ptr)
-        return;
-
-    memory_usage_summary[type][location] -= size;
+    if (target)
+        memory_usage_summary[enum_stats_buffer_type_rtarget][gvk::POOL_DEFAULT] -= size_of(target);
 }
 
-stats_manager::~stats_manager()
+void stats_manager::decrement_stats_vb(gvk::Buffer* buffer)
 {
+    if (buffer)
+        memory_usage_summary[enum_stats_buffer_type_vertex][gvk::POOL_MANAGED] -= size_of(buffer);
+}
+
+void stats_manager::decrement_stats_ib(gvk::Buffer* buffer)
+{
+    if (buffer)
+        memory_usage_summary[enum_stats_buffer_type_index][gvk::POOL_MANAGED] -= size_of(buffer);
 }
 
 u32 get_format_pixel_size(gvk::Format format)

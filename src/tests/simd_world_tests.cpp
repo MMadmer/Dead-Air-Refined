@@ -17,7 +17,6 @@
 #include <cmath>
 #include <vector>
 
-using tests::Random;
 
 namespace
 {
@@ -32,7 +31,7 @@ std::vector<simd::Level> levels()
     return have;
 }
 
-Fvector somewhere(Random& dice, const Fvector& around, float size)
+Fvector somewhere(tests::Random& dice, const Fvector& around, float size)
 {
     return { around.x + dice(-size, size), around.y + dice(-size, size), around.z + dice(-size, size) };
 }
@@ -92,7 +91,7 @@ struct Scene
 
     explicit Scene(u32 count)
     {
-        Random dice{ 41 };
+        tests::Random dice{ 41 };
         for (u32 i = 0; i < count; ++i)
         {
             const Fvector at{ dice(-60.f, 60.f), dice(-3.f, 3.f), dice(-60.f, 60.f) };
@@ -167,7 +166,7 @@ struct Taken
 
 TEST(simd_world, triangles_fill_the_voxels_they_touch)
 {
-    Random dice{ 7 };
+    tests::Random dice{ 7 };
     constexpr float voxel = .25f;
     const Fvector corner{ 100.f, -20.f, 40.f };
     for (const s32 height : { 64, 192 })
@@ -222,7 +221,7 @@ TEST(simd_world, a_tree_is_walked_alike_at_every_level)
         std::ranges::sort(all);
         CHECK(all.size() == count && all.front() == 0 && all.back() == count - 1, "%zu of %u triangles are in the tree", all.size(), count);
 
-        Random dice{ 19 };
+        tests::Random dice{ 19 };
         for (u32 i = 0; i < 150; ++i)
         {
             const Fvector start = somewhere(dice, {}, i % 3 ? 40.f : 3.f);
@@ -293,7 +292,7 @@ TEST(simd_world, one_hit_is_one_of_all_the_hits)
     CDB::MODEL model;
     model.build(scene.corners.data(), u32(scene.corners.size()), scene.triangles.data(), u32(scene.triangles.size()));
     CDB::COLLIDER all, one;
-    Random dice{ 23 };
+    tests::Random dice{ 23 };
     u32 met = 0;
     for (u32 i = 0; i < 400; ++i)
     {
@@ -326,7 +325,7 @@ TEST(simd_world, a_view_holds_the_triangles_that_reach_into_it)
     CDB::MODEL model;
     model.build(scene.corners.data(), u32(scene.corners.size()), scene.triangles.data(), u32(scene.triangles.size()));
     CDB::COLLIDER asked;
-    Random dice{ 29 };
+    tests::Random dice{ 29 };
     for (u32 i = 0; i < 40; ++i)
     {
         Fmatrix view, projection, full;
@@ -357,7 +356,7 @@ TEST(simd_world, a_view_holds_the_triangles_that_reach_into_it)
 
 TEST(simd_world, a_product_of_matrices_is_that_of_its_numbers)
 {
-    Random dice{ 3 };
+    tests::Random dice{ 3 };
     for (u32 i = 0; i < 200; ++i)
     {
         Fmatrix a, b, product;

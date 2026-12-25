@@ -257,6 +257,8 @@ public:
 
     void cache_Initialize();
     void cache_Update(int sx, int sz, Fvector& view);
+    // Takes the bounds of a group's slots anew, and which of them have plants.
+    void GatherGroup(u32 group);
     void cache_Task(int gx, int gz, Slot* D);
     Slot* cache_Query(int sx, int sz);
     void cache_Decompress(Slot* D);

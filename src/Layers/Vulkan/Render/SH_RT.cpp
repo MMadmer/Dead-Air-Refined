@@ -136,6 +136,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num 
 
     if (pSurface)
         pSurface->SetDebugName(cName.c_str());
+    HW.stats_manager.increment_stats_rtarget(pSurface);
 
     // OK
     if (useAsDepth)

@@ -738,9 +738,9 @@ new over data like the game's; one figure where one code serves every processor:
 | sixteen shared casters of a lamp against its view, ns a caster | 2.7 to 17 | 0.8 | 0.4 | 0.4 |
 | a group of 64 leaves against a view, ns | 40 | 36 | 24 | 22 |
 | the same by distance, ns | 40 | 41 | 23 | 15.5 |
-| the nearest triangle of a ray (2.2 million), ns | 2072 to 2322 | 1585 | 1417 | 1608 |
-| every triangle of a ray, ns | 3839 to 4371 | 2630 | 2243 | 2686 |
-| the air above a level, ns a triangle | 263 to 337 | 77 | 59 | 61 |
+| the nearest triangle of a ray (2.2 million), ns | 2072 to 2322 | 1585 | 1417 | |
+| every triangle of a ray, ns | 3839 to 4371 | 2630 | 2243 | |
+| the air above a level, ns a triangle | 263 to 337 | 77 | 59 | |
 | transparency of an interface picture, ns a pixel | 3.05 | 0.88 | 0.58 | 0.41 |
 | archives (LZO), MB/s: textures, texts | 1425, 796 | 2623, 1853 | | |
 | loudness of a sound, ns a sample | 11.5 to 17.3 | 4.4 to 5.6 | | |
@@ -756,7 +756,8 @@ in place of 3.2, and the picture's thread 4.4 ms in place of 6.1. The grass aske
 and copied its groups by `vector::insert`; now sixteen slots, and sixteen groups of slots, are one question, and a group is
 written where it stays.
 
-Tried and dropped, as nothing was gained: AVX for the peaks of a sound, an early refusal of what the occlusion buffer clips.
+Tried and dropped, as nothing was gained: AVX for the peaks of a sound, AVX-512 for the tree of triangles and the air above
+a level (their kernels stop at AVX2, whatever the processor has), an early refusal of what the occlusion buffer clips.
 Jolt stays at SSE2: it would have to be built, with all that includes it, once for each level, and a step of the physics would
 no longer be the same on two processors.
 

@@ -8,7 +8,7 @@
 //
 //   Cull.h             struct CullKernels { u32 (*boxes)(...); };  XR_KERNELS(CullKernels, cull)
 //   Cull.kernels.cpp   includes Cull.h and xrCore/Simd/Lanes.h; holds the loops and `const CullKernels cull{ ... }`
-//   CMakeLists.txt     xray_kernels(xrCDB Cull.kernels.cpp)
+//   CMakeLists.txt     xray_kernels(xrCDB Cull.kernels.cpp), with TO_AVX2 before the files that stop at it
 //   where it is used   simd::cull->boxes(...)
 //
 // A *.kernels.cpp is compiled with instructions the processor may lack. An inline function of a common header would be
@@ -24,6 +24,7 @@
     {                           \
     extern const Table name;    \
     }
+#define XR_KERNELS_TO_AVX2 XR_KERNELS
 
 #else
 
@@ -58,22 +59,28 @@ public:
 };
 } // namespace simd
 
+#define XR_KERNELS_OF(level, Table, name) \
+    namespace simd::level                 \
+    {                                     \
+    extern const Table name;              \
+    }
+
 #define XR_KERNELS(Table, name)                                               \
+    XR_KERNELS_OF(base, Table, name)                                          \
+    XR_KERNELS_OF(avx2, Table, name)                                          \
+    XR_KERNELS_OF(avx512, Table, name)                                        \
     namespace simd                                                            \
     {                                                                         \
-    namespace base                                                            \
-    {                                                                         \
-    extern const Table name;                                                  \
-    }                                                                         \
-    namespace avx2                                                            \
-    {                                                                         \
-    extern const Table name;                                                  \
-    }                                                                         \
-    namespace avx512                                                          \
-    {                                                                         \
-    extern const Table name;                                                  \
-    }                                                                         \
     inline const Kernels<Table> name{ base::name, avx2::name, avx512::name }; \
+    }
+
+// Of loops that nothing beyond AVX2 makes faster.
+#define XR_KERNELS_TO_AVX2(Table, name)                                       \
+    XR_KERNELS_OF(base, Table, name)                                          \
+    XR_KERNELS_OF(avx2, Table, name)                                          \
+    namespace simd                                                            \
+    {                                                                         \
+    inline const Kernels<Table> name{ base::name, avx2::name, avx2::name };   \
     }
 
 #endif
