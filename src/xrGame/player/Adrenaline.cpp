@@ -4,20 +4,20 @@
 #include "StdAfx.h"
 #include "player/Adrenaline.h"
 
-#include "Actor.h"
-#include "Level.h"
-#include "ai_space.h"
-#include "alife_object_registry.h"
-#include "alife_simulator.h"
+#include "player/Actor.h"
+#include "object/Level.h"
+#include "base/ai_space.h"
+#include "alife/alife_object_registry.h"
+#include "alife/alife_simulator.h"
 #include "xrCommon/xr_hash_map.h"
 
 #include <cmath>
-#include "alife_simulator_base.h"
-#include "GameObject.h"
+#include "alife/alife_simulator_base.h"
+#include "object/GameObject.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
-#include "xrServerEntities/xrServer_Object_Base.h"
-#include "xrServerEntities/xrServer_Objects_ALife.h"
+#include "alife/xrServer_Object_Base.h"
+#include "alife/xrServer_Objects_ALife.h"
 
 namespace
 {

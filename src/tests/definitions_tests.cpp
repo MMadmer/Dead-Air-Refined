@@ -3,15 +3,15 @@
 //
 // What configs\gameplay says of infos, articles, dialogs, persons and tasks. The original game's files are told whole: their
 // golden is the word of the released engine, against which this file compiles as well.
-#if __has_include("xrGame/definitions.h")
+#if __has_include("xrGame/base/definitions.h")
 #include "xrGame/StdAfx.h"
 
-#include "InfoPortion.h"
-#include "character_definitions.h"
-#include "dialog_definitions.h"
-#include "encyclopedia_article.h"
-#include "factions.h"
-#include "task_definitions.h"
+#include "xrGame/alife/InfoPortion.h"
+#include "xrGame/base/character_definitions.h"
+#include "xrGame/object/dialog_definitions.h"
+#include "xrGame/level/encyclopedia_article.h"
+#include "xrGame/base/factions.h"
+#include "xrGame/base/task_definitions.h"
 #include "xrScriptEngine/script_engine.hpp"
 #else
 // The game's headers name their neighbours by the file alone.
@@ -110,7 +110,7 @@ Strings of(const xr_vector<shared_str>& list)
     return all;
 }
 
-#if __has_include("xrGame/definitions.h")
+#if __has_include("xrGame/base/definitions.h")
 void start()
 {
     static const bool started = [] {
@@ -581,7 +581,7 @@ TEST(definitions, the_original_games_files_are_read_as_recorded)
     tests::golden("definitions/original.txt", all);
 }
 
-#if __has_include("xrGame/definitions.h")
+#if __has_include("xrGame/base/definitions.h")
 TEST(definitions, a_task_is_read_with_its_steps)
 {
     start();

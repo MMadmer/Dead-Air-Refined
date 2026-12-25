@@ -1,0 +1,337 @@
+////////////////////////////////////////////////////////////////////////////
+//	Module 		: hit_memory_manager.cpp
+//	Created 	: 02.10.2001
+//  Modified 	: 19.11.2003
+//	Author		: Dmitriy Iassenev
+//	Description : Hit memory manager
+////////////////////////////////////////////////////////////////////////////
+
+#include "pch_script.h"
+#include "creature/hit_memory_manager.h"
+#include "base/memory_space_impl.h"
+#include "creature/CustomMonster.h"
+#include "xrAICore/Navigation/ai_object_location.h"
+#include "xrAICore/Navigation/level_graph.h"
+#include "xrScriptEngine/script_callback_ex.h"
+#include "object/script_game_object.h"
+#include "creature/agent_manager.h"
+#include "creature/agent_member_manager.h"
+#include "creature/ai/stalker/ai_stalker.h"
+#include "creature/ai/stalker/ai_stalker_impl.h"
+#include "xrEngine/game_object_space.h"
+#include "object/client_spawn_manager.h"
+#include "creature/memory_manager.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "creature/da_ai_senses.h" // [ai:sense] hook
+
+#include "player/Actor.h"
+#include "base/ai_debug.h"
+#include "object/Entity.h"
+#include "object/entity_alive.h"
+#include "object/GameObject.h"
+#include "object/Level.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+
+CHitMemoryManager::~CHitMemoryManager()
+{
+    clear_delayed_objects();
+
+    xr_delete(m_selected_hit);
+}
+
+const CHitObject* CHitMemoryManager::hit(const CEntityAlive* object) const
+{
+    VERIFY(m_hits);
+    HITS::const_iterator I = std::find(m_hits->begin(), m_hits->end(), handle_of(object));
+    if (m_hits->end() != I)
+        return (&*I);
+
+    return (nullptr);
+}
+
+void CHitMemoryManager::add(const CEntityAlive* entity_alive) { add(0, Fvector().set(0, 0, 1), entity_alive, 0); }
+void CHitMemoryManager::Load(LPCSTR section) {}
+void CHitMemoryManager::reinit()
+{
+    m_hits = nullptr;
+    m_last_hit_object = nullptr;
+    m_last_hit_time = 0;
+}
+
+void CHitMemoryManager::reload(LPCSTR section)
+{
+    xr_delete(m_selected_hit);
+    m_max_hit_count = READ_IF_EXISTS(pSettings, r_s32, section, "DynamicHitCount", 1);
+}
+
+void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameObject* who, s16 element)
+{
+    if (who && smart_cast<CActor const*>(who) && psAI_Flags.test(aiIgnoreActor))
+        return;
+
+    VERIFY(m_hits);
+    if (!object().g_Alive())
+        return;
+
+    if (who && (m_object->ID() == who->ID()))
+        return;
+
+    if (who && !fis_zero(amount))
+    {
+        m_last_hit_object = who;
+        m_last_hit_time = Device.dwTimeGlobal;
+    }
+
+    if (const auto& listener = object().callback(GameObject::eHit))
+        listener(m_object->lua_game_object(), amount, vLocalDir, CGameObject::lua_game_object(who), element);
+
+    Fvector direction;
+    m_object->XFORM().transform_dir(direction, vLocalDir);
+
+    const CEntityAlive* entity_alive = smart_cast<const CEntityAlive*>(who);
+    if (!entity_alive || (m_object->tfGetRelationType(entity_alive) == ALife::eRelationTypeFriend))
+        return;
+
+    HITS::iterator J = std::find(m_hits->begin(), m_hits->end(), handle_of(who));
+    if (m_hits->end() == J)
+    {
+        CHitObject hit_object;
+
+        hit_object.fill(entity_alive, m_object,
+            !m_stalker ? squad_mask_type(-1) : m_stalker->agent_manager().member().mask(m_stalker));
+
+        hit_object.m_amount = amount;
+
+        if (m_max_hit_count <= m_hits->size())
+        {
+            HITS::iterator I = std::min_element(m_hits->begin(), m_hits->end(), SLevelTimePredicate<CEntityAlive>());
+            VERIFY(m_hits->end() != I);
+            *I = hit_object;
+        }
+        else
+            m_hits->push_back(hit_object);
+    }
+    else
+    {
+        (*J).fill(entity_alive, m_object,
+            (!m_stalker ? (*J).m_squad_mask.get() :
+                          ((*J).m_squad_mask.get() | m_stalker->agent_manager().member().mask(m_stalker))));
+        (*J).m_amount = _max(amount, (*J).m_amount);
+    }
+
+    // [ai:sense] begin hit_estimate
+    // A stalker's entry holds where it believes the hit came from (the estimate CAI_Stalker::Hit made just before).
+    if (m_stalker)
+    {
+        if (const auto entry = std::find(m_hits->begin(), m_hits->end(), handle_of(who)); entry != m_hits->end())
+            DaAi::Sense::apply_hit_estimate(*m_stalker, *entry);
+    }
+    // [ai:sense] end hit_estimate
+}
+
+void CHitMemoryManager::add(const CHitObject& _hit_object)
+{
+    if (_hit_object.m_object && smart_cast<CActor const*>(_hit_object.m_object.get()) && psAI_Flags.test(aiIgnoreActor))
+        return;
+
+    VERIFY(m_hits);
+    if (!object().g_Alive())
+        return;
+    if (!m_stalker)
+        return;
+
+    CHitObject hit_object = _hit_object;
+    hit_object.m_squad_mask.set(m_stalker->agent_manager().member().mask(m_stalker), TRUE);
+
+    const CEntityAlive* entity_alive = hit_object.m_object;
+    HITS::iterator J = std::find(m_hits->begin(), m_hits->end(), handle_of(entity_alive));
+    if (m_hits->end() == J)
+    {
+        if (m_max_hit_count <= m_hits->size())
+        {
+            HITS::iterator I = std::min_element(m_hits->begin(), m_hits->end(), SLevelTimePredicate<CEntityAlive>());
+            VERIFY(m_hits->end() != I);
+            *I = hit_object;
+        }
+        else
+            m_hits->push_back(hit_object);
+    }
+    else
+    {
+        hit_object.m_squad_mask.assign(hit_object.m_squad_mask.get() | (*J).m_squad_mask.get());
+        *J = hit_object;
+    }
+}
+
+void CHitMemoryManager::update()
+{
+    clear_delayed_objects();
+    forget_lost();
+
+    const auto it = std::remove_if(m_hits->begin(), m_hits->end(), [](const CHitObject& object)
+    {
+        VERIFY(object.m_object);
+        return !object.m_object || !!object.m_object->getDestroy() || object.m_object->H_Parent();
+    });
+    m_hits->erase(it, m_hits->end());
+
+    xr_delete(m_selected_hit);
+    u32 level_time = 0;
+    HITS::const_iterator I = m_hits->begin();
+    HITS::const_iterator E = m_hits->end();
+    for (; I != E; ++I)
+    {
+        if ((*I).m_level_time > level_time)
+        {
+            xr_delete(m_selected_hit);
+            m_selected_hit = xr_new<CHitObject>(*I);
+            level_time = (*I).m_level_time;
+        }
+    }
+}
+
+void CHitMemoryManager::enable(const IGameObject* object, bool enable)
+{
+    HITS::iterator J = std::find(m_hits->begin(), m_hits->end(), handle_of(object));
+    if (J == m_hits->end())
+        return;
+
+    (*J).m_enabled = enable;
+}
+
+void CHitMemoryManager::remove(const MemorySpace::CHitObject* hit_object)
+{
+    HITS::iterator I = std::find_if(m_hits->begin(), m_hits->end(), [&](const MemorySpace::CHitObject& object)
+    {
+        return hit_object == &object;
+    });
+    if (I != m_hits->end())
+        m_hits->erase(I);
+}
+
+void CHitMemoryManager::forget_lost()
+{
+    VERIFY(m_hits);
+    erase_lost(*m_hits, &CHitObject::m_object);
+}
+
+void CHitMemoryManager::save(NET_Packet& packet) const
+{
+    if (!m_object->g_Alive())
+        return;
+
+    packet.w_u8((u8)objects().size());
+
+    HITS::const_iterator I = objects().begin();
+    HITS::const_iterator E = objects().end();
+    for (; I != E; ++I)
+    {
+        VERIFY((*I).m_object);
+        packet.w_u16((*I).m_object->ID());
+        // object params
+        packet.w_u32((*I).m_object_params.m_level_vertex_id);
+        packet.w_vec3((*I).m_object_params.m_position);
+        // self params
+        packet.w_u32((*I).m_self_params.m_level_vertex_id);
+        packet.w_vec3((*I).m_self_params.m_position);
+        packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_level_time) : 0);
+        packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_last_level_time) : 0);
+        packet.w_vec3((*I).m_direction);
+        packet.w_u16((*I).m_bone_index);
+        packet.w_float((*I).m_amount);
+    }
+}
+
+void CHitMemoryManager::load(IReader& packet)
+{
+    if (!m_object->g_Alive())
+        return;
+
+    using CALLBACK_TYPE = CClientSpawnManager::CALLBACK_TYPE;
+    CALLBACK_TYPE callback;
+    callback = MakeDelegate<&CMemoryManager::on_requested_spawn>(&m_object->memory());
+
+    int count = packet.r_u8();
+    for (int i = 0; i < count; ++i)
+    {
+        CDelayedHitObject delayed_object;
+        delayed_object.m_object_id = packet.r_u16();
+
+        CHitObject& object = delayed_object.m_hit_object;
+        object.m_object = smart_cast<CEntityAlive*>(Level().Objects.net_Find(delayed_object.m_object_id));
+        // object params
+        object.m_object_params.m_level_vertex_id = packet.r_u32();
+        packet.r_fvector3(object.m_object_params.m_position);
+        // self params
+        object.m_self_params.m_level_vertex_id = packet.r_u32();
+        packet.r_fvector3(object.m_self_params.m_position);
+        VERIFY(Device.dwTimeGlobal >= object.m_level_time);
+        object.m_level_time = packet.r_u32();
+        object.m_level_time = Device.dwTimeGlobal - object.m_level_time;
+        VERIFY(Device.dwTimeGlobal >= object.m_last_level_time);
+        object.m_last_level_time = packet.r_u32();
+        object.m_last_level_time = Device.dwTimeGlobal - object.m_last_level_time;
+        packet.r_fvector3(object.m_direction);
+        object.m_bone_index = packet.r_u16();
+        object.m_amount = packet.r_float();
+
+        if (object.m_object)
+        {
+            add(object);
+            continue;
+        }
+
+        m_delayed_objects.push_back(delayed_object);
+
+        const CClientSpawnManager::CSpawnCallback* spawn_callback =
+            Level().client_spawn_manager().callback(delayed_object.m_object_id, m_object->ID());
+        if (!spawn_callback || !spawn_callback->m_object_callback)
+            Level().client_spawn_manager().add(delayed_object.m_object_id, m_object->ID(), callback);
+#ifdef DEBUG
+            else
+            {
+                if (spawn_callback && spawn_callback->m_object_callback)
+                {
+                    VERIFY(spawn_callback->m_object_callback == callback);
+                }
+            }
+#endif // DEBUG
+    }
+}
+
+void CHitMemoryManager::clear_delayed_objects()
+{
+    if (m_delayed_objects.empty())
+        return;
+
+    CClientSpawnManager& manager = Level().client_spawn_manager();
+    DELAYED_HIT_OBJECTS::const_iterator I = m_delayed_objects.begin();
+    DELAYED_HIT_OBJECTS::const_iterator E = m_delayed_objects.end();
+    for (; I != E; ++I)
+        if (manager.callback((*I).m_object_id, m_object->ID()))
+            manager.remove((*I).m_object_id, m_object->ID());
+
+    m_delayed_objects.clear();
+}
+
+void CHitMemoryManager::on_requested_spawn(IGameObject* object)
+{
+    DELAYED_HIT_OBJECTS::iterator I = m_delayed_objects.begin();
+    DELAYED_HIT_OBJECTS::iterator E = m_delayed_objects.end();
+    for (; I != E; ++I)
+    {
+        if ((*I).m_object_id != object->ID())
+            continue;
+
+        if (m_object->g_Alive())
+        {
+            (*I).m_hit_object.m_object = smart_cast<CEntityAlive*>(object);
+            VERIFY((*I).m_hit_object.m_object);
+            add((*I).m_hit_object);
+        }
+
+        m_delayed_objects.erase(I);
+        return;
+    }
+}

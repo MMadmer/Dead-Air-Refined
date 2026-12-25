@@ -839,7 +839,7 @@ player, 20 s, the stats again).
 ## 15. Item pictures (1.7.0)
 
 `Render/da_item_pictures.cpp` draws the models of the inventory's items into pictures for the interface
-(`IUIRender::DrawModelPicture`; what is shown and when is the game's, `src/xrGame/ui/UIItemPicture.cpp` and MODDING.md, "3D
+(`IUIRender::DrawModelPicture`; what is shown and when is the game's, `src/xrGame/interface/ui/UIItemPicture.cpp` and MODDING.md, "3D
 item icons").
 
 - **One picture per look and size.** The key is the model, its visible bones, the pose and the width and height in pixels

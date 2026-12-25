@@ -4,7 +4,7 @@
 // Whose turn it is to become an object of the level: the nearest first, whole, and not without its assets for a while.
 #include "xrCore/xrCore.h"
 
-#include "xrGame/spawn_queue.h"
+#include "xrGame/alife/spawn_queue.h"
 
 #include "check.h"
 

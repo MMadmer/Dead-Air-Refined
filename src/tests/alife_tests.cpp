@@ -5,8 +5,8 @@
 // time a pass of it takes; and which objects the player's distance brings online and sends away.
 
 #include "xrCore/xrCore.h"
-#include "xrGame/alife_pace.h"
-#include "xrGame/alife_switch_order.h"
+#include "xrGame/base/alife_pace.h"
+#include "xrGame/alife/alife_switch_order.h"
 
 #include <memory>
 

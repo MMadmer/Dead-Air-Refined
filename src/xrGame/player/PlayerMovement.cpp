@@ -4,7 +4,7 @@
 
 #include "player/PlayerMovement.h"
 
-#include "actor_defs.h"
+#include "base/actor_defs.h"
 
 using namespace ACTOR_DEFS;
 

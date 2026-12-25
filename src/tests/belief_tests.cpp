@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// What a creature takes to be so (src/xrGame/ai/perception/beliefs.h): which of two estimates is kept and how one ages.
+// What a creature takes to be so (src/xrGame/creature/ai/perception/beliefs.h): which of two estimates is kept and how one ages.
 #include "Common/Common.hpp"
 #include "xrEngine/stdafx.h"
 
-#include "xrGame/ai/perception/beliefs.h"
+#include "xrGame/creature/ai/perception/beliefs.h"
 
 #include "check.h"
 

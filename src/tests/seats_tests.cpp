@@ -6,13 +6,13 @@
 #include "xrCore/xrCore.h"
 
 #include "Common/world/ControlIntent.h"
-#include "xrGame/combat/WeaponMount.h"
-#include "xrGame/seats/ControlPace.h"
-#include "xrGame/seats/DriveCourse.h"
-#include "xrGame/seats/ExitSearch.h"
-#include "xrGame/seats/SeatDef.h"
-#include "xrGame/seats/SeatGunner.h"
-#include "xrGame/seats/TurretDef.h"
+#include "xrGame/base/combat/WeaponMount.h"
+#include "xrGame/object/seats/ControlPace.h"
+#include "xrGame/creature/seats/DriveCourse.h"
+#include "xrGame/place/seats/ExitSearch.h"
+#include "xrGame/object/seats/SeatDef.h"
+#include "xrGame/object/seats/SeatGunner.h"
+#include "xrGame/object/seats/TurretDef.h"
 
 #include "check.h"
 

@@ -6,10 +6,10 @@
 // only read: what is damaged is a copy in the scratch folder.
 #include "xrGame/StdAfx.h"
 
-#include "save_extension_container.h"
-#include "save_files.h"
-#include "saved_group.h"
-#include "saved_world.h"
+#include "xrGame/base/save_extension_container.h"
+#include "xrGame/alife/save_files.h"
+#include "xrGame/alife/saved_group.h"
+#include "xrGame/alife/saved_world.h"
 #include "xrCore/Platform/Memory.h"
 
 #include "check.h"

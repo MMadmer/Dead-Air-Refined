@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// How a mutant chooses what to do (src/xrGame/ai/monsters/skills.h): the rows of every species against its rules
+// How a mutant chooses what to do (src/xrGame/creature/ai/monsters/skills.h): the rows of every species against its rules
 // written out as code, over all the facts they ask for.
 #include "Common/Common.hpp"
 #include "xrEngine/stdafx.h"
 
-#include "xrGame/ai/monsters/brain_rows.h"
-#include "xrGame/ai/monsters/state_defs.h"
+#include "xrGame/creature/ai/monsters/brain_rows.h"
+#include "xrGame/creature/ai/monsters/state_defs.h"
 
 #include "check.h"
 

@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The box a creature walks round a body by (src/xrGame/min_obb.cpp, asked by ai_obstacle.cpp).
+// The box a creature walks round a body by (src/xrGame/base/min_obb.cpp, asked by ai_obstacle.cpp).
 #include "xrCore/xrCore.h"
 #include "xrCore/_fbox.h"
 
-#include "xrGame/magic_box3.h"
+#include "xrGame/base/magic_box3.h"
 
 #include "check.h"
 

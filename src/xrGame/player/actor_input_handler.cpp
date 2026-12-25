@@ -1,0 +1,33 @@
+#include "StdAfx.h"
+#include "player/actor_input_handler.h"
+#include "player/Actor.h"
+#include "object/Level.h"
+#include "xrEngine/IGame_Level.h"
+
+void CActorInputHandler::reinit() { m_actor = nullptr; }
+void CActorInputHandler::install()
+{
+    m_actor = smart_cast<CActor*>(Level().CurrentEntity());
+    if (!m_actor)
+    {
+        m_actor = Actor();
+    }
+    VERIFY(m_actor);
+
+    m_actor->set_input_external_handler(this);
+}
+
+void CActorInputHandler::install(CActor* actor)
+{
+    m_actor = actor;
+    VERIFY(m_actor);
+    actor->set_input_external_handler(this);
+}
+
+void CActorInputHandler::release()
+{
+    VERIFY(m_actor);
+
+    m_actor->set_input_external_handler(nullptr);
+    m_actor = nullptr;
+}

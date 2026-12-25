@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// What an eye finds (src/xrGame/ai/perception): how much of the light gets through a level, and where on a body it looks.
+// What an eye finds (src/xrGame/creature/ai/perception): how much of the light gets through a level, and where on a body it looks.
 #include "Common/Common.hpp"
 #include "xrEngine/stdafx.h"
 
 #include "xrCore/Animation/Bone.hpp"
 #include "xrCore/Threading/TaskManager.hpp"
-#include "xrGame/ai/perception/sight.h"
+#include "xrGame/creature/ai/perception/sight.h"
 
 #include "check.h"
 

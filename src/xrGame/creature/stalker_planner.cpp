@@ -1,0 +1,139 @@
+////////////////////////////////////////////////////////////////////////////
+//	Module 		: motivation_action_manager_stalker.cpp
+//	Created 	: 26.03.2004
+//  Modified 	: 26.03.2004
+//	Author		: Dmitriy Iassenev
+//	Description : Stalker motivation action manager class
+////////////////////////////////////////////////////////////////////////////
+
+#include "StdAfx.h"
+#include "creature/stalker_planner.h"
+#include "creature/stalker_property_evaluators.h"
+#include "creature/stalker_danger_property_evaluators.h"
+#include "creature/ai/stalker/ai_stalker.h"
+#include "base/stalker_decision_space.h"
+#include "object/GameObject.h"
+#include "creature/stalker_alife_planner.h"
+#include "creature/stalker_anomaly_planner.h"
+#include "creature/stalker_death_planner.h"
+#include "creature/stalker_danger_planner.h"
+#include "creature/stalker_alife_actions.h"
+#include "creature/stalker_combat_planner.h"
+#include "base/ai_debug.h"
+#include "creature/stalker_base_action.h"
+#include "xrAICore/Components/problem_solver.h"
+
+using namespace StalkerDecisionSpace;
+
+CStalkerPlanner::CStalkerPlanner() : m_affect_cover(false), m_active(true) {}
+CStalkerPlanner::~CStalkerPlanner() {}
+LPCSTR CStalkerPlanner::action2string(const _action_id_type& action_id)
+{
+    return (inherited::action2string(action_id));
+}
+
+LPCSTR CStalkerPlanner::property2string(const _condition_type& property_id)
+{
+    return (inherited::property2string(property_id));
+}
+
+LPCSTR CStalkerPlanner::object_name() const
+{
+    VERIFY(m_object);
+    return (m_object->cName().c_str());
+}
+
+void CStalkerPlanner::setup(CAI_Stalker* object)
+{
+    set_use_log(!!psAI_Flags.test(aiGOAP));
+
+    inherited::setup(object);
+
+    clear();
+    add_evaluators();
+    add_actions();
+
+    CWorldState target;
+    target.add_condition(CWorldProperty(eWorldPropertyPuzzleSolved, true));
+    set_target_state(target);
+
+    m_affect_cover = false;
+    m_active = true;
+}
+
+void CStalkerPlanner::update(u32 time_delta)
+{
+    if (!active())
+        return;
+
+    if ((psAI_Flags.test(aiGOAP) && !m_use_log) || (!psAI_Flags.test(aiGOAP) && m_use_log))
+        set_use_log(!!psAI_Flags.test(aiGOAP));
+
+    inherited::update();
+
+}
+
+void CStalkerPlanner::add_evaluators()
+{
+    add_evaluator(eWorldPropertyAlreadyDead, xr_new<CStalkerPropertyEvaluatorConst>(false, "is_already_dead"));
+    add_evaluator(eWorldPropertyPuzzleSolved, xr_new<CStalkerPropertyEvaluatorConst>(false, "is_zone_puzzle_solved"));
+    add_evaluator(eWorldPropertyAlive, xr_new<CStalkerPropertyEvaluatorAlive>(m_object, "is_alive"));
+    add_evaluator(eWorldPropertyEnemy, xr_new<CStalkerPropertyEvaluatorEnemies>(m_object, "is_there_enemies",
+                                           CStalkerCombatPlanner::POST_COMBAT_WAIT_INTERVAL));
+    add_evaluator(eWorldPropertyDanger, xr_new<CStalkerPropertyEvaluatorDangers>(m_object, "is_there_danger"));
+    add_evaluator(eWorldPropertyAnomaly, xr_new<CStalkerPropertyEvaluatorAnomaly>(m_object, "is_there_anomalies"));
+    add_evaluator(eWorldPropertyItems, xr_new<CStalkerPropertyEvaluatorItems>(m_object, "is_there_items_to_pick_up"));
+}
+
+void CStalkerPlanner::add_actions()
+{
+    CActionPlannerAction* planner;
+
+    planner = xr_new<CStalkerDeathPlanner>(m_object, "death_planner");
+    add_condition(planner, eWorldPropertyAlive, false);
+    add_condition(planner, eWorldPropertyPuzzleSolved, false);
+    add_effect(planner, eWorldPropertyPuzzleSolved, true);
+    add_operator(eWorldOperatorDeathPlanner, planner);
+
+    planner = xr_new<CStalkerALifePlanner>(m_object, "alife_planner");
+    add_condition(planner, eWorldPropertyAlive, true);
+    add_condition(planner, eWorldPropertyEnemy, false);
+    add_condition(planner, eWorldPropertyAnomaly, false);
+    add_condition(planner, eWorldPropertyDanger, false);
+    add_condition(planner, eWorldPropertyItems, false);
+    add_condition(planner, eWorldPropertyPuzzleSolved, false);
+    add_effect(planner, eWorldPropertyPuzzleSolved, true);
+    add_operator(eWorldOperatorALifePlanner, planner);
+
+    planner = xr_new<CStalkerCombatPlanner>(m_object, "combat_planner");
+    add_condition(planner, eWorldPropertyAlive, true);
+    add_condition(planner, eWorldPropertyAnomaly, false);
+    add_condition(planner, eWorldPropertyEnemy, true);
+    add_effect(planner, eWorldPropertyEnemy, false);
+    add_operator(eWorldOperatorCombatPlanner, planner);
+
+    planner = xr_new<CStalkerDangerPlanner>(m_object, "danger_planner");
+    add_condition(planner, eWorldPropertyAlive, true);
+    add_condition(planner, eWorldPropertyEnemy, false);
+    add_condition(planner, eWorldPropertyAnomaly, false);
+    add_condition(planner, eWorldPropertyDanger, true);
+    add_effect(planner, eWorldPropertyDanger, false);
+    add_operator(eWorldOperatorDangerPlanner, planner);
+
+    planner = xr_new<CStalkerAnomalyPlanner>(m_object, "anomaly_planner");
+    add_condition(planner, eWorldPropertyAlive, true);
+    add_condition(planner, eWorldPropertyAnomaly, true);
+    add_effect(planner, eWorldPropertyAnomaly, false);
+    add_operator(eWorldOperatorAnomalyPlanner, planner);
+
+    CStalkerActionBase* action;
+
+    action = xr_new<CStalkerActionGatherItems>(m_object, "gather_items");
+    add_condition(action, eWorldPropertyAlive, true);
+    add_condition(action, eWorldPropertyEnemy, false);
+    add_condition(action, eWorldPropertyAnomaly, false);
+    add_condition(action, eWorldPropertyDanger, false);
+    add_condition(action, eWorldPropertyItems, true);
+    add_effect(action, eWorldPropertyItems, false);
+    add_operator(eWorldOperatorGatherItems, action);
+}

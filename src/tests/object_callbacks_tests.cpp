@@ -6,7 +6,7 @@
 #include "Include/xrAPI/xrAPI.h"
 #include "xrScriptEngine/script_space_forward.hpp"
 #include "xrScriptEngine/script_callback_ex.h"
-#include "xrGame/object_callbacks.h"
+#include "xrGame/object/object_callbacks.h"
 
 #include "check.h"
 

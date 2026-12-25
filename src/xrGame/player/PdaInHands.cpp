@@ -5,25 +5,25 @@
 
 #include "player/PdaInHands.h"
 
-#include "Actor.h"
-#include "GamePersistent.h"
+#include "player/Actor.h"
+#include "level/GamePersistent.h"
 #include "Include/xrRender/KinematicsAnimated.h"
-#include "Inventory.h"
-#include "Level.h"
-#include "Torch.h"
-#include "da_pda3d.h"
+#include "item/Inventory.h"
+#include "object/Level.h"
+#include "item/Torch.h"
+#include "player/da_pda3d.h"
 #include "player/PdaMotions.h"
-#include "player_hud.h"
-#include "section_defs.h"
-#include "weapon_def.h"
+#include "item/player_hud.h"
+#include "base/section_defs.h"
+#include "base/weapon_def.h"
 #include "xrUICore/Static/UIPadGlyph.h"
 
 #include <utility>
-#include "Entity.h"
-#include "GameObject.h"
-#include "InventoryOwner.h"
+#include "object/Entity.h"
+#include "object/GameObject.h"
+#include "item/InventoryOwner.h"
 #include "xrEngine/IGame_Level.h"
-#include "xrServerEntities/inventory_space.h"
+#include "base/inventory_space.h"
 
 namespace
 {

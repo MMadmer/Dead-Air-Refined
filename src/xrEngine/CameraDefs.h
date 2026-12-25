@@ -15,7 +15,7 @@ enum ECamEffectorType : int
 {
     // The values are ids that scripts pass too.
     cefDemo = 0,
-    // A script owns the camera outright (the ledge climb): see xrGame/da_script_cam.h.
+    // A script owns the camera outright (the ledge climb): see xrGame/object/da_script_cam.h.
     cefScriptOverride = 2,
     cefNext
 };

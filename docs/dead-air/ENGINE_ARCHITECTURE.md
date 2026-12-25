@@ -50,7 +50,7 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 | kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
 | world | `xrEngine/env`, seasons, snow, ice, voxel terrain, media | weather and surfaces; published as one snapshot a frame |
 | presentation | `Layers/Vulkan`, `xrUICore` | pictures; reads snapshots, writes nothing back into the simulation |
-| game | `xrServerEntities`, `xrGame` | rules, content, Lua |
+| game | the folders of `src/xrGame`, listed below | rules, content, Lua |
 | program | `xr_3da`, `src/tests` | the entry points |
 
 `xrCore/xrCore.h` brings the base and nothing of the engine. Who asks the engine for its renderer, its sound or its scripts
@@ -64,6 +64,32 @@ passes in their order, declared with the targets each makes and needs in `Render
 `Deferred` are a target each (`xrRenderBackend`, `xrRenderScene`, `xrRender`) with a precompiled header of its own, which
 brings what stands beneath and nothing above. The scene knows the targets it draws into (`Render/SceneTargets.h`), of which
 the frame's (`Deferred/r4_rendertarget.h`) are the whole, and asks the frame by `Render/FrameAPI.h`.
+
+The game's own layers, bottom to top. Each is a folder of `src/xrGame` and a target (`xrGameBase` to `xrGameRun`):
+
+| Module | Holds |
+|---|---|
+| `base` | what is read from sections, the ids and the messages, the rules of factions, ranks and trade, the blobs of a save |
+| `alife` | the world that lives beside the level: the server's objects, their registries, the spawn, the graph of the game |
+| `object` | what every thing of a level is: the object, its body, its damage and its parts, the living entity |
+| `level` | what a level holds as a whole: its bullets, air, floor and marks, the tasks and the news |
+| `item` | what is carried: the inventory, weapons, outfits, artefacts, detectors, the hands that hold them |
+| `player` | the player: movement, condition, camera, input |
+| `creature` | people and monsters: perception, movement, decisions, the doors they open |
+| `place` | what stands in a level and acts: anomalies, vehicles, seats, level changers |
+| `interface` | windows, the HUD, the PDA, the map |
+| `script` | what Lua is given |
+| `run` | what puts the game together: the level's start and frame, the object factory, the modules (XMS), the console |
+
+The common header (`src/xrGame/StdAfx.h`) brings the engine and nothing of the game: a file names every header it uses, so
+a change of one compiles again those who use it and nobody else.
+
+**A question asked upwards is a header of those who ask.** Where a module needs an answer from one that stands on it, it
+declares the question in its own folder, or lower, and the answer is given in the module that has what it takes:
+`object/IPlayer.h` is answered by the player, `object/Screen.h` by the interface, `alife/IPlayedLevel.h` by the level that
+runs. A class may be declared low and its work done high in the same way, when those below only hold it. The rule is kept over
+the `#include` lines, which is what decides how much a change compiles again and how much has to be known to read a file; the
+program itself is linked whole, and a call through such a header does go upwards at run time.
 
 ### Start and end
 
@@ -114,7 +140,7 @@ needs, and that is the only order there is besides the main line's own. `CLevel:
 - A saved game of the level that runs is loaded over it: its objects go (`CLevel::remove_objects`), the level stays. What a
   game leaves beside its objects - what the creatures knew, the fights, the trade, the bodies in the world, debris, cartridge
   cases, carried sounds, broken ice, trails in the snow - goes at the same moment (`forget_game` in
-  `src/xrGame/Level_network.cpp`), and so at the end of a level too. State kept outside an object by its number belongs there:
+  `src/xrGame/run/Level_network.cpp`), and so at the end of a level too. State kept outside an object by its number belongs there:
   the next game gives the numbers again.
 - Models of the objects that will stand round the player are announced to the loaders (ASSETS.md) once the level's shaders are
   there, and wait for the first updates of the level.
@@ -132,14 +158,14 @@ picture S s after it was asked for`.
 
 The phases of a frame, in order. A system is a line of a table: its name, its phase, the data it reads and writes and,
 where the place in the table is not enough, the system it follows (`src/xrEngine/Frame/FrameSchedule.h`). The engine's
-table is `src/xrEngine/Frame/FrameSystems.cpp`, the game's is `src/xrGame/frame_systems.cpp`; within a phase the game's
+table is `src/xrEngine/Frame/FrameSystems.cpp`, the game's is `src/xrGame/run/frame_systems.cpp`; within a phase the game's
 systems come first. The thread follows from the phase: Beside is one line of work beside Render, everything else runs on
 the primary thread, one system after another. A system of Beside and one of Render that touch the same data stop the
 start with both names, unless the table says why that overlap is whole. `dar_frame_schedule` prints the frame with the
 time of each system.
 
 An object registers nowhere for a frame: it is updated by its owner, or hands its work to a queue (`WorkQueue`,
-`src/xrGame/frame_systems.h`). A queue is run by the system that owns it, in the phase of that system: most in Beside,
+`src/xrGame/object/frame_systems.h`). A queue is run by the system that owns it, in the phase of that system: most in Beside,
 `carried` in Pose, where the primary thread settles the weapons once the skeletons are posed.
 
 | Phase | What happens |
@@ -208,7 +234,7 @@ took, since the last call.
 ### What happens to an object
 
 An object of the level has two sides: the entity of the server, which the offline life and the save know, and the object
-itself. What happens to it is a `GameEvent` (`src/xrGame/game_event.h`): a type, whom it happens to and a payload of its
+itself. What happens to it is a `GameEvent` (`src/xrGame/base/game_event.h`): a type, whom it happens to and a payload of its
 own for each type. `Level().Post` changes the entity at once (`xrServer::Apply`: who holds what, who is dead, money) and
 leaves what the object has to hear for the next round of messages, where `CGameObject::OnEvent` gets it, in the order it
 was said. What the server refuses, no object hears.
@@ -260,7 +286,7 @@ another level take the states of all of them first (`StatesToServer`), because t
 
 ### Parts of an object
 
-What an object can do beside what its class is, is a part: an `ObjectPart` (`src/xrGame/parts/object_parts.h`), a small
+What an object can do beside what its class is, is a part: an `ObjectPart` (`src/xrGame/object/parts/object_parts.h`), a small
 class that knows the object as a `CGameObject`, has keys of its own in the object's section and is asked for by its type,
 `object.part<Parts::Leaping>()`. A new ability is a part and never a class between two others; two abilities of one thing
 are two parts. What only a creature can do, by its mind and its motions, is a `CreaturePart` (below): it knows its body as
@@ -386,7 +412,7 @@ navigation space, senses, a brain and abilities. The navigation spaces - the lev
 flight, a graph of surfaces for crawlers, clearances for vehicles - are asked by the same agents with the same tickets and
 answer with the same paths. **A flyer, a crawler and a driver are combinations of these parts**, described by a section.
 
-What a creature is made of is its `CreatureKind` (`src/xrGame/ai/monsters/creature_kind.h`): rows of words with its
+What a creature is made of is its `CreatureKind` (`src/xrGame/creature/ai/monsters/creature_kind.h`): rows of words with its
 motions (`motion_set.h`), its leaps and its answers to events (`creature_moves.h`), its senses, habits, mind and parts
 (`creature_traits.h`). A species is a preset, the engine's rows of it (`creature_rows.cpp`), and a config lays its own
 over them; the class of a species is what the factory and the scripts name, with no behaviour of its own. A new thing a
@@ -396,7 +422,7 @@ bloodsucker's by `Vampirism` - asks for it and not for a class, and the script c
 (`script_game_object_use2.cpp`) find it in any creature. Whoever asks a creature about itself reads its kind or
 `part<Part>()`, never its class.
 
-**What carries the body** is its `CreatureDrive` (`src/xrGame/creature_drive.h`, the drives themselves in `drives/`):
+**What carries the body** is its `CreatureDrive` (`src/xrGame/object/creature_drive.h`, the drives themselves in `drives/`):
 one class for each way of moving, listed in `creature_drive.cpp` and named by the row `drive` of the kind. It moves the
 body for a frame, puts and turns it, turns its eyes, and says its `BodyFrame` and how fast it goes; `CCustomMonster`
 asks the drive it has now and goes over to another with `move_by()`. `WalkDrive` is a character of the physics on the
@@ -491,7 +517,7 @@ with its tree of cubes of 64 children (`Nav::AirColumn`).
 
 - A voxel is 1 m, half of that on a level under 300 m, and larger for a large body, never more than its radius or half its
   height. What lies below the lowest solid voxel is solid; round the level and over it the air is free.
-- `LevelAir` (`src/xrGame/level_air.*`) has the columns made out of the level's collision. What a body flies through is what
+- `LevelAir` (`src/xrGame/level/level_air.*`) has the columns made out of the level's collision. What a body flies through is what
   lets one through, water and the walls of the player alone excepted.
 - `Nav::AirSearch` finds a way from cube to cube by the straightest line the air allows (Lazy Theta*), draws it tight and
   rounds it for the body's turn. It works in slices and waits for the air it does not know. An end without room for the
@@ -508,7 +534,7 @@ with its tree of cubes of 64 children (`Nav::AirColumn`).
 
 `CFlightRoute` is the way of one who flies. While nothing stands between a flyer and its goal, while its way is not found
 yet and where there is none, it flies straight at the goal; `leads_nowhere()` tells the one from the other. `CFlight`
-(`src/xrGame/flight.h`) puts the body, the way and the figures together and is what the helicopter and the crows fly by:
+(`src/xrGame/creature/flight.h`) puts the body, the way and the figures together and is what the helicopter and the crows fly by:
 it is told to go somewhere, to stay about a place, to go round it, to land, to attack, and does so until it is told
 something else. The perches of a level, the links of the kind takeoff that go both ways, are kept by `LevelAir`, each for
 one at a time. What scripts are told and what a save holds stays the flyer's own; nothing of a route is saved. A sound of
@@ -530,7 +556,7 @@ it is on. A surfel is a place on the collision with the way it looks there: floo
   not, or the creature climbs by choice, the surfaces along the ground are looked at too. A place above the ground belongs to
   the node under it, and one the creature may not be at closes what is over it. The line is straight wherever an even
   surface is whole around it, and the body leans over an edge.
-- `LevelSurfaces` (`src/xrGame/level_surfaces.*`) keeps a space for each size of body. What a body goes through is no
+- `LevelSurfaces` (`src/xrGame/level/level_surfaces.*`) keeps a space for each size of body. What a body goes through is no
   surface, water among it.
 
 `CSurfaceRoute` puts these together for what climbs: it is told where the creature is and where it goes, asks as the others
@@ -543,7 +569,7 @@ wall, what hangs lower than its top, a step higher than its wheels take, ground 
 A narrow vehicle and a wide one ask the same space for the room they need.
 
 - It is kept in tiles of 32 nodes a side, made out of the nodes and the collision. `LevelRoads`
-  (`src/xrGame/level_roads.*`) keeps a space for each height of body. Storeys are apart: room is measured from node to node
+  (`src/xrGame/level/level_roads.*`) keeps a space for each height of body. Storeys are apart: room is measured from node to node
   as they are linked.
 - `Nav::Vehicle` is what the search and the driver know of a vehicle: its size, its axles, its tightest arc, how fast its
   wheels turn, how it gains and loses speed. Its place is the middle of its rear axle, which never goes sideways.
@@ -578,7 +604,7 @@ kept on the disk.
   they were found with and ask the tiles they go by, so a change stops only those whose way lies there. The tiles nobody
   has looked at for the longest go when they outgrow their room, 24 MB for the air or the surfaces of one body; those a
   question looked at in the last round stay whatever they take. The roads are a byte a node and all stay.
-- `CLevelTiles` (`src/xrGame/level_tiles.h`) is their owner in the game. At the end of the frame it hands what was asked for,
+- `CLevelTiles` (`src/xrGame/level/level_tiles.h`) is their owner in the game. At the end of the frame it hands what was asked for,
   the longest waiting first and no more than some tiles in a frame, to the loaders' lane, where the level's collision is
   read, and it adopts them on the game thread. The nodes of a road's tile are read on the game thread, where digging changes
   them.
@@ -594,10 +620,11 @@ who crawls goes round it, and its driver brakes for every body that is on its li
 vehicles, what stands or lies about and is higher than a step (`bodies_in`) - and plans a way round what stays there. People
 and beasts on foot mind each other by rules of their own (`moving_objects.h`), which are not these.
 
-**A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat** belongs
-to any object: a place with a role, views, a pose of the occupant, controls, a weapon and exits (`src/xrGame/seats`). The
-actor, an NPC and a turret's gunner sit in it the same way, and no code of the actor names a class of vehicle.
-- `Parts::Chassis` (`src/xrGame/vehicles`) is the part that makes a vehicle of an object. `ChassisDef` is what its section
+**A vehicle** is a chassis with movers (wheels, tracks, rotors) that reads a `ControlIntent`, and seats. **A seat**
+belongs to any object: a place with a role, views, a pose of the occupant, controls, a weapon and exits (`seats` in the
+game's modules `object`, `creature` and `place`). The actor, an NPC and a turret's gunner sit in it the same way, and no
+code of the actor names a class of vehicle.
+- `Parts::Chassis` (`src/xrGame/object/vehicles`) is the part that makes a vehicle of an object. `ChassisDef` is what its section
   says; `DriveTrain` is the engine, the gearbox and the tank and knows no body; a `ChassisMover` turns the intent and what
   the engine gives into forces of its kind. `WheelMover` is the one of wheels and of tracks, over the wheels of the physics
   (section 5, "A vehicle"); a rotor will be another one beside it, and the part gives each of them the same intent. They
@@ -709,7 +736,7 @@ part is one pose and one cycle, however often it changes its mind. The old cycle
 would have faded away, for those who wait for it. The hands of the player are the exception (`LL_KeepAuthoredBlends`):
 their cycles are made to go on together.
 
-**The player's hands have one owner at a time** (`hands::Director`, `src/xrGame/player/HandsDirector.h`; the hands hold
+**The player's hands have one owner at a time** (`hands::Director`, `src/xrGame/item/HandsDirector.h`; the hands hold
 it). Whoever needs them - a script, a load, a ladder, a seat, a scene, the PDA, a creature, a roll, a death - asks with a
 request: who he is, which hands, which slots stay shut, whether the left hand's item goes away and whether there is time to
 lower anything. He gets a ticket, and a `HandsHold` as a member gives it back with him. The strongest owner has the hands;
@@ -728,14 +755,14 @@ the nearest to the look within reach that nothing hides, and it stays the one un
 goes before its own. The tip and the icon on the screen, the Use key and the carrying of things ask the focus alone, so what
 is shown is what is done; one press takes one item.
 
-**What time does to a living body is a function of numbers** (`src/xrGame/condition/Vitals.h`). `vitals::State` is the body
+**What time does to a living body is a function of numbers** (`src/xrGame/object/condition/Vitals.h`). `vitals::State` is the body
 of a creature - its health, power, dose and wounds, what was done to it since the last step and the rates it changes by -
 and `vitals::Needs` what the player's body asks for besides: hunger, drink and medicines. Both are copyable values. `pass`
 steps them over a short stretch and touches nothing else; what comes of it - an effect on the screen, a sound, the weight
 he can carry, death - is done by the condition of the object, which gathers what is around the body (`vitals::Around`)
 before and looks at the state after. A sleep takes the same steps one after another, and its forecast takes them on a copy.
 
-**The first-person hands are one model, posed once a frame** (`player_hud::pose`, `src/xrGame/da_hud_hands.h`). Whatever
+**The first-person hands are one model, posed once a frame** (`player_hud::pose`, `src/xrGame/item/da_hud_hands.h`). Whatever
 moves them - the view, a motion, an item taken or put away, a scene, the place of a seat - says that they have changed;
 the system "hands" at the start of the phase Pose places and poses them, then what hangs on them: the item of a scene, the
 items in the hands. Who needs a place earlier in the frame (the muzzle at a shot, the screen of the PDA) asks the same
@@ -904,7 +931,7 @@ what holds the whole; the object's collision form (`CCF_Shape`) takes places of 
 planes, corners or distances of a shape of his own.
 
 **Who is inside** of an anomaly, a script zone or a passage to another level is known to one place
-(`src/xrGame/triggers`). Such an object is a `TriggerVolume` (`CGameObject::cast_trigger_volume`): it says whom it takes
+(`src/xrGame/object/triggers`). Such an object is a `TriggerVolume` (`CGameObject::cast_trigger_volume`): it says whom it takes
 and is told who came and who left; it searches for nobody. Every move the spatial index hears of goes to the
 `TriggerWorld` as well, which tries the thing against the boxes of all the volumes and then against the volumes
 themselves; a volume at rest costs its turn a look at the few it knows. Only one that is new asks the index for what is
@@ -923,7 +950,7 @@ around it, and one that moves does so every two metres of its way: it is told of
 
 A restrictor listens to nobody: it is asked, by those who look for a way.
 
-**An anomaly** is its section, a clock, a kernel and a show (`src/xrGame/anomaly`). The section is read once for all of
+**An anomaly** is its section, a clock, a kernel and a show (`src/xrGame/place/anomaly`). The section is read once for all of
 its kind (`anomaly::Archetype`). The clock (`Cycle.h`) leads it through its phases - idle, awaking, blowout, accumulate,
 disabled - and hands every update the slice of a phase it covers: what a phase ran over is the next one's, and a moment
 inside a phase comes in exactly one slice, however long the frame was. The kernel (`Kernels.h`) is what it does to the
@@ -947,7 +974,7 @@ names, each with its sound and periods; the hazards of the interface listen by t
 pass over what was found, which also brings out the artefacts that hide; when a signal comes and how high it is is said
 by `detector_signal.h`. A new detector is a class that shows what the pass gives it, and has no search of its own.
 
-**A light an object carries** is a `LightFixture` (`src/xrGame/light_fixture.h`): its owner describes it once - the
+**A light an object carries** is a `LightFixture` (`src/xrGame/object/light_fixture.h`): its owner describes it once - the
 light, where it stands (a bone, the object itself, or a place the owner works out when it is asked), a colour or a track,
 a light round it - and switches it on and off. What burns is placed and coloured in one pass of Pose, at the bones the
 jobs have just posed; only a light that is being switched on wants its owner's pose at once. An object neither reads a
@@ -960,15 +987,15 @@ and fade by a curve of their own - a shot (`CShootingObject`), an explosion (`CE
 light of the loading screen's first frames.
 
 **A contact with a surface** - a foot that comes down, a body, a thing or a piece of debris that knocks against the
-level - is a `SurfaceContact` (`src/xrGame/surface_fx.h`). Whoever finds it hands it over, from any thread; one pass of
+level - is a `SurfaceContact` (`src/xrGame/object/surface_fx.h`). Whoever finds it hands it over, from any thread; one pass of
 Camera lets the creatures hear the steps and gives sounds, dust, marks and rings on water by the pair of the two
 materials, the nearest first and each kind within its budget. A contact that will get no answer is refused where it is
 handed over; the steps have a list of their own, and of more contacts than there is room for the farthest are left out
 and counted in the log. What a ray finds under a thing - the point, the normal,
-the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/surface_trace.h`).
+the material of a triangle or of a bone - is `trace_surface` (`src/xrGame/object/surface_trace.h`).
 
 **A body in the world** - the player on his feet, a creature, a vehicle that moves - is a `Presence`
-(`src/xrGame/presence.h`). Its object tells of it once a frame, in its update - of a vehicle its chassis does, whatever
+(`src/xrGame/object/presence.h`). Its object tells of it once a frame, in its update - of a vehicle its chassis does, whatever
 object that is on and with or without an engine running -: where it stands, its mass, its breadth. One pass of Camera finds
 what everybody would otherwise work out for himself - how it moved since the last frame, where its feet are and how fast
 each goes, how deep it stands in water and how hard it broke the surface - and shows it to a table of services: the grass
@@ -977,22 +1004,22 @@ They ask the presence and never whose it is; a service that remembers something 
 and is told when the body is gone. The player, the creatures and the vehicles know none of them. A new thing that answers
 to bodies is a row of that table.
 
-**What a broken thing falls into** is debris (`src/xrGame/debris.h`), not objects of the level: boxes that fall, slide
+**What a broken thing falls into** is debris (`src/xrGame/object/debris.h`), not objects of the level: boxes that fall, slide
 and rest, in one pass of PostPhysics. A body that moves looks about once a frame with two or three short rays, 192 bodies
 a frame at the most - past that the pieces take turns and make up for the time; a piece that lies is tested against the
 creatures that walk near, one sphere for all of it, and against the object it lies on. Whatever only looks and sounds -
 a board, a shard - goes there; what is carried, searched, stood on or named by a script is an object, and so is a part
 whose model had not come yet when the thing broke. What debris and cartridge cases have in common - what one lies on,
-which of too many goes - is `src/xrGame/loose_things.h`.
+which of too many goes - is `src/xrGame/object/loose_things.h`.
 How many pieces may lie about is the quality preset's (`r__debris`): past it the farthest resting one fades away.
 
 **What goes a way of its own and carries or blocks others** - a door, a gate, a lift, a platform - is a `Mover`
 (`src/Common/world/Mover.h`): its leaves, each a box on a hinge, a slide or the keys of an animation, over one phase from
 0 to 1. It answers where a leaf is and will be, and where somebody who walks a segment in a given time meets it. Whoever
-moves it - a script, a motor, an animation - goes on doing so; one pass of PostPhysics (`src/xrGame/movers.h`) reads the
+moves it - a script, a motor, an animation - goes on doing so; one pass of PostPhysics (`src/xrGame/creature/movers.h`) reads the
 phase and its rate off the bodies, and only what moves costs anything. A mover whose object is not updated stands, whatever
 the speed of its animation.
-A door is a mover that creatures open and shut on their way (`src/xrGame/doors_*.h`): the doors keep who holds them, the
+A door is a mover that creatures open and shut on their way (`src/xrGame/creature/doors_*.h`): the doors keep who holds them, the
 shapes and the times are the mover's, measured when it is made. A creature is asked about the doors within the distance a
 usual door is noticed at; the few wider and slower ones are a list of their own, each with its own distance.
 Whoever walks along a path (`CMovementManager`, people and other creatures alike) stands before a mover that would meet him
@@ -1065,7 +1092,7 @@ sampling of what they do and the names of that code, the local time, libraries l
 decodes) and of SDL (windows, input, display modes, the clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement
 all of them, and CMake takes the folder of the system it builds for. A Windows header, type or macro stays inside a
 `.cpp` of such a layer. A module that asks the system for something only it needs has a layer of its own, of the same
-form: `xrEngine/Platform` (the window beyond what SDL knows of it, the frames of an AVI), `xrGame/Platform` (what paints the
+form: `xrEngine/Platform` (the window beyond what SDL knows of it, the frames of an AVI), `xrGame/interface/Platform` (what paints the
 pages of modules), `xrServices/Platform` (the secrets kept for the user and the key a review is signed with),
 `Layers/Vulkan/Platform` (the surface of a window, the display's own modes, the loading screen's window, the taskbar's preview, and
 the vendors' SDKs - DLSS, Reflex, XeSS and the way FSR is reached -; [`LINUX.md`](LINUX.md) says what each system offers),

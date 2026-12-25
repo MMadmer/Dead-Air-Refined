@@ -4,7 +4,7 @@
 
 #include "player/PlayerCommand.h"
 
-#include "actor_defs.h"
+#include "base/actor_defs.h"
 #include "Common/world/ControlIntent.h"
 
 using namespace ACTOR_DEFS;

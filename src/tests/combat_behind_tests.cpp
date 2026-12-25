@@ -5,9 +5,9 @@
 #include "xrCore/xrCore.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
-#include "xrGame/combat/Ballistics.h"
-#include "xrGame/combat/Behind.h"
-#include "xrGame/combat/Blast.h"
+#include "xrGame/base/combat/Ballistics.h"
+#include "xrGame/base/combat/Behind.h"
+#include "xrGame/base/combat/Blast.h"
 
 #include "check.h"
 

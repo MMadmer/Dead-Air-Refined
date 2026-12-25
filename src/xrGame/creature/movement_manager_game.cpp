@@ -1,0 +1,232 @@
+////////////////////////////////////////////////////////////////////////////
+//	Module 		: movement_manager_game.cpp
+//	Created 	: 03.12.2003
+//  Modified 	: 03.12.2003
+//	Author		: Dmitriy Iassenev
+//	Description : Movement manager for game paths
+////////////////////////////////////////////////////////////////////////////
+
+#include "StdAfx.h"
+#include "creature/movement_manager.h"
+#include "alife/game_location_selector.h"
+#include "creature/game_path_manager.h"
+#include "level/level_path_manager.h"
+#include "creature/detail_path_manager.h"
+#include "xrAICore/Navigation/ai_object_location.h"
+#include "creature/CustomMonster.h"
+#include "creature/ground_route.h"
+#include "base/mt_config.h"
+#include "base/abstract_location_selector.h"
+#include "base/abstract_path_manager.h"
+#include "base/ai_space.h"
+#include "object/GameObject.h"
+#include "object/Level.h"
+#include "alife/location_manager.h"
+#include "level/restricted_object.h"
+
+#ifdef DEBUG
+#include "alife/alife_simulator.h"
+#include "alife/alife_graph_registry.h"
+#endif
+
+void CMovementManager::show_game_path_info()
+{
+    const auto& game_graph = ai().game_graph();
+
+    Msg("! Cannot build GAME path! (object %s)", object().cName().c_str());
+
+    Msg("! CURRENT LEVEL : %s", Level().name().c_str());
+
+    Fvector temp = game_graph.vertex(object().ai_location().game_vertex_id())->level_point();
+    Msg("! CURRENT game point position : [%f][%f][%f]", VPUSH(temp));
+
+    const auto game_dst_vertex_id = game_dest_vertex_id();
+
+    if (game_graph.valid_vertex_id(game_dst_vertex_id))
+    {
+        const GameGraph::CGameVertex* vertex = game_graph.vertex(game_dst_vertex_id);
+
+        Msg("! TARGET LEVEL : %s", game_graph.header().level(vertex->level_id()).name().c_str());
+
+        temp = vertex->level_point();
+        Msg("! TARGET  game point position : [%f][%f][%f]", VPUSH(temp));
+
+        const u8* target_vertex_type = vertex->vertex_type();
+        Msg("! Target point mask [%d][%d][%d][%d]", target_vertex_type[0], target_vertex_type[1], target_vertex_type[2],
+            target_vertex_type[3]);
+    }
+    else
+    {
+        Log("! Game destination vertex id is invalid! No info about the target.");
+        Log("! TARGET LEVEL :");
+        Log("! TARGET  game point position :");
+        Log("! TARGET LEVEL :");
+        Log("! Target point mask [][][][]");
+    }
+
+    Msg("! Object masks (%d) :", m_location_manager->vertex_types().size());
+
+    using const_iterator = GameGraph::TERRAIN_VECTOR::const_iterator;
+    const_iterator I = m_location_manager->vertex_types().begin();
+    const_iterator E = m_location_manager->vertex_types().end();
+    for (; I != E; ++I)
+        Msg("!   [%d][%d][%d][%d]", (*I).tMask[0], (*I).tMask[1], (*I).tMask[2], (*I).tMask[3]);
+}
+
+void CMovementManager::process_game_path()
+{
+    if (m_path_state != ePathStateTeleport)
+    {
+        if (!level_path().actual() && (m_path_state > ePathStateBuildLevelPath))
+            m_path_state = ePathStateBuildLevelPath;
+
+        if (!game_path().actual() && (m_path_state > ePathStateBuildGamePath))
+            m_path_state = ePathStateBuildGamePath;
+    }
+
+    switch (m_path_state)
+    {
+    case ePathStateSelectGameVertex:
+    {
+        u32 current = game_path().m_dest_vertex_id;
+        game_selector().select_location(object().ai_location().game_vertex_id(), game_path().m_dest_vertex_id);
+        if ((current == game_path().m_dest_vertex_id) && game_selector().used())
+        {
+            m_path_state = ePathStatePathCompleted;
+            break;
+        }
+
+        if (game_selector().failed())
+            break;
+
+        m_path_state = ePathStateBuildGamePath;
+        [[fallthrough]];
+    }
+    case ePathStateBuildGamePath:
+    {
+        game_path().build_path(object().ai_location().game_vertex_id(), game_dest_vertex_id());
+
+        if (game_path().failed())
+        {
+            show_game_path_info();
+            break;
+        }
+
+        m_path_state = ePathStateContinueGamePath;
+        [[fallthrough]];
+    }
+    case ePathStateContinueGamePath:
+    {
+        game_path().select_intermediate_vertex();
+        if (ai().game_graph().vertex(object().ai_location().game_vertex_id())->level_id() !=
+            ai().game_graph().vertex(game_path().intermediate_vertex_id())->level_id())
+        {
+            m_path_state = ePathStateTeleport;
+            VERIFY(ai().get_alife());
+            VERIFY(ai().alife().graph().level().level_id() ==
+                ai().game_graph().vertex(object().ai_location().game_vertex_id())->level_id());
+            teleport(game_path().intermediate_vertex_id());
+            break;
+        }
+
+        m_path_state = ePathStateBuildLevelPath;
+        [[fallthrough]];
+    }
+    case ePathStateBuildLevelPath:
+    {
+        // all three lookups below sat behind dead VERIFYs while the ids come from mod
+        // routes. On a bad id go back to ePathStateContinueGamePath, which re-selects
+        // the intermediate vertex: plain `break` would keep the same bad id (nothing
+        // else re-selects it) and the NPC would retry forever without ever moving.
+        if (!ai().game_graph().valid_vertex_id(game_path().intermediate_vertex_id()))
+        {
+            static u32 hits = 0;
+            ++hits;
+            if (hits <= 5 || (hits % 200) == 0)
+                Msg("! Game path: intermediate graph vertex %u is invalid - reselecting (case %u)",
+                    game_path().intermediate_vertex_id(), hits);
+            m_path_state = ePathStateContinueGamePath;
+            break;
+        }
+
+        VERIFY(ai().game_graph().vertex(object().ai_location().game_vertex_id())->level_id() ==
+            ai().game_graph().vertex(game_path().intermediate_vertex_id())->level_id());
+
+        u32 dest_level_vertex_id = ai().game_graph().vertex(game_path().intermediate_vertex_id())->level_vertex_id();
+        if (!ai().level_graph().valid_vertex_id(dest_level_vertex_id))
+        {
+            static u32 hits = 0;
+            ++hits;
+            if (hits <= 5 || (hits % 200) == 0)
+                Msg("! Game path: level vertex %u of the intermediate point is invalid - reselecting (case %u)",
+                    dest_level_vertex_id, hits);
+            m_path_state = ePathStateContinueGamePath;
+            break;
+        }
+
+        if (!accessible(dest_level_vertex_id))
+        {
+            Fvector dest_pos;
+            dest_level_vertex_id =
+                restrictions().accessible_nearest(ai().level_graph().vertex_position(dest_level_vertex_id), dest_pos);
+            if (!ai().level_graph().valid_vertex_id(dest_level_vertex_id))
+            {
+                static u32 hits = 0;
+                ++hits;
+                if (hits <= 5 || (hits % 200) == 0)
+                    Msg("! Game path: accessible_nearest yielded invalid vertex %u - reselecting (case %u)",
+                        dest_level_vertex_id, hits);
+                m_path_state = ePathStateContinueGamePath;
+                break;
+            }
+        }
+
+        Fvector temp =
+            ai().level_graph().vertex_position(dest_level_vertex_id);
+        route().seek({object().ai_location().level_vertex_id(), dest_level_vertex_id, true, temp},
+            !can_use_distributed_computations(mtLevelPath));
+        break;
+    }
+    case ePathStateContinueLevelPath:
+    {
+        begin_crossing();
+        break;
+    }
+    case ePathStateBuildDetailPath:
+    {
+        route().go_on(!can_use_distributed_computations(mtDetailPath));
+        break;
+    }
+    case ePathStatePathVerification:
+    {
+        if (!game_selector().actual(object().ai_location().game_vertex_id(), path_completed()))
+            m_path_state = ePathStateSelectGameVertex;
+        else if (!game_path().actual())
+            m_path_state = ePathStateBuildGamePath;
+        else if (!level_path().actual())
+            m_path_state = ePathStateBuildLevelPath;
+        else if (!detail().actual())
+            m_path_state = ePathStateBuildLevelPath;
+        else if (detail().completed(object().Position(), !detail().state_patrol_path()))
+        {
+            m_path_state = ePathStateContinueLevelPath;
+            if (level_path().completed())
+            {
+                m_path_state = ePathStateContinueGamePath;
+                if (game_path().completed())
+                    m_path_state = ePathStatePathCompleted;
+            }
+        }
+        break;
+    }
+    case ePathStatePathCompleted:
+    {
+        if (!game_selector().actual(object().ai_location().game_vertex_id(), path_completed()))
+            m_path_state = ePathStateSelectGameVertex;
+        break;
+    }
+    case ePathStateTeleport: { break;
+    }
+    default: NODEFAULT;
+    }
+}

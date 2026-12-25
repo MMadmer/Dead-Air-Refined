@@ -1,5 +1,5 @@
 # Writes configs\ui\ui_interface_colors.xml (4:3) and ui_interface_colors_16.xml (16:9) of the compatibility
-# overlay: the window of the interface colours (Options -> Game -> Interface; xrGame ui/UIInterfaceColorsWnd)
+# overlay: the window of the interface colours (Options -> Game -> Interface; src/xrGame/interface/ui/UIInterfaceColorsWnd.cpp)
 # and the templates it previews the colours on. Lengths are screen units: 768 to the screen's height, as many
 # across as the aspect gives (1024 for 4:3, 1365.33 for 16:9), squeezed into 1024 on the way out like
 # actor_menu_layout.py does.

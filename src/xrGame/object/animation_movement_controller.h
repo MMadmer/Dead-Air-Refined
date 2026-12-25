@@ -1,0 +1,38 @@
+#pragma once
+#include "Common/Noncopyable.hpp"
+
+#include "Include/xrRender/KinematicsAnimated.h"
+#include "object/poses_blending.h"
+
+class animation_movement_controller : public IBlendDestroyCallback, private Noncopyable
+{
+    Fmatrix& m_pObjXForm;
+    Fmatrix m_startObjXForm;
+    poses_blending m_poses_blending;
+    IKinematics* m_pKinematicsC;
+    IKinematicsAnimated* m_pKinematicsA;
+    BlendRef m_control_blend;
+    poses::LayerId m_still_root{}; // the object moves in place of the root
+    bool stopped{};
+    void deinitialize();
+    void BlendDestroy(const BlendRef& motion) override;
+
+public:
+    animation_movement_controller(
+        Fmatrix* _pObjXForm, const Fmatrix& inital_pose, IKinematics* _pKinematicsC, const BlendRef& b);
+    virtual ~animation_movement_controller();
+    void ObjStartXform(Fmatrix& m) const { m.set(m_startObjXForm); }
+    void NewBlend(const BlendRef& B, const Fmatrix& new_matrix, bool local_animation);
+    bool IsActive() const;
+    void OnFrame();
+
+private:
+    // Where the motion that leads the object has the root of the model at a moment of its own time.
+    Fmatrix root_at(float seconds) const;
+    void SetPosesBlending();
+
+public:
+    bool IsBlending() const;
+    inline Fmatrix const& start_transform() const { return (m_startObjXForm); }
+    void stop();
+};

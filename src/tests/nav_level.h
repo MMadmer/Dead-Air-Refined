@@ -10,12 +10,12 @@
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/graph_engine.h"
 #include "xrAICore/Navigation/path_query_log.h"
-#include "xrGame/ai_space.h"
-#include "xrGame/cover_manager.h"
-#include "xrGame/cover_point.h"
-#include "xrGame/doors_manager.h"
-#include "xrGame/ef_storage.h"
-#include "xrGame/moving_objects.h"
+#include "xrGame/base/ai_space.h"
+#include "xrGame/creature/cover_manager.h"
+#include "xrGame/creature/cover_point.h"
+#include "xrGame/creature/doors_manager.h"
+#include "xrGame/alife/ef_storage.h"
+#include "xrGame/object/moving_objects.h"
 
 #include <algorithm>
 #include <format>

@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-// Whose the player's hands are (xrGame/player/HandsDirector): every two owners in both orders of coming and going, what
+// Whose the player's hands are (xrGame/item/HandsDirector): every two owners in both orders of coming and going, what
 // is shut meanwhile, and what those who show something in the hands are told.
 
 #include "xrCore/xrCore.h"
 
-#include "xrGame/player/HandsDirector.h"
+#include "xrGame/item/HandsDirector.h"
 
 #include "check.h"
 

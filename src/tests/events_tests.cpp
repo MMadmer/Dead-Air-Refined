@@ -5,7 +5,7 @@
 // and what is said is heard in the order it was said.
 #include "xrCore/xrCore.h"
 
-#include "xrGame/message_queue.h"
+#include "xrGame/base/message_queue.h"
 
 #include "check.h"
 

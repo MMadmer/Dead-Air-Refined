@@ -57,8 +57,8 @@ that has, and finishes it; a store's `take` does the same for the asset itself. 
 | the automatic levels of detail of a model (CLUSTERS.md) | `Render/da_autolod.cpp` | the full mesh is drawn |
 | the clusters of a level, in shares (CLUSTERS.md) | `Render/da_clusters.cpp` | the level is drawn whole |
 | a piece of a level: its files, their checks, its buffers | `Deferred/Base/r2_loader.cpp`, XMS_ARCHITECTURE.md 8.3 | it is loaded before it can be seen |
-| a column of the level's air, out of its collision | `xrGame/level_air.cpp`, ENGINE_ARCHITECTURE.md "The air" | who flies there flies straight |
-| a tile of the level's surfaces, out of its collision | `xrGame/level_surfaces.cpp`, ENGINE_ARCHITECTURE.md "The surfaces" | who looks for a way over them waits for it |
+| a column of the level's air, out of its collision | `xrGame/level/level_air.cpp`, ENGINE_ARCHITECTURE.md "The air" | who flies there flies straight |
+| a tile of the level's surfaces, out of its collision | `xrGame/level/level_surfaces.cpp`, ENGINE_ARCHITECTURE.md "The surfaces" | who looks for a way over them waits for it |
 
 ## Reading ahead
 
@@ -141,7 +141,7 @@ folder may be deleted at any time, and what is missing is made again.
 | `autolod`: the automatic levels of detail of a mesh | `Render/da_autolod.cpp` | its vertices and triangles |
 | `clusters`: the hierarchies of a share of a level's visuals | `Render/da_clusters.cpp` | `level.geom`, `level.geomx`, the ranges of the visuals |
 | `plant`: a tree's or a bush's mesh, its measures, its collision | `Render/da_trees.cpp` | its `.st9`, the look of its species |
-| `snow`: the snow field of a level | `xrGame/da_snow_bake.cpp` | the level's collision, `level.details`, AI nodes and trees, `[snow_bake]`, the season's keys |
+| `snow`: the snow field of a level | `xrGame/level/da_snow_bake.cpp` | the level's collision, `level.details`, AI nodes and trees, `[snow_bake]`, the season's keys |
 
 What is not cooked: the tree of a level's collision, which all cores build in less time than its file would take to
 read from a slow disk; compiled shaders and pipelines, the indices of the archives and of the sounds and the string tables,
@@ -171,7 +171,7 @@ its instances: copies that share its buffers, its bones and its motions and have
   objects of `-prefetch`.
 - **The game may add files of motions to those a model names**, with the request for it. It is then a model of its own,
   under a key of its own. The hands of the player are asked for so, and which files they get only the game knows
-  (`hands_motions`, `src/xrGame/da_hud_hands.h`). A model does without an added file that is not there; the log says so.
+  (`hands_motions`, `src/xrGame/item/da_hud_hands.h`). A model does without an added file that is not there; the log says so.
 - **References** are the instances in the game, the work on its way and the models the game's settings keep
   (`prefetch_visuals_<game type>` with `-prefetch`). An instance that is let go of is kept for the next who asks, four of a model
   at most.

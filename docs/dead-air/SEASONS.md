@@ -55,7 +55,7 @@ zeros of the grass) stays exactly flat.
 
 Code: `src/xrEngine/da_season.cpp` (the choice, the day, the glide, the latch, the QA commands), its
 header `da_season.h` (the API every module reads), Lua `level.season_day()` (`D`) and
-`level.season_choice()` (0 = the computer's calendar, 1..12 = a month, 13 = the game's calendar) in `src/xrGame/level_script.cpp`.
+`level.season_choice()` (0 = the computer's calendar, 1..12 = a month, 13 = the game's calendar) in `src/xrGame/run/level_script.cpp`.
 
 ## Texture folders
 

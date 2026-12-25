@@ -1,0 +1,136 @@
+////////////////////////////////////////////////////////////////////////////
+//	Module 		: alife_monster_brain.cpp
+//	Created 	: 06.10.2005
+//  Modified 	: 22.11.2005
+//	Author		: Dmitriy Iassenev
+//	Description : ALife monster brain class
+////////////////////////////////////////////////////////////////////////////
+
+#include "StdAfx.h"
+#include "alife/alife_monster_brain.h"
+#include "Common/object_broker.h"
+#include "alife/xrServer_Objects_ALife_Monsters.h"
+
+#include "alife/alife_monster_movement_manager.h"
+#include "alife/alife_monster_detail_path_manager.h"
+#include "base/ai_space.h"
+#include "alife/alife_simulator.h"
+#include "base/movement_manager_space.h"
+#include "alife/alife_smart_terrain_registry.h"
+#include "alife/alife_time_manager.h"
+#include "base/date_time.h"
+#include "alife/alife_simulator_base.h"
+#include "alife/alife_smart_terrain_task.h"
+#include "alife/xrServer_Object_Base.h"
+#include "alife/xrServer_Objects_ALife.h"
+
+CALifeMonsterBrain::CALifeMonsterBrain(object_type* object)
+{
+    VERIFY(object);
+    m_object = object;
+    m_last_search_time = 0;
+    m_smart_terrain = nullptr;
+
+    m_movement_manager = xr_new<CALifeMonsterMovementManager>(object);
+
+    u32 hours, minutes, seconds;
+    scan(pSettings->r_string(this->object().name(), "smart_terrain_choose_interval"), hours, ':', minutes, ':', seconds);
+    m_time_interval = (u32)generate_time(1, 1, 1, hours, minutes, seconds);
+
+    m_can_choose_alife_tasks = true;
+}
+
+CALifeMonsterBrain::~CALifeMonsterBrain()
+{
+    xr_delete(m_movement_manager);
+}
+
+void CALifeMonsterBrain::on_state_write(NET_Packet& /*packet*/) {}
+void CALifeMonsterBrain::on_state_read(NET_Packet& /*packet*/) {}
+
+void CALifeMonsterBrain::on_register() {}
+void CALifeMonsterBrain::on_unregister() {}
+void CALifeMonsterBrain::on_location_change() {}
+CSE_ALifeSmartZone& CALifeMonsterBrain::smart_terrain()
+{
+    VERIFY(object().m_smart_terrain_id != 0xffff);
+    if (m_smart_terrain && (object().m_smart_terrain_id == m_smart_terrain->ID))
+        return (*m_smart_terrain);
+
+    m_smart_terrain = ai().alife().smart_terrains().object(object().m_smart_terrain_id);
+    VERIFY(m_smart_terrain);
+    return (*m_smart_terrain);
+}
+
+void CALifeMonsterBrain::process_task()
+{
+    CALifeSmartTerrainTask* task = smart_terrain().task(&object());
+    // a nil task with a registered npc is reachable from mod data (missing patrol or
+    // smart config); THROW3 had no handler on this path - keep the previous movement
+    // target and retry next update instead
+    if (!task)
+    {
+        static u32 hits = 0;
+        ++hits;
+        if (hits <= 5 || (hits % 200) == 0)
+            Msg("! Smart terrain [%s] returned no task for registered npc [%s] - movement target kept (case %u)",
+                smart_terrain().name_replace(), object().name_replace(), hits);
+        return;
+    }
+    movement().path_type(MovementManager::ePathTypeGamePath);
+    movement().detail().target(*task);
+}
+
+void CALifeMonsterBrain::select_task(const bool forced)
+{
+    if (object().m_smart_terrain_id != 0xffff)
+        return;
+
+    ALife::_TIME_ID current_time = ai().alife().time_manager().game_time();
+
+    if (!forced && m_last_search_time + m_time_interval > current_time)
+        return;
+
+    m_last_search_time = current_time;
+
+    float best_value = flt_min;
+    CALifeSmartTerrainRegistry::OBJECTS::const_iterator I = ai().alife().smart_terrains().objects().begin();
+    CALifeSmartTerrainRegistry::OBJECTS::const_iterator E = ai().alife().smart_terrains().objects().end();
+    for (; I != E; ++I)
+    {
+        if (!(*I).second->enabled(&object()))
+            continue;
+
+        float value = (*I).second->suitable(&object());
+        if (value > best_value)
+        {
+            best_value = value;
+            object().m_smart_terrain_id = (*I).second->ID;
+        }
+    }
+
+    if (object().m_smart_terrain_id != 0xffff)
+    {
+        smart_terrain().register_npc(&object());
+        m_last_search_time = 0;
+    }
+}
+
+void CALifeMonsterBrain::update(const bool forced)
+{
+
+    if (can_choose_alife_tasks())
+    {
+        select_task(forced);
+        if (object().m_smart_terrain_id != 0xffff)
+            process_task();
+        else
+            default_behaviour();
+    }
+
+    movement().update();
+}
+
+void CALifeMonsterBrain::default_behaviour() { movement().path_type(MovementManager::ePathTypeNoPath); }
+void CALifeMonsterBrain::on_switch_online() { movement().on_switch_online(); }
+void CALifeMonsterBrain::on_switch_offline() { movement().on_switch_offline(); }

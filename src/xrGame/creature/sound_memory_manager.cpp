@@ -1,0 +1,457 @@
+////////////////////////////////////////////////////////////////////////////
+//	Module 		: sound_memory_manager.cpp
+//	Created 	: 02.10.2001
+//  Modified 	: 19.11.2003
+//	Author		: Dmitriy Iassenev
+//	Description : Sound memory manager
+////////////////////////////////////////////////////////////////////////////
+
+#include "pch_script.h"
+#include "creature/sound_memory_manager.h"
+#include "creature/memory_manager.h"
+#include "creature/hit_memory_manager.h"
+#include "object/visual_memory_manager.h"
+#include "creature/enemy_manager.h"
+#include "base/memory_space_impl.h"
+#include "creature/CustomMonster.h"
+#include "xrAICore/Navigation/ai_object_location.h"
+#include "xrAICore/Navigation/level_graph.h"
+#include "creature/sound_user_data_visitor.h"
+#include "creature/agent_manager.h"
+#include "creature/agent_member_manager.h"
+#include "creature/ai/stalker/ai_stalker.h"
+#include "creature/ai/stalker/ai_stalker_impl.h"
+#include "object/client_spawn_manager.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "creature/da_ai_senses.h"
+#include "creature/stalker_sound_data_visitor.h" // [ai:comms] hook
+
+#include "player/Actor.h"
+#include "base/ai_debug.h"
+#include "creature/ai/perception/beliefs.h"
+#include "object/Entity.h"
+#include "object/entity_alive.h"
+#include "object/GameObject.h"
+#include "object/Level.h"
+#include "object/script_entity.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/ObjectRef.h"
+#include "xrEngine/xr_object_list.h"
+
+#define SILENCE
+
+const float COMBAT_SOUND_PERCEIVE_RADIUS_SQR = _sqr(5.f);
+
+CSoundMemoryManager::~CSoundMemoryManager()
+{
+    clear_delayed_objects();
+    xr_delete(m_selected_sound);
+}
+
+void CSoundMemoryManager::Load(LPCSTR section) {}
+void CSoundMemoryManager::reinit()
+{
+    m_sounds = nullptr;
+    m_priorities.clear();
+    m_last_sound_time = 0;
+    m_sound_threshold = m_min_sound_threshold;
+    VERIFY(_valid(m_sound_threshold));
+    xr_delete(m_selected_sound);
+}
+
+void CSoundMemoryManager::reload(LPCSTR section)
+{
+    m_max_sound_count = READ_IF_EXISTS(pSettings, r_s32, section, "DynamicSoundsCount", 1);
+    m_min_sound_threshold = READ_IF_EXISTS(pSettings, r_float, section, "sound_threshold", 0.05f);
+    m_self_sound_factor = READ_IF_EXISTS(pSettings, r_float, section, "self_sound_factor", 0.f);
+    m_sound_decrease_quant = READ_IF_EXISTS(pSettings, r_u32, section, "self_decrease_quant", 250);
+    m_decrease_factor = READ_IF_EXISTS(pSettings, r_float, section, "self_decrease_factor", .95f);
+
+    LPCSTR sound_perceive_section = READ_IF_EXISTS(pSettings, r_string, section, "sound_perceive_section", section);
+    m_weapon_factor = READ_IF_EXISTS(pSettings, r_float, sound_perceive_section, "weapon", 10.f);
+    m_item_factor = READ_IF_EXISTS(pSettings, r_float, sound_perceive_section, "item", 1.f);
+    m_npc_factor = READ_IF_EXISTS(pSettings, r_float, sound_perceive_section, "npc", 1.f);
+    m_anomaly_factor = READ_IF_EXISTS(pSettings, r_float, sound_perceive_section, "anomaly", 1.f);
+    m_world_factor = READ_IF_EXISTS(pSettings, r_float, sound_perceive_section, "world", 1.f);
+}
+
+IC void CSoundMemoryManager::update_sound_threshold()
+{
+    VERIFY(_valid(m_self_sound_factor));
+    VERIFY(_valid(m_sound_threshold));
+    VERIFY(_valid(m_min_sound_threshold));
+    VERIFY(!fis_zero(m_decrease_factor));
+    VERIFY(m_sound_decrease_quant);
+    m_sound_threshold = masking_threshold();
+
+    VERIFY(_valid(m_sound_threshold));
+}
+
+float CSoundMemoryManager::masking_threshold() const
+{
+    // t = std::max(t*f^((tc - tl)/tq),min_threshold)
+
+    const float exponent = std::exp(
+        float(Device.dwTimeGlobal - m_last_sound_time) / float(m_sound_decrease_quant) * std::log(m_decrease_factor));
+
+    return std::max(m_self_sound_factor * m_sound_threshold * exponent, m_min_sound_threshold);
+}
+
+IC u32 CSoundMemoryManager::priority(const MemorySpace::CSoundObject& sound) const
+{
+    u32 priority = u32(-1);
+    for (const auto [type, prio] : m_priorities)
+        if ((prio < priority) && (type & sound.m_sound_type) == type)
+            priority = prio;
+
+    return (priority);
+}
+
+void CSoundMemoryManager::enable(const IGameObject* object, bool enable)
+{
+    xr_vector<CSoundObject>::iterator J = std::find(m_sounds->begin(), m_sounds->end(), handle_of(object));
+    if (J == m_sounds->end())
+        return;
+    (*J).m_enabled = enable;
+}
+
+IC bool is_sound_type(int s, const ESoundTypes& t) { return ((s & t) == t); }
+void CSoundMemoryManager::feel_sound_new(
+    IGameObject* object, int sound_type, CSound_UserDataPtr user_data, const Fvector& position, float sound_power)
+{
+    if (object && smart_cast<CActor*>(object) && psAI_Flags.test(aiIgnoreActor))
+        return;
+
+    VERIFY(_valid(sound_power));
+    if (!m_sounds)
+        return;
+
+    // [ai:sense] begin visitor_early
+    // Stalkers decode voices only after the hearing threshold (the [ai:comms] visitor block).
+    if (user_data && !DaAi::Sense::late_visitor(m_stalker))
+        user_data->accept(m_visitor);
+    // [ai:sense] end visitor_early
+
+    IGameObject* self = m_object;
+    VERIFY(self);
+#ifndef SILENCE
+    Msg("%s (%d) - sound type %x from %s at %d in (%.2f,%.2f,%.2f) with power %.2f", *self->cName(),
+        Device.dwTimeGlobal, sound_type, object ? *object->cName() : "world", Device.dwTimeGlobal, position.x,
+        position.y, position.z, sound_power);
+#endif
+
+    VERIFY(_valid(m_sound_threshold));
+    m_object->sound_callback(object, sound_type, position, sound_power);
+    VERIFY(_valid(m_sound_threshold));
+
+    update_sound_threshold();
+
+    CEntityAlive* entity_alive = m_object;
+    if (!entity_alive->g_Alive())
+        return;
+
+    VERIFY(_valid(sound_power));
+    if (is_sound_type(sound_type, SOUND_TYPE_WEAPON))
+        sound_power *= m_weapon_factor;
+
+    VERIFY(_valid(sound_power));
+    if (is_sound_type(sound_type, SOUND_TYPE_ITEM))
+        sound_power *= m_item_factor;
+
+    VERIFY(_valid(sound_power));
+    if (is_sound_type(sound_type, SOUND_TYPE_MONSTER))
+        sound_power *= m_npc_factor;
+
+    VERIFY(_valid(sound_power));
+    if (is_sound_type(sound_type, SOUND_TYPE_ANOMALY))
+        sound_power *= m_anomaly_factor;
+
+    VERIFY(_valid(sound_power));
+    if (is_sound_type(sound_type, SOUND_TYPE_WORLD))
+        sound_power *= m_world_factor;
+
+    // Stalkers receive the sound through walls, rain and their own ears; the kinds the noise bus carries for humans
+    // arrive here with no power.
+    DaAi::Sense::Heard heard;
+    const bool da_hearing = m_stalker &&
+        DaAi::Sense::engine_sound(*m_stalker, object, u32(sound_type), position, sound_power, m_sound_threshold, heard);
+
+    VERIFY(_valid(sound_power));
+    if (sound_power >= m_sound_threshold)
+    {
+        // [ai:comms] begin visitor
+        // A voice is understood only once it is heard; masking = how far recent loud sounds raised the threshold.
+        if (user_data && m_stalker)
+        {
+            if (auto* visitor = smart_cast<CStalkerSoundDataVisitor*>(m_visitor))
+                visitor->heard(*user_data, position, sound_power, m_sound_threshold / _max(m_min_sound_threshold, EPS));
+        }
+        // [ai:comms] end visitor
+
+        // A stalker gets a sound estimate instead of the shooter's exact position as a fake hit.
+        if (!da_hearing && is_sound_type(sound_type, SOUND_TYPE_WEAPON_SHOOTING))
+        {
+            // this is fake!
+            CEntityAlive* _entity_alive = smart_cast<CEntityAlive*>(object);
+            if (_entity_alive && (self->ID() != _entity_alive->ID()) &&
+                (_entity_alive->g_Team() != entity_alive->g_Team()))
+                m_object->memory().hit().add(_entity_alive);
+        }
+        const bool estimated =
+            da_hearing && DaAi::Sense::on_heard(*m_stalker, object, u32(sound_type), position, sound_power, heard);
+        if (!m_stalker || !m_stalker->memory().enemy().selected())
+            add(object, sound_type, position, sound_power);
+        else
+        {
+            if (object)
+            {
+                add(object, sound_type, position, sound_power);
+            }
+        }
+
+        // The entry keeps where the NPC thinks the sound came from, not where its source really is.
+        if (estimated && heard.store)
+        {
+            const auto entry = std::find(m_sounds->begin(), m_sounds->end(), handle_of(object));
+            if (entry != m_sounds->end())
+            {
+                entry->m_object_params.m_position = heard.estimate.pos;
+                if (heard.estimate.vertex != u32(-1))
+                    entry->m_object_params.m_level_vertex_id = heard.estimate.vertex;
+            }
+        }
+    }
+
+    m_last_sound_time = Device.dwTimeGlobal;
+    VERIFY(_valid(m_sound_threshold));
+    m_sound_threshold = _max(m_sound_threshold, sound_power);
+    VERIFY(_valid(m_sound_threshold));
+}
+
+void CSoundMemoryManager::add(const CSoundObject& sound_object, bool check_for_existance)
+{
+    if (check_for_existance)
+    {
+        if (m_sounds->end() != std::find(m_sounds->begin(), m_sounds->end(), sound_object.m_object.handle()))
+            return;
+    }
+
+    VERIFY(m_max_sound_count);
+    if (m_max_sound_count <= m_sounds->size())
+    {
+        xr_vector<CSoundObject>::iterator I =
+            std::min_element(m_sounds->begin(), m_sounds->end(), SLevelTimePredicate<CGameObject>());
+        VERIFY(m_sounds->end() != I);
+        *I = sound_object;
+    }
+    else
+        m_sounds->push_back(sound_object);
+}
+
+void CSoundMemoryManager::add(const IGameObject* object, int sound_type, const Fvector& position, float sound_power)
+{
+    // we do not want to save our own sounds
+    if (object && (m_object->ID() == object->ID()))
+        return;
+
+    // we do not want to save the sounds which was from the items we own
+    if (object && object->H_Parent() && (object->H_Parent()->ID() == m_object->ID()))
+        return;
+
+    const CEntityAlive* entity_alive = smart_cast<const CEntityAlive*>(object);
+    // we do not save sounds from the objects we see (?!)
+    if (m_object->memory().visual().visible_now(entity_alive))
+        return;
+
+    const CGameObject* game_object = smart_cast<const CGameObject*>(object);
+    if (!game_object && object)
+        return;
+
+    const CGameObject* self = m_object;
+
+    xr_vector<CSoundObject>::iterator J = std::find(m_sounds->begin(), m_sounds->end(), handle_of(object));
+    if (m_sounds->end() == J)
+    {
+        CSoundObject sound_object;
+
+        sound_object.fill(game_object, self, ESoundTypes(sound_type), sound_power,
+            !m_stalker ? squad_mask_type(-1) : m_stalker->agent_manager().member().mask(m_stalker));
+        if (!game_object)
+            sound_object.m_object_params.m_position = position;
+        add(sound_object);
+    }
+    else
+    {
+        (*J).fill(game_object, self, ESoundTypes(sound_type), sound_power,
+            (!m_stalker ? (*J).m_squad_mask.get() :
+                          ((*J).m_squad_mask.get() | m_stalker->agent_manager().member().mask(m_stalker))));
+        if (!game_object)
+            (*J).m_object_params.m_position = position;
+    }
+}
+
+void CSoundMemoryManager::update()
+{
+    clear_delayed_objects();
+    forget_lost();
+
+    const auto it = std::remove_if(m_sounds->begin(), m_sounds->end(), [](const CSoundObject& object)
+    {
+        if (!object.m_object)
+            return false;
+
+        return !!object.m_object->H_Parent();
+    });
+    m_sounds->erase(it, m_sounds->end());
+
+    xr_delete(m_selected_sound);
+    u32 priority = u32(-1);
+    xr_vector<CSoundObject>::const_iterator I = m_sounds->begin();
+    xr_vector<CSoundObject>::const_iterator E = m_sounds->end();
+    for (; I != E; ++I)
+    {
+        u32 cur_priority = this->priority(*I);
+        if (cur_priority < priority)
+        {
+            m_selected_sound = xr_new<CSoundObject>(*I);
+            priority = cur_priority;
+        }
+    }
+}
+
+void CSoundMemoryManager::remove(const MemorySpace::CSoundObject* sound_object)
+{
+    SOUNDS::iterator I = std::find_if(m_sounds->begin(), m_sounds->end(), [&](const MemorySpace::CSoundObject& object)
+    {
+        return sound_object == &object;
+    });
+    if (I != m_sounds->end())
+        m_sounds->erase(I);
+}
+
+void CSoundMemoryManager::forget_lost()
+{
+    VERIFY(m_sounds);
+    erase_lost(*m_sounds, &CSoundObject::m_object);
+}
+
+void CSoundMemoryManager::save(NET_Packet& packet) const
+{
+    if (!m_object->g_Alive())
+        return;
+
+    packet.w_u8((u8)objects().size());
+
+    SOUNDS::const_iterator I = objects().begin();
+    SOUNDS::const_iterator E = objects().end();
+    for (; I != E; ++I)
+    {
+        packet.w_u16((*I).m_object ? (*I).m_object->ID() : ALife::_OBJECT_ID(-1));
+        // object params
+        packet.w_u32((*I).m_object_params.m_level_vertex_id);
+        packet.w_vec3((*I).m_object_params.m_position);
+        // self params
+        packet.w_u32((*I).m_self_params.m_level_vertex_id);
+        packet.w_vec3((*I).m_self_params.m_position);
+        packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_level_time) : 0);
+        packet.w_u32((Device.dwTimeGlobal >= (*I).m_level_time) ? (Device.dwTimeGlobal - (*I).m_last_level_time) : 0);
+        packet.w_u32((*I).m_sound_type);
+        packet.w_float((*I).m_power);
+    }
+}
+
+void CSoundMemoryManager::load(IReader& packet)
+{
+    if (!m_object->g_Alive())
+        return;
+
+    using CALLBACK_TYPE = CClientSpawnManager::CALLBACK_TYPE;
+    CALLBACK_TYPE callback;
+    callback = MakeDelegate<&CMemoryManager::on_requested_spawn>(&m_object->memory());
+
+    int count = packet.r_u8();
+    for (int i = 0; i < count; ++i)
+    {
+        CDelayedSoundObject delayed_object;
+        delayed_object.m_object_id = packet.r_u16();
+
+        CSoundObject& object = delayed_object.m_sound_object;
+        if (delayed_object.m_object_id != ALife::_OBJECT_ID(-1))
+            object.m_object = smart_cast<CGameObject*>(Level().Objects.net_Find(delayed_object.m_object_id));
+        else
+            object.m_object = nullptr;
+
+        // object params
+        object.m_object_params.m_level_vertex_id = packet.r_u32();
+        packet.r_fvector3(object.m_object_params.m_position);
+        // self params
+        object.m_self_params.m_level_vertex_id = packet.r_u32();
+        packet.r_fvector3(object.m_self_params.m_position);
+        VERIFY(Device.dwTimeGlobal >= object.m_level_time);
+        object.m_level_time = packet.r_u32();
+        object.m_level_time = Device.dwTimeGlobal - object.m_level_time;
+        VERIFY(Device.dwTimeGlobal >= object.m_last_level_time);
+        object.m_last_level_time = packet.r_u32();
+        object.m_last_level_time = Device.dwTimeGlobal - object.m_last_level_time;
+        object.m_sound_type = (ESoundTypes)packet.r_u32();
+        object.m_power = packet.r_float();
+
+        if (object.m_object || (delayed_object.m_object_id == ALife::_OBJECT_ID(-1)))
+        {
+            add(object, true);
+            continue;
+        }
+
+        m_delayed_objects.push_back(delayed_object);
+
+        const CClientSpawnManager::CSpawnCallback* spawn_callback =
+            Level().client_spawn_manager().callback(delayed_object.m_object_id, m_object->ID());
+        if (!spawn_callback || !spawn_callback->m_object_callback)
+            Level().client_spawn_manager().add(delayed_object.m_object_id, m_object->ID(), callback);
+#ifdef DEBUG
+            else
+            {
+                if (spawn_callback && spawn_callback->m_object_callback)
+                {
+                    VERIFY(spawn_callback->m_object_callback == callback);
+                }
+            }
+#endif // DEBUG
+    }
+}
+
+void CSoundMemoryManager::clear_delayed_objects()
+{
+    if (m_delayed_objects.empty())
+        return;
+
+    CClientSpawnManager& manager = Level().client_spawn_manager();
+    DELAYED_SOUND_OBJECTS::const_iterator I = m_delayed_objects.begin();
+    DELAYED_SOUND_OBJECTS::const_iterator E = m_delayed_objects.end();
+    for (; I != E; ++I)
+        if (manager.callback((*I).m_object_id, m_object->ID()))
+            manager.remove((*I).m_object_id, m_object->ID());
+
+    m_delayed_objects.clear();
+}
+
+void CSoundMemoryManager::on_requested_spawn(IGameObject* object)
+{
+    DELAYED_SOUND_OBJECTS::iterator I = m_delayed_objects.begin();
+    DELAYED_SOUND_OBJECTS::iterator E = m_delayed_objects.end();
+    for (; I != E; ++I)
+    {
+        if ((*I).m_object_id != object->ID())
+            continue;
+
+        if (m_object->g_Alive())
+        {
+            (*I).m_sound_object.m_object = smart_cast<CGameObject*>(object);
+            VERIFY((*I).m_sound_object.m_object);
+            add((*I).m_sound_object, true);
+        }
+
+        m_delayed_objects.erase(I);
+        return;
+    }
+}

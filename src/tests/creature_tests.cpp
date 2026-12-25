@@ -3,7 +3,7 @@
 //
 // The heading and the pitch a creature is drawn with between its updates.
 #include "xrCore/xrCore.h"
-#include "xrGame/creature_pose.h"
+#include "xrGame/creature/creature_pose.h"
 
 #include "check.h"
 

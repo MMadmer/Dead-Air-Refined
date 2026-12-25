@@ -190,7 +190,7 @@ enum EGameActions : u32
     kTALK_LOG_SCROLL_DOWN,
 
     kWPN_8,
-    // the debug menu (xrGame/ui/UIDebugMenuWnd.h), after the numbered ones scripts and addons know
+    // the debug menu (xrGame/interface/ui/UIDebugMenuWnd.h), after the numbered ones scripts and addons know
     kDEBUG_MENU,
 
     kWEAPON_WHEEL, // held: the wheel of weapons and devices; tapped: the weapon before this one

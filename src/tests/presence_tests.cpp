@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Bodies in the world (xrGame/presence.h): how fast one goes from two places of it, and what the wind does to it. And what the
+// Bodies in the world (xrGame/object/presence.h): how fast one goes from two places of it, and what the wind does to it. And what the
 // hands on the gamepad feel of the hits it takes (xrGame/player/HitRumble.h).
 #include "xrCore/xrCore.h"
 
 #include "xrGame/player/HitRumble.h"
-#include "xrGame/presence.h"
+#include "xrGame/object/presence.h"
 #include "xrEngine/device.h"
 #include "xrEngine/env/Wind.h"
 

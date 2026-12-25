@@ -5,8 +5,8 @@
 // its weapons fired at different frame rates.
 #include "xrCore/xrCore.h"
 
-#include "xrGame/combat/Ballistics.h"
-#include "xrGame/combat/FireClock.h"
+#include "xrGame/base/combat/Ballistics.h"
+#include "xrGame/base/combat/FireClock.h"
 
 #include "check.h"
 

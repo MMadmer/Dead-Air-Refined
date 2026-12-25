@@ -248,8 +248,8 @@ aimed at a bone rolled per target and held for 3 s: the head with the profile's 
 velocity lead applies only while the target is seen, off by up to `lead_error`. The finishing shot at a wounded man
 through cover needs an own sighting within 3 s.
 
-**Mutants** keep what they know in the same store (`src/xrGame/ai/perception/beliefs.h`) under rules of their own
-(`src/xrGame/ai/monsters/monster_beliefs.h`): a mutant doubts nothing, so the newest word of an enemy counts, whatever
+**Mutants** keep what they know in the same store (`src/xrGame/creature/ai/perception/beliefs.h`) under rules of their own
+(`src/xrGame/creature/ai/monsters/monster_beliefs.h`): a mutant doubts nothing, so the newest word of an enemy counts, whatever
 told it, and there is no limit to how many it knows. What tells it: its eyes (`seen`), a hit (`hit`), a shot
 of somebody near who sees it (`heard_shot`), an enemy within `feel_enemy_max_distance` or a player who looks at it from
 there (`scent`), its pack and its controller (`kin`), a script (`script`). It chooses among the enemies it knows by
@@ -554,12 +554,12 @@ the belief ageing pass (1 s instead of 0.25 s), the occlusion ray cache (4 s ins
 calm hearers, the repeat window of a distant fight's gunfire (1 s, 6 m). Identification, first reactions, a new
 target's first callback and every estimate's error model are the same at any distance.
 
-Code: `src/xrGame/da_ai*.h` and `.cpp` (core, profiles, script bindings, and one set of files per part) and the hooks in the
+Code: `da_ai*.h` and `.cpp` of `src/xrGame/creature` (core, profiles, script bindings, and one set of files per part) and the hooks in the
 stalker, memory, sound, weapon, step, torch and bullet files.
 
 ## Sight
 
-`src/xrGame/ai/perception` is the eyesight of everybody: people, mutants, rats, the player and vehicles that shoot. An
+`src/xrGame/creature/ai/perception` is the eyesight of everybody: people, mutants, rats, the player and vehicles that shoot. An
 `Eye` is a part of its owner and holds what is in its view; the owner says what matters to it (`Watcher`): where the eye
 is, how far and wide it sees, which objects it cares for, how little light is still a sight. `Sight` runs once a frame
 beside the picture, in four stages:

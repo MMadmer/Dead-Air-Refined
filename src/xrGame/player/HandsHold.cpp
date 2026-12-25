@@ -2,10 +2,10 @@
 // Released under the MIT licence, see License.txt
 #include "StdAfx.h"
 
-#include "player/HandsHold.h"
+#include "item/HandsHold.h"
 
-#include "player_hud.h"
-#include "player/HandsDirector.h"
+#include "item/player_hud.h"
+#include "item/HandsDirector.h"
 
 hands::Director* player_hands() { return g_player_hud ? &g_player_hud->director() : nullptr; }
 

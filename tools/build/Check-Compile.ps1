@@ -1,7 +1,7 @@
 # Reads single files with the exact flags of the build, makes no code and links nothing: seconds instead of a build. What the files
 # need first - the configured tree and their module's precompiled header - is made here when it is missing or stale.
 #
-#   tools\build\Check-Compile.ps1 -File src\Layers\Vulkan\Deferred\da_upscaler.cpp, src\xrGame\Car.cpp
+#   tools\build\Check-Compile.ps1 -File src\Layers\Vulkan\Deferred\da_upscaler.cpp, src\xrGame\place\Car.cpp
 #   tools\build\Check-Compile.ps1 -Changed            every .cpp that differs from the branch point, and every .cpp that
 #                                                     includes a changed header by name, batch by batch as the build
 #                                                     compiles them (names that collide in a batch are found too)

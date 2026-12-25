@@ -5,9 +5,9 @@
 // no answer, of an answer that is no boolean and of an error, and what it decides.
 
 // The game's headers name their neighbours by the file alone.
-#pragma include_alias("alife_space.h", "xrServerEntities/alife_space.h")
-#pragma include_alias("character_info_defs.h", "xrServerEntities/character_info_defs.h")
-#pragma include_alias("xrMessages.h", "xrServerEntities/xrMessages.h")
+#pragma include_alias("alife_space.h", "xrGame/base/alife_space.h")
+#pragma include_alias("character_info_defs.h", "xrGame/base/character_info_defs.h")
+#pragma include_alias("xrMessages.h", "xrGame/base/xrMessages.h")
 #include "Common/Common.hpp"
 #include "xrEngine/stdafx.h"
 #include "Common/object_broker.h"
@@ -15,9 +15,9 @@
 #include "xrScriptEngine/script_space.hpp"
 #include "xrAICore/AISpaceBase.hpp"
 #include "xrAICore/Navigation/graph_engine_space.h"
-#include "xrGame/script_action_planner_wrapper.h"
-#include "xrGame/script_game_object.h"
-#include "xrGame/script_property_evaluator_wrapper.h"
+#include "xrGame/creature/script_action_planner_wrapper.h"
+#include "xrGame/object/script_game_object.h"
+#include "xrGame/script/script_property_evaluator_wrapper.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 #include "check.h"

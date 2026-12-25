@@ -1,0 +1,39 @@
+////////////////////////////////////////////////////////////////////////////
+//	Module 		: alife_surge_manager.h
+//	Created 	: 25.12.2002
+//  Modified 	: 12.05.2004
+//	Author		: Dmitriy Iassenev
+//	Description : ALife Simulator surge manager
+////////////////////////////////////////////////////////////////////////////
+
+#pragma once
+
+#include "alife/alife_switch_manager.h"
+#include "base/alife_space.h"
+
+class xrServer;
+
+class CSE_ALifeTrader;
+
+class CALifeSurgeManager : public CALifeSwitchManager
+{
+protected:
+    using inherited = CALifeSwitchManager;
+
+protected:
+    xr_vector<ALife::_SPAWN_ID> m_temp_spawns;
+    xr_vector<ALife::_SPAWN_ID> m_temp_spawned_objects;
+
+private:
+    void fill_spawned_objects();
+    void spawn_new_spawns();
+
+protected:
+    void spawn_new_objects();
+
+public:
+    IC CALifeSurgeManager(xrServer* server, LPCSTR section);
+    virtual ~CALifeSurgeManager();
+};
+
+#include "alife/alife_surge_manager_inline.h"

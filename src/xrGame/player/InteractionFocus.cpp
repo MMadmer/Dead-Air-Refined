@@ -3,13 +3,13 @@
 
 #include "StdAfx.h"
 
-#include "InteractionFocus.h"
+#include "player/InteractionFocus.h"
 
-#include "Actor.h"
-#include "FocusScore.h"
-#include "Interaction.h"
-#include "Level.h"
-#include "inventory_item.h"
+#include "player/Actor.h"
+#include "player/FocusScore.h"
+#include "object/Interaction.h"
+#include "object/Level.h"
+#include "item/inventory_item.h"
 #include "xrCDB/Frustum.h"
 #include "xrCDB/ISpatial.h"
 #include "xrEngine/Environment.h"
@@ -17,11 +17,11 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 
 #include <algorithm>
-#include "actor_defs.h"
-#include "Entity.h"
-#include "GameObject.h"
-#include "GlobalFeelTouch.hpp"
-#include "seats/SeatOccupant.h"
+#include "base/actor_defs.h"
+#include "object/Entity.h"
+#include "object/GameObject.h"
+#include "object/GlobalFeelTouch.hpp"
+#include "object/seats/SeatOccupant.h"
 #include "xrCDB/xr_area.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/env/WeatherFrame.h"

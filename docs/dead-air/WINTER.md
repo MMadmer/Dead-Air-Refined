@@ -7,7 +7,7 @@ the ice and the deformers. The renderer side (the snow grid, the full-screen sno
 `SNOW.md`; the data is `SEASON_DATA.md` (`configs/dead_air_x64_seasons.ltx`).
 
 Code: `src/xrEngine/da_snow_field.{h,cpp}` (storage, frame, precipitation, CPU replica, QA commands),
-`src/xrGame/da_snow_bake.cpp` (the level bake), `src/xrGame/da_snow_deformers.cpp` (stamps),
+`src/xrGame/level/da_snow_bake.cpp` (the level bake), `src/xrGame/place/da_snow_deformers.cpp` (stamps),
 `src/Layers/Vulkan/Render/da_rain_sheet.cpp` (snowfall), `shaders/r3/water.ps` (ice).
 
 ## The level bake

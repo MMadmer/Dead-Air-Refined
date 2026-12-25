@@ -12,16 +12,16 @@
 class CSE_Abstract;
 
 // The game's headers name their neighbours by the file alone.
-#pragma include_alias("xrServer_Objects_ALife.h", "xrServerEntities/xrServer_Objects_ALife.h")
-#pragma include_alias("ai_space.h", "xrGame/ai_space.h")
+#pragma include_alias("xrServer_Objects_ALife.h", "xrGame/alife/xrServer_Objects_ALife.h")
+#pragma include_alias("ai_space.h", "xrGame/base/ai_space.h")
 
 #include "xrCore/Compression/rt_compressor.h"
-#include "xrServerEntities/xrMessages.h"
-#include "xrServerEntities/xrServer_Objects_ALife.h"
-#include "xrServerEntities/xrServer_Objects_ALife_Monsters.h"
-#include "xrServerEntities/xrServer_Objects_Alife_Smartcovers.h"
-#include "xrGame/ai_space.h"
-#include "xrGame/alife_object_registry.h"
+#include "xrGame/base/xrMessages.h"
+#include "xrGame/alife/xrServer_Objects_ALife.h"
+#include "xrGame/alife/xrServer_Objects_ALife_Monsters.h"
+#include "xrGame/alife/xrServer_Objects_Alife_Smartcovers.h"
+#include "xrGame/base/ai_space.h"
+#include "xrGame/alife/alife_object_registry.h"
 
 #include "check.h"
 

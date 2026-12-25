@@ -1,0 +1,34 @@
+////////////////////////////////////////////////////////////////////////////
+//	Module 		: alife_trader.cpp
+//	Created 	: 03.09.2003
+//  Modified 	: 03.09.2003
+//	Author		: Dmitriy Iassenev
+//	Description : ALife trader class
+////////////////////////////////////////////////////////////////////////////
+
+#include "StdAfx.h"
+#include "alife/xrServer_Objects_ALife_Monsters.h"
+#include "base/alife_space.h"
+#include "alife/xrServer_Objects_ALife.h"
+#include "alife/xrServer_Objects_ALife_Items.h"
+
+void CSE_ALifeTrader::spawn_supplies()
+{
+    inherited1::spawn_supplies();
+    inherited2::spawn_supplies();
+}
+
+u32 CSE_ALifeTrader::dwfGetItemCost(CSE_ALifeInventoryItem* tpALifeInventoryItem)
+{
+    return (tpALifeInventoryItem->m_dwCost);
+}
+
+void CSE_ALifeTrader::add_online(const bool& update_registries)
+{
+    CSE_ALifeTraderAbstract::add_online(update_registries);
+}
+
+void CSE_ALifeTrader::add_offline(const xr_vector<ALife::_OBJECT_ID>& saved_children, const bool& update_registries)
+{
+    CSE_ALifeTraderAbstract::add_offline(saved_children, update_registries);
+}

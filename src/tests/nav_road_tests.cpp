@@ -9,7 +9,7 @@
 #include "level_collision.h"
 #include "nav_level.h"
 
-#include "xrGame/level_floor.h"
+#include "xrGame/level/level_floor.h"
 #include "xrNav/RoadPilot.h"
 
 #include <algorithm>

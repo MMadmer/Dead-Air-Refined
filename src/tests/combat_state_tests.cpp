@@ -4,9 +4,9 @@
 // The timeline of a state of an item in the hands, what a hud section says of it, and the presses kept for it.
 #include "xrCore/xrCore.h"
 
-#include "xrGame/combat/InputBuffer.h"
-#include "xrGame/combat/StateTimeline.h"
-#include "xrGame/hud_marks_def.h"
+#include "xrGame/base/combat/InputBuffer.h"
+#include "xrGame/base/combat/StateTimeline.h"
+#include "xrGame/item/hud_marks_def.h"
 
 #include "check.h"
 

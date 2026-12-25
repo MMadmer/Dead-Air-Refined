@@ -5,10 +5,10 @@
 // and lamp.
 #include "xrCore/xrCore.h"
 
-#include "xrGame/artefact_def.h"
-#include "xrGame/artefact_overrides.h"
-#include "xrGame/detector_def.h"
-#include "xrGame/detector_signal.h"
+#include "xrGame/base/artefact_def.h"
+#include "xrGame/base/artefact_overrides.h"
+#include "xrGame/base/detector_def.h"
+#include "xrGame/item/detector_signal.h"
 
 #include "check.h"
 

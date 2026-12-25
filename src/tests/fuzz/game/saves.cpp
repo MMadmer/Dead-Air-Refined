@@ -6,10 +6,10 @@
 
 #include "xrGame/StdAfx.h"
 
-#include "save_components.h"
-#include "save_extension_chunk_ids.h"
-#include "save_extension_container.h"
-#include "saved_world.h"
+#include "xrGame/alife/save_components.h"
+#include "xrGame/base/save_extension_chunk_ids.h"
+#include "xrGame/base/save_extension_container.h"
+#include "xrGame/alife/saved_world.h"
 
 #include "../../made_world.h"
 

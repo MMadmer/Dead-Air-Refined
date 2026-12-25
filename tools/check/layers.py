@@ -25,6 +25,9 @@ CONTRACT = "docs/dead-air/ENGINE_ARCHITECTURE.md"
 SOURCE = (".h", ".hpp", ".inl", ".cpp", ".c")
 VULKAN = "src/Layers/Vulkan/"
 
+# The game's own, each a folder of src/xrGame.
+GAME = ["base", "alife", "object", "level", "item", "player", "creature", "place", "interface", "script", "run"]
+
 # A module: its folders and files, the first that fits taken.
 MODULES = [
     ("animation", ["src/xrCore/Animation/*", "src/Include/xrRender/Kinematic*", "src/Include/xrRender/animation_*"]),
@@ -38,9 +41,10 @@ MODULES = [
     ("renderer scene", [VULKAN + "Render/*"]),
     ("renderer backend", [VULKAN + "Backend/*"]),
     ("renderer device", [VULKAN + name for name in ("Core/*", "Shader/*", "Image/*", "Platform/*")]),
-    ("game", ["src/xrGame/*", "src/xrServerEntities/*"]),
     ("tests", ["src/tests/*"]),
     ("tools", ["src/utils/*"]),
+] + [(f"game {name}", [f"src/xrGame/{name}/*"]) for name in GAME] + [
+    ("game base", ["src/xrGame/StdAfx.h", "src/xrGame/pch_script.h"]),
 ] + [(name, [f"src/{name}/*"]) for name in (
     "xrNet", "xrContentSync", "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices", "xrCDB",
     "xrParticles", "xrNav", "xrAICore", "xrPhysics", "xrEngine", "xrUICore", "xr_3da")]
@@ -55,21 +59,18 @@ ORDER = [
     "xrEngine",                                                                                # kernel
     "weather",                                                                                 # world
     "renderer device", "renderer backend", "renderer scene", "renderer frame", "xrUICore",     # presentation
-    "game",
+    *(f"game {name}" for name in GAME),
     "xr_3da", "tests", "tools",                                                                # programs
 ]
 
 # Where a module's files look for a header beside their own folder and src, as its CMakeLists.txt says.
 SEARCH = {
-    "game": ["src/xrGame", "src/xrServerEntities"],
     "weather": ["src/xrEngine"],
     "animation": ["src/xrCore"],
-    "tests": ["src/xrGame", "src/xrServerEntities"],
     "tools": [VULKAN + "Shader"],
 } | {name: [VULKAN + folder for folder in (*own, "Core", "Shader", "Image")] for name, own in (
     ("renderer device", ()), ("renderer backend", ("Backend",)), ("renderer scene", ("Render",)),
     ("renderer frame", ("Deferred", "Deferred/Base")), ("tests", ("Deferred", "Deferred/Base")))}
-SEARCH["tests"] += ["src/xrGame", "src/xrServerEntities"]
 
 # Vulkan's own handles and calls: what draws the scene speaks to the device by gvk*.h. The device's handles, for the vendors'
 # SDKs, are for the platform's part of the renderer.
@@ -78,7 +79,7 @@ DEVICE_HANDLES = VULKAN + "Core/gvk_interop.h"
 ABOVE_THE_BACKEND = ("renderer scene", "renderer frame")
 
 # The code of one system, and the compiler's words. The headers beside these folders are one for every system.
-MODULES_WITH_A_PLATFORM = ("xrNet", "xrCore", "xrEngine", "xrGame", "xrServices", "xrContentSync", "Layers/Vulkan", "xr_3da")
+MODULES_WITH_A_PLATFORM = ("xrNet", "xrCore", "xrEngine", "xrGame/interface", "xrServices", "xrContentSync", "Layers/Vulkan", "xr_3da")
 SYSTEMS = tuple(f"src/{module}/Platform/{system}/" for module in MODULES_WITH_A_PLATFORM for system in ("Windows", "Linux"))
 PLATFORM = [folder + "*" for folder in SYSTEMS] + ["src/xrCore/Platform/*.cpp", "src/Common/Compiler.inl"]
 OWN_PROGRAMS = ["src/tests/*", "src/utils/*"]
@@ -102,7 +103,7 @@ class Rule:
 # The shader compiler's interface is COM, the films are read by the system's own decoder and the pages of modules drawn by its
 # painter, and DLSS frame generation asks NVIDIA which card it has.
 NOT_DIRECTX = [VULKAN + name for name in ("Shader/gvk_shader_compile.cpp", "Platform/Windows/da_streamline.cpp")] + [
-    "src/xrCore/Platform/Windows/VideoFile.cpp", "src/xrGame/Platform/Windows/HtmlPainter.cpp"]
+    "src/xrCore/Platform/Windows/VideoFile.cpp", "src/xrGame/interface/Platform/Windows/HtmlPainter.cpp"]
 
 # Headers of the system, in small letters.
 HEADERS = [

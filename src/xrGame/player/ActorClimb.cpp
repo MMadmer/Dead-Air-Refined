@@ -4,12 +4,12 @@
 // The actor climbs over a ledge: where one is, and the way of the body while a scene carries it (MoveMode::Climb).
 #include "StdAfx.h"
 
-#include "Actor.h"
-#include "Level.h"
+#include "player/Actor.h"
+#include "object/Level.h"
 #include "player/LedgeSearch.h"
 #include "xrEngine/CameraBase.h"
 #include "xrMaterialSystem/GameMtlLib.h"
-#include "GameObject.h"
+#include "object/GameObject.h"
 #include "player/PlayerMovement.h"
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"

@@ -3749,7 +3749,7 @@ window's edge is continued by the analytic layer at `ripple_speed` of `env::Wate
 waves that lead a pistol's train.
 
 A wading foot is a travelling pressure footprint, not a source of height. The pass over the
-bodies of the world (`src/xrGame/presence.h`: the player, the people and the beasts alike) feeds
+bodies of the world (`src/xrGame/object/presence.h`: the player, the people and the beasts alike) feeds
 each foot's own velocity through the water (finite-differenced on its bone, smoothed over a tenth
 of a second: the planted foot pushes nothing, the swinging one does) into one wake slot per foot,
 keyed by the source's id so a walker's two feet never fight over a slot, with a strength that is
@@ -5764,7 +5764,7 @@ The states a mutant may choose between, by the choice. The first one is of the m
 
 The species are `bloodsucker`, `boar`, `burer`, `cat`, `chimera`, `controller`, `dog`, `flesh`, `fracture`,
 `poltergeist`, `pseudodog`, `pseudogigant`, `psy_dog`, `snork`, `tushkano` and `zombie`; a species is the class of a
-section, not its name. The rows of the engine with their priorities are `src/xrGame/ai/monsters/brain_rows.cpp`. The
+section, not its name. The rows of the engine with their priorities are `src/xrGame/creature/ai/monsters/brain_rows.cpp`. The
 attack of a dog, a burer, a controller, a chimera and a poltergeist is one state with rules of its own: they make no
 choice `attack`. A dog rests by rules of its own too.
 
@@ -5791,7 +5791,7 @@ attack, panic) work as they did, and the skills are asked again when the script 
 ## What a mutant is made of
 
 What a mutant plays, how it leaps, what it senses, which mind it has and what else it can do are rows of data as well.
-The engine has the rows of every species built in (`src/xrGame/ai/monsters/creature_rows.cpp`); a config changes, adds
+The engine has the rows of every species built in (`src/xrGame/creature/ai/monsters/creature_rows.cpp`); a config changes, adds
 or takes out single rows by name, for a species or for one monster section:
 
 ```ini

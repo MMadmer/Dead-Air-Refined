@@ -31,7 +31,7 @@ from pathlib import Path
 DEFAULT_LTX = Path(__file__).resolve().parents[3] / \
     "packaging/dead-air-x64/compatibility/gamedata/configs/dead_air_x64_ai.ltx"
 
-# Counter kinds of src/xrGame/da_ai.h (DA_AI_STATS): how the per-period values add up.
+# Counter kinds of src/xrGame/level/da_ai.h (DA_AI_STATS): how the per-period values add up.
 KINDS = {
     "npcs": "gauge", "squads": "gauge", "profile_default": "count", "rays": "rate", "rays_deferred": "rate",
     "p_total_us": "rate", "p_max_us": "max",

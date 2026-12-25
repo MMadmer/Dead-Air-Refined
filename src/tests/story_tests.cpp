@@ -6,10 +6,10 @@
 #include "xrCore/xrCore.h"
 
 #include "Common/object_broker.h"
-#include "xrGame/game_news.h"
-#include "xrGame/known_infos.h"
-#include "xrGame/object_ids.h"
-#include "xrGame/task_round.h"
+#include "xrGame/alife/game_news.h"
+#include "xrGame/base/known_infos.h"
+#include "xrGame/base/object_ids.h"
+#include "xrGame/base/task_round.h"
 
 #include "check.h"
 

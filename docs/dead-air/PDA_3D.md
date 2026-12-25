@@ -6,10 +6,10 @@ hand motions' source and the screen material are the Gunslinger team's (`ASSET_C
 ## How it is built
 
 - **The window leads.** The PDA dialog being open on the device is the one truth: keys only open and close it
-  (`src/xrGame/da_pda3d.cpp`), and `PdaInHands` (`src/xrGame/player/PdaInHands.cpp`), a member of the player, raises or puts
+  (`src/xrGame/interface/da_pda3d.cpp`), and `PdaInHands` (`src/xrGame/player/PdaInHands.cpp`), a member of the player, raises or puts
   away the device in his frame to match.
 - **The device is no item.** It asks for both hands like a scene or a ladder does (`hands::Owner::Pda`,
-  `player/HandsDirector.h`), comes up once they are empty and gives them back when it is put away: the weapon returns by
+  `item/HandsDirector.h`), comes up once they are empty and gives them back when it is put away: the weapon returns by
   itself. Whoever is stronger - a roll, a faint, a scene of the scripts with an end - takes the hands at once and the device
   comes up again after him, its window open all the while. It is put into the hands as an item is (`InHands.h`,
   `player_hud::attach_item`), so it has the lit model, the shadow, the sway and the raise to the face of a weapon; no object

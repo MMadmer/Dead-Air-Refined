@@ -10,7 +10,7 @@
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/Threading/TaskManager.hpp"
-#include "xrGame/da_hud_hands.h"
+#include "xrGame/item/da_hud_hands.h"
 
 #include "check.h"
 

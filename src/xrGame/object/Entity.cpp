@@ -1,0 +1,347 @@
+// Entity.cpp: implementation of the CEntity class.
+
+//////////////////////////////////////////////////////////////////////
+
+#include "StdAfx.h"
+#include "object/Entity.h"
+#include "alife/xrServer_Objects_ALife_Monsters.h"
+#include "object/Level.h"
+#include "object/seniority_hierarchy_holder.h"
+#include "object/team_hierarchy_holder.h"
+#include "object/squad_hierarchy_holder.h"
+#include "object/group_hierarchy_holder.h"
+#include "Include/xrRender/Kinematics.h"
+#include "base/factions.h"
+#include "base/ai_space.h"
+#include "alife/alife_simulator.h"
+#include "alife/alife_time_manager.h"
+#include "alife/alife_simulator_base.h"
+#include "object/entity_alive.h"
+#include "base/game_event.h"
+#include "object/GameObject.h"
+#include "base/Hit.h"
+#include "object/IPlayer.h"
+#include "object/ParticlesPlayer.h"
+#include "object/seats/SeatOccupant.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
+#include "base/xrMessages.h"
+#include "alife/xrServer_Object_Base.h"
+#include "alife/xrServer_Objects_ALife.h"
+
+#define BODY_REMOVE_TIME 600000
+
+//////////////////////////////////////////////////////////////////////
+// Construction/Destruction
+//////////////////////////////////////////////////////////////////////
+
+CEntity::CEntity() { m_registered_member = false; }
+CEntity::~CEntity() { xr_delete(m_entity_condition); }
+CEntityConditionSimple* CEntity::create_entity_condition(CEntityConditionSimple* ec)
+{
+    if (!ec)
+        m_entity_condition = xr_new<CEntityConditionSimple>();
+    else
+        m_entity_condition = smart_cast<CEntityCondition*>(ec);
+
+    return m_entity_condition;
+}
+
+void CEntity::OnEvent(const GameEvent& event)
+{
+    inherited::OnEvent(event);
+
+    switch (event.type)
+    {
+    case GE_DIE: Die(Level().Objects.net_Find(event.as<GameEvent::Object>().id)); break;
+    }
+}
+
+void CEntity::Die(IGameObject* who)
+{
+    if (!AlreadyDie())
+        set_death_time();
+    SetfHealth(-1.f);
+
+    VERIFY(m_registered_member);
+    m_registered_member = false;
+    Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).unregister_member(this);
+}
+
+//обновление состояния
+float CEntity::CalcCondition(float hit)
+{
+    // If Local() - perform some logic
+    if (g_Alive())
+    {
+        SetfHealth(GetfHealth() - hit);
+        SetfHealth((GetfHealth() < -1000) ? -1000 : GetfHealth());
+    }
+    return hit;
+}
+
+// void CEntity::Hit			(float perc, Fvector &dir, IGameObject* who, s16 element,Fvector position_in_object_space,
+// float
+// impulse, ALife::EHitType hit_type)
+void CEntity::Hit(SHit* pHDS)
+{
+
+    // *** process hit calculations
+    // Calc impulse
+    Fvector vLocalDir;
+    VERIFY(pHDS->dir.magnitude() > EPS);
+
+    // convert impulse into local coordinate system
+    Fmatrix mInvXForm;
+    mInvXForm.invert(XFORM());
+    mInvXForm.transform_dir(vLocalDir, pHDS->dir);
+    vLocalDir.invert();
+
+    // hit impulse
+    if (pHDS->impulse)
+        HitImpulse(pHDS->impulse, pHDS->dir, vLocalDir); // @@@: WT
+
+    // Calc amount (correct only on local player)
+    float lost_health = CalcCondition(pHDS->damage());
+
+    // Signal hit
+    if (BI_NONE != pHDS->bone())
+        HitSignal(lost_health, vLocalDir, pHDS->who, pHDS->boneID);
+
+    // If Local() - perform some logic
+    if (!g_Alive() && !AlreadyDie() && (m_killer_id == ALife::_OBJECT_ID(-1)))
+    {
+        KillEntity(pHDS->whoID);
+    }
+    // must be last!!! @slipch
+    inherited::Hit(pHDS);
+}
+
+void CEntity::Load(LPCSTR section)
+{
+    inherited::Load(section);
+
+    setVisible(FALSE);
+
+    // Team params
+    id_Team = READ_IF_EXISTS(pSettings, r_s32, section, "team", -1);
+    id_Squad = READ_IF_EXISTS(pSettings, r_s32, section, "squad", -1);
+    id_Group = READ_IF_EXISTS(pSettings, r_s32, section, "group", -1);
+
+    m_fMorale = 66.f;
+
+    //время убирания тела с уровня
+    m_dwBodyRemoveTime = READ_IF_EXISTS(pSettings, r_u32, section, "body_remove_time", BODY_REMOVE_TIME);
+    //////////////////////////////////////
+}
+
+bool CEntity::net_Spawn(CSE_Abstract* DC)
+{
+    m_level_death_time = 0;
+    m_game_death_time = 0;
+    m_killer_id = ALife::_OBJECT_ID(-1);
+
+    CSE_Abstract* e = (CSE_Abstract*)(DC);
+    CSE_ALifeCreatureAbstract* E = smart_cast<CSE_ALifeCreatureAbstract*>(e);
+
+    // Initialize variables
+    if (E)
+    {
+        SetfHealth(E->get_health());
+
+        m_killer_id = E->get_killer_id();
+        if (m_killer_id == ID())
+            m_killer_id = ALife::_OBJECT_ID(-1);
+
+        // mod scripts legally revive wounded NPCs while the killer stays recorded; the
+        // old R_ASSERT here crashed SAVE LOADING on such data - reset the record instead
+        if ((m_killer_id != ALife::_OBJECT_ID(-1)) && g_Alive())
+        {
+            Msg("! [Entity] living [%s][%d] carries killer [%d], record reset", E->name_replace(), E->ID,
+                m_killer_id);
+            m_killer_id = ALife::_OBJECT_ID(-1);
+        }
+    }
+    else
+        SetfHealth(1.0f);
+
+    // load damage params
+    if (!E)
+    {
+        // Car or trader only!!!!
+        CSE_ALifeCar* C = smart_cast<CSE_ALifeCar*>(e);
+        CSE_ALifeTrader* T = smart_cast<CSE_ALifeTrader*>(e);
+        CSE_ALifeHelicopter* H = smart_cast<CSE_ALifeHelicopter*>(e);
+
+        R_ASSERT2(C || T || H,
+            "Invalid entity (no inheritance from CSE_CreatureAbstract, CSE_ALifeItemCar and CSE_ALifeTrader and "
+            "CSE_ALifeHelicopter)!");
+        id_Team = id_Squad = id_Group = 0;
+    }
+    else
+    {
+        id_Team = E->g_team();
+        id_Squad = E->g_squad();
+        id_Group = E->g_group();
+
+        CSE_ALifeMonsterBase* monster = smart_cast<CSE_ALifeMonsterBase*>(E);
+        if (monster)
+        {
+            // A species nobody knows keeps the team the server gave.
+            const int community = monster_community(pSettings->r_string(cNameSect().c_str(), "species"));
+            if (community != RelationTable::none)
+                id_Team = u8(factions().monsters.number(community));
+        }
+    }
+
+    if (g_Alive())
+    {
+        m_registered_member = true;
+        Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).register_member(this);
+        ++Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).m_dwAliveCount;
+    }
+
+    if (!g_Alive())
+    {
+        m_level_death_time = Device.dwTimeGlobal;
+        m_game_death_time = E->m_game_death_time;
+    }
+
+    if (!inherited::net_Spawn(DC))
+        return (FALSE);
+
+    IKinematics* pKinematics = smart_cast<IKinematics*>(Visual());
+    CInifile* ini = nullptr;
+
+    if (pKinematics)
+        ini = pKinematics->LL_UserData();
+    if (ini)
+    {
+        if (ini->section_exist("damage_section"))
+            CDamageManager::reload(pSettings->r_string("damage_section", "damage"), ini);
+
+        CParticlesPlayer::LoadParticles(pKinematics);
+    }
+    return TRUE;
+}
+
+void CEntity::net_Destroy()
+{
+    if (m_registered_member)
+    {
+        m_registered_member = false;
+        Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).unregister_member(this);
+    }
+
+    inherited::net_Destroy();
+}
+
+void CEntity::KillEntity(u16 whoID, bool bypass_actor_check)
+{
+    if (IPlayer* const player = the_player(); this == &player->body())
+    {
+        player->body().sitting().leave(SeatManner::Forced);
+        //AVO: allow scripts to process actor condition and prevent actor's death or kill him if desired.
+        //IMPORTANT: if you wish to kill actor you need to call db.actor:kill(level:object_by_id(whoID), true) in actor_before_death callback, to ensure all objects are properly destroyed
+        // this will bypass below if block and go to normal KillEntity routine.
+        if (bypass_actor_check == false)
+        {
+            callback(GameObject::eActorBeforeDeath)(whoID);
+            return;
+        }
+        //-AVO
+    }
+    if (whoID != ID())
+    {
+#ifdef DEBUG
+        if (m_killer_id != ALife::_OBJECT_ID(-1))
+        {
+            Msg("! Entity [%s][%s] already has killer with id %d, but new killer id arrived - %d", cNameSect().c_str(),
+                cName().c_str(), m_killer_id, whoID);
+
+            IGameObject* old_killer = Level().Objects.net_Find(m_killer_id);
+            Msg("! Old killer is %s", old_killer ? old_killer->cName().c_str() : "unknown");
+
+            IGameObject* new_killer = Level().Objects.net_Find(whoID);
+            Msg("! New killer is %s", new_killer ? new_killer->cName().c_str() : "unknown");
+
+            VERIFY(m_killer_id == ALife::_OBJECT_ID(-1));
+        }
+#endif
+    }
+    else
+    {
+        if (m_killer_id != ALife::_OBJECT_ID(-1))
+            return;
+    }
+
+    m_killer_id = whoID;
+
+    set_death_time();
+
+    if (!getDestroy())
+    {
+        Level().Post({ GE_DIE, ID(), GameEvent::Object{ whoID } });
+    }
+};
+
+void CEntity::reinit() { inherited::reinit(); }
+void CEntity::reload(LPCSTR section)
+{
+    inherited::reload(section);
+    CDamageManager::reload(section, "damage", pSettings);
+}
+
+void CEntity::set_death_time()
+{
+    m_level_death_time = Device.dwTimeGlobal;
+    m_game_death_time = ai().get_alife() ? ai().alife().time_manager().game_time() : Level().GetGameTime();
+}
+
+bool CEntity::IsFocused() const { return (smart_cast<const CEntity*>(g_pGameLevel->CurrentEntity()) == this); }
+bool CEntity::IsMyCamera() const { return (smart_cast<const CEntity*>(g_pGameLevel->CurrentViewEntity()) == this); }
+IFactoryObject* CEntity::_construct()
+{
+    inherited::_construct();
+    CDamageManager::_construct();
+    m_entity_condition = create_entity_condition(nullptr);
+    return (this);
+}
+
+const u32 FORGET_KILLER_TIME = 180000;
+
+void CEntity::shedule_Update(u32 dt)
+{
+    inherited::shedule_Update(dt);
+    if (!getDestroy() && !g_Alive() && (m_killer_id != u16(-1)))
+    {
+        if (Device.dwTimeGlobal > m_level_death_time + FORGET_KILLER_TIME)
+        {
+            m_killer_id = u16(-1);
+            Level().Post({ GE_ASSIGN_KILLER, ID(), GameEvent::Object{ u16(-1) } });
+        }
+    }
+}
+
+void CEntity::on_before_change_team() {}
+void CEntity::on_after_change_team() {}
+void CEntity::ChangeTeam(int team, int squad, int group)
+{
+    if ((team == g_Team()) && (squad == g_Squad()) && (group == g_Group()))
+        return;
+
+    VERIFY2(g_Alive(), "Try to change team of a dead object");
+
+    VERIFY(m_registered_member);
+    // remove from current team
+    on_before_change_team();
+    Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).unregister_member(this);
+
+    id_Team = team;
+    id_Squad = squad;
+    id_Group = group;
+
+    // add to new team
+    Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).register_member(this);
+    on_after_change_team();
+}

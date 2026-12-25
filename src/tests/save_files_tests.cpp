@@ -6,11 +6,11 @@
 // done is ended as well.
 #include "xrGame/StdAfx.h"
 
-#include "save_extension_container.h"
-#include "save_files.h"
-#include "save_transaction_marker.h"
-#include "saved_group.h"
-#include "saved_world.h"
+#include "xrGame/base/save_extension_container.h"
+#include "xrGame/alife/save_files.h"
+#include "xrGame/base/save_transaction_marker.h"
+#include "xrGame/alife/saved_group.h"
+#include "xrGame/alife/saved_world.h"
 
 #include "check.h"
 #include "made_saves.h"

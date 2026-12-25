@@ -6,7 +6,7 @@
 
 #include "check.h"
 
-#include "xrGame/combat/Blast.h"
+#include "xrGame/base/combat/Blast.h"
 
 #include <vector>
 

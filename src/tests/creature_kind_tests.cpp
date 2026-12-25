@@ -1,14 +1,14 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// What a creature is, as rows (src/xrGame/ai/monsters/creature_kind.h): the ones of the engine are read whole, and what
+// What a creature is, as rows (src/xrGame/creature/ai/monsters/creature_kind.h): the ones of the engine are read whole, and what
 // they lead to is there to be played.
 #include "Common/Common.hpp"
 #include "xrEngine/stdafx.h"
 
-#include "xrGame/ai/monsters/creature_kind.h"
-#include "xrGame/ai/monsters/creature_rows.h"
-#include "xrGame/ai/monsters/monster_velocity_space.h"
+#include "xrGame/creature/ai/monsters/creature_kind.h"
+#include "xrGame/creature/ai/monsters/creature_rows.h"
+#include "xrGame/base/ai/monsters/monster_velocity_space.h"
 
 #include "check.h"
 

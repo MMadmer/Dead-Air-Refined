@@ -4,8 +4,8 @@
 // What things cost with those who trade: the lists of the original game's configs, and how a price is counted from them.
 #include "xrGame/StdAfx.h"
 
-#include "character_info_defs.h"
-#include "trade_terms.h"
+#include "xrGame/base/character_info_defs.h"
+#include "xrGame/base/trade_terms.h"
 
 #include "check.h"
 

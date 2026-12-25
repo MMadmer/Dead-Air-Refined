@@ -9,8 +9,8 @@
 #include "check.h"
 #include "nav_level.h"
 
-#include "xrGame/detail_path_builder.h"
-#include "xrGame/detail_path_manager.h"
+#include "xrGame/creature/detail_path_builder.h"
+#include "xrGame/creature/detail_path_manager.h"
 
 #include <array>
 #include <atomic>

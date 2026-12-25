@@ -5,9 +5,9 @@
 // vehicle goes over the ground by them is a matter of the physics suite.
 #include "physics_stage.h"
 
-#include "xrGame/seats/TurretDef.h"
-#include "xrGame/vehicles/ChassisDef.h"
-#include "xrGame/vehicles/VehicleText.h"
+#include "xrGame/object/seats/TurretDef.h"
+#include "xrGame/object/vehicles/ChassisDef.h"
+#include "xrGame/object/vehicles/VehicleText.h"
 
 #include "check.h"
 

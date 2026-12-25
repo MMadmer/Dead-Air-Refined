@@ -33,7 +33,7 @@ public:
 
 using FactoryObjectBase = FactoryObjectOf<IFactoryObject>;
 
-// What the game gives the engine (xrGame/xrGame.cpp).
+// What the game gives the engine (xrGame/run/xrGame.cpp).
 namespace xrGame
 {
 void Initialize();

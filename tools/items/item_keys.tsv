@@ -2,117 +2,117 @@
 # Input of make_item_catalog.py. families: * = every family; section: the section a global key lives in.
 scope	key	type	required	default	families	pattern	presence	section	source
 item	1icon_layer	section	0		*	0	0		archive/scripts/ui_debug_main.script
-item	4to1_tracer	bool	0		ammo	0	0		xrGame/ammo_def.cpp
-item	<N>icon_layer	section	0		*	1	0		xrGame/ui/UICellCustomItems.cpp
-item	<N>icon_layer_scale	float	0	1	*	1	0		xrGame/ui/UICellCustomItems.cpp
-item	<N>icon_layer_x	float	0		*	1	0		xrGame/ui/UICellCustomItems.cpp
-item	<N>icon_layer_y	float	0		*	1	0		xrGame/ui/UICellCustomItems.cpp
-item	<snd_key><N>	sound	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	1	0		xrGame/HudSound.cpp
-item	PDM_disp_accel_factor	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	PDM_disp_base	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	PDM_disp_crouch	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	PDM_disp_crouch_no_acc	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	PDM_disp_vel_factor	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	actor_visual	visual	0		outfit	0	0		xrGame/CustomOutfit.cpp
-item	additional_inventory_weight	float	EQU_EXO,EQU_MLTR,EQU_SCIE,EQU_STLK,EQ_BAKPK,E_STLK		artefact,backpack,outfit	0	0		xrGame/ActorBackpack.cpp
-item	additional_inventory_weight2	float	1		backpack,outfit	0	0		xrGame/ActorBackpack.cpp
-item	af_actor_properties	string	0		artefact	0	1		xrGame/ui/ui_af_params.cpp
-item	af_class_<N>	section	0		detector	1	0		xrGame/detect_list.cpp,xrGame/CustomDetector.cpp
-item	af_freq_<N>	vec2	0		detector	1	0		xrGame/detect_list.cpp,xrGame/CustomDetector.cpp
-item	af_radius	float	0	0	detector	0	0		xrGame/detector_def.cpp
-item	af_rank	int	0	0	artefact	0	0		xrGame/artefact_def.cpp
-item	af_sound_<N>_	sound	0		detector	1	0		xrGame/detect_list.cpp,xrGame/CustomDetector.cpp
-item	af_vis_radius	float	0	0	detector	0	0		xrGame/detector_def.cpp
-item	air_resistance_factor	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	allow_repair	bool	0		*	0	0		xrGame/ui/UIActorMenu_script.cpp
-item	allow_ricochet	bool	0		ammo	0	0		xrGame/ammo_def.cpp
-item	always_load	bool	0	false	device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	ammo_class	list	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		*	0	0		xrGame/alife_object.cpp
-item	ammo_elapsed	int	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	ammo_limit	int	WP_BINOC,WP_KNIFE,WP_PDA3D,WP_RG6,WP_RPG7,WP_SHOTG,WP_VINT,WP_WALTH,W_BINOC,W_FN2000,W_KNIFE,W_LR300,W_RG6,W_RPG7,W_SVU,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrServerEntities/xrServer_Objects_ALife_Items.cpp
-item	ammo_mag_size	int	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		*	0	0		xrGame/inventory_item_upgrade.cpp
-item	animation_slot	int	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,ARTEFACT,DET_ADVA,DET_ELIT,DET_SCIE,DET_SIMP,D_ADVANC,D_ELITE,D_FLARE,D_SCIENT,D_SIMDET,G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT,SCRPTART,WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/HudItem.cpp
+item	4to1_tracer	bool	0		ammo	0	0		xrGame/base/ammo_def.cpp
+item	<N>icon_layer	section	0		*	1	0		xrGame/interface/ui/UICellCustomItems.cpp
+item	<N>icon_layer_scale	float	0	1	*	1	0		xrGame/interface/ui/UICellCustomItems.cpp
+item	<N>icon_layer_x	float	0		*	1	0		xrGame/interface/ui/UICellCustomItems.cpp
+item	<N>icon_layer_y	float	0		*	1	0		xrGame/interface/ui/UICellCustomItems.cpp
+item	<snd_key><N>	sound	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	1	0		xrGame/object/HudSound.cpp
+item	PDM_disp_accel_factor	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	PDM_disp_base	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	PDM_disp_crouch	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	PDM_disp_crouch_no_acc	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	PDM_disp_vel_factor	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	actor_visual	visual	0		outfit	0	0		xrGame/item/CustomOutfit.cpp
+item	additional_inventory_weight	float	EQU_EXO,EQU_MLTR,EQU_SCIE,EQU_STLK,EQ_BAKPK,E_STLK		artefact,backpack,outfit	0	0		xrGame/player/ActorBackpack.cpp
+item	additional_inventory_weight2	float	1		backpack,outfit	0	0		xrGame/player/ActorBackpack.cpp
+item	af_actor_properties	string	0		artefact	0	1		xrGame/interface/ui/ui_af_params.cpp
+item	af_class_<N>	section	0		detector	1	0		xrGame/place/detect_list.cpp,xrGame/place/CustomDetector.cpp
+item	af_freq_<N>	vec2	0		detector	1	0		xrGame/place/detect_list.cpp,xrGame/place/CustomDetector.cpp
+item	af_radius	float	0	0	detector	0	0		xrGame/base/detector_def.cpp
+item	af_rank	int	0	0	artefact	0	0		xrGame/base/artefact_def.cpp
+item	af_sound_<N>_	sound	0		detector	1	0		xrGame/place/detect_list.cpp,xrGame/place/CustomDetector.cpp
+item	af_vis_radius	float	0	0	detector	0	0		xrGame/base/detector_def.cpp
+item	air_resistance_factor	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	allow_repair	bool	0		*	0	0		xrGame/script/ui/UIActorMenu_script.cpp
+item	allow_ricochet	bool	0		ammo	0	0		xrGame/base/ammo_def.cpp
+item	always_load	bool	0	false	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	ammo_class	list	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		*	0	0		xrGame/alife/alife_object.cpp
+item	ammo_elapsed	int	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	ammo_limit	int	WP_BINOC,WP_KNIFE,WP_PDA3D,WP_RG6,WP_RPG7,WP_SHOTG,WP_VINT,WP_WALTH,W_BINOC,W_FN2000,W_KNIFE,W_LR300,W_RG6,W_RPG7,W_SVU,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/alife/xrServer_Objects_ALife_Items.cpp
+item	ammo_mag_size	int	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		*	0	0		xrGame/item/inventory_item_upgrade.cpp
+item	animation_slot	int	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,ARTEFACT,DET_ADVA,DET_ELIT,DET_SCIE,DET_SIMP,D_ADVANC,D_ELITE,D_FLARE,D_SCIENT,D_SIMDET,G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT,SCRPTART,WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/HudItem.cpp
 item	antirad	string	0		*	0	0		archive/scripts/bind_artefact.script
-item	apply_time_sec	float	0	-1	eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	artefact_activation_seq	section	0		artefact	0	0		xrGame/artefact_def.cpp
-item	artefact_count	int	0	0	outfit	0	0		xrGame/CustomOutfit.cpp
-item	attach_angle_offset	vec3	0		*	0	0		xrGame/attachable_item.cpp
-item	attach_bone_name	string	0		*	0	0		xrGame/attachable_item.cpp
-item	attach_position_offset	vec3	0		*	0	0		xrGame/attachable_item.cpp
-item	auto_spawn_ammo	bool	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	backpack_avaliable	bool	0	true	outfit	0	0		xrGame/CustomOutfit.cpp
-item	base_dispersioned_bullets_count	int	0	0	device,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	belt	bool	0	false	*	0	0		xrGame/item_def.cpp
-item	blast	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	blast_impulse	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	blast_r	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	bleeding_restore_speed	float	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,ARTEFACT,SCRPTART		artefact,helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	bolt_action	bool	0	false	device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
+item	apply_time_sec	float	0	-1	eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	artefact_activation_seq	section	0		artefact	0	0		xrGame/base/artefact_def.cpp
+item	artefact_count	int	0	0	outfit	0	0		xrGame/item/CustomOutfit.cpp
+item	attach_angle_offset	vec3	0		*	0	0		xrGame/item/attachable_item.cpp
+item	attach_bone_name	string	0		*	0	0		xrGame/item/attachable_item.cpp
+item	attach_position_offset	vec3	0		*	0	0		xrGame/item/attachable_item.cpp
+item	auto_spawn_ammo	bool	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	backpack_avaliable	bool	0	true	outfit	0	0		xrGame/item/CustomOutfit.cpp
+item	base_dispersioned_bullets_count	int	0	0	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	belt	bool	0	false	*	0	0		xrGame/base/item_def.cpp
+item	blast	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	blast_impulse	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	blast_r	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	bleeding_restore_speed	float	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,ARTEFACT,SCRPTART		artefact,helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	bolt_action	bool	0	false	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
 item	bone_fire	float	0		*	0	0		archive/scripts/rx_utils.script
 item	bone_head	float	0		*	0	0		archive/scripts/rx_utils.script
 item	bone_spin	float	0		*	0	0		archive/scripts/rx_utils.script
 item	bone_torso	float	0		*	0	0		archive/scripts/rx_utils.script
-item	bones_koeff_protection	section	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	boost_bleeding_restore	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_burn_immunity	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_chemburn_immunity	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_chemburn_protection	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_explosion_immunity	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_fire_wound_immunity	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_health_restore	float	0	0	eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_max_weight	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_power_restore	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_radiation_immunity	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_radiation_protection	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_radiation_restore	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_shock_immunity	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_strike_immunity	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_telepat_immunity	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_telepat_protection	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_time	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	boost_wound_immunity	float	0		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	box_cost	int	0	0	ammo	0	0		xrGame/ammo_def.cpp
-item	box_current	int	0		ammo	0	0		xrServerEntities/xrServer_Objects_ALife_Items.cpp
-item	box_size	int	1		ammo	0	0		xrGame/ammo_def.cpp
-item	box_weight	float	0	0	ammo	0	0		xrGame/ammo_def.cpp
-item	break_particles	particles	0		*	0	0		xrGame/parts/fragile_part.cpp
-item	break_sound	sound	0		*	0	0		xrGame/parts/fragile_part.cpp
-item	buck_shot	int	1		ammo	0	0		xrGame/ammo_def.cpp
-item	bullet_hit_impulse_k	float	0	1	device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	bullet_hit_power_k	float	0	1	device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	bullet_speed	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	bullet_speed_k	float	0	1	device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	burn_protection	float	1		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
+item	bones_koeff_protection	section	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	boost_bleeding_restore	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_burn_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_chemburn_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_chemburn_protection	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_explosion_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_fire_wound_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_health_restore	float	0	0	eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_max_weight	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_power_restore	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_radiation_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_radiation_protection	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_radiation_restore	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_shock_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_strike_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_telepat_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_telepat_protection	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_time	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	boost_wound_immunity	float	0		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	box_cost	int	0	0	ammo	0	0		xrGame/base/ammo_def.cpp
+item	box_current	int	0		ammo	0	0		xrGame/alife/xrServer_Objects_ALife_Items.cpp
+item	box_size	int	1		ammo	0	0		xrGame/base/ammo_def.cpp
+item	box_weight	float	0	0	ammo	0	0		xrGame/base/ammo_def.cpp
+item	break_particles	particles	0		*	0	0		xrGame/object/parts/fragile_part.cpp
+item	break_sound	sound	0		*	0	0		xrGame/object/parts/fragile_part.cpp
+item	buck_shot	int	1		ammo	0	0		xrGame/base/ammo_def.cpp
+item	bullet_hit_impulse_k	float	0	1	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	bullet_hit_power_k	float	0	1	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	bullet_speed	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	bullet_speed_k	float	0	1	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	burn_protection	float	1		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
 item	cam	string	0		*	0	0		gamedata/scripts/da_wear_anims.script
-item	cam_dispersion	string	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	cam_dispersion_frac	float	0	0.7	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	cam_dispersion_inc	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	cam_dispersion_inc_k	float	0	1	device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	cam_dispersion_k	float	0	1	device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	cam_max_angle	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	cam_max_angle_horz	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	cam_relax_speed	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	cam_relax_speed_ai	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	cam_return	int	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	cam_return_stop	int	0	0	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	cam_step_angle_horz	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	can_be_controlled	bool	0	false	artefact	0	0		xrGame/artefact_def.cpp
-item	can_be_unlimited	bool	0		ammo	0	0		xrGame/ammo_def.cpp
-item	can_take	bool	0	true	*	0	0		xrGame/item_def.cpp
-item	can_trade	bool	0	true	*	0	0		xrGame/item_def.cpp
-item	catch_snd	sound	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponBinocularsVision.cpp
-item	cform	string	0		*	0	1		xrGame/GameObject.cpp
+item	cam_dispersion	string	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	cam_dispersion_frac	float	0	0.7	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	cam_dispersion_inc	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	cam_dispersion_inc_k	float	0	1	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	cam_dispersion_k	float	0	1	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	cam_max_angle	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	cam_max_angle_horz	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	cam_relax_speed	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	cam_relax_speed_ai	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	cam_return	int	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	cam_return_stop	int	0	0	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	cam_step_angle_horz	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	can_be_controlled	bool	0	false	artefact	0	0		xrGame/base/artefact_def.cpp
+item	can_be_unlimited	bool	0		ammo	0	0		xrGame/base/ammo_def.cpp
+item	can_take	bool	0	true	*	0	0		xrGame/base/item_def.cpp
+item	can_trade	bool	0	true	*	0	0		xrGame/base/item_def.cpp
+item	catch_snd	sound	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponBinocularsVision.cpp
+item	cform	string	0		*	0	1		xrGame/object/GameObject.cpp
 item	character_portrait	string	0		*	0	0		archive/scripts/bind_stalker_ext.script
-item	chemical_burn_protection	float	1		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	class	string	1		*	0	0		xrGame/alife_simulator_script.cpp
-item	condition	float	0		*	0	0		xrServerEntities/xrServer_Objects_ALife_Items.cpp
-item	condition_avail	int	0	0	device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	condition_coeff	float	0	1	device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	condition_drain	float	0	0	*	0	0		xrGame/item_def.cpp
-item	condition_queue_shot_dec	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	condition_shot_dec	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	condition_to_explode	float	II_EXPLO,S_EXPLO		item	0	0		xrGame/ExplosiveItem.cpp
-item	control_inertion_factor	float	0	1	*	0	0		xrGame/item_def.cpp
+item	chemical_burn_protection	float	1		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	class	string	1		*	0	0		xrGame/script/alife_simulator_script.cpp
+item	condition	float	0		*	0	0		xrGame/alife/xrServer_Objects_ALife_Items.cpp
+item	condition_avail	int	0	0	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	condition_coeff	float	0	1	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	condition_drain	float	0	0	*	0	0		xrGame/base/item_def.cpp
+item	condition_queue_shot_dec	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	condition_shot_dec	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	condition_to_explode	float	II_EXPLO,S_EXPLO		item	0	0		xrGame/item/ExplosiveItem.cpp
+item	control_inertion_factor	float	0	1	*	0	0		xrGame/base/item_def.cpp
 item	cooking_only	list	0		*	0	0		archive/scripts/ui_itm_cooking.script
 item	cooking_parts_exclude	list	0		*	0	0		archive/scripts/ui_itm_cooking.script
 item	cooking_parts_include	list	0		*	0	0		archive/scripts/ui_itm_cooking.script
@@ -121,228 +121,228 @@ item	cooking_type	string	0	weapon	*	0	0		archive/scripts/ui_itm_cooking.script
 item	cooking_use_actor_effects	bool	0	false	*	0	0		archive/scripts/ui_itm_cooking.script
 item	cooking_use_fuel	bool	0	false	*	0	0		archive/scripts/ui_itm_cooking.script
 item	cooking_use_parts	bool	0	false	*	0	0		archive/scripts/ui_itm_cooking.script
-item	cost	float	1		*	0	0		xrGame/item_def.cpp
-item	crosshair_inertion	float	0	5.91	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	custom_data	string	0		*	0	0		xrServerEntities/xrServer_Object_Base.cpp
-item	cycle_down	bool	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	decay_rate	float	0	0	detector	0	0		xrGame/detector_def.cpp
-item	default_to_ruck	bool	0	true	*	0	0		xrGame/item_def.cpp
-item	default_use_text	string_id	0		*	0	0		xrGame/ui/UIActorMenuInventory.cpp
+item	cost	float	1		*	0	0		xrGame/base/item_def.cpp
+item	crosshair_inertion	float	0	5.91	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	custom_data	string	0		*	0	0		xrGame/alife/xrServer_Object_Base.cpp
+item	cycle_down	bool	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	decay_rate	float	0	0	detector	0	0		xrGame/base/detector_def.cpp
+item	default_to_ruck	bool	0	true	*	0	0		xrGame/base/item_def.cpp
+item	default_use_text	string_id	0		*	0	0		xrGame/interface/ui/UIActorMenuInventory.cpp
 item	degrade_rate	float	0		*	0	0		archive/scripts/artefact_degradation.script
-item	description	string_id	0		*	0	0		xrGame/item_def.cpp
-item	destroy_time	int	G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT		grenade,other	0	0		xrGame/Missile.cpp
-item	det_show_particles	particles	0		artefact	0	0		xrGame/artefact_def.cpp
-item	det_show_snd	sound	0		artefact	0	0		xrGame/artefact_def.cpp
-item	detonation_threshold_hit	float	0		grenade	0	0		xrGame/Grenade.cpp
-item	disabled_maps	list	1		torch	0	0		xrGame/Torch.cpp
-item	dont_stack	bool	0	false	*	0	0		xrGame/item_def.cpp
-item	dynamic_explosion_particles	bool	0		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	eat_alcohol	float	0	0	eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	eat_health	float	1		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	eat_max_power	float	0	0	eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	eat_power	float	1		eatable,medicine	0	0		xrGame/EntityCondition.cpp
+item	description	string_id	0		*	0	0		xrGame/base/item_def.cpp
+item	destroy_time	int	G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT		grenade,other	0	0		xrGame/item/Missile.cpp
+item	det_show_particles	particles	0		artefact	0	0		xrGame/base/artefact_def.cpp
+item	det_show_snd	sound	0		artefact	0	0		xrGame/base/artefact_def.cpp
+item	detonation_threshold_hit	float	0		grenade	0	0		xrGame/item/Grenade.cpp
+item	disabled_maps	list	1		torch	0	0		xrGame/player/Torch.cpp
+item	dont_stack	bool	0	false	*	0	0		xrGame/base/item_def.cpp
+item	dynamic_explosion_particles	bool	0		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	eat_alcohol	float	0	0	eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	eat_health	float	1		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	eat_max_power	float	0	0	eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	eat_power	float	1		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
 item	eat_psy	float	0	0	*	0	0		archive/scripts/itms_manager.script
-item	eat_radiation	float	1		eatable,medicine	0	0		xrGame/EntityCondition.cpp
-item	eat_satiety	float	1		eatable,medicine	0	0		xrGame/EntityCondition.cpp
+item	eat_radiation	float	1		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
+item	eat_satiety	float	1		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
 item	eat_sleepiness	float	0	0	*	0	0		archive/scripts/sleep_dep.script
-item	ef_detector_type	int	1		detector	0	0		xrServerEntities/xrServer_Objects_ALife_Items.cpp
-item	ef_equipment_type	int	1		outfit	0	0		xrGame/CustomOutfit.cpp
-item	ef_main_weapon_type	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	ef_weapon_type	int	0		device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/Missile.cpp
-item	empty_weight	float	0	0	eatable,medicine	0	0		xrGame/eatable_item.cpp
-item	energy_decrease_speed	float	0	1.1	*	0	0		xrGame/parts/artefact_parts.cpp
-item	energy_max	float	0	1500	*	0	0		xrGame/parts/artefact_parts.cpp
-item	engine_impulse	float	0		other	0	0		xrGame/CustomRocket.cpp
-item	engine_impulse_up	float	0		other	0	0		xrGame/CustomRocket.cpp
-item	engine_particles	particles	0		other	0	0		xrGame/CustomRocket.cpp
-item	engine_present	bool	G_FAKE,G_RPG7		other	0	0		xrGame/CustomRocket.cpp
-item	engine_work_time	int	0		other	0	0		xrGame/CustomRocket.cpp
-item	explode_duration	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	explode_hide_duration	float	0		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	explode_particles	particles	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	explosion_protection	float	1		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	explosive	bool	0	false	ammo	0	0		xrGame/ammo_def.cpp
-item	ezi_camera_move_epsilon	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/EffectorZoomInertion.cpp
-item	ezi_delta_time	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/EffectorZoomInertion.cpp
-item	ezi_disp_min	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/EffectorZoomInertion.cpp
-item	ezi_speed_min	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/EffectorZoomInertion.cpp
-item	ezi_zoom_aim_disp_k	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/EffectorZoomInertion.cpp
-item	ezi_zoom_aim_speed_k	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/EffectorZoomInertion.cpp
+item	ef_detector_type	int	1		detector	0	0		xrGame/alife/xrServer_Objects_ALife_Items.cpp
+item	ef_equipment_type	int	1		outfit	0	0		xrGame/item/CustomOutfit.cpp
+item	ef_main_weapon_type	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	ef_weapon_type	int	0		device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/Missile.cpp
+item	empty_weight	float	0	0	eatable,medicine	0	0		xrGame/item/eatable_item.cpp
+item	energy_decrease_speed	float	0	1.1	*	0	0		xrGame/object/parts/artefact_parts.cpp
+item	energy_max	float	0	1500	*	0	0		xrGame/object/parts/artefact_parts.cpp
+item	engine_impulse	float	0		other	0	0		xrGame/item/CustomRocket.cpp
+item	engine_impulse_up	float	0		other	0	0		xrGame/item/CustomRocket.cpp
+item	engine_particles	particles	0		other	0	0		xrGame/item/CustomRocket.cpp
+item	engine_present	bool	G_FAKE,G_RPG7		other	0	0		xrGame/item/CustomRocket.cpp
+item	engine_work_time	int	0		other	0	0		xrGame/item/CustomRocket.cpp
+item	explode_duration	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	explode_hide_duration	float	0		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	explode_particles	particles	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	explosion_protection	float	1		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	explosive	bool	0	false	ammo	0	0		xrGame/base/ammo_def.cpp
+item	ezi_camera_move_epsilon	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/player/EffectorZoomInertion.cpp
+item	ezi_delta_time	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/player/EffectorZoomInertion.cpp
+item	ezi_disp_min	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/player/EffectorZoomInertion.cpp
+item	ezi_speed_min	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/player/EffectorZoomInertion.cpp
+item	ezi_zoom_aim_disp_k	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/player/EffectorZoomInertion.cpp
+item	ezi_zoom_aim_speed_k	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/player/EffectorZoomInertion.cpp
 item	faction	string	0		*	0	1		gamedata/scripts/xms_world.script
-item	fake_grenade_name	section	0		ammo	0	0		xrGame/ammo_def.cpp
-item	fault_break_rounds	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	fault_deform_rounds	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	fault_fouling_repeat	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	fault_fouling_rounds	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	fire_dispersion_base	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	fire_dispersion_base_k	float	0	1	device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	fire_dispersion_condition_factor	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	fire_distance	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	fire_modes	list	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	fire_point	vec3	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	fire_point2	vec3	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	fire_wound_protection	float	0	0	helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	first_bullet_dispertion	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	flame_particles	particles	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	flame_particles_2	particles	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
+item	fake_grenade_name	section	0		ammo	0	0		xrGame/base/ammo_def.cpp
+item	fault_break_rounds	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	fault_deform_rounds	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	fault_fouling_repeat	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	fault_fouling_rounds	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	fire_dispersion_base	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	fire_dispersion_base_k	float	0	1	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	fire_dispersion_condition_factor	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	fire_distance	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	fire_modes	list	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	fire_point	vec3	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	fire_point2	vec3	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	fire_wound_protection	float	0	0	helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	first_bullet_dispertion	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	flame_particles	particles	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	flame_particles_2	particles	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
 item	float	string	0		*	0	0		archive/scripts/ui_itm_cooking.script
-item	fly_particles	particles	0		other	0	0		xrGame/CustomRocket.cpp
-item	food_value	int	0		*	0	0		xrServerEntities/xrServer_Objects_ALife_Items.cpp
-item	force_const	float	G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT		grenade,other	0	0		xrGame/Missile.cpp
-item	force_explode_time	float	G_FAKE,G_RPG7		other	0	0		xrGame/CustomRocket.cpp
-item	force_grow_speed	float	G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT		grenade,other	0	0		xrGame/Missile.cpp
-item	force_max	float	G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT		grenade,other	0	0		xrGame/Missile.cpp
-item	force_min	float	G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT		grenade,other	0	0		xrGame/Missile.cpp
-item	found_snd	sound	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponBinocularsVision.cpp
-item	frag_hit	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	frag_hit_impulse	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	fragment_speed	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	frags	int	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	frags_r	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	full_icon_name	string	1		outfit	0	0		xrGame/CustomOutfit.cpp
-item	ghost	bool	0	false	*	0	0		xrGame/GameObject.cpp
-item	grenade_class	section	WP_AK74,WP_GROZA,WP_USP45,WP_VINT,WP_WALTH,W_AK74,W_FN2000,W_GROZA,W_LR300,W_SVU,W_USP45,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		weapon	0	0		xrGame/weapon_def.cpp
-item	grenade_flame_particles	particles	WP_AK74,WP_GROZA,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_FN2000,W_GROZA,W_LR300,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		weapon	0	0		xrGame/weapon_def.cpp
-item	grenade_launcher_name	section	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	grenade_launcher_status	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	grenade_launcher_x	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	grenade_launcher_y	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	grenade_remove_time	int	0		grenade	0	0		xrGame/Grenade.cpp
-item	grenade_vel	float	WP_GLAUN,W_GLAUNC		grenade_launcher,weapon	0	0		xrGame/weapon_def.cpp
-item	hand_dependence	int	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	health_restore_speed	float	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,ARTEFACT,SCRPTART		artefact,helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	health_value	int	0		*	0	0		xrServerEntities/xrServer_Objects_ALife_Items.cpp
-item	helmet_avaliable	bool	0	true	outfit	0	0		xrGame/CustomOutfit.cpp
-item	hide_in_explosion	bool	0		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	highlight_equipped	bool	0	false	*	0	0		xrGame/item_def.cpp
-item	hit_absorbation_sect	section	1		artefact	0	0		xrGame/artefact_def.cpp
-item	hit_fraction_actor	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	hit_impulse	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	hit_impulse_2	float	1		knife	0	0		xrGame/weapon_def.cpp
-item	hit_power	list	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	hit_power_2	list	1		knife	0	0		xrGame/weapon_def.cpp
-item	hit_power_critical	list	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	hit_probability_gd_master	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/Actor.cpp,xrGame/game_cl_base.cpp
-item	hit_probability_gd_novice	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	hit_probability_gd_stalker	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/Actor.cpp,xrGame/game_cl_base.cpp
-item	hit_probability_gd_veteran	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/Actor.cpp,xrGame/game_cl_base.cpp
-item	hit_type	string	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	hit_type_2	string	1		knife	0	0		xrGame/weapon_def.cpp
-item	hit_type_blast	string	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	hit_type_frag	string	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	holder_fov_modifier	float	0		*	0	0		xrGame/item_def.cpp
-item	holder_range_modifier	float	0		*	0	0		xrGame/item_def.cpp
-item	hud	section	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/HudItem.cpp
-item	hud_fov_addition_modifier	float	0	0	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	hud_particles_enabled	bool	0	false	detector	0	0		xrGame/detector_def.cpp
-item	icons_texture	texture	0		*	0	0		xrGame/item_def.cpp
-item	idle_light_shadow	bool	0	false	artefact	0	0		xrGame/artefact_def.cpp
-item	ignore_slots_blocked	bool	0	false	*	0	0		xrGame/item_def.cpp
-item	immunities_sect	section	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,AMMO,AMMO_S,ARTEFACT,A_M209,A_OG7B,A_VOG25,DET_ADVA,DET_ELIT,DET_SCIE,DET_SIMP,D_ADVANC,D_ELITE,D_FLARE,D_PDA,D_SCIENT,D_SIMDET,D_TORCH,EQU_EXO,EQU_MLTR,EQU_SCIE,EQU_STLK,EQ_BAKPK,EQ_HLMET,E_HLMET,E_STLK,G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_ANTIR,II_BANDG,II_BOLT,II_BOTTL,II_EXPLO,II_FOOD,II_MEDKI,MP_PLBAG,SCRPTART,S_EXPLO,S_FOOD,S_M209,S_OG7B,S_PDA,S_VOG25,TORCH_S,WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GLAUN,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SCOPE,WP_SHOTG,WP_SILEN,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GLAUNC,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SCOPE,W_SHOTGN,W_SILENC,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		*	0	0		xrGame/item_def.cpp
-item	impair	float	1		ammo	0	0		xrGame/ammo_def.cpp
-item	impulse_max	float	0	90	*	0	0		xrGame/parts/artefact_parts.cpp
-item	impulse_min	float	0	45	*	0	0		xrGame/parts/artefact_parts.cpp
-item	impulse_threshold	float	0	10	*	0	0		xrGame/parts/artefact_parts.cpp
-item	infinite	bool	0		other	0	0		xrGame/Bolt.cpp
-item	installed_upgrades	section	0		*	0	0		xrGame/upgrade_graph.cpp
-item	inv_grid_addon_height	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/item_def.cpp
-item	inv_grid_addon_width	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/item_def.cpp
-item	inv_grid_addon_x	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/item_def.cpp
-item	inv_grid_addon_y	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/item_def.cpp
-item	inv_grid_height	float	1		*	0	0		xrGame/item_def.cpp
-item	inv_grid_width	float	1		*	0	0		xrGame/item_def.cpp
-item	inv_grid_x	float	1		*	0	0		xrGame/item_def.cpp
-item	inv_grid_y	float	1		*	0	0		xrGame/item_def.cpp
-item	inv_name	string_id	1		*	0	0		xrGame/item_def.cpp
-item	inv_name_short	string_id	1		*	0	0		xrGame/item_def.cpp
-item	inv_weight	float	1		*	0	0		xrGame/item_def.cpp
-item	ironsight_zoom_factor	float	0	50	device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	jump_height	float	0	0	*	0	0		xrGame/parts/artefact_parts.cpp
-item	jump_speed	float	0	1	backpack	0	0		xrGame/ActorBackpack.cpp
-item	k_air_resistance	float	0		ammo	0	0		xrGame/ammo_def.cpp
-item	k_ap	float	1		ammo	0	0		xrGame/ammo_def.cpp
-item	k_disp	float	1		ammo	0	0		xrGame/ammo_def.cpp
-item	k_dist	float	1		ammo	0	0		xrGame/ammo_def.cpp
-item	k_hit	float	1		ammo	0	0		xrGame/ammo_def.cpp
-item	k_impulse	float	1		ammo	0	0		xrGame/ammo_def.cpp
-item	k_pierce	float	0		ammo	0	0		xrGame/ammo_def.cpp
-item	keep_empty_box	bool	0		ammo	0	0		xrGame/ammo_def.cpp
-item	kill_msg_height	float	0	0	*	0	0		xrGame/item_def.cpp
-item	kill_msg_width	float	0	0	*	0	0		xrGame/item_def.cpp
-item	kill_msg_x	float	0	0	*	0	0		xrGame/item_def.cpp
-item	kill_msg_y	float	0	0	*	0	0		xrGame/item_def.cpp
-item	kind	string	0		*	0	0		xrServerEntities/object_factory_spawner.cpp
-item	launch_speed	float	WP_AK74,WP_GROZA,WP_RG6,WP_RPG7,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_FN2000,W_GROZA,W_LR300,W_RG6,W_RPG7,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		launcher,weapon	0	0		xrGame/RocketLauncher.cpp
-item	light_angle	float	1		detector	0	0		xrGame/light_fixture.cpp
-item	light_bone	string	0		detector	0	0		xrGame/detector_def.cpp
-item	light_brightness	float	1		detector	0	0		xrGame/light_fixture.cpp
-item	light_by_torch	bool	0	false	detector	0	0		xrGame/detector_def.cpp
-item	light_color	vec3	DET_ADVA,DET_ELIT,DET_SCIE,DET_SIMP,D_ADVANC,D_ELITE,D_SCIENT,D_SIMDET,G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		detector,device,grenade,item,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/light_fixture.cpp
-item	light_color_animmator	string	1		detector	0	0		xrGame/light_fixture.cpp
-item	light_disable_from_idle	bool	0		detector	0	0		xrGame/detector_def.cpp
-item	light_disabled	bool	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	light_enable_from_idle	bool	0		detector	0	0		xrGame/detector_def.cpp
-item	light_enabled	bool	0	false	detector	0	0		xrGame/detector_def.cpp
-item	light_hud_only	bool	0	false	detector	0	0		xrGame/detector_def.cpp
-item	light_range	float	DET_ADVA,DET_ELIT,DET_SCIE,DET_SIMP,D_ADVANC,D_ELITE,D_SCIENT,D_SIMDET,G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		detector,device,grenade,item,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/light_fixture.cpp
-item	light_shadow	bool	1		detector	0	0		xrGame/light_fixture.cpp
-item	light_spot	bool	0	false	detector	0	0		xrGame/detector_def.cpp
-item	light_texture	texture	1		detector	0	0		xrGame/light_fixture.cpp
-item	light_time	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		device,grenade,item,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/Explosive.cpp
-item	light_trace_bone	string	1		torch	0	0		xrGame/Torch.cpp
-item	light_var_color	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	light_var_range	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	light_volumetric	bool	1		detector	0	0		xrGame/light_fixture.cpp
-item	lights_enabled	bool	G_FAKE,G_RPG7	false	artefact,other	0	0		xrGame/artefact_def.cpp
-item	magazined	bool	0	false	device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	magnetic_beam_shot	bool	0		ammo	0	0		xrGame/ammo_def.cpp
-item	material	string	0		knife	0	0		xrGame/weapon_def.cpp
-item	max_uses	int	0	1	eatable,medicine	0	0		xrGame/eatable_item.cpp
-item	max_zoom_factor	float	WP_RPG7,W_RPG7		launcher	0	0		xrGame/WeaponRPG7.cpp
-item	misfire_chance	float	0	0	ammo	0	0		xrGame/ammo_def.cpp
-item	misfire_condition_ceiling	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	misfire_condition_k	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	misfire_end_condition	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	misfire_end_prob	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	misfire_probability	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	misfire_start_condition	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	misfire_start_prob	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
+item	fly_particles	particles	0		other	0	0		xrGame/item/CustomRocket.cpp
+item	food_value	int	0		*	0	0		xrGame/alife/xrServer_Objects_ALife_Items.cpp
+item	force_const	float	G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT		grenade,other	0	0		xrGame/item/Missile.cpp
+item	force_explode_time	float	G_FAKE,G_RPG7		other	0	0		xrGame/item/CustomRocket.cpp
+item	force_grow_speed	float	G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT		grenade,other	0	0		xrGame/item/Missile.cpp
+item	force_max	float	G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT		grenade,other	0	0		xrGame/item/Missile.cpp
+item	force_min	float	G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT		grenade,other	0	0		xrGame/item/Missile.cpp
+item	found_snd	sound	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponBinocularsVision.cpp
+item	frag_hit	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	frag_hit_impulse	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	fragment_speed	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	frags	int	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	frags_r	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	full_icon_name	string	1		outfit	0	0		xrGame/item/CustomOutfit.cpp
+item	ghost	bool	0	false	*	0	0		xrGame/object/GameObject.cpp
+item	grenade_class	section	WP_AK74,WP_GROZA,WP_USP45,WP_VINT,WP_WALTH,W_AK74,W_FN2000,W_GROZA,W_LR300,W_SVU,W_USP45,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		weapon	0	0		xrGame/base/weapon_def.cpp
+item	grenade_flame_particles	particles	WP_AK74,WP_GROZA,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_FN2000,W_GROZA,W_LR300,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		weapon	0	0		xrGame/base/weapon_def.cpp
+item	grenade_launcher_name	section	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	grenade_launcher_status	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	grenade_launcher_x	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	grenade_launcher_y	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	grenade_remove_time	int	0		grenade	0	0		xrGame/item/Grenade.cpp
+item	grenade_vel	float	WP_GLAUN,W_GLAUNC		grenade_launcher,weapon	0	0		xrGame/base/weapon_def.cpp
+item	hand_dependence	int	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	health_restore_speed	float	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,ARTEFACT,SCRPTART		artefact,helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	health_value	int	0		*	0	0		xrGame/alife/xrServer_Objects_ALife_Items.cpp
+item	helmet_avaliable	bool	0	true	outfit	0	0		xrGame/item/CustomOutfit.cpp
+item	hide_in_explosion	bool	0		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	highlight_equipped	bool	0	false	*	0	0		xrGame/base/item_def.cpp
+item	hit_absorbation_sect	section	1		artefact	0	0		xrGame/base/artefact_def.cpp
+item	hit_fraction_actor	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	hit_impulse	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	hit_impulse_2	float	1		knife	0	0		xrGame/base/weapon_def.cpp
+item	hit_power	list	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	hit_power_2	list	1		knife	0	0		xrGame/base/weapon_def.cpp
+item	hit_power_critical	list	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	hit_probability_gd_master	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/player/Actor.cpp,xrGame/interface/game_cl_base.cpp
+item	hit_probability_gd_novice	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	hit_probability_gd_stalker	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/player/Actor.cpp,xrGame/interface/game_cl_base.cpp
+item	hit_probability_gd_veteran	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/player/Actor.cpp,xrGame/interface/game_cl_base.cpp
+item	hit_type	string	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	hit_type_2	string	1		knife	0	0		xrGame/base/weapon_def.cpp
+item	hit_type_blast	string	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	hit_type_frag	string	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	holder_fov_modifier	float	0		*	0	0		xrGame/base/item_def.cpp
+item	holder_range_modifier	float	0		*	0	0		xrGame/base/item_def.cpp
+item	hud	section	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/HudItem.cpp
+item	hud_fov_addition_modifier	float	0	0	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	hud_particles_enabled	bool	0	false	detector	0	0		xrGame/base/detector_def.cpp
+item	icons_texture	texture	0		*	0	0		xrGame/base/item_def.cpp
+item	idle_light_shadow	bool	0	false	artefact	0	0		xrGame/base/artefact_def.cpp
+item	ignore_slots_blocked	bool	0	false	*	0	0		xrGame/base/item_def.cpp
+item	immunities_sect	section	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,AMMO,AMMO_S,ARTEFACT,A_M209,A_OG7B,A_VOG25,DET_ADVA,DET_ELIT,DET_SCIE,DET_SIMP,D_ADVANC,D_ELITE,D_FLARE,D_PDA,D_SCIENT,D_SIMDET,D_TORCH,EQU_EXO,EQU_MLTR,EQU_SCIE,EQU_STLK,EQ_BAKPK,EQ_HLMET,E_HLMET,E_STLK,G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_ANTIR,II_BANDG,II_BOLT,II_BOTTL,II_EXPLO,II_FOOD,II_MEDKI,MP_PLBAG,SCRPTART,S_EXPLO,S_FOOD,S_M209,S_OG7B,S_PDA,S_VOG25,TORCH_S,WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GLAUN,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SCOPE,WP_SHOTG,WP_SILEN,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GLAUNC,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SCOPE,W_SHOTGN,W_SILENC,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		*	0	0		xrGame/base/item_def.cpp
+item	impair	float	1		ammo	0	0		xrGame/base/ammo_def.cpp
+item	impulse_max	float	0	90	*	0	0		xrGame/object/parts/artefact_parts.cpp
+item	impulse_min	float	0	45	*	0	0		xrGame/object/parts/artefact_parts.cpp
+item	impulse_threshold	float	0	10	*	0	0		xrGame/object/parts/artefact_parts.cpp
+item	infinite	bool	0		other	0	0		xrGame/item/Bolt.cpp
+item	installed_upgrades	section	0		*	0	0		xrGame/base/upgrade_graph.cpp
+item	inv_grid_addon_height	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/item_def.cpp
+item	inv_grid_addon_width	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/item_def.cpp
+item	inv_grid_addon_x	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/item_def.cpp
+item	inv_grid_addon_y	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/item_def.cpp
+item	inv_grid_height	float	1		*	0	0		xrGame/base/item_def.cpp
+item	inv_grid_width	float	1		*	0	0		xrGame/base/item_def.cpp
+item	inv_grid_x	float	1		*	0	0		xrGame/base/item_def.cpp
+item	inv_grid_y	float	1		*	0	0		xrGame/base/item_def.cpp
+item	inv_name	string_id	1		*	0	0		xrGame/base/item_def.cpp
+item	inv_name_short	string_id	1		*	0	0		xrGame/base/item_def.cpp
+item	inv_weight	float	1		*	0	0		xrGame/base/item_def.cpp
+item	ironsight_zoom_factor	float	0	50	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	jump_height	float	0	0	*	0	0		xrGame/object/parts/artefact_parts.cpp
+item	jump_speed	float	0	1	backpack	0	0		xrGame/player/ActorBackpack.cpp
+item	k_air_resistance	float	0		ammo	0	0		xrGame/base/ammo_def.cpp
+item	k_ap	float	1		ammo	0	0		xrGame/base/ammo_def.cpp
+item	k_disp	float	1		ammo	0	0		xrGame/base/ammo_def.cpp
+item	k_dist	float	1		ammo	0	0		xrGame/base/ammo_def.cpp
+item	k_hit	float	1		ammo	0	0		xrGame/base/ammo_def.cpp
+item	k_impulse	float	1		ammo	0	0		xrGame/base/ammo_def.cpp
+item	k_pierce	float	0		ammo	0	0		xrGame/base/ammo_def.cpp
+item	keep_empty_box	bool	0		ammo	0	0		xrGame/base/ammo_def.cpp
+item	kill_msg_height	float	0	0	*	0	0		xrGame/base/item_def.cpp
+item	kill_msg_width	float	0	0	*	0	0		xrGame/base/item_def.cpp
+item	kill_msg_x	float	0	0	*	0	0		xrGame/base/item_def.cpp
+item	kill_msg_y	float	0	0	*	0	0		xrGame/base/item_def.cpp
+item	kind	string	0		*	0	0		xrGame/run/object_factory_spawner.cpp
+item	launch_speed	float	WP_AK74,WP_GROZA,WP_RG6,WP_RPG7,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_FN2000,W_GROZA,W_LR300,W_RG6,W_RPG7,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		launcher,weapon	0	0		xrGame/item/RocketLauncher.cpp
+item	light_angle	float	1		detector	0	0		xrGame/object/light_fixture.cpp
+item	light_bone	string	0		detector	0	0		xrGame/base/detector_def.cpp
+item	light_brightness	float	1		detector	0	0		xrGame/object/light_fixture.cpp
+item	light_by_torch	bool	0	false	detector	0	0		xrGame/base/detector_def.cpp
+item	light_color	vec3	DET_ADVA,DET_ELIT,DET_SCIE,DET_SIMP,D_ADVANC,D_ELITE,D_SCIENT,D_SIMDET,G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		detector,device,grenade,item,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/object/light_fixture.cpp
+item	light_color_animmator	string	1		detector	0	0		xrGame/object/light_fixture.cpp
+item	light_disable_from_idle	bool	0		detector	0	0		xrGame/base/detector_def.cpp
+item	light_disabled	bool	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	light_enable_from_idle	bool	0		detector	0	0		xrGame/base/detector_def.cpp
+item	light_enabled	bool	0	false	detector	0	0		xrGame/base/detector_def.cpp
+item	light_hud_only	bool	0	false	detector	0	0		xrGame/base/detector_def.cpp
+item	light_range	float	DET_ADVA,DET_ELIT,DET_SCIE,DET_SIMP,D_ADVANC,D_ELITE,D_SCIENT,D_SIMDET,G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		detector,device,grenade,item,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/object/light_fixture.cpp
+item	light_shadow	bool	1		detector	0	0		xrGame/object/light_fixture.cpp
+item	light_spot	bool	0	false	detector	0	0		xrGame/base/detector_def.cpp
+item	light_texture	texture	1		detector	0	0		xrGame/object/light_fixture.cpp
+item	light_time	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		device,grenade,item,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/Explosive.cpp
+item	light_trace_bone	string	1		torch	0	0		xrGame/player/Torch.cpp
+item	light_var_color	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	light_var_range	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	light_volumetric	bool	1		detector	0	0		xrGame/object/light_fixture.cpp
+item	lights_enabled	bool	G_FAKE,G_RPG7	false	artefact,other	0	0		xrGame/base/artefact_def.cpp
+item	magazined	bool	0	false	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	magnetic_beam_shot	bool	0		ammo	0	0		xrGame/base/ammo_def.cpp
+item	material	string	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	max_uses	int	0	1	eatable,medicine	0	0		xrGame/item/eatable_item.cpp
+item	max_zoom_factor	float	WP_RPG7,W_RPG7		launcher	0	0		xrGame/item/WeaponRPG7.cpp
+item	misfire_chance	float	0	0	ammo	0	0		xrGame/base/ammo_def.cpp
+item	misfire_condition_ceiling	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	misfire_condition_k	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	misfire_end_condition	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	misfire_end_prob	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	misfire_probability	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	misfire_start_condition	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	misfire_start_prob	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
 item	name	string	0		*	0	1		archive/scripts/inventory_upgrades.script
-item	nearest_enemies_show_dist	float	0	0	helmet	0	0		xrGame/ActorHelmet.cpp
-item	nearwall_dist_max	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	nearwall_dist_min	float	0	0.5	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	nearwall_speed_mod	float	0	10	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	nearwall_target_hud_fov	float	0	0.27	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	next_use_item	string	0		*	0	1		xrGame/ui/UIActorMenuTools.cpp
-item	night_vision	bool	1		torch	0	0		xrGame/Torch.cpp
-item	nightvision_sect	section	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	npc	string	0		*	0	0		xrServerEntities/object_factory_spawner.cpp
-item	npc_visual	visual	0		outfit	0	0		xrGame/Actor.cpp
-item	object_parts	list	0		*	0	0		xrGame/GameObject.cpp
-item	omni_offset	vec3	0		torch	0	0		xrGame/Torch.cpp
-item	orientation	vec3	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	overweight_walk_accel	float	0	1	backpack	0	0		xrGame/ActorBackpack.cpp
-item	parent_section	section	0		*	0	0		xrServerEntities/object_factory_spawner.cpp
-item	particle	particles	0		*	0	0		xrGame/parts/artefact_parts.cpp
-item	particles	particles	0		artefact,detector	0	0		xrGame/artefact_def.cpp
-item	particles_bone	particles	0		artefact,detector	0	0		xrGame/artefact_def.cpp
-item	particles_enabled	bool	0	false	detector	0	0		xrGame/detector_def.cpp
-item	physic_strike_protection	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
+item	nearest_enemies_show_dist	float	0	0	helmet	0	0		xrGame/player/ActorHelmet.cpp
+item	nearwall_dist_max	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	nearwall_dist_min	float	0	0.5	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	nearwall_speed_mod	float	0	10	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	nearwall_target_hud_fov	float	0	0.27	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	next_use_item	string	0		*	0	1		xrGame/interface/ui/UIActorMenuTools.cpp
+item	night_vision	bool	1		torch	0	0		xrGame/player/Torch.cpp
+item	nightvision_sect	section	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	npc	string	0		*	0	0		xrGame/run/object_factory_spawner.cpp
+item	npc_visual	visual	0		outfit	0	0		xrGame/player/Actor.cpp
+item	object_parts	list	0		*	0	0		xrGame/object/GameObject.cpp
+item	omni_offset	vec3	0		torch	0	0		xrGame/player/Torch.cpp
+item	orientation	vec3	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	overweight_walk_accel	float	0	1	backpack	0	0		xrGame/player/ActorBackpack.cpp
+item	parent_section	section	0		*	0	0		xrGame/run/object_factory_spawner.cpp
+item	particle	particles	0		*	0	0		xrGame/object/parts/artefact_parts.cpp
+item	particles	particles	0		artefact,detector	0	0		xrGame/base/artefact_def.cpp
+item	particles_bone	particles	0		artefact,detector	0	0		xrGame/base/artefact_def.cpp
+item	particles_enabled	bool	0	false	detector	0	0		xrGame/base/detector_def.cpp
+item	physic_strike_protection	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
 item	placeable_section	section	0		*	0	0		archive/scripts/itms_manager.script
-item	play_function	string	0		pda	0	0		xrGame/PDA.cpp
-item	player_hud_section	section	0		outfit	0	0		xrGame/CustomOutfit.cpp
-item	position	vec3	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
+item	play_function	string	0		pda	0	0		xrGame/item/PDA.cpp
+item	player_hud_section	section	0		outfit	0	0		xrGame/item/CustomOutfit.cpp
+item	position	vec3	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
 item	power	string	0		*	0	1		archive/scripts/axr_battery.script
-item	power_loss	float	0	1	backpack,helmet,outfit	0	0		xrGame/ActorBackpack.cpp
-item	power_restore_speed	float	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,ARTEFACT,SCRPTART		artefact,backpack,helmet,outfit	0	0		xrGame/ActorBackpack.cpp
+item	power_loss	float	0	1	backpack,helmet,outfit	0	0		xrGame/player/ActorBackpack.cpp
+item	power_restore_speed	float	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,ARTEFACT,SCRPTART		artefact,backpack,helmet,outfit	0	0		xrGame/player/ActorBackpack.cpp
 item	property	string	0		*	0	0		gamedata/scripts/actor_effects.script
-item	quest_item	bool	0	false	*	0	0		xrGame/item_def.cpp
-item	radiation_protection	float	1		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	radiation_restore_speed	float	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,ARTEFACT,SCRPTART		artefact,helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	radius	float	D_PDA,S_PDA	10	*	0	0		xrGame/parts/artefact_parts.cpp
-item	reload_dof	vec4	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	reload_empty_dof	vec4	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	remove_after_use	bool	0	true	eatable,medicine	0	0		xrGame/eatable_item.cpp
+item	quest_item	bool	0	false	*	0	0		xrGame/base/item_def.cpp
+item	radiation_protection	float	1		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	radiation_restore_speed	float	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,ARTEFACT,SCRPTART		artefact,helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	radius	float	D_PDA,S_PDA	10	*	0	0		xrGame/object/parts/artefact_parts.cpp
+item	reload_dof	vec4	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	reload_empty_dof	vec4	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	remove_after_use	bool	0	true	eatable,medicine	0	0		xrGame/item/eatable_item.cpp
 item	repair_add_condition	float	0		*	0	0		archive/scripts/ui_itm_repair.script
 item	repair_condition_type	float	0		*	0	0		archive/scripts/ui_itm_repair.script
 item	repair_max_condition	float	0		*	0	0		archive/scripts/ui_itm_repair.script
@@ -355,486 +355,486 @@ item	repair_refuse	list	0		*	0	0		archive/scripts/ui_itm_repair.script
 item	repair_type	string	0	-1	*	0	0		gamedata/scripts/actor_effects.script
 item	repair_use_actor_effects	bool	0	false	*	0	0		archive/scripts/ui_itm_repair.script
 item	repair_use_parts	bool	0		*	0	0		archive/scripts/ui_itm_repair.script
-item	rocket_class	section	WP_RPG7,W_RPG7		launcher	0	0		xrGame/WeaponRPG7.cpp
-item	rpm	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	rpm_actor	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	rpm_mode_2	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	satiety_restore_speed	float	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,ARTEFACT,SCRPTART		artefact,helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	scope_alive_detector	string	0	0	scope	0	0		xrGame/weapon_def.cpp
-item	scope_dynamic_zoom	bool	0	false	device,knife,launcher,pda,scope,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	scope_hide_bones	string	0		launcher,shotgun,weapon	0	1		xrGame/weapon_def.cpp
-item	scope_name	section	0		launcher,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	scope_nightvision	string	0	0	scope	0	0		xrGame/weapon_def.cpp
-item	scope_show_bones	string	0		launcher,shotgun,weapon	0	1		xrGame/weapon_def.cpp
-item	scope_status	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	scope_texture	texture	0		*	0	0		xrGame/weapon_def.cpp
-item	scope_x	int	0		launcher,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	scope_y	int	0		launcher,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	scope_zoom_factor	float	0		device,knife,launcher,pda,scope,shotgun,weapon	0	0		xrGame/weapon_def.cpp
+item	rocket_class	section	WP_RPG7,W_RPG7		launcher	0	0		xrGame/item/WeaponRPG7.cpp
+item	rpm	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	rpm_actor	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	rpm_mode_2	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	satiety_restore_speed	float	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,ARTEFACT,SCRPTART		artefact,helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	scope_alive_detector	string	0	0	scope	0	0		xrGame/base/weapon_def.cpp
+item	scope_dynamic_zoom	bool	0	false	device,knife,launcher,pda,scope,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	scope_hide_bones	string	0		launcher,shotgun,weapon	0	1		xrGame/base/weapon_def.cpp
+item	scope_name	section	0		launcher,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	scope_nightvision	string	0	0	scope	0	0		xrGame/base/weapon_def.cpp
+item	scope_show_bones	string	0		launcher,shotgun,weapon	0	1		xrGame/base/weapon_def.cpp
+item	scope_status	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	scope_texture	texture	0		*	0	0		xrGame/base/weapon_def.cpp
+item	scope_x	int	0		launcher,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	scope_y	int	0		launcher,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	scope_zoom_factor	float	0		device,knife,launcher,pda,scope,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
 item	scopes	list	0		*	0	0		archive/scripts/dxr_scopes.script
-item	scopes_hide_bone	string	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	scopes_sect	section	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	script_binding	functor	0		*	0	0		xrGame/script_binder.cpp
+item	scopes_hide_bone	string	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	scopes_sect	section	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	script_binding	functor	0		*	0	0		xrGame/object/script_binder.cpp
 item	section	string	0		*	0	0		gamedata/scripts/actor_effects.script
-item	select_mode	int	0	0	*	0	0		xrGame/ui/UICellCustomItems.cpp
-item	set_timer_particles	particles	II_EXPLO,S_EXPLO		item	0	0		xrGame/ExplosiveItem.cpp
-item	shadow_visual	visual	0		outfit	0	0		xrGame/actor_shadow.cpp
-item	shell_particles	particles	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	shell_point	vec3	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	shock_protection	float	1		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	shot_particles	particles	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	silencer_flame_particles	particles	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	silencer_light_color	vec3	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	silencer_light_range	float	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	silencer_light_time	float	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	silencer_light_var_color	float	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	silencer_light_var_range	float	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	silencer_name	section	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	silencer_smoke_particles	particles	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	silencer_status	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	silencer_x	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	silencer_y	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	single_handed	bool	0	true	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	slot	int	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		*	0	0		xrGame/item_def.cpp
-item	smoke_particles	particles	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
+item	select_mode	int	0	0	*	0	0		xrGame/interface/ui/UICellCustomItems.cpp
+item	set_timer_particles	particles	II_EXPLO,S_EXPLO		item	0	0		xrGame/item/ExplosiveItem.cpp
+item	shadow_visual	visual	0		outfit	0	0		xrGame/player/actor_shadow.cpp
+item	shell_particles	particles	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	shell_point	vec3	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	shock_protection	float	1		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	shot_particles	particles	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	silencer_flame_particles	particles	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	silencer_light_color	vec3	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	silencer_light_range	float	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	silencer_light_time	float	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	silencer_light_var_color	float	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	silencer_light_var_range	float	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	silencer_name	section	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	silencer_smoke_particles	particles	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	silencer_status	float	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	silencer_x	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	silencer_y	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	single_handed	bool	0	true	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	slot	int	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		*	0	0		xrGame/base/item_def.cpp
+item	smoke_particles	particles	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
 item	snd	string	0		*	0	0		gamedata/scripts/da_backpack_anim.script
-item	snd_add_cartridge	sound	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp
-item	snd_bore	sound	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/HudItem.cpp
-item	snd_checkout	sound	0		grenade	0	0		xrGame/Grenade.cpp
-item	snd_close	sound	0		weapon	0	0		xrGame/WeaponPistol.cpp
-item	snd_close_weapon	sound	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp
-item	snd_draw	sound	0		detector,device,grenade,knife,launcher,pda,shotgun,weapon	0	0		xrGame/CustomDetector.cpp
-item	snd_empty	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-item	snd_explode	sound	0		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	snd_fire_mode	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-item	snd_fly_sound	sound	0		other	0	0		xrGame/CustomRocket.cpp
-item	snd_holster	sound	0		detector,device,grenade,knife,launcher,pda,shotgun,weapon	0	0		xrGame/CustomDetector.cpp
-item	snd_night_vision_broken	sound	0		torch	0	0		xrGame/Torch.cpp
-item	snd_night_vision_idle	sound	0		torch	0	0		xrGame/Torch.cpp
-item	snd_night_vision_off	sound	0		torch	0	0		xrGame/Torch.cpp
-item	snd_night_vision_on	sound	0		torch	0	0		xrGame/Torch.cpp
-item	snd_open_weapon	sound	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp
-item	snd_pump	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-item	snd_reload	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-item	snd_reload_1	sound	0		shotgun	0	0		xrGame/weaponBM16.cpp
-item	snd_reload_empty	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-item	snd_reload_grenade	sound	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-item	snd_reload_misfire	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-item	snd_shoot	sound	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponKnife.cpp
-item	snd_shoot_grenade	sound	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-item	snd_silncer_shot	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-item	snd_switch	sound	0		detector,weapon	0	0		xrGame/CustomDetector.cpp
-item	snd_turn_off	sound	0		torch	0	0		xrGame/Torch.cpp
-item	snd_turn_on	sound	0		torch	0	0		xrGame/Torch.cpp
-item	snd_zoomin	sound	0		device,pda	0	0		xrGame/WeaponBinoculars.cpp
-item	snd_zoomout	sound	0		device,pda	0	0		xrGame/WeaponBinoculars.cpp
-item	spash1_dist	float	0		knife	0	0		xrGame/weapon_def.cpp
-item	spash1_radius	float	0		knife	0	0		xrGame/weapon_def.cpp
-item	spash2_dist	float	0		knife	0	0		xrGame/weapon_def.cpp
-item	spash2_radius	float	0		knife	0	0		xrGame/weapon_def.cpp
-item	spawn_particle	particles	0	anomaly\galantine	*	0	0		xrGame/parts/artefact_parts.cpp
+item	snd_add_cartridge	sound	0		launcher,shotgun	0	0		xrGame/item/WeaponShellLoaded.cpp
+item	snd_bore	sound	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/HudItem.cpp
+item	snd_checkout	sound	0		grenade	0	0		xrGame/item/Grenade.cpp
+item	snd_close	sound	0		weapon	0	0		xrGame/item/WeaponPistol.cpp
+item	snd_close_weapon	sound	0		launcher,shotgun	0	0		xrGame/item/WeaponShellLoaded.cpp
+item	snd_draw	sound	0		detector,device,grenade,knife,launcher,pda,shotgun,weapon	0	0		xrGame/place/CustomDetector.cpp
+item	snd_empty	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+item	snd_explode	sound	0		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	snd_fire_mode	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+item	snd_fly_sound	sound	0		other	0	0		xrGame/item/CustomRocket.cpp
+item	snd_holster	sound	0		detector,device,grenade,knife,launcher,pda,shotgun,weapon	0	0		xrGame/place/CustomDetector.cpp
+item	snd_night_vision_broken	sound	0		torch	0	0		xrGame/player/Torch.cpp
+item	snd_night_vision_idle	sound	0		torch	0	0		xrGame/player/Torch.cpp
+item	snd_night_vision_off	sound	0		torch	0	0		xrGame/player/Torch.cpp
+item	snd_night_vision_on	sound	0		torch	0	0		xrGame/player/Torch.cpp
+item	snd_open_weapon	sound	0		launcher,shotgun	0	0		xrGame/item/WeaponShellLoaded.cpp
+item	snd_pump	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+item	snd_reload	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+item	snd_reload_1	sound	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+item	snd_reload_empty	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+item	snd_reload_grenade	sound	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+item	snd_reload_misfire	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+item	snd_shoot	sound	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponKnife.cpp
+item	snd_shoot_grenade	sound	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+item	snd_silncer_shot	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+item	snd_switch	sound	0		detector,weapon	0	0		xrGame/place/CustomDetector.cpp
+item	snd_turn_off	sound	0		torch	0	0		xrGame/player/Torch.cpp
+item	snd_turn_on	sound	0		torch	0	0		xrGame/player/Torch.cpp
+item	snd_zoomin	sound	0		device,pda	0	0		xrGame/item/WeaponBinoculars.cpp
+item	snd_zoomout	sound	0		device,pda	0	0		xrGame/item/WeaponBinoculars.cpp
+item	spash1_dist	float	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	spash1_radius	float	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	spash2_dist	float	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	spash2_radius	float	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	spawn_particle	particles	0	anomaly\galantine	*	0	0		xrGame/object/parts/artefact_parts.cpp
 item	species	string	0		*	0	0		gamedata/scripts/ui_mutant_loot.script
-item	splash1_direction	vec3	0		knife	0	0		xrGame/weapon_def.cpp
-item	splash1_dist	float	0		knife	0	0		xrGame/weapon_def.cpp
-item	splash1_hits_count	int	0		knife	0	0		xrGame/weapon_def.cpp
-item	splash1_pervictim_hcount	int	0		knife	0	0		xrGame/weapon_def.cpp
-item	splash1_radius	float	0		knife	0	0		xrGame/weapon_def.cpp
-item	splash2_direction	vec3	0		knife	0	0		xrGame/weapon_def.cpp
-item	splash2_dist	float	0		knife	0	0		xrGame/weapon_def.cpp
-item	splash2_hits_count	int	0		knife	0	0		xrGame/weapon_def.cpp
-item	splash2_radius	float	0		knife	0	0		xrGame/weapon_def.cpp
-item	splash_hit_divide_factor	float	0		knife	0	0		xrGame/weapon_def.cpp
-item	sprint_allowed	bool	0	true	*	0	0		xrGame/item_def.cpp
+item	splash1_direction	vec3	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	splash1_dist	float	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	splash1_hits_count	int	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	splash1_pervictim_hcount	int	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	splash1_radius	float	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	splash2_direction	vec3	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	splash2_dist	float	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	splash2_hits_count	int	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	splash2_radius	float	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	splash_hit_divide_factor	float	0		knife	0	0		xrGame/base/weapon_def.cpp
+item	sprint_allowed	bool	0	true	*	0	0		xrGame/base/item_def.cpp
 item	story_id	section	0		*	0	0		archive/scripts/story_objects.script
-item	strap_bone0	string	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	strap_bone1	string	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	strap_orientation	vec3	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	strap_position	vec3	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	strike_impulse	float	0	15	*	0	0		xrGame/parts/artefact_parts.cpp
-item	strike_protection	float	1		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	system_item	bool	0	false	*	0	0		xrGame/item_def.cpp
-item	telepatic_protection	float	1		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	third_person_throw_point_offset	vec3	0		grenade,other	0	0		xrGame/ai/stalker/ai_stalker_fire.cpp
-item	throw_dir	vec3	G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT		grenade,other	0	0		xrGame/Missile.cpp
-item	throw_point	vec3	G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT		grenade,other	0	0		xrGame/Missile.cpp
-item	time_to_aim	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	time_to_explode	float	II_EXPLO,S_EXPLO		item	0	0		xrGame/ExplosiveItem.cpp
-item	time_to_update	int	0	1000	*	0	0		xrGame/parts/artefact_parts.cpp
-item	torch_inertion_speed_max	float	0		torch	0	0		xrGame/Torch.cpp
-item	torch_inertion_speed_min	float	0		torch	0	0		xrGame/Torch.cpp
-item	torch_offset	vec3	0		torch	0	0		xrGame/Torch.cpp
-item	tracer	bool	1		ammo	0	0		xrGame/ammo_def.cpp
-item	tracer_color_ID	int	0	0	ammo	0	0		xrGame/ammo_def.cpp
-item	tracers	bool	0	true	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	tracers_color_ID	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	trail_light_color	list	0		artefact,other	0	0		xrGame/artefact_def.cpp
-item	trail_light_range	float	0		artefact,other	0	0		xrGame/artefact_def.cpp
-item	tri_state_reload	bool	0		launcher,shotgun	0	0		xrGame/weapon_def.cpp
-item	ui_p	vec3	0		detector	0	0		xrGame/EliteDetector.cpp
-item	ui_r	vec3	0		detector	0	0		xrGame/EliteDetector.cpp
-item	up_throw_factor	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/Explosive.cpp
-item	upgr_icon_height	int	0	0	*	0	0		xrGame/item_def.cpp
-item	upgr_icon_width	int	0	0	*	0	0		xrGame/item_def.cpp
-item	upgr_icon_x	int	0	0	*	0	0		xrGame/item_def.cpp
-item	upgr_icon_y	int	0	0	*	0	0		xrGame/item_def.cpp
-item	upgrade_scheme	section	0		*	0	0		xrGame/upgrade_graph.cpp
-item	upgrades	list	0		*	0	0		xrGame/upgrade_graph.cpp
-item	use<N>_action_functor	functor	0		*	1	0		xrGame/ui/UIActorMenuInventory.cpp
-item	use<N>_functor	functor	0		*	1	0		xrGame/ui/UIActorMenuInventory.cpp
-item	use_aim_bullet	bool	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	use_condition	bool	0		*	0	0		xrGame/ActorBackpack.cpp
-item	use_filters	bool	0	false	helmet	0	0		xrGame/ActorHelmet.cpp
-item	use_first_bullet	bool	0	false	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	use_sound	sound	0		eatable,medicine	0	0		xrGame/ActorCondition.cpp
+item	strap_bone0	string	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	strap_bone1	string	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	strap_orientation	vec3	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	strap_position	vec3	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	strike_impulse	float	0	15	*	0	0		xrGame/object/parts/artefact_parts.cpp
+item	strike_protection	float	1		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	system_item	bool	0	false	*	0	0		xrGame/base/item_def.cpp
+item	telepatic_protection	float	1		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	third_person_throw_point_offset	vec3	0		grenade,other	0	0		xrGame/creature/ai/stalker/ai_stalker_fire.cpp
+item	throw_dir	vec3	G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT		grenade,other	0	0		xrGame/item/Missile.cpp
+item	throw_point	vec3	G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT		grenade,other	0	0		xrGame/item/Missile.cpp
+item	time_to_aim	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	time_to_explode	float	II_EXPLO,S_EXPLO		item	0	0		xrGame/item/ExplosiveItem.cpp
+item	time_to_update	int	0	1000	*	0	0		xrGame/object/parts/artefact_parts.cpp
+item	torch_inertion_speed_max	float	0		torch	0	0		xrGame/player/Torch.cpp
+item	torch_inertion_speed_min	float	0		torch	0	0		xrGame/player/Torch.cpp
+item	torch_offset	vec3	0		torch	0	0		xrGame/player/Torch.cpp
+item	tracer	bool	1		ammo	0	0		xrGame/base/ammo_def.cpp
+item	tracer_color_ID	int	0	0	ammo	0	0		xrGame/base/ammo_def.cpp
+item	tracers	bool	0	true	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	tracers_color_ID	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	trail_light_color	list	0		artefact,other	0	0		xrGame/base/artefact_def.cpp
+item	trail_light_range	float	0		artefact,other	0	0		xrGame/base/artefact_def.cpp
+item	tri_state_reload	bool	0		launcher,shotgun	0	0		xrGame/base/weapon_def.cpp
+item	ui_p	vec3	0		detector	0	0		xrGame/place/EliteDetector.cpp
+item	ui_r	vec3	0		detector	0	0		xrGame/place/EliteDetector.cpp
+item	up_throw_factor	float	G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO		grenade,item,other	0	0		xrGame/item/Explosive.cpp
+item	upgr_icon_height	int	0	0	*	0	0		xrGame/base/item_def.cpp
+item	upgr_icon_width	int	0	0	*	0	0		xrGame/base/item_def.cpp
+item	upgr_icon_x	int	0	0	*	0	0		xrGame/base/item_def.cpp
+item	upgr_icon_y	int	0	0	*	0	0		xrGame/base/item_def.cpp
+item	upgrade_scheme	section	0		*	0	0		xrGame/base/upgrade_graph.cpp
+item	upgrades	list	0		*	0	0		xrGame/base/upgrade_graph.cpp
+item	use<N>_action_functor	functor	0		*	1	0		xrGame/interface/ui/UIActorMenuInventory.cpp
+item	use<N>_functor	functor	0		*	1	0		xrGame/interface/ui/UIActorMenuInventory.cpp
+item	use_aim_bullet	bool	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	use_condition	bool	0		*	0	0		xrGame/player/ActorBackpack.cpp
+item	use_filters	bool	0	false	helmet	0	0		xrGame/player/ActorHelmet.cpp
+item	use_first_bullet	bool	0	false	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	use_sound	sound	0		eatable,medicine	0	0		xrGame/player/ActorCondition.cpp
 item	value	string	0		*	0	1		archive/scripts/inventory_upgrades.script
-item	vis_frame_color	color	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponBinocularsVision.cpp
-item	vis_frame_speed	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponBinocularsVision.cpp
-item	vision_present	bool	WP_BINOC,WP_PDA3D,W_BINOC		device,pda	0	0		xrGame/WeaponBinoculars.cpp
-item	visual	visual	0		*	0	0		xrGame/GameObject.cpp
-item	walk_accel	float	0	1	backpack	0	0		xrGame/ActorBackpack.cpp
-item	weapon_class	string	0		*	0	0		xrServerEntities/object_factory_spawner.cpp
-item	wm_size	float	AMMO,AMMO_S,A_M209,A_OG7B,A_VOG25,G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO,S_M209,S_OG7B,S_VOG25,WP_KNIFE,W_KNIFE		ammo,grenade,item,knife,other	0	0		xrGame/Explosive.cpp
-item	work_time_sec	float	D_FLARE		device	0	0		xrGame/flare.cpp
-item	working_particles	particles	D_FLARE		device	0	0		xrGame/flare.cpp
-item	wound_protection	float	1		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-item	wounds_heal_perc	float	1		eatable,medicine	0	0		xrGame/EntityCondition.cpp
+item	vis_frame_color	color	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponBinocularsVision.cpp
+item	vis_frame_speed	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponBinocularsVision.cpp
+item	vision_present	bool	WP_BINOC,WP_PDA3D,W_BINOC		device,pda	0	0		xrGame/item/WeaponBinoculars.cpp
+item	visual	visual	0		*	0	0		xrGame/object/GameObject.cpp
+item	walk_accel	float	0	1	backpack	0	0		xrGame/player/ActorBackpack.cpp
+item	weapon_class	string	0		*	0	0		xrGame/run/object_factory_spawner.cpp
+item	wm_size	float	AMMO,AMMO_S,A_M209,A_OG7B,A_VOG25,G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO,S_M209,S_OG7B,S_VOG25,WP_KNIFE,W_KNIFE		ammo,grenade,item,knife,other	0	0		xrGame/item/Explosive.cpp
+item	work_time_sec	float	D_FLARE		device	0	0		xrGame/item/flare.cpp
+item	working_particles	particles	D_FLARE		device	0	0		xrGame/item/flare.cpp
+item	wound_protection	float	1		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+item	wounds_heal_perc	float	1		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
 item	xms_trade	string	0		*	0	1		gamedata/scripts/xms_characters.script
-item	zone_class_<N>	section	0		detector	1	0		xrGame/detect_list.cpp,xrGame/EliteDetector.cpp
-item	zone_freq_<N>	vec2	0		detector	1	0		xrGame/detect_list.cpp,xrGame/EliteDetector.cpp
-item	zone_sound_<N>_	sound	0		detector	1	0		xrGame/detect_list.cpp,xrGame/EliteDetector.cpp
-item	zoom_cam_dispersion	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	zoom_cam_dispersion_frac	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	zoom_cam_dispersion_inc	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	zoom_cam_max_angle	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	zoom_cam_max_angle_horz	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	zoom_cam_relax_speed	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	zoom_cam_relax_speed_ai	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	zoom_cam_step_angle_horz	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	zoom_dof	vec3	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-item	zoom_enabled	bool	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-item	zoom_rotate_time	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-hud	aim_hud_offset_pos	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	aim_hud_offset_pos_16x9	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	aim_hud_offset_rot	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	aim_hud_offset_rot_16x9	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	anim_activate	motion	0		artefact	0	0		xrGame/Artefact.cpp
-hud	anim_add_cartridge	motion	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp
-hud	anim_close	motion	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp
-hud	anim_draw	motion	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weaponBM16.cpp
-hud	anim_draw_empty	motion	0		weapon	0	0		xrGame/WeaponPistol.cpp
-hud	anim_draw_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anim_draw_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anim_drop	motion	0		device	0	0		xrGame/flare.cpp
-hud	anim_empty	motion	0		weapon	0	0		xrGame/WeaponPistol.cpp
-hud	anim_hide	motion	0		artefact,detector,device,grenade,knife,other	0	0		xrGame/Artefact.cpp
-hud	anim_holster	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weaponBM16.cpp
-hud	anim_holster_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anim_holster_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anim_idle	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/Artefact.cpp
-hud	anim_idle_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anim_idle_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anim_idle_aim	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-hud	anim_idle_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anim_idle_g_aim	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anim_idle_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anim_idle_gl_aim	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anim_idle_sprint	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anim_open	motion	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp
-hud	anim_reload	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weaponBM16.cpp
-hud	anim_reload_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anim_reload_empty	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-hud	anim_reload_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anim_reload_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anim_reload_misfire	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-hud	anim_shoot	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weaponBM16.cpp
-hud	anim_shoot1_end	motion	0		knife	0	0		xrGame/WeaponKnife.cpp
-hud	anim_shoot1_start	motion	0		knife	0	0		xrGame/WeaponKnife.cpp
-hud	anim_shoot2_end	motion	0		knife	0	0		xrGame/WeaponKnife.cpp
-hud	anim_shoot2_start	motion	0		knife	0	0		xrGame/WeaponKnife.cpp
-hud	anim_shoot_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anim_shoot_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anim_shoot_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anim_shot_last	motion	0		weapon	0	0		xrGame/WeaponPistol.cpp
-hud	anim_show	motion	0		artefact,detector,device,grenade,other	0	0		xrGame/Artefact.cpp
-hud	anim_switch_grenade_off	motion	WP_VINT,WP_WALTH,W_FN2000,W_LR300,W_SVU,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anim_throw_act	motion	0		grenade,other	0	0		xrGame/Missile.cpp
-hud	anim_throw_begin	motion	0		grenade,other	0	0		xrGame/Missile.cpp
-hud	anim_throw_end	motion	0		grenade,other	0	0		xrGame/Missile.cpp
-hud	anim_throw_idle	motion	0		grenade,other	0	0		xrGame/Missile.cpp
-hud	anim_zoomed_idle_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anim_zoomedidle_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_<name>	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	1	0		xrGame/player_hud.cpp
-hud	anm_activate	motion	0		artefact	0	0		xrGame/Artefact.cpp
-hud	anm_add_cartridge	motion	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp
-hud	anm_attack	motion	0		knife	0	0		xrGame/WeaponKnife.cpp
-hud	anm_attack2	motion	0		knife	0	0		xrGame/WeaponKnife.cpp
-hud	anm_attack2_end	motion	0		knife	0	0		xrGame/WeaponKnife.cpp
-hud	anm_attack_end	motion	0		knife	0	0		xrGame/WeaponKnife.cpp
-hud	anm_bore	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/HudItem.cpp
-hud	anm_bore_0	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_bore_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_bore_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_bore_empty	motion	0		weapon	0	0		xrGame/WeaponPistol.cpp
-hud	anm_bore_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_bore_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_close	motion	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp
-hud	anm_drop	motion	0		device	0	0		xrGame/flare.cpp
+item	zone_class_<N>	section	0		detector	1	0		xrGame/place/detect_list.cpp,xrGame/place/EliteDetector.cpp
+item	zone_freq_<N>	vec2	0		detector	1	0		xrGame/place/detect_list.cpp,xrGame/place/EliteDetector.cpp
+item	zone_sound_<N>_	sound	0		detector	1	0		xrGame/place/detect_list.cpp,xrGame/place/EliteDetector.cpp
+item	zoom_cam_dispersion	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	zoom_cam_dispersion_frac	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	zoom_cam_dispersion_inc	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	zoom_cam_max_angle	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	zoom_cam_max_angle_horz	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	zoom_cam_relax_speed	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	zoom_cam_relax_speed_ai	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	zoom_cam_step_angle_horz	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	zoom_dof	vec3	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+item	zoom_enabled	bool	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+item	zoom_rotate_time	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+hud	aim_hud_offset_pos	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	aim_hud_offset_pos_16x9	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	aim_hud_offset_rot	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	aim_hud_offset_rot_16x9	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	anim_activate	motion	0		artefact	0	0		xrGame/item/Artefact.cpp
+hud	anim_add_cartridge	motion	0		launcher,shotgun	0	0		xrGame/item/WeaponShellLoaded.cpp
+hud	anim_close	motion	0		launcher,shotgun	0	0		xrGame/item/WeaponShellLoaded.cpp
+hud	anim_draw	motion	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/item/weaponBM16.cpp
+hud	anim_draw_empty	motion	0		weapon	0	0		xrGame/item/WeaponPistol.cpp
+hud	anim_draw_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anim_draw_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anim_drop	motion	0		device	0	0		xrGame/item/flare.cpp
+hud	anim_empty	motion	0		weapon	0	0		xrGame/item/WeaponPistol.cpp
+hud	anim_hide	motion	0		artefact,detector,device,grenade,knife,other	0	0		xrGame/item/Artefact.cpp
+hud	anim_holster	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/weaponBM16.cpp
+hud	anim_holster_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anim_holster_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anim_idle	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/Artefact.cpp
+hud	anim_idle_1	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anim_idle_2	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anim_idle_aim	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+hud	anim_idle_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anim_idle_g_aim	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anim_idle_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anim_idle_gl_aim	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anim_idle_sprint	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anim_open	motion	0		launcher,shotgun	0	0		xrGame/item/WeaponShellLoaded.cpp
+hud	anim_reload	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/weaponBM16.cpp
+hud	anim_reload_1	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anim_reload_empty	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+hud	anim_reload_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anim_reload_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anim_reload_misfire	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+hud	anim_shoot	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/weaponBM16.cpp
+hud	anim_shoot1_end	motion	0		knife	0	0		xrGame/item/WeaponKnife.cpp
+hud	anim_shoot1_start	motion	0		knife	0	0		xrGame/item/WeaponKnife.cpp
+hud	anim_shoot2_end	motion	0		knife	0	0		xrGame/item/WeaponKnife.cpp
+hud	anim_shoot2_start	motion	0		knife	0	0		xrGame/item/WeaponKnife.cpp
+hud	anim_shoot_1	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anim_shoot_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anim_shoot_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anim_shot_last	motion	0		weapon	0	0		xrGame/item/WeaponPistol.cpp
+hud	anim_show	motion	0		artefact,detector,device,grenade,other	0	0		xrGame/item/Artefact.cpp
+hud	anim_switch_grenade_off	motion	WP_VINT,WP_WALTH,W_FN2000,W_LR300,W_SVU,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anim_throw_act	motion	0		grenade,other	0	0		xrGame/item/Missile.cpp
+hud	anim_throw_begin	motion	0		grenade,other	0	0		xrGame/item/Missile.cpp
+hud	anim_throw_end	motion	0		grenade,other	0	0		xrGame/item/Missile.cpp
+hud	anim_throw_idle	motion	0		grenade,other	0	0		xrGame/item/Missile.cpp
+hud	anim_zoomed_idle_1	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anim_zoomedidle_2	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_<name>	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	1	0		xrGame/item/player_hud.cpp
+hud	anm_activate	motion	0		artefact	0	0		xrGame/item/Artefact.cpp
+hud	anm_add_cartridge	motion	0		launcher,shotgun	0	0		xrGame/item/WeaponShellLoaded.cpp
+hud	anm_attack	motion	0		knife	0	0		xrGame/item/WeaponKnife.cpp
+hud	anm_attack2	motion	0		knife	0	0		xrGame/item/WeaponKnife.cpp
+hud	anm_attack2_end	motion	0		knife	0	0		xrGame/item/WeaponKnife.cpp
+hud	anm_attack_end	motion	0		knife	0	0		xrGame/item/WeaponKnife.cpp
+hud	anm_bore	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/HudItem.cpp
+hud	anm_bore_0	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_bore_1	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_bore_2	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_bore_empty	motion	0		weapon	0	0		xrGame/item/WeaponPistol.cpp
+hud	anm_bore_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_bore_w_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_close	motion	0		launcher,shotgun	0	0		xrGame/item/WeaponShellLoaded.cpp
+hud	anm_drop	motion	0		device	0	0		xrGame/item/flare.cpp
 hud	anm_headlamp	motion	0		pda	0	0		xrGame/player/PdaInHands.cpp
 hud	anm_headlamp_aim	motion	0		pda	0	0		xrGame/player/PdaInHands.cpp
-hud	anm_hide	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/Artefact.cpp
-hud	anm_hide_0	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_hide_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_hide_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_hide_empty	motion	0		weapon	0	0		xrGame/WeaponPistol.cpp
-hud	anm_hide_fast	motion	0		detector	0	0		xrGame/CustomDetector.cpp
+hud	anm_hide	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/Artefact.cpp
+hud	anm_hide_0	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_hide_1	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_hide_2	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_hide_empty	motion	0		weapon	0	0		xrGame/item/WeaponPistol.cpp
+hud	anm_hide_fast	motion	0		detector	0	0		xrGame/place/CustomDetector.cpp
 hud	anm_hide_from_aim	motion	0		pda	0	0		xrGame/player/PdaInHands.cpp
-hud	anm_hide_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_hide_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_idle	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/Artefact.cpp
+hud	anm_hide_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_hide_w_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_idle	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/Artefact.cpp
 hud	anm_idle<move>	motion	0		pda	1	0		xrGame/player/PdaMotions.h
-hud	anm_idle_0	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_idle_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_idle_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
+hud	anm_idle_0	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_idle_1	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_idle_2	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
 hud	anm_idle_aim	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/player/PdaMotions.h
 hud	anm_idle_aim<joy>	motion	0		pda	1	0		xrGame/player/PdaMotions.h
 hud	anm_idle_aim<joy><move>	motion	0		pda	1	0		xrGame/player/PdaMotions.h
 hud	anm_idle_aim<move>	motion	0		pda	1	0		xrGame/player/PdaMotions.h
-hud	anm_idle_aim_0	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_idle_aim_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_idle_aim_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_idle_aim_empty	motion	0		weapon	0	0		xrGame/WeaponPistol.cpp
+hud	anm_idle_aim_0	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_idle_aim_1	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_idle_aim_2	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_idle_aim_empty	motion	0		weapon	0	0		xrGame/item/WeaponPistol.cpp
 hud	anm_idle_aim_end	motion	0		pda	0	0		xrGame/player/PdaInHands.cpp
 hud	anm_idle_aim_start	motion	0		pda	0	0		xrGame/player/PdaInHands.cpp
-hud	anm_idle_empty	motion	0		weapon	0	0		xrGame/WeaponPistol.cpp
-hud	anm_idle_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_idle_g_aim	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_idle_moving	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/HudItem.cpp
-hud	anm_idle_moving_0	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_idle_moving_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_idle_moving_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_idle_moving_crouch	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/HudItem.cpp
-hud	anm_idle_moving_crouch_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_idle_moving_crouch_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_idle_moving_empty	motion	0		weapon	0	0		xrGame/WeaponPistol.cpp
-hud	anm_idle_moving_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_idle_moving_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_idle_sprint	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/HudItem.cpp
-hud	anm_idle_sprint_0	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_idle_sprint_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_idle_sprint_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_idle_sprint_empty	motion	0		weapon	0	0		xrGame/WeaponPistol.cpp
-hud	anm_idle_sprint_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_idle_sprint_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_idle_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_idle_w_gl_aim	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_open	motion	0		launcher,shotgun	0	0		xrGame/WeaponShellLoaded.cpp
-hud	anm_reload	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-hud	anm_reload_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_reload_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_reload_empty	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-hud	anm_reload_empty_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_reload_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_reload_misfire	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-hud	anm_reload_misfire_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_reload_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_shot_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_shot_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_shot_l	motion	0		weapon	0	0		xrGame/WeaponPistol.cpp
-hud	anm_shots	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-hud	anm_shots_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_shots_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_show	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/Artefact.cpp
-hud	anm_show_0	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_show_1	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_show_2	motion	0		shotgun	0	0		xrGame/weaponBM16.cpp
-hud	anm_show_empty	motion	0		weapon	0	0		xrGame/WeaponPistol.cpp
-hud	anm_show_fast	motion	0		detector	0	0		xrGame/CustomDetector.cpp
-hud	anm_show_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_show_w_gl	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_switch	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_switch_g	motion	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-hud	anm_throw	motion	0		grenade,other	0	0		xrGame/Missile.cpp
-hud	anm_throw_begin	motion	0		grenade,other	0	0		xrGame/Missile.cpp
-hud	anm_throw_end	motion	0		grenade,other	0	0		xrGame/Missile.cpp
-hud	anm_throw_idle	motion	0		grenade,other	0	0		xrGame/Missile.cpp
-hud	anm_zoom	motion	0		detector	0	0		xrGame/CustomDetector.cpp
-hud	attach_place_idx	int	0	0	artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	fire_bone	string	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	fire_bone2	string	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	fire_point	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	fire_point2	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	flash_light_range	float	0		detector	0	0		xrGame/SimpleDetector.cpp
-hud	gl_hud_offset_pos	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	gl_hud_offset_pos_16x9	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	gl_hud_offset_rot	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	gl_hud_offset_rot_16x9	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	grenade_normal_zoom_offset	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	grenade_normal_zoom_rotate_x	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	grenade_normal_zoom_rotate_y	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	grenade_normal_zoom_rotate_z	float	0	0	artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	grenade_zoom_offset	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	grenade_zoom_rotate_x	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	grenade_zoom_rotate_y	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	grenade_zoom_rotate_z	float	0	0	artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	hands_orientation	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	hands_orientation_16x9	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	hands_position	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	hands_position_16x9	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	hud_fov_absolute	float	0	0	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-hud	hud_fov_factor	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-hud	hud_fov_zoom_factor	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-hud	hud_ui_attach_bone	string	AF_BAST,AF_BDROP,AF_BGRAV,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,D_ADVANC,D_ELITE,D_PDA,D_SCIENT,D_SIMDET,G_FAKE,G_RPG7,MP_PLBAG,WP_SHOTG,WP_VINT,WP_WALTH,W_FN2000,W_LR300,W_SVU,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/HudItem.cpp
-hud	hud_ui_pos	vec3	AF_BAST,AF_BDROP,AF_BGRAV,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,D_ADVANC,D_ELITE,D_PDA,D_SCIENT,D_SIMDET,G_FAKE,G_RPG7,MP_PLBAG,WP_SHOTG,WP_VINT,WP_WALTH,W_FN2000,W_LR300,W_SVU,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/HudItem.cpp
-hud	hud_ui_rot	vec3	AF_BAST,AF_BDROP,AF_BGRAV,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,D_ADVANC,D_ELITE,D_PDA,D_SCIENT,D_SIMDET,G_FAKE,G_RPG7,MP_PLBAG,WP_SHOTG,WP_VINT,WP_WALTH,W_FN2000,W_LR300,W_SVU,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/HudItem.cpp
+hud	anm_idle_empty	motion	0		weapon	0	0		xrGame/item/WeaponPistol.cpp
+hud	anm_idle_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_idle_g_aim	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_idle_moving	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/HudItem.cpp
+hud	anm_idle_moving_0	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_idle_moving_1	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_idle_moving_2	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_idle_moving_crouch	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/HudItem.cpp
+hud	anm_idle_moving_crouch_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_idle_moving_crouch_w_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_idle_moving_empty	motion	0		weapon	0	0		xrGame/item/WeaponPistol.cpp
+hud	anm_idle_moving_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_idle_moving_w_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_idle_sprint	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/HudItem.cpp
+hud	anm_idle_sprint_0	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_idle_sprint_1	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_idle_sprint_2	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_idle_sprint_empty	motion	0		weapon	0	0		xrGame/item/WeaponPistol.cpp
+hud	anm_idle_sprint_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_idle_sprint_w_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_idle_w_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_idle_w_gl_aim	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_open	motion	0		launcher,shotgun	0	0		xrGame/item/WeaponShellLoaded.cpp
+hud	anm_reload	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+hud	anm_reload_1	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_reload_2	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_reload_empty	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+hud	anm_reload_empty_w_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_reload_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_reload_misfire	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+hud	anm_reload_misfire_w_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_reload_w_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_shot_1	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_shot_2	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_shot_l	motion	0		weapon	0	0		xrGame/item/WeaponPistol.cpp
+hud	anm_shots	motion	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+hud	anm_shots_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_shots_w_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_show	motion	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/Artefact.cpp
+hud	anm_show_0	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_show_1	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_show_2	motion	0		shotgun	0	0		xrGame/item/weaponBM16.cpp
+hud	anm_show_empty	motion	0		weapon	0	0		xrGame/item/WeaponPistol.cpp
+hud	anm_show_fast	motion	0		detector	0	0		xrGame/place/CustomDetector.cpp
+hud	anm_show_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_show_w_gl	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_switch	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_switch_g	motion	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+hud	anm_throw	motion	0		grenade,other	0	0		xrGame/item/Missile.cpp
+hud	anm_throw_begin	motion	0		grenade,other	0	0		xrGame/item/Missile.cpp
+hud	anm_throw_end	motion	0		grenade,other	0	0		xrGame/item/Missile.cpp
+hud	anm_throw_idle	motion	0		grenade,other	0	0		xrGame/item/Missile.cpp
+hud	anm_zoom	motion	0		detector	0	0		xrGame/place/CustomDetector.cpp
+hud	attach_place_idx	int	0	0	artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	fire_bone	string	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	fire_bone2	string	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	fire_point	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	fire_point2	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	flash_light_range	float	0		detector	0	0		xrGame/place/SimpleDetector.cpp
+hud	gl_hud_offset_pos	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	gl_hud_offset_pos_16x9	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	gl_hud_offset_rot	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	gl_hud_offset_rot_16x9	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	grenade_normal_zoom_offset	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	grenade_normal_zoom_rotate_x	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	grenade_normal_zoom_rotate_y	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	grenade_normal_zoom_rotate_z	float	0	0	artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	grenade_zoom_offset	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	grenade_zoom_rotate_x	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	grenade_zoom_rotate_y	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	grenade_zoom_rotate_z	float	0	0	artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	hands_orientation	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	hands_orientation_16x9	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	hands_position	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	hands_position_16x9	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	hud_fov_absolute	float	0	0	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+hud	hud_fov_factor	float	0	1	device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+hud	hud_fov_zoom_factor	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+hud	hud_ui_attach_bone	string	AF_BAST,AF_BDROP,AF_BGRAV,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,D_ADVANC,D_ELITE,D_PDA,D_SCIENT,D_SIMDET,G_FAKE,G_RPG7,MP_PLBAG,WP_SHOTG,WP_VINT,WP_WALTH,W_FN2000,W_LR300,W_SVU,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/HudItem.cpp
+hud	hud_ui_pos	vec3	AF_BAST,AF_BDROP,AF_BGRAV,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,D_ADVANC,D_ELITE,D_PDA,D_SCIENT,D_SIMDET,G_FAKE,G_RPG7,MP_PLBAG,WP_SHOTG,WP_VINT,WP_WALTH,W_FN2000,W_LR300,W_SVU,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/HudItem.cpp
+hud	hud_ui_rot	vec3	AF_BAST,AF_BDROP,AF_BGRAV,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,D_ADVANC,D_ELITE,D_PDA,D_SCIENT,D_SIMDET,G_FAKE,G_RPG7,MP_PLBAG,WP_SHOTG,WP_VINT,WP_WALTH,W_FN2000,W_LR300,W_SVU,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/HudItem.cpp
 hud	hud_ui_size	list	0		*	0	0		archive/scripts/ui_debug_main.script
-hud	hud_ui_xml_tag_name	string	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/HudItem.cpp
-hud	inertion_origin_aim_offset	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	inertion_origin_offset	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	inertion_tendto_aim_speed	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	inertion_tendto_speed	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	item_orientation	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	item_position	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	item_visual	visual	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	marks_<motion>	string	0		grenade,knife,launcher,shotgun,weapon	1	0		xrGame/hud_marks_def.cpp
-hud	onoff_light_range	float	0		detector	0	0		xrGame/SimpleDetector.cpp
-hud	orientation	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	pitch_offset_forward	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	pitch_offset_right	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	pitch_offset_up	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	pitch_offset_up_low_limit	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	position	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	shell_bone	string	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	shell_particles	particles	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	shell_point	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	visual	visual	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	zoom_hide_crosshair	bool	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-hud	zoom_offset	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	zoom_rotate_x	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	zoom_rotate_y	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-hud	zoom_rotate_z	float	0	0	artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/player_hud.cpp
-upgrade	PDM_disp_accel_factor	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	PDM_disp_base	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	PDM_disp_crouch	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	PDM_disp_crouch_no_acc	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	PDM_disp_vel_factor	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	additional_inventory_weight	float	0		backpack,outfit	0	0		xrGame/ActorBackpack.cpp
-upgrade	additional_inventory_weight2	float	0		backpack,outfit	0	0		xrGame/ActorBackpack.cpp
-upgrade	ammo_class	list	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	ammo_mag_size	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	artefact_count	int	0		outfit	0	0		xrGame/CustomOutfit.cpp
-upgrade	base_dispersioned_bullets_count	int	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	bleeding_restore_speed	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	bones_koeff_protection	section	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	bones_koeff_protection_add	string	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	bullet_speed	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	burn_protection	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	cam_dispersion	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	cam_dispersion_frac	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	cam_dispersion_inc	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	cam_max_angle	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	cam_max_angle_horz	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	cam_relax_speed	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	cam_relax_speed_ai	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	cam_return	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	cam_return_stop	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	cam_step_angle_horz	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	chemical_burn_protection	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	condition_queue_shot_dec	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	condition_shot_dec	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	control_inertion_factor	float	0	1	*	0	0		xrGame/inventory_item_upgrade.cpp
-upgrade	cost	int	0		*	0	0		xrGame/inventory_item_upgrade.cpp
-upgrade	default_to_ruck	bool	0		*	0	0		xrGame/inventory_item_upgrade.cpp
-upgrade	explosion_protection	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	fire_dispersion_base	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	fire_dispersion_condition_factor	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	fire_distance	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	fire_modes	list	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	fire_wound_protection	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	grenade_class	section	0		weapon	0	0		xrGame/weapon_def.cpp
-upgrade	grenade_launcher_name	section	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	grenade_launcher_status	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	grenade_launcher_x	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	grenade_launcher_y	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	health_restore_speed	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	hit_fraction_actor	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	hit_impulse	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	hit_power	list	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	hit_power_critical	list	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	holder_fov_modifier	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	holder_range_modifier	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	immunities_sect	section	0		*	0	0		xrGame/inventory_item_upgrade.cpp
-upgrade	immunities_sect_add	string	0		*	0	0		xrGame/inventory_item_upgrade.cpp
-upgrade	inv_weight	float	0		*	0	0		xrGame/inventory_item_upgrade.cpp
-upgrade	ironsight_zoom_factor	float	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	launch_speed	float	0		weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	misfire_condition_k	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	misfire_end_condition	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	misfire_end_prob	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	misfire_probability	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	misfire_start_condition	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	misfire_start_prob	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	nearest_enemies_show_dist	float	0		helmet	0	0		xrGame/ActorHelmet.cpp
-upgrade	nightvision_sect	section	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	physic_strike_protection	float	0		outfit	0	0		xrGame/CustomOutfit.cpp
-upgrade	power_loss	float	0		backpack,helmet,outfit	0	0		xrGame/ActorBackpack.cpp
-upgrade	power_restore_speed	float	0		backpack,helmet,outfit	0	0		xrGame/ActorBackpack.cpp
-upgrade	radiation_protection	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	radiation_restore_speed	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	rpm	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	rpm_actor	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	rpm_mode_2	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	satiety_restore_speed	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	scope_alive_detector	string	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	scope_dynamic_zoom	bool	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	scope_nightvision	string	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	scope_status	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	scope_zoom_factor	float	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	scopes_sect	section	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	shock_protection	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	silencer_flame_particles	particles	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	silencer_name	section	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	silencer_smoke_particles	particles	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	silencer_status	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	silencer_x	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	silencer_y	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/weapon_def.cpp
-upgrade	snd_draw	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-upgrade	snd_empty	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-upgrade	snd_fire_mode	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-upgrade	snd_holster	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-upgrade	snd_pump	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-upgrade	snd_reload	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-upgrade	snd_reload_empty	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-upgrade	snd_reload_grenade	sound	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-upgrade	snd_reload_misfire	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-upgrade	snd_shoot	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-upgrade	snd_shoot_grenade	sound	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-upgrade	snd_silncer_shot	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/WeaponMagazined.cpp
-upgrade	snd_switch	sound	0		weapon	0	0		xrGame/WeaponMagazinedWGrenade.cpp
-upgrade	sprint_allowed	bool	0		*	0	0		xrGame/inventory_item_upgrade.cpp
-upgrade	strike_protection	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	telepatic_protection	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	time_to_aim	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	use_aim_bullet	bool	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	wound_protection	float	0		helmet,outfit	0	0		xrGame/ActorHelmet.cpp
-upgrade	zoom_cam_dispersion	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	zoom_cam_dispersion_frac	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	zoom_cam_dispersion_inc	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	zoom_cam_max_angle	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	zoom_cam_max_angle_horz	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	zoom_cam_relax_speed	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	zoom_cam_relax_speed_ai	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	zoom_cam_step_angle_horz	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-upgrade	zoom_enabled	bool	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/combat/WeaponStats.cpp
-immunities	burn_immunity	float	1		*	0	0		xrGame/hit_immunity.cpp
-immunities	chemical_burn_immunity	float	1		*	0	0		xrGame/hit_immunity.cpp
-immunities	explosion_immunity	float	1		*	0	0		xrGame/hit_immunity.cpp
-immunities	fire_wound_immunity	float	1		*	0	0		xrGame/hit_immunity.cpp
-immunities	physic_strike_wound_immunity	float	0		*	0	0		xrGame/hit_immunity.cpp
-immunities	radiation_immunity	float	1		*	0	0		xrGame/hit_immunity.cpp
-immunities	shock_immunity	float	1		*	0	0		xrGame/hit_immunity.cpp
-immunities	strike_immunity	float	1		*	0	0		xrGame/hit_immunity.cpp
-immunities	telepatic_immunity	float	1		*	0	0		xrGame/hit_immunity.cpp
-immunities	wound_immunity	float	1		*	0	0		xrGame/hit_immunity.cpp
+hud	hud_ui_xml_tag_name	string	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/HudItem.cpp
+hud	inertion_origin_aim_offset	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	inertion_origin_offset	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	inertion_tendto_aim_speed	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	inertion_tendto_speed	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	item_orientation	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	item_position	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	item_visual	visual	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	marks_<motion>	string	0		grenade,knife,launcher,shotgun,weapon	1	0		xrGame/item/hud_marks_def.cpp
+hud	onoff_light_range	float	0		detector	0	0		xrGame/place/SimpleDetector.cpp
+hud	orientation	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	pitch_offset_forward	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	pitch_offset_right	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	pitch_offset_up	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	pitch_offset_up_low_limit	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	position	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	shell_bone	string	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	shell_particles	particles	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	shell_point	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	visual	visual	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	zoom_hide_crosshair	bool	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+hud	zoom_offset	vec3	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	zoom_rotate_x	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	zoom_rotate_y	float	0		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+hud	zoom_rotate_z	float	0	0	artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/player_hud.cpp
+upgrade	PDM_disp_accel_factor	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	PDM_disp_base	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	PDM_disp_crouch	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	PDM_disp_crouch_no_acc	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	PDM_disp_vel_factor	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	additional_inventory_weight	float	0		backpack,outfit	0	0		xrGame/player/ActorBackpack.cpp
+upgrade	additional_inventory_weight2	float	0		backpack,outfit	0	0		xrGame/player/ActorBackpack.cpp
+upgrade	ammo_class	list	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	ammo_mag_size	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	artefact_count	int	0		outfit	0	0		xrGame/item/CustomOutfit.cpp
+upgrade	base_dispersioned_bullets_count	int	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	bleeding_restore_speed	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	bones_koeff_protection	section	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	bones_koeff_protection_add	string	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	bullet_speed	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	burn_protection	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	cam_dispersion	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	cam_dispersion_frac	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	cam_dispersion_inc	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	cam_max_angle	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	cam_max_angle_horz	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	cam_relax_speed	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	cam_relax_speed_ai	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	cam_return	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	cam_return_stop	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	cam_step_angle_horz	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	chemical_burn_protection	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	condition_queue_shot_dec	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	condition_shot_dec	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	control_inertion_factor	float	0	1	*	0	0		xrGame/item/inventory_item_upgrade.cpp
+upgrade	cost	int	0		*	0	0		xrGame/item/inventory_item_upgrade.cpp
+upgrade	default_to_ruck	bool	0		*	0	0		xrGame/item/inventory_item_upgrade.cpp
+upgrade	explosion_protection	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	fire_dispersion_base	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	fire_dispersion_condition_factor	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	fire_distance	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	fire_modes	list	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	fire_wound_protection	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	grenade_class	section	0		weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	grenade_launcher_name	section	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	grenade_launcher_status	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	grenade_launcher_x	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	grenade_launcher_y	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	health_restore_speed	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	hit_fraction_actor	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	hit_impulse	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	hit_power	list	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	hit_power_critical	list	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	holder_fov_modifier	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	holder_range_modifier	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	immunities_sect	section	0		*	0	0		xrGame/item/inventory_item_upgrade.cpp
+upgrade	immunities_sect_add	string	0		*	0	0		xrGame/item/inventory_item_upgrade.cpp
+upgrade	inv_weight	float	0		*	0	0		xrGame/item/inventory_item_upgrade.cpp
+upgrade	ironsight_zoom_factor	float	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	launch_speed	float	0		weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	misfire_condition_k	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	misfire_end_condition	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	misfire_end_prob	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	misfire_probability	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	misfire_start_condition	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	misfire_start_prob	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	nearest_enemies_show_dist	float	0		helmet	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	nightvision_sect	section	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	physic_strike_protection	float	0		outfit	0	0		xrGame/item/CustomOutfit.cpp
+upgrade	power_loss	float	0		backpack,helmet,outfit	0	0		xrGame/player/ActorBackpack.cpp
+upgrade	power_restore_speed	float	0		backpack,helmet,outfit	0	0		xrGame/player/ActorBackpack.cpp
+upgrade	radiation_protection	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	radiation_restore_speed	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	rpm	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	rpm_actor	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	rpm_mode_2	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	satiety_restore_speed	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	scope_alive_detector	string	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	scope_dynamic_zoom	bool	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	scope_nightvision	string	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	scope_status	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	scope_zoom_factor	float	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	scopes_sect	section	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	shock_protection	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	silencer_flame_particles	particles	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	silencer_name	section	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	silencer_smoke_particles	particles	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	silencer_status	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	silencer_x	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	silencer_y	int	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
+upgrade	snd_draw	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+upgrade	snd_empty	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+upgrade	snd_fire_mode	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+upgrade	snd_holster	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+upgrade	snd_pump	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+upgrade	snd_reload	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+upgrade	snd_reload_empty	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+upgrade	snd_reload_grenade	sound	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+upgrade	snd_reload_misfire	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+upgrade	snd_shoot	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+upgrade	snd_shoot_grenade	sound	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+upgrade	snd_silncer_shot	sound	0		device,launcher,pda,shotgun,weapon	0	0		xrGame/item/WeaponMagazined.cpp
+upgrade	snd_switch	sound	0		weapon	0	0		xrGame/item/WeaponMagazinedWGrenade.cpp
+upgrade	sprint_allowed	bool	0		*	0	0		xrGame/item/inventory_item_upgrade.cpp
+upgrade	strike_protection	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	telepatic_protection	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	time_to_aim	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	use_aim_bullet	bool	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	wound_protection	float	0		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
+upgrade	zoom_cam_dispersion	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	zoom_cam_dispersion_frac	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	zoom_cam_dispersion_inc	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	zoom_cam_max_angle	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	zoom_cam_max_angle_horz	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	zoom_cam_relax_speed	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	zoom_cam_relax_speed_ai	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	zoom_cam_step_angle_horz	float	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+upgrade	zoom_enabled	bool	0		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/combat/WeaponStats.cpp
+immunities	burn_immunity	float	1		*	0	0		xrGame/base/hit_immunity.cpp
+immunities	chemical_burn_immunity	float	1		*	0	0		xrGame/base/hit_immunity.cpp
+immunities	explosion_immunity	float	1		*	0	0		xrGame/base/hit_immunity.cpp
+immunities	fire_wound_immunity	float	1		*	0	0		xrGame/base/hit_immunity.cpp
+immunities	physic_strike_wound_immunity	float	0		*	0	0		xrGame/base/hit_immunity.cpp
+immunities	radiation_immunity	float	1		*	0	0		xrGame/base/hit_immunity.cpp
+immunities	shock_immunity	float	1		*	0	0		xrGame/base/hit_immunity.cpp
+immunities	strike_immunity	float	1		*	0	0		xrGame/base/hit_immunity.cpp
+immunities	telepatic_immunity	float	1		*	0	0		xrGame/base/hit_immunity.cpp
+immunities	wound_immunity	float	1		*	0	0		xrGame/base/hit_immunity.cpp
 absorbation	burn_immunity	float	0		artefact	0	0		archive/scripts/itms_manager.script
 absorbation	chemical_burn_immunity	float	0		artefact	0	0		archive/scripts/itms_manager.script
 absorbation	explosion_immunity	float	0		artefact	0	0		archive/scripts/itms_manager.script
@@ -844,34 +844,34 @@ absorbation	shock_immunity	float	0		artefact	0	0		archive/scripts/itms_manager.s
 absorbation	strike_immunity	float	0		artefact	0	0		archive/scripts/itms_manager.script
 absorbation	telepatic_immunity	float	0		artefact	0	0		archive/scripts/itms_manager.script
 absorbation	wound_immunity	float	0		artefact	0	0		archive/scripts/itms_manager.script
-bones	<bone>	list	0		helmet,outfit	1	0		xrGame/BoneProtections.cpp
-bones	hit_fraction	float	0		helmet,outfit	0	0		xrGame/BoneProtections.h
-bones	hit_fraction_npc	float	0		helmet,outfit	0	0		xrGame/BoneProtections.h
-sound_layers	snd_1_layer	sound	0		*	0	0		xrGame/HudSound.cpp
-sound_layers	snd_<N>_layer	sound	0		*	1	0		xrGame/HudSound.cpp
-model	color_animator	string	1		torch	0	0		xrGame/Torch.cpp
-model	color_r2	color	1		torch	0	0		xrGame/Torch.cpp
-model	guide_bone	string	1		torch	0	0		xrGame/Torch.cpp
-model	omni_color_r2	color	1		torch	0	0		xrGame/Torch.cpp
-model	omni_range_r2	float	1		torch	0	0		xrGame/Torch.cpp
-model	range_r2	float	1		torch	0	0		xrGame/Torch.cpp
-model	spot_angle	float	1		torch	0	0		xrGame/Torch.cpp
-model	spot_texture	texture	1		torch	0	0		xrGame/Torch.cpp
-model	volumetric_distance	float	0	1	torch	0	0		xrGame/Torch.cpp
-model	volumetric_enabled	bool	0	false	torch	0	0		xrGame/Torch.cpp
-model	volumetric_intensity	float	0	1	torch	0	0		xrGame/Torch.cpp
-model	volumetric_quality	float	0	1	torch	0	0		xrGame/Torch.cpp
-global	air_resistance_k	float	1		*	0	0	bullet_manager	xrGame/ammo_def.cpp
-global	camera_move_epsilon	float	1		*	0	0	zoom_inertion_effector	xrGame/EffectorZoomInertion.cpp
-global	delta_time	int	1		*	0	0	zoom_inertion_effector	xrGame/EffectorZoomInertion.cpp
-global	disp_min	float	1		*	0	0	zoom_inertion_effector	xrGame/EffectorZoomInertion.cpp
-global	effect_sect_name	string	1		*	0	0	explode_effector	xrGame/Explosive.cpp
-global	fault_break_rounds	float	0		*	0	0	inventory	xrGame/weapon_def.cpp
-global	fault_deform_rounds	float	0		*	0	0	inventory	xrGame/weapon_def.cpp
-global	fault_fouling_repeat	float	0		*	0	0	inventory	xrGame/weapon_def.cpp
-global	fault_fouling_rounds	float	0		*	0	0	inventory	xrGame/weapon_def.cpp
-global	misfire_condition_ceiling	float	0	0.75	*	0	0	inventory	xrGame/combat/WeaponStats.cpp
-global	speed_min	float	1		*	0	0	zoom_inertion_effector	xrGame/EffectorZoomInertion.cpp
-global	use_ammo_belt	bool	1		*	0	0	inventory	xrGame/inventory_quickswitch.cpp
-global	zoom_aim_disp_k	float	1		*	0	0	zoom_inertion_effector	xrGame/EffectorZoomInertion.cpp
-global	zoom_aim_speed_k	float	1		*	0	0	zoom_inertion_effector	xrGame/EffectorZoomInertion.cpp
+bones	<bone>	list	0		helmet,outfit	1	0		xrGame/object/BoneProtections.cpp
+bones	hit_fraction	float	0		helmet,outfit	0	0		xrGame/object/BoneProtections.h
+bones	hit_fraction_npc	float	0		helmet,outfit	0	0		xrGame/object/BoneProtections.h
+sound_layers	snd_1_layer	sound	0		*	0	0		xrGame/object/HudSound.cpp
+sound_layers	snd_<N>_layer	sound	0		*	1	0		xrGame/object/HudSound.cpp
+model	color_animator	string	1		torch	0	0		xrGame/player/Torch.cpp
+model	color_r2	color	1		torch	0	0		xrGame/player/Torch.cpp
+model	guide_bone	string	1		torch	0	0		xrGame/player/Torch.cpp
+model	omni_color_r2	color	1		torch	0	0		xrGame/player/Torch.cpp
+model	omni_range_r2	float	1		torch	0	0		xrGame/player/Torch.cpp
+model	range_r2	float	1		torch	0	0		xrGame/player/Torch.cpp
+model	spot_angle	float	1		torch	0	0		xrGame/player/Torch.cpp
+model	spot_texture	texture	1		torch	0	0		xrGame/player/Torch.cpp
+model	volumetric_distance	float	0	1	torch	0	0		xrGame/player/Torch.cpp
+model	volumetric_enabled	bool	0	false	torch	0	0		xrGame/player/Torch.cpp
+model	volumetric_intensity	float	0	1	torch	0	0		xrGame/player/Torch.cpp
+model	volumetric_quality	float	0	1	torch	0	0		xrGame/player/Torch.cpp
+global	air_resistance_k	float	1		*	0	0	bullet_manager	xrGame/base/ammo_def.cpp
+global	camera_move_epsilon	float	1		*	0	0	zoom_inertion_effector	xrGame/player/EffectorZoomInertion.cpp
+global	delta_time	int	1		*	0	0	zoom_inertion_effector	xrGame/player/EffectorZoomInertion.cpp
+global	disp_min	float	1		*	0	0	zoom_inertion_effector	xrGame/player/EffectorZoomInertion.cpp
+global	effect_sect_name	string	1		*	0	0	explode_effector	xrGame/item/Explosive.cpp
+global	fault_break_rounds	float	0		*	0	0	inventory	xrGame/base/weapon_def.cpp
+global	fault_deform_rounds	float	0		*	0	0	inventory	xrGame/base/weapon_def.cpp
+global	fault_fouling_repeat	float	0		*	0	0	inventory	xrGame/base/weapon_def.cpp
+global	fault_fouling_rounds	float	0		*	0	0	inventory	xrGame/base/weapon_def.cpp
+global	misfire_condition_ceiling	float	0	0.75	*	0	0	inventory	xrGame/base/combat/WeaponStats.cpp
+global	speed_min	float	1		*	0	0	zoom_inertion_effector	xrGame/player/EffectorZoomInertion.cpp
+global	use_ammo_belt	bool	1		*	0	0	inventory	xrGame/player/inventory_quickswitch.cpp
+global	zoom_aim_disp_k	float	1		*	0	0	zoom_inertion_effector	xrGame/player/EffectorZoomInertion.cpp
+global	zoom_aim_speed_k	float	1		*	0	0	zoom_inertion_effector	xrGame/player/EffectorZoomInertion.cpp

@@ -48,7 +48,7 @@ Code, one implementation per job:
 | `src/xrNet/*` | What the core asks the network and the system for: requests, ranges, hashes. Compiled into the same places. |
 | `src/xrCore/Content/ContentPin.{h,cpp}` | The mount gate. Lives in xrCore because it runs inside `CLocatorAPI::_initialize`, before the game DLL exists. |
 | `src/xrServices/ContentService.{h,cpp}` | Verification, repair, the play gate's answer, the console commands. |
-| `src/xrGame/ui/UIContentWnd.{h,cpp}` | The download dialog. |
+| `src/xrGame/interface/ui/UIContentWnd.{h,cpp}` | The download dialog. |
 | `packaging/dead-air-x64/installer/DeadAirUpdater.cpp` | `--content-plan`, `--content-fetch`, `--content-commit`. The same binary is shipped as `DeadAirContent.exe` to the installer. |
 | `tools/package/dead_air_x64_content_bundles.ps1` | The bundle builder and manifest writer. |
 | `tools/package/game_files.py` | The list, the assets and the publishing of the game's own files. |
@@ -639,7 +639,7 @@ States (`ContentService::State`): `Unknown`, `Complete`, `Verifying`, `Repairing
 `Repaired` still blocks play: the bundles are on disk but the filesystem indexed its archives
 at startup without them.
 
-The play gate is `CLevel::StartServer` (`src/xrGame/Level_start.cpp`), not a menu button. It is
+The play gate is `CLevel::StartServer` (`src/xrGame/run/Level_start.cpp`), not a menu button. It is
 the first step of the plan `CLevel::net_Start` makes of a load, and therefore the single point
 every route into a level passes through: the command `start`, the key `-start`, a new game, a
 load and a change of level. It is also the only placement that holds when `user.ltx`, which is

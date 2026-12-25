@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-// The spots of the map (xrGame/map_location_list.h): the list against a plain one, names given once, the layout a save has.
+// The spots of the map (xrGame/alife/map_location_list.h): the list against a plain one, names given once, the layout a save has.
 
 #include "xrCore/xrCore.h"
 
 #include "xrCore/XML/XMLDocument.hpp"
-#include "xrGame/map_location_list.h"
-#include "xrGame/map_spot_style.h"
+#include "xrGame/alife/map_location_list.h"
+#include "xrGame/level/map_spot_style.h"
 
 #include "check.h"
 

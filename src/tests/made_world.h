@@ -7,7 +7,7 @@
 
 #include "check.h"
 
-#include "alife_space.h"
+#include "xrGame/base/alife_space.h"
 
 #include <format>
 #include <string>

@@ -2,7 +2,7 @@
 // Released under the MIT licence, see License.txt
 //
 // The frame as a table (docs/dead-air/ENGINE_ARCHITECTURE.md, 3): what runs in it, in which phase, over which data. The
-// engine's part of the table is FrameSystems.cpp, the game's is xrGame/frame_systems.cpp.
+// engine's part of the table is FrameSystems.cpp, the game's is xrGame/run/frame_systems.cpp.
 #pragma once
 
 #include "xrCommon/xr_string.h"

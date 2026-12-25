@@ -5,10 +5,10 @@
 // and how a save holds it.
 #include "xrGame/StdAfx.h"
 
-#include "factions.h"
-#include "relation_registry.h"
-#include "relation_rules.h"
-#include "relations.h"
+#include "xrGame/base/factions.h"
+#include "xrGame/object/relation_registry.h"
+#include "xrGame/base/relation_rules.h"
+#include "xrGame/base/relations.h"
 
 #include "check.h"
 

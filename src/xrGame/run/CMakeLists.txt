@@ -1,0 +1,27 @@
+xray_game_module(xrGameRun
+    ai_space.cpp
+    alife_storage_manager.cpp
+    alife_update_manager.cpp
+    console_commands.cpp
+    da_opt_bench.cpp
+    da_opt_bench.h
+    da_profiler.cpp
+    da_profiler.h
+    frame_systems.cpp
+    GamePersistent.cpp
+    Level.cpp
+    Level_input.cpp
+    Level_load.cpp
+    Level_network.cpp
+    Level_network_spawn.cpp
+    level_script.cpp
+    Level_start.cpp
+    object_factory.cpp
+    object_factory_register.cpp
+    object_factory_spawner.cpp
+    save_extension_gameplay.cpp
+    xms_game.cpp
+    xms_world.cpp
+    xrGame.cpp
+    xrgame_dll_detach.cpp
+)

@@ -7,7 +7,7 @@
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 #include "xrScriptEngine/script_engine.hpp"
-#include "xrServerEntities/object_factory.h"
+#include "xrGame/base/object_factory.h"
 
 #include "check.h"
 

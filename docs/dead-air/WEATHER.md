@@ -10,7 +10,7 @@ the option says (`weather_engine`, `da_climate_hold`); the option decides again 
 
 Code: `src/xrEngine/da_climate.{h,cpp}` (the climate, the snowpack, the ice, the sky clock and the sun),
 `src/xrEngine/da_ice.{h,cpp}` (the ice under a weight), `src/xrPhysics/ph_ice.h` with `src/xrEngine/env/BodyWeather.cpp` (the collision),
-`src/xrGame/da_ice_game.{h,cpp}` (cracks, holes, bullets, blasts), the weather manager's hook
+`src/xrGame/place/da_ice_game.cpp` (cracks, holes, bullets, blasts), the weather manager's hook
 `gamedata/scripts/dead_air_x64_season_weather.script`, the data `[weather_keys]` and `[climate]` of
 `configs/dead_air_x64_seasons.ltx` (generated from `tools/seasons/data/weather_keys.json`) and `[ice]` of
 `configs/dead_air_x64_water.ltx`, the cycles `configs/environment/weathers/af3_*_{clear_steady,rain_steady,snow,

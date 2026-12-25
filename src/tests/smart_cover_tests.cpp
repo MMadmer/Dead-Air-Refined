@@ -5,9 +5,9 @@
 // out, and the rest of the cover stands.
 #include "xrGame/StdAfx.h"
 
-#include "smart_cover_description.h"
-#include "smart_cover_loophole.h"
-#include "smart_cover_transition.hpp"
+#include "xrGame/creature/smart_cover_description.h"
+#include "xrGame/creature/smart_cover_loophole.h"
+#include "xrGame/creature/smart_cover_transition.hpp"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrScriptEngine/script_space.hpp"
 

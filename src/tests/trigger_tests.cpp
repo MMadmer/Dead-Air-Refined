@@ -1,11 +1,11 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Who is inside of the volumes that listen (xrGame/triggers/TriggerWorld.h): the order they hear of it in, what a frame
+// Who is inside of the volumes that listen (xrGame/object/triggers/TriggerWorld.h): the order they hear of it in, what a frame
 // is too long for, things and volumes that go, and a crowd against asking everybody about everything.
 #include "xrCore/xrCore.h"
 
-#include "xrGame/triggers/TriggerWorld.h"
+#include "xrGame/object/triggers/TriggerWorld.h"
 
 #include "check.h"
 

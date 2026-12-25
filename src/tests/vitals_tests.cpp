@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// What time does to a body (xrGame/condition/Vitals.h) against the update of release 1.6.8, line by line as its condition had
+// What time does to a body (xrGame/object/condition/Vitals.h) against the update of release 1.6.8, line by line as its condition had
 // it: a night of sleep and a day of hits give the same numbers to the last bit. Then what a forecast, a medicine and a
 // closed wound promise.
 #include "xrCore/xrCore.h"
 
-#include "xrGame/condition/Vitals.h"
+#include "xrGame/object/condition/Vitals.h"
 
 #include "check.h"
 

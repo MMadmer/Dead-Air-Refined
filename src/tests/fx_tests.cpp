@@ -9,10 +9,10 @@
 #include "xrCore/xrCore.h"
 #include "xrEngine/LightAnimLibrary.h"
 #include "xrEngine/device.h"
-#include "xrGame/debris_body.h"
-#include "xrGame/light_fixture.h"
-#include "xrGame/loose_things.h"
-#include "xrGame/surface_fx.h"
+#include "xrGame/object/debris_body.h"
+#include "xrGame/object/light_fixture.h"
+#include "xrGame/object/loose_things.h"
+#include "xrGame/object/surface_fx.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 
 #include <optional>

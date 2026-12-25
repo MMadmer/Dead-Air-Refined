@@ -1,0 +1,1439 @@
+#include "StdAfx.h"
+#include "xrScriptEngine/script_engine.hpp"
+#include "interface/ui/UIActorMenu.h"
+#include "item/Inventory.h"
+#include "item/InventoryOwner.h"
+#include "object/Level.h"
+#include "interface/ui/UICellItemFactory.h"
+#include "interface/ui/UIDragDropListEx.h"
+#include "interface/ui/UIDragDropReferenceList.h"
+#include "interface/ui/UICellCustomItems.h"
+#include "interface/ui/UIOutfitInfo.h"
+#include "xrUICore/Windows/UIFrameLineWnd.h"
+#include "xrUICore/PropertiesBox/UIPropertiesBox.h"
+#include "xrUICore/ListBox/UIListBoxItem.h"
+#include "interface/ui/UIMainIngameWnd.h"
+#include "interface/GameUI.h"
+#include "item/item_kinds.h"
+#include "item/eatable_item.h"
+#include "item/WeaponMagazined.h"
+#include "item/CustomOutfit.h"
+#include "item/ActorHelmet.h"
+#include "xrUICore/Cursor/UICursor.h"
+#include "item/player_hud.h"
+#include "item/CustomDetector.h"
+#include "item/PDA.h"
+#include "base/actor_defs.h"
+#include "object/GameObject.h"
+#include "base/game_event.h"
+#include "item/inventory_item.h"
+#include "item/inventory_item_object.h"
+#include "item/item_list.h"
+#include "object/script_game_object.h"
+#include "interface/ui/UIActorMenuTools.h"
+#include "interface/ui/UICellItem.h"
+#include "item/Weapon.h"
+#include "xrEngine/ObjectRef.h"
+#include "base/inventory_space.h"
+#include "base/xrMessages.h"
+#include "xrUICore/ui_base.h"
+#include "xrUICore/UIMessages.h"
+#include "xrUICore/Windows/UIWindow.h"
+
+void move_item_from_to(u16 from_id, u16 to_id, u16 what_id);
+
+void CUIActorMenu::InitInventoryMode()
+{
+    ShowIfExist(m_pInventoryWnd, true);
+    m_pLists[eInventoryBagList]->Show(true);
+    m_pLists[eInventoryBeltList]->Show(true);
+    m_pLists[eInventoryOutfitList]->Show(true);
+    ShowIfExist(m_pLists[eInventoryHelmetList], true);
+    ShowIfExist(m_pLists[eInventoryDetectorList], true);
+    ShowIfExist(m_pLists[eInventoryBackpackList], true);
+    ShowIfExist(m_pLists[eInventoryKnifeList], true);
+    m_pLists[eInventoryPistolList]->Show(true);
+    m_pLists[eInventoryAutomaticList]->Show(true);
+    ShowIfExist(m_pLists[eInventorySidearmList], true);
+    ShowIfExist(m_pLists[eInventoryBinocularList], true);
+    ShowIfExist(m_pQuickSlot, true);
+    ShowIfExist(m_pLists[eTrashList], true);
+    ShowIfExist(m_clock_value, true);
+
+    InitInventoryContents(m_pLists[eInventoryBagList]);
+
+    VERIFY(CurrentGameUI());
+    CurrentGameUI()->UIMainIngameWnd->ShowZoneMap(true);
+}
+
+void CUIActorMenu::DeInitInventoryMode()
+{
+    ShowIfExist(m_pInventoryWnd, false);
+    ShowIfExist(m_pLists[eTrashList], false);
+    ShowIfExist(m_clock_value, false);
+    clear_highlight_lists();
+}
+
+void CUIActorMenu::SendEvent_ActivateSlot(u16 slot, u16 recipient)
+{
+    Level().Post({ GEG_PLAYER_ACTIVATE_SLOT, recipient, GameEvent::Slot{ slot } });
+    clear_highlight_lists();
+}
+
+void CUIActorMenu::SendEvent_Item2Slot(PIItem pItem, u16 recipient, u16 slot_id)
+{
+    if (pItem->parent_id() != recipient)
+        move_item_from_to(pItem->parent_id(), recipient, pItem->object_id());
+
+    Level().Post({ GEG_PLAYER_ITEM2SLOT, pItem->object().H_Parent()->ID(),
+        GameEvent::ItemToSlot{ pItem->object().ID(), slot_id } });
+
+    PlaySnd(eItemToSlot);
+    clear_highlight_lists();
+};
+
+void CUIActorMenu::SendEvent_Item2Belt(PIItem pItem, u16 recipient)
+{
+    if (pItem->parent_id() != recipient)
+        move_item_from_to(pItem->parent_id(), recipient, pItem->object_id());
+
+    Level().Post({ GEG_PLAYER_ITEM2BELT, pItem->object().H_Parent()->ID(), GameEvent::Object{ pItem->object().ID() } });
+
+    PlaySnd(eItemToBelt);
+    clear_highlight_lists();
+};
+
+void CUIActorMenu::SendEvent_Item2Ruck(PIItem pItem, u16 recipient)
+{
+    if (pItem->parent_id() != recipient)
+        move_item_from_to(pItem->parent_id(), recipient, pItem->object_id());
+
+    Level().Post({ GEG_PLAYER_ITEM2RUCK, pItem->object().H_Parent()->ID(), GameEvent::Object{ pItem->object().ID() } });
+
+    PlaySnd(eItemToRuck);
+    clear_highlight_lists();
+};
+
+void CUIActorMenu::SendEvent_Item_Eat(PIItem pItem, u16 recipient)
+{
+    if (pItem->parent_id() != recipient)
+        move_item_from_to(pItem->parent_id(), recipient, pItem->object_id());
+
+    Level().Post({ GEG_PLAYER_ITEM_EAT, recipient, GameEvent::Object{ pItem->object().ID() } });
+    clear_highlight_lists();
+};
+
+void CUIActorMenu::SendEvent_Item_Drop(PIItem pItem, u16 recipient)
+{
+    R_ASSERT(pItem->parent_id() == recipient);
+    Level().Post({ GE_OWNERSHIP_REJECT, pItem->parent_id(), GameEvent::Release{ pItem->object().ID() } });
+    PlaySnd(eDropItem);
+    clear_highlight_lists();
+}
+
+void CUIActorMenu::DropAllCurrentItem()
+{
+    if (CurrentIItem() && !CurrentIItem()->IsQuestItem())
+    {
+        u32 const cnt = CurrentItem()->ChildsCount();
+        for (u32 i = 0; i < cnt; ++i)
+        {
+            CUICellItem* itm = CurrentItem()->PopChild(nullptr);
+            PIItem iitm = itm->item();
+            SendEvent_Item_Drop(iitm, m_pActorInvOwner->object_id());
+        }
+
+        SendEvent_Item_Drop(CurrentIItem(), m_pActorInvOwner->object_id());
+    }
+    SetCurrentItem(nullptr);
+}
+
+bool CUIActorMenu::DropAllItemsFromRuck(bool quest_force)
+{
+    if (!IsShown() || !m_pLists[eInventoryBagList] || m_currMenuMode != mmInventory)
+    {
+        return false;
+    }
+
+    u32 const ci_count = m_pLists[eInventoryBagList]->ItemsCount();
+    for (u32 i = 0; i < ci_count; ++i)
+    {
+        CUICellItem* ci = m_pLists[eInventoryBagList]->GetItemIdx(i);
+        VERIFY(ci);
+        PIItem item = ci->item();
+        VERIFY(item);
+
+        if (!quest_force && item->IsQuestItem())
+        {
+            continue;
+        }
+
+        u32 const cnt = ci->ChildsCount();
+        for (u32 j = 0; j < cnt; ++j)
+        {
+            CUICellItem* child_ci = ci->PopChild(nullptr);
+            PIItem child_item = child_ci->item();
+            SendEvent_Item_Drop(child_item, m_pActorInvOwner->object_id());
+        }
+        SendEvent_Item_Drop(item, m_pActorInvOwner->object_id());
+    }
+
+    SetCurrentItem(nullptr);
+    return true;
+}
+
+bool FindItemInList(CUIDragDropListEx* lst, PIItem pItem, CUICellItem*& ci_res)
+{
+    u32 count = lst->ItemsCount();
+    for (u32 i = 0; i < count; ++i)
+    {
+        CUICellItem* ci = lst->GetItemIdx(i);
+        for (u32 j = 0; j < ci->ChildsCount(); ++j)
+        {
+            CUIInventoryCellItem* ici = smart_cast<CUIInventoryCellItem*>(ci->Child(j));
+            if (ici->object() == pItem)
+            {
+                ci_res = ici;
+                return true;
+            }
+        }
+
+        CUIInventoryCellItem* ici = smart_cast<CUIInventoryCellItem*>(ci);
+        if (ici->object() == pItem)
+        {
+            ci_res = ci;
+            return true;
+        }
+    }
+    return false;
+}
+
+// The cells whose items are gone without the inventory telling the menu: a trader's stock or a box's contents released by
+// a script while they are shown. OnInventoryAction covers the actor's lists alone. Every list, every stacked child.
+void CUIActorMenu::PruneDeadCells()
+{
+    if (m_pCurrentCellItem && m_pCurrentCellItem->outlived_its_item())
+        SetCurrentItem(nullptr);
+    if (CUIDragDropListEx::m_drag_item)
+        if (CUICellItem* drag = CUIDragDropListEx::m_drag_item->ParentItem(); drag && drag->outlived_its_item())
+            drag->OwnerList()->DestroyDragItem();
+
+    bool removed = false;
+    for (CUIDragDropListEx* lst : m_pLists)
+    {
+        if (!lst)
+            continue;
+        for (u32 i = 0; i < lst->ItemsCount();)
+        {
+            CUICellItem* cell = lst->GetItemIdx(i);
+            CUICellItem* dead = cell->outlived_its_item() ? cell : nullptr;
+            for (u32 j = 0; j < cell->ChildsCount() && !dead; ++j)
+                if (cell->Child(j)->outlived_its_item())
+                    dead = cell->Child(j);
+            if (!dead)
+            {
+                ++i;
+                continue;
+            }
+            Msg("! [actor menu] a cell outlived its item: removed from the list");
+            CUICellItem* dying_cell = lst->RemoveItem(dead, false);
+            xr_delete(dying_cell);
+            removed = true;
+        }
+    }
+    if (removed)
+        UpdateItemsPlace();
+}
+
+bool RemoveItemFromList(CUIDragDropListEx* lst, PIItem pItem)
+{ // fixme
+    CUICellItem* ci = nullptr;
+    if (FindItemInList(lst, pItem, ci))
+    {
+        R_ASSERT(ci);
+
+        CUICellItem* dying_cell = lst->RemoveItem(ci, false);
+        xr_delete(dying_cell);
+
+        return true;
+    }
+    else
+        return false;
+}
+
+void CUIActorMenu::OnInventoryAction(PIItem pItem, u16 action_type)
+{
+    CUIDragDropListEx* all_lists[] =
+    {
+        m_pLists[eInventoryBeltList], m_pLists[eInventoryKnifeList], m_pLists[eInventoryPistolList], m_pLists[eInventoryAutomaticList],
+        m_pLists[eInventorySidearmList], m_pLists[eInventoryBinocularList],
+        m_pLists[eInventoryBackpackList], m_pLists[eInventoryOutfitList], m_pLists[eInventoryHelmetList], m_pLists[eInventoryDetectorList],
+        m_pLists[eInventoryBagList], m_pLists[eTradeActorBagList], m_pLists[eTradeActorList]
+    };
+
+    switch (action_type)
+    {
+    case GE_TRADE_BUY:
+    case GE_OWNERSHIP_TAKE:
+    {
+        bool b_already = false;
+
+        CUIDragDropListEx* lst_to_add = nullptr;
+        SInvItemPlace pl = pItem->m_ItemCurrPlace;
+        if (pItem->BaseSlot() == GRENADE_SLOT)
+        {
+            pl.type = eItemPlaceRuck;
+            pl.slot_id = GRENADE_SLOT;
+        }
+        Msg("item place [%d]", pl);
+
+        if (pl.type == eItemPlaceSlot)
+            lst_to_add = GetSlotList(pl.slot_id);
+        else if (pl.type == eItemPlaceBelt)
+            lst_to_add = GetListByType(iActorBelt);
+        else /* if(pl.type==eItemPlaceRuck)*/
+        {
+            if (pItem->parent_id() == m_pActorInvOwner->object_id())
+                lst_to_add = GetListByType(iActorBag);
+            else
+                lst_to_add = GetListByType(iDeadBodyBag);
+        }
+
+        for (auto& curr : all_lists)
+        {
+            if (!curr) // m_pLists[eInventoryHelmetList] can be nullptr
+                continue;
+            CUICellItem* ci = nullptr;
+
+            if (FindItemInList(curr, pItem, ci))
+            {
+                if (lst_to_add != curr)
+                {
+                    RemoveItemFromList(curr, pItem);
+                }
+                else
+                {
+                    b_already = true;
+                }
+                // break;
+            }
+        }
+        CUICellItem* ci = nullptr;
+        if (GetMenuMode() == mmDeadBodySearch && FindItemInList(m_pLists[eSearchLootBagList], pItem, ci))
+            break;
+
+        if (!b_already)
+        {
+            if (lst_to_add)
+            {
+                CUICellItem* itm = create_cell_item(pItem);
+                lst_to_add->SetItem(itm);
+            }
+        }
+        if (m_pActorInvOwner && m_pQuickSlot)
+            m_pQuickSlot->ReloadReferences(m_pActorInvOwner);
+    }
+    break;
+    case GE_TRADE_SELL:
+    case GE_OWNERSHIP_REJECT:
+    {
+        if (CUIDragDropListEx::m_drag_item)
+        {
+            CUIInventoryCellItem* ici = smart_cast<CUIInventoryCellItem*>(CUIDragDropListEx::m_drag_item->ParentItem());
+            R_ASSERT(ici);
+            if (ici->object() == pItem)
+            {
+                CUIDragDropListEx* _drag_owner = ici->OwnerList();
+                _drag_owner->DestroyDragItem();
+            }
+        }
+
+        for (auto& curr : all_lists)
+        {
+            if (!curr) // m_pLists[eInventoryHelmetList] can be nullptr
+                continue;
+
+            if (RemoveItemFromList(curr, pItem))
+            {
+#ifdef DEBUG
+                Msg("all ok. item [%d] removed from list", pItem->object_id());
+#endif
+                break;
+            }
+        }
+
+        if (m_pActorInvOwner && m_pQuickSlot)
+            m_pQuickSlot->ReloadReferences(m_pActorInvOwner);
+    }
+    break;
+    }
+    UpdateItemsPlace();
+}
+void CUIActorMenu::AttachAddon(PIItem item_to_upgrade)
+{
+    PlaySnd(eAttachAddon);
+    R_ASSERT(item_to_upgrade);
+
+    item_to_upgrade->Attach(CurrentIItem(), true);
+
+    SetCurrentItem(nullptr);
+}
+
+void CUIActorMenu::DetachAddon(LPCSTR addon_name, PIItem itm)
+{
+    PlaySnd(eDetachAddon);
+    if (!itm)
+        CurrentIItem()->Detach(addon_name, true);
+    else
+        itm->Detach(addon_name, true);
+}
+
+void CUIActorMenu::InitCellForSlot(u16 slot_idx)
+{
+    PIItem item = m_pActorInvOwner->inventory().ItemFromSlot(slot_idx);
+    if (!item || !item->CanShow())
+    {
+        return;
+    }
+
+    CUIDragDropListEx* curr_list = GetSlotList(slot_idx);
+    if (!curr_list)
+        return;
+    CUICellItem* cell_item = create_cell_item(item);
+    curr_list->SetItem(cell_item);
+    if (m_currMenuMode == mmTrade && m_pPartnerInvOwner)
+        ColorizeItem(cell_item, !CanMoveToPartner(item));
+
+}
+
+void CUIActorMenu::InitInventoryContents(CUIDragDropListEx* pBagList, bool onlyBagList /*= false*/)
+{
+    m_pActorInvOwner->inventory().RepackBelt();
+    ClearAllLists();
+    m_pMouseCapturer = nullptr;
+    m_UIPropertiesBox->Hide();
+    SetCurrentItem(nullptr);
+
+    CUIDragDropListEx* curr_list = pBagList;
+
+    TIItemContainer ruck_list;
+    if (onlyBagList)
+        m_pActorInvOwner->inventory().AddAvailableItems(ruck_list, true);
+    else
+        ruck_list = m_pActorInvOwner->inventory().m_ruck.items();
+
+    inventory_tools::sort_items(ruck_list);
+
+    for (PIItem item : ruck_list)
+    {
+        if (!item->CanShow())
+            continue;
+
+        CUICellItem* itm = create_cell_item(item);
+        curr_list->SetItem(itm);
+        if (m_currMenuMode == mmTrade && m_pPartnerInvOwner)
+            ColorizeItem(itm, !CanMoveToPartner(item));
+
+    }
+
+    if (onlyBagList)
+        return;
+
+    // Slots
+    InitCellForSlot(INV_SLOT_2);
+    InitCellForSlot(INV_SLOT_3);
+    InitCellForSlot(OUTFIT_SLOT);
+    InitCellForSlot(DETECTOR_SLOT);
+    InitCellForSlot(GRENADE_SLOT);
+    InitCellForSlot(HELMET_SLOT);
+    InitCellForSlot(BACKPACK_SLOT);
+
+    //Alundaio
+    if (!m_pActorInvOwner->inventory().SlotIsPersistent(KNIFE_SLOT))
+        InitCellForSlot(KNIFE_SLOT);
+    if (!m_pActorInvOwner->inventory().SlotIsPersistent(SIDEARM_SLOT))
+        InitCellForSlot(SIDEARM_SLOT);
+    if (!m_pActorInvOwner->inventory().SlotIsPersistent(BINOCULAR_SLOT))
+        InitCellForSlot(BINOCULAR_SLOT);
+    if (!m_pActorInvOwner->inventory().SlotIsPersistent(ARTEFACT_SLOT))
+        InitCellForSlot(ARTEFACT_SLOT);
+    if (!m_pActorInvOwner->inventory().SlotIsPersistent(PDA_SLOT))
+        InitCellForSlot(PDA_SLOT);
+    //if (!m_pActorInvOwner->inventory().SlotIsPersistent(TORCH_SLOT))
+    //    InitCellForSlot(TORCH_SLOT); // Alundaio: TODO find out why this crash when you unequip
+
+    //for custom slots that exist past LAST_SLOT
+    for (u16 i = SLOTS_COUNT; i <= m_pActorInvOwner->inventory().LastSlot(); ++i)
+    {
+        if (!m_pActorInvOwner->inventory().SlotIsPersistent(i))
+            InitCellForSlot(i);
+    }
+    //-Alundaio
+
+    curr_list = m_pLists[eInventoryBeltList];
+    for (const PIItem item : m_pActorInvOwner->inventory().m_belt)
+    {
+        if (!item->CanShow())
+            continue;
+
+        CUICellItem* itm = create_cell_item(item);
+        curr_list->SetItem(itm);
+        if (m_currMenuMode == mmTrade && m_pPartnerInvOwner)
+            ColorizeItem(itm, !CanMoveToPartner(item));
+    }
+
+    if (m_pQuickSlot)
+        m_pQuickSlot->ReloadReferences(m_pActorInvOwner);
+}
+
+bool CUIActorMenu::TryActiveSlot(CUICellItem* itm)
+{
+    PIItem iitem = itm->item();
+    u16 slot = iitem->BaseSlot();
+
+    if (slot == GRENADE_SLOT)
+    {
+        PIItem prev_iitem = m_pActorInvOwner->inventory().ItemFromSlot(slot);
+        if (prev_iitem && (prev_iitem->object().cNameSect() != iitem->object().cNameSect()))
+        {
+            SendEvent_Item2Ruck(prev_iitem, m_pActorInvOwner->object_id());
+            SendEvent_Item2Slot(iitem, m_pActorInvOwner->object_id(), slot);
+        }
+        SendEvent_ActivateSlot(slot, m_pActorInvOwner->object_id());
+        return true;
+    }
+    return false;
+}
+
+bool CUIActorMenu::ToSlotScript(CScriptGameObject* GO, bool force_place, u16 slot_id)
+{
+    CInventoryItem* iitem = smart_cast<CInventoryItem*>(GO->object().dcast_GameObject());
+
+    if (!iitem || !m_pActorInvOwner->inventory().InRuck(iitem))
+        return false;
+
+    CUIDragDropListEx* invlist = GetListByType(iActorBag);
+    CUICellContainer* c = invlist->GetContainer();
+    auto& child_list = c->GetChildWndList();
+
+    for (CUIWindow* it : child_list)
+    {
+        CUICellItem* i = static_cast<CUICellItem*>(it);
+        PIItem pitm = i->item();
+        if (pitm == iitem)
+        {
+            if (!ToSlot(i, force_place, slot_id))
+                return false;
+
+            UpdateItemsPlace();
+            return true;
+        }
+    }
+    return false;
+}
+
+bool CUIActorMenu::ToSlot(CUICellItem* itm, bool force_place, u16 slot_id)
+{
+    CUIDragDropListEx* old_owner = itm->OwnerList();
+    PIItem iitem = itm->item();
+
+    // Here and not in CInventory::Slot: Slot() also runs on load, spawn and restore, and a scene
+    // there would leave the player without his armour after every load. ToSlot is the player's
+    // own action. A false answer keeps the item out; the script finishes the wear itself.
+    if (slot_id == OUTFIT_SLOT || slot_id == HELMET_SLOT || slot_id == BACKPACK_SLOT)
+    {
+        luabind::functor<bool> before;
+        if (GEnv.ScriptEngine->functor("_G.da_before_wear", before))
+        {
+            if (!before(iitem->object().lua_game_object(), slot_id))
+                return false;
+        }
+    }
+
+    bool b_own_item = (iitem->parent_id() == m_pActorInvOwner->object_id());
+    if (slot_id == HELMET_SLOT)
+    {
+        CCustomOutfit* pOutfit = m_pActorInvOwner->GetOutfit();
+        if (pOutfit && !pOutfit->bIsHelmetAvaliable)
+            return false;
+    }
+
+    if (slot_id == BACKPACK_SLOT)
+    {
+        CCustomOutfit* pOutfit = m_pActorInvOwner->GetOutfit();
+        if (pOutfit && !pOutfit->bIsBackpackAvaliable)
+            return false;
+    }
+
+    if (m_pActorInvOwner->inventory().CanPutInSlot(iitem, slot_id))
+    {
+        CUIDragDropListEx* new_owner = GetSlotList(slot_id);
+
+        //Alundaio
+        if (!new_owner)
+            return true;
+
+        /*if (slot_id == GRENADE_SLOT || !new_owner)
+        {
+            return true; // fake, sorry (((
+        }
+        else*/ if (slot_id == OUTFIT_SLOT)
+        {
+            CCustomOutfit* pOutfit = smart_cast<CCustomOutfit*>(iitem);
+            if (pOutfit && !pOutfit->bIsHelmetAvaliable)
+            {
+                CUIDragDropListEx* helmet_list = GetSlotList(HELMET_SLOT);
+                if (helmet_list && helmet_list->ItemsCount() == 1)
+                {
+                    CUICellItem* helmet_cell = helmet_list->GetItemIdx(0);
+                    ToBag(helmet_cell, false);
+                }
+            }
+
+            if (pOutfit && !pOutfit->bIsBackpackAvaliable)
+            {
+                CUIDragDropListEx* backpack_list = GetSlotList(BACKPACK_SLOT);
+                if (backpack_list && backpack_list->ItemsCount() == 1)
+                {
+                    CUICellItem* backpack_cell = backpack_list->GetItemIdx(0);
+                    ToBag(backpack_cell, false);
+                }
+            }
+        }
+
+        [[maybe_unused]] const bool result = !b_own_item || m_pActorInvOwner->inventory().Slot(slot_id, iitem);
+        VERIFY(result);
+
+        CUICellItem* i = old_owner->RemoveItem(itm, (old_owner == new_owner));
+
+        while (i->ChildsCount())
+        {
+            CUICellItem* child = i->PopChild(nullptr);
+            old_owner->SetItem(child);
+        }
+
+        new_owner->SetItem(i);
+
+        SendEvent_Item2Slot(iitem, m_pActorInvOwner->object_id(), slot_id);
+
+        SendEvent_ActivateSlot(slot_id, m_pActorInvOwner->object_id());
+
+        // ColorizeItem						( itm, false );
+        if (slot_id == OUTFIT_SLOT)
+        {
+            MoveArtefactsToBag();
+        }
+        return true;
+    }
+    else
+    { // in case slot is busy
+        if (!force_place || slot_id == NO_ACTIVE_SLOT)
+            return false;
+
+        if (m_pActorInvOwner->inventory().SlotIsPersistent(slot_id) && slot_id != DETECTOR_SLOT)
+            return false;
+
+        if (slot_id == KNIFE_SLOT && m_pActorInvOwner->inventory().CanPutInSlot(iitem, KNIFE_SLOT))
+            return ToSlot(itm, force_place, KNIFE_SLOT);
+
+        if (slot_id == INV_SLOT_2 && m_pActorInvOwner->inventory().CanPutInSlot(iitem, INV_SLOT_3))
+            return ToSlot(itm, force_place, INV_SLOT_3);
+
+        if (slot_id == INV_SLOT_3 && m_pActorInvOwner->inventory().CanPutInSlot(iitem, INV_SLOT_2))
+            return ToSlot(itm, force_place, INV_SLOT_2);
+
+        CUIDragDropListEx* slot_list = GetSlotList(slot_id);
+        if (!slot_list)
+            return false;
+
+        const PIItem _iitem = m_pActorInvOwner->inventory().ItemFromSlot(slot_id);
+
+        CUIDragDropListEx* invlist = GetListByType(iActorBag);
+        if (invlist != slot_list)
+        {
+            if (slot_list->ItemsCount() != 1)
+                return false;
+
+            CUICellItem* slot_cell = slot_list->GetItemIdx(0);
+            if (!(slot_cell && slot_cell->item() == _iitem))
+                return false;
+
+            if (ToBag(slot_cell, false) == false)
+                return false;
+        }
+        else
+        {
+            //Alundaio: Since the player's inventory is being used as a slot we need to search for the cell with the same item
+            auto container = slot_list->GetContainer();
+            auto child_list = container->GetChildWndList();
+            for (auto& it : child_list)
+            {
+                CUICellItem* i = static_cast<CUICellItem*>(it);
+                const PIItem pitm = i->item();
+                if (pitm == _iitem)
+                {
+                    if (ToBag(i, false))
+                        break;
+
+                    return false;
+                }
+            }
+
+            return ToSlot(itm, false, slot_id);
+        }
+
+        bool result = ToSlot(itm, false, slot_id);
+        if (b_own_item && result && slot_id == DETECTOR_SLOT)
+        {
+            CCustomDetector* det = smart_cast<CCustomDetector*>(iitem);
+            det->ToggleDetector(g_player_hud->attached_item(0) != nullptr);
+        }
+
+        return result;
+    }
+}
+
+bool CUIActorMenu::ToBag(CUICellItem* itm, bool b_use_cursor_pos)
+{
+    PIItem iitem = itm->item();
+
+    bool b_own_item = (iitem->parent_id() == m_pActorInvOwner->object_id());
+
+    bool b_already = m_pActorInvOwner->inventory().InRuck(iitem);
+
+    CUIDragDropListEx* old_owner = itm->OwnerList();
+    CUIDragDropListEx* new_owner = nullptr;
+    if (b_use_cursor_pos)
+    {
+        new_owner = CUIDragDropListEx::m_drag_item ? CUIDragDropListEx::m_drag_item->BackList() : nullptr;
+        VERIFY(!new_owner || GetListType(new_owner) == iActorBag);
+        if (!new_owner) // Lua calls with cursor mode outside a drag
+            new_owner = GetListByType(iActorBag);
+    }
+    else
+        new_owner = GetListByType(iActorBag);
+
+    if (m_pActorInvOwner->inventory().CanPutInRuck(iitem) || (b_already && (new_owner != old_owner)))
+    {
+        [[maybe_unused]] bool result = b_already || !b_own_item || m_pActorInvOwner->inventory().Ruck(iitem);
+        VERIFY(result);
+        CUICellItem* i = old_owner->RemoveItem(itm, (old_owner == new_owner));
+        if (!i)
+            return false;
+
+        if (b_use_cursor_pos)
+            new_owner->SetItem(i, old_owner->GetDragItemPosition());
+        else
+            new_owner->SetItem(i);
+
+        if (!b_already || !b_own_item)
+            SendEvent_Item2Ruck(iitem, m_pActorInvOwner->object_id());
+
+        if (m_currMenuMode == mmTrade && m_pPartnerInvOwner)
+        {
+            ColorizeItem(itm, !CanMoveToPartner(iitem));
+        }
+        return true;
+    }
+    return false;
+}
+
+bool CUIActorMenu::ToBeltScript(CScriptGameObject* GO, bool b_use_cursor_pos)
+{
+    CInventoryItem* iitem = smart_cast<CInventoryItem*>(GO->object().dcast_GameObject());
+
+    if (!iitem || !m_pActorInvOwner->inventory().InRuck(iitem))
+        return false;
+
+    CUIDragDropListEx* invlist = GetListByType(iActorBag);
+    CUICellContainer* c = invlist->GetContainer();
+    auto child_list = c->GetChildWndList();
+
+    for (CUIWindow* it : child_list)
+    {
+        CUICellItem* i = static_cast<CUICellItem*>(it);
+        PIItem pitm = i->item();
+        if (pitm == iitem)
+        {
+            ToBelt(i, b_use_cursor_pos);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool CUIActorMenu::ToBelt(CUICellItem* itm, bool b_use_cursor_pos)
+{
+    PIItem iitem = itm->item();
+    bool b_own_item = (iitem->parent_id() == m_pActorInvOwner->object_id());
+
+    if (m_pActorInvOwner->inventory().CanPutInBelt(iitem))
+    {
+        CUIDragDropListEx* old_owner = itm->OwnerList();
+        CUIDragDropListEx* new_owner = nullptr;
+        if (b_use_cursor_pos)
+        {
+            new_owner = CUIDragDropListEx::m_drag_item ? CUIDragDropListEx::m_drag_item->BackList() : nullptr;
+            VERIFY(!new_owner || new_owner == m_pLists[eInventoryBeltList]);
+            if (!new_owner)
+                new_owner = m_pLists[eInventoryBeltList];
+        }
+        else
+            new_owner = m_pLists[eInventoryBeltList];
+
+        [[maybe_unused]] bool result = !b_own_item || m_pActorInvOwner->inventory().Belt(iitem);
+        VERIFY(result);
+        CUICellItem* i = old_owner->RemoveItem(itm, (old_owner == new_owner));
+
+        if (b_use_cursor_pos)
+            new_owner->SetItem(i, old_owner->GetDragItemPosition());
+        else
+            new_owner->SetItem(i);
+
+        if (!b_own_item)
+            SendEvent_Item2Belt(iitem, m_pActorInvOwner->object_id());
+
+        // ColorizeItem						(itm, false);
+        return true;
+    }
+    return false;
+}
+CUIDragDropListEx* CUIActorMenu::GetSlotList(u16 slot_idx)
+{
+    if (slot_idx == NO_ACTIVE_SLOT)
+    {
+        return nullptr;
+    }
+    switch (slot_idx)
+    {
+    case KNIFE_SLOT: return m_pLists[eInventoryKnifeList]; break;
+
+    case INV_SLOT_2: return m_pLists[eInventoryPistolList]; break;
+
+    case INV_SLOT_3: return m_pLists[eInventoryAutomaticList]; break;
+
+    case SIDEARM_SLOT: return m_pLists[eInventorySidearmList]; break;
+
+    case BINOCULAR_SLOT: return m_pLists[eInventoryBinocularList]; break;
+
+    case BACKPACK_SLOT: return m_pLists[eInventoryBackpackList]; break;
+
+    case OUTFIT_SLOT: return m_pLists[eInventoryOutfitList]; break;
+
+    case HELMET_SLOT: return m_pLists[eInventoryHelmetList]; break;
+
+    case DETECTOR_SLOT: return m_pLists[eInventoryDetectorList]; break;
+
+    case PDA_SLOT:
+    case TORCH_SLOT:
+    case ARTEFACT_SLOT:
+
+    default:
+        if (m_currMenuMode == mmTrade)
+        {
+            return m_pLists[eTradeActorBagList];
+        }
+        return m_pLists[eInventoryBagList];
+        break;
+    };
+    return nullptr;
+}
+
+bool CUIActorMenu::TryUseItem(CUICellItem* cell_itm)
+{
+    if (!cell_itm)
+    {
+        return false;
+    }
+    PIItem item = cell_itm->item();
+
+    if (!smart_cast<CEatableItem*>(item))
+    {
+        return false;
+    }
+    if (!item->Useful())
+    {
+        return false;
+    }
+
+    //cell_itm->UpdateConditionProgressBar(); //Alundaio
+
+    u16 recipient = m_pActorInvOwner->object_id();
+    if (item->parent_id() != recipient)
+    {
+        cell_itm->OwnerList()->RemoveItem(cell_itm, false);
+    }
+
+    SendEvent_Item_Eat(item, recipient);
+    PlaySnd(eItemUse);
+    return true;
+}
+
+bool CUIActorMenu::ToQuickSlot(CUICellItem* itm)
+{
+    PIItem iitem = itm->item();
+    CEatableItemObject* eat_item = smart_cast<CEatableItemObject*>(iitem);
+    if (!eat_item)
+        return false;
+
+    //Alundaio: Fix deep recursion if placing icon greater then col/row set in actor_menu.xml
+    Ivector2 iWH = iitem->GetInvGridRect().rb;
+    if (iWH.x > 1 || iWH.y > 1)
+        return false;
+    //Alundaio: END
+
+    if (m_pQuickSlot)
+    {
+        u8 slot_idx = u8(m_pQuickSlot->PickCell(GetUICursor().GetCursorPosition()).x);
+        if (slot_idx == 255)
+            return false;
+
+        m_pQuickSlot->SetItem(create_cell_item(iitem), GetUICursor().GetCursorPosition());
+        xr_strcpy(ACTOR_DEFS::g_quick_use_slots[slot_idx], iitem->m_section_id.c_str());
+    }
+    return true;
+}
+
+bool CUIActorMenu::OnItemDropped(PIItem itm, CUIDragDropListEx* new_owner, CUIDragDropListEx* old_owner)
+{
+    CUICellItem* _citem = (new_owner->ItemsCount() == 1) ? new_owner->GetItemIdx(0) : nullptr;
+    PIItem _iitem = _citem ? _citem->item() : nullptr;
+
+    if (!_iitem)
+        return false;
+    if (!_iitem->CanAttach(itm))
+        return false;
+
+    if (old_owner != m_pLists[eInventoryBagList])
+        return false;
+
+    AttachAddon(_iitem);
+
+    return true;
+}
+
+void CUIActorMenu::TryHidePropertiesBox()
+{
+    if (m_UIPropertiesBox->IsShown())
+    {
+        m_UIPropertiesBox->Hide();
+    }
+}
+
+void CUIActorMenu::ActivatePropertiesBox()
+{
+    TryHidePropertiesBox();
+    if (!(m_currMenuMode == mmInventory || m_currMenuMode == mmDeadBodySearch || m_currMenuMode == mmUpgrade || m_currMenuMode == mmTrade))
+    {
+        return;
+    }
+
+    PIItem item = CurrentIItem();
+    if (!item)
+    {
+        return;
+    }
+
+    CUICellItem* cell_item = CurrentItem();
+    m_UIPropertiesBox->RemoveAll();
+    bool b_show = false;
+
+    if (m_currMenuMode == mmInventory || m_currMenuMode == mmDeadBodySearch)
+    {
+        PropertiesBoxForWeapon(cell_item, item, b_show);
+        PropertiesBoxForAddon(item, b_show);
+        PropertiesBoxForUsing(item, b_show);
+        PropertiesBoxForPlaying(item, b_show);
+        if (m_currMenuMode == mmInventory)
+            PropertiesBoxForDrop(cell_item, item, b_show);
+    }
+    else if (m_currMenuMode == mmUpgrade)
+    {
+        PropertiesBoxForRepair(item, b_show);
+    }
+    //Alundaio: Ability to donate item to npc during trade
+    else if (m_currMenuMode == mmTrade)
+    {
+        CUIDragDropListEx* invlist = GetListByType(iActorBag);
+        if (invlist->IsOwner(cell_item))
+            PropertiesBoxForDonate(item, b_show);
+    }
+    //-Alundaio
+    if (b_show)
+    {
+        m_UIPropertiesBox->AutoUpdateSize();
+
+        Fvector2 cursor_pos;
+        Frect vis_rect;
+        GetAbsoluteRect(vis_rect);
+        cursor_pos = GetUICursor().GetCursorPosition();
+        cursor_pos.sub(vis_rect.lt);
+        m_UIPropertiesBox->Show(vis_rect, cursor_pos);
+        PlaySnd(eProperties);
+    }
+}
+
+void CUIActorMenu::PropertiesBoxForSlots(PIItem item, bool& b_show)
+{
+    CCustomOutfit* pOutfit = smart_cast<CCustomOutfit*>(item);
+    CHelmet* pHelmet = smart_cast<CHelmet*>(item);
+    CInventory& inv = m_pActorInvOwner->inventory();
+
+    // Флаг-признак для невлючения пункта контекстного меню: Dreess Outfit, если костюм уже надет
+    bool bAlreadyDressed = false;
+    u16 cur_slot = item->BaseSlot();
+
+    if (!pOutfit && !pHelmet && cur_slot != NO_ACTIVE_SLOT && !inv.SlotIsPersistent(cur_slot) &&
+        inv.ItemFromSlot(cur_slot) != item /*&& inv.CanPutInSlot(item, cur_slot)*/)
+    {
+        m_UIPropertiesBox->AddItem("st_move_to_slot", nullptr, INVENTORY_TO_SLOT_ACTION);
+        b_show = true;
+    }
+    if (item->Belt() && inv.CanPutInBelt(item))
+    {
+        m_UIPropertiesBox->AddItem("st_move_on_belt", nullptr, INVENTORY_TO_BELT_ACTION);
+        b_show = true;
+    }
+
+    if (inv.CanPutInRuck(item) && (cur_slot == NO_ACTIVE_SLOT || !inv.SlotIsPersistent(cur_slot)))
+    {
+        if (!pOutfit)
+        {
+            if (!pHelmet)
+            {
+                const bool has_translation = StringTable().has_translation("st_unequip");
+                if (m_currMenuMode == mmDeadBodySearch || !has_translation)
+                    m_UIPropertiesBox->AddItem("st_move_to_bag", nullptr, INVENTORY_TO_BAG_ACTION);
+                else
+                    m_UIPropertiesBox->AddItem("st_unequip", nullptr, INVENTORY_TO_BAG_ACTION);
+            }
+            else
+                m_UIPropertiesBox->AddItem("st_undress_helmet", nullptr, INVENTORY_TO_BAG_ACTION);
+        }
+        else
+            m_UIPropertiesBox->AddItem("st_undress_outfit", nullptr, INVENTORY_TO_BAG_ACTION);
+
+        bAlreadyDressed = true;
+        b_show = true;
+    }
+    if (pOutfit && !bAlreadyDressed)
+    {
+        m_UIPropertiesBox->AddItem("st_dress_outfit", nullptr, INVENTORY_TO_SLOT_ACTION);
+        b_show = true;
+    }
+
+    CCustomOutfit* outfit_in_slot = m_pActorInvOwner->GetOutfit();
+    if (pHelmet && !bAlreadyDressed && (!outfit_in_slot || outfit_in_slot->bIsHelmetAvaliable))
+    {
+        m_UIPropertiesBox->AddItem("st_dress_helmet", nullptr, INVENTORY_TO_SLOT_ACTION);
+        b_show = true;
+    }
+
+}
+
+void CUIActorMenu::PropertiesBoxForWeapon(CUICellItem* cell_item, PIItem item, bool& b_show)
+{
+    //отсоединение аддонов от вещи
+    CWeapon* pWeapon = smart_cast<CWeapon*>(item);
+    if (!pWeapon)
+    {
+        return;
+    }
+
+    // CanDetach owns the full rule - the addon must be attached AND its mount unbroken. An
+    // entry the weapon would refuse must not be offered: the refused click used to fall into
+    // the free-spawning base Detach.
+    if (pWeapon->GrenadeLauncherAttachable() && pWeapon->IsGrenadeLauncherAttached() &&
+        pWeapon->CanDetach(pWeapon->GetGrenadeLauncherName().c_str()))
+    {
+        m_UIPropertiesBox->AddItem("st_detach_gl", nullptr, INVENTORY_DETACH_GRENADE_LAUNCHER_ADDON);
+        b_show = true;
+    }
+    if (pWeapon->ScopeAttachable() && pWeapon->IsScopeAttached() &&
+        pWeapon->CanDetach(pWeapon->GetScopeName().c_str()))
+    {
+        m_UIPropertiesBox->AddItem("st_detach_scope", nullptr, INVENTORY_DETACH_SCOPE_ADDON);
+        b_show = true;
+    }
+    if (pWeapon->SilencerAttachable() && pWeapon->IsSilencerAttached() &&
+        pWeapon->CanDetach(pWeapon->GetSilencerName().c_str()))
+    {
+        m_UIPropertiesBox->AddItem("st_detach_silencer", nullptr, INVENTORY_DETACH_SILENCER_ADDON);
+        b_show = true;
+    }
+    CWeaponMagazined* weaponMagazined = smart_cast<CWeaponMagazined*>(pWeapon);
+    if (weaponMagazined)
+    {
+        bool hasUnloadableAmmo = weaponMagazined->HaveAmmoInMagazine();
+        if (!hasUnloadableAmmo)
+        {
+            for (u32 i = 0; i < cell_item->ChildsCount(); ++i)
+            {
+                CWeaponMagazined* childWeapon =
+                    smart_cast<CWeaponMagazined*>(cell_item->Child(i)->item());
+                if (childWeapon && childWeapon->HaveAmmoInMagazine())
+                {
+                    hasUnloadableAmmo = true;
+                    break; // for
+                }
+            }
+        }
+        if (hasUnloadableAmmo)
+        {
+            m_UIPropertiesBox->AddItem("st_unload_magazine", nullptr, INVENTORY_UNLOAD_MAGAZINE);
+            b_show = true;
+        }
+    }
+}
+
+void CUIActorMenu::PropertiesBoxForAddon(PIItem item, bool& b_show)
+{
+    const CScope* scope = smart_cast<CScope*>(item);
+    const CSilencer* silencer = smart_cast<CSilencer*>(item);
+    const CGrenadeLauncher* grenadeLauncher = smart_cast<CGrenadeLauncher*>(item);
+    if (!scope && !silencer && !grenadeLauncher)
+        return;
+
+    cpcstr label = scope ? "st_attach_scope_to_pistol" :
+        silencer ? "st_attach_silencer_to_pistol" : "st_attach_gl_to_rifle";
+    constexpr u16 addonSlots[] = { INV_SLOT_2, INV_SLOT_3, SIDEARM_SLOT };
+    CInventory& inventory = m_pActorInvOwner->inventory();
+    for (const u16 slot : addonSlots)
+    {
+        PIItem target = inventory.ItemFromSlot(slot);
+        if (!target || !target->CanAttach(item))
+            continue;
+
+        shared_str text = StringTable().translate(label);
+        xr_sprintf(text, "%s %s", text.c_str(), target->NameItem());
+        m_UIPropertiesBox->AddItem(text.c_str(), target, INVENTORY_ATTACH_ADDON);
+        b_show = true;
+    }
+}
+
+void CUIActorMenu::PropertiesBoxForUsing(PIItem item, bool& b_show)
+{
+    pcstr act_str = nullptr;
+    CGameObject* GO = smart_cast<CGameObject*>(item);
+    shared_str section_name = GO->cNameSect();
+
+    //ability to set eat string from settings
+    act_str = READ_IF_EXISTS(pSettings, r_string, section_name, "default_use_text", nullptr);
+    if (act_str)
+    {
+        m_UIPropertiesBox->AddItem(act_str, nullptr, INVENTORY_EAT_ACTION);
+        b_show = true;
+    }
+    else
+    {
+        CMedkit* pMedkit = smart_cast<CMedkit*>(item);
+        CAntirad* pAntirad = smart_cast<CAntirad*>(item);
+        CEatableItem * pEatableItem = smart_cast<CEatableItem*>(item);
+        CBottleItem* pBottleItem = smart_cast<CBottleItem*>(item);
+
+        if (pMedkit || pAntirad)
+            act_str = "st_use";
+        else if (pBottleItem)
+            act_str = "st_drink";
+        else if (pEatableItem)
+        {
+            // XXX: Xottab_DUTY: remove this..
+            if (!xr_strcmp(section_name, "vodka") || !xr_strcmp(section_name, "energy_drink"))
+                act_str = "st_drink";
+            else if (!xr_strcmp(section_name, "bread") || !xr_strcmp(section_name, "kolbasa") || !xr_strcmp(
+                section_name, "conserva"))
+                act_str = "st_eat";
+            else
+                act_str = "st_use";
+        }
+        if (act_str)
+        {
+            m_UIPropertiesBox->AddItem(act_str, nullptr, INVENTORY_EAT_ACTION);
+            b_show = true;
+        }
+    }
+
+    for (u32 index = 0; index < 4; ++index)
+    {
+        string32 functorKey;
+        xr_sprintf(functorKey, "use%u_functor", index + 1);
+        pcstr functorName = READ_IF_EXISTS(pSettings, r_string, GO->cNameSect(), functorKey, nullptr);
+        if (!functorName)
+            continue;
+
+        luabind::functor<pcstr> captionFunctor;
+        if (!GEnv.ScriptEngine->functor(functorName, captionFunctor))
+            continue;
+
+        act_str = captionFunctor(GO->lua_game_object());
+        if (!act_str)
+            continue;
+
+        m_UIPropertiesBox->AddItem(act_str, nullptr, INVENTORY_EAT2_ACTION + index);
+        b_show = true;
+    }
+}
+
+void CUIActorMenu::PropertiesBoxForPlaying(PIItem item, bool& b_show)
+{
+    CPda* pPda = smart_cast<CPda*>(item);
+    if (!pPda || !pPda->CanPlayScriptFunction())
+        return;
+
+    LPCSTR act_str = "st_play";
+    m_UIPropertiesBox->AddItem(act_str, nullptr, INVENTORY_PLAY_ACTION);
+    b_show = true;
+}
+
+void CUIActorMenu::PropertiesBoxForDrop(CUICellItem* cell_item, PIItem item, bool& b_show)
+{
+    if (!item->IsQuestItem())
+    {
+        m_UIPropertiesBox->AddItem("st_drop", nullptr, INVENTORY_DROP_ACTION);
+        b_show = true;
+
+        if (cell_item->ChildsCount())
+        {
+            m_UIPropertiesBox->AddItem("st_drop_all", (void*)33, INVENTORY_DROP_ACTION);
+        }
+    }
+}
+
+void CUIActorMenu::PropertiesBoxForRepair(PIItem item, bool& b_show)
+{
+    CCustomOutfit* pOutfit = smart_cast<CCustomOutfit*>(item);
+    CWeapon* pWeapon = smart_cast<CWeapon*>(item);
+    CHelmet* pHelmet = smart_cast<CHelmet*>(item);
+
+    if ((pOutfit || pWeapon || pHelmet) && item->GetCondition() < 0.99f)
+    {
+        m_UIPropertiesBox->AddItem("ui_inv_repair", nullptr, INVENTORY_REPAIR);
+        b_show = true;
+    }
+}
+
+//Alundaio: Ability to donate item during trade
+void CUIActorMenu::PropertiesBoxForDonate(PIItem item, bool& b_show)
+{
+    if (!item->IsQuestItem())
+    {
+        m_UIPropertiesBox->AddItem("st_donate", nullptr, INVENTORY_DONATE_ACTION);
+        b_show = true;
+    }
+}
+//-Alundaio
+
+void CUIActorMenu::ProcessPropertiesBoxClicked(CUIWindow* w, void* d)
+{
+    PIItem item = CurrentIItem();
+    CUICellItem* cell_item = CurrentItem();
+    if (!m_UIPropertiesBox->GetClickedItem() || !item || !cell_item || !cell_item->OwnerList())
+    {
+        return;
+    }
+    CWeapon* weapon = smart_cast<CWeapon*>(item);
+    const auto detachWeaponAddon = [this, cell_item, weapon](EWeaponConditionType mountType, const auto& getAddonName)
+    {
+        if (!weapon)
+            return;
+
+        const auto detach = [this, mountType, &getAddonName](CWeapon& target, PIItem inventoryItem)
+        {
+            const shared_str addonName = getAddonName(target);
+            DetachAddon(addonName.c_str(), inventoryItem);
+
+            const float condition = std::max(target.GetCondition(), 0.2f);
+            if (::Random.randF(0.f, 0.9f) > condition)
+                target.SetConditionType(target.GetConditionType() | u32(mountType));
+        };
+
+        detach(*weapon, nullptr);
+        for (u32 i = 0; i < cell_item->ChildsCount(); ++i)
+        {
+            PIItem childItem = cell_item->Child(i)->item();
+            CWeapon* childWeapon = smart_cast<CWeapon*>(childItem);
+            if (childWeapon)
+                detach(*childWeapon, childItem);
+        }
+    };
+
+    switch (m_UIPropertiesBox->GetClickedItem()->GetTAG())
+    {
+    case INVENTORY_TO_SLOT_ACTION: ToSlot(cell_item, true, item->BaseSlot()); break;
+    case INVENTORY_TO_BELT_ACTION: ToBelt(cell_item, false); break;
+    case INVENTORY_TO_BAG_ACTION: ToBag(cell_item, false); break;
+    case INVENTORY_DONATE_ACTION: DonateCurrentItem(cell_item); break;
+    case INVENTORY_EAT_ACTION: TryUseItem(cell_item); break;
+    case INVENTORY_EAT2_ACTION:
+    case INVENTORY_EAT3_ACTION:
+    case INVENTORY_EAT4_ACTION:
+    case INVENTORY_EAT5_ACTION:
+    {
+        const CGameObject* GO = smart_cast<CGameObject*>(item);
+        if (!GO)
+            break;
+
+        const u32 index = m_UIPropertiesBox->GetClickedItem()->GetTAG() - INVENTORY_EAT2_ACTION;
+        string32 functorKey;
+        xr_sprintf(functorKey, "use%u_action_functor", index + 1);
+        cpcstr functorName = READ_IF_EXISTS(pSettings, r_string, GO->cNameSect(), functorKey, nullptr);
+        if (!functorName)
+            break;
+
+        luabind::functor<bool> actionFunctor;
+        if (GEnv.ScriptEngine->functor(functorName, actionFunctor) && actionFunctor(GO->lua_game_object()))
+            TryUseItem(cell_item);
+        break;
+    }
+    case INVENTORY_DROP_ACTION:
+    {
+        void* d = m_UIPropertiesBox->GetClickedItem()->GetData();
+        if (d == (void*)33)
+        {
+            DropAllCurrentItem();
+        }
+        else
+        {
+            SendEvent_Item_Drop(item, m_pActorInvOwner->object_id());
+        }
+        break;
+    }
+    case INVENTORY_ATTACH_ADDON:
+    {
+        PIItem item = CurrentIItem(); // temporary storing because of AttachAddon is setting curiitem to NULL
+        AttachAddon((PIItem)(m_UIPropertiesBox->GetClickedItem()->GetData()));
+        if (m_currMenuMode == mmDeadBodySearch)
+            RemoveItemFromList(m_pLists[eSearchLootBagList], item);
+
+        break;
+    }
+    case INVENTORY_DETACH_SCOPE_ADDON:
+        detachWeaponAddon(eWeaponConditionScopeMount, [](const CWeapon& target) { return target.GetScopeName(); });
+        break;
+    case INVENTORY_DETACH_SILENCER_ADDON:
+        detachWeaponAddon(eWeaponConditionSilencerMount,
+            [](const CWeapon& target) { return target.GetSilencerName(); });
+        break;
+    case INVENTORY_DETACH_GRENADE_LAUNCHER_ADDON:
+        detachWeaponAddon(eWeaponConditionGrenadeLauncherMount,
+            [](const CWeapon& target) { return target.GetGrenadeLauncherName(); });
+        break;
+    case INVENTORY_RELOAD_MAGAZINE:
+        if (weapon)
+        {
+            weapon->Action(kWPN_RELOAD, CMD_START);
+        }
+        break;
+    case INVENTORY_UNLOAD_MAGAZINE:
+    {
+        CWeaponMagazined* weap_mag = smart_cast<CWeaponMagazined*>(cell_item->item());
+        if (!weap_mag)
+        {
+            break;
+        }
+        weap_mag->UnloadMagazine();
+        for (u32 i = 0; i < cell_item->ChildsCount(); ++i)
+        {
+            CUICellItem* child_itm = cell_item->Child(i);
+            CWeaponMagazined* child_weap_mag = smart_cast<CWeaponMagazined*>(child_itm->item());
+            if (child_weap_mag)
+            {
+                child_weap_mag->UnloadMagazine();
+            }
+        }
+        break;
+    }
+    case INVENTORY_REPAIR:
+    {
+        TryRepairItem(this, nullptr);
+        return;
+        break;
+    }
+    case INVENTORY_PLAY_ACTION:
+    {
+        CPda* pPda = smart_cast<CPda*>(item);
+        if (!pPda)
+            break;
+        pPda->PlayScriptFunction();
+        break;
+    }
+    } // switch
+
+    UpdateItemsPlace();
+} // ProcessPropertiesBoxClicked
+
+void CUIActorMenu::UpdateOutfit()
+{
+    const u32 maxCount = m_pActorInvOwner->inventory().BeltMaxWidth();
+    const Ivector2 maxCap = m_pLists[eInventoryBeltList]->CalculateCapacity(maxCount);
+    m_pLists[eInventoryBeltList]->SetMaxCellsCapacity(maxCap);
+
+    CCustomOutfit* outfit = m_pActorInvOwner->GetOutfit();
+    if (m_pLists[eInventoryHelmetList])
+    {
+        if (outfit && !outfit->bIsHelmetAvaliable)
+            m_pLists[eInventoryHelmetList]->SetCellsCapacity({ 0, 0 });
+        else
+            m_pLists[eInventoryHelmetList]->SetCellsCapacity(m_pLists[eInventoryHelmetList]->MaxCellsCapacity());
+    }
+
+    if (m_pLists[eInventoryBackpackList])
+    {
+        if (outfit && !outfit->bIsBackpackAvaliable)
+            m_pLists[eInventoryBackpackList]->SetCellsCapacity({ 0, 0 });
+        else
+            m_pLists[eInventoryBackpackList]->SetCellsCapacity(m_pLists[eInventoryBackpackList]->MaxCellsCapacity());
+    }
+
+    if (m_OutfitInfo)
+    {
+        m_OutfitInfo->UpdateInfo(outfit, nullptr, true, true);
+    }
+
+    if (!outfit)
+    {
+        MoveArtefactsToBag();
+        m_pLists[eInventoryBeltList]->SetCellsCapacity({ 0, 0 });
+        return;
+    }
+
+    const u32 af_count = m_pActorInvOwner->inventory().BeltWidth();
+    const Ivector2 cap = m_pLists[eInventoryBeltList]->CalculateCapacity(af_count);
+    m_pLists[eInventoryBeltList]->SetCellsCapacity(cap);
+}
+
+void CUIActorMenu::MoveArtefactsToBag()
+{
+    while (m_pLists[eInventoryBeltList]->ItemsCount())
+    {
+        CUICellItem* ci = m_pLists[eInventoryBeltList]->GetItemIdx(0);
+        VERIFY(ci && ci->item());
+        ToBag(ci, false);
+    } // for i
+    m_pLists[eInventoryBeltList]->ClearAll(true);
+}
+
+void CUIActorMenu::RefreshCurrentItemCell()
+{
+    CUICellItem* ci = CurrentItem();
+    if (!ci)
+        return;
+
+    if (ci->ChildsCount() > 0)
+    {
+        CUIDragDropListEx* invlist = GetListByType(iActorBag);
+
+        if (invlist->IsOwner(ci))
+        {
+            CUICellItem* parent = invlist->RemoveItem(ci, true);
+
+            while (parent->ChildsCount())
+            {
+                CUICellItem* child = parent->PopChild(nullptr);
+                invlist->SetItem(child);
+            }
+
+            invlist->SetItem(parent, GetUICursor().GetCursorPosition());
+        }
+    }
+}

@@ -9,17 +9,17 @@
 // Fire, held, raises it to the face and leaves the view to the player; aim raises it with the cursor on the screen.
 #pragma once
 
-#include "HudSound.h"
-#include "InHands.h"
-#include "combat/StateTimeline.h"
-#include "player/HandsHold.h"
+#include "object/HudSound.h"
+#include "item/InHands.h"
+#include "base/combat/StateTimeline.h"
+#include "item/HandsHold.h"
 #include "xrEngine/xr_level_controller.h"
 
 #include <initializer_list>
 #include <optional>
-#include "actor_defs.h"
-#include "IPlayer.h"
-#include "player/HandsDirector.h"
+#include "base/actor_defs.h"
+#include "object/IPlayer.h"
+#include "item/HandsDirector.h"
 
 class CActor;
 

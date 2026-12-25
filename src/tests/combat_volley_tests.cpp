@@ -1,14 +1,14 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 
-// What a load of shot sounds like (xrGame/combat/Volley.h): one sound where the pellets land together on one stuff, with the
+// What a load of shot sounds like (xrGame/base/combat/Volley.h): one sound where the pellets land together on one stuff, with the
 // power of all of them.
 
 #include "xrCore/xrCore.h"
 
 #include "check.h"
 
-#include "xrGame/combat/Volley.h"
+#include "xrGame/base/combat/Volley.h"
 
 #include <vector>
 

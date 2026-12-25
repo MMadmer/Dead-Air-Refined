@@ -5,7 +5,7 @@
 // that is wrong. The golden is what the upgrade manager of version 1.7.0 made of the configs Dead Air itself shipped.
 #include "xrCore/xrCore.h"
 
-#include "xrGame/upgrade_graph.h"
+#include "xrGame/base/upgrade_graph.h"
 
 #include "check.h"
 

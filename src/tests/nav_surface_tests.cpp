@@ -11,7 +11,7 @@
 #include "nav_level.h"
 
 #include "Common/math/BallSweep.h"
-#include "xrGame/surface_route.h"
+#include "xrGame/creature/surface_route.h"
 #include "xrNav/SurfaceSearch.h"
 
 #include <algorithm>

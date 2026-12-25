@@ -5,8 +5,8 @@
 // turret is held to it.
 #include "xrCore/xrCore.h"
 
-#include "xrGame/combat/Turret.h"
-#include "xrGame/combat/WeaponCore.h"
+#include "xrGame/base/combat/Turret.h"
+#include "xrGame/base/combat/WeaponCore.h"
 
 #include "check.h"
 

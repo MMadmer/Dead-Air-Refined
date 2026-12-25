@@ -17,7 +17,17 @@ set(XRAY_PROGRAM_MODULES
     xrRenderBackend
     xrRenderScene
     xrRender
-    xrGame
+    xrGameBase
+    xrGameAlife
+    xrGameObject
+    xrGameLevel
+    xrGameItem
+    xrGamePlayer
+    xrGameCreature
+    xrGamePlace
+    xrGameInterface
+    xrGameScript
+    xrGameRun
     xrContentSync
     xrNet
 )

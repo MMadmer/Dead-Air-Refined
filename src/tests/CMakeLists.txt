@@ -29,7 +29,7 @@ set_source_files_properties(sound_feed_tests.cpp PROPERTIES
 )
 add_executable(GrizzlyTests EXCLUDE_FROM_ALL check.h rule_cases.h main.cpp ${_tests})
 target_include_directories(GrizzlyTests PRIVATE
-    "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src/xrServerEntities" "${CMAKE_SOURCE_DIR}/src/xrGame")
+    "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src/xrGame")
 target_link_libraries(GrizzlyTests PRIVATE ${XRAY_PROGRAM_MODULES} ${_foreign_readers})
 # The crash suite opens the reports, the film suite makes a Theora film.
 target_link_libraries(GrizzlyTests PRIVATE MINIZIP::minizipstatic ZLIB::ZLIBSTATIC Ogg::Ogg Theora::Theora)
@@ -54,7 +54,7 @@ if (WIN32 AND XRAY_USE_ASAN)
     foreach (_fuzzer GrizzlyFuzz GrizzlyFuzzGame)
         add_executable(${_fuzzer} EXCLUDE_FROM_ALL fuzz/fuzz.cpp fuzz/fuzz.h fuzz/main.cpp)
         target_include_directories(${_fuzzer} PRIVATE
-            "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src/xrServerEntities" "${CMAKE_SOURCE_DIR}/src/xrGame")
+            "${CMAKE_SOURCE_DIR}/src" "${CMAKE_SOURCE_DIR}/src/xrGame")
         target_compile_definitions(${_fuzzer} PRIVATE GRIZZLY_TESTS_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
         target_link_libraries(${_fuzzer} PRIVATE clang_rt.fuzzer_MD-x86_64.lib)
         target_link_options(${_fuzzer} PRIVATE /SUBSYSTEM:CONSOLE)

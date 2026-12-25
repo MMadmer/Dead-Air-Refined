@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// How a pack orders itself (src/xrGame/ai/monsters/pack.h): the same leader, numbers and ways whatever order its members
+// How a pack orders itself (src/xrGame/creature/ai/monsters/pack.h): the same leader, numbers and ways whatever order its members
 // joined in, and the built-in roles against their rule written out as code.
 #include "Common/Common.hpp"
 #include "xrEngine/stdafx.h"
 
-#include "xrGame/ai/monsters/brain_rows.h"
-#include "xrGame/ai/monsters/pack.h"
+#include "xrGame/creature/ai/monsters/brain_rows.h"
+#include "xrGame/creature/ai/monsters/pack.h"
 
 #include "check.h"
 

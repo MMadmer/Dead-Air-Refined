@@ -6,7 +6,7 @@
 #include "physics_stage.h"
 
 #include "Common/world/ControlIntent.h"
-#include "xrGame/vehicles/WheelMover.h"
+#include "xrGame/object/vehicles/WheelMover.h"
 #include "xrNav/RoadPilot.h"
 #include "xrNav/RoadSearch.h"
 #include "xrNav/Turns.h"

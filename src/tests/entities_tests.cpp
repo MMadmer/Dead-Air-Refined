@@ -5,11 +5,11 @@
 // class is made from settings of its own, its fields get values no two of which are alike, and the bytes are the golden.
 #include "xrGame/StdAfx.h"
 
-#include "ai_space.h"
-#include "xrServerEntities/object_factory.h"
-#include "xrServerEntities/xrMessages.h"
-#include "xrServerEntities/xrServer_Objects_ALife_All.h"
-#include "xrServerEntities/xrServer_Objects_Alife_Smartcovers.h"
+#include "xrGame/base/ai_space.h"
+#include "xrGame/base/object_factory.h"
+#include "xrGame/base/xrMessages.h"
+#include "xrGame/alife/xrServer_Objects_ALife_All.h"
+#include "xrGame/alife/xrServer_Objects_Alife_Smartcovers.h"
 
 #include "check.h"
 

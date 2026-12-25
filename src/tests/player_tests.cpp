@@ -6,7 +6,7 @@
 
 #include "xrCore/xrCore.h"
 
-#include "xrGame/actor_defs.h"
+#include "xrGame/base/actor_defs.h"
 #include "xrGame/player/Gait.h"
 #include "xrGame/player/LandingRoll.h"
 #include "xrGame/player/LedgeSearch.h"

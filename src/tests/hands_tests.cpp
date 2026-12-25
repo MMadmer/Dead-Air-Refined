@@ -4,7 +4,7 @@
 // The hands of the first-person view, without a player: how they come after the view.
 #include "xrCore/xrCore.h"
 
-#include "xrGame/da_hud_lag.h"
+#include "xrGame/item/da_hud_lag.h"
 
 #include "check.h"
 

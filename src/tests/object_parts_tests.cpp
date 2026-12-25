@@ -5,12 +5,12 @@
 // kinds that class ids and scripts know by names of their own.
 #include "xrGame/StdAfx.h"
 
-#include "xrGame/Hit.h"
-#include "xrGame/artefact_kinds.h"
-#include "xrGame/game_event.h"
-#include "xrGame/item_kinds.h"
-#include "xrGame/weapon_kinds.h"
-#include "xrServerEntities/xrMessages.h"
+#include "xrGame/base/Hit.h"
+#include "xrGame/item/artefact_kinds.h"
+#include "xrGame/base/game_event.h"
+#include "xrGame/item/item_kinds.h"
+#include "xrGame/item/weapon_kinds.h"
+#include "xrGame/base/xrMessages.h"
 
 #include "check.h"
 

@@ -13,7 +13,7 @@
 #include "xrCore/XMS/xms_ltx.h"
 #include "xrCore/XMS/xms_ltxp.h"
 #include "xrCore/XMS/xms_netrule.h"
-#include "xrGame/ui/PdaButton.h"
+#include "xrGame/interface/ui/PdaButton.h"
 
 #include "rule_cases.h"
 

@@ -7,8 +7,8 @@
 #include "check.h"
 #include "nav_level.h"
 
-#include "xrGame/space_restriction_manager.h"
-#include "xrGame/space_restriction_shape.h"
+#include "xrGame/level/space_restriction_manager.h"
+#include "xrGame/level/space_restriction_shape.h"
 
 #include <algorithm>
 #include <memory>
