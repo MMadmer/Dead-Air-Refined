@@ -39,6 +39,8 @@ target_link_libraries(xrRender
 if (WIN32)
     target_include_directories(xrRender PRIVATE "${CMAKE_SOURCE_DIR}/sdk/include/nvapi")
     target_link_libraries(xrRender PRIVATE Intel::XeSS NVIDIA::Streamline NVIDIA::NvAPI)
+else()
+    target_link_libraries(xrRender PRIVATE NVIDIA::NGX)
 endif()
 
 target_precompile_headers(xrRender

@@ -7,6 +7,10 @@ if (WIN32)
     # The game's crash reporter and the scripts' memory below 2 GB are of this system.
     file(GLOB _windows CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/windows/*_tests.cpp")
     list(APPEND _tests ${_windows})
+else()
+    # The vendors' features, which are a part of the program here.
+    file(GLOB _linux CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/linux/*_tests.cpp")
+    list(APPEND _tests ${_linux})
 endif()
 list(APPEND _tests physics_stage.cpp physics_stage.h sound/SoundMeter.cpp sound/SoundMeter.h sound/SoundScene.cpp sound/SoundScene.h)
 file(GLOB _fuzz_base CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/fuzz/base/*.cpp")
@@ -15,7 +19,7 @@ list(APPEND _tests fuzz/fuzz.cpp fuzz/fuzz.h ${_fuzz_base} ${_fuzz_game})
 set(_foreign_readers xrVulkanImage xrVulkanShader xrVoxel) # what the program itself reaches through other modules
 
 # These see a module from inside: its headers, its definitions.
-set_source_files_properties(animation_tests.cpp upscale_tests.cpp PROPERTIES
+set_source_files_properties(animation_tests.cpp upscale_tests.cpp linux/nvidia_tests.cpp PROPERTIES
     INCLUDE_DIRECTORIES "$<TARGET_PROPERTY:xrRender,INCLUDE_DIRECTORIES>"
     COMPILE_DEFINITIONS "$<TARGET_PROPERTY:xrRender,COMPILE_DEFINITIONS>"
 )

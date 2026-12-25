@@ -30,6 +30,11 @@ void da_vk_requirements(gvk::ExternalRequirements& out)
     da_streamline_vk_requirements(out);
     da_xess_vk_instance_extensions(out.instanceExtensions);
 }
+void da_vk_device_extensions(void* instance, void* physical_device, std::vector<const char*>& out)
+{
+    da_streamline_vk_device_extensions(instance, physical_device, out);
+    da_xess_vk_device_extensions(instance, physical_device, out);
+}
 } // namespace
 
 // The -vk_no_* switches as the layer's NativeFeature bits: every fallback can be tested on hardware
@@ -141,7 +146,7 @@ void CHW::CreateDevice(SDL_Window* sdlWnd)
         {
             info.externalRequirements = &da_vk_requirements;
             info.instanceCreated = &da_streamline_vk_instance_created;
-            info.deviceExtensions = &da_xess_vk_device_extensions;
+            info.deviceExtensions = &da_vk_device_extensions;
             info.deviceFeatures = &da_xess_vk_device_features;
             info.deviceCreated = &da_streamline_vk_device_created;
             info.deviceProc = &da_streamline_vk_device_proc;

@@ -1,6 +1,9 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
+// NVIDIA's side of the renderer. On Linux there is no Streamline, and Platform/Linux/da_nvidia.cpp answers with NGX and
+// the driver's own low latency extension; the rest of this account is of Windows.
+//
 // NVIDIA Streamline 2.14.16: the core of the renderer's use of it - loading the signed interposer, slInit in
 // manual-hooking mode, the device and swap chain hand-over, one frame token per frame, the Reflex/PCL latency markers,
 // and what the adapter runs (DLSS, DLSS frame generation, Reflex). Everything is optional: a missing or unsigned DLL,
@@ -17,6 +20,9 @@
 
 namespace xray::render
 {
+// Identifies the game to NVIDIA's services (OTA model updates, driver profiles). Never change it.
+constexpr pcstr da_nvidia_project_id = "5b0c3f7e-8a21-4d6b-9e44-2f7d1c9a6e38";
+
 // ---- device lifetime (HW.cpp, global CHW only) ---------------------------------------------
 
 // Begins to verify and load sl.interposer.dll next to the executable and to run slInit for this adapter, on a thread
@@ -26,6 +32,8 @@ void da_streamline_init(const gvk::AdapterDesc& desc);
 // before either exists (known from an earlier start with the same driver, else slInit is waited for), then
 // slSetVulkanInfo on the native objects, now or once slInit is over.
 void da_streamline_vk_requirements(gvk::ExternalRequirements& out);
+// What NVIDIA's SDK asks of the device once the card is chosen: all of it, or DLSS is left out (gvk::DeviceCreateInfo).
+void da_streamline_vk_device_extensions(void* instance, void* physical_device, std::vector<const char*>& out);
 void da_streamline_vk_instance_created(); // slInit makes an instance of its own: not beside the game's
 void da_streamline_vk_device_created(const gvk::NativeDeviceInfo& device);
 // Streamline's entry points (the interposer's exports) for the calls it has to see: the swap chain's

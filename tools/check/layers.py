@@ -34,7 +34,7 @@ MODULES = [
         "da_snow_field.*", "VoxelTerrain*")]),
     ("xrCore", ["src/xrCore/*", "src/xrCommon/*", "src/Common/*"]),
     ("Include", ["src/Include/*"]),
-    ("renderer frame", [VULKAN + name for name in ("Deferred/*", "Platform/*/da_*", "Platform/*/VendorSdks.cpp")]),
+    ("renderer frame", [VULKAN + name for name in ("Deferred/*", "Platform/*/da_*")]),
     ("renderer scene", [VULKAN + "Render/*"]),
     ("renderer backend", [VULKAN + "Backend/*", VULKAN + "Module/*"]),
     ("renderer device", [VULKAN + name for name in ("Core/*", "Shader/*", "Image/*", "Platform/*")]),

@@ -328,6 +328,9 @@ if (WIN32)
 else()
     set(XRAY_RENDER_VK_PLATFORM_SOURCES
         "${CMAKE_CURRENT_LIST_DIR}/Platform/Linux/da_ffx_vk.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/Platform/Linux/VendorSdks.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/Platform/Linux/da_ngx.h"
+        "${CMAKE_CURRENT_LIST_DIR}/Platform/Linux/da_nvidia.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/Platform/Linux/da_upscaler_dlss_ngx.cpp"
+        "${CMAKE_CURRENT_LIST_DIR}/Platform/Linux/da_xess_vk.cpp"
     )
 endif()

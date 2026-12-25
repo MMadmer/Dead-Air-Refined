@@ -17,6 +17,17 @@ xray_add_system_library(Vorbis::Vorbis vorbis 0 "${XRAY_SDK_INCLUDE_DIR}")
 xray_add_system_library(Vorbis::VorbisFile vorbisfile 3 "${XRAY_SDK_INCLUDE_DIR}")
 xray_add_system_library(OpenAL::OpenAL openal 1 "${CMAKE_SOURCE_DIR}/Externals/openal-soft/include")
 
+# DLSS (Externals/dlss/README.md): what is linked finds NGX in NVIDIA's driver, and NGX finds the library of DLSS beside the
+# program by this very name.
+set(XRAY_DLSS_DIR "${CMAKE_SOURCE_DIR}/Externals/dlss")
+set(XRAY_DLSS_RUNTIME_FILE "${XRAY_DLSS_DIR}/bin/linux-x64/libnvidia-ngx-dlss.so.310.9.16")
+add_library(NVIDIA::NGX STATIC IMPORTED GLOBAL)
+set_target_properties(NVIDIA::NGX PROPERTIES
+    IMPORTED_LOCATION "${XRAY_DLSS_DIR}/lib/linux-x64/libnvsdk_ngx.a"
+    INTERFACE_INCLUDE_DIRECTORIES "${XRAY_DLSS_DIR}/include"
+    INTERFACE_LINK_LIBRARIES "${CMAKE_DL_LIBS}"
+)
+
 # What lies beside a program that compiles shaders.
 function(xray_stage_shader_compiler target)
     add_custom_command(TARGET ${target} POST_BUILD
@@ -28,4 +39,9 @@ endfunction()
 
 function(xray_stage_runtime target)
     xray_stage_shader_compiler(${target})
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${XRAY_DLSS_RUNTIME_FILE}" "$<TARGET_FILE_DIR:${target}>"
+        VERBATIM
+    )
 endfunction()
