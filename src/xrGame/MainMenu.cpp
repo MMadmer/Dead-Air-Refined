@@ -106,6 +106,7 @@ CMainMenu::CMainMenu()
 CMainMenu::~CMainMenu()
 {
     XmsMenuWorld::Hide();
+    GEnv.Sound->stop_music(this);
 
     UpdateService::Shutdown();
     ContentService::Shutdown();
@@ -525,6 +526,9 @@ void CMainMenu::ForgetScreen()
     g_ui_backdrop_replaced = false;
     if (m_screenLayers)
         m_screenLayers->Clear();
+    // So does the music go on under the credits, till a game's level is made.
+    if (g_pGameLevel)
+        GEnv.Sound->stop_music(this);
 }
 
 void CMainMenu::DrawScreen()

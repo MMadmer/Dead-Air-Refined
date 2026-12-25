@@ -106,11 +106,17 @@ private:
     double m_next_zone{};
 
     int m_pauses{};
-    // Who the music plays for and what, and how many pauses there were when it began: one that is older is not its.
-    const void* m_music_owner{};
-    SoundMusicList m_music;
-    u32 m_music_asked{}; // how many times
-    int m_music_pauses{};
+    // Who the music plays for and what, and how many pauses there were when it was asked for: one that is older is not
+    // its. Without an owner it is the one fading out.
+    struct MusicClaim
+    {
+        const void* owner{};
+        SoundMusicList list;
+        int pauses{};
+    };
+    MusicClaim m_music;
+    xr_vector<MusicClaim> m_music_beneath; // those it was taken over from and who still want theirs, the last one on top
+    u32 m_music_asked{};                   // how many times
 
     SoundCost m_cost;
     CSound_stats m_counts;
@@ -129,6 +135,7 @@ private:
     [[nodiscard]] float take_over(const CSoundRender_Emitter& emitter);
     void select_voices();
     void publish();
+    void claim_music(const void* owner);
     void give_music();
 
 public:

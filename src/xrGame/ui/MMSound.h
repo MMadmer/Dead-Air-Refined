@@ -13,6 +13,7 @@ public:
     void whell_Click();
     void whell_UpdateMoving(float frequency);
 
+    // For the menu: it ends with it (CMainMenu), not with its window, which is made anew.
     void music_Play();
 
     void all_Stop();

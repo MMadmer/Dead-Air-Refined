@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 
 #include "MMSound.h"
+#include "MainMenu.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "xms_screens.h"
 
@@ -55,11 +56,10 @@ void CMMSound::whell_Click()
 }
 
 void CMMSound::whell_UpdateMoving(float frequency) { m_whell.set_frequency(frequency); }
-void CMMSound::music_Play() { GEnv.Sound->play_music(this, m_music); }
+void CMMSound::music_Play() { GEnv.Sound->play_music(MainMenu(), m_music); }
 
 void CMMSound::all_Stop()
 {
-    GEnv.Sound->stop_music(this);
     m_whell.stop();
     m_whell_click.stop();
 }

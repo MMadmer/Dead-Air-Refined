@@ -331,7 +331,7 @@ public:
     // One list plays at a time, for whoever asked last. The list that plays already goes on where it is; another one
     // takes over, and an empty one is silence.
     virtual void play_music(const void* owner, const SoundMusicList& list) = 0;
-    // Fades it out if it is still the owner's.
+    // The owner wants no music any more: whoever asked before and still wants theirs has it back, else it fades out.
     virtual void stop_music(const void* owner) = 0;
     // What plays or is just fading out goes on, for the new owner. Silence stays silence.
     virtual void keep_music(const void* owner) = 0;

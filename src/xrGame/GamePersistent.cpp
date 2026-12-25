@@ -79,6 +79,8 @@ IGame_Level* CGamePersistent::CreateLevel()
 {
     // the renderer draws one world: the main menu's goes before a game's is made
     XmsMenuWorld::Hide();
+    // its music goes on under the loading that has taken it over and ends with it
+    GEnv.Sound->stop_music(MainMenu());
     return xr_new<CLevel>();
 }
 

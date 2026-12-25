@@ -120,7 +120,9 @@ int CSoundRender_Core::pause_emitters(bool pauseState)
                 emitter->tell_held();
     }
     m_pauses += pauseState ? 1 : -1;
-    m_music_pauses = std::min(m_music_pauses, m_pauses);
+    m_music.pauses = std::min(m_music.pauses, m_pauses);
+    for (MusicClaim& claim : m_music_beneath)
+        claim.pauses = std::min(claim.pauses, m_pauses);
     publish();
     return cnt;
 }
@@ -551,7 +553,7 @@ void CSoundRender_Core::publish()
     frame.volume = m_world_volume;
     frame.volumes = mix().volumes();
     frame.range = SoundRanges(std::min(psSoundRange, u32(SoundRanges::Night)));
-    frame.music_held = m_pauses > m_music_pauses;
+    frame.music_held = m_pauses > m_music.pauses;
     frame.effects = psSoundFlags.test(ss_EFX);
     for (u32 slot = 0; slot < SoundRooms::HEARD; ++slot)
         frame.rooms[slot] = m_rooms_heard[slot];
@@ -618,15 +620,24 @@ void CSoundRender_Core::listen_to_rooms(const CSoundRender_Scene& scene, const M
     m_rooms.update(scene.geometry(), now.air, now.dt, psSoundGeomReverb != 0, psSoundGeomReverb > 1);
 }
 
+// The music is the owner's from now on; whoever had it waits beneath.
+void CSoundRender_Core::claim_music(const void* owner)
+{
+    std::erase_if(m_music_beneath, [owner](const MusicClaim& claim) { return claim.owner == owner; });
+    if (m_music.owner && m_music.owner != owner)
+        m_music_beneath.push_back(m_music);
+    m_music.owner = owner;
+    m_music.pauses = m_pauses;
+}
+
 void CSoundRender_Core::play_music(const void* owner, const SoundMusicList& list)
 {
     if (!bPresent)
         return;
     {
         ScopeLock lock(&m_update_lock);
-        m_music_owner = owner;
-        m_music = list;
-        m_music_pauses = m_pauses;
+        claim_music(owner);
+        m_music.list = list;
         ++m_music_asked;
     }
     give_music();
@@ -636,12 +647,25 @@ void CSoundRender_Core::stop_music(const void* owner)
 {
     if (!bPresent)
         return;
-    ScopeLock lock(&m_update_lock);
-    if (m_music_owner != owner)
-        return;
-    m_music_owner = nullptr;
-    ++m_music_asked;
-    m_mixer.stop_music();
+    {
+        ScopeLock lock(&m_update_lock);
+        if (m_music.owner != owner)
+        {
+            std::erase_if(m_music_beneath, [owner](const MusicClaim& claim) { return claim.owner == owner; });
+            return;
+        }
+        ++m_music_asked;
+        if (m_music_beneath.empty())
+        {
+            m_music.owner = nullptr;
+            m_mixer.stop_music();
+            Msg("* [screens] music over");
+            return;
+        }
+        m_music = std::move(m_music_beneath.back());
+        m_music_beneath.pop_back();
+    }
+    give_music();
 }
 
 void CSoundRender_Core::keep_music(const void* owner)
@@ -649,8 +673,7 @@ void CSoundRender_Core::keep_music(const void* owner)
     if (!bPresent)
         return;
     ScopeLock lock(&m_update_lock);
-    m_music_owner = owner;
-    m_music_pauses = m_pauses;
+    claim_music(owner);
     m_mixer.resume_music();
 }
 
@@ -670,9 +693,9 @@ void CSoundRender_Core::give_music()
     u32 asked;
     {
         ScopeLock lock(&m_update_lock);
-        if (!m_music_owner)
+        if (!m_music.owner)
             return;
-        list = m_music;
+        list = m_music.list;
         asked = m_music_asked;
     }
     SoundMusicQueue queue;
