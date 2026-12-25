@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// NVIDIA Streamline (DLSS, Reflex) and Intel XeSS come for Windows alone, and AMD's FSR for Vulkan as well: here they ask
-// for nothing and nothing of them is offered.
+// NVIDIA Streamline (DLSS, Reflex) and Intel XeSS come for Windows alone: here they ask for nothing and nothing of them is
+// offered.
 #include "stdafx.h"
 
 #include "Layers/Vulkan/Deferred/da_streamline.h"

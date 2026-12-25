@@ -9,8 +9,6 @@ device src/Layers/Vulkan/Deferred/da_streamline.h src/Layers/Vulkan/Core/vk_api.
 device src/Layers/Vulkan/Deferred/da_vrs.cpp src/Layers/Vulkan/Core/vk_api.h
 device src/Layers/Vulkan/Deferred/r2_test_hw.cpp src/Layers/Vulkan/Core/vk_api.h
 device src/Layers/Vulkan/Deferred/r4_rendertarget_phase_froxels.cpp src/Layers/Vulkan/Core/vk_api.h
-device src/Layers/Vulkan/Platform/Windows/da_ffx_vk.cpp src/Layers/Vulkan/Core/vk_api.h
-device src/Layers/Vulkan/Platform/Windows/da_upscaler_fsr_vk.cpp src/Layers/Vulkan/Core/vk_api.h
 device src/Layers/Vulkan/Platform/Windows/da_upscaler_xess.cpp src/Layers/Vulkan/Core/vk_api.h
 device src/Layers/Vulkan/Render/FrameMemory.cpp src/Layers/Vulkan/Core/vk_api.h
 device src/Layers/Vulkan/Render/GeometryPool.cpp src/Layers/Vulkan/Core/vk_api.h

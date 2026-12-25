@@ -25,6 +25,7 @@ target_include_directories(xrRender
 
 target_link_libraries(xrRender
     PRIVATE
+    AMD::FidelityFXAPI
     xrCore
     xrCDB
     xrEngine
@@ -37,7 +38,7 @@ target_link_libraries(xrRender
 )
 if (WIN32)
     target_include_directories(xrRender PRIVATE "${CMAKE_SOURCE_DIR}/sdk/include/nvapi")
-    target_link_libraries(xrRender PRIVATE AMD::FidelityFXAPI Intel::XeSS NVIDIA::Streamline NVIDIA::NvAPI)
+    target_link_libraries(xrRender PRIVATE Intel::XeSS NVIDIA::Streamline NVIDIA::NvAPI)
 endif()
 
 target_precompile_headers(xrRender

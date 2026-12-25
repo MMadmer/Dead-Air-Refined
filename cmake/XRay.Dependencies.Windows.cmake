@@ -71,7 +71,7 @@ set(XRAY_FIDELITYFX_SDK_DIR "${CMAKE_SOURCE_DIR}/Externals/fidelityfx-sdk")
 add_library(AMD::FidelityFXAPI INTERFACE IMPORTED GLOBAL)
 set_target_properties(AMD::FidelityFXAPI PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES
-        "${XRAY_FIDELITYFX_SDK_DIR}/include/api/include;${XRAY_FIDELITYFX_SDK_DIR}/include/upscalers/include;${XRAY_FIDELITYFX_SDK_DIR}/include/framegeneration/include"
+        "${XRAY_FIDELITYFX_SDK_DIR}/source/api/include;${XRAY_FIDELITYFX_SDK_DIR}/source/upscalers/include;${XRAY_FIDELITYFX_SDK_DIR}/source/framegeneration/include"
 )
 set(XRAY_FIDELITYFX_RUNTIME_FILES
     "${XRAY_FIDELITYFX_SDK_DIR}/bin/amd_fidelityfx_loader_vk.dll"

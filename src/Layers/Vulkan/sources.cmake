@@ -52,7 +52,10 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_texload.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_dxc.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_flash.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_ffx_vk.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_ffx_vk.h"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_framegen.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_framegen_fsr_vk.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_light_grid.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_light_grid.h"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_light_grid_math.h"
@@ -74,6 +77,7 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_smap_cache.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_streamline.h"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_upscaler.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_upscaler_fsr_vk.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/da_vrs.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/r2_test_hw.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/r4_rendertarget_accum_direct.cpp"
@@ -309,23 +313,21 @@ set(XRAY_RENDER_VK_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/xrRender_console.cpp"
 )
 
-# The upscalers and frame generators of NVIDIA, AMD and Intel come for Windows alone.
+# What the upscalers and the frame generators of NVIDIA, AMD and Intel are reached by on each system.
 if (WIN32)
     set(XRAY_RENDER_VK_PLATFORM_SOURCES
         "${CMAKE_CURRENT_LIST_DIR}/Platform/Windows/da_ffx_vk.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/Platform/Windows/da_ffx_vk.h"
         "${CMAKE_CURRENT_LIST_DIR}/Platform/Windows/da_framegen_dlss_vk.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/Platform/Windows/da_framegen_fsr_vk.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/Platform/Windows/da_streamline.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/Platform/Windows/da_streamline_sl.h"
         "${CMAKE_CURRENT_LIST_DIR}/Platform/Windows/da_upscaler_dlss.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/Platform/Windows/da_upscaler_fsr_vk.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/Platform/Windows/da_upscaler_xess.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/Platform/Windows/da_xess.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/Platform/Windows/da_xess.h"
     )
 else()
     set(XRAY_RENDER_VK_PLATFORM_SOURCES
+        "${CMAKE_CURRENT_LIST_DIR}/Platform/Linux/da_ffx_vk.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/Platform/Linux/VendorSdks.cpp"
     )
 endif()
