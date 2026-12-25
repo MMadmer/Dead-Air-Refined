@@ -2007,7 +2007,7 @@ public:
     // Queues: graphics (also presents), async compute, transfer. Families may coincide.
     u32 graphicsFamily = 0, computeFamily = ~0u, transferFamily = ~0u;
     VkQueue graphicsQueue = VK_NULL_HANDLE, computeQueue = VK_NULL_HANDLE, transferQueue = VK_NULL_HANDLE;
-    u32 presentQueueIndex = 0, presentQueueCount = 0; // graphics-family queues for an SDK's presenter
+    u32 presentFamily = 0, presentQueueIndex = 0, presentQueueCount = 0; // the queues for an SDK's presenter
     VkQueue loadingQueue = VK_NULL_HANDLE; // the loading screen's presenter's, when the family had one to spare
     bool loadingShared = false;            // the loading screen's presenter shares this device
     // Held by the loading screen's presenter around every use of its queue and by the game's thread around a swap

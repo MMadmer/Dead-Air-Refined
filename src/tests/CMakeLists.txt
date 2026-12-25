@@ -40,6 +40,8 @@ if (WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:OpenAL::OpenAL>" "$<TARGET_FILE_DIR:GrizzlyTests>"
         VERBATIM
     )
+else()
+    target_link_libraries(GrizzlyTests PRIVATE AMD::FidelityFXAPI)
 endif()
 target_compile_definitions(GrizzlyTests PRIVATE GRIZZLY_TESTS_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}")
 

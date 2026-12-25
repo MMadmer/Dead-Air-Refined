@@ -497,7 +497,7 @@ VkResult VKAPI_PTR SdkDeviceWaitIdle(VkDevice vk)
     for (u32 i = 0; i < d->presentQueueCount; ++i)
     {
         VkQueue queue = VK_NULL_HANDLE;
-        g_vk.vkGetDeviceQueue(d->vk, d->graphicsFamily, d->presentQueueIndex + i, &queue);
+        g_vk.vkGetDeviceQueue(d->vk, d->presentFamily, d->presentQueueIndex + i, &queue);
         add(queue);
     }
     return WaitForQueues(*d, queues, count);
@@ -1945,13 +1945,23 @@ gvk::Result Device::Init(const DeviceCreateInfo& info)
     native.graphicsQueueIndex = 1;
     // Without an async compute family the SDK's compute queues come after its graphics ones.
     const u32 computeHome = computeFamily != ~0u ? computeFamily : graphicsFamily;
-    // A presenter's queues come last in the graphics family.
-    const u32 presentBase = 1 + external.graphicsQueues + (computeHome == graphicsFamily ? external.computeQueues : 0);
+    // A presenter's queues come last in the graphics family, or in the compute family where that one alone has enough.
+    u32 presentBase = 1 + external.graphicsQueues + (computeHome == graphicsFamily ? external.computeQueues : 0);
+    const bool presentOnCompute = families[graphicsFamily].queueCount < presentBase + info.presentQueues &&
+        computeFamily != ~0u && families[computeFamily].queueCount >= 1 + external.computeQueues + info.presentQueues;
     // The loading screen's presenter's queue after them, where the family has one more.
-    const u32 loadingIndex = presentBase + info.presentQueues;
+    const u32 loadingIndex = presentBase + (presentOnCompute ? 0 : info.presentQueues);
     const u32 graphicsCount = addQueue(graphicsFamily, loadingIndex + (info.loadingQueue ? 1u : 0u), kPriorities);
-    presentQueueIndex = presentBase;
+    presentFamily = graphicsFamily;
     presentQueueCount = graphicsCount > presentBase ? (std::min)(graphicsCount - presentBase, info.presentQueues) : 0;
+    if (presentOnCompute)
+    {
+        presentFamily = computeFamily;
+        presentBase = 1 + external.computeQueues;
+        presentQueueCount = info.presentQueues;
+    }
+    presentQueueIndex = presentBase;
+    native.presentFamily = presentFamily;
     native.presentQueueIndex = presentQueueIndex;
     native.presentQueueCount = presentQueueCount;
     if (presentQueueCount < info.presentQueues)
@@ -1959,7 +1969,8 @@ gvk::Result Device::Init(const DeviceCreateInfo& info)
             info.presentQueues);
     if (computeFamily != ~0u)
     {
-        const u32 computeCount = addQueue(computeFamily, 1 + external.computeQueues, kPriorities);
+        const u32 computeCount =
+            addQueue(computeFamily, 1 + external.computeQueues + (presentOnCompute ? info.presentQueues : 0), kPriorities);
         if (computeCount < 1 + external.computeQueues)
             Log("~ the compute family has %u queue(s): an SDK asked for %u more", computeCount, external.computeQueues);
         native.computeFamily = computeFamily;

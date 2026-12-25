@@ -88,8 +88,8 @@ struct NativeDeviceInfo
     // The first of the extra queues made for the SDK (past the layer's own in the same family).
     u32 graphicsFamily = 0, graphicsQueueIndex = 0;
     u32 computeFamily = 0, computeQueueIndex = 0;
-    // The graphics-family queues kept for an SDK's presenter (DeviceCreateInfo::presentQueues), past the SDK's.
-    u32 presentQueueIndex = 0, presentQueueCount = 0;
+    // The queues kept for an SDK's presenter (DeviceCreateInfo::presentQueues), past the SDK's.
+    u32 presentFamily = 0, presentQueueIndex = 0, presentQueueCount = 0;
     // The optical flow queues the SDK asked for, from index 0 of their family (0 queues: there are none).
     u32 opticalFlowFamily = 0, opticalFlowQueueCount = 0;
 };
@@ -119,8 +119,9 @@ struct DeviceCreateInfo
     // the swap chain calls, so it sees every present, and image creation, so it knows the images it is
     // handed. Null result = the driver's.
     void* (*deviceProc)(const char* name) = nullptr;
-    // Graphics-family queues nobody else submits to, for a presenter thread (AMD FSR frame generation presents
-    // and acquires on its own queues). As many as the family has.
+    // Queues nobody else submits to, for a presenter thread (AMD FSR frame generation presents and acquires on its own
+    // queues): of the graphics family, or of the compute family where the graphics one is too small (a Radeon has one
+    // graphics queue). As many as the family has.
     u32 presentQueues = 0;
     // The loading screen's presenter shares the device (GetLoadingDevice): a graphics-family queue of its own past
     // the presenters' above, where the family has one.

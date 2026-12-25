@@ -164,8 +164,8 @@ public:
         if (!getQueue)
             return VK_ERROR_INITIALIZATION_FAILED;
         VkQueue present = VK_NULL_HANDLE, acquire = VK_NULL_HANDLE;
-        getQueue(m_device, device.graphicsFamily, device.presentQueueIndex, &present);
-        getQueue(m_device, device.graphicsFamily, device.presentQueueIndex + 1, &acquire);
+        getQueue(m_device, device.presentFamily, device.presentQueueIndex, &present);
+        getQueue(m_device, device.presentFamily, device.presentQueueIndex + 1, &acquire);
 
         VkSwapchainKHR chain = VK_NULL_HANDLE;
         ffxCreateContextDescFrameGenerationSwapChainVK create{};
@@ -179,12 +179,13 @@ public:
             device.graphicsFamily, &fsr_fg_submit_graphics };
         create.asyncComputeQueue = { static_cast<VkQueue>(gvk::NativeQueue(HW.pDevice, gvk::Queue::Compute)),
             device.computeFamily, &fsr_fg_submit_compute };
-        create.presentQueue = { present, device.graphicsFamily, nullptr };
-        create.imageAcquireQueue = { acquire, device.graphicsFamily, nullptr };
-        // The UI composition goes with the present (FFX's preferred mode): the game queue only interpolates.
+        create.presentQueue = { present, device.presentFamily, nullptr };
+        create.imageAcquireQueue = { acquire, device.presentFamily, nullptr };
+        // The UI composition goes with the present (FFX's preferred mode) and the game queue only interpolates, unless the
+        // queue that presents cannot draw.
         ffxCreateContextDescFrameGenerationSwapChainModeVK mode{};
         mode.header.type = FFX_API_CREATE_CONTEXT_DESC_TYPE_FGSWAPCHAIN_MODE_VK;
-        mode.composeOnPresentQueue = true;
+        mode.composeOnPresentQueue = device.presentFamily == device.graphicsFamily;
         create.header.pNext = &mode.header;
         // Mandatory since SDK 2.1: the API version this code was written against.
         ffxCreateContextDescFrameGenerationSwapChainVersionVK version{};
