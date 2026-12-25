@@ -5,6 +5,7 @@
 // into WAVE files and numbers, and the sounds of a game or a folder are measured one by one.
 
 #include "xrCore/xrCore.h"
+#include "xrCore/Platform/System.h"
 
 #include "Audit.h"
 
@@ -196,7 +197,7 @@ int main(int argc, char** argv)
     game = fs::path(game).make_preferred().string();
 
     // Nobody sits before it: a fatal error prints and ends the program.
-    _putenv_s("GRIZZLY_UNATTENDED", "1");
+    Platform::set_variable("GRIZZLY_UNATTENDED", "1");
     xrDebug::Initialize("-nodialogs");
     Core.Initialize("GrizzlySound", "-nodialogs -nolog -no_xms", !game.empty(), game.empty() ? nullptr : game.c_str());
     if (sounds.empty() && !of_a_game)
