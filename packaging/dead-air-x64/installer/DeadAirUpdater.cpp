@@ -1530,8 +1530,10 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, wchar_t*, int)
 
     // Only the update flow talks to the player through a dialog. A modal box under a silent
     // install or a silent fetch is an invisible hang, not an error message, so the content
-    // modes report through their result file and their exit code alone.
-    if (result && (changes || arguments->mode == Mode::Finish))
+    // modes report through their result file and their exit code alone. A check that runs this program says that nobody
+    // sits before it the way it says it to the engine.
+    const bool unattended = GetEnvironmentVariableW(L"GRIZZLY_UNATTENDED", nullptr, 0) != 0;
+    if (result && !unattended && (changes || arguments->mode == Mode::Finish))
     {
         MessageBoxW(nullptr, failure_text(*arguments, result).c_str(), L"Dead Air: Refined",
             MB_OK | MB_ICONERROR | MB_SETFOREGROUND);

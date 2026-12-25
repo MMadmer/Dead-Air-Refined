@@ -98,7 +98,6 @@ Compression=none
 SolidCompression=no
 DiskSpanning=no
 CreateAppDir=yes
-DirExistsWarning=no
 #ifndef MaintenanceOnly
 ; A display value and a second net only - Inno evaluates it at the transition into the install,
 ; which is after the content page has already spent the bandwidth. The gate that actually runs

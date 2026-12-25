@@ -922,11 +922,16 @@ def lua_literal(arg):
     return re.sub(r"\\(.)", r"\1", m.group(2)) if m else None
 
 
+# What the engine answers no to for good (ResourceManager_Scripting.cpp): the passes under such a question are never made.
+NEVER = re.compile(r"\bif\b[\s(]*\w+\s*:\s*dx10_msaa_alphatest_atoc\s*\(\s*\)[\s)]*then\b(?:(?!\bend\b).)*\bend\b", re.S)
+
+
 def collect_lua(tree, unresolved):
     found = []
     for name in tree.names(".s"):
         path, tag = tree.lookup(name)
         text = strip_lua_comments(path.read_text("utf-8", errors="replace"))
+        text = NEVER.sub(lambda m: "\n" * m.group(0).count("\n"), text)
         for m in re.finditer(r":\s*begin\s*\(", text):
             args = split_args(call_args(text, m.end()))
             line = text.count("\n", 0, m.start()) + 1
