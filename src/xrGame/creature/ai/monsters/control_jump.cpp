@@ -138,7 +138,6 @@ void CControlJump::start_jump(const Fvector& point)
     m_jump_start_pos = m_object->Position();
     m_time_started = 0;
     m_jump_time = 0;
-    m_last_saved_pos_time = 0;
 
     // ignore collision hit when object is landing
     m_object->set_ignore_collision_hit(true);

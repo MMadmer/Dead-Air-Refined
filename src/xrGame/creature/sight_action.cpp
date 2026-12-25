@@ -23,6 +23,7 @@
 #include "item/InventoryOwner.h"
 #include "creature/movement_manager.h"
 #include "creature/stalker_movement_manager_base.h"
+#include "xrAICore/Navigation/ai_object_location_impl.h"
 
 CSightAction::CSightAction(const CGameObject* object_to_look, bool torso_look, bool fire_object, bool no_pitch)
     : m_sight_type(fire_object ? SightManager::eSightTypeFireObject : SightManager::eSightTypeObject),

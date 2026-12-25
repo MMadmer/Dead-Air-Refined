@@ -30,6 +30,7 @@
 #include "creature/member_order.h"
 #include "base/property_storage.h"
 #include "xrAICore/Components/problem_solver.h"
+#include "creature/ai/stalker/ai_stalker_impl.h"
 
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;

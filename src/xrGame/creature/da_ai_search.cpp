@@ -45,6 +45,7 @@
 #include "xrEngine/ObjectRef.h"
 #include "xrEngine/xr_object_list.h"
 #include "base/inventory_space.h"
+#include "creature/ai/stalker/ai_stalker_impl.h"
 
 namespace DaAi::Search
 {

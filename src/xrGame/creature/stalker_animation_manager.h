@@ -25,7 +25,7 @@ class CMissile;
 class CPropertyStorage;
 class CStalkerAnimationData;
 
-class CStalkerAnimationManager
+class CStalkerAnimationManager final
 {
 public:
     using SCRIPT_ANIMATIONS = xr_deque<CStalkerAnimationScript>;

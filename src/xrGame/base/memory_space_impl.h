@@ -37,12 +37,6 @@ IC void CObjectParams<T>::fill(const T* game_object)
 }
 
 template <typename T>
-IC CMemoryObject<T>::CMemoryObject()
-{
-    m_squad_mask.one();
-}
-
-template <typename T>
 IC void CMemoryObject<T>::fill(const T* game_object, const T* self, const squad_mask_type& mask)
 {
     m_last_level_time = m_level_time;
@@ -52,4 +46,19 @@ IC void CMemoryObject<T>::fill(const T* game_object, const T* self, const squad_
     m_self_params.fill(self);
     m_squad_mask.assign(mask);
     SMemoryObject::fill();
+}
+
+IC void CVisibleObject::fill(const CGameObject* game_object, const CGameObject* self, const squad_mask_type& mask,
+    const squad_mask_type& visibility_mask)
+{
+    inherited::fill(game_object, self, mask);
+    m_visible.set(visibility_mask, TRUE);
+}
+
+IC void CSoundObject::fill(const CGameObject* game_object, const CGameObject* self, const ESoundTypes sound_type,
+    const float sound_power, const squad_mask_type& mask)
+{
+    CMemoryObject<CGameObject>::fill(game_object, self, mask);
+    m_sound_type = sound_type;
+    m_power = sound_power;
 }

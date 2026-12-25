@@ -6,6 +6,7 @@
 
 #include "stdafx.h"
 
+#include "Layers/Vulkan/Core/gvk_commands.h"
 #include "Layers/Vulkan/Deferred/da_streamline.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"
 #include "da_ngx.h"
@@ -226,7 +227,7 @@ public:
         // from: it is stretched, and the history starts over on the next frame that has them.
         if (!frame.velocity)
         {
-            RImplementation.Target->phase_upscale_identity();
+            frame_target()->phase_upscale_identity();
             m_last_valid = false;
             return true;
         }

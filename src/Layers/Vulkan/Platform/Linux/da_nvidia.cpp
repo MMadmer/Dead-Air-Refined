@@ -7,6 +7,8 @@
 
 #include "stdafx.h"
 
+#include "Layers/Vulkan/Core/gvk_caps.h"
+#include "Layers/Vulkan/Core/gvk_present.h"
 #include "Layers/Vulkan/Deferred/da_streamline.h"
 #include "da_ngx.h"
 #include "xrCore/Platform/Library.h"

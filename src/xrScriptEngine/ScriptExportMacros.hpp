@@ -59,7 +59,7 @@
 #endif
 
 #define DEFINE_LUA_WRAPPER_CONST_METHOD_0(v_func_name, ret_type) \
-    virtual ret_type v_func_name() const noexcept\
+    ret_type v_func_name() const noexcept override               \
     {                                                            \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 0, true)           \
         try                                                      \
@@ -72,7 +72,7 @@
     static ret_type v_func_name##_static(const inherited* ptr) { return ptr->self_type::inherited::v_func_name(); }
 #ifdef DEBUG
 #define DEFINE_LUA_WRAPPER_CONST_METHOD_1(v_func_name, ret_type, t1)  \
-    virtual ret_type v_func_name(t1 p1) const                         \
+    ret_type v_func_name(t1 p1) const override                        \
     {                                                                 \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, true, p1)            \
         try                                                           \
@@ -88,7 +88,7 @@
     }
 #else // DEBUG
 #define DEFINE_LUA_WRAPPER_CONST_METHOD_1(v_func_name, ret_type, t1)  \
-    virtual ret_type v_func_name(t1 p1) const                         \
+    ret_type v_func_name(t1 p1) const override                        \
     {                                                                 \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, true, p1)            \
         return call_script_method<#v_func_name, ret_type>(*this, p1); \
@@ -100,7 +100,7 @@
 #endif // DEBUG
 
 #define DEFINE_LUA_WRAPPER_METHOD_V0(v_func_name)  \
-    virtual void v_func_name()                     \
+    void v_func_name() override                    \
     {                                              \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 0, false) \
         try                                        \
@@ -113,7 +113,7 @@
     }                                              \
     static void v_func_name##_static(inherited* ptr) { ptr->self_type::inherited::v_func_name(); }
 #define DEFINE_LUA_WRAPPER_METHOD_V1(v_func_name, t1)  \
-    virtual void v_func_name(t1 p1)                    \
+    void v_func_name(t1 p1) override                   \
     {                                                  \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, false, p1) \
         try                                            \
@@ -126,7 +126,7 @@
     }                                                  \
     static void v_func_name##_static(inherited* ptr, t1 p1) { ptr->self_type::inherited::v_func_name(p1); }
 #define DEFINE_LUA_WRAPPER_METHOD_V2(v_func_name, t1, t2)  \
-    virtual void v_func_name(t1 p1, t2 p2)                 \
+    void v_func_name(t1 p1, t2 p2) override                \
     {                                                      \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 2, false, p1, p2) \
         try                                                \
@@ -139,7 +139,7 @@
     }                                                      \
     static void v_func_name##_static(inherited* ptr, t1 p1, t2 p2) { ptr->self_type::inherited::v_func_name(p1, p2); }
 #define DEFINE_LUA_WRAPPER_METHOD_V3(v_func_name, t1, t2, t3)             \
-    virtual void v_func_name(t1 p1, t2 p2, t3 p3)                         \
+    void v_func_name(t1 p1, t2 p2, t3 p3) override                        \
     {                                                                     \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 3, false, p1, p2, p3)       \
         try                                                               \
@@ -156,7 +156,7 @@
     }
 
 #define DEFINE_LUA_WRAPPER_METHOD_V4(v_func_name, t1, t2, t3, t4)                \
-    virtual void v_func_name(t1 p1, t2 p2, t3 p3, t4 p4)                         \
+    void v_func_name(t1 p1, t2 p2, t3 p3, t4 p4) override                        \
     {                                                                            \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 4, false, p1, p2, p3, p4)          \
         try                                                                      \
@@ -173,7 +173,7 @@
     }
 
 #define DEFINE_LUA_WRAPPER_METHOD_0(v_func_name, ret_type)    \
-    virtual ret_type v_func_name()                            \
+    ret_type v_func_name() override                           \
     {                                                         \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 0, true)        \
         try                                                   \
@@ -185,7 +185,7 @@
     }                                                         \
     static ret_type v_func_name##_static(inherited* ptr) { return ptr->self_type::inherited::v_func_name(); }
 #define DEFINE_LUA_WRAPPER_METHOD_1(v_func_name, ret_type, t1)    \
-    virtual ret_type v_func_name(t1 p1)                           \
+    ret_type v_func_name(t1 p1) override                          \
     {                                                             \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, true, p1)        \
         try                                                       \
@@ -197,7 +197,7 @@
     }                                                             \
     static ret_type v_func_name##_static(inherited* ptr, t1 p1) { return ptr->self_type::inherited::v_func_name(p1); }
 #define DEFINE_LUA_WRAPPER_METHOD_2(v_func_name, ret_type, t1, t2)     \
-    virtual ret_type v_func_name(t1 p1, t2 p2)                         \
+    ret_type v_func_name(t1 p1, t2 p2) override                        \
     {                                                                  \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 2, true, p1, p2)         \
         try                                                            \
@@ -213,7 +213,7 @@
     }
 
 #define DEFINE_LUA_WRAPPER_METHOD_3(v_func_name, ret_type, t1, t2, t3)        \
-    virtual ret_type v_func_name(t1 p1, t2 p2, t3 p3)                         \
+    ret_type v_func_name(t1 p1, t2 p2, t3 p3) override                        \
     {                                                                         \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 3, true, p1, p2, p3)            \
         try                                                                   \
@@ -229,7 +229,7 @@
     }
 
 #define DEFINE_LUA_WRAPPER_METHOD_4(v_func_name, ret_type, t1, t2, t3, t4)           \
-    virtual ret_type v_func_name(t1 p1, t2 p2, t3 p3, t4 p4)                         \
+    ret_type v_func_name(t1 p1, t2 p2, t3 p3, t4 p4) override                        \
     {                                                                                \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 4, true, p1, p2, p3, p4)               \
         try                                                                          \
@@ -250,7 +250,7 @@
 //////////////////////////////////////////////////////////////////////////
 
 #define DEFINE_LUA_WRAPPER_METHOD_R2P1_V1(v_func_name, t1) \
-    virtual void v_func_name(t1& p1)                       \
+    void v_func_name(t1& p1) override                      \
     {                                                      \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 1, false, p1) \
         try                                                \
@@ -263,7 +263,7 @@
     }                                                      \
     static void v_func_name##_static(inherited* ptr, t1* p1) { ptr->self_type::inherited::v_func_name(*p1); }
 #define DEFINE_LUA_WRAPPER_METHOD_R2P1_V2(v_func_name, t1, t2) \
-    virtual void v_func_name(t1& p1, t2 p2)                    \
+    void v_func_name(t1& p1, t2 p2) override                   \
     {                                                          \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 2, false, p1, p2) \
         try                                                    \
@@ -276,7 +276,7 @@
     }                                                          \
     static void v_func_name##_static(inherited* ptr, t1* p1, t2 p2) { ptr->self_type::inherited::v_func_name(*p1, p2); }
 #define DEFINE_LUA_WRAPPER_METHOD_R2P2_V2(v_func_name, t1, t2) \
-    virtual void v_func_name(t1 p1, t2& p2)                    \
+    void v_func_name(t1 p1, t2& p2) override                   \
     {                                                          \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 2, false, p1, p2) \
         try                                                    \
@@ -289,7 +289,7 @@
     }                                                          \
     static void v_func_name##_static(inherited* ptr, t1 p1, t2* p2) { ptr->self_type::inherited::v_func_name(p1, *p2); }
 #define DEFINE_LUA_WRAPPER_METHOD_R2P1_V4(v_func_name, t1, t2, t3, t4)            \
-    virtual void v_func_name(t1& p1, t2 p2, t3 p3, t4 p4)                         \
+    void v_func_name(t1& p1, t2 p2, t3 p3, t4 p4) override                        \
     {                                                                             \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 4, false, p1, p2, p3, p4)           \
         try                                                                       \
@@ -306,7 +306,7 @@
     }
 
 #define DEFINE_LUA_WRAPPER_METHOD_R2P3_V3(v_func_name, t1, t2, t3)         \
-    virtual void v_func_name(t1 p1, t2 p2, t3& p3)                         \
+    void v_func_name(t1 p1, t2 p2, t3& p3) override                        \
     {                                                                      \
         LUA_WRAPPER_NATIVE_FIRST(v_func_name, 3, false, p1, p2, p3)        \
         try                                                                \

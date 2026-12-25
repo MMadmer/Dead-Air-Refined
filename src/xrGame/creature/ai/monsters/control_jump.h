@@ -84,9 +84,6 @@ class CControlJump : public CControl_ComCustom<SControlJumpData>
     float m_blend_speed; // current anim blend speed
     Fvector m_target_position; // save target position for internal needs
 
-    u32 m_last_saved_pos_time;
-    Fvector m_last_saved_pos;
-
     // state flags
     bool m_object_hitted;
     bool m_velocity_bounced;

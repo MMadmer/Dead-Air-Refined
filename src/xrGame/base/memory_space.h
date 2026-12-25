@@ -66,7 +66,7 @@ struct CMemoryObject : public SMemoryObject
     CObjectParams<T> m_self_params;
     _flags<squad_mask_type> m_squad_mask;
 
-    IC CMemoryObject();
+    CMemoryObject() { m_squad_mask.one(); }
     bool operator==(const ObjectHandle object) const { return m_object.handle() == object; }
     IC void fill(const T* game_object, const T* self, const squad_mask_type& mask);
 };
@@ -82,11 +82,7 @@ public:
     IC bool visible(const squad_mask_type& mask) const { return (!!m_visible.test(mask)); }
     IC void visible(const squad_mask_type& mask, bool value) { m_visible.set(mask, value); }
     IC void fill(const CGameObject* game_object, const CGameObject* self, const squad_mask_type& mask,
-        const squad_mask_type& visibility_mask)
-    {
-        inherited::fill(game_object, self, mask);
-        m_visible.set(visibility_mask, TRUE);
-    }
+        const squad_mask_type& visibility_mask);
 };
 
 struct CHitObject : public CMemoryObject<CEntityAlive>
@@ -101,13 +97,8 @@ struct CSoundObject : public CMemoryObject<CGameObject>
     ESoundTypes m_sound_type;
     float m_power;
 
-    IC void fill(const CGameObject* game_object, const CGameObject* self, const ESoundTypes sound_type,
-        const float sound_power, const squad_mask_type& mask)
-    {
-        CMemoryObject<CGameObject>::fill(game_object, self, mask);
-        m_sound_type = sound_type;
-        m_power = sound_power;
-    }
+    IC void fill(const CGameObject* game_object, const CGameObject* self, ESoundTypes sound_type, float sound_power,
+        const squad_mask_type& mask);
 
     IC int sound_type() const { return (int(m_sound_type)); }
 };

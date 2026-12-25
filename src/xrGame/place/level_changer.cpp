@@ -23,6 +23,7 @@
 #include "base/ShapeData.h"
 #include "alife/xrServer_Object_Base.h"
 #include "xrCDB/ICollisionForm.h"
+#include "xrAICore/Navigation/ai_object_location_impl.h"
 
 // The changers of the level that is played: the world rules open and close them (xms_world.cpp).
 xr_vector<CLevelChanger*> g_lchangers;
