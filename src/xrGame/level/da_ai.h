@@ -82,7 +82,7 @@ enum class StatKind : u8
 
 // [ai:sense] begin stats
 #define DA_AI_STATS_SENSE(X) \
-    X(s_noise_shot, Count) X(s_noise_shot_sil, Count) X(s_near_miss, Count) X(s_torch, Count) \
+    X(s_noise_shot, Count) X(s_noise_shot_sil, Count) X(s_near_miss, Count) X(s_flash, Count) X(s_torch, Count) \
     X(s_heard_err, Avg) X(p_sense_us, Rate)
 // [ai:sense] end stats
 

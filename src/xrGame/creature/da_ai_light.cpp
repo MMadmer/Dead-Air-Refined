@@ -13,6 +13,7 @@
 #include "object/Level.h"
 // CTorch inherits engine interfaces by dominance; the C4250 notes belong to its header, not to this file.
 #include "item/Torch.h"
+#include "item/Weapon.h"
 #include "xrEngine/CameraBase.h"
 #include "creature/ai/perception/beliefs.h"
 #include "creature/CustomMonster.h"
@@ -40,7 +41,10 @@ struct Lamp
     bool spot_valid{};
 };
 
+constexpr size_t flash_shooters_max = 256;
+
 xr_vector<Lamp> g_lamps;
+xr_flat_hash_map<u16, u32> g_flash_time; // shooter -> last muzzle flash event
 u32 g_lamps_checked{u32(-1)}; // frame of the last removal of dark or lost lamps
 
 const CTorch* lit_torch(const Lamp& lamp)
@@ -151,6 +155,108 @@ void notice(CAI_Stalker& npc, SenseState& state, const CEntityAlive& carrier, fl
         Know::suspect(npc, estimate, CDangerObject::eDangerTypeEnemySound, CDangerObject::eDangerPerceiveTypeVisual);
 }
 } // namespace
+
+void muzzle_flash(CWeapon& weapon)
+{
+    if (!feature(Feature::light))
+        return;
+    const CEntityAlive* shooter = smart_cast<const CEntityAlive*>(weapon.H_Parent());
+    if (!shooter || !shooter->g_Alive())
+        return;
+
+    const Config& c = config();
+    const u32 now = Device.dwTimeGlobal;
+    if (g_flash_time.size() > flash_shooters_max)
+    {
+        for (auto it = g_flash_time.begin(); it != g_flash_time.end();)
+        {
+            if (now >= it->second + c.flash_period_ms)
+                it = g_flash_time.erase(it);
+            else
+                ++it;
+        }
+    }
+    // One flash event per shooter and period: an automatic burst costs one set of rays, not one per round.
+    u32& last = g_flash_time[shooter->ID()];
+    if (last && now < last + c.flash_period_ms)
+        return;
+    last = now;
+
+    const float mult = weapon.IsSilencerAttached() ? c.muzzle_silenced : 1.f;
+    if (mult <= 0.f)
+        return;
+
+    Timer timer(community_of(shooter), true);
+    const float range = mix(c.muzzle_range_day, c.muzzle_range_night, darkness()) * mult;
+    const Fvector muzzle = weapon.get_LastFP();
+    const SenseState::Flash flash{muzzle, head_of(*shooter), now, shooter->ID(), false};
+    for (CAI_Stalker* npc : online_npcs())
+    {
+        if (!npc || npc->ID() == shooter->ID() || npc->eye_matrix.c.distance_to_sqr(muzzle) > _sqr(range))
+            continue;
+        const NpcState* state = npc->da_ai();
+        if (!state || state->dead || !state->sense || !in_view(*npc, muzzle) || Know::sees_now(*npc, shooter))
+            continue;
+        if (state->sense->flashes.size() < c.flashes_max)
+            state->sense->flashes.push_back(flash);
+    }
+}
+
+namespace
+{
+// False: the flash waits for the ray budget.
+bool judge_flash(CAI_Stalker& npc, SenseState::Flash& flash, u32& rays)
+{
+    const CEntityAlive* shooter = smart_cast<const CEntityAlive*>(Level().Objects.net_Find(flash.who));
+    if (!shooter || Know::sees_now(npc, shooter))
+        return true;
+
+    // The flash shows at the muzzle and on the shooter's head it lights: the muzzle's exact point alone was hidden
+    // from every observer of a shooter in clear view (r1m: 8 of 8, the line to his weapon clear at 151 m). Each line
+    // waits for the ray budget; los() alone cannot tell "blocked" from "deferred".
+    const Fvector& eye = npc.eye_matrix.c;
+    if (!flash.muzzle_hidden)
+    {
+        if (!rays || !RayBudget::left())
+            return false;
+        --rays;
+        flash.muzzle_hidden = !los(eye, flash.position);
+    }
+    if (flash.muzzle_hidden)
+    {
+        if (!rays || !RayBudget::left())
+            return false;
+        --rays;
+        if (!los(eye, flash.head))
+            return true;
+    }
+
+    const Config& c = config();
+    stat_add(Stat::s_flash, 1.f, community_of(&npc));
+    const Fvector& seen = flash.muzzle_hidden ? flash.head : flash.position;
+    const float err = c.muzzle_flash.at(eye.distance_to(seen));
+    const Estimate estimate =
+        make_estimate(npc, shooter, seen, err, Source::muzzle_flash, clampr(1.f - err / 60.f, .1f, 1.f));
+    Know::suspect(npc, estimate, CDangerObject::eDangerTypeAttackSound, CDangerObject::eDangerPerceiveTypeVisual);
+    if (npc.tfGetRelationType(shooter) != ALife::eRelationTypeFriend)
+        Know::observe(npc, shooter, estimate);
+    return true;
+}
+} // namespace
+
+void judge_flashes(CAI_Stalker& npc, SenseState& state)
+{
+    const Config& c = config();
+    u32 rays = c.flash_rays;
+    size_t kept = 0;
+    for (size_t i = 0; i < state.flashes.size(); ++i)
+    {
+        SenseState::Flash flash = state.flashes[i];
+        if (Device.dwTimeGlobal <= flash.time + c.flash_ttl_ms && !judge_flash(npc, flash, rays))
+            state.flashes[kept++] = flash;
+    }
+    state.flashes.resize(kept);
+}
 
 void scan_lamps(CAI_Stalker& npc, SenseState& state)
 {
@@ -291,6 +397,7 @@ void scan_lamps(CAI_Stalker& npc, SenseState& state)
 void light_level_unload()
 {
     g_lamps.clear();
+    g_flash_time.clear();
     g_lamps_checked = u32(-1);
 }
 } // namespace DaAi::Sense

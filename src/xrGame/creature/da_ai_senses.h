@@ -76,7 +76,18 @@ struct SenseState
         u16 who{u16(-1)};
     };
 
+    // A muzzle flash in view waits for the NPC's own update and its rays.
+    struct Flash
+    {
+        Fvector position;
+        Fvector head; // the shooter's, which the flash lights
+        u32 time{};
+        u16 who{u16(-1)};
+        bool muzzle_hidden{}; // the line to the muzzle is blocked, the head is still to try
+    };
+
     xr_vector<Repeat> repeats;
+    xr_vector<Flash> flashes;
     xr_vector<NearMiss> near_misses;
     xr_flat_hash_map<u16, u32> near_miss_times; // shooter -> the last estimate made of his bullets
     xr_flat_hash_map<u16, u32> lamp_suspects; // carrier -> the last danger his lamp was taken for
@@ -129,6 +140,13 @@ struct Config
     float ambient_day{.6f};
     float ambient_night{.15f};
     float night_hours[4]{19.5f, 21.f, 4.5f, 6.f}; // dusk begins, full dark, dawn begins, full light
+    u32 flash_period_ms{500};
+    u32 flash_ttl_ms{1500};
+    u32 flash_rays{2};
+    u32 flashes_max{8};
+    float muzzle_range_day{15.f};
+    float muzzle_range_night{50.f};
+    float muzzle_silenced{0.f};
     float torch_range_day{15.f};
     float torch_range_night{50.f};
     float torch_strength_min{.3f};
@@ -155,6 +173,7 @@ struct Config
     float near_miss_cone_deg{25.f};
     float near_miss_distance_prior_min{20.f};
     float near_miss_distance_prior_max{80.f};
+    Linear muzzle_flash{1.f, .02f};
     Linear flashlight{2.f, .05f};
 
     bool loaded{};
@@ -201,6 +220,9 @@ float darkness();
 Fvector view_direction(const CAI_Stalker& npc);
 bool in_view(const CAI_Stalker& npc, const Fvector& point);
 
+// Muzzle flashes (da_ai_light.cpp): a shot shows its shooter to whoever faces it with a clear line.
+void muzzle_flash(CWeapon& weapon);
+void judge_flashes(CAI_Stalker& npc, SenseState& state);
 // Lit lamps (da_ai_light.cpp): one that shines at the NPC, or the spot its beam lights at night, tells of its carrier.
 void scan_lamps(CAI_Stalker& npc, SenseState& state);
 void light_level_unload();

@@ -131,6 +131,12 @@ void load_config()
     read(light, "fog_sight", c.fog_sight);
     read(light, "ambient", c.ambient_day, c.ambient_night);
     read(light, "night_hours", c.night_hours, 4);
+    read(light, "flash_period_ms", c.flash_period_ms);
+    read(light, "flash_ttl_ms", c.flash_ttl_ms);
+    read(light, "flash_rays", c.flash_rays);
+    read(light, "flashes_max", c.flashes_max);
+    read(light, "muzzle_range", c.muzzle_range_day, c.muzzle_range_night);
+    read(light, "muzzle_silenced", c.muzzle_silenced);
     read(light, "torch_range", c.torch_range_day, c.torch_range_night);
     read(light, "torch_strength", c.torch_strength_min, c.torch_strength_max);
     read(light, "torch_notice", c.torch_notice);
@@ -153,6 +159,7 @@ void load_config()
     read(errors, "hit_distance_prior", c.hit_distance_prior_min, c.hit_distance_prior_max);
     read(errors, "near_miss_cone_deg", c.near_miss_cone_deg);
     read(errors, "near_miss_distance_prior", c.near_miss_distance_prior_min, c.near_miss_distance_prior_max);
+    read(errors, "muzzle_flash", c.muzzle_flash);
     read(errors, "flashlight", c.flashlight);
 
     c.loaded = true;
@@ -357,6 +364,7 @@ void pre_memory(CAI_Stalker& npc, float dt)
     for (const SenseState::NearMiss& miss : state->near_misses)
         judge_near_miss(npc, *state, miss);
     state->near_misses.clear();
+    judge_flashes(npc, *state);
     scan_lamps(npc, *state);
 }
 
@@ -366,6 +374,7 @@ void on_death(CAI_Stalker& npc, IGameObject* who)
     {
         state->repeats.clear();
         state->near_misses.clear();
+        state->flashes.clear();
         state->near_miss_times.clear();
         state->lamp_suspects.clear();
         state->suppression = 0.f;
@@ -527,14 +536,15 @@ void apply_hit_estimate(const CAI_Stalker& npc, MemorySpace::CHitObject& entry)
 }
 } // namespace DaAi::Sense
 
-// Shot accounting of the shooter's own lanes: knowledge counts blind shots, tactics the shot counters.
 void da_ai_sense_on_shot(CWeapon& weapon)
 {
+    // Shot accounting of the shooter's own lanes: knowledge counts blind shots, tactics the shot counters.
     if (CAI_Stalker* shooter = smart_cast<CAI_Stalker*>(weapon.H_Parent()); shooter && shooter->g_Alive())
     {
         DaAi::Know::on_own_shot(*shooter);
         DaAi::Tactics::on_own_shot(*shooter);
     }
+    DaAi::Sense::muzzle_flash(weapon);
 }
 
 void da_ai_sense_queue_near_miss(u16 shooter, u16 victim, const Fvector& point, const Fvector& direction)

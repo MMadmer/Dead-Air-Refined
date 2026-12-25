@@ -1244,7 +1244,7 @@ stalker_nebo_3                  = heavy
 ; Error model of every estimate an NPC holds (metres; d = distance to the source). err is the radius the NPC itself
 ; assumes; the realised position is a disk sample of radius err * realise around the truth, snapped to the level
 ; graph. Estimates age: err grows by age_growth per second since the observation, up to age_cap. The senses read
-; the heard_*, hit_*, near_miss_* and flashlight keys too.
+; the heard_*, hit_*, near_miss_*, muzzle_flash and flashlight keys too.
 report_engage_m                 = 150       ; out of combat a reported enemy farther off, never seen by the NPC, is not fought
 extrap_s                        = 0.6       ; a lost target is extrapolated with its last seen velocity
 extrap_band                     = 0.8, 1.0, 1.2, 1.4 ; extrap_s multiplier by rank band R1..R4
@@ -1260,6 +1260,7 @@ center_height                   = 0.9       ; an estimate on the ground is held 
 heard_shot                      = 3, 0.08   ; e0, k: err = e0 + k * d
 heard_step                      = 2, 0.12
 heard_other                     = 2, 0.10   ; reload, item, voice
+muzzle_flash                    = 1, 0.02
 flashlight                      = 2, 0.05   ; the carrier of a lamp noticed by its light
 heard_silenced_mult             = 2         ; a suppressed shot localises this much worse
 heard_skill_base                = 1.5       ; err x (base - hear_skill), every heard kind
@@ -1333,6 +1334,14 @@ ambient                         = 0.6, 0.15 ; weather brightness of full day, of
 night_hours                     = 19.5, 21, 4.5, 6 ; dusk begins, full dark, dawn begins, full light
 opaque_below                    = 0.05      ; a line of sight that keeps less of its light is blocked
 fog_sight                       = 0.7       ; a driver's view ends this far into the weather's fog (0 = near, 1 = far)
+; A muzzle flash is seen by stalkers that face it within muzzle_range with a clear line to the muzzle or to the
+; shooter's head it lights, and tells them roughly where the shooter is.
+flash_period_ms                 = 500       ; one flash event per shooter in this time (a burst costs one set of rays)
+flash_ttl_ms                    = 1500      ; a flash that waited longer for its rays is forgotten
+flash_rays                      = 2         ; rays one update of a stalker spends on flashes
+flashes_max                     = 8         ; flashes a stalker holds between its updates
+muzzle_range                    = 15, 50    ; metres a flash is seen from, day and night
+muzzle_silenced                 = 0         ; range multiplier with a suppressor (0 = no visible flash)
 ; A lit lamp is noticed by itself: it glows by the beam's angle to the viewer (side-on .. straight at him) x
 ; (1 - distance / torch_range), and one in view that glows torch_notice or more tells roughly where its carrier is; at
 ; night so does the spot its beam lights.

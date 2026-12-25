@@ -109,11 +109,15 @@ friendly-fire ray and the look-out ray also test back faces, as bullets do, so a
 behind.
 
 Up to 1.6.8 stalkers had an awareness meter of their own and a view as long as the renderer's fog, several times as far
-as Dead Air's. Stealth did not work with it, so it was removed together with the muzzle-flash cue.
+as Dead Air's. Stealth did not work with it, so it was removed.
 
-### Lamps
+### Muzzle flashes and lamps
 
-A lit lamp is noticed by itself, beside the eyes (`da_ai_light.cpp`, the AI feature `light`). It glows toward an observer
+A muzzle flash is seen by stalkers whose view cone holds it within 15 m by day to 50 m by night with a clear line to the
+muzzle or, when that exact point is hidden, to the shooter's head it lights (none with a suppressor; one event per
+shooter per 0.5 s). It gives a `muzzle_flash` estimate at the point seen and an attack danger.
+
+A lit lamp is noticed by itself, beside the eyes (`da_ai_light.cpp`, the AI feature `light`, as the flashes are). It glows toward an observer
 by the beam's angle (0.3 side-on to 1.5 straight at him, nothing pointing away) over 15 m by day to 50 m by night. A
 glow of `torch_notice` or more, in view and with a clear line, gives a `flashlight` estimate of the carrier, and a danger
 when the carrier is an enemy; at night the patch the beam lights, seen within 50 m, gives one with the beam length added
@@ -685,7 +689,7 @@ rest for stalkers; any other object returns the neutral value:
 | `npc:ai_danger_near(pos, radius, since)` | the type of the nearest danger the NPC holds within `radius` of `pos`, perceived at or after `since` (`time_global`), else -1 |
 
 Sources (0-based): none, seen, heard_shot, heard_step, heard_reload, heard_item, heard_voice, hit, near_miss,
-flashlight, muzzle_flash (only beliefs of older saves), report_voice, report_hushed, report_radio, report_gesture, report_pda, report_hq, witness,
+muzzle_flash, flashlight, report_voice, report_hushed, report_radio, report_gesture, report_pda, report_hq, witness,
 script, restored, and what only mutants have: scent (near enough without eyes or ears), kin (told by the pack).
 
 Globals: `level.ai_noise(pos, loudness, kind, who)` with `kind` one of `step`, `landing`, `reload`, `grenade_draw`,

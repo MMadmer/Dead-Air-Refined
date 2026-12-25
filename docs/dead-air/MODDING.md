@@ -5636,7 +5636,7 @@ how it hunts: `knowledge = omniscient` (the default: an enemy it knows of is cha
 
 **Sight and hearing are Dead Air's.** `visual_memory_manager.get_visible_value`, the vision keys and sections of a creature,
 `sound_threshold` and `sound_perceive_section` decide what a stalker sees and hears, as in the original game; the game ships
-no copy of that script. A lit lamp gives its carrier away beside that (`[ai_light] torch_*` and `spot_*`). (1.5.0 to 1.6.8 had an awareness meter over it, with `[ai_awareness]`, `[ai_noise_surface]` and the
+no copy of that script. A muzzle flash and a lit lamp give their owner away beside that (`[ai_light] flash_*`, `muzzle_*`, `torch_*` and `spot_*`). (1.5.0 to 1.6.8 had an awareness meter over it, with `[ai_awareness]`, `[ai_noise_surface]` and the
 profile keys `detect_rate` and `hear_gain`: a module that still sets them changes nothing.)
 
 **Hearing a new human action.** A mod that wants NPCs to hear something that has no sound calls

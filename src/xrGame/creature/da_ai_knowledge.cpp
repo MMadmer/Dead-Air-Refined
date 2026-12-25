@@ -138,6 +138,7 @@ void load_config()
     g_cfg.linear[size_t(Source::heard_reload)] = {2.f, .1f};
     g_cfg.linear[size_t(Source::heard_item)] = {2.f, .1f};
     g_cfg.linear[size_t(Source::heard_voice)] = {2.f, .1f};
+    g_cfg.linear[size_t(Source::muzzle_flash)] = {1.f, .02f};
     g_cfg.linear[size_t(Source::flashlight)] = {2.f, .05f};
     g_cfg.loaded = true;
     if (!pSettings->section_exist(errors_section))
@@ -166,6 +167,7 @@ void load_config()
     read_linear("heard_other", Source::heard_reload);
     g_cfg.linear[size_t(Source::heard_item)] = g_cfg.linear[size_t(Source::heard_reload)];
     g_cfg.linear[size_t(Source::heard_voice)] = g_cfg.linear[size_t(Source::heard_reload)];
+    read_linear("muzzle_flash", Source::muzzle_flash);
     read_linear("flashlight", Source::flashlight);
     read_floats("hit_cone_deg", g_cfg.hit_cone_deg, 2);
     g_cfg.hit_distance_err = read("hit_distance_err", g_cfg.hit_distance_err);
