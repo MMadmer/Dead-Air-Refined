@@ -27,11 +27,8 @@ template <bool bClass3, bool bFirst>
 class box_collider
 {
     const __m128 center, extents;
-    __m128 lo[3], hi[3];
 
     COLLIDER& dest;
-    const TRI* const tris;
-    const Fvector* const verts;
 
     // Whether an axis square to an edge and to a side of the box parts the two. `a` and `b` are the ends of the triangle
     // on such an axis: the ends of the edge itself lie on one point of it.
@@ -70,25 +67,12 @@ class box_collider
     }
 
 public:
+    const TRI* const tris;
+    const Fvector* const verts;
+
     box_collider(COLLIDER& dest, const Fvector* verts, const TRI* tris, const Fvector& c, const Fvector& e)
         : center(load(c)), extents(load(e)), dest(dest), tris(tris), verts(verts)
     {
-        for (int axis = 0; axis < 3; ++axis)
-        {
-            lo[axis] = _mm_set1_ps(c[axis] - e[axis]);
-            hi[axis] = _mm_set1_ps(c[axis] + e[axis]);
-        }
-    }
-
-    ICF u32 meets(const Node& node) const
-    {
-        const Node::Boxes boxes = node.boxes();
-        const auto within = [&](int axis) {
-            const __m128 origin = _mm_set1_ps(node.origin[axis]), step = _mm_set1_ps(node.step[axis]);
-            return _mm_and_ps(_mm_cmple_ps(_mm_add_ps(origin, _mm_mul_ps(boxes.lo[axis], step)), hi[axis]),
-                _mm_cmpge_ps(_mm_add_ps(origin, _mm_mul_ps(boxes.hi[axis], step)), lo[axis]));
-        };
-        return node.branches(_mm_and_ps(_mm_and_ps(within(0), within(1)), within(2)));
     }
 
     ICF bool done() const { return bFirst && dest.r_count(); }
@@ -139,8 +123,23 @@ void COLLIDER::box_query(u32 box_mode, const MODEL* model, const Fvector& center
         return;
 
     const auto run = [&]<bool Class3, bool First>() {
-        box_collider<Class3, First> collider(*this, model->verts, model->tris, center, extents);
-        walk(nodes, collider);
+        using Collider = box_collider<Class3, First>;
+        Collider collider(*this, model->verts, model->tris, center, extents);
+        Fvector low, high;
+        low.sub(center, extents);
+        high.add(center, extents);
+        simd::tree_walk->box(nodes, numbers_of(model->tris), &low.x, &high.x, First ? 1 : TreeWalkKernels::HELD, &collider,
+            [](void* taker, const u32* numbers, u32 count) {
+                Collider& collider = *static_cast<Collider*>(taker);
+                fetch_corners(collider.verts, collider.tris, numbers, count);
+                for (u32 i = 0; i < count; ++i)
+                {
+                    collider.triangle(numbers[i]);
+                    if (collider.done())
+                        return false;
+                }
+                return true;
+            });
     };
     if (box_mode & OPT_FULL_TEST)
         box_mode & OPT_ONLYFIRST ? run.operator()<true, true>() : run.operator()<true, false>();

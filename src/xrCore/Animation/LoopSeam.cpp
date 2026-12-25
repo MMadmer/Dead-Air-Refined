@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <emmintrin.h>
 
 namespace anim_loop
 {
@@ -96,6 +97,7 @@ Kink kink(const Series& y, double floor)
 {
     const u32 n = u32(y.size());
     xr_vector<double> inner;
+    inner.reserve(n);
     for (u32 i = 3; i + 3 < n; ++i)
         inner.push_back(norm(second_diff(y, i)));
     double own = floor;
@@ -132,7 +134,9 @@ double gap(const Series& y)
 xr_vector<double> burg(const xr_vector<double>& x, u32 order)
 {
     const size_t n = x.size();
-    xr_vector<double> f(x), b(x), a;
+    xr_vector<double> f(x), b(x), a, next;
+    a.reserve(order);
+    next.reserve(order);
     for (u32 k = 0; k < order; ++k)
     {
         double num = 0.0, den = 0.0;
@@ -144,7 +148,7 @@ xr_vector<double> burg(const xr_vector<double>& x, u32 order)
         if (den < 1e-30)
             break;
         const double kr = -2.0 * num / den;
-        xr_vector<double> next(a.size() + 1);
+        next.resize(a.size() + 1);
         for (size_t j = 0; j < a.size(); ++j)
             next[j] = a[j] + kr * a[a.size() - 1 - j];
         next[a.size()] = kr;
@@ -169,51 +173,92 @@ double lpc_step(const xr_vector<double>& h, size_t end, const xr_vector<double>&
     return v;
 }
 
-// A parabola (a line with dim 2) through the last few samples (least squares), carried `steps`
-// frames on.
-void parabola(const xr_vector<double>& y, size_t end, u32 steps, double* out, int dim = 3)
+// The least squares of a parabola (a line with `dim` 2) through `count` samples a frame apart, the last at zero: where the
+// samples lie never changes, and so the elimination of the normal equations is done once and only its right side is left.
+struct Fit
 {
-    const size_t ctx = std::min<size_t>(6, end);
-    double s[5]{}, r[3]{};
+    static constexpr size_t most = 6; // samples
+
+    int dim{};
+    int pivot[3]{};
+    double factor[3][3]{}; // [i][j]: how much of row i goes off row j
+    double diagonal[3]{}; // zero: the points do not hold it
+
+    constexpr Fit() = default;
+    constexpr Fit(size_t count, int wanted) : dim(count < 4 ? 2 : wanted) // a line when the points cannot hold a parabola
+    {
+        const auto size = [](double v) { return v < 0.0 ? -v : v; };
+        double s[5]{};
+        for (size_t i = 0; i < count; ++i)
+        {
+            double p = 1.0;
+            for (int k = 0; k < 5; ++k, p *= -double(count - 1 - i))
+                s[k] += p;
+        }
+        double m[3][3] = {{s[0], s[1], s[2]}, {s[1], s[2], s[3]}, {s[2], s[3], s[4]}};
+        for (int i = 0; i < dim; ++i)
+        {
+            pivot[i] = i;
+            for (int j = i + 1; j < dim; ++j)
+                if (size(m[j][i]) > size(m[pivot[i]][i]))
+                    pivot[i] = j;
+            for (int k = 0; k < 3; ++k)
+            {
+                const double held = m[i][k];
+                m[i][k] = m[pivot[i]][k];
+                m[pivot[i]][k] = held;
+            }
+            if (size(m[i][i]) < 1e-18)
+                continue;
+            for (int j = 0; j < dim; ++j)
+            {
+                if (j == i)
+                    continue;
+                factor[i][j] = m[j][i] / m[i][i];
+                for (int k = 0; k < 3; ++k)
+                    m[j][k] -= factor[i][j] * m[i][k];
+            }
+        }
+        for (int i = 0; i < dim; ++i)
+            diagonal[i] = size(m[i][i]) < 1e-18 ? 0.0 : m[i][i];
+    }
+};
+struct Fits
+{
+    Fit of[Fit::most + 1][2]; // by the samples and by whether it is a parabola
+    constexpr Fits()
+    {
+        for (size_t count = 1; count <= Fit::most; ++count)
+            for (int dim : {2, 3})
+                of[count][dim == 3] = Fit(count, dim);
+    }
+};
+constexpr Fits fits;
+
+// A parabola (a line with dim 2) through the last few samples, carried `steps` frames on.
+void parabola(const double* y, size_t end, u32 steps, double* out, int dim = 3)
+{
+    const size_t ctx = std::min(Fit::most, end);
+    const Fit& fit = fits.of[ctx][dim == 3];
+    double r[3]{};
     for (size_t i = 0; i < ctx; ++i)
     {
         const double t = -double(ctx - 1 - i);
         const double v = y[end - ctx + i];
-        double p = 1.0;
-        for (int k = 0; k < 5; ++k, p *= t)
-        {
-            s[k] += p;
-            if (k < 3)
-                r[k] += v * p;
-        }
+        r[0] += v;
+        r[1] += v * t;
+        r[2] += v * (t * t);
     }
-    // normal equations for c0 + c1 t + c2 t^2; a line when the points cannot hold a parabola
-    double m[3][4] = {{s[0], s[1], s[2], r[0]}, {s[1], s[2], s[3], r[1]}, {s[2], s[3], s[4], r[2]}};
-    if (ctx < 4)
-        dim = 2;
-    double c[3]{};
-    for (int i = 0; i < dim; ++i)
+    for (int i = 0; i < fit.dim; ++i)
     {
-        int piv = i;
-        for (int j = i + 1; j < dim; ++j)
-            if (std::abs(m[j][i]) > std::abs(m[piv][i]))
-                piv = j;
-        for (int k = 0; k < 4; ++k)
-            std::swap(m[i][k], m[piv][k]);
-        if (std::abs(m[i][i]) < 1e-18)
-            continue;
-        for (int j = 0; j < dim; ++j)
-        {
-            if (j == i)
-                continue;
-            const double f = m[j][i] / m[i][i];
-            for (int k = 0; k < 4; ++k)
-                m[j][k] -= f * m[i][k];
-        }
+        std::swap(r[i], r[fit.pivot[i]]);
+        for (int j = 0; j < fit.dim; ++j)
+            if (j != i)
+                r[j] -= fit.factor[i][j] * r[i];
     }
-    // the right-hand side is column 3 in either size; a line leaves c2 at zero
-    for (int i = 0; i < dim; ++i)
-        c[i] = std::abs(m[i][i]) < 1e-18 ? 0.0 : m[i][3] / m[i][i];
+    double c[3]{};
+    for (int i = 0; i < fit.dim; ++i)
+        c[i] = fit.diagonal[i] == 0.0 ? 0.0 : r[i] / fit.diagonal[i];
     for (u32 k = 1; k <= steps; ++k)
     {
         const double t = double(k);
@@ -249,16 +294,18 @@ void continuations(const xr_vector<double>& y, u32 W, double* fwd, double* bwd)
             {
                 const double a = x[t] - lpc_step(x, t, coef);
                 double p;
-                parabola(x, t, 1, &p);
+                parabola(x.data(), t, 1, &p);
                 const double b = x[t] - p;
                 e_lpc += a * a;
                 e_par += b * b;
             }
             if (e_lpc <= 1.5 * e_par)
             {
-                xr_vector<double> h(x), hr(P);
-                for (size_t i = 0; i < P; ++i)
-                    hr[i] = x[P - 1 - i];
+                xr_vector<double> h, hr;
+                h.reserve(P + W);
+                hr.reserve(P + W);
+                h.assign(x.begin(), x.end());
+                hr.assign(x.rbegin(), x.rend());
                 lpc = true;
                 for (u32 k = 0; k < W && lpc; ++k)
                 {
@@ -286,8 +333,8 @@ void continuations(const xr_vector<double>& y, u32 W, double* fwd, double* bwd)
         xr_vector<double> back(W);
         for (int dim : {3, 2})
         {
-            parabola(y, P, W, fwd, dim);
-            parabola(rev, P, W, back.data(), dim);
+            parabola(y.data(), P, W, fwd, dim);
+            parabola(rev.data(), P, W, back.data(), dim);
             if (within(fwd) && within(back.data()))
                 break;
         }
@@ -325,40 +372,46 @@ double smootherstep(double u)
     return u * u * u * (u * (u * 6.0 - 15.0) + 10.0);
 }
 
-// Dense solve with partial pivoting; the systems here are at most 30 unknowns.
-void solve(xr_vector<double>& a, xr_vector<double>& b, u32 n)
+// Solves a system of at most 30 unknowns with partial pivoting for the three right sides at once. Of a row only the two
+// places on either side of the diagonal are not zero, which the exchange of rows makes four to the right of it.
+void solve(xr_vector<double>& a, xr_vector<V3>& b, u32 n)
 {
     for (u32 i = 0; i < n; ++i)
     {
+        const u32 below = std::min(i + 3, n), right = std::min(i + 5, n);
         u32 piv = i;
-        for (u32 j = i + 1; j < n; ++j)
+        for (u32 j = i + 1; j < below; ++j)
             if (std::abs(a[j * n + i]) > std::abs(a[piv * n + i]))
                 piv = j;
         if (piv != i)
         {
-            for (u32 k = 0; k < n; ++k)
+            for (u32 k = i; k < right; ++k)
                 std::swap(a[i * n + k], a[piv * n + k]);
             std::swap(b[i], b[piv]);
         }
         const double d = a[i * n + i];
         if (std::abs(d) < 1e-30)
             continue;
-        for (u32 j = i + 1; j < n; ++j)
+        for (u32 j = i + 1; j < below; ++j)
         {
             const double f = a[j * n + i] / d;
             if (f == 0.0)
                 continue;
-            for (u32 k = i; k < n; ++k)
+            for (u32 k = i; k < right; ++k)
                 a[j * n + k] -= f * a[i * n + k];
-            b[j] -= f * b[i];
+            for (u32 c = 0; c < 3; ++c)
+                b[j][c] -= f * b[i][c];
         }
     }
-    for (int i = int(n) - 1; i >= 0; --i)
+    for (u32 i = n; i--;)
     {
-        double v = b[i];
-        for (u32 k = u32(i) + 1; k < n; ++k)
-            v -= a[i * n + k] * b[k];
-        b[i] = std::abs(a[i * n + i]) < 1e-30 ? 0.0 : v / a[i * n + i];
+        const double d = a[i * n + i];
+        V3 v = b[i];
+        for (u32 k = i + 1; k < std::min(i + 5, n); ++k)
+            for (u32 c = 0; c < 3; ++c)
+                v[c] -= a[i * n + k] * b[k][c];
+        for (u32 c = 0; c < 3; ++c)
+            b[i][c] = std::abs(d) < 1e-30 ? 0.0 : v[c] / d;
     }
 }
 
@@ -368,47 +421,44 @@ Series smooth_window(const Series& z, u32 W, double lambda)
 {
     const u32 P = u32(z.size());
     const u32 n = 2 * W + 4, nf = 2 * W;
-    xr_vector<u32> order(n);
-    for (u32 i = 0; i < n; ++i)
-        order[i] = u32((int(P) + int(i) - int(W) - 2) % int(P));
+    const auto place = [&](u32 i) { return u32((int(P) + int(i) - int(W) - 2) % int(P)); };
     // D2 rows over the sequence; free columns 2..n-3
-    Series out(z);
-    xr_vector<double> m(nf * nf), rhs(nf);
-    for (u32 c = 0; c < 3; ++c)
+    xr_vector<double> m(nf * nf);
+    xr_vector<V3> rhs(nf);
+    for (u32 i = 0; i < nf; ++i)
     {
-        std::fill(m.begin(), m.end(), 0.0);
-        for (u32 i = 0; i < nf; ++i)
-        {
-            m[i * nf + i] = 1.0;
-            rhs[i] = z[order[i + 2]][c];
-        }
-        for (u32 r = 0; r + 2 < n; ++r)
-        {
-            // row r covers sequence entries r, r+1, r+2 with weights 1, -2, 1
-            const double w[3] = {1.0, -2.0, 1.0};
-            double fixed = 0.0;
-            int fi[3];
-            for (int k = 0; k < 3; ++k)
-            {
-                const u32 s = r + u32(k);
-                fi[k] = (s >= 2 && s < n - 2) ? int(s - 2) : -1;
-                if (fi[k] < 0)
-                    fixed += w[k] * z[order[s]][c];
-            }
-            for (int a = 0; a < 3; ++a)
-            {
-                if (fi[a] < 0)
-                    continue;
-                for (int b = 0; b < 3; ++b)
-                    if (fi[b] >= 0)
-                        m[fi[a] * nf + fi[b]] += lambda * w[a] * w[b];
-                rhs[fi[a]] -= lambda * w[a] * fixed;
-            }
-        }
-        solve(m, rhs, nf);
-        for (u32 i = 0; i < nf; ++i)
-            out[order[i + 2]][c] = rhs[i];
+        m[i * nf + i] = 1.0;
+        rhs[i] = z[place(i + 2)];
     }
+    for (u32 r = 0; r + 2 < n; ++r)
+    {
+        // row r covers sequence entries r, r+1, r+2 with weights 1, -2, 1
+        const double w[3] = {1.0, -2.0, 1.0};
+        V3 fixed{};
+        int fi[3];
+        for (int k = 0; k < 3; ++k)
+        {
+            const u32 s = r + u32(k);
+            fi[k] = (s >= 2 && s < n - 2) ? int(s - 2) : -1;
+            if (fi[k] < 0)
+                for (u32 c = 0; c < 3; ++c)
+                    fixed[c] += w[k] * z[place(s)][c];
+        }
+        for (int a = 0; a < 3; ++a)
+        {
+            if (fi[a] < 0)
+                continue;
+            for (int b = 0; b < 3; ++b)
+                if (fi[b] >= 0)
+                    m[fi[a] * nf + fi[b]] += lambda * w[a] * w[b];
+            for (u32 c = 0; c < 3; ++c)
+                rhs[fi[a]][c] -= lambda * w[a] * fixed[c];
+        }
+    }
+    solve(m, rhs, nf);
+    Series out(z);
+    for (u32 i = 0; i < nf; ++i)
+        out[place(i + 2)] = rhs[i];
     return out;
 }
 
@@ -539,33 +589,69 @@ bool parts_bones(const xr_vector<RawTrack>& tracks, const xr_vector<BuiltTrack>&
     for (const u32 i : order)
         moved_chain[i] = built[i].rot || built[i].pos || (parents[i] < n && moved_chain[parents[i]]);
 
-    // b's place in a's space; a key's rotation is orthonormal, so its transpose is its inverse
-    const auto seen_from = [](const Fmatrix& a, const Fmatrix& b) {
-        Fvector d;
-        d.sub(b.c, a.c);
-        return Fvector{d.dotproduct(a.i), d.dotproduct(a.j), d.dotproduct(a.k)};
+    // Four bones b against one bone a at a time: b's place in a's space (a key's rotation is orthonormal, so its transpose
+    // is its inverse).
+    struct Places
+    {
+        xr_vector<float> x, y, z; // by the frame and the bone
+        Places(const xr_vector<Fmatrix>& world, size_t frames, u32 n, u32 row) : x(frames * row), y(frames * row), z(frames * row)
+        {
+            for (size_t f = 0; f < frames; ++f)
+                for (u32 i = 0; i < n; ++i)
+                {
+                    const Fvector& c = world[f * n + i].c;
+                    x[f * row + i] = c.x;
+                    y[f * row + i] = c.y;
+                    z[f * row + i] = c.z;
+                }
+        }
+    };
+    struct Seen
+    {
+        __m128 v[3];
+    };
+    const u32 row = (n + 3) & ~3u;
+    const Places raw_places(raw, frames.size(), n, row), now_places(now, frames.size(), n, row);
+    const auto seen_from = [row](const Fmatrix& a, const Places& places, size_t f, u32 b) {
+        const size_t at = f * row + b;
+        const __m128 x = _mm_sub_ps(_mm_loadu_ps(&places.x[at]), _mm_set1_ps(a.c.x));
+        const __m128 y = _mm_sub_ps(_mm_loadu_ps(&places.y[at]), _mm_set1_ps(a.c.y));
+        const __m128 z = _mm_sub_ps(_mm_loadu_ps(&places.z[at]), _mm_set1_ps(a.c.z));
+        const auto along = [&](const Fvector& axis) {
+            return _mm_add_ps(_mm_add_ps(_mm_mul_ps(x, _mm_set1_ps(axis.x)), _mm_mul_ps(y, _mm_set1_ps(axis.y))),
+                _mm_mul_ps(z, _mm_set1_ps(axis.z)));
+        };
+        return Seen{{along(a.i), along(a.j), along(a.k)}};
     };
     for (u32 a = 0; a < n; ++a)
-        for (u32 b = 0; b < n; ++b)
+        for (u32 four = 0; four < n; four += 4)
         {
-            if (related[size_t(a) * n + b] || related[size_t(b) * n + a] || (!moved_chain[a] && !moved_chain[b]))
+            u32 looked_at = 0;
+            for (u32 b = four; b < std::min(four + 4, n); ++b)
+                if (!related[size_t(a) * n + b] && !related[size_t(b) * n + a] && (moved_chain[a] || moved_chain[b]))
+                    looked_at |= 1u << (b - four);
+            if (!looked_at)
                 continue;
-            Fvector lo, hi;
-            float moved = 0.f;
+            Seen lo = seen_from(raw[a], raw_places, 0, four), hi = lo;
+            __m128 moved = _mm_setzero_ps(); // squared
             for (size_t f = 0; f < frames.size(); ++f)
             {
-                const Fvector was = seen_from(raw[f * n + a], raw[f * n + b]);
-                const Fvector is = seen_from(now[f * n + a], now[f * n + b]);
-                if (f)
+                const Seen was = seen_from(raw[f * n + a], raw_places, f, four);
+                const Seen is = seen_from(now[f * n + a], now_places, f, four);
+                __m128 off[3];
+                for (int axis = 0; axis < 3; ++axis)
                 {
-                    lo.min(was);
-                    hi.max(was);
+                    lo.v[axis] = _mm_min_ps(lo.v[axis], was.v[axis]);
+                    hi.v[axis] = _mm_max_ps(hi.v[axis], was.v[axis]);
+                    off[axis] = _mm_sub_ps(was.v[axis], is.v[axis]);
+                    off[axis] = _mm_mul_ps(off[axis], off[axis]);
                 }
-                else
-                    lo = hi = was;
-                moved = std::max(moved, was.distance_to(is));
+                moved = _mm_max_ps(moved, _mm_add_ps(_mm_add_ps(off[0], off[1]), off[2]));
             }
-            if (moved > std::max({hi.x - lo.x, hi.y - lo.y, hi.z - lo.z}) + part_limit)
+            const __m128 swings = _mm_max_ps(_mm_max_ps(_mm_sub_ps(hi.v[0], lo.v[0]), _mm_sub_ps(hi.v[1], lo.v[1])),
+                _mm_sub_ps(hi.v[2], lo.v[2]));
+            const __m128 parted = _mm_cmpgt_ps(_mm_sqrt_ps(moved), _mm_add_ps(swings, _mm_set1_ps(part_limit)));
+            if (u32(_mm_movemask_ps(parted)) & looked_at)
                 return true;
         }
     return false;

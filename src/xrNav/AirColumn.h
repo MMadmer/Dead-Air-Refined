@@ -5,6 +5,8 @@
 // of 64 voxels, parts of 16, leaves of 4 with a bit a voxel - where what is all free or all solid has no children.
 #pragma once
 
+#include "AirCast.h"
+
 #include "xrCore/xrCore.h"
 #include "xrCommon/xr_vector.h"
 
@@ -52,16 +54,16 @@ using AirTriangle = std::array<Fvector, 3>;
 class AirCast
 {
 public:
-    // The height and half the body, in voxels.
-    AirCast(u32 height, const Fvector& half_body);
+    // The height and half the body, in voxels; where the triangles' places have the corner of the column, and how long a
+    // voxel is there.
+    AirCast(u32 height, const Fvector& half_body, const Fvector& corner = {}, float voxel = 1.f);
 
-    // In voxels from the corner of the column.
-    void add(const AirTriangle& corners);
+    void add(std::span<const AirTriangle> triangles);
+    void add(const AirTriangle& corners) { add(std::span(&corners, 1)); }
     std::unique_ptr<const AirColumn> finish();
 
 private:
-    const s32 m_height;
-    const Fvector m_half;
+    const AirCastGrid m_grid;
     xr_vector<u64> m_rows;
 };
 } // namespace Nav

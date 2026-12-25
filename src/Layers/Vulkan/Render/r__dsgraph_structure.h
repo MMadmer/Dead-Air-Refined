@@ -15,6 +15,18 @@ public:
     virtual void rfeedback_static(dxRender_Visual* V) = 0;
 };
 
+// The moving things that the shadow maps of a frame share, their spheres side by side: each map tests all of them.
+class SharedCasters
+{
+    xr_vector<CullSpheres> m_spheres;
+
+public:
+    xr_vector<ISpatial*> things;
+
+    void arrange(); // once `things` is whole
+    void seen(const CFrustum& view, u32 types, xr_vector<ISpatial*>& out) const; // in the order of `things`
+};
+
 struct R_dsgraph_structure
 {
     static constexpr auto INVALID_CONTEXT_ID = static_cast<u32>(-1);
@@ -63,7 +75,7 @@ struct R_dsgraph_structure
         // A dynamic-object list collected ahead of time. When set, build_subspace_dynamic filters it
         // with the view frustum instead of asking the spatial index: the shadow maps of a frame ask
         // for much the same things.
-        const xr_vector<ISpatial*>* dynamic_source{ nullptr };
+        const SharedCasters* dynamic_source{ nullptr };
     } o;
 
     // Dynamic scene graph

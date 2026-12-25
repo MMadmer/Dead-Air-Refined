@@ -4,7 +4,9 @@
 #include "FS_internal.h"
 #include "Platform/System.h"
 
+#include <bit>
 #include <chrono>
+#include <emmintrin.h>
 #include <thread>
 
 //////////////////////////////////////////////////////////////////////
@@ -291,14 +293,27 @@ void IReader::stop_at_end(pcstr action, size_t cnt)
 
 // The line at the stream, which is left past the line's end and the empty lines after it. The first byte is the line's
 // whatever it is: a stream that begins with a line end gives it.
+static bool ends_line(char c) { return c == '\r' || c == '\n'; }
+
+static const char* find_line_end(const char* at, const char* const last)
+{
+    for (; last - at >= 16; at += 16)
+    {
+        const __m128i bytes = _mm_loadu_si128(reinterpret_cast<const __m128i*>(at));
+        const __m128i ends = _mm_or_si128(_mm_cmpeq_epi8(bytes, _mm_set1_epi8('\r')), _mm_cmpeq_epi8(bytes, _mm_set1_epi8('\n')));
+        if (const int found = _mm_movemask_epi8(ends))
+            return at + std::countr_zero(static_cast<unsigned>(found));
+    }
+    return std::find_if(at, last, ends_line);
+}
+
 std::string_view IReader::line()
 {
-    const auto ends_line = [](char c) { return c == '\r' || c == '\n'; };
     const char* const begin = data + Pos;
     const char* const last = data + Size;
     if (begin == last)
         return {};
-    const char* const end = std::find_if(begin + 1, last, ends_line);
+    const char* const end = find_line_end(begin + 1, last);
     Pos = static_cast<size_t>(std::find_if_not(end, last, ends_line) - data);
     return {begin, end};
 }

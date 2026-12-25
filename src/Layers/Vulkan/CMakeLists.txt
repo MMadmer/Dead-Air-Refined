@@ -37,6 +37,7 @@ endfunction()
 
 xray_render_layer(xrRenderBackend Backend ${XRAY_RENDER_BACKEND_SOURCES})
 xray_render_layer(xrRenderScene Render ${XRAY_RENDER_SCENE_SOURCES})
+xray_kernels(xrRenderScene Render/Leaves.kernels.cpp Render/Pictures.kernels.cpp)
 xray_render_layer(xrRender Deferred ${XRAY_RENDER_FRAME_SOURCES} ${XRAY_RENDER_VK_PLATFORM_SOURCES})
 target_include_directories(xrRender PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Deferred/Base")
 # The words of the systems' and the vendors' headers stay in the file that takes them.

@@ -1210,6 +1210,12 @@ gvk::Result Device::CreateDeferredContext(u32, gvk::Context** context)
             if (DeviceRecord* record = FindRecord(this))
                 index = record->nextDeferred++;
         }
+        // (The last mark is the immediate context's.)
+        if (index >= kMaxContexts - 1)
+        {
+            Log("! a deferred context was refused: a device has at most %u", kMaxContexts - 1);
+            return gvk::Result::InvalidArgument;
+        }
         *context = new Context(this, true, index);
         return gvk::Result::Ok;
     });

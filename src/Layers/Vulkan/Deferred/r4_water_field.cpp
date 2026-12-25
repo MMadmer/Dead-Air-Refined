@@ -209,20 +209,21 @@ void da_water_field_update()
     // the same work.
     xr_vector<u16> packed(field_texels * 4);
     xr_vector<u16> fill(field_texels);
+    const auto store = [](u16* to, __m128 values) {
+        const __m128i halves = FloatsToHalves(values);
+        _mm_storel_epi64(reinterpret_cast<__m128i*>(to), _mm_packs_epi32(halves, halves));
+    };
+    static_assert(field_texels % 4 == 0);
+    for (size_t i = 0; i < field_texels; i += 4)
+        store(&fill[i], _mm_loadu_ps(&map.fill[i]));
     for (size_t i = 0; i < field_texels; ++i)
     {
-        fill[i] = FloatToHalf(map.fill[i]);
         const env::WaterMap::Texel& t = map.texels[i];
-        const bool wet = t.mask != 0;
-        u16* d = &packed[i * 4];
         // Heights are zeroed where there is no coverage instead of carried through: the shader
         // reads them only behind the coverage test, and a defined zero cannot decode to a NaN.
-        d[0] = FloatToHalf(wet ? t.surface : 0.f);
-        d[1] = FloatToHalf(wet ? 1.f : 0.f);
-        d[2] = FloatToHalf(wet ? t.bed : 0.f);
-        // Written on dry texels too - that is what makes the bank distance readable from both
-        // sides of the shoreline.
-        d[3] = FloatToHalf(t.shore);
+        // The distance to the bank is written on dry texels too - that is what makes it readable
+        // from both sides of the shoreline.
+        store(&packed[i * 4], t.mask ? _mm_setr_ps(t.surface, 1.f, t.bed, t.shore) : _mm_setr_ps(0.f, 0.f, 0.f, t.shore));
     }
 
     publish(u32(field_dim), packed.data());

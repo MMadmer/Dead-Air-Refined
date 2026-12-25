@@ -655,6 +655,36 @@ inline Half FloatToHalf(float value) noexcept
 #endif
 }
 
+// Four at once, each in the low half of its lane under copies of its sign, as _mm_packs_epi32 wants them.
+inline __m128i FloatsToHalves(__m128 values) noexcept
+{
+#if defined(GVK_SIMD_F16C)
+    const __m128i h = _mm_cvtps_ph(values, _MM_FROUND_TO_NEAREST_INT);
+    return _mm_srai_epi32(_mm_unpacklo_epi16(h, h), 16);
+#else
+    const __m128i sign = _mm_and_si128(_mm_castps_si128(values), _mm_set1_epi32(static_cast<int>(0x80000000U)));
+    const __m128i bits = _mm_xor_si128(_mm_castps_si128(values), sign);
+    // Too small for a normalized half: added to a half the bits that are left are the half's, rounded by the addition.
+    const __m128i shift = _mm_castps_si128(_mm_set1_ps(0.5f));
+    const __m128i tiny = _mm_sub_epi32(_mm_castps_si128(_mm_add_ps(_mm_castsi128_ps(bits), _mm_castsi128_ps(shift))), shift);
+    // The exponent takes the half's bias, and what is cut off rounds to the even one.
+    const __m128i odd = _mm_and_si128(_mm_srli_epi32(bits, 13), _mm_set1_epi32(1));
+    const __m128i rebased = _mm_add_epi32(bits, _mm_set1_epi32(static_cast<int>(0xC8000FFFU)));
+    const __m128i normal = _mm_srli_epi32(_mm_add_epi32(rebased, odd), 13);
+    // Too large: infinity, or a NaN that keeps its top payload bits.
+    const __m128i payload = _mm_or_si128(_mm_and_si128(_mm_srli_epi32(bits, 13), _mm_set1_epi32(0x3FF)), _mm_set1_epi32(0x200));
+    const __m128i nan = _mm_cmpgt_epi32(bits, _mm_set1_epi32(0x7F800000));
+    const __m128i large = _mm_or_si128(_mm_set1_epi32(0x7C00), _mm_and_si128(nan, payload));
+
+    const auto choose = [](__m128i yes, __m128i first, __m128i second) {
+        return _mm_or_si128(_mm_and_si128(yes, first), _mm_andnot_si128(yes, second));
+    };
+    const __m128i finite = choose(_mm_cmplt_epi32(bits, _mm_set1_epi32(0x38800000)), tiny, normal);
+    const __m128i halves = choose(_mm_cmplt_epi32(bits, _mm_set1_epi32(0x47800000)), finite, large);
+    return _mm_or_si128(halves, _mm_srai_epi32(sign, 16));
+#endif
+}
+
 inline Half* FloatToHalfStream(Half* out, size_t outStride, const float* in, size_t inStride, size_t count) noexcept
 {
     auto src = reinterpret_cast<const uint8_t*>(in);

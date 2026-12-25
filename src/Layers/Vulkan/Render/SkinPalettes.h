@@ -8,6 +8,8 @@
 
 #include <algorithm>
 
+#include <xmmintrin.h>
+
 #include "xrCore/xrCore.h"
 
 namespace xray::render
@@ -37,12 +39,18 @@ public:
     u32 add(const xr_vector<Fmatrix>& bones)
     {
         const u32 index = u32(m_palettes.size());
-        m_palettes.push_back({u32(m_rows.size()), u32(bones.size()) * 3, 0, 0});
+        const size_t first = m_rows.size();
+        m_palettes.push_back({u32(first), u32(bones.size()) * 3, 0, 0});
+        m_rows.resize(first + bones.size() * 3);
+        float* out = &m_rows.data()[first].x;
         for (const Fmatrix& m : bones)
         {
-            m_rows.push_back({m.i.x, m.j.x, m.k.x, m.c.x});
-            m_rows.push_back({m.i.y, m.j.y, m.k.y, m.c.y});
-            m_rows.push_back({m.i.z, m.j.z, m.k.z, m.c.z});
+            __m128 i = _mm_loadu_ps(&m.i.x), j = _mm_loadu_ps(&m.j.x), k = _mm_loadu_ps(&m.k.x), c = _mm_loadu_ps(&m.c.x);
+            _MM_TRANSPOSE4_PS(i, j, k, c);
+            _mm_storeu_ps(out, i);
+            _mm_storeu_ps(out + 4, j);
+            _mm_storeu_ps(out + 8, k);
+            out += 12;
         }
         return index;
     }

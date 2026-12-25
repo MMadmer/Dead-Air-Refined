@@ -118,8 +118,7 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F)
 
     // Search visible portals and go through them
     sPoly S, D;
-    for (u32 I = 0; I < sector->m_portals.size(); I++)
-    {
+    sector->m_portal_bounds.seen(F, [&](u32 I) {
         CPortal* PORTAL = sector->m_portals[I];
 
         // A sector seen through two openings needs the frustum of either. One way never crosses a portal twice, and
@@ -128,17 +127,13 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F)
         if (walk.marker != i_marker)
             walk = {i_marker};
         if (walk.on_path || walk.visits >= CPortal::MaxVisits)
-            continue;
+            return;
 
         // The start is seen whole already.
         const bool near_portal = is_near(*PORTAL);
         CSector* pSector = near_portal ? PORTAL->getSector(sector) : PORTAL->getSectorBack(i_vBase);
         if (!pSector || pSector == sector || pSector == i_start)
-            continue;
-
-        // Early-out sphere
-        if (!F.testSphere_dirty(PORTAL->S.P, PORTAL->S.R))
-            continue;
+            return;
 
         if (near_portal)
         {
@@ -146,7 +141,7 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F)
             walk.on_path = true;
             traverse_sector(pSector, F);
             walk.on_path = false;
-            continue;
+            return;
         }
 
         // SSA  (if required)
@@ -158,19 +153,19 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F)
             const float distSQ = dir2portal.square_magnitude();
             const float ssaUpperBound = radius * radius / distSQ;
             if (ssaUpperBound < r_ssaDISCARD)
-                continue;
+                return;
 
             dir2portal.div(_sqrt(distSQ));
             const float ssa = ssaUpperBound * _abs(PORTAL->P.n.dotproduct(dir2portal));
             if (ssa < r_ssaDISCARD)
-                continue;
+                return;
 
             if (i_options & CPortalTraverser::VQ_FADE)
             {
                 if (ssa < r_ssaLOD_A)
                     fade_portal(PORTAL, ssa);
                 if (ssa < r_ssaLOD_B)
-                    continue;
+                    return;
             }
         }
 
@@ -180,10 +175,10 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F)
         D.clear();
         sPoly* P = F.ClipPoly(S, D);
         if (!P)
-            continue;
+            return;
 
         if ((i_options & CPortalTraverser::VQ_HOM) && !RImplementation.HOM.visible_opening(*P))
-            continue;
+            return;
 
         // Create _new_ frustum and recurse
         CFrustum Clip;
@@ -192,6 +187,6 @@ void CPortalTraverser::traverse_sector(CSector* sector, CFrustum& F)
         walk.on_path = true;
         traverse_sector(pSector, Clip);
         walk.on_path = false;
-    }
+    });
 }
 } // namespace xray::render

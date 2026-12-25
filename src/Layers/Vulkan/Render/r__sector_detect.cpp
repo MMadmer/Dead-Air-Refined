@@ -82,16 +82,19 @@ void R_dsgraph_structure::find_place(ISpatial& thing) const
     // walk there.
     constexpr float still = 0.25f, step = 4.f;
 
-    const auto portals_of = [this](u16 id, auto&& visit) {
-        if (id >= Sectors.size())
-            return; // a level's collision may name a sector it does not have
-        CSector* sector = Sectors[id];
-        for (CPortal* portal : sector->m_portals)
-        {
-            const auto& polygon = portal->getPoly();
-            if (const CSector* beyond = portal->getSector(sector))
-                visit(PortalSide{{polygon.begin(), polygon.size()}, portal->P.n, portal->S, u16(beyond->unique_id)});
-        }
+    // Those of a sector's portals that the sphere may reach.
+    const auto portals_within = [this](const Fsphere& reach) {
+        return [this, reach](u16 id, auto&& visit) {
+            if (id >= Sectors.size())
+                return; // a level's collision may name a sector it does not have
+            CSector* sector = Sectors[id];
+            sector->m_portal_bounds.touched(reach, [&](u32 i) {
+                CPortal* portal = sector->m_portals[i];
+                const auto& polygon = portal->getPoly();
+                if (const CSector* beyond = portal->getSector(sector))
+                    visit(PortalSide{{polygon.begin(), polygon.size()}, portal->P.n, portal->S, u16(beyond->unique_id)});
+            });
+        };
     };
 
     SpatialData& data = thing.GetSpatialData();
@@ -107,10 +110,13 @@ void R_dsgraph_structure::find_place(ISpatial& thing) const
         place.entered = over == IRender_Sector::INVALID_SECTOR_ID ? RImplementation.get_largest_sector() : place.under;
         place.point = point;
     }
-    else
+    else if (way > 0.f)
     {
+        // Every portal the way passes through lies within its length of where it began.
+        const auto portals_of = portals_within({place.point, way + 2.f * PORTAL_FRAME});
         const auto beyond = sector_after(u16(place.under), place.point, point, portals_of);
-        const auto entered = sector_after(u16(place.entered), place.point, point, portals_of);
+        const auto entered =
+            place.entered == place.under ? beyond : sector_after(u16(place.entered), place.point, point, portals_of);
         if (way > still || beyond != place.under || entered != place.entered)
         {
             const bool crossed = beyond != place.under;
@@ -126,7 +132,7 @@ void R_dsgraph_structure::find_place(ISpatial& thing) const
     place.sectors.add(place.under);
     place.sectors.add(place.entered);
     if (data.type & STYPE_RENDERABLE)
-        flood_sectors(place.sectors, data.sphere, portals_of);
+        flood_sectors(place.sectors, data.sphere, portals_within(data.sphere));
 }
 
 bool R_dsgraph_structure::sees(const SpatialData& data) const

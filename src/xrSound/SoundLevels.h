@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <emmintrin.h>
 #include <span>
 
 // How loud a slice of a sound is.
@@ -33,6 +34,7 @@ class SoundLevels
 {
 public:
     static constexpr float SLICE = .02f; // seconds, about
+    static constexpr u32 BEFORE = 11;    // samples the points between the next ones are told by
 
     void start(u32 rate, u32 channels);
     // The next samples of the sound, in as many slices of one length as there is room for.
@@ -40,35 +42,34 @@ public:
 
 private:
     static constexpr u32 CHANNELS = 2;
-    static constexpr u32 TAPS = 12;
 
-    // A filter of the second order.
-    struct Filter
+    // A filter of the second order, y = b0 x + b1 x' + b2 x" - a1 y' - a2 y", as it makes two samples at once: the second
+    // from what the first is made of, which itself is not known yet.
+    struct Pair
     {
-        double b0{}, b1{}, b2{}, a1{}, a2{};
+        __m128d b0, b1, b2, first, last, before;
+
+        Pair() : Pair(0., 0., 0., 0., 0.) {}
+        Pair(double b0, double b1, double b2, double a1, double a2)
+            : b0(_mm_set1_pd(b0)), b1(_mm_set1_pd(b1)), b2(_mm_set1_pd(b2)), first(_mm_set_pd(-a1, 0.)),
+              last(_mm_set_pd(a1 * a1 - a2, -a1)), before(_mm_set_pd(a1 * a2, -a2))
+        {}
     };
-    struct Memory
+    // The last two samples that came in, that the shelf made of them and that the high-pass made of those.
+    struct Ear
     {
-        double x1{}, x2{}, y1{}, y2{};
+        __m128d fed{}, shelved{}, heard{};
 
-        double pass(const Filter& f, double x)
-        {
-            const double y = f.b0 * x + f.b1 * x1 + f.b2 * x2 - f.a1 * y1 - f.a2 * y2;
-            x2 = x1;
-            x1 = x;
-            y2 = y1;
-            y1 = y;
-            return y;
-        }
+        double hear(const Pair& shelf, const Pair& rumble, const float* wave, size_t count);
     };
     struct Channel
     {
-        Memory shelf, rumble;
-        std::array<float, TAPS> last{}; // samples, the newest at the end
+        Ear ear;
+        std::array<float, BEFORE> last{};
     };
 
     u32 m_channels{ 1 };
-    Filter m_shelf, m_rumble;
+    Pair m_shelf, m_rumble;
     std::array<Channel, CHANNELS> m_memory;
 
     [[nodiscard]] SoundLevel slice(std::span<const float> samples);

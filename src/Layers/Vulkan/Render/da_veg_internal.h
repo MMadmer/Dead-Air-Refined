@@ -511,7 +511,7 @@ void for_cells(const Population& P, const Fbox& box, F&& f)
                 f(cell);
 }
 u32 f16(float v);
-inline u32 h2(float a, float b) { return f16(a) | (f16(b) << 16); }
+u32 h2(float a, float b);
 inline u32 u8f(float v) { return u32(std::lround(std::clamp(v, 0.f, 1.f) * 255.f)); }
 inline u32 sn16(float v) { return u32(u16(s16(std::lround(std::clamp(v, -1.f, 1.f) * 32767.f)))); }
 // A unit vector as an octahedral snorm16 pair (r3\da_shrub_common.h shrub_oct: y up).

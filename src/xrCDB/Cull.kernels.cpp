@@ -28,5 +28,21 @@ static std::uint32_t boxes(const float* planes, const std::uint32_t count, const
     return ~behind & ALL;
 }
 
-const CullKernels cull{ boxes };
+static std::uint32_t spheres(const float* planes, const std::uint32_t count, const CullSpheres& spheres)
+{
+    constexpr std::uint32_t ALL = (1u << CullSpheres::COUNT) - 1;
+    std::uint32_t behind = 0;
+    for (const float* plane = planes; plane != planes + count * 4 && behind != ALL; plane += 4)
+    {
+        const F x = all(plane[0]), y = all(plane[1]), z = all(plane[2]), d = all(plane[3]);
+        for (std::uint32_t i = 0; i < CullSpheres::COUNT; i += LANES)
+        {
+            const F distance = load(spheres.centre[0] + i) * x + load(spheres.centre[1] + i) * y + load(spheres.centre[2] + i) * z + d;
+            behind |= bits(less(load(spheres.radius + i), distance)) << i;
+        }
+    }
+    return ~behind & ALL;
+}
+
+const CullKernels cull{ boxes, spheres };
 } // namespace simd::XR_LEVEL

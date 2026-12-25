@@ -537,18 +537,16 @@ void da_snow_field_set(SSnowField&& field)
         ++s_field_stamp;
     }
 
-    double sum[da_snow_classes]{};
-    double total = 0.0;
+    u64 sum[da_snow_classes]{};
+    u64 total = 0;
     for (const u32 w : s_field.weights)
     {
-        if (!w)
-            continue;
+        total += w ? 255 : 0;
         for (u32 c = 0; c < da_snow_classes; ++c)
-            sum[c] += double((w >> (8 * c)) & 0xff);
-        total += 255.0;
+            sum[c] += (w >> (8 * c)) & 0xff;
     }
     for (u32 c = 0; c < da_snow_classes; ++c)
-        s_share[c] = total > 0.0 ? float(sum[c] / total) : 0.f;
+        s_share[c] = total ? float(double(sum[c]) / double(total)) : 0.f;
 
     da_snow_stamps_forget();
     reset_runtime();

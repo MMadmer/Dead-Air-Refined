@@ -7,6 +7,8 @@
 // before it is bound: whatever set still names the dead object is that old by then.
 #pragma once
 
+#include "Common/Compiler.inl"
+
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -22,6 +24,43 @@ struct KeyIsHash
 };
 template <class Value>
 using ByHash = phmap::flat_hash_map<std::uint64_t, Value, KeyIsHash>;
+
+// The halves of a 64 by 64 bit product, folded into one word.
+inline std::uint64_t FoldedProduct(std::uint64_t a, std::uint64_t b)
+{
+#ifdef _MSC_VER
+    std::uint64_t high;
+    const std::uint64_t low = _umul128(a, b, &high);
+    return low ^ high;
+#else
+    const auto product = static_cast<unsigned __int128>(a) * b;
+    return std::uint64_t(product) ^ std::uint64_t(product >> 64);
+#endif
+}
+
+// A key of contents that never leaves the memory of this run (Hash64 is for what is stored): three products side by
+// side take 48 bytes at a time. `bytes` is a multiple of 8.
+inline std::uint64_t ContentsKey(const void* contents, size_t bytes, std::uint64_t seed)
+{
+    constexpr std::uint64_t kA = 0xa0761d6478bd642full, kB = 0xe7037ed1a0b428dbull, kC = 0x8ebc6af09c88c6e3ull;
+    const auto* at = static_cast<const unsigned char*>(contents);
+    const auto word = [&at](size_t n) {
+        std::uint64_t value;
+        std::memcpy(&value, at + n * sizeof(value), sizeof(value));
+        return value;
+    };
+    std::uint64_t a = seed ^ bytes, b = seed ^ kB, c = seed ^ kC;
+    size_t left = bytes / sizeof(std::uint64_t);
+    for (; left >= 6; left -= 6, at += 6 * sizeof(std::uint64_t))
+    {
+        a = FoldedProduct(word(0) ^ kA, word(1) ^ a);
+        b = FoldedProduct(word(2) ^ kB, word(3) ^ b);
+        c = FoldedProduct(word(4) ^ kC, word(5) ^ c);
+    }
+    for (; left; --left, at += sizeof(std::uint64_t))
+        a = FoldedProduct(word(0) ^ kA, a ^ kB);
+    return FoldedProduct(FoldedProduct(a ^ kA, b ^ kB) ^ c, kC);
+}
 
 // The card is long done with a set of this age: the frames in flight and those recorded ahead are a handful.
 constexpr std::uint32_t kSetIdleFrames = 60;

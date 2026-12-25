@@ -11,6 +11,7 @@ target_sources_grouped(
     TARGET xrNav
     NAME "Navigation"
     FILES
+    "AirCast.h"
     "AirColumn.cpp"
     "AirColumn.h"
     "AirPilot.cpp"
@@ -61,6 +62,8 @@ target_sources_grouped(
     "Turns.h"
     "Vehicle.h"
 )
+
+xray_kernels(xrNav AirCast.kernels.cpp)
 
 target_include_directories(xrNav
     PRIVATE

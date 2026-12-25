@@ -498,6 +498,9 @@ void R_dsgraph_structure::load(const xr_vector<CSector::level_sector_data_t>& se
 
         portal->setup(portals_data[idx], Sectors);
     }
+    for (CSector* sector : Sectors)
+        for (const CPortal* portal : sector->m_portals)
+            sector->m_portal_bounds.add(portal->S);
 }
 
 // sub-space rendering - main procedure
@@ -535,6 +538,36 @@ bool R_dsgraph_structure::build_subspace_static()
     return true;
 }
 
+void SharedCasters::arrange()
+{
+    m_spheres.resize((things.size() + CullSpheres::COUNT - 1) / CullSpheres::COUNT);
+    for (size_t i = 0; i < things.size(); ++i)
+    {
+        const Fsphere& sphere = things[i]->GetSpatialData().sphere;
+        CullSpheres& group = m_spheres[i / CullSpheres::COUNT];
+        const size_t lane = i % CullSpheres::COUNT;
+        for (u32 axis = 0; axis < 3; ++axis)
+            group.centre[axis][lane] = sphere.P[axis];
+        group.radius[lane] = sphere.R;
+    }
+}
+
+void SharedCasters::seen(const CFrustum& view, u32 types, xr_vector<ISpatial*>& out) const
+{
+    out.clear();
+    for (size_t group = 0; group < m_spheres.size(); ++group)
+    {
+        const size_t first = group * CullSpheres::COUNT, there = std::min<size_t>(things.size() - first, CullSpheres::COUNT);
+        const u32 lanes = simd::cull->spheres(&view.planes[0].n.x, u32(view.p_count), m_spheres[group]) & ((1u << there) - 1);
+        for (u32 left = lanes; left; left &= left - 1)
+        {
+            ISpatial* const thing = things[first + std::countr_zero(left)];
+            if (thing->GetSpatialData().type & types)
+                out.push_back(thing);
+        }
+    }
+}
+
 void R_dsgraph_structure::build_subspace_dynamic()
 {
     const bool collect_dynamic_any = (o.spatial_types != 0) && psDeviceFlags.test(rsDrawDynamic);
@@ -543,21 +576,9 @@ void R_dsgraph_structure::build_subspace_dynamic()
     {
         if (o.dynamic_source)
         {
-            // The same two tests q_frustum applies inside the tree - type mask, then the bounding
-            // sphere against the frustum - so the result is exactly what the query would return.
-            lstRenderables.clear();
-            lstRenderables.reserve(o.dynamic_source->size());
-            const u32 frustum_mask = o.view_frustum.getMask();
-            for (ISpatial* spatial : *o.dynamic_source)
-            {
-                auto& data = spatial->GetSpatialData();
-                if (0 == (data.type & o.spatial_types))
-                    continue;
-                u32 test_mask = frustum_mask;
-                if (fcvNone == o.view_frustum.testSphere(data.sphere.P, data.sphere.R, test_mask))
-                    continue;
-                lstRenderables.push_back(spatial);
-            }
+            // The same two tests q_frustum applies inside the tree - the bounding sphere against the
+            // frustum and the type mask - so the result is exactly what the query would return.
+            o.dynamic_source->seen(o.view_frustum, o.spatial_types, lstRenderables);
         }
         else
         {

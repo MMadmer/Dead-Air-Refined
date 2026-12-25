@@ -353,6 +353,32 @@ float water_body_depth_at(const xr_vector<env::WaterBody>& bodies, float wx, flo
     return water_depth_unknown;
 }
 
+// Lets a row of cells down along itself: none stays higher than `step` over the one before it, nor goes under its own floor.
+// Four are looked at together, and gone through one by one where any of them has to move.
+template <bool Forward>
+void let_down_along(float* cells, const float* floors, const int count, const float step)
+{
+    constexpr int before = Forward ? -1 : 1;
+    const auto highest = [rise = _mm_set1_ps(step)](__m128 floor, __m128 neighbour) {
+        return _mm_max_ps(floor, _mm_add_ps(neighbour, rise));
+    };
+    const auto one = [&](const int x) {
+        _mm_store_ss(cells + x, _mm_min_ss(highest(_mm_load_ss(floors + x), _mm_load_ss(cells + x + before)), _mm_load_ss(cells + x)));
+    };
+    int x = Forward ? 1 : count - 2, left = count - 1;
+    for (; left >= 4; left -= 4, x -= 4 * before)
+    {
+        const int first = Forward ? x : x - 3;
+        const __m128 most = highest(_mm_loadu_ps(floors + first), _mm_loadu_ps(cells + first + before));
+        if (!_mm_movemask_ps(_mm_cmpgt_ps(_mm_loadu_ps(cells + first), most)))
+            continue;
+        for (int k = 0; k < 4; ++k)
+            one(x - k * before);
+    }
+    for (; left; --left, x -= before)
+        one(x);
+}
+
 // Where rain would stand once it has run downhill - a Planchon-Darboux fill over the terrain
 // heights the bed came from, run on the same grid so the two maps cannot disagree about ground.
 //
@@ -382,6 +408,10 @@ void bake_puddle_fill(
             head[at] = outlet ? terrain[at] : puddle_flooded;
         }
 
+    // A row that stood still stands until one beside it moves.
+    xr_vector<u8> may_move(dim, 1);
+    xr_vector<float> held(dim);
+    const __m128 eps = _mm_set1_ps(puddle_fill_eps);
     for (int pass = 0; pass < puddle_fill_passes; ++pass)
     {
         bool changed = false;
@@ -389,24 +419,29 @@ void bake_puddle_fill(
         for (int zi = 1; zi < dim - 1; ++zi)
         {
             const int z = forward ? zi : dim - 1 - zi;
-            for (int xi = 1; xi < dim - 1; ++xi)
+            if (!std::exchange(may_move[z], u8(0)))
+                continue;
+            // An outlet sits on its own ground, and so does a cell the flood already finished draining: no sill lets
+            // either down any more.
+            float* const row = &head[size_t(z) * dim];
+            const float* const ground = &terrain[size_t(z) * dim];
+            held.assign(row, row + dim);
+            // From the rows beside it and from the cell ahead, which this sweep has not come to; then from the cell behind.
+            const int ahead = forward ? 1 : -1;
+            const auto sill = [&](const int x) {
+                return _mm_min_ps(_mm_loadu_ps(held.data() + x + ahead), _mm_min_ps(_mm_loadu_ps(row + x - dim), _mm_loadu_ps(row + x + dim)));
+            };
+            for (int x = 1; x < dim - 1; x += 4)
             {
-                const int x = forward ? xi : dim - 1 - xi;
-                const size_t at = size_t(z) * dim + size_t(x);
-                const float ground = terrain[at];
-                // An outlet sits on its own ground, and so does a cell the flood already
-                // finished draining. Neither can move again.
-                if (head[at] <= ground)
-                    continue;
-
-                const float out =
-                    _max(ground, _min(_min(head[at - 1], head[at + 1]), _min(head[at - dim], head[at + dim])) +
-                        puddle_fill_eps);
-                if (out < head[at])
-                {
-                    head[at] = out;
-                    changed = true;
-                }
+                const int at = std::min(x, dim - 5);
+                const __m128 out = _mm_max_ps(_mm_loadu_ps(ground + at), _mm_add_ps(sill(at), eps));
+                _mm_storeu_ps(row + at, _mm_min_ps(out, _mm_loadu_ps(row + at)));
+            }
+            forward ? let_down_along<true>(row, ground, dim, puddle_fill_eps) : let_down_along<false>(row, ground, dim, puddle_fill_eps);
+            if (memcmp(row, held.data(), dim * sizeof(float)))
+            {
+                may_move[z - 1] = may_move[z] = may_move[z + 1] = 1;
+                changed = true;
             }
         }
         if (!changed)
@@ -423,6 +458,54 @@ void bake_puddle_fill(
         const bool known = !field[at].mask && ground > puddle_no_ground && head[at] < puddle_flooded;
         const float depth = known ? _max(head[at] - ground, 0.f) : 0.f;
         fill[at] = _min(depth, puddle_fill_max) * (1.f / puddle_fill_max);
+    }
+}
+
+// Distance to the nearest bank, defined on both sides of it: zero on every texel that touches the other class, then a
+// two-pass chamfer sweep with 1 and sqrt(2) weights in metres. Off-grid neighbours count as the same class, so water running
+// off the edge of the level does not grow a bank there.
+void bake_shore(xr_vector<env::WaterMap::Texel>& field, const float texel)
+{
+    constexpr int dim = env::WaterMap::dim;
+    // A cell round the map on every side: of the class beside it, and too far to be the way to a bank.
+    constexpr int stride = dim + 2;
+    xr_vector<u8> wet(stride * stride);
+    xr_vector<float> shore(stride * stride, puddle_flooded);
+    for (int z = 0; z < stride; ++z)
+        for (int x = 0; x < stride; ++x)
+            wet[z * stride + x] = field[size_t(std::clamp(z - 1, 0, dim - 1)) * dim + std::clamp(x - 1, 0, dim - 1)].mask != 0;
+    for (int z = 1; z <= dim; ++z)
+        for (int x = 1; x <= dim; ++x)
+        {
+            const u8* const at = &wet[z * stride + x];
+            const bool edge = (at[0] ^ at[-1]) | (at[0] ^ at[1]) | (at[0] ^ at[-stride]) | (at[0] ^ at[stride]);
+            shore[z * stride + x] = edge ? 0.f : water_shore_max;
+        }
+
+    const xr_vector<float> floors(dim, 0.f);
+    const float side = texel, corner = texel * 1.41421356f;
+    // From the row done before it, straight and across its corners; then along the row itself.
+    const auto from_row = [side = _mm_set1_ps(side), corner = _mm_set1_ps(corner)](float* row, const float* done) {
+        for (int x = 0; x < dim; x += 4)
+        {
+            const __m128 across = _mm_add_ps(_mm_min_ps(_mm_loadu_ps(done + x - 1), _mm_loadu_ps(done + x + 1)), corner);
+            const __m128 way = _mm_min_ps(_mm_add_ps(_mm_loadu_ps(done + x), side), across);
+            _mm_storeu_ps(row + x, _mm_min_ps(_mm_loadu_ps(row + x), way));
+        }
+    };
+    for (int z = 1; z <= dim; ++z)
+    {
+        float* const row = &shore[z * stride + 1];
+        from_row(row, row - stride);
+        let_down_along<true>(row, floors.data(), dim, side);
+    }
+    for (int z = dim; z >= 1; --z)
+    {
+        float* const row = &shore[z * stride + 1];
+        from_row(row, row + stride);
+        let_down_along<false>(row, floors.data(), dim, side);
+        for (int x = 0; x < dim; ++x)
+            field[size_t(z - 1) * dim + size_t(x)].shore = row[x];
     }
 }
 
@@ -556,30 +639,33 @@ void bake_water_field(CObjectSpace& space, const env::OpennessFrame& openness, e
     xr_vector<float> terrain;
     terrain.assign(size_t(dim) * size_t(dim), puddle_no_ground);
 
-    for (int z = 0; z < dim; ++z)
-    {
-        const float wz = bounds.vMin.z + (float(z) + .5f) * texel;
-        for (int x = 0; x < dim; ++x)
+    const CVoxelTerrain& ground = voxel_terrain(*g_pGameLevel);
+    xr_parallel_for("water: heights", TaskRange<size_t>(0, size_t(dim), 16), [&](const TaskRange<size_t>& rows) {
+        for (size_t z = rows.begin(); z != rows.end(); ++z)
         {
-            const size_t at = size_t(z) * dim + size_t(x);
-            const float wx = bounds.vMin.x + (float(x) + .5f) * texel;
+            const float wz = bounds.vMin.z + (float(z) + .5f) * texel;
+            for (int x = 0; x < dim; ++x)
+            {
+                const size_t at = z * dim + size_t(x);
+                const float wx = bounds.vMin.x + (float(x) + .5f) * texel;
 
-            // (A voxel terrain says its own height, finer than the grid's.)
-            float base;
-            const bool grounded = voxel_terrain(*g_pGameLevel).Height(wx, wz, base) || details.base_at(wx, wz, base);
-            if (grounded)
-                terrain[at] = base;
+                // (A voxel terrain says its own height, finer than the grid's.)
+                float base;
+                const bool grounded = ground.Height(wx, wz, base) || details.base_at(wx, wz, base);
+                if (grounded)
+                    terrain[at] = base;
 
-            env::WaterMap::Texel& t = field[at];
-            if (!t.mask)
-                continue;
+                env::WaterMap::Texel& t = field[at];
+                if (!t.mask)
+                    continue;
 
-            if (grounded)
-                t.bed = _min(base, t.surface);
-            else
-                t.bed = t.surface - water_body_depth_at(map.bodies, wx, wz);
+                if (grounded)
+                    t.bed = _min(base, t.surface);
+                else
+                    t.bed = t.surface - water_body_depth_at(map.bodies, wx, wz);
+            }
         }
-    }
+    });
     details.close();
 
     // Water standing on a roof or a floor (a puddle on a flat roof, a flooded storey) has its bed there, not on the
@@ -615,55 +701,7 @@ void bake_water_field(CObjectSpace& space, const env::OpennessFrame& openness, e
         }
     });
 
-    // Distance to the nearest bank, defined on both sides of it: seed zero on every texel that
-    // touches the other class, then a two-pass chamfer sweep with 1 and sqrt(2) weights in
-    // metres. Off-grid neighbours count as the same class, so water running off the edge of the
-    // level does not grow a bank there.
-    const float step_1 = texel;
-    const float step_2 = texel * 1.41421356f;
-    const auto wet_at = [&](int x, int z) { return field[size_t(z) * dim + size_t(x)].mask != 0; };
-    for (int z = 0; z < dim; ++z)
-        for (int x = 0; x < dim; ++x)
-        {
-            const bool wet = wet_at(x, z);
-            const bool edge = (x > 0 && wet_at(x - 1, z) != wet) || (x < dim - 1 && wet_at(x + 1, z) != wet) ||
-                (z > 0 && wet_at(x, z - 1) != wet) || (z < dim - 1 && wet_at(x, z + 1) != wet);
-            field[size_t(z) * dim + size_t(x)].shore = edge ? 0.f : water_shore_max;
-        }
-
-    for (int z = 0; z < dim; ++z)
-        for (int x = 0; x < dim; ++x)
-        {
-            float d = field[size_t(z) * dim + size_t(x)].shore;
-            if (x > 0)
-                d = _min(d, field[size_t(z) * dim + size_t(x - 1)].shore + step_1);
-            if (z > 0)
-            {
-                d = _min(d, field[size_t(z - 1) * dim + size_t(x)].shore + step_1);
-                if (x > 0)
-                    d = _min(d, field[size_t(z - 1) * dim + size_t(x - 1)].shore + step_2);
-                if (x < dim - 1)
-                    d = _min(d, field[size_t(z - 1) * dim + size_t(x + 1)].shore + step_2);
-            }
-            field[size_t(z) * dim + size_t(x)].shore = d;
-        }
-
-    for (int z = dim - 1; z >= 0; --z)
-        for (int x = dim - 1; x >= 0; --x)
-        {
-            float d = field[size_t(z) * dim + size_t(x)].shore;
-            if (x < dim - 1)
-                d = _min(d, field[size_t(z) * dim + size_t(x + 1)].shore + step_1);
-            if (z < dim - 1)
-            {
-                d = _min(d, field[size_t(z + 1) * dim + size_t(x)].shore + step_1);
-                if (x < dim - 1)
-                    d = _min(d, field[size_t(z + 1) * dim + size_t(x + 1)].shore + step_2);
-                if (x > 0)
-                    d = _min(d, field[size_t(z + 1) * dim + size_t(x - 1)].shore + step_2);
-            }
-            field[size_t(z) * dim + size_t(x)].shore = d;
-        }
+    bake_shore(field, texel);
 
     // The puddle fill, from the heights gathered above. One bake and one hand-over for both maps:
     // the renderer keys its upload on the field's identity, so a fill with a lifetime of its own

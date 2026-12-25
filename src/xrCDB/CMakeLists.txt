@@ -28,6 +28,7 @@ target_sources_grouped(
     Frustum.h
     Intersect.hpp
     stdafx.h
+    TreeWalk.h
     xrCDB.cpp
     xrCDB.h
     xrCDB_box.cpp
@@ -38,7 +39,7 @@ target_sources_grouped(
     xrCDB_tree.h
 )
 
-xray_kernels(xrCDB Cull.kernels.cpp)
+xray_kernels(xrCDB Cull.kernels.cpp TreeWalk.kernels.cpp)
 
 target_include_directories(xrCDB
     PRIVATE

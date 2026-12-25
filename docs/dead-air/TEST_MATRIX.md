@@ -235,6 +235,11 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `seats` | Seats: how a section says one, where a person gets out, how a wheel and a pedal follow a key, and how a gunner turns a mounted weapon and fires it. | unit | 18 | - |
 | `services` | What the services make of the files a release publishes, and what they tell the player of a failure. The files come from outside: whatever they hold, nothing of them reaches a path or a package that the author did not name. | unit | 6 | - |
 | `shaders` | The permutations of the renderer's shaders (gvk_shader_permutation.h, gvk_shader_options.h): what a shader is known by in the caches, the pack a release brings and the list of what goes into it. | unit | 12 | - |
+| `simd` | The kernels (src/xrCore/Simd/Kernels.h): what every level of instructions answers is what the plain code answers. | unit | 1 | - |
+| `simd_bench` | the times of `simd` | bench | 1 | - |
+| `simd_load` | The loops of loading that go over whole registers: each is held to the plain way of doing the same. | unit | 7 | - |
+| `simd_render` | What the renderer counts several numbers at once is what the plain code beside it here answers, at every level of instructions the processor has: leaves and spheres against a view, portals, a picture's transparency, the frames of a skinned vertex, triangles seen from above, half floats and the constants of a draw. | unit | 10 | - |
+| `simd_world` | The kernels of the world: the voxels of the air navigation and the way down the collision tree, at every level of instructions against the plain rule; and the loops over keys and matrices that were made faster beside them. | unit | 7 | - |
 | `smart_cover` | The description of a smart cover is a table of a script, a mod's among them: what is wrong in it is named in the log and left out, and the rest of the cover stands. | unit | 2 | - |
 | `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 31 | - |
 | `sound` | The sound engine without a device: the meter against known signals, and the scenes of data/sound played twice into a recording. | unit | 25 | - |

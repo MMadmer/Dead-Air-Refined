@@ -63,7 +63,7 @@ bool PassedBy::CanCollide(const JPH::CollisionGroup& group1, const JPH::Collisio
         !pass_by(m_records[index1]->rules, m_records[index2]->rules);
 }
 
-Contacts::Contacts(u32 most) : m_slots(most), m_places(most) { m_touches.reserve(most); }
+Contacts::Contacts(u32 most) : m_slots(most), m_told(most) { m_touches.reserve(most); }
 
 Contacts::Met::Met(const JPH::Body& of, const JPH::SubShapeID& at) : body(of), record(record_of(of)), part(at)
 {
@@ -76,25 +76,25 @@ Contacts::Met::Met(const JPH::Body& of, const JPH::SubShapeID& at) : body(of), r
 void Contacts::begin_step(const Fvector& fall)
 {
     m_fall = to_jolt(fall);
-    m_told = 0;
+    m_points = 0;
+    m_calls = 0;
 }
 
 u32 Contacts::end_step()
 {
-    const u32 told = m_told, count = std::min(told, u32(m_slots.size()));
-    const std::span<Place> places(m_places.data(), count);
-    std::ranges::sort(places, {}, &Place::key);
+    const u32 points = m_points, count = std::min(points, u32(m_slots.size()));
+    const std::span<Told> all(m_told.data(), m_calls);
+    std::ranges::sort(all, std::less<>());
     m_touches.clear();
-    const Place* first = nullptr; // of the two shapes
-    for (const Place& place : places)
+    const Told* last = nullptr;
+    for (const Told& told : all)
     {
-        if (!first || first->bodies != place.bodies || first->parts != place.parts)
-            first = &place;
         // Two shapes a fast body has met twice in one step, near itself and on its way, are told of once.
-        if (place.call == first->call)
-            m_touches.push_back(m_slots[place.slot]);
+        if (!last || last->bodies != told.bodies || last->parts != told.parts)
+            m_touches.insert(m_touches.end(), m_slots.begin() + told.begin, m_slots.begin() + told.end);
+        last = &told;
     }
-    return told - count;
+    return points - count;
 }
 
 // Gravity has moved every body by now but those that slept until this step.
@@ -118,29 +118,39 @@ float Contacts::closing_speed(const JPH::Body& body1, const JPH::Body& body2, co
     return fastest;
 }
 
-Touch::Side Contacts::side_of(const Met& met, JPH::Vec3Arg point, JPH::Vec3Arg normal) const
+Contacts::Side Contacts::side_of(const Met& met, JPH::Vec3Arg normal) const
 {
-    Touch::Side side;
-    side.material = met.material;
+    Side side;
+    side.told.material = met.material;
     if (!met.record)
         return side;
     const JPH::Body& body = met.body;
-    const JPH::Vec3 fall = fall_of(body);
     const float mass = body.IsStatic() ? 0.f : 1.f / body.GetMotionProperties()->GetInverseMassUnchecked();
-    side.body = BodyId(body.GetID().GetIndexAndSequenceNumber());
-    side.bone = met.bone;
-    side.middle = to_engine(middle_of(body, met.part));
-    side.energy = mass * half_square(std::max(0.f, -(body.GetLinearVelocity() - fall).Dot(normal)));
-    side.comes = -(body.GetPointVelocity(point) - fall).Dot(normal);
-    side.impact = _abs(side.comes) * _sqrt(mass);
+    side.body = &body;
+    side.fall = fall_of(body);
+    side.normal = normal;
+    side.mass_root = _sqrt(mass);
+    side.told.body = BodyId(body.GetID().GetIndexAndSequenceNumber());
+    side.told.bone = met.bone;
+    side.told.middle = to_engine(middle_of(body, met.part));
+    side.told.energy = mass * half_square(std::max(0.f, -(body.GetLinearVelocity() - side.fall).Dot(normal)));
     return side;
+}
+
+void Contacts::Side::at(JPH::Vec3Arg point)
+{
+    if (!body)
+        return;
+    told.comes = -(body->GetPointVelocity(point) - fall).Dot(normal);
+    told.impact = _abs(told.comes) * mass_root;
 }
 
 void Contacts::tell(const Met& met1, const Met& met2, const JPH::ContactManifold& contact, bool held)
 {
     const JPH::uint points = contact.mRelativeContactPointsOn1.size();
-    const u32 call = m_told.fetch_add(points, std::memory_order_relaxed);
-    if (call >= m_slots.size())
+    const u32 begin = m_points.fetch_add(points, std::memory_order_relaxed);
+    const u32 end = std::min(begin + points, u32(m_slots.size()));
+    if (begin >= end)
         return;
 
     const bool swapped = !met1.record;
@@ -161,21 +171,21 @@ void Contacts::tell(const Met& met1, const Met& met2, const JPH::ContactManifold
         touch.triangle = LevelShape::triangle_of(second.part);
 
     const auto pair = [](u32 one, u32 other) { return u64(one) << 32 | other; };
-    const Place place{
+    m_told[m_calls.fetch_add(1, std::memory_order_relaxed)] = {
         pair(met1.body.GetID().GetIndexAndSequenceNumber(), met2.body.GetID().GetIndexAndSequenceNumber()),
-        pair(met1.part.GetValue(), met2.part.GetValue()), call, 0};
-    const u32 end = std::min(call + points, u32(m_slots.size()));
-    for (u32 slot = call; slot < end; ++slot)
+        pair(met1.part.GetValue(), met2.part.GetValue()), begin, end};
+    Side side1 = side_of(first, normal), side2 = side_of(second, -normal);
+    for (u32 slot = begin; slot < end; ++slot)
     {
-        const JPH::uint number = slot - call;
+        const JPH::uint number = slot - begin;
         const JPH::Vec3 point =
             swapped ? contact.GetWorldSpaceContactPointOn1(number) : contact.GetWorldSpaceContactPointOn2(number);
+        side1.at(point);
+        side2.at(point);
         touch.point = to_engine(point);
-        touch.first = side_of(first, point, normal);
-        touch.second = side_of(second, point, -normal);
+        touch.first = side1.told;
+        touch.second = side2.told;
         m_slots[slot] = touch;
-        m_places[slot] = place;
-        m_places[slot].slot = slot;
     }
 }
 

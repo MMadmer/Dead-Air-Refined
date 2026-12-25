@@ -2,37 +2,28 @@
 
 namespace xray::render
 {
+// The rows a shader reads of a matrix: 2, 3 or 4 of its columns, and 0 of a constant that is no matrix.
+ICF u32 MatrixRows(u16 cls)
+{
+    return cls >= RC_2x4 && cls <= RC_4x4 ? cls - RC_2x4 + 2 : 0;
+}
+
+ICF void MatrixColumns(const Fmatrix& A, __m128 (&columns)[4])
+{
+    for (u32 i = 0; i < 4; ++i)
+        columns[i] = _mm_loadu_ps(A[i]);
+    _MM_TRANSPOSE4_PS(columns[0], columns[1], columns[2], columns[3]);
+}
+
 IC void CConstantBuffer::set(ConstantValues& values, R_constant* C, R_constant_load& L, const Fmatrix& A)
 {
     VERIFY(RC_float == C->type);
-    Fvector4 data[4];
-    u32 rows = 0;
-    switch (L.cls)
-    {
-    case RC_2x4:
-        VERIFY(u32((u32)L.index + 2 * lineSize) <= values.size());
-        data[0].set(A.i.x, A.j.x, A.k.x, A.c.x);
-        data[1].set(A.i.y, A.j.y, A.k.y, A.c.y);
-        rows = 2;
-        break;
-    case RC_3x4:
-        VERIFY(u32((u32)L.index + 3 * lineSize) <= values.size());
-        data[0].set(A.i.x, A.j.x, A.k.x, A.c.x);
-        data[1].set(A.i.y, A.j.y, A.k.y, A.c.y);
-        data[2].set(A.i.z, A.j.z, A.k.z, A.c.z);
-        rows = 3;
-        break;
-    case RC_4x4:
-        VERIFY(u32((u32)L.index + 4 * lineSize) <= values.size());
-        data[0].set(A.i.x, A.j.x, A.k.x, A.c.x);
-        data[1].set(A.i.y, A.j.y, A.k.y, A.c.y);
-        data[2].set(A.i.z, A.j.z, A.k.z, A.c.z);
-        data[3].set(A._14_, A._24_, A._34_, A._44_);
-        rows = 4;
-        break;
-    default: return RefuseMatrix(*C);
-    }
-    values.update(L.index, data, rows * lineSize);
+    const u32 rows = MatrixRows(L.cls);
+    if (!rows)
+        return RefuseMatrix(*C);
+    __m128 columns[4];
+    MatrixColumns(A, columns);
+    values.update_rows(L.index, columns, rows);
 }
 
 IC void CConstantBuffer::set(ConstantValues& values, R_constant* C, R_constant_load& L, const Fvector4& A)
@@ -42,16 +33,10 @@ IC void CConstantBuffer::set(ConstantValues& values, R_constant* C, R_constant_l
 
     VERIFY(u32((u32)L.index + lineSize) <= values.size());
 
-    size_t count = 4;
-    switch (L.cls)
-    {
-    case RC_1x2: count = 2; break;
-    case RC_1x3: count = 3; break;
-    case RC_1x4: count = 4; break;
-    default: break;
-    }
-
-    values.update(L.index, &A[0], count * sizeof(float));
+    if (L.cls == RC_1x2 || L.cls == RC_1x3)
+        return values.update(L.index, &A[0], (L.cls == RC_1x2 ? 2 : 3) * sizeof(float));
+    const __m128 value = _mm_loadu_ps(&A[0]);
+    values.update_rows(L.index, &value, 1);
 }
 
 IC void CConstantBuffer::set(ConstantValues& values, R_constant* C, R_constant_load& L, const Ivector4& A)
@@ -81,41 +66,15 @@ IC void CConstantBuffer::set(ConstantValues& values, R_constant* C, R_constant_l
 IC void CConstantBuffer::seta(ConstantValues& values, R_constant* C, R_constant_load& L, u32 e, const Fmatrix& A)
 {
     VERIFY(RC_float == C->type);
-    u32 base = 0;
-    Fvector4 data[4];
-    u32 rows = 0;
-    switch (L.cls)
-    {
-    case RC_2x4:
-        base = (u32)L.index + 2 * lineSize * e;
-        if ((base + 2 * lineSize) > values.size())
-            return;
-        data[0].set(A.i.x, A.j.x, A.k.x, A.c.x);
-        data[1].set(A.i.y, A.j.y, A.k.y, A.c.y);
-        rows = 2;
-        break;
-    case RC_3x4:
-        base = (u32)L.index + 3 * lineSize * e;
-        if ((base + 3 * lineSize) > values.size())
-            return;
-        data[0].set(A.i.x, A.j.x, A.k.x, A.c.x);
-        data[1].set(A.i.y, A.j.y, A.k.y, A.c.y);
-        data[2].set(A.i.z, A.j.z, A.k.z, A.c.z);
-        rows = 3;
-        break;
-    case RC_4x4:
-        base = (u32)L.index + 4 * lineSize * e;
-        if ((base + 4 * lineSize) > values.size())
-            return;
-        data[0].set(A.i.x, A.j.x, A.k.x, A.c.x);
-        data[1].set(A.i.y, A.j.y, A.k.y, A.c.y);
-        data[2].set(A.i.z, A.j.z, A.k.z, A.c.z);
-        data[3].set(A._14_, A._24_, A._34_, A._44_);
-        rows = 4;
-        break;
-    default: return RefuseMatrix(*C);
-    }
-    values.update(base, data, rows * lineSize);
+    const u32 rows = MatrixRows(L.cls);
+    if (!rows)
+        return RefuseMatrix(*C);
+    const u32 base = (u32)L.index + rows * lineSize * e;
+    if ((base + rows * lineSize) > values.size())
+        return;
+    __m128 columns[4];
+    MatrixColumns(A, columns);
+    values.update_rows(base, columns, rows);
 }
 
 IC void CConstantBuffer::seta(ConstantValues& values, R_constant* C, R_constant_load& L, u32 e, const Fvector4& A)
@@ -128,6 +87,7 @@ IC void CConstantBuffer::seta(ConstantValues& values, R_constant* C, R_constant_
     u32 base = (u32)L.index + lineSize * e;
     if ((base + lineSize) > values.size())
         return;
-    values.update(base, &A, sizeof(A));
+    const __m128 value = _mm_loadu_ps(&A[0]);
+    values.update_rows(base, &value, 1);
 }
 } // namespace xray::render

@@ -8,6 +8,8 @@
 #include <atomic>
 #include <bit>
 
+#include <emmintrin.h>
+
 namespace xray::render
 {
 // How long the value holds that a setup gives a constant (R_constant_setup).
@@ -50,30 +52,32 @@ public:
 // changed, or when the frame they were written in has ended.
 class ConstantValues
 {
+    static constexpr u32 kRates = u32(ConstantRate::Draw); // those whose values are kept
+
     u8* m_data;
+    // The members that hold what their setups gave them in the epoch of a rate, a bit each: a word of every rate for the
+    // first 64 members, then for the next. In the memory of the values, behind them.
+    u64* m_kept;
+    u64 m_epochs[kRates]{};
     u32 m_size;
+    u32 m_words; // of a rate
     bool m_compare;
     bool m_dirty{true};
     u64 m_frame{u64(-1)};
     gvk::Constants m_written;
 
-    // The members that hold what their setups gave them in an epoch, a bit each.
-    struct Kept
-    {
-        u64 epoch{};
-        xr_vector<u64> members;
-    };
-    Kept m_kept[u32(ConstantRate::Draw)];
-
 public:
     // members: of the buffer, for those that setups fill. compare: a value set again to what it is does not count as a
     // change.
     explicit ConstantValues(u32 size, u32 members = 0, bool compare = true)
-        : m_data(static_cast<u8*>(xr_malloc(size))), m_size(size), m_compare(compare)
+        : m_size(size), m_words(member_words(members)), m_compare(compare)
     {
-        memset(m_data, 0, size);
-        for (Kept& kept : m_kept)
-            kept.members.resize(member_words(members));
+        // A row over the size: a shader's scalar that is given four numbers takes them past its end.
+        const size_t values = ((size_t(size) + 15) & ~size_t(15)) + 16;
+        const size_t all = values + sizeof(u64) * kRates * m_words;
+        m_data = static_cast<u8*>(xr_malloc(all));
+        m_kept = reinterpret_cast<u64*>(m_data + values);
+        memset(m_data, 0, all);
     }
     ~ConstantValues() { xr_free(m_data); }
     ConstantValues(const ConstantValues&) = delete;
@@ -93,42 +97,57 @@ public:
         m_dirty = true;
     }
 
+    // The same for rows of four numbers, compared as they are written.
+    ICF void update_rows(u32 offset, const __m128* values, u32 rows)
+    {
+        VERIFY(offset + rows * sizeof(__m128) <= m_size);
+        __m128i differs = _mm_setzero_si128();
+        for (u32 row = 0; row < rows; ++row)
+        {
+            const auto destination = reinterpret_cast<__m128i*>(m_data + offset) + row;
+            const __m128i value = _mm_castps_si128(values[row]);
+            differs = _mm_or_si128(differs, _mm_xor_si128(_mm_loadu_si128(destination), value));
+            _mm_storeu_si128(destination, value);
+        }
+        m_dirty |= !m_compare || _mm_movemask_epi8(_mm_cmpeq_epi8(differs, _mm_setzero_si128())) != 0xFFFF;
+    }
+
     static constexpr u32 member_words(u32 members) { return (members + 63) / 64; }
-    u32 member_words() const { return u32(m_kept[0].members.size()); }
+    u32 member_words() const { return m_words; }
 
     // The setup of the member has given it the value of the epoch.
     void keep(ConstantRate rate, u64 epoch, u32 member)
     {
-        Kept& kept = m_kept[u32(rate)];
-        if (kept.epoch != epoch)
+        u64* const kept = m_kept + u32(rate);
+        if (m_epochs[u32(rate)] != epoch)
         {
-            kept.epoch = epoch;
-            std::fill(kept.members.begin(), kept.members.end(), 0);
+            m_epochs[u32(rate)] = epoch;
+            for (u32 i = 0; i < m_words; ++i)
+                kept[i * kRates] = 0;
         }
-        kept.members[member / 64] |= u64(1) << member % 64;
+        kept[member / 64 * kRates] |= u64(1) << member % 64;
     }
 
     // Another value goes into the member: its setup has to give it again.
     ICF void overwrite(u32 member)
     {
-        for (Kept& kept : m_kept)
-            kept.members[member / 64] &= ~(u64(1) << member % 64);
+        const u64 others = ~(u64(1) << member % 64);
+        for (u32 rate = 0; rate < kRates; ++rate)
+            m_kept[member / 64 * kRates + rate] &= others;
     }
 
     ICF bool keeps(ConstantRate rate, u64 epoch, u32 member) const
     {
-        const Kept& kept = m_kept[u32(rate)];
-        return kept.epoch == epoch && kept.members[member / 64] >> member % 64 & 1;
+        return m_epochs[u32(rate)] == epoch && m_kept[member / 64 * kRates + u32(rate)] >> member % 64 & 1;
     }
 
     // All of the members, a bit each.
     ICF bool keeps_all(ConstantRate rate, u64 epoch, const u64* members) const
     {
-        const Kept& kept = m_kept[u32(rate)];
-        const u64 current = kept.epoch == epoch ? ~u64(0) : 0;
+        const u64 current = m_epochs[u32(rate)] == epoch ? ~u64(0) : 0;
         u64 missing = 0;
-        for (size_t i = 0; i < kept.members.size(); ++i)
-            missing |= members[i] & ~(kept.members[i] & current);
+        for (u32 i = 0; i < m_words; ++i)
+            missing |= members[i] & ~(m_kept[i * kRates + u32(rate)] & current);
         return !missing;
     }
 
@@ -181,15 +200,25 @@ struct ConstantLayout
     xr_vector<T*> build(T* const (&bound)[kStages][kSlots])
     {
         *this = ConstantLayout();
-        xr_vector<T*> distinct;
+        // A handful of the slots of all the stages is taken.
+        u8 taken[kStages * kSlots];
+        u32 count = 0;
         for (u32 i = 0; i < kStages * kSlots; ++i)
         {
+            taken[count] = u8(i);
+            count += bound[i / kSlots][i % kSlots] != nullptr;
+        }
+        xr_vector<T*> distinct;
+        for (u32 n = 0; n < count; ++n)
+        {
+            const u32 i = taken[n];
             T* buffer = bound[i / kSlots][i % kSlots];
-            if (!buffer || index[i / kSlots][i % kSlots] != kNone || distinct.size() == kBuffers)
+            if (index[i / kSlots][i % kSlots] != kNone || distinct.size() == kBuffers)
                 continue;
             const u8 first = u8(slots.size());
-            for (u32 k = i; k < kStages * kSlots; ++k)
+            for (u32 other = n; other < count; ++other)
             {
+                const u32 k = taken[other];
                 if (bound[k / kSlots][k % kSlots] != buffer)
                     continue;
                 index[k / kSlots][k % kSlots] = u8(distinct.size());
@@ -232,8 +261,8 @@ public:
     {
         m_layout = nullptr;
         m_all = m_pending = 0;
-        for (auto& stage : m_bound)
-            std::fill(std::begin(stage), std::end(stage), gvk::Constants{});
+        static_assert(std::is_trivially_copyable_v<gvk::Constants>);
+        memset(static_cast<void*>(m_bound), 0, sizeof(m_bound));
     }
 
     // fn(values): the values behind a slot of a stage. A slot the table leaves empty is passed over.

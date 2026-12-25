@@ -105,9 +105,14 @@ u32 SoundFile::read(float* samples, u32 count)
         if (got <= 0)
             break;
         const u32 last = present() - 1;
-        for (long i = 0; i < got; ++i)
-            for (u32 channel = 0; channel < m_channels; ++channel)
-                *samples++ = channels[std::min(channel, last)][i];
+        for (u32 channel = 0; channel < m_channels; ++channel)
+        {
+            const float* const from = channels[std::min(channel, last)];
+            float* to = samples + channel;
+            for (long i = 0; i < got; ++i, to += m_channels)
+                *to = from[i];
+        }
+        samples += size_t(got) * m_channels;
         done += u32(got);
     }
     if (m_cut != SoundCut())

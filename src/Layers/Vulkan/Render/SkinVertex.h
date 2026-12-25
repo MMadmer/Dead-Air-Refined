@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include <emmintrin.h>
+
 #include "xrCore/xrCore.h"
 
 namespace xray::render
@@ -36,12 +38,23 @@ static_assert(sizeof(SkinnedVertex) == 32);
 // lengths: they are scaled together when an axis of one is past what the format holds.
 inline void skin_pack_frame(const Fvector (&frame)[3], u32 (&out)[3])
 {
-    float largest = 1.f;
-    for (const Fvector& d : frame)
-        largest = std::max({largest, std::fabs(d.x), std::fabs(d.y), std::fabs(d.z)});
-    const auto axis = [&](float v) { return u32(std::clamp(v / largest * 0.5f + 0.5f, 0.f, 1.f) * 1023.f + 0.5f); };
+    const __m128 directions[3] = {_mm_setr_ps(frame[0].z, frame[0].y, frame[0].x, 0.f),
+        _mm_setr_ps(frame[1].z, frame[1].y, frame[1].x, 0.f), _mm_setr_ps(frame[2].z, frame[2].y, frame[2].x, 0.f)};
+    const __m128 one = _mm_set1_ps(1.f), half = _mm_set1_ps(0.5f);
+    __m128 largest = one;
+    for (const __m128& d : directions)
+        largest = _mm_max_ps(largest, _mm_andnot_ps(_mm_set1_ps(-0.f), d));
+    largest = _mm_max_ps(largest, _mm_movehl_ps(largest, largest));
+    largest = _mm_max_ss(largest, _mm_shuffle_ps(largest, largest, 1));
+    largest = _mm_shuffle_ps(largest, largest, 0);
     for (u32 i = 0; i < 3; ++i)
-        out[i] = axis(frame[i].z) | axis(frame[i].y) << 10 | axis(frame[i].x) << 20;
+    {
+        const __m128 share = _mm_add_ps(_mm_mul_ps(_mm_div_ps(directions[i], largest), half), half);
+        const __m128 level = _mm_mul_ps(_mm_max_ps(_mm_min_ps(share, one), _mm_setzero_ps()), _mm_set1_ps(1023.f));
+        alignas(16) u32 axis[4];
+        _mm_store_si128(reinterpret_cast<__m128i*>(axis), _mm_cvttps_epi32(_mm_add_ps(level, half)));
+        out[i] = axis[0] | axis[1] << 10 | axis[2] << 20;
+    }
 }
 
 // The first `links` weights as sixteen bits each, exactly one in sum: the last of them takes what the rounding left.

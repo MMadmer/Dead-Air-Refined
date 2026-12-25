@@ -5,12 +5,96 @@
 // through. A level's portals are given by portals_of(sector, visit), which visits each portal of a sector as a PortalSide.
 #pragma once
 
+#include "xrCDB/Frustum.h"
 #include "xrCDB/ISpatial.h"
 
+#include <bit>
 #include <span>
 
 namespace xray::render
 {
+// The bounds of a sector's portals, four side by side: the open air has a hundred of them, and a thing is near to one or
+// to none.
+class PortalBounds
+{
+    struct alignas(16) Four
+    {
+        float x[4], y[4], z[4], radius[4];
+    };
+    xr_vector<Four> m_fours;
+    u32 m_count{};
+
+public:
+    void add(const Fsphere& bounds)
+    {
+        const u32 lane = m_count++ % 4;
+        if (!lane)
+        {
+            // Nothing is as near to an empty place as its radius.
+            Four& four = m_fours.emplace_back();
+            for (u32 i = 0; i < 4; ++i)
+            {
+                four.x[i] = four.y[i] = four.z[i] = flt_max;
+                four.radius[i] = 0.f;
+            }
+        }
+        Four& four = m_fours.back();
+        four.x[lane] = bounds.P.x;
+        four.y[lane] = bounds.P.y;
+        four.z[lane] = bounds.P.z;
+        four.radius[lane] = bounds.R;
+    }
+
+    // fn(i) for each portal the sphere may touch, in the order they were added in.
+    template <typename Fn>
+    void touched(const Fsphere& sphere, Fn&& fn) const
+    {
+        const __m128 px = _mm_set1_ps(sphere.P.x), py = _mm_set1_ps(sphere.P.y), pz = _mm_set1_ps(sphere.P.z);
+        const __m128 reach = _mm_set1_ps(sphere.R);
+        for (u32 at = 0; at < m_fours.size(); ++at)
+        {
+            const Four& four = m_fours[at];
+            const __m128 x = _mm_sub_ps(px, _mm_load_ps(four.x)), y = _mm_sub_ps(py, _mm_load_ps(four.y)),
+                         z = _mm_sub_ps(pz, _mm_load_ps(four.z)), both = _mm_add_ps(reach, _mm_load_ps(four.radius));
+            const __m128 away = _mm_add_ps(_mm_add_ps(_mm_mul_ps(x, x), _mm_mul_ps(y, y)), _mm_mul_ps(z, z));
+            for (u32 near_ones = u32(_mm_movemask_ps(_mm_cmple_ps(away, _mm_mul_ps(both, both)))); near_ones;
+                near_ones &= near_ones - 1)
+                fn(at * 4 + u32(std::countr_zero(near_ones)));
+        }
+    }
+
+    // The same for those that no plane of the view leaves outside.
+    template <typename Fn>
+    void seen(const CFrustum& view, Fn&& fn) const
+    {
+        __m128 planes[FRUSTUM_MAXPLANES][4];
+        for (size_t i = 0; i < view.p_count; ++i)
+        {
+            const Fplane& plane = view.planes[i];
+            planes[i][0] = _mm_set1_ps(plane.n.x);
+            planes[i][1] = _mm_set1_ps(plane.n.y);
+            planes[i][2] = _mm_set1_ps(plane.n.z);
+            planes[i][3] = _mm_set1_ps(plane.d);
+        }
+        for (u32 at = 0; at < m_fours.size(); ++at)
+        {
+            const Four& four = m_fours[at];
+            const u32 there = (1u << std::min(m_count - at * 4, 4u)) - 1;
+            __m128 outside = _mm_setzero_ps();
+            for (size_t i = 0; i < view.p_count; ++i)
+            {
+                const __m128 along = _mm_add_ps(_mm_mul_ps(planes[i][0], _mm_load_ps(four.x)),
+                    _mm_mul_ps(planes[i][1], _mm_load_ps(four.y)));
+                const __m128 distance =
+                    _mm_add_ps(_mm_add_ps(along, _mm_mul_ps(planes[i][2], _mm_load_ps(four.z))), planes[i][3]);
+                outside = _mm_or_ps(outside, _mm_cmpgt_ps(distance, _mm_load_ps(four.radius)));
+            }
+            for (u32 left = ~u32(_mm_movemask_ps(outside)) & there; left; left &= left - 1)
+                fn(at * 4 + u32(std::countr_zero(left)));
+        }
+    }
+};
+
 // A portal seen from one of its two sectors.
 struct PortalSide
 {
@@ -42,6 +126,9 @@ inline bool polygon_within(std::span<const Fvector> polygon, const Fvector& norm
     return !(left && right) || nearest <= r * r;
 }
 
+// A portal's edge lies in the wall: a way through the wall this near to it passes through the portal.
+constexpr float PORTAL_FRAME = 0.05f;
+
 // Where the way from -> to passes through the portal, 0 to 1 along it; flt_max when it does not.
 inline float portal_crossed(const PortalSide& side, const Fvector& from, const Fvector& to)
 {
@@ -52,8 +139,7 @@ inline float portal_crossed(const PortalSide& side, const Fvector& from, const F
     if ((before < 0.f) == (after < 0.f))
         return flt_max;
     const float at = before / (before - after);
-    constexpr float frame = 0.05f; // a portal's edge lies in the wall
-    return polygon_within(side.polygon, side.normal, Fvector().lerp(from, to, at), frame) ? at : flt_max;
+    return polygon_within(side.polygon, side.normal, Fvector().lerp(from, to, at), PORTAL_FRAME) ? at : flt_max;
 }
 
 // The sector a way that began in `sector` ends in.

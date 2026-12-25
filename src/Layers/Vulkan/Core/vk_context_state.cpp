@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <bit>
 #include <cstring>
+#include <tuple>
+#include <utility>
 
 namespace gvk::impl
 {
@@ -182,7 +184,7 @@ void SetStage(Context& c, Stage stage, Shader* shader)
     sb.shader = shader;
     sb.dirty = true;
     sb.offsetsDirty = true;
-    c.applied.hazardsDirty = true;
+    c.applied.readsDirty = true;
     c.applied.sharedDirty |= shader && shader->iface.sharedBlocks;
     if (stage == Stage::VS)
         c.applied.vertexInputDirty = true;
@@ -349,7 +351,7 @@ VkDescriptorSet WriteSet(Context& c, const SetLayout* layout, SetWriter& w)
     if (!layout->update)
         return dev->emptySet;
     const u64 frame = dev->frame.load(std::memory_order_acquire);
-    const u64 key = Hash64(w.data, w.count * sizeof(DescriptorData), layout->hash);
+    const u64 key = ContentsKey(w.data, w.count * sizeof(DescriptorData), layout->hash);
     VkDescriptorSet set = VK_NULL_HANDLE;
     try
     {
@@ -578,35 +580,23 @@ void Context::TargetChanged(const View* target)
 void Context::ReleaseBindings()
 {
     for (StageBindings& sb : stages)
-    {
-        std::fill(std::begin(sb.cb), std::end(sb.cb), gvk::Constants{});
-        for (gvk::ShaderResourceView*& v : sb.srv)
-            Assign(v, static_cast<gvk::ShaderResourceView*>(nullptr));
-        sb.srvOutputs = 0;
-        for (gvk::SamplerState*& s : sb.samplers)
-            Assign(s, static_cast<gvk::SamplerState*>(nullptr));
-        sb.shader = nullptr;
-        sb.dirty = true;
-        sb.offsetsDirty = true;
-    }
-    Assign(program, static_cast<gvk::Program*>(nullptr));
+        sb = StageBindings{};
+    program = nullptr;
     Assign(computeShader, static_cast<gvk::ComputeShader*>(nullptr));
-    Assign(inputLayout, static_cast<gvk::InputLayout*>(nullptr));
+    inputLayout = nullptr;
     for (VertexBufferBinding& vb : vbs)
-    {
-        Assign(vb.buffer, static_cast<gvk::Buffer*>(nullptr));
-        vb.stride = vb.offset = 0;
-    }
-    Assign(indexBuffer, static_cast<gvk::Buffer*>(nullptr));
+        vb = VertexBufferBinding{};
+    boundVBs = movingVBs = 0;
+    indexBuffer = nullptr;
     indexFormat = gvk::FORMAT_R16_UINT;
     indexOffset = 0;
     topology = gvk::PRIMITIVE_TOPOLOGY_UNDEFINED;
-    Assign(blendState, static_cast<gvk::BlendState*>(nullptr));
+    blendState = nullptr;
     blendFactor[0] = blendFactor[1] = blendFactor[2] = blendFactor[3] = 1.f;
     sampleMask = 0xffffffff;
-    Assign(depthState, static_cast<gvk::DepthStencilState*>(nullptr));
+    depthState = nullptr;
     stencilRef = 0;
-    Assign(rasterState, static_cast<gvk::RasterizerState*>(nullptr));
+    rasterState = nullptr;
     numViewports = numScissors = 0;
     for (gvk::RenderTargetView*& r : rtvs)
         Assign(r, static_cast<gvk::RenderTargetView*>(nullptr));
@@ -622,6 +612,35 @@ void Context::ReleaseBindings()
     begunRate = gvk::PassRate{};
     pass = PassOps{};
     m_targetsDirty = true;
+    RenewHolds();
+}
+
+void Context::RenewHolds()
+{
+    m_letGo.swap(held);
+    ++m_holding;
+    const auto keep = [this](auto* object) {
+        if (object)
+            Hold(object);
+    };
+    for (const StageBindings& sb : stages)
+    {
+        for (gvk::ShaderResourceView* view : sb.srv)
+            keep(view);
+        for (gvk::SamplerState* sampler : sb.samplers)
+            keep(sampler);
+    }
+    for (const VertexBufferBinding& vb : vbs)
+        keep(vb.buffer);
+    keep(indexBuffer);
+    keep(program);
+    keep(inputLayout);
+    keep(blendState);
+    keep(depthState);
+    keep(rasterState);
+    for (gvk::Object* object : m_letGo)
+        object->Release();
+    m_letGo.clear();
 }
 
 // ================================================================================================
@@ -673,7 +692,8 @@ bool Context::PrepareDraw(bool indexed)
         FlushPassLoads();
 
     // ---- requirements of everything the draw reads and writes ----
-    if (applied.hazardsDirty || !m_rendering)
+    const bool everything = applied.hazardsDirty || !m_rendering;
+    if (everything || applied.readsDirty)
     {
         // Attachments only when a rendering begins: draws inside one keep rasterization order.
         if (!m_rendering)
@@ -711,15 +731,18 @@ bool Context::PrepareDraw(bool indexed)
         for (Stage s : graphics)
         {
             StageBindings& sb = stages[u32(s)];
+            if (everything)
+                sb.met = 0;
             if (!sb.shader)
                 continue;
             const VkPipelineStageFlags2 mask = StageMask(s);
-            for (u32 m = sb.shader->iface.srvMask; m; m &= m - 1)
+            for (u32 m = sb.shader->iface.srvMask & ~sb.met; m; m &= m - 1)
             {
                 const u32 slot = u32(std::countr_zero(m));
                 View* v = InputView(s, slot);
                 if (!v)
                     continue;
+                sb.met |= 1u << slot;
                 Resource* r = v->resource;
                 if (r->IsBuffer())
                 {
@@ -730,15 +753,16 @@ bool Context::PrepareDraw(bool indexed)
                     RequireImage(r, v->range, SrvLayout(*this, s, r), mask, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
             }
         }
-        for (const VertexBufferBinding& vb : vbs)
+        for (u32 m = boundVBs; m; m &= m - 1)
         {
-            if (vb.buffer && AsResource(vb.buffer)->gpuWritten)
-                RequireBuffer(AsResource(vb.buffer), VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT,
-                    VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT);
+            Resource* r = AsResource(vbs[std::countr_zero(m)].buffer);
+            if (r->gpuWritten)
+                RequireBuffer(r, VK_PIPELINE_STAGE_2_VERTEX_ATTRIBUTE_INPUT_BIT, VK_ACCESS_2_VERTEX_ATTRIBUTE_READ_BIT);
         }
         if (indexed && indexBuffer && AsResource(indexBuffer)->gpuWritten)
             RequireBuffer(AsResource(indexBuffer), VK_PIPELINE_STAGE_2_INDEX_INPUT_BIT, VK_ACCESS_2_INDEX_READ_BIT);
         applied.hazardsDirty = false;
+        applied.readsDirty = false;
     }
     if (BarriersPending())
     {
@@ -997,16 +1021,13 @@ bool Context::PrepareDraw(bool indexed)
     }
 
     // ---- vertex input ----
-    InputLayout* il = inputLayout ? static_cast<InputLayout*>(inputLayout) : nullptr;
-    if (dev->vertexInputDynamic)
+    if (applied.vertexInputDirty && dev->vertexInputDynamic)
     {
+        InputLayout* il = inputLayout ? static_cast<InputLayout*>(inputLayout) : nullptr;
         u64 key = HashCombine(il ? il->hash : 0, vs->hash);
-        for (u32 i = 0; i < kMaxVBs; ++i)
-        {
-            if (il && (il->slotMask & (1u << i)))
-                key = HashCombine(key, vbs[i].stride);
-        }
-        if (applied.vertexInputDirty || key != applied.vertexInputKey)
+        for (u32 m = il ? il->slotMask : 0; m; m &= m - 1)
+            key = HashCombine(key, vbs[std::countr_zero(m)].stride);
+        if (key != applied.vertexInputKey)
         {
             VkVertexInputBindingDescription2EXT bindings[kMaxVBs];
             VkVertexInputAttributeDescription2EXT attributes[32];
@@ -1038,37 +1059,33 @@ bool Context::PrepareDraw(bool indexed)
             }
             g_vk.vkCmdSetVertexInputEXT(m_cmd, bindingCount, bindings, attributeCount, attributes);
             applied.vertexInputKey = key;
-            applied.vertexInputDirty = false;
         }
+        applied.vertexInputDirty = false;
     }
     // Vertex buffers (versions of dynamic buffers move their offset).
-    VkBuffer buffers[kMaxVBs];
-    VkDeviceSize offsets[kMaxVBs];
-    VkDeviceSize strides[kMaxVBs];
-    u32 count = 0;
-    bool changed = applied.vbDirty;
-    for (u32 i = 0; i < kMaxVBs; ++i)
+    const auto placeOf = [&](u32 slot) {
+        const Resource* r = vbs[slot].buffer ? AsResource(vbs[slot].buffer) : nullptr;
+        if (const VkBuffer buffer = r ? r->BufferHandle(ahead) : VK_NULL_HANDLE)
+            return std::pair{buffer, r->BufferBase(ahead) + vbs[slot].offset};
+        return std::pair{dev->nullDescriptor ? VkBuffer(VK_NULL_HANDLE) : dev->nulls.buffer, VkDeviceSize(0)};
+    };
+    bool vbMoved = applied.vbDirty;
+    for (u32 m = movingVBs; m && !vbMoved; m &= m - 1)
     {
-        const VertexBufferBinding& vb = vbs[i];
-        Resource* r = vb.buffer ? AsResource(vb.buffer) : nullptr;
-        buffers[i] = r ? r->BufferHandle(ahead) : VK_NULL_HANDLE;
-        offsets[i] = r ? r->BufferBase(ahead) + vb.offset : 0;
-        strides[i] = vb.stride;
-        if (!buffers[i])
-        {
-            buffers[i] = dev->nullDescriptor ? VK_NULL_HANDLE : dev->nulls.buffer;
-            offsets[i] = 0;
-        }
-        if (vb.buffer)
-            count = i + 1;
-        changed |= buffers[i] != applied.vbBuffers[i] || offsets[i] != applied.vbOffsets[i];
+        const u32 slot = u32(std::countr_zero(m));
+        vbMoved = placeOf(slot) != std::pair{applied.vbBuffers[slot], applied.vbOffsets[slot]};
     }
-    if (changed && count)
+    if (vbMoved && boundVBs)
     {
-        g_vk.vkCmdBindVertexBuffers2(m_cmd, 0, count, buffers, offsets, nullptr,
+        const u32 count = u32(std::bit_width(boundVBs));
+        VkDeviceSize strides[kMaxVBs];
+        for (u32 i = 0; i < count; ++i)
+        {
+            std::tie(applied.vbBuffers[i], applied.vbOffsets[i]) = placeOf(i);
+            strides[i] = vbs[i].stride;
+        }
+        g_vk.vkCmdBindVertexBuffers2(m_cmd, 0, count, applied.vbBuffers, applied.vbOffsets, nullptr,
             dev->vertexInputDynamic ? nullptr : strides);
-        std::memcpy(applied.vbBuffers, buffers, sizeof(buffers));
-        std::memcpy(applied.vbOffsets, offsets, sizeof(offsets));
     }
     applied.vbDirty = false;
     if (indexed)
@@ -1374,7 +1391,7 @@ void Context::IndirectCount(bool indexed, gvk::Buffer* args, u32 offset, u32 max
 
 void Context::IASetInputLayout(gvk::InputLayout* layout)
 {
-    if (Assign(inputLayout, layout))
+    if (Bind(inputLayout, layout))
     {
         applied.vertexInputDirty = true;
         if (!m_device->vertexInputDynamic)
@@ -1393,10 +1410,13 @@ void Context::IASetVertexBuffers(u32 start, u32 num, gvk::Buffer* const* buffers
         gvk::Buffer* b = buffers ? buffers[i] : nullptr;
         const u32 stride = strides ? strides[i] : 0;
         const u32 offset = offsets ? offsets[i] : 0;
-        if (Assign(vb.buffer, b))
+        if (Bind(vb.buffer, b))
         {
+            const u32 bit = 1u << (start + i);
+            boundVBs = b ? boundVBs | bit : boundVBs & ~bit;
+            movingVBs = b && AsResource(b)->Versioned() ? movingVBs | bit : movingVBs & ~bit;
             applied.vbDirty = true;
-            applied.hazardsDirty = true;
+            applied.readsDirty = true;
         }
         if (vb.stride != stride)
         {
@@ -1414,9 +1434,9 @@ void Context::IASetVertexBuffers(u32 start, u32 num, gvk::Buffer* const* buffers
 
 void Context::IASetIndexBuffer(gvk::Buffer* buffer, gvk::Format format, u32 offset)
 {
-    bool changed = Assign(indexBuffer, buffer);
+    bool changed = Bind(indexBuffer, buffer);
     if (changed)
-        applied.hazardsDirty = true;
+        applied.readsDirty = true;
     if (format != indexFormat || offset != indexOffset)
         changed = true;
     indexFormat = format;
@@ -1484,16 +1504,17 @@ void Context::SetShaderResources(gvk::Stage stage, u32 start, u32 num, gvk::Shad
     for (u32 i = 0; i < num; ++i)
     {
         gvk::ShaderResourceView* view = views ? views[i] : nullptr;
-        if (!Assign(sb.srv[start + i], view))
+        if (!Bind(sb.srv[start + i], view))
             continue;
         const u32 bit = 1u << (start + i);
         sb.srvOutputs &= ~bit;
+        sb.met &= ~bit;
         if (view && CanBeOutput(AsView(view)->resource))
             sb.srvOutputs |= bit;
         if (sb.shader && (sb.shader->iface.srvMask & bit))
         {
             sb.dirty = true;
-            applied.hazardsDirty |= stage != Stage::CS;
+            applied.readsDirty |= stage != Stage::CS;
         }
     }
 }
@@ -1505,7 +1526,7 @@ void Context::SetSamplers(gvk::Stage stage, u32 start, u32 num, gvk::SamplerStat
     StageBindings& sb = stages[u32(stage)];
     for (u32 i = 0; i < num; ++i)
     {
-        if (Assign(sb.samplers[start + i], samplers ? samplers[i] : nullptr) && sb.shader &&
+        if (Bind(sb.samplers[start + i], samplers ? samplers[i] : nullptr) && sb.shader &&
             (sb.shader->iface.samplerMask & (1u << (start + i))))
             sb.dirty = true;
     }
@@ -1522,8 +1543,7 @@ void Context::SetProgram(gvk::Program* next)
     SetStage(*this, Stage::GS, s.gs);
     SetStage(*this, Stage::PS, s.ps);
     applied.pipelineDirty = true;
-    // Last: the program there was holds the shaders compared above.
-    Assign(program, next);
+    Bind(program, next);
 }
 
 void Context::CSSetShader(gvk::ComputeShader* shader)
@@ -1575,7 +1595,7 @@ void Context::RSSetState(gvk::RasterizerState* state)
     if (state == rasterState)
         return;
     const RasterizerState* before = rasterState ? static_cast<RasterizerState*>(rasterState) : DefaultRaster();
-    Assign(rasterState, state);
+    Bind(rasterState, state);
     const RasterizerState* after = rasterState ? static_cast<RasterizerState*>(rasterState) : DefaultRaster();
     applied.rasterDirty = true;
     if (before->scissor != after->scissor)
@@ -1777,7 +1797,7 @@ void Context::SetPassRate(const gvk::PassRate& in)
 
 void Context::OMSetBlendState(gvk::BlendState* state, const float factor[4], u32 mask)
 {
-    if (Assign(blendState, state))
+    if (Bind(blendState, state))
     {
         applied.blendDirty = true;
         applied.multisampleDirty = true; // alpha to coverage
@@ -1802,7 +1822,7 @@ void Context::OMSetBlendState(gvk::BlendState* state, const float factor[4], u32
 
 void Context::OMSetDepthStencilState(gvk::DepthStencilState* state, u32 ref)
 {
-    if (Assign(depthState, state))
+    if (Bind(depthState, state))
         applied.depthDirty = true;
     if (ref != stencilRef)
     {

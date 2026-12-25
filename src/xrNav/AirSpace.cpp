@@ -5,7 +5,9 @@
 #include "AirSpace.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
+#include <emmintrin.h>
 
 namespace Nav
 {
@@ -18,7 +20,7 @@ constexpr float FinestVoxel = 1.f;
 constexpr float SmallLevel = 300.f;
 constexpr float CoarsestVoxel = 4.f;
 // A place in the grid has to fit in 11 bits along the ground and 10 up.
-constexpr s32 GridSize[3]{2048, 1024, 2048};
+constexpr s32 GridSize[3]{2048, AirCastGrid::HIGHEST, 2048};
 
 s32 whole_columns(const float voxels) { return s32(std::ceil(voxels / float(AirColumn::Side))) * s32(AirColumn::Side); }
 } // namespace
@@ -87,39 +89,56 @@ AirSpace::Sight AirSpace::look_in_grid(const Fvector& from, const Fvector& to) c
 
     // From cube to cube. What is worked out of the line's equation is held within the cube the line is in, so it always
     // comes further, however the numbers are rounded.
-    s32 at[3];
+    const auto four = [](const Fvector& v) { return _mm_setr_ps(v.x, v.y, v.z, 0.f); };
+    const __m128 origin = four(from), along = four(way);
+    const __m128i ahead = _mm_castps_si128(_mm_cmpgt_ps(along, _mm_setzero_ps())); // on the axes it grows along
+    const __m128 still = _mm_cmplt_ps(_mm_andnot_ps(_mm_set1_ps(-0.f), along), _mm_set1_ps(1e-6f));
+    const __m128 never = _mm_and_ps(still, _mm_set1_ps(flt_max));
+    const __m128 divisor = _mm_or_ps(_mm_andnot_ps(still, along), _mm_and_ps(still, _mm_set1_ps(1.f)));
     const Fvector start = Fvector().mad(from, way, begin);
-    for (u32 axis = 0; axis < 3; ++axis)
-        at[axis] = voxel_of(start, axis);
+    __m128i voxel = _mm_setr_epi32(voxel_of(start, 0), voxel_of(start, 1), voxel_of(start, 2), 0);
+    const __m128i last = _mm_setr_epi32(m_grid.size[0] - 1, m_grid.size[1] - 1, m_grid.size[2] - 1, 0);
+    alignas(16) constexpr s32 Lane[4][4]{{-1, 0, 0, 0}, {0, -1, 0, 0}, {0, 0, -1, 0}, {0, 0, 0, -1}};
+    constexpr u32 side = AirColumn::Side;
+    const AirColumn* air = nullptr;
+    u32 column = u32(-1);
     bool known = true;
     for (;;)
     {
-        const std::optional<AirColumn::Cell> cell = this->cell(at);
-        if (cell && cell->solid)
-            return Sight::Blocked;
-        known &= cell.has_value();
-
-        const s32 size = cell ? s32(cell->size) : s32(AirColumn::Side);
-        const s32 low[3]{at[0] & -size, at[1] & -size, at[2] & -size};
-        float leaves = end;
-        u32 through = 3;
-        for (u32 axis = 0; axis < 3; ++axis)
+        alignas(16) s32 at[4];
+        _mm_store_si128(reinterpret_cast<__m128i*>(at), voxel);
+        if (const u32 here = u32(at[2]) / side * m_grid.row() + u32(at[0]) / side; here != column)
         {
-            if (_abs(way[axis]) < 1e-6f)
-                continue;
-            const float crossing = (float(way[axis] > 0.f ? low[axis] + size : low[axis]) - from[axis]) / way[axis];
-            if (crossing < leaves)
-            {
-                leaves = crossing;
-                through = axis;
-            }
+            column = here;
+            const std::unique_ptr<const AirColumn>* content = m_columns.look(column);
+            air = content ? content->get() : nullptr;
+            known &= air != nullptr;
         }
-        if (through == 3)
+        s32 size = s32(side);
+        if (air)
+        {
+            const AirColumn::Cell cell = air->cell(u32(at[0]) % side, u32(at[1]), u32(at[2]) % side);
+            if (cell.solid)
+                return Sight::Blocked;
+            size = s32(cell.size);
+        }
+
+        const __m128i low = _mm_and_si128(voxel, _mm_set1_epi32(-size));
+        const __m128i faces = _mm_add_epi32(low, _mm_and_si128(ahead, _mm_set1_epi32(size)));
+        const __m128 crossings = _mm_or_ps(never, _mm_andnot_ps(still, _mm_div_ps(_mm_sub_ps(_mm_cvtepi32_ps(faces), origin), divisor)));
+        const __m128 first = _mm_min_ss(_mm_min_ss(crossings, _mm_shuffle_ps(crossings, crossings, 1)), _mm_movehl_ps(crossings, crossings));
+        const float leaves = _mm_cvtss_f32(first);
+        if (!(leaves < end))
             break;
-        for (u32 axis = 0; axis < 3; ++axis)
-            at[axis] = std::clamp(s32(std::floor(from[axis] + way[axis] * leaves)), low[axis], low[axis] + size - 1);
-        at[through] = way[through] > 0.f ? low[through] + size : low[through] - 1;
-        if (at[through] < 0 || at[through] >= m_grid.size[through])
+        // Beyond the face it comes to first, and on the other axes where it is then.
+        const __m128 lowest = _mm_cvtepi32_ps(low), highest = _mm_add_ps(lowest, _mm_set1_ps(float(size - 1)));
+        const __m128 place = _mm_add_ps(origin, _mm_mul_ps(along, _mm_set1_ps(leaves)));
+        const __m128i within = _mm_cvttps_epi32(_mm_min_ps(_mm_max_ps(place, lowest), highest));
+        const __m128i beyond = _mm_add_epi32(faces, _mm_andnot_si128(ahead, _mm_set1_epi32(-1)));
+        const int met = _mm_movemask_ps(_mm_cmpeq_ps(crossings, _mm_shuffle_ps(first, first, 0)));
+        const __m128i through = _mm_load_si128(reinterpret_cast<const __m128i*>(Lane[std::countr_zero(u32(met))]));
+        voxel = _mm_or_si128(_mm_and_si128(through, beyond), _mm_andnot_si128(through, within));
+        if (_mm_movemask_ps(_mm_castsi128_ps(_mm_or_si128(voxel, _mm_cmpgt_epi32(voxel, last)))))
             break;
     }
     return known ? Sight::Clear : Sight::Unknown;
@@ -189,16 +208,11 @@ Fbox AirSpace::box_of(const u32 column) const
 
 std::unique_ptr<const AirColumn> AirSpace::make(const u32 column, const std::span<const AirTriangle> level) const
 {
-    const Fvector corner = m_grid.corner_of(column);
     // Half a voxel at least, or a thin wall would have holes.
     const float radius = std::max(m_body.radius / m_grid.voxel, .5f);
-    AirCast cast(u32(m_grid.size[1]), {radius, std::max(m_body.half_height / m_grid.voxel, .5f), radius});
-    for (AirTriangle corners : level)
-    {
-        for (Fvector& place : corners)
-            place.sub(corner).div(m_grid.voxel);
-        cast.add(corners);
-    }
+    AirCast cast(u32(m_grid.size[1]), {radius, std::max(m_body.half_height / m_grid.voxel, .5f), radius},
+        m_grid.corner_of(column), m_grid.voxel);
+    cast.add(level);
     return cast.finish();
 }
 

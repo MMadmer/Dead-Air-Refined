@@ -158,17 +158,20 @@ void ClipSet::add(const u32 frames, const std::span<const Track> tracks, const u
             *number++ = track->number;
     }
 
-    for (size_t i = 0; i < turning.size(); ++i)
+    for (size_t i = 0; i < turning.size(); i += lanes)
     {
+        const CKeyQR* const keys[lanes]{turning[i]->turns, turning[i + 1]->turns, turning[i + 2]->turns, turning[i + 3]->turns};
+        const auto key = [&](const u32 lane, const u32 frame) {
+            return _mm_loadl_epi64(reinterpret_cast<const __m128i*>(keys[lane] + frame));
+        };
         u8* row = data + layout.frames + i / lanes * sizeof(FourTurns);
         for (u32 frame = 0; frame < frames; ++frame, row += layout.stride)
         {
-            const CKeyQR& key = turning[i]->turns[frame];
+            const __m128i first = _mm_unpacklo_epi16(key(0, frame), key(1, frame));
+            const __m128i last = _mm_unpacklo_epi16(key(2, frame), key(3, frame));
             auto& four = *reinterpret_cast<FourTurns*>(row);
-            four.x[i % lanes] = key.x;
-            four.y[i % lanes] = key.y;
-            four.z[i % lanes] = key.z;
-            four.w[i % lanes] = key.w;
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(four.x), _mm_unpacklo_epi32(first, last));
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(four.z), _mm_unpackhi_epi32(first, last));
         }
     }
     for (size_t i = 0; i < moving.size(); ++i)

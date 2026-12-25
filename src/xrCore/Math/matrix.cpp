@@ -96,27 +96,22 @@ Fmatrix& Fmatrix::identity()
 // Multiply RES = A[4x4]*B[4x4] (WITH projection)
 Fmatrix& Fmatrix::mul(const Fmatrix& A, const Fmatrix& B)
 {
-	VERIFY((this != &A) && (this != &B));
-	i.x = A.i.x * B.i.x + A.j.x * B.i.y + A.k.x * B.i.z + A.c.x * B._14_;
-	i.y = A.i.y * B.i.x + A.j.y * B.i.y + A.k.y * B.i.z + A.c.y * B._14_;
-	i.z = A.i.z * B.i.x + A.j.z * B.i.y + A.k.z * B.i.z + A.c.z * B._14_;
-	_14_ = A._14_ * B.i.x + A._24_ * B.i.y + A._34_ * B.i.z + A._44_ * B._14_;
+    VERIFY((this != &A) && (this != &B));
+    const __m128 basisI = _mm_loadu_ps(&A.i.x);
+    const __m128 basisJ = _mm_loadu_ps(&A.j.x);
+    const __m128 basisK = _mm_loadu_ps(&A.k.x);
+    const __m128 basisC = _mm_loadu_ps(&A.c.x);
 
-	j.x = A.i.x * B.j.x + A.j.x * B.j.y + A.k.x * B.j.z + A.c.x * B._24_;
-	j.y = A.i.y * B.j.x + A.j.y * B.j.y + A.k.y * B.j.z + A.c.y * B._24_;
-	j.z = A.i.z * B.j.x + A.j.z * B.j.y + A.k.z * B.j.z + A.c.z * B._24_;
-	_24_ = A._14_ * B.j.x + A._24_ * B.j.y + A._34_ * B.j.z + A._44_ * B._24_;
-
-	k.x = A.i.x * B.k.x + A.j.x * B.k.y + A.k.x * B.k.z + A.c.x * B._34_;
-	k.y = A.i.y * B.k.x + A.j.y * B.k.y + A.k.y * B.k.z + A.c.y * B._34_;
-	k.z = A.i.z * B.k.x + A.j.z * B.k.y + A.k.z * B.k.z + A.c.z * B._34_;
-	_34_ = A._14_ * B.k.x + A._24_ * B.k.y + A._34_ * B.k.z + A._44_ * B._34_;
-
-	c.x = A.i.x * B.c.x + A.j.x * B.c.y + A.k.x * B.c.z + A.c.x * B._44_;
-	c.y = A.i.y * B.c.x + A.j.y * B.c.y + A.k.y * B.c.z + A.c.y * B._44_;
-	c.z = A.i.z * B.c.x + A.j.z * B.c.y + A.k.z * B.c.z + A.c.z * B._44_;
-	_44_ = A._14_ * B.c.x + A._24_ * B.c.y + A._34_ * B.c.z + A._44_ * B._44_;
-	return *this;
+    for (size_t r = 0; r < 4; ++r)
+    {
+        const float* row = B[r];
+        const __m128 firstPair = _mm_add_ps(
+            _mm_mul_ps(basisI, _mm_set1_ps(row[0])),
+            _mm_mul_ps(basisJ, _mm_set1_ps(row[1])));
+        const __m128 three = _mm_add_ps(firstPair, _mm_mul_ps(basisK, _mm_set1_ps(row[2])));
+        _mm_storeu_ps((*this)[r], _mm_add_ps(three, _mm_mul_ps(basisC, _mm_set1_ps(row[3]))));
+    }
+    return *this;
 }
 
 // Multiply RES = A[4x3]*B[4x3] (no projection), faster than ordinary multiply

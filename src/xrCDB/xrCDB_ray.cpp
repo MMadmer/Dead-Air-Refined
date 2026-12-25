@@ -8,64 +8,26 @@ namespace CDB
 {
 namespace
 {
-// A ray against the four boxes of a node.
-class Slabs
-{
-    __m128 pos[3];
-    __m128 inverse[3];
+constexpr u32 none = u32(-1);
 
-public:
-    Slabs(const Fvector& start, const Fvector& dir)
-    {
-        for (int axis = 0; axis < 3; ++axis)
-        {
-            // (A ray along the sides of a box: no division by zero, and none of its NaNs.)
-            const float d = std::abs(dir[axis]) < 1e-18f ? std::copysign(1e-18f, dir[axis]) : dir[axis];
-            pos[axis] = _mm_set1_ps(start[axis]);
-            inverse[axis] = _mm_set1_ps(1.f / d);
-        }
-    }
-
-    // The branches the ray meets within `range` by bits; `enter` is where, negative from inside.
-    ICF u32 meets(const Node& node, float range, __m128& enter) const
-    {
-        const Node::Boxes boxes = node.boxes();
-        const auto slab = [&](int axis, __m128& near_, __m128& far_) {
-            const __m128 from = _mm_mul_ps(_mm_sub_ps(_mm_set1_ps(node.origin[axis]), pos[axis]), inverse[axis]);
-            const __m128 step = _mm_mul_ps(_mm_set1_ps(node.step[axis]), inverse[axis]);
-            const __m128 lo = _mm_add_ps(from, _mm_mul_ps(boxes.lo[axis], step));
-            const __m128 hi = _mm_add_ps(from, _mm_mul_ps(boxes.hi[axis], step));
-            near_ = _mm_min_ps(lo, hi);
-            far_ = _mm_max_ps(lo, hi);
-        };
-        __m128 near_x, near_y, near_z, far_x, far_y, far_z;
-        slab(0, near_x, far_x);
-        slab(1, near_y, far_y);
-        slab(2, near_z, far_z);
-        enter = _mm_max_ps(_mm_max_ps(near_x, near_y), near_z);
-        // (A little farther than computed: the rounding never opens a gap between two boxes.)
-        const __m128 leave = _mm_mul_ps(_mm_min_ps(_mm_min_ps(far_x, far_y), far_z), _mm_set1_ps(1.0000006f));
-        const __m128 ahead = _mm_and_ps(_mm_cmpge_ps(leave, _mm_setzero_ps()), _mm_cmpge_ps(leave, enter));
-        return node.branches(_mm_and_ps(ahead, _mm_cmple_ps(enter, _mm_set1_ps(range))));
-    }
-};
-
-// A ray against the triangles of a model.
 template <bool bCull>
 class ray_triangles
 {
 protected:
-    const Slabs slabs;
     const TRI* const tris;
     const Fvector* const verts;
 
     const Fvector pos;
     const Fvector dir;
+    Fvector inverse;
     float range;
 
     ray_triangles(const Fvector* verts, const TRI* tris, const Fvector& start, const Fvector& dir, float range)
-        : slabs(start, dir), tris(tris), verts(verts), pos(start), dir(dir), range(range)
+        : tris(tris), verts(verts), pos(start), dir(dir), range(range)
     {
+        // (A ray along the sides of a box: no division by zero, and none of its NaNs.)
+        for (int axis = 0; axis < 3; ++axis)
+            inverse[axis] = 1.f / (std::abs(dir[axis]) < 1e-18f ? std::copysign(1e-18f, dir[axis]) : dir[axis]);
     }
 
     ICF bool hits(const u32* p, float& u, float& v, float& r) const
@@ -120,55 +82,36 @@ protected:
         return {{verts[T.verts[0]], verts[T.verts[1]], verts[T.verts[2]]}, number, T.face.material, r};
     }
 
-    // The closest branch first: the boxes behind a hit are never opened.
-    // `triangle` is told the number of every one the ray may meet, and shortens the range with what it takes.
-    template <typename Triangle>
-    ICF void walk_nearest(const Node* nodes, Triangle&& triangle)
+    // Everything whose box the ray meets, in the order of the tree: `query.triangle(number)` takes a triangle and
+    // `query.done()` ends it.
+    template <typename Query>
+    ICF void walk(const Node* nodes, u32 together, Query& query) const
     {
-        struct Branch
-        {
-            u32 number;
-            float enter;
-        };
-        Branch waiting[Tree::kWaiting];
-        u32 count = 0;
-        for (u32 branch = 0;;)
-        {
-            if (branch & 1)
-                triangle(branch >> 1);
-            else
+        const auto take = [](void* taker, const u32* numbers, u32 count) {
+            Query& query = *static_cast<Query*>(taker);
+            const ray_triangles& ray = query;
+            fetch_corners(ray.verts, ray.tris, numbers, count);
+            for (u32 i = 0; i < count; ++i)
             {
-                const Node& node = nodes[branch >> 1];
-                __m128 enter;
-                u32 met = slabs.meets(node, range, enter);
-                alignas(16) float at[4];
-                _mm_store_ps(at, enter);
-                const u32 base = count;
-                while (met)
-                {
-                    const int last = std::bit_width(met) - 1;
-                    met ^= 1u << last;
-                    u32 place = count++;
-                    for (; place > base && waiting[place - 1].enter < at[last]; --place)
-                        waiting[place] = waiting[place - 1];
-                    waiting[place] = {node.branch[last], at[last]};
-                }
+                query.triangle(numbers[i]);
+                if (query.done())
+                    return false;
             }
-            do
-            {
-                if (!count)
-                    return;
-                --count;
-            } while (waiting[count].enter > range);
-            branch = waiting[count].number;
-        }
+            return true;
+        };
+        simd::tree_walk->ray(nodes, numbers_of(tris), &pos.x, &inverse.x, range, together, &query, take);
     }
 
-public:
-    ICF u32 meets(const Node& node) const
+    // The closest box first: those behind the nearest hit are never opened. `query.triangle(number)` narrows the range.
+    template <typename Query>
+    ICF void walk_nearest(const Node* nodes, Query& query) const
     {
-        __m128 enter;
-        return slabs.meets(node, range, enter);
+        simd::tree_walk->nearest(nodes, numbers_of(tris), &pos.x, &inverse.x, range, &query, [](void* taker, u32 number) {
+            Query& query = *static_cast<Query*>(taker);
+            query.triangle(number);
+            const ray_triangles& ray = query;
+            return ray.range;
+        });
     }
 };
 
@@ -181,7 +124,7 @@ class ray_collider : public ray_triangles<bCull>
     COLLIDER& dest;
 
     // The nearest hit so far, written out once the walk is over.
-    u32 best = Node::none;
+    u32 best = none;
     float best_u = 0.f, best_v = 0.f;
     bool any_hit = false;
 
@@ -230,9 +173,9 @@ public:
     void run(const Node* nodes)
     {
         if constexpr (bNearest && !bFirst)
-            this->walk_nearest(nodes, [this](u32 number) { triangle(number); });
+            this->walk_nearest(nodes, *this);
         else
-            walk(nodes, *this);
+            this->walk(nodes, bFirst ? 1 : TreeWalkKernels::HELD, *this);
         if constexpr (bNearest)
         {
             if (any_hit)
@@ -267,6 +210,13 @@ public:
         if (hits(tris[number].verts, u, v, r) && r > 0 && r <= range)
             ended = !visitor(context, met(number, r));
     }
+
+    // Whether the visitor has had enough.
+    bool run(const Node* nodes)
+    {
+        this->walk(nodes, 8, *this);
+        return ended;
+    }
 };
 
 // Finds the nearest of the triangles a filter takes.
@@ -278,6 +228,7 @@ class ray_finder : public ray_triangles<bCull>
 
     ray_filter* const takes;
     const void* const context;
+    u32 best = none;
 
 public:
     ray_finder(const Fvector* verts, const TRI* tris, const Fvector& start, const Fvector& dir, float range,
@@ -286,19 +237,21 @@ public:
     {
     }
 
+    ICF void triangle(u32 number)
+    {
+        const TRI& T = tris[number];
+        float u, v, r;
+        if (!hits(T.verts, u, v, r) || r <= 0 || r > range || (best != none && r == range && number > best) ||
+            (takes && !takes(context, T.face.material)))
+            return;
+        best = number;
+        range = r;
+    }
+
     bool run(const Node* nodes, RAY_HIT& hit)
     {
-        u32 best = Node::none;
-        this->walk_nearest(nodes, [this, &best](u32 number) {
-            const TRI& T = tris[number];
-            float u, v, r;
-            if (!hits(T.verts, u, v, r) || r <= 0 || r > range || (best != Node::none && r == range && number > best) ||
-                (takes && !takes(context, T.face.material)))
-                return;
-            best = number;
-            range = r;
-        });
-        if (best == Node::none)
+        this->walk_nearest(nodes, *this);
+        if (best == none)
             return false;
         hit = met(best, range);
         return true;
@@ -387,8 +340,7 @@ void ray_visit(u32 ray_mode, const MODEL& model, const Fvector& start, const Fve
     {
         const auto run = [&]<bool Cull>() {
             ray_teller<Cull> teller(model.verts, model.tris, start, dir, range, visitor, context);
-            walk(nodes, teller);
-            return teller.done();
+            return teller.run(nodes);
         };
         if (ray_mode & OPT_CULL ? run.operator()<true>() : run.operator()<false>())
             return;

@@ -114,20 +114,26 @@ struct R_constant : public xr_resource
         return fake;
     }
 
+    // Where each stage reads it from a buffer, by the bit of the stage in `destination`.
+    struct Place
+    {
+        gvk::Stage stage;
+        u8 shift;
+        R_constant_load R_constant::*load;
+    };
+    static const Place c_places[7];
+
     // fn(stage, slot, load) for each stage that reads it from a buffer.
     template <typename Fn>
     ICF void each_place(Fn&& fn)
     {
-        const auto apply = [&](u32 bit, gvk::Stage stage, u32 shift, R_constant_load& L) {
-            if (destination & bit)
-                fn(stage, destination >> shift & 0xF, L);
-        };
-        apply(RC_dest_pixel, gvk::Stage::PS, RC_dest_pixel_cb_index_shift, ps);
-        apply(RC_dest_vertex, gvk::Stage::VS, RC_dest_vertex_cb_index_shift, vs);
-        apply(RC_dest_geometry, gvk::Stage::GS, RC_dest_geometry_cb_index_shift, gs);
-        apply(RC_dest_hull, gvk::Stage::HS, RC_dest_hull_cb_index_shift, hs);
-        apply(RC_dest_domain, gvk::Stage::DS, RC_dest_domain_cb_index_shift, ds);
-        apply(RC_dest_compute, gvk::Stage::CS, RC_dest_compute_cb_index_shift, cs);
+        constexpr u32 stages = RC_dest_pixel | RC_dest_vertex | RC_dest_geometry | RC_dest_hull | RC_dest_domain |
+            RC_dest_compute;
+        for (u32 rest = destination & stages; rest; rest &= rest - 1)
+        {
+            const Place& place = c_places[std::countr_zero(rest)];
+            fn(place.stage, destination >> place.shift & 0xF, this->*place.load);
+        }
     }
 
     BOOL equal(R_constant& C)
@@ -144,6 +150,15 @@ struct R_constant : public xr_resource
             && samp.equal(C.samp)
             && handler == C.handler;
     }
+};
+inline constexpr R_constant::Place R_constant::c_places[7] = {
+    {gvk::Stage::PS, RC_dest_pixel_cb_index_shift, &R_constant::ps},
+    {gvk::Stage::VS, RC_dest_vertex_cb_index_shift, &R_constant::vs},
+    {}, // RC_dest_sampler
+    {gvk::Stage::GS, RC_dest_geometry_cb_index_shift, &R_constant::gs},
+    {gvk::Stage::HS, RC_dest_hull_cb_index_shift, &R_constant::hs},
+    {gvk::Stage::DS, RC_dest_domain_cb_index_shift, &R_constant::ds},
+    {gvk::Stage::CS, RC_dest_compute_cb_index_shift, &R_constant::cs},
 };
 using ref_constant = resptr_core<R_constant, resptr_base<R_constant>>;
 

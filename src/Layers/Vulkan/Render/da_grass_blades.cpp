@@ -1873,11 +1873,11 @@ void build_tiles()
         return;
     }
     // The summaries the walk has left behind go once the cache is twice what the last sweep kept: a walk across a level
-    // left tens of thousands of tiles in it.
+    // left tens of thousands of tiles in it. Those behind the back stay for the seconds a turn of the head takes.
     ++g.tile_epoch;
     if (g.tile_cache.size() > std::max<size_t>(16384, 2 * g.tile_kept))
     {
-        phmap::erase_if(g.tile_cache, [](const auto& e) { return e.second.seen + 1 < g.tile_epoch; });
+        phmap::erase_if(g.tile_cache, [](const auto& e) { return e.second.seen + 300 < g.tile_epoch; });
         g.tile_kept = g.tile_cache.size();
     }
     const float s0 = L.s0;
@@ -1893,6 +1893,21 @@ void build_tiles()
     };
     // The casters' widths of da_grass_gen.cs: 2 texels of the near cascade, 3 of the middle one.
     const u32 level_near = shadow_level(2.f * L.near_texel), level_mid = shadow_level(3.f * L.mid_texel);
+
+    // Lanes leave their lattice cell by the jitter and the clump pull, and a laid culm reaches out of it by most
+    // of its length: the box takes them in.
+    const float reach_out = tile_margin(hmax) + copy_reach_max(L);
+    const auto box_of = [&](float x0, float z0, float x1, float z1, float ymin, float ymax) {
+        Fbox box;
+        box.vMin.set(x0 - reach_out, ymin, z0 - reach_out);
+        box.vMax.set(x1 + reach_out, ymax + hmax * tall, z1 + reach_out);
+        return box;
+    };
+    const auto in_view = [&](const Fbox& box) {
+        u32 mask = L.view.getMask();
+        return L.view.testAABB(box.data(), mask) != fcvNone;
+    };
+    const bool any_shadow = near_reach > 0.f || L.shadow_mid;
 
     xr_vector<Tile>& tiles = g.tiles_build;
     struct Square
@@ -1921,6 +1936,13 @@ void build_tiles()
         const u32 ring = ring_level(L, dn);
         if (k > 0 && ring < 2 * k)
         {
+            // What a square's own box is neither seen nor casts into the view, no tile of it is or does.
+            const TileSummary& S = tile_summary(x, z, k, x0, z0, x1, z1);
+            if (!S.any)
+                continue;
+            const Fbox box = box_of(x0, z0, x1, z1, S.ymin, S.ymax);
+            if (!in_view(box) && !(any_shadow && casts_into_view(L, box, mid_turn)))
+                continue;
             const int h = T / 2;
             for (int c = 0; c < 4; ++c)
                 squares.push_back({x + (c & 1) * h, z + (c >> 1) * h, k - 1});
@@ -1979,14 +2001,8 @@ void build_tiles()
         // The view's cover thins past d2 (the tile's nearest point bounds it); the casters keep the full stand.
         const float dmax_view = dmax * taper_cover(dn, L.d2, L.taper_inv);
         const u32 jv = halvings(dmax_view / L.dlat);
-        // Lanes leave their lattice cell by the jitter and the clump pull, and a laid culm reaches out of it by most
-        // of its length: the box takes them in.
-        const float reach_out = tile_margin(hmax) + copy_reach_max(L);
-        Fbox box;
-        box.vMin.set(x0 - reach_out, ymin, z0 - reach_out);
-        box.vMax.set(x1 + reach_out, ymax + hmax * tall, z1 + reach_out);
-        u32 mask = L.view.getMask();
-        const bool view = dn < L.R && L.view.testAABB(box.data(), mask) != fcvNone;
+        const Fbox box = box_of(x0, z0, x1, z1, ymin, ymax);
+        const bool view = dn < L.R && in_view(box);
         const bool want_near = near_reach > 0.f && dn < near_reach;
         const bool want_mid = L.shadow_mid && dn < L.mid_reach;
         // (The middle cascade's kept map is sampled by later views: its casters are the turned view's, mid_turn.)
@@ -2020,8 +2036,15 @@ void build_tiles()
     // Nearest tiles first: over the group budget, and in a bin that overflows (the records go out in about the
     // order of the groups), the far ones lose. They become groups on the main thread, behind the main view's
     // occlusion (expand_tiles).
-    std::sort(tiles.begin(), tiles.end(), [](const Tile& a, const Tile& b) { return a.dn < b.dn; });
-    g.tiles.swap(tiles);
+    ScratchVector<u64> order(scratch);
+    order.reserve(tiles.size());
+    for (u32 i = 0; i < tiles.size(); ++i)
+        order.push_back(u64(std::bit_cast<u32>(tiles[i].dn)) << 32 | i);
+    std::sort(order.begin(), order.end());
+    g.tiles.clear();
+    g.tiles.reserve(tiles.size());
+    for (const u64 key : order)
+        g.tiles.push_back(tiles[u32(key)]);
 
     // How much blade grass grows around the camera now (the vegetation audio's "green").
     float green = 0.f, slots = 0.f;

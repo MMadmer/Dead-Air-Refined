@@ -280,55 +280,28 @@ gvk::UserDefinedAnnotation* Context::Annotation()
 // State tracking
 // ================================================================================================
 
-namespace
+StateTracker::Local* StateTracker::Find(const Resource* resource)
 {
-// A resource's address as a table index: allocations are aligned, the low bits say nothing.
-inline u32 ResourceHash(const Resource* resource)
-{
-    return u32((u64(reinterpret_cast<uintptr_t>(resource)) >> 4) * 0x9E3779B97F4A7C15ull >> 32);
+    // The place is written as the record is made, so what lies there tells whether it is of this list.
+    const u32 at = resource->listRecord[m_mark];
+    return at < m_locals.size() && m_locals[at].resource == resource ? &m_locals[at] : nullptr;
 }
-} // namespace
 
 StateTracker::Local& StateTracker::LocalOf(Resource* resource, u32 count)
 {
-    if (m_slots.empty())
-        m_slots.assign(256, 0);
-    u32 mask = u32(m_slots.size()) - 1;
-    u32 at = ResourceHash(resource) & mask;
-    for (; m_slots[at]; at = (at + 1) & mask)
+    Local* l = Find(resource);
+    // (A resource has one number of subresources: a record of another is not this resource's.)
+    if (l && l->count == count)
+        return *l;
+    if (!l)
     {
-        Local& l = m_locals[m_slots[at] - 1];
-        if (l.resource != resource)
-            continue;
-        if (l.count != count)
-        {
-            // (A resource has one number of subresources: a record of another is not this resource's.)
-            l = Local{};
-            l.resource = resource;
-            l.count = count;
-        }
-        return l;
+        resource->listRecord[m_mark] = u32(m_locals.size());
+        l = &m_locals.emplace_back();
     }
-    if ((m_locals.size() + 1) * 2 > m_slots.size())
-    {
-        m_slots.assign(m_slots.size() * 2, 0);
-        mask = u32(m_slots.size()) - 1;
-        for (u32 i = 0; i < m_locals.size(); ++i)
-        {
-            u32 to = ResourceHash(m_locals[i].resource) & mask;
-            while (m_slots[to])
-                to = (to + 1) & mask;
-            m_slots[to] = i + 1;
-        }
-        at = ResourceHash(resource) & mask;
-        while (m_slots[at])
-            at = (at + 1) & mask;
-    }
-    m_slots[at] = u32(m_locals.size()) + 1;
-    Local& l = m_locals.emplace_back();
-    l.resource = resource;
-    l.count = count;
-    return l;
+    *l = Local{};
+    l->resource = resource;
+    l->count = count;
+    return *l;
 }
 
 void StateTracker::Split(Local& l)
@@ -413,6 +386,8 @@ bool StateTracker::Access(Local& l, u32 sub, VkImageLayout layout, VkPipelineSta
 void StateTracker::Require(Resource* r, const SubRange& range, VkImageLayout layout, VkPipelineStageFlags2 stages,
     VkAccessFlags2 access, std::vector<VkImageMemoryBarrier2>& barriers)
 {
+    if (const Local* known = m_deferred ? Find(r) : nullptr; known && Covered(*known, layout, stages, access))
+        return;
     const u32 layers = LayerCountOf(r);
     const u32 count = r->mipLevels * layers;
     const bool whole = range.firstMip == 0 && range.mipCount >= r->mipLevels && range.firstLayer == 0 &&
@@ -448,8 +423,6 @@ void StateTracker::Require(Resource* r, const SubRange& range, VkImageLayout lay
     else
     {
         local = &LocalOf(r, count);
-        if (Covered(*local, layout, stages, access))
-            return;
         if (local->base == Local::kWhole)
         {
             if (whole && ReadWhole(*local, layout, stages, access))
@@ -573,8 +546,6 @@ void StateTracker::Harvest(std::vector<CommandList::Requirement>& out)
 
 void StateTracker::Reset()
 {
-    if (!m_locals.empty())
-        std::fill(m_slots.begin(), m_slots.end(), 0u);
     m_locals.clear();
     m_first.clear();
     m_current.clear();
@@ -589,7 +560,7 @@ Context::Context(Device* device, bool deferred, u32 index) : DeviceChild(device)
 {
     descriptors.Init(device);
     upload.Init(&device->frameMemory);
-    tracker.Init(this, deferred);
+    tracker.Init(this, Mark(), deferred);
     dynamicHeap = new (std::nothrow) DynamicHeap(device);
     listSerial = device->listSerials.fetch_add(1, std::memory_order_relaxed);
     annotation = new (std::nothrow) Labels(this);
@@ -602,6 +573,7 @@ Context::Context(Device* device, bool deferred, u32 index) : DeviceChild(device)
     {
         imageBarriers.reserve(64);
         writtenSets.Reserve(1024);
+        held.reserve(1024);
     }
     catch (...)
     {
@@ -864,6 +836,7 @@ u64 Context::Submit(VkSemaphore waitAcquire, VkSemaphore signalPresent)
         Once("Submit on a deferred context ignored");
         return timeline.NextValue() - 1;
     }
+    RenewHolds();
     if (m_cmd)
         FlushPassLoads();
     const u64 initValue = dev->init.Flush();
@@ -2836,7 +2809,9 @@ gvk::Result Context::FinishCommandList(BOOL restoreState, gvk::CommandList** out
         cl->holdsFrame = std::exchange(holdsFrame, false);
         cl->recordedBy = this;
         AddRef();
-        if (!restoreState)
+        if (restoreState)
+            RenewHolds();
+        else
             ClearState();
         *out = cl;
         return gvk::Result::Ok;

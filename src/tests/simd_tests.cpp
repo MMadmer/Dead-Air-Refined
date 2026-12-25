@@ -70,3 +70,47 @@ TEST(simd, boxes_are_culled_as_one_by_one)
     }
     CHECK(seen > 1000 && hidden > 1000, "%u seen, %u hidden: the boxes say little", seen, hidden);
 }
+
+TEST(simd_bench, sixteen_boxes_against_a_view)
+{
+    std::mt19937 dice(2);
+    std::uniform_real_distribution<float> place(-100.f, 100.f);
+    const CFrustum frustum = view_of(dice);
+    std::vector<CullBoxes> boxes(256);
+    std::vector<Fbox> singles;
+    for (CullBoxes& sixteen : boxes)
+        for (u32 i = 0; i < CullBoxes::COUNT; ++i)
+        {
+            Fbox& box = singles.emplace_back();
+            box.vMin.set(place(dice), place(dice) * 0.1f, place(dice));
+            box.vMax.set(box.vMin.x + 2.f, box.vMin.y + 2.f, box.vMin.z + 2.f);
+            set_box(sixteen, i, box);
+        }
+    u32 seen = 0;
+    const auto least_of = [&](const auto& loop) {
+        double least = 1e9;
+        for (u32 round = 0; round < 200; ++round)
+        {
+            const tests::Stopwatch watch;
+            loop();
+            least = std::min(least, watch.ms() * 1e6 / double(boxes.size()));
+        }
+        return least;
+    };
+    printf("  one by one %.0f ns", least_of([&] {
+        for (const Fbox& box : singles)
+        {
+            Fvector centre;
+            float radius;
+            box.getsphere(centre, radius);
+            u32 mask = frustum.getMask();
+            seen += frustum.testSAABB(centre, radius, box.data(), mask) != fcvNone;
+        }
+    }));
+    for (const simd::Level level : levels())
+        printf(", %s %.1f ns", simd::name(level), least_of([&] {
+            for (const CullBoxes& sixteen : boxes)
+                seen += simd::cull.at(level).boxes(&frustum.planes[0].n.x, u32(frustum.p_count), sixteen);
+        }));
+    printf("  (%u)\n", seen & 1);
+}

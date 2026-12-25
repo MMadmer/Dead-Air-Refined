@@ -220,15 +220,25 @@ void build_rows(const CDB::MODEL& model, const Fbox& bounds, xr_vector<u32>& row
     const CDB::TRI* tris = model.get_tris();
     const Fvector* verts = model.get_verts();
     rows.resize(size_t(count) * 4);
+    xr_vector<u32> rail_tris, ballast_tris; // the ballast that is a road
     for (u32 i = 0; i < count; ++i)
     {
         const CDB::TRI& t = tris[i];
+        const u32 material = t.face.material;
         u32* r = &rows[size_t(i) * 4];
         r[0] = t.verts[0];
         r[1] = t.verts[1];
         r[2] = t.verts[2];
-        r[3] = t.face.material < materials ? mflags[t.face.material] : (t.face.material & 0xFFFFu);
+        r[3] = material < materials ? mflags[material] : (material & 0xFFFFu);
+        if (material >= materials || !mkind[material])
+            continue;
+        if (mkind[material] == 1)
+            rail_tris.push_back(i);
+        else if (r[3] & k_flag_road)
+            ballast_tris.push_back(i);
     }
+    if (rail_tris.empty() || ballast_tris.empty())
+        return;
 
     // Rails: rail triangles lying within a metre above ballast in a 4 m cell or its neighbours.
     const u32 rx = u32(std::ceil((bounds.vMax.x - bounds.vMin.x) / k_rail_cell)) + 1;
@@ -239,28 +249,18 @@ void build_rows(const CDB::MODEL& model, const Fbox& bounds, xr_vector<u32>& row
         return std::pair<int, int>{x, z};
     };
     xr_vector<float> gmin(size_t(rx) * rz, flt_max), gmax(size_t(rx) * rz, -flt_max);
-    bool any_ballast = false;
-    for (u32 i = 0; i < count; ++i)
+    for (const u32 i : ballast_tris)
     {
-        const CDB::TRI& t = tris[i];
-        if (t.face.material >= materials || mkind[t.face.material] != 2 || !(rows[size_t(i) * 4 + 3] & k_flag_road))
-            continue;
-        const Fvector c = centroid(t, verts);
+        const Fvector c = centroid(tris[i], verts);
         const auto [x, z] = cell_of(c);
         const size_t k = size_t(z) * rx + x;
         gmin[k] = std::min(gmin[k], c.y);
         gmax[k] = std::max(gmax[k], c.y);
-        any_ballast = true;
     }
-    if (!any_ballast)
-        return;
     xr_vector<u8> rail(size_t(rx) * rz, 0);
-    for (u32 i = 0; i < count; ++i)
+    for (const u32 i : rail_tris)
     {
-        const CDB::TRI& t = tris[i];
-        if (t.face.material >= materials || mkind[t.face.material] != 1)
-            continue;
-        const Fvector c = centroid(t, verts);
+        const Fvector c = centroid(tris[i], verts);
         const auto [x, z] = cell_of(c);
         for (int dz = -1; dz <= 1; ++dz)
         {
@@ -299,16 +299,12 @@ void build_rows(const CDB::MODEL& model, const Fbox& bounds, xr_vector<u32>& row
             rail[size_t(z) * rx + x] = v;
         }
     u32 cleared = 0;
-    for (u32 i = 0; i < count; ++i)
+    for (const u32 i : ballast_tris)
     {
-        const CDB::TRI& t = tris[i];
-        u32& f = rows[size_t(i) * 4 + 3];
-        if (t.face.material >= materials || mkind[t.face.material] != 2 || !(f & k_flag_road))
-            continue;
-        const auto [x, z] = cell_of(centroid(t, verts));
+        const auto [x, z] = cell_of(centroid(tris[i], verts));
         if (rail[size_t(z) * rx + x])
         {
-            f &= ~k_flag_road;
+            rows[size_t(i) * 4 + 3] &= ~k_flag_road;
             ++cleared;
         }
     }
@@ -323,16 +319,28 @@ void build_index(const xr_vector<u32>& rows)
     g.cells_x = std::max(1u, u32(std::ceil(size.x / k_cell)));
     g.cells_z = std::max(1u, u32(std::ceil(size.y / k_cell)));
     const u32 cells = g.cells_x * g.cells_z;
-    const auto cell_range = [](const CDB::TRI& t, int& x0, int& z0, int& x1, int& z1) {
+    struct Span
+    {
+        u32 tri, first; // the triangle and its first cell
+        u16 wide, deep; // how many cells past that one it reaches
+    };
+    const auto span_of = [cells_x = int(g.cells_x), cells_z = int(g.cells_z), low = g.bounds.vMin](u32 i) {
+        const CDB::TRI& t = g.cpu_tris[i];
         const Fvector& a = g.cpu_verts[t.verts[0]];
         const Fvector& b = g.cpu_verts[t.verts[1]];
         const Fvector& c = g.cpu_verts[t.verts[2]];
         const float mnx = std::min(a.x, std::min(b.x, c.x)), mxx = std::max(a.x, std::max(b.x, c.x));
         const float mnz = std::min(a.z, std::min(b.z, c.z)), mxz = std::max(a.z, std::max(b.z, c.z));
-        x0 = clampr(int((mnx - g.bounds.vMin.x) / k_cell), 0, int(g.cells_x) - 1);
-        x1 = clampr(int((mxx - g.bounds.vMin.x) / k_cell), 0, int(g.cells_x) - 1);
-        z0 = clampr(int((mnz - g.bounds.vMin.z) / k_cell), 0, int(g.cells_z) - 1);
-        z1 = clampr(int((mxz - g.bounds.vMin.z) / k_cell), 0, int(g.cells_z) - 1);
+        const int x0 = clampr(int((mnx - low.x) / k_cell), 0, cells_x - 1);
+        const int x1 = clampr(int((mxx - low.x) / k_cell), 0, cells_x - 1);
+        const int z0 = clampr(int((mnz - low.z) / k_cell), 0, cells_z - 1);
+        const int z1 = clampr(int((mxz - low.z) / k_cell), 0, cells_z - 1);
+        return Span{i, u32(z0) * u32(cells_x) + u32(x0), u16(x1 - x0), u16(z1 - z0)};
+    };
+    const auto each_cell = [cells_x = g.cells_x](const Span& s, auto&& take) {
+        for (u32 row = s.first, z = 0; z <= s.deep; ++z, row += cells_x)
+            for (u32 x = 0; x <= s.wide; ++x)
+                take(row + x);
     };
     const auto rasterised = [&rows](u32 i) {
         const u32 f = rows[size_t(i) * 4 + 3];
@@ -340,30 +348,21 @@ void build_index(const xr_vector<u32>& rows)
     };
 
     g.cell_first.assign(size_t(cells) + 1, 0);
+    xr_vector<Span> spans;
+    spans.reserve(g.tri_count);
     for (u32 i = 0; i < g.tri_count; ++i)
     {
         if (!rasterised(i))
             continue;
-        int x0, z0, x1, z1;
-        cell_range(g.cpu_tris[i], x0, z0, x1, z1);
-        for (int z = z0; z <= z1; ++z)
-            for (int x = x0; x <= x1; ++x)
-                ++g.cell_first[size_t(z) * g.cells_x + x + 1];
+        spans.push_back(span_of(i));
+        each_cell(spans.back(), [counts = g.cell_first.data() + 1](u32 cell) { ++counts[cell]; });
     }
     for (u32 c = 0; c < cells; ++c)
         g.cell_first[c + 1] += g.cell_first[c];
     g.cell_tris.resize(g.cell_first[cells]);
     xr_vector<u32> fill(g.cell_first.begin(), g.cell_first.end() - 1);
-    for (u32 i = 0; i < g.tri_count; ++i)
-    {
-        if (!rasterised(i))
-            continue;
-        int x0, z0, x1, z1;
-        cell_range(g.cpu_tris[i], x0, z0, x1, z1);
-        for (int z = z0; z <= z1; ++z)
-            for (int x = x0; x <= x1; ++x)
-                g.cell_tris[fill[size_t(z) * g.cells_x + x]++] = i;
-    }
+    for (const Span& s : spans)
+        each_cell(s, [&fill, &s, tris = g.cell_tris.data()](u32 cell) { tris[fill[cell]++] = s.tri; });
     g.tri_mark.assign(g.tri_count, 0);
     g.mark = 0;
 }

@@ -19,7 +19,7 @@ namespace xray::render
 // sphere, and the box covers the union of the spheres, so the list is a superset of every per-light
 // query and the caster set is unchanged. The bounds are taken from the spheres and not the frusta
 // on purpose: a tighter volume would drop casters at the edges of lights, quietly.
-static xr_vector<ISpatial*> s_light_dynamic_casters;
+static SharedCasters s_light_dynamic_casters;
 // The lamps' slope-scaled bias stops at this much depth (about 2.5 cm two metres off a lamp, 10 cm at four). Unclamped,
 // a wall the lamp saw edge-on - a flashlight lying on the floor beside it - was pushed back by a metre and more in the
 // map, and the ground behind it took the light through the wall.
@@ -70,7 +70,7 @@ void CRender::render_lights(light_Package& LP)
     da_rt_lamps_select(LP.v_shadowed, lit_unshadowed, rt_faces);
     da_rt_lamps_pass(get_imm_context().cmd_list);
 
-    s_light_dynamic_casters.clear();
+    s_light_dynamic_casters.things.clear();
     if (ps_r__light_dyn_shared && !LP.v_shadowed.empty())
     {
         Fbox bounds;
@@ -88,8 +88,9 @@ void CRender::render_lights(light_Package& LP)
         // needed, with casters vanishing at the edges of lights.
         Fvector center, half_size;
         bounds.get_CD(center, half_size);
-        g_pGamePersistent->SpatialSpace.q_box(s_light_dynamic_casters, STYPE_RENDERABLE, center, half_size);
+        g_pGamePersistent->SpatialSpace.q_box(s_light_dynamic_casters.things, STYPE_RENDERABLE, center, half_size);
     }
+    s_light_dynamic_casters.arrange();
 
     // 2. refactor - infact we could go from the backside and sort in ascending order
     {
@@ -181,7 +182,7 @@ void CRender::render_lights(light_Package& LP)
         dsgraph.o.view_frustum.CreateFromMatrix(L->X.S.combine, FRUSTUM_P_ALL & (~FRUSTUM_P_NEAR));
         // An empty shared list means the hoist is off or found nothing; the build then queries the tree as before.
         dsgraph.o.dynamic_source =
-            (ps_r__light_dyn_shared && !s_light_dynamic_casters.empty()) ? &s_light_dynamic_casters : nullptr;
+            (ps_r__light_dyn_shared && !s_light_dynamic_casters.things.empty()) ? &s_light_dynamic_casters : nullptr;
         dsgraph.build_subspace();
         dsgraph.o.dynamic_source = nullptr;
         dsgraph.o.smap_trees = nullptr;

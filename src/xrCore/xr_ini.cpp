@@ -1089,14 +1089,10 @@ bool CInifile::r_line(pcstr S, int L, pcstr* N, pcstr* V) const
     Sect& SS = r_section(S);
     if (L >= (int)SS.Data.size() || L < 0)
         return false;
-    for (auto I = SS.Data.cbegin(); I != SS.Data.cend(); ++I)
-        if (!L--)
-        {
-            *N = I->first.c_str();
-            *V = I->second.c_str();
-            return true;
-        }
-    return false;
+    const Item& item = SS.Data[L];
+    *N = item.first.c_str();
+    *V = item.second.c_str();
+    return true;
 }
 
 bool CInifile::r_line(const shared_str& S, int L, pcstr* N, pcstr* V) const { return r_line(S.c_str(), L, N, V); }

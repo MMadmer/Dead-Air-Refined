@@ -24,12 +24,9 @@ inline JPH::Quat turn_of(const Fvector& i, const Fvector& j, const Fvector& k)
 
 inline Fmatrix to_engine(JPH::Vec3Arg position, JPH::QuatArg turn)
 {
-    const JPH::Mat44 axes = JPH::Mat44::sRotation(turn);
-    Fmatrix place = Fidentity;
-    place.i = to_engine(axes.GetAxisX());
-    place.j = to_engine(axes.GetAxisY());
-    place.k = to_engine(axes.GetAxisZ());
-    place.c = to_engine(position);
+    static_assert(sizeof(Fmatrix) == 4 * sizeof(JPH::Float4));
+    Fmatrix place;
+    JPH::Mat44::sRotationTranslation(turn, position).StoreFloat4x4(reinterpret_cast<JPH::Float4*>(&place));
     return place;
 }
 } // namespace Solver

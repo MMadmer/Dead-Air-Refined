@@ -88,6 +88,8 @@ constexpr u32 kMaxUAVs = 8;
 constexpr u32 kMaxRTVs = gvk::SIMULTANEOUS_RENDER_TARGET_COUNT; // 8
 constexpr u32 kMaxVBs = 16;
 constexpr u32 kMaxViewports = 16;
+// The contexts a device has at most: what an object and a resource keep for each of them (Context::Mark).
+constexpr u32 kMaxContexts = 16;
 
 // SPIR-V bindings of the register classes (docs/dead-air/vulkan-native/SHADERS.md section 2: class base plus register,
 // all in set 0, which the layer moves to the stage's set at shader creation; the shared blocks of constant_sets.h have
@@ -698,6 +700,9 @@ public:
     void SetDebugName(const char* name) override;
 
     Device* Owner() const { return m_device; }
+    // The holding (Context::Hold) of each context that has a reference to the object already. A context's own thread
+    // is all that touches its element.
+    u32 heldIn[kMaxContexts]{};
 
 protected:
     explicit DeviceChild(Device* device) : m_device(device) {}
@@ -930,6 +935,8 @@ public:
     VkDeviceSize BufferBase(bool ahead) const { return Versioned() ? Version(ahead).alloc.offset : bufferOffset; }
 
     u64 id = 0; // unique, never reused (keys descriptor caches)
+    // Where the record of the list each context has open may lie (StateTracker::LocalOf).
+    u32 listRecord[kMaxContexts]{};
     // The video memory census (LogMemoryCensus): the engine's name of the resource and whether the device counts it.
     char censusName[xraccount::GoneBuffers::kName]{};
     const void* creator = nullptr; // the engine's code that created it, for a resource without a name
@@ -1514,9 +1521,10 @@ struct StageBindings
 {
     Shader* shader = nullptr;                         // of the bound program, or the compute shader
     gvk::Constants cb[kMaxCBs]{};
-    gvk::ShaderResourceView* srv[kMaxSRVs]{};        // AddRef'd
+    gvk::ShaderResourceView* srv[kMaxSRVs]{};        // held
     u32 srvOutputs = 0;                               // the slots whose resource can also be an output
-    gvk::SamplerState* samplers[kMaxSamplers]{};     // AddRef'd
+    u32 met = 0;                                      // the slots the stage may read as things are (Applied::readsDirty)
+    gvk::SamplerState* samplers[kMaxSamplers]{};     // held
     bool dirty = true;                                // the set must be written again
     bool offsetsDirty = true;                         // only the dynamic offsets changed
     VkDescriptorSet set = VK_NULL_HANDLE;             // the last written set (valid while !dirty)
@@ -1526,12 +1534,17 @@ struct StageBindings
 
 // Per-context state tracking: the immediate context works on Resource::states; a deferred context keeps its
 // own record of every resource it touches and of the first requirement of every subresource. A list asks for the
-// same textures draw after draw, so the record is found by one probe of a flat table and a read that asks nothing
+// same textures draw after draw, so the resource says where its record lies and a read that asks nothing
 // new of a resource the list has only read ends there, whatever the number of its mips and layers.
 class StateTracker
 {
 public:
-    void Init(Context* context, bool deferred) { m_context = context; m_deferred = deferred; }
+    void Init(Context* context, u32 mark, bool deferred)
+    {
+        m_context = context;
+        m_mark = mark;
+        m_deferred = deferred;
+    }
     // Brings the subresources to `layout` for an access at `stages`/`access`; appends image barriers.
     void Require(Resource* resource, const SubRange& range, VkImageLayout layout, VkPipelineStageFlags2 stages,
         VkAccessFlags2 access, std::vector<VkImageMemoryBarrier2>& barriers);
@@ -1558,6 +1571,8 @@ private:
         VkPipelineStageFlags2 stages = VK_PIPELINE_STAGE_2_NONE;
         VkAccessFlags2 access = VK_ACCESS_2_NONE;
     };
+    // The record of a resource, null when the list has none yet.
+    Local* Find(const Resource* resource);
     Local& LocalOf(Resource* resource, u32 count);
     // A read the record already covers whole.
     static bool Covered(const Local& local, VkImageLayout layout, VkPipelineStageFlags2 stages, VkAccessFlags2 access);
@@ -1571,9 +1586,9 @@ private:
     bool Access(Local& local, u32 sub, VkImageLayout layout, VkPipelineStageFlags2 stages, VkAccessFlags2 access,
         VkPipelineStageFlags2& srcStages, VkAccessFlags2& srcAccess, VkImageLayout& oldLayout);
     Context* m_context = nullptr;
+    u32 m_mark = 0; // Context::Mark
     bool m_deferred = false;
     std::vector<Local> m_locals;      // in the order of first use
-    std::vector<u32> m_slots;         // open addressing by the resource's address: index + 1 into m_locals, 0 free
     std::vector<ImageState> m_first;
     std::vector<ImageState> m_current;
     std::vector<u8> m_touched;
@@ -1652,6 +1667,8 @@ public:
     // ---- internal ----
     bool IsDeferred() const { return m_deferred; }
     u32 Index() const { return m_index; }
+    // The context's element of what objects keep for every context.
+    u32 Mark() const { return m_deferred ? m_index : kMaxContexts - 1; }
     Device* device() const { return m_device; }
 
     // vk_context_ops.cpp: command buffers
@@ -1703,27 +1720,57 @@ public:
     void IndexedRanges(const DrawRange* ranges, u32 count);
     void ReleaseBindings();
 
+    // ---- what the bindings hold ----
+    // Draws bind the same few objects over and over, from several threads at once. A context references an object as it
+    // binds it for the first time and lets go of all of them together: as its bindings go, and the immediate one, whose
+    // bindings stay from frame to frame, at every submission of what is no longer bound.
+    template <class T>
+    void Hold(T* object)
+    {
+        u32& in = static_cast<DeviceChild<T>*>(object)->heldIn[Mark()];
+        if (in == m_holding)
+            return;
+        held.push_back(object);
+        object->AddRef();
+        in = m_holding;
+    }
+    // Puts an object into a slot that is held. False: it was there.
+    template <class T>
+    bool Bind(T*& slot, T* object)
+    {
+        if (slot == object)
+            return false;
+        if (object)
+            Hold(object);
+        slot = object;
+        return true;
+    }
+    void RenewHolds();
+    std::vector<gvk::Object*> held;
+
     // ---- Direct3D 11-level state ----
-    gvk::Program* program = nullptr;                 // AddRef'd: its shaders are the graphics stages'
+    gvk::Program* program = nullptr;                 // held: its shaders are the graphics stages'
     gvk::ComputeShader* computeShader = nullptr;     // AddRef'd
     StageBindings stages[kStageCount];
-    gvk::InputLayout* inputLayout = nullptr; // AddRef'd
+    gvk::InputLayout* inputLayout = nullptr; // held
     gvk::PrimitiveTopology topology = gvk::PRIMITIVE_TOPOLOGY_UNDEFINED;
     struct VertexBufferBinding
     {
-        gvk::Buffer* buffer = nullptr; // AddRef'd
+        gvk::Buffer* buffer = nullptr; // held
         u32 stride = 0;
         u32 offset = 0;
     } vbs[kMaxVBs];
-    gvk::Buffer* indexBuffer = nullptr; // AddRef'd
+    u32 boundVBs = 0;                   // the slots with a buffer
+    u32 movingVBs = 0;                  // of these, the ones whose buffer is dynamic
+    gvk::Buffer* indexBuffer = nullptr; // held
     gvk::Format indexFormat = gvk::FORMAT_R16_UINT;
     u32 indexOffset = 0;
-    gvk::BlendState* blendState = nullptr;        // AddRef'd
+    gvk::BlendState* blendState = nullptr;        // held
     float blendFactor[4]{1, 1, 1, 1};
     u32 sampleMask = 0xffffffff;
-    gvk::DepthStencilState* depthState = nullptr; // AddRef'd
+    gvk::DepthStencilState* depthState = nullptr; // held
     u32 stencilRef = 0;
-    gvk::RasterizerState* rasterState = nullptr;  // AddRef'd
+    gvk::RasterizerState* rasterState = nullptr;  // held
     gvk::Viewport viewports[kMaxViewports]{};
     u32 numViewports = 0;
     gvk::Rect scissors[kMaxViewports]{};
@@ -1822,8 +1869,10 @@ public:
         VkPrimitiveTopology vkTopology = VK_PRIMITIVE_TOPOLOGY_MAX_ENUM;
         bool restart = false;
         u32 patchPoints = 0;
-        // Hazards: bindings or GPU writes changed since the last draw's requirements were met.
+        // Hazards: targets or GPU writes changed since the last draw's requirements were met, so all of them are asked
+        // again. Another resource or shader bound since asks for what is new alone.
         bool hazardsDirty = true;
+        bool readsDirty = true;
     } applied;
 
     // ---- recording ----
@@ -1922,6 +1971,8 @@ public:
 private:
     bool m_deferred;
     u32 m_index;
+    u32 m_holding = 1; // counts the holdings, see Hold
+    std::vector<gvk::Object*> m_letGo;
     VkCommandBuffer m_cmd = VK_NULL_HANDLE;
     bool m_rendering = false;
     struct RenderingKey

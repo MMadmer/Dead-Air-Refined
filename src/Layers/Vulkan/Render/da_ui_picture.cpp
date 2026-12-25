@@ -7,6 +7,7 @@
 
 #include "stdafx.h"
 #include "da_ui_picture.h"
+#include "PictureRows.h"
 #include "dxUIRender.h"
 
 namespace xray::render
@@ -119,26 +120,12 @@ bool CRender::RenderUIPicture(const Irect& rect, const std::function<void()>& dr
     const bool mapped1 = mapped0 && gvk::Succeeded(context->Map(targets.staging[1], 0, gvk::MAP_READ, 0, &over[1]));
     if (mapped1)
     {
-        // Over black a pixel is c * a, over white c * a + 1 - a: the difference is the alpha's complement.
         rgba.resize(size_t(pw) * ph);
+        const auto row = [&](u32 pass, u32 y) {
+            return reinterpret_cast<const u32*>(static_cast<const u8*>(over[pass].pData) + size_t(y) * over[pass].RowPitch);
+        };
         for (u32 y = 0; y < ph; ++y)
-        {
-            const u8* b = static_cast<const u8*>(over[0].pData) + size_t(y) * over[0].RowPitch;
-            const u8* wt = static_cast<const u8*>(over[1].pData) + size_t(y) * over[1].RowPitch;
-            u32* out = &rgba[size_t(y) * pw];
-            for (u32 x = 0; x < pw; ++x, b += 4, wt += 4)
-            {
-                const int gap = (int(wt[0]) - b[0]) + (int(wt[1]) - b[1]) + (int(wt[2]) - b[2]);
-                const int a = std::clamp(255 - (gap + 1) / 3, 0, 255);
-                if (!a)
-                {
-                    out[x] = 0;
-                    continue;
-                }
-                const auto channel = [a](u8 v) { return u32(std::min((int(v) * 255 + a / 2) / a, 255)); };
-                out[x] = channel(b[0]) | channel(b[1]) << 8 | channel(b[2]) << 16 | u32(a) << 24;
-            }
-        }
+            simd::pictures->part(row(0, y), row(1, y), &rgba[size_t(y) * pw], pw);
     }
     if (mapped1)
         context->Unmap(targets.staging[1], 0);

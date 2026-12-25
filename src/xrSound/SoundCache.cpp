@@ -7,23 +7,44 @@
 #include "SoundFile.h"
 #include "SoundRender_Source.h"
 
+#include <array>
+#include <emmintrin.h>
+
 namespace
 {
 constexpr float SEAM = .01f; // of the full scale: a smaller step where a loop begins again is not heard
 
 // Sixteen bits hide their steps behind a noise of one step (a triangular dither): half the memory of floats, and what
-// is left of the error is a hiss at -93 dB instead of a rasp on every tail.
+// is left of the error is a hiss at -93 dB instead of a rasp on every tail. Any noise will do: a sample comes out within
+// a step and a half of itself.
 void to_16_bits(std::span<const float> from, s16* to)
 {
-    u32 state = 0x9e3779b9u;
+    __m128i state = _mm_setr_epi32(int(0x9e3779b9u), 0x3c6ef372, int(0xdaa66d2bu), 0x78dde6e4);
     const auto random = [&state] {
-        state ^= state << 13;
-        state ^= state >> 17;
-        state ^= state << 5;
-        return float(state >> 8) * (1.f / 16777216.f);
+        state = _mm_xor_si128(state, _mm_slli_epi32(state, 13));
+        state = _mm_xor_si128(state, _mm_srli_epi32(state, 17));
+        state = _mm_xor_si128(state, _mm_slli_epi32(state, 5));
+        return _mm_mul_ps(_mm_cvtepi32_ps(_mm_srli_epi32(state, 8)), _mm_set1_ps(1.f / 16777216.f));
     };
-    for (const float sample : from)
-        *to++ = s16(std::clamp(std::floor(sample * 32767.f + random() - random() + .5f), -32768.f, 32767.f));
+    // Four samples; what is louder than the scale is as loud as it, and what is no number is silence.
+    const auto pack = [&](const float* samples) {
+        const __m128 noise = _mm_sub_ps(random(), random());
+        const __m128 value = _mm_add_ps(_mm_mul_ps(_mm_loadu_ps(samples), _mm_set1_ps(32767.f)), noise);
+        const __m128 number = _mm_and_ps(value, _mm_cmpord_ps(value, value));
+        const __m128i whole = _mm_cvtps_epi32(_mm_min_ps(number, _mm_set1_ps(32767.f)));
+        return _mm_packs_epi32(whole, whole);
+    };
+    size_t i = 0;
+    for (; i + 4 <= from.size(); i += 4)
+        _mm_storel_epi64(reinterpret_cast<__m128i*>(to + i), pack(from.data() + i));
+    if (const size_t left = from.size() - i)
+    {
+        std::array<float, 4> last{};
+        std::ranges::copy(from.last(left), last.begin());
+        std::array<s16, 8> packed;
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(packed.data()), pack(last.data()));
+        std::copy_n(packed.begin(), left, to + i);
+    }
 }
 
 void measure(std::span<const float> samples, const SoundHeader& header, SoundSample& sample)

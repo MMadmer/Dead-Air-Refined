@@ -23,25 +23,17 @@ void R_constant_table::fatal(LPCSTR S)
 ref_constant R_constant_table::get(pcstr S, u16 type /*= u16(-1)*/) const
 {
     // assumption - sorted by name
-    c_table::const_iterator it;
-    if (type == u16(-1))
+    auto it = std::lower_bound(table.cbegin(), table.cend(), S, [](const ref_constant& C, cpcstr S)
     {
-        it = std::lower_bound(table.cbegin(), table.cend(), S, [](const ref_constant& C, cpcstr S)
-        {
-            return xr_strcmp(C->name.c_str(), S) < 0;
-        });
-    }
-    else
+        return xr_strcmp(C->name.c_str(), S) < 0;
+    });
+    // A texture and a sampler may share a name.
+    for (; it != table.cend() && 0 == xr_strcmp((*it)->name.c_str(), S); ++it)
     {
-        it = std::find_if(table.cbegin(), table.cend(), [&](const ref_constant& constant)
-        {
-            return 0 == xr_strcmp(constant->name.c_str(), S) && constant->type == type;
-        });
+        if (type == u16(-1) || (*it)->type == type)
+            return *it;
     }
-
-    if (it == table.cend() || (0 != xr_strcmp((*it)->name.c_str(), S)))
-        return nullptr;
-    return *it;
+    return nullptr;
 }
 
 void R_constant_table::merge(R_constant_table* T)

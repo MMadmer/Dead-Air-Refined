@@ -6,7 +6,7 @@
 
 #include <algorithm>
 #include <bit>
-#include <cmath>
+#include <emmintrin.h>
 #include <optional>
 
 namespace Nav
@@ -14,6 +14,8 @@ namespace Nav
 namespace
 {
 constexpr u64 AllChildren = ~u64(0);
+constexpr float Slack = 1e-3f; // for the rounding of the numbers, voxels
+static_assert(u32(AirCastGrid::SIDE) == AirColumn::Side && sizeof(AirTriangle) == 9 * sizeof(float));
 
 // How far around a child the others are like it: over the whole cube, over its octant or not at all. `others` are the
 // children that are not.
@@ -32,40 +34,98 @@ std::optional<AirColumn::Cell> whole_cell(const u64 any, const u64 full, const u
         return AirColumn::Cell{likeness(~full, child) * size, true};
     return std::nullopt;
 }
+
+// Swaps the bits under the mask with those `By` above them.
+template <int By>
+__m128i swap_bits(const __m128i v, const __m128i mask)
+{
+    const __m128i differ = _mm_and_si128(_mm_xor_si128(v, _mm_srli_epi64(v, By)), mask);
+    return _mm_xor_si128(v, _mm_xor_si128(differ, _mm_slli_epi64(differ, By)));
+}
+
+// The sixteen leaves of 64 voxels along x that stand in four rows along z on four floors: a row has a nibble of each, a
+// leaf has one of every row. Those of a part go into it one after the other.
+void turn_leaves(const u64* const lines, u64 (&parts)[4][64], const u32 first)
+{
+    const auto load = [](const u64* at) { return _mm_loadu_si128(reinterpret_cast<const __m128i*>(at)); };
+    const __m128i apart = _mm_set1_epi64x(0x0000f0f00000f0f0), across = _mm_set1_epi64x(0x00000000ff00ff00);
+    __m128i left[4], right[4]; // by the floor: for each leaf the four nibbles it has there
+    for (u32 y = 0; y < 4; ++y)
+    {
+        const __m128i a = load(lines + y * AirColumn::Side), b = load(lines + y * AirColumn::Side + 2);
+        const __m128i even = _mm_unpacklo_epi16(a, b), odd = _mm_unpackhi_epi16(a, b);
+        const auto turn = [&](const __m128i v) { return swap_bits<24>(swap_bits<12>(v, apart), across); };
+        left[y] = turn(_mm_unpacklo_epi16(even, odd));
+        right[y] = turn(_mm_unpackhi_epi16(even, odd));
+    }
+    const auto put = [&](const __m128i (&floors)[4], const u32 part) {
+        const auto store = [&](const u32 to, const u32 leaf, const __m128i v) {
+            _mm_storeu_si128(reinterpret_cast<__m128i*>(parts[to] + first + leaf), v);
+        };
+        const __m128i low_a = _mm_unpacklo_epi16(floors[0], floors[1]), low_b = _mm_unpacklo_epi16(floors[2], floors[3]);
+        const __m128i high_a = _mm_unpackhi_epi16(floors[0], floors[1]), high_b = _mm_unpackhi_epi16(floors[2], floors[3]);
+        store(part, 0, _mm_unpacklo_epi32(low_a, low_b));
+        store(part, 2, _mm_unpackhi_epi32(low_a, low_b));
+        store(part + 1, 0, _mm_unpacklo_epi32(high_a, high_b));
+        store(part + 1, 2, _mm_unpackhi_epi32(high_a, high_b));
+    };
+    put(left, 0);
+    put(right, 2);
+}
 } // namespace
 
 AirColumn::AirColumn(const std::span<const u64> rows)
 {
-    const auto leaf_of = [rows](const u32 x, const u32 y, const u32 z) {
-        u64 voxels = 0;
-        for (u32 row = 0; row < 16; ++row)
-            voxels |= (rows[(y + row / 4) * Side + z + row % 4] >> x & 15) << row * 4;
-        return voxels;
-    };
-
     for (u32 bottom = 0; bottom < rows.size() / Side; bottom += Side)
     {
         Node block{.first = u32(m_parts.size())};
-        for (u32 part = 0; part < 64; ++part)
+        // Four parts beside each other along x lie in the same rows.
+        for (u32 beside = 0; beside < 16; ++beside)
         {
-            const u32 x = (part & 3) * 16, z = (part >> 2 & 3) * 16, y = bottom + (part >> 4) * 16;
-            Node inner{.first = u32(m_leaves.size())};
-            for (u32 leaf = 0; leaf < 64; ++leaf)
+            const u64* const lines = rows.data() + (bottom + (beside >> 2) * 16) * Side + (beside & 3) * 16;
+            u64 any = 0, all = ~u64(0);
+            for (u32 y = 0; y < 16; ++y)
+                for (u32 z = 0; z < 16; ++z)
+                {
+                    any |= lines[y * Side + z];
+                    all &= lines[y * Side + z];
+                }
+            if (!any)
+                continue;
+            if (all == AllChildren)
             {
-                const u64 voxels = leaf_of(x + (leaf & 3) * 4, y + (leaf >> 4) * 4, z + (leaf >> 2 & 3) * 4);
-                if (voxels)
-                    inner.any |= u64(1) << leaf;
-                if (voxels == AllChildren)
-                    inner.full |= u64(1) << leaf;
-                else if (voxels)
-                    m_leaves.push_back(voxels);
+                const u64 four = u64(15) << beside * 4;
+                block.any |= four;
+                block.full |= four;
+                continue;
             }
-            if (inner.any)
-                block.any |= u64(1) << part;
-            if (inner.full == AllChildren)
-                block.full |= u64(1) << part;
-            else if (inner.any)
-                m_parts.push_back(inner);
+
+            u64 leaves[4][64];
+            for (u32 y = 0; y < 4; ++y)
+                for (u32 z = 0; z < 4; ++z)
+                    turn_leaves(lines + y * 4 * Side + z * 4, leaves, y * 16 + z * 4);
+            for (u32 x = 0; x < 4; ++x)
+            {
+                Node inner{.first = u32(m_leaves.size())};
+                u64 mixed[64];
+                u32 count = 0;
+                for (u32 leaf = 0; leaf < 64; ++leaf)
+                {
+                    const u64 voxels = leaves[x][leaf];
+                    inner.any |= u64(voxels != 0) << leaf;
+                    inner.full |= u64(voxels == AllChildren) << leaf;
+                    mixed[count] = voxels;
+                    count += voxels + 1 > 1;
+                }
+                m_leaves.insert(m_leaves.end(), mixed, mixed + count);
+                const u64 part = u64(1) << (beside * 4 + x);
+                if (inner.any)
+                    block.any |= part;
+                if (inner.full == AllChildren)
+                    block.full |= part;
+                else if (inner.any)
+                    m_parts.push_back(inner);
+            }
         }
         m_blocks.push_back(block);
     }
@@ -99,99 +159,31 @@ size_t AirColumn::memory() const
     return sizeof(*this) + (m_blocks.capacity() + m_parts.capacity()) * sizeof(Node) + m_leaves.capacity() * sizeof(u64);
 }
 
-AirCast::AirCast(const u32 height, const Fvector& half_body)
-    : m_height(s32(height)), m_half(half_body), m_rows(size_t(height) * AirColumn::Side)
+AirCast::AirCast(const u32 height, const Fvector& half_body, const Fvector& corner, const float voxel)
+    : m_grid{{corner.x, corner.y, corner.z}, voxel, {half_body.x + Slack, half_body.y + Slack, half_body.z + Slack}, s32(height)},
+      m_rows(size_t(height) * AirColumn::Side)
 {
+    VERIFY(m_grid.height <= AirCastGrid::HIGHEST);
 }
 
-// The test of a triangle against a box of Schwarz and Seidel (2010): the box meets the triangle's plane, and in each of the
-// three projections it lies on the inner side of every edge. The voxels are gone over along the plane, so that a large
-// triangle costs its area and not its box.
-void AirCast::add(const AirTriangle& corners)
+void AirCast::add(const std::span<const AirTriangle> triangles)
 {
-    const std::array edges{Fvector().sub(corners[1], corners[0]), Fvector().sub(corners[2], corners[1]),
-        Fvector().sub(corners[0], corners[2])};
-    const Fvector normal = Fvector().crossproduct(edges[0], edges[1]);
-    const u32 depth = _abs(normal.x) > _abs(normal.y) ? (_abs(normal.x) > _abs(normal.z) ? 0 : 2) :
-                                                        (_abs(normal.y) > _abs(normal.z) ? 1 : 2);
-    // One without an area adds nothing to its neighbours.
-    if (_abs(normal[depth]) < 1e-9f)
-        return;
-
-    constexpr float slack = 1e-3f; // for the rounding of the numbers
-    const Fvector half{m_half.x + slack, m_half.y + slack, m_half.z + slack};
-    const s32 size[3]{s32(AirColumn::Side), m_height, s32(AirColumn::Side)};
-    s32 first[3], last[3];
-    for (u32 axis = 0; axis < 3; ++axis)
-    {
-        const auto [low, high] = std::minmax({corners[0][axis], corners[1][axis], corners[2][axis]});
-        first[axis] = std::max(0, s32(std::ceil(low - .5f - half[axis])));
-        last[axis] = std::min(size[axis] - 1, s32(std::floor(high - .5f + half[axis])));
-        if (first[axis] > last[axis])
-            return;
-    }
-
-    // An edge in the projection along an axis: the side of it a point is on, less what the box reaches.
-    struct Side
-    {
-        float u, v, rest;
-    };
-    Side sides[3][3];
-    for (u32 axis = 0; axis < 3; ++axis)
-    {
-        const u32 u = (axis + 1) % 3, v = (axis + 2) % 3;
-        const float turn = normal[axis] < 0.f ? -1.f : 1.f;
-        for (u32 edge = 0; edge < 3; ++edge)
-        {
-            Side& side = sides[axis][edge];
-            side.u = -edges[edge][v] * turn;
-            side.v = edges[edge][u] * turn;
-            side.rest = _abs(side.u) * half[u] + _abs(side.v) * half[v] - side.u * corners[edge][u] - side.v * corners[edge][v];
-        }
-    }
-    const auto touches = [&](const u32 axis, const Fvector& centre) {
-        const float u = centre[(axis + 1) % 3], v = centre[(axis + 2) % 3];
-        return std::ranges::all_of(sides[axis], [&](const Side& side) { return side.u * u + side.v * v + side.rest >= 0.f; });
-    };
-
-    const u32 u = (depth + 1) % 3, v = (depth + 2) % 3;
-    const float slope_u = -normal[u] / normal[depth], slope_v = -normal[v] / normal[depth];
-    const float reach = _abs(slope_u) * half[u] + _abs(slope_v) * half[v] + half[depth];
-    s32 at[3];
-    Fvector centre;
-    for (at[v] = first[v]; at[v] <= last[v]; ++at[v])
-        for (at[u] = first[u]; at[u] <= last[u]; ++at[u])
-        {
-            centre[u] = float(at[u]) + .5f;
-            centre[v] = float(at[v]) + .5f;
-            if (!touches(depth, centre))
-                continue;
-            const float plane = corners[0][depth] + slope_u * (centre[u] - corners[0][u]) + slope_v * (centre[v] - corners[0][v]);
-            const s32 end = std::min(last[depth], s32(std::floor(plane - .5f + reach)));
-            for (at[depth] = std::max(first[depth], s32(std::ceil(plane - .5f - reach))); at[depth] <= end; ++at[depth])
-            {
-                centre[depth] = float(at[depth]) + .5f;
-                if (touches(u, centre) && touches(v, centre))
-                    m_rows[size_t(at[1]) * AirColumn::Side + at[2]] |= u64(1) << at[0];
-            }
-        }
+    simd::air_cast->add(&triangles.data()->data()->x, triangles.size(), m_grid, m_rows.data());
 }
 
 std::unique_ptr<const AirColumn> AirCast::finish()
 {
     // Nothing flies under the ground: what lies below the lowest solid voxel is solid as well.
-    for (u32 z = 0; z < AirColumn::Side; ++z)
-    {
-        u64 grounded = 0;
-        for (size_t row = z; row < m_rows.size(); row += AirColumn::Side)
-            grounded |= m_rows[row];
-        u64 above = 0;
-        for (size_t row = z; row < m_rows.size() && above != grounded; row += AirColumn::Side)
+    u64 grounded[AirColumn::Side]{}, above[AirColumn::Side]{};
+    for (size_t row = 0; row < m_rows.size(); row += AirColumn::Side)
+        for (u32 z = 0; z < AirColumn::Side; ++z)
+            grounded[z] |= m_rows[row + z];
+    for (size_t row = 0; row < m_rows.size() && !std::ranges::equal(above, grounded); row += AirColumn::Side)
+        for (u32 z = 0; z < AirColumn::Side; ++z)
         {
-            above |= m_rows[row];
-            m_rows[row] |= grounded & ~above;
+            above[z] |= m_rows[row + z];
+            m_rows[row + z] |= grounded[z] & ~above[z];
         }
-    }
     return std::make_unique<const AirColumn>(m_rows);
 }
 } // namespace Nav

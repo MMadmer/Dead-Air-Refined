@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include "SectorVolume.h"
+
 namespace xray::render
 {
 class CPortal;
@@ -82,6 +84,7 @@ protected:
 
 public:
     xr_vector<CPortal*> m_portals;
+    PortalBounds m_portal_bounds;
     // Traversal results are written during parallel graph builds; per-context slots keep
     // one light's sector/frustum list from being clobbered by another running in a task.
     xr_vector<CFrustum> r_frustums[R__NUM_CONTEXTS];

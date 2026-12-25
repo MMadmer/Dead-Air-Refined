@@ -10,6 +10,7 @@
 #include "xrMemory.h"
 
 #include <cstring>
+#include <emmintrin.h>
 
 #pragma pack(push, 4)
 struct str_value
@@ -261,6 +262,7 @@ IC int xr_strcmp(const shared_str& a, const shared_str& b) noexcept
     return a.equal(b) ? 0 : xr_strcmp(xr_text(a), xr_text(b));
 }
 
+// Of the Latin letters alone.
 IC char* xr_strlwr(char* src)
 {
     static constexpr std::array<unsigned char, 256> lowerTable = []
@@ -270,10 +272,28 @@ IC char* xr_strlwr(char* src)
             table[i] = i >= 'A' && i <= 'Z' ? static_cast<unsigned char>(i + ('a' - 'A')) : static_cast<unsigned char>(i);
         return table;
     }();
+    const auto lower_16 = [](char* at)
+    {
+        const __m128i bytes = _mm_loadu_si128(reinterpret_cast<const __m128i*>(at));
+        // The capitals are made the lowest of the signed bytes.
+        const __m128i from_a = _mm_add_epi8(bytes, _mm_set1_epi8(static_cast<char>(128 - 'A')));
+        const __m128i capital = _mm_cmplt_epi8(from_a, _mm_set1_epi8(-128 + 26));
+        const __m128i lowered = _mm_or_si128(bytes, _mm_and_si128(capital, _mm_set1_epi8('a' - 'A')));
+        _mm_storeu_si128(reinterpret_cast<__m128i*>(at), lowered);
+    };
 
-    for (char* current = src; *current; ++current)
+    // Most names end here: finding their length would cost more than it saves.
+    char* current = src;
+    for (; current != src + 16; ++current)
+    {
+        if (!*current)
+            return src;
         *current = static_cast<char>(lowerTable[static_cast<unsigned char>(*current)]);
-
+    }
+    char* const end = current + std::strlen(current);
+    for (; end - current > 16; current += 16)
+        lower_16(current);
+    lower_16(end - 16);
     return src;
 }
 

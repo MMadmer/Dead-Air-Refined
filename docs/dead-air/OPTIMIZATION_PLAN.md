@@ -727,6 +727,39 @@ of the clusters it crosses is cut once for every way that minds it instead of on
 prints what a way costs in all, its longest slice, its slices, and its length against the way found node by node. These
 figures are not taken yet.
 
+**What the processor can do at once.** The hot functions of the profile were gone through one by one: a better order of the
+data first, then SSE2, and AVX2 and AVX-512 where they were measured to gain (`src/xrCore/Simd/Kernels.h`,
+ENGINE_ARCHITECTURE.md, "Instructions a processor may lack"). Measured on an i7-11800H in loops of their own, old code beside
+new over data like the game's; one figure where one code serves every processor:
+
+| What | Before | SSE2 | AVX2 | AVX-512 |
+|---|---|---|---|---|
+| sixteen boxes against a view, ns | 114 | 35 | 23 | 15 |
+| sixteen shared casters of a lamp against its view, ns a caster | 2.7 to 17 | 0.8 | 0.4 | 0.4 |
+| a group of 64 leaves against a view, ns | 40 | 36 | 24 | 22 |
+| the same by distance, ns | 40 | 41 | 23 | 15.5 |
+| the nearest triangle of a ray (2.2 million), ns | 2072 to 2322 | 1585 | 1417 | 1608 |
+| every triangle of a ray, ns | 3839 to 4371 | 2630 | 2243 | 2686 |
+| the air above a level, ns a triangle | 263 to 337 | 77 | 59 | 61 |
+| transparency of an interface picture, ns a pixel | 3.05 | 0.88 | 0.58 | 0.41 |
+| archives (LZO), MB/s: textures, texts | 1425, 796 | 2623, 1853 | | |
+| loudness of a sound, ns a sample | 11.5 to 17.3 | 4.4 to 5.6 | | |
+| bindings and descriptor sets of a draw, ns | 548 to 571 | 285 to 313 | | |
+| constants of a draw, ns | 30 | 16.5 | | |
+| the sector of a thing, ns | 525 | 65 | | |
+| the frame of a skinned vertex, ns | 60 | 10.7 | | |
+| order of the contacts of a step, 702 points, us | 32.1 | 6.4 | | |
+| the seam of a looped motion, us a clip | 612 to 624 | 364 to 371 | | |
+
+In the game, on a meadow at 1440p Extreme (Dev build, 100 frames of `dar_trace`), the grass takes 0.9 ms of a frame's tasks
+in place of 3.2, and the picture's thread 4.4 ms in place of 6.1. The grass asked the view about its slots one by one
+and copied its groups by `vector::insert`; now sixteen slots, and sixteen groups of slots, are one question, and a group is
+written where it stays.
+
+Tried and dropped, as nothing was gained: AVX for the peaks of a sound, an early refusal of what the occlusion buffer clips.
+Jolt stays at SSE2: it would have to be built, with all that includes it, once for each level, and a step of the physics would
+no longer be the same on two processors.
+
 **Not done, on purpose.**
 - *Compressing the game's textures.* 6.35 GB of the content are ours and lie uncompressed in the archives; zstd would
   take about 1.9 GB off the disk, cost every load the unpacking and every player the download again.

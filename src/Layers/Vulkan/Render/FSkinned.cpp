@@ -93,23 +93,25 @@ void CSkeletonX_ST::request_autolod(const SkeletonFileVertices& file, IReader* d
         return;
     // Each vertex's bind pose, its attributes (the normal, the tangent, the binormal, the texture coordinates) and its
     // strongest bone.
-    xr_vector<float> pos, attr;
-    xr_vector<u16> bones;
-    pos.reserve(size_t(file.count) * 3);
-    attr.reserve(size_t(file.count) * 11);
-    bones.reserve(file.count);
+    struct Attributes
+    {
+        Fvector frame[3];
+        Fvector2 tc;
+    };
+    static_assert(sizeof(Attributes) == 11 * sizeof(float));
+    xr_vector<Fvector> pos(file.count);
+    xr_vector<Attributes> attr(file.count);
+    xr_vector<u16> bones(file.count);
     for (u32 i = 0; i < file.count; ++i)
     {
         const SkeletonFileVertices::Vertex v = file[i];
-        pos.insert(pos.end(), {v.P.x, v.P.y, v.P.z});
-        for (const Fvector& d : v.frame)
-            attr.insert(attr.end(), {d.x, d.y, d.z});
-        attr.insert(attr.end(), {v.tc.x, v.tc.y});
-        bones.push_back(v.bone[std::max_element(v.weight, v.weight + kSkinLinks) - v.weight]);
+        pos[i] = v.P;
+        attr[i] = {{v.frame[0], v.frame[1], v.frame[2]}, v.tc};
+        bones[i] = v.bone[std::max_element(v.weight, v.weight + kSkinLinks) - v.weight];
     }
     DaAutoLodSource s;
-    s.positions = pos.data();
-    s.attributes = attr.data();
+    s.positions = file.count ? &pos.data()->x : nullptr;
+    s.attributes = file.count ? &attr.data()->frame[0].x : nullptr;
     s.bones = bones.data();
     s.vertex_count = vCount;
     s.indices = indices;

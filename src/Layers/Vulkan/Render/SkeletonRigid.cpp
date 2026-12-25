@@ -173,20 +173,37 @@ void CKinematics::build_bounds()
 {
     Fbox bounds;
     bounds.invalidate();
+    __m128 low = _mm_set1_ps(bounds.vMin.x), high = _mm_set1_ps(bounds.vMax.x);
+    const __m128 sign = _mm_set1_ps(-0.f);
     for (u16 bone = 0; bone < LL_BoneCount(); ++bone)
     {
         if (!LL_GetBoneVisible(bone))
             continue;
         const Fobb& obb = (*bones)[bone]->obb;
         const Fvector& half = obb.m_halfsize;
-        Fmatrix box, posed;
-        obb.xform_get(box);
-        posed.mul_43(bone_instances[bone].mTransform, box);
-        const Fvector reach = {_abs(posed.i.x) * half.x + _abs(posed.j.x) * half.y + _abs(posed.k.x) * half.z,
-            _abs(posed.i.y) * half.x + _abs(posed.j.y) * half.y + _abs(posed.k.y) * half.z,
-            _abs(posed.i.z) * half.x + _abs(posed.j.z) * half.y + _abs(posed.k.z) * half.z};
-        bounds.merge(Fbox().setb(posed.c, reach));
+        const Fmatrix& pose = bone_instances[bone].mTransform;
+        const __m128 rows[3] = {_mm_loadu_ps(&pose.i.x), _mm_loadu_ps(&pose.j.x), _mm_loadu_ps(&pose.k.x)};
+        const auto turned = [&](const Fvector& v) {
+            return _mm_add_ps(_mm_add_ps(_mm_mul_ps(rows[0], _mm_set1_ps(v.x)), _mm_mul_ps(rows[1], _mm_set1_ps(v.y))),
+                _mm_mul_ps(rows[2], _mm_set1_ps(v.z)));
+        };
+        const auto along = [&](const Fvector& axis, float size) {
+            return _mm_mul_ps(_mm_andnot_ps(sign, turned(axis)), _mm_set1_ps(size));
+        };
+        const __m128 centre = _mm_add_ps(turned(obb.m_translate), _mm_loadu_ps(&pose.c.x));
+        const __m128 reach = _mm_add_ps(_mm_add_ps(along(obb.m_rotate.i, half.x), along(obb.m_rotate.j, half.y)),
+            along(obb.m_rotate.k, half.z));
+        for (const __m128 corner : {_mm_sub_ps(centre, reach), _mm_add_ps(centre, reach)})
+        {
+            low = _mm_min_ps(corner, low);
+            high = _mm_max_ps(corner, high);
+        }
     }
+    alignas(16) float ends[2][4];
+    _mm_store_ps(ends[0], low);
+    _mm_store_ps(ends[1], high);
+    bounds.vMin.set(ends[0][0], ends[0][1], ends[0][2]);
+    bounds.vMax.set(ends[1][0], ends[1][1], ends[1][2]);
     // With every bone hidden the bounds stay where the last one was.
     if (!bounds.is_valid())
         return;

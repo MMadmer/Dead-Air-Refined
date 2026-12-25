@@ -98,6 +98,7 @@ target_sources_grouped(
     grizzly_emblem.inl
     grizzly_splash.cpp
     grizzly_splash.h
+    grizzly_splash_picture.h
     da_media.cpp
     da_media.h
     da_climate.cpp

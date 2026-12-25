@@ -21,39 +21,17 @@ void fix_texture_name(pstr fn)
 
 int get_texture_load_lod(LPCSTR fn)
 {
-    CInifile::Sect& sect = pSettings->r_section("reduce_lod_texture_list");
-    auto it_ = sect.Data.cbegin();
-    auto it_e_ = sect.Data.cend();
-
-    static const bool enough_address_space_available = is_enough_address_space_available();
-
-    auto it = it_;
-    auto it_e = it_e_;
-
-    for (; it != it_e; ++it)
+    const int lod = psTextureLOD < 2 ? 0 : psTextureLOD < 4 ? 1 : 2;
+    // The textures of the list lose each mip one step of the setting before the others.
+    if (psTextureLOD == 1 || psTextureLOD == 3)
     {
-        if (strstr(fn, it->first.c_str()))
+        for (const auto& line : pSettings->r_section("reduce_lod_texture_list").Data)
         {
-            if (psTextureLOD < 1)
-            {
-                if (enough_address_space_available)
-                    return 0;
-                else
-                    return 1;
-            }
-            else if (psTextureLOD < 3)
-                return 1;
-            else
-                return 2;
+            if (strstr(fn, line.first.c_str()))
+                return lod + 1;
         }
     }
-
-    if (psTextureLOD < 2)
-        return 0;
-    else if (psTextureLOD < 4)
-        return 1;
-    else
-        return 2;
+    return lod;
 }
 
 u32 calc_texture_size(int lod, u32 mip_cnt, size_t orig_size)
@@ -94,6 +72,16 @@ bool has_standard_header(const u8* data, size_t size)
     return headerSize == ddsHeaderSize && pixelFormatSize == ddsPixelFormatSize;
 }
 
+// What the numbers of a packed colour's channel stand for, 0..255.
+template <u32 Bits>
+constexpr auto channel_levels = [] {
+    constexpr u32 most = (1u << Bits) - 1;
+    std::array<u8, most + 1> levels{};
+    for (u32 i = 0; i <= most; ++i)
+        levels[i] = u8(i * 255u / most);
+    return levels;
+}();
+
 // A file without mips that a pass has not bound yet (DaTextureTail::placeholder): one texel - one block of a block
 // format - of its colour averaged over a sample of its top, with no alpha, so a sprite or a cut-out draws nothing
 // until its file comes. Null for a format whose channels this does not average: the file then loads whole.
@@ -124,15 +112,18 @@ gvk::Resource* mipless_placeholder(const u8* file, const img::DdsImage& dds)
             const u16 c[2] = {u16(b[at] | b[at + 1] << 8), u16(b[at + 2] | b[at + 3] << 8)};
             for (const u16 v : c)
             {
-                sum[0] += ((v >> 11) & 31u) * 255u / 31u;
-                sum[1] += ((v >> 5) & 63u) * 255u / 63u;
-                sum[2] += (v & 31u) * 255u / 31u;
+                sum[0] += channel_levels<5>[v >> 11];
+                sum[1] += channel_levels<6>[(v >> 5) & 63u];
+                sum[2] += channel_levels<5>[v & 31u];
             }
             n += 2;
             if (bc1 && c[0] <= c[1])
-                for (u32 i = 0; i < 4 && !punch; ++i)
-                    for (u32 k = 0; k < 8 && !punch; k += 2)
-                        punch = ((b[at + 4 + i] >> k) & 3u) == 3u;
+            {
+                // An index of 3 has both of its bits.
+                u32 indices;
+                memcpy(&indices, b + at + 4, sizeof(indices));
+                punch |= (indices & (indices >> 1) & 0x55555555u) != 0;
+            }
         });
         if (bc1 && punch)
         {

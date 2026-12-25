@@ -45,7 +45,7 @@ public:
     // `mask`: the planes the box above still crosses.
     void walk(const Node* nodes, const Node& node, u32 mask)
     {
-        for (u32 i = 0; i < 4 && node.branch[i] != Node::none; ++i)
+        for (u32 i = 0; node.there >> i; ++i)
         {
             Fvector box[2];
             for (int axis = 0; axis < 3; ++axis)

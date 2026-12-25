@@ -13,7 +13,6 @@
 #include "xrCommon/xr_smart_pointers.h"
 
 #include <atomic>
-#include <tuple>
 
 namespace Solver
 {
@@ -70,23 +69,28 @@ private:
 
         Met(const JPH::Body& of, const JPH::SubShapeID& at);
     };
-    // Where a told point belongs among the others.
-    struct Place
+    // The points two shapes were told of at once: where they belong among the others and where they are.
+    struct Told
     {
         u64 bodies;
         u64 parts;
-        u32 call; // the place of the first point told with it
-        u32 slot;
+        u32 begin, end; // the slots
 
-        auto key() const { return std::tie(bodies, parts, slot); }
+        bool operator<(const Told& other) const
+        {
+            if (bodies != other.bodies)
+                return bodies < other.bodies;
+            return parts != other.parts ? parts < other.parts : begin < other.begin;
+        }
     };
 
     JPH::Vec3 m_fall{JPH::Vec3::sZero()};
     std::atomic<u32> m_unknown{}; // contacts of materials the library lacks
 
-    std::atomic<u32> m_told{};
+    std::atomic<u32> m_points{};
+    std::atomic<u32> m_calls{};
     xr_vector<Touch> m_slots; // as the jobs tell them
-    xr_vector<Place> m_places; // of the slots, by the same number
+    xr_vector<Told> m_told; // the same way
     xr_vector<Touch> m_touches; // in order
 
     void meet(
@@ -94,6 +98,16 @@ private:
     JPH::Vec3 fall_of(const JPH::Body& body) const;
     float closing_speed(const JPH::Body& body1, const JPH::Body& body2, const JPH::ContactManifold& contact) const;
     void tell(const Met& met1, const Met& met2, const JPH::ContactManifold& contact, bool held);
-    Touch::Side side_of(const Met& met, JPH::Vec3Arg point, JPH::Vec3Arg normal) const;
+    // One of the two sides of a contact; what depends on the point is told for each of them.
+    struct Side
+    {
+        const JPH::Body* body{}; // none for the level
+        JPH::Vec3 fall{JPH::Vec3::sZero()}, normal{JPH::Vec3::sZero()};
+        float mass_root{};
+        Touch::Side told;
+
+        void at(JPH::Vec3Arg point);
+    };
+    Side side_of(const Met& met, JPH::Vec3Arg normal) const;
 };
 } // namespace Solver

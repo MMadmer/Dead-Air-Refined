@@ -13,6 +13,9 @@
 #include "xrCDB/Intersect.hpp"
 #include "xrEngine/EnnumerateVertices.h"
 
+#include <bitset>
+#include <memory>
+
 namespace xray::render
 {
 namespace
@@ -149,6 +152,7 @@ SkeletonFileVertices CSkeletonX::_Load(const char* N, IReader* data, u32& vCount
 
     xr_vector<SkinVertex> vertices(vCount);
     xr_vector<u16> bones;
+    const auto met = std::make_unique<std::bitset<size_t(1) << 16>>();
     for (u32 i = 0; i < vCount; ++i)
     {
         const SkeletonFileVertices::Vertex v = file[i];
@@ -159,8 +163,11 @@ SkeletonFileVertices CSkeletonX::_Load(const char* N, IReader* data, u32& vCount
         skin_set_links(out, v.bone, v.weight, file.links);
         for (const u16 bone : out.bone)
         {
-            if (std::find(bones.begin(), bones.end(), bone) == bones.end())
+            if (!met->test(bone))
+            {
+                met->set(bone);
                 bones.push_back(bone);
+            }
         }
     }
     if (bones.size() == 1)
@@ -240,13 +247,21 @@ void CSkeletonX::AfterLoad(CKinematics* parent, u16 child_idx)
 
     const Faces faces = _Faces();
     const u16* indices = static_cast<const u16*>(faces.mesh.p_rm_Indices->Map(0, faces.mesh.dwPrimitives * 3, true));
-    for (u32 i = 0; i < faces.index_count; ++i)
+    indices += faces.first_index;
+    // A bone's faces in their order, each once: another corner or another link that names the bone finds the face last in its
+    // list. A face past what the lists number has no name in them.
+    const u32 face_count = std::min(faces.index_count / 3, u32(type_max<u16>) + 1);
+    for (u32 face = 0; face < face_count; ++face)
     {
-        const SkinVertex& v = Vertices[indices[faces.first_index + i]];
-        for (u32 k = 0; k < kSkinLinks; ++k)
+        for (u32 corner = 0; corner < 3; ++corner)
         {
-            if (std::find(v.bone, v.bone + k, v.bone[k]) == v.bone + k)
-                Parent->LL_GetData(v.bone[k]).AppendFace(ChildIDX, u16(i / 3));
+            for (const u16 bone : Vertices[indices[face * 3 + corner]].bone)
+            {
+                CBoneData& data = Parent->LL_GetData(bone);
+                const CBoneData::FacesVec& listed = data.child_faces[ChildIDX];
+                if (listed.empty() || listed.back() != face)
+                    data.AppendFace(ChildIDX, u16(face));
+            }
         }
     }
     faces.mesh.p_rm_Indices->Unmap();

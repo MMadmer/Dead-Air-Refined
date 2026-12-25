@@ -10,8 +10,13 @@
 
 #include <algorithm>
 
+#include <xmmintrin.h>
+
 namespace env
 {
+// Three numbers side by side, one of each corner or of each edge; the fourth is nothing's.
+inline __m128 raster_three(float a, float b, float c) { return _mm_setr_ps(a, b, c, 0.f); }
+
 // Every texel CENTRE inside the triangle (XZ projection): write(index, y on the triangle's plane there).
 template <typename Grid, typename Write>
 void raster_centres(const Grid& g, const Fvector& va, const Fvector& vb, const Fvector& vc, const Write& write)
@@ -26,18 +31,21 @@ void raster_centres(const Grid& g, const Fvector& va, const Fvector& vb, const F
     const int x0 = std::max(iCeil(std::min({ax, bx, cx})), 0), x1 = std::min(iFloor(std::max({ax, bx, cx})), g.nx - 1);
     const int z0 = std::max(iCeil(std::min({az, bz, cz})), 0), z1 = std::min(iFloor(std::max({az, bz, cz})), g.nz - 1);
     const float ylo = std::min({va.y, vb.y, vc.y}), yhi = std::max({va.y, vb.y, vc.y});
+    // The weights of the three corners at once.
+    const __m128 from_x = raster_three(bx, cx, ax), from_z = raster_three(bz, cz, az);
+    const __m128 along_x = _mm_sub_ps(raster_three(cx, ax, bx), from_x), along_z = _mm_sub_ps(raster_three(cz, az, bz), from_z);
+    const __m128 heights = raster_three(va.y, vb.y, vc.y), area = _mm_set1_ps(area2);
     for (int z = z0; z <= z1; ++z)
     {
-        const float pz = float(z);
+        const __m128 row = _mm_mul_ps(along_x, _mm_sub_ps(_mm_set1_ps(float(z)), from_z));
         for (int x = x0; x <= x1; ++x)
         {
-            const float px = float(x);
-            const float wa = (cx - bx) * (pz - bz) - (px - bx) * (cz - bz);
-            const float wb = (ax - cx) * (pz - cz) - (px - cx) * (az - cz);
-            const float wc = (bx - ax) * (pz - az) - (px - ax) * (bz - az);
-            if (wa * area2 < 0.f || wb * area2 < 0.f || wc * area2 < 0.f)
+            const __m128 weights = _mm_sub_ps(row, _mm_mul_ps(_mm_sub_ps(_mm_set1_ps(float(x)), from_x), along_z));
+            if (_mm_movemask_ps(_mm_cmplt_ps(_mm_mul_ps(weights, area), _mm_setzero_ps())) & 7)
                 continue;
-            write(g.at(x, z), clampr((wa * va.y + wb * vb.y + wc * vc.y) * inv, ylo, yhi));
+            const __m128 y = _mm_mul_ps(weights, heights);
+            const __m128 sum = _mm_add_ss(_mm_add_ss(y, _mm_shuffle_ps(y, y, 1)), _mm_movehl_ps(y, y));
+            write(g.at(x, z), clampr(_mm_cvtss_f32(sum) * inv, ylo, yhi));
         }
     }
 }
@@ -55,33 +63,28 @@ void raster_cover(const Grid& g, const Fvector& va, const Fvector& vb, const Fve
     const int z1 = std::min(iFloor(std::max({pz[0], pz[1], pz[2]}) + 0.5f), g.nz - 1);
     if (x0 > x1 || z0 > z1)
         return;
-    float nxs[3], nzs[3], lo[3], hi[3];
-    for (int e = 0; e < 3; ++e)
+    // The normals of the three edges at once, and what the triangle takes along each.
+    const __m128 nx = raster_three(pz[0] - pz[1], pz[1] - pz[2], pz[2] - pz[0]);
+    const __m128 nz = raster_three(px[1] - px[0], px[2] - px[1], px[0] - px[2]);
+    __m128 lo = _mm_set1_ps(flt_max), hi = _mm_set1_ps(-flt_max);
+    for (int k = 0; k < 3; ++k)
     {
-        const int f = (e + 1) % 3;
-        nxs[e] = -(pz[f] - pz[e]);
-        nzs[e] = px[f] - px[e];
-        lo[e] = flt_max;
-        hi[e] = -flt_max;
-        for (int k = 0; k < 3; ++k)
-        {
-            const float d = nxs[e] * px[k] + nzs[e] * pz[k];
-            lo[e] = std::min(lo[e], d);
-            hi[e] = std::max(hi[e], d);
-        }
+        const __m128 d = _mm_add_ps(_mm_mul_ps(nx, _mm_set1_ps(px[k])), _mm_mul_ps(nz, _mm_set1_ps(pz[k])));
+        lo = _mm_min_ps(lo, d);
+        hi = _mm_max_ps(hi, d);
     }
+    const __m128 sign = _mm_set1_ps(-0.f);
+    const __m128 r = _mm_mul_ps(_mm_set1_ps(0.5f), _mm_add_ps(_mm_andnot_ps(sign, nx), _mm_andnot_ps(sign, nz)));
     for (int z = z0; z <= z1; ++z)
+    {
+        const __m128 row = _mm_mul_ps(nz, _mm_set1_ps(float(z)));
         for (int x = x0; x <= x1; ++x)
         {
-            bool overlap = true;
-            for (int e = 0; e < 3 && overlap; ++e)
-            {
-                const float c = nxs[e] * float(x) + nzs[e] * float(z);
-                const float r = 0.5f * (_abs(nxs[e]) + _abs(nzs[e]));
-                overlap = c + r >= lo[e] && c - r <= hi[e];
-            }
-            if (overlap)
+            const __m128 c = _mm_add_ps(_mm_mul_ps(nx, _mm_set1_ps(float(x))), row);
+            const __m128 overlap = _mm_and_ps(_mm_cmpge_ps(_mm_add_ps(c, r), lo), _mm_cmple_ps(_mm_sub_ps(c, r), hi));
+            if ((_mm_movemask_ps(overlap) & 7) == 7)
                 write(g.at(x, z));
         }
+    }
 }
 } // namespace env

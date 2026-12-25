@@ -341,23 +341,6 @@ void CKinematics::Load(const char* N, IReader* data, u32 dwFlags)
             LL_GetChild(child_idx)->AfterLoad(this, child_idx);
     }
 
-    // unique bone faces
-    {
-        for (u32 bone_idx = 0; bone_idx < bones->size(); bone_idx++)
-        {
-            CBoneData* B = (*bones)[bone_idx];
-            for (u32 child_idx = 0; child_idx < children.size(); child_idx++)
-            {
-                CBoneData::FacesVec faces = B->child_faces[child_idx];
-                std::sort(faces.begin(), faces.end());
-                auto new_end = std::unique(faces.begin(), faces.end());
-                faces.erase(new_end, faces.end());
-                B->child_faces[child_idx].clear();
-                B->child_faces[child_idx] = faces;
-            }
-        }
-    }
-
     // reset update_callback
     Update_Callback = nullptr;
 

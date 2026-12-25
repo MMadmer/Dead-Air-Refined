@@ -242,6 +242,12 @@ float box_distance(const Fbox& b, const Fvector& p)
 
 u32 f16(float v) { return FloatToHalf(v); }
 
+u32 h2(float a, float b)
+{
+    const __m128i halves = FloatsToHalves(_mm_setr_ps(a, b, 0.f, 0.f));
+    return u32(_mm_cvtsi128_si32(_mm_packs_epi32(halves, halves)));
+}
+
 u32 oct(const vec::V3& n)
 {
     const float l1 = std::abs(n.x) + std::abs(n.y) + std::abs(n.z);
