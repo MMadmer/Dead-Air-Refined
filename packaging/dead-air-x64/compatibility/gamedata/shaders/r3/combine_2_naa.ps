@@ -84,7 +84,12 @@ c2_out main( v2p_aa_AA I )
 
 	float depth_x = gbuffer_load_depth_offset(I.Tex0, center, I.HPos, 0);
 
-	if ((depth_x + EPSDEPTH) < depth)
+	// The haze is drawn only where it stands before the scene: what it covers there lies behind it and may be seen through
+	// it. What is nearer than this pixel and clear of the haze stands before it and stays in its place.
+	const float3 cover = abs(s_distort.Sample(smp_rtlinear, center).xyw - (127.0h/255.0h));
+	const bool clear_of_haze = max(cover.x, max(cover.y, cover.z)) < 1.5h/255.0h;
+
+	if (clear_of_haze && (depth_x + EPSDEPTH) < depth)
 	{
 		center = I.Tex0;
 		centerDepth = depth;

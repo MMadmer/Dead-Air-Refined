@@ -838,6 +838,11 @@ release=game-0.98b
   after it puts the original back.
 - **The game does not change, so its release is published once**, under a tag of its own
   (`game-0.98b`): each file whole, its chunk map and its pack.
+- **An asset of the original is changed in the assets repository**, never in these archives: the
+  changed file goes into `source/gamedata` there under the path it has in the game and out with the
+  next content release. The bundles are mounted after the game's archives and win ("Mount order"), so
+  a whole installation and one laid over a game that was there both get it, as a delta, and a mod that
+  counts on the original's archives finds them as they were.
 
 ```powershell
 python tools\package\game_files.py list <a pristine Dead Air 0.98b>
