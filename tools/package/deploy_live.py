@@ -48,8 +48,12 @@ def dropped_runtime_files(current):
 
 
 def remove_runtime_file(name):
-    # A file that replaced an original x86 one gets the original back, as the installer does.
+    # A file that replaced an original x86 one gets the original back, as the installer does; its symbols go either way.
     dst = os.path.join(DST, name)
+    symbols = os.path.splitext(dst)[0] + '.pdb'
+    gone = os.path.isfile(symbols)
+    if gone:
+        os.remove(symbols)
     control = os.path.join(DST, '.dead-air-x64')
     originals = os.path.join(control, 'original-files.txt')
     backup = os.path.join(control, 'backup-x86', name)
@@ -57,14 +61,12 @@ def remove_runtime_file(name):
             and os.path.isfile(backup):
         # Restored by an earlier run already: nothing to retire.
         if os.path.isfile(dst) and filecmp.cmp(backup, dst, shallow=False):
-            return False
+            return gone
         put(backup, dst)
         return True
-    gone = False
-    for path in (dst, os.path.splitext(dst)[0] + '.pdb'):
-        if os.path.isfile(path):
-            os.remove(path)
-            gone = True
+    if os.path.isfile(dst):
+        os.remove(dst)
+        gone = True
     return gone
 
 
@@ -88,10 +90,11 @@ def main():
             continue
         put(src, os.path.join(DST, name))
         n += 1
-    # pdbs the live install carries, so a crash log has symbols
-    for f in os.listdir(DST):
-        if f.endswith('.pdb') and os.path.isfile(os.path.join(rel_bin, f)):
-            put(os.path.join(rel_bin, f), os.path.join(DST, f))
+    # The symbols of what is installed, so a crash log has names
+    for name in names:
+        symbols = os.path.splitext(name)[0] + '.pdb'
+        if os.path.isfile(os.path.join(rel_bin, symbols)):
+            put(os.path.join(rel_bin, symbols), os.path.join(DST, symbols))
     over = os.path.join(REPO, 'packaging', 'dead-air-x64', 'compatibility', 'gamedata')
     m = 0
     deployed = []
