@@ -277,11 +277,11 @@ def weather_dialog(stock):
 def season_page():
     """(hints, texts, gaps) of the weather dialog's seasons page: the time of year (r__season), the day of the chosen month
     (r__season_day: a hint of its own while a calendar greys the row out) and the climate's weather (r__season_weather)."""
-    script = lua_text(OVERLAY / 'scripts' / 'atmosfear_options.script')
+    script = lua_text(OVERLAY / 'scripts' / 'dead_air_x64_season_page.script')
     prefix = re.search(r'local\s+HINTS\s*=\s*"([^"]+)"', script).group(1)
     seasons = re.search(r'local\s+SEASONS\s*=\s*\{([^}]*)\}', script)
     if not seasons:
-        raise SystemExit('atmosfear_options.script: no SEASONS table - has the page changed?')
+        raise SystemExit('dead_air_x64_season_page.script: no SEASONS table - has the page changed?')
     tokens = re.findall(r'"(\w+)"', seasons.group(1))
     rows = re.findall(r'list\.new_row\(self,\s*xml,\s*"(\w+)",\s*"season",\s*"(\w+)"', script)
     texts = ([f'ui_mm_season_{token}' for token in tokens] + [caption for _, caption in rows] + ['st_cap_af_season_options']

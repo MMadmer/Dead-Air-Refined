@@ -34,19 +34,19 @@ local steps = {
 		dlg:OnBtnSeasonOptions()
 	end },
 	{ 500, function()
-		check("calendar-shown", dlg.list_season:GetCurrentIdx() == 0, dlg.list_season:GetCurrentIdx())
+		check("calendar-shown", dlg.season_list:GetCurrentIdx() == 0, dlg.season_list:GetCurrentIdx())
 		check("calendar-day-greyed", not enabled())
 		shot()
 	end },
-	{ 1200, function() dlg.list_season:SetCurrentID(1) end },
+	{ 1200, function() dlg.season_list:SetCurrentID(1) end },
 	{ 500, function()
 		check("game-day-greyed", not enabled())
-		dlg.list_season:SetCurrentID(2 + 1)
+		dlg.season_list:SetCurrentID(2 + 1)
 	end },
 	{ 500, function()
 		check("february-day-live", enabled())
 		check("february-days", dlg.dlg_season.days_shown == 28, dlg.dlg_season.days_shown)
-		dlg.list_season:SetCurrentID(2 + 9)
+		dlg.season_list:SetCurrentID(2 + 9)
 	end },
 	{ 500, function()
 		check("october-days", dlg.dlg_season.days_shown == 31, dlg.dlg_season.days_shown)

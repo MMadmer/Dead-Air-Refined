@@ -20,8 +20,8 @@ local steps = {
 	end,
 	function()
 		dlg:OnBtnSeasonOptions()
-		printf("[qa] season list shows '%s' (row %s), r__season %s", dlg.list_season:GetText(),
-			tostring(dlg.list_season:GetCurrentIdx()), get_console():get_string("r__season"))
+		printf("[qa] season list shows '%s' (row %s), r__season %s", dlg.season_list:GetText(),
+			tostring(dlg.season_list:GetCurrentIdx()), get_console():get_string("r__season"))
 		return 1500
 	end,
 	function()
@@ -29,7 +29,7 @@ local steps = {
 		return 2500
 	end,
 	function()
-		dlg.list_season:SetCurrentID(2)
+		dlg.season_list:SetCurrentID(2)
 		dlg:OnBtnAccept()
 		return 1500
 	end,

@@ -603,7 +603,7 @@
 	</event_page>
 
 	<season_page>
-		<!-- The seasons page (atmosfear_options.script, af_opt_season): the time of year - the computer's calendar, the
+		<!-- The seasons page (dead_air_x64_season_page.script): the time of year - the computer's calendar, the
 		     game's and the twelve months, all fourteen in the open list - and the day of the month. -->
 		<list_season x="330" y="2" width="185" height="20" list_length="14" always_show_scroll="0">
 			<list_font r="170" g="170" b="170" font="letterica16"/>

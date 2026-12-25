@@ -1,0 +1,217 @@
+-- The seasons page of the main menu's weather dialog: the time of year the Zone shows - the computer's calendar, the
+-- game's or a month (r__season, docs/dead-air/SEASONS.md) -, the day of that month (r__season_day), greyed out under a
+-- calendar, and the climate's weather (r__season_weather, docs/dead-air/WEATHER.md). Accept applies, Cancel leaves all
+-- as it was.
+--
+-- The page is added to the dialog of whichever atmosfear_options.script the game runs: a loose copy of an old fix or of
+-- an add-on takes the place of the game's own. The one of Refined 1.6 has a page itself, without the game's calendar
+-- and the day: its button stays and opens this page instead.
+
+-- The r__season tokens in the list's order: the computer's calendar and the game's own first, then the twelve months.
+-- The list shows ui_mm_season_<token>.
+local SEASONS = { "calendar", "game", "january", "february", "march", "april", "may", "june",
+	"july", "august", "september", "october", "november", "december" }
+local CALENDARS = 2
+local MONTH_DAYS = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
+local HINTS = "st_da_x64_weather_hint_"
+
+-- Row of a token in the list; the first row (the calendar, the default) for anything else.
+local function season_index(season)
+	for i, token in ipairs(SEASONS) do
+		if (token == season) then
+			return i - 1
+		end
+	end
+	return 0
+end
+
+-- The lists are the dialog's season_list, list_season_day and check_season_weather. The first is not the list_season of
+-- the dialog of 1.6: that one would read the rows by its own table, which knows no game's calendar.
+class "dead_air_x64_season_window" (CUIWindow)
+
+function dead_air_x64_season_window:__init() super()
+end
+
+function dead_air_x64_season_window:__finalize()
+end
+
+function dead_air_x64_season_window:InitControls(xml, handler)
+	self:SetWndPos(vector2():set(0,0))
+	self:SetWndSize(vector2():set(624,411))
+	self:SetAutoDelete(true)
+
+	local list = dead_air_x64_option_list
+	list.init(self, xml, "season_page", HINTS)
+	list.add_header(self, xml, "season", "ui_mm_grp_af_season")
+
+	local row = list.new_row(self, xml, "season", "season", "ui_mm_af_season", HINTS .. "season")
+	local combo = xml:InitComboBox("season_page:list_season", row.wnd)
+	combo:ClearList()
+	combo:SetAutoDelete(true)
+	for i, season in ipairs(SEASONS) do
+		combo:AddItem(game.translate_string("ui_mm_season_" .. season), i - 1)
+	end
+	handler.season_list = combo
+	handler:Register(combo, "season_list")
+	row.ctrl, row.kind = combo, "list"
+	list.commit_row(self, xml, row)
+
+	local day_row = list.new_row(self, xml, "season_day", "season", "ui_mm_af_season_day", HINTS .. "season_day")
+	local days = xml:InitComboBox("season_page:list_season_day", day_row.wnd)
+	days:SetAutoDelete(true)
+	handler.list_season_day = days
+	handler:Register(days, "list_season_day")
+	day_row.ctrl, day_row.kind = days, "list"
+	list.commit_row(self, xml, day_row)
+
+	local weather_row = list.new_row(self, xml, "season_weather", "season", "ui_mm_af_season_weather", HINTS .. "season_weather")
+	local check = xml:InitCheck("season_page:check_season_weather", weather_row.wnd)
+	handler.check_season_weather = check
+	handler:Register(check, "check_season_weather")
+	weather_row.ctrl, weather_row.kind = check, "check"
+	list.commit_row(self, xml, weather_row)
+end
+
+-- The month the list shows, nil under a calendar.
+function dead_air_x64_season_window:Month(handler)
+	local month = handler.season_list:GetCurrentIdx() + 1 - CALENDARS
+	return month > 0 and month or nil
+end
+
+-- The days of the chosen month with the given one selected; under a calendar the list keeps its day, greyed out.
+function dead_air_x64_season_window:ShowMonth(handler, day)
+	local month = self:Month(handler)
+	local days = handler.list_season_day
+	local count = month and MONTH_DAYS[month] or 31
+	if (count ~= self.days_shown) then
+		self.days_shown = count
+		days:ClearList()
+		for i = 1, count do
+			days:AddItem(tostring(i), i - 1)
+		end
+	end
+	days:SetCurrentID(math.max(1, math.min(day, count)) - 1)
+	handler.season_shown = handler.season_list:GetCurrentIdx()
+	dead_air_x64_option_list.set_state(self, "season_day", month ~= nil, HINTS .. "season_day_calendar")
+end
+
+local function show_current(dialog)
+	local console = get_console()
+	dialog.season_list:SetCurrentID(season_index(console:get_string("r__season")))
+	dialog.dlg_season:ShowMonth(dialog, console:get_integer("r__season_day"))
+	dialog.check_season_weather:SetCheck(console:get_bool("r__season_weather"))
+end
+
+-- Another time of year glides the grass and the snow there and reloads the textures whose folders differ: only a real
+-- change is sent, and kept in user.ltx at once rather than at the game's exit.
+local function apply(dialog)
+	local console = get_console()
+	local changed = false
+	local function set(command, value, current)
+		if (value ~= current) then
+			console:execute(command .. " " .. tostring(value))
+			changed = true
+		end
+	end
+
+	set("r__season", SEASONS[dialog.season_list:GetCurrentIdx() + 1], console:get_string("r__season"))
+	if (dialog.dlg_season:Month(dialog)) then
+		set("r__season_day", dialog.list_season_day:GetCurrentIdx() + 1, console:get_integer("r__season_day"))
+	end
+	local climate = dialog.check_season_weather:GetCheck()
+	if (climate ~= console:get_bool("r__season_weather")) then
+		set("r__season_weather", climate and "on" or "off")
+	end
+	if (changed) then
+		console:execute("cfg_save")
+	end
+end
+
+-- Under the climate's weather a level's periods choose nothing (a level whose two periods are "Heavy fog" keeps its
+-- fog): their lists grey out, and their hint says why, as soon as the box is ticked.
+local function follow_choice(dialog)
+	local climate = dialog.check_season_weather:GetCheck()
+	if (climate ~= dialog.periods_under_climate) then
+		dialog.periods_under_climate = climate
+		if (dialog.dlg_weather.SetClimate) then
+			dialog.dlg_weather:SetClimate(dialog, climate)
+		end
+	end
+	if (dialog.season_list:GetCurrentIdx() ~= dialog.season_shown) then
+		dialog.dlg_season:ShowMonth(dialog, dialog.list_season_day:GetCurrentIdx() + 1)
+	end
+end
+
+local function extend(dialog_class)
+	local init_controls = dialog_class.InitControls
+	dialog_class.InitControls = function(self)
+		init_controls(self)
+		if (self.dlg_season) then
+			self.dlg_season:Show(false)
+			self.dlg_season, self.list_season = nil, nil
+		end
+
+		local xml = CScriptXmlInit()
+		xml:ParseFile("ui_mm_atmosfear_options.xml")
+		if not (xml:NodeExist("main_dialog:btn_season_options") and xml:NodeExist("season_page")) then
+			printf("! dead_air_x64: ui_mm_atmosfear_options.xml has no seasons page")
+			return
+		end
+		if not (self.has_seasons) then
+			self:Register(xml:Init3tButton("main_dialog:btn_season_options", self.dialog), "btn_season_options")
+		end
+		self.dlg_season = dead_air_x64_season_window()
+		self.dlg_season:InitControls(xml, self)
+		self.dlg_season:Show(false)
+		self.dialog:AttachChild(self.dlg_season)
+		xml:InitWindow("tab_size", 0, self.dlg_season)
+		show_current(self)
+	end
+
+	-- What the page does after a method of the dialog's own.
+	local function after(method, action)
+		local base = dialog_class[method]
+		dialog_class[method] = function(self, ...)
+			base(self, ...)
+			if (self.season_list) then
+				action(self)
+			end
+		end
+	end
+
+	local function leave_page(self)
+		self.dlg_season:Show(false)
+	end
+
+	after("InitCallBacks", function(self)
+		if not (self.has_seasons) then
+			self:AddCallback("btn_season_options", ui_events.BUTTON_CLICKED, self.OnBtnSeasonOptions, self)
+		end
+	end)
+	after("SetCurrentValues", function(self)
+		show_current(self)
+		leave_page(self)
+	end)
+	after("OnBtnWeatherOptions", leave_page)
+	after("OnBtnEventOptions", leave_page)
+	after("Update", follow_choice)
+
+	dialog_class.OnBtnSeasonOptions = function(self)
+		self.dlg_weather:Show(false)
+		self.dlg_event:Show(false)
+		self.dlg_season:Show(true)
+	end
+
+	-- Before the dialog's own: it chooses the weather anew at its end, and the climate's weather follows the season.
+	local accept = dialog_class.OnBtnAccept
+	dialog_class.OnBtnAccept = function(self)
+		if (self.season_list) then
+			apply(self)
+		end
+		accept(self)
+	end
+end
+
+if (atmosfear_options and atmosfear_options.af_options_dialog) then
+	extend(atmosfear_options.af_options_dialog)
+end

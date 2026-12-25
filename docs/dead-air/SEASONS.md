@@ -20,8 +20,8 @@ The legacy DA 1.0 season float (Lua `level.get_season_k`/`set_season_k`, the
 - Main menu or pause menu -> "Опции погоды" -> "Времена года" -> "Месяц": «По календарю ПК» /
   "PC calendar" (top, the default), «По игровому календарю» / "Game calendar" or one of the twelve months, and under it
   "День": the day of that month, greyed out under either calendar; then "Применить". Cancel leaves the
-  choice as it was (`atmosfear_options.script`, page `af_opt_season`; shown only when the engine has
-  `r__season`). The same dialog serves both menus.
+  choice as it was (`dead_air_x64_season_page.script`, which adds the page to the dialog of
+  whichever `atmosfear_options.script` the game runs, an old loose copy included). The same dialog serves both menus.
 - Console: `r__season calendar|game|january|...|december` and `r__season_day 1..31` (15 by default; a month without
   that day shows its last one), kept in user.ltx. `[season] default` of the data
   file names the choice a fresh user.ltx starts with.

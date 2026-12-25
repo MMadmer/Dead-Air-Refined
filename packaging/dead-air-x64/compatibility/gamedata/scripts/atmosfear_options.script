@@ -1,20 +1,3 @@
--- The r__season tokens in the list's order: the computer's calendar and the game's own first, then the twelve months
--- (the day of one is r__season_day). The list shows ui_mm_season_<token>.
-local SEASONS = { "calendar", "game", "january", "february", "march", "april", "may", "june",
-	"july", "august", "september", "october", "november", "december" }
-local CALENDARS = 2
-local MONTH_DAYS = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
-
--- Row of a token in the list; the first row (the calendar, the default) for anything else.
-local function season_index(season)
-	for i, token in ipairs(SEASONS) do
-		if (token == season) then
-			return i - 1
-		end
-	end
-	return 0
-end
-
 --------------------------------------------------------------------------------
 -- AtmosFear options dialog ----------------------------------------------------
 -- Made by Cromm Cruac ---------------------------------------------------------
@@ -216,12 +199,6 @@ function af_options_dialog:InitControls()
 	self:Register				(btn, "btn_weather_options")
 	btn = xml:Init3tButton		("main_dialog:btn_event_options", self.dialog)
 	self:Register				(btn, "btn_event_options")
-	-- Seasons (r__season): only with an engine that has the command
-	self.has_seasons			= get_console():get_string("r__season") ~= nil
-	if (self.has_seasons) then
-		btn = xml:Init3tButton	("main_dialog:btn_season_options", self.dialog)
-		self:Register			(btn, "btn_season_options")
-	end
 
 	self.dlg_event				= af_opt_event()
 	self.dlg_event:InitControls	(0,0, xml, self)
@@ -234,14 +211,6 @@ function af_options_dialog:InitControls()
 	self.dlg_weather:Show			(false)
 	self.dialog:AttachChild		(self.dlg_weather)
 	xml:InitWindow				("tab_size", 0, self.dlg_weather)
-
-	if (self.has_seasons) then
-		self.dlg_season				= af_opt_season()
-		self.dlg_season:InitControls	(0,0, xml, self)
-		self.dlg_season:Show			(false)
-		self.dialog:AttachChild		(self.dlg_season)
-		xml:InitWindow				("tab_size", 0, self.dlg_season)
-	end
 
 	self:SetCurrentValues()
 
@@ -492,14 +461,6 @@ function af_options_dialog:SetCurrentValues()
 	self:SetComboValue("psi_storm_freq",			config:r_value("atmosfear_current_parameters","opt_psi_storm_freq",0,"24"))
 	self:SetComboValue("psi_storm_task",			config:r_value("atmosfear_current_parameters","opt_psi_storm_task",0,"give"))
 
-	if (self.list_season) then
-		self.list_season:SetCurrentID(season_index(get_console():get_string("r__season")))
-		self.dlg_season:ShowMonth(self, get_console():get_integer("r__season_day"))
-	end
-	if (self.check_season_weather) then
-		self.check_season_weather:SetCheck(get_console():get_bool("r__season_weather"))
-	end
-
 	self.dlg_weather:Show		(true)
 end
 
@@ -528,23 +489,16 @@ function af_options_dialog:InitCallBacks()
 	self:AddCallback("btn_cancel",							ui_events.BUTTON_CLICKED,	self.OnBtnCancel,			self)
 	self:AddCallback("btn_weather_options",					ui_events.BUTTON_CLICKED,	self.OnBtnWeatherOptions,	self)
 	self:AddCallback("btn_event_options",					ui_events.BUTTON_CLICKED,	self.OnBtnEventOptions,		self)
-	if (self.has_seasons) then
-		self:AddCallback("btn_season_options",				ui_events.BUTTON_CLICKED,	self.OnBtnSeasonOptions,	self)
-	end
 end
 
 --######################################################################################################################
 --#								CALLBACK FUNCTIONS
 --######################################################################################################################
 
--- One page at a time, by name ("weather", "event", "season"; nil hides all): luabind objects have no
--- == between them.
+-- One page at a time, by name ("weather", "event"; nil hides both): luabind objects have no == between them.
 function af_options_dialog:ShowPage(name)
 	self.dlg_weather:Show		(name == "weather")
 	self.dlg_event:Show			(name == "event")
-	if (self.dlg_season) then
-		self.dlg_season:Show	(name == "season")
-	end
 end
 
 function af_options_dialog:OnBtnWeatherOptions()
@@ -553,10 +507,6 @@ end
 
 function af_options_dialog:OnBtnEventOptions()
 	self:ShowPage("event")
-end
-
-function af_options_dialog:OnBtnSeasonOptions()
-	self:ShowPage("season")
 end
 
 function af_options_dialog:OnBtnAccept()
@@ -589,30 +539,6 @@ function af_options_dialog:OnBtnAccept()
 	self:SetComboOption("blowout_task",false)
 	self:SetComboOption("fallout_task",false)
 	self:SetComboOption("psi_storm_task",false)
-
-	-- Another time of year glides the grass and the snow there and reloads the textures whose folders
-	-- differ: only a real change is sent, and kept in user.ltx at once rather than at the game's exit.
-	if (self.list_season) then
-		local chosen = SEASONS[self.list_season:GetCurrentIdx() + 1]
-		local console = get_console()
-		if (chosen and chosen ~= console:get_string("r__season")) then
-			console:execute("r__season " .. chosen)
-			console:execute("cfg_save")
-		end
-		local day = self.list_season_day:GetCurrentIdx() + 1
-		if (self.dlg_season:Month(self) and day > 0 and day ~= console:get_integer("r__season_day")) then
-			console:execute("r__season_day " .. day)
-			console:execute("cfg_save")
-		end
-	end
-	if (self.check_season_weather) then
-		local on = self.check_season_weather:GetCheck()
-		local console = get_console()
-		if (on ~= console:get_bool("r__season_weather")) then
-			console:execute("r__season_weather " .. (on and "on" or "off"))
-			console:execute("cfg_save")
-		end
-	end
 
 	self:ShowPage(nil)
 	self.owner:ShowDialog(true)
@@ -659,16 +585,6 @@ end
 
 function af_options_dialog:Update()
 	CUIScriptWnd.Update(self)
-	-- Under the climate's weather a level's periods choose nothing (a level whose two periods are "Heavy fog" keeps its
-	-- fog): their lists grey out, and their hint says why, as soon as the box is ticked.
-	local climate = self.check_season_weather ~= nil and self.check_season_weather:GetCheck()
-	if (climate ~= self.periods_under_climate) then
-		self.periods_under_climate = climate
-		self.dlg_weather:SetClimate(self, climate)
-	end
-	if (self.list_season and self.list_season:GetCurrentIdx() ~= self.season_shown) then
-		self.dlg_season:ShowMonth(self, self.list_season_day:GetCurrentIdx() + 1)
-	end
 end
 
 --######################################################################################################################
@@ -785,7 +701,7 @@ function af_opt_weather:InitControls(x, y, xml, handler)
 	end
 end
 
--- The climate's weather on or off (the seasons page's box, before Accept): the levels' period lists greyed out or not.
+-- The climate's weather on or off (the box of dead_air_x64_season_page.script, before Accept): the levels' period lists greyed out or not.
 function af_opt_weather:SetClimate(handler, on)
 	local list = dead_air_x64_option_list
 	for _, id in ipairs(self.level_ids) do
@@ -795,79 +711,4 @@ function af_opt_weather:SetClimate(handler, on)
 			bad:Enable(not on)
 		end
 	end
-end
-
--- The seasons page: the time of year the Zone shows - the computer's calendar, the game's or a month (r__season,
--- docs/dead-air/SEASONS.md) - and the day of that month (r__season_day), greyed out under a calendar. The lists are
--- the dialog's list_season and list_season_day, which SetCurrentValues and OnBtnAccept read and write: Accept applies,
--- Cancel leaves both as they were.
-class "af_opt_season" (CUIWindow)
-
-function af_opt_season:__init() super()
-end
-
-function af_opt_season:__finalize()
-end
-
-function af_opt_season:InitControls(x, y, xml, handler)
-	self:SetWndPos(vector2():set(x,y))
-	self:SetWndSize(vector2():set(624,411))
-	self:SetAutoDelete(true)
-
-	local list = dead_air_x64_option_list
-	list.init(self, xml, "season_page", HINTS)
-	list.add_header(self, xml, "season", "ui_mm_grp_af_season")
-
-	local row = list.new_row(self, xml, "season", "season", "ui_mm_af_season", HINTS .. "season")
-	local combo = xml:InitComboBox("season_page:list_season", row.wnd)
-	combo:ClearList()
-	combo:SetAutoDelete(true)
-	for i, season in ipairs(SEASONS) do
-		combo:AddItem(game.translate_string("ui_mm_season_" .. season), i - 1)
-	end
-	handler.list_season = combo
-	handler:Register(combo, "list_season")
-	row.ctrl, row.kind = combo, "list"
-	list.commit_row(self, xml, row)
-
-	local day_row = list.new_row(self, xml, "season_day", "season", "ui_mm_af_season_day", HINTS .. "season_day")
-	local days = xml:InitComboBox("season_page:list_season_day", day_row.wnd)
-	days:SetAutoDelete(true)
-	handler.list_season_day = days
-	handler:Register(days, "list_season_day")
-	day_row.ctrl, day_row.kind = days, "list"
-	list.commit_row(self, xml, day_row)
-
-	-- The climate's weather (r__season_weather, docs/dead-air/WEATHER.md): only with an engine that has it.
-	if (get_console():get_string("r__season_weather") ~= nil) then
-		local row2 = list.new_row(self, xml, "season_weather", "season", "ui_mm_af_season_weather", HINTS .. "season_weather")
-		local check = xml:InitCheck("season_page:check_season_weather", row2.wnd)
-		handler.check_season_weather = check
-		handler:Register(check, "check_season_weather")
-		row2.ctrl, row2.kind = check, "check"
-		list.commit_row(self, xml, row2)
-	end
-end
-
--- The month the list shows, nil under a calendar.
-function af_opt_season:Month(handler)
-	local month = handler.list_season:GetCurrentIdx() + 1 - CALENDARS
-	return month > 0 and month or nil
-end
-
--- The days of the chosen month with the given one selected; under a calendar the list keeps its day, greyed out.
-function af_opt_season:ShowMonth(handler, day)
-	local month = self:Month(handler)
-	local days = handler.list_season_day
-	local count = month and MONTH_DAYS[month] or 31
-	if (count ~= self.days_shown) then
-		self.days_shown = count
-		days:ClearList()
-		for i = 1, count do
-			days:AddItem(tostring(i), i - 1)
-		end
-	end
-	days:SetCurrentID(math.max(1, math.min(day, count)) - 1)
-	handler.season_shown = handler.list_season:GetCurrentIdx()
-	dead_air_x64_option_list.set_state(self, "season_day", month ~= nil, HINTS .. "season_day_calendar")
 end
