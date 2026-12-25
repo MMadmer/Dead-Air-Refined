@@ -114,8 +114,10 @@ local function tick()
 		end
 		return false
 	end
-	if (step == 0 and now - t0 > 3000) then
+	-- the replacement is the free sound: it is over when its whole length has passed
+	if (step == 0 and now - t0 > math.max(3000, held["free 2d"]:length() + 500)) then
 		step = 1
+		t0 = now - 3000
 		say("rep ended", not held["rep 3d"]:playing())
 		say("rep length after", held["rep 3d"]:length())
 		say("free ended", not held["free 2d"]:playing())

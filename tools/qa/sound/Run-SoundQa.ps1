@@ -230,6 +230,12 @@ function Said {
     return '<not said>'
 }
 
+# Whether the screens' music has begun this sound.
+function Plays {
+    param([string]$Log, [string]$Sound)
+    return $Log -match "(?m)^\* \[screens\] music: $([regex]::Escape($Sound))\r?$"
+}
+
 function Has {
     param([string]$Log, [string]$Text)
     return $Log.Contains($Text)
@@ -412,7 +418,8 @@ Assert-That 'xms_screens lists the radio' ($log -match '\*   playlist mix "Sound
     $log -match '\* radio now: 5 track\(s\), 2 playlist\(s\), music only of sound_qa' -and
     $log -match '\*   streamer mode: sound_qa\\cr_rep plays sound_qa\\free instead')
 Assert-That 'the menu music: the copyrighted track plays its replacement' ($log -match '~ \[streamer\] sound_qa\\cr_rep: copyrighted - sound_qa\\free plays in its place')
-Assert-That 'the menu music: the one without a replacement is passed over, never started' (-not ($log -match '~ \[streamer\] sound_qa\\cr_none'))
+Assert-That 'the menu music: the one without a replacement is passed over, never started' (
+    (Has $log '* [screens] music: sound_qa\cr_none is copyrighted - passed over') -and -not (Plays $log 'sound_qa\cr_none'))
 
 if (-not $SkipGame) {
     Write-Host '== B: a new game, the mode on'
@@ -421,9 +428,9 @@ if (-not $SkipGame) {
     $s = { param($name) Said $log $name }
     Assert-That 'the loading music passes the copyrighted tracks without a replacement over' (
         (Has $log '* [screens] music: sound_qa\cr_none is copyrighted - passed over') -and (Has $log '* [screens] music: sound_qa\cr_bad is copyrighted - passed over'))
-    Assert-That 'and plays the replacement and the file track' ((Has $log '* [screens] music: sound_qa\free.ogg') -or (Has $log '* [screens] music: xms_screens\sound_qa\t_file.ogg'))
-    Assert-That 'and never the copyrighted ones' (-not (Has $log '* [screens] music: sound_qa\cr_rep.ogg') -and -not (Has $log '* [screens] music: sound_qa\cr_none.ogg') -and
-        -not (Has $log '* [screens] music: sound_qa\cr_bad.ogg'))
+    Assert-That 'and plays the replacement and the file track' ((Plays $log 'sound_qa\free') -or (Plays $log 'xms_screens\sound_qa\t_file'))
+    Assert-That 'and never the copyrighted ones' (-not (Plays $log 'sound_qa\cr_rep') -and -not (Plays $log 'sound_qa\cr_none') -and
+        -not (Plays $log 'sound_qa\cr_bad'))
     foreach ($tag in @('none 2d', 'none 3d', 'none looped', 'bad 2d', 'missing 3d', 'mask 3d', 'game radio 3d')) {
         Assert-That "refused from a script: $tag" ((& $s "play $tag") -eq 'false') (& $s "play $tag")
     }
