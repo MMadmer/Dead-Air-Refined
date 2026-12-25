@@ -361,10 +361,9 @@ private:
         if (const size_t size = keys.find_chunk(motion + 1))
         {
             end = keys.tell() + size;
+            // The name again: a file whose motions were renamed keeps the old one here, and the place alone decides.
             string128 name;
             keys.r_stringZ(name, sizeof(name));
-            if (m_names[motion] && xr_stricmp(name, called))
-                Msg("! %s: the keys of its motion '%s' are those of '%s'", m_name, called, name);
             frames = keys.r_u32();
         }
         constexpr u32 most_frames = 1 << 24;

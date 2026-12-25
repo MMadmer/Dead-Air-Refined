@@ -54,7 +54,12 @@ end)
 step(900, function()
 	shot("aim")
 end)
-step(1100, function() pad("righttrigger 1") end)
+step(1100, function()
+	-- What the gun holds as the trigger goes down: a shotgun may still have been taking its shells until now.
+	local w = db.actor:active_item()
+	if w then printf("[qa] gun %s: %s round(s), state %s", w:section(), w:get_ammo_in_magazine(), w:get_state()) end
+	pad("righttrigger 1")
+end)
 step(150, function() pad("righttrigger 0"); pad("lefttrigger 0") end)
 step(500, function()
 	local w = db.actor:active_item()
