@@ -37,6 +37,7 @@ local shots = 0
 local function shot()
 	shots = shots + 1
 	printf(string.format("[qa] SHOT %02d", shots))
+	cmd("screenshot options_" .. shots)
 	cmd("flush")
 end
 
