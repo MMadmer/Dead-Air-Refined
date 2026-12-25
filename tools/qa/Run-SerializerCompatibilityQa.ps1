@@ -46,6 +46,8 @@ if (Test-PathWithin -Candidate $requestedResultRoot -Container $userAppDataRoot)
 New-Item -ItemType Directory -Path $requestedResultRoot -Force | Out-Null
 $ResultRoot = (Resolve-Path -LiteralPath $requestedResultRoot).Path
 $FixtureRoot = (Resolve-Path -LiteralPath $FixtureRoot).Path
+# A save of the original game and of the first releases has no .scov.
+$fixtureParts = @('.scop', '.scoc') + @('.scov' | Where-Object { Test-Path -LiteralPath (Join-Path $FixtureRoot "$LoadSave$_") -PathType Leaf })
 $appDataRoot = Join-Path $ResultRoot 'appdata'
 $savedGamesRoot = Join-Path $appDataRoot 'savedgames'
 $logsRoot = Join-Path $appDataRoot 'logs'
@@ -202,7 +204,7 @@ function Assert-CurrentDeployment {
 }
 
 function Copy-LoadFixture {
-    foreach ($extension in @('.scop', '.scoc', '.scov')) {
+    foreach ($extension in $fixtureParts) {
         $source = Join-Path $FixtureRoot "$LoadSave$extension"
         $destination = Join-Path $savedGamesRoot "$LoadSave$extension"
         if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
@@ -462,11 +464,11 @@ function Invoke-EncodeFalseSuite {
     New-Item -ItemType Directory -Path $suiteResult -Force | Out-Null
     Remove-SaveFamily -BaseName $targetName
 
-    foreach ($extension in @('.scop', '.scoc', '.scov')) {
+    foreach ($extension in $fixtureParts) {
         Copy-Item -LiteralPath (Join-Path $FixtureRoot "$LoadSave$extension") `
             -Destination (Join-Path $savedGamesRoot "$targetName$extension") -Force
     }
-    $before = foreach ($extension in @('.scop', '.scoc', '.scov')) {
+    $before = foreach ($extension in $fixtureParts) {
         Get-FileRecord -Path (Join-Path $savedGamesRoot "$targetName$extension")
     }
     $before | ConvertTo-Json -Depth 3 |
@@ -486,7 +488,7 @@ function Invoke-EncodeFalseSuite {
         throw 'Encode-false compatibility log proof is incomplete.'
     }
 
-    $after = foreach ($extension in @('.scop', '.scoc', '.scov')) {
+    $after = foreach ($extension in $fixtureParts) {
         Get-FileRecord -Path (Join-Path $savedGamesRoot "$targetName$extension")
     }
     for ($index = 0; $index -lt $before.Count; ++$index) {
@@ -508,7 +510,7 @@ function Invoke-MalformedScovSuite {
     New-Item -ItemType Directory -Path $suiteResult -Force | Out-Null
     Remove-SaveFamily -BaseName $targetName
 
-    foreach ($extension in @('.scop', '.scoc', '.scov')) {
+    foreach ($extension in $fixtureParts) {
         Copy-Item -LiteralPath (Join-Path $FixtureRoot "$LoadSave$extension") `
             -Destination (Join-Path $savedGamesRoot "$targetName$extension") -Force
     }
