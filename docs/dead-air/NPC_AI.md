@@ -109,7 +109,16 @@ friendly-fire ray and the look-out ray also test back faces, as bullets do, so a
 behind.
 
 Up to 1.6.8 stalkers had an awareness meter of their own and a view as long as the renderer's fog, several times as far
-as Dead Air's. Stealth did not work with it, so it was removed together with the lamp and muzzle-flash cues.
+as Dead Air's. Stealth did not work with it, so it was removed together with the muzzle-flash cue.
+
+### Lamps
+
+A lit lamp is noticed by itself, beside the eyes (`da_ai_light.cpp`, the AI feature `light`). It glows toward an observer
+by the beam's angle (0.3 side-on to 1.5 straight at him, nothing pointing away) over 15 m by day to 50 m by night. A
+glow of `torch_notice` or more, in view and with a clear line, gives a `flashlight` estimate of the carrier, and a danger
+when the carrier is an enemy; at night the patch the beam lights, seen within 50 m, gives one with the beam length added
+to the error. The estimate is a rough spot, not a sighting. A stalker looks for lamps every 0.5 s: the ones that face it
+first, brightest first, then the lit spots, for at most `torch_scan_checks` lamps and `torch_scan_rays` rays a look.
 
 ### Hearing
 
@@ -676,7 +685,7 @@ rest for stalkers; any other object returns the neutral value:
 | `npc:ai_danger_near(pos, radius, since)` | the type of the nearest danger the NPC holds within `radius` of `pos`, perceived at or after `since` (`time_global`), else -1 |
 
 Sources (0-based): none, seen, heard_shot, heard_step, heard_reload, heard_item, heard_voice, hit, near_miss,
-muzzle_flash and flashlight (only beliefs of older saves), report_voice, report_hushed, report_radio, report_gesture, report_pda, report_hq, witness,
+flashlight, muzzle_flash (only beliefs of older saves), report_voice, report_hushed, report_radio, report_gesture, report_pda, report_hq, witness,
 script, restored, and what only mutants have: scent (near enough without eyes or ears), kin (told by the pack).
 
 Globals: `level.ai_noise(pos, loudness, kind, who)` with `kind` one of `step`, `landing`, `reload`, `grenade_draw`,

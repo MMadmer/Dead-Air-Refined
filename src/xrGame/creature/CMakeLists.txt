@@ -85,6 +85,7 @@ xray_game_module(xrGameCreature
     da_ai_know_save.cpp
     da_ai_knowledge.cpp
     da_ai_knowledge.h
+    da_ai_light.cpp
     da_ai_morale.cpp
     da_ai_morale.h
     da_ai_morale_planner.cpp

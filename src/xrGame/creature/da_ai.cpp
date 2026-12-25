@@ -35,7 +35,7 @@ Config g_config;
 
 namespace
 {
-constexpr pcstr feature_names[]{"knowledge", "hearing", "near_miss", "comms", "radio", "doctrine", "cover_score",
+constexpr pcstr feature_names[]{"knowledge", "hearing", "light", "near_miss", "comms", "radio", "doctrine", "cover_score",
     "roles", "suppression", "grenades", "reaction", "settle", "morale", "search", "scripts"};
 static_assert(std::size(feature_names) == size_t(Feature::count));
 

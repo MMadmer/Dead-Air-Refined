@@ -131,6 +131,16 @@ void load_config()
     read(light, "fog_sight", c.fog_sight);
     read(light, "ambient", c.ambient_day, c.ambient_night);
     read(light, "night_hours", c.night_hours, 4);
+    read(light, "torch_range", c.torch_range_day, c.torch_range_night);
+    read(light, "torch_strength", c.torch_strength_min, c.torch_strength_max);
+    read(light, "torch_notice", c.torch_notice);
+    read(light, "torch_period_ms", c.torch_period_ms);
+    read(light, "torch_suspect_ms", c.torch_suspect_ms);
+    read(light, "torch_scan_rays", c.torch_scan_rays);
+    read(light, "torch_scan_checks", c.torch_scan_checks);
+    read(light, "spot_darkness", c.spot_darkness);
+    read(light, "spot_range", c.spot_range);
+    read(light, "spot_err_k", c.spot_err_k);
 
     constexpr pcstr errors = "ai_errors";
     read(errors, "heard_shot", c.heard_shot);
@@ -143,6 +153,7 @@ void load_config()
     read(errors, "hit_distance_prior", c.hit_distance_prior_min, c.hit_distance_prior_max);
     read(errors, "near_miss_cone_deg", c.near_miss_cone_deg);
     read(errors, "near_miss_distance_prior", c.near_miss_distance_prior_min, c.near_miss_distance_prior_max);
+    read(errors, "flashlight", c.flashlight);
 
     c.loaded = true;
 }
@@ -286,6 +297,25 @@ const Config& config()
     return g_config;
 }
 
+Fvector view_direction(const CAI_Stalker& npc)
+{
+    const MonsterSpace::SBoneRotation& head = npc.movement().m_head;
+    Fvector view;
+    view.setHP(-head.current.yaw, -head.current.pitch);
+    return view;
+}
+
+bool in_view(const CAI_Stalker& npc, const Fvector& point)
+{
+    Fvector to;
+    to.sub(point, npc.eye_matrix.c);
+    const float distance = to.magnitude();
+    if (distance < EPS_L)
+        return true;
+    to.div(distance);
+    return view_direction(npc).dotproduct(to) >= _cos(deg2rad(npc.eye_fov) * .5f);
+}
+
 float darkness()
 {
     const Config& c = config();
@@ -327,6 +357,7 @@ void pre_memory(CAI_Stalker& npc, float dt)
     for (const SenseState::NearMiss& miss : state->near_misses)
         judge_near_miss(npc, *state, miss);
     state->near_misses.clear();
+    scan_lamps(npc, *state);
 }
 
 void on_death(CAI_Stalker& npc, IGameObject* who)
@@ -336,6 +367,7 @@ void on_death(CAI_Stalker& npc, IGameObject* who)
         state->repeats.clear();
         state->near_misses.clear();
         state->near_miss_times.clear();
+        state->lamp_suspects.clear();
         state->suppression = 0.f;
     }
 }
@@ -347,6 +379,7 @@ void level_unload()
         g_near_misses.clear();
     }
     g_near_miss_batch.clear();
+    light_level_unload();
     g_drained_frame = u32(-1);
     g_config.loaded = false;
 }

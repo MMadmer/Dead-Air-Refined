@@ -79,9 +79,13 @@ struct SenseState
     xr_vector<Repeat> repeats;
     xr_vector<NearMiss> near_misses;
     xr_flat_hash_map<u16, u32> near_miss_times; // shooter -> the last estimate made of his bullets
+    xr_flat_hash_map<u16, u32> lamp_suspects; // carrier -> the last danger his lamp was taken for
     HitNote hit;
     float suppression{};
     u32 suppression_time{};
+    u32 torch_time{}; // next look for lamps
+    u32 lamp_cursor{}; // where the next look for lamps goes on (the beams' spots)
+    u32 facing_skip{}; // lamps facing the NPC a capped look left for the next one
 };
 // [ai:sense] end state
 
@@ -125,6 +129,18 @@ struct Config
     float ambient_day{.6f};
     float ambient_night{.15f};
     float night_hours[4]{19.5f, 21.f, 4.5f, 6.f}; // dusk begins, full dark, dawn begins, full light
+    float torch_range_day{15.f};
+    float torch_range_night{50.f};
+    float torch_strength_min{.3f};
+    float torch_strength_max{1.5f};
+    float torch_notice{.15f};
+    u32 torch_period_ms{500};
+    u32 torch_suspect_ms{1000};
+    u32 torch_scan_rays{4};
+    u32 torch_scan_checks{8};
+    float spot_darkness{.6f};
+    float spot_range{50.f};
+    float spot_err_k{.5f};
 
     // [ai_errors]
     Linear heard_shot{3.f, .08f};
@@ -139,6 +155,7 @@ struct Config
     float near_miss_cone_deg{25.f};
     float near_miss_distance_prior_min{20.f};
     float near_miss_distance_prior_max{80.f};
+    Linear flashlight{2.f, .05f};
 
     bool loaded{};
 };
@@ -180,6 +197,13 @@ float line_vis(const Fvector& from, const Fvector& to);
 
 // 0 in daylight .. 1 at night, from the brightness of the current weather ([ai_light] ambient_day/night).
 float darkness();
+// The direction the NPC's head looks; whether a point lies inside its field of view.
+Fvector view_direction(const CAI_Stalker& npc);
+bool in_view(const CAI_Stalker& npc, const Fvector& point);
+
+// Lit lamps (da_ai_light.cpp): one that shines at the NPC, or the spot its beam lights at night, tells of its carrier.
+void scan_lamps(CAI_Stalker& npc, SenseState& state);
+void light_level_unload();
 
 // Share of a full view distance the weather's fog leaves (the renderer's linear fog: clear to fog_near, opaque at
 // fog_far; sight ends at fog_sight of the way), for whoever drives.
