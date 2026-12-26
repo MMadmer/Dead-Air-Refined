@@ -94,6 +94,8 @@ constexpr Standard standards[]{
     {"engine.wind", types::vec3, {}},
     {"engine.between", types::number, {1}}, // of the last two ticks, for what is drawn
     {"engine.stopping", types::truth, {}},
+    {"engine.middle", types::vec3, {}}, // of the box all its particles were in
+    {"engine.radius", types::number, {}},
 };
 } // namespace
 

@@ -9,6 +9,7 @@
 #include "xrEffects/Program/Graph.h"
 #include "xrEffects/Program/Value.h"
 
+#include <deque>
 #include <functional>
 #include <map>
 #include <optional>
@@ -65,7 +66,7 @@ private:
     Surroundings m_around;
     Values m_first; // what the names were
     Values m_now;
-    std::vector<Frame> m_frames;
+    std::deque<Frame> m_frames; // what stands in one is pointed at while others come and go
     Node m_asked; // who the statements are carried out for
     Node m_alive;
     u32 m_draws = 0;
@@ -91,6 +92,7 @@ private:
     void branch(const Statement& statement);
     void loop(const Statement& statement);
     void emit(const Expression& expression);
+    Value play(const Expression& expression);
     void take_inputs(const std::vector<Input>& inputs, std::span<const Given> given, Place place, std::string_view whose, Frame& frame);
     static std::vector<Given> given_of(const std::vector<Argument>& arguments);
     void one(const Statement& statement);
@@ -104,6 +106,8 @@ public:
     Surroundings& around() { return m_around; }
 
     void run(const Statements& statements);
+    // Only for whom the condition holds.
+    void branch(Node condition, const Statements& yes_side, const Statements& no_side, Place place);
     // A module of the library that is called without anybody having written it.
     void run_module(std::string_view name, std::span<const Given> given = {});
     bool has_called(std::string_view module) const { return m_called.contains(module); }

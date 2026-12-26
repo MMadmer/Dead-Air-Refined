@@ -38,6 +38,7 @@ struct WorldFunction
 {
     std::string_view name;
     std::span<const FunctionValue> arguments;
+    u32 needed; // of them: the others are 0 when they are not given
     std::span<const FunctionValue> answers; // with names of their own: ray(...).normal
     std::span<const std::string_view> answer_names;
     bool impure;        // it does something: it is asked even if nobody reads the answers
@@ -45,10 +46,13 @@ struct WorldFunction
     bool card;          // whether the video card answers it too
 };
 
-// The two every world has: what a particle tells (the number of the event, then its record) and an effect it plays (the
-// number of the effect, a place, a rotation, a velocity and a size).
+// Those every world has: what a particle tells (the number of the event, then its record), an effect it plays (the number of
+// the effect, a place, a rotation, a velocity and a size; a ticket is answered), one it takes along (the ticket and the same)
+// and one it ends (the ticket).
 constexpr u32 world_event = 0;
 constexpr u32 world_play = 1;
+constexpr u32 world_carry = 2;
+constexpr u32 world_end = 3;
 
 const WorldFunction& world_function(u32 number);
 // no_node for a name no function has.

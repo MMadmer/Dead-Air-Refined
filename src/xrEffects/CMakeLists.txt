@@ -9,6 +9,15 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrEffects
+    NAME "Classic"
+    FILES
+    "Classic/Definitions.cpp"
+    "Classic/Definitions.h"
+    "Classic/Written.cpp"
+)
+
+target_sources_grouped(
+    TARGET xrEffects
     NAME "Compile"
     FILES
     "Compile/Builtins.cpp"

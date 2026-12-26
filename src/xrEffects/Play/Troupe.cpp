@@ -39,6 +39,8 @@ constexpr Source sources[]{
     OF_INSTANCE("seed", seed),
     OF_INSTANCE("between", between),
     OF_INSTANCE("stopping", stopping),
+    OF_INSTANCE("middle", middle),
+    OF_INSTANCE("radius", radius),
     {"emitter.count", Of::Count, 0},
     {"emitter.spawn_scale", Of::SpawnScale, 0},
 };
@@ -140,7 +142,8 @@ Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effec
         {
             const float far_end = renderer.settings.number("far", 0);
             part.shows.push_back({Act(renderer.program, part.lanes), renderer.settings.text("sort", "depth") != "none",
-                renderer.settings.number("near", 0), far_end > 0 ? far_end : flt_max});
+                renderer.settings.number("near", 0), far_end > 0 ? far_end : flt_max, renderer.settings.truth("unseen", false)});
+            part.draws_unseen |= part.shows.back().unseen;
         }
     }
     const auto names = standard_names();

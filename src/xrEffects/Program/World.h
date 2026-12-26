@@ -6,6 +6,7 @@
 
 #include "Functions.h"
 
+#include <atomic>
 #include <vector>
 
 namespace effects
@@ -13,10 +14,14 @@ namespace effects
 struct World
 {
     virtual ~World() = default;
-    // ray(from, to): six columns are asked with, nine are answered: hit, share, position, normal, material.
+    // ray(from, to, objects): seven columns are asked with, nine are answered: hit, share, position, normal, material.
     virtual void cast(const Question& question) const = 0;
-    // wind_at(position)
+    // wind_at(position): what the weather blows there.
     virtual void feel_wind(const Question& question) const = 0;
+    // stir_at(position): what moves the air there besides, as a blast or a rotor does.
+    virtual void feel_stir(const Question& question) const = 0;
+    // is_stirred(position, radius)
+    virtual void ask_stirred(const Question& question) const = 0;
 };
 
 struct EventRows
@@ -40,7 +45,14 @@ struct EventRows
 
 struct Played
 {
-    u32 child;         // of Effect::children
+    enum class Deed : u32
+    {
+        Begins,
+        Follows, // the particle
+        Ends,
+    } deed;
+    u32 which;         // of Effect::children for one that begins, else what `play` answered
+    u32 ticket;        // what it answers, 0 when nobody reads it
     float numbers[11]; // a place, a rotation, a velocity, a size
 };
 
@@ -48,5 +60,6 @@ struct Teller
 {
     std::vector<EventRows> events; // by their number in the emitter
     std::vector<Played> played;
+    std::atomic<u32>* tickets = nullptr;
 };
 } // namespace effects

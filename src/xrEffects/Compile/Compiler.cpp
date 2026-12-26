@@ -146,7 +146,7 @@ class Compiler
     Store m_instance;
     std::vector<EmitterDraft> m_emitters;
     Written m_start, m_update;
-    std::set<std::string, std::less<>> m_spaces{"particle", "emitter", "system", "user", "engine", "transient", "spawn", "event", "record"};
+    std::set<std::string, std::less<>> m_spaces{"particle", "emitter", "system", "user", "engine", "transient", "spawn", "event", "record", "other"};
 
     void problem(const Place place, std::string text, const bool warning = false) { m_problems.push_back({m_file, place, std::move(text), warning}); }
 
@@ -300,6 +300,15 @@ class Compiler
             if (const Property* const repeats = text->find("repeat"))
                 if (const auto value = setting(*repeats->value))
                     stage.repeats = u32(std::clamp(value->number[0], 0.f, 64.f));
+            // pairs = 2: for every other particle within two metres, 0 for all of them.
+            if (const Property* const pairs = text->find("pairs"))
+                if (const auto value = setting(*pairs->value))
+                {
+                    stage.of_pairs = true;
+                    stage.within = std::max(value->number[0], 0.f);
+                }
+            if (stage.of_pairs && made.target == Target::Card)
+                problem(text->place, "pairs are looked at by the processor only; the video card reads a grid");
         }
     }
 
@@ -707,7 +716,11 @@ class Compiler
             const auto found = std::ranges::find(record, name, &Standard::name);
             return found == record.end() ? std::nullopt : std::optional(value_of(s.graph(), *found));
         };
-        const std::string module_name = "show_" + renderer.text->kind;
+        // Which module makes the records: `by = my_sprites` in place of the library's.
+        std::string module_name = "show_" + renderer.text->kind;
+        if (const Property* const by = renderer.text->find("by"))
+            if (const auto given = setting(*by->value); given && !given->width)
+                module_name = given->text;
         const Module* const module = m_library.module(module_name);
         if (!module)
         {
@@ -852,10 +865,14 @@ class Compiler
             e.update = begin(e, false, nullptr, nullptr, "particle.update");
             write_update(e, *e.update.script);
             e.passes.clear();
-            for (const Block* const text : e.pass_texts)
+            for (size_t i = 0; i < e.pass_texts.size(); ++i)
             {
                 e.passes.push_back(begin(e, false, nullptr, nullptr, "stage"));
-                e.passes.back().script->run(text->statements);
+                Script& s = *e.passes.back().script;
+                if (e.made.stages[i].of_pairs)
+                    write_pairs(e, s, e.made.stages[i], *e.pass_texts[i]);
+                else
+                    s.run(e.pass_texts[i]->statements);
             }
             for (RendererDraft& renderer : e.renderers)
                 write_renderer(e, renderer);
@@ -867,6 +884,36 @@ class Compiler
                 handler.spawn = begin(e, true, &handler.made.born, &handler, "particle.spawn");
                 write_spawn(e, handler.spawn, &handler);
             }
+    }
+
+    static std::string of_others(const EmitterDraft& e, const Stage& stage) { return std::format("{}.{}.other.", e.made.name, stage.name); }
+
+    // The stage as one particle sees one other, which is told to it as a number of the instance.
+    void write_pairs(EmitterDraft& e, Script& s, const Stage& stage, const Block& text)
+    {
+        Graph& g = s.graph();
+        s.around().first = [this, &e, &g, &stage, first = s.around().first](const std::string& name) -> std::optional<Value> {
+            if (!begins(name, "other."))
+                return first(name);
+            const std::string own = std::format("particle.{}", after_point(name));
+            if (!first(own))
+                return {};
+            const Store::Entry kept_there = *e.particle.find(own);
+            const Store::Entry told = m_instance.declare(of_others(e, stage) + std::string(after_point(name)), kept_there.type);
+            return kept(g, kept_there.fixed ? kept_there : told, [&](const u32 slot, const Kind kind) { return g.input(slot, kind); });
+        };
+        Node met = g.opposite(g.int_equal(s.read("particle.id")->parts[0], s.read("other.id")->parts[0]));
+        if (stage.within > 0)
+        {
+            const Value way = s.binary("-", *s.read("other.position"), *s.read("particle.position"), text.place);
+            Node far = g.number(0);
+            for (u32 i = 0; i < 3; ++i)
+                far = g.add(far, g.multiply(way.parts[i], way.parts[i]));
+            met = g.both(met, g.less(far, g.number(stage.within * stage.within)));
+        }
+        s.branch(met, text.statements, {}, text.place);
+        if (or_none(g, s.alive()) != no_node)
+            problem(text.place, "a stage of pairs kills nothing; the next stage does");
     }
 
     template <typename Visit>
@@ -916,8 +963,14 @@ class Compiler
             }
         };
         const auto input = [&](const u32 slot) {
-            if (Store::Entry* const entry = m_instance.at_slot(slot))
-                entry->now_needed = true;
+            Store::Entry* const entry = m_instance.at_slot(slot);
+            if (!entry)
+                return;
+            entry->now_needed = true;
+            // What is told of others has to be kept.
+            if (const size_t other = entry->name.find(".other."); other != entry->name.npos && begins(entry->name, e.made.name + "."))
+                if (const Store::Entry* const own = e.particle.find("particle." + entry->name.substr(other + 7)))
+                    attribute(own->slot);
         };
         const auto look = [&](const Written& stage, const std::vector<Node>& roots) { leaves(*stage.graph, roots, attribute, input); };
         each_later(e, [&](const Written& stage) {
@@ -984,7 +1037,7 @@ class Compiler
 
     static bool is_outside(const std::string_view name)
     {
-        return begins(name, "engine.") || begins(name, "user.") || begins(name, "before.") ||
+        return begins(name, "engine.") || begins(name, "user.") || begins(name, "before.") || name.contains(".other.") ||
             (name.ends_with(".count") && !name.contains(".spawner")) || name.ends_with(".spawn_scale");
     }
 
@@ -1172,7 +1225,26 @@ class Compiler
         };
         made.update = later(e.update);
         for (size_t i = 0; i < e.passes.size(); ++i)
-            made.stages[i].program = later(e.passes[i]);
+        {
+            Stage& stage = made.stages[i];
+            if (!stage.of_pairs)
+            {
+                stage.program = later(e.passes[i]);
+                continue;
+            }
+            // What is told of the other one changes with every pair: nothing of it can be worked out beforehand.
+            std::vector<Output> outputs;
+            const Written& pass = e.passes[i];
+            for (const Store::Entry& entry : e.particle.entries())
+                if (entry.slot < Store::behind && pass.script->all().contains(entry.name))
+                    add_outputs(outputs, *pass.graph, entry, final_value(pass, entry));
+            stage.program = assemble(*pass.graph, outputs, or_none(*pass.graph, pass.script->alive()));
+            const std::string others = of_others(e, stage);
+            for (const Store::Entry& entry : m_instance.entries())
+                if (begins(entry.name, others) && entry.slot < Store::behind)
+                    if (const Store::Entry* const own = e.particle.find("particle." + entry.name.substr(others.size())); own && !own->fixed)
+                        stage.others.push_back({own->slot, entry.slot, entry.type.width});
+        }
 
         for (HandlerDraft& handler : e.handlers)
         {
@@ -1219,6 +1291,7 @@ class Compiler
             made.spawners.push_back({kept_of(name + ".count"), kept_of(name + ".first"), kept_of(name + ".every"), kept_of(name + ".group")});
         }
         made.state = kept_of(made.name + ".state");
+        made.ends = made.state.slot != no_slot || made.state.bits;
 
         const auto of_particle = [&](const std::string_view name, const u32 part) -> Kept {
             const Store::Entry* const entry = e.particle.find(name);
@@ -1269,6 +1342,8 @@ class Compiler
             }
             else if (begins(name, "user."))
                 std::ranges::find(m_made->users, name, &User::name)->slot = entry.slot;
+            else if (name.contains(".other."))
+                continue;
             else if (is_outside(name))
             {
                 const bool of_engine = begins(name, "engine.");
@@ -1294,6 +1369,7 @@ class Compiler
         m_made->start = assemble(*m_start.graph, at_start, no_node);
         m_made->update = assemble(*m_update.graph, of_instance, no_node);
         m_made->state = kept_of("system.state");
+        m_made->ends = m_made->state.slot != no_slot || std::ranges::all_of(m_emitters, [](const EmitterDraft& e) { return e.made.ends; });
     }
 
 public:

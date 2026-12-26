@@ -212,7 +212,10 @@ void Show::list(Player& player, const Viewer& viewer)
             {
                 const u32 lane = u32(std::countr_zero(lanes)), instance = fold * instance_lanes + lane;
                 Instance& it = troupe->instances[instance];
-                if (!it.living || it.hidden || it.asleep || !(it.in_hand || viewer.sees(it.bounds)))
+                if (!it.living || it.hidden || it.asleep)
+                    continue;
+                const bool seen = it.in_hand || viewer.sees(it.bounds);
+                if (!seen && !std::ranges::any_of(troupe->parts, &Troupe::Part::draws_unseen))
                     continue;
                 in_sight = true;
                 it.between = troupe->limits.tick > 0 ? std::min(it.waiting / troupe->limits.tick, 1.f) : 1.f;
@@ -226,7 +229,7 @@ void Show::list(Player& player, const Viewer& viewer)
                         continue;
                     for (u32 show = 0; show < of.shows.size(); ++show)
                     {
-                        if (distance < of.shows[show].near_end || distance > of.shows[show].far_end)
+                        if (distance < of.shows[show].near_end || distance > of.shows[show].far_end || (!seen && !of.shows[show].unseen))
                             continue;
                         const Renderer& renderer = of.emitter->renderers[show];
                         const u32 kind = u32(renderer.shown);

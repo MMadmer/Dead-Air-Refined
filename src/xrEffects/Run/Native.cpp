@@ -69,6 +69,7 @@ class Writer
     std::array<u32, registers> m_holds{}; // the step a register holds, + 1
     u32 m_locked = 0;                     // registers of the instruction being written
     std::vector<u32> m_free_spills;
+    std::vector<u32> m_dying_spills; // read by the instruction being written: free behind it
     u32 m_spills = 0; // of this piece
     u32 m_now = 0;
 
@@ -196,7 +197,7 @@ class Writer
         let_go(step);
         if (m_values[step].spilled != not_spilled)
         {
-            m_free_spills.push_back(m_values[step].spilled);
+            m_dying_spills.push_back(m_values[step].spilled);
             m_values[step].spilled = not_spilled;
         }
     }
@@ -376,6 +377,8 @@ class Writer
         const Step& s = m_program.steps[step];
         m_now = step;
         m_locked = 0;
+        m_free_spills.insert(m_free_spills.end(), m_dying_spills.begin(), m_dying_spills.end());
+        m_dying_spills.clear();
         switch (s.op)
         {
         case Op::Add: two(Form::Ps0F, 0x58, step, s.a, s.b, true); break;
@@ -515,6 +518,7 @@ class Writer
         for (Value& value : m_values)
             value = {};
         m_free_spills.clear();
+        m_dying_spills.clear();
         m_spills = 0;
 
         // (Last first: the next one is at the back.)

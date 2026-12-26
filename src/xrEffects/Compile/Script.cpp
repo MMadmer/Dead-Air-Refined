@@ -212,7 +212,7 @@ Value Script::binary(const std::string_view sign, Value a, Value b, const Place 
         });
 
     if (width != 1 && !equals)
-        wrong(place, std::format("'{}' compares single numbers", sign));
+        wrong(place, std::format("'{}' compares single numbers, not {}", sign, name_of(type)));
     const auto less = [&](const Node x, const Node y) { return whole ? g.int_less(x, y) : g.less(x, y); };
     const auto less_equal = [&](const Node x, const Node y) { return whole ? g.opposite(g.int_less(y, x)) : g.less_equal(x, y); };
     const Node x = a.parts[0], y = b.parts[0];
@@ -307,6 +307,9 @@ Value Script::member(const Value& value, const std::string_view name, const Plac
 
 Value Script::name(const Expression& expression)
 {
+    // Whether nothing has killed it so far.
+    if (expression.text == "particle.alive")
+        return of(m_alive, Kind::Truth);
     const auto parts = parts_of(expression.text);
     size_t taken = 1;
     std::optional<Value> found;
@@ -424,6 +427,8 @@ Value Script::call(const Expression& expression)
     const Deeper deeper(m_depth);
     if (m_depth > deepest_call)
         wrong(expression.place, "functions call one another without an end");
+    if (expression.text == "play")
+        return play(expression);
     if (const Builtin* const builtin = find_builtin(expression.text))
     {
         std::vector<Value> arguments;
@@ -473,11 +478,17 @@ Value Script::call_function(const Function& function, const Expression& expressi
 Value Script::ask_world(const u32 function, const Expression& expression)
 {
     const WorldFunction& asked_function = world_function(function);
-    if (expression.arguments.size() != asked_function.arguments.size())
-        wrong(expression.place, std::format("'{}' takes {} values, not {}", asked_function.name, asked_function.arguments.size(), expression.arguments.size()));
+    if (expression.arguments.size() < asked_function.needed || expression.arguments.size() > asked_function.arguments.size())
+        wrong(expression.place, std::format("'{}' takes {} values, not {}", asked_function.name, asked_function.needed, expression.arguments.size()));
     std::vector<Node> arguments{asked()};
-    for (size_t i = 0; i < expression.arguments.size(); ++i)
+    for (size_t i = 0; i < asked_function.arguments.size(); ++i)
     {
+        if (i >= expression.arguments.size())
+        {
+            const auto [kind, width] = asked_function.arguments[i];
+            arguments.insert(arguments.end(), width, kind == Kind::Float ? g.number(0) : kind == Kind::Int ? g.whole(0) : g.truth(false));
+            continue;
+        }
         const Expression& given = *expression.arguments[i].value;
         const auto [kind, width] = asked_function.arguments[i];
         const Value argument = need(value(given), {kind, width}, given.place, asked_function.name);
@@ -920,7 +931,12 @@ void Script::call_module(const Expression& call_of, const Place place)
         kill(m_asked);
         return;
     }
-    if (name == "event" || name == "play" || name == "spawn")
+    if (name == "play" || name == "carry" || name == "end")
+    {
+        play(call_of);
+        return;
+    }
+    if (name == "event" || name == "spawn")
     {
         emit(call_of);
         return;
@@ -946,6 +962,47 @@ void Script::call_module(const Expression& call_of, const Place place)
     m_frames.pop_back();
 }
 
+// play("spark", position = ...) begins an effect and answers a ticket, carry(ticket, position = ...) takes it along and
+// end(ticket) lets it live out.
+Value Script::play(const Expression& expression)
+{
+    const bool begins = expression.text == "play";
+    if (expression.arguments.empty() || !expression.arguments[0].name.empty() || !m_around.child)
+        wrong(expression.place, std::format("'{}' cannot stand here", expression.text));
+    const Value what = value(*expression.arguments[0].value);
+    if (begins && !what.is_symbol())
+        wrong(expression.place, "'play' begins with the name of an effect");
+    std::vector<Node> arguments{asked(), begins ? g.whole(s32(m_around.child(what.symbol))) : need(what, types::whole, expression.place, expression.text).parts[0]};
+    if (expression.text == "end")
+    {
+        g.call(world_end, arguments, true);
+        return {};
+    }
+    size_t taken = 1;
+    const auto add = [&](const std::string_view name, const Type type, const std::initializer_list<float> otherwise) {
+        Value given;
+        given.type = type;
+        u32 i = 0;
+        for (const float part : otherwise)
+            given.parts[i++] = g.number(part);
+        for (const Argument& argument : expression.arguments)
+            if (argument.name == name)
+            {
+                given = need(value(*argument.value), type, argument.value->place, name);
+                ++taken;
+            }
+        arguments.insert(arguments.end(), given.parts.begin(), given.parts.begin() + type.width);
+    };
+    add("position", types::vec3, {0, 0, 0});
+    add("rotation", types::vec4, {0, 0, 0, 1});
+    add("velocity", types::vec3, {0, 0, 0});
+    add("scale", types::number, {1});
+    if (taken != expression.arguments.size())
+        wrong(expression.place, std::format("'{}' takes position, rotation, velocity and scale", expression.text));
+    const Node call = g.call(begins ? world_play : world_carry, arguments, true);
+    return begins ? of(call != no_node ? g.answer(call, 0, Kind::Int) : g.whole(0), Kind::Int) : Value{};
+}
+
 void Script::emit(const Expression& expression)
 {
     const auto argument = [&](const std::string_view name) -> const Expression* {
@@ -969,35 +1026,12 @@ void Script::emit(const Expression& expression)
         return;
     }
 
-    const bool plays = expression.text == "play";
-    if (expression.arguments.empty() || !expression.arguments[0].name.empty() || (plays ? !m_around.child : !m_around.event))
-        wrong(expression.place, std::format("'{}' cannot stand here", expression.text));
+    if (expression.arguments.empty() || !expression.arguments[0].name.empty() || !m_around.event)
+        wrong(expression.place, "'event' cannot stand here");
     const Value what = value(*expression.arguments[0].value);
     if (!what.is_symbol())
-        wrong(expression.place, std::format("'{}' begins with a name", expression.text));
+        wrong(expression.place, "'event' begins with a name");
     Emission emission{what.symbol, {}};
-    std::vector<Node> arguments{asked()};
-    if (plays)
-    {
-        // Where, which way, how fast it goes and how large it is.
-        arguments.push_back(g.whole(s32(m_around.child(what.symbol))));
-        const auto add = [&](const std::string_view name, const Type type, const std::initializer_list<float> otherwise) {
-            Value given;
-            given.type = type;
-            u32 i = 0;
-            for (const float part : otherwise)
-                given.parts[i++] = g.number(part);
-            if (const Expression* const written_value = argument(name))
-                given = need(value(*written_value), type, written_value->place, name);
-            arguments.insert(arguments.end(), given.parts.begin(), given.parts.begin() + type.width);
-        };
-        add("position", types::vec3, {0, 0, 0});
-        add("rotation", types::vec4, {0, 0, 0, 1});
-        add("velocity", types::vec3, {0, 0, 0});
-        add("scale", types::number, {1});
-        g.call(world_play, arguments, true);
-        return;
-    }
     for (size_t i = 1; i < expression.arguments.size(); ++i)
     {
         const Argument& given = expression.arguments[i];
@@ -1062,6 +1096,11 @@ void Script::branch(const Statement& statement)
         run(g.truth_of(condition) ? statement.body : statement.otherwise);
         return;
     }
+    branch(condition, statement.body, statement.otherwise, statement.place);
+}
+
+void Script::branch(const Node condition, const Statements& yes_side, const Statements& no_side, const Place place)
+{
     const Node outer = m_asked;
     const Values before = m_now, locals = m_frames.back().locals;
     const auto side = [&](const Node who, const Statements& statements) {
@@ -1082,10 +1121,10 @@ void Script::branch(const Statement& statement)
         m_asked = outer;
         return std::pair(m_now, m_frames.back().locals);
     };
-    const auto [yes, yes_locals] = side(g.both(outer, condition), statement.body);
-    const auto [no, no_locals] = side(g.without(outer, condition), statement.otherwise);
+    const auto [yes, yes_locals] = side(g.both(outer, condition), yes_side);
+    const auto [no, no_locals] = side(g.without(outer, condition), no_side);
     if (m_frames.back().returned)
-        wrong(statement.place, "'return' cannot stand under a condition that differs from particle to particle; '?' chooses a value");
+        wrong(place, "'return' cannot stand under a condition that differs from particle to particle; '?' chooses a value");
     merge(condition, yes, no, m_now);
     // A value begun inside of the braces ends with them.
     m_frames.back().locals.clear();

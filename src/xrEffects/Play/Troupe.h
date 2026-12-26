@@ -98,6 +98,8 @@ struct Instance
     Fvector velocity{};
     Box bounds;          // in the world
     u32 handle = 0;
+    u32 ticket = 0;      // of the particle that carries it
+    u32 carrier = no_slot, carrier_generation = 0; // the effect that particle is of
     u32 seed = 0;
     u32 ticks = 0;
     u32 living = 0;
@@ -163,9 +165,11 @@ struct Troupe : private Noncopyable
             Act act;
             bool by_depth; // the farthest is drawn first
             float near_end, far_end; // from the camera, within which it is drawn
+            bool unseen;             // out of sight too
         };
         std::vector<Showing> shows;
         bool active = true; // at this quality
+        bool draws_unseen = false;
         std::vector<u32> channels; // of each of its events, none for the effect's own
         bool tells;
     };
@@ -241,5 +245,7 @@ struct InstanceNumbers
     u32 seed;
     float between;
     u32 stopping;
+    Fvector middle;
+    float radius;
 };
 } // namespace effects

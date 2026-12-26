@@ -14,6 +14,7 @@
 #include <mutex>
 #include <span>
 #include <string>
+#include <unordered_map>
 
 namespace effects
 {
@@ -93,10 +94,12 @@ private:
         u32 playing = 0;
         u32 most = 0;
     };
-    struct Calling // an effect that a particle plays
+    struct Calling // an effect that a particle plays, takes along or ends
     {
         Troupe* by;
-        u32 child;
+        Handle whose;
+        Played::Deed deed;
+        u32 which, ticket;
         Start start;
     };
     // What comes of a fold's tick for the world. It waits until all are done.
@@ -121,6 +124,8 @@ private:
     std::vector<Slot> m_slots;
     std::vector<u32> m_free;
     std::vector<Channel> m_channels;
+    std::unordered_map<u32, Handle> m_carried; // by the ticket a particle has for it
+    mutable std::atomic<u32> m_tickets{1};
     std::vector<Family> m_kinds;
     std::vector<Job> m_jobs;
     Moment m_moment;
@@ -145,6 +150,7 @@ private:
     void tell(Troupe& troupe, u32 fold, u32 who, std::span<const float> dt) const;
     void run_instances(const Troupe& troupe, const Act& act, u32 fold, u32 who) const;
     void live(Troupe& troupe, u32 instance, float dt, Outcome& outcome) const;
+    void meet(Troupe& troupe, u32 instance, u32 part, u32 stage) const;
     void measure(Troupe& troupe, u32 instance) const;
     void settle(Outcome& outcome);
 
@@ -162,6 +168,9 @@ public:
     void remove_all();
     bool is_playing(Handle handle) const { return find(handle) != nullptr; }
     bool is_stopping(Handle handle) const;
+
+    // From the beginning once more; the particles there are stay.
+    void restart(Handle handle);
 
     void place(Handle handle, const Placement& place);
     // Without a velocity it follows from the places.

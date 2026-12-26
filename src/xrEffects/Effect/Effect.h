@@ -79,8 +79,17 @@ struct Handler
 // A pass over all living particles after they have been updated.
 struct Stage
 {
+    // What is told of another particle: the slot it is kept in and the slot of the instance it is put into.
+    struct Told
+    {
+        u32 from, to, width;
+    };
+
     std::string name;
     u32 repeats = 1;
+    bool of_pairs = false; // it runs for every other particle that is near
+    float within = 0;      // metres, 0 for all of them
+    std::vector<Told> others;
     Program program;
 };
 
@@ -128,6 +137,7 @@ struct Emitter
     std::vector<Renderer> renderers;
     std::vector<Spawner> spawners;
     Kept state;         // whole: 0 while it goes on, 1 when nothing more is born
+    bool ends = false;  // by itself
     std::array<Kept, 3> place;  // of a particle
     std::vector<Reach> reach;   // the farthest counts
 };
@@ -161,6 +171,7 @@ struct Effect
     std::vector<Told> told; // written before each tick
     std::vector<std::pair<u32, u32>> before; // a slot and the slot its value of the last tick goes to
     Kept state; // whole, as an emitter's
+    bool ends = false; // by itself
 
     std::vector<std::string> children; // effects its particles play
     std::vector<std::string> files; // it was made of, to be read again when one changes

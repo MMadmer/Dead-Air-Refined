@@ -273,6 +273,8 @@ Handle Player::play(const std::shared_ptr<const Effect>& effect, const Start& st
 void Player::leave(Troupe& troupe, const u32 instance)
 {
     const u32 index = troupe.instances[instance].handle;
+    if (const u32 ticket = troupe.instances[instance].ticket)
+        m_carried.erase(ticket);
     troupe.leave(instance);
     if (troupe.kind != no_slot)
         --m_kinds[troupe.kind].playing;
@@ -284,6 +286,15 @@ void Player::stop(const Handle handle)
 {
     if (Instance* const it = instance_of(handle))
         it->stopping = true;
+}
+
+void Player::restart(const Handle handle)
+{
+    if (Instance* const it = instance_of(handle))
+    {
+        it->fresh = true;
+        it->stopping = false;
+    }
 }
 
 void Player::remove(const Handle handle)
@@ -525,11 +536,30 @@ void Player::settle(Outcome& outcome)
         leave(*troupe, instance);
     for (const Calling& calling : outcome.played)
     {
-        auto& child = calling.by->children[calling.child];
+        if (calling.deed != Played::Deed::Begins)
+        {
+            const auto known = m_carried.find(calling.which);
+            if (known == m_carried.end())
+                continue;
+            if (calling.deed == Played::Deed::Ends)
+                stop(known->second);
+            else
+                place(known->second, calling.start.place, calling.start.velocity);
+            continue;
+        }
+        auto& child = calling.by->children[calling.which];
         if (!child)
-            child = m_find(calling.by->effect->children[calling.child]);
-        if (child)
-            play(child, calling.start);
+            child = m_find(calling.by->effect->children[calling.which]);
+        if (!child)
+            continue;
+        const Handle handle = play(child, calling.start);
+        if (Instance* const it = calling.ticket ? instance_of(handle) : nullptr)
+        {
+            it->ticket = calling.ticket;
+            it->carrier = calling.whose.index;
+            it->carrier_generation = calling.whose.generation;
+            m_carried.emplace(calling.ticket, handle);
+        }
     }
 }
 
@@ -546,6 +576,9 @@ bool Player::weigh(const Troupe& troupe, Instance& it, const u32 instance, Outco
     it.unseen = it.is_visible ? 0 : it.unseen + m_moment.dt;
     if (it.paused)
         return false;
+    // One that a particle carries goes on without it when the particle's own effect is gone.
+    if (it.ticket && !find({it.carrier, it.carrier_generation}))
+        it.stopping = true;
 
     const float relief = 1 - 0.5f * m_pressure * limits.weight;
     const float distance = limits.distance * relief;
@@ -678,7 +711,8 @@ void Player::tell(Troupe& troupe, const u32 fold, u32 who, const std::span<const
         if (it.follows && step > 0)
             it.velocity.sub(it.place.position, it.before).div(step);
         const InstanceNumbers own{step, it.ticks, it.place.position, it.before, it.velocity, it.place.rotation, it.place.scale, it.distance,
-            it.unseen, it.seed, it.between, it.stopping ? ~0u : 0u};
+            it.unseen, it.seed, it.between, it.stopping ? ~0u : 0u,
+            Fvector().add(it.bounds.least, it.bounds.greatest).mul(0.5f), it.bounds.least.distance_to(it.bounds.greatest) * 0.5f};
         it.before = it.place.position;
         for (const Troupe::Telling& telling : troupe.tellings)
         {
@@ -744,6 +778,7 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, Outcome& o
             for (EventRows& rows : crowd.told->events)
                 rows.clear();
             crowd.told->played.clear();
+            crowd.told->tickets = &m_tickets;
         }
         const auto turn_of = [&](const Act& act, float* const attributes, const u32 lanes, Teller* const teller) {
             return Turn{.attributes = attributes, .instance = numbers, .constants = act.constants, .tables = tables::begin(), .world = m_world,
@@ -767,7 +802,10 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, Outcome& o
             {
                 std::vector<Teller> tellers(part.tells ? (pages + shared_pages - 1) / shared_pages : 0);
                 for (Teller& teller : tellers)
+                {
                     teller.events.resize(emitter.events.size());
+                    teller.tickets = &m_tickets;
+                }
                 xr_parallel_for("Effects: a crowd", TaskRange<u32>(0, pages, shared_pages), [&](const TaskRange<u32>& range) {
                     run(range.begin(), range.end(), tellers.empty() ? nullptr : &tellers[range.begin() / shared_pages]);
                 });
@@ -882,7 +920,10 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, Outcome& o
 
         for (u32 i = 0; i < part.stages.size(); ++i)
             for (u32 time = 0; time < emitter.stages[i].repeats && crowd.living; ++time)
-                pass(part.stages[i]);
+                if (emitter.stages[i].of_pairs)
+                    meet(troupe, instance, number, i);
+                else
+                    pass(part.stages[i]);
         it.living += crowd.living;
 
         if (!part.tells)
@@ -903,11 +944,83 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, Outcome& o
                 place = it.place.of_inner(place);
                 velocity = it.place.way(velocity);
             }
-            outcome.played.push_back({&troupe, played.child, {.place = place, .velocity = velocity}});
+            outcome.played.push_back({&troupe, {it.handle, m_slots[it.handle].generation}, played.deed, played.which, played.ticket,
+                {.place = place, .velocity = velocity, .in_hand = it.in_hand}});
         }
     }
     ++it.ticks;
     it.fresh = false;
+}
+
+// Each particle meets every other one that may be near, as all of them were before the stage.
+void Player::meet(Troupe& troupe, const u32 instance, const u32 number, const u32 stage_number) const
+{
+    const Troupe::Part& part = troupe.parts[number];
+    const Emitter& emitter = *part.emitter;
+    const Stage& stage = emitter.stages[stage_number];
+    Crowd& crowd = troupe.crowd(instance, number);
+    const u32 count = crowd.living;
+    if (count < 2)
+        return;
+
+    const ScratchScope scratch;
+    u32 width = 0;
+    for (const Stage::Told& told : stage.others)
+        width += told.width;
+    float* const others = static_cast<float*>(scratch.take(size_t(width + 3) * count * sizeof(float), 64));
+    float* const places = others + size_t(width) * count;
+    const auto gather = [&](float* to, const u32 slot) {
+        for (u32 i = 0; i < crowd.pages.size(); ++i)
+        {
+            const Page& page = crowd.pages[i];
+            std::memcpy(to, page.numbers.get() + slot * part.lanes, page.lanes * sizeof(float));
+            to += page.lanes;
+        }
+    };
+    u32 row = 0;
+    for (const Stage::Told& told : stage.others)
+        for (u32 i = 0; i < told.width; ++i)
+            gather(others + size_t(row++) * count, told.from + i);
+    const bool by_place = stage.within > 0 && emitter.place[0].slot != no_slot;
+    if (by_place)
+        for (u32 axis = 0; axis < 3; ++axis)
+            gather(places + size_t(axis) * count, emitter.place[axis].slot);
+
+    const size_t of_instance = size_t(troupe.effect->instance.slots) * instance_lanes;
+    const Act& act = part.stages[stage_number];
+    xr_parallel_for("Effects: pairs", TaskRange<u32>(0, crowd.pages.size(), std::max(4096 / count, 1u)), [&](const TaskRange<u32>& range) {
+        const ScratchScope own_scratch;
+        float* const numbers = static_cast<float*>(own_scratch.take(of_instance * sizeof(float), 64));
+        std::memcpy(numbers, troupe.folds[instance / instance_lanes].numbers.get(), of_instance * sizeof(float));
+        float* const mine = numbers + instance % instance_lanes;
+        for (u32 i = range.begin(); i < range.end(); ++i)
+        {
+            Page& page = crowd.pages[i];
+            Box box;
+            if (by_place)
+            {
+                const auto column = [&](const u32 axis) { return page.numbers.get() + emitter.place[axis].slot * part.lanes; };
+                simd::effects_columns->widen(column(0), column(1), column(2), page.lanes, &box.least.x);
+                box.least.sub(Fvector{stage.within, stage.within, stage.within});
+                box.greatest.add(Fvector{stage.within, stage.within, stage.within});
+            }
+            for (u32 other = 0; other < count; ++other)
+            {
+                if (by_place)
+                {
+                    const float x = places[other], y = places[count + other], z = places[size_t(count) * 2 + other];
+                    if (x < box.least.x || x > box.greatest.x || y < box.least.y || y > box.greatest.y || z < box.least.z || z > box.greatest.z)
+                        continue;
+                }
+                const float* from = others + other;
+                for (const Stage::Told& told : stage.others)
+                    for (u32 k = 0; k < told.width; ++k, from += count)
+                        mine[(told.to + k) * instance_lanes] = *from;
+                act.runner->run({.attributes = page.numbers.get(), .instance = mine, .constants = act.constants, .tables = tables::begin(),
+                    .world = m_world, .lanes = page.lanes});
+            }
+        }
+    });
 }
 
 // The box in the world that everything of an instance is within.

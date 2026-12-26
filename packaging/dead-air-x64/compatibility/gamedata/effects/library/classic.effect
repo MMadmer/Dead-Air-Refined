@@ -1,0 +1,712 @@
+// The actions of particles.xr and of the .pe files: the engine writes the effects of these files anew with them. Each does in
+// a step of 33 milliseconds what it always did.
+
+use "library/maths.effect"
+
+// ------------------------------------------------------------------------------------------------------ Places and ways
+
+// Where an action stands: it turns with the effect or only moves with it.
+function classic_place(vec3 p, bool turns) {
+    return emitter.space == local ? p : engine.position + (turns ? rotate(engine.rotation, p * engine.scale) : p)
+}
+function classic_way(vec3 v, bool turns) {
+    return emitter.space == local || !turns ? v : rotate(engine.rotation, v * engine.scale)
+}
+// Half the size of the box around a box that is turned.
+function classic_half(vec3 half, bool turns) {
+    return emitter.space == local || !turns ? half
+        : abs(rotate(engine.rotation, (half.x * engine.scale.x, 0, 0))) + abs(rotate(engine.rotation, (0, half.y * engine.scale.y, 0)))
+        + abs(rotate(engine.rotation, (0, 0, half.z * engine.scale.z)))
+}
+
+// ------------------------------------------------------------------------------------------------------- Random points
+
+function classic_normal() {
+    return sqrt(-2 * log(max(random(), 0.0000001))) * cos(random(6.2831853)) * 1.2539185
+}
+function classic_line(vec3 a, vec3 along) { return a + along * random() }
+function classic_box(vec3 a, vec3 b) { return a + (b - a) * vec3(random(), random(), random()) }
+function classic_placed_box(vec3 a, vec3 b, bool turns) {
+    return classic_place((a + b) * 0.5, turns) + classic_half((b - a) * 0.5, turns) * (vec3(random(), random(), random()) * 2 - 1)
+}
+function classic_triangle(vec3 p, vec3 u, vec3 v) {
+    let a = random()
+    let b = random()
+    return a + b < 1 ? p + u * a + v * b : p + u * (1 - a) + v * (1 - b)
+}
+function classic_rectangle(vec3 p, vec3 u, vec3 v) { return p + u * random() + v * random() }
+function classic_sphere(vec3 p, float outer, float inner) {
+    return p + direction_or(vec3(random(), random(), random()) - 0.5, (0, 0, 0)) * (inner + random() * (outer - inner))
+}
+function classic_cylinder(vec3 p, vec3 axis, vec3 u, vec3 v, float outer, float inner, float cone) {
+    let along = random()
+    let angle = random(6.2831853)
+    let r = (inner + random() * (outer - inner)) * lerp(1, along, cone)
+    return p + axis * along + u * (r * cos(angle)) + v * (r * sin(angle))
+}
+function classic_disc(vec3 p, vec3 u, vec3 v, float outer, float inner) {
+    let angle = random(6.2831853)
+    let r = inner + random() * (outer - inner)
+    return p + u * (r * cos(angle)) + v * (r * sin(angle))
+}
+function classic_same(vec3 v) { return vec3(v.x, v.x, v.x) }
+function classic_blob(vec3 p, float sigma) { return p + vec3(classic_normal(), classic_normal(), classic_normal()) * sigma }
+
+// ---------------------------------------------------------------------------------------------------- Whether it is within
+
+function classic_in_box(vec3 at, vec3 a, vec3 b, bool turns) {
+    let from = abs(at - classic_place((a + b) * 0.5, turns)) - classic_half((b - a) * 0.5, turns)
+    return max(from.x, max(from.y, from.z)) <= 0
+}
+function classic_before_plane(vec3 at, vec3 p, vec3 normal, bool turns) {
+    return dot(at - classic_place(p, turns), classic_way(normal, turns)) >= 0
+}
+// The radii of the round ones are squared; `per_length` is 1 over the squared length of the axis.
+function classic_in_sphere(vec3 at, vec3 p, float outer2, float inner2, bool turns) {
+    let r2 = length2(at - classic_place(p, turns))
+    return r2 <= outer2 && r2 >= inner2
+}
+function classic_in_cylinder(vec3 at, vec3 p, vec3 axis, float outer2, float inner2, float per_length, float cone, bool turns) {
+    let way = classic_way(axis, turns)
+    let from = at - classic_place(p, turns)
+    let along = dot(way, from) * per_length
+    let r2 = length2(from - way * along)
+    let size = lerp(1, along, cone)
+    return along >= 0 && along <= 1 && r2 <= size * size * outer2 && r2 >= size * size * inner2
+}
+function classic_in_blob(vec3 at, vec3 p, float factor, float per_size, bool turns) {
+    return random() < exp(length2(at - classic_place(p, turns)) * per_size) * factor
+}
+
+// --------------------------------------------------------------------------------------------------------- When it is born
+
+module classic_begin {
+    stages emitter.spawn
+    code {
+        emitter.lived = 0
+        emitter.asked = 0
+        emitter.air = (0, 0, 0)
+    }
+}
+// The moments from which and to which the emitter goes on, and its own limit. Without an end the numbers are 0.
+module classic_time {
+    stages emitter.update
+    input float from = 0
+    input float till = 0
+    input float limit = 0
+    input bool limited = false
+    input float whole = 0
+    input bool clears = false
+    code {
+        let begun = system.age > from
+        emitter.lived += begun ? engine.dt : 0
+        let ended = till > 0 && system.age >= till
+        let over = (whole > 0 && system.age > whole) || ended || (limited && emitter.lived > limit + 0.00001)
+        emitter.state = over ? int(1) : emitter.state
+        emitter.begun = begun
+        emitter.gone = clears && ended
+    }
+}
+// The part of a particle a step is short of comes as a chance of a whole one. `room`: of them all at once, where the births
+// stood before the deaths and what died in a step made room for the next.
+module classic_rate {
+    stages emitter.update
+    input float rate
+    input int group = 0
+    input float room = 1000000
+    code {
+        let due = rate * engine.dt
+        let count = floor(due)
+        let more = random() < due - count ? 1 : 0
+        spawn(count = emitter.begun && emitter.state == 0 ? int(min(count + more, max(room - float(emitter.count), 0))) : int(0), group = group)
+    }
+}
+// One and no more, as long as there is something to be drawn at its place.
+module classic_one {
+    stages emitter.update
+    code {
+        let begins = emitter.begun && emitter.state == 0 && emitter.lived <= engine.dt * 1.5
+        spawn(count = begins ? int(1) : int(0))
+    }
+}
+module classic_air {
+    stages emitter.update
+    input float share
+    code {
+        // The weather's wind is asked for a few times a second, for the whole effect at once.
+        emitter.asked = emitter.asked <= 0 ? 0.33 : emitter.asked - engine.dt
+        if emitter.asked >= 0.33 { emitter.air = wind_at(engine.middle) * share }
+        emitter.stirred = is_stirred(engine.middle, engine.radius)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------- A step
+
+// What is drawn between two steps begins from here.
+module classic_step {
+    code {
+        particle.was_position = particle.position
+        particle.was_rotation = particle.rotation
+        particle.was_size = particle.size
+        particle.was_color = particle.color
+        particle.was_frame = particle.frame
+        particle.was_velocity = particle.velocity
+    }
+}
+// Colours are kept in 255 steps, and go down by one of them where the way back is a little less than it was.
+function classic_color(vec4 c) { return floor(saturate(c) * 255) * (1 / 255) }
+module classic_born {
+    input vec3 position
+    input vec3 velocity
+    input vec3 size
+    input float rotation
+    input vec3 color
+    input float alpha
+    input float age = 0
+    code {
+        particle.position = position
+        particle.origin = position
+        particle.velocity = velocity
+        particle.size = size.xy
+        particle.depth = size.z
+        particle.rotation = rotation
+        particle.color = classic_color((color, alpha))
+        particle.lived = age
+    }
+}
+module classic_first_frame {
+    input float count
+    code { particle.frame = floor(random() * count) }
+}
+module classic_any_way {
+    code { particle.backward = random() < 0.5 }
+}
+module classic_play {
+    input float speed
+    input float count
+    code {
+        let moved = particle.frame + (particle.backward ? -speed : speed) * engine.dt
+        let wrapped = moved > count ? moved - count : moved < 0 ? moved + count : moved
+        particle.frame = floor(wrapped * 255 + 0.001) / 255
+    }
+}
+
+module classic_move {
+    input float share = 0
+    code {
+        particle.lived += engine.dt
+        particle.origin = particle.position
+        if share > 0 {
+            // The wind takes over the horizontal velocity at a rate set by the particle's size: a wide puff follows the
+            // air slowly, a small spark at once, never within one step. What a local source stirs lifts and presses too.
+            let stir = vec3(0, 0, 0)
+            if emitter.stirred { stir = stir_at(particle.position) * share }
+            let air = emitter.air + stir
+            let size = (particle.size.x + particle.size.y) * 0.5
+            let k = length2(air) > 0.01 ? 1 - exp(-engine.dt * min(1 / max(size, 0.05), 20)) : 0
+            particle.velocity += vec3(air.x - particle.velocity.x, 0, air.z - particle.velocity.z) * k
+            particle.position += vec3(0, emitter.stirred ? air.y * engine.dt : 0, 0)
+        }
+        particle.position += particle.velocity * engine.dt
+    }
+}
+module classic_mark { code { particle.origin = particle.position } }
+module classic_damp {
+    input vec3 keeps
+    input float low2
+    input float high2
+    code {
+        let speed2 = length2(particle.velocity)
+        particle.velocity *= speed2 >= low2 && speed2 <= high2 ? 1 - (1 - keeps) * engine.dt : (1, 1, 1)
+    }
+}
+module classic_gravity {
+    input vec3 pull
+    code { particle.velocity += pull * engine.dt }
+}
+module classic_push {
+    input vec3 way
+    code { particle.velocity += way * engine.dt }
+}
+module classic_shift {
+    input vec3 way
+    code { particle.position += way * engine.dt }
+}
+module classic_throw {
+    input vec3 way
+    code { particle.velocity = way }
+}
+module classic_explosion {
+    input vec3 center
+    input float speed
+    input float strength
+    input float width
+    input float soft
+    code {
+        let way = particle.position - center
+        let far2 = length2(way)
+        let far = sqrt(far2)
+        let off = speed * (emitter.lived - engine.dt) - far
+        let push = exp(-0.5 * off * off / (width * width)) * 0.39894228 / width
+        particle.velocity += way * (push * strength * engine.dt / ((far + 0.00001) * (far2 + soft)))
+    }
+}
+module classic_jet {
+    input vec3 center
+    input vec3 way
+    input float strength
+    input float soft
+    input float reach
+    code {
+        let far2 = length2(particle.position - center)
+        particle.velocity += far2 < reach * reach ? way * (strength * engine.dt / (far2 + soft)) : (0, 0, 0)
+    }
+}
+module classic_orbit_line {
+    input vec3 point
+    input vec3 axis
+    input float strength
+    input float soft
+    input float reach
+    code {
+        let from = particle.position - point
+        let into = axis * dot(from, axis) - from
+        let far2 = length2(into)
+        particle.velocity += far2 < reach * reach ? into * (strength * engine.dt / (sqrt(far2) + far2 + soft)) : (0, 0, 0)
+    }
+}
+module classic_orbit_point {
+    input vec3 center
+    input float strength
+    input float soft
+    input float reach
+    code {
+        let to = center - particle.position
+        let far2 = length2(to)
+        particle.velocity += far2 < reach * reach ? to * (strength * engine.dt / (sqrt(far2) + far2 + soft)) : (0, 0, 0)
+    }
+}
+module classic_scatter {
+    input vec3 center
+    input float strength
+    input float soft
+    input float reach
+    code {
+        let from = particle.position - center
+        let far2 = length2(from)
+        particle.velocity += far2 < reach * reach ? from * (strength * engine.dt / (sqrt(max(far2, 0.000001)) * (far2 + soft))) : (0, 0, 0)
+    }
+}
+module classic_restore {
+    input float time
+    code {
+        let t = time - (emitter.lived - engine.dt)
+        let safe = max(t, 0.001)
+        let b = (particle.velocity * (-2 * safe) + (particle.origin - particle.position) * 3) * (engine.dt * 2 / (safe * safe))
+        let a = (particle.velocity * safe + (particle.position - particle.origin) * 2) * (engine.dt * engine.dt * 3 / (safe * safe * safe))
+        particle.velocity = t > 0 ? particle.velocity + a + b : (0, 0, 0)
+        particle.position = t > 0 ? particle.position : particle.origin
+    }
+}
+// A least speed below 0 turns those round that are slower.
+module classic_limit_speed {
+    input float least
+    input float most
+    code {
+        let speed = length(particle.velocity)
+        particle.velocity *= speed < abs(least) && speed > 0 ? least / max(speed, 0.000001) : speed > most ? most / max(speed, 0.000001) : 1
+    }
+}
+module classic_target_color {
+    input vec3 color
+    input float alpha
+    input float scale
+    input float from = 0
+    input float to = 1
+    code {
+        let now = particle.lived >= from && particle.lived <= to
+        particle.color = now ? classic_color(particle.color + ((color, alpha) - particle.color) * (scale * engine.dt)) : particle.color
+    }
+}
+module classic_target_size {
+    input vec3 size
+    input vec3 scale
+    code {
+        particle.size += (size.xy - particle.size) * (scale.xy * engine.dt)
+        particle.depth += (size.z - particle.depth) * (scale.z * engine.dt)
+    }
+}
+module classic_target_rotation {
+    input float target
+    input float scale
+    code {
+        let share = scale * engine.dt
+        particle.rotation += (target - abs(particle.rotation)) * (particle.rotation >= 0 ? share : -share)
+    }
+}
+module classic_target_velocity {
+    input vec3 velocity
+    input float scale
+    code { particle.velocity += (velocity - particle.velocity) * (scale * engine.dt) }
+}
+module classic_vortex {
+    input vec3 center
+    input vec3 axis
+    input float strength
+    input float soft
+    input float reach
+    code {
+        let offset = particle.position - center
+        let far2 = length2(offset)
+        let along = axis * dot(offset, axis)
+        let across = offset - along
+        let angle = strength * engine.dt / (far2 + soft)
+        particle.position = far2 <= reach * reach ? center + along + across * cos(angle) + cross(axis, across) * sin(angle) : particle.position
+    }
+}
+
+// How the noise of gradients at the corners of cells grows: Ken Perlin's of 1985.
+function classic_gradient(int x, int y, int z) {
+    let drawn = hash(x, y, z)
+    return direction_or(vec3(bits(drawn, 0, 10), bits(drawn, 10, 10), bits(drawn, 20, 10)) * 2 - 1, (0, 1, 0))
+}
+function classic_slope(vec3 p) {
+    let cell = floor(p)
+    let r = p - cell
+    let x = int(cell.x)
+    let y = int(cell.y)
+    let z = int(cell.z)
+    let s = r * r * (3 - 2 * r)
+    let d = 6 * r * (1 - r)
+    let g000 = classic_gradient(x, y, z)
+    let g100 = classic_gradient(x + int(1), y, z)
+    let g010 = classic_gradient(x, y + int(1), z)
+    let g110 = classic_gradient(x + int(1), y + int(1), z)
+    let g001 = classic_gradient(x, y, z + int(1))
+    let g101 = classic_gradient(x + int(1), y, z + int(1))
+    let g011 = classic_gradient(x, y + int(1), z + int(1))
+    let g111 = classic_gradient(x + int(1), y + int(1), z + int(1))
+    let v000 = vec4(g000, dot(g000, r))
+    let v100 = vec4(g100, dot(g100, r - (1, 0, 0)))
+    let v010 = vec4(g010, dot(g010, r - (0, 1, 0)))
+    let v110 = vec4(g110, dot(g110, r - (1, 1, 0)))
+    let v001 = vec4(g001, dot(g001, r - (0, 0, 1)))
+    let v101 = vec4(g101, dot(g101, r - (1, 0, 1)))
+    let v011 = vec4(g011, dot(g011, r - (0, 1, 1)))
+    let v111 = vec4(g111, dot(g111, r - (1, 1, 1)))
+    let a00 = lerp(v000, v100, s.x) + vec4((v100.w - v000.w) * d.x, 0, 0, 0)
+    let a10 = lerp(v010, v110, s.x) + vec4((v110.w - v010.w) * d.x, 0, 0, 0)
+    let a01 = lerp(v001, v101, s.x) + vec4((v101.w - v001.w) * d.x, 0, 0, 0)
+    let a11 = lerp(v011, v111, s.x) + vec4((v111.w - v011.w) * d.x, 0, 0, 0)
+    let b0 = lerp(a00, a10, s.y) + vec4(0, (a10.w - a00.w) * d.y, 0, 0)
+    let b1 = lerp(a01, a11, s.y) + vec4(0, (a11.w - a01.w) * d.y, 0, 0)
+    let whole = lerp(b0, b1, s.z) + vec4(0, 0, (b1.w - b0.w) * d.z, 0)
+    return whole.xyz * 1.5
+}
+function classic_noise(vec3 p) {
+    let cell = floor(p)
+    let r = p - cell
+    let x = int(cell.x)
+    let y = int(cell.y)
+    let z = int(cell.z)
+    let s = r * r * (3 - 2 * r)
+    let a00 = lerp(dot(classic_gradient(x, y, z), r), dot(classic_gradient(x + int(1), y, z), r - (1, 0, 0)), s.x)
+    let a10 = lerp(dot(classic_gradient(x, y + int(1), z), r - (0, 1, 0)), dot(classic_gradient(x + int(1), y + int(1), z), r - (1, 1, 0)), s.x)
+    let a01 = lerp(dot(classic_gradient(x, y, z + int(1)), r - (0, 0, 1)), dot(classic_gradient(x + int(1), y, z + int(1)), r - (1, 0, 1)), s.x)
+    let a11 = lerp(dot(classic_gradient(x, y + int(1), z + int(1)), r - (0, 1, 1)), dot(classic_gradient(x + int(1), y + int(1), z + int(1)), r - (1, 1, 1)), s.x)
+    return 1.5 * lerp(lerp(a00, a10, s.y), lerp(a01, a11, s.y), s.z)
+}
+// Down the slope of the noise; the speed stays. Each octave is finer than the one before.
+module classic_turbulence {
+    input float frequency
+    input float strength
+    input vec3 offset
+    input float octaves = 1
+    code {
+        let at = particle.position + offset * emitter.lived
+        let slope = vec3(0, 0, 0)
+        for i in 0..32 {
+            if float(i) < octaves { slope += classic_slope(at * (frequency * pow(2.059, float(i)))) }
+        }
+        let speed = length(particle.velocity)
+        particle.velocity = direction_or(particle.velocity + slope * (strength * frequency), (0, 0, 0)) * speed
+    }
+}
+// The same where the slope was taken over a way that is wide beside the cells of the noise.
+module classic_wide_turbulence {
+    input float frequency
+    input float magnitude
+    input float way
+    input vec3 offset
+    input float octaves = 1
+    code {
+        let at = particle.position + offset * emitter.lived
+        let slope = vec3(0, 0, 0)
+        for i in 0..32 {
+            if float(i) < octaves {
+                let finer = pow(2.059, float(i))
+                let there = at * (frequency * finer)
+                let step = way * frequency * finer
+                let here = classic_noise(there)
+                slope += (vec3(classic_noise(there + (step, 0, 0)), classic_noise(there + (0, step, 0)), classic_noise(there + (0, 0, step))) - here) / finer
+            }
+        }
+        let speed = length(particle.velocity)
+        particle.velocity = direction_or(particle.velocity + slope * magnitude, (0, 0, 0)) * speed
+    }
+}
+
+// ------------------------------------------------------------------------------------------------------------- Surfaces
+
+// Where the way of a particle crosses what is flat: whether it does and in how many seconds.
+function classic_crossing(vec3 at, vec3 velocity, float time, vec3 p, vec3 normal) {
+    let here = dot(at - p, normal)
+    let there = here + dot(velocity, normal) * time
+    let speed = dot(velocity, normal)
+    return vec2(here * there < 0 ? 1 : 0, -here / (abs(speed) > 0.0000001 ? speed : 0.0000001))
+}
+// The place of a point on a plane in the measure of two edges.
+function classic_measure(vec3 offset, vec3 u, vec3 v) {
+    let uu = dot(u, u)
+    let uv = dot(u, v)
+    let vv = dot(v, v)
+    let a = dot(offset, u)
+    let b = dot(offset, v)
+    let whole = uu * vv - uv * uv
+    return vec2(a * vv - b * uv, b * uu - a * uv) / (abs(whole) > 0.0000000001 ? whole : 0.0000000001)
+}
+function classic_reflected(vec3 velocity, vec3 normal, float keeps, float returns, float least2) {
+    let into = normal * dot(velocity, normal)
+    let along = velocity - into
+    return (length2(along) <= least2 ? along : along * keeps) - into * returns
+}
+module classic_bounce {
+    input symbol shape = plane | triangle | rectangle | disc
+    input vec3 point
+    input vec3 normal
+    input vec3 u = (1, 0, 0)
+    input vec3 v = (0, 1, 0)
+    input float outer = 0
+    input float inner = 0
+    input float keeps
+    input float returns
+    input float least2
+    code {
+        let crossing = classic_crossing(particle.position, particle.velocity, engine.dt, point, normal)
+        let offset = particle.position + particle.velocity * crossing.y - point
+        let met = crossing.x > 0.5
+        if shape == disc { met = met && length2(offset) <= outer * outer && length2(offset) >= inner * inner }
+        if shape == triangle || shape == rectangle {
+            let on = classic_measure(offset, u, v)
+            met = met && on.x >= 0 && on.y >= 0 && (shape == triangle ? on.x + on.y <= 1 : on.x <= 1 && on.y <= 1)
+        }
+        particle.velocity = met ? classic_reflected(particle.velocity, normal, keeps, returns, least2) : particle.velocity
+    }
+}
+module classic_bounce_sphere {
+    input vec3 center
+    input float outer
+    input float inner = 0
+    input float keeps
+    input float returns
+    input float least2
+    code {
+        let from = particle.position - center
+        let next2 = length2(from + particle.velocity * engine.dt)
+        let now2 = length2(from)
+        let enters = next2 <= outer * outer && next2 >= inner * inner
+        let within = now2 <= outer * outer && now2 >= inner * inner
+        let normal = direction_or(from, (0, 1, 0))
+        let deeper = min(dot(particle.velocity, normal), 0)
+        let let_out = particle.velocity - normal * (deeper * 2)
+        particle.velocity = !enters ? particle.velocity
+            : within ? let_out : classic_reflected(particle.velocity, normal, keeps, returns, least2)
+    }
+}
+// Turns the velocity toward `way`, the more the nearer the danger; the speed stays.
+function classic_swerved(vec3 velocity, vec3 way, float strength) {
+    let speed = length(velocity)
+    return direction_or(way * strength + velocity / max(speed, 0.000001), (0, 0, 0)) * speed
+}
+module classic_avoid_plane {
+    input vec3 point
+    input vec3 normal
+    input float ahead
+    input float strength
+    input float soft
+    code {
+        let far = dot(particle.position - point, normal)
+        particle.velocity = far < ahead ? classic_swerved(particle.velocity, normal, strength * engine.dt / (far * far + soft)) : particle.velocity
+    }
+}
+module classic_avoid_flat {
+    input symbol shape = triangle | rectangle | disc
+    input vec3 point
+    input vec3 normal
+    input vec3 u
+    input vec3 v
+    input float outer = 0
+    input float inner = 0
+    input float ahead
+    input float strength
+    input float soft
+    code {
+        let crossing = classic_crossing(particle.position, particle.velocity, engine.dt * ahead, point, normal)
+        let offset = particle.position + particle.velocity * crossing.y - point
+        let met = crossing.x > 0.5
+        let way = offset
+        if shape == disc { met = met && length2(offset) <= outer * outer && length2(offset) >= inner * inner }
+        else {
+            // To the nearest edge.
+            let on = classic_measure(offset, u, v)
+            met = met && on.x >= 0 && on.y >= 0 && (shape == triangle ? on.x + on.y <= 1 : on.x <= 1 && on.y <= 1)
+            let along_u = direction_or(u, (1, 0, 0))
+            let along_v = direction_or(v, (0, 1, 0))
+            let to_u = along_u * dot(along_u, offset) - offset
+            let to_v = along_v * dot(along_v, offset) - offset
+            let last = shape == triangle ? direction_or(v - u, (1, 0, 0)) : along_u
+            let from_last = shape == triangle ? offset - u : u + v - offset
+            let to_last = last * dot(last, from_last) - from_last
+            let a = length2(to_u)
+            let b = length2(to_v)
+            let c = length2(to_last)
+            way = a <= b && a <= c ? to_u : b <= c ? to_v : to_last
+        }
+        let danger = strength * engine.dt / (crossing.y * crossing.y + soft)
+        particle.velocity = met ? classic_swerved(particle.velocity, direction_or(way, (0, 0, 0)), danger) : particle.velocity
+    }
+}
+module classic_avoid_sphere {
+    input vec3 center
+    input float outer
+    input float ahead
+    input float strength
+    input float soft
+    code {
+        let speed = length(particle.velocity)
+        let way = particle.velocity / max(speed, 0.000001)
+        let to = center - particle.position
+        let nearest = dot(to, way)
+        let chord2 = outer * outer - length2(to) + nearest * nearest
+        let far = nearest - sqrt(max(chord2, 0))
+        let across = direction_or(cross(way, to), (0, 0, 0))
+        let met = chord2 >= 0 && far >= 0 && far <= speed * ahead
+        particle.velocity = met ? classic_swerved(particle.velocity, cross(way, across), strength * engine.dt / (far * far + soft)) : particle.velocity
+    }
+}
+// The way of a step against the level: it bounces twice at most, or ends there.
+module classic_collide {
+    input bool objects = false
+    input bool deletes = false
+    input float keeps = 1
+    input float returns = 0
+    input float least2 = 0
+    code {
+        transient.struck = false
+        for i in 0..2 {
+            let hit = ray(particle.origin, particle.position, objects)
+            if hit.hit {
+                if deletes { transient.struck = true }
+                else {
+                    particle.velocity = classic_reflected(particle.velocity, hit.normal, keeps, returns, least2)
+                    particle.position = particle.origin + particle.velocity * engine.dt
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------------------- One another
+
+module classic_follow {
+    input float strength
+    input float soft
+    input float reach
+    code {
+        let to = other.position - particle.position
+        let far2 = length2(to)
+        let next = other.id == particle.id + int(1) && far2 < reach * reach
+        particle.velocity += next ? to * (strength * engine.dt / (sqrt(max(far2, 0.000001)) * (far2 + soft))) : (0, 0, 0)
+    }
+}
+module classic_gravitate {
+    input float strength
+    input float soft
+    input float reach
+    code {
+        let to = other.position - particle.position
+        let far2 = length2(to) + 0.0000001
+        particle.velocity += far2 < reach * reach ? to * (strength * engine.dt / (sqrt(far2) * (far2 + soft))) : (0, 0, 0)
+    }
+}
+module classic_match {
+    input float strength
+    input float soft
+    input float reach
+    code {
+        let far2 = length2(other.position - particle.position)
+        let share = strength * engine.dt / (far2 + soft)
+        particle.velocity += far2 < reach * reach ? other.velocity * (other.id > particle.id ? share : -share) : (0, 0, 0)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------- What is drawn
+
+function classic_between(float from, float to, float count) {
+    // The short way round the frames.
+    let moved = to - from
+    let short = moved * 2 > count ? moved - count : moved * 2 < -count ? moved + count : moved
+    return from + short * engine.between
+}
+module classic_sprites {
+    input vec2 velocity_scale = (0, 0)
+    input symbol lies = freely | along
+    input bool faces_way = false
+    input bool in_plane = false
+    input vec3 still_up = (0, 1, 0)
+    input vec3 still_right = (1, 0, 0)
+    input float count = 1
+    input bool blends = false
+    code {
+        let t = engine.between
+        let velocity = lerp(particle.was_velocity, particle.velocity, t)
+        let up = engine.camera_up
+        let right = engine.camera_right
+        let speed = length(velocity)
+        if lies == along {
+            let moves = speed >= 0.0000001
+            let way = velocity / max(speed, 0.0000001)
+            let above = way_to_world(moves ? way : still_up)
+            let beside = direction_or(cross(above, engine.camera_forward), (0, 0, 0))
+            if faces_way {
+                let side = normalize(cross(abs(way.y) > 0.99 ? (0, 0, 1) : (0, 1, 0), way))
+                above = moves ? way_to_world(normalize(cross(way, side))) : above
+                beside = moves ? way_to_world(side) : beside
+            }
+            if in_plane { beside = moves ? beside : way_to_world(still_right) }
+            up = above
+            right = beside
+        }
+        let half = lerp(particle.was_size, particle.size, t) * 0.5 + velocity_scale * speed
+        let rotation = lerp(particle.was_rotation, particle.rotation, t)
+        let s = sin(rotation)
+        let c = cos(rotation)
+        record.position = to_world(lerp(particle.was_position, particle.position, t))
+        record.along = (up * s + right * c) * half.x
+        record.across = (up * c - right * s) * half.y
+        record.color = lerp(particle.was_color, particle.color, t)
+        let frame = classic_between(particle.was_frame, particle.frame, count)
+        // Backward the end of a frame comes first, and the frame before it is the next.
+        record.frame = blends && particle.backward ? frame - 1 : frame
+        record.velocity = way_to_world(velocity)
+    }
+}
+// A simulated fire (dead_air_x64_fire.ltx) stands where the effect does; how long it has burned and how long it has been going
+// out is told to it.
+module classic_fluid {
+    code {
+        record.position = to_world(particle.position)
+        record.radius = 1
+        record.glow = (particle.burned, particle.dying, 0)
+    }
+}

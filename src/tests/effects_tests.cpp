@@ -174,6 +174,53 @@ TEST(effects, machine_code_is_the_interpreter)
     }
 }
 
+// More values than there are registers wait for their turn, and each of them is read from where it was put away.
+TEST(effects, values_wait_their_turn)
+{
+    if (!has_native())
+        return tests::skip("the processor has no AVX2");
+    std::minstd_rand random(23);
+    const auto below = [&](const u32 count) { return u32(random() % count); };
+    for (u32 round = 0; round < 400; ++round)
+    {
+        Graph g(Target::Processor);
+        std::vector<Node> waiting;
+        const u32 count = 18 + below(40);
+        for (u32 i = 0; i < count; ++i)
+            waiting.push_back(g.add(g.multiply(g.attribute(below(16), Kind::Float), g.number(float(i) * 0.37f + 1)), g.attribute(below(16), Kind::Float)));
+        const auto take = [&](const bool stays) {
+            const u32 at = below(u32(waiting.size()));
+            const Node taken = waiting[at];
+            if (!stays)
+                waiting.erase(waiting.begin() + at);
+            return taken;
+        };
+        std::vector<Node> kept;
+        while (waiting.size() > 3)
+        {
+            const Node a = take(below(3) == 0), b = take(below(3) == 0), c = take(below(3) == 0);
+            const Node made = below(3) ? g.add(g.multiply(a, b), c) : below(2) ? g.subtract(a, g.larger(b, c)) : g.divide(a, g.root(g.positive(b)));
+            (below(2) ? waiting : kept).push_back(made);
+        }
+        kept.insert(kept.end(), waiting.begin(), waiting.end());
+        std::vector<Output> outputs;
+        for (u32 slot = 0; slot < 16; ++slot)
+        {
+            Node sum = kept[slot % kept.size()];
+            for (size_t i = slot + 16; i < kept.size(); i += 16)
+                sum = g.larger(sum, kept[i]);
+            outputs.push_back({slot, sum});
+        }
+        const Program program = assemble(g, outputs, no_node);
+        Bench one, other;
+        one.run(program, false), other.run(program, true);
+        u32 wrong = 0;
+        for (u32 i = 0; i < 16 * page_lanes; ++i)
+            wrong += !same_bits(one.attributes[i], other.attributes[i]);
+        CHECK(!wrong, "round %u: %u numbers", round, wrong);
+    }
+}
+
 TEST(effects, attributes_change_places)
 {
     Graph g(Target::Processor);
@@ -293,6 +340,12 @@ struct EmptyWorld final : World
             }
             answer(8, 0);
         }
+    }
+    void feel_stir(const Question& question) const override { feel_wind(question); }
+    void ask_stirred(const Question& question) const override
+    {
+        if (question.answers[0])
+            std::fill_n(question.answers[0], question.lanes, 0.f);
     }
     void feel_wind(const Question& question) const override
     {
@@ -635,4 +688,88 @@ effect trail {
     CHECK_NEAR(cell(points[4], 10), 8.f, 1e-5f, "two for a metre");
     CHECK_NEAR(cell(points[5], 0), 3.5f, 0.f);
     CHECK(show.quads()[0].begins && !show.quads()[0].ends && show.quads()[7].ends && show.quads()[8].begins && show.quads()[8].point == 5);
+}
+
+// What a particle plays goes where the particle goes and lives out its life when the particle is gone.
+TEST(effects, particles_carry_effects)
+{
+    Stage_of stage(std::string(uses) + R"(
+effect trail {
+    emitter puffs {
+        ages = false motion = none
+        emitter.update { spawn(count = 1) }
+        particle.spawn { particle.position = engine.position particle.left = 0.2 }
+        particle.update { particle.left -= engine.dt if particle.left <= 0 { kill() } }
+        sprites { }
+    }
+}
+effect rocket {
+    emitter body {
+        ages = false motion = none
+        emitter.update { spawn(count = emitter.age <= engine.dt * 1.5 ? int(1) : int(0)) }
+        particle.spawn { particle.position = engine.position particle.time = 0 particle.trail = play("trail", position = particle.position) }
+        particle.update {
+            particle.time += engine.dt
+            particle.position += (0, 10, 0) * engine.dt
+            carry(particle.trail, position = particle.position)
+            if particle.time > 1 { end(particle.trail) kill() }
+        }
+        sprites { }
+    }
+}
+)");
+    const Handle rocket = stage.player.play("rocket", {});
+    stage.run(0.5f);
+    CHECK(stage.player.count().effects == 2 && stage.player.count().instances == 2, "%u of %u", stage.player.count().instances, stage.player.count().effects);
+    CHECK_NEAR(stage.player.bounds_of(rocket).greatest.y, 5.3, 0.6); // with the size of a particle
+    Show show;
+    show.make(stage.player, {});
+    float highest = 0;
+    for (const Record& record : show.records(Shown::Sprites))
+        highest = std::max(highest, std::bit_cast<float>(record.cells[1]));
+    CHECK_NEAR(highest, 4.8, 0.5);
+    const auto particles = [&] { return stage.player.count().particles; };
+    CHECK(particles() > 8 && particles() < 20, "%u", particles());
+
+    stage.run(0.6f);
+    CHECK(particles() > 0, "the trail is gone at once");
+    stage.run(0.5f);
+    CHECK(particles() == 0, "%u are left of the trail", particles());
+
+    // Nobody stands by an effect whose carrier was taken away.
+    const Handle second = stage.player.play("rocket", {});
+    stage.run(0.3f);
+    stage.player.remove(second);
+    stage.run(0.5f);
+    CHECK(particles() == 0, "%u outlive their carrier", particles());
+}
+
+TEST(effects, particles_see_one_another)
+{
+    Stage_of stage(std::string(uses) + R"(
+effect pair {
+    emitter e {
+        ages = false motion = none
+        emitter.update { spawn(count = emitter.age <= engine.dt * 1.5 ? int(3) : int(0)) }
+        particle.spawn { particle.position = (particle.id == 2 ? 100 : float(particle.id), 0, 0) particle.velocity = (0, 0, 0) particle.met = 0 }
+        particle.update { particle.met = 0 }
+        stage near (pairs = 5) { particle.met += 1 particle.position += (other.position - particle.position) * 0.25 }
+        sprites { by = show_met }
+    }
+}
+module show_met { code { record.position = (particle.position.x, particle.met, 0) record.along = (1, 0, 0) record.across = (0, 1, 0) record.color = (1, 1, 1, 1) } }
+)");
+    stage.player.play("pair", {});
+    stage.run(1 / 60.f);
+    Show show;
+    show.make(stage.player, {});
+    const auto records = show.records(Shown::Sprites).first(3);
+    std::vector<std::pair<float, float>> found;
+    for (const Record& record : records)
+        found.emplace_back(std::bit_cast<float>(record.cells[0]), std::bit_cast<float>(record.cells[1]));
+    std::ranges::sort(found);
+    // The two that are near come half as near; each sees the other where it was before the stage.
+    CHECK_NEAR(found[1].first - found[0].first, found[1].second == 1 ? 0.5 : -1, 1e-4);
+    CHECK_NEAR(found[2].first, 100, 0);
+    CHECK_NEAR(found[2].second, 0, 0);
 }
