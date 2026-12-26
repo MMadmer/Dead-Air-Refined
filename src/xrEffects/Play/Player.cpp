@@ -263,6 +263,7 @@ Handle Player::play(const std::shared_ptr<const Effect>& effect, const Start& st
     it.before = start.place.position;
     it.velocity = start.velocity;
     it.in_hand = start.in_hand;
+    it.repeats = start.repeats;
     it.handle = index;
     m_seed = scatter(m_seed + 0x9e3779b9u);
     const float own = effect->settings.number("seed", 0);
@@ -445,6 +446,7 @@ void Player::replace(const std::shared_ptr<const Effect>& before, const std::sha
         it.paused = was.paused;
         it.hidden = was.hidden;
         it.in_hand = was.in_hand;
+        it.repeats = was.repeats;
         m_slots[it.handle].troupe = &made;
         m_slots[it.handle].instance = instance;
         for (const User& user : now->users)
@@ -692,7 +694,12 @@ void Player::tick_fold(Troupe& troupe, const u32 fold, Outcome& outcome)
         Instance& it = troupe.instances[instance];
         outcome.particles += it.living;
         if (!it.living && troupe.is_over(instance))
-            outcome.over.emplace_back(&troupe, instance);
+        {
+            if (it.repeats && !it.stopping)
+                it.fresh = true;
+            else
+                outcome.over.emplace_back(&troupe, instance);
+        }
         else
             measure(troupe, instance);
     }
@@ -945,7 +952,7 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, Outcome& o
                 velocity = it.place.way(velocity);
             }
             outcome.played.push_back({&troupe, {it.handle, m_slots[it.handle].generation}, played.deed, played.which, played.ticket,
-                {.place = place, .velocity = velocity, .in_hand = it.in_hand}});
+                {.place = place, .velocity = velocity, .in_hand = it.in_hand, .repeats = n[11] != 0}});
         }
     }
     ++it.ticks;

@@ -239,7 +239,7 @@ class Writer
     struct Children
     {
         std::string along, birth, death;
-        bool again = false;
+        bool again = false; // what goes along begins anew when it is over
     };
 
     void end_when(const std::string& condition, const Children& children)
@@ -443,7 +443,7 @@ class Writer
         if (!children.birth.empty())
             line("    play(\"{}\", position = particle.position)", children.birth);
         if (!children.along.empty())
-            line("    particle.carried = play(\"{}\", position = particle.position)", children.along);
+            line("    particle.carried = play(\"{}\", position = particle.position{})", children.along, children.again ? ", repeats = true" : "");
     }
 
     // What ends every step.
@@ -629,9 +629,10 @@ public:
             for (const Group::Item& item : group->items)
             {
                 const Sprite* const played = item.effect.empty() ? nullptr : m_definitions.sprite(item.effect);
-                if (!played)
+                if (!played || m_definitions.is_left_out(item.effect))
                     continue;
-                const Children children{item.along_with, item.at_birth, item.at_death, (item.flags & Group::Item::plays_again) != 0};
+                const auto child = [&](const std::string& effect) { return m_definitions.is_left_out(effect) ? std::string() : effect; };
+                const Children children{child(item.along_with), child(item.at_birth), child(item.at_death), (item.flags & Group::Item::plays_again) != 0};
                 emitter(number++, *played, children, std::format(", from = {}, till = {}, whole = {}, clears = {}", say(item.from), say(item.till),
                     say(group->limit), say(!(item.flags & Group::Item::stops_softly))));
             }

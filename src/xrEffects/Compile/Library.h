@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 
@@ -39,6 +40,24 @@ public:
     std::span<const std::shared_ptr<const SourceFile>> files() const { return m_files; }
 };
 
+// Files that are read once for all who use them. Any thread.
+class Shelf
+{
+    Reader m_reader;
+    std::mutex m_lock;
+    std::map<std::string, std::shared_ptr<const SourceFile>, std::less<>> m_files;
+
+public:
+    explicit Shelf(Reader reader) : m_reader(std::move(reader)) {}
+
+    // Null when there is no such file. What is wrong with it is told to who takes it first.
+    std::shared_ptr<const SourceFile> take(std::string_view file, std::vector<Problem>& problems);
+    void put(std::shared_ptr<const SourceFile> file);
+    // They are read again when they are asked for.
+    void forget();
+};
+
 // The files a file uses, and those they use, each once and before the one that names it.
+void gather(Library& library, std::string_view file, Shelf& shelf, std::vector<Problem>& problems);
 void gather(Library& library, std::string_view file, const Reader& reader, std::vector<Problem>& problems);
 } // namespace effects

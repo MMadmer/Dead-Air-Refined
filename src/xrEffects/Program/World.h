@@ -53,7 +53,7 @@ struct Played
     } deed;
     u32 which;         // of Effect::children for one that begins, else what `play` answered
     u32 ticket;        // what it answers, 0 when nobody reads it
-    float numbers[11]; // a place, a rotation, a velocity, a size
+    float numbers[12]; // a place, a rotation, a velocity, a size, and 1 for one that repeats
 };
 
 struct Teller

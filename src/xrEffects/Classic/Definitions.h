@@ -90,6 +90,7 @@ class Definitions
     std::map<std::string, Sprite, std::less<>> m_sprites;
     std::map<std::string, Group, std::less<>> m_groups;
     std::map<std::string, Fluid, std::less<>> m_fluids;
+    std::vector<std::string> m_left_out;
 
     bool loops(const Sprite& sprite) const;
 
@@ -110,6 +111,11 @@ public:
     const Sprite* sprite(std::string_view name) const;
     const Group* group(std::string_view name) const;
     const Fluid* fluid(std::string_view name) const;
+    // Seconds until it ends by itself; below zero when it does not.
+    float limit(std::string_view name) const;
+    // Effects that no group plays any more, on their own or from a particle; all others are played again.
+    void leave_out(std::vector<std::string> names) { m_left_out = std::move(names); }
+    bool is_left_out(std::string_view name) const;
     // Of all of both.
     std::vector<std::string> names() const;
     size_t sprites() const { return m_sprites.size(); }

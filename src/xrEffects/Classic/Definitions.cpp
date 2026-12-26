@@ -390,6 +390,26 @@ const Sprite* Definitions::sprite(const std::string_view name) const { return na
 const Group* Definitions::group(const std::string_view name) const { return named(m_groups, name); }
 const Fluid* Definitions::fluid(const std::string_view name) const { return named(m_fluids, name); }
 
+float Definitions::limit(const std::string_view name) const
+{
+    if (const Sprite* const one = sprite(name))
+    {
+        if (one->fluid.empty())
+            return one->has(Sprite::time_limit) ? one->limit : -1.f;
+        const Fluid* const by = fluid(one->fluid);
+        return by && by->blast ? by->duration : -1.f;
+    }
+    const Group* const one = group(name);
+    return one ? one->limit : -1.f;
+}
+
+bool Definitions::is_left_out(const std::string_view name) const
+{
+    return std::ranges::any_of(m_left_out, [&](const std::string& other) {
+        return std::ranges::equal(other, name, [](const char a, const char b) { return tolower(u8(a)) == tolower(u8(b)); });
+    });
+}
+
 std::vector<std::string> Definitions::names() const
 {
     std::vector<std::string> all;

@@ -933,6 +933,8 @@ void Script::call_module(const Expression& call_of, const Place place)
     }
     if (name == "play" || name == "carry" || name == "end")
     {
+        if (std::ranges::find(call_of.arguments, "repeats", &Argument::name) != call_of.arguments.end())
+            wrong(call_of.place, "what repeats has to be ended: its ticket is kept, as in particle.trail = play(...)");
         play(call_of);
         return;
     }
@@ -963,7 +965,7 @@ void Script::call_module(const Expression& call_of, const Place place)
 }
 
 // play("spark", position = ...) begins an effect and answers a ticket, carry(ticket, position = ...) takes it along and
-// end(ticket) lets it live out.
+// end(ticket) lets it live out. One that repeats begins anew when it is over, until it is ended.
 Value Script::play(const Expression& expression)
 {
     const bool begins = expression.text == "play";
@@ -997,8 +999,15 @@ Value Script::play(const Expression& expression)
     add("rotation", types::vec4, {0, 0, 0, 1});
     add("velocity", types::vec3, {0, 0, 0});
     add("scale", types::number, {1});
+    Node repeats = g.number(0);
+    if (const auto found = std::ranges::find(expression.arguments, "repeats", &Argument::name); begins && found != expression.arguments.end())
+    {
+        repeats = g.choose(need(value(*found->value), types::truth, found->value->place, "repeats").parts[0], g.number(1), repeats);
+        ++taken;
+    }
+    arguments.push_back(repeats);
     if (taken != expression.arguments.size())
-        wrong(expression.place, std::format("'{}' takes position, rotation, velocity and scale", expression.text));
+        wrong(expression.place, std::format("'{}' takes position, rotation, velocity and scale{}", expression.text, begins ? ", and repeats" : ""));
     const Node call = g.call(begins ? world_play : world_carry, arguments, true);
     return begins ? of(call != no_node ? g.answer(call, 0, Kind::Int) : g.whole(0), Kind::Int) : Value{};
 }

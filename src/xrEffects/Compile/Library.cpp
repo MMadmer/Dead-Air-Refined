@@ -58,19 +58,47 @@ const Block* Library::named(std::vector<Block> SourceFile::* const blocks, const
 const Block* Library::channel(const std::string_view name) const { return named(&SourceFile::channels, name); }
 const Block* Library::kind(const std::string_view name) const { return named(&SourceFile::kinds, name); }
 
-void gather(Library& library, const std::string_view file, const Reader& reader, std::vector<Problem>& problems)
+std::shared_ptr<const SourceFile> Shelf::take(const std::string_view file, std::vector<Problem>& problems)
+{
+    const std::scoped_lock lock(m_lock);
+    if (const auto known = m_files.find(file); known != m_files.end())
+        return known->second;
+    const auto text = m_reader(file);
+    auto read = text ? std::make_shared<const SourceFile>(parse(file, *text, problems)) : nullptr;
+    m_files.emplace(file, read);
+    return read;
+}
+
+void Shelf::put(std::shared_ptr<const SourceFile> file)
+{
+    const std::scoped_lock lock(m_lock);
+    m_files.insert_or_assign(file->name, std::move(file));
+}
+
+void Shelf::forget()
+{
+    const std::scoped_lock lock(m_lock);
+    m_files.clear();
+}
+
+void gather(Library& library, const std::string_view file, Shelf& shelf, std::vector<Problem>& problems)
 {
     if (std::ranges::any_of(library.files(), [&](const auto& known) { return known->name == file; }))
         return;
-    const auto text = reader(file);
-    if (!text)
+    auto source = shelf.take(file, problems);
+    if (!source)
     {
         problems.push_back({std::string(file), {}, "there is no such file"});
         return;
     }
-    auto source = std::make_shared<SourceFile>(parse(file, *text, problems));
     for (const std::string& used : source->uses)
-        gather(library, used, reader, problems);
+        gather(library, used, shelf, problems);
     library.add(std::move(source));
+}
+
+void gather(Library& library, const std::string_view file, const Reader& reader, std::vector<Problem>& problems)
+{
+    Shelf shelf(reader);
+    gather(library, file, shelf, problems);
 }
 } // namespace effects

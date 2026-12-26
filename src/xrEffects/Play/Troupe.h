@@ -117,6 +117,7 @@ struct Instance
     bool asleep = false;
     bool hidden = false;
     bool in_hand = false; // it is drawn with what the player holds
+    bool repeats = false; // it begins anew when it is over
     bool is_visible = true;
 };
 

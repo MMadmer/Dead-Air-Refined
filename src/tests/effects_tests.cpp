@@ -6,6 +6,7 @@
 
 #include "xrCore/xrCore.h"
 #include "xrEffects/Compile/Compiler.h"
+#include "xrEffects/Play/Bank.h"
 #include "xrEffects/Play/Show.h"
 #include "xrEffects/Program/Program.h"
 #include "xrEffects/Run/Runner.h"
@@ -772,4 +773,54 @@ module show_met { code { record.position = (particle.position.x, particle.met, 0
     CHECK_NEAR(found[1].first - found[0].first, found[1].second == 1 ? 0.5 : -1, 1e-4);
     CHECK_NEAR(found[2].first, 100, 0);
     CHECK_NEAR(found[2].second, 0, 0);
+}
+
+TEST(effects, a_bank_knows_every_effect)
+{
+    std::map<std::string, std::string, std::less<>> files{
+        {"fire/torch.effect", std::string(uses) + R"(
+effect smoke { emitter puffs { emitter.update { life_cycle(loops = once, duration = 0.1) spawn_burst(count = 1) } particle.spawn { particle.lifetime = 0.2 } sprites { } } }
+effect torch {
+    emitter flame {
+        ages = false motion = none
+        emitter.update { spawn(count = emitter.age <= engine.dt * 1.5 ? int(1) : int(0)) }
+        particle.spawn { particle.smoke = play("smoke", repeats = true) particle.left = 1 }
+        particle.update { particle.left -= engine.dt if particle.left <= 0 { end(particle.smoke) kill() } }
+        sprites { }
+    }
+}
+)"},
+        {"broken.effect", "effect broken { emitter e { particle.spawn { particle.x = nonsense(1) } } }"}};
+    std::mutex lock;
+    std::vector<std::string> said;
+    Bank bank([&](const std::string_view name) -> std::optional<std::string> {
+        const auto found = files.find(name);
+        return found == files.end() ? library_file(name) : std::optional(found->second);
+    }, {}, [&](const std::string& line) { const std::scoped_lock held(lock); said.push_back(line); });
+
+    CHECK(bank.prepare("fire\\Torch") != Making::Absent);
+    const auto torch = bank.find("fire\\Torch");
+    CHECK(torch && torch->children.size() == 1 && torch->children[0] == "fire/torch/smoke");
+    CHECK(bank.prepare("fire\\Torch") == Making::Ready);
+    CHECK(!bank.find("fire/water") && said.size() == 1, "%zu", said.size());
+    CHECK(!bank.find("broken") && said.size() == 2, "%zu", said.size());
+    CHECK(bank.is_endless("fire\\Torch") && bank.find("fire/torch/smoke"));
+
+    EmptyWorld world;
+    Player player{[&](const std::string_view name) { return bank.find(name); }, &world};
+    player.play(torch, {});
+    // The smoke is over in 0.3 seconds and begins anew for as long as the flame burns.
+    const auto run = [&](const float seconds) {
+        for (float at = 0; at < seconds; at += 1 / 60.f)
+            player.tick({.dt = 1 / 60.f});
+    };
+    run(0.9f);
+    CHECK(player.count().instances == 2, "%u", player.count().instances);
+    run(0.6f);
+    CHECK(player.count().instances == 1, "%u", player.count().instances);
+
+    files["fire/torch.effect"] = std::string(uses) + "effect torch { emitter flame { sprites { } } }";
+    const auto changed = bank.reread();
+    CHECK(changed.size() == 1 && changed[0].first == torch, "%zu: %s", changed.size(), said.back().c_str());
+    CHECK(bank.find("fire\\Torch")->children.empty());
 }

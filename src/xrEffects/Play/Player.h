@@ -35,6 +35,7 @@ struct Start
     u32 seed = 0;            // 0 for any
     bool must_play = false;  // whatever its limits say
     bool in_hand = false;    // it is drawn with what the player holds
+    bool repeats = false;    // it begins anew when it is over, until it is stopped
 };
 
 // Whose eyes the effects are played for.
