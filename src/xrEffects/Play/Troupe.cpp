@@ -128,7 +128,7 @@ Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effec
         part.is_herd = !emitter.card && emitter.place[0].slot != no_slot && (emitter.levels.count > 1 ||
             (!in_order && (is_met || std::ranges::any_of(emitter.stages, by_place))));
         part.tells = !emitter.card && (!emitter.events.empty() ||
-            std::ranges::any_of(effect->children, [](const std::string& child) { return !child.empty(); }));
+            !effect->sounds.empty() || std::ranges::any_of(effect->children, [](const std::string& child) { return !child.empty(); }));
         for (const Event& event : emitter.events)
             part.channels.push_back(event.of_world ? 0 : no_slot);
         for (const Renderer& renderer : emitter.renderers)

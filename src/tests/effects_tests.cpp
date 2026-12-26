@@ -864,6 +864,58 @@ effect rocket {
     CHECK(particles() == 0, "%u outlive their carrier", particles());
 }
 
+// The game is told of a sound once when it begins, then every tick where it is, and that it ends.
+TEST(effects, particles_are_heard)
+{
+    Stage_of stage(std::string(uses) + R"(
+effect bee {
+    emitter body {
+        space = local
+        emitter.update { spawn_burst(count = 1) }
+        particle.spawn {
+            particle.lifetime = 100
+            particle.position = (0, 1, 0)
+            particle.time = 0
+            particle.hum = sound("insects\hum", volume = 0.5, repeats = true)
+            sound("insects\start", position = (0, 2, 0))
+        }
+        particle.update {
+            particle.time += engine.dt
+            carry(particle.hum, volume = 0.75, pitch = 1 + particle.time)
+            if particle.time > 0.5 { end(particle.hum) kill() }
+        }
+        sprites { }
+    }
+}
+)");
+    const Handle bee = stage.player.play("bee", {.place = {.position = {10, 0, 0}}});
+    u32 begun = 0, followed = 0, ended = 0, hum = 0;
+    for (u32 tick = 0; tick < 60; ++tick)
+    {
+        stage.run(1 / 60.f);
+        for (const Sounding& it : stage.player.sounds())
+        {
+            CHECK(it.whose == bee);
+            if (it.deed == Played::Deed::Begins)
+            {
+                ++begun;
+                const bool is_hum = it.name == "insects\\hum";
+                CHECK(it.repeats == is_hum && (it.ticket != 0) == is_hum);
+                CHECK(it.position.distance_to({10, is_hum ? 1.f : 2.f, 0}) < 1e-4f && it.volume == (is_hum ? 0.5f : 1.f) && it.pitch == 1);
+                hum = is_hum ? it.ticket : hum;
+            }
+            else
+            {
+                CHECK(it.ticket == hum);
+                followed += it.deed == Played::Deed::Follows;
+                ended += it.deed == Played::Deed::Ends;
+                CHECK(it.deed == Played::Deed::Ends || (it.volume == 0.75f && it.pitch > 1 && it.position.distance_to({10, 1, 0}) < 1e-4f));
+            }
+        }
+    }
+    CHECK(begun == 2 && ended == 1 && followed > 25 && followed < 36, "%u %u %u", begun, followed, ended);
+}
+
 TEST(effects, particles_see_one_another)
 {
     Stage_of stage(std::string(uses) + R"(

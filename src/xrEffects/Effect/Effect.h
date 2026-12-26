@@ -211,6 +211,7 @@ struct Effect : std::enable_shared_from_this<Effect>
     bool ends = false; // by itself
 
     std::vector<std::string> children; // effects its particles play
+    std::vector<std::string> sounds;   // and sounds
     bool asks_body = false; // its particles hold to what it is on
     u32 body_points = 0;    // of its surface, for those that live on the video card
 };

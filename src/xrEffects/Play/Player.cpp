@@ -586,6 +586,7 @@ void Player::tick(const Moment& moment)
             cost = 0;
         }
     }
+    m_sounds.clear();
     m_card_goes_on = m_keeper.begin();
     std::vector<Outcome> outcomes(tasks.size() - 1);
     xr_parallel_for("Effects", TaskRange<size_t>(0, outcomes.size(), 1), [&](const TaskRange<size_t>& range) {
@@ -636,11 +637,18 @@ void Player::settle(Outcome& outcome)
         leave(*troupe, instance);
     for (const Calling& calling : outcome.played)
     {
+        const bool begins = calling.deed == Played::Deed::Begins;
+        // What is not known as an effect is a sound: only one of them can have the ticket.
+        if (begins ? (calling.which & Played::sound) != 0 : !m_carried.contains(calling.which))
+        {
+            m_sounds.push_back({calling.deed, begins ? calling.ticket : calling.which,
+                begins ? std::string_view(calling.by->effect->sounds[calling.which & ~Played::sound]) : std::string_view(), calling.start.place.position,
+                std::max(calling.volume, 0.f), std::max(calling.pitch, 0.01f), calling.start.repeats, calling.whose});
+            continue;
+        }
         if (calling.deed != Played::Deed::Begins)
         {
             const auto known = m_carried.find(calling.which);
-            if (known == m_carried.end())
-                continue;
             if (calling.deed == Played::Deed::Ends)
                 stop(known->second);
             else
@@ -1147,7 +1155,7 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
                 velocity = it.place.way(velocity);
             }
             outcome.played.push_back({&troupe, {it.handle, m_slots[it.handle].generation}, played.deed, played.which, played.ticket,
-                {.place = place, .velocity = velocity, .in_hand = it.in_hand, .repeats = n[11] != 0}});
+                {.place = place, .velocity = velocity, .in_hand = it.in_hand, .repeats = n[11] != 0}, n[10], n[12]});
         }
     }
     if (std::ranges::any_of(troupe.effect->emitters, [](const Emitter& emitter) { return emitter.card != nullptr; }))

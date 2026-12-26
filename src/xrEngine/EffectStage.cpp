@@ -127,6 +127,7 @@ float EffectStage::Tick(const float dt)
     m_crowds.begin_tick(moment.dt);
     m_player.tick(moment);
     m_crowds.end_tick();
+    m_sounds.Take(m_player);
     m_show.make(m_player, viewer);
     return moment.dt;
 }

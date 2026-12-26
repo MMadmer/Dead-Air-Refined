@@ -40,7 +40,7 @@ public:
         std::function<Node()> steady_seed; // of those that stay the same for a particle's whole life
         std::function<void(const Value& count, const Value& first, const Value& every, const Value& group)> spawn;
         std::function<u32(const Emission& emission)> event; // its number, or nobody_hears
-        std::function<u32(std::string_view effect)> child;  // its number
+        std::function<u32(std::string_view name, bool is_sound)> child; // the number of an effect or a sound that is played
         std::function<bool(std::string_view name)> written;  // whether a stage before this one has given it another value
         std::set<std::string, std::less<>> spaces;           // the names an emitter's values may be read under
         std::string stage;                                   // particle.update, ...: where modules are asked whether they may stand

@@ -124,6 +124,8 @@ target_sources_grouped(
     da_particle_suppress.h
     EffectBody.cpp
     EffectBody.h
+    EffectSounds.cpp
+    EffectSounds.h
     EffectStage.cpp
     EffectStage.h
 )

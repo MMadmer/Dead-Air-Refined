@@ -55,6 +55,18 @@ struct Moment
     Fvector wind{}, open_wind{}, gusts{}; // as engine.wind and the others of these names
 };
 
+// A sound that a particle begins, takes along or ends. The game plays it.
+struct Sounding
+{
+    Played::Deed deed;
+    u32 ticket;            // what the particle knows it by; 0 for one it lets go at once
+    std::string_view name; // of one that begins
+    Fvector position;
+    float volume, pitch;
+    bool repeats;
+    Handle whose;
+};
+
 // An event of the whole world with its record, as the game hears it.
 struct Heard
 {
@@ -135,6 +147,7 @@ private:
         Played::Deed deed;
         u32 which, ticket;
         Start start;
+        float volume, pitch; // when it is a sound
     };
     // What comes of a fold's tick for the world. It waits until all are done.
     struct Outcome
@@ -161,6 +174,7 @@ private:
     std::vector<Channel> m_channels;
     std::unordered_map<u32, Handle> m_carried; // by the ticket a particle has for it
     mutable std::atomic<u32> m_tickets{1};
+    std::vector<Sounding> m_sounds; // of this tick
     std::vector<Family> m_kinds;
     std::vector<Job> m_jobs;
     Moment m_moment;
@@ -225,6 +239,8 @@ public:
     void remove(Handle handle);
     void remove_all();
     bool is_playing(Handle handle) const { return find(handle) != nullptr; }
+    // What its particles have to be heard with since the last tick, in their order. Until the next one.
+    std::span<const Sounding> sounds() const { return m_sounds; }
     bool is_stopping(Handle handle) const;
 
     // From the beginning once more; the particles there are stay.

@@ -7,6 +7,8 @@
 
 #include "xrCrowd/Service.h"
 #include "xrEffects/Play/Bank.h"
+#include "EffectSounds.h"
+
 #include "xrEffects/Play/Player.h"
 #include "xrEffects/Play/Show.h"
 
@@ -21,6 +23,7 @@ class EffectStage : private Noncopyable
     crowd::Service m_crowds;
     effects::Player m_player;
     effects::Show m_show;
+    EffectSounds m_sounds;
     const IEnvironment& m_environment;
     int m_quality = -1;
     float m_pace = 1;

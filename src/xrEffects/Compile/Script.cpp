@@ -450,7 +450,7 @@ Value Script::call(const Expression& expression)
     const Deeper deeper(m_depth);
     if (m_depth > deepest_call)
         wrong(expression.place, "functions call one another without an end");
-    if (expression.text == "play")
+    if (expression.text == "play" || expression.text == "sound")
         return play(expression);
     if (expression.text == "picture" || expression.text == "field" || expression.text == "surface")
         return sample(expression);
@@ -1084,10 +1084,10 @@ void Script::call_module(const Expression& call_of, const Place place)
         kill(m_asked);
         return;
     }
-    if (name == "play" || name == "carry" || name == "end")
+    if (name == "play" || name == "sound" || name == "carry" || name == "end")
     {
         if (std::ranges::find(call_of.arguments, "repeats", &Argument::name) != call_of.arguments.end())
-            wrong(call_of.place, "what repeats has to be ended: its ticket is kept, as in particle.trail = play(...)");
+            wrong(call_of.place, std::format("what repeats has to be ended: its ticket is kept, as in particle.trail = {}(...)", name));
         play(call_of);
         return;
     }
@@ -1118,30 +1118,34 @@ void Script::call_module(const Expression& call_of, const Place place)
 }
 
 // play("spark", position = ...) begins an effect and answers a ticket, carry(ticket, position = ...) takes it along and
-// end(ticket) lets it live out. One that repeats begins anew when it is over, until it is ended.
+// end(ticket) lets it live out. One that repeats begins anew when it is over, until it is ended. sound("fire\crackle", volume = ...)
+// does the same with a sound. Without a position they are where the particle is.
 Value Script::play(const Expression& expression)
 {
-    const bool begins = expression.text == "play";
+    const bool is_sound = expression.text == "sound", begins = is_sound || expression.text == "play", is_carried = expression.text == "carry";
     if (expression.arguments.empty() || !expression.arguments[0].name.empty() || !m_around.child)
         wrong(expression.place, std::format("'{}' cannot stand here", expression.text));
     const Value what = value(*expression.arguments[0].value);
     if (begins && !what.is_symbol())
-        wrong(expression.place, "'play' begins with the name of an effect");
-    std::vector<Node> arguments{asked(), begins ? g.whole(s32(m_around.child(what.symbol))) : need(what, types::whole, expression.place, expression.text).parts[0]};
+        wrong(expression.place, std::format("'{}' begins with the name of {}", expression.text, is_sound ? "a sound" : "an effect"));
+    std::vector<Node> arguments{asked(), begins ? g.whole(s32(m_around.child(what.symbol, is_sound))) : need(what, types::whole, expression.place, expression.text).parts[0]};
     if (expression.text == "end")
     {
         g.call(world_end, arguments, true);
         return {};
     }
     size_t taken = 1;
-    const auto add = [&](const std::string_view name, const Type type, const std::initializer_list<float> otherwise) {
+    const auto add = [&](const std::string_view name, const Type type, const std::initializer_list<float> otherwise, const bool may_be_given = true) {
         Value given;
         given.type = type;
         u32 i = 0;
         for (const float part : otherwise)
             given.parts[i++] = g.number(part);
+        if (name == "position")
+            if (const auto own = read("particle.position"))
+                given = *own;
         for (const Argument& argument : expression.arguments)
-            if (argument.name == name)
+            if (argument.name == name && may_be_given)
             {
                 given = need(value(*argument.value), type, argument.value->place, name);
                 ++taken;
@@ -1149,9 +1153,11 @@ Value Script::play(const Expression& expression)
         arguments.insert(arguments.end(), given.parts.begin(), given.parts.begin() + type.width);
     };
     add("position", types::vec3, {0, 0, 0});
-    add("rotation", types::vec4, {0, 0, 0, 1});
-    add("velocity", types::vec3, {0, 0, 0});
-    add("scale", types::number, {1});
+    add("rotation", types::vec4, {0, 0, 0, 1}, !is_sound);
+    add("velocity", types::vec3, {0, 0, 0}, !is_sound);
+    // What is carried is one or the other.
+    const bool has_volume = is_sound || (is_carried && std::ranges::contains(expression.arguments, "volume", &Argument::name));
+    add(has_volume ? "volume" : "scale", types::number, {1});
     Node repeats = g.number(0);
     if (const auto found = std::ranges::find(expression.arguments, "repeats", &Argument::name); begins && found != expression.arguments.end())
     {
@@ -1159,8 +1165,10 @@ Value Script::play(const Expression& expression)
         ++taken;
     }
     arguments.push_back(repeats);
+    add("pitch", types::number, {1}, is_sound || is_carried);
     if (taken != expression.arguments.size())
-        wrong(expression.place, std::format("'{}' takes position, rotation, velocity and scale{}", expression.text, begins ? ", and repeats" : ""));
+        wrong(expression.place, std::format("'{}' takes position{}{}", expression.text, is_sound ? ", volume and pitch" :
+            is_carried ? ", rotation, velocity and scale, or volume and pitch for a sound" : ", rotation, velocity and scale", begins ? ", and repeats" : ""));
     const Node call = g.call(begins ? world_play : world_carry, arguments, true);
     return begins ? of(call != no_node ? g.answer(call, 0, Kind::Int) : g.whole(0), Kind::Int) : Value{};
 }

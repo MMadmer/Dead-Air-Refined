@@ -7,6 +7,7 @@
 
 #include "xrEffects/Card/Kernels.h"
 #include "xrEffects/Program/Functions.h"
+#include "xrEffects/Program/World.h"
 
 #include <algorithm>
 #include <bit>
@@ -741,13 +742,13 @@ class Compiler
                 begins(name, "record.");
         };
         around.event = [this, &e](const Script::Emission& emission) { return is_heard(e, emission.event) ? event_number(e, emission) : Script::nobody_hears; };
-        around.child = [this](const std::string_view effect) {
-            auto& children = m_made->children;
-            const auto known = std::ranges::find(children, effect);
-            if (known != children.end())
-                return u32(known - children.begin());
-            children.emplace_back(effect);
-            return u32(children.size() - 1);
+        around.child = [this](const std::string_view name, const bool is_sound) {
+            auto& all = is_sound ? m_made->sounds : m_made->children;
+            const auto known = std::ranges::find(all, name);
+            const u32 number = u32(known - all.begin());
+            if (known == all.end())
+                all.emplace_back(name);
+            return is_sound ? number | Played::sound : number;
         };
         return around;
     }
@@ -1105,6 +1106,7 @@ class Compiler
     {
         m_instance.begin_round();
         m_made->children.clear();
+        m_made->sounds.clear();
         for (EmitterDraft& e : m_emitters)
         {
             e.particle.begin_round();

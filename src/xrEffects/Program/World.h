@@ -94,9 +94,11 @@ struct Played
         Follows, // the particle
         Ends,
     } deed;
+    static constexpr u32 sound = 1u << 31; // goes with the number of one that begins when it is of Effect::sounds
+
     u32 which;         // of Effect::children for one that begins, else what `play` answered
     u32 ticket;        // what it answers, 0 when nobody reads it
-    float numbers[12]; // a place, a rotation, a velocity, a size, and 1 for one that repeats
+    float numbers[13]; // a place, a rotation, a velocity, a size (a sound's volume), 1 for one that repeats, a sound's pitch
 };
 
 struct Teller
