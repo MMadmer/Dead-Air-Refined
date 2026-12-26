@@ -16,13 +16,13 @@ using namespace tests::of_effects;
 namespace
 {
 // They ask what only the processor can answer.
-constexpr std::string_view of_the_world[]{"follow_way", "follow_lane", "avoid_bodies", "stand_on_ground", "stay_on_ground"};
+constexpr std::string_view of_the_world[]{"follow_way", "begin_on_lane", "follow_lane", "visit_place", "avoid_bodies", "stand_on_ground", "stay_on_ground"};
 
 // What an input without a default is given.
 std::string given_for(const Input& input)
 {
     return input.type == "vec3" ? "(0.5, 1, 0.25)" : input.type == "vec4" || input.type == "color" ? "(0.5, 1, 0.25, 1)" : input.type == "quat" ? "(0, 0, 0, 1)" :
-        input.type == "vec2" ? "(0.5, 1)" : input.type == "bool" ? "true" : input.type == "text" ? "\"\"" : "0.75";
+        input.type == "vec2" ? "(0.5, 1)" : input.type == "bool" ? "true" : input.type == "text" ? "\"seat\"" : "0.75";
 }
 
 std::string call_of(const Module& module, const std::string& more)

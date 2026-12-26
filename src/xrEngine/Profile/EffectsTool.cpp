@@ -162,6 +162,14 @@ void EffectsTool::draw_one(const EffectStage& stage)
             emitter.on_card ? ", on the video card" : "", number);
         if (!ImGui::CollapsingHeader(title.c_str()) || emitter.on_card)
             continue;
+        // A crowd, by how often its pages go on.
+        if (std::ranges::any_of(emitter.levels, [](const u32 count) { return count != 0; }))
+        {
+            std::string text = "Levels:";
+            for (const u32 count : emitter.levels)
+                text += std::format(" {}", count);
+            ImGui::TextUnformatted(text.c_str());
+        }
         const auto attributes = inspector.attributes(m_handle, number);
         const float height = ImGui::GetTextLineHeightWithSpacing() * float(attributes.size() + 2);
         if (attributes.empty() || !ImGui::BeginTable("attributes", 4, TableFlags, {0.f, height}))

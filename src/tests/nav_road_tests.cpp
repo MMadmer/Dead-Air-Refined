@@ -69,6 +69,7 @@ public:
         return is_in(x, z) && storeys[square][storey] ? square * 2 + storey : None;
     }
 
+    bool holds(const u32 node) const override { return node / 2 < storeys.size() && storeys[node / 2][node % 2]; }
     u32 node_under(const Fvector& place) const override
     {
         const s32 x = iFloor(place.x / Side + .5f), z = iFloor(place.z / Side + .5f);

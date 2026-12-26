@@ -15,6 +15,8 @@ template <std::derived_from<Nav::Floor> Kind>
 class CLevelFloor : public Kind
 {
 public:
+    bool holds(const u32 node) const override { return ai().level_graph().valid_vertex_id(node); }
+
     u32 node_under(const Fvector& place) const override
     {
         const CLevelGraph& graph = ai().level_graph();

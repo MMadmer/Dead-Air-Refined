@@ -5,6 +5,7 @@
 // frame. The game's thread alone plays them; any thread may ask the bank to make one.
 #pragma once
 
+#include "xrCrowd/Service.h"
 #include "xrEffects/Play/Bank.h"
 #include "xrEffects/Play/Player.h"
 #include "xrEffects/Play/Show.h"
@@ -17,6 +18,7 @@ extern float ps_effects_budget; // milliseconds of a frame they may take before 
 class EffectStage : private Noncopyable
 {
     effects::Bank m_bank;
+    crowd::Service m_crowds;
     effects::Player m_player;
     effects::Show m_show;
     const IEnvironment& m_environment;
@@ -31,6 +33,8 @@ public:
     effects::Player& player() { return m_player; }
     const effects::Player& player() const { return m_player; }
     const effects::Show& show() const { return m_show; }
+    // What the crowds among them know of the level.
+    crowd::Service& crowds() { return m_crowds; }
 
     // Time passes for all of them, and what is in sight is written down for the picture. Answers how much has passed.
     float Tick(float dt);

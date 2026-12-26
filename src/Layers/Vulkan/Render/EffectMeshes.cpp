@@ -4,9 +4,7 @@
 #pragma hdrstop
 
 #include "EffectMeshes.h"
-#include "FHierrarhyVisual.h"
 #include "LightTrack.h"
-#include "SkeletonCustom.h"
 
 #include "Layers/Vulkan/Core/gvk_commands.h"
 #include "Layers/Vulkan/Core/gvk_memory.h"
@@ -24,28 +22,15 @@ namespace
 constexpr u32 words_of_instance = sizeof(MeshInstance) / sizeof(u32);
 constexpr u32 most_models = 16; // of a renderer
 
-void parts_of(dxRender_Visual* const visual, std::vector<dxRender_Visual*>& parts)
+// How much of the detail those of a group are drawn with, and how many poses of a second they leave out: far away nobody
+// sees them, and fewer groups are drawn faster.
+constexpr struct
 {
-    switch (visual->Type)
-    {
-    case MT_HIERRARHY:
-        for (dxRender_Visual* const child : static_cast<FHierrarhyVisual*>(visual)->children)
-            parts_of(child, parts);
-        return;
-    case MT_SKELETON_ANIM:
-    case MT_SKELETON_RIGID:
-    {
-        CKinematics* const skeleton = static_cast<CKinematics*>(visual);
-        skeleton->CalculateBones(TRUE);
-        for (dxRender_Visual* const child : skeleton->children)
-            parts_of(child, parts);
-        return;
-    }
-    default:
-        if (visual->shader)
-            parts.push_back(visual);
-    }
-}
+    float share;
+    u32 apart; // poses
+} details[]{{1, 1}, {0.5f, 2}, {0, 6}};
+constexpr u32 most_details = u32(std::size(details));
+constexpr u32 poses_a_frame = 16; // to work out
 } // namespace
 
 class EffectMeshes::Body final : public RenderableBase
@@ -86,12 +71,6 @@ void EffectMeshes::Destroy()
     m_lit.clear();
     m_card_drawings.clear();
     m_instances = 0;
-    for (auto& [renderer, models] : m_models)
-        for (Model& model : models.all)
-        {
-            IRenderVisual* visual = model.whole;
-            RImplementation.model_Delete(visual, false);
-        }
     m_models.clear();
     m_draws_buffer.destroy();
     m_records.destroy();
@@ -100,7 +79,7 @@ void EffectMeshes::Destroy()
     m_pass.destroy();
 }
 
-// `models` names the models, one after another with commas between them.
+// `models` names the models, one after another with commas between them, `motions` what they do.
 const EffectMeshes::Models& EffectMeshes::models_of(const effects::Drawn& drawn)
 {
     Models& it = m_models[drawn.renderer];
@@ -123,9 +102,7 @@ const EffectMeshes::Models& EffectMeshes::models_of(const effects::Drawn& drawn)
         dxRender_Visual* const whole = static_cast<dxRender_Visual*>(RImplementation.model_Create(std::string(name).c_str()));
         if (!whole)
             continue;
-        Model& model = it.all.emplace_back(whole);
-        parts_of(whole, model.parts);
-        it.reach = std::max(it.reach, whole->vis.sphere.P.magnitude() + whole->vis.sphere.R);
+        it.reach = std::max(it.reach, it.all.emplace_back(std::make_unique<MeshPoses>(whole, name, drawn.renderer->settings.text("motions")))->reach());
     }
     if (it.all.empty())
         Msg("! [effects] %s: a mesh renderer of '%s' names no model", drawn.effect->name.c_str(), drawn.emitter->name.c_str());
@@ -146,21 +123,93 @@ Fmatrix EffectMeshes::place_of(const effects::Record& record, const float fade)
     return place;
 }
 
-EffectMeshes::Shown& EffectMeshes::next(const Model& model, const u32 part, const effects::Drawn& of, const Fbox& box, Body* const body)
+MeshCloud* EffectMeshes::next(dxRender_Visual& part, const float detail, const xr_vector<Fmatrix>* const bones, const u32 pose,
+    const effects::Drawn& of, const Fbox& box, Body* const body)
 {
     if (m_shown == m_clouds.size())
         m_clouds.push_back({std::make_unique<MeshCloud>()});
-    Shown& shown = m_clouds[m_shown++];
+    Shown& shown = m_clouds[m_shown];
+    MeshCloud& cloud = *shown.cloud;
+    if (!cloud.show(part, detail, bones, pose))
+        return nullptr;
+    ++m_shown;
     shown.body = body;
     shown.in_hand = of.in_hand;
-    MeshCloud& cloud = *shown.cloud;
-    cloud.show(*model.parts[part]);
     cloud.count = 0;
     cloud.args = nullptr;
     cloud.place = nullptr;
     cloud.vis.box = box;
     cloud.vis.box.getsphere(cloud.vis.sphere.P, cloud.vis.sphere.R);
-    return shown;
+    return &cloud;
+}
+
+void EffectMeshes::take(const effects::Drawn& of, const Models& models, u32& may, Body* const body)
+{
+    const auto records = m_show->records(effects::Shown::Mesh).subspan(of.first, of.count);
+    const auto scale_of = [&](const effects::Record& record) {
+        return of.fade * std::max({_abs(record.half(6, 0)), _abs(record.half(6, 1)), _abs(record.half(7, 0))});
+    };
+    // The groups of a model lie behind those of the one before it: by its poses, then by the detail.
+    std::array<u32, most_models> begins;
+    u32 count = 0;
+    for (u32 model = 0; model < models.all.size(); ++model)
+    {
+        begins[model] = count;
+        count += models.all[model]->count() * most_details;
+    }
+    m_groups.assign(count, {});
+    m_group_of.resize(records.size());
+    for (u32 i = 0; i < records.size(); ++i)
+    {
+        const effects::Record& record = records[i];
+        const u32 model = u32(std::clamp(s32(record.cells[14]), 0, s32(models.all.size()) - 1));
+        const MeshPoses& poses = *models.all[model];
+        const float scale = scale_of(record);
+        const float lod = of.in_hand ? 1.f : calcLOD(poses.reach() * scale / (Device.vCameraPosition.distance_to_sqr(record.place()) + EPS));
+        const u32 detail = std::min(u32((1 - lod) * float(most_details)), most_details - 1);
+        Group& group = m_groups[m_group_of[i] = begins[model] + poses.at(record.half(13, 1), record.number(15), details[detail].apart) * most_details + detail];
+        ++group.count;
+        group.largest = std::max(group.largest, scale);
+    }
+    u32 first = u32(m_order.size());
+    m_order.resize(first + records.size());
+    for (Group& group : m_groups)
+    {
+        group.first = first;
+        first += std::exchange(group.count, 0);
+    }
+    for (u32 i = 0; i < records.size(); ++i)
+    {
+        Group& group = m_groups[m_group_of[i]];
+        m_order[group.first + group.count++] = of.first + i;
+    }
+
+    for (u32 model = 0; model < models.all.size(); ++model)
+    {
+        MeshPoses& poses = *models.all[model];
+        for (u32 i = 0; i < poses.count() * most_details; ++i)
+        {
+            const Group& group = m_groups[begins[model] + i];
+            if (!group.count)
+                continue;
+            Fbox around;
+            around.set(of.bounds.least, of.bounds.greatest);
+            around.grow(models.reach * group.largest);
+            const xr_vector<Fmatrix>* const bones = poses.bones(i / most_details, may);
+            const u32 pose = bones ? skinning_pose(*bones) : 0;
+            for (dxRender_Visual* const part : poses.parts())
+            {
+                MeshCloud* const cloud = next(*part, details[i % most_details].share, bones, pose, of, around, body);
+                if (!cloud)
+                    continue;
+                cloud->count = group.count;
+                cloud->instances.address = u64(group.first) * sizeof(MeshInstance); // the buffer's comes to it
+                cloud->place = [this, from = group.first, fade = of.fade](const u32 one) {
+                    return place_of(m_show->records(effects::Shown::Mesh)[m_order[from + one]], fade);
+                };
+            }
+        }
+    }
 }
 
 void EffectMeshes::Take(const effects::Show& show, EffectCard* const card, const float dt)
@@ -170,23 +219,13 @@ void EffectMeshes::Take(const effects::Show& show, EffectCard* const card, const
     m_order.clear();
     m_card_drawings.clear();
     m_card_parts.clear();
-    std::erase_if(m_models, [](auto& known) {
-        if (!known.second.of.expired())
-            return false;
-        for (Model& model : known.second.all)
-        {
-            IRenderVisual* visual = model.whole;
-            RImplementation.model_Delete(visual, false);
-        }
-        return true;
-    });
+    std::erase_if(m_models, [](const auto& known) { return known.second.of.expired(); });
     for (auto& [key, lit] : m_lit)
         lit.shown = false;
 
     const auto drawn = show.drawn(effects::Shown::Mesh);
-    const auto records = show.records(effects::Shown::Mesh);
     m_draws.assign(drawn.size(), {});
-    u32 on_card = 0;
+    u32 on_card = 0, may = poses_a_frame;
     for (u32 i = 0; i < drawn.size(); ++i)
     {
         const effects::Drawn& of = drawn[i];
@@ -199,56 +238,35 @@ void EffectMeshes::Take(const effects::Show& show, EffectCard* const card, const
 
         Lit& lit = m_lit[{of.handle.index, of.handle.generation, of.renderer}];
         if (!lit.body)
-            lit.body = std::make_unique<Body>(models.all[0].whole);
+            lit.body = std::make_unique<Body>(models.all[0]->whole());
         lit.shown = true;
         Draw& draw = m_draws[i];
         draw = {{}, of.fade, dt, u32(models.all.size())};
         lit.body->tell_light(Fvector().add(of.bounds.least, of.bounds.greatest).mul(0.5f), draw.light);
 
-        Fbox box;
-        box.set(of.bounds.least, of.bounds.greatest);
-        if (is_on_card)
+        if (!is_on_card)
         {
-            box.grow(models.reach * of.renderer->settings.number("largest", 1));
-            const u32 room = show.sight().drawings[of.drawing].room, number = u32(m_card_drawings.size());
-            m_card_drawings.push_back({of.drawing, u32(models.all.size()), on_card});
-            for (u32 model = 0; model < models.all.size(); ++model, on_card += room)
-                for (u32 part = 0; part < models.all[model].parts.size(); ++part)
-                {
-                    VisualDraw window;
-                    if (!mesh_window(*models.all[model].parts[part], window))
-                        continue;
-                    MeshCloud& cloud = *next(models.all[model], part, of, box, lit.body.get()).cloud;
-                    cloud.instances.address = u64(on_card) * sizeof(MeshInstance); // the buffer's comes to it
-                    cloud.args_offset = u32(m_card_parts.size()) * EffectCard::args_bytes;
-                    m_card_parts.push_back({number, model, window.primitive_count * 3, window.start_index, window.base_vertex});
-                }
+            take(of, models, may, lit.body.get());
             continue;
         }
-
-        float largest = 0;
-        for (u32 model = 0; model < models.all.size(); ++model)
+        // Nobody knows here how many there are, nor what they do: one pose for all of them.
+        Fbox box;
+        box.set(of.bounds.least, of.bounds.greatest);
+        box.grow(models.reach * of.renderer->settings.number("largest", 1));
+        const u32 room = show.sight().drawings[of.drawing].room, number = u32(m_card_drawings.size());
+        m_card_drawings.push_back({of.drawing, u32(models.all.size()), on_card});
+        for (u32 model = 0; model < models.all.size(); ++model, on_card += room)
         {
-            const u32 first = u32(m_order.size());
-            for (u32 at = of.first; at < of.first + of.count; ++at)
+            const xr_vector<Fmatrix>* const bones = models.all[model]->bones(0, may);
+            const u32 pose = bones ? skinning_pose(*bones) : 0;
+            for (dxRender_Visual* const part : models.all[model]->parts())
             {
-                const effects::Record& record = records[at];
-                if (std::clamp(s32(record.cells[14]), 0, s32(models.all.size()) - 1) != s32(model))
+                MeshCloud* const cloud = next(*part, 1, bones, pose, of, box, lit.body.get());
+                if (!cloud)
                     continue;
-                m_order.push_back(at);
-                largest = std::max({largest, _abs(record.half(6, 0)), _abs(record.half(6, 1)), _abs(record.half(7, 0))});
-            }
-            const u32 count = u32(m_order.size()) - first;
-            Fbox around = box;
-            around.grow(models.reach * largest);
-            for (u32 part = 0; count && part < models.all[model].parts.size(); ++part)
-            {
-                MeshCloud& cloud = *next(models.all[model], part, of, around, lit.body.get()).cloud;
-                cloud.count = count;
-                cloud.instances.address = u64(first) * sizeof(MeshInstance);
-                cloud.place = [this, first, fade = of.fade](const u32 one) {
-                    return place_of(m_show->records(effects::Shown::Mesh)[m_order[first + one]], fade);
-                };
+                cloud->instances.address = u64(on_card) * sizeof(MeshInstance);
+                cloud->args_offset = u32(m_card_parts.size()) * EffectCard::args_bytes;
+                m_card_parts.push_back({number, model, cloud->window().primitive_count * 3, cloud->window().start_index, cloud->window().base_vertex});
             }
         }
     }

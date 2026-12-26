@@ -170,6 +170,14 @@ std::optional<std::array<float, 4>> Player::get(const Agent& agent, const std::s
     return value;
 }
 
+std::optional<Type> Player::type_of(const Agent& agent, const std::string_view name) const
+{
+    const Slot* const slot = find(agent.effect);
+    const Layout::Entry* const entry =
+        slot && agent.emitter < slot->troupe->parts.size() ? entry_of(slot->troupe->parts[agent.emitter].emitter->particle, name) : nullptr;
+    return entry ? std::optional(entry->type) : std::nullopt;
+}
+
 bool Player::set(const Agent& agent, const std::string_view name, const std::span<const float> value)
 {
     const auto spot = spot_of(agent);

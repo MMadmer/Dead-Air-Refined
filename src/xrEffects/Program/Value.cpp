@@ -69,6 +69,9 @@ constexpr Standard standards[]{
     {"particle.phase", types::number, {}},
     {"particle.lane", types::whole, {}},
     {"particle.lane_at", types::number, {}},
+    {"particle.place", types::whole, {}},
+    {"particle.waits", types::number, {}},
+    {"particle.is_there", types::truth, {}},
     // What the modules of a stage leave for the one that moves the particles.
     {"transient.force", types::vec3, {}},
     {"transient.drag", types::number, {}},

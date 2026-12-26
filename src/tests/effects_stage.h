@@ -81,14 +81,16 @@ struct Stage_of
 {
     std::map<std::string, std::shared_ptr<const Effect>, std::less<>> effects;
     EmptyWorld world;
-    Player player{[this](const std::string_view name) {
-                      const auto found = effects.find(name);
-                      return found == effects.end() ? nullptr : found->second;
-                  },
-        &world};
+    Player player;
 
-    // `data` are the other files the text names.
-    explicit Stage_of(const std::string_view text, const std::map<std::string, std::string, std::less<>>& data = {})
+    // `data` are the other files the text names, `other` is a world to play in place of the empty one.
+    explicit Stage_of(const std::string_view text, const std::map<std::string, std::string, std::less<>>& data = {}, const World* const other = nullptr)
+        : player(
+              [this](const std::string_view name) {
+                  const auto found = effects.find(name);
+                  return found == effects.end() ? nullptr : found->second;
+              },
+              other ? other : &world)
     {
         std::vector<Problem> problems;
         Shelf shelf([&](const std::string_view name) -> std::optional<std::string> {

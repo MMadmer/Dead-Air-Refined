@@ -20,6 +20,8 @@ xray_game_module(xrGameScript
     CustomOutfit_script.cpp
     da_ai_script.cpp
     ef_storage_script.cpp
+    effects_script.cpp
+    effects_script.h
     ExplosiveScript.cpp
     fs_registrator_script.cpp
     GameTask_script.cpp

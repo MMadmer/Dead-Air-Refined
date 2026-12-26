@@ -165,7 +165,22 @@ u32 pose_ticket(CKinematics& skeleton)
     return g_skinning.ticket;
 }
 
-constexpr u64 kNoRoom = kNone; // the low half of a place: the pose of the ticket found no room
+constexpr u32 kNoRoom = kNone; // the low half of a place: the pose of the ticket found no room
+
+// The place of a part among the vertices the next flush skins.
+u32 claim_place(const SkinPart& part, const u32 vertices, const u32 palette, const u32 palette_previous)
+{
+    Claim claim{gvk::BufferAddress(part.source) + u64(part.first) * sizeof(SkinVertex), 0, 0, vertices, palette, palette_previous};
+    if (!take_room(vertices, claim.chunk, claim.base))
+    {
+        if (!std::exchange(g_skinning.full, true))
+            Msg("! [skinning] no room for a part of %u vertices: %u chunks", vertices, g_skinning.chunk_count);
+        return kNoRoom;
+    }
+    g_skinning.claims.push_back(claim);
+    g_skinning.pending.store(true, std::memory_order_release);
+    return claim.chunk << 24 | claim.base;
+}
 
 bool read_place(u64 value, SkinPlace& place)
 {
@@ -219,33 +234,29 @@ bool skinning_place(CKinematics& skeleton, SkinPart& part, SkinPlace& place)
     u64 value = part.place.load(std::memory_order_relaxed);
     if (u32(value >> 32) != ticket)
     {
-        Claim claim{};
-        if (take_room(part.vertices, claim.chunk, claim.base))
-        {
-            if (pose.palette == kNone)
-                pose.palette = g_skinning.palettes.add(pose.bones);
-            if (pose.still)
-                pose.palette_previous = pose.palette;
-            else if (pose.palette_previous == kNone)
-                pose.palette_previous = g_skinning.palettes.add(pose.previous);
-            claim.source = gvk::BufferAddress(part.source) + u64(part.first) * sizeof(SkinVertex);
-            claim.vertices = part.vertices;
-            claim.palette = pose.palette;
-            claim.palette_previous = pose.palette_previous;
-            g_skinning.claims.push_back(claim);
-            g_skinning.pending.store(true, std::memory_order_release);
-            value = u64(ticket) << 32 | claim.chunk << 24 | claim.base;
-        }
-        else
-        {
-            if (!g_skinning.full)
-                Msg("! [skinning] no room for a part of %u vertices: %u chunks", part.vertices, g_skinning.chunk_count);
-            g_skinning.full = true;
-            value = u64(ticket) << 32 | kNoRoom;
-        }
+        if (pose.palette == kNone)
+            pose.palette = g_skinning.palettes.add(pose.bones);
+        if (pose.still)
+            pose.palette_previous = pose.palette;
+        else if (pose.palette_previous == kNone)
+            pose.palette_previous = g_skinning.palettes.add(pose.previous);
+        value = u64(ticket) << 32 | claim_place(part, part.vertices, pose.palette, pose.palette_previous);
         part.place.store(value, std::memory_order_release);
     }
     return read_place(value, place);
+}
+
+u32 skinning_pose(const xr_vector<Fmatrix>& bones)
+{
+    ScopeLock guard(&g_skinning.lock);
+    begin_frame();
+    return g_skinning.palettes.add(bones);
+}
+
+bool skinning_place(const u32 pose, const SkinPart& part, const u32 vertices, SkinPlace& place)
+{
+    ScopeLock guard(&g_skinning.lock);
+    return read_place(claim_place(part, vertices, pose, pose), place);
 }
 
 const xr_vector<Fmatrix>& skinning_previous_bones(CKinematics& skeleton)

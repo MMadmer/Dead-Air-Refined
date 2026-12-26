@@ -46,7 +46,7 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 | platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync`, `xrNet` (addresses, HTTP, hashes, signatures, JSON; the standard library and the system alone, so both stand before the base) | the virtual file system, asynchronous reads, atomic writes, the network |
 | services | `xrAssets`, `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel`, `xrServices` (the updates, the Mod Browser's catalog, the content, the remote documents, the bug reports) | each knows its data, none knows the game: a window polls a service through its snapshot and acts for it on the engine |
 | scene | `xrCDB` (static collision, the spatial index, sectors) | where things are |
-| simulation | `xrPhysics`, `xrCore/Animation`, `xrNav` / `xrAICore`, `xrEffects` | how things move |
+| simulation | `xrPhysics`, `xrCore/Animation`, `xrNav` / `xrAICore`, `xrEffects`, `xrCrowd` | how things move |
 | kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
 | world | `xrEngine/env`, seasons, snow, ice, voxel terrain, media | weather and surfaces; published as one snapshot a frame |
 | presentation | `Layers/Vulkan`, `xrUICore` | pictures; reads snapshots, writes nothing back into the simulation |

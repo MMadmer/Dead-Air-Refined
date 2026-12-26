@@ -103,6 +103,7 @@ public:
     // The effects' stage of a frame, after the simulation and the camera and before the picture: what the game asked of
     // them is done, they take their steps on all threads, and what is seen of them goes to the renderer.
     void UpdateParticles();
+    bool HasEffects() const { return m_effects != nullptr; }
     EffectStage& Effects() const { return *m_effects; }
 
 private:

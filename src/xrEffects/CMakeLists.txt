@@ -73,6 +73,7 @@ target_sources_grouped(
     NAME "Play"
     FILES
     "Play/Agents.cpp"
+    "Play/Keep.cpp"
     "Play/Bank.cpp"
     "Play/Bank.h"
     "Play/Columns.h"

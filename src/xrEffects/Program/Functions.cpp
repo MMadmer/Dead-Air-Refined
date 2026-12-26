@@ -28,9 +28,14 @@ constexpr std::string_view node_names[]{"node", "place", "normal", "open"};
 constexpr FunctionValue lead_takes[]{{Kind::Float, 3}, {Kind::Float, 3}, {Kind::Int, 1}};
 constexpr FunctionValue lead_answers[]{{Kind::Float, 3}, {Kind::Float, 1}};
 constexpr std::string_view lead_names[]{"way", "left"};
-constexpr FunctionValue lane_takes[]{{Kind::Int, 1}, {Kind::Float, 1}};
-constexpr FunctionValue lane_answers[]{{Kind::Float, 3}, {Kind::Float, 3}, {Kind::Float, 1}, {Kind::Int, 1}};
-constexpr std::string_view lane_names[]{"position", "way", "length", "next"};
+constexpr FunctionValue lane_takes[]{{Kind::Int, 1}, {Kind::Float, 1}, {Kind::Int, 1}};
+constexpr FunctionValue lane_answers[]{{Kind::Float, 3}, {Kind::Float, 3}, {Kind::Float, 1}, {Kind::Int, 1}, {Kind::Truth, 1}};
+constexpr std::string_view lane_names[]{"position", "way", "length", "next", "goes_on"};
+constexpr FunctionValue kind_takes[]{{Kind::Int, 1}, {Kind::Float, 3}, {Kind::Float, 1}};
+constexpr FunctionValue near_answers[]{{Kind::Int, 1}, {Kind::Float, 1}};
+constexpr std::string_view near_names[]{"lane", "at"};
+constexpr FunctionValue held_answers[]{{Kind::Truth, 1}, {Kind::Float, 3}, {Kind::Float, 3}};
+constexpr std::string_view held_names[]{"held", "position", "way"};
 
 void tell_event(const Question& question)
 {
@@ -92,6 +97,10 @@ void find_node(const Question& question) { question.world->find_node(question); 
 void lead(const Question& question) { question.world->lead(question); }
 void feel_crowding(const Question& question) { question.world->feel_crowding(question); }
 void go_along(const Question& question) { question.world->go_along(question); }
+void find_lane(const Question& question) { question.world->find_lane(question); }
+void take_place(const Question& question) { question.world->take_place(question); }
+void hold_place(const Question& question) { question.world->hold_place(question); }
+void leave_place(const Question& question) { question.world->leave_place(question); }
 
 constexpr WorldFunction functions[]{
     {"", {}, 0, {}, {}, true, tell_event, true},
@@ -107,10 +116,24 @@ constexpr WorldFunction functions[]{
     {"way_to", lead_takes, 3, lead_answers, lead_names, false, lead, false},
     {"crowding", ball, 2, way, {}, false, feel_crowding, false},
     {"along", lane_takes, 2, lane_answers, lane_names, false, go_along, false},
+    {"nearest_lane", kind_takes, 3, near_answers, near_names, false, find_lane, false},
+    {"take_place", kind_takes, 3, ticket, {}, true, take_place, false},
+    {"hold_place", ticket, 1, held_answers, held_names, false, hold_place, false},
+    {"leave_place", ticket, 1, {}, {}, true, leave_place, false},
 };
 } // namespace
 
 const WorldFunction& world_function(const u32 number) { return functions[number]; }
+
+u32 number_of_kind(const std::string_view name)
+{
+    if (name.empty() || name == "any")
+        return 0;
+    u32 number = 0x811c9dc5;
+    for (const char c : name)
+        number = (number ^ u32(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c)) * 0x01000193;
+    return std::max(number & 0x7fffffff, 1u);
+}
 
 u32 find_world_function(const std::string_view name)
 {

@@ -535,6 +535,7 @@ target_link_libraries(xrEngine
 
     PRIVATE
     xrCDB
+    xrCrowd
     xrEffects
     xrMaterialSystem
     xrCore

@@ -2,6 +2,8 @@ xray_game_module(xrGameLevel
     Actor_Flags.h
     alife_registry_container.cpp
     client_spawn_manager.cpp
+    crowd_level.cpp
+    crowd_level.h
     da_ai.h
     da_ice_game.h
     da_shells.h

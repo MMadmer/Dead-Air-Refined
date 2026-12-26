@@ -21,6 +21,8 @@
 #include "object/moving_objects.h"
 #include "creature/doors_manager.h"
 #include "alife/xms_world.h"
+#include "level/crowd_level.h"
+#include "script/effects_script.h"
 
 CAI_Space* g_ai_space;
 
@@ -56,6 +58,7 @@ CAI_Space::~CAI_Space()
     if (GEnv.ScriptEngine != nullptr)
     {
         m_events_notifier.FireEvent(EVENT_SCRIPT_ENGINE_RESET);
+        EffectsScript::Reset();
     }
 
     unload();
@@ -130,6 +133,7 @@ void CAI_Space::RestartScriptEngine()
     if (GEnv.ScriptEngine != nullptr)
     {
         m_events_notifier.FireEvent(EVENT_SCRIPT_ENGINE_RESET);
+        EffectsScript::Reset();
     }
 
     SetupScriptEngine();
@@ -154,10 +158,12 @@ void CAI_Space::load(LPCSTR level_name)
     m_moving_objects->on_level_load();
 
     m_doors_manager.reset(xr_new<::doors::manager>(level_graph().header().box()));
+    CrowdLevel::Enter();
 }
 
 void CAI_Space::unload(bool reload)
 {
+    CrowdLevel::Leave();
     GEnv.ScriptEngine->unload();
     m_doors_manager.reset(nullptr);
     AISpaceBase::Unload(reload);

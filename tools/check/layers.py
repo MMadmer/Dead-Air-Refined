@@ -47,7 +47,7 @@ MODULES = [
     ("game base", ["src/xrGame/StdAfx.h", "src/xrGame/pch_script.h"]),
 ] + [(name, [f"src/{name}/*"]) for name in (
     "xrNet", "xrContentSync", "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices", "xrCDB",
-    "xrEffects", "xrNav", "xrAICore", "xrPhysics", "xrEngine", "xrUICore", "xr_3da")]
+    "xrEffects", "xrNav", "xrCrowd", "xrAICore", "xrPhysics", "xrEngine", "xrUICore", "xr_3da")]
 
 # From the module all stand on to the ones nothing stands on.
 ORDER = [
@@ -55,7 +55,7 @@ ORDER = [
     "xrCore", "Include", "world",                                                              # base and platform
     "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices",      # services
     "xrCDB",                                                                                   # scene
-    "animation", "xrEffects", "xrNav", "xrAICore", "xrPhysics",                              # simulation
+    "animation", "xrEffects", "xrNav", "xrCrowd", "xrAICore", "xrPhysics",                   # simulation
     "xrEngine",                                                                                # kernel
     "weather",                                                                                 # world
     "renderer device", "renderer backend", "renderer scene", "renderer frame", "xrUICore",     # presentation

@@ -7,6 +7,7 @@
 
 #include "EffectCard.h"
 #include "MeshCloud.h"
+#include "MeshPoses.h"
 #include "da_snow_gpu.h"
 #include "xrEffects/Play/Show.h"
 
@@ -27,16 +28,17 @@ class EffectMeshes
     };
     static_assert(sizeof(Draw) == 32);
 
-    struct Model
-    {
-        dxRender_Visual* whole;
-        std::vector<dxRender_Visual*> parts;
-    };
     struct Models
     {
         std::weak_ptr<const effects::Effect> of;
-        std::vector<Model> all;
+        std::vector<std::unique_ptr<MeshPoses>> all;
         float reach = 0; // of the largest from its middle
+    };
+    // Those who are drawn in one call: of one model, in one pose, with the same detail.
+    struct Group
+    {
+        u32 count, first; // of the order
+        float largest;    // of the scales
     };
     // Where the light of the sky is measured for the meshes of one renderer.
     class Body;
@@ -58,6 +60,8 @@ class EffectMeshes
     u32 m_shown = 0;
     std::vector<Draw> m_draws;
     std::vector<u32> m_order;
+    std::vector<Group> m_groups; // of one renderer
+    std::vector<u32> m_group_of; // of each of its records
     std::vector<EffectCard::MeshDrawing> m_card_drawings;
     std::vector<EffectCard::MeshPart> m_card_parts;
     u32 m_instances = 0; // of the processor's, those of the card follow
@@ -69,7 +73,9 @@ class EffectMeshes
     EffectCard::Words m_made;
 
     const Models& models_of(const effects::Drawn& drawn);
-    Shown& next(const Model& model, u32 part, const effects::Drawn& of, const Fbox& box, Body* body);
+    // The next cloud: a part of a model. None when it cannot be drawn.
+    MeshCloud* next(dxRender_Visual& part, float detail, const xr_vector<Fmatrix>* bones, u32 pose, const effects::Drawn& of, const Fbox& box, Body* body);
+    void take(const effects::Drawn& of, const Models& models, u32& may, Body* body);
 
 public:
     // Of a record with a turn and three sizes, which `share` makes smaller.

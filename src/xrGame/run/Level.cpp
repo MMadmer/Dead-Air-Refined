@@ -10,6 +10,8 @@
 #include "object/ParticlesObject.h"
 #include "object/Level.h"
 #include "level/voxel_terrain_game.h"
+#include "level/crowd_level.h"
+#include "script/effects_script.h"
 #include "level/level_air.h"
 #include "level/level_roads.h"
 #include "level/level_surfaces.h"
@@ -208,6 +210,8 @@ void CLevel::OnFrame()
     // Inherited update
     inherited::OnFrame();
     VoxelGame::OnFrame();
+    EffectsScript::Update();
+    CrowdLevel::TellBodies();
     env::services().weather.SetClock(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
 }
 

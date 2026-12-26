@@ -369,6 +369,8 @@ class Compiler
             for (const RendererDraft& renderer : draft.renderers)
                 if (renderer.made.shown != Shown::Sprites && renderer.made.shown != Shown::Mesh)
                     problem(renderer.text->place, "the video card draws sprites and meshes of its own particles; ribbons, lights, decals and volumes are made by the processor only");
+                else if (!renderer.made.settings.text("motions").empty())
+                    problem(renderer.text->place, "the models of the video card's particles stand still; motions are for an emitter of the processor");
     }
 
     // on hit of sparks (count = 4, chance = 0.5) { ... }

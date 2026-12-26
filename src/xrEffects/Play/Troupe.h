@@ -53,7 +53,6 @@ public:
     void clear();
 };
 
-// The particles of one emitter of one instance.
 struct Box
 {
     Fvector least{flt_max, flt_max, flt_max};
@@ -104,6 +103,7 @@ struct Herd
     static void sort(struct Crowd& crowd, const Layout& particle, const std::array<Kept, 3>& place, u32 lanes, u32 numbers);
 };
 
+// The particles of one emitter of one instance.
 struct Crowd
 {
     Pages pages;

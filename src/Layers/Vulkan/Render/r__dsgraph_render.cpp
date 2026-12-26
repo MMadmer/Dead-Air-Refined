@@ -26,12 +26,6 @@ namespace xray::render
 using namespace R_dsgraph;
 
 extern float r_ssaHZBvsTEX;
-extern float r_ssaGLOD_start, r_ssaGLOD_end;
-
-ICF float calcLOD(float ssa /*fDistSq*/, float /*R*/)
-{
-    return _sqrt(clampr((ssa - r_ssaGLOD_end) / (r_ssaGLOD_start - r_ssaGLOD_end), 0.f, 1.f));
-}
 
 // A world matrix of negative determinant (the left-handed hud, the actor's mirrored shadow) turns the visual's
 // triangles over. Not a particle's: it draws world-space quads built to face the camera, the matrix unused.
@@ -164,7 +158,7 @@ bool render_tree_batches(CBackend& cmd_list, mapNormalItems& items, bool fade)
         if (!tree || (fade && fade_cover(item.pVisual) < 1.f))
             continue;
 
-        const float lod = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
+        const float lod = calcLOD(item.ssa);
         VisualDraw draw;
         if (!tree->GetInstancedDraw(lod, draw))
             continue;
@@ -376,7 +370,7 @@ void draw_matrix_item(CBackend& cmd, const _MatrixItem& item, bool fade, bool mi
     cmd.apply_lmaterial();
     if (mirror)
         cmd.set_WindingFlip(draws_mirrored(item.pVisual, item.Matrix));
-    const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
+    const float LOD = calcLOD(item.ssa);
     cmd.LOD.set_LOD(LOD);
     const float cover = fade ? fade_cover(item.pVisual) : 1.f;
     if (cover < 1.f)
@@ -563,7 +557,7 @@ void render_static_items(CBackend& cmd, const mapNormalDirect& items, bool fade,
     const HeldDraws held(cmd.draws);
     for (const _NormalItem& item : items)
     {
-        const float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
+        const float LOD = calcLOD(item.ssa);
         cmd.LOD.set_LOD(LOD);
         const float cover = fade ? fade_cover(item.pVisual) : 1.f;
         if (cover < 1.f)
@@ -956,7 +950,7 @@ void render_item(u32 context_id, const T& item)
     if (dsgraph.o.mirror_winding)
         dsgraph.cmd_list.set_WindingFlip(draws_mirrored(V, item.second.Matrix));
     //--#SM+#-- Обновляем шейдерные данные модели [update shader values for this model]
-    V->Render(dsgraph.cmd_list, calcLOD(item.first, V->vis.sphere.R), dsgraph.o.phase == CRender::PHASE_SMAP);
+    V->Render(dsgraph.cmd_list, calcLOD(item.first), dsgraph.o.phase == CRender::PHASE_SMAP);
 }
 
 // The passes' own front face again after a list whose items may have flipped it.

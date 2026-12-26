@@ -50,6 +50,10 @@ void skinning_destroy();
 bool skinning_place(CKinematics& skeleton, SkinPart& part, SkinPlace& place);
 // The skeleton's bones of the previous frame. Any thread; valid until the next frame.
 const xr_vector<Fmatrix>& skinning_previous_bones(CKinematics& skeleton);
+// A pose no skeleton stands in: its bones for this frame, then the parts that take it, with the first of their vertices.
+// Whoever asks keeps the places: nobody else knows of them. It moves from nowhere.
+u32 skinning_pose(const xr_vector<Fmatrix>& bones);
+bool skinning_place(u32 pose, const SkinPart& part, u32 vertices, SkinPlace& place);
 // Skins what was asked for since the last flush. The immediate context's thread: before a list is executed, before a
 // draw, before the rays build their structures.
 void skinning_flush();

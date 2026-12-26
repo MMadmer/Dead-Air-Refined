@@ -434,6 +434,12 @@ u32 Player::particles_of(const Handle handle) const
     return slot ? slot->troupe->instances[slot->instance].living : 0;
 }
 
+const Layout* Player::record_of(const std::string_view channel) const
+{
+    const auto known = std::ranges::find(m_channels, channel, &Channel::name);
+    return known == m_channels.end() ? nullptr : &known->record;
+}
+
 bool Player::tell(const std::string_view channel, const std::span<const float> numbers)
 {
     const auto known = std::ranges::find(m_channels, channel, &Channel::name);

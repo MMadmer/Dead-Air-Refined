@@ -72,6 +72,7 @@ public:
                 there[node] = false;
     }
 
+    bool holds(const u32 node) const override { return node < there.size() && there[node]; }
     u32 node_under(const Fvector& place) const override
     {
         const s32 x = iFloor(place.x / Side) + Row / 2, z = iFloor(place.z / Side) + Row / 2;

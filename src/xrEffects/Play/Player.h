@@ -243,6 +243,8 @@ public:
 
     // To all effects that listen to the channel. False when none ever did.
     bool tell(std::string_view channel, std::span<const float> numbers);
+    // What a record of the channel is made of; none until an effect that knows of it has played.
+    const Layout* record_of(std::string_view channel) const;
     // To one alone.
     bool tell(Handle handle, std::string_view channel, std::span<const float> numbers);
     void listen(std::function<void(const Heard&)> listener) { m_listener = std::move(listener); }
@@ -256,8 +258,14 @@ public:
     std::vector<u32> agents_near(Handle handle, u32 emitter, const Fvector& place, float radius) const;
     // What is kept of one under a name such as "position"; none when it is gone or nothing of the name is kept.
     std::optional<std::array<float, 4>> get(const Agent& agent, std::string_view name) const;
+    std::optional<Type> type_of(const Agent& agent, std::string_view name) const;
     bool set(const Agent& agent, std::string_view name, std::span<const float> value);
     bool remove(const Agent& agent);
+
+    // An effect as it is now, for a save, and one made again from such bytes; none when they are broken or the effect is there
+    // no more. What an effect of a changed file still knows by its name comes back. In Keep.cpp.
+    std::vector<u8> keep(Handle handle) const;
+    Handle restore(std::span<const u8> bytes);
 
     void set_quality(u32 quality);
     void set_budget(const float milliseconds) { m_budget = milliseconds; }

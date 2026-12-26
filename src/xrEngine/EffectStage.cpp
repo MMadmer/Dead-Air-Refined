@@ -86,7 +86,8 @@ effects::classic::Definitions read_old_definitions()
 
 EffectStage::EffectStage(const IEnvironment& environment)
     : m_bank(&read_effect_file, read_old_definitions(), [](const std::string& line) { Msg("! [effects] %s", line.c_str()); }),
-      m_player([this](const std::string_view name) { return m_bank.find(name); }, &environment.EffectsWorld()),
+      m_crowds(environment.EffectsWorld()),
+      m_player([this](const std::string_view name) { return m_bank.find(name); }, &m_crowds),
       m_environment(environment)
 {}
 
@@ -121,7 +122,9 @@ float EffectStage::Tick(const float dt)
     moment.open_wind = open_wind;
     moment.gusts = gusts;
 
+    m_crowds.begin_tick(moment.dt);
     m_player.tick(moment);
+    m_crowds.end_tick();
     m_show.make(m_player, viewer);
     return moment.dt;
 }

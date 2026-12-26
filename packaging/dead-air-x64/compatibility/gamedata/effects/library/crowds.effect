@@ -62,20 +62,66 @@ module follow_way {
         transient.wish += found.way * (found.left < 0 ? 0 : speed * saturate((found.left - stop) / max(speed * 0.5, 0.01)))
     }
 }
-// Along a lane, on its right side at a distance from its middle. particle.lane and particle.lane_at are where it is.
+// On the lane that is nearest to where it is born.
+module begin_on_lane {
+    stages particle.spawn
+    input text kind = "any"
+    input float radius = 50
+    code {
+        let found = nearest_lane(kind, particle.position, radius)
+        particle.lane = found.lane
+        particle.lane_at = found.at
+    }
+}
+// Along a lane, to the right of its middle, and into one of those behind it. Before a closed one it waits.
 module follow_lane {
     stages particle.update
     input float speed = 1.5
     input float side = 0.5
     input float ahead = 1.5
     code {
-        let here = along(particle.lane, particle.lane_at)
-        let behind = particle.lane_at + dot(particle.position - here.position, here.way)
-        particle.lane = behind > here.length ? here.next : particle.lane
-        particle.lane_at = behind > here.length ? behind - here.length : max(behind, 0)
+        let here = along(particle.lane, particle.lane_at, particle.id + particle.lane)
+        let at = particle.lane_at + dot(particle.position - here.position, here.way)
+        let ends = at >= here.length && here.goes_on
+        particle.lane = ends ? here.next : particle.lane
+        particle.lane_at = ends ? at - here.length : clamp(at, 0, here.length)
         let there = along(particle.lane, particle.lane_at + ahead)
         let to = there.position + normalize(cross((0, 1, 0), there.way) + (0, 0.00001, 0)) * side
-        transient.wish += direction_or((to - particle.position) * (1, 0, 1), (0, 0, 0)) * (there.length > 0 ? speed : 0)
+        let way = (to - particle.position) * (1, 0, 1)
+        let far = length(way)
+        transient.wish += way / max(far, 0.001) * (there.length > 0 ? speed * saturate(far) : 0)
+    }
+}
+// Goes to a free place of a kind, takes it for as long as it wants to and is at particle.place then. It looks for another
+// one so many seconds after it had none.
+module visit_place {
+    stages particle.update
+    input text kind
+    input bool wants = true
+    input float radius = 30
+    input float speed = 1.5
+    input float again = 3
+    code {
+        let now = hold_place(particle.place)
+        particle.place = now.held ? particle.place : int(0)
+        particle.waits = max(particle.waits - engine.dt, 0)
+        if wants && particle.place == 0 && particle.waits == 0 {
+            particle.place = take_place(kind, particle.position, radius)
+            particle.waits = again
+        }
+        if !wants && particle.place != 0 {
+            leave_place(particle.place)
+            particle.place = 0
+        }
+        particle.goal = now.held ? now.position : particle.goal
+        let way = (now.position - particle.position) * (1, 0, 1)
+        let far = length(way)
+        particle.is_there = now.held && far < 0.3
+        if now.held {
+            let found = way_to(now.position, particle.position, particle.node)
+            let on = found.left < 0 ? way / max(far, 0.001) : found.way
+            transient.wish += on * (speed * saturate((far - 0.05) / max(speed * 0.5, 0.01)))
+        }
     }
 }
 // Makes room for the player and for those who live in the level.
@@ -146,9 +192,25 @@ module face_way {
         particle.orientation = slerp(particle.orientation, wanted, share)
     }
 }
-// How far it is in its motion, by the ground it has covered.
-module step_by_step {
+// In one of the motions its renderer names. It begins with it at `from` seconds when it was in another one.
+module play_motion {
     stages particle.update
-    input float stride = 1
-    code { particle.phase = frac(particle.phase + length(particle.velocity * (1, 0, 1)) * engine.dt / stride) }
+    input int motion = 0
+    input float rate = 1
+    input float from = 0
+    code {
+        particle.phase = motion == particle.motion ? particle.phase + engine.dt * rate : from
+        particle.motion = motion
+    }
+}
+// In a motion of walking, by the ground it covers: `pace` is the speed, metres a second, the motion was made for.
+module walk_motion {
+    stages particle.update
+    input int motion = 0
+    input float pace = 1
+    code {
+        let gone = length(particle.velocity * (1, 0, 1)) * engine.dt / pace
+        particle.phase = motion == particle.motion ? particle.phase + gone : 0
+        particle.motion = motion
+    }
 }

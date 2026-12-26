@@ -42,8 +42,8 @@ constexpr Cell mesh_cells[cells_in_record]{
     halves(7, 8), halves(9, 15),    // the scale, the frame
     halves(10, 11), halves(12, 13), // the colour
     halves(19, 20), halves(21, 22), // the material's four
-    halves(16, 17), halves(18),     // the velocity
-    whole(14), {}};                 // which of the meshes
+    halves(16, 17), halves(18, 23), // the velocity, which of the motions
+    whole(14), whole(24)};          // which of the meshes, how far the motion is
 constexpr Cell light_cells[cells_in_record]{
     whole(0), whole(1), whole(2), whole(6), // the place, the radius
     whole(3), whole(4), whole(5), whole(7), // the colour, the falloff

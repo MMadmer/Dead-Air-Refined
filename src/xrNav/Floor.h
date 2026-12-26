@@ -19,6 +19,8 @@ public:
 
     virtual ~Floor() = default;
 
+    // Whether there is a node of this number: one that was written down may be of another floor.
+    virtual bool holds(u32 node) const = 0;
     // The nearest node under a place, or None.
     virtual u32 node_under(const Fvector& place) const = 0;
     virtual Fvector place_of(u32 node) const = 0;

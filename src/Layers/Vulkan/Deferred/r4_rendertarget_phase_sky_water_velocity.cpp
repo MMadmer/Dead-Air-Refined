@@ -17,7 +17,6 @@
 // r__motion_vectors view).
 namespace xray::render
 {
-extern float r_ssaGLOD_start, r_ssaGLOD_end;
 
 namespace
 {
@@ -35,12 +34,6 @@ bool da_is_water_pass(const SPass* pass)
         return false;
     pcstr name = pass->program->vs->cName.c_str();
     return name && !strncmp(name, "water", 5) && strncmp(name, "waterd", 6);
-}
-
-// The same selection the forward pass makes (r__dsgraph_render.cpp, calcLOD).
-float da_water_lod(float ssa)
-{
-    return _sqrt(clampr((ssa - r_ssaGLOD_end) / (r_ssaGLOD_start - r_ssaGLOD_end), 0.f, 1.f));
 }
 
 // The da_fullscreen.vs quad: xy is the clip-space position, zw the texture coordinate.
@@ -138,7 +131,7 @@ void CRenderTarget::phase_water_velocity()
     // The bob's clock as the previous frame drew the water.
     RCache.set_c("da_water_velocity", da_environment_prev().shader_time, 0.f, 0.f, 0.f);
     for (const R_dsgraph::_NormalItem& item : g_da_water_velocity_items)
-        item.pVisual->Render(RCache, da_water_lod(item.ssa), false);
+        item.pVisual->Render(RCache, calcLOD(item.ssa), false);
     g_da_water_velocity_items.clear();
 }
 
@@ -167,7 +160,7 @@ void da_water_forward_draw(CBackend& cmd_list, ShaderElement* element, ShaderEle
             cmd_list.set_Element(wanted);
             current = wanted;
         }
-        item.pVisual->Render(cmd_list, da_water_lod(item.ssa), false);
+        item.pVisual->Render(cmd_list, calcLOD(item.ssa), false);
     }
 }
 } // namespace xray::render

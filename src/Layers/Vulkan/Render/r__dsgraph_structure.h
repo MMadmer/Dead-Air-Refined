@@ -8,6 +8,11 @@ namespace xray::render
 {
 class FTreeVisual;
 
+extern float r_ssaGLOD_start, r_ssaGLOD_end;
+
+// How much of its detail a model is drawn with, by its radius over the square of its distance.
+inline float calcLOD(const float ssa) { return _sqrt(clampr((ssa - r_ssaGLOD_end) / (r_ssaGLOD_start - r_ssaGLOD_end), 0.f, 1.f)); }
+
 // feedback	for receiving visuals
 class R_feedback
 {

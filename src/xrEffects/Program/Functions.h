@@ -17,7 +17,6 @@ struct Body;
 struct World;
 struct Teller;
 
-// What the world is asked for the particles of a page, in columns of `lanes` numbers.
 // What the effect of a page is on.
 struct Holder
 {
@@ -25,6 +24,7 @@ struct Holder
     Fvector position, velocity;
 };
 
+// What the world is asked for the particles of a page, in columns of `lanes` numbers.
 struct Question
 {
     const World* world;
@@ -69,6 +69,8 @@ constexpr u32 world_body = 8;
 constexpr u32 world_ground = 9; // the first of those crowds ask
 
 const WorldFunction& world_function(u32 number);
+// What a kind of places or lanes is known by, whose names are text; 0 for "any".
+u32 number_of_kind(std::string_view name);
 // no_node for a name no function has.
 u32 find_world_function(std::string_view name);
 } // namespace effects

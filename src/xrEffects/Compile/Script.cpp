@@ -602,7 +602,13 @@ Value Script::ask_world(const u32 function, const Expression& expression)
         }
         const Expression& given = *expression.arguments[i].value;
         const auto [kind, width] = asked_function.arguments[i];
-        const Value argument = need(value(given), {kind, width}, given.place, asked_function.name);
+        const Value its = value(given);
+        if (kind == Kind::Int && its.is_symbol())
+        {
+            arguments.push_back(g.whole(s32(number_of_kind(its.symbol))));
+            continue;
+        }
+        const Value argument = need(its, {kind, width}, given.place, asked_function.name);
         arguments.insert(arguments.end(), argument.parts.begin(), argument.parts.begin() + width);
     }
     const Node call = g.call(function, arguments, asked_function.impure);

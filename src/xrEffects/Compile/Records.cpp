@@ -37,6 +37,8 @@ constexpr Standard mesh[]{
     {"record.frame", types::number, {}},
     {"record.velocity", types::vec3, {}},
     {"record.material", types::vec4, {}},
+    {"record.motion", types::number, {}}, // which of the motions of the renderer, and how many seconds it has gone
+    {"record.phase", types::number, {}},
 };
 constexpr Standard light[]{
     {"record.position", types::vec3, {}},

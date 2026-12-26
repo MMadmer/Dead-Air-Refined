@@ -45,9 +45,18 @@ struct World
     virtual void lead(const Question& question) const { leave_unanswered(question); }
     // crowding(position, radius): the way out of the bodies the game tells of, the longer the deeper one is in them.
     virtual void feel_crowding(const Question& question) const { leave_unanswered(question); }
-    // along(lane, distance): the place on a lane so many metres from its beginning, the way it goes there, its length and
-    // the lane behind it.
+    // along(lane, distance, choice): the place on a lane so many metres from its beginning, the way it goes there, its length,
+    // the lane behind it, by the choice when there are several, and whether that one is open.
     virtual void go_along(const Question& question) const { leave_unanswered(question); }
+    // nearest_lane(kind, position, radius): the number of the lane, 0 for none, and how far along it that is.
+    virtual void find_lane(const Question& question) const { leave_unanswered(question); }
+    // take_place(kind, position, radius): the number of the nearest free place of a kind, now taken; 0 for none.
+    virtual void take_place(const Question& question) const { leave_unanswered(question); }
+    // hold_place(place): whether it is still his, where it is and which way one is turned there. A place nobody has held for
+    // some seconds is free again.
+    virtual void hold_place(const Question& question) const { leave_unanswered(question); }
+    // leave_place(place)
+    virtual void leave_place(const Question&) const {}
 
 protected:
     static void leave_unanswered(const Question& question)
