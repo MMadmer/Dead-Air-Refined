@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="dead_air_refined_menu">
+        <text>Main menu</text>
+    </string>
+    <string id="fake_start">
+        <text>New game</text>
+    </string>
+    <string id="ls_header">
+        <text>Tip</text>
+    </string>
+    <string id="ls_tip_number">
+        <text>Tip </text>
+    </string>
+    <string id="ls_tip_201">
+        <text>The heavier your pack, the faster you tire. Overload it badly enough and you cannot move at all.</text>
+    </string>
+    <string id="ls_tip_202">
+        <text>Some suits come with a built-in helmet. No other helmet can be worn with them.</text>
+    </string>
+    <string id="ls_tip_203">
+        <text>Wait out an emission in a sturdy building or underground. Your PDA marks the nearest shelter.</text>
+    </string>
+    <string id="ls_tip_204">
+        <text>A weapon's flatness shapes the path of the bullet; its handling sets how fast your aim recovers.</text>
+    </string>
+    <string id="ls_tip_205">
+        <text>Medicine does not work instantly, but the effect of some drugs lasts a long time.</text>
+    </string>
+    <string id="ls_tip_206">
+        <text>You need a detector to find artifacts. The better it is, the more valuable the artifacts it can find.</text>
+    </string>
+    <string id="ls_tip_207">
+        <text>Food not only satisfies hunger, it also restores a little health.</text>
+    </string>
+    <string id="ls_tip_208">
+        <text>An energy drink speeds up stamina recovery for a while, so you can run for longer.</text>
+    </string>
+    <string id="ls_tip_209">
+        <text>Take food on a long trip. Severe hunger slows down stamina recovery.</text>
+    </string>
+    <string id="ls_tip_210">
+        <text>With a detector in one hand, you can still hold a knife, a pistol or a bolt in the other.</text>
+    </string>
+    <string id="ls_tip_211">
+        <text>Most artifacts are radioactive. Offset this with artifacts that absorb radiation.</text>
+    </string>
+    <string id="ls_tip_212">
+        <text>Most artifacts drift inside anomalies and stay invisible until a detector reveals them.</text>
+    </string>
+    <string id="ls_tip_213">
+        <text>Mutants are most active at night, which is why stalkers prefer to travel by day.</text>
+    </string>
+    <string id="ls_tip_214">
+        <text>Spare gear can be sold, but traders never pay its full price.</text>
+    </string>
+    <string id="ls_tip_215">
+        <text>A shotgun is a close-range weapon: the farther the target, the less use it is.</text>
+    </string>
+    <string id="ls_tip_216">
+        <text>Every kind of mutant fights in its own way. Knowing how helps you survive.</text>
+    </string>
+    <string id="ls_tip_217">
+        <text>Vodka is the cheapest and most common remedy for radiation.</text>
+    </string>
+    <string id="ls_tip_218">
+        <text>A running jump will carry you over wide pits and cracks.</text>
+    </string>
+    <string id="ls_tip_219">
+        <text>Firing on the move is far less accurate than firing while standing still or crouching.</text>
+    </string>
+    <string id="ls_tip_220">
+        <text>The Zone lives its own life: mutants or hostile stalkers may return to an area you have already cleared.</text>
+    </string>
+    <string id="ls_tip_221">
+        <text>Artifacts slowly move inside anomalies. Follow one blindly and you may walk into a trap.</text>
+    </string>
+    <string id="ls_tip_222">
+        <text>After an emission, new artifacts may appear in areas you have already explored.</text>
+    </string>
+    <string id="ls_tip_223">
+        <text>Search the crates and containers along your way: they may hold food and medicine.</text>
+    </string>
+    <string id="ls_tip_224">
+        <text>Listen for the crackle of the Geiger counter: it warns you of radiation.</text>
+    </string>
+    <string id="ls_tip_225">
+        <text>Always carry a couple of spare boxes of ammunition.</text>
+    </string>
+    <string id="ls_tip_226">
+        <text>Back at camp, repair your gear, sell what you do not need and restock ammunition and medicine.</text>
+    </string>
+    <string id="ls_tip_227">
+        <text>You can hand in a quest artifact without taking it out of its container. Artifacts in your inventory are used first, then those on your belt.</text>
+    </string>
+</string_table>

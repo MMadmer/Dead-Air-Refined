@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The texts of the loading screen under the bar that screens\dead_air_refined_dawn.s draws: the name of the level
+     and the stage on the left, the tip on the right. -->
+<xms-patch target="ui\ui_mm_loading_screen_16.xml">
+	<append into="">
+		<loading_level x="51.2" y="640" width="512" height="64.6">
+			<text align="l" vert_align="b" r="204" g="201" b="194" font="letterica25" face="dead_air_refined_name" size="50.7" shader="dead_air_refined_name"/>
+		</loading_level>
+	</append>
+	<replace node="loading_stage">
+		<loading_stage x="51.2" y="712" width="512" height="20" always_show="1">
+			<text align="l" r="154" g="150" b="143" font="letterica18"/>
+		</loading_stage>
+	</replace>
+	<remove node="loading_header"/>
+	<remove node="loading_tip_number"/>
+	<replace node="loading_tip">
+		<loading_tip x="604" y="656" width="368.8" height="100" complex_mode="1">
+			<text align="r" r="133" g="129" b="122" font="letterica18"/>
+		</loading_tip>
+	</replace>
+</xms-patch>

@@ -1,0 +1,639 @@
+#pragma hlsl 2021
+// The loading screen of the module: a stalker in the grass before the dawn that the loading brings. The light runs
+// along the horizon with the progress, and under it lie the bar and the per cent. Nothing here is a picture of the
+// scene: the grass, the haze and the figure are drawn per pixel, so that any resolution and any aspect are sharp.
+//
+// The picture is measured in heights of the screen from its bottom left corner, the scene in metres. The eye is at the
+// stalker's knee; distances are in the distance to him (4.4 m), where a metre is METRE high.
+#include "common.h"
+
+uniform float4 xms_ui_time;
+uniform float4 xms_ui_rect;
+uniform float4 xms_ui_progress;
+
+Texture2D s_smoke;	// four puffs of smoke: brightness, coverage
+Texture2D s_woods;	// eight silhouettes of trees
+Texture2D s_digits;	// 0..9 and the per cent sign
+
+static const float3 ASH = float3(0.80, 0.788, 0.761);
+static const float HORIZON = 0.272;
+static const float BAR = 0.1905;
+static const float EYE = 0.54;
+static const float METRE = 0.345;
+static const float DOLLY = 0.09;	// how far the camera comes by the end
+static const float MAT = 0.36;		// the height of the matted grass
+static const float HEADS = 1.8;		// the size of the heads of the tall stalks
+
+float hash2(float2 p)
+{
+	float3 q = frac(p.xyx * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return frac((q.x + q.y) * q.z);
+}
+
+float noise2(float2 p)
+{
+	float2 i = floor(p), f = frac(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	return lerp(lerp(hash2(i), hash2(i + float2(1.0, 0.0)), u.x), lerp(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), u.x), u.y);
+}
+
+float fbm(float2 p)
+{
+	float s = 0.0, a = 0.5;
+	[unroll] for (int i = 0; i < 4; i++)
+	{
+		s += a * noise2(p);
+		p = float2(0.8 * p.x + 0.6 * p.y, -0.6 * p.x + 0.8 * p.y) * 2.03 + 17.1;
+		a *= 0.5;
+	}
+	return s;
+}
+
+float hash1(float n)
+{
+	n = frac(n * 0.7531 + 0.317);
+	n *= n + 33.33;
+	n *= n + n;
+	return frac(n);
+}
+
+float noise1(float x)
+{
+	float i = floor(x), f = x - i;
+	return lerp(hash1(i), hash1(i + 1.0), f * f * f * (f * (f * 6.0 - 15.0) + 10.0));
+}
+
+float wrap(float x, float y)
+{
+	return x - y * floor(x / y);
+}
+
+// ---- the haze ----
+
+// A puff: its coverage and how much light it catches
+float2 puff(float2 d, float size, float rot, float id)
+{
+	float cs = cos(rot), sn = sin(rot);
+	float2 a = float2(cs * d.x + sn * d.y, -sn * d.x + cs * d.y) / size;
+	if (abs(a.x) > 1.0 || abs(a.y) > 1.0)
+		return 0.0;
+	float tile = floor(hash1(id + 0.8) * 4.0);
+	float2 corner = float2(wrap(tile, 2.0), floor(tile * 0.5)), st = a * 0.5 + 0.5;
+	float2 t = s_smoke.SampleLevel(smp_rtlinear, (st + corner) * 0.5, 0).rg;
+	if (t.y < 0.004)
+		return 0.0;
+	float up = s_smoke.SampleLevel(smp_rtlinear, (saturate(st + float2(sn, cs) * 0.05) + corner) * 0.5, 0).g;
+	float lit = saturate(t.x * 0.9 + (t.y - up) * 1.2);
+	return float2(t.y, lit * lit);
+}
+
+struct Bank
+{
+	int puffs;
+	float seed;
+	float bottom, top;	// from the horizon
+	float small, large;	// the puffs
+	float lie;			// how flat they lie
+	float rise;			// how much larger they are towards the zenith, where the haze is over the viewer
+	float wind, dense, dark, light;
+};
+
+static const Bank BANKS[5] =
+{
+	{ 16, 1.0, -0.010, 0.440, 0.17, 0.35, 0.80, 0.5, 0.055, 0.66, 1.0, 1.00 },
+	{ 12, 2.0, -0.012, 0.045, 0.07, 0.16, 0.42, 0.0, 0.050, 0.46, 1.0, 1.00 },
+	{ 9, 5.0, -0.045, 0.055, 0.10, 0.20, 0.62, 0.0, 0.075, 0.36, 0.9, 0.95 },
+	{ 12, 3.0, -0.100, 0.000, 0.10, 0.17, 0.75, 0.0, 0.100, 0.34, 0.8, 0.90 },
+	{ 10, 4.0, -0.165, -0.060, 0.12, 0.24, 1.00, 0.0, 0.120, 0.15, 0.0, 0.60 }
+};
+
+// A bank of haze over the point, its colour premultiplied by its coverage
+float4 haze(float2 P, float asp, float T, Bank b, float3 dark, float3 light)
+{
+	float bottom = HORIZON + b.bottom, top = HORIZON + b.top, reach = b.large * (1.0 + b.rise) * 1.77 * b.lie + 0.015;
+	float4 acc = 0.0;
+	if (P.y < bottom - reach || P.y > top + reach)
+		return acc;
+	[loop] for (int i = 0; i < b.puffs; i++)
+	{
+		float id = i + b.seed * 37.0, life = 16.0 + 14.0 * hash1(id + 0.9), at = T / life + hash1(id + 0.13), turn = floor(at), age = at - turn;
+		id += turn * 3.17;
+		float h = hash1(id + 0.2), y = lerp(bottom, top, h) + 0.03 * (age - 0.5) * b.lie;
+		float big = lerp(1.0 - 0.62 * b.rise, 1.0 + b.rise, h), size = lerp(b.small, b.large, hash1(id + 0.41)) * (0.85 + 0.4 * age) * big;
+		if (abs(P.y - y) > size * 1.415 * b.lie)
+			continue;
+		float x = hash1(id + 0.3) * (asp + 1.0) - 0.5 + b.wind * big * (age - 0.5) * life * (0.6 + 0.8 * hash1(id + 0.6));
+		if (abs(P.x - x) > size * 1.415)
+			continue;
+		float2 t = puff(float2(P.x - x, (P.y - y) / b.lie), size, hash1(id + 0.5) * 6.2832 + T * (hash1(id + 0.7) - 0.5) * 0.13, id);
+		if (t.x <= 0.0)
+			continue;
+		float a = saturate(t.x * b.dense * smoothstep(0.0, 0.25, age) * (1.0 - smoothstep(0.7, 1.0, age)));
+		acc = float4(lerp(dark, light, t.y) * a, a) + acc * (1.0 - a);
+	}
+	return acc;
+}
+
+float3 over(float3 c, float4 f)
+{
+	return c * (1.0 - f.a) + f.rgb;
+}
+
+// ---- the grass: every stalk is an arc of a length of its own, so that the wind bends it and never stretches it ----
+
+// The wind at x: a wave of it runs over the meadow at a metre a second. Now, and `late` seconds ago
+float2 gusts(float x, float T, float late)
+{
+	float q = noise2(float2(x * 1.62 - T * 1.15, T * 0.31)) - 0.5;
+	float2 g = float2(noise2(float2(x * 0.40 - T * 0.40, T * 0.05 + 3.0)), late > 0.0 ? noise2(float2(x * 0.40 - (T - late) * 0.40, (T - late) * 0.05 + 3.0)) : 0.0);
+	g = smoothstep(0.28, 0.80, g);
+	return g + q * (0.25 + 0.75 * g);
+}
+
+// An arc from the origin, first at the angle a0 from the vertical, of the curvature k: how far along it the point
+// lies and how far to its side
+float2 arc(float2 q, float a0, float k)
+{
+	float R = 1.0 / k, s = sign(k);
+	float2 v = (q - float2(cos(a0), -sin(a0)) * R) * s;
+	float th = atan2(v.y, -v.x) - a0;
+	th -= 6.28318 * floor(th / 6.28318 + 0.5);
+	return float2(th * R, (abs(R) - length(v)) * s);
+}
+
+float2 arc_end(float a0, float k, float L)
+{
+	float t = a0 + k * L;
+	return float2(cos(a0) - cos(t), sin(t) - sin(a0)) / k;
+}
+
+float bent(float k)
+{
+	return k < 0.0 ? min(k, -0.05) : max(k, 0.05);
+}
+
+// The share of a pixel a stroke of the half-width w covers, d away from its middle
+float stroke(float d, float w, float px)
+{
+	return saturate((min(d + px * 0.5, w) - max(d - px * 0.5, -w)) / px);
+}
+
+float drop(float2 p, float2 r, float px)
+{
+	return saturate(0.5 - (length(p / r) - 1.0) * min(r.x, r.y) / px) * min(1.0, 2.0 * r.y / px);
+}
+
+float ridge(float x, float seed)
+{
+	return 0.055 * (noise1(x * 0.6 + seed * 7.0) + 0.35 * noise1(x * 2.1 + seed * 3.0) - 0.7);
+}
+
+// Short dense grass: a comb of thin blades `gap` apart, bent to one side, of uneven height
+float fringe(float2 p, float px, float seed, float gap, float high, float lean)
+{
+	float y = max(p.y, 0.0), u = (p.x - lean * y - lean * 3.0 * y * y / high) / gap + seed * 13.7, i = floor(u);
+	float e = hash1(i + seed), t = y / (high * (0.2 + 0.8 * e * e));
+	return t >= 1.0 ? 0.0 : stroke((u - i - 0.5) * gap, gap * 0.42 * sqrt(1.0 - t) * (1.0 - 0.55 * t), px);
+}
+
+// The matted grass of a plane, p in metres; far away its blades join into tufts of `lod` blades
+float turf(float2 p, float px, float T, float seed, float lod, float w0)
+{
+	if (p.y > 0.42)
+		return 0.0;
+	float ground = ridge(p.x, seed), acc = saturate((ground - p.y) / px + 0.5), g = gusts(p.x + w0, T, 0.0).x;
+	if (acc >= 1.0)
+		return 1.0;
+	float2 f = float2(p.x - p.y * (g * 0.25 + 0.9 * (noise1(p.x * 3.1 / lod + seed) - 0.5)), p.y - ground);
+	if (f.y < 0.16)
+	{
+		acc = max(acc, fringe(f, px, seed, 0.0062 * lod, 0.13, 0.22));
+		acc = max(acc, fringe(f, px, seed + 3.0, 0.0081 * lod, 0.16, -0.20));
+		acc = max(acc, fringe(f, px, seed + 6.0, 0.0050 * lod, 0.10, -0.05));
+		acc = max(acc, fringe(f, px, seed + 9.0, 0.0070 * lod, 0.12, 0.55));
+	}
+	float cell = 0.034 * lod, i0 = floor(p.x / cell);
+	[loop] for (int j = -9; j <= 9; j++)
+	{
+		float id = i0 + j, b = hash1(id * 2.17 + seed + 4.0), L = 0.36 * (0.30 + 0.70 * b * b);
+		if (p.y > L * 1.15 + 0.02)
+			continue;
+		float a = hash1(id * 1.31 + seed), x = (id + a) * cell;
+		if (abs(p.x - x) > L)
+			continue;
+		L *= 0.55 + 0.6 * noise1(x * 1.7 + seed * 5.0);
+		float c = hash1(id * 0.73 + seed + 9.0);
+		float2 q = p - float2(x, ridge(x, seed) - 0.01);
+		if (q.y > L)
+			continue;
+		float sway = g + 0.12 * sin(T * (1.6 + 1.7 * c) + id);
+		float2 s = arc(q, (c - 0.5) * 0.8 + sway * 0.14, bent(((a - 0.42) * 1.5 + sway * 0.8) / L));
+		if (s.x < 0.0 || s.x > L)
+			continue;
+		float t = s.x / L;
+		acc = 1.0 - (1.0 - acc) * (1.0 - stroke(s.y, 0.0021 * (0.6 + 0.4 * lod) * (0.7 + 0.6 * c) * (1.0 - t * t), px));
+	}
+	return acc;
+}
+
+// The heads: s is the place along and across the stalk, z the size.
+// Wild oats: loose spikelets to either side, hanging from hair-thin branches
+float oats(float2 s, float L, float z, float px)
+{
+	if (s.x < -0.02 * z || s.x > L + 0.02 * z || abs(s.y) > 0.03 * z)
+		return 0.0;
+	float e = 0.0125 * z, n = floor(s.x / e), acc = 0.0;
+	[loop] for (int m = -2; m <= 1; m++)
+	{
+		float i = n + m, at = (i + 0.5) * e;
+		if (at < 0.0 || at > L)
+			continue;
+		float side = wrap(i, 2.0) * 2.0 - 1.0, big = (0.55 + 0.45 * sin(3.1416 * min(1.0, at / L * 0.8 + 0.2))) * (0.75 + 0.5 * hash1(i * 3.3 + L * 97.0));
+		float2 u = float2(s.x - at, s.y * side), b = float2(0.82, 0.57);
+		float l = dot(u, b), v = dot(u, float2(-b.y, b.x)), branch = 0.011 * z * big;
+		acc = max(acc, stroke(v, 0.00035 * z, px) * step(0.0, l) * step(l, branch));
+		float2 o = u - b * branch, c = float2(0.95, 0.31);
+		o = float2(dot(o, c), dot(o, float2(-c.y, c.x)));
+		acc = max(acc, drop(o - float2(0.0045 * z * big, 0.0), float2(0.0062, 0.0017) * z * big, px));
+	}
+	return acc;
+}
+
+// A dense spike with bristles that point to its tip; out of focus or far away they are a soft fringe
+float spike(float2 s, float L, float z, float px, float id)
+{
+	float t = s.x / L, v = abs(s.y);
+	if (t < -0.1 || t > 1.25 || v > 0.011 * z)
+		return 0.0;
+	if (px > 0.0014 * z)
+	{
+		float w = 0.0032 * z * pow(max(sin(3.1416 * saturate(t * 0.9 + 0.05)), 0.0), 0.7);
+		return (0.62 * saturate((w * 1.1 - v) / px + 0.5) + 0.38 * saturate((w * 2.3 - v) / (px * 1.6) + 0.5)) * smoothstep(-0.03, 0.13, t) * (1.0 - smoothstep(0.74, 1.04, t));
+	}
+	float w = 0.0032 * z * pow(max(sin(3.1416 * saturate(t * 0.93 + 0.05)), 0.0), 0.55) * step(0.0, t) * step(t, 1.0);
+	float e = max(0.0026 * z, 2.7 * px), u = (s.x - v * 1.7) / e + (s.y > 0.0 ? 0.5 : 0.0), n = floor(u), c = (n + 0.5) * e / L;
+	float b = stroke((u - n - 0.5) * e * 0.507, 0.14 * e * (1.0 - v / (0.0095 * z)), px) * step(0.0, c) * step(c, 0.97) *
+		step(v, 0.0032 * z * (1.5 + 1.1 * hash1(n + id * 7.0)) * sqrt(max(1.0 - c * 0.8, 0.0)));
+	return max(saturate((w - v) / px + 0.5) * step(0.0, t) * step(t, 1.0), b);
+}
+
+// A dry umbel: rays from one point, a small umbel at the end of each
+float umbel(float2 q, float th, float z, float px)
+{
+	float r = length(q);
+	if (r > 0.052 * z)
+		return 0.0;
+	th *= 0.45;
+	float acc = 0.0, a = atan2(q.x, q.y) - th;
+	a -= 6.28318 * floor(a / 6.28318 + 0.5);
+	float i = clamp(floor(a / 0.27 + 0.5), -4.0, 4.0), R = 0.030 * z * (0.90 + 0.2 * hash1(i + z * 91.0)) / (0.55 + 0.45 * cos(i * 0.27));
+	if (r < R)
+		acc = stroke(r * sin(a - i * 0.27), 0.00045 * z, px) * step(abs(a), 1.5);
+	[loop] for (int m = -1; m <= 1; m++)
+	{
+		float k = clamp(i + m, -4.0, 4.0), t = th + k * 0.27;
+		R = 0.030 * z * (0.90 + 0.2 * hash1(k + z * 91.0)) / (0.55 + 0.45 * cos(k * 0.27));
+		float2 u = q - float2(sin(t), cos(t)) * R;
+		float l = length(u), rr = 0.0075 * z;
+		if (l > 0.012 * z)
+			continue;
+		float b = atan2(u.x, u.y) - t * 0.6, j = clamp(floor(b / 0.42 + 0.5), -3.0, 3.0), c = t * 0.6 + j * 0.42;
+		if (l < rr)
+			acc = max(acc, stroke(l * sin(b - j * 0.42), 0.0003 * z, px) * step(abs(b), 1.55));
+		acc = max(acc, saturate(0.5 - (length(u - float2(sin(c), cos(c)) * rr) - 0.0013 * z) / px));
+	}
+	return acc;
+}
+
+// Tall stalks: a stiff stem and a softer top that lags behind it and carries the head. `room` is left free of them
+float stalks(float2 p, float px, float T, float seed, float fill, float w0, float soft, float2 room)
+{
+	if (p.y > 0.90 || p.y < -0.05)
+		return 0.0;
+	const float cell = 0.088, w = 0.0018, z = HEADS;
+	float acc = 0.0, i0 = floor(p.x / cell);
+	[loop] for (int j = -7; j <= 3; j++)
+	{
+		float id = i0 + j, b = hash1(id * 0.91 + seed + 3.0);
+		if (b > fill * 1.45)
+			continue;
+		float a = hash1(id * 1.77 + seed), x = (id + a) * cell;
+		if (x > room.x && x < room.y)
+			continue;
+		float c = hash1(id * 2.63 + seed + 8.0);
+		float L = soft < 1.0 ? 0.44 + 0.12 * c : 0.76 * (0.46 + 0.54 * c), L1 = L * 0.68, L2 = L * 0.32, dx = p.x - x;
+		if (p.y > L + 0.09 || dx > L * 0.85 + 0.054 || dx < -L * 0.42 - 0.054 || dx > 0.18 + max(p.y, 0.0) * 1.5 + L * 0.2)
+			continue;
+		if (b > fill * (0.35 + 1.1 * noise1(x * 1.1 + seed)))
+			continue;
+		float2 q = p - float2(x, ridge(x, seed) - 0.01), wind = gusts(x + w0, T, 0.45) * soft;
+		float g = wind.x, lag = wind.y, f = sin(T * (1.1 + c) * (0.4 + 0.6 * soft) + id * 2.0) * 0.05 * soft;
+		float kind = hash1(id * 3.19 + seed + 1.0) * (soft < 1.0 ? 0.5 : 1.0), droop = kind < 0.55 ? 0.75 : kind < 0.86 ? 0.30 : 0.05;
+		float a0 = (a - 0.5) * 0.38 + g * 0.07, k1 = bent(((c - 0.35) * 0.35 + g * 0.30 + f) / L1), k2 = bent((droop + (a - 0.3) * 0.4 + lag * 0.46 + f * 2.0) / L2);
+		float2 s;
+		if (q.y < L1 + 0.01)
+		{
+			s = arc(q, a0, k1);
+			if (s.x > 0.0 && s.x < L1)
+				acc = max(acc, stroke(s.y, w * (1.0 - 0.35 * s.x / L1), px));
+		}
+		float th = a0 + k1 * L1;
+		float2 h = q - arc_end(a0, k1, L1);
+		if (dot(h, h) < (L2 + 0.055 * z) * (L2 + 0.055 * z))
+		{
+			s = arc(h, th, k2);
+			if (s.x > 0.0 && s.x < L2)
+				acc = max(acc, stroke(s.y, w * (0.65 - 0.4 * s.x / L2), px));
+			if (kind < 0.55)
+				acc = max(acc, oats(float2(s.x - L2 * 0.18, s.y), L2 * 0.82, z * (0.8 + 0.4 * b), px));
+			else if (kind < 0.86)
+				acc = max(acc, spike(float2(s.x - L2 * 0.45, s.y), L2 * 0.55, z, px, id));
+			else
+				acc = max(acc, umbel(h - arc_end(th, k2, L2), th + k2 * L2, z * (0.75 + 0.4 * c), px));
+		}
+		// two long leaves along the stem
+		[loop] for (int n = 0; n < 2; n++)
+		{
+			float e = hash1(id * 4.1 + seed + n * 7.7), u = hash1(id * 5.3 + seed + n * 3.1);
+			float from = L1 * (0.04 + 0.34 * n + 0.22 * e), ll = L * (0.20 + 0.24 * u);
+			float2 leaf = q - arc_end(a0, k1, from);
+			if (dot(leaf, leaf) > ll * ll)
+				continue;
+			float side = (a < 0.5) == (n == 0) ? -1.0 : 1.0;
+			s = arc(leaf, a0 + k1 * from + side * (0.16 + 0.30 * e), bent((side * (0.22 + 0.95 * u * u) + lag * 0.45 + f) / ll));
+			float t = s.x / ll;
+			if (t > 0.0 && t < 1.0)
+				acc = max(acc, stroke(s.y, w * 1.7 * pow(max(sin(3.1416 * (t * 0.86 + 0.14)), 0.0), 0.8), px));
+		}
+	}
+	return acc;
+}
+
+// The edge of a wood: trees 7 to 24 metres high, mostly spruces
+float wood(float2 p, float px, float seed, float cell)
+{
+	if (p.y > 24.0 || p.y < -6.0)
+		return 0.0;
+	float acc = saturate((1.2 + 1.7 * noise1(p.x * 0.05 + seed) - p.y) / px + 0.5), i0 = floor(p.x / cell);
+	[loop] for (int j = -3; j <= 3; j++)
+	{
+		float id = i0 + j, a = hash1(id * 1.13 + seed), b = hash1(id * 2.41 + seed + 5.0), c = hash1(id * 3.7 + seed + 2.0);
+		float x = (id + a) * cell, grove = smoothstep(0.20, 0.70, noise1(x * 0.013 + seed * 3.0)), h = 24.0 * (0.28 + 0.28 * b * b + 0.44 * grove * (0.55 + 0.45 * b));
+		float2 u = float2((p.x - x) / (h * 0.5), p.y / h);
+		if (abs(u.x) > 0.48 || u.y > 1.0 || u.y < 0.0)
+			continue;
+		float kind = floor(c * 8.0);
+		if (kind > 3.0 && kind != 6.0 && b > 0.55)
+			kind = floor(b * 3.99);
+		if (a > 0.5)
+			u.x = -u.x;
+		acc = max(acc, s_woods.SampleLevel(smp_rtlinear, float2((kind + 0.5 + u.x) / 8.0, 1.0 - u.y), max(0.0, log2(512.0 * px / h) - 0.35)).r);
+	}
+	return acc;
+}
+
+// ---- the stalker: closed outlines, the barrel of his rifle and himself ----
+
+static const float4 EDGES[177] =
+{
+	float4(0.1354, 0.8563, 0.1370, 0.8580), float4(0.1370, 0.8580, 0.1440, 0.8580), float4(0.1440, 0.8580, 0.1458, 0.8563), float4(0.1458, 0.8563, 0.1537, 0.7037),
+	float4(0.1537, 0.7037, 0.1409, 0.7037), float4(0.1409, 0.7037, 0.1354, 0.8563), float4(-0.0455, 1.0013, -0.0505, 1.0004), float4(-0.0505, 1.0004, -0.0565, 0.9987),
+	float4(-0.0565, 0.9987, -0.0619, 0.9966), float4(-0.0619, 0.9966, -0.0671, 0.9939), float4(-0.0671, 0.9939, -0.0744, 0.9887), float4(-0.0744, 0.9887, -0.0817, 0.9805),
+	float4(-0.0817, 0.9805, -0.0861, 0.9746), float4(-0.0861, 0.9746, -0.0903, 0.9680), float4(-0.0903, 0.9680, -0.0989, 0.9513), float4(-0.0989, 0.9513, -0.1047, 0.9369),
+	float4(-0.1047, 0.9369, -0.1080, 0.9234), float4(-0.1080, 0.9234, -0.1093, 0.9136), float4(-0.1093, 0.9136, -0.1098, 0.9020), float4(-0.1098, 0.9020, -0.1099, 0.8742),
+	float4(-0.1099, 0.8742, -0.1091, 0.8624), float4(-0.1091, 0.8624, -0.1080, 0.8555), float4(-0.1080, 0.8555, -0.1063, 0.8483), float4(-0.1063, 0.8483, -0.0969, 0.8183),
+	float4(-0.0969, 0.8183, -0.0936, 0.8043), float4(-0.0936, 0.8043, -0.0934, 0.8011), float4(-0.0934, 0.8011, -0.0940, 0.7990), float4(-0.0940, 0.7990, -0.0954, 0.7975),
+	float4(-0.0954, 0.7975, -0.1050, 0.7930), float4(-0.1050, 0.7930, -0.1086, 0.7898), float4(-0.1086, 0.7898, -0.1108, 0.7849), float4(-0.1108, 0.7849, -0.1154, 0.7664),
+	float4(-0.1154, 0.7664, -0.1169, 0.7626), float4(-0.1169, 0.7626, -0.1195, 0.7594), float4(-0.1195, 0.7594, -0.1355, 0.7446), float4(-0.1355, 0.7446, -0.1374, 0.7411),
+	float4(-0.1374, 0.7411, -0.1387, 0.7358), float4(-0.1387, 0.7358, -0.1393, 0.7284), float4(-0.1393, 0.7284, -0.1392, 0.7205), float4(-0.1392, 0.7205, -0.1383, 0.7131),
+	float4(-0.1383, 0.7131, -0.1366, 0.7059), float4(-0.1366, 0.7059, -0.1344, 0.7004), float4(-0.1344, 0.7004, -0.1309, 0.6945), float4(-0.1309, 0.6945, -0.1271, 0.6888),
+	float4(-0.1271, 0.6888, -0.1217, 0.6822), float4(-0.1217, 0.6822, -0.1208, 0.6801), float4(-0.1208, 0.6801, -0.1207, 0.6779), float4(-0.1207, 0.6779, -0.1218, 0.6749),
+	float4(-0.1218, 0.6749, -0.1276, 0.6675), float4(-0.1276, 0.6675, -0.1382, 0.6513), float4(-0.1382, 0.6513, -0.1421, 0.6445), float4(-0.1421, 0.6445, -0.1463, 0.6349),
+	float4(-0.1463, 0.6349, -0.1498, 0.6225), float4(-0.1498, 0.6225, -0.1703, 0.5229), float4(-0.1703, 0.5229, -0.1777, 0.4904), float4(-0.1777, 0.4904, -0.1847, 0.4478),
+	float4(-0.1847, 0.4478, -0.1895, 0.4113), float4(-0.1895, 0.4113, -0.2050, 0.3313), float4(-0.2050, 0.3313, -0.2078, 0.3102), float4(-0.2078, 0.3102, -0.2087, 0.2931),
+	float4(-0.2087, 0.2931, -0.2081, 0.2671), float4(-0.2081, 0.2671, -0.2084, 0.2525), float4(-0.2084, 0.2525, -0.2098, 0.2383), float4(-0.2098, 0.2383, -0.2146, 0.2062),
+	float4(-0.2146, 0.2062, -0.2150, 0.1957), float4(-0.2150, 0.1957, -0.2145, 0.1863), float4(-0.2145, 0.1863, -0.2123, 0.1754), float4(-0.2123, 0.1754, -0.2109, 0.1716),
+	float4(-0.2109, 0.1716, -0.2088, 0.1677), float4(-0.2088, 0.1677, -0.2051, 0.1633), float4(-0.2051, 0.1633, -0.1901, 0.1506), float4(-0.1901, 0.1506, -0.1889, 0.1482),
+	float4(-0.1889, 0.1482, -0.1889, 0.1446), float4(-0.1889, 0.1446, -0.1916, 0.1274), float4(-0.1916, 0.1274, -0.2510, -0.1541), float4(-0.2510, -0.1541, -0.2563, -0.1827),
+	float4(-0.2563, -0.1827, -0.2553, -0.1854), float4(-0.2553, -0.1854, -0.2527, -0.1866), float4(-0.2527, -0.1866, -0.2305, -0.1874), float4(-0.2305, -0.1874, 0.0203, -0.1875),
+	float4(0.0203, -0.1875, 0.1931, -0.1874), float4(0.1931, -0.1874, 0.2138, -0.1866), float4(0.2138, -0.1866, 0.2167, -0.1855), float4(0.2167, -0.1855, 0.2182, -0.1831),
+	float4(0.2182, -0.1831, 0.2184, -0.1804), float4(0.2184, -0.1804, 0.2149, -0.1213), float4(0.2149, -0.1213, 0.2022, 0.0571), float4(0.2022, 0.0571, 0.1998, 0.0951),
+	float4(0.1998, 0.0951, 0.1974, 0.1252), float4(0.1974, 0.1252, 0.1956, 0.1744), float4(0.1956, 0.1744, 0.1925, 0.2244), float4(0.1925, 0.2244, 0.1910, 0.2396),
+	float4(0.1910, 0.2396, 0.1876, 0.2618), float4(0.1876, 0.2618, 0.1859, 0.2763), float4(0.1859, 0.2763, 0.1861, 0.2791), float4(0.1861, 0.2791, 0.1870, 0.2816),
+	float4(0.1870, 0.2816, 0.1924, 0.2903), float4(0.1924, 0.2903, 0.1965, 0.2983), float4(0.1965, 0.2983, 0.1992, 0.3050), float4(0.1992, 0.3050, 0.2011, 0.3119),
+	float4(0.2011, 0.3119, 0.2012, 0.3187), float4(0.2012, 0.3187, 0.2006, 0.3232), float4(0.2006, 0.3232, 0.1993, 0.3280), float4(0.1993, 0.3280, 0.1950, 0.3384),
+	float4(0.1950, 0.3384, 0.1921, 0.3424), float4(0.1921, 0.3424, 0.1872, 0.3478), float4(0.1872, 0.3478, 0.1843, 0.3505), float4(0.1843, 0.3505, 0.1795, 0.3539),
+	float4(0.1795, 0.3539, 0.1777, 0.3559), float4(0.1777, 0.3559, 0.1760, 0.3595), float4(0.1760, 0.3595, 0.1754, 0.3651), float4(0.1754, 0.3651, 0.1759, 0.3702),
+	float4(0.1759, 0.3702, 0.1775, 0.3749), float4(0.1775, 0.3749, 0.1828, 0.3854), float4(0.1828, 0.3854, 0.1952, 0.4064), float4(0.1952, 0.4064, 0.2011, 0.4173),
+	float4(0.2011, 0.4173, 0.2069, 0.4307), float4(0.2069, 0.4307, 0.2115, 0.4446), float4(0.2115, 0.4446, 0.2143, 0.4568), float4(0.2143, 0.4568, 0.2158, 0.4695),
+	float4(0.2158, 0.4695, 0.2164, 0.4875), float4(0.2164, 0.4875, 0.2159, 0.5080), float4(0.2159, 0.5080, 0.2146, 0.5227), float4(0.2146, 0.5227, 0.2122, 0.5380),
+	float4(0.2122, 0.5380, 0.2036, 0.5824), float4(0.2036, 0.5824, 0.1981, 0.6043), float4(0.1981, 0.6043, 0.1912, 0.6271), float4(0.1912, 0.6271, 0.1880, 0.6352),
+	float4(0.1880, 0.6352, 0.1780, 0.6577), float4(0.1780, 0.6577, 0.1651, 0.6978), float4(0.1651, 0.6978, 0.1527, 0.7321), float4(0.1527, 0.7321, 0.1500, 0.7412),
+	float4(0.1500, 0.7412, 0.1491, 0.7496), float4(0.1491, 0.7496, 0.1484, 0.7518), float4(0.1484, 0.7518, 0.1470, 0.7533), float4(0.1470, 0.7533, 0.1450, 0.7541),
+	float4(0.1450, 0.7541, 0.1369, 0.7547), float4(0.1369, 0.7547, 0.1219, 0.7570), float4(0.1219, 0.7570, 0.1196, 0.7581), float4(0.1196, 0.7581, 0.1133, 0.7628),
+	float4(0.1133, 0.7628, 0.1062, 0.7663), float4(0.1062, 0.7663, 0.0955, 0.7696), float4(0.0955, 0.7696, 0.0863, 0.7710), float4(0.0863, 0.7710, 0.0832, 0.7728),
+	float4(0.0832, 0.7728, 0.0814, 0.7754), float4(0.0814, 0.7754, 0.0788, 0.7824), float4(0.0788, 0.7824, 0.0768, 0.7862), float4(0.0768, 0.7862, 0.0673, 0.7972),
+	float4(0.0673, 0.7972, 0.0644, 0.8016), float4(0.0644, 0.8016, 0.0598, 0.8124), float4(0.0598, 0.8124, 0.0546, 0.8304), float4(0.0546, 0.8304, 0.0517, 0.8385),
+	float4(0.0517, 0.8385, 0.0455, 0.8494), float4(0.0455, 0.8494, 0.0434, 0.8520), float4(0.0434, 0.8520, 0.0417, 0.8535), float4(0.0417, 0.8535, 0.0387, 0.8545),
+	float4(0.0387, 0.8545, 0.0352, 0.8537), float4(0.0352, 0.8537, 0.0281, 0.8485), float4(0.0281, 0.8485, 0.0208, 0.8440), float4(0.0208, 0.8440, 0.0151, 0.8397),
+	float4(0.0151, 0.8397, 0.0128, 0.8389), float4(0.0128, 0.8389, 0.0114, 0.8395), float4(0.0114, 0.8395, 0.0108, 0.8422), float4(0.0108, 0.8422, 0.0119, 0.8497),
+	float4(0.0119, 0.8497, 0.0129, 0.8768), float4(0.0129, 0.8768, 0.0120, 0.9187), float4(0.0120, 0.9187, 0.0107, 0.9389), float4(0.0107, 0.9389, 0.0093, 0.9477),
+	float4(0.0093, 0.9477, 0.0078, 0.9535), float4(0.0078, 0.9535, 0.0049, 0.9597), float4(0.0049, 0.9597, -0.0006, 0.9672), float4(-0.0006, 0.9672, -0.0087, 0.9761),
+	float4(-0.0087, 0.9761, -0.0192, 0.9862), float4(-0.0192, 0.9862, -0.0258, 0.9918), float4(-0.0258, 0.9918, -0.0367, 0.9998), float4(-0.0367, 0.9998, -0.0405, 1.0012),
+	float4(-0.0405, 1.0012, -0.0455, 1.0013)
+};
+static const int2 PARTS[2] = { int2(0, 6), int2(6, 177) };
+static const float4 BOXES[2] = { float4(0.1354, 0.7037, 0.1537, 0.8580), float4(-0.2563, -0.1875, 0.2184, 1.0013) };
+
+// The way out of an outline, and the distance to it, negative inside
+float3 outline(float2 p, int from, int to)
+{
+	float d = 1e9, s = 1.0;
+	float2 n = float2(0.0, 1.0);
+	[loop] for (int i = from; i < to; i++)
+	{
+		float4 e = EDGES[i];
+		float2 v = e.zw - e.xy, w = p - e.xy, q = w - v * saturate(dot(w, v) / dot(v, v));
+		float l = dot(q, q);
+		if (l < d)
+		{
+			d = l;
+			n = q;
+		}
+		bool under = p.y >= e.y, below = p.y < e.w, left = v.x * w.y > v.y * w.x;
+		if ((under && below && left) || !(under || below || left))
+			s = -s;
+	}
+	d = sqrt(d);
+	return float3(n / max(d, 1e-6) * s, d * s);
+}
+
+// How much of the light at l reaches the haze at p past the figure that stands at `at`, k high
+float shade(float2 p, float2 l, float2 at, float k)
+{
+	// the shadow goes on over the ground
+	p.y = max(p.y, at.y);
+	float r = 1.0, D = length(l - p), e = 0.30 * k;
+	if (max(p.x, l.x) < at.x - e || min(p.x, l.x) > at.x + e)
+		return 1.0;
+	[loop] for (int i = 0; i < 12; i++)
+	{
+		float t = (i + 0.5) / 12.0;
+		float2 q = (lerp(p, l, t) - at) / k;
+		float body = length(float2(q.x, q.y - clamp(q.y, 0.0, 0.60))) - 0.135 - 0.03 * (0.6 - min(q.y, 0.6)), head = length(q - float2(-0.045, 0.87)) - 0.075;
+		r = min(r, 0.5 + min(body, head) * k * 2.4 / (t * D + 0.03));
+	}
+	r = saturate(r);
+	return r * r * (3.0 - 2.0 * r);
+}
+
+// ---- the per cent, right under the light ----
+
+float digit(float2 q, float2 at, int glyph, float lod)
+{
+	float2 c = q - at;	// ems from the left end of the glyph on its line, y up
+	if (c.x < -0.06 || c.x > 0.66 || c.y < -0.33 || c.y > 1.1 || glyph < 0)
+		return 0.0;
+	return s_digits.SampleLevel(smp_rtlinear, float2((glyph * 64 + 6 + c.x * 88.0) / 1024.0, (98.0 - c.y * 88.0) / 128.0), lod).r;
+}
+
+float percent(float2 P, float asp, float px, float progress)
+{
+	const float em = 0.019, wide = 0.443, sign_ = 0.716, space_ = 0.20;
+	float lod = max(0.0, log2(88.0 * px / em) - 0.3);
+	float right = clamp(progress, 0.056, 0.982) * asp - 0.006 * asp;
+	float2 q = (P - float2(right, 1.0 - 0.8335)) / em;
+	int n = int(floor(progress * 100.0 + 0.5));
+	float x = -sign_ - space_ - wide, a = digit(q, float2(-sign_, 0.0), 10, lod);
+	a = max(a, digit(q, float2(x, 0.0), n % 10, lod));
+	a = max(a, digit(q, float2(x - wide, 0.0), n >= 10 ? (n / 10) % 10 : -1, lod));
+	return max(a, digit(q, float2(x - wide * 2.0, 0.0), n >= 100 ? 1 : -1, lod));
+}
+
+// ---- the scene ----
+
+struct Plane
+{
+	float far;		// its distance
+	float stalks;	// the share of tall stalks
+	float dark;		// against the haze
+	float soft;		// how the wind bends it
+};
+
+// The meadow from the far end to the viewer. The stalker stands in HIS plane; the last one is right before the eye
+static const int HIS = 8, NEAREST = 12;
+static const Plane PLANES[13] =
+{
+	{ 16.0, 0.0, 0.20, 1.0 }, { 10.0, 0.0, 0.32, 1.0 }, { 6.6, 0.30, 0.46, 1.0 }, { 4.6, 0.36, 0.59, 1.0 }, { 3.3, 0.36, 0.70, 1.0 },
+	{ 2.4, 0.36, 0.80, 1.0 }, { 1.8, 0.36, 0.87, 1.0 }, { 1.36, 0.40, 0.92, 1.0 }, { 1.0, 0.50, 0.97, 1.0 }, { 0.86, 0.0, 1.0, 1.0 },
+	{ 0.73, 0.0, 1.0, 1.0 }, { 0.61, 0.55, 1.0, 1.0 }, { 0.24, 1.7, 1.0, 0.42 }
+};
+
+float4 main(v2p_TL I) : SV_Target
+{
+	float2 size = xms_ui_rect.zw - xms_ui_rect.xy, pix = I.HPos.xy - xms_ui_rect.xy;
+	float H = size.y, asp = size.x / H, px = 1.0 / H, progress = saturate(xms_ui_progress.x);
+	float2 P = float2(pix.x, H - pix.y) / H;
+	float T = xms_ui_time.y + 40.0;
+	// the numbers of planes and banks come from outside, so that the compiler leaves the loops over them alone
+	int more = min(int(xms_ui_rect.z), 0);
+
+	float mx = asp * 0.715, go = DOLLY * progress;	// where he stands, how far the camera has come
+	float light = lerp(-0.02, asp + 0.02, progress), d = P.y - HORIZON, up = max(d, 0.0);
+	float dawn = light + 0.42 * progress * progress * progress, done = smoothstep(0.55, 1.0, progress);
+
+	// the clouds are a ceiling: they shrink and flatten towards the horizon
+	float deck = 1.0 / (up + 0.17), clouds = fbm(float2((P.x - mx) * deck * 0.30 - T * 0.02, deck * 0.62 + T * 0.006) + 5.0);
+	float lit = 1.0 - smoothstep(dawn - 0.52, dawn + 0.10, P.x + up * 0.55 * (1.0 - done) + (clouds - 0.45) * 0.55);
+	float2 S = float2(light, HORIZON + 0.012);
+	float away = length((P - S) * float2(1.0, 1.25)), head = exp(-away * 4.6);
+	if (away < 0.95)
+		head *= lerp(1.0, shade(P, S, float2(mx, HORIZON), 0.452 / (1.0 - go)), 0.7);
+	float near_ = exp(-up * lerp(9.0, 4.2, done)), far_ = exp(-up * lerp(3.2, 1.25, done));
+
+	// the sky and the light that runs along the horizon
+	float3 s = float3(0.023, 0.0245, 0.027) * (0.55 + 0.9 * clouds) * (0.55 + 0.75 * exp(-up * 3.0));
+	s += ASH * lit * (near_ * 0.50 + far_ * 0.30 * (0.55 + 0.8 * clouds)) + ASH * head * 0.40 * (1.0 - 0.6 * done);
+	float L = lit * (0.22 + 0.78 * far_) + head * 0.55;
+	float3 bright = ASH * (0.062 + 0.92 * L), dim = ASH * (0.014 + 0.30 * L);
+	float burn = exp(-away * 26.0) * (1.0 - smoothstep(0.97, 1.0, progress));
+	float4 fog[5];
+	[loop] for (int b = 0; b < 5 + more; b++)
+		fog[b] = haze(P, asp, T, BANKS[b], dim * BANKS[b].dark, bright * BANKS[b].light);
+
+	// two edges of the wood, half a kilometre and three hundred metres away; their feet are in the haze
+	float3 air = over(s, fog[0]);
+	[loop] for (int e = 0; e < 2; e++)
+	{
+		float k = METRE / (e == 0 ? 118.0 : 68.0);
+		float2 p = float2(P.x - mx, d) / k + float2(e * 900.0, EYE);
+		s = lerp(s, air * 0.25, wood(p, px / k, e == 0 ? 3.0 : 11.0, e == 0 ? 2.3 : 2.6) * (e == 0 ? 0.34 : 0.60) * lerp(0.55, 1.0, smoothstep(0.0, 0.05, d)));
+		if (e == 0)
+			s = over(s, fog[0]);
+	}
+	s += ASH * exp(-abs(d - 0.004) / 0.006) * lit * 0.30 + float3(1.0, 0.97, 0.91) * burn * 0.9;
+
+	// the meadow, plane after plane: size, foot and pace all follow from the distance
+	[loop] for (int i = 0; i < 13 + more; i++)
+	{
+		Plane m = PLANES[i];
+		float D = m.far - go, k = METRE / D, q = px / k, seed = i * 7.31 + 2.0;
+		float2 p = float2((P.x - mx) / k, d / k + EYE - MAT);
+		if (i == NEAREST)
+		{
+			// out of focus, and only at the edges of the screen
+			if (P.x > 0.40 * asp && P.x < 0.86 * asp)
+				break;
+			q = 0.0065 / k;
+		}
+		float n = i == NEAREST ? 0.0 : turf(p, q, T, seed, max(1.0, m.far * 0.42), m.far * 1.7);
+		if (m.stalks > 0.0)
+		{
+			float2 room = i == NEAREST ? float2(0.13 * asp - mx, 0.94 * asp - mx) * m.far / METRE : float2(-0.60, 0.38) * min(m.far, 1.6);
+			n = max(n, stalks(p, q, T, seed + 3.0, m.stalks, m.far * 1.7, m.soft, room));
+		}
+		s = lerp(s, air * (1.0 - m.dark), n);
+		if (i == 2)
+			s = over(s, fog[1]);
+		if (i == HIS - 1)
+			s = over(s, fog[2]);
+		if (i != HIS)
+			continue;
+
+		float tall = 0.452 / D;
+		float2 f = (P - float2(mx, HORIZON)) / tall;
+		if (abs(f.x) < 0.33 && f.y > -0.2 && f.y < 1.06)
+		{
+			float2 way = S + float2(0.0, 0.05) - P;
+			float from = length(way);
+			way /= from;
+			float power = exp(-from * 2.3) * 1.15 * (1.0 - 0.5 * done) + lit * 0.22;
+			float3 o = float3(0.0, 1.0, 1.0);
+			[loop] for (int part = 0; part < 2; part++)
+			{
+				float4 box = BOXES[part];
+				if (f.x < box.x - 0.01 || f.x > box.z + 0.01 || f.y < box.y - 0.01 || f.y > box.w + 0.01)
+					continue;
+				float3 r = outline(f, PARTS[part].x, PARTS[part].y);
+				if (r.z < o.z)
+					o = r;
+			}
+			// only the outer edge of the whole figure catches the light
+			o.z = min(o.z, 0.02);
+			float rim = exp(o.z / 0.0030) * pow(max(dot(o.xy, way), 0.0), 1.5) * power + exp(o.z / 0.0024) * (0.05 + 0.20 * max(o.y, 0.0)) * lit * far_;
+			s = lerp(s, 0.0035 + ASH * rim * 0.75, saturate(0.5 - o.z * tall * H));
+		}
+		s = over(s, fog[3]);
+	}
+
+	// the panel, the bar and the per cent lie over the picture; the picture comes up out of the dark
+	s *= 1.0 - saturate((BAR - P.y) / px + 0.5);
+	s += fog[4].rgb;
+	s = max(s, 0.0) * smoothstep(0.0, 0.7, xms_ui_time.y);
+	s += ASH * exp(-abs(P.y - BAR) * H / 1.3) * lerp(0.10, 0.95, step(P.x, light));
+	s = lerp(s, float3(0.725, 0.710, 0.682), percent(P, asp, px, progress));
+
+	// a dither against banding in the dark
+	s += (hash2(pix + frac(xms_ui_time.y) * 91.0) - 0.5) * 1.6 / 255.0;
+	return float4(s, 1.0);
+}

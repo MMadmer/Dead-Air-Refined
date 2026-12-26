@@ -1,0 +1,11 @@
+-- Tips of the loading screen. The game's own function names one tip for every loading; a game or a mod whose
+-- function chooses by itself keeps its choice.
+local GAME_TIP, FIRST, COUNT = 2, 201, 27
+
+xms.hook("loadscreen.get_tip_number", function(original, level_name)
+	local tip = original(level_name)
+	if tip ~= GAME_TIP then
+		return tip
+	end
+	return FIRST + time_global() % COUNT
+end, { mode = "around" })

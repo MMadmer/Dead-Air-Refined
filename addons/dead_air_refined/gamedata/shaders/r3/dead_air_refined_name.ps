@@ -1,0 +1,85 @@
+#pragma hlsl 2021
+// The name of the level, worn like the title of the start screen: nibbled edges, small holes and a few chips.
+// s_base is the plain text, xms_ui_letters.x the size of its letters in pixels.
+#include "common.h"
+
+uniform float4 xms_ui_rect;
+uniform float4 xms_ui_letters;
+
+static const float3 ASH = float3(0.80, 0.788, 0.761);
+static const float SCALE = 0.2772;	// of the wear, against the size of the letters
+static const float BAND = 0.016;	// how far in the wear of an edge reaches, in letters
+static const float WEIGHT = 0.024;	// what the strokes gain, in letters
+
+float hash2(float2 p)
+{
+	float3 q = frac(p.xyx * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return frac((q.x + q.y) * q.z);
+}
+
+float noise2(float2 p)
+{
+	float2 i = floor(p), f = frac(p), u = f * f * (3.0 - 2.0 * f);
+	return lerp(lerp(hash2(i), hash2(i + float2(1.0, 0.0)), u.x), lerp(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), u.x), u.y);
+}
+
+float fbm(float2 p)
+{
+	float s = 0.0, a = 0.5;
+	[unroll] for (int i = 0; i < 5; i++)
+	{
+		s += a * noise2(p);
+		p = float2(0.8 * p.x + 0.6 * p.y, -0.6 * p.x + 0.8 * p.y) * 2.03 + 17.1;
+		a *= 0.5;
+	}
+	return s;
+}
+
+float ink(float2 q)
+{
+	return s_base.SampleLevel(smp_rtlinear, q / (xms_ui_rect.zw - xms_ui_rect.xy), 0).a;
+}
+
+float4 main(v2p_TL I) : SV_Target
+{
+	float2 q = I.HPos.xy - xms_ui_rect.xy;
+	float em = max(xms_ui_letters.x, 1.0), band = em * BAND, weight = em * WEIGHT;
+
+	// the strokes, a little heavier than the typeface, and how deep in them the point lies
+	float m = ink(q);
+	[unroll] for (int i = 0; i < 12; i++)
+	{
+		float a = i * 0.5236;
+		m = max(m, ink(q + weight * float2(cos(a), sin(a))));
+	}
+	float b = m * 2.0;
+	[unroll] for (int j = 0; j < 12; j++)
+	{
+		float a = j * 2.39996, r = band * sqrt((j + 0.5) / 12.0) + weight * 0.5;
+		b += ink(q + r * float2(cos(a), sin(a)));
+	}
+	b /= 14.0;
+	if (b <= 0.0)
+		return 0.0;
+
+	// four samples a pixel, and no detail finer than the letters can show
+	float2 p = q / em * SCALE + 7.3;
+	float step_ = SCALE / em, edge = 1.0 - smoothstep(0.12, 0.72, b);
+	float fine = min(190.0, 1.0 / (step_ * 3.0)), aa = clamp(step_ * 20.0, 0.006, 0.08), k = 0.0;
+	[unroll] for (int n = 0; n < 4; n++)
+	{
+		float2 w = p + (float2(n & 1, n >> 1) - 0.5) * 0.5 * step_;
+		float grunge = fbm(w * 34.0) * 0.62 + noise2(w * fine) * 0.38;
+		float holes = smoothstep(-aa, aa, grunge + edge * 0.13 - 0.655);
+		float chips = smoothstep(-aa, aa, (fbm(w * 17.0 + 5.3) - 0.70) * 2.0);
+		k += 0.25 * (1.0 - max(holes, chips));
+	}
+	// spatter round the letters
+	k = max(k * m, smoothstep(0.975, 0.99, noise2(p * fine)) * smoothstep(0.02, 0.15, b) * (1.0 - m) * 0.65);
+
+	// the grain of the print
+	float g = (hash2(floor(q) + 3.0) - 0.5) * 0.5 + (noise2(float2(p.x * 90.0, q.y * 0.8)) - 0.5) * 0.5 + (fbm(p * 60.0) - 0.5) * 0.9;
+	k *= 1.0 - 0.35 * step(0.93, noise2(q * 0.45 + 3.1));
+	return float4(ASH * (1.0 + g * 0.26) * k, k);
+}
