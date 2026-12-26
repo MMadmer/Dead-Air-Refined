@@ -56,6 +56,15 @@ struct RendererDraft
 // What values begin with where nobody gives them another, as numbers of no graph.
 using Beginnings = std::map<std::string, std::pair<Type, std::array<u32, 4>>>;
 
+// What a stage of a particle's reads of the others it meets, and how the stage is written.
+struct PassDraft
+{
+    const Block* text;
+    std::vector<std::string> links; // names of the particle's own numbers
+    Written written;
+    Layout met; // of those that are linked, behind the particle's own slots
+};
+
 struct EmitterDraft
 {
     // What it says itself and what it has from the one it is made after.
@@ -66,13 +75,13 @@ struct EmitterDraft
     Store particle;
     bool interpolated = true, ages = true, moves = true;
     Written spawn, update;
-    std::vector<Written> passes;
-    std::vector<const Block*> pass_texts;
+    std::vector<PassDraft> passes;
     std::vector<HandlerDraft> handlers;
     std::vector<RendererDraft> renderers;
     std::vector<const Block*> signals;
     std::map<std::string, Place> asked; // written as agent.x: the game reads and writes them, so they are kept whatever is done with them here
     std::map<std::string, std::set<std::string>, std::less<>> told; // of births and deaths, what somebody reads
+    std::set<std::string> read_by_others; // of the particles, by the stages of other emitters
     Beginnings beginnings;
     u32 spawners = 0;
 };
@@ -313,7 +322,7 @@ class Compiler
             else if (block.kind == "on")
                 draft.handlers.push_back({&block, {}, {}});
             else if (block.kind == "stage")
-                draft.pass_texts.push_back(&block);
+                draft.passes.push_back({&block});
             else if (block.kind == "signal")
             {
                 std::erase_if(draft.signals, [&](const Block* known) { return known->name == block.name; });
@@ -343,27 +352,8 @@ class Compiler
         draft.interpolated = made.settings.truth("interpolate", true);
         draft.ages = made.settings.truth("ages", true);
         draft.moves = made.settings.text("motion", "solved") != "none";
-        for (const Block* const text : draft.pass_texts)
-        {
-            Stage& stage = made.stages.emplace_back();
-            stage.name = text->name;
-            if (const Property* const repeats = text->find("repeat"))
-                if (const auto value = setting(*repeats->value))
-                    stage.repeats = u32(std::clamp(value->number[0], 0.f, 64.f));
-            // levels = 1: only for those that are nearest to the camera.
-            if (const Property* const levels = text->find("levels"))
-                if (const auto value = setting(*levels->value))
-                    stage.levels = u32(std::max(value->number[0], 0.f));
-            // pairs = 2: for every other particle within two metres, 0 for all of them.
-            if (const Property* const pairs = text->find("pairs"))
-                if (const auto value = setting(*pairs->value))
-                {
-                    stage.of_pairs = true;
-                    stage.within = std::max(value->number[0], 0.f);
-                }
-            if (stage.of_pairs && made.target == Target::Card)
-                problem(text->place, "pairs are looked at by the processor only; the video card reads a grid");
-        }
+        for (PassDraft& pass : draft.passes)
+            made.stages.push_back(read_stage(pass));
         read_levels(draft);
         if (made.target == Target::Card)
             for (const RendererDraft& renderer : draft.renderers)
@@ -371,6 +361,82 @@ class Compiler
                     problem(renderer.text->place, "the video card draws sprites and meshes of its own particles; ribbons, lights, decals and volumes are made by the processor only");
                 else if (!renderer.made.settings.text("motions").empty())
                     problem(renderer.text->place, "the models of the video card's particles stand still; motions are for an emitter of the processor");
+    }
+
+    // stage apart (pairs = 2, of = stones, repeat = 4) { ... }
+    Stage read_stage(PassDraft& pass)
+    {
+        Stage made;
+        made.name = pass.text->name;
+        for (const Property& property : pass.text->properties)
+        {
+            if (property.name == "link")
+            {
+                // link = before, link = (before, after): the names of the numbers.
+                const auto take = [&](const Expression& name) {
+                    if (name.kind == Expression::Kind::Name)
+                        pass.links.push_back("particle." + (begins(name.text, "particle.") ? std::string(after_point(name.text)) : name.text));
+                    else
+                        problem(name.place, "a link is the name of a number of the particle");
+                };
+                if (property.value->kind == Expression::Kind::Vector)
+                    for (const Argument& name : property.value->arguments)
+                        take(*name.value);
+                else
+                    take(*property.value);
+                made.meets = Stage::Meets::Linked;
+                continue;
+            }
+            const auto value = setting(*property.value);
+            if (!value)
+                continue;
+            if (property.name == "repeat")
+                made.repeats = u32(std::clamp(value->number[0], 0.f, 64.f));
+            // levels = 1: only for those that are nearest to the camera.
+            else if (property.name == "levels")
+                made.levels = u32(std::max(value->number[0], 0.f));
+            // pairs = 2: for every other particle within two metres, 0 for all of them.
+            else if (property.name == "pairs")
+            {
+                made.meets = Stage::Meets::Near;
+                made.within = std::max(value->number[0], 0.f);
+            }
+            else if (property.name != "of")
+                problem(property.place, std::format("a stage has no '{}'", property.name));
+        }
+        if (pass.text->find("pairs") && pass.text->find("link"))
+            problem(pass.text->place, "a stage meets those that are near or those that are linked, not both");
+        if (pass.text->find("of") && made.meets == Stage::Meets::Nobody)
+            problem(pass.text->place, "'of' tells whom a stage meets: it needs 'pairs' or 'link'");
+        return made;
+    }
+
+    // Whom the stages of an emitter meet, once all emitters are known.
+    void find_others(EmitterDraft& draft)
+    {
+        for (size_t i = 0; i < draft.passes.size(); ++i)
+        {
+            Stage& stage = draft.made.stages[i];
+            const Block& text = *draft.passes[i].text;
+            if (stage.meets == Stage::Meets::Nobody)
+                continue;
+            stage.of = u32(&draft - m_emitters.data());
+            const Property* const of = text.find("of");
+            const auto given = of ? setting(*of->value) : std::nullopt;
+            if (!given)
+                continue;
+            const EmitterDraft* const other = emitter_named(given->text);
+            if (!other)
+            {
+                problem(of->place, std::format("there is no emitter '{}'", given->text));
+                continue;
+            }
+            stage.of = u32(other - m_emitters.data());
+            if (other->made.target != draft.made.target)
+                problem(of->place, std::format("'{}' and '{}' run at different places, one cannot meet the other", given->text, draft.made.name));
+            if (other->made.local != draft.made.local)
+                problem(of->place, std::format("'{}' and '{}' are not in one space", given->text, draft.made.name));
+        }
     }
 
     // on hit of sparks (count = 4, chance = 0.5) { ... }
@@ -463,9 +529,11 @@ class Compiler
             for (const std::string& name : read)
                 e.asked.emplace(name, block.place);
         };
-        for (const auto& blocks : {e.stages, e.pass_texts, e.signals})
+        for (const auto& blocks : {e.stages, e.signals})
             for (const Block* const block : blocks)
                 look(*block);
+        for (const PassDraft& pass : e.passes)
+            look(*pass.text);
         for (const HandlerDraft& handler : e.handlers)
             look(*handler.text);
         // By its place a page has its level.
@@ -583,6 +651,24 @@ class Compiler
 
     // -------------------------------------------------------------------------------------------- Stages of particles
 
+    // Where a number of the emitter's particles is kept: from its first mention on.
+    static const Store::Entry* kept_there(EmitterDraft& e, const std::string& name)
+    {
+        if (const Store::Entry* const entry = e.particle.find(name))
+            return entry;
+        // It is what it was at the birth, or belongs to it: particle.initial.x, particle.previous.x.
+        const std::string own = begins(name, "particle.initial.") ? "particle." + name.substr(17)
+            : begins(name, "particle.previous.")                  ? "particle." + name.substr(18)
+                                                                  : name;
+        const auto at_birth = e.spawn.script->read(own);
+        if (!at_birth)
+            return nullptr;
+        e.particle.declare(name, at_birth->type);
+        if (own != name && !e.particle.find(own))
+            e.particle.declare(own, at_birth->type);
+        return e.particle.find(name);
+    }
+
     Script::Surroundings around_particles(EmitterDraft& e, Graph& g, const bool birth, Layout* born, const HandlerDraft* handler)
     {
         Script::Surroundings around;
@@ -618,21 +704,9 @@ class Compiler
                         return place_of(g, e.made.name + ".position", [&](const std::string& of) { return instance_for_particles(g, of, moment); });
                     return standard ? std::optional(value_of(g, *standard)) : std::nullopt;
                 }
-                const Store::Entry* entry = e.particle.find(name);
+                const Store::Entry* const entry = kept_there(e, name);
                 if (!entry)
-                {
-                    // It is what it was at the birth, or belongs to it: particle.initial.x, particle.previous.x.
-                    const std::string own = begins(name, "particle.initial.") ? "particle." + name.substr(17)
-                        : begins(name, "particle.previous.")                  ? "particle." + name.substr(18)
-                                                                              : name;
-                    const auto at_birth = e.spawn.script->read(own);
-                    if (!at_birth)
-                        return {};
-                    entry = &e.particle.declare(name, at_birth->type);
-                    if (own != name && !e.particle.find(own))
-                        e.particle.declare(own, at_birth->type);
-                    entry = e.particle.find(name);
-                }
+                    return {};
                 return kept(g, *entry, [&](const u32 slot, const Kind kind) { return g.attribute(slot, kind); });
             }
             if (begins(name, "spawn."))
@@ -1026,7 +1100,10 @@ class Compiler
         m_instance.begin_round();
         m_made->children.clear();
         for (EmitterDraft& e : m_emitters)
+        {
             e.particle.begin_round();
+            e.read_by_others.clear();
+        }
         write_instance();
         for (EmitterDraft& e : m_emitters)
         {
@@ -1040,15 +1117,18 @@ class Compiler
                 e.particle.declare("particle.id", types::whole);
             e.update = begin(e, false, nullptr, nullptr, "particle.update");
             write_update(e, *e.update.script);
-            e.passes.clear();
-            for (size_t i = 0; i < e.pass_texts.size(); ++i)
+        }
+        for (EmitterDraft& e : m_emitters)
+        {
+            for (size_t i = 0; i < e.passes.size(); ++i)
             {
-                e.passes.push_back(begin(e, false, nullptr, nullptr, "stage"));
-                Script& s = *e.passes.back().script;
-                if (e.made.stages[i].of_pairs)
-                    write_pairs(e, s, e.made.stages[i], *e.pass_texts[i]);
+                PassDraft& pass = e.passes[i];
+                const Stage& stage = e.made.stages[i];
+                pass.written = begin(e, false, nullptr, nullptr, "stage");
+                if (stage.meets == Stage::Meets::Nobody)
+                    pass.written.script->run(pass.text->statements);
                 else
-                    s.run(e.pass_texts[i]->statements);
+                    write_meeting(e, stage, pass);
             }
             for (RendererDraft& renderer : e.renderers)
                 write_renderer(e, renderer);
@@ -1064,21 +1144,50 @@ class Compiler
 
     static std::string of_others(const EmitterDraft& e, const Stage& stage) { return std::format("{}.{}.other.", e.made.name, stage.name); }
 
-    // The stage as one particle sees one other, which is told to it as a number of the instance.
-    void write_pairs(EmitterDraft& e, Script& s, const Stage& stage, const Block& text)
+    // The stage as one particle sees one other. Who is near is told to it as a number of the instance: eight that are side by
+    // side meet the same one at a time. Who is linked is another one for each, and is told as the numbers of a birth are.
+    void write_meeting(EmitterDraft& e, const Stage& stage, PassDraft& pass)
     {
+        const Block& text = *pass.text;
+        Script& s = *pass.written.script;
         Graph& g = s.graph();
-        s.around().first = [this, &e, &g, &stage, first = s.around().first](const std::string& name) -> std::optional<Value> {
+        const bool linked = stage.meets == Stage::Meets::Linked;
+        EmitterDraft& other = m_emitters[stage.of];
+        pass.met = {};
+        const auto behind = [&e, &g, &pass](const std::string& name, const Type type) {
+            const u32 slot = e.particle.slots() + pass.met.add(name, type).slot;
+            Value made;
+            made.type = type;
+            for (u32 i = 0; i < type.width; ++i)
+                made.parts[i] = g.attribute(slot + i, type.kind);
+            return made;
+        };
+        s.around().first = [this, &e, &g, &s, &stage, &other, linked, behind, first = s.around().first](const std::string& name) -> std::optional<Value> {
             if (!begins(name, "other."))
                 return first(name);
-            const std::string own = std::format("particle.{}", after_point(name));
-            if (!first(own))
+            const std::string its = "particle." + std::string(after_point(name));
+            if (its == "particle.normalized_age")
+                return s.of(g.smaller(g.divide(s.read("other.age")->parts[0], s.read("other.lifetime")->parts[0]), g.number(1)), Kind::Float);
+            const Store::Entry* const known = kept_there(other, its);
+            if (!known)
                 return {};
-            const Store::Entry kept_there = *e.particle.find(own);
-            const Store::Entry told = m_instance.declare(of_others(e, stage) + std::string(after_point(name)), kept_there.type);
-            return kept(g, kept_there.fixed ? kept_there : told, [&](const u32 slot, const Kind kind) { return g.input(slot, kind); });
+            const Store::Entry there = *known;
+            if (there.fixed)
+                return kept(g, there, [&](const u32 slot, const Kind kind) { return g.input(slot, kind); });
+            if (linked)
+                return behind(name, there.type);
+            const Store::Entry told = m_instance.declare(of_others(e, stage) + std::string(after_point(name)), there.type);
+            return kept(g, told, [&](const u32 slot, const Kind kind) { return g.input(slot, kind); });
         };
-        Node met = g.opposite(g.int_equal(s.read("particle.id")->parts[0], s.read("other.id")->parts[0]));
+        Node met = linked ? behind("met", {Kind::Truth, 1}).parts[0] : g.truth(true);
+        for (const std::string& link : pass.links)
+        {
+            const auto number = s.read(link);
+            if (!number || number->type != types::whole)
+                problem(text.place, std::format("'{}' is not a whole number the particle has from its birth", link));
+        }
+        if (!linked && &other == &e)
+            met = g.opposite(g.int_equal(s.read("particle.id")->parts[0], s.read("other.id")->parts[0]));
         if (stage.within > 0)
         {
             const Value way = s.binary("-", *s.read("other.position"), *s.read("particle.position"), text.place);
@@ -1089,15 +1198,15 @@ class Compiler
         }
         s.branch(met, text.statements, {}, text.place);
         if (or_none(g, s.alive()) != no_node)
-            problem(text.place, "a stage of pairs kills nothing; the next stage does");
+            problem(text.place, "a stage that meets others kills nothing; the next stage does");
     }
 
     template <typename Visit>
     static void each_later(const EmitterDraft& e, Visit&& visit)
     {
         visit(e.update);
-        for (const Written& pass : e.passes)
-            visit(pass);
+        for (const PassDraft& pass : e.passes)
+            visit(pass.written);
     }
     template <typename Visit>
     static void each_birth(const EmitterDraft& e, Visit&& visit)
@@ -1147,11 +1256,20 @@ class Compiler
                 return;
             entry->now_needed = true;
             // What is told of others has to be kept.
-            if (const size_t other = entry->name.find(".other."); other != entry->name.npos && begins(entry->name, e.made.name + "."))
-                if (const Store::Entry* const own = e.particle.find("particle." + entry->name.substr(other + 7)))
-                    attribute(own->slot);
+            for (const Stage& stage : e.made.stages)
+                if (const std::string others = of_others(e, stage); begins(entry->name, others))
+                    m_emitters[stage.of].read_by_others.insert("particle." + entry->name.substr(others.size()));
         };
-        const auto look = [&](const Written& stage, const std::vector<Node>& roots) { leaves(*stage.graph, roots, attribute, input); };
+        const auto look = [&](const Written& stage, const std::vector<Node>& roots) {
+            const auto pass = std::ranges::find_if(e.passes, [&](const PassDraft& one) { return &one.written == &stage; });
+            leaves(*stage.graph, roots, [&](const u32 slot) {
+                attribute(slot);
+                if (pass != e.passes.end() && slot < Store::behind)
+                    for (const Layout::Entry& entry : pass->met.entries)
+                        if (slot >= e.particle.slots() + entry.slot && slot < e.particle.slots() + entry.slot + entry.type.width && entry.name != "met")
+                            m_emitters[e.made.stages[pass - e.passes.begin()].of].read_by_others.insert("particle." + std::string(after_point(entry.name)));
+            }, input);
+        };
         each_later(e, [&](const Written& stage) {
             std::vector<Node> roots{stage.script->alive()};
             add_deeds(roots, *stage.graph);
@@ -1161,6 +1279,17 @@ class Compiler
             look(renderer.show, record_nodes(renderer));
         if (is_named(e))
             attribute(e.particle.find("particle.id")->slot);
+        // By their numbers they are found.
+        for (size_t i = 0; i < e.passes.size(); ++i)
+        {
+            for (const std::string& link : e.passes[i].links)
+                attribute(e.particle.find(link)->slot);
+            if (!e.passes[i].links.empty())
+                m_emitters[e.made.stages[i].of].read_by_others.insert("particle.id");
+        }
+        for (const std::string& name : e.read_by_others)
+            if (const Store::Entry* const entry = kept_there(e, name))
+                attribute(entry->slot);
         for (const auto& [name, place] : e.asked)
             if (const Store::Entry* const entry = e.particle.find("particle." + name))
                 attribute(entry->slot);
@@ -1413,23 +1542,41 @@ class Compiler
         for (size_t i = 0; i < e.passes.size(); ++i)
         {
             Stage& stage = made.stages[i];
-            if (!stage.of_pairs)
+            const Written& pass = e.passes[i].written;
+            if (stage.meets == Stage::Meets::Nobody)
             {
-                stage.program = later(e.passes[i]);
+                stage.program = later(e.passes[i].written);
                 continue;
             }
             // What is told of the other one changes with every pair: nothing of it can be worked out beforehand.
             std::vector<Output> outputs;
-            const Written& pass = e.passes[i];
             for (const Store::Entry& entry : e.particle.entries())
                 if (entry.slot < Store::behind && pass.script->all().contains(entry.name))
                     add_outputs(outputs, *pass.graph, entry, final_value(pass, entry));
             stage.program = assemble(*pass.graph, outputs, or_none(*pass.graph, pass.script->alive()));
+            Store& theirs = m_emitters[stage.of].particle;
+            const auto told = [&](const std::string_view name, const u32 to, const Type type) {
+                if (const Store::Entry* const its = theirs.find("particle." + std::string(name)); its && its->slot < Store::behind)
+                    stage.others.push_back({its->slot, to, type.width});
+            };
+            if (stage.meets == Stage::Meets::Linked)
+            {
+                for (const Layout::Entry& entry : e.passes[i].met.entries)
+                    if (const u32 to = e.particle.slots() + entry.slot; entry.name == "met")
+                        stage.met = to;
+                    else
+                        told(after_point(entry.name), to, entry.type);
+                for (const std::string& link : e.passes[i].links)
+                {
+                    const Store::Entry& entry = *e.particle.find(link);
+                    stage.links.push_back(entry.fixed ? Kept{no_slot, entry.bits[0]} : Kept{entry.slot, 0});
+                }
+                continue;
+            }
             const std::string others = of_others(e, stage);
             for (const Store::Entry& entry : m_instance.entries())
                 if (begins(entry.name, others) && entry.slot < Store::behind)
-                    if (const Store::Entry* const own = e.particle.find("particle." + entry.name.substr(others.size())); own && !own->fixed)
-                        stage.others.push_back({own->slot, entry.slot, entry.type.width});
+                    told(std::string_view(entry.name).substr(others.size()), entry.slot, entry.type);
         }
 
         for (HandlerDraft& handler : e.handlers)
@@ -1593,6 +1740,8 @@ public:
             else if (block.kind != "system.spawn" && block.kind != "system.update")
                 problem(block.place, std::format("an effect has no '{}'", block.kind));
         for (EmitterDraft& e : m_emitters)
+            find_others(e);
+        for (EmitterDraft& e : m_emitters)
             for (HandlerDraft& handler : e.handlers)
             {
                 read_handler(e, handler);
@@ -1609,11 +1758,21 @@ public:
             write_all();
             if (errors() != before)
                 return nullptr;
-            for (EmitterDraft& e : m_emitters)
+            // One reads of another, and what it reads of him may need more of him.
+            const auto read_by_others = [this] {
+                size_t count = 0;
+                for (const EmitterDraft& e : m_emitters)
+                    count += e.read_by_others.size();
+                return count;
+            };
+            for (size_t known = ~size_t(0); known != read_by_others();)
             {
-                find_needed(e);
-                find_fixed(e);
+                known = read_by_others();
+                for (EmitterDraft& e : m_emitters)
+                    find_needed(e);
             }
+            for (EmitterDraft& e : m_emitters)
+                find_fixed(e);
             find_kept_by_instances();
             bool settled = m_instance.end_round();
             for (EmitterDraft& e : m_emitters)

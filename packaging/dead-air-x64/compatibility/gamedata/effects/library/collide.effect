@@ -150,7 +150,7 @@ module keep_distance {
         particle.velocity += shift / max(engine.dt, 0.0001)
     }
 }
-// In a stage of pairs: two that touch part, each by its half. `stage apart (pairs = 16, within = 0.2) { push_apart(radius = 0.1) }`
+// In a stage of pairs: two that touch part, each by its half. `stage apart (pairs = 0.2) { push_apart(radius = 0.1) }`
 module push_apart {
     stages stage
     input float radius = particle.size.x * 0.5
@@ -166,6 +166,24 @@ module push_apart {
             particle.position += shift
             particle.velocity += shift / max(engine.dt, 0.0001)
         }
+    }
+}
+// In a stage of links, the number of another particle: they are tied together by a rope or a rod of some length, each by its
+// half. A thread goes `stage hold (link = (before, after), repeat = 8) { tie(length = 0.1) }`, a cloth has four links for each.
+module tie {
+    stages stage
+    input float length = 0.1
+    input float stiffness = 1
+    input symbol how = rod | rope // a rope only pulls
+    input bool held = false // it stays where it is, and the other one gives way
+    code {
+        let way = other.position - particle.position
+        let far = sqrt(max(length2(way), 0.000001))
+        let over = how == rod ? far - length : max(far - length, 0)
+        let share = held ? 0 : other.mass / max(particle.mass + other.mass, 0.000001)
+        let shift = way / far * (over * share * stiffness)
+        particle.position += shift
+        particle.velocity += shift / max(engine.dt, 0.0001)
     }
 }
 // Likewise: a flock. Near ones keep apart, all go about the same way and stay together.

@@ -21,12 +21,21 @@ struct Kernels // of an emitter
     One life;
     u32 birth_constants = 0;
     std::vector<One> births, stages, looks;
+    struct Sorting // of those a stage meets
+    {
+        u32 count = no_slot, place = no_slot;
+        u32 row = 0; // words
+    };
+    std::vector<Sorting> sortings; // of each stage
     std::vector<Listener> listeners;
 };
 std::shared_ptr<const Kernels> make_kernels(const Effect& effect, u32 emitter);
 
 // Everything the card has to know before it goes over a round.
 u32 beginning();
+// Of the tables of those that stages meet.
+u32 emptying();
+u32 summing();
 
 u32 kernels_count();
 std::span<const u32> code_of(u32 kernel); // for good

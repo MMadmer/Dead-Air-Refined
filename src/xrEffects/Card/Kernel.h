@@ -28,6 +28,14 @@ std::vector<u32> make_life(const Effect& effect, u32 emitter);
 std::vector<u32> make_birth(const Effect& effect, u32 emitter, u32 handler);
 // A stage: one more pass over the living.
 std::vector<u32> make_stage(const Effect& effect, u32 emitter, u32 stage);
+// Before a stage that meets others these are sorted by their cells: the table is emptied, the others are counted, each block
+// of cells learns where its rows begin, and the others put what is read of them into their rows.
+std::vector<u32> make_emptying();
+std::vector<u32> make_counting(const Effect& effect, const Stage& stage);
+std::vector<u32> make_summing();
+std::vector<u32> make_placing(const Effect& effect, const Stage& stage);
+// Words of a row.
+u32 row_words(const Effect& effect, const Stage& stage);
 // Records of those that are seen.
 std::vector<u32> make_look(const Effect& effect, u32 emitter, u32 renderer);
 // By how far the particles are.

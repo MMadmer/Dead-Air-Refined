@@ -79,7 +79,7 @@ struct Order
     u32 spawners;        // in the words, a Spawned for each spawner of the emitter
     float dt;
     u32 telling;         // in the words: a Telling for each of its events, then one for each of their listeners
-    u32 hearing;         // of the newborn of an event: their Telling, in the words
+    u32 hearing;         // of the newborn of an event: their Telling, in the words; of a stage: its Meeting
     u32 most;            // living at once
     u32 seed;            // of the chances of this round
 };
@@ -101,6 +101,17 @@ struct Telling
     u32 most;    // rows or births
     u32 of;      // of births: the counter of those already given out
 };
+
+// Where those lie that a stage meets, in the words. They are sorted by cells: by where they are or by their numbers. The
+// table holds for each cell the place behind the last of its rows, those of a cell lie behind those of the one before it.
+struct Meeting
+{
+    u32 table; // its first cell among the told; there are whole blocks of them
+    u32 mask;  // of a cell's number
+    u32 sums;  // how many are in each block of cells, among the told
+    u32 rows;  // the first of them, among the told
+};
+constexpr u32 block_cells = 1024;
 
 // The state of a crowd, which only the card writes.
 struct State

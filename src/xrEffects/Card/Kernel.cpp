@@ -34,6 +34,29 @@ template <typename T>
 constexpr u32 word_of(const size_t offset, const u32 part = 0) { return u32(offset / 4) + part; }
 #define WORD(type, member) word_of<type>(offsetof(type, member))
 
+// Whether those a stage meets are found by where they are.
+bool is_by_place(const Effect& effect, const Stage& stage)
+{
+    return stage.meets == Stage::Meets::Near && stage.within > 0 && effect.emitters[stage.of].place[0].slot != no_slot;
+}
+
+// What stands in a row of those a stage meets, slots of their particles: first what they are found by.
+std::vector<u32> slots_of_row(const Effect& effect, const Stage& stage)
+{
+    const Emitter& of = effect.emitters[stage.of];
+    std::vector<u32> slots;
+    if (stage.meets == Stage::Meets::Linked)
+        slots.push_back(of.told.id);
+    else if (is_by_place(effect, stage))
+        for (const Kept& axis : of.place)
+            slots.push_back(axis.slot);
+    for (const Stage::Told& told : stage.others)
+        for (u32 i = 0; i < told.width; ++i)
+            if (!std::ranges::contains(slots, told.from + i))
+                slots.push_back(told.from + i);
+    return slots;
+}
+
 class Writer
 {
     Module m;
@@ -164,7 +187,9 @@ class Writer
         Id word, number, truth;
     };
 
-    Result act(const Program& program, const u32 slots, const Id numbers, const Id constants, const Column& attribute, const bool tells = false)
+    // `told` answers what is not to be read of the instance.
+    Result act(const Program& program, const u32 slots, const Id numbers, const Id constants, const Column& attribute, const bool tells = false,
+        const Column& told = {})
     {
         std::vector<Number> made(program->steps.size());
         std::map<u32, std::vector<Id>> answers; // words, by the step of the question
@@ -218,7 +243,12 @@ class Writer
                 else
                     it.word = get(Tables, add(constants, step.a));
                 break;
-            case Op::Input: it.word = get(Words, add(numbers, step.a)); break;
+            case Op::Input:
+                if (told)
+                    it.word = told(step.a);
+                if (!it.word)
+                    it.word = get(Words, add(numbers, step.a));
+                break;
             case Op::Attribute: it.word = attribute(step.a); break;
             case Op::Lane: it.word = m_lane; break;
             case Op::Add: floats(Do::FAdd); break;
@@ -864,6 +894,199 @@ class Writer
             tell_of(births.group, group);
     }
 
+    // -------------------------------------------------------------------------------------------------------- Meetings
+
+    Id same_cell(const Id a, const Id b) { return m.op(Do::IEqual, m.truth, {a, b}); }
+    std::array<Id, 3> cells_at(const std::span<const Id> place, const float size)
+    {
+        std::array<Id, 3> cells;
+        for (u32 axis = 0; axis < 3; ++axis)
+            cells[axis] = m.op(Do::Bitcast, m.word,
+                {m.op(Do::ConvertFToS, m.type(Do::TypeInt, {32, 1}), {m.math(Math::Floor, m.number, {product(place[axis], m.real(1 / size))})})});
+        return cells;
+    }
+    // Cells side by side along the first axis are side by side in the table.
+    Id cell_of_row(const Id x, const Id y, const Id z, const Id mask)
+    {
+        const Id mixed = m.op(Do::BitwiseXor, m.word, {times(y, 0x9e3779b1u), times(z, 0x85ebca77u)});
+        const Id row = m.op(Do::BitwiseXor, m.word, {mixed, m.op(Do::ShiftRightLogical, m.word, {mixed, m.bits(15)})});
+        return m.op(Do::BitwiseAnd, m.word, {add(x, row), mask});
+    }
+    Id of_meeting(const u32 word) { return get(Words, add(of_record(Orders, WORD(Order, hearing)), word)); }
+
+    // Whom of the group's page it is about, and the cell of each.
+    Id cell_of_lane(const Stage& stage, const PageOf& page)
+    {
+        const Id mask = of_meeting(WORD(Meeting, mask));
+        if (stage.meets == Stage::Meets::Linked)
+            return m.op(Do::BitwiseAnd, m.word, {get(Ground, column(page, m_emitter.told.id, m_lane)), mask});
+        if (!is_by_place(m_effect, stage))
+            return m.bits(0);
+        std::array<Id, 3> place;
+        for (u32 axis = 0; axis < 3; ++axis)
+            place[axis] = as_number(get(Ground, column(page, m_emitter.place[axis].slot, m_lane)));
+        const std::array<Id, 3> cells = cells_at(place, stage.within);
+        return cell_of_row(cells[0], cells[1], cells[2], mask);
+    }
+
+    // Runs `act_with` with the row of each other one that may be near.
+    void each_near(const Stage& stage, const std::function<Id(u32 axis)>& own_place, const std::function<void(Id row)>& act_with)
+    {
+        const Id table = of_meeting(WORD(Meeting, table)), mask = of_meeting(WORD(Meeting, mask)), rows = of_meeting(WORD(Meeting, rows));
+        const u32 width = row_words(m_effect, stage);
+        const Id count_all = get(Told, add(table, mask));
+        if (!is_by_place(m_effect, stage))
+        {
+            constexpr u32 most = 4096;
+            m.repeat(least(count_all, m.bits(most)), [&](const Id i) { act_with(add(rows, times(i, width))); });
+            return;
+        }
+        constexpr u32 most_of_row = 256; // the card is not to stand still when all are in one place
+        const std::array<Id, 3> first_place{own_place(0), own_place(1), own_place(2)};
+        const std::array<Id, 3> cells = cells_at(first_place, stage.within);
+        m.repeat(m.bits(9), [&](const Id i) {
+            const Id y = subtract(add(cells[1], m.op(Do::UMod, m.word, {i, m.bits(3)})), m.bits(1));
+            const Id z = subtract(add(cells[2], m.op(Do::UDiv, m.word, {i, m.bits(3)})), m.bits(1));
+            // Three cells side by side, which may go on from the end of the table to its beginning.
+            const Id first = cell_of_row(subtract(cells[0], m.bits(1)), y, z, mask);
+            const Id last = m.op(Do::BitwiseAnd, m.word, {add(first, 2), mask});
+            const Id start = choose(m.word, is(first, 0), m.bits(0), get(Told, add(table, m.op(Do::BitwiseAnd, m.word, {subtract(first, m.bits(1)), mask}))));
+            const Id end = get(Told, add(table, last));
+            const Id count = add(subtract(end, start), choose(m.word, below(last, first), count_all, m.bits(0)));
+            m.repeat(least(count, m.bits(most_of_row)), [&](const Id k) {
+                const Id straight = add(start, k);
+                const Id at = choose(m.word, below(straight, count_all), straight, subtract(straight, count_all));
+                const Id row = add(rows, times(at, width));
+                std::array<Id, 3> place;
+                for (u32 axis = 0; axis < 3; ++axis)
+                    place[axis] = as_number(get(Told, add(row, axis)));
+                const std::array<Id, 3> its = cells_at(place, stage.within);
+                Id square = m.real(0);
+                for (u32 axis = 0; axis < 3; ++axis)
+                {
+                    const Id way = difference(place[axis], own_place(axis));
+                    square = sum(square, product(way, way));
+                }
+                // Another row of cells may have the same place in the table: whoever is there is met with that row.
+                const Id is_here = both(same_cell(its[1], y), same_cell(its[2], z));
+                m.when(both(is_here, is_less(square, m.real(stage.within * stage.within))), [&] { act_with(row); });
+            });
+        });
+    }
+
+    // Runs `act_with` with the row of the one that has the number, if there is one.
+    void find_linked(const Stage& stage, const Id number, const std::function<void(Id row)>& act_with)
+    {
+        const Id table = of_meeting(WORD(Meeting, table)), rows = of_meeting(WORD(Meeting, rows));
+        const u32 width = row_words(m_effect, stage);
+        const Id mask = of_meeting(WORD(Meeting, mask)), cell = m.op(Do::BitwiseAnd, m.word, {number, mask});
+        const Id start = choose(m.word, is(cell, 0), m.bits(0), get(Told, add(table, m.op(Do::BitwiseAnd, m.word, {subtract(cell, m.bits(1)), mask}))));
+        const Id found = m.variable(m.word);
+        m.store(found, m.bits(~0u));
+        constexpr u32 most = 64;
+        m.repeat(least(subtract(get(Told, add(table, cell)), start), m.bits(most)), [&](const Id k) {
+            const Id row = add(rows, times(add(start, k), width));
+            m.when(m.op(Do::IEqual, m.truth, {get(Told, row), number}), [&] { m.store(found, row); });
+        });
+        const Id row = m.load(m.word, found);
+        m.when(is_not(row, ~0u), [&] { act_with(row); });
+    }
+
+    void meet(const Stage& stage)
+    {
+        const u32 slots = m_emitter.particle.slots;
+        const PageOf page = open(WORD(Order, ground), WORD(Order, page), WORD(Order, ready));
+        const Id numbers = of_record(Orders, WORD(Order, numbers)), constants = of_record(Orders, WORD(Order, constants));
+        std::array<Id, 6> ends;
+        for (u32 i = 0; i < 6; ++i)
+        {
+            ends[i] = m.variable(m.number);
+            m.store(ends[i], m.real(i < 3 ? flt_max : -flt_max));
+        }
+        std::vector<Id> changed(slots);
+        for (const Program::Write& write : stage.program->writes)
+            changed[write.slot] = m.variable(m.word);
+        const std::vector<u32> row_slots = slots_of_row(m_effect, stage);
+        m.when(below(m_lane, page.living), [&] {
+            // All of it is read before the loops, what changes is kept in them.
+            std::vector<Id> read(slots);
+            const auto need = [&](const u32 slot) {
+                if (slot < slots && !read[slot])
+                    read[slot] = get(Ground, column(page, slot, m_lane));
+            };
+            for (const Step& step : stage.program->steps)
+                if (step.op == Op::Attribute)
+                    need(step.a);
+            for (const Kept& link : stage.links)
+                need(link.slot);
+            for (const Kept& axis : m_emitter.place)
+                need(axis.slot);
+            for (const Reach& reach : m_emitter.reach)
+                for (u32 i = 0; i < reach.width; ++i)
+                    need(reach.parts[i].slot);
+            for (u32 slot = 0; slot < slots; ++slot)
+                if (changed[slot])
+                {
+                    need(slot);
+                    m.store(changed[slot], read[slot]);
+                }
+            const auto own = [&](const u32 slot) { return changed[slot] ? m.load(m.word, changed[slot]) : read[slot]; };
+            const auto own_place = [&](const u32 axis) {
+                const Kept& kept = m_emitter.place[axis];
+                return kept.slot == no_slot ? m.real(std::bit_cast<float>(kept.bits)) : as_number(own(kept.slot));
+            };
+            const auto act_with = [&](const Id row) {
+                std::map<u32, Id> cells; // each is read once
+                const auto told = [&](const u32 slot) {
+                    for (const Stage::Told& of : stage.others)
+                        if (slot >= of.to && slot < of.to + of.width)
+                        {
+                            Id& cell = cells[slot];
+                            if (!cell)
+                                cell = get(Told, add(row, u32(std::ranges::find(row_slots, of.from + slot - of.to) - row_slots.begin())));
+                            return cell;
+                        }
+                    return Id();
+                };
+                const bool linked = stage.meets == Stage::Meets::Linked;
+                std::vector<Id> loaded(slots);
+                const auto attribute = [&](const u32 slot) {
+                    if (slot < slots)
+                        return loaded[slot] ? loaded[slot] : loaded[slot] = own(slot);
+                    return slot == stage.met ? m.bits(~0u) : told(slot);
+                };
+                const Result result = act(stage.program, slots, numbers, constants, attribute, false, linked ? Column() : Column(told));
+                for (u32 slot = 0; slot < slots; ++slot)
+                    if (changed[slot])
+                        m.store(changed[slot], result.slots[slot]);
+            };
+            if (stage.meets == Stage::Meets::Linked)
+                for (const Kept& link : stage.links)
+                    find_linked(stage, link.slot == no_slot ? m.bits(link.bits) : read[link.slot], act_with);
+            else
+                each_near(stage, own_place, act_with);
+            const Extent its = extent(own);
+            for (u32 axis = 0; axis < 3; ++axis)
+            {
+                m.store(ends[axis], difference(its.place[axis], its.reach));
+                m.store(ends[3 + axis], sum(its.place[axis], its.reach));
+            }
+            for (u32 slot = 0; slot < slots; ++slot)
+                if (changed[slot])
+                    put(Ground, column(page, slot, m_lane), m.load(m.word, changed[slot]));
+        });
+        widen(ends, of_record(Orders, WORD(Order, state)));
+    }
+
+    // Of the entry of the group: which block of its table it is about.
+    Id open_block()
+    {
+        const Id entry = get(Entries, add(of_pass(WORD(Pass, first)), m.op(Do::CompositeExtract, m.word, {m_group, 0})));
+        m_record = times(m.op(Do::ShiftRightLogical, m.word, {entry, m.bits(entry_page_bits)}), 16);
+        return m.op(Do::BitwiseAnd, m.word, {entry, m.bits(most_pages - 1)});
+    }
+    static constexpr u32 cells_of_lane = block_cells / page_lanes;
+
     std::vector<u32> finish() { return m.finish(page_lanes); }
 
 public:
@@ -928,7 +1151,75 @@ public:
     }
     std::vector<u32> stage(const u32 number)
     {
-        go_over(&m_emitter.stages[number].program, nullptr, false);
+        const Stage& stage = m_emitter.stages[number];
+        if (stage.meets == Stage::Meets::Nobody)
+            go_over(&stage.program, nullptr, false);
+        else
+            meet(stage);
+        return finish();
+    }
+
+    std::vector<u32> emptying()
+    {
+        const Id block = open_block();
+        const Id first = add(of_meeting(WORD(Meeting, table)), add(times(block, block_cells), times(m_lane, cells_of_lane)));
+        for (u32 i = 0; i < cells_of_lane; ++i)
+            put(Told, add(first, i), m.bits(0));
+        m.when(is(m_lane, 0), [&] { put(Told, add(of_meeting(WORD(Meeting, sums)), block), m.bits(0)); });
+        return finish();
+    }
+
+    std::vector<u32> counting(const Stage& stage)
+    {
+        const PageOf page = open(WORD(Order, ground), WORD(Order, page), WORD(Order, ready));
+        m.when(below(m_lane, page.living), [&] {
+            const Id cell_number = cell_of_lane(stage, page);
+            atomic(Do::AtomicIAdd, Told, add(of_meeting(WORD(Meeting, table)), cell_number), m.bits(1));
+            atomic(Do::AtomicIAdd, Told, add(of_meeting(WORD(Meeting, sums)), m.op(Do::UDiv, m.word, {cell_number, m.bits(block_cells)})), m.bits(1));
+        });
+        return finish();
+    }
+
+    // How many are in the cells before each cell of a block: in the blocks before it, then in the block itself.
+    std::vector<u32> summing()
+    {
+        const Id block = open_block(), sums = of_meeting(WORD(Meeting, sums));
+        const Id of_blocks = shared(m.word), of_lanes = shared(m.type(Do::TypeArray, {m.word, m.bits(page_lanes)}));
+        const Id total = m.variable(m.word);
+        m.store(total, m.bits(0));
+        const Id blocks_of_lane = choose(m.word, below(m_lane, block),
+            m.op(Do::UDiv, m.word, {add(subtract(block, m_lane), page_lanes - 1), m.bits(page_lanes)}), m.bits(0));
+        m.repeat(blocks_of_lane, [&](const Id i) { m.store(total, add(m.load(m.word, total), get(Told, add(sums, add(m_lane, times(i, page_lanes)))))); });
+        m.op(Do::AtomicIAdd, m.word, {of_blocks, m.bits(scope_group), m.bits(0), m.load(m.word, total)});
+        const Id first = add(of_meeting(WORD(Meeting, table)), add(times(block, block_cells), times(m_lane, cells_of_lane)));
+        std::array<Id, cells_of_lane> counts;
+        Id mine = m.bits(0);
+        for (u32 i = 0; i < cells_of_lane; ++i)
+            mine = add(mine, counts[i] = get(Told, add(first, i)));
+        m.store(mark_cell(of_lanes, m_lane), mine);
+        wait();
+        m.store(total, m.load(m.word, of_blocks));
+        m.repeat(m_lane, [&](const Id i) { m.store(total, add(m.load(m.word, total), m.load(m.word, mark_cell(of_lanes, i)))); });
+        Id before = m.load(m.word, total);
+        for (u32 i = 0; i < cells_of_lane; ++i)
+        {
+            put(Told, add(first, i), before);
+            before = add(before, counts[i]);
+        }
+        return finish();
+    }
+
+    // The table says where the next of a cell goes, and once all have come where those of the cell end.
+    std::vector<u32> placing(const Stage& stage)
+    {
+        const PageOf page = open(WORD(Order, ground), WORD(Order, page), WORD(Order, ready));
+        m.when(below(m_lane, page.living), [&] {
+            const Id at = atomic(Do::AtomicIAdd, Told, add(of_meeting(WORD(Meeting, table)), cell_of_lane(stage, page)), m.bits(1));
+            const std::vector<u32> of = slots_of_row(m_effect, stage);
+            const Id row = add(of_meeting(WORD(Meeting, rows)), times(at, row_words(m_effect, stage)));
+            for (u32 i = 0; i < of.size(); ++i)
+                put(Told, add(row, i), get(Ground, column(page, of[i], m_lane)));
+        });
         return finish();
     }
 
@@ -1053,5 +1344,20 @@ std::vector<u32> make_beginning()
 std::vector<u32> make_life(const Effect& effect, const u32 emitter) { return Writer(effect, emitter).life(); }
 std::vector<u32> make_birth(const Effect& effect, const u32 emitter, const u32 handler) { return Writer(effect, emitter).birth(handler); }
 std::vector<u32> make_stage(const Effect& effect, const u32 emitter, const u32 stage) { return Writer(effect, emitter).stage(stage); }
+std::vector<u32> make_emptying()
+{
+    Effect none;
+    none.emitters.emplace_back();
+    return Writer(none).emptying();
+}
+std::vector<u32> make_summing()
+{
+    Effect none;
+    none.emitters.emplace_back();
+    return Writer(none).summing();
+}
+std::vector<u32> make_counting(const Effect& effect, const Stage& stage) { return Writer(effect, stage.of).counting(stage); }
+std::vector<u32> make_placing(const Effect& effect, const Stage& stage) { return Writer(effect, stage.of).placing(stage); }
+u32 row_words(const Effect& effect, const Stage& stage) { return std::max(u32(slots_of_row(effect, stage).size()), 1u); }
 std::vector<u32> make_look(const Effect& effect, const u32 emitter, const u32 renderer) { return Writer(effect, emitter).look(renderer); }
 } // namespace effects::card

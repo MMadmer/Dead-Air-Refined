@@ -121,8 +121,12 @@ Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effec
         part.reach = emitter.settings.number("bounds", -1);
         // Ribbons go from one particle to the next as they lie.
         const bool in_order = std::ranges::contains(emitter.renderers, Shown::Ribbon, &Renderer::shown);
+        const auto by_place = [](const Stage& stage) { return stage.meets == Stage::Meets::Near && stage.within > 0; };
+        const bool is_met = std::ranges::any_of(effect->emitters, [&](const Emitter& other) {
+            return std::ranges::any_of(other.stages, [&](const Stage& stage) { return by_place(stage) && &effect->emitters[stage.of] == &emitter; });
+        });
         part.is_herd = !emitter.card && emitter.place[0].slot != no_slot && (emitter.levels.count > 1 ||
-            (!in_order && std::ranges::any_of(emitter.stages, [](const Stage& stage) { return stage.of_pairs && stage.within > 0; })));
+            (!in_order && (is_met || std::ranges::any_of(emitter.stages, by_place))));
         part.tells = !emitter.card && (!emitter.events.empty() ||
             std::ranges::any_of(effect->children, [](const std::string& child) { return !child.empty(); }));
         for (const Event& event : emitter.events)
@@ -156,7 +160,7 @@ Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effec
         for (const Stage& stage : emitter.stages)
         {
             part.stages.push_back(Act(stage.program, part.lanes));
-            part.stages_change_others.push_back(std::ranges::any_of(stage.program->writes, [&](const Recipe::Write& write) {
+            part.stages_change_others.push_back(stage.of == parts.size() - 1 && std::ranges::any_of(stage.program->writes, [&](const Recipe::Write& write) {
                 return std::ranges::contains(emitter.place, write.slot, &Kept::slot) ||
                     std::ranges::any_of(stage.others, [&](const Stage::Told& told) { return write.slot - told.from < told.width; });
             }));

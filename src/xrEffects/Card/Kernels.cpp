@@ -61,7 +61,16 @@ std::shared_ptr<const Kernels> make_kernels(const Effect& effect, const u32 emit
     for (u32 i = 0; i < of.handlers.size(); ++i)
         made->births.push_back({keep(make_birth(effect, emitter, i)), keep_constants(of.handlers[i].spawn)});
     for (u32 i = 0; i < of.stages.size(); ++i)
-        made->stages.push_back({keep(make_stage(effect, emitter, i)), keep_constants(of.stages[i].program)});
+    {
+        const Stage& stage = of.stages[i];
+        made->stages.push_back({keep(make_stage(effect, emitter, i)), keep_constants(stage.program)});
+        Kernels::Sorting& sorting = made->sortings.emplace_back();
+        if (stage.meets == Stage::Meets::Nobody)
+            continue;
+        sorting = {keep(make_counting(effect, stage)), keep(make_placing(effect, stage)), row_words(effect, stage)};
+        emptying();
+        summing();
+    }
     for (u32 i = 0; i < of.renderers.size(); ++i)
         made->looks.push_back({keep(make_look(effect, emitter, i)), keep_constants(of.renderers[i].program)});
     made->listeners = listeners_of(effect, emitter);
@@ -72,6 +81,18 @@ std::shared_ptr<const Kernels> make_kernels(const Effect& effect, const u32 emit
 u32 beginning()
 {
     static const u32 kernel = keep(make_beginning());
+    return kernel;
+}
+
+u32 emptying()
+{
+    static const u32 kernel = keep(make_emptying());
+    return kernel;
+}
+
+u32 summing()
+{
+    static const u32 kernel = keep(make_summing());
     return kernel;
 }
 

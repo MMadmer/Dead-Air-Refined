@@ -844,6 +844,52 @@ module show_met { code { record.position = (particle.position.x, particle.met, 0
     CHECK_NEAR(found[2].second, 0, 0);
 }
 
+TEST(effects, particles_find_others_by_their_numbers)
+{
+    Stage_of stage(std::string(uses) + R"(
+effect tied {
+    emitter posts {
+        ages = false motion = none
+        emitter.update { spawn(count = emitter.age <= engine.dt * 1.5 ? int(3) : int(0)) }
+        particle.spawn { particle.position = (float(particle.id) * 10, 0, 0) particle.velocity = (0, 0, 0) }
+    }
+    emitter e {
+        ages = false motion = none
+        emitter.update { spawn(count = emitter.age <= engine.dt * 1.5 ? int(4) : int(0)) }
+        particle.spawn {
+            particle.position = (float(particle.id), 0, 0) particle.velocity = (0, 0, 0)
+            particle.before = spawn.id - 1
+            particle.post = 2 - spawn.id
+            particle.heard = 0 particle.near = 0 particle.reached = 0
+        }
+        particle.update { particle.heard = 0 particle.near = 0 }
+        stage pull (link = before, repeat = 2) { particle.heard += other.position.x particle.position.x += 0.5 }
+        stage look (link = post, of = posts) { particle.reached = other.position.x + 1 }
+        stage close (pairs = 2.75, of = posts) { particle.near += 1 }
+        sprites { by = show_heard }
+    }
+}
+module show_heard { code { record.position = (particle.position.x, particle.heard, particle.reached) record.along = (1, 0, 0) record.across = (0, 1, 0) record.color = (particle.near, 1, 1, 1) } }
+)");
+    stage.player.play("tied", {});
+    stage.run(1 / 60.f);
+    Show show;
+    show.make(stage.player, {});
+    std::vector<std::array<float, 4>> found;
+    for (const Record& record : show.records(Shown::Sprites).first(4))
+        found.push_back({std::bit_cast<float>(record.cells[0]), std::bit_cast<float>(record.cells[1]), std::bit_cast<float>(record.cells[2]),
+            half_of(record.cells[4] & 0xffff)});
+    std::ranges::sort(found);
+    // The first has nobody before it; the others hear where theirs was at the beginning of each of the two passes, before
+    // it has moved itself in the first and after it in the second.
+    const std::array<std::array<float, 4>, 4> right{{{0, 0, 21, 1}, {2, 0, 11, 1}, {3, 2.5, 1, 0}, {4, 4.5, 0, 0}}};
+    CHECK(found.size() == right.size());
+    for (size_t i = 0; i < std::min(found.size(), right.size()); ++i)
+        for (const u32 which : {0, 1, 2})
+            CHECK(std::abs(found[i][which] - right[i][which]) < 1e-4f, "%zu: %g, %g, %g", i, found[i][0], found[i][1], found[i][2]);
+    CHECK(found[0][3] == right[0][3] && found[3][3] == right[3][3], "%g and %g", found[0][3], found[3][3]);
+}
+
 TEST(effects, a_bank_knows_every_effect)
 {
     std::map<std::string, std::string, std::less<>> files{

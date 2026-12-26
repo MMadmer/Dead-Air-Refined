@@ -420,7 +420,12 @@ Value Script::value(const Expression& expression)
             wrong(expression.place, "'?' chooses between numbers");
         if (yes.type != no.type)
         {
-            const Type type{yes.type.kind == no.type.kind ? yes.type.kind : Kind::Float, std::max(yes.type.width, no.type.width)};
+            // A 2 beside a whole number is one.
+            const auto fits = [&](const Value& v) {
+                return v.type.kind == Kind::Int || std::all_of(v.parts.begin(), v.parts.begin() + v.type.width, [&](const Node part) { return is_whole(part); });
+            };
+            const bool whole = (yes.type.kind == Kind::Int || no.type.kind == Kind::Int) && fits(yes) && fits(no);
+            const Type type{yes.type.kind == no.type.kind ? yes.type.kind : whole ? Kind::Int : Kind::Float, std::max(yes.type.width, no.type.width)};
             yes = need(yes, type, argument(1).place, "'?'");
             no = need(no, type, argument(2).place, "'?'");
         }

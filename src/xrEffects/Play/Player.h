@@ -205,6 +205,7 @@ private:
     void rank(const Troupe::Part& part, Crowd& crowd, const Instance& it) const;
     void look_over(const Troupe::Part& part, Crowd& crowd, const Instance& it, float dt) const;
     void gather(const Troupe::Part& part, Crowd& crowd, const Instance& it, u32 born) const;
+    void link(Troupe& troupe, u32 instance, u32 number, u32 stage) const;
     void meet(Troupe& troupe, u32 instance, u32 part, u32 stage) const;
     void measure(Troupe& troupe, u32 instance) const;
     void measure_herd(const Troupe::Part& part, Crowd& crowd, Box& box) const;

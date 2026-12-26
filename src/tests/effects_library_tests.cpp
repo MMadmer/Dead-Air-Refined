@@ -111,14 +111,12 @@ TEST(effects_library, every_module_plays)
                         for (const std::string_view space : {"world", "local"})
                         {
                             const bool on_card = target == "card";
-                            if (stage == "stage" && on_card)
-                                continue;
                             const std::string its = before(module.name, stage) + " " + call_of(module, way);
                             const std::string birth = "particle.lifetime = 5 particle.velocity = (1, 0.5, 0) " + before(module.name, "particle.spawn") + " ";
                             const std::string text = emitter_of(std::format("target = \"{}\" space = \"{}\"", target, space),
                                 stage == "emitter.update" ? "spawn_rate(per_second = 60) " + its : "spawn_rate(per_second = 60)",
                                 stage == "particle.spawn" ? birth + its : birth, stage == "particle.update" ? its : "",
-                                stage == "stage" ? "stage near (pairs = 8, within = 1) { " + its + " }" : "");
+                                stage == "stage" ? "stage near (pairs = 1) { " + its + " }" : "");
                             if (on_card)
                             {
                                 std::vector<Problem> wrong;

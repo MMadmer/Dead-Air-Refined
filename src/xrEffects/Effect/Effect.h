@@ -79,7 +79,15 @@ struct Handler
 // A pass over all living particles after they have been updated.
 struct Stage
 {
-    // What is told of another particle: the slot it is kept in and the slot of the instance it is put into.
+    // For whom else it runs, besides the particle itself.
+    enum class Meets : u8
+    {
+        Nobody,
+        Near,   // every other one that is near
+        Linked, // those whose numbers it keeps
+    };
+    // What is told of another particle: the slot it is kept in and the slot it is put into, of the instance for those that
+    // are near and behind the particle's own for those that are linked.
     struct Told
     {
         u32 from, to, width;
@@ -88,8 +96,11 @@ struct Stage
     std::string name;
     u32 repeats = 1;
     u32 levels = ~0u;      // of a crowd, those before this one take part
-    bool of_pairs = false; // it runs for every other particle that is near
-    float within = 0;      // metres, 0 for all of them
+    Meets meets = Meets::Nobody;
+    u32 of = no_slot;      // the emitter the others are of
+    float within = 0;      // metres those that are near may be away, 0 for all of them
+    std::vector<Kept> links; // whole: the numbers of those that are linked
+    u32 met = no_slot;     // a slot behind the particle's own: whether there is one with such a number
     std::vector<Told> others;
     Program program;
 };

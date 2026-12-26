@@ -344,7 +344,33 @@ void Keeper::add_round(const Work& work)
         }
 
     // Then the stages, and what is remembered until the card answers.
-    constexpr u32 stages_from = 1000, repeats_most = 64;
+    constexpr u32 stages_from = 1000, repeats_most = 64, steps = 5; // of a stage that meets others
+    const auto meet = [&](const Ask& ask, const Stage& stage, const Kernels::Sorting& sorting, Order& like, const u32 phase) {
+        const Want* others = nullptr;
+        for (u32 k = ask.first; k < ask.first + ask.count; ++k)
+            if (wants[k].number == stage.of)
+                others = &wants[k];
+        if (!others || !others->crowd->high)
+            return false;
+        const u32 room = others->crowd->high * page_lanes, cells = std::max(std::bit_ceil(room * 2), block_cells), blocks = cells / block_cells;
+        const bool in_cells = stage.within > 0 || stage.meets == Stage::Meets::Linked;
+        const u32 table = m_book.told, sums = table + cells, rows = sums + blocks;
+        m_book.told = rows + room * sorting.row;
+        like.hearing = append(m_book.words, Meeting{table, in_cells ? cells - 1 : 0, sums, rows});
+        const Order theirs{.ready = others->crowd->ready, .state = like.state, .numbers = like.numbers, .dt = ask.dt, .hearing = like.hearing,
+            .most = others->emitter->most, .seed = ask.seed};
+        m_book.orders.push_back(theirs);
+        const u32 of_table = u32(m_book.orders.size()) - 1;
+        for (u32 time = 0; time < std::min(stage.repeats, repeats_most); ++time)
+        {
+            const u32 first = phase + time * steps;
+            m_tasks.push_back({first, emptying(), of_table, blocks});
+            order(*others, theirs, first + 1, {sorting.count, 0}, others->crowd->high);
+            m_tasks.push_back({first + 2, summing(), of_table, blocks});
+            order(*others, theirs, first + 3, {sorting.place, 0}, others->crowd->high);
+        }
+        return true;
+    };
     for (const Ask& ask : asks)
         for (u32 i = ask.first; i < ask.first + ask.count; ++i)
         {
@@ -356,10 +382,14 @@ void Keeper::add_round(const Work& work)
             for (u32 stage = 0; stage < emitter.stages.size(); ++stage)
             {
                 const Kernels::One& kernel = emitter.card->stages[stage];
-                const Order like{.ready = crowd.ready, .state = u32(crowd.state * (sizeof(State) / sizeof(u32))), .numbers = base + ask.numbers,
+                Order like{.ready = crowd.ready, .state = u32(crowd.state * (sizeof(State) / sizeof(u32))), .numbers = base + ask.numbers,
                     .constants = kernel.constants, .dt = ask.dt, .most = emitter.most, .seed = ask.seed};
-                for (u32 time = 0; time < std::min(emitter.stages[stage].repeats, repeats_most); ++time)
-                    order(want, like, stages_from + stage * repeats_most + time, kernel, crowd.high);
+                const Stage& its = emitter.stages[stage];
+                const u32 phase = stages_from + stage * repeats_most * steps;
+                if (its.meets != Stage::Meets::Nobody && !meet(ask, its, emitter.card->sortings[stage], like, phase))
+                    continue;
+                for (u32 time = 0; time < std::min(its.repeats, repeats_most); ++time)
+                    order(want, like, phase + time * steps + steps - 1, kernel, crowd.high);
             }
             crowd.living = std::min(crowd.living + now[i].births, pages_of(emitter.most) * page_lanes);
             crowd.rounds.push_back({round, now[i].births, now[i].fill});

@@ -463,6 +463,73 @@ effect tested {
 )", 20);
 }
 
+// Those that are near are found by the cells they are in, of the emitter itself and of another one.
+TEST(effects_card, neighbours)
+{
+    OnBoth both;
+    both.compare(R"(
+effect tested {
+    emitter stones {
+        target = "TARGET"
+        most = 200
+        emitter.update { spawn_burst(count = 150) }
+        particle.spawn { particle.lifetime = 100 particle.position = random_in_ball() * 4 particle.velocity = random_direction() * 0.3 particle.weight = random(1, 2) }
+        sprites { sort = none }
+    }
+    emitter some {
+        target = "TARGET"
+        most = 4000
+        emitter.update { spawn_burst(count = 3000) }
+        particle.spawn { particle.lifetime = 100 particle.position = random_in_ball() * 4 particle.met = 0.0 particle.weighed = 0.0 particle.all = 0.0 particle.push = (0, 0, 0) }
+        particle.update { particle.met = 0.0 particle.weighed = 0.0 particle.all = 0.0 }
+        stage count (pairs = 0.5) { particle.met += 1 }
+        stage aside (pairs = 0.3, repeat = 2) { particle.push += (particle.position - other.position) * 0.02 }
+        stage go { particle.position += particle.push particle.push = (0, 0, 0) }
+        stage hit (pairs = 0.8, of = stones) { particle.weighed += other.weight }
+        stage sum (pairs = 0, of = stones) { particle.all += 1 }
+        sprites { sort = none size = (particle.met * 0.01, particle.weighed * 0.1) color = (particle.all * 0.001, 0, 0, 1) }
+    }
+}
+)", 6, {}, 4e-3f, Shown::Sprites, nullptr, 2e-3f);
+}
+
+// Each keeps the numbers of others: a rope holds together, and what follows somebody finds him.
+TEST(effects_card, links)
+{
+    OnBoth both;
+    both.compare(R"(
+effect tested {
+    emitter leaders {
+        target = "TARGET"
+        most = 100
+        emitter.update { spawn_burst(count = 80) }
+        particle.spawn { particle.lifetime = 100 particle.position = random_in_ball() * 4 particle.velocity = random_direction() * 2 }
+        sprites { sort = none }
+    }
+    emitter rope {
+        target = "TARGET"
+        most = 1000
+        emitter.update { spawn_burst(count = 700) }
+        particle.spawn {
+            particle.lifetime = 100
+            particle.before = spawn.index % 20 > 0 ? spawn.id - 1 : -1
+            particle.after = spawn.index % 20 < 19 ? spawn.id + 1 : -1
+            particle.leader = spawn.index % 100
+            particle.position = random_in_ball() * 0.1 + (float(spawn.index % 20) * 0.1, float(spawn.index / 20) * 0.1, 0)
+        }
+        particle.update { gravity() }
+        stage hold (link = (before, after), repeat = 4) {
+            let way = other.position - particle.position
+            let far = max(length(way), 0.0001)
+            particle.position += way * ((far - 0.1) / far * 0.4)
+        }
+        stage follow (link = leader, of = leaders) { particle.position += (other.position - particle.position) * 0.05 }
+        sprites { sort = none }
+    }
+}
+)", 20, {}, 4e-3f, Shown::Sprites, nullptr, 1e-2f);
+}
+
 // The floor as the last frame has shown it stands in for the floor of the world, and the air of the volume for its air.
 TEST(effects_card, the_world_is_asked)
 {
