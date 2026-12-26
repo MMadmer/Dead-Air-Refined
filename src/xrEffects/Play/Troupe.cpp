@@ -1,0 +1,226 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "stdafx.h"
+#include "Troupe.h"
+
+#include <algorithm>
+#include <bit>
+
+namespace effects
+{
+namespace
+{
+struct Source
+{
+    std::string_view name;
+    Troupe::Telling::Of of;
+    u32 from;
+};
+using Of = Troupe::Telling::Of;
+#define OF_TICK(name) {"engine." #name, Of::Tick, offsetof(TickNumbers, name) / sizeof(float)}
+#define OF_INSTANCE(name, field) {"engine." name, Of::Instance, offsetof(InstanceNumbers, field) / sizeof(float)}
+constexpr Source sources[]{
+    OF_TICK(time),
+    OF_TICK(camera_position),
+    OF_TICK(camera_forward),
+    OF_TICK(camera_up),
+    OF_TICK(camera_right),
+    OF_TICK(wind),
+    OF_TICK(quality),
+    OF_INSTANCE("dt", dt),
+    OF_INSTANCE("tick", tick),
+    OF_INSTANCE("position", position),
+    OF_INSTANCE("previous_position", previous_position),
+    OF_INSTANCE("velocity", velocity),
+    OF_INSTANCE("rotation", rotation),
+    OF_INSTANCE("scale", scale),
+    OF_INSTANCE("camera_distance", camera_distance),
+    OF_INSTANCE("unseen_time", unseen_time),
+    OF_INSTANCE("seed", seed),
+    OF_INSTANCE("between", between),
+    OF_INSTANCE("stopping", stopping),
+    {"emitter.count", Of::Count, 0},
+    {"emitter.spawn_scale", Of::SpawnScale, 0},
+};
+#undef OF_TICK
+#undef OF_INSTANCE
+
+// A page is as long as the emitter can fill it: a small effect stays within a few lines of the cache.
+u32 lanes_of_page(const u32 most)
+{
+    return most >= page_lanes ? page_lanes : std::max(8u, std::bit_ceil(most));
+}
+
+Reaction reaction_of(const std::string_view name, const Reaction otherwise)
+{
+    return name == "stop" ? Reaction::Stop : name == "remove" ? Reaction::Remove : name == "sleep" ? Reaction::Sleep : otherwise;
+}
+} // namespace
+
+Numbers make_numbers(const size_t count) { return Numbers(static_cast<float*>(::operator new(count * sizeof(float), std::align_val_t(64)))); }
+
+void Pages::add(const u32 numbers)
+{
+    if (m_count)
+        m_others.push_back({make_numbers(numbers), 0});
+    else if (!m_first.numbers)
+        m_first.numbers = make_numbers(numbers);
+    ++m_count;
+}
+
+void Pages::drop_last()
+{
+    if (--m_count)
+        m_others.pop_back();
+    else
+        m_first.lanes = 0;
+}
+
+void Pages::clear()
+{
+    m_others.clear();
+    m_first.lanes = 0;
+    m_count = 0;
+}
+
+Act::Act(const Program& program, const u32 lanes)
+    : runner(Runner::of(program, lanes)), constants(reinterpret_cast<const float*>(program.constants.data()))
+{}
+
+Births::Births(const Layout& particle, const Layout& born) : slots(particle.slots + born.slots)
+{
+    const auto slot = [&](const std::string_view name) {
+        const Layout::Entry* const entry = born.find(name);
+        return entry ? particle.slots + entry->slot : no_slot;
+    };
+    fraction = slot("spawn.fraction");
+    dt = slot("spawn.dt");
+    id = slot("spawn.id");
+    index = slot("spawn.index");
+    count = slot("spawn.count");
+    group = slot("spawn.group");
+}
+
+Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effect(std::move(effect_))
+{
+    if (!effect->start.empty())
+        start = Act(effect->start, instance_lanes);
+    if (!effect->update.empty())
+        update = Act(effect->update, instance_lanes);
+    for (const Emitter& emitter : effect->emitters)
+    {
+        Part& part = parts.emplace_back();
+        part.emitter = &emitter;
+        part.lanes = lanes_of_page(emitter.most);
+        part.numbers = std::max(emitter.particle.slots, 1u) * part.lanes;
+        part.tells = !emitter.events.empty() ||
+            std::ranges::any_of(effect->children, [](const std::string& child) { return !child.empty(); });
+        for (const Event& event : emitter.events)
+            part.channels.push_back(event.of_world ? 0 : no_slot);
+        if (emitter.target == Target::Card)
+            continue;
+        part.spawn = Act(emitter.spawn, part.lanes);
+        part.births = Births(emitter.particle, emitter.born);
+        if (!emitter.update.empty())
+            part.update = Act(emitter.update, part.lanes);
+        for (const Stage& stage : emitter.stages)
+            part.stages.push_back(Act(stage.program, part.lanes));
+        for (const Handler& handler : emitter.handlers)
+        {
+            Part::Heard& heard = part.heard.emplace_back();
+            heard.spawn = Act(handler.spawn, part.lanes);
+            heard.births = Births(emitter.particle, handler.born);
+            if (handler.emitter != no_slot)
+            {
+                const auto& events = effect->emitters[handler.emitter].events;
+                heard.event = u32(std::ranges::find(events, handler.event, &Event::name) - events.begin());
+            }
+        }
+        for (const Renderer& renderer : emitter.renderers)
+            part.shows.push_back(Act(renderer.program, part.lanes));
+    }
+    const auto names = standard_names();
+    for (const Effect::Told& told : effect->told)
+    {
+        const Standard& name = names[told.what];
+        const auto source = std::ranges::find(sources, name.name, &Source::name);
+        R_ASSERT2(source != std::end(sources), "The engine does not tell effects a number they know");
+        tellings.push_back({told.slot, source->from, name.type.width, told.emitter, source->of});
+    }
+    set_quality(quality);
+}
+
+void Troupe::set_quality(const u32 quality)
+{
+    const auto number = [&](const std::string_view name, const float otherwise) {
+        return effect->settings.number_at(name, effect->kind_settings.number_at(name, otherwise, quality), quality);
+    };
+    const auto text = [&](const std::string_view name) { return effect->settings.text(name, effect->kind_settings.text(name)); };
+    limits.distance = number("distance", 0);
+    limits.fade = number("fade", limits.distance * 0.75f);
+    limits.tick = number("tick", 0);
+    limits.margin = number("margin", 0);
+    limits.weight = number("budget", 1);
+    limits.most = u32(std::max(number("most", 0), 0.f));
+    limits.unseen = number("unseen", 1);
+    limits.lod = number("lod", 1) != 0;
+    limits.culled = reaction_of(text("culled"), Reaction::Stop);
+    limits.sleeps_unseen = !text("hidden").empty() && text("hidden") != "play";
+    limits.hidden = reaction_of(text("hidden"), Reaction::Sleep);
+    // What the world tells is heard for one frame: who listens to it does not miss any.
+    if (std::ranges::any_of(effect->emitters, [](const Emitter& e) {
+            return std::ranges::any_of(e.handlers, [](const Handler& h) { return h.emitter == no_slot; });
+        }))
+    {
+        limits.lod = false;
+        limits.tick = 0;
+    }
+}
+
+u32 Troupe::enter()
+{
+    auto fold = std::ranges::find_if(folds, [](const Fold& f) { return f.living != 0xff; });
+    if (fold == folds.end())
+    {
+        const size_t count = std::max(effect->instance.slots, 1u) * size_t(instance_lanes);
+        folds.push_back({make_numbers(count), 0});
+        std::memset(folds.back().numbers.get(), 0, count * sizeof(float));
+        instances.resize(folds.size() * instance_lanes);
+        crowds.resize(instances.size() * parts.size());
+        fold = folds.end() - 1;
+    }
+    const u32 lane = u32(std::countr_one(fold->living));
+    fold->living |= u8(1u << lane);
+    const u32 instance = u32(fold - folds.begin()) * instance_lanes + lane;
+    instances[instance] = {};
+    float* const own = numbers(instance);
+    for (u32 slot = 0; slot < effect->instance.slots; ++slot)
+        own[slot * instance_lanes] = 0;
+    for (const User& user : effect->users)
+        if (user.slot != no_slot)
+            for (u32 i = 0; i < user.type.width; ++i)
+                own[(user.slot + i) * instance_lanes] = user.value[i];
+    ++playing;
+    return instance;
+}
+
+void Troupe::leave(const u32 instance)
+{
+    folds[instance / instance_lanes].living &= u8(~(1u << instance % instance_lanes));
+    for (u32 part = 0; part < parts.size(); ++part)
+        crowd(instance, part) = {};
+    --playing;
+}
+
+bool Troupe::is_over(const u32 instance) const
+{
+    const Instance& it = instances[instance];
+    if (it.stopping || whole(instance, effect->state))
+        return true;
+    return std::ranges::all_of(effect->emitters, [&](const Emitter& emitter) {
+        // One that only answers events ends with those it listens to; the world never ends.
+        return whole(instance, emitter.state) ||
+            (emitter.spawners.empty() && std::ranges::none_of(emitter.handlers, [](const Handler& h) { return h.emitter == no_slot; }));
+    });
+}
+} // namespace effects

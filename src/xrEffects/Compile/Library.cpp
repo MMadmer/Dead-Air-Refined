@@ -46,14 +46,17 @@ const Block* Library::emitter(const std::string_view name) const
     return nullptr;
 }
 
-const Block* Library::channel(const std::string_view name) const
+const Block* Library::named(std::vector<Block> SourceFile::* const blocks, const std::string_view name) const
 {
     for (auto source = m_files.rbegin(); source != m_files.rend(); ++source)
-        for (const Block& channel : (*source)->channels)
-            if (channel.name == name)
-                return &channel;
+        for (const Block& block : (**source).*blocks)
+            if (block.name == name)
+                return &block;
     return nullptr;
 }
+
+const Block* Library::channel(const std::string_view name) const { return named(&SourceFile::channels, name); }
+const Block* Library::kind(const std::string_view name) const { return named(&SourceFile::kinds, name); }
 
 void gather(Library& library, const std::string_view file, const Reader& reader, std::vector<Problem>& problems)
 {

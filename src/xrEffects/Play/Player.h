@@ -1,0 +1,189 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// Plays effects: starts and ends them, moves them, lets time pass for all of them at once on the free processors, and
+// decides which of them are worth it.
+#pragma once
+
+#include "Troupe.h"
+
+#include "xrCore/_plane.h"
+
+#include <functional>
+#include <map>
+#include <mutex>
+#include <span>
+#include <string>
+
+namespace effects
+{
+// An effect that plays. It may end by itself: a handle of one that is gone does nothing.
+struct Handle
+{
+    u32 index = no_slot;
+    u32 generation = 0;
+
+    explicit operator bool() const { return index != no_slot; }
+    bool operator==(const Handle&) const = default;
+};
+
+struct Start
+{
+    Placement place;
+    Fvector velocity{};
+    u32 seed = 0;            // 0 for any
+    bool must_play = false;  // whatever its limits say
+};
+
+// Whose eyes the effects are played for.
+struct Viewer
+{
+    Fvector position{}, forward{0, 0, 1}, up{0, 1, 0}, right{1, 0, 0};
+    std::array<Fplane, 6> sides{}; // what lies before all of them is in sight
+    u32 sides_count = 0;
+    float size_at_one = 1; // how much of the picture's height a metre takes from a metre away
+
+    bool sees(const Box& box) const;
+};
+
+struct Moment
+{
+    float dt = 0;
+    Viewer viewer;
+    Fvector wind{};
+};
+
+// An event of the whole world with its record, as the game hears it.
+struct Heard
+{
+    std::string_view channel;
+    const Layout* record;
+    std::span<const float> numbers;
+};
+
+struct PlayerCount
+{
+    u32 effects = 0, instances = 0, ticked = 0, asleep = 0, particles = 0, born = 0, refused = 0;
+    float milliseconds = 0;
+};
+
+class Player : private Noncopyable
+{
+public:
+    // An effect by its name; null when there is none or it is broken.
+    using Find = std::function<std::shared_ptr<const Effect>(std::string_view name)>;
+
+private:
+    struct Slot
+    {
+        Troupe* troupe = nullptr;
+        u32 instance = 0;
+        u32 generation = 0;
+    };
+    struct Channel
+    {
+        std::string name;
+        Layout record;
+        EventRows now, next; // what is heard in this tick and what is told in it
+    };
+    struct Family // effects of a kind
+    {
+        std::string name;
+        u32 playing = 0;
+        u32 most = 0;
+    };
+    struct Calling // an effect that a particle plays
+    {
+        Troupe* by;
+        u32 child;
+        Start start;
+    };
+    // What comes of a fold's tick for the world. It waits until all are done.
+    struct Outcome
+    {
+        std::vector<Calling> played;
+        std::vector<std::pair<Troupe*, u32>> over;
+        std::vector<std::pair<u32, EventRows>> told;
+        u32 ticked = 0, asleep = 0, particles = 0, born = 0;
+    };
+    struct Job
+    {
+        Troupe* troupe;
+        u32 fold;
+        u32 cost;
+    };
+
+    Find m_find;
+    const World* m_world;
+    std::vector<std::unique_ptr<Troupe>> m_troupes;
+    std::map<const Effect*, u32> m_known;
+    std::vector<Slot> m_slots;
+    std::vector<u32> m_free;
+    std::vector<Channel> m_channels;
+    std::vector<Family> m_kinds;
+    std::vector<Job> m_jobs;
+    Moment m_moment;
+    TickNumbers m_numbers{};
+    float m_time = 0;
+    u32 m_quality = 3;
+    u32 m_seed = 0x2545f491;
+    float m_budget = 0;       // milliseconds of all processors in a frame, none when it is 0
+    float m_pressure = 0;     // how far it is exceeded, from 0 to 1
+    PlayerCount m_count;
+    std::function<void(const Heard&)> m_listener;
+
+    Troupe& troupe_of(const std::shared_ptr<const Effect>& effect);
+    u32 channel_named(std::string_view name, const Layout& record);
+    const Slot* find(Handle handle) const;
+    Instance* instance_of(Handle handle);
+    bool makes_room(Troupe& troupe, const Start& start);
+    void leave(Troupe& troupe, u32 instance);
+
+    void tick_fold(Troupe& troupe, u32 fold, Outcome& outcome);
+    bool weigh(const Troupe& troupe, Instance& it, u32 instance, Outcome& outcome) const;
+    void tell(Troupe& troupe, u32 fold, u32 who, std::span<const float> dt) const;
+    void run_instances(const Troupe& troupe, const Act& act, u32 fold, u32 who) const;
+    void live(Troupe& troupe, u32 instance, float dt, Outcome& outcome) const;
+    void measure(Troupe& troupe, u32 instance) const;
+    void settle(Outcome& outcome);
+
+    friend class Stagehand;
+
+public:
+    Player(Find find, const World* world);
+    ~Player();
+
+    Handle play(std::string_view name, const Start& start);
+    Handle play(const std::shared_ptr<const Effect>& effect, const Start& start);
+    // Nothing more is born; what lives lives out.
+    void stop(Handle handle);
+    void remove(Handle handle);
+    void remove_all();
+    bool is_playing(Handle handle) const { return find(handle) != nullptr; }
+    bool is_stopping(Handle handle) const;
+
+    void place(Handle handle, const Placement& place);
+    // Without a velocity it follows from the places.
+    void place(Handle handle, const Placement& place, const Fvector& velocity);
+    void pause(Handle handle, bool paused);
+    void hide(Handle handle, bool hidden);
+    void set_speed(Handle handle, float speed);
+    // A number the effect calls user.<name>; false when it has none.
+    bool set(Handle handle, std::string_view name, std::span<const float> value);
+    Placement place_of(Handle handle) const;
+    Box bounds_of(Handle handle) const;
+    u32 particles_of(Handle handle) const;
+
+    // To all effects that listen to the channel. False when none ever did.
+    bool tell(std::string_view channel, std::span<const float> numbers);
+    void listen(std::function<void(const Heard&)> listener) { m_listener = std::move(listener); }
+
+    void set_quality(u32 quality);
+    void set_budget(const float milliseconds) { m_budget = milliseconds; }
+    // An effect has been read anew: what plays of it starts from its beginning.
+    void replace(const std::shared_ptr<const Effect>& before, const std::shared_ptr<const Effect>& now);
+
+    void tick(const Moment& moment);
+    const PlayerCount& count() const { return m_count; }
+};
+} // namespace effects

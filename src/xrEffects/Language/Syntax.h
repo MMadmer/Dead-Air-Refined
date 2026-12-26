@@ -155,6 +155,7 @@ struct SourceFile
     std::vector<Function> functions;
     std::vector<Block> effects;
     std::vector<Block> channels; // of the whole world: what may be told to every effect
+    std::vector<Block> kinds;    // limits that effects of a kind have in common
 };
 
 // Reads a whole file. What is wrong goes to `problems`; the rest of the file is read on, so one reading tells all of it.

@@ -8,6 +8,8 @@
 #include "xrCore/Memory/Scratch.h"
 
 #include <algorithm>
+#include <mutex>
+#include <unordered_map>
 
 namespace effects
 {
@@ -16,20 +18,41 @@ struct Runner::Native : NativeProgram
 
 bool has_native() { return simd::level() >= simd::Level::Avx2; }
 
-Runner::Runner(const Program& program, const u32 page_lanes_, const bool native) : m_page_lanes(page_lanes_), m_mortal(program.alive != no_node)
+Runner::Runner(const Program& program, const u32 page_lanes_, const bool native) : m_page_lanes(page_lanes_), m_mortal(program.alive != no_node), m_apart(program.apart)
 {
     for (const Step& step : program.steps)
         if (step.op == Op::Attribute)
             m_attributes = std::max(m_attributes, step.a + 1);
-    for (const Program::Write& write : program.writes)
-        m_attributes = std::max(m_attributes, write.slot + 1);
     if (native && has_native())
         m_native = std::make_shared<Native>(write_native(program, page_lanes_));
     plan(program);
 }
 Runner::~Runner() = default;
-Runner::Runner(Runner&&) noexcept = default;
-Runner& Runner::operator=(Runner&&) noexcept = default;
+
+std::shared_ptr<const Runner> Runner::of(const Program& program, const u32 page_lanes_)
+{
+    struct Known
+    {
+        Program program;
+        u32 lanes;
+        std::weak_ptr<const Runner> runner;
+    };
+    static std::mutex lock;
+    static std::unordered_multimap<u64, Known> all;
+    const std::scoped_lock hold(lock);
+    const auto [begin, end] = all.equal_range(program.shape);
+    for (auto known = begin; known != end; ++known)
+        if (known->second.lanes == page_lanes_ && known->second.program.same_shape(program))
+        {
+            auto runner = known->second.runner.lock();
+            if (!runner)
+                known->second.runner = runner = std::make_shared<const Runner>(program, page_lanes_);
+            return runner;
+        }
+    auto runner = std::make_shared<const Runner>(program, page_lanes_);
+    all.emplace(program.shape, Known{program, page_lanes_, runner});
+    return runner;
+}
 
 // Gives the steps their columns. The machine code has made its own choice of them; the interpreter's are taken again as
 // soon as nobody reads them any more, so that few of them are in use and stay near the processor.
@@ -90,10 +113,10 @@ void Runner::plan(const Program& program)
             call.arguments = step.b;
             for (u32 k = 0; k < step.b; ++k)
                 m_call_columns.push_back(read(program.arguments[step.a + k]));
+            // All the function has, also those nobody reads.
             u32 answers = 0;
-            for (u32 k = i + 1; k < steps.size(); ++k)
-                if (steps[k].op == Op::Answer && steps[k].a == i)
-                    answers = std::max(answers, steps[k].by + 1u);
+            for (const FunctionValue& answer : world_function(step.c).answers)
+                answers += answer.width;
             call.answers = answers;
             const size_t first = m_call_columns.size();
             m_call_columns.resize(first + answers, no_node);
@@ -180,6 +203,7 @@ u64 Runner::run(const Turn& turn) const
     frame.instance = turn.instance;
     frame.constants = turn.constants;
     frame.tables = turn.tables;
+    frame.results = turn.results;
     frame.room = room;
     frame.bytes = rounded * sizeof(float);
     frame.alive = 0;
@@ -202,15 +226,16 @@ u64 Runner::run(const Turn& turn) const
             const u32 at = m_call_columns[call.first_argument + k];
             asked.push_back(at == no_node ? nullptr : columns[at]);
         }
-        world_function(call.function).processor({*turn.world, turn.instance, turn.lanes, reinterpret_cast<const u32*>(asked[0]), asked.data() + 1,
-            asked.data() + call.arguments});
+        world_function(call.function).processor(
+            {turn.world, turn.teller, turn.instance, turn.lanes, reinterpret_cast<const u32*>(asked[0]), asked.data() + 1, call.arguments - 1,
+                asked.data() + call.arguments});
     }
 
     const u64 everyone = turn.lanes >= 64 ? ~0ull : (1ull << turn.lanes) - 1;
     if (m_native)
         return m_mortal ? frame.alive & everyone : everyone;
     for (const Program::Write& write : m_writes)
-        std::memcpy(turn.attributes + write.slot * m_page_lanes, columns[write.step], rounded * sizeof(float));
+        std::memcpy((m_apart ? turn.results : turn.attributes) + write.slot * m_page_lanes, columns[write.step], rounded * sizeof(float));
     return m_alive == no_node ? everyone : simd::effects_interpreter->truths(columns[m_alive], rounded) & everyone;
 }
 } // namespace effects

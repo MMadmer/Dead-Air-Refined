@@ -572,15 +572,21 @@ class Writer
 
         if (is_last)
         {
+            // Results apart are written through the register of the tables, which are read no more in this round.
+            const Gpr results = m_program.apart ? tables_register : attributes_register;
+            if (m_program.apart)
+                m_code.load(tables_register, frame_register, offsetof(NativeFrame, results));
             for (u32 i = 0; i < m_program.writes.size(); ++i)
             {
                 const auto& [slot, step] = m_program.writes[i];
                 m_now = count + i;
                 m_locked = 0;
                 const u8 from = in_register(step);
-                m_code.op(Form::Ps0F, 0x11, from, 0, Memory{attributes_register, place_register, s32(slot * stride())});
+                m_code.op(Form::Ps0F, 0x11, from, 0, Memory{results, place_register, s32(slot * stride())});
                 read(step);
             }
+            if (m_program.apart)
+                m_code.load(tables_register, frame_register, offsetof(NativeFrame, tables));
             if (m_program.alive != no_node)
             {
                 // Eight bits of the lanes into their byte of the frame.

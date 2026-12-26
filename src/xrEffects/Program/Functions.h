@@ -12,15 +12,18 @@
 namespace effects
 {
 struct World;
+struct Teller;
 
 // What the world is asked for the particles of a page, in columns of `lanes` numbers.
 struct Question
 {
-    const World& world;
+    const World* world;
+    Teller* teller; // takes in what the particles tell and play
     const float* instance;         // of the effect's instance the page is of, the numbers `instance_lanes` apart
     u32 lanes;
     const u32* asked;              // all bits for who asks
     const float* const* arguments;
+    u32 argument_count;
     float* const* answers;         // null for one nobody reads
 };
 using Answerer = void (*)(const Question& question);

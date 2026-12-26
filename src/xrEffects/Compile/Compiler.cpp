@@ -19,8 +19,8 @@ constexpr u32 most_users = 64;
 constexpr std::string_view automatic_events[]{"birth", "death"};
 
 constexpr std::string_view effect_settings[]{"most", "distance", "fade", "budget", "significance", "warm_up", "tick", "bounds", "culled",
-    "hidden", "seed", "quality", "kind", "pool"};
-constexpr std::string_view emitter_settings[]{"target", "space", "most", "interpolate", "ages", "motion", "quality", "platform", "enabled"};
+    "hidden", "unseen", "seed", "kind", "margin", "lod"};
+constexpr std::string_view emitter_settings[]{"target", "space", "most", "interpolate", "ages", "motion", "quality"};
 
 bool begins(const std::string_view name, const std::string_view with) { return name.starts_with(with); }
 std::string_view after_point(const std::string_view name) { return name.substr(name.find('.') + 1); }
@@ -180,6 +180,26 @@ class Compiler
         return made;
     }
 
+    void keep(Settings& settings, const Property& property, const Setting& value)
+    {
+        if (std::ranges::find(effect_settings, property.name) == std::end(effect_settings))
+            problem(property.place, std::format("an effect has no '{}'", property.name));
+        settings.set(property.name, value);
+    }
+
+    void read_kind()
+    {
+        m_made->kind = m_made->settings.text("kind");
+        if (m_made->kind.empty())
+            return;
+        const Block* const kind = m_library.kind(m_made->kind);
+        if (!kind)
+            return problem(m_text.place, std::format("there is no kind '{}'", m_made->kind));
+        for (const Property& property : kind->properties)
+            if (const auto value = setting(*property.value))
+                keep(m_made->kind_settings, property, *value);
+    }
+
     void read_settings()
     {
         m_made->name = m_text.name;
@@ -190,9 +210,7 @@ class Compiler
                 continue;
             if (!begins(property.name, "user."))
             {
-                if (std::ranges::find(effect_settings, property.name) == std::end(effect_settings))
-                    problem(property.place, std::format("an effect has no '{}'", property.name));
-                m_made->settings.set(property.name, *made);
+                keep(m_made->settings, property, *made);
                 continue;
             }
             User& user = m_made->users.emplace_back();
@@ -555,7 +573,7 @@ class Compiler
         const bool known = event != events.end();
         if (!known)
         {
-            events.push_back({emission.event, {}});
+            events.push_back({emission.event, {}, m_library.channel(emission.event) != nullptr});
             event = events.end() - 1;
         }
         bool same = !known || event->record.entries.size() == emission.fields.size();
@@ -733,7 +751,7 @@ class Compiler
             return read(name);
         };
         around.may_write = [](const std::string_view name) {
-            return !begins(name, "engine.") && !begins(name, "user.") && !begins(name, "particle.") && !name.ends_with(".count");
+            return !begins(name, "engine.") && !begins(name, "user.") && !begins(name, "particle.") && !is_outside(name);
         };
         made.script = std::make_unique<Script>(g, m_library, m_problems, std::move(around), m_file);
         return made;
@@ -791,8 +809,8 @@ class Compiler
                 const std::string name = std::format("{}.spawner{}", e.made.name, e.spawners++);
                 Graph& g = s.graph();
                 // Nothing is born of one that has ended or of an effect that is about to.
-                const Node ended = g.either(g.opposite(g.int_equal(s.read(e.made.name + ".state")->parts[0], g.whole(0))),
-                    s.read("engine.stopping")->parts[0]);
+                const Node goes_on = g.int_equal(g.int_add(s.read(e.made.name + ".state")->parts[0], s.read("system.state")->parts[0]), g.whole(0));
+                const Node ended = g.either(g.opposite(goes_on), s.read("engine.stopping")->parts[0]);
                 s.write(name + ".count", s.of(g.choose(ended, g.whole(0), count.parts[0]), Kind::Int));
                 s.write(name + ".first", first);
                 s.write(name + ".every", every);
@@ -965,7 +983,7 @@ class Compiler
     static bool is_outside(const std::string_view name)
     {
         return begins(name, "engine.") || begins(name, "user.") || begins(name, "before.") ||
-            (name.ends_with(".count") && !name.contains(".spawner"));
+            (name.ends_with(".count") && !name.contains(".spawner")) || name.ends_with(".spawn_scale");
     }
 
     void find_kept_by_instances()
@@ -1169,7 +1187,10 @@ class Compiler
             }
             const Layout channel = record ? Layout{} : channel_record(handler.made.event);
             if (!record)
+            {
                 record = &channel;
+                handler.made.record = channel;
+            }
             for (const Layout::Entry& entry : handler.made.born.entries)
                 if (begins(entry.name, "event."))
                     if (const Layout::Entry* const source = record->find(after_point(entry.name)))
@@ -1186,7 +1207,7 @@ class Compiler
                 outputs.push_back({i - 1, nodes[i]});
             for (const Standard& field : record_of(renderer.made.shown))
                 renderer.made.record.add(after_point(field.name), field.type);
-            renderer.made.program = assemble(*renderer.show.graph, outputs, or_none(*renderer.show.graph, nodes[0]));
+            renderer.made.program = assemble(*renderer.show.graph, outputs, or_none(*renderer.show.graph, nodes[0]), true);
             made.renderers.push_back(std::move(renderer.made));
         }
 
@@ -1196,6 +1217,24 @@ class Compiler
             made.spawners.push_back({kept_of(name + ".count"), kept_of(name + ".first"), kept_of(name + ".every"), kept_of(name + ".group")});
         }
         made.state = kept_of(made.name + ".state");
+
+        const auto of_particle = [&](const std::string_view name, const u32 part) -> Kept {
+            const Store::Entry* const entry = e.particle.find(name);
+            if (entry && !entry->fixed && entry->slot < Store::behind)
+                return {entry->slot + part, 0};
+            return {no_slot, entry && entry->fixed ? entry->bits[part] : std::bit_cast<u32>(find_standard(name)->value[part])};
+        };
+        for (u32 i = 0; i < 3; ++i)
+            made.place[i] = of_particle("particle.position", i);
+        for (const Renderer& renderer : made.renderers)
+        {
+            constexpr std::pair<std::string_view, float> sizes[]{{"particle.size", 0.7072f}, {"particle.ribbon_width", 0.5f}, {"particle.scale", 1.f},
+                {"particle.light_radius", 1.f}, {"particle.decal_size", 0.8661f}, {"particle.size", 1.f}};
+            const auto [name, factor] = sizes[u32(renderer.shown)];
+            Reach& reach = made.reach.emplace_back(Reach{{}, find_standard(name)->type.width, factor * renderer.settings.number("reach", 1)});
+            for (u32 i = 0; i < reach.width; ++i)
+                reach.parts[i] = of_particle(name, i);
+        }
     }
 
     Layout channel_record(const std::string_view name) const
@@ -1232,7 +1271,7 @@ class Compiler
             {
                 const bool of_engine = begins(name, "engine.");
                 const auto names = standard_names();
-                const auto standard = std::ranges::find(names, of_engine ? name : std::string_view("emitter.count"), &Standard::name);
+                const auto standard = std::ranges::find(names, of_engine ? std::string(name) : std::format("emitter.{}", after_point(name)), &Standard::name);
                 const EmitterDraft* const emitter = of_engine ? nullptr : emitter_named(name.substr(0, name.find('.')));
                 m_made->told.push_back({u32(standard - names.begin()), entry.slot, emitter ? u32(emitter - m_emitters.data()) : no_slot});
             }
@@ -1265,6 +1304,7 @@ public:
         const auto errors = [this] { return std::ranges::count(m_problems, false, &Problem::warning); };
         const auto before = errors();
         read_settings();
+        read_kind();
         size_t count = 0;
         for (const Block& block : m_text.blocks)
             count += block.kind == "emitter";
@@ -1309,7 +1349,11 @@ public:
                 settled &= e.particle.end_round();
             if (settled)
                 break;
-            R_ASSERT2(round < most_rounds, "An effect does not come to rest while it is compiled");
+            if (round == most_rounds)
+            {
+                problem(m_text.place, "the programs of this effect depend on each other in a way that is not understood");
+                return nullptr;
+            }
         }
 
         std::vector<Output> of_instance;

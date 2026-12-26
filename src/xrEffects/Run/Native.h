@@ -16,6 +16,7 @@ struct NativeFrame
     const float* instance;
     const float* constants;
     const float* tables;
+    float* results; // where the writes of a program go whose results stand apart
     float* room;    // columns of values that live from piece to piece, then a place for spilled registers
     u64 bytes;      // of a column in use
     u64 alive;      // a bit for each lane

@@ -24,6 +24,8 @@ class Library
     std::map<std::string, const Module*, std::less<>> m_modules;
     std::map<std::string, const Function*, std::less<>> m_functions;
 
+    const Block* named(std::vector<Block> SourceFile::*blocks, std::string_view name) const;
+
 public:
     // A name that is there already means the newer one from then on.
     void add(std::shared_ptr<const SourceFile> file);
@@ -33,6 +35,7 @@ public:
     // "file/emitter", or an emitter of any of the files by its name alone.
     const Block* emitter(std::string_view name) const;
     const Block* channel(std::string_view name) const;
+    const Block* kind(std::string_view name) const;
     std::span<const std::shared_ptr<const SourceFile>> files() const { return m_files; }
 };
 

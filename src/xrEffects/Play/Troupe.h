@@ -1,0 +1,237 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// All instances of one effect that play at the moment. The numbers of eight instances lie side by side, so their program
+// runs once for the eight; the particles of an emitter of an instance lie in pages of their own.
+#pragma once
+
+#include "Placement.h"
+
+#include "xrEffects/Effect/Effect.h"
+#include "xrEffects/Program/World.h"
+#include "xrEffects/Run/Runner.h"
+
+#include "Common/Noncopyable.hpp"
+
+#include <memory>
+#include <new>
+#include <vector>
+
+namespace effects
+{
+struct FreeNumbers
+{
+    void operator()(float* numbers) const { ::operator delete(numbers, std::align_val_t(64)); }
+};
+using Numbers = std::unique_ptr<float[], FreeNumbers>;
+Numbers make_numbers(size_t count);
+
+// Particles side by side, a column for each number of one.
+struct Page
+{
+    Numbers numbers;
+    u32 lanes = 0; // in use
+};
+
+// All but the last are full. Most emitters have one, which costs no list.
+class Pages
+{
+    Page m_first;
+    std::vector<Page> m_others;
+    u32 m_count = 0;
+
+public:
+    u32 size() const { return m_count; }
+    Page& operator[](const u32 i) { return i ? m_others[i - 1] : m_first; }
+    const Page& operator[](const u32 i) const { return i ? m_others[i - 1] : m_first; }
+    Page& last() { return (*this)[m_count - 1]; }
+    void add(u32 numbers);
+    // The first one's memory is kept for the next particles.
+    void drop_last();
+    void clear();
+};
+
+// The particles of one emitter of one instance.
+struct Crowd
+{
+    Pages pages;
+    u32 living = 0;
+    u32 next = 0; // the number of the next one born
+    std::unique_ptr<Teller> told; // what they have told in this tick
+};
+
+struct Box
+{
+    Fvector least{flt_max, flt_max, flt_max};
+    Fvector greatest{-flt_max, -flt_max, -flt_max};
+
+    bool is_empty() const { return least.x > greatest.x; }
+};
+
+enum class Reaction : u8
+{
+    Stop,   // nothing more is born
+    Remove, // it is gone at once
+    Sleep,  // it stands still until it may go on
+};
+
+// What keeps an effect from costing more than it gives.
+struct Limits
+{
+    float distance = 0; // from the camera, where it ends; none when it is 0
+    float fade = 0;     // where it begins to give birth to fewer
+    float tick = 0;     // seconds, when it goes on in even steps; else with every frame
+    float unseen = 0;   // seconds out of sight that are borne
+    float margin = 0;   // around its bounds
+    float weight = 1;   // how much of the budget's pressure it feels
+    u32 most = 0;       // instances at once
+    Reaction culled = Reaction::Stop;
+    Reaction hidden = Reaction::Sleep;
+    bool sleeps_unseen = false;
+    bool lod = true;    // goes on with fewer frames when it is small or out of sight
+};
+
+struct Instance
+{
+    Placement place;
+    Fvector before{};    // where it was in the last tick
+    Fvector velocity{};
+    Box bounds;          // in the world
+    u32 handle = 0;
+    u32 seed = 0;
+    u32 ticks = 0;
+    u32 living = 0;
+    float waiting = 0;   // seconds it has not lived through yet
+    float speed = 1;
+    float unseen = 0;    // seconds out of sight
+    float distance = 0;  // from the camera
+    float spawn_scale = 1;
+    float between = 1;   // of the last two ticks, for what is drawn
+    u8 skipped = 0;      // frames since its last tick
+    bool fresh = true;   // its first tick is still to come
+    bool follows = false; // its velocity is what its places tell
+    bool stopping = false;
+    bool paused = false;
+    bool asleep = false;
+    bool hidden = false;
+    bool is_visible = true;
+};
+
+// A program with what runs it.
+struct Act
+{
+    std::shared_ptr<const Runner> runner;
+    const float* constants = nullptr;
+
+    Act() = default;
+    Act(const Program& program, u32 lanes);
+    explicit operator bool() const { return runner != nullptr; }
+};
+
+// Where the numbers of a birth go, behind those of the particle.
+struct Births
+{
+    u32 fraction = no_slot, dt = no_slot, id = no_slot, index = no_slot, count = no_slot, group = no_slot;
+    u32 slots = 0; // with the particle's own
+
+    Births() = default;
+    Births(const Layout& particle, const Layout& born);
+};
+
+struct Troupe : private Noncopyable
+{
+    struct Part // an emitter
+    {
+        struct Heard
+        {
+            Act spawn;
+            Births births;
+            u32 event = no_slot;   // of the emitter it listens to
+            u32 channel = no_slot; // of the world's
+        };
+
+        const Emitter* emitter;
+        u32 lanes;   // of a page
+        u32 numbers; // of a page
+        Act spawn, update;
+        Births births;
+        std::vector<Act> stages;
+        std::vector<Heard> heard;
+        std::vector<Act> shows;
+        std::vector<u32> channels; // of each of its events, none for the effect's own
+        bool tells;
+    };
+
+    struct Fold // eight instances
+    {
+        Numbers numbers;
+        u8 living = 0;
+    };
+
+    // A number the engine tells: which of the tick's or of the instance's.
+    struct Telling
+    {
+        u32 slot;
+        u32 from;
+        u32 width;
+        u32 emitter;
+        enum class Of : u8 { Tick, Instance, Count, SpawnScale } of;
+    };
+
+    std::shared_ptr<const Effect> effect;
+    Act start, update;
+    std::vector<Part> parts;
+    std::vector<Telling> tellings;
+    Limits limits;
+    u32 kind = no_slot;
+
+    std::vector<Fold> folds;
+    std::vector<Instance> instances; // eight for a fold
+    std::vector<Crowd> crowds;       // those of an instance side by side
+    u32 playing = 0;
+    std::vector<std::shared_ptr<const Effect>> children; // that its particles play
+
+    // Processor time, smoothed, in milliseconds.
+    float cost = 0;
+
+    Troupe(std::shared_ptr<const Effect> effect, u32 quality);
+    void set_quality(u32 quality);
+
+    u32 enter(); // a free place, its numbers at rest
+    void leave(u32 instance);
+    Crowd& crowd(const u32 instance, const u32 part) { return crowds[instance * parts.size() + part]; }
+    // Of an instance: its first number, the others are `instance_lanes` apart.
+    float* numbers(const u32 instance) { return folds[instance / instance_lanes].numbers.get() + instance % instance_lanes; }
+    float number(const u32 instance, const Kept& kept) const
+    {
+        return kept.slot == no_slot ? std::bit_cast<float>(kept.bits)
+                                    : folds[instance / instance_lanes].numbers[kept.slot * instance_lanes + instance % instance_lanes];
+    }
+    u32 whole(const u32 instance, const Kept& kept) const { return std::bit_cast<u32>(number(instance, kept)); }
+    // The effect has come to its end: nothing more will be born.
+    bool is_over(u32 instance) const;
+};
+
+// What a tick is the same in for all instances, under the names the effects know it by.
+struct TickNumbers
+{
+    float time;
+    Fvector camera_position, camera_forward, camera_up, camera_right;
+    Fvector wind;
+    u32 quality;
+};
+// And what of an instance.
+struct InstanceNumbers
+{
+    float dt;
+    u32 tick;
+    Fvector position, previous_position, velocity;
+    Fvector4 rotation;
+    Fvector scale;
+    float camera_distance;
+    float unseen_time;
+    u32 seed;
+    float between;
+    u32 stopping;
+};
+} // namespace effects

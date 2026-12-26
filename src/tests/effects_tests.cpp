@@ -6,6 +6,7 @@
 
 #include "xrCore/xrCore.h"
 #include "xrEffects/Compile/Compiler.h"
+#include "xrEffects/Play/Player.h"
 #include "xrEffects/Program/Program.h"
 #include "xrEffects/Run/Runner.h"
 
@@ -13,6 +14,7 @@
 #include <cmath>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <algorithm>
 #include <optional>
 #include <random>
@@ -47,7 +49,7 @@ struct Bench
         for (const u32 bits : program.constants)
             constants.push_back(std::bit_cast<float>(bits));
         const Runner runner(program, page_lanes, native);
-        return runner.run({attributes, instance, constants.data(), tables, nullptr, lanes});
+        return runner.run({.attributes = attributes, .instance = instance, .constants = constants.data(), .tables = tables, .lanes = lanes});
     }
 };
 
@@ -263,4 +265,258 @@ effect fire {
     std::printf("instance: %s| %u numbers\n", names(effect->instance).c_str(), effect->instance.slots);
     std::printf("steps: spawn %zu, update %zu, show %zu, instance %zu and %zu\n", smoke.spawn.steps.size(), smoke.update.steps.size(),
         smoke.renderers.front().program.steps.size(), effect->start.steps.size(), effect->update.steps.size());
+}
+
+namespace
+{
+struct EmptyWorld final : World
+{
+    // A floor at the height of nothing.
+    void cast(const Question& question) const override
+    {
+        for (u32 i = 0; i < question.lanes; ++i)
+        {
+            const float from = question.arguments[1][i], to = question.arguments[4][i];
+            const bool hit = from >= 0 && to < 0;
+            const float share = hit ? from / (from - to) : 1;
+            const auto answer = [&](const u32 which, const float value) {
+                if (question.answers[which])
+                    question.answers[which][i] = value;
+            };
+            answer(0, std::bit_cast<float>(hit ? ~0u : 0u));
+            answer(1, share);
+            for (u32 axis = 0; axis < 3; ++axis)
+            {
+                const float a = question.arguments[axis][i], b = question.arguments[axis + 3][i];
+                answer(2 + axis, a + (b - a) * share);
+                answer(5 + axis, axis == 1 ? 1.f : 0.f);
+            }
+            answer(8, 0);
+        }
+    }
+    void feel_wind(const Question& question) const override
+    {
+        for (u32 axis = 0; axis < 3; ++axis)
+            if (question.answers[axis])
+                std::fill_n(question.answers[axis], question.lanes, axis == 0 ? 1.f : 0.f);
+    }
+};
+
+// Effects of a text, by their names.
+struct Stage_of
+{
+    std::map<std::string, std::shared_ptr<const Effect>, std::less<>> effects;
+    EmptyWorld world;
+    Player player{[this](const std::string_view name) {
+                      const auto found = effects.find(name);
+                      return found == effects.end() ? nullptr : found->second;
+                  },
+        &world};
+
+    explicit Stage_of(const std::string_view text)
+    {
+        std::vector<Problem> problems;
+        Library library;
+        const Reader reader = [&](const std::string_view name) -> std::optional<std::string> {
+            return name == "test.effect" ? std::optional(std::string(text)) : library_file(name);
+        };
+        gather(library, "test.effect", reader, problems);
+        for (const Block& effect : library.files().back()->effects)
+            effects[effect.name] = compile(effect, "test.effect", library, problems);
+        tell(problems);
+    }
+    void run(const float seconds, const float dt = 1.f / 60.f)
+    {
+        for (float at = 0; at + dt * 0.5f < seconds; at += dt)
+            player.tick({.dt = dt});
+    }
+};
+constexpr std::string_view uses = "use \"library/motion.effect\"\nuse \"library/life.effect\"\nuse \"library/show.effect\"\n";
+} // namespace
+
+TEST(effects, an_effect_lives_and_ends)
+{
+    Stage_of stage(std::string(uses) + R"(
+effect fountain {
+    user.rate = 50
+    emitter drops {
+        emitter.update { life_cycle(loops = once, duration = 4) spawn_rate(per_second = user.rate) }
+        particle.spawn { particle.lifetime = 1  particle.velocity = (0, 5, 0) }
+        particle.update { gravity() }
+        sprites { }
+    }
+}
+effect burst {
+    emitter sparks {
+        most = 1000
+        emitter.update { life_cycle(loops = once, duration = 0.5) spawn_burst(count = 300, at = 0.1) }
+        particle.spawn { particle.lifetime = random(0.5, 1) particle.velocity = random_direction() * 3 }
+        sprites { }
+    }
+}
+)");
+    const Handle fountain = stage.player.play("fountain", {});
+    CHECK(stage.player.is_playing(fountain));
+    stage.run(2);
+    CHECK_NEAR(float(stage.player.particles_of(fountain)), 50.f, 2.f, "particles after two seconds");
+    const Box box = stage.player.bounds_of(fountain);
+    // Thrown up at five metres a second for a second: a metre and a quarter high, and half of a sprite more.
+    CHECK_NEAR(box.greatest.y, 1.2755f + 0.7072f, 0.05f);
+    const float rate = 100;
+    CHECK(stage.player.set(fountain, "rate", {&rate, 1}));
+    stage.run(1.5f);
+    CHECK_NEAR(float(stage.player.particles_of(fountain)), 100.f, 3.f, "particles at twice the rate");
+    stage.run(2);
+    CHECK(!stage.player.is_playing(fountain));
+
+    const Handle burst = stage.player.play("burst", {});
+    stage.run(0.05f);
+    CHECK(stage.player.particles_of(burst) == 0);
+    stage.run(0.2f);
+    CHECK(stage.player.particles_of(burst) == 300, "%u", stage.player.particles_of(burst));
+    stage.run(0.55f);
+    const u32 later = stage.player.particles_of(burst);
+    CHECK(later > 60 && later < 240, "%u", later);
+    stage.run(1);
+    CHECK(!stage.player.is_playing(burst));
+    CHECK(stage.player.count().instances == 0);
+}
+
+TEST(effects, particles_answer_events_and_play_effects)
+{
+    Stage_of stage(std::string(uses) + R"(
+channel noise { position = (0, 0, 0) loudness = 1 }
+effect rain {
+    emitter drops {
+        emitter.update { life_cycle(loops = once, duration = 1) spawn_burst(count = 10) }
+        particle.spawn { particle.lifetime = 5 particle.position = (particle.id, 2, 0) particle.velocity = (0, -4, 0) }
+        particle.update {
+            let next = particle.position + particle.velocity * engine.dt
+            let found = ray(particle.position, next)
+            if found.hit {
+                event(hit, position = found.position)
+                event(noise, position = found.position, loudness = 3)
+                play("ring", position = found.position)
+                kill()
+            }
+        }
+        sprites { }
+    }
+    emitter splashes {
+        on hit of drops (count = 4) { particle.position = event.position particle.lifetime = 0.5 }
+        sprites { }
+    }
+}
+effect ring {
+    emitter one {
+        emitter.update { life_cycle(loops = once, duration = 0.2) spawn_burst(count = 1) }
+        particle.spawn { particle.lifetime = 0.3 }
+        sprites { }
+    }
+}
+effect ear {
+    emitter heard {
+        on noise of world { particle.position = event.position particle.size = event.loudness particle.lifetime = 10 }
+        sprites { }
+    }
+}
+)");
+    const Handle ear = stage.player.play("ear", {});
+    u32 told = 0;
+    float loudness = 0;
+    stage.player.listen([&](const Heard& heard) {
+        ++told;
+        loudness = heard.numbers[heard.record->find("loudness")->slot];
+    });
+    const Handle rain = stage.player.play("rain", {});
+    stage.run(0.4f);
+    CHECK(stage.player.particles_of(rain) == 10);
+    stage.run(0.2f);
+    CHECK(stage.player.particles_of(rain) == 40, "%u", stage.player.particles_of(rain));
+    CHECK(stage.player.count().instances == 12, "%u", stage.player.count().instances);
+    CHECK(told == 10);
+    CHECK_NEAR(loudness, 3.f, 0.f);
+    CHECK(stage.player.particles_of(ear) == 10);
+    CHECK_NEAR(stage.player.bounds_of(ear).greatest.x, 9.f + 3 * 0.7072f, 0.01f);
+    stage.run(2);
+    CHECK(stage.player.count().instances == 1);
+}
+
+TEST(effects, limits_are_kept)
+{
+    Stage_of stage(std::string(uses) + R"(
+kind small { most = 3 }
+effect near {
+    distance = 50
+    most = 2
+    emitter one { emitter.update { spawn_rate(per_second = 60) } particle.spawn { particle.lifetime = 0.5 } sprites { } }
+}
+effect sleeper {
+    distance = 50
+    culled = sleep
+    emitter one { emitter.update { spawn_rate(per_second = 60) } particle.spawn { particle.lifetime = 0.5 } sprites { } }
+}
+effect a { kind = small emitter one { emitter.update { spawn_rate() } sprites { } } }
+effect b { kind = small emitter one { emitter.update { spawn_rate() } sprites { } } }
+effect steps { tick = 0.05 emitter one { emitter.update { spawn_rate(per_second = 60) } particle.spawn { particle.lifetime = 0.5 } sprites { } } }
+)");
+    const auto at = [](const float x) { return Start{.place = {.position = {x, 0, 0}}}; };
+    Player& player = stage.player;
+    CHECK(!player.play("near", at(60)));
+    const Handle first = player.play("near", at(40)), second = player.play("near", at(10));
+    CHECK(player.is_playing(first) && player.is_playing(second));
+    CHECK(!player.play("near", at(45)));
+    const Handle third = player.play("near", at(5));
+    CHECK(player.is_playing(third) && player.is_stopping(first) && !player.is_stopping(second));
+
+    const Handle sleeper = player.play("sleeper", at(60));
+    stage.run(1);
+    CHECK(player.particles_of(sleeper) == 0 && player.count().asleep == 1);
+    player.place(sleeper, {.position = {20, 0, 0}});
+    stage.run(1);
+    CHECK_NEAR(float(player.particles_of(sleeper)), 30.f, 2.f);
+
+    CHECK(player.play("a", {}) && player.play("b", {}) && player.play("a", {}));
+    CHECK(!player.play("b", at(1)));
+
+    const Handle steps = player.play("steps", {});
+    stage.run(1, 1.f / 144.f);
+    CHECK_NEAR(float(player.particles_of(steps)), 30.f, 3.f);
+}
+
+TEST(effects, many_play_at_once)
+{
+    Stage_of stage(std::string(uses) + R"(
+effect smoke {
+    lod = false
+    emitter one {
+        emitter.update { spawn_rate(per_second = 40) }
+        particle.spawn {
+            particle.lifetime = random(1, 2)
+            particle.position += random_in_ball() * 0.3
+            particle.velocity = (0, random(1, 2), 0)
+        }
+        particle.update {
+            gravity(scale = -0.1)
+            drag(amount = 0.5)
+            particle.color.a = curve cubic (particle.normalized_age) { 0: 0, 0.2: 1, 1: 0 }
+            particle.size = lerp(0.2, 1, particle.normalized_age)
+        }
+        sprites { }
+    }
+}
+)");
+    for (u32 i = 0; i < 1000; ++i)
+        stage.player.play("smoke", {.place = {.position = {float(i % 32) * 4, 0, float(i / 32) * 4}}, .seed = i + 1});
+    stage.run(2);
+    float spent = 0;
+    for (u32 i = 0; i < 60; ++i)
+    {
+        stage.player.tick({.dt = 1.f / 60.f});
+        spent += stage.player.count().milliseconds;
+    }
+    const PlayerCount& count = stage.player.count();
+    CHECK(count.instances == 1000);
+    CHECK_NEAR(float(count.particles), 60000.f, 1500.f);
+    std::printf("a thousand effects, %u particles: %.3f ms a frame\n", count.particles, spent / 60);
 }

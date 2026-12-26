@@ -9,6 +9,8 @@
 #include "xrEffects/Program/Functions.h"
 #include "xrEffects/Program/Program.h"
 
+#include "Common/Noncopyable.hpp"
+
 #include <memory>
 #include <span>
 
@@ -21,11 +23,13 @@ struct Turn
     const float* instance; // of a particle's page: the effect's own numbers, `instance_lanes` apart
     const float* constants;
     const float* tables;
-    const World* world;
-    u32 lanes; // how many of the page are in use
+    float* results = nullptr; // of a program whose results stand apart
+    const World* world = nullptr;
+    Teller* teller = nullptr;
+    u32 lanes = 0; // how many of the page are in use
 };
 
-class Runner
+class Runner : private Noncopyable
 {
 public:
     struct Native;
@@ -61,6 +65,7 @@ private:
     u32 m_attributes = 0;
     u32 m_alive = no_node; // the column of who lives on
     bool m_mortal;         // whether any may die
+    bool m_apart;
     std::shared_ptr<Native> m_native;
 
     void plan(const Program& program);
@@ -69,8 +74,8 @@ public:
     // `page_lanes_`: 64 for particles, 8 for instances. `native` false keeps to the interpreter, for the tests.
     Runner(const Program& program, u32 page_lanes_, bool native = true);
     ~Runner();
-    Runner(Runner&&) noexcept;
-    Runner& operator=(Runner&&) noexcept;
+    // The runner of a program; programs that are the same but for their numbers have one.
+    static std::shared_ptr<const Runner> of(const Program& program, u32 page_lanes_);
 
     bool is_native() const { return m_native != nullptr; }
     // Who lives on, a bit each; all of the turn's when nobody dies.

@@ -994,6 +994,23 @@ void Script::emit(const Expression& expression)
             need(field, {}, given.value->place, given.name);
         emission.fields.emplace_back(given.name, std::move(field));
     }
+    if (const Block* const channel = m_library.channel(emission.event))
+    {
+        // What all listeners of the world hear has one form, whoever tells it.
+        std::vector<std::pair<std::string, Value>> fields;
+        for (const Property& property : channel->properties)
+        {
+            const Value otherwise = value(*property.value);
+            const auto given = std::ranges::find(emission.fields, property.name, [](const auto& f) { return std::string_view(f.first); });
+            const bool is_given = given != emission.fields.end();
+            fields.emplace_back(property.name, is_given ? need(given->second, otherwise.type, expression.place, property.name) : otherwise);
+            if (is_given)
+                emission.fields.erase(given);
+        }
+        if (!emission.fields.empty())
+            wrong(expression.place, std::format("the channel '{}' has no '{}'", channel->name, emission.fields.front().first));
+        emission.fields = std::move(fields);
+    }
     tell(emission.event, asked(), std::move(emission.fields));
 }
 

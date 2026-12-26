@@ -33,6 +33,8 @@ public:
     void set(std::string name, Setting value) { m_all.insert_or_assign(std::move(name), std::move(value)); }
     const Setting* find(std::string_view name) const;
     float number(std::string_view name, float otherwise) const;
+    // One that is given for each quality in brackets, the lowest first: distance = (30, 60, 90).
+    float number_at(std::string_view name, float otherwise, u32 quality) const;
     bool truth(std::string_view name, bool otherwise) const;
     std::string_view text(std::string_view name, std::string_view otherwise = {}) const;
 };
@@ -58,6 +60,7 @@ struct Event
 {
     std::string name;
     Layout record;
+    bool of_world = false; // a channel of the whole world and not the effect's own
 };
 
 // Particles that are born of the events of an emitter, of this effect or of the whole world.
@@ -65,6 +68,7 @@ struct Handler
 {
     u32 emitter = no_slot; // whose events; none for a channel's
     std::string event;
+    Layout record; // what it is told, of a channel
     Layout born;
     u32 least = 1, most = 1; // born of each
     float chance = 1;
@@ -88,6 +92,14 @@ enum class Shown : u8
     Light,
     Decal,
     Volume,
+};
+
+// How far from its place a particle is seen: `factor` of the longest of these.
+struct Reach
+{
+    std::array<Kept, 3> parts;
+    u32 width;
+    float factor;
 };
 
 struct Renderer
@@ -116,6 +128,8 @@ struct Emitter
     std::vector<Renderer> renderers;
     std::vector<Spawner> spawners;
     Kept state;         // whole: 0 while it goes on, 1 when nothing more is born
+    std::array<Kept, 3> place;  // of a particle
+    std::vector<Reach> reach;   // the farthest counts
 };
 
 struct User
@@ -130,6 +144,8 @@ struct Effect
 {
     std::string name;
     Settings settings;
+    std::string kind;
+    Settings kind_settings; // what it has in common with the others of its kind
     std::vector<User> users;
     std::vector<Emitter> emitters;
 

@@ -552,8 +552,10 @@ public:
                     made.effects.push_back(block());
                 else if (m_token.is_name("channel"))
                     made.channels.push_back(block());
+                else if (m_token.is_name("kind"))
+                    made.kinds.push_back(block());
                 else
-                    wrong(std::format("'effect', 'channel', 'module', 'function' or 'use' is expected here, not {}", shown(m_token)));
+                    wrong(std::format("'effect', 'channel', 'kind', 'module', 'function' or 'use' is expected here, not {}", shown(m_token)));
             }
             catch (const Lost&)
             {

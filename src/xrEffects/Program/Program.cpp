@@ -208,7 +208,7 @@ class Assembler
 
     void name_shape()
     {
-        u64 h = 0xcbf29ce484222325ull;
+        u64 h = 0xcbf29ce484222325ull ^ u64(m_made.apart);
         const auto mix = [&h](const u64 value) {
             h = (h ^ value) * 0x9e3779b97f4a7c15ull;
             h ^= h >> 29;
@@ -233,7 +233,7 @@ public:
         : m_graph(graph), m_uses(graph.codes().size()), m_place(graph.codes().size(), no_node), m_folded(graph.codes().size())
     {}
 
-    Program make(const std::span<const Output> outputs, const Node alive)
+    Program make(const std::span<const Output> outputs, const Node alive, const bool apart)
     {
         for (const Output& output : outputs)
             ++m_uses[behind(m_graph, output.value)];
@@ -250,7 +250,9 @@ public:
         }
         for (const Output& output : outputs)
             m_made.writes.push_back({output.slot, at(output.value)});
-        order_writes();
+        m_made.apart = apart;
+        if (!apart)
+            order_writes();
         if (some_die)
             m_made.alive = at(alive);
         name_shape();
@@ -262,7 +264,7 @@ public:
 bool Program::same_shape(const Program& other) const
 {
     if (shape != other.shape || steps != other.steps || arguments != other.arguments || writes != other.writes ||
-        alive != other.alive || built_in != other.built_in)
+        alive != other.alive || apart != other.apart || built_in != other.built_in)
         return false;
     for (size_t i = 0; i < constants.size(); ++i)
         if (built_in[i] && constants[i] != other.constants[i])
@@ -294,8 +296,8 @@ std::vector<u32> count_uses(const Program& program)
     return uses;
 }
 
-Program assemble(const Graph& graph, const std::span<const Output> outputs, const Node alive)
+Program assemble(const Graph& graph, const std::span<const Output> outputs, const Node alive, const bool apart)
 {
-    return Assembler(graph).make(outputs, alive);
+    return Assembler(graph).make(outputs, alive, apart);
 }
 } // namespace effects

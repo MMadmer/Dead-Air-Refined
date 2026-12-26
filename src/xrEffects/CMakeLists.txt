@@ -44,6 +44,20 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrEffects
+    NAME "Play"
+    FILES
+    "Play/Columns.h"
+    "Play/Columns.kernels.cpp"
+    "Play/Placement.cpp"
+    "Play/Placement.h"
+    "Play/Player.cpp"
+    "Play/Player.h"
+    "Play/Troupe.cpp"
+    "Play/Troupe.h"
+)
+
+target_sources_grouped(
+    TARGET xrEffects
     NAME "Program"
     FILES
     "Program/Functions.cpp"
@@ -55,6 +69,7 @@ target_sources_grouped(
     "Program/Program.h"
     "Program/Tables.cpp"
     "Program/Tables.h"
+    "Program/World.h"
     "Program/Value.cpp"
     "Program/Value.h"
 )
@@ -83,7 +98,7 @@ target_link_libraries(xrEffects
     xrCore
 )
 
-xray_kernels(xrEffects TO_AVX2 Run/Interpreter.kernels.cpp)
+xray_kernels(xrEffects TO_AVX2 Run/Interpreter.kernels.cpp Play/Columns.kernels.cpp)
 
 target_precompile_headers(xrEffects
     PRIVATE

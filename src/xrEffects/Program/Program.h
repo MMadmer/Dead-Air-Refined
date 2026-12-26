@@ -45,6 +45,7 @@ struct Program
     std::vector<Step> steps;
     std::vector<u32> arguments; // of the calls, steps
     std::vector<Write> writes;
+    bool apart = false;  // the writes go to a page of their own and not into the one that is read
     u32 alive = no_node; // the step that says who lives on; none when all do
     std::vector<u32> constants;
     // Whether a constant is written into the video card's code: whole numbers and the commonest floats.
@@ -62,5 +63,5 @@ u32 operands_of(Op op);
 // How many steps read a step's result.
 std::vector<u32> count_uses(const Program& program);
 
-Program assemble(const Graph& graph, std::span<const Output> outputs, Node alive);
+Program assemble(const Graph& graph, std::span<const Output> outputs, Node alive, bool apart = false);
 } // namespace effects
