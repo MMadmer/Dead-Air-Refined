@@ -47,7 +47,7 @@ bool Library::has(const std::string_view file) const
     return std::ranges::any_of(m_files, [&](const auto& known) { return known->name == file; }) || (m_standard && m_standard->has(file));
 }
 
-const Block* Library::emitter(const std::string_view name) const
+const Block* Library::emitter(const std::string_view name, const std::string_view kind) const
 {
     const size_t slash = name.rfind('/');
     const std::string_view file = slash == name.npos ? std::string_view() : name.substr(0, slash);
@@ -58,7 +58,7 @@ const Block* Library::emitter(const std::string_view name) const
             continue;
         for (const Block& effect : (*source)->effects)
             for (const Block& block : effect.blocks)
-                if (block.kind == "emitter" && block.name == own)
+                if (block.kind == kind && block.name == own)
                     return &block;
     }
     return nullptr;

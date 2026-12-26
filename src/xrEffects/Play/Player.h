@@ -203,6 +203,7 @@ private:
     void tell(Troupe& troupe, u32 fold, u32 who, std::span<const float> dt) const;
     void run_instances(const Troupe& troupe, const Act& act, u32 fold, u32 who) const;
     void live(Troupe& troupe, u32 instance, float dt, u32 time, Outcome& outcome) const;
+    void begin_cells(Troupe& troupe, u32 instance, u32 number) const;
     void live_on_card(Troupe& troupe, u32 instance, float dt, u32 time, card::Work& work) const;
     // What an effect hears of a channel: what all are told and what it is told alone. A long frame is lived through in several
     // ticks, the first of which hears it.

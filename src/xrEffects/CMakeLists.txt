@@ -96,10 +96,12 @@ target_sources_grouped(
     TARGET xrEffects
     NAME "Program"
     FILES
+    "Program/Cells.cpp"
     "Program/Functions.cpp"
     "Program/Functions.h"
     "Program/Graph.cpp"
     "Program/Graph.h"
+    "Program/Grid.h"
     "Program/Op.h"
     "Program/Program.cpp"
     "Program/Program.h"

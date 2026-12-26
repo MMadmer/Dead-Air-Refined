@@ -26,6 +26,8 @@ constexpr std::string_view effect_settings[]{"most", "yields", "distance", "fade
     "hidden", "unseen", "seed", "kind", "margin", "lod"};
 constexpr std::string_view emitter_settings[]{"target", "space", "most", "interpolate", "ages", "motion", "quality", "bounds",
     "levels", "ticks", "most_near"};
+constexpr std::string_view grid_settings[]{"target", "space", "cells", "extent", "edge", "precision", "quality", "lasts"};
+constexpr u32 most_cells = 1u << 21;
 // Of a particle, what the player writes.
 constexpr std::string_view told_names[]{"particle.behind", "particle.level", "particle.signals", "particle.signal_place", "particle.signal_power"};
 
@@ -36,8 +38,17 @@ bool is_told(const std::string_view name) { return std::ranges::find(told_names,
 // A stage written down.
 struct Written
 {
+    // A question to the cells of a grid and what of them it is about.
+    struct Asked
+    {
+        Node call;
+        u32 grid;
+        std::string name;
+    };
+
     std::unique_ptr<Graph> graph;
     std::unique_ptr<Script> script;
+    std::unique_ptr<std::vector<Asked>> asked;
 };
 
 struct HandlerDraft
@@ -118,7 +129,7 @@ std::optional<std::array<u32, 4>> bits_of(const Graph& g, const Value& value)
 
 // The slots the nodes are made of.
 template <typename Attribute, typename Input>
-void leaves(const Graph& g, const std::vector<Node>& roots, Attribute&& attribute, Input&& input)
+void leaves(const Graph& g, const std::vector<Node>& roots, Attribute&& attribute, Input&& input, const std::function<void(Node call)>& call = {})
 {
     std::vector<bool> live(g.codes().size());
     for (const Node root : roots)
@@ -137,8 +148,12 @@ void leaves(const Graph& g, const std::vector<Node>& roots, Attribute&& attribut
         if (operands > 2)
             live[code.c] = true;
         if (code.op == Op::Call)
+        {
             for (const Node argument : g.arguments_of(code))
                 live[argument] = true;
+            if (call)
+                call(node);
+        }
         if (code.op == Op::Attribute)
             attribute(code.a);
         else if (code.op == Op::Input)
@@ -170,7 +185,7 @@ class Compiler
     Beginnings m_beginnings;
     std::vector<EmitterDraft> m_emitters;
     Written m_start, m_update;
-    std::set<std::string, std::less<>> m_spaces{"particle", "agent", "signal", "emitter", "system", "user", "engine", "transient", "spawn", "event", "record", "other"};
+    std::set<std::string, std::less<>> m_spaces{"particle", "agent", "signal", "emitter", "system", "user", "engine", "transient", "spawn", "event", "record", "other", "cell", "stage"};
 
     void problem(const Place place, std::string text, const bool warning = false) { m_problems.push_back({m_file, place, std::move(text), warning}); }
 
@@ -257,7 +272,7 @@ class Compiler
     // An agent is a particle that stays.
     static bool is_of_particles(const std::string_view kind, const std::string_view stage)
     {
-        return (begins(kind, "particle.") || begins(kind, "agent.")) && after_point(kind) == stage;
+        return (begins(kind, "particle.") || begins(kind, "agent.") || begins(kind, "cell.")) && after_point(kind) == stage;
     }
 
     // levels = (20, 60, 150), ticks = (1, 2, 4, 8), most_near = (300, 1000)
@@ -294,15 +309,16 @@ class Compiler
             const std::string_view model = std::string_view(text.name).substr(like + 6);
             const Block* found = nullptr;
             for (const Block& block : m_text.blocks)
-                if (block.kind == "emitter" && &block != &text && (block.name == model || begins(block.name, std::string(model) + " like ")))
+                if (block.kind == text.kind && &block != &text && (block.name == model || begins(block.name, std::string(model) + " like ")))
                     found = &block;
             if (!found)
-                found = m_library.emitter(model);
+                found = m_library.emitter(model, text.kind);
             if (found)
                 take_emitter(*found, draft, depth + 1);
             else
-                problem(text.place, std::format("there is no emitter '{}'", model));
+                problem(text.place, std::format("there is no {} '{}'", text.kind, model));
         }
+        const bool is_grid = text.kind == "grid";
         for (const Property& property : text.properties)
         {
             std::erase_if(draft.properties, [&](const Property* known) { return known->name == property.name; });
@@ -310,7 +326,7 @@ class Compiler
         }
         constexpr std::pair<std::string_view, Shown> kinds[]{{"sprites", Shown::Sprites}, {"ribbon", Shown::Ribbon}, {"mesh", Shown::Mesh},
             {"light", Shown::Light}, {"decal", Shown::Decal}, {"volume", Shown::Volume}};
-        const auto of_text = [&](const RendererDraft& known) { return std::ranges::any_of(text.blocks, [&](const Block& own) { return &own == known.text; }); };
+        const auto of_text = [&](const auto& known) { return std::ranges::any_of(text.blocks, [&](const Block& own) { return &own == known.text; }); };
         for (const Block& block : text.blocks)
         {
             if (const auto shown = std::ranges::find(kinds, block.kind, [](const auto& k) { return k.first; }); shown != std::end(kinds))
@@ -321,10 +337,30 @@ class Compiler
                 renderer.text = &block;
                 renderer.made.shown = shown->second;
             }
+            else if (block.kind == "stage")
+            {
+                const auto model = std::ranges::find_if(draft.passes, [&](const PassDraft& known) {
+                    return !block.name.empty() && known.text->kind == block.kind && known.text->name == block.name && !of_text(known);
+                });
+                if (model != draft.passes.end())
+                    model->text = &block;
+                else
+                    draft.passes.push_back({&block});
+            }
+            // What is done to the cells is done pass by pass.
+            else if (is_grid && block.kind == "cell.update")
+                draft.passes.push_back({&block});
+            else if (is_grid ? block.kind == "cell.spawn" || begins(block.kind, "emitter.") : begins(block.kind, "cell."))
+            {
+                if (is_grid)
+                    draft.stages.push_back(&block);
+                else
+                    problem(block.place, "an emitter has particles, only a grid has cells");
+            }
+            else if (is_grid)
+                problem(block.place, std::format("a grid has no '{}'", block.kind));
             else if (block.kind == "on")
                 draft.handlers.push_back({&block, {}, {}});
-            else if (block.kind == "stage")
-                draft.passes.push_back({&block});
             else if (block.kind == "signal")
             {
                 std::erase_if(draft.signals, [&](const Block* known) { return known->name == block.name; });
@@ -337,14 +373,51 @@ class Compiler
         }
     }
 
-    void read_emitter(EmitterDraft& draft)
+    // grid air { cells = (64, 32, 64) extent = (4, 2, 4) edge = nothing ... }, or a flat one: cells = (128, 128) extent = (10, 10)
+    void read_grid(EmitterDraft& draft, const Place place)
     {
         Emitter& made = draft.made;
+        Grid& grid = made.grid.emplace();
+        const Setting* const cells = made.settings.find("cells");
+        const Setting* const extent = made.settings.find("extent");
+        const u32 width = cells ? cells->width : 0;
+        if (width < 2 || width > 3 || !extent || extent->width != width)
+            return problem(place, "a grid has 'cells' and 'extent', both of two numbers or of three");
+        const bool flat = width == 2;
+        grid.shift = flat ? std::array<u32, 3>{3, 0, 3} : std::array<u32, 3>{2, 2, 2};
+        u64 count = 1;
+        for (u32 i = 0; i < width; ++i)
+        {
+            const u32 axis = flat ? i * 2 : i, side = 1u << grid.shift[axis];
+            grid.bricks[axis] = (u32(std::clamp(cells->number[i], 1.f, 1024.f)) + side - 1) / side;
+            grid.cells[axis] = grid.bricks[axis] * side;
+            grid.extent[axis] = std::max(extent->number[i], 1e-3f);
+            grid.size[axis] = grid.extent[axis] / float(grid.cells[axis]);
+            count *= grid.cells[axis];
+        }
+        if (flat)
+            grid.size[1] = 1;
+        if (count > most_cells)
+            problem(place, std::format("a grid has {} cells at most, not {}", most_cells, count));
+        const std::string_view edge = made.settings.text("edge", "clamp");
+        grid.edge = edge == "wrap" ? Grid::Edge::Wrap : edge == "nothing" ? Grid::Edge::Nothing : Grid::Edge::Clamp;
+        if (grid.edge == Grid::Edge::Clamp && edge != "clamp")
+            problem(place, "the edge of a grid is clamp, wrap or nothing");
+        grid.precision = std::clamp(made.settings.number("precision", 4096), 1.f, 16777216.f);
+        made.most = u32(std::min(count, u64(most_cells)));
+        draft.interpolated = draft.ages = draft.moves = false;
+    }
+
+    void read_emitter(EmitterDraft& draft, const Block& text)
+    {
+        Emitter& made = draft.made;
+        const bool is_grid = text.kind == "grid";
+        const std::span<const std::string_view> known = is_grid ? std::span<const std::string_view>(grid_settings) : std::span<const std::string_view>(emitter_settings);
         for (const Property* const property : draft.properties)
         {
             const auto value = setting(*property->value);
-            if (std::ranges::find(emitter_settings, property->name) == std::end(emitter_settings))
-                problem(property->place, std::format("an emitter has no '{}'", property->name));
+            if (!std::ranges::contains(known, property->name))
+                problem(property->place, std::format("{} has no '{}'", is_grid ? "a grid" : "an emitter", property->name));
             if (value)
                 made.settings.set(property->name, *value);
         }
@@ -354,6 +427,8 @@ class Compiler
         draft.interpolated = made.settings.truth("interpolate", true);
         draft.ages = made.settings.truth("ages", true);
         draft.moves = made.settings.text("motion", "solved") != "none";
+        if (is_grid)
+            read_grid(draft, text.place);
         for (PassDraft& pass : draft.passes)
             made.stages.push_back(read_stage(pass));
         read_levels(draft);
@@ -403,6 +478,9 @@ class Compiler
                 made.meets = Stage::Meets::Near;
                 made.within = std::max(value->number[0], 0.f);
             }
+            // The cells see at once what has changed of the others, as in a relaxation in two colours.
+            else if (property.name == "in_place")
+                made.in_place = value->number[0] != 0;
             else if (property.name != "of")
                 problem(property.place, std::format("a stage has no '{}'", property.name));
         }
@@ -420,8 +498,12 @@ class Compiler
         {
             Stage& stage = draft.made.stages[i];
             const Block& text = *draft.passes[i].text;
+            if (stage.in_place && !draft.made.grid)
+                problem(text.place, "'in_place' is for the cells of a grid");
             if (stage.meets == Stage::Meets::Nobody)
                 continue;
+            if (draft.made.grid)
+                problem(text.place, "cells ask one another with 'beside', they are not met");
             stage.of = u32(&draft - m_emitters.data());
             const Property* const of = text.find("of");
             const auto given = of ? setting(*of->value) : std::nullopt;
@@ -434,6 +516,8 @@ class Compiler
                 continue;
             }
             stage.of = u32(other - m_emitters.data());
+            if (other->made.grid)
+                problem(of->place, std::format("'{}' is a grid: its cells are asked with 'sample'", given->text));
             if (other->made.target != draft.made.target)
                 problem(of->place, std::format("'{}' and '{}' run at different places, one cannot meet the other", given->text, draft.made.name));
             if (other->made.local != draft.made.local)
@@ -455,6 +539,8 @@ class Compiler
                     handler.made.emitter = i;
             if (handler.made.emitter == no_slot)
                 problem(handler.text->place, std::format("there is no emitter '{}'", source));
+            else if (m_emitters[handler.made.emitter].made.grid)
+                problem(handler.text->place, "the cells of a grid tell of nothing");
             else if (m_emitters[handler.made.emitter].made.target != draft.made.target)
                 problem(handler.text->place, std::format("'{}' and '{}' run at different places, one cannot hear the other", source, draft.made.name));
         }
@@ -602,6 +688,8 @@ class Compiler
             const auto user = std::ranges::find(m_made->users, name, &User::name);
             return user == m_made->users.end() ? std::nullopt : std::optional(m_instance.declare(name, user->type));
         }
+        if (name == "stage.turn")
+            return m_instance.declare(name, types::whole);
         const Standard* const standard = standard_of_instance(name);
         return standard ? std::optional(m_instance.declare(name, standard->type)) : std::nullopt;
     }
@@ -613,6 +701,14 @@ class Compiler
         if (!emitter)
             return {};
         const std::string_view what = after_point(name);
+        if (const auto& grid = emitter->made.grid; grid && (what == "cells" || what == "cell_size" || what == "extent"))
+        {
+            Value made;
+            made.type = types::vec3;
+            for (u32 i = 0; i < 3; ++i)
+                made.parts[i] = g.number(what == "cells" ? float(grid->cells[i]) : what == "extent" ? grid->extent[i] : grid->size[i]);
+            return made;
+        }
         if (what == "space")
         {
             Value made;
@@ -662,7 +758,7 @@ class Compiler
         const std::string own = begins(name, "particle.initial.") ? "particle." + name.substr(17)
             : begins(name, "particle.previous.")                  ? "particle." + name.substr(18)
                                                                   : name;
-        const auto at_birth = e.spawn.script->read(own);
+        const auto at_birth = e.spawn.script ? e.spawn.script->read(own) : std::nullopt;
         if (!at_birth)
             return nullptr;
         e.particle.declare(name, at_birth->type);
@@ -671,12 +767,155 @@ class Compiler
         return e.particle.find(name);
     }
 
+    // ------------------------------------------------------------------------------------------------------ Grids
+
+    // Which cell it is, and where its middle is: both follow from its number.
+    static Value index_of_cell(Script& s, const Grid& grid)
+    {
+        Graph& g = s.graph();
+        const Node id = s.read("particle.id")->parts[0];
+        const auto lane = [&](const u32 axis, const u32 behind) {
+            return g.to_float(g.both(g.shift_right(id, behind), g.whole((1 << grid.shift[axis]) - 1)));
+        };
+        const Node page = g.to_float(g.shift_right(id, 6));
+        const auto divided = [&](const Node whole, const u32 by) { return g.floor(g.multiply(g.add(whole, g.number(0.5f)), g.number(1 / float(by)))); };
+        const auto rest = [&](const Node whole, const Node times, const u32 by) { return g.subtract(whole, g.multiply(times, g.number(float(by)))); };
+        const Node row = divided(page, grid.bricks[0]), layer = divided(row, grid.bricks[1]);
+        const std::array<Node, 3> brick{rest(page, row, grid.bricks[0]), rest(row, layer, grid.bricks[1]), layer};
+        Value made;
+        made.type = types::vec3;
+        for (u32 axis = 0, behind = 0; axis < 3; behind += grid.shift[axis++])
+            made.parts[axis] = grid.shift[axis] ? g.add(g.multiply(brick[axis], g.number(float(1u << grid.shift[axis]))), lane(axis, behind)) : g.number(0);
+        return made;
+    }
+    static Value place_of_cell(Script& s, const Emitter& of)
+    {
+        Graph& g = s.graph();
+        const Grid& grid = *of.grid;
+        const Value index = *s.read("particle.index");
+        Value made = *s.read(of.name + ".position");
+        for (u32 axis = 0; axis < 3; ++axis)
+            if (grid.shift[axis])
+                made.parts[axis] = g.add(made.parts[axis],
+                    g.add(g.multiply(index.parts[axis], g.number(grid.size[axis])), g.number(0.5f * (grid.size[axis] - grid.extent[axis]))));
+        return made;
+    }
+
+    // A place of an emitter's space in cells from the corner of a grid.
+    static std::array<Node, 3> in_cells(Script& s, const Emitter& from, const Emitter& to, std::array<Node, 3> place)
+    {
+        Graph& g = s.graph();
+        const Grid& grid = *to.grid;
+        const auto position = s.read("engine.position"), rotation = s.read("engine.rotation"), scale = s.read("engine.scale");
+        const auto turned = [&](const std::array<Node, 3>& v, const bool back) {
+            std::array<Node, 3> q;
+            for (u32 i = 0; i < 3; ++i)
+                q[i] = back ? g.minus(rotation->parts[i]) : rotation->parts[i];
+            const auto cross = [&](const std::array<Node, 3>& a, const std::array<Node, 3>& b) {
+                const auto part = [&](const u32 i, const u32 k) { return g.subtract(g.multiply(a[i], b[k]), g.multiply(a[k], b[i])); };
+                return std::array<Node, 3>{part(1, 2), part(2, 0), part(0, 1)};
+            };
+            std::array<Node, 3> half = cross(q, v);
+            for (u32 i = 0; i < 3; ++i)
+                half[i] = g.add(half[i], g.multiply(rotation->parts[3], v[i]));
+            half = cross(q, half);
+            for (u32 i = 0; i < 3; ++i)
+                half[i] = g.add(v[i], g.multiply(g.number(2), half[i]));
+            return half;
+        };
+        if (!from.local)
+            for (u32 i = 0; i < 3; ++i)
+                place[i] = g.subtract(place[i], position->parts[i]);
+        if (from.local && !to.local)
+        {
+            for (u32 i = 0; i < 3; ++i)
+                place[i] = g.multiply(place[i], scale->parts[i]);
+            place = turned(place, false);
+        }
+        else if (!from.local && to.local)
+        {
+            place = turned(place, true);
+            for (u32 i = 0; i < 3; ++i)
+                place[i] = g.divide(place[i], scale->parts[i]);
+        }
+        for (u32 i = 0; i < 3; ++i)
+            place[i] = grid.shift[i] ? g.add(g.multiply(place[i], g.number(1 / grid.size[i])), g.number(0.5f * float(grid.cells[i]))) : g.number(0);
+        return place;
+    }
+
+    // Beside a number of the cells: what others pour, until a pass takes it.
+    static const Store::Entry* poured_of(EmitterDraft& e, const std::string_view name)
+    {
+        const Store::Entry* const known = kept_there(e, std::format("particle.{}", name));
+        if (!known || known->type.kind != Kind::Float)
+            return nullptr;
+        const std::string poured = std::format("particle.poured.{}", name);
+        e.particle.declare(poured, Type(known->type));
+        return e.particle.find(poured);
+    }
+
+    // What an emitter or a grid asks of cells, or pours into them. Answers what is wrong.
+    std::optional<std::string> ask_cells(EmitterDraft& e, Script& s, std::vector<Written::Asked>& asked, const Script::CellsAsk& ask, Value& answer)
+    {
+        using How = Script::CellsAsk::How;
+        Graph& g = s.graph();
+        EmitterDraft* const of = ask.grid.empty() ? &e : const_cast<EmitterDraft*>(emitter_named(ask.grid));
+        if (!of || !of->made.grid)
+            return ask.grid.empty() ? std::format("'{}' has no cells: the name of a grid goes before a point", e.made.name) : std::format("there is no grid '{}'", ask.grid);
+        if (ask.how == How::Beside && of != &e)
+            return "only cells of the same grid lie beside one another";
+        if (of->made.target != e.made.target)
+            return std::format("'{}' and '{}' run at different places, one cannot ask the other", of->made.name, e.made.name);
+        const bool pours = ask.how == How::Pour, is_poured = pours || begins(ask.name, "poured.");
+        const std::string_view own = is_poured && !pours ? after_point(ask.name) : std::string_view(ask.name);
+        const std::string name = std::format("particle.{}{}", is_poured ? "poured." : "", own);
+        const Store::Entry* const known = is_poured ? poured_of(*of, own) : kept_there(*of, name);
+        if (!known)
+            return std::format("'{}' is not something that begins in cell.spawn of '{}'{}", own, of->made.name, is_poured ? " and can be divided" : "");
+        const Store::Entry entry = *known;
+        if ((pours || ask.how == How::Sample) && (entry.type.kind != Kind::Float || (is_poured && !pours)))
+            return std::format("'{}' is not something there is between cells", ask.name);
+        answer.type = entry.type;
+        if (entry.fixed && !pours)
+        {
+            for (u32 i = 0; i < entry.type.width; ++i)
+                answer.parts[i] = constant(g, entry.type.kind, entry.bits[i]);
+            return {};
+        }
+
+        const u32 number = u32(of - m_emitters.data());
+        std::vector<Node> arguments{ask.asked, g.whole(s32(number)), g.whole(s32(entry.slot)), g.whole(entry.type.width)};
+        std::array<Node, 3> place = ask.place;
+        if (pours || ask.how == How::Sample)
+            place = in_cells(s, e.made, of->made, place);
+        else if (ask.how == How::Beside)
+            for (u32 i = 0; i < 3; ++i)
+                place[i] = g.int_add(g.to_int(s.read("particle.index")->parts[i]), place[i]);
+        arguments.insert(arguments.end(), place.begin(), place.end());
+        if (pours)
+        {
+            const Value amount = s.need(ask.amount, entry.type, ask.at, "pour");
+            arguments.insert(arguments.end(), amount.parts.begin(), amount.parts.begin() + entry.type.width);
+        }
+        const Node call = g.call(pours ? world_pour : ask.how == How::Sample ? world_sample : world_cells, arguments, pours);
+        if (call == no_node)
+            return {};
+        asked.push_back({call, number, name});
+        for (u32 i = 0; i < entry.type.width && !pours; ++i)
+            answer.parts[i] = is_poured ? g.multiply(g.to_float(g.answer(call, i, Kind::Int)), g.number(1 / of->made.grid->precision))
+                                        : g.answer(call, i, entry.type.kind);
+        return {};
+    }
+
     Script::Surroundings around_particles(EmitterDraft& e, Graph& g, const bool birth, Layout* born, const HandlerDraft* handler)
     {
         Script::Surroundings around;
         around.spaces = m_spaces;
-        around.full = [&e](const std::string_view name) {
+        around.full = [&e, birth](const std::string_view name) {
             return begins(name, "emitter.") ? std::format("{}.{}", e.made.name, after_point(name))
+                // What has been poured is known to the passes; a cell begins with nothing of it.
+                : begins(name, "cell.poured.") && !birth ? std::string(after_point(name))
+                : begins(name, "cell.")     ? std::format("particle.{}", after_point(name))
                 : begins(name, "agent.")    ? std::format("particle.{}", after_point(name))
                 : begins(name, "signal.")   ? std::format("particle.signal_{}", after_point(name))
                                             : std::string(name);
@@ -734,14 +973,30 @@ class Compiler
             }
             if (begins(name, "record."))
                 return {};
+            if (begins(name, "poured."))
+            {
+                const Store::Entry* const entry = e.made.grid ? poured_of(e, after_point(name)) : nullptr;
+                if (!entry)
+                    return {};
+                Value made;
+                made.type = entry->type;
+                for (u32 i = 0; i < entry->type.width; ++i)
+                    made.parts[i] = g.multiply(g.to_float(g.attribute(entry->slot + i, Kind::Int)), g.number(1 / e.made.grid->precision));
+                return made;
+            }
             return instance_for_particles(g, name, moment);
         };
         around.begins = keeping(g, e.beginnings, e.particle);
-        around.may_write = [](const std::string_view name) {
-            return (begins(name, "particle.") && name != "particle.id" && name != "particle.normalized_age" && !is_told(name)) || begins(name, "transient.") ||
-                begins(name, "record.");
+        around.may_write = [is_grid = e.made.grid.has_value()](const std::string_view name) {
+            return (begins(name, "particle.") && name != "particle.id" && name != "particle.normalized_age" && !is_told(name) &&
+                       !(is_grid && (name == "particle.index" || name == "particle.position"))) ||
+                begins(name, "transient.") || begins(name, "record.");
         };
-        around.event = [this, &e](const Script::Emission& emission) { return is_heard(e, emission.event) ? event_number(e, emission) : Script::nobody_hears; };
+        around.event = [this, &e](const Script::Emission& emission) {
+            if (e.made.grid)
+                problem(m_text.place, std::format("the cells of '{}' tell of nothing: '{}'", e.made.name, emission.event));
+            return is_heard(e, emission.event) ? event_number(e, emission) : Script::nobody_hears;
+        };
         around.child = [this](const std::string_view name, const bool is_sound) {
             auto& all = is_sound ? m_made->sounds : m_made->children;
             const auto known = std::ranges::find(all, name);
@@ -832,9 +1087,17 @@ class Compiler
         auto around = around_particles(e, *made.graph, birth, born, handler);
         around.stage = stage;
         made.script = std::make_unique<Script>(*made.graph, m_library, m_problems, std::move(around), m_file);
+        made.asked = std::make_unique<std::vector<Written::Asked>>();
+        made.script->around().cells = [this, &e, s = made.script.get(), asked = made.asked.get()](const Script::CellsAsk& ask, Value& answer) {
+            return ask_cells(e, *s, *asked, ask, answer);
+        };
         // How much of its life is behind a particle is never kept: it follows from what is.
         Script* const s = made.script.get();
         s->around().first = [s, &e, birth, first = s->around().first](const std::string& name) -> std::optional<Value> {
+            if (e.made.grid && name == "particle.index")
+                return index_of_cell(*s, *e.made.grid);
+            if (e.made.grid && name == "particle.position")
+                return place_of_cell(*s, e.made);
             // In the rest of the tick after its birth: write_spawn gives it once it is known that somebody reads it.
             if (birth && (begins(name, "particle.initial.") || begins(name, "particle.previous.")))
             {
@@ -880,6 +1143,8 @@ class Compiler
     void run_stage(const EmitterDraft& e, Script& s, const std::string_view kind)
     {
         s.around().stage = kind;
+        if (e.made.grid && kind == "particle.spawn")
+            s.around().stage = "cell.spawn";
         for (const Block* const block : e.stages)
             if (block->kind == kind || (begins(kind, "particle.") && is_of_particles(block->kind, after_point(kind))))
                 s.run(block->statements);
@@ -933,6 +1198,13 @@ class Compiler
         for (const std::string& name : names_with(e.particle, "particle.initial."))
             if (auto value = s.read("particle." + name.substr(17)))
                 s.write(name, *value);
+        for (const std::string& name : names_with(e.particle, "particle.poured."))
+        {
+            Value nothing;
+            nothing.type = e.particle.find(name)->type;
+            std::fill_n(nothing.parts.begin(), nothing.type.width, s.graph().number(0));
+            s.write(name, nothing);
+        }
         tell_of(e, s, "birth", s.graph().truth(true));
         if (!e.interpolated)
             return;
@@ -1113,14 +1385,24 @@ class Compiler
             e.read_by_others.clear();
         }
         write_instance();
-        for (EmitterDraft& e : m_emitters)
-        {
+        const auto write_births = [this](EmitterDraft& e) {
             e.made.born = {};
             e.spawn = begin(e, true, &e.made.born, nullptr, "particle.spawn");
             write_spawn(e, e.spawn, nullptr);
             for (const auto& [name, value] : e.spawn.script->all())
-                if (begins(name, "particle.") && name != "particle.normalized_age")
+                if (begins(name, "particle.") && name != "particle.normalized_age" && !(e.made.grid && (name == "particle.index" || name == "particle.position")))
                     e.particle.declare(name, value.type);
+        };
+        // What the cells keep is known before anybody asks for it.
+        for (EmitterDraft& e : m_emitters)
+            e.spawn = {};
+        for (EmitterDraft& e : m_emitters)
+            if (e.made.grid)
+                write_births(e);
+        for (EmitterDraft& e : m_emitters)
+        {
+            if (!e.made.grid)
+                write_births(e);
             if (is_named(e))
                 e.particle.declare("particle.id", types::whole);
             e.update = begin(e, false, nullptr, nullptr, "particle.update");
@@ -1132,12 +1414,25 @@ class Compiler
             {
                 PassDraft& pass = e.passes[i];
                 const Stage& stage = e.made.stages[i];
-                pass.written = begin(e, false, nullptr, nullptr, "stage");
+                pass.written = begin(e, false, nullptr, nullptr, e.made.grid ? "cell.update" : "stage");
                 if (stage.meets == Stage::Meets::Nobody)
                     pass.written.script->run(pass.text->statements);
                 else
                     write_meeting(e, stage, pass);
+                if (e.made.grid && or_none(*pass.written.graph, pass.written.script->alive()) != no_node)
+                    problem(pass.text->place, "the cells of a grid are not killed");
             }
+            // The last pass that looks at what has been poured empties it.
+            for (const std::string& name : names_with(e.particle, "particle.poured."))
+                for (auto pass = e.passes.rbegin(); pass != e.passes.rend(); ++pass)
+                    if (Script& s = *pass->written.script; s.all().contains(after_point(name)))
+                    {
+                        Value nothing;
+                        nothing.type = e.particle.find(name)->type;
+                        std::fill_n(nothing.parts.begin(), nothing.type.width, s.graph().number(0));
+                        s.write(name, nothing);
+                        break;
+                    }
         }
         for (EmitterDraft& e : m_emitters)
             for (HandlerDraft& handler : e.handlers)
@@ -1277,7 +1572,11 @@ class Compiler
                     for (const Layout::Entry& entry : pass->met.entries)
                         if (slot >= e.particle.slots() + entry.slot && slot < e.particle.slots() + entry.slot + entry.type.width && entry.name != "met")
                             m_emitters[e.made.stages[pass - e.passes.begin()].of].read_by_others.insert("particle." + std::string(after_point(entry.name)));
-            }, input);
+            }, input, [&](const Node call) {
+                for (const Written::Asked& asked : *stage.asked)
+                    if (asked.call == call)
+                        m_emitters[asked.grid].read_by_others.insert(asked.name);
+            });
         };
         each_later(e, [&](const Written& stage) {
             std::vector<Node> roots{stage.script->alive()};
@@ -1322,7 +1621,11 @@ class Compiler
             for (const Store::Entry& entry : e.particle.entries())
                 if (entry.now_needed)
                     add_parts(roots, final_value(stage, entry));
-            leaves(*stage.graph, roots, [](u32) {}, input);
+            leaves(*stage.graph, roots, [](u32) {}, input, [&](const Node call) {
+                for (const Written::Asked& asked : *stage.asked)
+                    if (asked.call == call)
+                        m_emitters[asked.grid].read_by_others.insert(asked.name);
+            });
         });
     }
 
@@ -1341,7 +1644,9 @@ class Compiler
                 if (same && stage.script->all().contains(entry.name))
                     same = is_unchanged(*stage.graph, final_value(stage, entry), entry, *bits);
             });
-            entry.now_fixed = same && bits && !is_told(entry.name) && !e.asked.contains(std::string(after_point(entry.name)));
+            // Past the last cell there may be nothing, whatever all the cells have.
+            const bool ends = e.made.grid && e.made.grid->edge == Grid::Edge::Nothing && e.read_by_others.contains(entry.name);
+            entry.now_fixed = same && bits && !ends && !is_told(entry.name) && !begins(entry.name, "particle.poured.") && !e.asked.contains(std::string(after_point(entry.name)));
             if (entry.now_fixed)
                 entry.bits = *bits;
         }
@@ -1361,7 +1666,7 @@ class Compiler
 
     static bool is_outside(const std::string_view name)
     {
-        return begins(name, "engine.") || begins(name, "user.") || begins(name, "before.") || name.contains(".other.") ||
+        return begins(name, "engine.") || begins(name, "user.") || begins(name, "before.") || name.contains(".other.") || name == "stage.turn" ||
             (name.ends_with(".count") && !name.contains(".spawner")) || name.ends_with(".spawn_scale");
     }
 
@@ -1552,7 +1857,8 @@ class Compiler
         {
             Stage& stage = made.stages[i];
             const Written& pass = e.passes[i].written;
-            if (stage.meets == Stage::Meets::Nobody)
+            // What changes with every turn cannot be worked out beforehand.
+            if (stage.meets == Stage::Meets::Nobody && !pass.script->all().contains("stage.turn"))
             {
                 stage.program = later(e.passes[i].written);
                 continue;
@@ -1563,6 +1869,8 @@ class Compiler
                 if (entry.slot < Store::behind && pass.script->all().contains(entry.name))
                     add_outputs(outputs, *pass.graph, entry, final_value(pass, entry));
             stage.program = assemble(*pass.graph, outputs, or_none(*pass.graph, pass.script->alive()));
+            if (stage.meets == Stage::Meets::Nobody)
+                continue;
             Store& theirs = m_emitters[stage.of].particle;
             const auto told = [&](const std::string_view name, const u32 to, const Type type) {
                 if (const Store::Entry* const its = theirs.find("particle." + std::string(name)); its && its->slot < Store::behind)
@@ -1636,7 +1944,7 @@ class Compiler
         made.ends = made.state.slot != no_slot || made.state.bits;
 
         const auto of_particle = [&](const std::string_view name, const u32 part) -> Kept {
-            const Store::Entry* const entry = e.particle.find(name);
+            const Store::Entry* const entry = e.made.grid && name == "particle.position" ? nullptr : e.particle.find(name);
             if (entry && !entry->fixed && entry->slot < Store::behind)
                 return {entry->slot + part, 0};
             return {no_slot, entry && entry->fixed ? entry->bits[part] : std::bit_cast<u32>(find_standard(name)->value[part])};
@@ -1692,6 +2000,8 @@ class Compiler
                 std::ranges::find(m_made->users, name, &User::name)->slot = entry.slot;
             else if (name.contains(".other."))
                 continue;
+            else if (name == "stage.turn")
+                m_made->turn = entry.slot;
             else if (is_outside(name))
             {
                 const bool of_engine = begins(name, "engine.");
@@ -1720,6 +2030,31 @@ class Compiler
         m_made->ends = m_made->state.slot != no_slot || std::ranges::all_of(m_emitters, [](const EmitterDraft& e) { return e.made.ends; });
     }
 
+    // A pass that reads of other cells what it changes needs a second column for it.
+    static void double_columns(Emitter& emitter, const u32 number)
+    {
+        for (Stage& stage : emitter.stages)
+        {
+            const Recipe& recipe = *stage.program.recipe;
+            for (const Step& step : recipe.steps)
+            {
+                if (stage.in_place || step.op != Op::Call || (step.c != world_cells && step.c != world_sample) || stage.program.argument_of(step, cells_grid) != number)
+                    continue;
+                for (u32 slot = stage.program.argument_of(step, cells_slot), end = slot + stage.program.argument_of(step, cells_width); slot < end; ++slot)
+                {
+                    if (!std::ranges::contains(recipe.writes, slot, &Recipe::Write::slot))
+                        continue;
+                    auto& doubled = emitter.grid->doubled;
+                    auto found = std::ranges::find(doubled, slot);
+                    if (found == doubled.end())
+                        found = doubled.insert(found, slot);
+                    if (const u32 place = u32(found - doubled.begin()); !std::ranges::contains(stage.turned, place))
+                        stage.turned.push_back(place);
+                }
+            }
+        }
+    }
+
 public:
     Compiler(const Block& text, const std::string& file, const Library& library, std::vector<Problem>& problems)
         : m_text(text), m_file(file), m_library(library), m_problems(problems)
@@ -1733,17 +2068,17 @@ public:
         read_kind();
         size_t count = 0;
         for (const Block& block : m_text.blocks)
-            count += block.kind == "emitter";
+            count += block.kind == "emitter" || block.kind == "grid";
         m_emitters.reserve(count);
         for (const Block& block : m_text.blocks)
-            if (block.kind == "emitter")
+            if (block.kind == "emitter" || block.kind == "grid")
             {
                 EmitterDraft& e = m_emitters.emplace_back();
                 e.made.name = block.name.substr(0, block.name.find(' '));
                 if (e.made.name.empty() || !m_spaces.insert(e.made.name).second)
-                    problem(block.place, std::format("'{}' cannot be the name of an emitter here", e.made.name));
+                    problem(block.place, std::format("'{}' cannot be the name of {} here", e.made.name, block.kind == "grid" ? "a grid" : "an emitter"));
                 take_emitter(block, e, 0);
-                read_emitter(e);
+                read_emitter(e, block);
                 find_asked(e);
             }
             else if (block.kind != "system.spawn" && block.kind != "system.update")
@@ -1809,6 +2144,12 @@ public:
             return nullptr;
         for (EmitterDraft& e : m_emitters)
             m_made->emitters.push_back(std::move(e.made));
+        for (Emitter& emitter : m_made->emitters)
+            if (emitter.grid)
+            {
+                m_made->has_grids = true;
+                double_columns(emitter, u32(&emitter - m_made->emitters.data()));
+            }
         const auto asks_body = [](const Program& program) {
             return std::ranges::any_of(program->steps, [](const Step& step) { return step.op == Op::Call && step.c == world_body; });
         };

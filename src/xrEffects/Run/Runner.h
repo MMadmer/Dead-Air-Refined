@@ -27,6 +27,7 @@ struct Turn
     const World* world = nullptr;
     Teller* teller = nullptr;
     const Holder* holder = nullptr;
+    const Cells* grids = nullptr;
     u32 lanes = 0; // how many of the page are in use
 };
 

@@ -116,8 +116,8 @@ Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effec
     {
         Part& part = parts.emplace_back();
         part.emitter = &emitter;
-        part.lanes = lanes_of_page(emitter.most);
-        part.numbers = std::max(emitter.particle.slots, 1u) * part.lanes;
+        part.lanes = emitter.grid ? page_lanes : lanes_of_page(emitter.most);
+        part.numbers = std::max(emitter.particle.slots + (emitter.grid ? u32(emitter.grid->doubled.size()) : 0u), 1u) * part.lanes;
         part.reach = emitter.settings.number("bounds", -1);
         // Ribbons go from one particle to the next as they lie.
         const bool in_order = std::ranges::contains(emitter.renderers, Shown::Ribbon, &Renderer::shown);
@@ -194,6 +194,9 @@ void Troupe::set_quality(const u32 quality)
     limits.unseen = number("unseen", 1);
     limits.lod = number("lod", 1) != 0;
     limits.oldest_yields = text("yields") == "oldest";
+    limits.lasts = 0;
+    for (const Emitter& emitter : effect->emitters)
+        limits.lasts = std::max(limits.lasts, emitter.settings.number("lasts", 0));
     limits.warm = number("warm", 0);
     limits.warm_tick = std::max(number("warm_tick", 1 / 15.f), 1 / 240.f);
     limits.culled = reaction_of(text("culled"), Reaction::Stop);
@@ -250,10 +253,27 @@ bool Troupe::is_over(const u32 instance) const
     const Instance& it = instances[instance];
     if (it.stopping || whole(instance, effect->state))
         return true;
+    if (effect->has_grids && std::ranges::all_of(effect->emitters, [](const Emitter& emitter) { return emitter.grid.has_value(); }))
+        return false;
     return std::ranges::all_of(effect->emitters, [&](const Emitter& emitter) {
         // One that only answers events ends with those it listens to; the world never ends.
         return whole(instance, emitter.state) ||
             (emitter.spawners.empty() && std::ranges::none_of(emitter.handlers, [](const Handler& h) { return h.emitter == no_slot; }));
     });
+}
+
+bool Troupe::is_empty(const u32 instance) const
+{
+    const Instance& it = instances[instance];
+    return effect->has_grids ? it.empty > limits.lasts : !it.living;
+}
+
+std::vector<Cells> Troupe::grids(const u32 instance) const
+{
+    std::vector<Cells> made(effect->has_grids ? parts.size() : 0);
+    for (size_t part = 0; part < made.size(); ++part)
+        if (const auto& cells = crowds[instance * parts.size() + part].cells)
+            made[part] = {&*parts[part].emitter->grid, cells->pages.data(), cells->columns.data()};
+    return made;
 }
 } // namespace effects

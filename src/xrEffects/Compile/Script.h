@@ -26,6 +26,22 @@ public:
         std::string event;
         std::vector<std::pair<std::string, Value>> fields;
     };
+    // What is asked of the cells of a grid, or poured into them.
+    struct CellsAsk
+    {
+        enum class How : u8
+        {
+            Beside, // of the one so many cells away
+            At,     // of the one with these coordinates
+            Sample, // between those round a place
+            Pour,   // at a place
+        } how;
+        std::string grid, name;    // none for the cells' own grid
+        std::array<Node, 3> place; // whole numbers, or metres
+        Value amount;
+        Node asked;
+        Place at;
+    };
     // What stands around the statements: where names come from and where the rest goes.
     struct Surroundings
     {
@@ -41,6 +57,7 @@ public:
         std::function<void(const Value& count, const Value& first, const Value& every, const Value& group)> spawn;
         std::function<u32(const Emission& emission)> event; // its number, or nobody_hears
         std::function<u32(std::string_view name, bool is_sound)> child; // the number of an effect or a sound that is played
+        std::function<std::optional<std::string>(const CellsAsk& ask, Value& answer)> cells; // answers what is wrong
         std::function<bool(std::string_view name)> written;  // whether a stage before this one has given it another value
         std::set<std::string, std::less<>> spaces;           // the names an emitter's values may be read under
         std::string stage;                                   // particle.update, ...: where modules are asked whether they may stand
@@ -98,6 +115,7 @@ private:
     void loop(const Statement& statement);
     void emit(const Expression& expression);
     Value play(const Expression& expression);
+    Value ask_cells(const Expression& expression);
     void take_inputs(const std::vector<Input>& inputs, std::span<const Given> given, Place place, std::string_view whose, Frame& frame);
     static std::vector<Given> given_of(const std::vector<Argument>& arguments);
     void one(const Statement& statement);

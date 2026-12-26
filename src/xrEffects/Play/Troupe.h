@@ -103,6 +103,14 @@ struct Herd
     static void sort(struct Crowd& crowd, const Layout& particle, const std::array<Kept, 3>& place, u32 lanes, u32 numbers);
 };
 
+// Where the cells of a grid lie and where each of their numbers is read: a pass that changes what it reads of the others
+// reads it as it was.
+struct CellsKept
+{
+    std::vector<float*> pages;
+    std::vector<u32> columns;
+};
+
 // The particles of one emitter of one instance.
 struct Crowd
 {
@@ -113,6 +121,7 @@ struct Crowd
     std::unique_ptr<Teller> told; // what they have told in this tick
     std::unique_ptr<card::Crowd> card; // when they live on the video card
     std::unique_ptr<Herd> herd;        // when they have levels
+    std::unique_ptr<CellsKept> cells;  // of a grid that has begun
 };
 
 enum class Reaction : u8
@@ -137,6 +146,7 @@ struct Limits
     bool sleeps_unseen = false;
     bool lod = true;    // goes on with fewer frames when it is small or out of sight
     bool oldest_yields = false; // makes room for a new one, and not the farthest
+    float lasts = 0;    // seconds the grids go on when there are no particles any more
     float warm = 0, warm_tick = 0; // seconds it has lived through before it is seen, and the step they go by
 };
 
@@ -156,6 +166,7 @@ struct Instance
     float speed = 1;
     float unseen = 0;    // seconds out of sight
     float distance = 0;  // from the camera
+    float empty = 0;     // seconds without a particle, of one that has grids as well
     float spawn_scale = 1;
     float between = 1;   // of the last two ticks, for what is drawn
     u8 skipped = 0;      // frames since its last tick
@@ -279,6 +290,10 @@ struct Troupe : private Noncopyable
     u32 whole(const u32 instance, const Kept& kept) const { return std::bit_cast<u32>(number(instance, kept)); }
     // The effect has come to its end: nothing more will be born.
     bool is_over(u32 instance) const;
+    // Nobody lives in it any more. Cells do not count: they last for a time and go with it.
+    bool is_empty(u32 instance) const;
+    // For those who ask of cells: a grid under the number of each emitter, or nothing for an effect without any.
+    std::vector<Cells> grids(u32 instance) const;
 };
 
 // What a tick is the same in for all instances, under the names the effects know it by.

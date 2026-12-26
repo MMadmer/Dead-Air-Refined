@@ -266,7 +266,7 @@ namespace
 // How many parts of a name are the name itself; what follows are parts of its value.
 size_t own_parts(const std::vector<std::string_view>& parts)
 {
-    return parts.size() > 2 && (parts[1] == "initial" || parts[1] == "previous") ? 3 : 2;
+    return parts.size() > 2 && (parts[1] == "initial" || parts[1] == "previous" || parts[1] == "poured") ? 3 : 2;
 }
 
 std::string joined(const std::vector<std::string_view>& parts, const size_t from, const size_t to)
@@ -452,6 +452,8 @@ Value Script::call(const Expression& expression)
         wrong(expression.place, "functions call one another without an end");
     if (expression.text == "play" || expression.text == "sound")
         return play(expression);
+    if (expression.text == "beside" || expression.text == "cell_at" || expression.text == "sample" || expression.text == "pour")
+        return ask_cells(expression);
     if (expression.text == "picture" || expression.text == "field" || expression.text == "surface")
         return sample(expression);
     // What a module remembers from tick to tick, and what it begins with.
@@ -908,7 +910,7 @@ void Script::assign(const Statement& statement)
     {
         taken = own_parts(parts);
         full = m_around.full(joined(parts, 0, taken));
-        if (!m_around.may_write(full) || taken == 3)
+        if (!m_around.may_write(full) || (taken == 3 && parts[1] != "poured"))
             wrong(statement.place, std::format("'{}' cannot be written here", joined(parts, 0, taken)));
         before = read(full);
     }
@@ -1091,6 +1093,11 @@ void Script::call_module(const Expression& call_of, const Place place)
         play(call_of);
         return;
     }
+    if (name == "pour")
+    {
+        ask_cells(call_of);
+        return;
+    }
     if (name == "event" || name == "spawn")
     {
         emit(call_of);
@@ -1171,6 +1178,71 @@ Value Script::play(const Expression& expression)
             is_carried ? ", rotation, velocity and scale, or volume and pitch for a sound" : ", rotation, velocity and scale", begins ? ", and repeats" : ""));
     const Node call = g.call(begins ? world_play : world_carry, arguments, true);
     return begins ? of(call != no_node ? g.answer(call, 0, Kind::Int) : g.whole(0), Kind::Int) : Value{};
+}
+
+// beside(density, 1, 0, 0) is what the cell next to this one has, cell_at(air.density, x, y, z) what the cell of a grid with
+// these numbers has, sample(air.density, position) what there is at a place between the cells round it. pour(air.density,
+// 0.5, position) divides something among the cells round a place, which find it as cell.poured.density.
+Value Script::ask_cells(const Expression& expression)
+{
+    const std::string& what = expression.text;
+    const bool pours = what == "pour", takes_place = pours || what == "sample";
+    const size_t most = pours ? 3 : takes_place ? 2 : 4;
+    const auto& arguments = expression.arguments;
+    if (!m_around.cells)
+        wrong(expression.place, std::format("'{}' cannot stand here", what));
+    if (arguments.size() < (takes_place ? most : 2) || arguments.size() > most || std::ranges::any_of(arguments, [](const Argument& one) { return !one.name.empty(); }))
+        wrong(expression.place, std::format("'{}' takes a name{} and {}", what, pours ? ", an amount" : "", takes_place ? "a place" : "one to three whole numbers"));
+
+    // A name that a module has been given stands for itself.
+    const Expression& of = *arguments[0].value;
+    std::string name = of.text;
+    if (of.kind != Expression::Kind::Name || m_frames.back().locals.contains(parts_of(of.text)[0]))
+    {
+        const Value given = value(of);
+        if (!given.is_symbol())
+            wrong(of.place, std::format("'{}' begins with the name of what the cells keep", what));
+        name = given.symbol;
+    }
+    CellsAsk ask{what == "beside" ? CellsAsk::How::Beside : pours ? CellsAsk::How::Pour : takes_place ? CellsAsk::How::Sample : CellsAsk::How::At};
+    ask.at = expression.place;
+    const auto parts = parts_of(name);
+    size_t from = 0;
+    if (parts.size() > 1 && parts[0] != "poured")
+    {
+        from = 1;
+        if (parts[0] != "cell")
+            ask.grid = parts[0];
+    }
+    const size_t taken = from + (parts[from] == "poured" && parts.size() > from + 1 ? 2 : 1);
+    ask.name = joined(parts, from, taken);
+    if (takes_place)
+    {
+        const Expression& place = *arguments[pours ? 2 : 1].value;
+        const Value given = need(value(place), types::vec3, place.place, what);
+        std::copy_n(given.parts.begin(), 3, ask.place.begin());
+    }
+    else
+        for (size_t axis = 0; axis < 3; ++axis)
+        {
+            if (axis + 1 >= arguments.size())
+            {
+                ask.place[axis] = g.whole(0);
+                continue;
+            }
+            const Expression& number = *arguments[axis + 1].value;
+            const Value given = value(number);
+            ask.place[axis] = given.type == types::whole ? given.parts[0] : g.to_int(g.floor(need(given, types::number, number.place, what).parts[0]));
+        }
+    if (pours)
+        ask.amount = value(*arguments[1].value);
+    ask.asked = pours ? asked() : g.truth(true);
+    Value answer;
+    if (const auto problem = m_around.cells(ask, answer))
+        wrong(expression.place, *problem);
+    for (size_t i = taken; i < parts.size(); ++i)
+        answer = member(answer, parts[i], expression.place);
+    return answer;
 }
 
 void Script::emit(const Expression& expression)

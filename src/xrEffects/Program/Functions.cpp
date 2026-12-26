@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "stdafx.h"
 #include "Functions.h"
+#include "Grid.h"
 #include "World.h"
 
 #include <algorithm>
@@ -36,6 +37,7 @@ constexpr FunctionValue kind_takes[]{{Kind::Int, 1}, {Kind::Float, 3}, {Kind::Fl
 constexpr FunctionValue near_answers[]{{Kind::Int, 1}, {Kind::Float, 1}};
 constexpr std::string_view near_names[]{"lane", "at"};
 constexpr FunctionValue held_answers[]{{Kind::Truth, 1}, {Kind::Float, 3}, {Kind::Float, 3}};
+constexpr FunctionValue of_cells[]{{Kind::Float, 4}};
 constexpr std::string_view held_names[]{"held", "position", "way"};
 
 void tell_event(const Question& question)
@@ -121,6 +123,9 @@ constexpr WorldFunction functions[]{
     {"take_place", kind_takes, 3, ticket, {}, true, take_place, false},
     {"hold_place", ticket, 1, held_answers, held_names, false, hold_place, false},
     {"leave_place", ticket, 1, {}, {}, true, leave_place, false},
+    {"", {}, 0, of_cells, {}, false, read_cells, true},
+    {"", {}, 0, of_cells, {}, false, sample_cells, true},
+    {"", {}, 0, {}, {}, true, pour_cells, true},
 };
 } // namespace
 

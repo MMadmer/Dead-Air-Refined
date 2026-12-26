@@ -5,11 +5,13 @@
 #pragma once
 
 #include "xrEffects/Language/Syntax.h"
+#include "xrEffects/Program/Grid.h"
 #include "xrEffects/Program/Program.h"
 #include "xrEffects/Program/Value.h"
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -102,6 +104,8 @@ struct Stage
     std::vector<Kept> links; // whole: the numbers of those that are linked
     u32 met = no_slot;     // a slot behind the particle's own: whether there is one with such a number
     std::vector<Told> others;
+    bool in_place = false; // of a grid: what has changed is seen by the other cells at once
+    std::vector<u32> turned; // of a grid: the slots it reads of other cells and changes, as places in Grid::doubled
     Program program;
 };
 
@@ -151,6 +155,7 @@ struct Emitter
 {
     std::string name;
     Target target = Target::Processor;
+    std::optional<Grid> grid; // its particles are the cells of one: all are born at once and none dies
     bool local = false; // its particles move with the effect
     u32 most = 1000;    // living at once
     Settings settings;
@@ -213,6 +218,8 @@ struct Effect : std::enable_shared_from_this<Effect>
     std::vector<std::string> children; // effects its particles play
     std::vector<std::string> sounds;   // and sounds
     bool asks_body = false; // its particles hold to what it is on
+    bool has_grids = false; // no particle goes through a stage before all have been born
+    u32 turn = no_slot;     // whole, a number of the instance: how many times the stage that runs has run in this tick
     u32 body_points = 0;    // of its surface, for those that live on the video card
 };
 } // namespace effects

@@ -138,12 +138,13 @@ std::vector<u8> Player::keep(const Handle handle) const
         for (u32 i = 0; is_kept(entry) && i < entry.type.width; ++i)
             out.put(numbers[(entry.slot + i) * instance_lanes]);
 
-    // Those on the video card are not known here: they are born anew.
-    out.put(u32(std::ranges::count(troupe.effect->emitters, nullptr, &Emitter::card)));
+    // Those on the video card are not known here: they are born anew. So are the cells of grids, which are many.
+    const auto is_known = [](const Emitter& emitter) { return !emitter.card && !emitter.grid; };
+    out.put(u32(std::ranges::count_if(troupe.effect->emitters, is_known)));
     for (u32 part = 0; part < troupe.parts.size(); ++part)
     {
         const Emitter& emitter = *troupe.parts[part].emitter;
-        if (emitter.card)
+        if (!is_known(emitter))
             continue;
         const Crowd& crowd = troupe.crowd(slot->instance, part);
         out.put(std::string_view(emitter.name));
@@ -218,7 +219,7 @@ Handle Player::restore(const std::span<const u8> bytes)
     {
         const std::string_view its_name = in.text();
         const auto part = std::ranges::find_if(troupe.parts, [&](const Troupe::Part& known) { return known.emitter->name == its_name; });
-        const bool is_known = part != troupe.parts.end() && !part->emitter->card;
+        const bool is_known = part != troupe.parts.end() && !part->emitter->card && !part->emitter->grid;
         const u32 next = in.get<u32>(), living = in.get<u32>();
         const std::vector<Column> columns = read_names(in, is_known ? part->emitter->particle : Layout{});
         u32 width = 0;

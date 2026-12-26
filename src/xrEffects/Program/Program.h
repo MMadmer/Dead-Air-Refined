@@ -70,6 +70,8 @@ struct Program
 
     bool empty() const { return recipe->writes.empty() && recipe->alive == no_node && recipe->steps.empty(); }
     bool asks() const { return !recipe->arguments.empty(); }
+    // Of a call, one that is the same for all and is known while the program is made; the one that says who asks is not counted.
+    u32 argument_of(const Step& call, const u32 which) const { return constants[recipe->steps[recipe->arguments[call.a + 1 + which]].a]; }
 };
 
 // How many operands an operation has that are nodes or steps.

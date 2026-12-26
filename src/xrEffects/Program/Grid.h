@@ -1,0 +1,64 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// Space cut into cells that keep numbers as particles do. Cells that are near one another lie together: a page holds a
+// brick of four by four by four, or of eight by eight of a flat grid, which lies on the plane of x and z.
+#pragma once
+
+#include "Program.h"
+
+#include <array>
+#include <vector>
+
+namespace effects
+{
+struct Grid
+{
+    // What there is past the last cell.
+    enum class Edge : u8
+    {
+        Clamp,   // the last one goes on
+        Wrap,    // the first one follows
+        Nothing, // zeros
+    };
+
+    std::array<u32, 3> cells{1, 1, 1};
+    std::array<u32, 3> shift{2, 2, 2}; // the powers of two of a brick's sides
+    std::array<u32, 3> bricks{1, 1, 1};
+    std::array<float, 3> extent{};     // metres
+    std::array<float, 3> size{};       // of a cell
+    Edge edge = Edge::Clamp;
+    float precision = 4096; // of what is poured, which is added up in whole numbers
+    // The slots of a cell that have a second column behind all others: a pass that changes what it reads of other cells
+    // leaves what was there alone.
+    std::vector<u32> doubled;
+
+    u32 count() const { return cells[0] * cells[1] * cells[2]; }
+    u32 pages() const { return bricks[0] * bricks[1] * bricks[2]; }
+    // The number of a cell is the sum of what each of its coordinates gives.
+    u32 page_part(const u32 axis, const u32 at) const
+    {
+        return (at >> shift[axis]) * (axis == 0 ? 1 : axis == 1 ? bricks[0] : bricks[0] * bricks[1]);
+    }
+    u32 lane_part(const u32 axis, const u32 at) const
+    {
+        return (at & ((1u << shift[axis]) - 1)) << (axis == 0 ? 0 : axis == 1 ? shift[0] : shift[0] + shift[1]);
+    }
+    bool is_flat() const { return !shift[1]; }
+};
+
+// The cells of a grid of an instance as those see them who ask.
+struct Cells
+{
+    const Grid* grid = nullptr;
+    float* const* pages = nullptr; // none while it has not begun
+    const u32* columns = nullptr;  // where each slot of a cell is read
+};
+
+struct Question;
+void read_cells(const Question& question);
+void sample_cells(const Question& question);
+void pour_cells(const Question& question);
+// The arguments of these three before those that change from one to the next.
+constexpr u32 cells_grid = 0, cells_slot = 1, cells_width = 2, cells_place = 3, cells_poured = 6;
+} // namespace effects

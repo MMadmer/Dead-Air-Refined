@@ -45,7 +45,8 @@ public:
     bool has(std::string_view file) const;
     std::optional<std::string> data(const std::string_view file) const { return m_data ? m_data(file) : std::nullopt; }
     // "file/emitter", or an emitter of any of the files by its name alone.
-    const Block* emitter(std::string_view name) const;
+    // Or a grid.
+    const Block* emitter(std::string_view name, std::string_view kind = "emitter") const;
     const Block* channel(std::string_view name) const;
     const Block* kind(std::string_view name) const;
     std::span<const std::shared_ptr<const SourceFile>> files() const { return m_files; }

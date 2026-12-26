@@ -342,6 +342,7 @@ void Show::fill(const Player& player, const Viewer& viewer, const Shown shown, c
     const float way[]{viewer.forward.x, viewer.forward.y, viewer.forward.z, -viewer.forward.dotproduct(viewer.position)};
 
     const Holder holder = troupe.instances[item.instance].holder();
+    const std::vector<Cells> grids = troupe.grids(item.instance);
     u32 count = 0;
     for (u32 i = 0; i < crowd.pages.size(); ++i)
     {
@@ -357,7 +358,7 @@ void Show::fill(const Player& player, const Viewer& viewer, const Shown shown, c
                 continue;
         }
         const u64 seen = showing.act.runner->run({.attributes = page.numbers.get(), .instance = troupe.numbers(item.instance),
-            .constants = showing.act.constants, .tables = tables::begin(), .results = columns, .world = player.m_world, .holder = &holder,
+            .constants = showing.act.constants, .tables = tables::begin(), .results = columns, .world = player.m_world, .holder = &holder, .grids = grids.empty() ? nullptr : grids.data(),
             .lanes = page.lanes});
         if (!seen)
             continue;

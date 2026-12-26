@@ -916,6 +916,173 @@ effect bee {
     CHECK(begun == 2 && ended == 1 && followed > 25 && followed < 36, "%u %u %u", begun, followed, ended);
 }
 
+// Cells know where they are and who is beside them, a pass reads the others as they were, and what lies between the
+// cells is what their numbers make.
+TEST(effects, cells_of_a_grid)
+{
+    Stage_of stage(std::string(uses) + R"(
+effect field_of_cells {
+    grid air {
+        cells = (12, 8, 20)
+        extent = (6, 4, 10)
+        cell.spawn {
+            cell.slope = cell.position.x * 2 + cell.position.y * 3 - cell.position.z
+            cell.number = cell.index.x + 100 * cell.index.y + 10000 * cell.index.z
+            cell.wrong = 0
+            cell.sum = 1
+        }
+        stage look {
+            let right = beside(number, 1, 0, 0) - cell.number
+            let below = beside(number, 0, -1, 0) - cell.number
+            let behind = cell_at(number, cell.index.x, cell.index.y, cell.index.z + 1) - cell.number
+            cell.wrong += abs(right - (cell.index.x < 11 ? 1 : 0)) + abs(below + (cell.index.y > 0 ? 100 : 0)) + abs(behind - (cell.index.z < 19 ? 10000 : 0))
+        }
+        // One after the other each cell takes over its neighbour's number: as many times as it is told.
+        stage move (repeat = 3) { cell.number = beside(number, 1) }
+        stage add (repeat = 4) { cell.sum += stage.turn }
+        sprites { sort = none material = (cell.wrong, cell.sum, 0, 0) }
+    }
+    emitter probes {
+        ages = false motion = none
+        emitter.update { spawn_burst(count = 50) }
+        particle.spawn {
+            particle.position = engine.position + random((-2.5, -1.5, -4.5), (2.5, 1.5, 4.5))
+            particle.there = 0
+            particle.slope = 0
+        }
+        particle.update {
+            particle.there = sample(air.slope, particle.position)
+            let at = particle.position - engine.position
+            particle.slope = at.x * 2 + at.y * 3 - at.z + engine.position.x * 2
+        }
+        sprites { sort = none material = (particle.there - particle.slope, 0, 0, 0) }
+    }
+}
+)");
+    const Handle field = stage.player.play("field_of_cells", {.place = {.position = {5, 0, 0}}});
+    stage.run(1 / 60.f);
+    Show show;
+    show.make(stage.player, {});
+    const auto drawn = show.drawn(Shown::Sprites);
+    const auto records = show.records(Shown::Sprites);
+    CHECK(drawn.size() == 2 && drawn[0].count == 12 * 8 * 20 && drawn[1].count == 50, "%zu", drawn.size());
+    float wrong = 0, sum = 0;
+    Box box;
+    for (const Record& record : records.subspan(drawn[0].first, drawn[0].count))
+    {
+        wrong = std::max(wrong, record.half(12, 0));
+        sum = std::max(sum, std::abs(record.half(12, 1) - 7));
+        box.add(record.place());
+    }
+    CHECK(wrong == 0 && sum == 0, "%f %f", wrong, sum);
+    CHECK(box.least.distance_to({5 - 2.75f, -1.75f, -4.75f}) < 1e-4f && box.greatest.distance_to({5 + 2.75f, 1.75f, 4.75f}) < 1e-4f);
+    stage.run(0.1f);
+    show.make(stage.player, {});
+    for (const Record& record : show.records(Shown::Sprites).subspan(show.drawn(Shown::Sprites)[1].first, 50))
+        wrong = std::max(wrong, std::abs(record.half(12, 0)));
+    CHECK(wrong < 2e-3f, "%f", wrong);
+    stage.player.stop(field);
+    stage.player.remove(field);
+}
+
+// What particles pour stays what it was in all, wherever they are and whichever way the grid is turned, and a pass finds
+// it once. A solver's functions know the numbers by the names they have been given.
+TEST(effects, cells_are_poured_into)
+{
+    Stage_of stage(std::string(uses) + R"(
+function around(text of) { return (beside(of, 1, 0) + beside(of, -1, 0) + beside(of, 0, 0, 1) + beside(of, 0, 0, -1)) / 4 }
+module even_out {
+    stages cell.update
+    input float share = 0.5
+    code { cell.mass = lerp(cell.mass, around(mass), share) }
+}
+effect pond {
+    grid open {
+        cells = (8, 8)
+        extent = (8, 8)
+        edge = nothing
+        cell.spawn { cell.one = 1 }
+    }
+    grid water {
+        space = local
+        cells = (32, 16)
+        extent = (8, 4)
+        edge = wrap
+        cell.spawn {
+            cell.mass = 0
+            cell.flow = (0, 0, 0)
+            cell.seen = 0
+        }
+        stage take {
+            cell.mass += cell.poured.mass
+            cell.flow += cell.poured.flow
+            cell.seen = 0
+        }
+        // One colour after the other, each seeing what the other has just become.
+        stage colours (repeat = 2, in_place = true) {
+            cell.seen = (cell.index.x + cell.index.z + stage.turn) % 2 < 0.5 ? 1 + beside(seen, 1, 0) : cell.seen
+        }
+        stage spread (repeat = 5) { even_out() }
+        sprites { sort = none material = (cell.mass, cell.flow.x, cell.flow.y, cell.seen) }
+    }
+    emitter drops {
+        ages = false motion = none
+        emitter.update { spawn_burst(count = 300) }
+        particle.spawn {
+            let off = random((-1.5, 0, -1.5), (1.5, 0, 1.5))
+            particle.position = engine.position + off
+            particle.share = sample(open.one, particle.position + (off.x + 3, 0, 0)) - saturate(1.5 - off.x * 2)
+            pour(water.mass, 0.25, particle.position)
+            pour(water.flow, (8, -16, 0) / 300, particle.position)
+        }
+        sprites { sort = none material = (particle.share, 0, 0, 0) }
+    }
+}
+)");
+    const float half = PI / 12;
+    stage.player.play("pond", {.place = {.position = {40, 5, -7}, .rotation = {0, std::sin(half), 0, std::cos(half)}}});
+    Show show;
+    for (u32 tick = 0; tick < 3; ++tick)
+    {
+        stage.run(1 / 60.f);
+        show.make(stage.player, {});
+        const auto drawn = show.drawn(Shown::Sprites);
+        const auto records = show.records(Shown::Sprites);
+        CHECK(drawn.size() == 2 && drawn[0].count == 512 && drawn[1].count == 300, "%zu", drawn.size());
+        double mass = 0, along = 0, down = 0, seen = 0, most = 0, wrong = 0;
+        for (const Record& record : records.subspan(drawn[0].first, drawn[0].count))
+        {
+            mass += record.half(12, 0);
+            along += record.half(12, 1);
+            down += record.half(13, 0);
+            seen += record.half(13, 1);
+            most = std::max(most, double(record.half(12, 0)));
+        }
+        for (const Record& record : records.subspan(drawn[1].first, drawn[1].count))
+            wrong = std::max(wrong, double(std::abs(record.half(12, 0))));
+        CHECK(std::abs(mass - 75) < 0.05 && std::abs(along - 8) < 0.05 && std::abs(down + 16) < 0.05, "%f %f %f", mass, along, down);
+        CHECK(seen == 512 * 1.5 && most < 3, "%f %f", seen, most);
+        CHECK(wrong < 1e-3, "%f", wrong);
+    }
+
+    // What cannot be is told and not left out.
+    const auto is_wrong = [](const std::string& text) {
+        std::vector<Problem> problems;
+        return !compiled(std::string(uses) + text, problems) && !problems.empty();
+    };
+    const std::string cells = "effect it { grid air { cells = (8, 8, 8) extent = (1, 1, 1) cell.spawn { cell.heat = 1 } ";
+    const std::string sparks = "emitter sparks { emitter.update { spawn_burst(count = 1) } particle.spawn { ";
+    CHECK(!is_wrong(cells + "cell.update { cell.heat *= 0.5 } } }"));
+    CHECK(is_wrong(cells + "cell.update { cell.heat = beside(cold, 1) } } }"));
+    CHECK(is_wrong(cells + "cell.update { kill() } } }"));
+    CHECK(is_wrong(cells + "particle.update { particle.heat = 1 } } }"));
+    CHECK(is_wrong(cells + "} " + sparks + "particle.heat = sample(water.heat, particle.position) } } }"));
+    CHECK(is_wrong(cells + "target = card } " + sparks + "particle.heat = sample(air.heat, particle.position) } } }"));
+    CHECK(is_wrong(cells + "} " + sparks + "particle.heat = beside(air.heat, 1) } } }"));
+    CHECK(is_wrong("effect it { grid air { cells = (8, 8, 8) cell.spawn { cell.heat = 1 } } }"));
+    CHECK(is_wrong("effect it { grid air { cells = (512, 512, 512) extent = (1, 1, 1) cell.spawn { cell.heat = 1 } } }"));
+}
+
 TEST(effects, particles_see_one_another)
 {
     Stage_of stage(std::string(uses) + R"(

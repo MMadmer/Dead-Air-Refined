@@ -16,6 +16,7 @@ namespace effects
 struct Body;
 struct World;
 struct Teller;
+struct Cells;
 
 // What the effect of a page is on.
 struct Holder
@@ -31,6 +32,7 @@ struct Question
     Teller* teller; // takes in what the particles tell and play
     const float* instance;         // of the effect's instance the page is of, the numbers `instance_lanes` apart
     const Holder* holder;          // none for the effect's own programs
+    const Cells* grids;            // of the instance, by the numbers of the emitters; none when it has none
     u32 lanes;
     const u32* asked;              // all bits for who asks
     const float* const* arguments;
@@ -60,12 +62,15 @@ struct WorldFunction
 
 // Those every world has: what a particle tells (the number of the event, then its record), an effect it plays (the number of
 // the effect, a place, a rotation, a velocity and a size; a ticket is answered), one it takes along (the ticket and the same)
-// and one it ends (the ticket).
+// and one it ends (the ticket). Then what the cells of a grid are asked (Grid.h).
 constexpr u32 world_event = 0;
 constexpr u32 world_play = 1;
 constexpr u32 world_carry = 2;
 constexpr u32 world_end = 3;
 constexpr u32 world_body = 8;
+constexpr u32 world_cells = 17;
+constexpr u32 world_sample = 18;
+constexpr u32 world_pour = 19;
 constexpr u32 world_ground = 9; // the first of those crowds ask
 
 const WorldFunction& world_function(u32 number);
