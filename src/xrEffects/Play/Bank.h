@@ -13,6 +13,7 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <shared_mutex>
 #include <string>
 #include <unordered_map>
@@ -63,6 +64,8 @@ public:
     // Null when it is absent; waits for one that is being made.
     std::shared_ptr<const Effect> find(std::string_view name, bool local = false);
 
+    // How long an old definition plays, none above zero when it goes on until it is stopped; nothing for an effect of a file.
+    std::optional<float> limit(std::string_view name);
     // Whether it goes on until it is stopped.
     bool is_endless(std::string_view name);
     // Of the old groups.
@@ -73,6 +76,7 @@ public:
     std::vector<std::pair<std::shared_ptr<const Effect>, std::shared_ptr<const Effect>>> reread();
 
     std::vector<std::string> old_names() const { return m_old.names(); }
+    std::vector<std::pair<std::string, std::string>> old_materials() const { return m_old.materials(); }
     u32 made() const { return m_made; }
     float milliseconds() const { return float(m_microseconds) * 0.001f; }
 };

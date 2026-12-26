@@ -20,7 +20,7 @@ class CScriptParticlesCustom : public CParticlesObject
     ~CScriptParticlesCustom() override;
     CScriptParticles* m_owner;
 
-    void Simulate(u32 dt) override;
+    void Obey(u32 dt) override;
 
 public:
     CScriptParticlesCustom(CScriptParticles* owner, LPCSTR caParticlesName);

@@ -52,20 +52,21 @@ public:
 };
 
 // The particles of one emitter of one instance.
-struct Crowd
-{
-    Pages pages;
-    u32 living = 0;
-    u32 next = 0; // the number of the next one born
-    std::unique_ptr<Teller> told; // what they have told in this tick
-};
-
 struct Box
 {
     Fvector least{flt_max, flt_max, flt_max};
     Fvector greatest{-flt_max, -flt_max, -flt_max};
 
     bool is_empty() const { return least.x > greatest.x; }
+};
+
+struct Crowd
+{
+    Pages pages;
+    u32 living = 0;
+    u32 next = 0; // the number of the next one born
+    Box bounds;   // in the world, of those that live
+    std::unique_ptr<Teller> told; // what they have told in this tick
 };
 
 enum class Reaction : u8

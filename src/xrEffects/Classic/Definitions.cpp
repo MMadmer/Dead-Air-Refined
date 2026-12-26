@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cctype>
 #include <format>
+#include <set>
 
 namespace effects::classic
 {
@@ -193,6 +194,12 @@ bool Definitions::load(IReader& file)
     };
     return each_of<Sprite>(file, chunk::sprites, into(m_sprites, load_sprite_chunk)) &&
         each_of<Group>(file, chunk::groups, into(m_groups, load_group_chunk));
+}
+
+void Definitions::add(Sprite sprite)
+{
+    std::string name = sprite.name;
+    m_sprites.insert_or_assign(std::move(name), std::move(sprite));
 }
 
 bool Definitions::load_sprite(std::string name, const CInifile& file, std::string& why)
@@ -408,6 +415,15 @@ bool Definitions::is_left_out(const std::string_view name) const
     return std::ranges::any_of(m_left_out, [&](const std::string& other) {
         return std::ranges::equal(other, name, [](const char a, const char b) { return tolower(u8(a)) == tolower(u8(b)); });
     });
+}
+
+std::vector<std::pair<std::string, std::string>> Definitions::materials() const
+{
+    std::set<std::pair<std::string, std::string>> all;
+    for (const auto& [name, sprite] : m_sprites)
+        if (sprite.has(Sprite::drawn) && sprite.fluid.empty() && !sprite.shader.empty())
+            all.emplace(sprite.shader, sprite.texture);
+    return {all.begin(), all.end()};
 }
 
 std::vector<std::string> Definitions::names() const

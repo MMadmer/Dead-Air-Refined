@@ -72,7 +72,7 @@ rewritten, comments and diagnostics replaced; nothing was merged wholesale):
 - middle/far sun cascade cache — from `06654c8a`
   (`render_phase_sun.cpp`), parity default (`r__sun_cache_ms 0`);
 - loose per-particle overrides through the VFS — from `48f732bb`
-  (`src/Layers/Vulkan/Render/PSLibrary.*`), no default content shipped;
+  (`src/xrEffects/Classic/Definitions.*`, `src/xrEngine/EffectStage.*`), no default content shipped;
 - Lua call audit tooling concept — from `00e210a8`, re-implemented as
   `tools/compat/lua_call_audit.py` on top of Refined's lua_help inventory;
 - shader-script exception containment — from `c6ac5075`

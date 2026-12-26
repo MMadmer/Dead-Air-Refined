@@ -2,13 +2,9 @@
 #ifndef _CPS_Instance_H_
 #define _CPS_Instance_H_
 
-#include "xrCDB/ISpatial.h"
-#include "IRenderable.h"
-#include "xrCore/_bitwise.h"
-
-// A particle system of the game. All of them live through a frame together, in the particles' stage of the frame
-// (IGame_Persistent::UpdateParticles); nothing else moves them.
-class CPS_Instance : public SpatialBase, public RenderableBase
+// An effect that an object of the game plays. All of them live through a frame together, in the effects' stage of the
+// frame (IGame_Persistent::UpdateParticles); nothing else moves them.
+class CPS_Instance : private Noncopyable
 {
     friend class IGame_Persistent;
 
@@ -25,14 +21,14 @@ protected:
 protected:
     virtual void PSI_internal_delete();
 
-    // One frame of it, `dt` milliseconds long. Any thread may simulate it and has it for itself meanwhile, not what it
-    // shares with others. The game's thread then settles what came of that.
-    virtual void Simulate(u32 dt) = 0;
+    // One frame of it, `dt` milliseconds long, on the game's thread: what the game asked of the effect is done before all
+    // effects live through the frame, and what came of it is seen after that.
+    virtual void Obey(u32 dt) = 0;
     virtual void Settle(u32 dt);
 
 public:
     CPS_Instance(bool destroy_on_game_load);
-    ~CPS_Instance() override;
+    virtual ~CPS_Instance();
 
     IC const bool& destroy_on_game_load() const { return m_destroy_on_game_load; }
     virtual void PSI_destroy();
@@ -40,7 +36,6 @@ public:
     IC bool PSI_IsAutomatic() { return m_bAutoRemove; }
     IC void PSI_SetLifeTime(float life_time) { m_iLifeTime = iFloor(life_time * 1000); }
     virtual void Play(bool bHudMode) = 0;
-    IRenderable* dcast_Renderable() override { return this; }
 };
 
 #endif

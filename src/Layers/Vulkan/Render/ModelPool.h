@@ -19,11 +19,6 @@
 namespace xray::render
 {
 class dxRender_Visual;
-namespace PS
-{
-class CPEDef;
-class CPGDef;
-} // namespace PS
 
 struct ModelBase
 {
@@ -68,8 +63,6 @@ public:
     // From any thread (IRender::model_Announce).
     Assets::Ticket Announce(pcstr name, const Assets::Order& order, std::span<const shared_str> motions = {});
 
-    dxRender_Visual* CreatePE(PS::CPEDef* source);
-    dxRender_Visual* CreatePG(PS::CPGDef* source);
     void Delete(dxRender_Visual*& V, bool discard = false);
     void DeleteLater(dxRender_Visual*& V); // from any thread: goes with the next DeleteQueue
     void DeleteQueue();
@@ -124,10 +117,7 @@ private:
     u64 m_shaders_made_for{}; // CRender::shader_settings() of when the models' were
 
     xr_vector<dxRender_Visual*> ModelsToDelete;
-    // Deferred deletes arrive from the parallel graph-build tasks (a particle group
-    // retiring a finished child from any render context); the queue needs its own guard,
-    // and so does child effect creation from the same tasks.
+    // Deferred deletes may come from any thread.
     Lock ModelsToDeleteLock;
-    Lock ParticleCreateLock;
 };
 } // namespace xray::render

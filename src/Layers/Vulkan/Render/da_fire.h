@@ -3,23 +3,20 @@
 
 #pragma once
 
-#include "ParticleEffect.h"
+#include "FBasicVisual.h"
 #include <memory>
 
 namespace xray::render
 {
 class CFluidData;
-}
 
-namespace xray::render::PS
-{
 // A fire that burns as a simulated volume instead of a sprite flipbook: a combusting fluid on a grid of the fire's own
 // (the 3D fluid backend), marched in a pixel shader, and the smoke that leaves the grid's box carried on as a thin
 // plume of billboards (da_smoke.ps). There is no other flame: a fire without a grid is not drawn.
-// It stands in for a CParticleEffect: [shader_fire] in dead_air_x64_fire.ltx maps an effect
-// name to a preset section, CModelPool::CreatePE builds this class for such a name, and the
-// campfire object, the group it plays and the scripts around it change nothing.
-struct SDaFirePreset
+// An effect shows one as a volume (`volume { fluid = "<preset>" }`), and [shader_fire] in dead_air_x64_fire.ltx puts one
+// in place of an effect of particles.xr by its name; the campfire object, the group it plays and the scripts around it
+// change nothing.
+struct FirePreset
 {
     shared_str name;
     float base_height{0.72f};   // metres above the effect origin where the fuel bed is taken to be until it is found
@@ -34,7 +31,7 @@ struct SDaFirePreset
     float heat_kw{100.f};       // convective heat release, drives the plume rise
 
     // The simulation. Lengths in metres, rates per second; the grid works in cells and
-    // steps and CDaFireEffect converts. Everything here is a key of the same ltx section
+    // steps and FluidFire converts. Everything here is a key of the same ltx section
     // with a fluid_ prefix, so the look can be tuned without a rebuild.
     float fl_base{0.12f};       // the fuel disc's centre above the effect origin
     float fl_bed{0.35f};        // how far above and below it a surface still burns
@@ -113,10 +110,10 @@ struct SDaFirePreset
     float bl_wind_floor{0.45f}; // how much wind reaches the gas still down at the charge
 
     // The preset [shader_fire_<name>]; nullptr for "off" (the effect draws nothing) or unknown.
-    static const SDaFirePreset* find(const shared_str& name);
+    static const FirePreset* find(const shared_str& name);
 };
 
-class CDaFireEffect final : public CParticleEffect
+class FluidFire final : public dxRender_Visual
 {
     struct SPuff
     {
@@ -132,9 +129,12 @@ class CDaFireEffect final : public CParticleEffect
         float ou_x, ou_z; // Ornstein-Uhlenbeck turbulence state, m/s
     };
 
-    const SDaFirePreset* m_preset{};
-    bool m_playing{};
-    bool m_stopping{};          // stopped, and going out
+    const FirePreset* const m_preset;
+    const shared_str m_of; // the effect it is shown by, for the log
+    ref_geom geom;
+    Fvector m_origin{};
+    float m_share{1.f};         // how much of it its distance leaves
+    bool m_over{};
     float m_time{};
     float m_dying{};            // 0 while burning; seconds since the deferred stop otherwise
     Fvector m_wind{};           // wind at the flame, m/s, shelter applied
@@ -142,7 +142,7 @@ class CDaFireEffect final : public CParticleEffect
     Fvector2 m_wdir{};          // unit wind heading, world XZ (kept when the wind dies)
     float m_puff_acc{};
     xr_vector<SPuff> m_puffs;
-    float m_since_play{1000.f}; // seconds since Play()
+    float m_since_play{};       // seconds since it was lit
     // The fluid grid the fire burns on: built and torn down on the render thread (its textures are cleared through
     // the immediate context).
     std::unique_ptr<CFluidData> m_fluid;
@@ -174,7 +174,7 @@ class CDaFireEffect final : public CParticleEffect
     bool fluid_ground();
     Fvector fluid_plume_start() const;
 
-    Fvector origin() const;
+    const Fvector& origin() const { return m_origin; }
     Fvector flame_base() const;
     void find_bed();
     //  Going out: what is left of the bed's output, and how hard the soaked bed is steaming.
@@ -185,20 +185,16 @@ class CDaFireEffect final : public CParticleEffect
     void update_smoke(float dt, const Fvector& from, bool born);
     void render_smoke(CBackend& cmd_list, float fade);
 
-public:
-    // Both out of line: the fluid grid behind the unique_ptr is a complete type only here.
-    CDaFireEffect();
-    ~CDaFireEffect() override;
+    void live(float dt);
 
-    BOOL Compile(CPEDef* def) override;
-    void OnFrame(u32 dt) override;
+public:
+    FluidFire(const FirePreset& preset, const shared_str& of);
+    ~FluidFire() override;
+
+    // A frame of it. `dying`: its effect has been stopped, the bed is doused.
+    void Follow(const Fvector& origin, bool dying, float share, float dt);
     void Render(CBackend& cmd_list, float LOD, bool use_fast_geo) override;
-    void OnDeviceCreate() override;
-    void OnDeviceDestroy() override;
-    void Play() override;
-    void Stop(BOOL bDefferedStop = TRUE) override;
-    BOOL IsPlaying() override { return m_playing; }
-    float GetTimeLimit() override { return m_preset && m_preset->blast ? m_preset->bl_duration : -1.f; }
-    u32 ParticlesCount() override { return u32(m_puffs.size()); }
+    // It has burned out: there is nothing of it to draw.
+    bool is_over() const { return m_over; }
 };
-} // namespace xray::render::PS
+} // namespace xray::render

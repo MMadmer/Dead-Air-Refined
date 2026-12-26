@@ -10,7 +10,6 @@
 #include "xrEngine/da_snow_field.h"
 
 #include "Layers/Vulkan/Render/FBasicVisual.h"
-#include "Layers/Vulkan/Render/ParticleEffect.h"
 #include "Layers/Vulkan/Render/SkeletonCustom.h"
 #include "Layers/Vulkan/Render/Skinning.h"
 #include "Layers/Vulkan/Render/da_decals.h"
@@ -746,8 +745,7 @@ void CRender::create()
     skinning_create();
 
     Models = xr_new<CModelPool>();
-    PSLibrary.OnCreate();
-    Quads.Create();
+    Effects.Create();
     Lamps.create();
 
     rmNormal(RCache);
@@ -798,8 +796,7 @@ void CRender::destroy()
     CRenderTarget::da_exposure_forget();
     da_water_field_release();
     da_rt_device_destroy();
-    Quads.Destroy();
-    PSLibrary.OnDestroy();
+    Effects.Destroy();
 }
 
 void CRender::take_map_sizes()
@@ -874,7 +871,7 @@ void CRender::OnCameraUpdated()
     }
 }
 
-float CRender::ParticlesReach() const { return float(ps_r__particle_dist) * PS::farthest_reach; }
+float CRender::ParticlesReach() const { return float(ps_r__particle_dist) * effects::Viewer::volume_reach; }
 
 void CRender::OnFrame()
 {
@@ -906,23 +903,6 @@ void CRender::model_Delete(IRenderVisual*& V, bool bDiscard)
     V = nullptr;
 }
 
-IRenderVisual* CRender::model_CreateParticles(LPCSTR name)
-{
-    PS::CPEDef* SE = PSLibrary.FindPED(name);
-    if (SE)
-        return Models->CreatePE(SE);
-
-    PS::CPGDef* SG = PSLibrary.FindPGD(name);
-    if (!SG)
-    {
-        // A name that is in neither table is mod data (or a texture path in a config); a group
-        // compiled from a null definition dereferences it at the first GetTimeLimit. The
-        // caller (CParticlesObject::Init) treats a null visual as "no effect".
-        Msg("! Particle effect or group [%s] does not exist in particles.xr", name);
-        return nullptr;
-    }
-    return Models->CreatePG(SG);
-}
 void CRender::models_Prefetch() { Models->Prefetch(); }
 void CRender::models_Clear(bool b_complete) { Models->ClearPool(b_complete); }
 void CRender::OnAssetsChanged()

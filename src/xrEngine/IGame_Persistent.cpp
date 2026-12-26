@@ -9,6 +9,7 @@
 #include "xrScriptEngine/script_engine.hpp"
 
 #include "IGame_Level.h"
+#include "EffectStage.h"
 #include "XR_IOConsole.h"
 #include "Render.h"
 #include "ObjectRef.h"
@@ -75,12 +76,16 @@ void IGame_Persistent::OnAppDeactivate() {}
 void IGame_Persistent::OnAppStart()
 {
     pEnvironment->load();
+    // (The weather has named the effects it takes the place of.)
+    m_effects = std::make_unique<EffectStage>(*pEnvironment);
+    m_effects_time = Device.dwTimeGlobal;
 }
 
 void IGame_Persistent::OnAppEnd()
 {
     pEnvironment->unload();
     OnGameEnd();
+    m_effects.reset();
 
     for (auto& level : Levels)
     {
@@ -627,18 +632,20 @@ void IGame_Persistent::destroy_particles(const bool& all_particles)
 
 void IGame_Persistent::UpdateParticles()
 {
+    if (!m_effects)
+        return;
     {
         ScopeLock scope{ &ps_lock };
         ps_frame.assign(ps_active.begin(), ps_active.end());
     }
     const u32 now = Device.dwTimeGlobal;
-    xr_parallel_for("particles: motion", TaskRange<size_t>(0, ps_frame.size(), 4), [this, now](const TaskRange<size_t>& range) {
-        for (size_t i = range.begin(); i != range.end(); ++i)
-            ps_frame[i]->Simulate(now - ps_frame[i]->m_lived);
-    });
+    const float dt = float(now - std::exchange(m_effects_time, now)) * 0.001f;
+    for (CPS_Instance* psi : ps_frame)
+        psi->Obey(now - psi->m_lived);
+    m_effects->Tick(dt);
     for (CPS_Instance* psi : ps_frame)
         psi->Settle(now - std::exchange(psi->m_lived, now));
-    GEnv.Render->OnParticlesUpdated();
+    GEnv.Render->OnEffectsShown(m_effects->show(), dt);
 }
 
 //ECO_RENDER add
@@ -669,5 +676,11 @@ void IGame_Persistent::DumpStatistics(IGameFont& font, IPerformanceAlert* alert)
     font.OutNext("- starting:   %u", stats.Starting);
     font.OutNext("- active:     %u", stats.Active);
     font.OutNext("- destroying: %u", stats.Destroying);
+    if (m_effects)
+    {
+        const effects::PlayerCount& count = m_effects->player().count();
+        font.OutNext("- playing:    %u, %u of them unseen, %u particles", count.instances, count.asleep, count.particles);
+        font.OutNext("- time:       %.2f ms", count.milliseconds + m_effects->show().milliseconds());
+    }
     stats.FrameStart();
 }

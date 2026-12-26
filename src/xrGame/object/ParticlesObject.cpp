@@ -2,109 +2,64 @@
 
 #include "object/ParticlesObject.h"
 #include "xrEngine/defines.h"
-#include "Include/xrRender/RenderVisual.h"
-#include "Include/xrRender/ParticleCustom.h"
-#include "xrEngine/Render.h"
+#include "xrEngine/EffectStage.h"
 #include "xrEngine/IGame_Persistent.h"
-#include "xrEngine/Environment.h"
 
 const Fvector zero_vel = {0.f, 0.f, 0.f};
 
-CParticlesObject::CParticlesObject(LPCSTR p_name, BOOL bAutoRemove, bool destroy_on_game_load)
-    : inherited(destroy_on_game_load)
+namespace
 {
-    Init(p_name, bAutoRemove);
-}
+// An endless effect that is stopped and left alone is over when its last particle is. Those that would stay for good are
+// taken away after this many milliseconds.
+constexpr int lives_out = 15000;
 
-void CParticlesObject::Init(LPCSTR p_name, BOOL bAutoRemove)
+EffectStage& stage() { return g_pGamePersistent->Effects(); }
+} // namespace
+
+CParticlesObject::CParticlesObject(LPCSTR p_name, BOOL bAutoRemove, bool destroy_on_game_load)
+    : inherited(destroy_on_game_load), m_name(p_name ? p_name : "")
 {
-    m_bLooped = false;
-    m_bStopping = false;
     m_bAutoRemove = bAutoRemove;
     m_frame.identity();
-    float time_limit = 0.0f;
-
-    // create visual
-    renderable.visual = GEnv.Render->model_CreateParticles(p_name);
-    // a name missing from particles.xr yields a null visual (mod data)
-    m_effect = renderable.visual ? renderable.visual->dcast_ParticleCustom() : nullptr;
-    if (!m_effect)
+    // Of an effect of particles.xr it is known at once how long it plays, of another one when it is made.
+    if (const auto seconds = stage().bank().limit(m_name.c_str()))
     {
-        Msg("! Particle system '%s' was not created - not in particles.xr; the object stays without an effect",
-            p_name ? p_name : "(unnamed)");
-        time_limit = 1.0f;
+        Judge(*seconds <= 0);
+        if (!m_bLooped)
+            m_iLifeTime = iFloor(*seconds * 1000.f);
     }
-    else
-        time_limit = m_effect->GetTimeLimit();
-
-    if (time_limit > 0.f)
-    {
-        m_iLifeTime = iFloor(time_limit * 1000.f);
-    }
-    else
-    {
-        if (bAutoRemove)
-        {
-            R_ASSERT3(!m_bAutoRemove, "Can't set auto-remove flag for looped particle system.", p_name);
-        }
-        else
-        {
-            m_iLifeTime = 0;
-            m_bLooped = true;
-        }
-    }
-
-    // spatial
-    spatial.type = 0;
 }
 
-void CParticlesObject::UpdateSpatial()
+CParticlesObject::~CParticlesObject() { stage().player().remove(m_effect); }
+
+void CParticlesObject::Judge(const bool endless)
 {
-    // An object whose effect is not in particles.xr has no visual (see Init) and nothing to
-    // place in the spatial database; it lives out its second and goes.
-    if (!renderable.visual)
+    m_judged = true;
+    m_bLooped = endless;
+    if (!endless)
         return;
-    // spatial	(+ workaround occasional bug inside particle-system)
-    vis_data& vis = renderable.visual->getVisData();
-    if (_valid(vis.sphere))
-    {
-        Fvector P;
-        float R;
-        renderable.xform.transform_tiny(P, vis.sphere.P);
-        R = vis.sphere.R;
-        if (0 == spatial.type)
-        {
-            // First 'valid' update - register
-            spatial.type = STYPE_RENDERABLE;
-            spatial.sphere.set(P, R);
-            spatial_register();
-        }
-        else
-        {
-            BOOL bMove = FALSE;
-            if (!P.similar(spatial.sphere.P, EPS_L * 10.f))
-                bMove = TRUE;
-            if (!fsimilar(R, spatial.sphere.R, 0.15f))
-                bMove = TRUE;
-            if (bMove)
-            {
-                spatial.sphere.set(P, R);
-                spatial_move();
-            }
-        }
-    }
+    m_iLifeTime = m_bStopping ? lives_out : 0;
+    if (m_bAutoRemove && !m_bStopping)
+        Msg("! The effect [%s] never ends, nobody would stop it: it is not played", m_name.c_str());
 }
 
-const shared_str CParticlesObject::Name() { return m_effect ? m_effect->Name() : ""; }
+bool CParticlesObject::IsLooped()
+{
+    if (!m_judged)
+        Judge(stage().bank().is_endless(m_name.c_str()));
+    return m_bLooped;
+}
 
 //----------------------------------------------------
 void CParticlesObject::Move(const Fmatrix& m, const Fvector& vel, bool local)
 {
     m_frame = m;
     m_velocity = vel;
-    m_placed = true;
     m_orders.move = true;
     m_orders.local = local;
+    // It is made while the game goes on, whichever of the two it turns out to be.
+    if (!m_begun)
+        stage().bank().prepare(m_name.c_str(), local);
 }
 
 void CParticlesObject::SetXFORM(const Fmatrix& m) { Move(m, zero_vel, true); }
@@ -112,7 +67,6 @@ void CParticlesObject::UpdateParent(const Fmatrix& m, const Fvector& vel) { Move
 
 void CParticlesObject::Play(bool bHudMode)
 {
-    VERIFY(m_effect);
     m_orders.hud |= bHudMode;
     m_orders.play = true;
     m_orders.stop = false;
@@ -129,7 +83,6 @@ void CParticlesObject::play_at_pos(const Fvector& pos, BOOL xform)
 
 void CParticlesObject::Stop(BOOL bDefferedStop)
 {
-    VERIFY(m_effect);
     if (bDefferedStop)
         m_orders.stop = true;
     else
@@ -138,76 +91,68 @@ void CParticlesObject::Stop(BOOL bDefferedStop)
         m_orders.play = m_orders.stop = false;
     }
     m_bStopping = true;
+    if (m_bLooped)
+        m_iLifeTime = lives_out;
 }
 
-void CParticlesObject::Simulate(u32 dt)
+// False while it is still being made.
+bool CParticlesObject::Begin()
 {
-    if (m_bDead || !m_effect)
+    effects::Bank& bank = stage().bank();
+    effects::Player& player = stage().player();
+    const bool local = m_orders.move ? m_orders.local : m_local;
+    if (player.is_playing(m_effect) && local == m_local)
+    {
+        player.restart(m_effect);
+        return true;
+    }
+    if (bank.prepare(m_name.c_str(), local) == effects::Making::Asked)
+        return false;
+    player.remove(std::exchange(m_effect, {}));
+    m_begun = true;
+    m_local = local;
+    const auto effect = bank.find(m_name.c_str(), local);
+    if (!m_judged)
+        Judge(effect && !effect->ends);
+    if (effect)
+        m_effect = player.play(effect, {.place = effects::Placement::of(m_frame), .velocity = m_velocity, .in_hand = m_orders.hud});
+    return true;
+}
+
+void CParticlesObject::Obey(u32)
+{
+    if (m_bDead)
         return;
-
-    const auto orders = std::exchange(m_orders, {});
-    if (orders.move)
+    effects::Player& player = stage().player();
+    if (std::exchange(m_orders.clear, false))
+        player.remove(std::exchange(m_effect, {}));
+    if (m_orders.play)
     {
-        m_effect->UpdateParent(m_frame, m_velocity, orders.local);
-        if (orders.local)
-            renderable.xform = m_frame;
+        if (!Begin())
+            return;
+        m_orders.play = false;
+        // Stopped at once, it still has its first step.
+        m_orders.move = false;
+        return;
     }
-    if (orders.hud)
-        m_effect->SetHudMode(TRUE);
-    if (orders.clear)
-        m_effect->Stop(FALSE);
-
-    if (orders.play)
-    {
-        // Its time begins now, with its first step.
-        m_effect->Play();
-        dt = 0;
-    }
-    else if (orders.stop)
-        m_effect->Stop(TRUE);
-    m_effect->OnFrame(dt);
-    if (orders.play && orders.stop)
-        m_effect->Stop(TRUE);
+    if (std::exchange(m_orders.move, false))
+        player.place(m_effect, effects::Placement::of(m_frame), m_velocity);
+    if (std::exchange(m_orders.stop, false))
+        player.stop(m_effect);
 }
 
 void CParticlesObject::Settle(u32 dt)
 {
     if (m_bDead)
         return;
+    if (m_begun && !m_orders.play && !stage().player().is_playing(m_effect))
+        m_iLifeTime = 0;
+    // One that never ends has no time of its own until it is stopped.
+    if (m_bLooped && !m_bStopping)
+        dt = 0;
     inherited::Settle(dt);
-    if (!m_bDead)
-        UpdateSpatial();
-}
-
-// The sector an effect is drawn with is the one its source stands in. The middle of its bounds is not that place: a
-// fire's smoke lifts it metres over the fire, through a roof and into the sector outside, and the whole effect - the
-// flame with it - then went undrawn from wherever in the building that sector is out of sight.
-Fvector CParticlesObject::spatial_sector_point()
-{
-    if (!m_placed)
-        return inherited::spatial_sector_point();
-    const Fvector& source = m_frame.c;
-    // A little over the source, toward the middle of the bounds and never past it: a point on the floor would look
-    // for its sector through the floor, and one lifted over a source under a ceiling would find the room above.
-    const float up = clampr(inherited::spatial_sector_point().y - source.y, 0.f, 0.3f);
-    return Fvector().set(source.x, source.y + up, source.z);
-}
-
-Fvector& CParticlesObject::Position() const
-{
-    if (!renderable.visual)
-    {
-        static Fvector _pos = Fvector().set(0, 0, 0);
-        return _pos;
-    }
-    vis_data& vis = renderable.visual->getVisData();
-    return vis.sphere.P;
-}
-
-void CParticlesObject::renderable_Parts(SceneParts& parts)
-{
-    if (psDeviceFlags.test(rsDrawParticles) && renderable.visual)
-        parts.add(*this, renderable.visual, renderable.xform);
+    if (m_bDead)
+        stage().player().remove(std::exchange(m_effect, {}));
 }
 
 bool CParticlesObject::IsAutoRemove()
@@ -227,5 +172,5 @@ void CParticlesObject::SetAutoRemove(bool auto_remove)
 //остановки Stop партиклы могут еще доигрывать анимацию IsPlaying = true
 bool CParticlesObject::IsPlaying()
 {
-    return m_effect && (m_orders.play || (!m_orders.clear && m_effect->IsPlaying()));
+    return m_orders.play || (!m_orders.clear && stage().player().is_playing(m_effect));
 }

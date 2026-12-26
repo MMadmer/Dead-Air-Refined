@@ -39,7 +39,7 @@ void CScriptParticlesCustom::PSI_destroy()
     CParticlesObject::PSI_destroy();
 }
 
-void CScriptParticlesCustom::Simulate(u32 _dt)
+void CScriptParticlesCustom::Obey(u32 _dt)
 {
     if (m_animator && _dt)
     {
@@ -50,7 +50,7 @@ void CScriptParticlesCustom::Simulate(u32 _dt)
         vel.sub(m_animator->XFORM().c, prev_pos).div(dt);
         UpdateParent(m_animator->XFORM(), vel);
     }
-    CParticlesObject::Simulate(_dt);
+    CParticlesObject::Obey(_dt);
 }
 
 void CScriptParticlesCustom::LoadPath(LPCSTR caPathName)

@@ -11,7 +11,6 @@ set(XRAY_PROGRAM_MODULES
     xrScriptEngine
     xrEngine
     xrEffects
-    xrParticles
     xrPhysics
     xrAICore
     xrUICore

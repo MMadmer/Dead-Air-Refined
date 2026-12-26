@@ -45,6 +45,11 @@ IGame_Persistent* CreatePersistent();
 IFactoryObject* CreateObject(CLASS_ID clsid);
 } // namespace xrGame
 
+namespace effects
+{
+struct World;
+}
+
 // The weather, the air, the water and the snow of the world as the engine steps them. Whatever else they are to anybody is
 // said by the weather's own headers (Environment.h).
 class XR_NOVTABLE IEnvironment
@@ -61,6 +66,9 @@ public:
     virtual void OnFrame() = 0;
     // The weather goes by this cycle at once; answers the one it went by.
     virtual shared_str SwitchCycle(const shared_str& cycle) = 0;
+    // What effects ask of the world, and the wind at a point.
+    virtual const effects::World& EffectsWorld() const = 0;
+    virtual Fvector BreezeAt(const Fvector& point) const = 0;
 };
 
 // The ground of a level that is made of voxels, likewise (VoxelTerrain.h).

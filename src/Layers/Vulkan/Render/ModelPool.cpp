@@ -12,10 +12,7 @@
 #include "FTreeVisual.h"
 #include "FVisual.h"
 #include "MotionSets.h"
-#include "ParticleEffect.h"
-#include "ParticleGroup.h"
 #include "SkeletonAnimated.h"
-#include "da_fire.h"
 
 #include "xrAssets/Lane.h"
 #include "xrCore/FMesh.hpp"
@@ -300,8 +297,6 @@ dxRender_Visual* CModelPool::Instance_Create(u32 type)
     case MT_SKELETON_RIGID: V = xr_new<CKinematics>(); break;
     case MT_SKELETON_GEOMDEF_PM: V = xr_new<CSkeletonX_PM>(); break;
     case MT_SKELETON_GEOMDEF_ST: V = xr_new<CSkeletonX_ST>(); break;
-    case MT_PARTICLE_EFFECT: V = xr_new<PS::CParticleEffect>(); break;
-    case MT_PARTICLE_GROUP: V = xr_new<PS::CParticleGroup>(); break;
     case MT_LOD: V = xr_new<FLOD>(); break;
     case MT_TREE_ST: V = xr_new<FTreeVisual_ST>(); break;
     case MT_TREE_PM: V = xr_new<FTreeVisual_PM>(); break;
@@ -530,35 +525,6 @@ void CModelPool::OnLevelUnload()
     make_room(0);
     make_room(0);
     m_bases.for_each([](const shared_str&, ModelBase& base) { base.cold = true; });
-}
-
-// A particle group spawns its child effects from OnFrame, which the parallel graph-build
-// tasks drive; two groups doing it at once would share the geometry registry and the
-// definition's cached shader reference count unguarded. Creation is rare (explosions),
-// deletion already runs on the main thread only.
-dxRender_Visual* CModelPool::CreatePE(PS::CPEDef* source)
-{
-    ScopeLock lock{ &ParticleCreateLock };
-    PS::CParticleEffect* V;
-    // An effect [shader_fire] names is drawn as a shader flame with a smoke plume, in the same
-    // slot, with the same interface, so groups and objects never know the difference.
-    if (source && source->m_DaFire.size())
-    {
-        V = xr_new<PS::CDaFireEffect>();
-        V->Type = MT_PARTICLE_EFFECT;
-    }
-    else
-        V = (PS::CParticleEffect*)Instance_Create(MT_PARTICLE_EFFECT);
-    V->Compile(source);
-    return V;
-}
-
-dxRender_Visual* CModelPool::CreatePG(PS::CPGDef* source)
-{
-    ScopeLock lock{ &ParticleCreateLock };
-    PS::CParticleGroup* V = (PS::CParticleGroup*)Instance_Create(MT_PARTICLE_GROUP);
-    V->Compile(source);
-    return V;
 }
 
 void CModelPool::dump()

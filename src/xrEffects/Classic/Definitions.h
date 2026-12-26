@@ -101,6 +101,8 @@ public:
     bool load_sprite(std::string name, const CInifile& file, std::string& why);
     bool load_group(std::string name, const CInifile& file, std::string& why);
 
+    void add(Sprite sprite);
+
     // [particle_wind]: who drifts in the wind and how much.
     void resolve_wind(const CInifile& rules);
     // [shader_fire] and its kin: what is drawn as a simulated fire.
@@ -118,6 +120,8 @@ public:
     bool is_left_out(std::string_view name) const;
     // Of all of both.
     std::vector<std::string> names() const;
+    // Each shader with its texture once.
+    std::vector<std::pair<std::string, std::string>> materials() const;
     size_t sprites() const { return m_sprites.size(); }
     size_t groups() const { return m_groups.size(); }
 };

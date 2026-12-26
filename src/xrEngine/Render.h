@@ -25,6 +25,10 @@ struct Fbox2;
 struct Fcolor;
 class IReader;
 class CMemoryWriter;
+namespace effects
+{
+class Show;
+}
 namespace xray::load
 {
 class Graph;
@@ -257,7 +261,6 @@ public:
     virtual void light_destroy(IRender_Light*) {}
 
     // Models
-    virtual IRenderVisual* model_CreateParticles(pcstr name) = 0;
     // An animated one may be given motions beside those its file names: files of them, the last one looked into first.
     virtual IRenderVisual* model_Create(pcstr name, std::span<const shared_str> motions = {}) = 0;
     // From any thread: the model will be created soon and is read meanwhile (docs/dead-air/ASSETS.md). It is there once
@@ -324,9 +327,10 @@ public:
     // The renderer's own work of a frame, before anything of the game: what was put off, streamed and deleted.
     virtual void OnFrame() = 0;
     virtual void OnCameraUpdated() = 0;
-    // The particles' stage of the frame is over: what they look like is taken for the picture.
-    virtual void OnParticlesUpdated() = 0;
-    // m from the camera, beyond which no particles are seen; 0 when they are seen from anywhere.
+    // The effects' stage of the frame is over: what they look like is taken for the picture. `show` stays as it is until
+    // the next one, `dt` is how long this one was.
+    virtual void OnEffectsShown(const effects::Show& show, float dt) = 0;
+    // m from the camera, beyond which no effects are seen; 0 when they are seen from anywhere.
     virtual float ParticlesReach() const = 0;
     virtual void Begin() = 0;
     virtual void Clear() = 0;

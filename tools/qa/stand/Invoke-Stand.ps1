@@ -114,6 +114,8 @@ try {
     # The overlay: shaders, top-level configs, UI, strings, the option pages.
     $rigData = Join-Path $Rig 'gamedata'
     Copy-Item (Join-Path $overlayDir 'shaders\*') (Join-Path $rigData 'shaders\') -Recurse -Force
+    New-Item -ItemType Directory -Force -Path (Join-Path $rigData 'effects') | Out-Null
+    Copy-Item (Join-Path $overlayDir 'effects\*') (Join-Path $rigData 'effects\') -Recurse -Force
     Copy-Item (Join-Path $overlayDir 'configs\*.ltx') (Join-Path $rigData 'configs\') -Force
     Copy-Item (Join-Path $overlayDir 'configs\ui\*') (Join-Path $rigData 'configs\ui\') -Recurse -Force
     # The textures those ui configs name.

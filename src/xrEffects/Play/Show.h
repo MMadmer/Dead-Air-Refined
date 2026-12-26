@@ -30,9 +30,9 @@ struct Drawn
     Handle handle;
     u32 first; // of the records, or of the quads of the ribbons
     u32 count;
-    Fvector center;
-    float radius;
-    float distance;
+    Box bounds;
+    float distance; // of their middle
+    float fade;     // 1 is whole; what is far fades away
     bool in_hand;
 };
 

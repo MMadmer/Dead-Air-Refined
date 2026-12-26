@@ -120,6 +120,8 @@ target_sources_grouped(
     FILES
     da_particle_suppress.cpp
     da_particle_suppress.h
+    EffectStage.cpp
+    EffectStage.h
 )
 
 target_sources_grouped(
@@ -222,6 +224,8 @@ target_sources_grouped(
     Environment.h
     Environment_editor.cpp
     env/BodyWeather.cpp
+    env/EffectsWorld.cpp
+    env/EffectsWorld.h
     env/EnvironmentFrame.cpp
     env/EnvironmentFrame.h
     env/Lightning.cpp
@@ -527,6 +531,7 @@ target_link_libraries(xrEngine
 
     PRIVATE
     xrCDB
+    xrEffects
     xrMaterialSystem
     xrCore
     xrSound

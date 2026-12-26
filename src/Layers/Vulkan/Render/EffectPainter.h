@@ -1,0 +1,88 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// Draws what the effects show (xrEffects/Play/Show.h). The records of a frame go to the video card once, a compute pass turns
+// each sprite into the four vertices any shader of particles reads, and every renderer of every effect is a visual of the
+// scene's graph: sorted, distorted and shaded as the shader it names says.
+#pragma once
+
+#include "FBasicVisual.h"
+#include "da_fire.h"
+#include "xrEffects/Play/Show.h"
+
+namespace xray::render
+{
+struct R_dsgraph_structure;
+
+class EffectPainter
+{
+public:
+    // What the compute pass is told of a draw; da_effect_sprites.cs has the same.
+    struct Draw
+    {
+        float fade_color, fade_alpha, fade_size;
+        u32 blended; // on the way to the next frame of the texture
+        u32 frame_columns, frame_count; // no frames when there are none
+        Fvector2 frame_size;
+    };
+    static_assert(sizeof(Draw) == 32);
+
+private:
+    struct Material
+    {
+        std::weak_ptr<const effects::Effect> of; // whose renderer it is: the address may be another's later
+        ref_shader shader;
+        enum class Fades : u8
+        {
+            Size,  // what neither lies over the picture nor is added to it has no colour that is nothing: it shrinks
+            Alpha,
+            Color,
+        } fades = Fades::Size;
+        u32 cull = 0;
+        Draw draw{};
+    };
+    // A simulated fire goes on while its effect shows it.
+    struct Fire
+    {
+        effects::Handle whose;
+        const effects::Emitter* of;
+        std::unique_ptr<FluidFire> visual; // none when the preset is not known
+        bool shown;
+    };
+    class Sprites;
+    struct Gpu;
+
+    std::unordered_map<const effects::Renderer*, Material> m_materials;
+    std::unordered_map<std::string, ref_shader> m_ready; // of the old definitions, by their shaders and textures
+    xr_vector<std::unique_ptr<Sprites>> m_sprites;
+    u32 m_sprite_draws = 0;
+    xr_vector<Fire> m_fires;
+    xr_vector<Draw> m_draws;
+    const effects::Show* m_show = nullptr;
+    u32 m_records = 0;
+    bool m_uploaded = false;
+    Gpu* m_gpu = nullptr;
+
+    const Material& material_of(const effects::Drawn& drawn);
+    void take_sprites(const effects::Show& show);
+    void take_fires(const effects::Show& show, float dt);
+
+public:
+    EffectPainter();
+    EffectPainter(const EffectPainter&) = delete;
+    EffectPainter& operator=(const EffectPainter&) = delete;
+    ~EffectPainter();
+
+    void Create();
+    void Destroy();
+    // The shaders of the effects the game had before are made, and their textures asked for.
+    void Prepare();
+
+    // The effects' stage of the frame is over. What is shown stays as it is until the next one.
+    void Take(const effects::Show& show, float dt);
+    // On the immediate context, before anything draws.
+    void Expand(CBackend& cmd_list);
+    // What of it a view sees, to its graph. Any thread.
+    void List(R_dsgraph_structure& graph) const;
+};
+} // namespace xray::render

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Private GPU helpers of da_ground.cpp, da_snow.cpp (docs/dead-air/SNOW.md) and ParticleQuads.cpp: named textures
+// Private GPU helpers of da_ground.cpp, da_snow.cpp (docs/dead-air/SNOW.md) and EffectPainter.cpp: named textures
 // written through UAVs, upload buffers, single-element compute shaders and their dispatch. Not a public header.
 #pragma once
 

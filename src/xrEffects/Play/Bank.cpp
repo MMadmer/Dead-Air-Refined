@@ -166,13 +166,16 @@ std::shared_ptr<const Effect> Bank::find(const std::string_view name, const bool
     return it.effect;
 }
 
+std::optional<float> Bank::limit(const std::string_view name)
+{
+    const std::shared_lock lock(m_old_lock);
+    return m_old.sprite(name) || m_old.group(name) ? std::optional(m_old.limit(name)) : std::nullopt;
+}
+
 bool Bank::is_endless(const std::string_view name)
 {
-    {
-        const std::shared_lock lock(m_old_lock);
-        if (m_old.sprite(name) || m_old.group(name))
-            return m_old.limit(name) <= 0;
-    }
+    if (const auto seconds = limit(name))
+        return *seconds <= 0;
     const auto effect = find(name);
     return effect && !effect->ends;
 }

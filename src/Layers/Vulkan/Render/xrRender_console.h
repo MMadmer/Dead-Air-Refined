@@ -203,7 +203,7 @@ extern const xr_token qrt_quality_token[];
 extern int ps_r__rt_debug;
 
 extern int ps_r__grass_shadow_fade;
-// The volume fire (CDaFireEffect over the 3D fluid grid): how many fires hold a grid at once, and the steps a second
+// The volume fire (FluidFire over the 3D fluid grid): how many fires hold a grid at once, and the steps a second
 // of the one the player sits at.
 extern int ps_r__fire_fluid_grids;
 extern int ps_r__fire_fluid_rate;

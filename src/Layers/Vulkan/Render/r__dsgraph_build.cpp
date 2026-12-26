@@ -12,7 +12,6 @@
 #include "LightTrack.h"
 #include "StaticScene.h"
 #include "da_texture_stream.h"
-#include "ParticleGroup.h"
 #include "FTreeVisual.h"
 #include "Layers/Vulkan/Render/FrameAPI.h"
 
@@ -316,22 +315,6 @@ void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* 
     // Visual is 100% visible - simply add it
     switch (pVisual->Type)
     {
-    case MT_PARTICLE_GROUP:
-    {
-        // Add all children, doesn't perform any tests
-        PS::CParticleGroup* pG = (PS::CParticleGroup*)pVisual;
-        for (auto& it : pG->items)
-        {
-            PS::CParticleGroup::SItem& I = it;
-            if (I._effect)
-                add_leafs_dynamic(part, root, I._effect);
-            for (auto& pit : I._children_related)
-                add_leafs_dynamic(part, root, pit);
-            for (auto& pit : I._children_free)
-                add_leafs_dynamic(part, root, pit);
-        }
-    }
-        return;
     case MT_HIERRARHY:
     {
         // Add all children, doesn't perform any tests
@@ -702,6 +685,8 @@ void R_dsgraph_structure::build_subspace_dynamic()
                 }
             }
         }
+
+        RImplementation.Effects.List(*this);
 
         if (g_pWorld && g_pWorld->pHUD)
         {

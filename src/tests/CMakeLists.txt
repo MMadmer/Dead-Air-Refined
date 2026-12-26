@@ -48,7 +48,7 @@ target_compile_definitions(GrizzlyTests PRIVATE GRIZZLY_TESTS_FOLDER="${CMAKE_CU
 # The search for inputs that break a reader (fuzz/fuzz.h). GrizzlyFuzz holds the readers of the modules that link without
 # the engine, GrizzlyFuzzGame those that need all of it.
 if (WIN32 AND XRAY_USE_ASAN)
-    set(_base_modules xrAICore xrCDB xrContentSync xrCore xrMaterialSystem xrNet xrParticles xrScriptEngine xrServices
+    set(_base_modules xrAICore xrCDB xrContentSync xrCore xrMaterialSystem xrNet xrEffects xrScriptEngine xrServices
         xrSound xrVulkanImage xrVoxel)
     xray_guide_fuzzer(${XRAY_PROGRAM_MODULES} xrVulkanImage xrVoxel)
     foreach (_fuzzer GrizzlyFuzz GrizzlyFuzzGame)

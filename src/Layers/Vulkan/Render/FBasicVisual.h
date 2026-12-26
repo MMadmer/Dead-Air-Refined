@@ -6,8 +6,6 @@
 
 #define VLOAD_NOVERTICES (1 << 0)
 
-class IParticleCustom;
-
 namespace xray::render
 {
 // The class itself

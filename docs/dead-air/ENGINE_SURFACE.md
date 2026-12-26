@@ -18,7 +18,8 @@ Everything below is measured against the fork point recorded in
 of that time (`Layers/xrRender`, `Layers/xrRenderDX11`, `Layers/xrRender_R2`,
 `Layers/xrRenderPC_R4`), whose code the game still uses now lives under
 `Layers/Vulkan`. So do the rows of the game: `xrServerEntities` and the
-folders of `xrGame` are now the modules that `ENGINE_ARCHITECTURE.md` lists.
+folders of `xrGame` are now the modules that `ENGINE_ARCHITECTURE.md` lists,
+and `xrParticles` gave way to `xrEffects`, written anew.
 
 ## How to reproduce the numbers
 

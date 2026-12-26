@@ -4,7 +4,6 @@
 
 class IKinematics;
 class IKinematicsAnimated;
-class IParticleCustom;
 struct vis_data;
 
 class XR_NOVTABLE IRenderVisual
@@ -17,7 +16,6 @@ public:
     virtual IRenderVisual* getSubModel(u8) { return nullptr; }
     virtual IKinematics* dcast_PKinematics() { return nullptr; }
     virtual IKinematicsAnimated* dcast_PKinematicsAnimated() { return nullptr; }
-    virtual IParticleCustom* dcast_ParticleCustom() { return nullptr; }
 };
 
 inline IRenderVisual::~IRenderVisual() = default;

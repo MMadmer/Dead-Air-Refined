@@ -88,13 +88,13 @@ any other blend - and past it nothing of it is computed for the picture.
 
 ## 9. The sprites
 
-The particles take steps of 33 ms (`src/xrParticles`), all effects in one stage of the frame on all threads, after the
-camera. When the stage is over every effect writes a record per particle - its place, turn, size, colour, velocity and
-moment of the flipbook on the way from its step before the last to the last one, so a frame shows the motion between
-two steps - and one record of its own: its space, its way of turning, its fade (`ParticleQuads.cpp`). One compute pass
-at the beginning of the picture, `da_particle_quads.cs`, turns them into the vertices that every pass of the frame then
-draws, the sun's shadow and the distortion among them. The vertices are the ones `particle.vs`, `particle_unlit.vs`,
-`deffer_particle.vs` and any shader of a mod for particles always read; an effect is still sorted and drawn by itself.
+The particles are those of the effects (`src/xrEffects`): all effects take their steps in one stage of the frame on all
+threads, after the camera, and `Show` writes a record of 64 bytes for every particle that is seen - its place, axes,
+colour, velocity and frame of the flipbook, at the moment of the picture between two steps. One compute pass at the
+beginning of the picture, `da_effect_sprites.cs`, turns the records into the vertices that every pass of the frame then
+draws, the sun's shadow and the distortion among them (`EffectPainter.cpp`). The vertices are the ones `particle.vs`,
+`particle_unlit.vs`, `deffer_particle.vs` and any shader of a mod for particles always read; an emitter is sorted and
+drawn by itself.
 
 The pass was held to the quads the processor made before it: the shader compiled as C++, 20 000 random particles over
 every combination of the effects' flags, no corner farther than 0.03 mm away.

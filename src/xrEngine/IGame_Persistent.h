@@ -24,6 +24,7 @@ class IRenderVisual;
 class ILoadingScreen;
 class IMainMenu;
 class CPS_Instance;
+class EffectStage;
 //-----------------------------------------------------------------------------------------------------------
 class IGame_Persistent :
     public pureAppActivate,
@@ -99,12 +100,15 @@ public:
 
     void destroy_particles(const bool& all_particles);
 
-    // The particles' stage of a frame, after the simulation and the camera and before the picture: every particle
-    // system takes its steps, on all threads, one system to a thread.
+    // The effects' stage of a frame, after the simulation and the camera and before the picture: what the game asked of
+    // them is done, they take their steps on all threads, and what is seen of them goes to the renderer.
     void UpdateParticles();
+    EffectStage& Effects() const { return *m_effects; }
 
 private:
     xr_vector<CPS_Instance*> ps_frame; // the systems of the stage that runs
+    std::unique_ptr<EffectStage> m_effects; // between OnAppStart and OnAppEnd
+    u32 m_effects_time{};                   // when they had their last stage
     EVENT eStart;
     EVENT eStartLoad;
     EVENT eDisconnect;

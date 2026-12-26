@@ -221,21 +221,27 @@ void Show::list(Player& player, const Viewer& viewer)
                 it.between = troupe->limits.tick > 0 ? std::min(it.waiting / troupe->limits.tick, 1.f) : 1.f;
                 const Fvector center = Fvector().add(it.bounds.least, it.bounds.greatest).mul(0.5f);
                 const float distance = viewer.position.distance_to(center);
+                const float share = it.in_hand ? 1.f : viewer.share_at(distance), of_volume = viewer.share_at(distance, Viewer::volume_reach);
                 for (u32 part = 0; part < troupe->parts.size(); ++part)
                 {
                     const Troupe::Part& of = troupe->parts[part];
-                    const u32 living = troupe->crowd(instance, part).living;
+                    const Crowd& crowd = troupe->crowd(instance, part);
+                    const u32 living = crowd.living;
                     if (!living)
                         continue;
+                    const bool part_seen = seen && (it.in_hand || viewer.sees(crowd.bounds));
                     for (u32 show = 0; show < of.shows.size(); ++show)
                     {
-                        if (distance < of.shows[show].near_end || distance > of.shows[show].far_end || (!seen && !of.shows[show].unseen))
+                        if (distance < of.shows[show].near_end || distance > of.shows[show].far_end || (!part_seen && !of.shows[show].unseen))
                             continue;
                         const Renderer& renderer = of.emitter->renderers[show];
+                        const float fade = renderer.shown == Shown::Volume ? of_volume : share;
+                        if (fade <= 0 && !of.shows[show].unseen)
+                            continue;
                         const u32 kind = u32(renderer.shown);
                         m_items[kind].push_back({troupe.get(), instance, part, show, living});
                         m_drawn[kind].push_back({troupe->effect.get(), of.emitter, &renderer, {it.handle, player.m_slots[it.handle].generation},
-                            records[kind], 0, center, it.bounds.least.distance_to(it.bounds.greatest) * 0.5f, distance, it.in_hand});
+                            records[kind], 0, crowd.bounds, distance, fade, it.in_hand});
                         records[kind] += living;
                     }
                 }

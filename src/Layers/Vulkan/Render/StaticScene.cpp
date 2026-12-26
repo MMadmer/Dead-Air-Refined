@@ -119,7 +119,6 @@ void StaticScene::flatten(const xr_vector<CSector*>& level)
             case MT_SKELETON_ANIM:
             case MT_SKELETON_RIGID:
             case MT_PARTICLE_EFFECT:
-            case MT_PARTICLE_GROUP:
                 Msg("! [scene] sector %u holds a visual of type %u, which is not static: left out", u32(id), visual->Type);
                 break;
             default: add_leaf(visual);

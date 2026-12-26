@@ -150,7 +150,7 @@ struct User
     u32 slot = no_slot;           // none when nothing reads it
 };
 
-struct Effect
+struct Effect : std::enable_shared_from_this<Effect>
 {
     std::string name;
     Settings settings;

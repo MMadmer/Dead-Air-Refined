@@ -482,7 +482,7 @@ class Writer
         line("particle.spawn {{ particle.dying = 0 particle.burned = 0 }}");
         line("particle.update {{");
         line("    particle.burned += engine.dt");
-        line("    particle.dying += engine.stopping || emitter.state != 0 ? engine.dt : 0");
+        line("    particle.dying = engine.stopping || emitter.state != 0 ? particle.dying + engine.dt : 0");
         line("    if particle.dying > {} || emitter.gone {{ kill() }}", say(by && !by->blast ? by->dies_in : by ? by->duration : 0.f));
         line("}}");
         line("volume {{ by = classic_fluid fluid = \"{}\" unseen = true }}", sprite.fluid);

@@ -26,7 +26,7 @@ function(xray_render_layer target folder)
         xrCDB
         xrEngine
         xrMaterialSystem
-        xrParticles
+        xrEffects
         xrScriptEngine
         xrVulkanCore
         xrVulkanShader

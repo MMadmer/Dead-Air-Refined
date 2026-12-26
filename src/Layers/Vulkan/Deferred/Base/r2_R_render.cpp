@@ -289,10 +289,10 @@ void CRender::Render()
 
     GpuTimers.FrameBegin();
     enter_frame_pass(FramePass::GBuffer);
-    // The particles' sprites of this frame, before any view draws them.
+    // The effects' sprites of this frame, before any view draws them.
     {
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
-        Quads.Expand(RCache);
+        Effects.Expand(RCache);
     }
 
     // What the blasts, anomalies and rotors do to the plants, ahead of everything that bends one, and the sky of the

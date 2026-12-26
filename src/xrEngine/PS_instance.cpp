@@ -7,7 +7,7 @@
 #include "IGame_Persistent.h"
 
 CPS_Instance::CPS_Instance(bool destroy_on_game_load)
-    : SpatialBase(g_pGamePersistent->SpatialSpace), m_destroy_on_game_load(destroy_on_game_load)
+    : m_destroy_on_game_load(destroy_on_game_load)
 {
     {
         // ctors run from task workers too (Lua-driven spawns) while the main thread walks the set.
@@ -15,8 +15,6 @@ CPS_Instance::CPS_Instance(bool destroy_on_game_load)
         m_place = u32(g_pGamePersistent->ps_active.size());
         g_pGamePersistent->ps_active.push_back(this);
     }
-    renderable.pROS_Allowed = false;
-
     m_iLifeTime = int_max;
     m_bAutoRemove = true;
     m_bDead = false;
@@ -45,8 +43,6 @@ CPS_Instance::~CPS_Instance()
         if (stale_play != play.end())
             play.erase(stale_play, play.end());
     }
-
-    spatial_unregister();
 }
 //----------------------------------------------------
 void CPS_Instance::Settle(u32 dt)

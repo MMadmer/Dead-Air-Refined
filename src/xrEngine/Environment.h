@@ -3,6 +3,7 @@
 #include "EngineAPI.h"
 #include "IGame_Persistent.h"
 #include "editor_base.h"
+#include "env/EffectsWorld.h"
 #include "env/EnvironmentFrame.h"
 #include "env/Sky.h"
 #include "env/Weather.h"
@@ -27,6 +28,7 @@ public:
     env::Water water;
     env::Openness openness;
     env::Visor visor;
+    env::EffectsWorld effects_world;
     float season{}; // the factor the scripts set, for the shaders
 
     // Every tree of the level by its root, said by the renderer as a level is loaded and until it is unloaded: the plants'
@@ -57,6 +59,8 @@ public:
     void Publish();
     void ForgetWorld() override;
     shared_str SwitchCycle(const shared_str& cycle) override;
+    const effects::World& EffectsWorld() const override { return effects_world; }
+    Fvector BreezeAt(const Fvector& point) const override { return env::frame().wind.BreezeAt(point, 1.5f); }
 
     void RenderSky();
     void RenderFlares();

@@ -158,7 +158,7 @@ void CRender::ForgetLevel()
     Models->OnLevelLoad();
     Resources->BeginLevelTextureTracking();
     Resources->DeferredLoad(TRUE);
-    PSLibrary.OnLevelLoad();
+    Effects.Prepare();
 }
 
 void CRender::LoadShaders(IReader& fs)

@@ -3,8 +3,7 @@
 #include "Layers/Vulkan/Render/RenderBase.h"
 #include "Layers/Vulkan/Render/r__sync_point.h"
 
-#include "Layers/Vulkan/Render/PSLibrary.h"
-#include "Layers/Vulkan/Render/ParticleQuads.h"
+#include "Layers/Vulkan/Render/EffectPainter.h"
 
 #include "r2_types.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
@@ -349,8 +348,7 @@ public:
     // -wvdbg only: the level shader table's "blender/texture" names, index-aligned with Shaders.
     xr_vector<shared_str> ShaderNames_dbg;
     xr_vector<dxRender_Visual*> Visuals;
-    CPSLibrary PSLibrary;
-    ParticleQuads Quads;
+    EffectPainter Effects;
 
     // null is a legal "no level" state - created as a level loads, deleted in level_Unload,
     // and a deferred quit event races net_Stop into these
@@ -561,7 +559,6 @@ public:
     IRender_Light* light_create() override;
 
     // Models
-    IRenderVisual* model_CreateParticles(LPCSTR name) override;
     IRenderVisual* model_Create(pcstr name, std::span<const shared_str> motions = {}) override;
     Assets::Ticket model_Announce(pcstr name, const Assets::Order& order, std::span<const shared_str> motions = {}) override;
     void model_Delete(IRenderVisual*& V, bool bDiscard) override;
@@ -575,7 +572,7 @@ public:
 
     // Main
     void OnCameraUpdated() override;
-    void OnParticlesUpdated() override { Quads.Write(); }
+    void OnEffectsShown(const effects::Show& show, float dt) override { Effects.Take(show, dt); }
     float ParticlesReach() const override;
 
     void Calculate() override;

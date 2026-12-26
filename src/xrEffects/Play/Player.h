@@ -45,8 +45,13 @@ struct Viewer
     std::array<Fplane, 6> sides{}; // what lies before all of them is in sight
     u32 sides_count = 0;
     float size_at_one = 1; // how much of the picture's height a metre takes from a metre away
+    float farthest = 0;    // nothing is drawn beyond; 0 for no such limit
+
+    static constexpr float volume_reach = 1.2f; // so many times as far a volume is still drawn
 
     bool sees(const Box& box) const;
+    // How much is left of what stands so far away: 1 is whole. It goes over the last of its way.
+    float share_at(float distance, float reach = 1) const;
 };
 
 struct Moment

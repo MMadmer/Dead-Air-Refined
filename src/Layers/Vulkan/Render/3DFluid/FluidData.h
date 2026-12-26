@@ -25,7 +25,7 @@ public:
     };
 
     //	Everything the campfire's passes need, in grid units: one simulation step is one unit
-    //	of time and a velocity of 1 is one cell per step. CDaFireEffect fills this in.
+    //	of time and a velocity of 1 is one cell per step. FluidFire fills this in.
     struct DaFireParams
     {
         Fvector m_vSource{};    // the fire's centre, in cells

@@ -126,12 +126,19 @@ bool Viewer::sees(const Box& box) const
     for (u32 i = 0; i < sides_count; ++i)
     {
         const Fplane& side = sides[i];
-        const Fvector farthest{side.n.x > 0 ? box.greatest.x : box.least.x, side.n.y > 0 ? box.greatest.y : box.least.y,
+        const Fvector inner{side.n.x > 0 ? box.greatest.x : box.least.x, side.n.y > 0 ? box.greatest.y : box.least.y,
             side.n.z > 0 ? box.greatest.z : box.least.z};
-        if (side.n.dotproduct(farthest) + side.d < 0)
+        if (side.n.dotproduct(inner) + side.d < 0)
             return false;
     }
     return true;
+}
+
+float Viewer::share_at(const float distance, const float reach) const
+{
+    constexpr float going = 0.15f;
+    const float limit = farthest * reach;
+    return limit > 0 ? std::clamp((limit - distance) / (limit * going), 0.f, 1.f) : 1.f;
 }
 
 Player::Player(Find find, const World* const world) : m_find(std::move(find)), m_world(world) {}
@@ -1039,7 +1046,7 @@ void Player::measure(Troupe& troupe, const u32 instance) const
     {
         const Troupe::Part& part = troupe.parts[number];
         const Emitter& emitter = *part.emitter;
-        const Crowd& crowd = troupe.crowd(instance, number);
+        Crowd& crowd = troupe.crowd(instance, number);
         if (!crowd.living)
             continue;
         const auto constant = [](const Kept& kept) { return std::bit_cast<float>(kept.bits); };
@@ -1074,13 +1081,13 @@ void Player::measure(Troupe& troupe, const u32 instance) const
         }
         if (emitter.local)
             move_box(box, it.place);
+        reach += troupe.limits.margin;
         const Fvector around{reach, reach, reach};
-        whole.least.min(box.least.sub(around));
-        whole.greatest.max(box.greatest.add(around));
+        crowd.bounds = {box.least.sub(around), box.greatest.add(around)};
+        whole.least.min(crowd.bounds.least);
+        whole.greatest.max(crowd.bounds.greatest);
     }
-    if (whole.is_empty())
-        whole = {it.place.position, it.place.position};
     const Fvector margin{troupe.limits.margin, troupe.limits.margin, troupe.limits.margin};
-    it.bounds = {whole.least.sub(margin), whole.greatest.add(margin)};
+    it.bounds = whole.is_empty() ? Box{Fvector().sub(it.place.position, margin), Fvector().add(it.place.position, margin)} : whole;
 }
 } // namespace effects
