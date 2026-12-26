@@ -343,7 +343,7 @@ void EffectVolumes::Take(const effects::Show& show, const EffectCard* const card
         of_processor = std::max(of_processor, of.first + of.count);
         return of.first;
     };
-    for (const effects::Drawn& of : show.drawn(effects::Shown::Field))
+    for (const effects::Drawn& of : show.drawn(effects::Shown::Volume))
     {
         const auto records = records_of(of, m_field_records);
         if (!records)
@@ -421,7 +421,7 @@ void EffectVolumes::Expand(CBackend& cmd_list, const bool card_is_done)
     if (!card_is_done)
         m_has_card = false;
     if (m_volumes_count)
-        m_fields.upload(cmd_list, m_show->records(effects::Shown::Field).data(), m_field_records * u32(effects::cells_in_record));
+        m_fields.upload(cmd_list, m_show->records(effects::Shown::Volume).data(), m_field_records * u32(effects::cells_in_record));
     if (!m_sheets_count)
         return;
     m_cloths.upload(cmd_list, m_show->records(effects::Shown::Sheet).data(), m_sheet_records * u32(effects::cells_in_record));

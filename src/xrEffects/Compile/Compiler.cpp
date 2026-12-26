@@ -360,7 +360,7 @@ class Compiler
                 std::erase_if(draft.renderers, [&](const RendererDraft& known) { return known.text->kind == block.kind && known.text->name == block.name && !of_text(known); });
                 RendererDraft& renderer = draft.renderers.emplace_back();
                 renderer.text = &block;
-                renderer.made.shown = shown->second == Shown::Volume && text.kind == "grid" ? Shown::Field : shown->second;
+                renderer.made.shown = shown->second;
             }
             else if (block.kind == "stage")
             {
@@ -472,12 +472,12 @@ class Compiler
         for (const RendererDraft& renderer : draft.renderers)
             if (renderer.made.shown == Shown::Sheet && (!made.grid || !made.grid->is_flat()))
                 problem(renderer.text->place, "a sheet lies over the cells of a flat grid");
-            else if (renderer.made.shown == Shown::Field && made.grid->is_flat())
-                problem(renderer.text->place, "a volume fills the cells of a grid that is not flat: a sheet lies over those of a flat one");
+            else if (renderer.made.shown == Shown::Volume && (!made.grid || made.grid->is_flat()))
+                problem(renderer.text->place, "a volume fills the cells of a grid that is not flat");
         if (made.target == Target::Card)
             for (const RendererDraft& renderer : draft.renderers)
-                if (renderer.made.shown == Shown::Light || renderer.made.shown == Shown::Decal || renderer.made.shown == Shown::Volume)
-                    problem(renderer.text->place, "the video card draws sprites, ribbons and meshes of its own particles; lights, decals and volumes are made by the processor only");
+                if (renderer.made.shown == Shown::Light || renderer.made.shown == Shown::Decal)
+                    problem(renderer.text->place, "the video card draws sprites, ribbons and meshes of its own particles; lights and decals are made by the processor only");
                 else if (!renderer.made.settings.text("motions").empty())
                     problem(renderer.text->place, "the models of the video card's particles stand still; motions are for an emitter of the processor");
     }
@@ -962,9 +962,9 @@ class Compiler
             for (u32 i = 0; i < 3; ++i)
                 place[i] = g.int_add(g.to_int(s.read("particle.index")->parts[i]), place[i]);
         arguments.insert(arguments.end(), place.begin(), place.end());
-        if (pours)
+        if (ask.amount)
         {
-            const Value amount = s.need(ask.amount, entry.type, ask.at, "pour");
+            const Value amount = s.need(*ask.amount, entry.type, ask.at, pours ? "pour" : "held");
             arguments.insert(arguments.end(), amount.parts.begin(), amount.parts.begin() + entry.type.width);
         }
         answer_with(g.call(pours ? world_pour : ask.how == How::Sample ? world_sample : world_cells, arguments, pours));
@@ -1311,7 +1311,7 @@ class Compiler
             return found == record.end() ? std::nullopt : std::optional(value_of(s.graph(), *found));
         };
         // Which module makes the records: `by = my_sprites` in place of the library's.
-        std::string module_name = renderer.made.shown == Shown::Field ? "show_field" : "show_" + renderer.text->kind;
+        std::string module_name = "show_" + renderer.text->kind;
         if (const Property* const by = renderer.text->find("by"))
             if (const auto given = setting(*by->value); given && !given->width)
                 module_name = given->text;

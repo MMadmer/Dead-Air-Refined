@@ -329,14 +329,17 @@ class Writer
                             {program.argument_of(step, cells_away), program.argument_of(step, cells_away + 1), program.argument_of(step, cells_away + 2)});
                     else if (step.c == world_cells)
                         answers[i] = cells_at(cells, {word(place(0)), word(place(1)), word(place(2))});
-                    else if (step.c == world_sample)
-                        answers[i] = cells_round(cells, {number(place(0)), number(place(1)), number(place(2))});
                     else
                     {
+                        const Point at{number(place(0)), number(place(1)), number(place(2))};
+                        static_assert(cells_poured == cells_held);
                         std::vector<Id> amounts;
                         for (const u32 argument : arguments.subspan(1 + cells_poured))
                             amounts.push_back(number(argument));
-                        pour(cells, truth(arguments[0]), {number(place(0)), number(place(1)), number(place(2))}, amounts);
+                        if (step.c == world_sample)
+                            answers[i] = amounts.empty() ? cells_round(cells, at) : held_round(cells, at, std::move(amounts));
+                        else
+                            pour(cells, truth(arguments[0]), at, amounts);
                     }
                 }
                 else if (step.c != world_event)
@@ -752,6 +755,26 @@ class Writer
         for (u32 i = 0; i < cells.width; ++i)
             sums[i] = as_word(sums[i]);
         return sums;
+    }
+
+    // The amounts, held between the least and the greatest of those cells.
+    std::vector<Id> held_round(const CellsOf& cells, const Point& place, std::vector<Id> amounts)
+    {
+        const Asked asked = ask_grid(cells);
+        std::vector<Id> least(4), most(4);
+        each_corner(grid_of(cells), cells.edge, place, [&](const Spot& cell, Id) {
+            const std::vector<Id> words = take_spot(cells, asked, cell);
+            for (u32 i = 0; i < cells.width; ++i)
+            {
+                const Id one = as_number(words[i]);
+                least[i] = least[i] ? m.math(Math::FMin, m.number, {least[i], one}) : one;
+                most[i] = most[i] ? m.math(Math::FMax, m.number, {most[i], one}) : one;
+            }
+        });
+        for (u32 i = 0; i < cells.width; ++i)
+            amounts[i] = as_word(m.math(Math::FMin, m.number, {m.math(Math::FMax, m.number, {amounts[i], least[i]}), most[i]}));
+        amounts.resize(4);
+        return amounts;
     }
 
     void pour(const CellsOf& cells, const Id pours, const Point& place, const std::vector<Id>& amounts)

@@ -279,7 +279,6 @@ public:
         u32 Tshadows : 1; // transluent shadows
         u32 disasm : 1;
         u32 advancedpp : 1; //	advanced post process (DOF, SSAO, volumetrics, etc.)
-        u32 volumetricfog : 1;
 
         u32 tessellation : 1;
 
@@ -380,7 +379,6 @@ private:
     void LoadLights(IReader* fs);
     void LoadSectors(IReader* fs);
     void LoadSWIs(IReader* fs);
-    void Load3DFluid();
 
     void LoadOverlayVisuals();
     void UnloadOverlayVisuals();
@@ -389,7 +387,7 @@ private:
     u32 HideOverlayGeometry(const Fbox& region, bool overlap, int forced_sector);
 
     // XMS visual overlays: module-supplied world-space .ogf parented to a sector root.
-    // Same ownership contract as the fluid volumes below - they never enter Visuals,
+    // They never enter Visuals,
     // so unload has to detach and free them explicitly.
     struct overlay_visual
     {
@@ -446,18 +444,6 @@ private:
     mutable std::mutex m_piece_textures_lock;
     xr_vector<std::pair<xr_string, xr_string>> m_piece_textures;
     std::atomic<u32> m_piece_textures_count{};
-
-    void Unload3DFluid();
-
-    // Fluid volumes are parented to a sector root but never enter Visuals, and the root carries
-    // bDontDelete, so no one else can free them. Keep the parent next to the volume: unload detaches
-    // before releasing, which makes the result independent of the visual graph destruction order.
-    struct fluid_volume
-    {
-        dxRender_Visual* parent;
-        dxRender_Visual* volume;
-    };
-    xr_vector<fluid_volume> m_fluid_volumes;
 
 public:
     void render_forward();

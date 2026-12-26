@@ -372,6 +372,9 @@ struct OnBoth
             }
             return made;
         };
+        // What the card still has to tell of the last comparison is nothing to this one.
+        card::Keeper last;
+        card.Hear(device.context, last);
         Stage_of processor(on("processor")), other(on("card"));
         card.Surround(pictures ? pictures->around : EffectCard::Surroundings{});
         const Start start{.place = {.position = {1, 2, 3}}, .seed = 77, .body = body};
@@ -712,7 +715,7 @@ effect tested {
         }
         stage carry {
             let from = cell.position - cell.flow * engine.dt * 4
-            cell.heat = sample(heat, from)
+            cell.heat = sample(heat, from, held = sample(heat, from) * 1.3 - 0.1)
             cell.flow = sample(flow, from)
         }
         stage press (repeat = 7) {
@@ -793,7 +796,7 @@ effect tested {
         }
         cell.update { cell.e += 0.25 }
         stage spread {
-            cell.b = sample(b, cell.position + (0.1, 0.05, 0.02))
+            cell.b = sample(b, cell.position + (0.1, 0.05, 0.02), held = 0.42)
             let of_a = beside(a, 1, 0, 0) + beside(a, -1, 0, 0)
             cell.a = of_a * 0.25 + sample(a, cell.position + (0.03, 0.02, 0.1)) * 0.5
         }
@@ -823,6 +826,7 @@ TEST(effects_card, fluids)
 {
     OnBoth both;
     printf("    gas\n");
+    // Where the way of the gas ends on a face of a cell, the last digit says which cells its numbers are held between.
     both.compare(R"(
 use "library/fluids.effect"
 effect tested {
@@ -846,7 +850,7 @@ effect tested {
         sprites { sort = none }
     }
 }
-)", 40, {}, 1e-2f);
+)", 40, {}, 1e-2f, Shown::Sprites, nullptr, 5e-3f);
     printf("    shallow water\n");
     both.compare(R"(
 use "library/fluids.effect"
@@ -915,7 +919,7 @@ effect tested {
         volume { density = cell.dense * 3 glow = (cell.dense * 5, 0.25, 0) color = (0.5, 0.25, 0.125, 1) visible = cell.index.x > 2 }
     }
 }
-)", 5, {}, 2e-3f, Shown::Field);
+)", 5, {}, 2e-3f, Shown::Volume);
     both.compare(R"(
 effect tested {
     grid cloth {

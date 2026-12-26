@@ -844,6 +844,7 @@ void CCC_Register()
     CMD1(CCC_Trace, "dar_trace");
     CMD1(CCC_Scheduler, "dar_scheduler");
 
+    CMD3(CCC_Mask, "r3_volumetric_smoke", &ps_effects_flags, effects_fogs);
     CMD4(CCC_Integer, "r__effects_quality", &ps_effects_quality, 0, 3);
     CMD4(CCC_Float, "r__effects_budget", &ps_effects_budget, 0.f, 50.f);
     CMD1(CCC_EffectsReread, "effects_reread");

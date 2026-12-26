@@ -31,8 +31,6 @@
 #include "Layers/Vulkan/Render/r__sector.h"
 #include "Layers/Vulkan/Render/VisualCheck.h"
 
-#include "Layers/Vulkan/Render/3DFluid/FluidVolume.h"
-#include "Layers/Vulkan/Render/3DFluid/FluidManager.h"
 #include "xrEngine/da_season.h"
 #include "Layers/Vulkan/Render/da_decals.h"
 #include "Layers/Vulkan/Render/da_ground.h"
@@ -92,7 +90,6 @@ void CRender::level_Load(xray::load::Graph& load)
     load.add({.name = "the sectors", .work = [=, this]
     {
         LoadSectors(&file());
-        Load3DFluid();
         // XMS: the exact cuts take the level's own visuals before anything of a module hangs beside them, and what the
         // modules add goes in right after the sectors exist.
         ApplyLevelCuts();
@@ -259,18 +256,6 @@ void CRender::PublishTrees()
 
 void CRender::FinishLevel()
 {
-    //  A level change unloads every texture the resource manager holds, and the fluid's own
-    //  named $user$ textures go with them: the simulation keeps stepping and the grid is still
-    //  voxelised - the log even says so - while the march reads and writes nowhere, and a
-    //  campfire renders as empty air.
-    //
-    //  Only the surfaces are made again. Standing the whole subsystem up instead - which is
-    //  what this did first - dropped the manager's references to those textures and rebuilt the
-    //  fluid shaders against whatever the registry handed back, and crashed the load outright
-    //  about half the time on levels where the deferred unload had already run.
-    FluidManager.RebindResources();
-    FluidManager.SetScreenSize(Device.dwRenderWidth, Device.dwRenderHeight);
-
     // Headlamp projector warmup - see m_torch_projector_warm in Renderer.h. The texture name is the
     // TorchType 2 branch of xr_actor.script, i.e. exactly what the beam really uses.
     // If the texture is absent, create() just yields a stub - no warmup, no harm either.
@@ -312,9 +297,7 @@ void CRender::level_Unload()
     da_smap_cache_empty();
     Statics.clear();
 
-    // Before anything else: the volumes hang off sector roots and must be detached while the visual
-    // graph is still intact.
-    Unload3DFluid();
+    // Before anything else: they hang off sector roots and must be detached while the visual graph is still intact.
     xms_glows_level_unload();
 
     // The pieces hang on the same roots, attached after the overlays: they go first.
@@ -2280,120 +2263,4 @@ void CRender::UnloadLevelCuts()
     m_cut_geometry.clear();
 }
 
-void CRender::Load3DFluid()
-{
-    // if (strstr(Core.Params,"-no_volumetric_fog"))
-    if (!o.volumetricfog)
-        return;
-
-    string_path fn_game;
-    if (FS.exist(fn_game, "$level$", "level.fog_vol"))
-    {
-        IReader* F = FS.r_open(fn_game);
-        u16 version = F->r_u16();
-
-        if (version == 3)
-        {
-            u32 cnt = F->r_u32();
-            for (u32 i = 0; i < cnt; ++i)
-            {
-                CFluidVolume* pVolume = xr_new<CFluidVolume>();
-                pVolume->Load("", F, 0);
-
-                auto& dsgraph = get_imm_context();
-
-                //	Attach to sector's static geometry
-                const auto sector_id = dsgraph.detect_sector(pVolume->getVisData().sphere.P);
-                auto* pSector = static_cast<CSector*>(dsgraph.get_sector(sector_id));
-                //	3DFluid volume must be in render sector
-                VERIFY(pSector);
-
-                dxRender_Visual* pRoot = pSector->root();
-                //	Sector must have root
-                VERIFY(pRoot);
-                VERIFY(pRoot->getType() == MT_HIERRARHY);
-
-                ((FHierrarhyVisual*)pRoot)->children.push_back(pVolume);
-                m_fluid_volumes.push_back({pRoot, pVolume});
-            }
-        }
-
-        FS.r_close(F);
-    }
-
-    // XMS: the volumes the modules add over the level. Each is handed to the volume's own loader
-    // as a record of the level's file, made here from values that were read as numbers: nothing
-    // of a module is taken as bytes.
-    XMS::LevelThings things;
-    XMS::ReadLevelThings(things);
-    for (const XMS::LevelFog& fog : things.fogs)
-    {
-        string_path profile;
-        if (!FS.exist(profile, "$game_config$", fog.profile.c_str()))
-        {
-            Msg("! [level things] the fog profile '%s' is none of the game's configs: the volume is left out",
-                fog.profile.c_str());
-            continue;
-        }
-        // a profile a module names is asked before it is read: the loader reads its keys without
-        // asking, and one that is missing stops the game
-        xr_string why;
-        if (!CFluidData::ProfileReads(fog.profile, why))
-        {
-            Msg("! [level things] the fog profile '%s' is no profile of a fog volume (%s): the volume is left out",
-                fog.profile.c_str(), why.c_str());
-            continue;
-        }
-        CMemoryWriter record;
-        record.w_string(fog.profile.c_str());
-        const Fmatrix box = fog.box.transform();
-        record.w(&box, sizeof(box));
-        record.w_u32(u32(fog.occluders.size()));
-        for (const XMS::LevelBox& o : fog.occluders)
-        {
-            const Fmatrix occluder = o.transform();
-            record.w(&occluder, sizeof(occluder));
-        }
-        IReader stream(record.pointer(), record.size());
-        CFluidVolume* volume = xr_new<CFluidVolume>();
-        volume->Load("", &stream, 0);
-
-        // it hangs on the sector it stands in; a volume outside every sector is drawn by none
-        auto& dsgraph = get_imm_context();
-        const auto sector_id = dsgraph.detect_sector(volume->getVisData().sphere.P);
-        // a place with nothing of the level under or over it is in no sector
-        const bool in_sector =
-            sector_id != IRender_Sector::INVALID_SECTOR_ID && size_t(sector_id) < dsgraph.Sectors.size();
-        auto* sector = in_sector ? static_cast<CSector*>(dsgraph.get_sector(sector_id)) : nullptr;
-        dxRender_Visual* root = sector ? sector->root() : nullptr;
-        if (!root || root->getType() != MT_HIERRARHY)
-        {
-            Msg("! [level things] a fog volume at %.1f, %.1f, %.1f stands in no sector of the level: left out",
-                fog.box.position.x, fog.box.position.y, fog.box.position.z);
-            volume->Release();
-            xr_delete(volume);
-            continue;
-        }
-        static_cast<FHierrarhyVisual*>(root)->children.push_back(volume);
-        m_fluid_volumes.push_back({root, volume});
-    }
-}
-
-void CRender::Unload3DFluid()
-{
-    for (auto& entry : m_fluid_volumes)
-    {
-        // Detach before releasing: the sector root does keep bDontDelete, but relying on that would
-        // tie this to the destruction order of the visual graph.
-        if (entry.parent && entry.parent->getType() == MT_HIERRARHY)
-            std::erase(static_cast<FHierrarhyVisual*>(entry.parent)->children, entry.volume);
-
-        if (entry.volume)
-        {
-            entry.volume->Release();
-            xr_delete(entry.volume);
-        }
-    }
-    m_fluid_volumes.clear();
-}
 } // namespace xray::render

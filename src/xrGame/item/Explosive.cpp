@@ -47,6 +47,8 @@
 #include "xrEngine/env/Water.h"
 #include "xrEngine/env/Wind.h"
 #include "xrEngine/IGame_Level.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/EffectStage.h"
 #include "base/alife_space.h"
 #include "object/entity_alive.h"
 
@@ -116,6 +118,8 @@ void CExplosive::Load(CInifile const* ini, LPCSTR section)
     m_fragment.m_flags.set(CCartridge::cfTracer, FALSE);
 
     m_sExplodeParticles = ini->r_string(section, "explode_particles");
+    // Written and compiled behind the game, the first blast finds it ready.
+    g_pGamePersistent->Effects().bank().prepare(m_sExplodeParticles.c_str());
 
     scan(ini->r_string(section, "light_color"), m_LightColor.r, ',', m_LightColor.g, ',', m_LightColor.b);
     m_fLightRange = ini->r_float(section, "light_range");

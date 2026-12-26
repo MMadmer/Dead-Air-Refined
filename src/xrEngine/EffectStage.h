@@ -15,6 +15,8 @@
 class IEnvironment;
 
 extern int ps_effects_quality;  // which of the numbers an effect gives for each quality it goes by, 0 to 3
+inline constexpr u32 effects_fogs = 1; // the fog volumes of levels play
+extern Flags32 ps_effects_flags;
 extern float ps_effects_budget; // milliseconds of a frame they may take before the far ones yield, none when it is 0
 
 class EffectStage : private Noncopyable

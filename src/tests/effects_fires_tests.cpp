@@ -1,13 +1,14 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The fires of the library: a bed of wood burns as high as a camp fire does, its smoke goes on above the box of the flame,
-// and told to stop it goes out, steams for a while and is over.
+// What of the library is seen as a volume: a camp fire that burns, goes out and steams, a blast, a level's fog.
 #include "effects_stage.h"
+
+#include "xrCore/xr_ini.h"
+#include "xrEffects/Classic/Fog.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 
 using namespace tests::of_effects;
 
@@ -21,11 +22,11 @@ struct Volume
 
     Volume(const Show& show, const u32 which)
     {
-        const Drawn& drawn = show.drawn(Shown::Field)[which];
+        const Drawn& drawn = show.drawn(Shown::Volume)[which];
         size = drawn.emitter->grid->cells;
         bricks = drawn.emitter->grid->bricks;
         all.resize(size_t(size[0]) * size[1] * size[2]);
-        const u32* const words = show.records(Shown::Field)[drawn.first].cells.data();
+        const u32* const words = show.records(Shown::Volume)[drawn.first].cells.data();
         for (u32 z = 0; z < size[2]; ++z)
             for (u32 y = 0; y < size[1]; ++y)
                 for (u32 x = 0; x < size[0]; ++x)
@@ -51,39 +52,31 @@ struct Volume
     }
 };
 
-// For looking at while a fire is made: FIRE_PICTURE=<folder> writes what is seen from the side.
-void picture(Volume& cells, const std::string& name)
+// All of a volume: its light with the height it comes from, and its soot, cells above the lowest.
+struct Seen
 {
-    char* folder = nullptr;
-    size_t length = 0;
-    _dupenv_s(&folder, &length, "FIRE_PICTURE");
-    if (!folder)
-        return;
-    std::string text = std::format("P6\n{} {}\n255\n", cells.size[0], cells.size[1]);
-    for (u32 y = cells.size[1]; y--;)
-        for (u32 x = 0; x < cells.size[0]; ++x)
-        {
-            std::array<float, 3> light{};
-            float left = 1;
-            for (u32 z = 0; z < cells.size[2]; ++z)
-            {
-                const auto& it = cells.at(x, y, z);
-                const float metres = 2.24f / float(cells.size[0]) * (name[0] == 'p' ? 6.f : 1.f), kept = std::exp(-it[3] * metres);
-                for (u32 i = 0; i < 3; ++i)
-                    light[i] += left * (it[i] * metres + 0.25f * std::pow(it[4 + i], 2.2f) * (1 - kept));
-                left *= kept;
-            }
-            const float brightest = 1 + std::max({light[0], light[1], light[2]}) / 1.3f;
-            for (u32 i = 0; i < 3; ++i)
-                text += char(u8(std::clamp(std::pow((light[i] / brightest + left * 0.03f) * 0.8f, 1 / 2.2f), 0.f, 1.f) * 255));
-        }
-    const std::string path = std::string(folder) + "/" + name + ".ppm";
-    free(folder);
-    if (FILE* file = nullptr; !fopen_s(&file, path.c_str(), "wb"))
+    double light = 0, lit_at = 0, soot = 0, soot_at = 0;
+};
+Seen look_at(Stage_of& stage, const u32 which)
+{
+    Show show;
+    show.make(stage.player, {});
+    CHECK(show.drawn(Shown::Volume).size() > which, "%zu volumes", show.drawn(Shown::Volume).size());
+    Seen seen;
+    if (show.drawn(Shown::Volume).size() <= which)
+        return seen;
+    Volume cells(show, which);
+    for (u32 y = 0; y < cells.size[1]; ++y)
     {
-        fwrite(text.data(), 1, text.size(), file);
-        fclose(file);
+        const auto [light, soot] = cells.layer(y);
+        seen.light += light;
+        seen.lit_at += light * y;
+        seen.soot += soot;
+        seen.soot_at += soot * y;
     }
+    seen.lit_at /= std::max(seen.light, 1e-9);
+    seen.soot_at /= std::max(seen.soot, 1e-9);
+    return seen;
 }
 } // namespace
 
@@ -96,49 +89,87 @@ effect fire {
     system.spawn { fire_begins() }
     system.update { fire_goes() }
     emitter holds like fire_holds { }
-    grid gas_far like fire_far { target = processor cells = (28, 42, 28) extent = (2.24, 3.36, 2.24) at = (0, 1.2, 0) }
-    grid gas like fire { target = processor cells = (56, 84, 56) extent = (2.24, 3.36, 2.24) at = (0, 1.2, 0) }
-    grid plume like fire_plume { target = processor cells = (48, 32, 48) extent = (14, 9.6, 14) at = (0, 4.2, 0) }
+    grid gas_far like fire_far { target = processor cells = (14, 20, 14) extent = (2.24, 3.36, 2.24) at = (0, 1.2, 0) }
+    grid gas like fire { target = processor cells = (28, 40, 28) extent = (2.24, 3.36, 2.24) at = (0, 1.2, 0) }
+    grid plume like fire_plume { target = processor cells = (24, 16, 24) extent = (14, 9.6, 14) at = (0, 4.2, 0) }
 }
 )");
     const Handle fire = stage.player.play("fire", {});
-    Show show;
+    // The lowest cell is 0.48 metres below the effect, a cell is 0.084 high.
     const auto look = [&](const char* const when) {
-        show.make(stage.player, {});
-        const auto fields = show.drawn(Shown::Field);
-        CHECK(fields.size() == 2, "%zu", fields.size());
-        double light = 0, soot = 0, height = 0, above = 0;
-        for (u32 i = 0; i < fields.size(); ++i)
-        {
-            Volume cells(show, i);
-            const bool is_flame = cells.size[0] == 56;
-            picture(cells, std::format("{}_{}", is_flame ? "flame" : "plume", when));
-            double whole = 0, lit = 0, sooty = 0;
-            for (u32 y = 0; y < cells.size[1]; ++y)
-            {
-                const auto [of_light, of_soot] = cells.layer(y);
-                whole += of_soot;
-                lit += of_light;
-                sooty += of_light * y;
-            }
-            if (is_flame)
-                light = lit, soot = whole, height = sooty / std::max(lit, 1e-9) * 0.04 - 0.48;
-            else
-                above = whole;
-        }
-        printf("    %s: light %.0f at %.2f m, soot %.0f, %.0f in the plume\n", when, light, height, soot, above);
-        return std::array{light, height, soot, above};
+        const Seen flame = look_at(stage, 0), plume = look_at(stage, 1);
+        const double height = flame.lit_at * 0.084 - 0.48;
+        printf("    %s: light %.0f at %.2f m, soot %.0f, %.0f in the plume\n", when, flame.light, height, flame.soot, plume.soot);
+        return std::array{flame.light, height, flame.soot, plume.soot};
     };
-    for (u32 i = 1; i <= 4; ++i)
-    {
-        stage.run(1.5f);
-        look(std::format("burns_{}", i).c_str());
-    }
+    stage.run(4.5f);
+    const auto burns = look("burns");
+    CHECK(burns[0] > 2000 && burns[1] > 0.1 && burns[1] < 0.8 && burns[2] > 100 && burns[3] > 3);
     stage.player.stop(fire);
     stage.run(1.5f);
-    look("dying");
-    stage.run(4);
-    look("smoulders");
-    stage.run(16);
+    const auto dies = look("dies");
+    CHECK(dies[0] < burns[0] * 0.01 && dies[2] > 100, "it goes on burning, or does not smoke");
+    stage.run(20);
     CHECK(!stage.player.is_playing(fire), "it is still there");
+}
+
+TEST(effects_fires, a_blast_flashes_and_leaves_smoke)
+{
+    Stage_of stage(R"(
+use "library/fires.effect"
+effect blast {
+    tick = 0.0333
+    system.spawn { blast_begins(lasts = 2.6) }
+    system.update { blast_goes() }
+    emitter holds like fire_holds { }
+    grid gas_far like fire_far { target = processor cells = (16, 24, 16) extent = (10.88, 16.32, 10.88) at = (0, 7.06, 0) }
+    grid gas like blast { target = processor cells = (32, 48, 32) extent = (10.88, 16.32, 10.88) at = (0, 7.06, 0) }
+}
+)");
+    const Handle blast = stage.player.play("blast", {});
+    std::array<Seen, 3> seen;
+    for (u32 i = 0; const float till : {0.2f, 0.5f, 0.9f})
+    {
+        stage.run(till);
+        seen[i] = look_at(stage, 0);
+        printf("    light %.0f, soot %.0f at %.2f m\n", seen[i].light, seen[i].soot, seen[i].soot_at * 0.34 - 1.1);
+        ++i;
+    }
+    CHECK(seen[0].light > 1000 && seen[1].light < seen[0].light * 0.5 && seen[2].light < seen[0].light * 0.01);
+    CHECK(seen[1].soot > 100 && seen[2].soot_at > seen[0].soot_at, "no smoke goes up");
+    stage.run(1.5f);
+    CHECK(!stage.player.is_playing(blast), "it is still there");
+}
+
+// What a level's fog volume says is poured where it says: this one falls from the middle of the ceiling round a solid box.
+TEST(effects_fires, a_fog_of_a_level)
+{
+    std::string profile = "[volume]\nEmittersNum = 2\nHemi = 1\nDecay = 0.98\nGravityBuoyancy = -0.001\n"
+                          "[emitter00]\nType = SimpleGaussian\nPosition = 32, 10, 32\nRadius = 0.15\nSigma = 1\nFlowDirection = 0, 1, 0\n"
+                          "FlowSpeed = 0.2\nDensity = 0.8\nApplyDensity = 1\nApplyImpulse = 1\n"
+                          "[emitter01]\nType = SimpleDraught\nWorldPosition = 12, 1, 5\nRadius = 0.2\nSigma = 1\nFlowDirection = 1, 0, 0\nFlowSpeed = 0.1\n"
+                          "Density = 1\nApplyDensity = 0\nApplyImpulse = 1\nDraughtPeriod = 5\nDraughtPhase = 0\nDraughtAmp = 0.5\n";
+    IReader reader(profile.data(), profile.size());
+    Fmatrix box, solid;
+    box.setHPB(0.5f, 0, 0);
+    box.i.mul(8);
+    box.j.mul(4);
+    box.k.mul(8);
+    box.c = {10, 2, 5};
+    solid = Fidentity;
+    solid.c = {10, 1, 5};
+    std::string text = effects::classic::written_fog(CInifile(&reader), box, {&solid, 1});
+    // On the processor, where the test can look at it.
+    for (const std::string_view grid : {"like fog_far {", "like fog {"})
+        text.insert(text.find(grid) + grid.size(), " target = processor");
+    Stage_of stage(text);
+    const Fmatrix place = effects::classic::place_of_fog(box);
+    CHECK_NEAR(place.i.magnitude(), 1.f, 1e-5f, "the scale stays");
+    stage.player.play("fog", {.place = {.position = place.c}});
+    stage.run(1);
+    const Seen early = look_at(stage, 0);
+    stage.run(4);
+    const Seen late = look_at(stage, 0);
+    printf("    fog %.1f, then %.1f, %.1f cells high, then %.1f\n", early.soot, late.soot, early.soot_at, late.soot_at);
+    CHECK(early.soot > 1 && late.soot > early.soot && late.soot_at < early.soot_at, "it does not fall");
 }

@@ -11,7 +11,6 @@
 
 #include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 
-#   include "Layers/Vulkan/Render/3DFluid/FluidManager.h"
 
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Deferred/da_upscaler.h"
@@ -581,10 +580,6 @@ int ps_r__rt_debug = 0;
 // Fade band width before that cut-off, metres; 0 = hard edge (stock). Blades lie down over
 // the band so their shadows shorten into nothing instead of popping at a moving circle.
 int ps_r__grass_shadow_fade = 10;
-// The fire's simulation: how many fires hold a grid of their own at once (the rest are not drawn), and the steps a
-// second the grid of the fire the player stands at takes (da_fire.cpp, fluid_step).
-int ps_r__fire_fluid_grids = 6;
-int ps_r__fire_fluid_rate = 60;
 // World-position brightness variation of grass, 0 = off. Distant grass reads as one flat
 // fill; noise keyed to the WORLD position of each tuft (stable under camera motion) breaks
 // it into a ground-like pattern. Brightness only - true colour matching needs a terrain
@@ -711,7 +706,7 @@ bool ps_r2_advanced_pp = true; // advanced post process and effects
 float ps_r2_ssaLOD_A = 64.f;
 float ps_r2_ssaLOD_B = 48.f;
 
-Flags32 ps_r2_ls_flags = {R2FLAG_SUN | R3FLAG_DYN_WET_SURF | R3FLAG_VOLUMETRIC_SMOKE | R2FLAG_DETAIL_BUMP | R2FLAG_DOF |
+Flags32 ps_r2_ls_flags = {R2FLAG_SUN | R3FLAG_DYN_WET_SURF | R2FLAG_DETAIL_BUMP | R2FLAG_DOF |
     R2FLAG_SOFT_PARTICLES | R2FLAG_SOFT_WATER | R2FLAG_STEEP_PARALLAX | R2FLAG_TONEMAP | R2FLAG_VOLUMETRIC_LIGHTS};
 
 Flags32 ps_r2_ls_flags_ext = {R2FLAGEXT_ENABLE_TESSELLATION | R3FLAGEXT_SSR_JITTER};
@@ -1216,11 +1211,6 @@ void xrRender_sync_preset_derived()
     // Pieces of broken things lying about at once: past the count the farthest resting one fades away.
     static constexpr int debris_by_preset[] = {48, 96, 160, 256, 384};
     ps_debris_max = debris_by_preset[ps_Preset];
-    // A fire is its simulated volume on every preset; what a preset sets is the simulation's rate. A step costs
-    // about half a millisecond on the reference card and the nearest fire takes one a frame at the most.
-    static constexpr int fire_fluid_rate_by_preset[] = {30, 30, 30, 60, 60};
-    ps_r__fire_fluid_rate = fire_fluid_rate_by_preset[ps_Preset];
-    ps_r__fire_fluid_grids = 6;
     // Screen-space contact shadows join at High: an 8-step depth ray per lit pixel of the
     // near sun pass. Slightly stronger on Maximum; below High the two lowest-cost presets
     // keep the reference look. Not full strength on purpose - the technique's stepping
@@ -1829,14 +1819,6 @@ public:
     }
 };
 
-//  Allow real-time fog config reload
-class CCC_Fog_Reload : public IConsole_Command
-{
-public:
-    CCC_Fog_Reload(LPCSTR N) : IConsole_Command(N) { bEmptyArgsHandled = TRUE; };
-    void Execute(LPCSTR /*args*/) override { FluidManager.UpdateProfiles(); }
-};
-
 //-----------------------------------------------------------------------
 void xrRender_initconsole()
 {
@@ -2194,8 +2176,6 @@ void xrRender_initconsole()
     CMD3(CCC_Token, "r__rt_quality", &ps_r__rt_quality, qrt_quality_token);
     CMD4(CCC_RuntimeInteger, "r__rt_debug", &ps_r__rt_debug, 0, 9);
     CMD4(CCC_Integer, "r__grass_shadow_fade", &ps_r__grass_shadow_fade, 0, 50);
-    CMD4(CCC_Integer, "r__fire_fluid_grids", &ps_r__fire_fluid_grids, 1, 6);
-    CMD4(CCC_Integer, "r__fire_fluid_rate", &ps_r__fire_fluid_rate, 20, 60);
     CMD4(CCC_Float, "r__grass_tint", &ps_r__grass_tint, 0.f, 1.f);
     CMD4(CCC_Float, "r__grass_tint_scale", &ps_r__grass_tint_scale, 1.f, 64.f);
     CMD4(CCC_Float, "r__grass_tint_base", &ps_r__grass_tint_base, 0.f, 4.f);
@@ -2300,8 +2280,6 @@ void xrRender_initconsole()
     CMD1(CCC_Retired, "r3_gbuffer_opt");
     CMD1(CCC_Retired, "r3_use_dx10_1");
 
-//  Allow real-time fog config reload
-    CMD1(CCC_Fog_Reload, "r3_fog_reload");
 
     CMD3(CCC_Mask, "r3_dynamic_wet_surfaces", &ps_r2_ls_flags, R3FLAG_DYN_WET_SURF);
     CMD4(CCC_Float, "r3_dynamic_wet_surfaces_near", &ps_r3_dyn_wet_surf_near, 5, 70);
@@ -2312,7 +2290,6 @@ void xrRender_initconsole()
     CMD4(CCC_Float, "r2_dynamic_wet_surfaces_far", &ps_r3_dyn_wet_surf_far, 20, 100);
     CMD4(CCC_Integer, "r2_dynamic_wet_surfaces_sm_res", &ps_r3_dyn_wet_surf_sm_res, 64, 2048);
 
-    CMD3(CCC_Mask, "r3_volumetric_smoke", &ps_r2_ls_flags, R3FLAG_VOLUMETRIC_SMOKE);
     CMD1(CCC_memory_stats, "render_memory_stats");
     CMD1(CCC_gpu_stats, "r__gpu_stats");
     CMD1(CCC_CloudMapDump, "r__cloud_map_dump");

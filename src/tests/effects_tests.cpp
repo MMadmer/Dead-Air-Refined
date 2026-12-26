@@ -952,7 +952,10 @@ effect field_of_cells {
             particle.slope = 0
         }
         particle.update {
-            particle.there = sample(air.slope, particle.position)
+            let there = sample(air.slope, particle.position)
+            let least = sample(air.slope, particle.position, held = -1000)
+            let most = sample(air.slope, particle.position, held = 1000)
+            particle.there = sample(air.slope, particle.position, held = there) + (most - least > 0.5 * 2 + 0.5 * 3 + 0.5 + 0.01 ? 100 : 0) + (least > there || most < there ? 100 : 0)
             let at = particle.position - engine.position
             particle.slope = at.x * 2 + at.y * 3 - at.z + engine.position.x * 2
         }

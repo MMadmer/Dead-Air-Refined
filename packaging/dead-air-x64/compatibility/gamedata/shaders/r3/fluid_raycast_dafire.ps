@@ -1,9 +1,0 @@
-#pragma hlsl 2021
-#include "da_fluid_ray.h"
-
-//////////////////////////////////////////////////////////////////////////////////////////
-//	Pixel
-float4 main(PS_INPUT_RAYCAST input) : SV_Target
-{
-	return DaRaycast(input);
-}

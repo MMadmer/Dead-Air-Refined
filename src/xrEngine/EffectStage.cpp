@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <utility>
 
+Flags32 ps_effects_flags = {effects_fogs};
 int ps_effects_quality = 3;
 float ps_effects_budget = 4;
 

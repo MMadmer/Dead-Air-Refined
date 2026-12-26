@@ -160,11 +160,10 @@ bool Viewer::sees(const Box& box) const
     return true;
 }
 
-float Viewer::share_at(const float distance, const float reach) const
+float Viewer::share_at(const float distance) const
 {
     constexpr float going = 0.15f;
-    const float limit = farthest * reach;
-    return limit > 0 ? std::clamp((limit - distance) / (limit * going), 0.f, 1.f) : 1.f;
+    return farthest > 0 ? std::clamp((farthest - distance) / (farthest * going), 0.f, 1.f) : 1.f;
 }
 
 Player::Player(Find find, const World* const world) : m_find(std::move(find)), m_world(world) {}

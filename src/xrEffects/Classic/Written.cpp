@@ -481,6 +481,13 @@ class Writer
         begin_emitter(number, 1, time);
         line("    classic_one()");
         line("}}");
+        if (const Fluid* const by = m_definitions.fluid(sprite.fluid); by->blast)
+        {
+            line("particle.spawn {{ classic_blast(fine = \"{0}{1}\", coarse = \"{0}{1}\\far\") }}", fires, sprite.fluid);
+            line("particle.update {{ if particle.age > {} {{ kill() }} }}", say(by->duration()));
+            line("}}");
+            return;
+        }
         line("particle.spawn {{ particle.fine = int(0) particle.coarse = int(0) particle.lived = 0 particle.took = 0 }}");
         line("particle.update {{ classic_fire(fine = \"{0}{1}\", coarse = \"{0}{1}\\far\") }}", fires, sprite.fluid);
         line("}}");
@@ -499,7 +506,7 @@ class Writer
         line("tick = 0.0333 warm = user.lived warm_tick = 0.0333 hidden = sleep unseen = 9 distance = 150");
         line("user.lived = 0 user.hides = 0 user.within = 1000000");
         line("system.spawn {{");
-        line("    fire_begins(goes_out = {}, smokes_on = {}, box = {}, middle = {}, edge = {}, hides = user.hides, {})", say(std::max(by.number("fluid_douse", 1.2f), 0.05f)),
+        line("    fire_begins(goes_out = {}, smokes_on = {}, box = {}, middle = {}, edge = {}, lived = user.lived, hides = user.hides, {})", say(std::max(by.number("fluid_douse", 1.2f), 0.05f)),
             say(std::max(by.number("fluid_smoulder", 10), 1.5f)), say(box), say(middle), say(cell * 8), is_far ? "nearest = user.within" : "farthest = user.within * 1.1");
         line("}}");
         line("system.update {{ fire_goes() }}");
@@ -512,7 +519,7 @@ class Writer
         tells("base", base);
         tells("radius", std::max(radius, 0.05f));
         tells("deep", std::max(by.number("fluid_bed", 0.35f), 0.05f));
-        tells("fuel_there", by.number("fluid_fuel", 0.8f) * 1.3f);
+        tells("fuel_there", by.number("fluid_fuel", 0.8f));
         tells("catches", by.number("fluid_couple", 4) * 2);
         tells("blows", by.number("fluid_inject", 0.35f) * 2.5f);
         tells("smoulders", by.number("fluid_smoulder_soot", 0.5f) * 2);
@@ -520,8 +527,8 @@ class Writer
         tells("weigh", -by.number("fluid_smoke_lift", 0));
         tells("swirl", by.number("fluid_vorticity", 0.12f) * 3);
         tells("smoke_fades", by.number("fluid_smoke_fade", 0.4f));
-        tells("heat_fades", by.number("fluid_cooling", 2.2f) * 0.65f);
-        tells("heat_goes", by.number("fluid_cooling", 2.2f) * 0.35f);
+        tells("heat_fades", by.number("fluid_cooling", 2.2f) * 0.85f);
+        tells("heat_goes", by.number("fluid_cooling", 2.2f) * 0.55f);
         tells("burns", by.number("fluid_burn", 6) * 1.5f);
         tells("kindles", by.number("fluid_ignition", 0.08f));
         tells("burning_heat", by.number("fluid_t_per_burn", 1.5f));
@@ -542,6 +549,61 @@ class Writer
         line("    cells = {} extent = {} at = {}", size(48, 32), say(Fvector{wide, high, wide}), say(Fvector{0, high * 0.5f - 0.6f, 0}));
         line("    volume {{ by = show_plume edges = {} detail = {} detail_size = 1.6 detail_rise = 0.6 lobe = 0.45 absorbs = {} albedo = {} flame = {} }}", int(8 / less),
             say(0.9f / less), say(absorbs * 4), say(by.number("fluid_albedo", 0.6f)), say(Fvector{0, base + 0.4f, 0}));
+        line("}}");
+        m_text += "}\n";
+        return std::move(m_text);
+    }
+
+    std::string cells_of_blast(const Fluid& by, const bool is_far)
+    {
+        const float cell = std::clamp(by.number("blast_cell", 0.17f), 0.02f, 0.25f), lift = by.number("blast_lift", 0.85f);
+        const float radius = std::max(by.number("blast_radius", 1.45f), 0.1f), throws = std::max(by.number("blast_inject", 0.2f), 0.01f);
+        const Fvector box{64 * cell, 96 * cell, 64 * cell}, middle{0, lift - radius - 0.5f + box.y * 0.5f, 0};
+        const float less = is_far ? 2.f : 1.f;
+        const auto size = [&](const float x, const float y) { return std::format("({}, {}, {})", int(x / less), int(y / less), int(x / less)); };
+        m_text = "use \"library/fires.effect\"\neffect blast {\n";
+        line("tick = {} hidden = play distance = 400", is_far ? "0.0333" : "0.0167");
+        line("system.spawn {{");
+        line("    blast_begins(lasts = {}, fades = {}, throws = {}, swells = {}, swells_for = {}, sinks = {}, sinks_for = {})", say(by.duration()),
+            say(std::max(by.number("blast_fade", 0.9f), 0.05f)), say(throws), say(by.number("blast_divergence", 8.5f) * 0.82f),
+            say(std::max(by.number("blast_divergence_tau", 0.22f), 0.01f)), say(by.number("blast_divergence_neg", 0.18f)),
+            say(std::max(by.number("blast_divergence_neg_tau", 0.42f), 0.01f)));
+        line("}}");
+        line("system.update {{ blast_goes() }}");
+        line("emitter holds like fire_holds {{ }}");
+        line("grid gas_far like fire_far {{ cells = {} extent = {} at = {} }}", size(32, 48), say(box), say(middle));
+        line("grid gas like blast {{");
+        line("    cells = {} extent = {} at = {}", size(64, 96), say(box), say(middle));
+        line("    emitter.spawn {{");
+        const auto tells = [&](const std::string_view name, const float value) { line("        emitter.{} = {}", name, say(value)); };
+        tells("base", lift);
+        tells("radius", radius);
+        tells("fuel_there", by.number("fluid_fuel", 0.8f));
+        tells("catches", by.number("fluid_couple", 4));
+        tells("pilot", std::max(by.number("blast_pilot", 1.5f), 0.05f));
+        tells("throws", by.number("blast_speed", 10) * 60);
+        tells("ring", by.number("blast_ring", 2.2f));
+        tells("dust", by.number("blast_dust", 1.6f));
+        tells("rise", by.number("fluid_buoyancy", 20) * 0.36f);
+        tells("weigh", -by.number("fluid_smoke_lift", 0) * 0.5f);
+        tells("churns", by.number("fluid_vorticity", 0.12f) * 20);
+        tells("smoke_fades", by.number("fluid_smoke_fade", 0.4f));
+        tells("heat_fades", by.number("fluid_cooling", 2.2f) * 1.6f);
+        tells("heat_goes", by.number("fluid_cooling", 2.2f) * 0.42f);
+        tells("burns", by.number("fluid_burn", 6));
+        tells("kindles", by.number("fluid_ignition", 0.08f));
+        tells("burning_heat", by.number("fluid_t_per_burn", 1.5f));
+        tells("burning_smoke", by.number("fluid_smoke_per_burn", 0.6f));
+        tells("burning_swells", by.number("fluid_expansion", 0.5f));
+        line("    }}");
+        line("    stage feed {{ blast_throws() fire_wind(share = {}, at_ground = {}, sheltered = {}) }}", say(by.number("fluid_wind_relax", 2)),
+            say(std::clamp(by.number("blast_wind_floor", 0.4f), 0.f, 1.f)), say(cell * 10));
+        line("    volume {{");
+        line("        by = show_fire blast = true glows = {} power = {} hottest = {} absorbs = {} absorbs_hot = {} albedo = {}", say(by.number("fluid_emission", 130)),
+            say(std::max(by.number("fluid_emission_pow", 3), 0.5f)), say(std::max(by.number("fluid_core_t", 1.8f), 0.1f)),
+            say(by.number("fluid_absorb", 2) * by.number("fluid_smoke_gain", 1)), say(by.number("fluid_absorb_hot", 0)), say(by.number("fluid_albedo", 0.6f)));
+        line("        brightest = 40 crisp = 4 edges = {} detail = {} detail_size = 1.2 detail_rise = 0.8", int(by.number("fluid_edge_fade", 11) / less), say(2.5f / less));
+        line("    }}");
         line("}}");
         m_text += "}\n";
         return std::move(m_text);
@@ -678,7 +740,7 @@ public:
             const std::string_view preset = name.substr(fires.size()), far = "\\far";
             const bool is_far = preset.ends_with(far);
             const Fluid* const by = m_definitions.fluid(is_far ? preset.substr(0, preset.size() - far.size()) : preset);
-            return by ? cells_of_fire(*by, is_far) : std::string();
+            return !by ? std::string() : by->blast ? cells_of_blast(*by, is_far) : cells_of_fire(*by, is_far);
         }
         const Sprite* const sprite = m_definitions.sprite(name);
         const Group* const group = sprite ? nullptr : m_definitions.group(name);

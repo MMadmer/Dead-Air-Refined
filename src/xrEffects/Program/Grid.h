@@ -70,6 +70,6 @@ void pour_cells(const Question& question);
 void read_cells_beside(const Question& question);
 // The arguments: which grid, which numbers of its cells, what there is past its edge, then a place and what is poured there.
 // Or, for those that lie so many cells away from the ones of a page along each axis, the first of these and the three ways.
-constexpr u32 cells_grid = 0, cells_slot = 1, cells_width = 2, cells_edge = 3, cells_place = 4, cells_poured = 7;
+constexpr u32 cells_grid = 0, cells_slot = 1, cells_width = 2, cells_edge = 3, cells_place = 4, cells_poured = 7, cells_held = 7;
 constexpr u32 cells_first = 4, cells_away = 5;
 } // namespace effects

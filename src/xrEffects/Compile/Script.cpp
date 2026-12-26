@@ -1194,7 +1194,8 @@ Value Script::play(const Expression& expression)
 }
 
 // beside(density, 1, 0, 0) is what the cell next to this one has, cell_at(air.density, x, y, z) what the cell of a grid with
-// these numbers has, sample(air.density, position) what there is at a place between the cells round it. pour(air.density,
+// these numbers has, sample(air.density, position) what there is at a place between the cells round it; with `held = x` it is x,
+// held between the least and the greatest of those cells. pour(air.density,
 // 0.5, position) divides something among the cells round a place, which find it as cell.poured.density.
 Value Script::ask_cells(const Expression& expression)
 {
@@ -1202,11 +1203,14 @@ Value Script::ask_cells(const Expression& expression)
     const bool pours = what == "pour", takes_place = pours || what == "sample";
     const size_t most = pours ? 3 : takes_place ? 2 : 4;
     std::vector<const Expression*> arguments;
+    const Expression* held = nullptr;
     std::string edge;
     bool is_known = true;
     for (const Argument& one : expression.arguments)
         if (one.name.empty())
             arguments.push_back(one.value.get());
+        else if (one.name == "held" && what == "sample")
+            held = one.value.get();
         else if (one.name == "edge" && !pours)
             edge = value(*one.value).symbol;
         else
@@ -1257,8 +1261,8 @@ Value Script::ask_cells(const Expression& expression)
             const Value given = value(number);
             ask.place[axis] = given.type == types::whole ? given.parts[0] : g.to_int(g.floor(need(given, types::number, number.place, what).parts[0]));
         }
-    if (pours)
-        ask.amount = value(*arguments[1]);
+    if (pours || held)
+        ask.amount = value(pours ? *arguments[1] : *held);
     ask.asked = pours ? asked() : g.truth(true);
     Value answer;
     if (const auto problem = m_around.cells(ask, answer))

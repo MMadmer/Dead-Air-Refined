@@ -735,3 +735,14 @@ module classic_fire {
         if ends { kill() }
     }
 }
+
+// A blast: once it is there it goes its way. Small in the picture it does with larger cells.
+module classic_blast {
+    stages particle.spawn
+    input text fine
+    input text coarse
+    input float within = 60
+    code {
+        if engine.camera_distance < within * float(engine.quality) / 3 { play(fine, position = particle.position) } else { play(coarse, position = particle.position) }
+    }
+}

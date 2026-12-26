@@ -99,7 +99,8 @@ std::shared_ptr<Effect> Bank::effect_of(const Entry& entry)
         std::string why, text;
         {
             const std::shared_lock lock(m_old_lock);
-            text = classic::written(m_old, entry.name, entry.local, why);
+            const auto own = m_written.find(entry.name);
+            text = own != m_written.end() ? own->second : classic::written(m_old, entry.name, entry.local, why);
         }
         if (text.empty())
         {
@@ -164,6 +165,12 @@ std::shared_ptr<const Effect> Bank::find(const std::string_view name, const bool
             it.state.wait(Making::Asked);
     }
     return it.effect;
+}
+
+void Bank::write(std::string name, std::string text)
+{
+    const std::unique_lock lock(m_old_lock);
+    m_written.try_emplace(std::move(name), std::move(text));
 }
 
 std::optional<float> Bank::limit(const std::string_view name)

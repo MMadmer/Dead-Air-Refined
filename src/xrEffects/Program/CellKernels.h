@@ -35,8 +35,9 @@ struct CellKernels
 {
     // Between the eight cells round each place, which is told in cells from the corner of the grid: a column of the cells
     // begins at each of `from`. The places are read and the answers written up to seven lanes further. What has no place to go
-    // to is left out.
-    void (*sample)(const CellsAt& at, const float* const* place, const float* const* from, float* const* to, std::size_t width, std::size_t lanes);
+    // to is left out. With `held` the answers are those numbers, held between the least and the greatest of the eight.
+    void (*sample)(const CellsAt& at, const float* const* place, const float* const* from, const float* const* held, float* const* to, std::size_t width,
+        std::size_t lanes);
     // The same cells themselves, 64 lanes of the first one behind another: where they are and their shares.
     void (*around)(const CellsAt& at, const float* const* place, std::int32_t* where, float* shares, std::size_t lanes);
 };

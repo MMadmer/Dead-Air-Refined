@@ -24,13 +24,12 @@ namespace
 {
 // The baked water field is NOT a render target: nothing in the frame draws into it. It is a CPU
 // bake (Level_load.cpp) handed to the GPU as a plain immutable 2D texture under the name every
-// water shader binds, exactly the way the fluid subsystem publishes its jitter and HHGG tables.
+// water shader binds.
 //
 // The CTexture object is created once and kept for the life of the renderer; only the D3D
 // surface under it is made again per bake. That is not tidiness. Compiled shaders hold POINTERS
 // to this object in their pass texture lists, so dropping it and asking the registry for it
-// again across a level change is precisely the crash that was fixed in the fluid subsystem
-// (see the note above CFluidManager::RebindResources).
+// again across a level change leaves them with a dead one.
 ref_texture g_field_tex;
 
 // The puddle fill map, baked in the same sweep from the same heights and published beside the

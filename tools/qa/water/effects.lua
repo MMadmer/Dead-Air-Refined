@@ -3,7 +3,7 @@
 -- shots come in their order. After them, how long a frame takes with qa_effects_crowd (none by default) of the
 -- smokes of a campfire around the camera. qa_effects_far is how far the first row stands, 9 metres by default,
 -- qa_effects_up lifts them. qa_effects_shots are the times of the shots of a board, { 250, 1500 } milliseconds by default,
--- more than a second apart; qa_effects_stop is when its effects are told to stop, after the last shot by default.
+-- more than a second apart, or a list of such lists, one a board; qa_effects_stop is when its effects are told to stop, after the last shot by default.
 local boards = qa_effects_boards or {
 	{ "explosions\\expl_benzin_00", "amik\\explosion\\explosion_f1", "explosions\\expl_car", "explosions\\campfire_no_flame",
 	  "destroy_fx\\destroy_wood_00", "destroy_fx\\destroy_el_box", "monsters\\bloodsucker_step", "hit_fx\\hit_ground_01" },
@@ -15,7 +15,8 @@ local boards = qa_effects_boards or {
 	  "environment_nature\\tree_leaves_falling_01", "monsters\\polter_black_idle", "industrial_particles\\weapon_smoke", "anomaly2\\anomaly_studen" },
 }
 local crowd, near, up = qa_effects_crowd or 0, qa_effects_far or 9, qa_effects_up or 0
-local shots = qa_effects_shots or { 250, 1500 }
+local shots_of = qa_effects_shots or { 250, 1500 }
+local shots = shots_of
 local stops = qa_effects_stop or math.huge
 
 local stage, frames, t0, board, shot, fps_frames = 0, 0, 0, 0, 0, 0
@@ -52,6 +53,9 @@ local function on_update()
 		cmd("wind_seed 1833.7")
 	elseif frames == 2 and qa_water_weather then
 		level.set_weather(qa_water_weather, true)
+	elseif frames == 119 then
+		local p, d = device().cam_pos, device().cam_dir
+		printf(string.format("[qa] the camera is at %.2f, %.2f, %.2f and looks %.3f, %.3f, %.3f", p.x, p.y, p.z, d.x, d.y, d.z))
 	end
 	if frames < 120 then return end
 	local now = time_global()
@@ -65,6 +69,7 @@ local function on_update()
 			stage, t0 = 5, now
 			return
 		end
+		if type(shots_of[1]) == "table" then shots = shots_of[board] end
 		for i, name in ipairs(boards[board]) do play(name, spot(i - 1)) end
 		stage, t0, shot = 1, now, 0
 	elseif stage == 1 then

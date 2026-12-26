@@ -9,7 +9,6 @@
 #include "EffectLights.h"
 #include "FBasicVisual.h"
 #include "da_decal_marks.h"
-#include "da_fire.h"
 #include "xrEffects/Play/Show.h"
 
 namespace xray::render
@@ -54,14 +53,6 @@ private:
         u32 cull = 0;
         Draw draw{};
     };
-    // A simulated fire goes on while its effect shows it.
-    struct Fire
-    {
-        effects::Handle whose;
-        const effects::Emitter* of;
-        std::unique_ptr<FluidFire> visual; // none when the preset is not known
-        bool shown;
-    };
     class Sprites;
     struct Gpu;
 
@@ -69,7 +60,6 @@ private:
     std::unordered_map<std::string, ref_shader> m_ready; // of the old definitions, by their shaders and textures
     xr_vector<std::unique_ptr<Sprites>> m_sprites;
     u32 m_sprite_draws = 0;
-    xr_vector<Fire> m_fires;
     EffectLights m_lights;
     std::unique_ptr<EffectMeshes> m_meshes;
     std::unique_ptr<EffectVolumes> m_volumes;
@@ -91,7 +81,6 @@ private:
     static Draw draw_of(const Material& material, float fade);
     void take_sprites(const effects::Show& show);
     void take_decals(const effects::Show& show);
-    void take_fires(const effects::Show& show, float dt);
 
 public:
     EffectPainter();

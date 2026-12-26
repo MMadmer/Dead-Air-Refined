@@ -19,14 +19,6 @@ set(XRAY_RENDER_BACKEND_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Platform/da_xess_vk.h"
 )
 set(XRAY_RENDER_SCENE_SOURCES
-    "${CMAKE_CURRENT_LIST_DIR}/Render/3DFluid/FluidBlenders.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/3DFluid/FluidData.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/3DFluid/FluidEmitters.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/3DFluid/FluidGrid.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/3DFluid/FluidManager.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/3DFluid/FluidObstacles.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/3DFluid/FluidRenderer.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/3DFluid/FluidVolume.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/Blender.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/Blender_Recorder.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/Blender_Recorder_R2.cpp"
@@ -76,7 +68,6 @@ set(XRAY_RENDER_SCENE_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_decal_marks.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_decals.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_decals.h"
-    "${CMAKE_CURRENT_LIST_DIR}/Render/da_fire.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_graph_partition.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_graph_partition.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/da_grass_blades.cpp"

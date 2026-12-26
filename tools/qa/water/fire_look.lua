@@ -4,7 +4,6 @@
 --   off      the fire is put out as the recording starts (what follows is the flame going out and its smoke)
 --   on       the fire is lit as the recording starts
 --   night    the game's clock is moved to one in the morning before the step (once: later steps stay there)
---   rate=<steps a second>   r__fire_fluid_rate for this step and the ones after it
 --   side=<radians>   round the fire from the player's side of it
 --   up=<metres>      the eye over the fire's origin (1.3)
 -- "[qa] fire step <n> <step>" marks each one; "[qa] fire at ..." lists the campfires within 90 m.
@@ -105,7 +104,6 @@ local function on_update()
 			local wm = level_weathers and level_weathers.get_weather_manager and level_weathers.get_weather_manager()
 			if wm and wm.forced_weather_change then wm:forced_weather_change() end
 		end
-		if s.rate then cmd("r__fire_fluid_rate " .. s.rate) end
 		stand(s)
 		go("settle")
 	elseif stage == "settle" and now - t0 > (plan[step].night and 5000 or 1500) then

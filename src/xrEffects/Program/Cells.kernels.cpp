@@ -15,6 +15,7 @@ struct Pair
 {
     I where[2];
     F shares[2];
+    F there[2]; // nothing for a cell beyond the edge
 };
 
 XR_LANES I number_of(const CellsAt::Axis& axis, const I at)
@@ -30,7 +31,7 @@ XR_LANES Pair pair_of(const CellsAt::Axis& axis, const CellsAt::Edge edge, const
     const F below = down(at);
     const F share = at - below;
     const I count = all(axis.cells), last = all(axis.cells - 1), none = all(0);
-    Pair made{{to_int(below), plus(to_int(below), all(1))}, {all(1.f) - share, share}};
+    Pair made{{to_int(below), plus(to_int(below), all(1))}, {all(1.f) - share, share}, {all(1.f), all(1.f)}};
     switch (edge)
     {
     case CellsAt::Edge::Clamp:
@@ -49,7 +50,8 @@ XR_LANES Pair pair_of(const CellsAt::Axis& axis, const CellsAt::Edge edge, const
         for (int i = 0; i < 2; ++i)
         {
             const I inside = larger(smaller(made.where[i], last), none);
-            made.shares[i] = choose(equal(inside, made.where[i]), made.shares[i], all(0.f));
+            made.there[i] = choose(equal(inside, made.where[i]), all(1.f), all(0.f));
+            made.shares[i] = made.shares[i] * made.there[i];
             made.where[i] = inside;
         }
         break;
@@ -64,6 +66,7 @@ struct Corners
 {
     I where[effects::cells_around];
     F shares[effects::cells_around];
+    F there[effects::cells_around];
     int count = 0;
 };
 
@@ -72,6 +75,7 @@ XR_LANES Corners corners_of(const CellsAt& at, const float* const* const place, 
     Corners made;
     made.where[0] = all(0);
     made.shares[0] = all(1.f);
+    made.there[0] = all(1.f);
     made.count = 1;
     for (int axis = 2; axis >= 0; --axis)
     {
@@ -83,13 +87,15 @@ XR_LANES Corners corners_of(const CellsAt& at, const float* const* const place, 
             {
                 made.where[i * 2 + side] = plus(made.where[i], pair.where[side]);
                 made.shares[i * 2 + side] = made.shares[i] * pair.shares[side];
+                made.there[i * 2 + side] = made.there[i] * pair.there[side];
             }
         made.count *= 2;
     }
     return made;
 }
 
-void sample(const CellsAt& at, const float* const* const place, const float* const* const from, float* const* const to, const std::size_t width, const std::size_t lanes)
+void sample(const CellsAt& at, const float* const* const place, const float* const* const from, const float* const* const held, float* const* const to,
+    const std::size_t width, const std::size_t lanes)
 {
     for (std::size_t lane = 0; lane < lanes; lane += LANES)
     {
@@ -98,6 +104,18 @@ void sample(const CellsAt& at, const float* const* const place, const float* con
         {
             if (!to[i])
                 continue;
+            if (held)
+            {
+                F least = gather(from[i], corners.where[0]) * corners.there[0], most = least;
+                for (int corner = 1; corner < corners.count; ++corner)
+                {
+                    const F one = gather(from[i], corners.where[corner]) * corners.there[corner];
+                    least = smaller(least, one);
+                    most = larger(most, one);
+                }
+                store(to[i] + lane, smaller(larger(load(held[i] + lane), least), most));
+                continue;
+            }
             F sum = gather(from[i], corners.where[0]) * corners.shares[0];
             for (int corner = 1; corner < corners.count; ++corner)
                 sum = sum + gather(from[i], corners.where[corner]) * corners.shares[corner];

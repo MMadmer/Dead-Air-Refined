@@ -209,7 +209,6 @@ void EffectPainter::Destroy()
 {
     m_sprites.clear();
     m_sprite_draws = 0;
-    m_fires.clear();
     m_lights.Clear();
     m_meshes->Destroy();
     m_volumes->Destroy();
@@ -306,34 +305,6 @@ void EffectPainter::Take(const effects::Show& show, const float dt)
     }
     take_decals(show);
     m_lights.Take(show, Device.vCameraPosition);
-    take_fires(show, dt);
-}
-
-void EffectPainter::take_fires(const effects::Show& show, const float dt)
-{
-    for (Fire& fire : m_fires)
-        fire.shown = false;
-    const auto records = show.records(effects::Shown::Volume);
-    for (const effects::Drawn& of : show.drawn(effects::Shown::Volume))
-    {
-        if (!of.count)
-            continue;
-        auto fire = std::ranges::find_if(m_fires, [&](const Fire& it) { return it.whose == of.handle && it.of == of.emitter; });
-        if (fire == m_fires.end())
-        {
-            const FirePreset* const preset = FirePreset::find(shared_str(std::string(of.renderer->settings.text("fluid")).c_str()));
-            m_fires.push_back({of.handle, of.emitter, preset ? std::make_unique<FluidFire>(*preset, shared_str(of.effect->name.c_str())) : nullptr});
-            fire = m_fires.end() - 1;
-        }
-        fire->shown = true;
-        if (!fire->visual)
-            continue;
-        // The record of a volume (Show.cpp): the place, the radius, the colour, then the glow, whose second number is how
-        // long the fire has been going out.
-        const effects::Record& record = records[of.first];
-        fire->visual->Follow(record.place(), record.cells[6] >> 16, of.fade, dt);
-    }
-    std::erase_if(m_fires, [](const Fire& fire) { return !fire.shown; });
 }
 
 EffectPainter::Draw EffectPainter::draw_of(const Material& material, const float fade)
@@ -558,10 +529,5 @@ void EffectPainter::List(R_dsgraph_structure& graph) const
     }
     m_meshes->List(graph);
     m_volumes->List(graph);
-    if (!graph.o.is_main_pass)
-        return;
-    for (const Fire& fire : m_fires)
-        if (fire.visual && !fire.visual->is_over() && RImplementation.HOM.visible(fire.visual->vis.box))
-            graph.add_part({fire.visual.get(), nullptr, Fidentity}, nullptr);
 }
 } // namespace xray::render

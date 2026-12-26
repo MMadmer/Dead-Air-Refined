@@ -54,11 +54,7 @@ constexpr Cell decal_cells[cells_in_record]{
     halves(7, 8), halves(9, 14),    // the size, the frame
     halves(10, 11), halves(12, 13), // the colour
     halves(15, 16), halves(17, 18)};
-constexpr Cell volume_cells[cells_in_record]{
-    whole(0), whole(1), whole(2), whole(3), // the place, the radius
-    halves(4, 5), halves(6, 7),             // the colour
-    halves(8, 9), halves(10, 11), given};   // the glow, the falloff
-constexpr Cell field_cells[]{halves(0, 1), halves(2, 3), halves(4, 5), halves(6, 7)}; // the glow, the density, the colour
+constexpr Cell volume_cells[]{halves(0, 1), halves(2, 3), halves(4, 5), halves(6, 7)}; // the glow, the density, the colour
 constexpr Cell sheet_cells[]{
     whole(0), whole(1), whole(2), halves(7, 8), // the place, the texture's
     halves(3, 4), halves(5, 6), halves(9, 10), {}}; // the colour, the material's two
@@ -197,7 +193,6 @@ std::span<const Cell> cells_of(const Shown shown)
     case Shown::Light: return light_cells;
     case Shown::Decal: return decal_cells;
     case Shown::Volume: return volume_cells;
-    case Shown::Field: return field_cells;
     case Shown::Sheet: return sheet_cells;
     }
     return {};
@@ -237,7 +232,7 @@ void Show::list(Player& player, const Viewer& viewer)
                 it.between = troupe->limits.tick > 0 ? std::min(it.waiting / troupe->limits.tick, 1.f) : 1.f;
                 const Fvector center = Fvector().add(it.bounds.least, it.bounds.greatest).mul(0.5f);
                 const float distance = viewer.position.distance_to(center);
-                const float share = it.in_hand ? 1.f : viewer.share_at(distance), of_volume = viewer.share_at(distance, Viewer::volume_reach);
+                const float share = it.in_hand ? 1.f : viewer.share_at(distance);
                 for (u32 part = 0; part < troupe->parts.size(); ++part)
                 {
                     const Troupe::Part& of = troupe->parts[part];
@@ -253,7 +248,7 @@ void Show::list(Player& player, const Viewer& viewer)
                         if (!in_reach || (!part_seen && !of.shows[show].unseen))
                             continue;
                         const Renderer& renderer = of.emitter->renderers[show];
-                        const float fade = crowd.herd ? 1.f : renderer.shown == Shown::Volume ? of_volume : share;
+                        const float fade = crowd.herd ? 1.f : share;
                         if (fade <= 0 && !of.shows[show].unseen)
                             continue;
                         const u32 kind = u32(renderer.shown);

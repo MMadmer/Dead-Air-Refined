@@ -117,13 +117,12 @@ enum class Shown : u8
     Mesh,
     Light,
     Decal,
-    Volume,
     // Of the cells of a grid: what fills its box, and a cloth laid over a flat one.
-    Field,
+    Volume,
     Sheet,
 };
 // Each cell has a record at its own place, whether it is seen or not.
-constexpr bool is_of_cells(const Shown shown) { return shown == Shown::Field || shown == Shown::Sheet; }
+constexpr bool is_of_cells(const Shown shown) { return shown == Shown::Volume || shown == Shown::Sheet; }
 
 // How far from its place a particle is seen: `factor` of the longest of these.
 struct Reach

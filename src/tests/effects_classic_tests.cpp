@@ -188,7 +188,7 @@ TEST(effects, every_definition_of_a_game)
         const std::shared_ptr<const Effect> effect = made(classic::written(all, name, false, why), problems);
         for (const Problem& problem : problems)
             ++wrong[std::format("{}: {}", name, to_text(problem))];
-        CHECK(effect && effect->emitters.size() == 4, "%s", name.c_str());
+        CHECK(effect && effect->emitters.size() == (name.contains("barrel") ? 3 : 4), "%s", name.c_str());
     }
     // What all of them together weigh: programs that differ in numbers alone have one recipe.
     std::set<const Recipe*> recipes;

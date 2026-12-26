@@ -5,6 +5,8 @@
 #include "xrCore/XMS/xms_level_things.h"
 #include "level/level_sounds.h"
 
+#include <span>
+
 class CParticlesObject;
 
 // What the modules' overlay.things dress a level with for the eye: effects, lights and models
@@ -56,15 +58,19 @@ public:
 private:
     class Model;
     void PlayEffects();
+    void LoadFogs(const XMS::LevelThings& things);
+    void AddFog(const xr_string& profile, const Fmatrix& box, std::span<const Fmatrix> solids);
     xr_vector<CParticlesObject*> m_particles;
-    // what the effects are and where they stand, to play them again
+    // what the effects are and where they stand, to play them again; the fogs only while the settings let them
     struct Effect
     {
         shared_str name;
         Fmatrix at;
+        bool fog = false;
     };
     xr_vector<Effect> m_effects;
     bool m_effects_gone{};
+    bool m_fogs_play{};
     xr_vector<ref_light> m_lights;
     // The lights that flicker as a fire: which, and how they stand at rest.
     struct Fire

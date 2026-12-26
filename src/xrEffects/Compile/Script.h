@@ -33,13 +33,13 @@ public:
         {
             Beside, // of the one so many cells away
             At,     // of the one with these coordinates
-            Sample, // between those round a place
+            Sample, // between those round a place; with an amount, that held between the least and the greatest of them
             Pour,   // at a place
         } how;
         std::string grid, name;    // none for the cells' own grid
         std::array<Node, 3> place; // whole numbers, or metres
         std::string edge;          // what there is past the last cell; none for what the grid says itself
-        Value amount;
+        std::optional<Value> amount;
         Node asked;
         Place at;
     };

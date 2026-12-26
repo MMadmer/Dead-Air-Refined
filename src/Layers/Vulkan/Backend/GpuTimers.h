@@ -62,8 +62,6 @@ public:
         RtGI, // ray traced global illumination (trace, temporal, filter)
         RtLamps, // ray traced shadows of the local lamps
         EffectVolumes, // the volumes of effects' grids: their light, the march and the picture, all of the frame
-        Fire, // the fluid fires' volumes drawn, every one of the frame
-        FireSim, // the fluid fires' simulation steps, every grid of the frame
         Ssr, // the screen-space reflections of glossy surfaces (trace and temporal)
         Visor, // the steps of the water standing on the mask's glass
         // Parts of Lights

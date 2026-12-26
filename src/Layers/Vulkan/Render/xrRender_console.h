@@ -203,10 +203,6 @@ extern const xr_token qrt_quality_token[];
 extern int ps_r__rt_debug;
 
 extern int ps_r__grass_shadow_fade;
-// The volume fire (FluidFire over the 3D fluid grid): how many fires hold a grid at once, and the steps a second
-// of the one the player sits at.
-extern int ps_r__fire_fluid_grids;
-extern int ps_r__fire_fluid_rate;
 extern float ps_r__grass_tint;
 extern float ps_r__grass_tint_scale;
 extern float ps_r__grass_tint_base;
@@ -372,7 +368,6 @@ enum
     R2FLAG_DOF = (1 << 23),
     R2FLAG_DETAIL_BUMP = (1 << 25),
     R3FLAG_DYN_WET_SURF = (1 << 26),
-    R3FLAG_VOLUMETRIC_SMOKE = (1 << 27),
 };
 
 enum

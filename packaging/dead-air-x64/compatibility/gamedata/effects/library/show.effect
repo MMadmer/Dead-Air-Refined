@@ -157,7 +157,7 @@ module show_decal {
 }
 // What fills the box of a grid: smoke, fire, fog. `density` is how much of the light is lost in a metre, `color` what the
 // rest of it is sent on with, `glow` the light it gives by itself.
-module show_field {
+module show_volume {
     input float density = 0
     input color color = (1, 1, 1, 1)
     input vec3 glow = (0, 0, 0)
@@ -183,21 +183,5 @@ module show_sheet {
         record.color = color
         record.uv = uv
         record.material = material
-    }
-}
-module show_volume {
-    input vec3 position = particle.position
-    input float radius = particle.size.x
-    input color color = particle.color
-    input vec3 glow = (0, 0, 0)
-    input float falloff = 1
-    input bool visible = true
-    code {
-        if !visible { kill() }
-        record.position = to_world(position)
-        record.radius = radius
-        record.color = color
-        record.glow = glow
-        record.falloff = falloff
     }
 }

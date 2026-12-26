@@ -178,7 +178,8 @@ void read_cells_beside(const Question& question)
         }
 }
 
-// Between the cells round a place, which is told in cells from the corner of the grid.
+// Between the cells round a place, which is told in cells from the corner of the grid; numbers that come after it are held
+// between the least and the greatest of those cells instead.
 void sample_cells(const Question& question)
 {
     const Asked asked(question);
@@ -187,7 +188,8 @@ void sample_cells(const Question& question)
     std::array<const float*, 4> from;
     for (u32 i = 0; i < asked.width; ++i)
         from[i] = asked.of->ground + asked.of->columns[asked.slot + i] * page_lanes;
-    simd::effects_cells->sample(asked.at(), question.arguments + cells_place, from.data(), question.answers, asked.width, question.lanes);
+    simd::effects_cells->sample(asked.at(), question.arguments + cells_place, from.data(),
+        question.argument_count > cells_held ? question.arguments + cells_held : nullptr, question.answers, asked.width, question.lanes);
 }
 
 // What is poured at a place is divided among the cells round it. Many pour at once, and whole numbers come to the same in

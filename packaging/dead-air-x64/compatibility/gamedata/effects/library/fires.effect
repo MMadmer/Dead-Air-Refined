@@ -38,9 +38,9 @@ function fireball_color(float t) {
 // most. Soot that has cooled swallows light and scatters that of the sky and of the fire below it.
 module show_fire {
     input bool blast = false
-    input float glows = 45          // light a metre
-    input float power = 3           // of the heat
-    input float hottest = 2.4       // the heat of the core
+    input float glows = 160         // light a metre
+    input float power = 3.5         // of the heat
+    input float hottest = 1.8       // the heat of the core
     input float absorbs = 2         // a metre
     input float absorbs_hot = 0     // how much of that the soot does while it glows
     input float albedo = 0.6
@@ -50,14 +50,14 @@ module show_fire {
         let t = cell.heat / hottest
         let burning = cell.burnt / max(engine.dt, 0.001) * 0.0167
         let hot = pow(saturate(t), power)
-        let sooty = 0.2 + 8 * burning + 0.2 * cell.smoke * system.alight
+        let sooty = 0.2 + 8 * burning + (blast ? 0.6 : 0.2) * cell.smoke * system.alight
         let thick = cell.smoke * absorbs * lerp(saturate(1 - t * 1.2), 1, absorbs_hot)
         let grey = pow(lerp(albedo, 0.9, system.steams), 0.4545)
         record.density = thick * share
         // The smoke of wood is so fine that it scatters blue the most.
         record.color = blast ? color(grey, grey, grey, 1) : color(grey * 0.92, grey * 0.97, grey * 1.04, 1)
         let own = blast ? fireball_color(t) : flame_color(t)
-        let near = (1, 0.42, 0.13) * (lights * system.alight * saturate(t * 2 + 0.15 * cell.smoke) * thick * albedo)
+        let near = (1, 0.42, 0.13) * (lights * system.alight * saturate(t * 2 + (blast ? 0 : 0.15) * cell.smoke) * thick * albedo)
         record.glow = (own * (hot * sooty * glows) + near) * share
     }
 }
@@ -163,6 +163,7 @@ module fire_begins {
     input vec3 box = (2.24, 3.36, 2.24)     // of the flame's cells, metres, and its middle
     input vec3 middle = (0, 1.2, 0)
     input float edge = 0.3          // how far inside of it the smoke outside begins to fade
+    input float lived = 0           // seconds of its age it only seems to have burned: a bed that has not got hot does not smoke
     input float hides = 0           // seconds it burns before it is seen
     input float nearest = 0         // it is the one that is seen this far from the camera; told to stop anywhere else it only
     input float farthest = 1000000  // fades away
@@ -181,6 +182,8 @@ module fire_begins {
         system.flame_half = box * 0.5
         system.flame_middle = middle
         system.flame_edge = edge
+        system.lived = lived
+        system.kept = 0
         system.hides = hides
         system.nearest = nearest
         system.farthest = farthest
@@ -195,11 +198,85 @@ module fire_goes {
         let out = saturate(system.dying / system.goes_out)
         system.alight = smoothstep(0, system.lights_up, system.age) * (1 - out)
         let after = saturate((system.dying - system.goes_out) / system.smokes_on)
-        system.smoulders = out * (1 - after) * (1 - after)
+        system.kept = engine.stopping ? system.kept : saturate((system.age - system.lived - 1) / 4)
+        system.smoulders = system.kept * out * (1 - after) * (1 - after)
         system.steams = saturate((system.dying - system.goes_out * 0.5) / 1.5)
         system.share = (system.hides > 0 ? smoothstep(system.hides - 1, system.hides, system.age) : 1) * saturate(1 - system.leaves)
-        system.over = system.leaves > 1 || system.dying > system.goes_out + system.smokes_on + 3 ? 1 : 0
+        system.over = system.leaves > 1 || system.dying > system.goes_out + system.smokes_on * system.kept + 3 ? 1 : 0
         system.air = wind_at(engine.position + (0, 1.5, 0)) + stir_at(engine.position + (0, 1, 0))
+    }
+}
+
+// -------------------------------------------------------------------------------------------------- What a blast does
+
+// A charge of burning fuel thrown apart. The push is the strongest at the rim of the ball, as in one that grows evenly, and it is
+// torn by eddies, which is what makes lobes of it. What cannot go down into the ground runs along it and takes dust with it.
+module blast_throws {
+    stages cell.update
+    code {
+        let own = as_own(cell.position) - (0, emitter.base, 0)
+        let lumps = own * emitter.lumps + system.of_lumps
+        let bulges = curl(lumps * 0.4).xyz
+        let far = length(own + bulges * (emitter.radius * emitter.uneven)) / emitter.radius
+        let broken = saturate(0.65 + 1.2 * noise(lumps).w + 0.8 * noise(lumps * 0.4).w)
+        let given = emitter.fuel_there * system.charge * saturate(1 - far * far) * broken
+        cell.fuel += max(given - cell.fuel, 0) * saturate(emitter.catches * engine.dt)
+        cell.heat = max(min(cell.heat, emitter.hottest), emitter.pilot * saturate(given))
+        let within = saturate(1.15 - far)
+        let push = direction_or(own, (0, 1, 0)) * (within * saturate(far * 1.6)) + (bulges + curl(lumps).xyz * 0.6) * (within * saturate(far * 2) * emitter.torn)
+        cell.flow += push * (emitter.throws * system.charge * engine.dt)
+        let flat = vec3(own.x, 0, own.z)
+        let along = length(flat) / emitter.radius
+        let grounded = beside(solid, 0, -1, 0) > 0.5 && cell.solid < 0.5 ? 1 : 0
+        cell.flow += direction_or(flat, (0, 0, 0)) * (grounded * (along < 3.5 ? 1 : 0) * emitter.throws * emitter.ring * system.ring * engine.dt)
+        cell.smoke = max(cell.smoke, grounded * emitter.dust * system.ring * saturate(1 - along * along / 9))
+    }
+}
+// How a blast goes: `charge` is how hard it is still thrown, `ring` the same of what runs along the ground, `swells` how fast what
+// is hot grows, a little less than nothing as the air comes back, `churns` how much of the eddies is given back.
+module blast_begins {
+    stages system.spawn
+    input float lasts = 2.6         // seconds,
+    input float fades = 0.9         // the last of which it thins out for
+    input float throws = 0.2        // seconds the charge goes in for
+    input float swells = 7
+    input float swells_for = 0.22
+    input float sinks = 0.18        // of that, afterwards
+    input float sinks_for = 0.42
+    code {
+        system.lasts = lasts
+        system.fades = fades
+        system.throws = throws
+        system.grows = swells
+        system.grows_for = swells_for
+        system.sinks = sinks
+        system.sinks_for = sinks_for
+        system.alight = 1
+        system.smoulders = 0
+        system.steams = 0
+        system.share = 1
+        system.over = 0
+        system.air = (0, 0, 0)
+        system.charge = 1
+        system.ring = 1
+        system.swells = 0
+        system.churns = 0
+        system.of_lumps = random((0, 0, 0), (90, 90, 90))   // no two are alike
+    }
+}
+module blast_goes {
+    stages system.update
+    code {
+        let left = saturate(1 - system.age / system.throws)
+        let runs = saturate(1 - system.age / (system.throws * 4))
+        system.charge = left * left
+        system.ring = runs * runs
+        let first = exp(-system.age / system.grows_for)
+        system.swells = system.grows * (first - system.sinks * (1 - first) * exp(-system.age / system.sinks_for))
+        system.churns = saturate((system.age - 0.02) / 0.05) * (0.4 + 0.6 * exp(-system.age / 0.55))
+        system.share = pow(saturate((system.lasts - system.age) / system.fades), 2)
+        system.over = system.age > system.lasts ? 1 : 0
+        system.air = wind_at(engine.position + (0, 2.5, 0))
     }
 }
 
@@ -211,7 +288,10 @@ effect fires {
         most = 1
         ages = false
         motion = none
-        emitter.update { spawn(count = system.age <= engine.dt * 1.5 ? int(1) : int(0)) }
+        emitter.update {
+            spawn(count = system.age <= engine.dt * 1.5 ? int(1) : int(0))
+            if system.over > 0 { emitter.state = 1 }
+        }
         particle.update { if system.over > 0 { kill() } }
     }
     grid fire_far like gas_far { target = card emitter.spawn { emitter.open_low = (1, 0, 1) } }
@@ -223,27 +303,66 @@ effect fires {
             emitter.base = 0.12     // metres above the effect: the middle of the bed,
             emitter.radius = 0.42
             emitter.deep = 0.35     // and how far above and below it a surface burns
-            emitter.fuel_there = 2.4
+            emitter.fuel_there = 1.3
             emitter.catches = 16     // how fast the gas takes it up
             emitter.spots = 3.4     // of them a metre
-            emitter.blows = 0.8    // metres a second off the bed
+            emitter.blows = 0.9    // metres a second off the bed
             emitter.smoulders = 3.5
-            emitter.rise = 16
+            emitter.rise = 13
             emitter.weigh = -2.5
-            emitter.swirl = 0.8
+            emitter.swirl = 0.6
             emitter.smoke_fades = 0.4
-            emitter.heat_fades = 2
-            emitter.burns = 4.5
+            emitter.heat_fades = 2.1
+            emitter.heat_goes = 1.4
+            emitter.burns = 6.8
             emitter.kindles = 0.08
             emitter.burning_heat = 2.5
-            emitter.burning_smoke = 0.35
-            emitter.burning_swells = 0.5
+            emitter.burning_smoke = 1
+            emitter.burning_swells = 0.6
         }
         cell.spawn { solid_world() cell.bed = 0 }
         stage bed (once = true) { fire_bed() }
         stage feed { fire_feeds() fire_wind() fire_flickers() }
         stage burn { fire_burns() }
-        volume { by = show_fire detail = 2.5 detail_size = 0.3 detail_rise = 1.6 brightest = 1.3 crisp = 3 warms = 0.5 edges = 6 }
+        volume { by = show_fire detail = 1.25 detail_size = 0.3 detail_rise = 1.6 brightest = 1.5 crisp = 3 warms = 0.5 edges = 8 }
+    }
+    grid blast like gas {
+        target = card
+        lasts = 0
+        emitter.spawn {
+            emitter.open_low = (1, 0, 1)
+            emitter.base = 0.85     // metres above the effect: the middle of the charge
+            emitter.radius = 1.45
+            emitter.fuel_there = 3
+            emitter.catches = 40
+            emitter.pilot = 1.5     // the heat it goes in with,
+            emitter.hottest = 3     // and the most there is
+            emitter.throws = 600    // metres a second, every second
+            emitter.torn = 0.35
+            emitter.lumps = 1.5     // a metre
+            emitter.uneven = 0.25   // 0 is a ball
+            emitter.ring = 2.2
+            emitter.dust = 1.6
+            emitter.rise = 8
+            emitter.weigh = -2
+            emitter.churns = 36
+            emitter.smoke_fades = 0.35
+            emitter.heat_fades = 1.5
+            emitter.heat_goes = 0.4
+            emitter.burns = 4.5
+            emitter.kindles = 0.08
+            emitter.burning_heat = 2
+            emitter.burning_smoke = 1.6
+            emitter.burning_swells = 0.4
+        }
+        emitter.update { emitter.swirl = emitter.churns * system.churns }
+        cell.spawn { solid_world() }
+        stage feed { blast_throws() fire_wind(at_ground = 0.4, sheltered = 1.7) }
+        stage burn { fire_burns() }
+        stage divergence {
+            find_divergence(swells = cell.burnt * emitter.burning_swells / max(engine.dt, 0.0001) + system.swells * saturate(cell.heat))
+        }
+        volume { by = show_fire blast = true absorbs_hot = 0.55 hottest = 3 glows = 130 power = 4 absorbs = 4.2 albedo = 0.6 brightest = 40 crisp = 4 detail = 2.5 detail_size = 1.2 detail_rise = 0.8 edges = 11 }
     }
     // What leaves the box of the flame, on large cells: it takes what is in the flame's cells and has a pressure of its own.
     grid fire_plume like gas {

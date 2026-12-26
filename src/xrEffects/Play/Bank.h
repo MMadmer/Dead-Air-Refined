@@ -42,6 +42,7 @@ class Bank : private Noncopyable
     Shelf m_shelf;
     classic::Definitions m_old;
     std::shared_mutex m_old_lock;
+    std::unordered_map<std::string, std::string> m_written; // the texts of those that somebody else wrote
     std::function<void(const std::string&)> m_say;
     std::mutex m_lock;
     std::unordered_map<std::string, std::unique_ptr<Entry>> m_entries;
@@ -63,6 +64,9 @@ public:
     Making prepare(std::string_view name, bool local = false);
     // Null when it is absent; waits for one that is being made.
     std::shared_ptr<const Effect> find(std::string_view name, bool local = false);
+
+    // An effect of a text made by who asks for it, `effect any { ... }`; what is known by the name already stays as it is.
+    void write(std::string name, std::string text);
 
     // How long an old definition plays, none above zero when it goes on until it is stopped; nothing for an effect of a file.
     std::optional<float> limit(std::string_view name);

@@ -130,6 +130,8 @@ function flow_at(vec3 place) {
     let z = sample(flow, place + vec3(0, 0, half.z), edge = clamp)
     return vec3(x.x, y.y, z.z)
 }
+// Where the gas of the cell was a tick ago.
+function came_from() { return cell.position - flow_at(cell.position - flow_within() * (engine.dt * 0.5)) * engine.dt }
 // How much of a cell lies in a ball, with an edge as soft as a cell is large; for a flat grid in a circle.
 function in_ball(vec3 center, float radius) {
     let away = (cell.position - from_own(center)) * vec3(1, emitter.cells.y > 1 ? 1 : 0, 1)
@@ -148,8 +150,9 @@ module solid_box {
     stages cell.spawn, cell.update
     input vec3 center = (0, 0, 0)
     input vec3 size = (1, 1, 1)
+    input quat turned = (0, 0, 0, 1)
     code {
-        let away = abs(as_own(cell.position) - center)
+        let away = abs(unrotate(turned, as_own(cell.position) - center))
         cell.solid = max(cell.solid, away.x < size.x * 0.5 && (away.y < size.y * 0.5 || emitter.cells.y < 2) && away.z < size.z * 0.5 ? 1 : 0)
     }
 }
@@ -196,6 +199,36 @@ module gas_stir {
     }
 }
 
+// Fog out of a place with no edge: a bell as wide as `size`, metres from its middle. The fog in it is as thick as it says, and
+// the air goes the way it is driven, now slower, now faster when it sways.
+module fog_pours {
+    stages cell.update
+    input vec3 center = (0, 0, 0)
+    input vec3 size = (1, 1, 1)
+    input float smoke = 1           // none is poured below zero
+    input vec3 push = (0, 0, 0)     // metres a second
+    input float drives = 1
+    input float sways = 0           // the share of the speed
+    input float period = 1
+    input float phase = 0
+    code {
+        let away = (as_own(cell.position) - center) / size
+        let share = 1 - pow(1 - min(exp(-dot(away, away)), 0.999), engine.dt * 60)
+        cell.smoke = smoke >= 0 ? lerp(cell.smoke, smoke, share) : cell.smoke
+        let pushed = push * (1 + sways * sin((system.age + phase) / period * 6.2832))
+        cell.flow = lerp(cell.flow, as_way(pushed, 0), share * drives)
+    }
+}
+// Fog as it stands, softer towards the sides of its box.
+module show_fog {
+    input float absorbs = 1     // light, a metre
+    input float albedo = 0.9
+    code {
+        record.density = cell.smoke * absorbs
+        record.color = color(pow(albedo, 0.4545), pow(albedo, 0.4545), pow(albedo, 0.4545), 1)
+    }
+}
+
 effect fluids {
     // What the pressure of the gas is still short of, on cells twice as large: far things are settled here with little work,
     // the gas itself begins with the pressure of its last tick and has only the near ones left.
@@ -229,7 +262,7 @@ effect fluids {
         cells = (32, 64, 32)
         extent = (2, 4, 2)
         edge = nothing
-        halves = "solid, flow, smoke, heat, fuel, burnt, press, apart, rest, whirl, low, high"
+        halves = "solid, flow, smoke, heat, fuel, burnt, press, apart, rest, whirl, low, high, ahead"
         lasts = 4
         emitter.spawn {
             emitter.open_low = (1, 1, 1)
@@ -258,6 +291,7 @@ effect fluids {
             cell.apart = 0
             cell.rest = 0
             cell.whirl = (0, 0, 0)
+            cell.ahead = (0, 0, 0)
             cell.low = per_cell() * per_cell()
             cell.high = per_cell() * per_cell()
         }
@@ -265,13 +299,20 @@ effect fluids {
         stage settle { cell.press += sample(gas_far.press, cell.position) }
         stage relax (repeat = 6, in_place = true) { relax_pressure(eager = 1.5, calm = stage.turn > 3) }
         stage follow { follow_pressure() }
+        // What comes here, and in the next pass what the way there and back has smeared of it: half of that is put right, as far
+        // as the cells it comes from allow.
+        stage reach {
+            let from = came_from()
+            cell.ahead = vec3(sample(smoke, from), sample(heat, from), sample(fuel, from))
+        }
         stage carry {
-            let from = cell.position - flow_at(cell.position - flow_within() * (engine.dt * 0.5)) * engine.dt
+            let from = came_from()
+            let back = sample(ahead, cell.position * 2 - from)
             let fade = 1 / (1 + emitter.smoke_fades * engine.dt)
             let cool = 1 / (1 + emitter.heat_fades * engine.dt)
-            cell.smoke = max(sample(smoke, from) * fade - emitter.smoke_goes * engine.dt, 0) + cell.poured.smoke
-            cell.heat = max(sample(heat, from) * cool - emitter.heat_goes * engine.dt, 0) + cell.poured.heat
-            cell.fuel = sample(fuel, from) + cell.poured.fuel
+            cell.smoke = max(sample(smoke, from, held = cell.ahead.x + (cell.smoke - back.x) * 0.5) * fade - emitter.smoke_goes * engine.dt, 0) + cell.poured.smoke
+            cell.heat = max(sample(heat, from, held = cell.ahead.y + (cell.heat - back.y) * 0.5) * cool - emitter.heat_goes * engine.dt, 0) + cell.poured.heat
+            cell.fuel = sample(fuel, from, held = cell.ahead.z + (cell.fuel - back.z) * 0.5) + cell.poured.fuel
         }
         // What of it is born: to be replaced.
         stage feed { }
@@ -306,6 +347,27 @@ effect fluids {
         }
         stage divergence { find_divergence(swells = cell.burnt * emitter.burning_swells / max(engine.dt, 0.0001)) }
         stage rest { find_rest() }
+    }
+
+    // Fog in a box with closed sides that goes with its effect: what pours it is said in `feed`.
+    grid fog_far like gas_far {
+        target = card
+        space = local
+        emitter.spawn {
+            emitter.open_low = (0, 0, 0)
+            emitter.open_high = (0, 0, 0)
+        }
+    }
+    grid fog like gas {
+        target = card
+        space = local
+        lasts = 0
+        emitter.spawn {
+            emitter.open_low = (0, 0, 0)
+            emitter.open_high = (0, 0, 0)
+            emitter.burns = 0
+        }
+        volume { by = show_fog edges = 5 }
     }
 
     // -------------------------------------------------------------------------------------------------------- Liquid

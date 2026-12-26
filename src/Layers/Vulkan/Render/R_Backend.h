@@ -303,14 +303,6 @@ public:
     void set_ShadingRate(u8 base, u8 combiner, gvk::Texture2D* image);
     // Ends the context's pass now, so that its targets can be read before the next draw begins it again.
     IC void end_pass();
-    // The rate set last; false while none is known.
-    bool get_ShadingRate(u8& base, u8& combiner, gvk::Texture2D*& image) const
-    {
-        base = m_shadingRateBase;
-        combiner = m_shadingRateCombiner;
-        image = m_shadingRateImage;
-        return m_shadingRateValid;
-    }
     ICF void submit() { execute(finish()); }
 
     // submit() in two halves: the thread that recorded the list closes it, the immediate context's thread executes it.

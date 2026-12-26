@@ -1,8 +1,8 @@
 ; Dead Air: Refined x64 - the shader fire.
 ;
 ; A campfire's flame is not a sprite flipbook any more: the effect names listed in [shader_fire]
-; are drawn as a simulated flame volume with a smoke plume that the wind service drives
-; (CDaFireEffect). The flame leans downwind by the
+; are drawn as gas on cells (an effect written from the preset, docs/dead-air/EFFECTS.md, "Fires")
+; with its smoke going on in cells of its own. The flame leans downwind by the
 ; AGA correlation, shortens in wind (Thomas), puffs at 1.5/sqrt(D) Hz and tears off tongues in
 ; gusts; the smoke rises as a bent-over buoyant plume (Briggs' two-thirds law), takes the wind of
 ; its own height and spreads with distance.

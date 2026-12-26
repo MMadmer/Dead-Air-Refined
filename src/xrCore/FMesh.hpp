@@ -19,7 +19,6 @@ enum MT
     MT_SKELETON_RIGID = 10,
     MT_TREE_PM = 11,
 
-    MT_3DFLUIDVOLUME = 12,
 };
 
 enum OGF_Chuncks : u32

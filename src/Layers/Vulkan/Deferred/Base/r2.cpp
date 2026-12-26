@@ -18,7 +18,6 @@
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 
-#include "Layers/Vulkan/Render/3DFluid/FluidManager.h"
 #include "Layers/Vulkan/Render/da_snow.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
@@ -681,7 +680,6 @@ void CRender::create()
     // options
     o.sunstatic = ps_r2_sun_static;
     o.advancedpp = ps_r2_advanced_pp;
-    o.volumetricfog = ps_r2_ls_flags.test(R3FLAG_VOLUMETRIC_SMOKE);
     o.depth16 = (strstr(Core.Params, "-depth16")) ? TRUE : FALSE;
     o.noshadows = (strstr(Core.Params, "-noshadows")) ? TRUE : FALSE;
     o.Tshadows = (strstr(Core.Params, "-tsh")) ? TRUE : FALSE;
@@ -750,10 +748,6 @@ void CRender::create()
 
     rmNormal(RCache);
     q_sync_point.Create();
-
-    //	Taller than it is wide: a campfire needs a metre of flame and a couple more of plume.
-    FluidManager.Initialize(64, 96, 64);
-    FluidManager.SetScreenSize(Device.dwRenderWidth, Device.dwRenderHeight);
 }
 
 void CRender::CaptureMenuFrame() { da_menu_frame_request(); }
@@ -762,7 +756,6 @@ void CRender::destroy()
 {
     flush_screenshots();
     da_texture_stream_shutdown();
-    FluidManager.Destroy();
     q_sync_point.Destroy();
     Lamps.destroy();
     // (Before the model pool: the pictures under way hold models of it.)
@@ -837,8 +830,6 @@ void CRender::reset_end()
     create_main_target();
     m_kept_passes.clear();
 
-    FluidManager.SetScreenSize(Device.dwRenderWidth, Device.dwRenderHeight);
-
     cleanup_contexts();
 }
 
@@ -871,7 +862,7 @@ void CRender::OnCameraUpdated()
     }
 }
 
-float CRender::ParticlesReach() const { return float(ps_r__particle_dist) * effects::Viewer::volume_reach; }
+float CRender::ParticlesReach() const { return float(ps_r__particle_dist); }
 
 void CRender::OnFrame()
 {

@@ -28,6 +28,8 @@ target_sources_grouped(
     FILES
     "Classic/Definitions.cpp"
     "Classic/Definitions.h"
+    "Classic/Fog.cpp"
+    "Classic/Fog.h"
     "Classic/Written.cpp"
 )
 

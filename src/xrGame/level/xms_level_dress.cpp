@@ -3,6 +3,8 @@
 #include "StdAfx.h"
 #include "level/xms_level_dress.h"
 #include "xrCommon/xr_fnv.h"
+#include "xrEffects/Classic/Fog.h"
+#include "xrEngine/EffectStage.h"
 #include "xrEngine/FireLight.h"
 
 #include "object/ParticlesObject.h"
@@ -153,6 +155,7 @@ void XmsLevelDress::Load(const XMS::LevelThings& things, bool sounds)
         e.at.setHPB(p.rotation.x, p.rotation.y, p.rotation.z);
         e.at.c.set(p.position.x, p.position.y + 0.01f, p.position.z);
     }
+    LoadFogs(things);
     PlayEffects();
     for (const XMS::LevelLight& l : things.lights)
     {
@@ -276,11 +279,71 @@ void XmsLevelDress::Load(const XMS::LevelThings& things, bool sounds)
     Update();
 }
 
+// The level's own volumes and those the modules add over them.
+void XmsLevelDress::LoadFogs(const XMS::LevelThings& things)
+{
+    string_path file;
+    if (FS.exist(file, "$level$", "level.fog_vol"))
+    {
+        IReader* from = FS.r_open(file);
+        const u32 version = from->elapsed() >= 6 ? from->r_u16() : 0;
+        xr_vector<Fmatrix> solids;
+        for (u32 left = version == 3 ? from->r_u32() : 0; left; --left)
+        {
+            xr_string profile;
+            from->r_string(profile);
+            Fmatrix box;
+            if (from->elapsed() < int(sizeof(box) + sizeof(u32)))
+                break;
+            from->r(&box, sizeof(box));
+            const u32 count = from->r_u32();
+            if (from->elapsed() < 0 || count > u32(from->elapsed()) / sizeof(Fmatrix))
+                break;
+            solids.resize(count);
+            from->r(solids.data(), count * sizeof(Fmatrix));
+            AddFog(profile, box, solids);
+        }
+        FS.r_close(from);
+    }
+    for (const XMS::LevelFog& fog : things.fogs)
+    {
+        xr_vector<Fmatrix> solids;
+        for (const XMS::LevelBox& solid : fog.occluders)
+            solids.push_back(solid.transform());
+        AddFog(fog.profile, fog.box.transform(), solids);
+    }
+}
+
+void XmsLevelDress::AddFog(const xr_string& profile, const Fmatrix& box, const std::span<const Fmatrix> solids)
+{
+    string_path file;
+    if (!FS.exist(file, "$game_config$", profile.c_str()))
+    {
+        Msg("! [level things] the fog profile '%s' is none of the game's configs: the volume is left out", profile.c_str());
+        return;
+    }
+    const CInifile read(file, TRUE, TRUE, FALSE);
+    if (xr_string why; !XMS::FogProfileReads(read, why))
+    {
+        Msg("! [level things] the fog profile '%s' is no profile of a fog volume (%s): the volume is left out", profile.c_str(), why.c_str());
+        return;
+    }
+    // The name says what it is made of: another level, or the same one changed, has a fog of its own.
+    std::string text = effects::classic::written_fog(read, box, solids);
+    string64 name;
+    xr_sprintf(name, "level_fog\\%08x", xr_fnv32(text));
+    g_pGamePersistent->Effects().bank().write(name, std::move(text));
+    m_effects.push_back({name, effects::classic::place_of_fog(box), true});
+}
+
 void XmsLevelDress::PlayEffects()
 {
     const Fvector still = {0.f, 0.f, 0.f};
+    m_fogs_play = ps_effects_flags.test(effects_fogs);
     for (const Effect& e : m_effects)
     {
+        if (e.fog && !m_fogs_play)
+            continue;
         CParticlesObject* effect = CParticlesObject::Create(e.name.c_str(), FALSE, false);
         effect->UpdateParent(e.at, still);
         effect->Play(false);
@@ -299,6 +362,8 @@ void XmsLevelDress::LetEffectsGo()
 
 void XmsLevelDress::Update()
 {
+    if (m_fogs_play != bool(ps_effects_flags.test(effects_fogs)))
+        LetEffectsGo();
     if (m_effects_gone)
         PlayEffects();
     for (const Fire& f : m_fires)
