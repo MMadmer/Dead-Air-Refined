@@ -37,6 +37,8 @@ target_sources_grouped(
     TARGET xrEngine
     NAME "Engine\\Profile"
     FILES
+    Profile/EffectsTool.cpp
+    Profile/EffectsTool.h
     Profile/History.cpp
     Profile/History.h
     Profile/ProfilerTool.cpp
@@ -120,6 +122,8 @@ target_sources_grouped(
     FILES
     da_particle_suppress.cpp
     da_particle_suppress.h
+    EffectBody.cpp
+    EffectBody.h
     EffectStage.cpp
     EffectStage.h
 )

@@ -180,6 +180,6 @@ struct Effect : std::enable_shared_from_this<Effect>
     bool ends = false; // by itself
 
     std::vector<std::string> children; // effects its particles play
-    std::vector<std::string> files; // it was made of, to be read again when one changes
+    bool asks_body = false; // its particles hold to what it is on
 };
 } // namespace effects

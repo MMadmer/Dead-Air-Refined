@@ -118,6 +118,7 @@ Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effec
         part.emitter = &emitter;
         part.lanes = lanes_of_page(emitter.most);
         part.numbers = std::max(emitter.particle.slots, 1u) * part.lanes;
+        part.reach = emitter.settings.number("bounds", -1);
         part.tells = !emitter.card && (!emitter.events.empty() ||
             std::ranges::any_of(effect->children, [](const std::string& child) { return !child.empty(); }));
         for (const Event& event : emitter.events)
@@ -178,6 +179,9 @@ void Troupe::set_quality(const u32 quality)
     limits.most = u32(std::max(number("most", 0), 0.f));
     limits.unseen = number("unseen", 1);
     limits.lod = number("lod", 1) != 0;
+    limits.oldest_yields = text("yields") == "oldest";
+    limits.warm = number("warm", 0);
+    limits.warm_tick = std::max(number("warm_tick", 1 / 15.f), 1 / 240.f);
     limits.culled = reaction_of(text("culled"), Reaction::Stop);
     limits.sleeps_unseen = !text("hidden").empty() && text("hidden") != "play";
     limits.hidden = reaction_of(text("hidden"), Reaction::Rest);

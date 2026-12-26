@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "stdafx.h"
 #include "Graph.h"
+#include "Tables.h"
 #include "Program.h"
 
 #include <algorithm>
@@ -346,7 +347,10 @@ Node Graph::choose(const Node condition, const Node yes, const Node no)
     return op(Op::Choose, kind, condition, yes, no);
 }
 
-Node Graph::table(const Node index) { return op(Op::Table, Kind::Float, index); }
+Node Graph::table(const Node index)
+{
+    return is_constant(index) ? number(tables::begin()[whole_of(index)]) : op(Op::Table, Kind::Float, index);
+}
 
 Node Graph::polynomial(const Node x, const std::span<const float> factors)
 {

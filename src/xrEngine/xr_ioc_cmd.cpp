@@ -10,6 +10,7 @@
 #include "xr_ioc_cmd.h"
 
 #include "camera/CameraRig.h"
+#include "EffectStage.h"
 #include "IGame_Persistent.h"
 
 #include "xr_input.h"
@@ -17,6 +18,7 @@
 
 #include "xr_object.h"
 #include "xr_object_list.h"
+#include "xrEffects/Play/Inspect.h"
 #include "da_loading_presenter.h"
 
 extern xr_vector<xr_token> vid_monitor_token;
@@ -108,6 +110,35 @@ public:
 
     void Execute(pcstr args) override { Engine.Tracer.ask(*args ? u32(std::max(atoi(args), 1)) : 30u); }
     void Info(TInfo& I) override { xr_sprintf(I, "frames, 1 to %u", xray::profile::Tracer::MaxFrames); }
+};
+
+// The files of effects are read again, and what plays begins anew as it is now.
+class CCC_EffectsReread : public IConsole_Command
+{
+public:
+    CCC_EffectsReread(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr) override
+    {
+        if (g_pGamePersistent)
+            g_pGamePersistent->Effects().Reread();
+    }
+};
+
+// What plays, the dearest first, into the log. The window that shows more is the editor's Effects.
+class CCC_EffectsList : public IConsole_Command
+{
+public:
+    CCC_EffectsList(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr) override
+    {
+        if (!g_pGamePersistent)
+            return;
+        for (const effects::Standing& one : effects::Inspector(g_pGamePersistent->Effects().player()).standings())
+            Msg("* [effects] %.4f ms, %u instances, %u in sight, %u at rest, %u particles, %u of them on the card: %.*s", one.milliseconds,
+                one.instances, one.visible, one.asleep, one.particles, one.on_card, int(one.name.size()), one.name.data());
+    }
 };
 
 // The classes of the scheduler with what their turns took since the last call.
@@ -812,6 +843,11 @@ void CCC_Register()
     CMD1(CCC_FrameSchedule, "dar_frame_schedule");
     CMD1(CCC_Trace, "dar_trace");
     CMD1(CCC_Scheduler, "dar_scheduler");
+
+    CMD4(CCC_Integer, "r__effects_quality", &ps_effects_quality, 0, 3);
+    CMD4(CCC_Float, "r__effects_budget", &ps_effects_budget, 0.f, 50.f);
+    CMD1(CCC_EffectsReread, "effects_reread");
+    CMD1(CCC_EffectsList, "effects_list");
     CMD3(CCC_Token, "animation_blend_curve", &AnimationBlend::g_curve, animation_blend_curve_token);
 
     CMD3(CCC_Mask, "rs_detail", &psDeviceFlags, rsDrawDetails);

@@ -83,6 +83,7 @@ private:
     Value literal(const Expression& expression);
     Value call(const Expression& expression);
     Value call_function(const Function& function, const Expression& expression);
+    Value sample(const Expression& expression);
     Value ask_world(u32 function, const Expression& expression);
     Value curve(const Expression& expression);
     Value member(const Value& value, std::string_view name, Place place);

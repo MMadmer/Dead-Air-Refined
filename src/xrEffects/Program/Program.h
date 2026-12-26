@@ -7,6 +7,7 @@
 
 #include "Graph.h"
 
+#include <memory>
 #include <span>
 #include <vector>
 
@@ -33,7 +34,8 @@ struct Step
     bool operator==(const Step&) const = default;
 };
 
-struct Program
+// What programs that differ in their numbers alone have in common. There is one of each, however many effects run it.
+struct Recipe
 {
     struct Write
     {
@@ -47,14 +49,27 @@ struct Program
     std::vector<Write> writes;
     bool apart = false;  // the writes go to a page of their own and not into the one that is read
     u32 alive = no_node; // the step that says who lives on; none when all do
-    std::vector<u32> constants;
     // Whether a constant is written into the video card's code: whole numbers and the commonest floats.
     std::vector<bool> built_in;
-    u64 shape = 0; // of everything but the constants that are not built in
+    std::vector<u32> numbers; // those, and nothing in the places of the others
+    u64 shape = 0;            // of all of it
 
-    bool empty() const { return writes.empty() && alive == no_node && steps.empty(); }
-    bool asks() const { return !arguments.empty(); }
-    bool same_shape(const Program& other) const;
+    bool operator==(const Recipe&) const = default;
+};
+
+struct Program
+{
+    using Write = Recipe::Write;
+
+    std::shared_ptr<const Recipe> recipe;
+    std::vector<u32> constants;
+
+    Program();
+    Program(Recipe recipe, std::vector<u32> constants);
+    const Recipe* operator->() const { return recipe.get(); }
+
+    bool empty() const { return recipe->writes.empty() && recipe->alive == no_node && recipe->steps.empty(); }
+    bool asks() const { return !recipe->arguments.empty(); }
 };
 
 // How many operands an operation has that are nodes or steps.

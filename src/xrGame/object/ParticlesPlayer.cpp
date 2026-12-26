@@ -4,6 +4,7 @@
 ///////////////////////////////////////////////////////////////
 #include "StdAfx.h"
 #include "object/ParticlesPlayer.h"
+#include "xrEngine/EffectBody.h"
 #include "xrEngine/xr_object.h"
 #include "Include/xrRender/Kinematics.h"
 #include "object/ParticlesObject.h"
@@ -116,6 +117,14 @@ CParticlesPlayer::SBoneInfo* CParticlesPlayer::get_nearest_bone_info(IKinematics
     return get_bone_info(GetNearestBone(K, bone_index));
 }
 
+std::shared_ptr<const EffectBody> CParticlesPlayer::Body()
+{
+    if (!m_body)
+        m_body = std::make_shared<EffectBody>();
+    m_body->Follow(*smart_cast<IKinematics*>(m_self_object->Visual()), m_self_object->XFORM(), 0);
+    return m_body;
+}
+
 void CParticlesPlayer::StartParticles(
     const shared_str& particles_name, u16 bone_num, const Fvector& dir, u16 sender_id, int life_time, bool auto_stop)
 {
@@ -148,7 +157,10 @@ void CParticlesPlayer::StartParticles(
     GetBonePos(object, pBoneInfo->index, pBoneInfo->offset, m.c);
     particles_info.ps->UpdateParent(m, zero_vel);
     if (!particles_info.ps->IsPlaying())
+    {
+        particles_info.ps->SetBody(Body());
         particles_info.ps->Play(false);
+    }
 
     m_bActiveBones = true;
 }
@@ -172,7 +184,10 @@ void CParticlesPlayer::StartParticles(
         GetBonePos(object, it->index, it->offset, m.c);
         particles_info.ps->UpdateParent(m, zero_vel);
         if (!particles_info.ps->IsPlaying())
+        {
+            particles_info.ps->SetBody(Body());
             particles_info.ps->Play(false);
+        }
     }
 
     m_bActiveBones = true;
@@ -248,6 +263,7 @@ void CParticlesPlayer::UpdateParticles()
 
     IGameObject* object = m_self_object;
     VERIFY(object);
+    bool asks_body = false;
 
     for (auto b_it = m_Bones.begin(); b_it != m_Bones.end(); ++b_it)
     {
@@ -263,6 +279,7 @@ void CParticlesPlayer::UpdateParticles()
             xform.setHPB(p_info.angles.x, p_info.angles.y, p_info.angles.z);
             GetBonePos(object, b_info.index, b_info.offset, xform.c);
             p_info.ps->UpdateParent(xform, parent_vel);
+            asks_body |= p_info.ps->AsksBody();
 
             //обновить время существования
             if (p_info.life_time != u32(-1))
@@ -289,6 +306,8 @@ void CParticlesPlayer::UpdateParticles()
         });
         b_info.particles.erase(RI, b_info.particles.end());
     }
+    if (asks_body && m_body)
+        m_body->Follow(*smart_cast<IKinematics*>(object->Visual()), object->XFORM(), Device.fTimeDelta);
 }
 
 void CParticlesPlayer::GetBonePos(IGameObject* pObject, u16 bone_id, const Fvector& offset, Fvector& result)

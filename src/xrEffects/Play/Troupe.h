@@ -92,6 +92,8 @@ struct Limits
     Reaction hidden = Reaction::Rest;
     bool sleeps_unseen = false;
     bool lod = true;    // goes on with fewer frames when it is small or out of sight
+    bool oldest_yields = false; // makes room for a new one, and not the farthest
+    float warm = 0, warm_tick = 0; // seconds it has lived through before it is seen, and the step they go by
 };
 
 struct Instance
@@ -122,6 +124,9 @@ struct Instance
     bool in_hand = false; // it is drawn with what the player holds
     bool repeats = false; // it begins anew when it is over
     bool is_visible = true;
+    std::shared_ptr<const Body> body; // what it is on
+
+    Holder holder() const { return {body.get(), place.position, velocity}; }
 };
 
 // A program with what runs it.
@@ -160,6 +165,7 @@ struct Troupe : private Noncopyable
         const Emitter* emitter;
         u32 lanes;   // of a page
         u32 numbers; // of a page
+        float reach = -1; // how far from the effect any of them may be; measured when it is not given
         Act spawn, update;
         Births births;
         std::vector<Act> stages;
@@ -207,8 +213,8 @@ struct Troupe : private Noncopyable
     u32 playing = 0;
     std::vector<std::shared_ptr<const Effect>> children; // that its particles play
 
-    // Processor time, smoothed, in milliseconds.
-    float cost = 0;
+    // Milliseconds of all processors together, in this frame and smoothed over many.
+    float cost = 0, usual_cost = 0;
 
     Troupe(std::shared_ptr<const Effect> effect, u32 quality);
     void set_quality(u32 quality);

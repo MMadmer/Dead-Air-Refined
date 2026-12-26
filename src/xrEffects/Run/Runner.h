@@ -26,6 +26,7 @@ struct Turn
     float* results = nullptr; // of a program whose results stand apart
     const World* world = nullptr;
     Teller* teller = nullptr;
+    const Holder* holder = nullptr;
     u32 lanes = 0; // how many of the page are in use
 };
 
@@ -49,6 +50,7 @@ private:
         const void* code; // void (*)(const NativeFrame*)
     };
 
+    std::shared_ptr<const Recipe> m_recipe;
     u32 m_page_lanes;
     std::vector<Work> m_works;
     struct Leaf

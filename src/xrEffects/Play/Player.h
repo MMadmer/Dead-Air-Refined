@@ -5,6 +5,7 @@
 // decides which of them are worth it.
 #pragma once
 
+#include "Handle.h"
 #include "Troupe.h"
 
 #include "xrCore/_plane.h"
@@ -19,16 +20,6 @@
 
 namespace effects
 {
-// An effect that plays. It may end by itself: a handle of one that is gone does nothing.
-struct Handle
-{
-    u32 index = no_slot;
-    u32 generation = 0;
-
-    explicit operator bool() const { return index != no_slot; }
-    bool operator==(const Handle&) const = default;
-};
-
 struct Start
 {
     Placement place;
@@ -37,6 +28,7 @@ struct Start
     bool must_play = false;  // whatever its limits say
     bool in_hand = false;    // it is drawn with what the player holds
     bool repeats = false;    // it begins anew when it is over, until it is stopped
+    std::shared_ptr<const Body> body; // what it is on
 };
 
 // Whose eyes the effects are played for.
@@ -83,7 +75,8 @@ public:
     using Find = std::function<std::shared_ptr<const Effect>(std::string_view name)>;
 
 private:
-    static constexpr u32 most_ticks = 4; // of one instance in a frame
+    static constexpr u32 most_ticks = 4;    // of one instance in a frame
+    static constexpr u32 warm_ticks = 256; // of one that begins as if it had been there for long
 
     struct Slot
     {
@@ -117,7 +110,7 @@ private:
         std::vector<Calling> played;
         std::vector<std::pair<Troupe*, u32>> over;
         std::vector<std::pair<u32, EventRows>> told;
-        std::array<card::Work, most_ticks> card; // for the video card, of each tick of the frame
+        std::vector<card::Work> card; // for the video card, of each tick of the frame
         u32 ticked = 0, asleep = 0, particles = 0, born = 0;
     };
     struct Job
@@ -168,6 +161,7 @@ private:
     void settle(Outcome& outcome);
 
     friend class Show;
+    friend class Inspector;
 
 public:
     Player(Find find, const World* world);
@@ -208,6 +202,7 @@ public:
 
     void tick(const Moment& moment);
     const PlayerCount& count() const { return m_count; }
+    float pressure() const { return m_pressure; }
     // The books of what lives on the video card, for who drives it.
     card::Keeper& keeper() { return m_keeper; }
 };

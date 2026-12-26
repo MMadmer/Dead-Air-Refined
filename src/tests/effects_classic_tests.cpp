@@ -21,6 +21,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <set>
 #include <optional>
 #include <string>
 
@@ -57,11 +58,11 @@ u32 differs(const Program& program, const u32 slots, const u32 instance_slots, c
     std::vector<float> constants, instance(instance_slots * instance_lanes);
     for (const u32 bits : program.constants)
         constants.push_back(std::bit_cast<float>(bits));
-    tests::Random random{u32(program.shape) | 1};
+    tests::Random random{u32(program->shape) | 1};
     for (float& number : instance)
         number = random(-4, 4);
     u32 results = slots;
-    for (const Program::Write& write : program.writes)
+    for (const Program::Write& write : program->writes)
         results = std::max(results, write.slot + 1);
     struct alignas(64) Lines
     {
@@ -117,6 +118,20 @@ TEST(effects, every_definition_of_a_game)
     Lock lock;
     std::atomic<u64> spent = 0, texts = 0;
     std::atomic<u32> longest = 0, programs = 0;
+    std::vector<std::shared_ptr<const Effect>> kept;
+    const auto for_programs = [](const Effect& effect, const auto& see) {
+        see(effect.start);
+        see(effect.update);
+        for (const Emitter& emitter : effect.emitters)
+        {
+            see(emitter.spawn);
+            see(emitter.update);
+            for (const Handler& handler : emitter.handlers)
+                see(handler.spawn);
+            for (const Renderer& renderer : emitter.renderers)
+                see(renderer.program);
+        }
+    };
     const auto begun = std::chrono::steady_clock::now();
     xr_parallel_for("effects", TaskRange<u32>(0, u32(names.size()), 1), [&](const TaskRange<u32>& range) {
         for (u32 i = range.begin(); i != range.end(); ++i)
@@ -126,7 +141,7 @@ TEST(effects, every_definition_of_a_game)
                 const std::string text = classic::written(all, names[i], local, why);
                 std::vector<Problem> problems;
                 const auto from = std::chrono::steady_clock::now();
-                const auto effect = made(text, problems);
+                const std::shared_ptr<const Effect> effect = made(text, problems);
                 const u32 took = u32(std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - from).count());
                 spent += took;
                 texts += text.size();
@@ -140,6 +155,8 @@ TEST(effects, every_definition_of_a_game)
                         printf("  %s: %s\n", names[i].c_str(), to_text(problem).c_str());
                 if (!effect && problems.empty())
                     ++wrong["nothing was made"];
+                if (effect && !local)
+                    kept.push_back(effect);
                 if (!effect || !has_native())
                     continue;
                 const auto check = [&](const Program& program, const Emitter& emitter) {
@@ -157,6 +174,16 @@ TEST(effects, every_definition_of_a_game)
             }
     });
     const auto took = std::chrono::duration<double>(std::chrono::steady_clock::now() - begun).count();
+    // What all of them together weigh: programs that differ in numbers alone have one recipe.
+    std::set<const Recipe*> recipes;
+    size_t shared = 0, alone = 0;
+    for (const auto& effect : kept)
+        for_programs(*effect, [&](const Program& program) {
+            const size_t size = program->steps.size() * sizeof(Step) + (program->arguments.size() + program->numbers.size()) * 4 + program->writes.size() * 8;
+            alone += size;
+            shared += (recipes.insert(program.recipe.get()).second ? size : 0) + program.constants.size() * 4;
+        });
+    printf("  %zu effects have %zu recipes of programs, %.1f MB in place of %.1f\n", kept.size(), recipes.size(), double(shared) / 1024 / 1024, double(alone) / 1024 / 1024);
     printf("  %zu effects and %zu groups twice: %.2f s, %.2f ms each, %.1f ms the longest, %.1f MB of text, %u programs\n", all.sprites(), all.groups(), took,
         double(spent) / 1000 / (names.size() * 2), longest / 1000.0, double(texts) / 1024 / 1024, programs.load());
     for (const auto& [what, times] : wrong)

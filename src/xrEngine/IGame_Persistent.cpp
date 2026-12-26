@@ -639,10 +639,10 @@ void IGame_Persistent::UpdateParticles()
         ps_frame.assign(ps_active.begin(), ps_active.end());
     }
     const u32 now = Device.dwTimeGlobal;
-    const float dt = float(now - std::exchange(m_effects_time, now)) * 0.001f;
+    float dt = float(now - std::exchange(m_effects_time, now)) * 0.001f;
     for (CPS_Instance* psi : ps_frame)
         psi->Obey(now - psi->m_lived);
-    m_effects->Tick(dt);
+    dt = m_effects->Tick(dt);
     for (CPS_Instance* psi : ps_frame)
         psi->Settle(now - std::exchange(psi->m_lived, now));
     GEnv.Render->OnEffectsShown(m_effects->show(), dt);

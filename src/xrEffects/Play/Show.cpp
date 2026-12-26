@@ -334,12 +334,14 @@ void Show::fill(const Player& player, const Viewer& viewer, const Shown shown, c
     ScratchVector<u64> keys(scratch, by_depth ? item.room : 0);
     const float way[]{viewer.forward.x, viewer.forward.y, viewer.forward.z, -viewer.forward.dotproduct(viewer.position)};
 
+    const Holder holder = troupe.instances[item.instance].holder();
     u32 count = 0;
     for (u32 i = 0; i < crowd.pages.size(); ++i)
     {
         const Page& page = crowd.pages[i];
         const u64 seen = showing.act.runner->run({.attributes = page.numbers.get(), .instance = troupe.numbers(item.instance),
-            .constants = showing.act.constants, .tables = tables::begin(), .results = columns, .world = player.m_world, .lanes = page.lanes});
+            .constants = showing.act.constants, .tables = tables::begin(), .results = columns, .world = player.m_world, .holder = &holder,
+            .lanes = page.lanes});
         if (!seen)
             continue;
         simd::effects_columns->pack(columns, part.lanes, page.lanes, cells, number, made[count].cells.data());

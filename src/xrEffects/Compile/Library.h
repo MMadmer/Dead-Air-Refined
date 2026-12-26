@@ -23,6 +23,7 @@ using Reader = std::function<std::optional<std::string>(std::string_view file)>;
 class Library
 {
     std::shared_ptr<const Library> m_standard;
+    Reader m_data;
     std::vector<std::shared_ptr<const SourceFile>> m_files;
     std::map<std::string, const Module*, std::less<>> m_modules;
     std::map<std::string, const Function*, std::less<>> m_functions;
@@ -30,7 +31,10 @@ class Library
     const Block* named(std::vector<Block> SourceFile::*blocks, std::string_view name) const;
 
 public:
-    explicit Library(std::shared_ptr<const Library> standard = {}) : m_standard(std::move(standard)) {}
+    // `data` gives the other files an effect names: pictures and fields.
+    explicit Library(std::shared_ptr<const Library> standard = {}, Reader data = {})
+        : m_standard(std::move(standard)), m_data(std::move(data))
+    {}
 
     // A name that is there already means the newer one from then on.
     void add(std::shared_ptr<const SourceFile> file);
@@ -39,6 +43,7 @@ public:
     const Module* module(std::string_view name, std::string_view for_file = {}) const;
     const Function* function(std::string_view name, std::string_view for_file = {}) const;
     bool has(std::string_view file) const;
+    std::optional<std::string> data(const std::string_view file) const { return m_data ? m_data(file) : std::nullopt; }
     // "file/emitter", or an emitter of any of the files by its name alone.
     const Block* emitter(std::string_view name) const;
     const Block* channel(std::string_view name) const;
@@ -56,6 +61,7 @@ class Shelf
 
 public:
     explicit Shelf(Reader reader) : m_reader(std::move(reader)) {}
+    const Reader& reader() const { return m_reader; }
 
     // Null when there is no such file. What is wrong with it is told to who takes it first.
     std::shared_ptr<const SourceFile> take(std::string_view file, std::vector<Problem>& problems);

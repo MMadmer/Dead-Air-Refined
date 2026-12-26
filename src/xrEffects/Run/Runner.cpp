@@ -8,8 +8,8 @@
 #include "xrCore/Memory/Scratch.h"
 
 #include <algorithm>
+#include <map>
 #include <mutex>
-#include <unordered_map>
 
 namespace effects
 {
@@ -18,9 +18,10 @@ struct Runner::Native : NativeProgram
 
 bool has_native() { return simd::level() >= simd::Level::Avx2; }
 
-Runner::Runner(const Program& program, const u32 page_lanes_, const bool native) : m_page_lanes(page_lanes_), m_mortal(program.alive != no_node), m_apart(program.apart)
+Runner::Runner(const Program& program, const u32 page_lanes_, const bool native)
+    : m_recipe(program.recipe), m_page_lanes(page_lanes_), m_mortal(program->alive != no_node), m_apart(program->apart)
 {
-    for (const Step& step : program.steps)
+    for (const Step& step : program->steps)
         if (step.op == Op::Attribute)
             m_attributes = std::max(m_attributes, step.a + 1);
     if (native && has_native())
@@ -31,26 +32,14 @@ Runner::~Runner() = default;
 
 std::shared_ptr<const Runner> Runner::of(const Program& program, const u32 page_lanes_)
 {
-    struct Known
-    {
-        Program program;
-        u32 lanes;
-        std::weak_ptr<const Runner> runner;
-    };
+    // A living runner keeps its recipe, so nothing else has that recipe's place in the memory.
     static std::mutex lock;
-    static std::unordered_multimap<u64, Known> all;
+    static std::map<std::pair<const Recipe*, u32>, std::weak_ptr<const Runner>> all;
     const std::scoped_lock hold(lock);
-    const auto [begin, end] = all.equal_range(program.shape);
-    for (auto known = begin; known != end; ++known)
-        if (known->second.lanes == page_lanes_ && known->second.program.same_shape(program))
-        {
-            auto runner = known->second.runner.lock();
-            if (!runner)
-                known->second.runner = runner = std::make_shared<const Runner>(program, page_lanes_);
-            return runner;
-        }
-    auto runner = std::make_shared<const Runner>(program, page_lanes_);
-    all.emplace(program.shape, Known{program, page_lanes_, runner});
+    auto& known = all[{program.recipe.get(), page_lanes_}];
+    auto runner = known.lock();
+    if (!runner)
+        known = runner = std::make_shared<const Runner>(program, page_lanes_);
     return runner;
 }
 
@@ -58,7 +47,7 @@ std::shared_ptr<const Runner> Runner::of(const Program& program, const u32 page_
 // soon as nobody reads them any more, so that few of them are in use and stay near the processor.
 void Runner::plan(const Program& program)
 {
-    const auto& steps = program.steps;
+    const auto& steps = program->steps;
     std::vector<u32> column(steps.size(), no_node);
     std::vector<u32> free;
     std::vector<u32> uses = count_uses(program);
@@ -112,7 +101,7 @@ void Runner::plan(const Program& program)
             call.first_argument = u32(m_call_columns.size());
             call.arguments = step.b;
             for (u32 k = 0; k < step.b; ++k)
-                m_call_columns.push_back(read(program.arguments[step.a + k]));
+                m_call_columns.push_back(read(program->arguments[step.a + k]));
             // All the function has, also those nobody reads.
             u32 answers = 0;
             for (const FunctionValue& answer : world_function(step.c).answers)
@@ -168,10 +157,10 @@ void Runner::plan(const Program& program)
             for (u16* const operand : {&work.a, &work.b, &work.c})
                 if (*operand & 0x8000)
                     *operand = u16(m_columns + (*operand & 0x7fff));
-        for (const Program::Write& write : program.writes)
+        for (const Program::Write& write : program->writes)
             m_writes.push_back({write.slot, settle(column[write.step])});
-        if (program.alive != no_node)
-            m_alive = settle(column[program.alive]);
+        if (program->alive != no_node)
+            m_alive = settle(column[program->alive]);
     }
     for (u32& at : m_call_columns)
         at = settle(at);
@@ -227,7 +216,7 @@ u64 Runner::run(const Turn& turn) const
             asked.push_back(at == no_node ? nullptr : columns[at]);
         }
         world_function(call.function).processor(
-            {turn.world, turn.teller, turn.instance, turn.lanes, reinterpret_cast<const u32*>(asked[0]), asked.data() + 1, call.arguments - 1,
+            {turn.world, turn.teller, turn.instance, turn.holder, turn.lanes, reinterpret_cast<const u32*>(asked[0]), asked.data() + 1, call.arguments - 1,
                 asked.data() + call.arguments});
     }
 

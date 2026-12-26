@@ -10,6 +10,7 @@
 
 using PARTICLES_PTR_VECTOR = xr_vector<CParticlesObject*>;
 
+class EffectBody;
 class IGameObject;
 class IKinematics;
 
@@ -45,6 +46,7 @@ private:
     // список костей
     BoneInfoVec m_Bones;
     IGameObject* m_self_object;
+    std::shared_ptr<EffectBody> m_body; // the object, for effects that hold to it
     Fvector parent_vel;
 
 protected:
@@ -61,6 +63,7 @@ public:
         return 0;
     }
     SBoneInfo* get_nearest_bone_info(IKinematics* K, u16 bone_index);
+    std::shared_ptr<const EffectBody> Body();
 
     CParticlesPlayer(void);
     virtual ~CParticlesPlayer(void);

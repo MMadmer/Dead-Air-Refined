@@ -11,6 +11,15 @@
 
 namespace effects
 {
+// A thing effects are on: a creature, a car, whatever has a shape of its own. It is asked while it stands still.
+struct Body
+{
+    virtual ~Body() = default;
+    // on_body(pick): three numbers from 0 to 1 are a place on its surface, the same one for as long as it lives. A position,
+    // the way out of it and its velocity are answered.
+    virtual void feel(const Question& question) const = 0;
+};
+
 struct World
 {
     virtual ~World() = default;

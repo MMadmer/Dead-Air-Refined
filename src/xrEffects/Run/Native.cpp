@@ -79,7 +79,7 @@ class Writer
 
     Memory memory_of(const u32 step) const
     {
-        const Step& s = m_program.steps[step];
+        const Step& s = m_program->steps[step];
         switch (s.op)
         {
         case Op::Constant: return {constants_register, no_index, s32(s.a * sizeof(float))};
@@ -102,7 +102,7 @@ class Writer
     // Whether the value can be read again without having been put away.
     bool is_in_memory(const u32 step) const
     {
-        return is_leaf(m_program.steps[step].op) || m_values[step].spilled != not_spilled || m_made.column_of[step] != no_node;
+        return is_leaf(m_program->steps[step].op) || m_values[step].spilled != not_spilled || m_made.column_of[step] != no_node;
     }
 
     void let_go(const u32 step)
@@ -160,7 +160,7 @@ class Writer
 
     void bring(const u32 step, const u8 ymm)
     {
-        if (is_scalar(m_program.steps[step].op))
+        if (is_scalar(m_program->steps[step].op))
             m_code.op(Form::Int0F38, 0x18, ymm, 0, memory_of(step)); // vbroadcastss
         else
             m_code.op(Form::Ps0F, 0x10, ymm, 0, memory_of(step)); // vmovups
@@ -182,7 +182,7 @@ class Writer
     // Whether an instruction reads the value from memory itself: it is there in whole registers and not needed again soon.
     bool is_read_in_place(const u32 step) const
     {
-        const Op op = m_program.steps[step].op;
+        const Op op = m_program->steps[step].op;
         return m_values[step].ymm == 0xff && !is_scalar(op) && is_in_memory(step) && is_last_use(step);
     }
     bool is_last_use(const u32 step) const { return m_readers[step].size() == 1; }
@@ -249,7 +249,7 @@ class Writer
 
     void compare(const u32 step, const u8 how)
     {
-        const Step& s = m_program.steps[step];
+        const Step& s = m_program->steps[step];
         two(Form::Ps0F, 0xc2, step, s.a, s.b, false);
         m_code.number(how);
     }
@@ -257,7 +257,7 @@ class Writer
     // a * b + c and its kin: the result takes the place of a factor or of the sum.
     void fused(const u32 step, const u8 opcode_213)
     {
-        const Step& s = m_program.steps[step];
+        const Step& s = m_program->steps[step];
         u32 a = s.a, b = s.b;
         const u32 c = s.c;
         const u8 opcode_231 = opcode_213 + 0x10, opcode_132 = opcode_213 - 0x10;
@@ -325,7 +325,7 @@ class Writer
 
     void shift(const u32 step, const u8 kind)
     {
-        const Step& s = m_program.steps[step];
+        const Step& s = m_program->steps[step];
         const u8 from = in_register(s.a);
         read(s.a);
         const u8 to = result(step);
@@ -335,7 +335,7 @@ class Writer
 
     void choose(const u32 step)
     {
-        const Step& s = m_program.steps[step];
+        const Step& s = m_program->steps[step];
         const u8 condition = in_register(s.a), no = in_register(s.c), yes = in_register(s.b);
         read(s.a, s.b, s.c);
         m_code.op(Form::Int0F3A, 0x4a, result(step), no, Ymm(yes)); // vblendvps
@@ -344,7 +344,7 @@ class Writer
 
     void gather(const u32 step)
     {
-        const u8 index = in_register(m_program.steps[step].a);
+        const u8 index = in_register(m_program->steps[step].a);
         const u8 mask = free_register();
         m_locked |= 1u << mask;
         const u8 to = free_register();
@@ -354,16 +354,16 @@ class Writer
         bytes.insert(bytes.end(),
             {0xc4, u8((to < 8 ? 0x80 : 0) | (index < 8 ? 0x40 : 0) | 2), u8((~mask & 15) << 3 | 5), 0x92, u8((to & 7) << 3 | 4),
                 u8(0x80 | (index & 7) << 3 | (tables_register & 7))});
-        read(m_program.steps[step].a);
+        read(m_program->steps[step].a);
         m_locked = 0;
         hold(step, to);
     }
 
-    bool of_floats(const u32 step) const { return m_program.steps[step].kind == Kind::Float || m_program.steps[step].kind == Kind::Truth; }
+    bool of_floats(const u32 step) const { return m_program->steps[step].kind == Kind::Float || m_program->steps[step].kind == Kind::Truth; }
 
     void bits(const u32 step, const u8 whole_code, const u8 float_code, const bool either_way)
     {
-        const Step& s = m_program.steps[step];
+        const Step& s = m_program->steps[step];
         // `a and not b` is written the other way round.
         const u32 a = s.op == Op::Without ? s.b : s.a, b = s.op == Op::Without ? s.a : s.b;
         if (of_floats(s.a) || of_floats(s.b))
@@ -374,7 +374,7 @@ class Writer
 
     void write_step(const u32 step)
     {
-        const Step& s = m_program.steps[step];
+        const Step& s = m_program->steps[step];
         m_now = step;
         m_locked = 0;
         m_free_spills.insert(m_free_spills.end(), m_dying_spills.begin(), m_dying_spills.end());
@@ -429,7 +429,7 @@ class Writer
     // Into which piece a step falls, and which of them need a column.
     void divide()
     {
-        const auto& steps = m_program.steps;
+        const auto& steps = m_program->steps;
         u32 piece = 0;
         m_piece.resize(steps.size());
         for (u32 i = 0; i < steps.size(); ++i)
@@ -453,20 +453,20 @@ class Writer
         };
         for (u32 i = 0; i < steps.size(); ++i)
             for_operands(i, [&](const u32 of) { cross(of, m_piece[i]); });
-        for (const u32 argument : m_program.arguments)
+        for (const u32 argument : m_program->arguments)
             if (steps[argument].op != Op::Attribute)
                 give_column(argument);
-        for (const Program::Write& write : m_program.writes)
+        for (const Program::Write& write : m_program->writes)
             cross(write.step, last);
-        if (m_program.alive != no_node)
-            cross(m_program.alive, last);
+        if (m_program->alive != no_node)
+            cross(m_program->alive, last);
         m_made.pieces.resize(last + 1);
     }
 
     template <typename Visit>
     void for_operands(const u32 step, Visit&& visit) const
     {
-        const Step& s = m_program.steps[step];
+        const Step& s = m_program->steps[step];
         if (is_leaf(s.op) || s.op == Op::Call || s.op == Op::Answer)
             return;
         visit(s.a);
@@ -493,12 +493,12 @@ class Writer
     u32 greatest_need(const u32 piece, const u32 end) const
     {
         u32 alive = 0, most = 0;
-        for (u32 i = 0; i < m_program.steps.size(); ++i)
+        for (u32 i = 0; i < m_program->steps.size(); ++i)
         {
-            if (m_piece[i] != piece || is_leaf(m_program.steps[i].op) || m_program.steps[i].op == Op::Call)
+            if (m_piece[i] != piece || is_leaf(m_program->steps[i].op) || m_program->steps[i].op == Op::Call)
                 continue;
             for_operands(i, [&](const u32 of) {
-                if (!is_leaf(m_program.steps[of].op) && !m_readers[of].empty() && m_readers[of].front() == i)
+                if (!is_leaf(m_program->steps[of].op) && !m_readers[of].empty() && m_readers[of].front() == i)
                     alive -= alive ? 1 : 0;
             });
             ++alive;
@@ -509,7 +509,7 @@ class Writer
 
     void write_piece(const u32 piece)
     {
-        const auto& steps = m_program.steps;
+        const auto& steps = m_program->steps;
         const u32 count = u32(steps.size());
         const bool is_last = piece + 1 == m_made.pieces.size();
         for (auto& readers : m_readers)
@@ -524,10 +524,10 @@ class Writer
         // (Last first: the next one is at the back.)
         if (is_last)
         {
-            if (m_program.alive != no_node)
-                m_readers[m_program.alive].push_back(count + u32(m_program.writes.size()));
-            for (u32 i = u32(m_program.writes.size()); i--;)
-                m_readers[m_program.writes[i].step].push_back(count + i);
+            if (m_program->alive != no_node)
+                m_readers[m_program->alive].push_back(count + u32(m_program->writes.size()));
+            for (u32 i = u32(m_program->writes.size()); i--;)
+                m_readers[m_program->writes[i].step].push_back(count + i);
         }
         for (u32 i = count; i--;)
             if (m_piece[i] == piece)
@@ -577,26 +577,26 @@ class Writer
         if (is_last)
         {
             // Results apart are written through the register of the tables, which are read no more in this round.
-            const Gpr results = m_program.apart ? tables_register : attributes_register;
-            if (m_program.apart)
+            const Gpr results = m_program->apart ? tables_register : attributes_register;
+            if (m_program->apart)
                 m_code.load(tables_register, frame_register, offsetof(NativeFrame, results));
-            for (u32 i = 0; i < m_program.writes.size(); ++i)
+            for (u32 i = 0; i < m_program->writes.size(); ++i)
             {
-                const auto& [slot, step] = m_program.writes[i];
+                const auto& [slot, step] = m_program->writes[i];
                 m_now = count + i;
                 m_locked = 0;
                 const u8 from = in_register(step);
                 m_code.op(Form::Ps0F, 0x11, from, 0, Memory{results, place_register, s32(slot * stride())});
                 read(step);
             }
-            if (m_program.apart)
+            if (m_program->apart)
                 m_code.load(tables_register, frame_register, offsetof(NativeFrame, tables));
-            if (m_program.alive != no_node)
+            if (m_program->alive != no_node)
             {
                 // Eight bits of the lanes into their byte of the frame.
-                m_now = count + u32(m_program.writes.size());
+                m_now = count + u32(m_program->writes.size());
                 m_locked = 0;
-                write_alive(in_register(m_program.alive));
+                write_alive(in_register(m_program->alive));
             }
         }
 
@@ -629,8 +629,8 @@ public:
     NativeProgram make()
     {
         divide();
-        m_readers.resize(m_program.steps.size());
-        m_values.resize(m_program.steps.size());
+        m_readers.resize(m_program->steps.size());
+        m_values.resize(m_program->steps.size());
         for (u32 piece = 0; piece < m_made.pieces.size(); ++piece)
             write_piece(piece);
         m_made.memory = std::make_unique<CodeMemory>(m_code.bytes());

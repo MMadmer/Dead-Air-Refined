@@ -225,7 +225,8 @@ bool Player::makes_room(Troupe& troupe, const Start& start)
             return true;
         Troupe* whose = nullptr;
         u32 who = 0;
-        float farthest = distance;
+        // Of its kind the one that matters least goes: the farthest, if it is farther than the new one, or the one that has played longest.
+        float farthest = limits.oldest_yields ? 0 : distance;
         for (const auto& other : m_troupes)
             if (is_rival(*other))
                 for (u32 i = 0; i < other->instances.size(); ++i)
@@ -233,7 +234,7 @@ bool Player::makes_room(Troupe& troupe, const Start& start)
                     const Instance& it = other->instances[i];
                     if ((other->folds[i / instance_lanes].living >> i % instance_lanes & 1) == 0 || it.stopping)
                         continue;
-                    const float d = m_moment.viewer.position.distance_to(it.place.position);
+                    const float d = limits.oldest_yields ? float(it.ticks) : m_moment.viewer.position.distance_to(it.place.position);
                     if (d >= farthest)
                         farthest = d, whose = other.get(), who = i;
                 }
@@ -286,6 +287,7 @@ Handle Player::play(const std::shared_ptr<const Effect>& effect, const Start& st
     it.velocity = start.velocity;
     it.in_hand = start.in_hand;
     it.repeats = start.repeats;
+    it.body = start.body;
     it.handle = index;
     m_seed = scatter(m_seed + 0x9e3779b9u);
     const float own = effect->settings.number("seed", 0);
@@ -515,6 +517,7 @@ void Player::tick(const Moment& moment)
     for (const auto& troupe : m_troupes)
     {
         m_count.effects += troupe->playing != 0;
+        troupe->usual_cost += (std::exchange(troupe->cost, 0.f) - troupe->usual_cost) * 0.05f;
         m_count.instances += troupe->playing;
         if (!troupe->playing)
             continue;
@@ -547,12 +550,15 @@ void Player::tick(const Moment& moment)
             for (u32 job = tasks[task]; job < tasks[task + 1]; ++job)
                 tick_fold(*m_jobs[job].troupe, m_jobs[job].fold, outcomes[task]);
     });
-    for (u32 time = 0; time < most_ticks; ++time)
+    size_t rounds = 0;
+    for (const Outcome& outcome : outcomes)
+        rounds = std::max(rounds, outcome.card.size());
+    for (size_t time = 0; time < rounds; ++time)
     {
         card::Work* whole = nullptr;
         for (Outcome& outcome : outcomes)
         {
-            if (outcome.card[time].asks.empty())
+            if (time >= outcome.card.size() || outcome.card[time].asks.empty())
                 continue;
             if (whole)
                 whole->add(outcome.card[time]);
@@ -681,7 +687,12 @@ void Player::tick_fold(Troupe& troupe, const u32 fold, Outcome& outcome)
             outcome.particles += it.living;
             continue;
         }
-        if (const float even = troupe.limits.tick; even > 0)
+        if (it.fresh && troupe.limits.warm > 0)
+        {
+            times[lane] = std::clamp(u32(std::ceil(troupe.limits.warm / troupe.limits.warm_tick)), 1u, warm_ticks);
+            dt[lane] = troupe.limits.warm / float(times[lane]);
+        }
+        else if (const float even = troupe.limits.tick; even > 0)
         {
             times[lane] = std::min(u32(it.waiting / even) + u32(it.fresh && it.waiting < even), most_ticks);
             dt[lane] = even;
@@ -816,6 +827,7 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
 {
     Instance& it = troupe.instances[instance];
     const float* const numbers = troupe.numbers(instance);
+    const Holder holder = it.holder();
     it.living = 0;
     for (u32 number = 0; number < troupe.parts.size(); ++number)
     {
@@ -836,7 +848,7 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
         }
         const auto turn_of = [&](const Act& act, float* const attributes, const u32 lanes, Teller* const teller) {
             return Turn{.attributes = attributes, .instance = numbers, .constants = act.constants, .tables = tables::begin(), .world = m_world,
-                .teller = teller, .lanes = lanes};
+                .teller = teller, .holder = &holder, .lanes = lanes};
         };
 
         const auto pass = [&](const Act& act) {
@@ -995,7 +1007,11 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
         }
     }
     if (std::ranges::any_of(troupe.effect->emitters, [](const Emitter& emitter) { return emitter.card != nullptr; }))
+    {
+        if (outcome.card.size() <= time)
+            outcome.card.resize(time + 1);
         live_on_card(troupe, instance, dt, outcome.card[time]);
+    }
     ++it.ticks;
     it.fresh = false;
 }
@@ -1157,21 +1173,30 @@ void Player::measure(Troupe& troupe, const u32 instance) const
         {
             // What the card has told is some frames old, and at first it has told nothing.
             constexpr float unknown = 5, late = 0.1f;
+            const bool is_given = part.reach >= 0;
             const Fvector at = emitter.local ? Fvector{0, 0, 0} : it.place.position;
             crowd.bounds = {at, at};
             float reach = troupe.limits.margin;
-            if (crowd.card->is_measured)
+            if (crowd.card->is_measured && !is_given)
             {
                 crowd.bounds.least.min(crowd.card->least);
                 crowd.bounds.greatest.max(crowd.card->greatest);
                 reach += late * crowd.bounds.least.distance_to(crowd.bounds.greatest);
             }
             else
-                reach += emitter.settings.number("bounds", unknown);
+                reach += is_given ? part.reach : unknown;
             if (emitter.local)
                 move_box(crowd.bounds, it.place);
             crowd.bounds.least.sub(Fvector{reach, reach, reach});
             crowd.bounds.greatest.add(Fvector{reach, reach, reach});
+            whole.least.min(crowd.bounds.least);
+            whole.greatest.max(crowd.bounds.greatest);
+            continue;
+        }
+        if (part.reach >= 0)
+        {
+            const Fvector around{part.reach, part.reach, part.reach};
+            crowd.bounds = {Fvector().sub(it.place.position, around), Fvector().add(it.place.position, around)};
             whole.least.min(crowd.bounds.least);
             whole.greatest.max(crowd.bounds.greatest);
             continue;

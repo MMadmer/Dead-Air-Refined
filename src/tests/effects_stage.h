@@ -87,13 +87,15 @@ struct Stage_of
                   },
         &world};
 
-    explicit Stage_of(const std::string_view text)
+    // `data` are the other files the text names.
+    explicit Stage_of(const std::string_view text, const std::map<std::string, std::string, std::less<>>& data = {})
     {
         std::vector<Problem> problems;
         Shelf shelf([&](const std::string_view name) -> std::optional<std::string> {
-            return name == "test.effect" ? std::optional(std::string(text)) : library_file(name);
+            const auto known = data.find(name);
+            return name == "test.effect" ? std::optional(std::string(text)) : known != data.end() ? std::optional(known->second) : library_file(name);
         });
-        Library library(shelf.standard(problems));
+        Library library(shelf.standard(problems), shelf.reader());
         gather(library, "test.effect", shelf, problems);
         for (const Block& effect : library.files().back()->effects)
             effects[effect.name] = compile(effect, "test.effect", library, problems);

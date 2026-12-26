@@ -19,6 +19,9 @@ constexpr FunctionValue ray_takes[]{{Kind::Float, 3}, {Kind::Float, 3}, {Kind::T
 constexpr FunctionValue ray_answers[]{{Kind::Truth, 1}, {Kind::Float, 1}, {Kind::Float, 3}, {Kind::Float, 3}, {Kind::Int, 1}};
 constexpr std::string_view ray_names[]{"hit", "share", "position", "normal", "material"};
 
+constexpr FunctionValue body_answers[]{{Kind::Float, 3}, {Kind::Float, 3}, {Kind::Float, 3}};
+constexpr std::string_view body_names[]{"position", "normal", "velocity"};
+
 void tell_event(const Question& question)
 {
     EventRows& rows = question.teller->events[u32(reinterpret_cast<const s32*>(question.arguments[0])[0])];
@@ -56,6 +59,21 @@ void play_effect(const Question& question)
     }
 }
 
+void feel_body(const Question& question)
+{
+    if (question.holder && question.holder->body)
+    {
+        question.holder->body->feel(question);
+        return;
+    }
+    const Holder nobody{};
+    const Holder& holder = question.holder ? *question.holder : nobody;
+    const float answers[]{holder.position.x, holder.position.y, holder.position.z, 0, 1, 0, holder.velocity.x, holder.velocity.y, holder.velocity.z};
+    for (u32 i = 0; i < std::size(answers); ++i)
+        if (question.answers[i])
+            std::fill_n(question.answers[i], question.lanes, answers[i]);
+}
+
 void cast_ray(const Question& question) { question.world->cast(question); }
 void feel_wind(const Question& question) { question.world->feel_wind(question); }
 void feel_stir(const Question& question) { question.world->feel_stir(question); }
@@ -70,6 +88,7 @@ constexpr WorldFunction functions[]{
     {"wind_at", place, 1, way, {}, false, feel_wind, false},
     {"stir_at", place, 1, way, {}, false, feel_stir, true},
     {"is_stirred", ball, 2, yes_or_no, {}, false, ask_stirred, true},
+    {"on_body", place, 1, body_answers, body_names, false, feel_body, false},
 };
 } // namespace
 

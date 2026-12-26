@@ -4,6 +4,7 @@
 #include "Script.h"
 #include "Builtins.h"
 
+#include "Samples.h"
 #include "xrEffects/Program/Functions.h"
 #include "xrEffects/Program/Tables.h"
 
@@ -439,6 +440,8 @@ Value Script::call(const Expression& expression)
         wrong(expression.place, "functions call one another without an end");
     if (expression.text == "play")
         return play(expression);
+    if (expression.text == "picture" || expression.text == "field")
+        return sample(expression);
     // What a module remembers from tick to tick, and what it begins with.
     if (expression.text == "or_else")
     {
@@ -514,6 +517,66 @@ Value Script::call_function(const Function& function, const Expression& expressi
     return *returned;
 }
 
+// picture("spot.tga", at) is what a picture has there, its corners at (0, 0) and (1, 1); field("swirl.fga", at) is the
+// direction a field has there, and none outside of its box.
+Value Script::sample(const Expression& expression)
+{
+    const bool is_field = expression.text == "field";
+    if (expression.arguments.size() != 2 || expression.arguments[0].value->kind != Expression::Kind::Text)
+        wrong(expression.place, std::format("'{}' takes the name of a file and a place", expression.text));
+    const std::string& name = expression.arguments[0].value->text;
+    const auto file = m_library.data(name);
+    if (!file)
+        wrong(expression.place, std::format("there is no file '{}'", name));
+    std::string why;
+    const auto samples = is_field ? read_field(*file, why) : read_picture(*file, why);
+    if (!samples)
+        wrong(expression.place, std::format("'{}': {}", name, why));
+    const u32 first = tables::put(samples->numbers), axes = is_field ? 3 : 2;
+    const Value at = need(value(*expression.arguments[1].value), is_field ? types::vec3 : types::vec2, expression.place, "a place");
+
+    std::array<Node, 3> share{};      // of the way from a sample to the next one
+    std::array<Node, 3> before{}, behind{}; // what the two add to the number of the sample
+    Node inside = g.truth(true);
+    u32 step = 1;
+    for (u32 axis = 0; axis < axes; ++axis)
+    {
+        const u32 size = samples->size[axis];
+        const float least = is_field ? samples->least[axis] : 0, greatest = is_field ? samples->greatest[axis] : 1;
+        // The samples of a field stand on the sides of its box, those of a picture are in the middle of its points.
+        const float pieces = is_field ? float(size - 1) : float(size);
+        const Node scaled = g.subtract(g.multiply(g.subtract(at.parts[axis], g.number(least)), g.number(pieces / (greatest - least))), g.number(is_field ? 0.f : 0.5f));
+        const Node place = g.smaller(g.larger(scaled, g.number(0)), g.number(float(size - 1)));
+        const Node index = g.to_int(place);
+        share[axis] = g.subtract(place, g.to_float(index));
+        before[axis] = g.int_multiply(index, g.whole(s32(step)));
+        behind[axis] = g.int_multiply(g.int_smaller(g.int_add(index, g.whole(1)), g.whole(s32(size - 1))), g.whole(s32(step)));
+        if (is_field)
+            inside = g.both(inside, g.both(g.less_equal(g.number(least), at.parts[axis]), g.less_equal(at.parts[axis], g.number(greatest))));
+        step *= size;
+    }
+    std::array<Node, 8> corners;
+    for (u32 corner = 0; corner < 1u << axes; ++corner)
+    {
+        corners[corner] = corner & 1 ? behind[0] : before[0];
+        for (u32 axis = 1; axis < axes; ++axis)
+            corners[corner] = g.int_add(corners[corner], corner >> axis & 1 ? behind[axis] : before[axis]);
+    }
+    Value made;
+    made.type = is_field ? types::vec3 : types::vec4;
+    for (u32 part = 0; part < made.type.width; ++part)
+    {
+        std::array<Node, 8> read;
+        for (u32 corner = 0; corner < 1u << axes; ++corner)
+            read[corner] = g.table(g.int_add(corners[corner], g.whole(s32(first + part * samples->count()))));
+        for (u32 axis = 0, left = 1u << axes; axis < axes; ++axis, left /= 2)
+            for (u32 i = 0; i < left / 2; ++i)
+                read[i] = g.add(read[i * 2], g.multiply(g.subtract(read[i * 2 + 1], read[i * 2]), share[axis]));
+        made.parts[part] = is_field ? g.choose(inside, read[0], g.number(0)) : read[0];
+    }
+    return made;
+}
+
 Value Script::ask_world(const u32 function, const Expression& expression)
 {
     const WorldFunction& asked_function = world_function(function);
@@ -524,6 +587,8 @@ Value Script::ask_world(const u32 function, const Expression& expression)
             return call_function(*instead, expression);
         wrong(expression.place, std::format("the video card does not know '{}'", asked_function.name));
     }
+    if (function == world_body && (m_around.stage.starts_with("effect.") || m_around.stage.starts_with("emitter.")))
+        wrong(expression.place, std::format("'{}' is asked for particles", asked_function.name));
     if (expression.arguments.size() < asked_function.needed || expression.arguments.size() > asked_function.arguments.size())
         wrong(expression.place, std::format("'{}' takes {} values, not {}", asked_function.name, asked_function.needed, expression.arguments.size()));
     std::vector<Node> arguments{asked()};

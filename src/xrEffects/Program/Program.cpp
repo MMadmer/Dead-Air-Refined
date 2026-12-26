@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <bit>
+#include <memory>
+#include <mutex>
 #include <unordered_map>
 
 namespace effects
@@ -68,7 +70,8 @@ class Assembler
     std::vector<u32> m_place;
     std::vector<bool> m_folded; // a product its only reader takes in
     std::unordered_map<u64, u32> m_constants;
-    Program m_made;
+    Recipe m_made;
+    std::vector<u32> m_numbers;
 
     // Everything the node stands on is before it in the graph, so one way back over the nodes finds all of it.
     void count()
@@ -111,11 +114,13 @@ class Assembler
     u32 constant(const Code& code)
     {
         const u64 key = u64(is_built_in(code.kind, code.a)) << 32 | code.a;
-        const auto [found, is_new] = m_constants.try_emplace(key, u32(m_made.constants.size()));
+        const auto [found, is_new] = m_constants.try_emplace(key, u32(m_numbers.size()));
         if (is_new)
         {
-            m_made.constants.push_back(code.a);
-            m_made.built_in.push_back(is_built_in(code.kind, code.a));
+            const bool is_in = is_built_in(code.kind, code.a);
+            m_numbers.push_back(code.a);
+            m_made.built_in.push_back(is_in);
+            m_made.numbers.push_back(is_in ? code.a : 0);
         }
         return found->second;
     }
@@ -222,8 +227,8 @@ class Assembler
             mix(argument);
         for (const auto& [slot, step] : m_made.writes)
             mix(u64(slot) << 32 | step);
-        for (size_t i = 0; i < m_made.constants.size(); ++i)
-            mix(m_made.built_in[i] ? u64(m_made.constants[i]) | 1ull << 32 : 1ull << 33);
+        for (size_t i = 0; i < m_made.numbers.size(); ++i)
+            mix(m_made.built_in[i] ? u64(m_made.numbers[i]) | 1ull << 32 : 1ull << 33);
         mix(m_made.alive);
         m_made.shape = h;
     }
@@ -256,26 +261,49 @@ public:
         if (some_die)
             m_made.alive = at(alive);
         name_shape();
-        return std::move(m_made);
+        return {std::move(m_made), std::move(m_numbers)};
     }
 };
 } // namespace
 
-bool Program::same_shape(const Program& other) const
+namespace
 {
-    if (shape != other.shape || steps != other.steps || arguments != other.arguments || writes != other.writes ||
-        alive != other.alive || apart != other.apart || built_in != other.built_in)
-        return false;
-    for (size_t i = 0; i < constants.size(); ++i)
-        if (built_in[i] && constants[i] != other.constants[i])
-            return false;
-    return true;
+// Recipes by their shapes, for as long as somebody has them.
+std::shared_ptr<const Recipe> share(Recipe recipe)
+{
+    static std::mutex lock;
+    static std::unordered_multimap<u64, std::weak_ptr<const Recipe>> all;
+    static size_t enough = 1024;
+    const std::scoped_lock hold(lock);
+    const auto [begin, end] = all.equal_range(recipe.shape);
+    for (auto known = begin; known != end; ++known)
+        if (auto there = known->second.lock(); there && *there == recipe)
+            return there;
+    if (all.size() >= enough)
+    {
+        std::erase_if(all, [](const auto& known) { return known.second.expired(); });
+        enough = std::max<size_t>(1024, all.size() * 2);
+    }
+    recipe.steps.shrink_to_fit();
+    const u64 shape = recipe.shape;
+    auto made = std::make_shared<const Recipe>(std::move(recipe));
+    all.emplace(shape, made);
+    return made;
 }
+} // namespace
+
+Program::Program()
+{
+    static const auto nothing = std::make_shared<const Recipe>();
+    recipe = nothing;
+}
+
+Program::Program(Recipe recipe_, std::vector<u32> constants_) : recipe(share(std::move(recipe_))), constants(std::move(constants_)) { constants.shrink_to_fit(); }
 
 std::vector<u32> count_uses(const Program& program)
 {
-    std::vector<u32> uses(program.steps.size());
-    for (const Step& step : program.steps)
+    std::vector<u32> uses(program->steps.size());
+    for (const Step& step : program->steps)
     {
         const u32 operands = operands_of(step.op);
         if (operands > 0)
@@ -287,12 +315,12 @@ std::vector<u32> count_uses(const Program& program)
         if (step.op == Op::Answer)
             ++uses[step.a];
     }
-    for (const u32 argument : program.arguments)
+    for (const u32 argument : program->arguments)
         ++uses[argument];
-    for (const Program::Write& write : program.writes)
+    for (const Program::Write& write : program->writes)
         ++uses[write.step];
-    if (program.alive != no_node)
-        ++uses[program.alive];
+    if (program->alive != no_node)
+        ++uses[program->alive];
     return uses;
 }
 

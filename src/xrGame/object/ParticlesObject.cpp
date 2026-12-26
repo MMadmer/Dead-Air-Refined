@@ -115,7 +115,10 @@ bool CParticlesObject::Begin()
     if (!m_judged)
         Judge(effect && !effect->ends);
     if (effect)
-        m_effect = player.play(effect, {.place = effects::Placement::of(m_frame), .velocity = m_velocity, .in_hand = m_orders.hud});
+    {
+        m_asks_body = effect->asks_body;
+        m_effect = player.play(effect, {.place = effects::Placement::of(m_frame), .velocity = m_velocity, .in_hand = m_orders.hud, .body = m_body});
+    }
     return true;
 }
 

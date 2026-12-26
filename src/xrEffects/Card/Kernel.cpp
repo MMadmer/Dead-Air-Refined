@@ -166,7 +166,7 @@ class Writer
 
     Result act(const Program& program, const u32 slots, const Id numbers, const Id constants, const Column& attribute, const bool tells = false)
     {
-        std::vector<Number> made(program.steps.size());
+        std::vector<Number> made(program->steps.size());
         std::map<u32, std::vector<Id>> answers; // words, by the step of the question
         const auto word = [&](const u32 step) {
             Number& it = made[step];
@@ -187,9 +187,9 @@ class Writer
         };
         const auto type_of = [&](const Kind kind) { return kind == Kind::Float ? m.number : kind == Kind::Int ? m.word : m.truth; };
 
-        for (u32 i = 0; i < program.steps.size(); ++i)
+        for (u32 i = 0; i < program->steps.size(); ++i)
         {
-            const Step& step = program.steps[i];
+            const Step& step = program->steps[i];
             Number& it = made[i];
             const auto floats = [&](const Do what) { it.number = m.op(what, m.number, {number(step.a), number(step.b)}); };
             const auto compared = [&](const Do what) { it.truth = m.op(what, m.truth, {number(step.a), number(step.b)}); };
@@ -205,7 +205,7 @@ class Writer
             switch (step.op)
             {
             case Op::Constant:
-                if (program.built_in[step.a])
+                if (program->built_in[step.a])
                 {
                     const u32 bits = program.constants[step.a];
                     if (step.kind == Kind::Float)
@@ -280,7 +280,7 @@ class Writer
             case Op::ArcCosine: function(Math::Acos); break;
             case Op::Call:
             {
-                const std::span<const u32> arguments(program.arguments.data() + step.a, step.b);
+                const std::span<const u32> arguments(program->arguments.data() + step.a, step.b);
                 if (step.c != world_event)
                 {
                     std::vector<Id> given;
@@ -293,7 +293,7 @@ class Writer
                     std::vector<Id> row;
                     for (const u32 argument : arguments.subspan(2))
                         row.push_back(word(argument));
-                    const Step& which = program.steps[arguments[1]];
+                    const Step& which = program->steps[arguments[1]];
                     tell(truth(arguments[0]), which.op == Op::Constant ? program.constants[which.a] : 0, row);
                 }
                 break;
@@ -303,10 +303,10 @@ class Writer
         }
         Result result;
         result.slots.resize(slots);
-        for (const Program::Write& write : program.writes)
+        for (const Program::Write& write : program->writes)
             result.slots[write.slot] = word(write.step);
-        if (program.alive != no_node)
-            result.alive = truth(program.alive);
+        if (program->alive != no_node)
+            result.alive = truth(program->alive);
         return result;
     }
 
@@ -627,7 +627,7 @@ class Writer
         const PageOf page = open(WORD(Order, ground), WORD(Order, page), WORD(Order, ready));
         const Id numbers = of_record(Orders, WORD(Order, numbers)), state = of_record(Orders, WORD(Order, state));
         const Id is_living = below(m_lane, page.living);
-        const bool mortal = living && living->alive != no_node;
+        const bool mortal = living && (*living)->alive != no_node;
 
         std::array<Id, 6> ends;
         for (u32 i = 0; i < 6; ++i)
@@ -648,7 +648,7 @@ class Writer
         const Id lives = m.variable(m.truth);
         m.store(lives, is_living);
         if (living)
-            for (const Program::Write& write : living->writes)
+            for (const Program::Write& write : (*living)->writes)
                 changed[write.slot] = m.variable(m.word);
         if (living)
             m.when(is_living, [&] {
@@ -753,7 +753,7 @@ class Writer
         wait();
         const Id first = m.load(m.word, mark_cell(pair, m.bits(0))), count_all = m.load(m.word, mark_cell(pair, m.bits(1)));
 
-        const bool mortal = birth.program->alive != no_node;
+        const bool mortal = (*birth.program)->alive != no_node;
         const Id marks = mortal ? shared_marks() : Id();
         const Id born = below(m_lane, count_all);
         const Id lives = m.variable(m.truth);

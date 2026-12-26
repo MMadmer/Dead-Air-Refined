@@ -6,20 +6,31 @@
 
 #include "Graph.h"
 
+#include "xrCore/xrCore.h"
+
 #include <span>
 #include <string_view>
 
 namespace effects
 {
+struct Body;
 struct World;
 struct Teller;
 
 // What the world is asked for the particles of a page, in columns of `lanes` numbers.
+// What the effect of a page is on.
+struct Holder
+{
+    const Body* body; // none for an effect that is on nothing with a body
+    Fvector position, velocity;
+};
+
 struct Question
 {
     const World* world;
     Teller* teller; // takes in what the particles tell and play
     const float* instance;         // of the effect's instance the page is of, the numbers `instance_lanes` apart
+    const Holder* holder;          // none for the effect's own programs
     u32 lanes;
     const u32* asked;              // all bits for who asks
     const float* const* arguments;
@@ -53,6 +64,7 @@ constexpr u32 world_event = 0;
 constexpr u32 world_play = 1;
 constexpr u32 world_carry = 2;
 constexpr u32 world_end = 3;
+constexpr u32 world_body = 8;
 
 const WorldFunction& world_function(u32 number);
 // no_node for a name no function has.

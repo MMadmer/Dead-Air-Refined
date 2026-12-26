@@ -5,6 +5,9 @@
 #include "check.h"
 #include "effects_stage.h"
 
+#include "xrEffects/Compile/Samples.h"
+#include "xrEffects/Play/Inspect.h"
+
 #include "xrCore/xrCore.h"
 #include "xrEffects/Compile/Compiler.h"
 #include "xrEffects/Play/Bank.h"
@@ -300,8 +303,8 @@ effect fire {
     };
     std::printf("particle: %s| %u numbers\n", names(smoke.particle).c_str(), smoke.particle.slots);
     std::printf("instance: %s| %u numbers\n", names(effect->instance).c_str(), effect->instance.slots);
-    std::printf("steps: spawn %zu, update %zu, show %zu, instance %zu and %zu\n", smoke.spawn.steps.size(), smoke.update.steps.size(),
-        smoke.renderers.front().program.steps.size(), effect->start.steps.size(), effect->update.steps.size());
+    std::printf("steps: spawn %zu, update %zu, show %zu, instance %zu and %zu\n", smoke.spawn->steps.size(), smoke.update->steps.size(),
+        smoke.renderers.front().program->steps.size(), effect->start->steps.size(), effect->update->steps.size());
 }
 
 TEST(effects, an_effect_lives_and_ends)
@@ -452,6 +455,167 @@ effect steps { tick = 0.05 emitter one { emitter.update { spawn_rate(per_second 
     const Handle steps = player.play("steps", {});
     stage.run(1, 1.f / 144.f);
     CHECK_NEAR(float(player.particles_of(steps)), 30.f, 3.f);
+}
+
+TEST(effects, one_that_has_been_there_for_long)
+{
+    Stage_of stage(std::string(uses) + R"(
+effect smoke {
+    warm = 3
+    emitter one { emitter.update { spawn_rate(per_second = 60) } particle.spawn { particle.lifetime = 2 } sprites { } }
+}
+effect puff {
+    warm = 1
+    warm_tick = 0.25
+    most = 2
+    yields = oldest
+    emitter one { bounds = 7 emitter.update { spawn_rate(per_second = 8) } particle.spawn { particle.lifetime = 10 } sprites { } }
+}
+)");
+    const auto at = [](const float x) { return Start{.place = {.position = {x, 0, 0}}}; };
+    Player& player = stage.player;
+    const Handle smoke = player.play("smoke", {});
+    player.tick({.dt = 1 / 60.f});
+    // The first frame shows what two seconds have brought, and the next ones go on from there.
+    CHECK_NEAR(float(player.particles_of(smoke)), 120.f, 6.f);
+    stage.run(1);
+    CHECK_NEAR(float(player.particles_of(smoke)), 120.f, 6.f);
+
+    const Handle first = player.play("puff", at(1));
+    player.tick({.dt = 1 / 60.f});
+    CHECK_NEAR(float(player.particles_of(first)), 8.f, 1.f);
+    const Box bounds = player.bounds_of(first);
+    CHECK_NEAR(bounds.greatest.x, 8.f, 0.001f);
+    CHECK_NEAR(bounds.least.y, -7.f, 0.001f);
+    const Handle second = player.play("puff", at(2));
+    player.tick({.dt = 1 / 60.f});
+    // The new one is the farthest, and still the one that has played longest goes.
+    const Handle third = player.play("puff", at(100));
+    CHECK(player.is_playing(third) && player.is_stopping(first) && !player.is_stopping(second));
+
+    const Inspector inspector(player);
+    const std::vector<Standing> all = inspector.standings();
+    CHECK(all.size() == 2);
+    for (const Standing& one : all)
+        CHECK(one.name == "smoke" ? one.instances == 1 && one.particles == player.particles_of(smoke) : one.name == "puff" && one.instances == 3);
+    const std::vector<InstanceView> views = inspector.instances("smoke");
+    CHECK(views.size() == 1 && views[0].handle == smoke && views[0].emitters.size() == 1 && views[0].emitters[0].living == player.particles_of(smoke));
+    bool met = false;
+    for (const AttributeView& one : inspector.attributes(smoke, 0))
+        if (one.name == "particle.age")
+        {
+            met = true;
+            CHECK(one.least[0] >= 0 && one.greatest[0] <= 2.05f);
+            CHECK_NEAR(one.mean[0], 1.f, 0.05f);
+        }
+    CHECK(met);
+}
+
+TEST(effects, files_of_numbers)
+{
+    std::string why;
+    // Two by two, the lowest row first: black and red under green and white.
+    std::string picture("\0\0\2\0\0\0\0\0\0\0\0\0\2\0\2\0\x18\0", 18);
+    picture += std::string("\0\0\0\0\0\xff\0\xff\0\xff\xff\xff", 12);
+    const auto dots = read_picture(picture, why);
+    CHECK(dots && dots->size[0] == 2 && dots->size[1] == 2);
+    CHECK(dots && dots->numbers[0] == 0 && dots->numbers[1] == 1 && dots->numbers[3] == 1 && dots->numbers[4] == 1);
+    // The same in runs, the upper row first.
+    std::string runs("\0\0\xa\0\0\0\0\0\0\0\0\0\2\0\2\0\x18\x20", 18);
+    runs += std::string("\x81\1\2\3\1\0\0\xff\xff\0\0", 11);
+    const auto packed = read_picture(runs, why);
+    CHECK(packed && packed->numbers[0] == packed->numbers[1] && packed->numbers[2] == 1 && packed->numbers[3] == 0 && packed->numbers[11] == 1);
+    CHECK(!read_picture("nothing", why) && !read_picture(std::string_view(picture).substr(0, 24), why));
+    const auto swirl = read_field("2,2,2,\n-1,-1,-1,\n1,1,1,\n0,0,0,\n8,0,0,\n0,0,0,\n8,0,0,\n0,0,4,\n8,0,4,\n0,0,4,\n8,0,4\n", why);
+    CHECK(swirl && swirl->numbers[1] == 8 && swirl->numbers[2 * 8 + 4] == 4);
+    CHECK(!read_field("2,2,2,-1,-1,-1,1,1,1,0,0", why) && !read_field("1,2,2,-1,-1,-1,1,1,1", why));
+
+    Stage_of stage(std::string(uses) + R"(
+effect sampled {
+    emitter one {
+        motion = none
+        emitter.update { spawn_burst(count = 1) }
+        particle.spawn { particle.lifetime = 100 particle.color = picture("dots.tga", (0.5 + float(particle.id), 0.5)) particle.position = field("swirl.fga", (0.5, 0, 0)) }
+        sprites { }
+    }
+    emitter two {
+        motion = none
+        emitter.update { spawn_burst(count = 1) }
+        // A place that is not known beforehand.
+        particle.spawn {
+            particle.lifetime = 100
+            let off = float(particle.id)
+            particle.color = picture("dots.tga", (0.99 - off, 0.01))
+            particle.position = field("swirl.fga", (0.5, 0, 1.5 + off))
+        }
+        sprites { }
+    }
+}
+)",
+        {{"dots.tga", picture}, {"swirl.fga", "2,2,2,-1,-1,-1,1,1,1,0,0,0,8,0,0,0,0,0,8,0,0,0,0,4,8,0,4,0,0,4,8,0,4"}});
+    const Emitter& still = stage.effects.at("sampled")->emitters[0];
+    CHECK(std::bit_cast<float>(still.place[0].bits) == 6 && std::bit_cast<float>(still.place[2].bits) == 2);
+    const Handle one = stage.player.play("sampled", {});
+    stage.run(0.1f);
+    const std::array<std::array<float, 4>, 2> colours{{{0.5f, 0.5f, 0.25f, 1}, {1, 1, 1, 1}}};
+    u32 met = 0;
+    for (u32 emitter = 0; emitter < 2; ++emitter)
+        for (const AttributeView& view : Inspector(stage.player).attributes(one, emitter))
+            if (const bool is_colour = view.name == "particle.color"; is_colour || view.name == "particle.position")
+            {
+                ++met;
+                for (u32 i = 0; i < view.type.width; ++i)
+                    CHECK_NEAR(view.mean[i], is_colour ? colours[emitter][i] : 0.f, 0.001f);
+            }
+    // What came out as a constant is not kept.
+    CHECK(met == 3);
+}
+
+TEST(effects, particles_hold_to_a_body)
+{
+    // A ball that moves along x.
+    struct Ball final : Body
+    {
+        float at = 0;
+        void feel(const Question& question) const override
+        {
+            for (u32 lane = 0; lane < question.lanes; ++lane)
+            {
+                const float turn = question.arguments[0][lane] * PI_MUL_2;
+                const float answers[]{at + std::cos(turn), std::sin(turn), 0, std::cos(turn), std::sin(turn), 0, 3, 0, 0};
+                for (u32 i = 0; i < std::size(answers); ++i)
+                    if (question.answers[i])
+                        question.answers[i][lane] = answers[i];
+            }
+        }
+    };
+    Stage_of stage(std::string(uses) + R"(
+effect burning {
+    emitter one {
+        emitter.update { spawn_burst(count = 200) }
+        particle.spawn { particle.lifetime = 100 particle.pick = (random(0, 1), random(0, 1), random(0, 1)) }
+        particle.update { particle.position = on_body(particle.pick).position particle.velocity = on_body(particle.pick).velocity }
+        sprites { }
+    }
+}
+effect plain { emitter one { emitter.update { spawn_burst() } sprites { } } }
+)");
+    CHECK(stage.effects.at("burning")->asks_body && !stage.effects.at("plain")->asks_body);
+    const auto ball = std::make_shared<Ball>();
+    const Handle on_ball = stage.player.play("burning", {.body = ball});
+    const Handle alone = stage.player.play("burning", {.place = {.position = {5, 6, 7}}});
+    ball->at = 10;
+    stage.run(0.2f);
+    for (const AttributeView& view : Inspector(stage.player).attributes(on_ball, 0))
+        if (view.name.ends_with("position"))
+        {
+            // A step of its velocity ahead of the ball.
+            CHECK(view.least[0] >= 9 && view.greatest[0] <= 11.1f && view.greatest[1] <= 1);
+            CHECK_NEAR(view.mean[0], 10.f, 0.2f);
+        }
+    for (const AttributeView& view : Inspector(stage.player).attributes(alone, 0))
+        if (view.name.ends_with("position"))
+            CHECK(view.least[1] == 6 && view.greatest[1] == 6);
 }
 
 TEST(effects, many_play_at_once)

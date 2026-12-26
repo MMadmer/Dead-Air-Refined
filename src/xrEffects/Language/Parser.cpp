@@ -468,7 +468,7 @@ class Parser
         while (!m_token.is("}"))
         {
             const Place place = m_token.place;
-            const std::string what = need_name("'input', 'stages', 'code' or 'closed'");
+            const std::string what = need_name("'input', 'stages' or 'code'");
             if (what == "input")
             {
                 made.inputs.push_back(input());
@@ -483,11 +483,6 @@ class Parser
             }
             else if (what == "code")
                 made.code = statements();
-            else if (what == "closed")
-            {
-                made.closed = statements();
-                made.has_closed = true;
-            }
             else
                 wrong(place, std::format("a module has no '{}'", what));
         }

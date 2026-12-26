@@ -93,6 +93,8 @@ demo_set_cam_position	(0.000000, 0.000000, 0.000000)	vector3 in range [-3.402823
 disable_lens_flare	0	integer value in range [0,1]
 disconnect		(no arguments)
 dump_resources		(no arguments)
+effects_list		(no arguments)
+effects_reread		(no arguments)
 env_time_pin		env_time_pin [h:m[:s]|-1] - hold or release the weather clock
 fall_roll_test		(no arguments)
 flush		(no arguments)
@@ -445,6 +447,8 @@ r__detail_scale_on_fade	0	integer value in range [0,1]
 r__dlss	st_dlss_off	st_dlss_off/st_dlss_dlaa/st_dlss_quality/st_dlss_balanced/st_dlss_performance/st_dlss_ultra_performance
 r__dlss_model	st_dlss_model_auto	st_dlss_model_auto/st_dlss_model_k/st_dlss_model_l/st_dlss_model_m
 r__dtex_range	50.	float value in range [5.000,175.000]
+r__effects_budget	4.	float value in range [0.000,50.000]
+r__effects_quality	3	integer value in range [0,3]
 r__fade_qa	0.	float value in range [0.000,1.000]
 r__fade_stats	0	integer value in range [0,600]
 r__fade_time	0.35	float value in range [0.000,2.000]

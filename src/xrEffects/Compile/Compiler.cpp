@@ -6,6 +6,7 @@
 #include "Store.h"
 
 #include "xrEffects/Card/Kernels.h"
+#include "xrEffects/Program/Functions.h"
 
 #include <algorithm>
 #include <bit>
@@ -20,7 +21,7 @@ constexpr u32 most_rounds = 12;
 constexpr u32 most_users = 64;
 constexpr std::string_view automatic_events[]{"birth", "death"};
 
-constexpr std::string_view effect_settings[]{"most", "distance", "fade", "budget", "significance", "warm_up", "tick", "bounds", "culled",
+constexpr std::string_view effect_settings[]{"most", "yields", "distance", "fade", "budget", "warm", "warm_tick", "tick", "culled",
     "hidden", "unseen", "seed", "kind", "margin", "lod"};
 constexpr std::string_view emitter_settings[]{"target", "space", "most", "interpolate", "ages", "motion", "quality", "bounds"};
 
@@ -1506,8 +1507,13 @@ public:
         for (u32 i = 0; i < m_made->emitters.size(); ++i)
             if (m_made->emitters[i].target == Target::Card)
                 m_made->emitters[i].card = card::make_kernels(*m_made, i);
-        for (const auto& file : m_library.files())
-            m_made->files.push_back(file->name);
+        const auto asks_body = [](const Program& program) {
+            return std::ranges::any_of(program->steps, [](const Step& step) { return step.op == Op::Call && step.c == world_body; });
+        };
+        for (const Emitter& emitter : m_made->emitters)
+            m_made->asks_body |= asks_body(emitter.spawn) || asks_body(emitter.update) ||
+                std::ranges::any_of(emitter.handlers, [&](const Handler& handler) { return asks_body(handler.spawn); }) ||
+                std::ranges::any_of(emitter.renderers, [&](const Renderer& renderer) { return asks_body(renderer.program); });
         return std::move(m_made);
     }
 };

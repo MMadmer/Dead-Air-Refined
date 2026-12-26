@@ -11,6 +11,10 @@
 #include "xrCore/xr_ini.h"
 
 #include <algorithm>
+#include <utility>
+
+int ps_effects_quality = 3;
+float ps_effects_budget = 4;
 
 namespace
 {
@@ -86,10 +90,15 @@ EffectStage::EffectStage(const IEnvironment& environment)
       m_environment(environment)
 {}
 
-void EffectStage::Tick(const float dt)
+float EffectStage::Tick(const float dt)
 {
+    if (std::exchange(m_quality, ps_effects_quality) != ps_effects_quality)
+        m_player.set_quality(u32(ps_effects_quality));
+    m_player.set_budget(ps_effects_budget);
+
+    constexpr float step = 1 / 60.f;
     effects::Moment moment;
-    moment.dt = dt;
+    moment.dt = std::exchange(m_step, false) ? step : dt * m_pace;
     effects::Viewer& viewer = moment.viewer;
     viewer.position = Device.vCameraPosition;
     viewer.forward = Device.vCameraDirection;
@@ -114,6 +123,7 @@ void EffectStage::Tick(const float dt)
 
     m_player.tick(moment);
     m_show.make(m_player, viewer);
+    return moment.dt;
 }
 
 void EffectStage::Reread()

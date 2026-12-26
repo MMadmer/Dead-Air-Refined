@@ -7,6 +7,7 @@
 #include "StartupProfile.h"
 
 #include "Include/xrRender/xrRender.h"
+#include "xrEngine/Profile/EffectsTool.h"
 #include "xrEngine/Profile/ProfilerTool.h"
 #include "xrEngine/Profile/TuningTool.h"
 #include "xrCore/Debug/CrashReport.h"
@@ -107,6 +108,7 @@ struct Tools
 {
     profile::ProfilerTool profiler;
     profile::TuningTool tuning;
+    profile::EffectsTool effects;
 };
 std::optional<Tools> s_tools;
 

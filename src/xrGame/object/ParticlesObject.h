@@ -1,7 +1,14 @@
 #pragma once
 
 #include "xrEngine/PS_instance.h"
-#include "xrEffects/Play/Player.h"
+#include "xrEffects/Play/Handle.h"
+
+#include <memory>
+
+namespace effects
+{
+struct Body;
+}
 
 extern const Fvector zero_vel;
 
@@ -11,6 +18,7 @@ class CParticlesObject : public CPS_Instance
 
     const shared_str m_name;
     effects::Handle m_effect; // none before it plays and after it is over
+    std::shared_ptr<const effects::Body> m_body;
 
     // Where the effect's source stands (play_at_pos, SetXFORM, UpdateParent).
     Fmatrix m_frame;
@@ -27,6 +35,7 @@ class CParticlesObject : public CPS_Instance
     bool m_local{};   // which of the two plays
     bool m_begun{};   // it has played, so when it does not it is over
     bool m_judged{};  // m_bLooped is known
+    bool m_asks_body{};
     bool m_bLooped{}; //флаг, что система зациклена
     bool m_bStopping{}; //вызвана функция Stop()
 
@@ -48,6 +57,10 @@ public:
 
     void play_at_pos(const Fvector& pos, BOOL xform = FALSE);
     virtual void Play(bool bHudMode) override;
+    // What it is on from its next beginning on.
+    void SetBody(std::shared_ptr<const effects::Body> body) { m_body = std::move(body); }
+    // Whether its particles hold to that.
+    bool AsksBody() const { return m_asks_body; }
     void Stop(BOOL bDefferedStop = TRUE);
     bool IsLooped();
     bool IsAutoRemove();

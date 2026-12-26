@@ -133,9 +133,6 @@ struct Module
     std::vector<std::string> stages; // where it may stand; empty for anywhere
     std::vector<Input> inputs;
     Statements code;
-    // The same in one step from a particle's birth, for emitters that keep nothing of their particles.
-    Statements closed;
-    bool has_closed = false;
 };
 
 struct Function

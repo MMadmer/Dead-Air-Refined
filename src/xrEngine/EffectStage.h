@@ -11,22 +11,32 @@
 
 class IEnvironment;
 
+extern int ps_effects_quality;  // which of the numbers an effect gives for each quality it goes by, 0 to 3
+extern float ps_effects_budget; // milliseconds of a frame they may take before the far ones yield, none when it is 0
+
 class EffectStage : private Noncopyable
 {
     effects::Bank m_bank;
     effects::Player m_player;
     effects::Show m_show;
     const IEnvironment& m_environment;
+    int m_quality = -1;
+    float m_pace = 1;
+    bool m_step = false;
 
 public:
     explicit EffectStage(const IEnvironment& environment);
 
     effects::Bank& bank() { return m_bank; }
     effects::Player& player() { return m_player; }
+    const effects::Player& player() const { return m_player; }
     const effects::Show& show() const { return m_show; }
 
-    // Time passes for all of them, and what is in sight is written down for the picture.
-    void Tick(float dt);
+    // Time passes for all of them, and what is in sight is written down for the picture. Answers how much has passed.
+    float Tick(float dt);
+    // How fast it passes for the effects; at none they go on by steps.
+    void SetPace(const float pace) { m_pace = pace; }
+    void Step() { m_step = true; }
     // The files are read again; what plays begins anew as it is now.
     void Reread();
 };
