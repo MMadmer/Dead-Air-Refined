@@ -389,7 +389,8 @@ void CGameFont::Layout(CTextRun& run, std::string_view text) const
 void CGameFont::Draw(const CTextRun& run, float x, float y)
 {
     OnRender();
-    if (Device.b_is_Active && !run.m_glyphs.empty() && KnowsAtlas())
+    // In a window without the focus too: the loading screen keeps the pictures of its texts.
+    if (!run.m_glyphs.empty() && KnowsAtlas())
         Imprint(run.m_glyphs, {.width = run.m_width, .x = x, .y = y, .height = fCurrentHeight, .color = dwCurrentColor,
             .align = eCurrentAlignment});
 }
