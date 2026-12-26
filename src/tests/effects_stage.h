@@ -7,6 +7,7 @@
 #include "check.h"
 
 #include "xrCore/xrCore.h"
+#include "xrCore/FMesh.hpp"
 #include "xrEffects/Compile/Compiler.h"
 #include "xrEffects/Play/Player.h"
 #include "xrEffects/Play/Show.h"
@@ -22,11 +23,30 @@ namespace tests::of_effects
 {
 using namespace effects;
 
+// A square of two triangles, 2 metres wide, as a model's file.
+inline std::string square_model()
+{
+    CMemoryWriter file;
+    file.open_chunk(OGF_VERTICES);
+    file.w_u32(0x112);
+    file.w_u32(4);
+    for (const Fvector2 corner : {Fvector2{-1, -1}, Fvector2{1, -1}, Fvector2{1, 1}, Fvector2{-1, 1}})
+        for (const float number : {corner.x, 0.f, corner.y, 0.f, 1.f, 0.f, 0.f, 0.f})
+            file.w_float(number);
+    file.close_chunk();
+    file.open_chunk(OGF_INDICES);
+    file.w_u32(6);
+    for (const u16 index : {0, 1, 2, 0, 2, 3})
+        file.w_u16(index);
+    file.close_chunk();
+    return {reinterpret_cast<const char*>(file.pointer()), file.size()};
+}
+
 inline std::optional<std::string> library_file(const std::string_view name)
 {
     std::ifstream file(std::string(GRIZZLY_TESTS_FOLDER "/../../packaging/dead-air-x64/compatibility/gamedata/effects/") + std::string(name), std::ios::binary);
     if (!file)
-        return {};
+        return name == "square.ogf" ? std::optional(square_model()) : std::nullopt;
     return std::string(std::istreambuf_iterator<char>(file), {});
 }
 
@@ -118,7 +138,7 @@ inline Shelf& shelf()
 // An effect with the whole library at its hand; nothing when it is wrong.
 inline std::shared_ptr<const Effect> compiled(const std::string& text, std::vector<Problem>& problems)
 {
-    Library library(shelf().standard(problems));
+    Library library(shelf().standard(problems), shelf().reader());
     const auto source = std::make_shared<const SourceFile>(parse("test.effect", text, problems));
     library.add(source);
     if (std::ranges::any_of(problems, [](const Problem& problem) { return !problem.warning; }))

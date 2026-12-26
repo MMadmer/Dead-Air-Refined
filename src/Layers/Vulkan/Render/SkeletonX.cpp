@@ -339,6 +339,17 @@ void CSkeletonX::EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id)
     faces.mesh.p_rm_Indices->Unmap();
 }
 
+void CSkeletonX::TakeFaces(xr_vector<SkinVertex>& corners)
+{
+    const Faces faces = _Faces();
+    const u16* indices =
+        static_cast<const u16*>(faces.mesh.p_rm_Indices->Map(0, faces.mesh.dwPrimitives * 3, true)) + faces.first_index;
+    corners.reserve(corners.size() + faces.index_count);
+    for (u32 i = 0; i < faces.index_count; ++i)
+        corners.push_back(Vertices[indices[i]]);
+    faces.mesh.p_rm_Indices->Unmap();
+}
+
 bool CSkeletonX::PickFace(PickedFace& nearest, const Fvector& start, const Fvector& dir, u16 bone_id)
 {
     VERIFY(Parent && ChildIDX != u16(-1));

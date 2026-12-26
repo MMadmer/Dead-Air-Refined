@@ -157,6 +157,7 @@ struct OnBoth
     }};
     Shaders shaders;
     EffectCard card;
+    std::shared_ptr<const Body> body; // what the effect is on
 
     OnBoth()
     {
@@ -338,7 +339,7 @@ struct OnBoth
         };
         Stage_of processor(on("processor")), other(on("card"));
         card.Surround(pictures ? pictures->around : EffectCard::Surroundings{});
-        const Start start{.place = {.position = {1, 2, 3}}, .seed = 77};
+        const Start start{.place = {.position = {1, 2, 3}}, .seed = 77, .body = body};
         const Handle here = processor.player.play("tested", start), there = other.player.play("tested", start);
         for (u32 tick = 0; tick < ticks; ++tick)
         {
@@ -484,6 +485,46 @@ effect tested {
     }
 }
 )", 60, {}, 2e-3f, Shown::Mesh);
+}
+
+TEST(effects_card, surfaces)
+{
+    // Its places do not hang on the particle's number alone, as those of a skin do not.
+    struct Ball final : Body
+    {
+        void feel(const Question& question) const override
+        {
+            for (u32 lane = 0; lane < question.lanes; ++lane)
+            {
+                const float turn = std::floor(question.arguments[0][lane] * 1024) * 0.1f;
+                const float answers[]{std::cos(turn), std::sin(turn), 5, std::cos(turn), std::sin(turn), 0, 3, turn, 0};
+                for (u32 i = 0; i < std::size(answers); ++i)
+                    if (question.answers[i])
+                        question.answers[i][lane] = answers[i];
+            }
+        }
+    };
+    OnBoth both;
+    both.body = std::make_shared<Ball>();
+    both.compare(R"(
+effect tested {
+    emitter on_the_square {
+        target = "TARGET"
+        most = 500
+        emitter.update { spawn_burst(count = 300) }
+        particle.spawn { particle.lifetime = 100 place_on_model(model = "square", out = 0.25) particle.velocity = particle.normal }
+        sprites { sort = none }
+    }
+    emitter on_the_ball {
+        target = "TARGET"
+        most = 1000
+        emitter.update { spawn_burst(count = 700) }
+        particle.spawn { particle.lifetime = 100 place_on_body(out = 0.1) }
+        particle.update { hold_to_body(out = 0.1) }
+        sprites { sort = none }
+    }
+}
+)", 20, {}, 2e-3f, Shown::Sprites, nullptr, 3e-3f);
 }
 
 TEST(effects_card, ribbons)

@@ -1173,6 +1173,8 @@ void Player::live_on_card(Troupe& troupe, const u32 instance, const float dt, co
     const float* const numbers = troupe.numbers(instance);
     for (u32 slot = 0; slot < troupe.effect->instance.slots; ++slot)
         put(numbers[slot * instance_lanes]);
+    if (troupe.effect->body_points)
+        card::put_surface(work.words, it.holder(), troupe.effect->body_points);
 
     for (u32 number = 0; number < troupe.parts.size(); ++number)
     {

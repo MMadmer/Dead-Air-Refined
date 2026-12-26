@@ -593,7 +593,7 @@ TEST(effects, particles_hold_to_a_body)
 effect burning {
     emitter one {
         emitter.update { spawn_burst(count = 200) }
-        particle.spawn { particle.lifetime = 100 particle.pick = (random(0, 1), random(0, 1), random(0, 1)) }
+        particle.spawn { particle.lifetime = 100 particle.pick = random(0, 1) }
         particle.update { particle.position = on_body(particle.pick).position particle.velocity = on_body(particle.pick).velocity }
         sprites { }
     }
@@ -616,6 +616,56 @@ effect plain { emitter one { emitter.update { spawn_burst() } sprites { } } }
     for (const AttributeView& view : Inspector(stage.player).attributes(alone, 0))
         if (view.name.ends_with("position"))
             CHECK(view.least[1] == 6 && view.greatest[1] == 6);
+}
+
+TEST(effects, particles_come_from_a_model)
+{
+    CMemoryWriter file;
+    file.open_chunk(OGF_CHILDREN);
+    file.open_chunk(0);
+    file.open_chunk(OGF_VERTICES);
+    file.w_u32(0x112);
+    file.w_u32(6);
+    // One triangle with three times the area of the other.
+    for (const Fvector2 corner : {Fvector2{0, 0}, Fvector2{3, 0}, Fvector2{0, 1}, Fvector2{10, 0}, Fvector2{11, 0}, Fvector2{10, 1}})
+        for (const float number : {corner.x, corner.y, 7.f, 0.f, 0.f, 1.f, 0.f, 0.f})
+            file.w_float(number);
+    file.close_chunk();
+    file.open_chunk(OGF_INDICES);
+    file.w_u32(6);
+    for (const u16 index : {0, 1, 2, 3, 4, 5})
+        file.w_u16(index);
+    file.close_chunk();
+    file.close_chunk();
+    file.close_chunk();
+    Stage_of stage(std::string(uses) + R"(
+effect sparks {
+    emitter one {
+        emitter.update { spawn_burst(count = 4000) }
+        most = 4000
+        particle.spawn {
+            particle.lifetime = 100
+            place_on_model(model = "two.ogf")
+            particle.first = particle.position.x < 5 ? 1 : 0
+            particle.outside = particle.position.x + particle.position.y * 3 > 3.001 && particle.position.x < 5 ? 1 : 0
+        }
+        particle.update { agent.first = agent.first agent.outside = agent.outside }
+        sprites { }
+    }
+}
+)", {{"two.ogf", {reinterpret_cast<const char*>(file.pointer()), file.size()}}});
+    const Handle one = stage.player.play("sparks", {});
+    stage.run(0.1f);
+    u32 met = 0;
+    for (const AttributeView& view : Inspector(stage.player).attributes(one, 0))
+    {
+        const bool is_place = view.name.ends_with("position"), is_first = view.name.ends_with(".first"), is_outside = view.name.ends_with(".outside");
+        met += is_place || is_first || is_outside;
+        CHECK(!is_place || (std::abs(view.least[2] - 7) < 1e-5f && std::abs(view.greatest[2] - 7) < 1e-5f));
+        CHECK(!is_first || std::abs(view.mean[0] - 0.75f) < 0.03f, "%f of them on the large one", view.mean[0]);
+        CHECK(!is_outside || view.greatest[0] == 0);
+    }
+    CHECK(met == 3, "%u", met);
 }
 
 TEST(effects, many_play_at_once)

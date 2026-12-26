@@ -15,6 +15,11 @@
 #include <array>
 #include <map>
 
+namespace effects
+{
+struct Holder;
+}
+
 namespace effects::card
 {
 // The particles of one emitter of one instance.
@@ -75,6 +80,9 @@ struct Hearing
     u32 births, count; // two words each: the row, then the number of the birth among those of the row and how many there are
     u32 rows;          // the first number of the first row
 };
+
+// So many points of what an instance is on, behind its numbers: each number of on_body's answer for all of them, then the next.
+void put_surface(std::vector<u32>& words, const Holder& holder, u32 points);
 
 // What some instances have to do in a tick.
 struct Work

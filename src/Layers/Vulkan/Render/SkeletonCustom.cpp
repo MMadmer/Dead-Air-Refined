@@ -6,8 +6,10 @@
 #include "ModelRest.h"
 #include "FSkinned.h"
 #include "SkeletonX.h"
+#include "SkinVertex.h"
 #include "da_decals.h"
 #include "xrCore/FMesh.hpp"
+#include "xrCore/Math/SurfaceSampler.h"
 #include "xrCore/XMS/xms_assets.h"
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrCDB/Intersect.hpp"
@@ -414,6 +416,7 @@ void CKinematics::Copy(dxRender_Visual* P)
     pUserData = pFrom->pUserData;
     bones = pFrom->bones;
     m_tree = pFrom->m_tree;
+    m_strewn = pFrom->m_strewn;
     iRoot = pFrom->iRoot;
     bone_map_N = pFrom->bone_map_N;
     bone_map_P = pFrom->bone_map_P;
@@ -591,6 +594,56 @@ void CKinematics::EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id)
 {
     for (u32 i = 0; i < children.size(); i++)
         LL_GetChild(i)->EnumBoneVertices(C, bone_id);
+}
+
+std::shared_ptr<const xr_vector<IKinematics::SkinPoint>> CKinematics::SkinPoints()
+{
+    std::call_once(m_strewn->once, [this] {
+        constexpr u32 count = 4096;
+        SurfaceSampler sampler;
+        xr_vector<SkinVertex> corners;
+        for (const auto* const parts : {&children, &children_invisible})
+            for (dxRender_Visual* const part : *parts)
+                if (CSkeletonX* const skin = smart_cast<CSkeletonX*>(part))
+                    skin->TakeFaces(corners);
+        for (size_t i = 0; i < corners.size(); i += 3)
+            sampler.add(corners[i].P, corners[i + 1].P, corners[i + 2].P);
+        if (!(sampler.area_of_all() > 0))
+            return;
+        m_strewn->points.resize(count);
+        for (u32 i = 0; i < count; ++i)
+        {
+            const SurfaceSampler::Point point = sampler[i];
+            const SkinVertex* const of = &corners[size_t(point.triangle) * 3];
+            SkinPoint& made = m_strewn->points[i];
+            made.place = point.between(of[0].P, of[1].P, of[2].P);
+            made.normal = point.between(skin_normal(of[0]), skin_normal(of[1]), skin_normal(of[2])).normalize_safe();
+            // It hangs on what its three corners do, as far as four bones hold it.
+            std::array<std::pair<float, u16>, 3 * kSkinLinks> links{};
+            u32 known = 0;
+            for (u32 corner = 0; corner < 3; ++corner)
+            {
+                const float share = corner == 0 ? 1 - point.u - point.v : corner == 1 ? point.u : point.v;
+                for (u32 link = 0; link < kSkinLinks; ++link)
+                {
+                    const auto to = std::find_if(links.begin(), links.begin() + known, [&](const auto& one) { return one.second == of[corner].bone[link]; });
+                    known += to == links.begin() + known;
+                    to->first += share * skin_weight(of[corner], link);
+                    to->second = of[corner].bone[link];
+                }
+            }
+            std::partial_sort(links.begin(), links.begin() + kSkinLinks, links.end(), std::greater());
+            float all = 0;
+            for (u32 link = 0; link < kSkinLinks; ++link)
+                all += links[link].first;
+            for (u32 link = 0; link < kSkinLinks; ++link)
+            {
+                made.weights[link] = links[link].first / all;
+                made.bones[link] = links[link].second;
+            }
+        }
+    });
+    return {m_strewn, &m_strewn->points};
 }
 
 bool CKinematics::PickBone(const Fmatrix& parent_xform, IKinematics::pick_result& r, float dist, const Fvector& start,

@@ -316,7 +316,7 @@ class Writer
                     std::vector<Id> given;
                     for (const u32 argument : arguments.subspan(1))
                         given.push_back(number(argument));
-                    answers[i] = ask(world_function(step.c).name, truth(arguments[0]), given);
+                    answers[i] = ask(world_function(step.c).name, truth(arguments[0]), given, numbers);
                 }
                 else if (tells)
                 {
@@ -518,10 +518,24 @@ class Writer
         return way;
     }
 
-    std::vector<Id> ask(const std::string_view name, const Id asked, const std::vector<Id>& given)
+    // The surface of what the effect is on lies behind the numbers of the instance (put_surface).
+    std::vector<Id> on_body(const Id pick, const Id numbers)
+    {
+        const u32 points = m_effect.body_points;
+        const Id scaled = between(product(pick, m.real(float(points))), 0, float(points - 1));
+        const Id which = add(add(numbers, m_effect.instance.slots), m.op(Do::ConvertFToU, m.word, {scaled}));
+        std::vector<Id> answers;
+        for (u32 column = 0; column < 9; ++column)
+            answers.push_back(get(Words, add(which, column * points)));
+        return answers;
+    }
+
+    std::vector<Id> ask(const std::string_view name, const Id asked, const std::vector<Id>& given, const Id numbers)
     {
         if (name == "ray")
             return ray(asked, given);
+        if (name == "on_body")
+            return on_body(given[0], numbers);
         const Point way = stir(asked, std::span(given).first(3));
         if (name == "stir_at")
             return {as_word(way[0]), as_word(way[1]), as_word(way[2])};

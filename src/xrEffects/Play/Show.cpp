@@ -310,6 +310,8 @@ void Show::look(const Player& player, const Viewer& viewer)
             const float* const from = of.numbers(instance);
             for (u32 slot = 0; slot < of.effect->instance.slots; ++slot)
                 put(from[slot * instance_lanes]);
+            if (of.effect->body_points)
+                card::put_surface(m_sight.words, of.instances[instance].holder(), of.effect->body_points);
         }
         Drawn& drawn = m_drawn[u32(item.shown)][item.drawn];
         drawn.drawing = u32(m_sight.drawings.size());

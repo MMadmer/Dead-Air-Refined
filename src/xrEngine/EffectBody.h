@@ -1,33 +1,20 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// A model with bones as effects feel it: the shapes of its bones, where they are in this frame and where they were before.
+// A model with bones as effects feel it: points of its skin, where they are in this frame and where they were before.
 #pragma once
 
+#include "Include/xrRender/Kinematics.h"
 #include "xrEffects/Program/World.h"
-
-class IKinematics;
 
 class EffectBody final : public effects::Body
 {
-    struct Shape
-    {
-        enum class Kind : u8
-        {
-            Box,
-            Ball,
-            Cylinder, // along its z
-        } kind;
-        u16 bone;
-        Fmatrix frame; // its middle and its axes, in the space of the bone
-        Fvector half;  // sizes along them
-        float area;
-    };
-
     const IKinematics* m_model = nullptr;
-    std::vector<Shape> m_shapes;
-    std::vector<float> m_until;           // the area of the shapes up to one, its own with it
-    std::vector<Fmatrix> m_now, m_before; // of the shapes, in the world
+    std::shared_ptr<const xr_vector<IKinematics::SkinPoint>> m_points;
+    std::vector<u16> m_bones;             // those the points hang on
+    std::vector<u32> m_shown;             // of the points, those on bones that are shown
+    u32 m_shown_stamp = 0;
+    std::vector<Fmatrix> m_now, m_before; // of all bones, from the bind pose to the world
     float m_per_second = 0;               // what the way between the two is multiplied by
 
     void Take(IKinematics& model);

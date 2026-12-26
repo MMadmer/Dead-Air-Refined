@@ -16,8 +16,8 @@ namespace effects
 struct Body
 {
     virtual ~Body() = default;
-    // on_body(pick): three numbers from 0 to 1 are a place on its surface, the same one for as long as it lives. A position,
-    // the way out of it and its velocity are answered.
+    // on_body(pick): each number from 0 to 1 is a place on its surface, the same one for as long as it lives. A position, the
+    // way out of it and its velocity are answered.
     virtual void feel(const Question& question) const = 0;
 };
 

@@ -212,5 +212,6 @@ struct Effect : std::enable_shared_from_this<Effect>
 
     std::vector<std::string> children; // effects its particles play
     bool asks_body = false; // its particles hold to what it is on
+    u32 body_points = 0;    // of its surface, for those that live on the video card
 };
 } // namespace effects

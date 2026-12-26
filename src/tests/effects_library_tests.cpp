@@ -21,7 +21,7 @@ constexpr std::string_view of_the_world[]{"follow_way", "begin_on_lane", "follow
 // What an input without a default is given.
 std::string given_for(const Input& input)
 {
-    return input.type == "vec3" ? "(0.5, 1, 0.25)" : input.type == "vec4" || input.type == "color" ? "(0.5, 1, 0.25, 1)" : input.type == "quat" ? "(0, 0, 0, 1)" :
+    return input.name == "model" ? "\"square\"" : input.type == "vec3" ? "(0.5, 1, 0.25)" : input.type == "vec4" || input.type == "color" ? "(0.5, 1, 0.25, 1)" : input.type == "quat" ? "(0, 0, 0, 1)" :
         input.type == "vec2" ? "(0.5, 1)" : input.type == "bool" ? "true" : input.type == "text" ? "\"seat\"" : "0.75";
 }
 
@@ -41,6 +41,8 @@ std::string before(const std::string_view module, const std::string_view stage)
 {
     if (stage == "particle.spawn")
         return module == "velocity_outwards" ? "place_in_ball()" : module.starts_with("beam") || module == "taper" ? "beam_points()" : "";
+    if (module == "hold_to_body")
+        return "particle.pick = 0.5";
     if (module == "roll")
         return "collide()";
     if (module == "beam_crooked")

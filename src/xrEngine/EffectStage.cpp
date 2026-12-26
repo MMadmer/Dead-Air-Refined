@@ -20,11 +20,13 @@ namespace
 {
 std::optional<std::string> read_effect_file(const std::string_view name)
 {
-    xr_string file("effects" DELIMITER);
+    // Models stand where the others of the game do.
+    const bool is_model = name.ends_with(".ogf");
+    xr_string file(is_model ? "" : "effects" DELIMITER);
     file.append(name);
     std::ranges::replace(file, '/', _DELIMITER);
     string_path path;
-    FS.update_path(path, _game_data_, file.c_str());
+    FS.update_path(path, is_model ? "$game_meshes$" : _game_data_, file.c_str());
     if (!FS.exist(path))
         return {};
     IReader* text_file = FS.r_open(path);

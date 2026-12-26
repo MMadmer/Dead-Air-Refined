@@ -228,6 +228,47 @@ module place_on_ground {
     }
 }
 
+// On a model at rest: `model` is a file of the game's models, `out` are metres off its surface.
+module place_on_model {
+    stages particle.spawn
+    input text model
+    input float out = 0
+    input symbol spread = random | even
+    input vec3 center = (0, 0, 0)
+    input quat turned = (0, 0, 0, 1)
+    input vec3 stretch = (1, 1, 1)
+    code {
+        let at = surface(model, spread == even ? birth_share() : random(0, 1))
+        particle.position += own_place(at.position + at.normal * out, center, turned, stretch)
+        particle.normal = own_way(at.normal, turned, stretch)
+    }
+}
+
+// On the skin of what the effect is on, with a share of its speed there. `hold_to_body` keeps the particle where it is born.
+module place_on_body {
+    stages particle.spawn
+    input float out = 0
+    input float share = 1
+    code {
+        particle.pick = random(0, 1)
+        let at = on_body(particle.pick)
+        particle.position = from_world(at.position + at.normal * out)
+        particle.normal = way_from_world(at.normal)
+        particle.velocity += way_from_world(at.velocity) * share
+    }
+}
+// Before the solver: with its step the particle is where the body is now, and as fast as it.
+module hold_to_body {
+    stages particle.update
+    input float out = 0
+    code {
+        let at = on_body(particle.pick)
+        particle.position = from_world(at.position + at.normal * out - at.velocity * engine.dt)
+        particle.velocity = way_from_world(at.velocity)
+        particle.normal = way_from_world(at.normal)
+    }
+}
+
 // Round a line through a point, as fast as is wanted, or to an angle of the moment.
 module turn_around {
     stages particle.update

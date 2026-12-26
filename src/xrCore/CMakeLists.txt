@@ -392,6 +392,7 @@ target_sources_grouped(
     Math/vector.cpp
     Math/vector3d_ext.cpp
     Math/Random32.hpp
+    Math/SurfaceSampler.h
 )
 
 target_sources_grouped(

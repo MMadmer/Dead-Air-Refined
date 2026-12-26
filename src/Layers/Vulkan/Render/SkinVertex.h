@@ -76,6 +76,12 @@ inline void skin_set_links(SkinVertex& v, const u16* bones, const float* weights
 
 inline float skin_weight(const SkinVertex& v, u32 link) { return float(v.weight[link]) / 65535.f; }
 
+inline Fvector skin_normal(const SkinVertex& v)
+{
+    const auto axis = [&](const u32 shift) { return float(v.frame[0] >> shift & 1023) / 1023.f * 2 - 1; };
+    return {axis(20), axis(10), axis(0)};
+}
+
 // The vertex in the pose of the bones: `bone(id)` is the matrix of a bone.
 template <typename Bones>
 Fvector skin_position(const SkinVertex& v, const Bones& bone)

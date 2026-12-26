@@ -45,6 +45,16 @@ public:
         const Fvector& dir, u16 bone_id) = 0;
     virtual void EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id) = 0;
 
+    // A point of the skin in the bind pose (LL_GetTransform_R) and the bones it hangs on; the weights are one together.
+    struct SkinPoint
+    {
+        Fvector place, normal;
+        u16 bones[4];
+        float weights[4];
+    };
+    // Points strewn evenly over all of the skin, the same for every model of the file. None for a skeleton without a skin.
+    virtual std::shared_ptr<const xr_vector<SkinPoint>> SkinPoints() = 0;
+
     // Low level interface
     virtual u16 LL_BoneID(pcstr B) = 0;
     virtual u16 LL_BoneID(const shared_str& B) = 0;

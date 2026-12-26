@@ -19,6 +19,7 @@ constexpr FunctionValue ray_takes[]{{Kind::Float, 3}, {Kind::Float, 3}, {Kind::T
 constexpr FunctionValue ray_answers[]{{Kind::Truth, 1}, {Kind::Float, 1}, {Kind::Float, 3}, {Kind::Float, 3}, {Kind::Int, 1}};
 constexpr std::string_view ray_names[]{"hit", "share", "position", "normal", "material"};
 
+constexpr FunctionValue body_takes[]{{Kind::Float, 1}};
 constexpr FunctionValue body_answers[]{{Kind::Float, 3}, {Kind::Float, 3}, {Kind::Float, 3}};
 constexpr std::string_view body_names[]{"position", "normal", "velocity"};
 
@@ -111,7 +112,7 @@ constexpr WorldFunction functions[]{
     {"wind_at", place, 1, way, {}, false, feel_wind, false},
     {"stir_at", place, 1, way, {}, false, feel_stir, true},
     {"is_stirred", ball, 2, yes_or_no, {}, false, ask_stirred, true},
-    {"on_body", place, 1, body_answers, body_names, false, feel_body, false},
+    {"on_body", body_takes, 1, body_answers, body_names, false, feel_body, true},
     {"node_at", node_takes, 1, node_answers, node_names, false, find_node, false},
     {"way_to", lead_takes, 3, lead_answers, lead_names, false, lead, false},
     {"crowding", ball, 2, way, {}, false, feel_crowding, false},

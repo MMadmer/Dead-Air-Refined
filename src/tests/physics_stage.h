@@ -107,6 +107,7 @@ public:
     }
     bool PickBone(const Fmatrix&, pick_result&, float, const Fvector&, const Fvector&, u16) override { return false; }
     void EnumBoneVertices(SEnumVerticesCallback&, u16) override {}
+    std::shared_ptr<const xr_vector<SkinPoint>> SkinPoints() override { return std::make_shared<const xr_vector<SkinPoint>>(); }
     u16 LL_BoneID(LPCSTR name) override;
     u16 LL_BoneID(const shared_str& name) override { return LL_BoneID(name.c_str()); }
     LPCSTR LL_BoneName_dbg(u16 id) override { return bones[id]->name.c_str(); }

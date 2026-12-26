@@ -90,6 +90,8 @@ public:
     void SetParent(CKinematics* K) { Parent = K; }
     void AfterLoad(CKinematics* parent, u16 child_idx);
     void EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id);
+    // The corners of all its triangles, three for each.
+    void TakeFaces(xr_vector<SkinVertex>& corners);
     BOOL PickBone(IKinematics::pick_result& r, float dist, const Fvector& start, const Fvector& dir, u16 bone_id);
 
     // A face of the skin a ray met.

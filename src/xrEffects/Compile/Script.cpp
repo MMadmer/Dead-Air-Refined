@@ -452,7 +452,7 @@ Value Script::call(const Expression& expression)
         wrong(expression.place, "functions call one another without an end");
     if (expression.text == "play")
         return play(expression);
-    if (expression.text == "picture" || expression.text == "field")
+    if (expression.text == "picture" || expression.text == "field" || expression.text == "surface")
         return sample(expression);
     // What a module remembers from tick to tick, and what it begins with.
     if (expression.text == "or_else")
@@ -528,21 +528,41 @@ Value Script::call_function(const Function& function, const Expression& expressi
 }
 
 // picture("spot.tga", at) is what a picture has there, its corners at (0, 0) and (1, 1); field("swirl.fga", at) is the
-// direction a field has there, and none outside of its box.
+// direction a field has there, and none outside of its box; surface("barrel.ogf", pick) is a place on a model and the way
+// out of it there, another one for each number from 0 to 1.
 Value Script::sample(const Expression& expression)
 {
-    const bool is_field = expression.text == "field";
-    if (expression.arguments.size() != 2 || expression.arguments[0].value->kind != Expression::Kind::Text)
-        wrong(expression.place, std::format("'{}' takes the name of a file and a place", expression.text));
-    const std::string& name = expression.arguments[0].value->text;
+    const bool is_field = expression.text == "field", is_surface = expression.text == "surface";
+    const Value of = expression.arguments.size() == 2 ? value(*expression.arguments[0].value) : Value{};
+    if (!of.is_symbol())
+        wrong(expression.place, std::format("'{}' takes the name of a file and a {}", expression.text, is_surface ? "number" : "place"));
+    std::string name = of.symbol;
+    if (is_surface && !name.ends_with(".ogf"))
+        name += ".ogf";
     const auto file = m_library.data(name);
     if (!file)
         wrong(expression.place, std::format("there is no file '{}'", name));
     std::string why;
-    const auto samples = is_field ? read_field(*file, why) : read_picture(*file, why);
+    const auto samples = is_surface ? read_surface(*file, why) : is_field ? read_field(*file, why) : read_picture(*file, why);
     if (!samples)
         wrong(expression.place, std::format("'{}': {}", name, why));
     const u32 first = tables::put(samples->numbers), axes = is_field ? 3 : 2;
+    if (is_surface)
+    {
+        const Node pick = need(value(*expression.arguments[1].value), types::number, expression.place, "a number").parts[0];
+        const float count = float(samples->count());
+        const Node index = g.to_int(g.smaller(g.larger(g.multiply(pick, g.number(count)), g.number(0)), g.number(count - 1)));
+        Value record;
+        for (const u32 from : {0u, 3u})
+        {
+            Value part;
+            part.type = types::vec3;
+            for (u32 axis = 0; axis < 3; ++axis)
+                part.parts[axis] = g.table(g.int_add(index, g.whole(s32(first + (from + axis) * samples->count()))));
+            record.fields.emplace_back(from ? "normal" : "position", part);
+        }
+        return record;
+    }
     const Value at = need(value(*expression.arguments[1].value), is_field ? types::vec3 : types::vec2, expression.place, "a place");
 
     std::array<Node, 3> share{};      // of the way from a sample to the next one

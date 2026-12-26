@@ -3,6 +3,8 @@
 #include "stdafx.h"
 #include "Keeper.h"
 
+#include "xrEffects/Program/Functions.h"
+
 #include <algorithm>
 #include <bit>
 
@@ -25,6 +27,28 @@ u32 append(std::vector<u32>& words, const T& record)
     return at;
 }
 } // namespace
+
+void put_surface(std::vector<u32>& words, const Holder& holder, const u32 points)
+{
+    constexpr u32 columns = 9;
+    const size_t first = words.size();
+    words.resize(first + size_t(points) * columns);
+    float* const to = reinterpret_cast<float*>(words.data() + first);
+    std::array<float, page_lanes> picks;
+    std::array<u32, page_lanes> asked;
+    asked.fill(~0u);
+    const float* const arguments[]{picks.data()};
+    for (u32 done = 0; done < points; done += page_lanes)
+    {
+        for (u32 lane = 0; lane < page_lanes; ++lane)
+            picks[lane] = (float(done + lane) + 0.5f) / float(points);
+        std::array<float*, columns> answers;
+        for (u32 column = 0; column < columns; ++column)
+            answers[column] = to + size_t(column) * points + done;
+        world_function(world_body).processor({.holder = &holder, .lanes = page_lanes, .asked = asked.data(), .arguments = arguments, .argument_count = 1,
+            .answers = answers.data(), .answer_count = columns});
+    }
+}
 
 void Work::clear()
 {

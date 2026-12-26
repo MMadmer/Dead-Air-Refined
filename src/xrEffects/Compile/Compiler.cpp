@@ -1807,16 +1807,20 @@ public:
             return nullptr;
         for (EmitterDraft& e : m_emitters)
             m_made->emitters.push_back(std::move(e.made));
-        for (u32 i = 0; i < m_made->emitters.size(); ++i)
-            if (m_made->emitters[i].target == Target::Card)
-                m_made->emitters[i].card = card::make_kernels(*m_made, i);
         const auto asks_body = [](const Program& program) {
             return std::ranges::any_of(program->steps, [](const Step& step) { return step.op == Op::Call && step.c == world_body; });
         };
         for (const Emitter& emitter : m_made->emitters)
-            m_made->asks_body |= asks_body(emitter.spawn) || asks_body(emitter.update) ||
-                std::ranges::any_of(emitter.handlers, [&](const Handler& handler) { return asks_body(handler.spawn); }) ||
-                std::ranges::any_of(emitter.renderers, [&](const Renderer& renderer) { return asks_body(renderer.program); });
+        {
+            const bool asks = asks_body(emitter.spawn) || asks_body(emitter.update) || std::ranges::any_of(emitter.handlers, asks_body, &Handler::spawn) ||
+                std::ranges::any_of(emitter.stages, asks_body, &Stage::program) || std::ranges::any_of(emitter.renderers, asks_body, &Renderer::program);
+            m_made->asks_body |= asks;
+            if (asks && emitter.target == Target::Card)
+                m_made->body_points = std::max(m_made->body_points, std::clamp(std::bit_ceil(emitter.most), 64u, 1024u));
+        }
+        for (u32 i = 0; i < m_made->emitters.size(); ++i)
+            if (m_made->emitters[i].target == Target::Card)
+                m_made->emitters[i].card = card::make_kernels(*m_made, i);
         return std::move(m_made);
     }
 };

@@ -3,7 +3,13 @@
 #include "stdafx.h"
 #include "Samples.h"
 
+#include "xrCore/Animation/Bone.hpp"
+#include "xrCore/FMesh.hpp"
+#include "xrCore/Math/SurfaceSampler.h"
+
 #include <charconv>
+#include <memory>
+#include <span>
 
 namespace effects
 {
@@ -99,6 +105,112 @@ std::optional<Samples> read_field(const std::string_view file, std::string& why)
                 why = std::format("the field has numbers for {} of its {} points", i, made.count());
                 return {};
             }
+    return made;
+}
+
+namespace
+{
+using Part = std::unique_ptr<IReader, decltype([](IReader* part) { part->close(); })>;
+
+struct Corner
+{
+    Fvector place, out;
+};
+
+// The triangles of a model's file and of the parts in it, at their full detail: three corners each.
+void gather(IReader& model, std::vector<Corner>& corners, const u32 depth)
+{
+    constexpr u32 deepest = 8;
+    if (depth > deepest)
+        return;
+    if (const Part parts(model.open_chunk(OGF_CHILDREN)); parts)
+        for (u32 number = 0;; ++number)
+        {
+            const Part part(parts->open_chunk(number));
+            if (!part)
+                break;
+            gather(*part, corners, depth + 1);
+        }
+    if (!model.find_chunk(OGF_VERTICES))
+        return;
+    const u32 format = model.r_u32();
+    u32 size = 0, place = 0;
+    switch (format)
+    {
+    case 1:
+    case OGF_VERTEXFORMAT_FVF_1L: size = sizeof(vertBoned1W), place = offsetof(vertBoned1W, P); break;
+    case 2:
+    case OGF_VERTEXFORMAT_FVF_2L: size = sizeof(vertBoned2W), place = offsetof(vertBoned2W, P); break;
+    case 3:
+    case OGF_VERTEXFORMAT_FVF_3L: size = sizeof(vertBoned3W), place = offsetof(vertBoned3W, P); break;
+    case 4:
+    case OGF_VERTEXFORMAT_FVF_4L: size = sizeof(vertBoned4W), place = offsetof(vertBoned4W, P); break;
+    case 0x112: size = 32; break; // a place, the way out, the texture's
+    default: return;
+    }
+    const u32 asked = model.r_u32();
+    if (asked > size_t(model.elapsed()) / size)
+        return;
+    std::vector<Corner> known(asked);
+    for (Corner& corner : known)
+    {
+        std::memcpy(&corner, static_cast<const u8*>(model.pointer()) + place, sizeof(corner));
+        model.advance(size);
+    }
+    if (!model.find_chunk(OGF_INDICES))
+        return;
+    const u32 indices = model.r_u32();
+    if (indices > size_t(model.elapsed()) / sizeof(u16))
+        return;
+    std::vector<u16> all(indices);
+    model.r(all.data(), all.size() * sizeof(u16));
+    // Of the pieces of a model that loses detail the first is the whole of it.
+    std::span<const u16> drawn = all;
+    if (const size_t pieces = model.find_chunk(OGF_SWIDATA); pieces >= 20 + sizeof(FSlideWindow))
+    {
+        model.advance(20);
+        FSlideWindow whole;
+        model.r(&whole, sizeof(whole));
+        if (size_t(whole.offset) + size_t(whole.num_tris) * 3 <= all.size())
+            drawn = drawn.subspan(whole.offset, size_t(whole.num_tris) * 3);
+    }
+    for (size_t i = 0; i + 3 <= drawn.size(); i += 3)
+        if (std::max({drawn[i], drawn[i + 1], drawn[i + 2]}) < known.size())
+            for (size_t k = 0; k < 3; ++k)
+                corners.push_back(known[drawn[i + k]]);
+}
+} // namespace
+
+std::optional<Samples> read_surface(const std::string_view file, std::string& why)
+{
+    IReader model(const_cast<char*>(file.data()), file.size());
+    std::vector<Corner> corners;
+    gather(model, corners, 0);
+    SurfaceSampler sampler;
+    for (size_t i = 0; i < corners.size(); i += 3)
+        sampler.add(corners[i].place, corners[i + 1].place, corners[i + 2].place);
+    if (!(sampler.area_of_all() > 0))
+    {
+        why = "it is not a model with a surface";
+        return {};
+    }
+    Samples made;
+    made.size = {4096, 1, 1};
+    made.width = 6;
+    made.numbers.resize(size_t(made.count()) * made.width);
+    for (u32 i = 0; i < made.count(); ++i)
+    {
+        const SurfaceSampler::Point point = sampler[i];
+        const Corner* const of = &corners[size_t(point.triangle) * 3];
+        const Fvector place = point.between(of[0].place, of[1].place, of[2].place);
+        Fvector out = point.between(of[0].out, of[1].out, of[2].out);
+        out.normalize_safe();
+        for (u32 axis = 0; axis < 3; ++axis)
+        {
+            made.numbers[size_t(axis) * made.count() + i] = place[axis];
+            made.numbers[size_t(axis + 3) * made.count() + i] = out[axis];
+        }
+    }
     return made;
 }
 } // namespace effects

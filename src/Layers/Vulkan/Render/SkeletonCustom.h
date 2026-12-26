@@ -49,6 +49,12 @@ protected:
     CBoneInstance* bone_instances; // bone instances
     vecBones* bones; // all bones (shared)
     BoneTree* m_tree{}; // the order they are placed in (shared)
+    struct Strewn
+    {
+        std::once_flag once;
+        xr_vector<SkinPoint> points;
+    };
+    std::shared_ptr<Strewn> m_strewn = std::make_shared<Strewn>(); // SkinPoints, made for the first who asks (shared)
     u16 iRoot; // Root bone index
 
     // Fast search
@@ -148,6 +154,7 @@ public:
     bool PickBone(const Fmatrix& parent_xform, IKinematics::pick_result& r, float dist, const Fvector& start,
         const Fvector& dir, u16 bone_id) override;
     void EnumBoneVertices(SEnumVerticesCallback& C, u16 bone_id) override;
+    std::shared_ptr<const xr_vector<SkinPoint>> SkinPoints() override;
 
 public:
     CKinematics();
