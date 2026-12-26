@@ -314,8 +314,8 @@ class Compiler
         }
         if (made.target == Target::Card)
             for (const RendererDraft& renderer : draft.renderers)
-                if (renderer.made.shown == Shown::Light || renderer.made.shown == Shown::Decal || renderer.made.shown == Shown::Volume)
-                    problem(renderer.text->place, "lights, decals and volumes are made by the processor only");
+                if (renderer.made.shown != Shown::Sprites && renderer.made.shown != Shown::Mesh)
+                    problem(renderer.text->place, "the video card draws sprites and meshes of its own particles; ribbons, lights, decals and volumes are made by the processor only");
     }
 
     // on hit of sparks (count = 4, chance = 0.5) { ... }

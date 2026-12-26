@@ -95,9 +95,6 @@ void sort(std::span<u64> keys, u64* spare)
         std::memcpy(keys.data(), from, keys.size_bytes());
 }
 
-float number(const Record& record, const u32 cell) { return std::bit_cast<float>(record.cells[cell]); }
-Fvector place_of(const Record& record) { return {number(record, 0), number(record, 1), number(record, 2)}; }
-
 // The points of a renderer in the order of their ribbons, and the pieces between them: more where a ribbon bends in the
 // picture, none where it is behind the camera.
 void lay_ribbons(std::span<Record> points, std::vector<RibbonQuad>& quads, const Viewer& viewer, const u32 first, const Settings& settings)
@@ -125,6 +122,10 @@ void lay_ribbons(std::span<Record> points, std::vector<RibbonQuad>& quads, const
     std::memcpy(points.data(), &sorted[0], points.size_bytes());
 
     const u32 steps_asked = u32(std::clamp(settings.number("steps", 0), 0.f, float(most_steps)));
+    // One strip, several that go through the middle, or a tube.
+    const std::string_view shape = settings.text("shape", "plane");
+    const bool tube = shape == "tube";
+    const u32 turns = shape == "plane" ? 1 : u32(std::clamp(settings.number("turns", tube ? 8.f : 2.f), tube ? 3.f : 1.f, 31.f));
     // How often the texture is repeated: over a metre, or over the whole ribbon.
     const float tiles = settings.number("tiles", 1);
     const std::string_view mapped = settings.text("mapped", "whole");
@@ -136,21 +137,21 @@ void lay_ribbons(std::span<Record> points, std::vector<RibbonQuad>& quads, const
         if (mapped != "given")
         {
             float length = 0;
-            Fvector last = place_of(points[begin]);
+            Fvector last = points[begin].place();
             for (size_t i = begin; i < end; ++i)
             {
-                const Fvector here = place_of(points[i]);
+                const Fvector here = points[i].place();
                 length += here.distance_to(last);
                 last = here;
                 points[i].cells[ribbon_along] = std::bit_cast<u32>(length);
             }
             const float scale = mapped == "whole" ? tiles / std::max(length, 1e-6f) : tiles;
             for (size_t i = begin; i < end; ++i)
-                points[i].cells[ribbon_along] = std::bit_cast<u32>(number(points[i], ribbon_along) * scale);
+                points[i].cells[ribbon_along] = std::bit_cast<u32>(points[i].number(ribbon_along) * scale);
         }
         for (size_t i = begin; i + 1 < end; ++i)
         {
-            const Fvector a = place_of(points[i]), b = place_of(points[i + 1]);
+            const Fvector a = points[i].place(), b = points[i + 1].place();
             const Fvector way = Fvector().sub(b, a);
             const float length = way.magnitude();
             if (length < 1e-6f)
@@ -162,7 +163,7 @@ void lay_ribbons(std::span<Record> points, std::vector<RibbonQuad>& quads, const
             if (!steps_asked)
             {
                 const auto bend = [&](const size_t from, const size_t to) {
-                    const Fvector other = Fvector().sub(place_of(points[to]), place_of(points[from]));
+                    const Fvector other = Fvector().sub(points[to].place(), points[from].place());
                     const float size = other.magnitude() * length;
                     return size > 1e-12f ? std::acos(std::clamp(way.dotproduct(other) / size, -1.f, 1.f)) : 0.f;
                 };
@@ -172,7 +173,8 @@ void lay_ribbons(std::span<Record> points, std::vector<RibbonQuad>& quads, const
                 steps = std::clamp(u32(std::ceil(std::sqrt(angle * seen * 60.f))), 1u, most_steps);
             }
             for (u32 step = 0; step < steps; ++step)
-                quads.push_back({first + u32(i), step, steps, i == begin, i + 2 == end});
+                for (u32 turn = 0; turn < turns; ++turn)
+                    quads.push_back({first + u32(i), step, steps, i == begin, i + 2 == end, turn, turns, tube});
         }
     }
 }

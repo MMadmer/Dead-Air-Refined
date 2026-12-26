@@ -5,7 +5,9 @@
 // what is drawn of it is compared.
 #include "Layers/Vulkan/Render/stdafx.h"
 
+#include "Layers/Vulkan/Core/gvk_memory.h"
 #include "Layers/Vulkan/Render/EffectCard.h"
+#include "Layers/Vulkan/Render/MeshCloud.h"
 #include "Layers/Vulkan/Shader/gvk_shader.h"
 
 #include "effects_stage.h"
@@ -24,7 +26,7 @@ namespace
 {
 u32 complaints = 0; // of the layer that checks how Vulkan is used, where there is one
 
-std::vector<u32> read_back(gvk::Context* const context, const EffectCard::Words& from, const u32 words)
+std::vector<u32> read_back(gvk::Context* const context, gvk::Buffer* const from, const u32 words)
 {
     std::vector<u32> read(words);
     if (!words)
@@ -38,7 +40,7 @@ std::vector<u32> read_back(gvk::Context* const context, const EffectCard::Words&
     if (!buffer)
         return read;
     const gvk::Box all{0, 0, 0, u32(words * sizeof(u32)), 1, 1};
-    context->CopySubresourceRegion(buffer, 0, 0, 0, 0, from.buffer, 0, &all);
+    context->CopySubresourceRegion(buffer, 0, 0, 0, 0, from, 0, &all);
     gvk::MappedSubresource mapped{};
     if (gvk::Succeeded(context->Map(buffer, 0, gvk::MAP_READ, 0, &mapped)))
     {
@@ -111,8 +113,72 @@ struct OnBoth
     }
     ~OnBoth() { card.Destroy(); }
 
+    // Three models of two parts each: every record is an instance of the model it names, in the room of that model.
+    void check_meshes(const card::Sight& sight, const std::vector<Record>& found)
+    {
+        struct Draw
+        {
+            u32 light[3];
+            float fade, seconds;
+            u32 models, unused[2];
+        };
+        constexpr u32 models = 3, behind = 5, words = sizeof(xray::render::MeshInstance) / sizeof(u32);
+        const Draw draw{{1, 2, 3}, 1, 0.5f, models, {}};
+        gvk::BufferDesc desc{};
+        desc.ByteWidth = sizeof(draw);
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+        desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_STRUCTURED;
+        desc.StructureByteStride = sizeof(draw);
+        const gvk::SubresourceData data{&draw, 0, 0};
+        gvk::Buffer* buffer = nullptr;
+        gvk::ShaderResourceView* draws = nullptr;
+        CHECK(gvk::Succeeded(HW.pDevice->CreateBuffer(&desc, &data, &buffer)) && gvk::Succeeded(HW.pDevice->CreateShaderResourceView(buffer, nullptr, &draws)));
+        CHECK(sight.drawings.size() == 1);
+        const u32 room = sight.drawings[0].room;
+        EffectCard::Words made;
+        CHECK(made.reserve(device.context, (behind + room * models) * words));
+        const EffectCard::MeshDrawing drawing{0, models, 0};
+        std::vector<EffectCard::MeshPart> parts;
+        for (u32 model = 0; model < models; ++model)
+            for (u32 part = 0; part < 2; ++part)
+                parts.push_back({0, model, 30 + part, 100 * model, 7});
+        CHECK(card.ReserveMeshDraws(device.context, u32(parts.size())));
+        for (u32 frame = 0; frame < 3; ++frame) // what an earlier frame counted is not in the next
+            CHECK(card.ExpandMeshes(device.context, sight, {&drawing, 1}, parts, draws, made.write, behind));
+        const std::vector<u32> args = read_back(device.context, card.MeshArguments(), u32(parts.size()) * 5);
+        const std::vector<u32> instances = read_back(device.context, made.buffer, (behind + room * models) * words);
+        for (u32 model = 0; model < models; ++model)
+        {
+            std::vector<Fvector> expected, there;
+            for (const Record& record : found)
+                if (record.cells[14] == model)
+                    expected.push_back(record.place());
+            for (u32 part = 0; part < 2; ++part)
+            {
+                const u32* const own = args.data() + (model * 2 + part) * 5;
+                CHECK(own[0] == 30 + part && own[1] == expected.size() && own[2] == 100 * model && own[3] == 7 && !own[4], "%u %u %u %u %u, not %zu instances",
+                    own[0], own[1], own[2], own[3], own[4], expected.size());
+            }
+            const u32 count = std::min<u32>(args[size_t(model) * 10 + 1], room);
+            for (u32 i = 0; i < count; ++i)
+            {
+                xray::render::MeshInstance instance;
+                std::memcpy(&instance, instances.data() + size_t(behind + model * room + i) * words, sizeof(instance));
+                there.push_back({instance.world[0].w, instance.world[1].w, instance.world[2].w});
+                CHECK(instance.light[0] == 1 && instance.light[2] == 3);
+            }
+            const auto less = [](const Fvector& a, const Fvector& b) { return std::tie(a.x, a.y, a.z) < std::tie(b.x, b.y, b.z); };
+            std::ranges::sort(expected, less);
+            std::ranges::sort(there, less);
+            CHECK(std::ranges::equal(expected, there, [](const Fvector& a, const Fvector& b) { return a.distance_to(b) < 1e-5f; }));
+        }
+        _RELEASE(draws);
+        _RELEASE(buffer);
+    }
+
     // The effect's text names its target TARGET. What is drawn after so many ticks is the same, and as many.
-    void compare(const std::string_view text, const u32 ticks, const Viewer& viewer = {}, const float tolerance = 2e-3f)
+    void compare(const std::string_view text, const u32 ticks, const Viewer& viewer = {}, const float tolerance = 2e-3f, const Shown shown = Shown::Sprites)
     {
         if (!HW.pDevice)
         {
@@ -148,15 +214,15 @@ struct OnBoth
         made.make(other.player, viewer);
         CHECK(card.Look(device.context, made.sight()));
 
-        const auto drawn = plain.drawn(Shown::Sprites);
+        const auto drawn = plain.drawn(shown);
         std::vector<Record> expected;
         for (const Drawn& one : drawn)
-            expected.insert(expected.end(), plain.records(Shown::Sprites).begin() + one.first, plain.records(Shown::Sprites).begin() + one.first + one.count);
+            expected.insert(expected.end(), plain.records(shown).begin() + one.first, plain.records(shown).begin() + one.first + one.count);
         std::vector<Record> found;
         const card::Sight& sight = made.sight();
-        const std::vector<u32> seen = read_back(device.context, card.Seen(), u32(sight.drawings.size()));
-        const std::vector<u32> records = read_back(device.context, card.Records(), sight.records * cells_in_record);
-        const std::vector<u32> keys = read_back(device.context, card.Keys(), sight.keys * 2);
+        const std::vector<u32> seen = read_back(device.context, card.Seen().buffer, u32(sight.drawings.size()));
+        const std::vector<u32> records = read_back(device.context, card.Records().buffer, sight.records * cells_in_record);
+        const std::vector<u32> keys = read_back(device.context, card.Keys().buffer, sight.keys * 2);
         const auto take = [&](const u32 at) { std::memcpy(&found.emplace_back(), records.data() + size_t(at) * cells_in_record, sizeof(Record)); };
         for (u32 i = 0; i < sight.drawings.size(); ++i)
         {
@@ -178,6 +244,8 @@ struct OnBoth
                     take(own[k * 2 + 1]);
             }
         }
+        if (shown == Shown::Mesh)
+            check_meshes(sight, found);
         printf("    %zu and %zu are seen of %u\n", expected.size(), found.size(), processor.player.particles_of(here));
         CHECK(expected.size() == found.size(), "%zu on the processor, %zu on the card", expected.size(), found.size());
         CHECK(other.player.particles_of(there) >= processor.player.particles_of(here));
@@ -248,6 +316,29 @@ effect tested {
     }
 }
 )", 60);
+}
+
+TEST(effects_card, meshes)
+{
+    OnBoth both;
+    both.compare(R"(
+effect tested {
+    emitter shells {
+        target = "TARGET"
+        most = 400
+        emitter.update { spawn_rate(per_second = 60) }
+        particle.spawn {
+            particle.lifetime = random(1.5, 2.5)
+            particle.velocity = random_in_cone((0, 1, 0), 30) * random(3, 5)
+            particle.orientation = turn_about(random_direction(), random(0, 6.28))
+            particle.scale = (1, 1, 1) * random(0.7, 1.4)
+            particle.mesh = int(random(0, 3))
+        }
+        particle.update { gravity() }
+        mesh { models = "a, b, c" }
+    }
+}
+)", 60, {}, 2e-3f, Shown::Mesh);
 }
 
 // What is told in a tick is answered in it, by several at once.

@@ -20,4 +20,6 @@ bool da_air_lamps_on();
 // something stops its light: `shadowed` false is a lamp without a map or a ray, whose haze would stand before the walls
 // round it.
 DaAirLamp da_air_lamp(const light& L, bool shadowed);
+// A light of an effect: `volumetric` is its share in the air.
+DaAirLamp da_air_glow(float range, float volumetric);
 } // namespace xray::render

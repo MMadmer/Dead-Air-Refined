@@ -364,6 +364,14 @@ DaAirLamp da_air_lamp(const light& L, bool shadowed)
     return air;
 }
 
+DaAirLamp da_air_glow(const float range, const float volumetric)
+{
+    if (volumetric <= 0.f || !da_air_lamps_on())
+        return {};
+    const float reach = range * .95f;
+    return {kBeamGain * volumetric / (range * 0.7071f), 1.f / (reach * reach)};
+}
+
 void CRenderTarget::froxels_create()
 {
     froxels_destroy();

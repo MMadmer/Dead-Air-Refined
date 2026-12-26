@@ -62,12 +62,14 @@ private:
     {
         gvk::ComputeShader *count = nullptr, *rows = nullptr, *move = nullptr; // da_effect_sort_*.cs
         gvk::ComputeShader *sprites = nullptr, *args = nullptr;                // da_effect_card_*.cs
+        gvk::ComputeShader *meshes = nullptr, *mesh_args = nullptr;
     } m_shaders;
 
     std::mutex m_lock;
     std::deque<gvk::ComputeShader*> m_kernels;
     Papers m_book, m_sight;
     Words m_tables, m_ground, m_states, m_counts, m_told, m_records, m_seen, m_keys, m_other_keys, m_sort_counts, m_papers, m_pieces, m_args;
+    Words m_mesh_papers, m_mesh_parts, m_mesh_counts, m_mesh_args;
     u32 m_tables_count = 0;
     std::array<Answer, 4> m_answers;
     u32 m_next_answer = 0;
@@ -75,8 +77,9 @@ private:
 
     void make(u32 kernel);
     gvk::ComputeShader* kernel(u32 number);
-    static bool run(gvk::Context* context, gvk::ComputeShader* shader, std::initializer_list<gvk::ShaderResourceView*> reads, gvk::UnorderedAccessView* write,
-        const std::array<u32, 4>& constants, u32 groups);
+    static bool run(gvk::Context* context, gvk::ComputeShader* shader, std::initializer_list<gvk::ShaderResourceView*> reads,
+        std::initializer_list<gvk::UnorderedAccessView*> writes, const std::array<u32, 4>& constants, u32 groups);
+    static bool reserve_args(gvk::Context* context, Words& args, u32 draws);
     bool sort(gvk::Context* context, u32 keys, u32 drawings);
     void go_over(gvk::Context* context, const Papers& papers, std::span<const effects::card::Dispatch> dispatches, const std::array<const Words*, 5>& writes);
     void ask(gvk::Context* context, u32 round, u32 states);
@@ -107,7 +110,29 @@ public:
     bool Expand(gvk::Context* context, const effects::card::Sight& sight, std::span<const u32> drawings, gvk::ShaderResourceView* draws,
         gvk::UnorderedAccessView* vertices, u32 behind);
     static u32 DrawsOf(const effects::card::Drawing& drawing) { return (drawing.room + quads_in_piece - 1) / quads_in_piece; }
+    // Room for the arguments of the draws. The threads of the shadows record those before anything is expanded: a frame has it first of all.
+    bool ReserveDraws(gvk::Context* context, u32 draws) { return reserve_args(context, m_args, draws); }
+    bool ReserveMeshDraws(gvk::Context* context, u32 draws) { return reserve_args(context, m_mesh_args, draws); }
+    // Of a frame that could not be expanded.
+    void DrawNothing(gvk::Context* context) const;
     gvk::Buffer* Arguments() const { return m_args.buffer; }
+
+    // Particles that are models: a drawing of the sight, and the first instance of its first model. Each model has as much room
+    // as the drawing.
+    struct MeshDrawing
+    {
+        u32 number, models, first;
+    };
+    // A part of a model, one draw.
+    struct MeshPart
+    {
+        u32 drawing, model; // of the mesh drawings
+        u32 indices, first_index, first_vertex;
+    };
+    // MeshInstance (MeshCloud.h) of each that is seen, behind the first `behind`, and the arguments of the draws of the parts.
+    bool ExpandMeshes(gvk::Context* context, const effects::card::Sight& sight, std::span<const MeshDrawing> drawings, std::span<const MeshPart> parts,
+        gvk::ShaderResourceView* draws, gvk::UnorderedAccessView* instances, u32 behind);
+    gvk::Buffer* MeshArguments() const { return m_mesh_args.buffer; }
 
     const Words& Records() const { return m_records; }
     const Words& Seen() const { return m_seen; } // how many records there are of each drawing

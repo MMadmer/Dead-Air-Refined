@@ -45,7 +45,7 @@ constexpr Standard standards[]{
     {"particle.ribbon_order", types::number, {}},
     {"particle.ribbon_width", types::number, {1}},
     {"particle.ribbon_twist", types::number, {}},
-    {"particle.ribbon_facing", types::vec3, {0, 1, 0}},
+    {"particle.ribbon_facing", types::vec3, {}},
     {"particle.light_radius", types::number, {1}},
     {"particle.light_falloff", types::number, {1}},
     {"particle.decal_size", types::vec3, {1, 1, 1}},

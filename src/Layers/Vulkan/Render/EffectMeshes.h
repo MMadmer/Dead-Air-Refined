@@ -1,0 +1,91 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// Particles that are models: every part of a model goes out as one call for all particles of a renderer, in every view that
+// sees them (MeshCloud.h).
+#pragma once
+
+#include "EffectCard.h"
+#include "MeshCloud.h"
+#include "da_snow_gpu.h"
+#include "xrEffects/Play/Show.h"
+
+namespace xray::render
+{
+struct R_dsgraph_structure;
+
+class EffectMeshes
+{
+    // da_effect_meshes.h
+    struct Draw
+    {
+        u32 light[3];
+        float fade;
+        float seconds;
+        u32 models;
+        u32 unused[2];
+    };
+    static_assert(sizeof(Draw) == 32);
+
+    struct Model
+    {
+        dxRender_Visual* whole;
+        std::vector<dxRender_Visual*> parts;
+    };
+    struct Models
+    {
+        std::weak_ptr<const effects::Effect> of;
+        std::vector<Model> all;
+        float reach = 0; // of the largest from its middle
+    };
+    // Where the light of the sky is measured for the meshes of one renderer.
+    class Body;
+    struct Lit
+    {
+        std::unique_ptr<Body> body;
+        bool shown;
+    };
+    struct Shown
+    {
+        std::unique_ptr<MeshCloud> cloud;
+        Body* body;
+        bool in_hand;
+    };
+
+    std::unordered_map<const effects::Renderer*, Models> m_models;
+    std::map<std::tuple<u32, u32, const effects::Renderer*>, Lit> m_lit;
+    std::vector<Shown> m_clouds;
+    u32 m_shown = 0;
+    std::vector<Draw> m_draws;
+    std::vector<u32> m_order;
+    std::vector<EffectCard::MeshDrawing> m_card_drawings;
+    std::vector<EffectCard::MeshPart> m_card_parts;
+    u32 m_instances = 0; // of the processor's, those of the card follow
+    u32 m_records_count = 0;
+    const effects::Show* m_show = nullptr;
+
+    da_snow_gpu::Compute m_pass;
+    da_snow_gpu::Buffer m_draws_buffer, m_records, m_order_buffer;
+    EffectCard::Words m_made;
+
+    const Models& models_of(const effects::Drawn& drawn);
+    Shown& next(const Model& model, u32 part, const effects::Drawn& of, const Fbox& box, Body* body);
+
+public:
+    // Of a record with a turn and three sizes, which `share` makes smaller.
+    static Fmatrix place_of(const effects::Record& record, float share);
+
+    EffectMeshes();
+    ~EffectMeshes();
+
+    bool Create();
+    void Destroy();
+    // Without a card its particles are not shown.
+    void Take(const effects::Show& show, EffectCard* card, float dt);
+    // Before the video card draws them: those of the processor, then its own.
+    void Expand(CBackend& cmd_list);
+    bool ExpandCard(CBackend& cmd_list, EffectCard& card) const;
+    bool HasCard() const { return !m_card_drawings.empty(); }
+    void List(R_dsgraph_structure& graph) const;
+};
+} // namespace xray::render

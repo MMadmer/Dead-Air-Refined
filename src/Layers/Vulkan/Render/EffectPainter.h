@@ -6,13 +6,25 @@
 // scene's graph: sorted, distorted and shaded as the shader it names says.
 #pragma once
 
+#include "EffectLights.h"
 #include "FBasicVisual.h"
+#include "da_decal_marks.h"
 #include "da_fire.h"
 #include "xrEffects/Play/Show.h"
 
 namespace xray::render
 {
 struct R_dsgraph_structure;
+class EffectMeshes;
+
+// A particle that lies on what the G-buffer holds, for one frame (da_decals.cpp).
+struct EffectDecal
+{
+    const ref_shader* look;
+    DecalBox box;
+    float strength;
+    Fvector4 part, tint; // DecalInstance
+};
 
 class EffectPainter
 {
@@ -57,15 +69,21 @@ private:
     xr_vector<std::unique_ptr<Sprites>> m_sprites;
     u32 m_sprite_draws = 0;
     xr_vector<Fire> m_fires;
-    xr_vector<Draw> m_draws;
+    EffectLights m_lights;
+    std::unique_ptr<EffectMeshes> m_meshes;
+    xr_vector<EffectDecal> m_decals;
+    xr_vector<Draw> m_draws, m_ribbon_draws;
     xr_vector<u32> m_drawings; // of the sight, those of particles that live on the video card
     const effects::Show* m_show = nullptr;
-    u32 m_records = 0;
+    u32 m_records = 0, m_quads = 0; // sprites, then pieces of ribbons
     bool m_is_expanded = false;
     Gpu* m_gpu = nullptr;
 
     const Material& material_of(const effects::Drawn& drawn);
+    Sprites& next_visual(const effects::Drawn& of, const Material& material);
+    static Draw draw_of(const Material& material, float fade);
     void take_sprites(const effects::Show& show);
+    void take_decals(const effects::Show& show);
     void take_fires(const effects::Show& show, float dt);
 
 public:
@@ -83,6 +101,8 @@ public:
     void Take(const effects::Show& show, float dt);
     // On the immediate context, before anything draws.
     void Expand(CBackend& cmd_list);
+    std::span<const EffectLight> Lights() const { return m_lights.All(); }
+    std::span<const EffectDecal> Decals() const { return m_decals; }
     // What of it a view sees, to its graph. Any thread.
     void List(R_dsgraph_structure& graph) const;
 };

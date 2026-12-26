@@ -12,7 +12,7 @@ DA_RAW( da_decals, t16 );
 
 uniform float4 da_decal_first;	// x: the draw's first record, y: the depth of the box, 0 for its middle plane
 
-#define DA_DECAL_STRIDE	64
+#define DA_DECAL_STRIDE	96
 
 v2p_decal main( float4 P : POSITION, uint iid : SV_InstanceID )
 {
@@ -22,6 +22,8 @@ v2p_decal main( float4 P : POSITION, uint iid : SV_InstanceID )
 	O.x = asfloat( DA_LOAD4( da_decals, a + 16u ) );
 	O.y = asfloat( DA_LOAD4( da_decals, a + 32u ) );
 	O.z = asfloat( DA_LOAD4( da_decals, a + 48u ) );
+	O.part = asfloat( DA_LOAD4( da_decals, a + 64u ) );
+	O.tint = asfloat( DA_LOAD4( da_decals, a + 80u ) ).xyz;
 	const float3 p = O.c.xyz + O.x.xyz * ( P.x / dot( O.x.xyz, O.x.xyz ) ) + O.y.xyz * ( P.y / dot( O.y.xyz, O.y.xyz ) ) +
 		O.z.xyz * ( P.z * da_decal_first.y / dot( O.z.xyz, O.z.xyz ) );
 	O.hpos = mul( m_P, float4( p, 1.0f ) );

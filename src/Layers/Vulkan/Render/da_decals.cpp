@@ -29,8 +29,10 @@ constexpr u32 kSlot = 16;
 struct DecalInstance
 {
     Fvector4 c, x, y, z;
+    Fvector4 part{0.f, 0.f, 1.f, 1.f}; // of the picture: its corner and its size
+    Fvector4 tint{1.f, 1.f, 1.f, 0.f};
 };
-static_assert(sizeof(DecalInstance) == 64, "r3\\da_decal.vs: DA_DECAL_STRIDE");
+static_assert(sizeof(DecalInstance) == 96, "r3\\da_decal.vs: DA_DECAL_STRIDE");
 
 // Element = pass * 2 + side. A box the eye sees from outside draws its front faces against the scene's depth; one the
 // near plane may cut draws its back faces with the test inverted (da_light_volumes.cpp).
@@ -104,7 +106,8 @@ struct DecalState
 // panes.
 constexpr u32 kPaneGroup = 2 * kSides, kGroups = kPaneGroup + 1;
 // A mark on a pane is drawn both ways: a box for what the G-buffer holds in it, a plane for the rest.
-constexpr u32 kInstances = DecalMarks::kBudget * 2;
+constexpr u32 kOfEffects = 1024; // of a frame, the first ones
+constexpr u32 kInstances = DecalMarks::kBudget * 2 + kOfEffects;
 // The indices of the box, and of its face toward whoever looks at the surface.
 constexpr u32 kBoxFaces = 12, kPaneFaces = 2, kPaneIndex = 24;
 
@@ -246,6 +249,13 @@ void collect_decals()
     const Fvector& eye = Device.vCameraPosition;
     const float smallest = r_ssaDISCARD / 4.f;
     decals.seen.clear();
+    static xr_vector<u32> looks_of_effects;
+    looks_of_effects.clear();
+    {
+        ScopeLock guard(&decals.lock);
+        for (const EffectDecal& decal : RImplementation.Effects.Decals())
+            looks_of_effects.push_back(look_of(*decal.look));
+    }
     for (;;)
     {
         ref_shader mark;
@@ -257,6 +267,42 @@ void collect_decals()
         }
         // Outside the lock: it loads the picture and compiles.
         decals.looks.push_back(make_look(mark));
+    }
+
+    const auto axis = [](const Fvector& world, float w) {
+        Fvector v;
+        Device.mView.transform_dir(v, world);
+        v.div(world.square_magnitude());
+        Fvector4 packed;
+        packed.set(v.x, v.y, v.z, w);
+        return packed;
+    };
+    const auto show = [&](const DecalBox& box, const float radius, const float strength, const DecalBlend& blend, DecalInstance& out) {
+        Fvector centre;
+        Device.mView.transform_tiny(centre, box.c);
+        out.c.set(centre.x, centre.y, centre.z, strength);
+        out.x = axis(box.x, blend.neutral);
+        out.y = axis(box.y, blend.colour);
+        out.z = axis(box.z, blend.alpha);
+        return centre.z - radius <= VIEWPORT_NEAR * 4.f ? kFromInside : kFromOutside;
+    };
+
+    const std::span<const EffectDecal> of_effects = RImplementation.Effects.Decals();
+    for (u32 i = 0; i < of_effects.size() && decals.seen.size() < kOfEffects; ++i)
+    {
+        const EffectDecal& decal = of_effects[i];
+        const float face = decal.box.x.square_magnitude() + decal.box.y.square_magnitude();
+        const float radius = _sqrt(face + decal.box.z.square_magnitude());
+        Fvector centre = decal.box.c;
+        const DecalLook& look = decals.looks[looks_of_effects[i]];
+        if (!look.shader || face < smallest * eye.distance_to_sqr(decal.box.c) || !RImplementation.ViewBase.testSphere_dirty(centre, radius))
+            continue;
+        DecalInstance out;
+        const u32 side = show(decal.box, radius, decal.strength, look.blend, out);
+        out.part = decal.part;
+        out.tint = decal.tint;
+        decals.seen.emplace_back(looks_of_effects[i] * kGroups + side, out);
+        ++stats.StaticWMCount;
     }
 
     ScopeLock guard(&decals.lock);
@@ -288,22 +334,8 @@ void collect_decals()
         if (mark.pane == DecalPane::unknown)
             mark.pane = pane_of(mark.box);
         ++(mark.body ? stats.DynamicWMCount : stats.StaticWMCount);
-        const DecalBlend& blend = decals.looks[mark.look].blend;
         DecalInstance out;
-        Device.mView.transform_tiny(centre, box.c);
-        out.c.set(centre.x, centre.y, centre.z, std::min(mark.life / ps_r__WallmarkTTL, 1.f));
-        const auto axis = [](const Fvector& world, float w) {
-            Fvector v;
-            Device.mView.transform_dir(v, world);
-            v.div(world.square_magnitude());
-            Fvector4 packed;
-            packed.set(v.x, v.y, v.z, w);
-            return packed;
-        };
-        out.x = axis(box.x, blend.neutral);
-        out.y = axis(box.y, blend.colour);
-        out.z = axis(box.z, blend.alpha);
-        const u32 side = centre.z - radius <= VIEWPORT_NEAR * 4.f ? kFromInside : kFromOutside;
+        const u32 side = show(box, radius, std::min(mark.life / ps_r__WallmarkTTL, 1.f), decals.looks[mark.look].blend, out);
         decals.seen.emplace_back(mark.look * kGroups + (mark.body ? kSides : 0) + side, out);
         if (mark.pane == DecalPane::yes)
             decals.seen.emplace_back(mark.look * kGroups + kPaneGroup, out);

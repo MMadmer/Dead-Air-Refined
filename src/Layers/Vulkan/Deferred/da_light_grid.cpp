@@ -91,8 +91,9 @@ bool grid_ready(LightGrid& g)
 
 struct Candidate
 {
-    const light* L;
+    const light* L; // or a light of an effect
     float weight;
+    const EffectLight* of_effect = nullptr;
 };
 
 // What a lamp that lights the air was the frame before.
@@ -131,6 +132,21 @@ light_grid::Light make_grid_light(const light& L, bool seen)
         (seen ? light_grid::kSeen : 0);
     const DaAirLamp air = da_air_lamp(L, true);
     const Fvector in_air{air.gain, air.inv_reach2, da_rt_lamp_fixture(L, !L.flags.bShadow)};
+    std::memcpy(&out.info[1], &in_air, sizeof(in_air));
+    return out;
+}
+
+light_grid::Light make_grid_light(const EffectLight& light)
+{
+    light_grid::Light out{};
+    const float reach = light.range * .95f;
+    out.pos.set(light.place.x, light.place.y, light.place.z, 1.f / (reach * reach));
+    out.color.set(light.color.x, light.color.y, light.color.z, 0.f);
+    out.dir.set(0.f, -1.f, 0.f, -2.f);
+    Fvector place = light.place;
+    const DaAirLamp air = da_air_glow(light.range, light.volumetric);
+    out.info[0] = RImplementation.ViewBase.testSphere_dirty(place, light.range) ? light_grid::kSeen : 0;
+    const Fvector in_air{air.gain, air.inv_reach2, 0.f};
     std::memcpy(&out.info[1], &in_air, sizeof(in_air));
     return out;
 }
@@ -203,13 +219,21 @@ void da_light_grid_build(CBackend& cmd_list, const light_Package& seen)
         const float d = std::max(L->position.distance_to(Device.vCameraPosition) - L->range, 0.5f * L->range);
         candidates.push_back({L, brightness * L->range * L->range / (d * d)});
     }
+    for (const EffectLight& light : RImplementation.Effects.Lights())
+    {
+        const float away = light.place.distance_to(Device.vCameraPosition);
+        if (away > kGatherRadius + light.range)
+            continue;
+        const float d = std::max(away - light.range, 0.5f * light.range);
+        candidates.push_back({nullptr, (0.2126f * light.color.x + 0.7152f * light.color.y + 0.0722f * light.color.z) * light.range * light.range / (d * d), &light});
+    }
     static xr_vector<LampWas> before, now;
     before.swap(now);
     now.clear();
     if (candidates.empty())
         return;
     std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
-        return a.weight != b.weight ? a.weight > b.weight : std::less<>()(a.L, b.L);
+        return a.weight != b.weight ? a.weight > b.weight : a.L != b.L ? std::less<>()(a.L, b.L) : std::less<>()(a.of_effect, b.of_effect);
     });
 
     static light_grid::Light records[light_grid::kMaxLights];
@@ -219,10 +243,23 @@ void da_light_grid_build(CBackend& cmd_list, const light_Package& seen)
     f.count = std::min(u32(candidates.size()), light_grid::kMaxLights);
     f.inner = light_grid::level_frame(Device.vCameraPosition, 0);
     f.outer = light_grid::level_frame(Device.vCameraPosition, 1);
+    u32 glows = 0;
     for (u32 i = 0; i < f.count; ++i)
     {
         const light* L = candidates[i].L;
         light_grid::Light& r = records[i];
+        if (candidates[i].of_effect)
+        {
+            r = make_grid_light(*candidates[i].of_effect);
+            // It lives for moments: what the air showed of it the frame before says nothing.
+            if (r.info[0] & light_grid::kSeen && r.info[1])
+            {
+                r.info[0] |= light_grid::kChanged;
+                f.changed = true;
+                ++glows;
+            }
+            continue;
+        }
         r = make_grid_light(*L, std::binary_search(lit.begin(), lit.end(), L, std::less<>()));
         if (!(r.info[0] & light_grid::kSeen) || !r.info[1])
             continue;
@@ -233,7 +270,7 @@ void da_light_grid_build(CBackend& cmd_list, const light_Package& seen)
             f.changed = true;
         }
     }
-    f.air = u32(now.size());
+    f.air = u32(now.size()) + glows;
     std::sort(now.begin(), now.end(), [](const LampWas& a, const LampWas& b) { return std::less<>()(a.L, b.L); });
 
     const gvk::Box box{0, 0, 0, u32(f.count * sizeof(light_grid::Light)), 1, 1};

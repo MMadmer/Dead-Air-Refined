@@ -21,7 +21,7 @@ constexpr Standard ribbon[]{
     {"record.position", types::vec3, {}},
     {"record.width", types::number, {1}},
     {"record.color", types::vec4, {1, 1, 1, 1}},
-    {"record.facing", types::vec3, {0, 1, 0}},
+    {"record.facing", types::vec3, {}}, // none: the eye,
     {"record.twist", types::number, {}},
     {"record.ribbon", types::whole, {}},
     {"record.order", types::number, {}},

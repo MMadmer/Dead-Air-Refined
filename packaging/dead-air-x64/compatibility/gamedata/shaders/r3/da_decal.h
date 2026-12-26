@@ -18,6 +18,8 @@ struct v2p_decal
 	nointerpolation float4 x : TEXCOORD1;	// its half axes, each over the square of its length; w: the colour of no mark
 	nointerpolation float4 y : TEXCOORD2;	// w: 1, the picture's colour fades to that one
 	nointerpolation float4 z : TEXCOORD3;	// w: 1, its alpha fades to nothing
+	nointerpolation float4 part : TEXCOORD4;	// of the picture: its corner and its size
+	nointerpolation float3 tint : TEXCOORD5;
 	float4 hpos : SV_Position;
 };
 
@@ -63,9 +65,13 @@ DaDecal da_decal_at( v2p_decal I, float3 P, float3 N, float strength )
 	d.uv = 0.5f + 0.5f * float2( dot( P - I.c.xyz, I.x.xyz ), -dot( P - I.c.xyz, I.y.xyz ) );
 	d.dx = 0.5f * float2( dot( px, I.x.xyz ), -dot( px, I.y.xyz ) );
 	d.dy = 0.5f * float2( dot( py, I.x.xyz ), -dot( py, I.y.xyz ) );
+	d.uv = I.part.xy + d.uv * I.part.zw;
+	d.dx *= I.part.zw;
+	d.dy *= I.part.zw;
 	d.N = N;
 
-	const float4 t = da_decal_sample( d, 0.0f );
+	float4 t = da_decal_sample( d, 0.0f );
+	t.rgb *= I.tint;
 	d.cover = da_decal_cover( t, I ) * strength;
 	d.mark = float4( lerp( t.rgb, I.x.www, ( 1.0f - strength ) * I.y.w ), t.a * lerp( 1.0f, strength, I.z.w ) );
 	return d;

@@ -28,14 +28,14 @@ constexpr u32 kRtMasks = 1; // t29: the ray traced lamps' visibility (an array, 
 constexpr u32 kFirstSlot = 16; // t16: the records
 
 constexpr u32 kPoint = 0, kSpot = 1, kFace = 2, kTypes = 3;
-constexpr u32 kShadow = 1, kLmapXform = 2, kLmapShadow = 4, kEnabled = 8, kShadowRt = 16, kBeam = 32, kBeamWide = 64;
+constexpr u32 kShadow = 1, kLmapXform = 2, kLmapShadow = 4, kEnabled = 8, kShadowRt = 16, kBeam = 32, kBeamWide = 64, kFalloff = 128;
 
 // r3\da_light_volumes.h, float4 by float4.
 struct DaLvLight
 {
     Fvector4 pos;
     Fvector4 color;
-    Fvector4 dir;
+    Fvector4 dir; // x: with kFalloff, by how much the light's falloff is steeper
     u32 info[4]; // type | face << 4, flags, ray traced mask slot, projector slot
     Fvector4 shadow[4];
     Fvector4 lmap[2];
@@ -194,12 +194,37 @@ u32 projector_slot(light* L)
 
 // The near plane cuts the volume, or soon may: the radius of the sphere about the lamp that holds its mesh (du_cone
 // reaches 1 / cos of the half cone along its slant, du_sphere and the cube face's cap the range), with a margin.
+bool near_cut(const Fvector& place, const float reach)
+{
+    Fvector p;
+    Device.mView.transform_tiny(p, place);
+    return p.z - reach <= VIEWPORT_NEAR * 4.f;
+}
+
 bool near_cut(light* L, u32 type)
 {
-    const float reach = type == kSpot ? L->range / std::max(_cos(L->cone * .5f), .1f) : L->range * (type == kFace ? 1.05f : 1.f);
+    return near_cut(L->position, type == kSpot ? L->range / std::max(_cos(L->cone * .5f), .1f) : L->range * (type == kFace ? 1.05f : 1.f));
+}
+
+DaLvLight make_record(const EffectLight& light)
+{
+    DaLvLight r{};
     Fvector p;
-    Device.mView.transform_tiny(p, L->position);
-    return p.z - reach <= VIEWPORT_NEAR * 4.f;
+    Device.mView.transform_tiny(p, light.place);
+    const float reach = light.range * .95f;
+    r.pos.set(p.x, p.y, p.z, 1.f / (reach * reach));
+    r.color.set(light.color.x, light.color.y, light.color.z, u_diffuse2s(light.color.x, light.color.y, light.color.z));
+    r.dir.x = light.falloff - 1.f;
+    r.info[0] = kPoint;
+    r.info[1] = kEnabled | (light.falloff != 1.f ? kFalloff : 0);
+    for (u32 i = 0; i < 3; ++i)
+    {
+        r.xform[i][i] = light.range;
+        r.xform[i].w = light.place[i];
+    }
+    const DaAirLamp air = da_air_glow(light.range, light.volumetric);
+    r.air.set(air.gain, air.inv_reach2, 0.f, 0.f);
+    return r;
 }
 
 DaLvLight make_record(light* L, u32 type, u32 flags, bool lod)
@@ -348,7 +373,8 @@ void da_lv_bind_compute(CBackend& cmd_list)
 
 DaLvAir da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const xr_vector<light*>* unshadowed)
 {
-    if (shadowed.empty() && (!unshadowed || unshadowed->empty()))
+    const std::span<const EffectLight> of_effects = unshadowed ? RImplementation.Effects.Lights() : std::span<const EffectLight>{};
+    if (shadowed.empty() && (!unshadowed || unshadowed->empty()) && of_effects.empty())
         return {};
     if (!ensure_resources())
         return {};
@@ -398,6 +424,17 @@ DaLvAir da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const 
                 add(L, face ? kFace : kSpot, traced | (face ? 0 : kLmapShadow), true);
             }
         }
+    }
+
+    // They take the room the lamps leave.
+    size_t room = kMaxLights - std::min<size_t>(kMaxLights, g.used + shadowed.size() + (unshadowed ? unshadowed->size() : 0));
+    for (const EffectLight& light : of_effects)
+    {
+        Fvector place = light.place;
+        if (!room || !RImplementation.ViewBase.testSphere_dirty(place, light.range))
+            continue;
+        --room;
+        groups[kPoint][near_cut(light.place, light.range) ? kInside : kOutside].push_back(make_record(light));
     }
 
     g.records.clear();

@@ -72,6 +72,7 @@ public:
     // The part rides one bone.
     bool rigid() const { return m_rigid_bone != BI_NONE; }
     u16 rigid_bone() const { return m_rigid_bone; }
+    const Fmatrix& rigid_place() const; // of its one bone in the model
     // The frame's vertices of a part that is not rigid (skinning_place).
     bool skinned_place(SkinPlace& place) { return skinning_place(*Parent, m_skin, place); }
     // A view listed the part: it is skinned with the others, before the frame draws.

@@ -420,7 +420,7 @@ void RequireRead(gvk::Context* context, gvk::Resource* const* resources, u32 cou
             if (r->IsImage())
                 c->RequireImageAll(r, Context::ReadLayout(r), kReaders, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
             else if (r->gpuWritten)
-                c->RequireBuffer(r, kReaders, VK_ACCESS_2_SHADER_READ_BIT);
+                c->RequireBuffer(r, kReaders | VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT, VK_ACCESS_2_SHADER_READ_BIT);
         }
         c->FlushBarriers();
     }, false);

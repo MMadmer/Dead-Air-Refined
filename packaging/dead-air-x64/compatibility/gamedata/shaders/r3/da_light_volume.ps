@@ -124,6 +124,8 @@ float4 main(float4 pos2d : SV_Position, nointerpolation uint light : TEXCOORD1) 
 		lightmap = da_torch_beam((info.y & DA_LV_BEAM_WIDE) != 0u, d2, axial, cos_half);
 	else if ((info.y & (DA_LV_LMAP_XFORM | DA_LV_LMAP_SHADOW)) != 0u)
 		lightmap = da_lv_projector(info.w, uv, uvdx, uvdy);
+	else if ((info.y & DA_LV_FALLOFF) != 0u)
+		lightmap = pow(max(1.0f - d2 * lpos.w * L_RANGE, 1e-4f), asfloat(DA_LOAD4(da_lv_lights, a + 32u)).x);
 
 	return lclr * lit * s * lightmap;
 }

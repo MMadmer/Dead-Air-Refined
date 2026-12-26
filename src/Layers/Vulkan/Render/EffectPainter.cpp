@@ -4,7 +4,7 @@
 #pragma hdrstop
 
 #include "EffectPainter.h"
-#include "EffectCard.h"
+#include "EffectMeshes.h"
 #include "da_snow_gpu.h"
 #include "da_temporal.h"
 
@@ -74,11 +74,11 @@ struct EffectPainter::Gpu
     static constexpr u32 sprites_in_group = 64; // [numthreads] of da_effect_sprites.cs
     static constexpr u32 quads_in_draw = EffectCard::quads_in_piece; // the indices of QuadIB
 
-    da_snow_gpu::Compute pass;
+    da_snow_gpu::Compute pass, ribbons;
     EffectCard card; // the particles that live on the video card
     bool has_card = false;
     std::vector<ref_cs> card_shaders;
-    da_snow_gpu::Buffer draws, records;
+    da_snow_gpu::Buffer draws, records, ribbon_draws, points, quads;
     gvk::Buffer* vertices = nullptr;
     gvk::UnorderedAccessView* vertices_uav = nullptr;
     u32 capacity = 0; // of `vertices`, sprites
@@ -87,15 +87,16 @@ struct EffectPainter::Gpu
     ~Gpu()
     {
         drop_vertices();
-        draws.destroy();
-        records.destroy();
+        for (da_snow_gpu::Buffer* const buffer : {&draws, &records, &ribbon_draws, &points, &quads})
+            buffer->destroy();
         pass.destroy();
+        ribbons.destroy();
         card.Destroy();
     }
 
     bool create()
     {
-        if (!pass.create("da_effect_sprites", {}))
+        if (!pass.create("da_effect_sprites", {}) || !ribbons.create("da_effect_ribbons", {}))
             return false;
         has_card = card.Create([this](const pcstr name) -> gvk::ComputeShader* {
             string_path file;
@@ -116,7 +117,12 @@ struct EffectPainter::Gpu
         capacity = 0;
     }
 
-    bool reserve(const u32 draw_count, const u32 sprites)
+    static bool room(da_snow_gpu::Buffer& buffer, const size_t count, const u32 stride)
+    {
+        return count <= buffer.capacity || buffer.reserve(std::bit_ceil(u32(count)), stride, false);
+    }
+
+    bool reserve(const u32 sprites)
     {
         if (sprites > capacity)
         {
@@ -141,13 +147,7 @@ struct EffectPainter::Gpu
             geometry.create(FVF::F_LIT_FLIP, vertices, RImplementation.QuadIB);
             capacity = grown;
         }
-        const auto room = [](da_snow_gpu::Buffer& buffer, const u32 count, const u32 stride) {
-            return count <= buffer.capacity || buffer.reserve(std::bit_ceil(count), stride, false);
-        };
-        if (room(draws, draw_count, sizeof(Draw)) && room(records, sprites, sizeof(effects::Record)))
-            return true;
-        drop_vertices();
-        return false;
+        return true;
     }
 };
 
@@ -180,15 +180,15 @@ public:
     }
 };
 
-EffectPainter::EffectPainter() = default;
+EffectPainter::EffectPainter() : m_meshes(std::make_unique<EffectMeshes>()) {}
 EffectPainter::~EffectPainter() { Destroy(); }
 
 void EffectPainter::Create()
 {
     m_gpu = xr_new<Gpu>();
-    if (!m_gpu->create())
+    if (!m_gpu->create() || !m_meshes->Create())
     {
-        Msg("! Effects are not drawn: the shader da_effect_sprites.cs is missing or does not compile");
+        Msg("! Effects are not drawn: the shader da_effect_sprites.cs, da_effect_ribbons.cs or da_effect_meshes.cs is missing or does not compile");
         xr_delete(m_gpu);
     }
     else if (!m_gpu->has_card)
@@ -200,8 +200,11 @@ void EffectPainter::Destroy()
     m_sprites.clear();
     m_sprite_draws = 0;
     m_fires.clear();
+    m_lights.Clear();
+    m_meshes->Destroy();
+    m_decals.clear();
     m_show = nullptr;
-    m_records = 0;
+    m_records = m_quads = 0;
     m_drawings.clear();
     m_materials.clear();
     m_ready.clear();
@@ -229,7 +232,8 @@ const EffectPainter::Material& EffectPainter::material_of(const effects::Drawn& 
     const effects::Settings& settings = drawn.renderer->settings;
     const Hitches::Scope work(Hitches::Work::Particles, drawn.effect->name.c_str());
     it = {.of = drawn.effect->weak_from_this()};
-    const std::string shader(settings.text("shader", "particles\\alpha_blend")), texture(settings.text("texture"));
+    const bool on_surfaces = drawn.renderer->shown == effects::Shown::Decal;
+    const std::string shader(settings.text("shader", on_surfaces ? "effects\\wallmark" : "particles\\alpha_blend")), texture(settings.text("texture"));
     if (const auto ready = m_ready.find(std::format("{}\n{}", shader, texture)); ready != m_ready.end())
         it.shader = ready->second;
     else
@@ -269,11 +273,17 @@ void EffectPainter::Take(const effects::Show& show, const float dt)
     m_show = &show;
     m_is_expanded = false;
     m_drawings.clear();
-    m_records = 0;
+    m_records = m_quads = 0;
     m_sprite_draws = 0;
+    m_decals.clear();
     std::erase_if(m_materials, [](const auto& known) { return known.second.of.expired(); });
     if (m_gpu)
+    {
         take_sprites(show);
+        m_meshes->Take(show, m_gpu->has_card ? &m_gpu->card : nullptr, dt);
+    }
+    take_decals(show);
+    m_lights.Take(show, Device.vCameraPosition);
     take_fires(show, dt);
 }
 
@@ -299,18 +309,45 @@ void EffectPainter::take_fires(const effects::Show& show, const float dt)
         // The record of a volume (Show.cpp): the place, the radius, the colour, then the glow, whose second number is how
         // long the fire has been going out.
         const effects::Record& record = records[of.first];
-        const Fvector place{std::bit_cast<float>(record.cells[0]), std::bit_cast<float>(record.cells[1]), std::bit_cast<float>(record.cells[2])};
-        fire->visual->Follow(place, record.cells[6] >> 16, of.fade, dt);
+        fire->visual->Follow(record.place(), record.cells[6] >> 16, of.fade, dt);
     }
     std::erase_if(m_fires, [](const Fire& fire) { return !fire.shown; });
 }
 
+EffectPainter::Draw EffectPainter::draw_of(const Material& material, const float fade)
+{
+    Draw draw = material.draw;
+    (material.fades == Material::Fades::Size ? draw.fade_size : draw.fade_alpha) = fade;
+    if (material.fades == Material::Fades::Color)
+        draw.fade_color = fade;
+    return draw;
+}
+
+EffectPainter::Sprites& EffectPainter::next_visual(const effects::Drawn& of, const Material& material)
+{
+    if (m_sprite_draws == m_sprites.size())
+        m_sprites.push_back(std::make_unique<Sprites>());
+    Sprites& visual = *m_sprites[m_sprite_draws++];
+    visual.gpu = m_gpu;
+    visual.on_card = false;
+    visual.first = of.first;
+    visual.count = of.count;
+    visual.cull = material.cull;
+    visual.in_hand = of.in_hand;
+    visual.shader = material.shader;
+    visual.vis.box.set(of.bounds.least, of.bounds.greatest);
+    visual.vis.box.getsphere(visual.vis.sphere.P, visual.vis.sphere.R);
+    return visual;
+}
+
+// Those of the processor, the pieces of ribbons, then those of the video card: so they lie among the vertices.
 void EffectPainter::take_sprites(const effects::Show& show)
 {
-    const auto drawn = show.drawn(effects::Shown::Sprites);
+    const auto drawn = show.drawn(effects::Shown::Sprites), ribbons = show.drawn(effects::Shown::Ribbon);
     const effects::card::Sight& sight = show.sight();
     m_draws.resize(drawn.size());
-    for (u32 i = 0, card_draws = 0; i < drawn.size(); ++i)
+    u32 card_draws = 0;
+    for (u32 i = 0; i < drawn.size(); ++i)
     {
         const effects::Drawn& of = drawn[i];
         const bool on_card = of.drawing != effects::no_slot;
@@ -319,42 +356,73 @@ void EffectPainter::take_sprites(const effects::Show& show)
         const Material& material = material_of(of);
         if (!material.shader)
             continue;
-        Draw& draw = m_draws[i] = material.draw;
-        (material.fades == Material::Fades::Size ? draw.fade_size : draw.fade_alpha) = of.fade;
-        if (material.fades == Material::Fades::Color)
-            draw.fade_color = of.fade;
-
-        if (m_sprite_draws == m_sprites.size())
-            m_sprites.push_back(std::make_unique<Sprites>());
-        Sprites& visual = *m_sprites[m_sprite_draws++];
-        visual.gpu = m_gpu;
-        visual.on_card = on_card;
+        m_draws[i] = draw_of(material, of.fade);
+        Sprites& visual = next_visual(of, material);
         if (on_card)
         {
-            const u32 draws = EffectCard::DrawsOf(sight.drawings[of.drawing]);
+            visual.on_card = true;
             visual.first = card_draws;
-            visual.count = draws;
-            card_draws += draws;
+            visual.count = EffectCard::DrawsOf(sight.drawings[of.drawing]);
+            card_draws += visual.count;
             m_drawings.push_back(of.drawing);
         }
         else
-        {
-            visual.first = of.first;
-            visual.count = of.count;
             m_records = std::max(m_records, of.first + of.count);
-        }
-        visual.cull = material.cull;
-        visual.in_hand = of.in_hand;
-        visual.shader = material.shader;
-        visual.vis.box.set(of.bounds.least, of.bounds.greatest);
-        visual.vis.box.getsphere(visual.vis.sphere.P, visual.vis.sphere.R);
+    }
+    m_ribbon_draws.resize(ribbons.size());
+    for (u32 i = 0; i < ribbons.size(); ++i)
+    {
+        const effects::Drawn& of = ribbons[i];
+        if (!of.count)
+            continue;
+        const Material& material = material_of(of);
+        if (!material.shader)
+            continue;
+        m_ribbon_draws[i] = draw_of(material, of.fade);
+        next_visual(of, material).first += m_records;
+        m_quads = std::max(m_quads, of.first + of.count);
     }
     // The buffers grow here: the drawing threads only read them.
-    const u32 of_card = m_drawings.empty() ? 0 : sight.records;
-    if (m_records + of_card && !m_gpu->reserve(u32(m_draws.size()), m_records + of_card))
+    const u32 all = m_records + m_quads + (m_drawings.empty() ? 0 : sight.records);
+    const bool done = !all || (m_gpu->reserve(all) && Gpu::room(m_gpu->draws, m_draws.size(), sizeof(Draw)) &&
+        Gpu::room(m_gpu->records, m_records, sizeof(effects::Record)) && Gpu::room(m_gpu->ribbon_draws, m_ribbon_draws.size(), sizeof(Draw)) &&
+        Gpu::room(m_gpu->points, m_quads ? show.records(effects::Shown::Ribbon).size() : 0, sizeof(effects::Record)) &&
+        Gpu::room(m_gpu->quads, m_quads, sizeof(effects::RibbonQuad)) &&
+        (!card_draws || m_gpu->card.ReserveDraws(HW.get_context(CHW::IMM_CTX_ID), card_draws)));
+    if (!done)
     {
-        m_records = m_sprite_draws = 0;
+        m_records = m_quads = m_sprite_draws = 0;
         m_drawings.clear();
+    }
+}
+
+void EffectPainter::take_decals(const effects::Show& show)
+{
+    const auto records = show.records(effects::Shown::Decal);
+    for (const effects::Drawn& of : show.drawn(effects::Shown::Decal))
+    {
+        if (!of.count)
+            continue;
+        const Material& material = material_of(of);
+        if (!material.shader)
+            continue;
+        const auto& frames = material.draw;
+        for (const effects::Record& record : records.subspan(of.first, of.count))
+        {
+            const Fmatrix place = EffectMeshes::place_of(record, 0.5f);
+            const float strength = std::min(record.half(9, 1), 1.f) * of.fade;
+            if (strength <= 1e-3f || !(place.i.square_magnitude() > 0 && place.j.square_magnitude() > 0 && place.k.square_magnitude() > 0))
+                continue;
+            EffectDecal& decal = m_decals.emplace_back(&material.shader, DecalBox{place.i, place.j, place.k, place.c}, strength);
+            decal.part.set(0, 0, 1, 1);
+            if (frames.frame_count)
+            {
+                const u32 frame = u32(std::max(record.half(7, 1), 0.f)) % frames.frame_count;
+                decal.part.set(float(frame % frames.frame_columns) * frames.frame_size.x, float(frame / frames.frame_columns) * frames.frame_size.y,
+                    frames.frame_size.x, frames.frame_size.y);
+            }
+            decal.tint.set(record.half(8, 0), record.half(8, 1), record.half(9, 0), 0);
+        }
     }
 }
 
@@ -364,29 +432,43 @@ void EffectPainter::Expand(CBackend& cmd_list)
         return;
     m_is_expanded = true;
     Gpu& gpu = *m_gpu;
+    const auto groups = [](const u32 count) { return (count + Gpu::sprites_in_group - 1) / Gpu::sprites_in_group; };
     if (m_records || !m_drawings.empty())
         gpu.draws.upload(cmd_list, m_draws.data(), u32(m_draws.size()));
     if (m_records)
     {
         gpu.records.upload(cmd_list, m_show->records(effects::Shown::Sprites).data(), m_records);
-        da_snow_gpu::dispatch(cmd_list, gpu.pass, (m_records + Gpu::sprites_in_group - 1) / Gpu::sprites_in_group, 1, 1,
-            {{0, gpu.draws.srv}, {1, gpu.records.srv}}, {gpu.vertices_uav},
+        da_snow_gpu::dispatch(cmd_list, gpu.pass, groups(m_records), 1, 1, {{0, gpu.draws.srv}, {1, gpu.records.srv}}, {gpu.vertices_uav},
             [&] { cmd_list.set_c("da_effect_records", float(m_records), 0.f, 0.f, 0.f); });
     }
-    if (!gpu.has_card)
-        return;
+    if (m_quads)
+    {
+        const auto points = m_show->records(effects::Shown::Ribbon);
+        gpu.ribbon_draws.upload(cmd_list, m_ribbon_draws.data(), u32(m_ribbon_draws.size()));
+        gpu.points.upload(cmd_list, points.data(), u32(points.size()));
+        gpu.quads.upload(cmd_list, m_show->quads().data(), m_quads);
+        da_snow_gpu::dispatch(cmd_list, gpu.ribbons, groups(m_quads), 1, 1, {{0, gpu.ribbon_draws.srv}, {1, gpu.points.srv}, {2, gpu.quads.srv}},
+            {gpu.vertices_uav}, [&] {
+                cmd_list.set_c("da_effect_records", float(m_quads), float(m_records), 0.f, 0.f);
+                cmd_list.set_c("da_effect_eye", Device.vCameraPosition.x, Device.vCameraPosition.y, Device.vCameraPosition.z, 0.f);
+            });
+    }
 
-    // The particles of the video card live on whether they are seen or not.
-    effects::card::Keeper& keeper = g_pGamePersistent->Effects().player().keeper();
-    gvk::Context* const context = HW.get_context(cmd_list.context_id);
-    gpu.card.Hear(context, keeper);
-    const bool done = gpu.card.Run(context, keeper) &&
-        (m_drawings.empty() || (gpu.card.Look(context, m_show->sight()) &&
-            gpu.card.Expand(context, m_show->sight(), m_drawings, gpu.draws.srv, gpu.vertices_uav, m_records)));
-    if (!done)
-        for (u32 i = 0; i < m_sprite_draws; ++i)
-            if (m_sprites[i]->on_card)
-                m_sprites[i]->count = 0;
+    m_meshes->Expand(cmd_list);
+    if (gpu.has_card)
+    {
+        // The particles of the video card live on whether they are seen or not.
+        effects::card::Keeper& keeper = g_pGamePersistent->Effects().player().keeper();
+        gvk::Context* const context = HW.get_context(cmd_list.context_id);
+        gpu.card.Hear(context, keeper);
+        const effects::card::Sight& sight = m_show->sight();
+        const bool done = gpu.card.Run(context, keeper) &&
+            ((m_drawings.empty() && !m_meshes->HasCard()) || (gpu.card.Look(context, sight) &&
+                (m_drawings.empty() || gpu.card.Expand(context, sight, m_drawings, gpu.draws.srv, gpu.vertices_uav, m_records + m_quads)) &&
+                m_meshes->ExpandCard(cmd_list, gpu.card)));
+        if (!done)
+            gpu.card.DrawNothing(context);
+    }
 }
 
 void EffectPainter::List(R_dsgraph_structure& graph) const
@@ -412,6 +494,7 @@ void EffectPainter::List(R_dsgraph_structure& graph) const
         const ScenePart part{&visual, nullptr, Fidentity};
         graph.add_part(part, nullptr);
     }
+    m_meshes->List(graph);
     if (!graph.o.is_main_pass)
         return;
     for (const Fire& fire : m_fires)

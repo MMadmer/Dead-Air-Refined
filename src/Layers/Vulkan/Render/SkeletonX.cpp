@@ -277,6 +277,8 @@ bool CSkeletonX::has_visible_bones() const
     return false;
 }
 
+const Fmatrix& CSkeletonX::rigid_place() const { return Parent->LL_GetTransform_R(m_rigid_bone); }
+
 void CSkeletonX::_Render(CBackend& cmd_list, const VisualDraw& draw)
 {
     // Motion vectors (shaders/r3/da_velocity.h): a model moves and deforms on its own, so while the main scene draws them
@@ -290,7 +292,7 @@ void CSkeletonX::_Render(CBackend& cmd_list, const VisualDraw& draw)
 
     if (rigid())
     {
-        cmd_list.xforms.set_W_part(Parent->LL_GetTransform_R(m_rigid_bone));
+        cmd_list.xforms.set_W_part(rigid_place());
         if (motion)
         {
             Fmatrix W_prev;

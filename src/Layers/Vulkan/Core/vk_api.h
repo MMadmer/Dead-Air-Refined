@@ -159,9 +159,6 @@ void SavePipelineCache(gvk::Device* device);
 // Builds in the background the graphics pipelines the journal of earlier sessions and the release's journal
 // (`shipped`: shaders_cache_pack/r6/pipelines.journal, may be null) know whose shaders exist now. Returns at once.
 void PrewarmPipelines(gvk::Device* device, const void* shipped, size_t shippedSize);
-
-// Makes the pipeline of a compute shader, which its first dispatch would make otherwise. Any thread; blocks.
-void MakePipeline(gvk::Device* device, gvk::ComputeShader* shader);
 } // namespace gvk::impl
 
 // The library's interface as the renderer names it; the implementation stays in gvk::impl.
@@ -189,5 +186,4 @@ using impl::SetSubmitThread;
 using impl::IsLayerDevice;
 using impl::SavePipelineCache;
 using impl::PrewarmPipelines;
-using impl::MakePipeline;
 } // namespace gvk

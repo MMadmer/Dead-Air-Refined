@@ -6,9 +6,9 @@
 #include "EffectCard.h"
 
 #include "Layers/Vulkan/Core/gvk_commands.h"
-#include "Layers/Vulkan/Core/vk_api.h"
 #include "Layers/Vulkan/Shader/gvk_shader.h"
 
+#include "xrCore/Memory/Scratch.h"
 #include "xrEffects/Program/Tables.h"
 
 #include <bit>
@@ -86,8 +86,8 @@ bool EffectCard::Papers::upload(gvk::Context* const context, const Of& book, con
 bool EffectCard::Create(const FindShader& find)
 {
     m_shaders = {find("da_effect_sort_count"), find("da_effect_sort_rows"), find("da_effect_sort_move"), find("da_effect_card_sprites"),
-        find("da_effect_card_args")};
-    if (!m_shaders.count || !m_shaders.rows || !m_shaders.move || !m_shaders.sprites || !m_shaders.args)
+        find("da_effect_card_args"), find("da_effect_card_meshes"), find("da_effect_card_mesh_args")};
+    if (!m_shaders.count || !m_shaders.rows || !m_shaders.move || !m_shaders.sprites || !m_shaders.args || !m_shaders.meshes || !m_shaders.mesh_args)
         return false;
     m_is_made = true;
     card::on_kernels([this](const u32 number) { make(number); });
@@ -110,7 +110,8 @@ void EffectCard::Destroy()
     for (Papers* const papers : {&m_book, &m_sight})
         for (Words* const words : {&papers->entries, &papers->orders, &papers->words})
             words->drop();
-    for (Words* const words : {&m_tables, &m_ground, &m_states, &m_counts, &m_told, &m_records, &m_seen, &m_keys, &m_other_keys, &m_sort_counts, &m_papers, &m_pieces, &m_args})
+    for (Words* const words : {&m_tables, &m_ground, &m_states, &m_counts, &m_told, &m_records, &m_seen, &m_keys, &m_other_keys, &m_sort_counts, &m_papers, &m_pieces, &m_args,
+             &m_mesh_papers, &m_mesh_parts, &m_mesh_counts, &m_mesh_args})
         words->drop();
     m_tables_count = 0;
 }
@@ -217,17 +218,30 @@ bool EffectCard::Look(gvk::Context* const context, const card::Sight& sight)
 }
 
 bool EffectCard::run(gvk::Context* const context, gvk::ComputeShader* const shader, const std::initializer_list<gvk::ShaderResourceView*> reads,
-    gvk::UnorderedAccessView* const write, const std::array<u32, 4>& constants, const u32 groups)
+    const std::initializer_list<gvk::UnorderedAccessView*> writes, const std::array<u32, 4>& constants, const u32 groups)
 {
     gvk::ConstantBinding binding{{}, 0, gvk::Stage::CS};
     if (!context->WriteConstants(constants.data(), sizeof(constants), binding.constants))
         return false;
     context->CSSetShader(shader);
     context->SetShaderResources(gvk::Stage::CS, 0, u32(reads.size()), reads.begin());
-    context->CSSetUnorderedAccessViews(0, 1, &write, nullptr);
+    context->CSSetUnorderedAccessViews(0, u32(writes.size()), writes.begin(), nullptr);
     context->SetConstants(&binding, 1);
     context->Dispatch(groups, 1, 1);
     return true;
+}
+
+bool EffectCard::reserve_args(gvk::Context* const context, Words& args, const u32 draws)
+{
+    return args.reserve(context, draws * (args_bytes / u32(sizeof(u32))), false, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS);
+}
+
+void EffectCard::DrawNothing(gvk::Context* const context) const
+{
+    constexpr u32 nothing[4]{};
+    for (const Words* const args : {&m_args, &m_mesh_args})
+        if (args->write)
+            context->ClearUnorderedAccessViewUint(args->write, nothing);
 }
 
 // By the drawing, then the farthest first.
@@ -242,9 +256,9 @@ bool EffectCard::sort(gvk::Context* const context, const u32 keys, const u32 dra
     for (u32 shift = 0; shift < bits && done; shift += 8)
     {
         const std::array constants{keys, parts, shift, 0u};
-        done = run(context, m_shaders.count, {m_keys.read}, m_sort_counts.write, constants, parts) &&
-            run(context, m_shaders.rows, {nullptr}, m_sort_counts.write, constants, digits) &&
-            run(context, m_shaders.move, {m_keys.read, m_sort_counts.read}, m_other_keys.write, constants, parts);
+        done = run(context, m_shaders.count, {m_keys.read}, {m_sort_counts.write}, constants, parts) &&
+            run(context, m_shaders.rows, {nullptr}, {m_sort_counts.write}, constants, digits) &&
+            run(context, m_shaders.move, {m_keys.read, m_sort_counts.read}, {m_other_keys.write}, constants, parts);
         std::swap(m_keys.buffer, m_other_keys.buffer);
         std::swap(m_keys.read, m_other_keys.read);
         std::swap(m_keys.write, m_other_keys.write);
@@ -278,17 +292,69 @@ bool EffectCard::Expand(gvk::Context* const context, const card::Sight& sight, c
     const u32 groups = u32(papers.size()) - first_group;
     if (!groups)
         return true;
-    if (!m_papers.reserve(context, u32(papers.size())) || !m_pieces.reserve(context, u32(pieces.size() * (sizeof(Piece) / sizeof(u32)))) ||
-        !m_args.reserve(context, u32(pieces.size()) * (args_bytes / u32(sizeof(u32))), false, gvk::RESOURCE_MISC_DRAWINDIRECT_ARGS))
+    if (!m_papers.reserve(context, u32(papers.size())) || !m_pieces.reserve(context, u32(pieces.size() * (sizeof(Piece) / sizeof(u32)))))
         return false;
     m_papers.upload(context, papers.data(), u32(papers.size()));
     m_pieces.upload(context, pieces.data(), u32(pieces.size() * (sizeof(Piece) / sizeof(u32))));
     gvk::SaveComputeSection(context, 5, 1);
-    bool done = run(context, m_shaders.args, {m_pieces.read, m_seen.read}, m_args.write, {u32(pieces.size())}, (u32(pieces.size()) + 63) / 64);
+    bool done = run(context, m_shaders.args, {m_pieces.read, m_seen.read}, {m_args.write}, {u32(pieces.size())}, (u32(pieces.size()) + 63) / 64);
     constexpr u32 most_groups = 65535;
     for (u32 first = 0; first < groups && done; first += most_groups)
-        done = run(context, m_shaders.sprites, {draws, m_records.read, m_keys.read, m_seen.read, m_papers.read}, vertices, {first_group + first},
+        done = run(context, m_shaders.sprites, {draws, m_records.read, m_keys.read, m_seen.read, m_papers.read}, {vertices}, {first_group + first},
             std::min(groups - first, most_groups));
+    gvk::RestoreComputeSection(context);
+    return done;
+}
+
+bool EffectCard::ExpandMeshes(gvk::Context* const context, const card::Sight& sight, const std::span<const MeshDrawing> drawings,
+    const std::span<const MeshPart> parts, gvk::ShaderResourceView* const draws, gvk::UnorderedAccessView* const instances, const u32 behind)
+{
+    // da_effect_card_meshes.cs and da_effect_card_mesh_args.cs.
+    struct Paper
+    {
+        u32 records, counter, first, room, counts, unused[3];
+    };
+    struct Part
+    {
+        u32 indices, first_index, first_vertex, counter;
+    };
+    const ScratchScope scratch;
+    ScratchVector<u32> papers(scratch), first_count(scratch);
+    u32 counts = 0;
+    papers.resize(drawings.size() * (sizeof(Paper) / sizeof(u32)));
+    for (u32 i = 0; i < drawings.size(); ++i)
+    {
+        const card::Drawing& drawing = sight.drawings[drawings[i].number];
+        const Paper paper{drawing.records, drawing.counter, behind + drawings[i].first, drawing.room, counts};
+        std::memcpy(&papers[i * (sizeof(Paper) / sizeof(u32))], &paper, sizeof(paper));
+        first_count.push_back(counts);
+        counts += drawings[i].models;
+    }
+    const u32 first_group = u32(papers.size());
+    for (u32 i = 0; i < drawings.size(); ++i)
+        for (u32 group = 0; group < sight.drawings[drawings[i].number].room / effects::page_lanes; ++group)
+            papers.push_back(card::entry_of(i, group));
+    ScratchVector<Part> draws_of(scratch, parts.size());
+    for (const MeshPart& part : parts)
+        draws_of.push_back({part.indices, part.first_index, part.first_vertex, first_count[part.drawing] + part.model});
+    const u32 groups = u32(papers.size()) - first_group;
+    if (!groups || parts.empty())
+        return parts.empty();
+    const u32 part_words = u32(parts.size() * (sizeof(Part) / sizeof(u32)));
+    if (!m_mesh_papers.reserve(context, u32(papers.size())) || !m_mesh_parts.reserve(context, part_words) || !m_mesh_counts.reserve(context, counts))
+        return false;
+    m_mesh_papers.upload(context, &papers[0], u32(papers.size()));
+    m_mesh_parts.upload(context, &draws_of[0], part_words);
+    constexpr u32 nothing[4]{};
+    context->ClearUnorderedAccessViewUint(m_mesh_counts.write, nothing);
+    gvk::SaveComputeSection(context, 4, 2);
+    bool done = true;
+    constexpr u32 most_groups = 65535;
+    for (u32 first = 0; first < groups && done; first += most_groups)
+        done = run(context, m_shaders.meshes, {draws, m_records.read, m_seen.read, m_mesh_papers.read}, {instances, m_mesh_counts.write},
+            {first_group + first}, std::min(groups - first, most_groups));
+    done = done && run(context, m_shaders.mesh_args, {m_mesh_parts.read, m_mesh_counts.read, nullptr, nullptr}, {m_mesh_args.write, nullptr},
+        {u32(parts.size())}, (u32(parts.size()) + 63) / 64);
     gvk::RestoreComputeSection(context);
     return done;
 }

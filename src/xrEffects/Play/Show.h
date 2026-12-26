@@ -7,6 +7,7 @@
 #include "Columns.h"
 #include "Player.h"
 
+#include <bit>
 #include <span>
 
 namespace effects
@@ -16,6 +17,15 @@ namespace effects
 struct Record
 {
     std::array<u32, cells_in_record> cells;
+
+    float number(const u32 cell) const { return std::bit_cast<float>(cells[cell]); }
+    Fvector place() const { return {number(0), number(1), number(2)}; }
+    // The first number of half precision in a cell, or the second.
+    float half(const u32 cell, const u32 which) const
+    {
+        const u32 bits = cells[cell] >> which * 16;
+        return std::bit_cast<float>((bits & 0x8000) << 16 | std::bit_cast<u32>(std::bit_cast<float>((bits & 0x7fff) << 13) * 0x1p112f));
+    }
 };
 static_assert(sizeof(Record) == 64);
 
@@ -45,7 +55,10 @@ struct RibbonQuad
     u32 steps : 8;
     u32 begins : 1; // there is no point before
     u32 ends : 1;   // and none after the next
-    u32 : 14;
+    u32 turn : 5; // which of the strips round the middle
+    u32 turns : 5;
+    u32 tube : 1; // they lie on a circle, else all go through the middle
+    u32 : 3;
 };
 static_assert(sizeof(RibbonQuad) == 8);
 

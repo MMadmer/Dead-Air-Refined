@@ -34,6 +34,7 @@
 #define DA_LV_SHADOW_RT		16u		// its shadow from the ray traced masks (rt_light_shadow.hlsl): channel slot % 4 of slice slot / 4
 #define DA_LV_BEAM			32u		// a torch's beam in place of a projector (da_torch_beam.h)
 #define DA_LV_BEAM_WIDE		64u		// its wide shape
+#define DA_LV_FALLOFF		128u	// a light of an effect: dir.x says by how much its falloff is steeper
 
 #define DA_LV_XFORM_OFFSET	160u
 #define DA_LV_AIR_OFFSET	208u

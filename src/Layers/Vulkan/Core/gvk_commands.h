@@ -39,12 +39,15 @@ void SetComputePushConstants(gvk::Context* context, const void* data, u32 size);
 void SaveComputeSection(gvk::Context* context, u32 srvs, u32 uavs);
 void RestoreComputeSection(gvk::Context* context);
 
-// Textures (and GPU-written buffers) into the state compute and pixel shaders read them in, for reads the layer cannot
-// see (bindless slots). Outside a pass.
+// Textures (and GPU-written buffers, for vertex shaders too) into the state compute and pixel shaders read them in, for
+// reads the layer cannot see (bindless slots, addresses). Outside a pass.
 void RequireRead(gvk::Context* context, gvk::Resource* const* resources, u32 count);
 
 // Submits the immediate context's recorded work; with `wait` also waits until the GPU is idle.
 void Flush(gvk::Context* immediate, bool wait);
+
+// Makes the pipeline of a compute shader, which its first dispatch would make otherwise. Any thread; blocks.
+void MakePipeline(gvk::Device* device, gvk::ComputeShader* shader);
 } // namespace gvk::impl
 
 namespace gvk
@@ -61,4 +64,5 @@ using impl::SaveComputeSection;
 using impl::RestoreComputeSection;
 using impl::RequireRead;
 using impl::Flush;
+using impl::MakePipeline;
 } // namespace gvk
