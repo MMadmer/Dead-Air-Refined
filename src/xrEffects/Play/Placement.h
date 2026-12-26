@@ -16,6 +16,7 @@ struct Placement
     static Placement of(const Fmatrix& matrix);
     Fvector way(const Fvector& local) const; // a direction, turned but not scaled
     Fvector point(const Fvector& local) const;
+    Fvector inner_point(const Fvector& point) const; // back again
     // First the other one, then this.
     Placement of_inner(const Placement& inner) const;
 };

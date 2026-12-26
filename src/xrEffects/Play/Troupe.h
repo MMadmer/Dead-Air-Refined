@@ -5,6 +5,7 @@
 // runs once for the eight; the particles of an emitter of an instance lie in pages of their own.
 #pragma once
 
+#include "Columns.h"
 #include "Placement.h"
 
 #include "xrEffects/Card/Keeper.h"
@@ -59,6 +60,48 @@ struct Box
     Fvector greatest{-flt_max, -flt_max, -flt_max};
 
     bool is_empty() const { return least.x > greatest.x; }
+    void add(const Fvector& point)
+    {
+        least.min(point);
+        greatest.max(point);
+    }
+    void add(const Box& other)
+    {
+        least.min(other.least);
+        greatest.max(other.greatest);
+    }
+    bool touches(const Box& other) const
+    {
+        return least.x <= other.greatest.x && greatest.x >= other.least.x && least.z <= other.greatest.z && greatest.z >= other.least.z &&
+            least.y <= other.greatest.y && greatest.y >= other.least.y;
+    }
+    // From the point of it that is nearest; none from within and of an empty one.
+    float distance_to(const Fvector& point) const
+    {
+        return is_empty() ? 0.f : Fvector(point).max(least).min(greatest).distance_to(point);
+    }
+};
+
+// What is known of the pages of a crowd that goes on at several levels or whose particles meet those near them: who is in a
+// page are near one another in the world.
+struct Herd
+{
+    struct Look
+    {
+        Box box; // whom of it may be met until its next tick
+        u32 lanes = 0;
+        u8 level = 0;
+        bool goes = true;    // with this tick
+        bool called = false; // somebody in it has a signal to answer
+    };
+
+    std::vector<Look> looks;
+    float spread = 0, spread_sorted = 0; // how large the pages are together, now and after they were sorted
+    float reach = 0; // how far around its place one of them is seen
+    u32 fresh = 0;   // how many have been born since
+
+    // Those who are near one another come into one page.
+    static void sort(struct Crowd& crowd, const Layout& particle, const std::array<Kept, 3>& place, u32 lanes, u32 numbers);
 };
 
 struct Crowd
@@ -69,6 +112,7 @@ struct Crowd
     Box bounds;   // in the world, of those that live
     std::unique_ptr<Teller> told; // what they have told in this tick
     std::unique_ptr<card::Crowd> card; // when they live on the video card
+    std::unique_ptr<Herd> herd;        // when they have levels
 };
 
 enum class Reaction : u8
@@ -125,6 +169,7 @@ struct Instance
     bool repeats = false; // it begins anew when it is over
     bool is_visible = true;
     std::shared_ptr<const Body> body; // what it is on
+    std::vector<std::pair<u32, EventRows>> told; // to it alone, by the numbers of the channels
 
     Holder holder() const { return {body.get(), place.position, velocity}; }
 };
@@ -169,6 +214,7 @@ struct Troupe : private Noncopyable
         Act spawn, update;
         Births births;
         std::vector<Act> stages;
+        std::vector<bool> stages_change_others; // a stage writes what it reads of the others
         std::vector<Heard> heard;
         struct Showing
         {
@@ -180,6 +226,7 @@ struct Troupe : private Noncopyable
         std::vector<Showing> shows;
         bool active = true; // at this quality
         bool draws_unseen = false;
+        bool is_herd = false;
         std::vector<u32> channels; // of each of its events, none for the effect's own
         bool tells;
     };

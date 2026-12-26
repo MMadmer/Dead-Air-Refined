@@ -839,7 +839,7 @@ void Script::one(const Statement& statement)
         {
             const Node condition = need(value(*statement.condition), types::truth, statement.condition->place, "'when'").parts[0];
             if (!g.is_constant(condition))
-                under(condition, [&] { call_module(*statement.value, statement.place); });
+                under(condition, statement.place, [&] { call_module(*statement.value, statement.place); });
             else if (g.truth_of(condition))
                 call_module(*statement.value, statement.place);
         }
@@ -1017,7 +1017,7 @@ void Script::run_module(const std::string_view name, const std::span<const Given
 
 // Carries something out for some only: what it writes is written for them, and what it asks is asked for them.
 template <typename Body>
-void Script::under(const Node condition, Body&& body)
+void Script::under(const Node condition, const Place place, Body&& body)
 {
     const Node outer = m_asked;
     const Values before = m_now;
@@ -1034,7 +1034,7 @@ void Script::under(const Node condition, Body&& body)
     }
     m_asked = outer;
     const Values after = std::exchange(m_now, before);
-    merge(condition, after, before, m_now);
+    merge(condition, after, before, m_now, place);
 }
 
 void Script::call_module(const Expression& call_of, const Place place)
@@ -1200,8 +1200,15 @@ void Script::tell(const std::string& event, const Node whom, std::vector<std::pa
     g.call(world_event, arguments, true);
 }
 
-void Script::merge(const Node condition, const Values& yes, const Values& no, Values& into) const
+void Script::merge(const Node condition, const Values& yes, const Values& no, Values& into, const Place place)
 {
+    // It had no value: whoever reads it reads the only one there is. Among those who have lived for a while there are such as
+    // were never given one.
+    const auto alone = [&](const std::string& name, const Value& value) {
+        if (name.starts_with("particle.") && !m_around.stage.ends_with(".spawn"))
+            wrong(place, std::format("'{}' is given to some only: all need a value of it from the birth on", name));
+        into.insert_or_assign(name, value);
+    };
     for (const auto& [name, value] : yes)
     {
         const auto other = no.find(name);
@@ -1210,11 +1217,16 @@ void Script::merge(const Node condition, const Values& yes, const Values& no, Va
         else if (const auto first = m_first.find(name); first != m_first.end())
             into.insert_or_assign(name, choose(condition, value, first->second));
         else
-            into.insert_or_assign(name, value); // it had no value: whoever reads it reads the only one there is
+            alone(name, value);
     }
     for (const auto& [name, value] : no)
-        if (const auto first = m_first.find(name); first != m_first.end() && !yes.contains(name))
-            into.insert_or_assign(name, choose(condition, first->second, value));
+        if (!yes.contains(name))
+        {
+            if (const auto first = m_first.find(name); first != m_first.end())
+                into.insert_or_assign(name, choose(condition, first->second, value));
+            else
+                alone(name, value);
+        }
 }
 
 void Script::branch(const Statement& statement)
@@ -1254,7 +1266,7 @@ void Script::branch(const Node condition, const Statements& yes_side, const Stat
     const auto [no, no_locals] = side(g.without(outer, condition), no_side);
     if (m_frames.back().returned)
         wrong(place, "'return' cannot stand under a condition that differs from particle to particle; '?' chooses a value");
-    merge(condition, yes, no, m_now);
+    merge(condition, yes, no, m_now, place);
     // A value begun inside of the braces ends with them.
     m_frames.back().locals.clear();
     for (const auto& [name, was] : locals)

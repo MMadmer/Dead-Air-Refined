@@ -36,6 +36,7 @@ struct Question
     const float* const* arguments;
     u32 argument_count;
     float* const* answers;         // null for one nobody reads
+    u32 answer_count;
 };
 using Answerer = void (*)(const Question& question);
 
@@ -65,6 +66,7 @@ constexpr u32 world_play = 1;
 constexpr u32 world_carry = 2;
 constexpr u32 world_end = 3;
 constexpr u32 world_body = 8;
+constexpr u32 world_ground = 9; // the first of those crowds ask
 
 const WorldFunction& world_function(u32 number);
 // no_node for a name no function has.

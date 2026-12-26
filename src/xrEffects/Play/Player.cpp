@@ -90,9 +90,20 @@ void join(Crowd& crowd, const Troupe::Part& part, const float* const numbers, co
         Page& page = crowd.pages.last();
         run = std::min(run, part.lanes - page.lanes);
         append(page, numbers, first, run, slots, part.lanes);
+        if (crowd.herd && crowd.pages.size() <= crowd.herd->looks.size())
+            crowd.herd->looks[crowd.pages.size() - 1].lanes = 0;
         crowd.living += run;
         living &= run >= 64 ? 0 : ~(((1ull << run) - 1) << first);
     }
+}
+
+// Whether a page goes on with this tick at one of the first so many levels.
+bool takes_part(const Crowd& crowd, const u32 page, const u32 levels)
+{
+    if (!crowd.herd || page >= crowd.herd->looks.size())
+        return true;
+    const Herd::Look& look = crowd.herd->looks[page];
+    return look.goes && look.level < levels;
 }
 
 void fill(float* const column, const u32 lanes, const u32 bits)
@@ -428,8 +439,22 @@ bool Player::tell(const std::string_view channel, const std::span<const float> n
     const auto known = std::ranges::find(m_channels, channel, &Channel::name);
     if (known == m_channels.end() || numbers.size() != known->record.slots)
         return false;
-    known->next.numbers.insert(known->next.numbers.end(), numbers.begin(), numbers.end());
-    ++known->next.count;
+    known->next.append({known->record.slots, 1, {numbers.begin(), numbers.end()}});
+    known->next_from.push_back({{}, no_slot, known->next.count});
+    return true;
+}
+
+bool Player::tell(const Handle handle, const std::string_view channel, const std::span<const float> numbers)
+{
+    Instance* const it = instance_of(handle);
+    const auto known = std::ranges::find(m_channels, channel, &Channel::name);
+    if (!it || known == m_channels.end() || numbers.size() != known->record.slots)
+        return false;
+    const u32 number = u32(known - m_channels.begin());
+    auto told = std::ranges::find(it->told, number, [](const auto& one) { return one.first; });
+    if (told == it->told.end())
+        told = it->told.insert(told, {number, {}});
+    told->second.append({known->record.slots, 1, {numbers.begin(), numbers.end()}});
     return true;
 }
 
@@ -504,11 +529,23 @@ void Player::tick(const Moment& moment)
     for (Channel& channel : m_channels)
     {
         std::swap(channel.now, channel.next);
+        std::swap(channel.now_from, channel.next_from);
         channel.next.clear();
-        if (m_listener)
-            for (u32 row = 0; row < channel.now.count; ++row)
-                m_listener({channel.name, &channel.record, std::span(channel.now.numbers).subspan(row * channel.now.width, channel.now.width)});
+        channel.next_from.clear();
     }
+    if (m_listener)
+        // (Who listens may play another effect, and with it come other channels.)
+        for (u32 number = 0; number < m_channels.size(); ++number)
+        {
+            u32 row = 0;
+            for (u32 i = 0; i < m_channels[number].now_from.size(); ++i)
+                for (const Channel::Origin from = m_channels[number].now_from[i]; row < from.rows; ++row)
+                {
+                    const Channel& channel = m_channels[number];
+                    m_listener({channel.name, &channel.record, std::span(channel.now.numbers).subspan(size_t(row) * channel.now.width, channel.now.width),
+                        from.by, from.emitter});
+                }
+        }
 
     const u32 refused = m_count.refused;
     m_count = {};
@@ -583,8 +620,12 @@ void Player::settle(Outcome& outcome)
     m_count.asleep += outcome.asleep;
     m_count.particles += outcome.particles;
     m_count.born += outcome.born;
-    for (auto& [channel, rows] : outcome.told)
-        m_channels[channel].next.append(rows);
+    for (const Told& told : outcome.told)
+    {
+        Channel& channel = m_channels[told.channel];
+        channel.next.append(told.rows);
+        channel.next_from.push_back({told.by, told.emitter, channel.next.count});
+    }
     for (const auto& [troupe, instance] : outcome.over)
         leave(*troupe, instance);
     for (const Calling& calling : outcome.played)
@@ -748,6 +789,7 @@ void Player::tick_fold(Troupe& troupe, const u32 fold, Outcome& outcome)
             continue;
         const u32 instance = fold * instance_lanes + lane;
         Instance& it = troupe.instances[instance];
+        it.told.clear();
         outcome.particles += it.living;
         if (!it.living && troupe.is_over(instance))
         {
@@ -822,6 +864,85 @@ void Player::run_instances(const Troupe& troupe, const Act& act, const u32 fold,
         }
 }
 
+// At which level each page of a crowd goes on. The nearest come first where there is not room for all of them.
+void Player::rank(const Troupe::Part& part, Crowd& crowd, const Instance& it) const
+{
+    const Emitter& emitter = *part.emitter;
+    const Levels& levels = emitter.levels;
+    std::vector<Herd::Look>& looks = crowd.herd->looks;
+    const Fvector eye = emitter.local ? it.place.inner_point(m_moment.viewer.position) : m_moment.viewer.position;
+
+    if (looks.empty())
+        return;
+    struct Far
+    {
+        float distance;
+        u32 page;
+    };
+    const ScratchScope scratch;
+    ScratchVector<Far> pages(scratch, looks.size());
+    for (u32 i = 0; i < looks.size(); ++i)
+        pages.push_back({looks[i].box.distance_to(eye), i});
+    if (std::ranges::any_of(levels.most, [](const u32 most) { return most != 0; }))
+        std::ranges::sort(&pages[0], &pages[0] + pages.size(), {}, &Far::distance);
+
+    std::array<u32, Levels::most_levels> at_level{};
+    for (size_t i = 0; i < pages.size(); ++i)
+    {
+        const auto [distance, number] = pages[i];
+        Herd::Look& look = looks[number];
+        // It stays at its level until it is well within another one.
+        const auto level_at = [&](const float metres) {
+            u32 at = 0;
+            while (at + 1 < levels.count && metres > levels.ends[at])
+                ++at;
+            return at;
+        };
+        u32 level = level_at(distance);
+        if (look.lanes && level != look.level)
+            level = level < look.level ? level_at(distance * 1.1f) : level_at(distance * 0.9f);
+        while (level + 1 < levels.count && levels.most[level] && at_level[level] + crowd.pages[number].lanes > levels.most[level])
+            ++level;
+        at_level[level] += crowd.pages[number].lanes;
+        look.level = u8(level);
+    }
+}
+
+// Who of a crowd goes on with this tick.
+void Player::look_over(const Troupe::Part& part, Crowd& crowd, const Instance& it, const float dt) const
+{
+    const Emitter& emitter = *part.emitter;
+    const Levels& levels = emitter.levels;
+    std::vector<Herd::Look>& looks = crowd.herd->looks;
+    looks.resize(crowd.pages.size());
+    rank(part, crowd, it);
+    for (u32 number = 0; number < looks.size(); ++number)
+    {
+        Herd::Look& look = looks[number];
+        const auto is_seen = [&] {
+            Box box = look.box;
+            if (emitter.local)
+                move_box(box, it.place);
+            return m_moment.viewer.sees(box);
+        };
+        const u32 every = levels.count < 2 ? 1 : levels.every[look.level] * (look.box.is_empty() || is_seen() ? 1 : 2);
+        look.goes = look.called || (it.ticks + number) % every == 0;
+        look.called = false;
+        if (look.goes)
+            look.lanes = 0;
+
+        Page& page = crowd.pages[number];
+        if (emitter.told.behind != no_slot)
+        {
+            float* const behind = page.numbers.get() + emitter.told.behind * part.lanes;
+            for (u32 lane = 0; lane < page.lanes; ++lane)
+                behind[lane] += dt;
+        }
+        if (emitter.told.level != no_slot && look.goes)
+            fill(page.numbers.get() + emitter.told.level * part.lanes, page.lanes, look.level);
+    }
+}
+
 // The particles of one instance live through a tick: the older ones first, then who is born in it.
 void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 time, Outcome& outcome) const
 {
@@ -851,10 +972,19 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
                 .teller = teller, .holder = &holder, .lanes = lanes};
         };
 
-        const auto pass = [&](const Act& act) {
+        const u32 next = crowd.next;
+        if (part.is_herd)
+        {
+            if (!crowd.herd)
+                crowd.herd = std::make_unique<Herd>();
+            look_over(part, crowd, it, dt);
+        }
+        const auto pass = [&](const Act& act, const u32 levels) {
             const auto run = [&](const u32 first, const u32 end, Teller* const teller) {
                 for (u32 i = first; i < end; ++i)
                 {
+                    if (!takes_part(crowd, i, levels))
+                        continue;
                     Page& page = crowd.pages[i];
                     const u64 living = act.runner->run(turn_of(act, page.numbers.get(), page.lanes, teller));
                     if (u32(std::popcount(living)) != page.lanes)
@@ -888,7 +1018,7 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
                 crowd.living += crowd.pages[i].lanes;
         };
         if (part.update && crowd.living)
-            pass(part.update);
+            pass(part.update, ~0u);
 
         const ScratchScope scratch;
         float* born = nullptr;
@@ -946,49 +1076,54 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
         {
             const Troupe::Part::Heard& heard = part.heard[i];
             const Handler& handler = emitter.handlers[i];
-            const Teller* const teller = heard.channel == no_slot ? troupe.crowd(instance, handler.emitter).told.get() : nullptr;
-            if ((heard.channel == no_slot && !teller) || it.stopping)
+            if (it.stopping)
                 continue;
-            const EventRows& rows = teller ? teller->events[heard.event] : m_channels[heard.channel].now;
-            // Its own births may tell more of the same while they are answered: that is not answered in this tick.
-            const u32 rows_count = rows.count;
-            const Births& births = heard.births;
-            u32 lanes = 0;
-            const u32 room = emitter.most - std::min(crowd.living, emitter.most);
-            answer(it, handler, number, i, rows_count, room, [&](const u32 row, const u32 index, const u32 count) {
-                room_for(births);
-                for (const auto& [from, to] : handler.taken)
-                    column(part.emitter->particle.slots + to)[lanes] = rows.numbers[row * rows.width + from];
-                const auto put = [&](const u32 slot, const u32 bits) {
-                    if (slot != no_slot)
-                        reinterpret_cast<u32*>(column(slot))[lanes] = bits;
-                };
-                put(births.fraction, std::bit_cast<u32>(1.f));
-                put(births.dt, 0);
-                put(births.id, crowd.next++);
-                put(births.index, index);
-                put(births.count, count);
-                put(births.group, 0);
-                if (++lanes == part.lanes)
-                    bear(heard.spawn, std::exchange(lanes, 0));
-            });
-            if (lanes)
-                bear(heard.spawn, lanes);
+            const auto answer_rows = [&](const EventRows& rows) {
+                // Its own births may tell more of the same while they are answered: that is not answered in this tick.
+                const u32 rows_count = rows.count;
+                const Births& births = heard.births;
+                u32 lanes = 0;
+                const u32 room = emitter.most - std::min(crowd.living, emitter.most);
+                answer(it, handler, number, i, rows_count, room, [&](const u32 row, const u32 index, const u32 count) {
+                    room_for(births);
+                    for (const auto& [from, to] : handler.taken)
+                        column(part.emitter->particle.slots + to)[lanes] = rows.numbers[row * rows.width + from];
+                    const auto put = [&](const u32 slot, const u32 bits) {
+                        if (slot != no_slot)
+                            reinterpret_cast<u32*>(column(slot))[lanes] = bits;
+                    };
+                    put(births.fraction, std::bit_cast<u32>(1.f));
+                    put(births.dt, 0);
+                    put(births.id, crowd.next++);
+                    put(births.index, index);
+                    put(births.count, count);
+                    put(births.group, 0);
+                    if (++lanes == part.lanes)
+                        bear(heard.spawn, std::exchange(lanes, 0));
+                });
+                if (lanes)
+                    bear(heard.spawn, lanes);
+            };
+            if (heard.channel != no_slot)
+                each_heard(it, heard.channel, time, answer_rows);
+            else if (const Teller* const teller = troupe.crowd(instance, handler.emitter).told.get())
+                answer_rows(teller->events[heard.event]);
         }
 
+        if (part.is_herd)
+            gather(part, crowd, it, crowd.next - next);
         for (u32 i = 0; i < part.stages.size(); ++i)
             for (u32 repeat = 0; repeat < emitter.stages[i].repeats && crowd.living; ++repeat)
                 if (emitter.stages[i].of_pairs)
                     meet(troupe, instance, number, i);
                 else
-                    pass(part.stages[i]);
+                    pass(part.stages[i], emitter.stages[i].levels);
         it.living += crowd.living;
-
         if (!part.tells)
             continue;
         for (u32 i = 0; i < part.channels.size(); ++i)
             if (part.channels[i] != no_slot && crowd.told->events[i].count)
-                outcome.told.emplace_back(part.channels[i], crowd.told->events[i]);
+                outcome.told.push_back({part.channels[i], crowd.told->events[i], {it.handle, m_slots[it.handle].generation}, number});
         for (const Played& played : crowd.told->played)
         {
             Placement place;
@@ -1010,14 +1145,14 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
     {
         if (outcome.card.size() <= time)
             outcome.card.resize(time + 1);
-        live_on_card(troupe, instance, dt, outcome.card[time]);
+        live_on_card(troupe, instance, dt, time, outcome.card[time]);
     }
     ++it.ticks;
     it.fresh = false;
 }
 
 // What the video card has to do with the particles that live there.
-void Player::live_on_card(Troupe& troupe, const u32 instance, const float dt, card::Work& work) const
+void Player::live_on_card(Troupe& troupe, const u32 instance, const float dt, const u32 time, card::Work& work) const
 {
     Instance& it = troupe.instances[instance];
     card::Ask ask{dt, u32(work.words.size()), scatter(it.seed ^ it.ticks * 0x9e3779b9u), u32(work.wants.size()), 0, !it.stopping};
@@ -1058,20 +1193,21 @@ void Player::live_on_card(Troupe& troupe, const u32 instance, const float dt, ca
         {
             if (part.heard[i].channel == no_slot)
                 continue;
-            const EventRows& rows = m_channels[part.heard[i].channel].now;
-            card::Hearing hearing{u32(work.wants.size()), i, u32(work.words.size()), 0, 0};
-            answer(it, emitter.handlers[i], number, i, rows.count, emitter.most, [&](const u32 row, const u32 index, const u32 count) {
-                put(row);
-                put(index | count << 16);
-                ++hearing.count;
+            each_heard(it, part.heard[i].channel, time, [&](const EventRows& rows) {
+                card::Hearing hearing{u32(work.wants.size()), i, u32(work.words.size()), 0, 0};
+                answer(it, emitter.handlers[i], number, i, rows.count, emitter.most, [&](const u32 row, const u32 index, const u32 count) {
+                    put(row);
+                    put(index | count << 16);
+                    ++hearing.count;
+                });
+                if (!hearing.count)
+                    return;
+                hearing.rows = u32(work.words.size());
+                for (u32 i_number = 0; i_number < rows.count * rows.width; ++i_number)
+                    put(rows.numbers[i_number]);
+                work.heard.push_back(hearing);
+                heard_births += hearing.count;
             });
-            if (!hearing.count)
-                continue;
-            hearing.rows = u32(work.words.size());
-            for (u32 i_number = 0; i_number < rows.count * rows.width; ++i_number)
-                put(rows.numbers[i_number]);
-            work.heard.push_back(hearing);
-            heard_births += hearing.count;
         }
         if (!crowd.living && !want.births && emitter.handlers.empty())
             continue;
@@ -1086,75 +1222,209 @@ void Player::live_on_card(Troupe& troupe, const u32 instance, const float dt, ca
         work.words.resize(ask.numbers);
 }
 
-// Each particle meets every other one that may be near, as all of them were before the stage.
+// Each particle meets every other one that may be near, as all of them were before the stage. The pages themselves say who
+// is near: those of a crowd lie side by side in the world.
 void Player::meet(Troupe& troupe, const u32 instance, const u32 number, const u32 stage_number) const
 {
     const Troupe::Part& part = troupe.parts[number];
     const Emitter& emitter = *part.emitter;
     const Stage& stage = emitter.stages[stage_number];
+    const Act& act = part.stages[stage_number];
     Crowd& crowd = troupe.crowd(instance, number);
-    const u32 count = crowd.living;
-    if (count < 2)
+    if (crowd.living < 2)
         return;
 
+    struct Side
+    {
+        Box box;
+        u32 page;
+    };
+    constexpr u32 block = 8; // of the lanes of a page
+    struct Others
+    {
+        Box box;
+        const float* numbers;
+        u32 lanes;
+    };
+    const u32 count = crowd.pages.size();
+    const bool by_place = stage.within > 0 && emitter.place[0].slot != no_slot;
+    const Fvector around{stage.within, stage.within, stage.within};
     const ScratchScope scratch;
+    ScratchVector<Box> boxes(scratch, count);
+    ScratchVector<Side> sides(scratch, count);
+    Box everywhere;
+    for (u32 i = 0; i < count; ++i)
+    {
+        const Page& page = crowd.pages[i];
+        const auto column = [&](const u32 axis) { return page.numbers.get() + emitter.place[axis].slot * part.lanes; };
+        const bool is_known = crowd.herd && i < crowd.herd->looks.size() && crowd.herd->looks[i].lanes == page.lanes;
+        Box& box = boxes.emplace_back(is_known ? crowd.herd->looks[i].box : Box());
+        if (by_place && !is_known)
+            simd::effects_columns->widen(column(0), column(1), column(2), page.lanes, &box.least.x);
+        if (!takes_part(crowd, i, stage.levels))
+            continue;
+        const Side& side = sides.emplace_back(Side{{Fvector().sub(box.least, around), Fvector().add(box.greatest, around)}, i});
+        everywhere.add(side.box);
+    }
+    if (sides.empty())
+        return;
+
+    // The numbers of another particle: the row of a page they are read from and the slot they are told in.
     u32 width = 0;
     for (const Stage::Told& told : stage.others)
         width += told.width;
-    float* const others = static_cast<float*>(scratch.take(size_t(width + 3) * count * sizeof(float), 64));
-    float* const places = others + size_t(width) * count;
-    const auto gather = [&](float* to, const u32 slot) {
-        for (u32 i = 0; i < crowd.pages.size(); ++i)
-        {
-            const Page& page = crowd.pages[i];
-            std::memcpy(to, page.numbers.get() + slot * part.lanes, page.lanes * sizeof(float));
-            to += page.lanes;
-        }
-    };
+    u32* const from = static_cast<u32*>(scratch.take((width * 2 + 3) * sizeof(u32), 64));
+    u32* const to = from + width;
+    u32* const place = to + width;
     u32 row = 0;
     for (const Stage::Told& told : stage.others)
-        for (u32 i = 0; i < told.width; ++i)
-            gather(others + size_t(row++) * count, told.from + i);
-    const bool by_place = stage.within > 0 && emitter.place[0].slot != no_slot;
-    if (by_place)
+        for (u32 i = 0; i < told.width; ++i, ++row)
+        {
+            from[row] = told.from + i;
+            to[row] = (told.to + i) * instance_lanes;
+        }
+    for (u32 axis = 0; axis < 3; ++axis)
+        place[axis] = emitter.place[axis].slot;
+
+    ScratchVector<Others> others(scratch, count);
+    for (u32 i = 0; i < count; ++i)
+        if (!by_place || boxes[i].touches(everywhere))
+            others.push_back({boxes[i], crowd.pages[i].numbers.get(), crowd.pages[i].lanes});
+    // What the stage changes itself is read from a copy.
+    if (part.stages_change_others[stage_number])
+    {
+        const u32 rows = width + (by_place ? 3 : 0);
+        float* const copies = static_cast<float*>(scratch.take(size_t(rows) * part.lanes * others.size() * sizeof(float), 64));
+        for (size_t i = 0; i < others.size(); ++i)
+        {
+            float* const copy = copies + i * rows * part.lanes;
+            for (u32 k = 0; k < rows; ++k)
+                std::memcpy(copy + k * part.lanes, others[i].numbers + (k < width ? from[k] : place[k - width]) * part.lanes, others[i].lanes * sizeof(float));
+            others[i].numbers = copy;
+        }
+        for (u32 k = 0; k < width; ++k)
+            from[k] = k;
         for (u32 axis = 0; axis < 3; ++axis)
-            gather(places + size_t(axis) * count, emitter.place[axis].slot);
+            place[axis] = width + axis;
+    }
+    // Those that follow one another are near one another: most are passed over by the sixteen.
+    constexpr size_t together = 16;
+    ScratchVector<Box> groups(scratch, (others.size() + together - 1) / together);
+    for (size_t i = 0; i < others.size(); ++i)
+    {
+        if (i % together == 0)
+            groups.emplace_back();
+        groups.back().add(others[i].box);
+    }
 
     const size_t of_instance = size_t(troupe.effect->instance.slots) * instance_lanes;
-    const Act& act = part.stages[stage_number];
-    xr_parallel_for("Effects: pairs", TaskRange<u32>(0, crowd.pages.size(), std::max(4096 / count, 1u)), [&](const TaskRange<u32>& range) {
+    xr_parallel_for("Effects: pairs", TaskRange<size_t>(0, sides.size(), std::max<size_t>(64 / others.size(), 1)), [&](const TaskRange<size_t>& range) {
         const ScratchScope own_scratch;
         float* const numbers = static_cast<float*>(own_scratch.take(of_instance * sizeof(float), 64));
         std::memcpy(numbers, troupe.folds[instance / instance_lanes].numbers.get(), of_instance * sizeof(float));
         float* const mine = numbers + instance % instance_lanes;
-        for (u32 i = range.begin(); i < range.end(); ++i)
+        ScratchVector<u32> near(own_scratch, others.size());
+        for (size_t at = range.begin(); at < range.end(); ++at)
         {
-            Page& page = crowd.pages[i];
-            Box box;
-            if (by_place)
+            const Side& side = sides[at];
+            Page& page = crowd.pages[side.page];
+            while (near.size())
+                near.pop_back();
+            for (size_t group = 0; group < groups.size(); ++group)
+                if (!by_place || groups[group].touches(side.box))
+                    for (size_t i = group * together; i < std::min(others.size(), (group + 1) * together); ++i)
+                        if (!by_place || others[i].box.touches(side.box))
+                            near.push_back(u32(i));
+            // Eight that are near one another have fewer near them than a whole page has.
+            for (u32 first = 0; first < page.lanes; first += block)
             {
-                const auto column = [&](const u32 axis) { return page.numbers.get() + emitter.place[axis].slot * part.lanes; };
-                simd::effects_columns->widen(column(0), column(1), column(2), page.lanes, &box.least.x);
-                box.least.sub(Fvector{stage.within, stage.within, stage.within});
-                box.greatest.add(Fvector{stage.within, stage.within, stage.within});
-            }
-            for (u32 other = 0; other < count; ++other)
-            {
+                const Turn turn{.attributes = page.numbers.get() + first, .instance = mine, .constants = act.constants, .tables = tables::begin(),
+                    .world = m_world, .lanes = std::min(block, page.lanes - first)};
+                Box box;
                 if (by_place)
                 {
-                    const float x = places[other], y = places[count + other], z = places[size_t(count) * 2 + other];
-                    if (x < box.least.x || x > box.greatest.x || y < box.least.y || y > box.greatest.y || z < box.least.z || z > box.greatest.z)
-                        continue;
+                    const auto column = [&](const u32 axis) { return turn.attributes + emitter.place[axis].slot * part.lanes; };
+                    simd::effects_columns->widen(column(0), column(1), column(2), turn.lanes, &box.least.x);
+                    box.least.sub(around);
+                    box.greatest.add(around);
                 }
-                const float* from = others + other;
-                for (const Stage::Told& told : stage.others)
-                    for (u32 k = 0; k < told.width; ++k, from += count)
-                        mine[(told.to + k) * instance_lanes] = *from;
-                act.runner->run({.attributes = page.numbers.get(), .instance = mine, .constants = act.constants, .tables = tables::begin(),
-                    .world = m_world, .lanes = page.lanes});
+                for (const u32 which : near)
+                {
+                    const Others& other = others[which];
+                    if (by_place && !other.box.touches(box))
+                        continue;
+                    const auto column = [&](const u32 axis) { return other.numbers + place[axis] * part.lanes; };
+                    u64 those = by_place ? simd::effects_columns->within(column(0), column(1), column(2), other.lanes, &box.least.x)
+                                         : ~0ull >> (64 - other.lanes);
+                    for (; those; those &= those - 1)
+                    {
+                        const float* const its = other.numbers + std::countr_zero(those);
+                        for (u32 k = 0; k < width; ++k)
+                            mine[to[k]] = its[from[k] * part.lanes];
+                        act.runner->run(turn);
+                    }
+                }
             }
         }
     });
+}
+
+// Who walks about ends up in the page of others who are far away, and who is born comes in as he may: now and then all are
+// put in order.
+void Player::gather(const Troupe::Part& part, Crowd& crowd, const Instance& it, const u32 born) const
+{
+    Herd& herd = *crowd.herd;
+    herd.fresh += born;
+    const bool is_mixed = it.ticks % 32 == 0 && herd.spread > herd.spread_sorted * 1.1f;
+    if (crowd.pages.size() < 2 || !(is_mixed || herd.fresh * 8 > crowd.living))
+        return;
+    Herd::sort(crowd, part.emitter->particle, part.emitter->place, part.lanes, part.numbers);
+    herd.fresh = 0;
+    Box whole;
+    measure_herd(part, crowd, whole);
+    herd.spread_sorted = herd.spread;
+    // The stages of this tick are for those whose page would have gone on with it in any case.
+    rank(part, crowd, it);
+    for (Herd::Look& look : herd.looks)
+        if (look.goes = look.called || part.emitter->levels.count < 2 || part.emitter->levels.every[look.level] == 1; look.goes)
+            look.lanes = 0;
+}
+
+// The boxes of the pages of a crowd. One that waits for its tick is where its particles may have gone until then.
+void Player::measure_herd(const Troupe::Part& part, Crowd& crowd, Box& whole) const
+{
+    constexpr float slowest = 1 / 30.f; // a frame that is still reckoned with
+    const Emitter& emitter = *part.emitter;
+    Herd& herd = *crowd.herd;
+    herd.looks.resize(crowd.pages.size());
+    herd.spread = 0;
+    for (u32 i = 0; i < crowd.pages.size(); ++i)
+    {
+        const Page& page = crowd.pages[i];
+        Herd::Look& look = herd.looks[i];
+        if (look.lanes != page.lanes)
+        {
+            const auto measured = [&](const std::array<Kept, 3>& kept) {
+                Box box;
+                const auto column = [&](const u32 axis) { return page.numbers.get() + kept[axis].slot * part.lanes; };
+                simd::effects_columns->widen(column(0), column(1), column(2), page.lanes, &box.least.x);
+                return box;
+            };
+            look.lanes = page.lanes;
+            look.box = measured(emitter.place);
+            if (emitter.velocity[0].slot != no_slot)
+            {
+                const float ahead = slowest * 2 * float(emitter.levels.every[look.level]);
+                const Box speed = measured(emitter.velocity);
+                look.box.least.mad(Fvector(speed.least).min(Fvector{0, 0, 0}), ahead);
+                look.box.greatest.mad(Fvector(speed.greatest).max(Fvector{0, 0, 0}), ahead);
+            }
+        }
+        whole.least.min(look.box.least);
+        whole.greatest.max(look.box.greatest);
+        const Fvector size = Fvector().sub(look.box.greatest, look.box.least);
+        herd.spread += size.x + size.y + size.z;
+    }
 }
 
 // The box in the world that everything of an instance is within.
@@ -1195,6 +1465,8 @@ void Player::measure(Troupe& troupe, const u32 instance) const
         }
         if (part.reach >= 0)
         {
+            if (Box pages; crowd.herd)
+                measure_herd(part, crowd, pages);
             const Fvector around{part.reach, part.reach, part.reach};
             crowd.bounds = {Fvector().sub(it.place.position, around), Fvector().add(it.place.position, around)};
             whole.least.min(crowd.bounds.least);
@@ -1214,9 +1486,11 @@ void Player::measure(Troupe& troupe, const u32 instance) const
         {
             const Page& page = crowd.pages[i];
             const auto column = [&](const Kept& kept) { return page.numbers.get() + kept.slot * part.lanes; };
-            if (!still)
+            if (!still && !crowd.herd)
                 simd::effects_columns->widen(column(emitter.place[0]), column(emitter.place[1]), column(emitter.place[2]), page.lanes, &box.least.x);
         }
+        if (crowd.herd)
+            measure_herd(part, crowd, box);
         for (const Reach& one : emitter.reach)
         {
             float greatest = 0;
@@ -1234,6 +1508,8 @@ void Player::measure(Troupe& troupe, const u32 instance) const
         if (emitter.local)
             move_box(box, it.place);
         reach += troupe.limits.margin;
+        if (crowd.herd)
+            crowd.herd->reach = reach;
         const Fvector around{reach, reach, reach};
         crowd.bounds = {box.least.sub(around), box.greatest.add(around)};
         whole.least.min(crowd.bounds.least);

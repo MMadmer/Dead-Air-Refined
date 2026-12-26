@@ -14,6 +14,7 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <string>
 #include <unordered_map>
@@ -60,6 +61,16 @@ struct Heard
     std::string_view channel;
     const Layout* record;
     std::span<const float> numbers;
+    Handle by; // the effect that told it, none for the game
+    u32 emitter;
+};
+
+// One of the particles of an emitter that keeps their numbers: one with levels or signals.
+struct Agent
+{
+    Handle effect;
+    u32 emitter;
+    u32 id;
 };
 
 struct PlayerCount
@@ -89,6 +100,27 @@ private:
         std::string name;
         Layout record;
         EventRows now, next; // what is heard in this tick and what is told in it
+        struct Origin
+        {
+            Handle by;
+            u32 emitter;
+            u32 rows;
+        };
+        std::vector<Origin> now_from, next_from;
+    };
+    struct Told
+    {
+        u32 channel;
+        EventRows rows;
+        Handle by;
+        u32 emitter;
+    };
+    struct Spot // where an agent is kept
+    {
+        Troupe* troupe;
+        const Troupe::Part* part;
+        Crowd* crowd;
+        u32 page, lane;
     };
     struct Family // effects of a kind
     {
@@ -109,7 +141,7 @@ private:
     {
         std::vector<Calling> played;
         std::vector<std::pair<Troupe*, u32>> over;
-        std::vector<std::pair<u32, EventRows>> told;
+        std::vector<Told> told;
         std::vector<card::Work> card; // for the video card, of each tick of the frame
         u32 ticked = 0, asleep = 0, particles = 0, born = 0;
     };
@@ -147,6 +179,8 @@ private:
     u32 channel_named(std::string_view name, const Layout& record);
     const Slot* find(Handle handle) const;
     Instance* instance_of(Handle handle);
+    std::optional<Spot> spot_of(const Agent& agent) const;
+    void call(const Spot& spot, u32 signal, const Fvector& place, float power) const;
     bool makes_room(Troupe& troupe, const Start& start);
     void leave(Troupe& troupe, u32 instance);
 
@@ -155,9 +189,25 @@ private:
     void tell(Troupe& troupe, u32 fold, u32 who, std::span<const float> dt) const;
     void run_instances(const Troupe& troupe, const Act& act, u32 fold, u32 who) const;
     void live(Troupe& troupe, u32 instance, float dt, u32 time, Outcome& outcome) const;
-    void live_on_card(Troupe& troupe, u32 instance, float dt, card::Work& work) const;
+    void live_on_card(Troupe& troupe, u32 instance, float dt, u32 time, card::Work& work) const;
+    // What an effect hears of a channel: what all are told and what it is told alone. A long frame is lived through in several
+    // ticks, the first of which hears it.
+    template <typename Visit>
+    void each_heard(const Instance& it, const u32 channel, const u32 time, Visit&& visit) const
+    {
+        if (time)
+            return;
+        visit(m_channels[channel].now);
+        for (const auto& [number, rows] : it.told)
+            if (number == channel)
+                visit(rows);
+    }
+    void rank(const Troupe::Part& part, Crowd& crowd, const Instance& it) const;
+    void look_over(const Troupe::Part& part, Crowd& crowd, const Instance& it, float dt) const;
+    void gather(const Troupe::Part& part, Crowd& crowd, const Instance& it, u32 born) const;
     void meet(Troupe& troupe, u32 instance, u32 part, u32 stage) const;
     void measure(Troupe& troupe, u32 instance) const;
+    void measure_herd(const Troupe::Part& part, Crowd& crowd, Box& box) const;
     void settle(Outcome& outcome);
 
     friend class Show;
@@ -193,7 +243,21 @@ public:
 
     // To all effects that listen to the channel. False when none ever did.
     bool tell(std::string_view channel, std::span<const float> numbers);
+    // To one alone.
+    bool tell(Handle handle, std::string_view channel, std::span<const float> numbers);
     void listen(std::function<void(const Heard&)> listener) { m_listener = std::move(listener); }
+
+    // ---- Crowds: particles that stay and are known by their numbers. In Agents.cpp.
+    // no_slot when there is none of this name.
+    u32 emitter_of(Handle handle, std::string_view name) const;
+    // Those within a radius of a place, all when it is 0, answer the signal in their next tick. How many there are.
+    u32 call(Handle handle, u32 emitter, std::string_view signal, const Fvector& place, float radius, float power);
+    bool call(const Agent& agent, std::string_view signal, const Fvector& place, float power);
+    std::vector<u32> agents_near(Handle handle, u32 emitter, const Fvector& place, float radius) const;
+    // What is kept of one under a name such as "position"; none when it is gone or nothing of the name is kept.
+    std::optional<std::array<float, 4>> get(const Agent& agent, std::string_view name) const;
+    bool set(const Agent& agent, std::string_view name, std::span<const float> value);
+    bool remove(const Agent& agent);
 
     void set_quality(u32 quality);
     void set_budget(const float milliseconds) { m_budget = milliseconds; }

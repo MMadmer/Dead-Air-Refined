@@ -72,11 +72,13 @@ target_sources_grouped(
     TARGET xrEffects
     NAME "Play"
     FILES
+    "Play/Agents.cpp"
     "Play/Bank.cpp"
     "Play/Bank.h"
     "Play/Columns.h"
     "Play/Columns.kernels.cpp"
     "Play/Handle.h"
+    "Play/Herd.cpp"
     "Play/Inspect.cpp"
     "Play/Inspect.h"
     "Play/Placement.cpp"

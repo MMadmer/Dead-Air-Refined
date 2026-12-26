@@ -87,6 +87,7 @@ struct Stage
 
     std::string name;
     u32 repeats = 1;
+    u32 levels = ~0u;      // of a crowd, those before this one take part
     bool of_pairs = false; // it runs for every other particle that is near
     float within = 0;      // metres, 0 for all of them
     std::vector<Told> others;
@@ -124,6 +125,17 @@ namespace card
 struct Kernels;
 }
 
+// Pages that are far from the camera go on less often. Who is in one lies near the others of it.
+struct Levels
+{
+    static constexpr u32 most_levels = 4;
+
+    u32 count = 1;
+    std::array<float, most_levels> ends{};    // metres from the camera; the last has none
+    std::array<u32, most_levels> every{1, 1, 1, 1}; // frames for a tick
+    std::array<u32, most_levels> most{};      // particles there may be at each, the nearest first; 0 for any
+};
+
 struct Emitter
 {
     std::string name;
@@ -145,6 +157,14 @@ struct Emitter
     Kept state;         // whole: 0 while it goes on, 1 when nothing more is born
     bool ends = false;  // by itself
     std::array<Kept, 3> place;  // of a particle
+    std::array<Kept, 3> velocity;
+    // What the player writes and not the emitter's own programs, slots of a particle.
+    struct Told
+    {
+        u32 id = no_slot, behind = no_slot, level = no_slot, signals = no_slot, signal_place = no_slot, signal_power = no_slot;
+    } told;
+    Levels levels;
+    std::vector<std::string> signals; // what its particles may be called, a bit each
     std::vector<Reach> reach;   // the farthest counts
 };
 

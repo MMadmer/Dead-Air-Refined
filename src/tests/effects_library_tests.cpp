@@ -15,21 +15,8 @@ using namespace tests::of_effects;
 
 namespace
 {
-Shelf& shelf()
-{
-    static Shelf made([](const std::string_view name) { return library_file(name); });
-    return made;
-}
-
-std::shared_ptr<const Effect> made_of(const std::string& text, std::vector<Problem>& problems)
-{
-    Library library(shelf().standard(problems));
-    const auto source = std::make_shared<const SourceFile>(parse("test.effect", text, problems));
-    library.add(source);
-    if (std::ranges::any_of(problems, [](const Problem& problem) { return !problem.warning; }))
-        return nullptr;
-    return compile(source->effects.front(), "test.effect", library, problems);
-}
+// They ask what only the processor can answer.
+constexpr std::string_view of_the_world[]{"follow_way", "follow_lane", "avoid_bodies", "stand_on_ground", "stay_on_ground"};
 
 // What an input without a default is given.
 std::string given_for(const Input& input)
@@ -71,7 +58,7 @@ Shot play(const std::string& text, const float seconds, const float dt = 1.f / 6
 {
     Shot played;
     std::vector<Problem> problems;
-    const auto effect = made_of(text, problems);
+    const auto effect = compiled(text, problems);
     tell(problems);
     if (!effect)
     {
@@ -135,7 +122,12 @@ TEST(effects_library, every_module_plays)
                             if (on_card)
                             {
                                 std::vector<Problem> wrong;
-                                const auto effect = made_of(text, wrong);
+                                const auto effect = compiled(text, wrong);
+                                if (std::ranges::find(of_the_world, module.name) != std::end(of_the_world))
+                                {
+                                    CHECK(!effect && !wrong.empty() && wrong[0].text.contains("the video card does not know"), "'%s'", module.name.c_str());
+                                    continue;
+                                }
                                 tell(wrong);
                                 CHECK(effect && effect->emitters[0].card, "'%s' is not for the video card", module.name.c_str());
                                 continue;
@@ -248,7 +240,7 @@ TEST(effects_library, gusts_are_the_weathers)
     air.norm = 0.6f;
     air.field_ofs = {123.4f, -45.6f};
     std::vector<Problem> problems;
-    const auto effect = made_of(emitter_of("ages = false motion = none", "spawn_burst(count = 1)",
+    const auto effect = compiled(emitter_of("ages = false motion = none", "spawn_burst(count = 1)",
         "particle.position = wind_at_on_card(engine.position)", ""), problems);
     tell(problems);
     if (!effect)

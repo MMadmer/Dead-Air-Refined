@@ -22,6 +22,16 @@ constexpr std::string_view ray_names[]{"hit", "share", "position", "normal", "ma
 constexpr FunctionValue body_answers[]{{Kind::Float, 3}, {Kind::Float, 3}, {Kind::Float, 3}};
 constexpr std::string_view body_names[]{"position", "normal", "velocity"};
 
+constexpr FunctionValue node_takes[]{{Kind::Float, 3}, {Kind::Int, 1}};
+constexpr FunctionValue node_answers[]{{Kind::Int, 1}, {Kind::Float, 3}, {Kind::Float, 3}, {Kind::Truth, 1}};
+constexpr std::string_view node_names[]{"node", "place", "normal", "open"};
+constexpr FunctionValue lead_takes[]{{Kind::Float, 3}, {Kind::Float, 3}, {Kind::Int, 1}};
+constexpr FunctionValue lead_answers[]{{Kind::Float, 3}, {Kind::Float, 1}};
+constexpr std::string_view lead_names[]{"way", "left"};
+constexpr FunctionValue lane_takes[]{{Kind::Int, 1}, {Kind::Float, 1}};
+constexpr FunctionValue lane_answers[]{{Kind::Float, 3}, {Kind::Float, 3}, {Kind::Float, 1}, {Kind::Int, 1}};
+constexpr std::string_view lane_names[]{"position", "way", "length", "next"};
+
 void tell_event(const Question& question)
 {
     EventRows& rows = question.teller->events[u32(reinterpret_cast<const s32*>(question.arguments[0])[0])];
@@ -78,6 +88,10 @@ void cast_ray(const Question& question) { question.world->cast(question); }
 void feel_wind(const Question& question) { question.world->feel_wind(question); }
 void feel_stir(const Question& question) { question.world->feel_stir(question); }
 void ask_stirred(const Question& question) { question.world->ask_stirred(question); }
+void find_node(const Question& question) { question.world->find_node(question); }
+void lead(const Question& question) { question.world->lead(question); }
+void feel_crowding(const Question& question) { question.world->feel_crowding(question); }
+void go_along(const Question& question) { question.world->go_along(question); }
 
 constexpr WorldFunction functions[]{
     {"", {}, 0, {}, {}, true, tell_event, true},
@@ -89,6 +103,10 @@ constexpr WorldFunction functions[]{
     {"stir_at", place, 1, way, {}, false, feel_stir, true},
     {"is_stirred", ball, 2, yes_or_no, {}, false, ask_stirred, true},
     {"on_body", place, 1, body_answers, body_names, false, feel_body, false},
+    {"node_at", node_takes, 1, node_answers, node_names, false, find_node, false},
+    {"way_to", lead_takes, 3, lead_answers, lead_names, false, lead, false},
+    {"crowding", ball, 2, way, {}, false, feel_crowding, false},
+    {"along", lane_takes, 2, lane_answers, lane_names, false, go_along, false},
 };
 } // namespace
 

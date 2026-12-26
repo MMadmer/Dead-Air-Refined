@@ -6,6 +6,7 @@
 
 #include "Functions.h"
 
+#include <algorithm>
 #include <atomic>
 #include <vector>
 
@@ -33,6 +34,28 @@ struct World
     virtual void feel_stir(const Question& question) const = 0;
     // is_stirred(position, radius)
     virtual void ask_stirred(const Question& question) const = 0;
+
+    // What crowds ask. A world without a ground to walk on answers with nothing.
+    // node_at(position, node): the ground somebody stands on, the piece of it he stood on last being known (0 when it is not):
+    // the number of the piece, where he stands on it, which way it faces, and whether that is where he wanted to be: who runs
+    // into a wall is put before it.
+    virtual void find_node(const Question& question) const { leave_unanswered(question); }
+    // way_to(goal, position, node): which way to go from a place to a goal, and how many metres are left; below 0 when no way
+    // is known.
+    virtual void lead(const Question& question) const { leave_unanswered(question); }
+    // crowding(position, radius): the way out of the bodies the game tells of, the longer the deeper one is in them.
+    virtual void feel_crowding(const Question& question) const { leave_unanswered(question); }
+    // along(lane, distance): the place on a lane so many metres from its beginning, the way it goes there, its length and
+    // the lane behind it.
+    virtual void go_along(const Question& question) const { leave_unanswered(question); }
+
+protected:
+    static void leave_unanswered(const Question& question)
+    {
+        for (u32 i = 0; i < question.answer_count; ++i)
+            if (question.answers[i])
+                std::fill_n(question.answers[i], question.lanes, 0.f);
+    }
 };
 
 struct EventRows

@@ -235,10 +235,12 @@ void Show::list(Player& player, const Viewer& viewer)
                     const bool part_seen = seen && (it.in_hand || viewer.sees(crowd.bounds));
                     for (u32 show = 0; show < of.shows.size(); ++show)
                     {
-                        if (distance < of.shows[show].near_end || distance > of.shows[show].far_end || (!part_seen && !of.shows[show].unseen))
+                        // Of a crowd each page is looked at by itself (fill).
+                        const bool in_reach = crowd.herd || (distance >= of.shows[show].near_end && distance <= of.shows[show].far_end);
+                        if (!in_reach || (!part_seen && !of.shows[show].unseen))
                             continue;
                         const Renderer& renderer = of.emitter->renderers[show];
-                        const float fade = renderer.shown == Shown::Volume ? of_volume : share;
+                        const float fade = crowd.herd ? 1.f : renderer.shown == Shown::Volume ? of_volume : share;
                         if (fade <= 0 && !of.shows[show].unseen)
                             continue;
                         const u32 kind = u32(renderer.shown);
@@ -339,6 +341,16 @@ void Show::fill(const Player& player, const Viewer& viewer, const Shown shown, c
     for (u32 i = 0; i < crowd.pages.size(); ++i)
     {
         const Page& page = crowd.pages[i];
+        if (crowd.herd && i < crowd.herd->looks.size())
+        {
+            Box box = crowd.herd->looks[i].box;
+            const float distance = box.distance_to(viewer.position), reach = crowd.herd->reach;
+            box.least.sub(Fvector{reach, reach, reach});
+            box.greatest.add(Fvector{reach, reach, reach});
+            if (distance < showing.near_end || distance >= showing.far_end || (viewer.farthest > 0 && distance > viewer.farthest) ||
+                (!showing.unseen && !drawn.in_hand && !viewer.sees(box)))
+                continue;
+        }
         const u64 seen = showing.act.runner->run({.attributes = page.numbers.get(), .instance = troupe.numbers(item.instance),
             .constants = showing.act.constants, .tables = tables::begin(), .results = columns, .world = player.m_world, .holder = &holder,
             .lanes = page.lanes});

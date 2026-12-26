@@ -55,6 +55,14 @@ Fvector Placement::way(const Fvector& local) const
 
 Fvector Placement::point(const Fvector& local) const { return way(Fvector().mul(local, scale)).add(position); }
 
+Fvector Placement::inner_point(const Fvector& point) const
+{
+    const Placement back{{}, {-rotation.x, -rotation.y, -rotation.z, rotation.w}, {1, 1, 1}};
+    const auto part = [](const float x, const float size) { return size != 0 ? x / size : 0.f; };
+    const Fvector turned = back.way(Fvector().sub(point, position));
+    return {part(turned.x, scale.x), part(turned.y, scale.y), part(turned.z, scale.z)};
+}
+
 Placement Placement::of_inner(const Placement& inner) const
 {
     const Fvector4 &a = rotation, &b = inner.rotation;

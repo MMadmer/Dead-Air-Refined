@@ -52,6 +52,23 @@ void widen(const float* const x, const float* const y, const float* const z, con
     }
 }
 
+std::uint64_t within(const float* const x, const float* const y, const float* const z, const std::size_t lanes, const float* const box)
+{
+    const float* const columns[]{x, y, z};
+    std::uint64_t all_of_them = 0;
+    for (std::size_t i = 0; i < lanes; i += LANES)
+    {
+        M in = used(i, lanes);
+        for (int axis = 0; axis < 3; ++axis)
+        {
+            const F v = load(columns[axis] + i);
+            in = m_and(in, m_and(less_equal(all(box[axis]), v), less_equal(v, all(box[axis + 3]))));
+        }
+        all_of_them |= std::uint64_t(bits(in)) << i;
+    }
+    return all_of_them;
+}
+
 float greatest(const float* const column, const std::size_t lanes, const float than)
 {
     F high = all(than);
@@ -138,5 +155,5 @@ void depths(const float* const x, const float* const y, const float* const z, co
 }
 } // namespace
 
-const effects::ColumnKernels effects_columns{widen, greatest, ramp, pack, depths};
+const effects::ColumnKernels effects_columns{widen, within, greatest, ramp, pack, depths};
 } // namespace simd::XR_LEVEL

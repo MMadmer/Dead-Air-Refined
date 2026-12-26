@@ -119,6 +119,10 @@ Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effec
         part.lanes = lanes_of_page(emitter.most);
         part.numbers = std::max(emitter.particle.slots, 1u) * part.lanes;
         part.reach = emitter.settings.number("bounds", -1);
+        // Ribbons go from one particle to the next as they lie.
+        const bool in_order = std::ranges::contains(emitter.renderers, Shown::Ribbon, &Renderer::shown);
+        part.is_herd = !emitter.card && emitter.place[0].slot != no_slot && (emitter.levels.count > 1 ||
+            (!in_order && std::ranges::any_of(emitter.stages, [](const Stage& stage) { return stage.of_pairs && stage.within > 0; })));
         part.tells = !emitter.card && (!emitter.events.empty() ||
             std::ranges::any_of(effect->children, [](const std::string& child) { return !child.empty(); }));
         for (const Event& event : emitter.events)
@@ -150,7 +154,13 @@ Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effec
         if (!emitter.update.empty())
             part.update = Act(emitter.update, part.lanes);
         for (const Stage& stage : emitter.stages)
+        {
             part.stages.push_back(Act(stage.program, part.lanes));
+            part.stages_change_others.push_back(std::ranges::any_of(stage.program->writes, [&](const Recipe::Write& write) {
+                return std::ranges::contains(emitter.place, write.slot, &Kept::slot) ||
+                    std::ranges::any_of(stage.others, [&](const Stage::Told& told) { return write.slot - told.from < told.width; });
+            }));
+        }
     }
     const auto names = standard_names();
     for (const Effect::Told& told : effect->told)
@@ -185,9 +195,10 @@ void Troupe::set_quality(const u32 quality)
     limits.culled = reaction_of(text("culled"), Reaction::Stop);
     limits.sleeps_unseen = !text("hidden").empty() && text("hidden") != "play";
     limits.hidden = reaction_of(text("hidden"), Reaction::Rest);
-    // What the world tells is heard for one frame: who listens to it does not miss any.
+    // What the world tells is heard for one frame: who listens to it does not miss any. The pages of a crowd skip frames by
+    // themselves.
     if (std::ranges::any_of(effect->emitters, [](const Emitter& e) {
-            return std::ranges::any_of(e.handlers, [](const Handler& h) { return h.emitter == no_slot; });
+            return e.levels.count > 1 || std::ranges::any_of(e.handlers, [](const Handler& h) { return h.emitter == no_slot; });
         }))
     {
         limits.lod = false;

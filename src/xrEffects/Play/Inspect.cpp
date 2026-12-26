@@ -69,7 +69,10 @@ std::vector<InstanceView> Inspector::instances(const std::string_view effect) co
             {
                 const Crowd& crowd = troupe->crowds[number * troupe->parts.size() + part];
                 const Emitter& emitter = *troupe->parts[part].emitter;
-                view.emitters.push_back({emitter.name, crowd.card != nullptr, crowd.living, crowd.next, emitter.most});
+                EmitterView& made = view.emitters.emplace_back(EmitterView{emitter.name, crowd.card != nullptr, crowd.living, crowd.next, emitter.most});
+                if (crowd.herd)
+                    for (const Herd::Look& look : crowd.herd->looks)
+                        made.levels[look.level] += look.lanes;
             }
         });
     }
@@ -112,5 +115,41 @@ std::vector<AttributeView> Inspector::attributes(const Handle handle, const u32 
         }
     }
     return all;
+}
+
+void Inspector::rows(const Handle handle, const u32 emitter, const std::span<const std::string_view> names,
+    const std::function<void(std::span<const float>)>& visit) const
+{
+    const Player::Slot* const slot = m_player.find(handle);
+    if (!slot || emitter >= slot->troupe->parts.size())
+        return;
+    const Troupe::Part& part = slot->troupe->parts[emitter];
+    const Crowd& crowd = slot->troupe->crowds[slot->instance * slot->troupe->parts.size() + emitter];
+    std::vector<std::pair<u32, Kind>> columns;
+    for (const std::string_view name : names)
+        if (const Layout::Entry* const entry = part.emitter->particle.find(name))
+            for (u32 i = 0; i < entry->type.width; ++i)
+                columns.emplace_back(entry->slot + i, entry->type.kind);
+    std::vector<float> row(columns.size());
+    for (u32 page = 0; page < crowd.pages.size(); ++page)
+        for (u32 lane = 0; lane < crowd.pages[page].lanes; ++lane)
+        {
+            for (size_t i = 0; i < columns.size(); ++i)
+                row[i] = number_of(columns[i].second, crowd.pages[page].numbers[columns[i].first * part.lanes + lane]);
+            visit(row);
+        }
+}
+
+float Inspector::page_size(const Handle handle, const u32 emitter) const
+{
+    const Player::Slot* const slot = m_player.find(handle);
+    if (!slot || emitter >= slot->troupe->parts.size())
+        return 0;
+    const Crowd& crowd = slot->troupe->crowds[slot->instance * slot->troupe->parts.size() + emitter];
+    float sum = 0;
+    if (crowd.herd)
+        for (const Herd::Look& look : crowd.herd->looks)
+            sum += look.box.least.distance_to(look.box.greatest);
+    return crowd.pages.size() ? sum / float(crowd.pages.size()) : 0;
 }
 } // namespace effects

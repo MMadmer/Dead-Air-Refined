@@ -50,12 +50,32 @@ constexpr Standard standards[]{
     {"particle.light_falloff", types::number, {1}},
     {"particle.decal_size", types::vec3, {1, 1, 1}},
     {"particle.resting", types::truth, {}},
+    // Of one of a crowd: the seconds it has yet to live through and those of the step it is in, how far off its page is
+    // taken to be, and what it has been called.
+    {"particle.behind", types::number, {}},
+    {"particle.step", types::number, {}},
+    {"particle.level", types::whole, {}},
+    {"particle.signals", types::whole, {}},
+    {"particle.signal_place", types::vec3, {}},
+    {"particle.signal_power", types::number, {}},
+    // What the modules for crowds go by: where it wants to go and how far that is, the ground it stands on, how the others
+    // push it, how much room it takes, which of its motions it is in and how far.
+    {"particle.goal", types::vec3, {}},
+    {"particle.way_left", types::number, {-1}},
+    {"particle.node", types::whole, {}},
+    {"particle.push", types::vec3, {}},
+    {"particle.radius", types::number, {0.3f}},
+    {"particle.motion", types::whole, {}},
+    {"particle.phase", types::number, {}},
+    {"particle.lane", types::whole, {}},
+    {"particle.lane_at", types::number, {}},
     // What the modules of a stage leave for the one that moves the particles.
     {"transient.force", types::vec3, {}},
     {"transient.drag", types::number, {}},
     {"transient.steady_force", types::vec3, {}}, // of the forces, what stays the same all through the tick, as weight does
     {"transient.most_speed", types::number, {}}, // 0 for none
     {"transient.torque", types::vec3, {}},
+    {"transient.wish", types::vec3, {}}, // the velocity an agent wants, all its reasons together
     {"transient.rotational_drag", types::number, {}},
     // Of an emitter and of the whole effect.
     {"emitter.age", types::number, {}},

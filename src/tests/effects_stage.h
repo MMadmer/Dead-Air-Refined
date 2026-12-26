@@ -107,6 +107,23 @@ struct Stage_of
             player.tick({.dt = dt});
     }
 };
+inline Shelf& shelf()
+{
+    static Shelf made([](const std::string_view name) { return library_file(name); });
+    return made;
+}
+
+// An effect with the whole library at its hand; nothing when it is wrong.
+inline std::shared_ptr<const Effect> compiled(const std::string& text, std::vector<Problem>& problems)
+{
+    Library library(shelf().standard(problems));
+    const auto source = std::make_shared<const SourceFile>(parse("test.effect", text, problems));
+    library.add(source);
+    if (std::ranges::any_of(problems, [](const Problem& problem) { return !problem.warning; }))
+        return nullptr;
+    return compile(source->effects.front(), "test.effect", library, problems);
+}
+
 constexpr std::string_view uses = "use \"library/motion.effect\"\nuse \"library/life.effect\"\nuse \"library/show.effect\"\n";
 
 inline float half_of(const u32 bits)

@@ -23,6 +23,7 @@ struct EmitterView
     std::string_view name;
     bool on_card;
     u32 living, born, most;
+    std::array<u32, Levels::most_levels> levels{}; // how many of a crowd are at each
 };
 
 struct InstanceView
@@ -55,5 +56,14 @@ public:
     // The instances of an effect, the nearest first.
     std::vector<InstanceView> instances(std::string_view effect) const;
     std::vector<AttributeView> attributes(Handle handle, u32 emitter) const;
+    // The numbers of the attributes named, of one particle after the other. An attribute that is not kept is left out.
+    void rows(Handle handle, u32 emitter, std::span<const std::string_view> names, const std::function<void(std::span<const float>)>& visit) const;
+    void rows(const Handle handle, const u32 emitter, const std::initializer_list<std::string_view> names,
+        const std::function<void(std::span<const float>)>& visit) const
+    {
+        rows(handle, emitter, std::span(names.begin(), names.size()), visit);
+    }
+    // Metres, from corner to corner, of the pages of a crowd on the average.
+    float page_size(Handle handle, u32 emitter) const;
 };
 } // namespace effects

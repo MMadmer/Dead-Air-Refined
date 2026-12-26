@@ -91,7 +91,7 @@ private:
 
     void assign(const Statement& statement);
     template <typename Body>
-    void under(Node condition, Body&& body);
+    void under(Node condition, Place place, Body&& body);
     void call_module(const Expression& call_of, Place place);
     void branch(const Statement& statement);
     void loop(const Statement& statement);
@@ -100,7 +100,7 @@ private:
     void take_inputs(const std::vector<Input>& inputs, std::span<const Given> given, Place place, std::string_view whose, Frame& frame);
     static std::vector<Given> given_of(const std::vector<Argument>& arguments);
     void one(const Statement& statement);
-    void merge(Node condition, const Values& yes, const Values& no, Values& into) const;
+    void merge(Node condition, const Values& yes, const Values& no, Values& into, Place place);
     Node asked() const { return g.both(m_asked, m_alive); }
 
 public:

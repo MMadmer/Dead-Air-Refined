@@ -217,7 +217,7 @@ u64 Runner::run(const Turn& turn) const
         }
         world_function(call.function).processor(
             {turn.world, turn.teller, turn.instance, turn.holder, turn.lanes, reinterpret_cast<const u32*>(asked[0]), asked.data() + 1, call.arguments - 1,
-                asked.data() + call.arguments});
+                asked.data() + call.arguments, call.answers});
     }
 
     const u64 everyone = turn.lanes >= 64 ? ~0ull : (1ull << turn.lanes) - 1;

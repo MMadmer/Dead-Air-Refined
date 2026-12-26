@@ -386,8 +386,8 @@ class Parser
     // Whether a block of this kind holds statements: the stages of an effect.
     static bool is_stage(const std::string_view kind)
     {
-        return kind.starts_with("system.") || kind.starts_with("emitter.") || kind.starts_with("particle.") || kind == "stage" ||
-            kind == "on";
+        return kind.starts_with("system.") || kind.starts_with("emitter.") || kind.starts_with("particle.") || kind.starts_with("agent.") ||
+            kind == "stage" || kind == "on" || kind == "signal";
     }
 
     Block block()

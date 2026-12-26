@@ -23,10 +23,14 @@ constexpr std::string_view automatic_events[]{"birth", "death"};
 
 constexpr std::string_view effect_settings[]{"most", "yields", "distance", "fade", "budget", "warm", "warm_tick", "tick", "culled",
     "hidden", "unseen", "seed", "kind", "margin", "lod"};
-constexpr std::string_view emitter_settings[]{"target", "space", "most", "interpolate", "ages", "motion", "quality", "bounds"};
+constexpr std::string_view emitter_settings[]{"target", "space", "most", "interpolate", "ages", "motion", "quality", "bounds",
+    "levels", "ticks", "most_near"};
+// Of a particle, what the player writes.
+constexpr std::string_view told_names[]{"particle.behind", "particle.level", "particle.signals", "particle.signal_place", "particle.signal_power"};
 
 bool begins(const std::string_view name, const std::string_view with) { return name.starts_with(with); }
 std::string_view after_point(const std::string_view name) { return name.substr(name.find('.') + 1); }
+bool is_told(const std::string_view name) { return std::ranges::find(told_names, name) != std::end(told_names); }
 
 // A stage written down.
 struct Written
@@ -66,6 +70,8 @@ struct EmitterDraft
     std::vector<const Block*> pass_texts;
     std::vector<HandlerDraft> handlers;
     std::vector<RendererDraft> renderers;
+    std::vector<const Block*> signals;
+    std::map<std::string, Place> asked; // written as agent.x: the game reads and writes them, so they are kept whatever is done with them here
     std::map<std::string, std::set<std::string>, std::less<>> told; // of births and deaths, what somebody reads
     Beginnings beginnings;
     u32 spawners = 0;
@@ -154,7 +160,7 @@ class Compiler
     Beginnings m_beginnings;
     std::vector<EmitterDraft> m_emitters;
     Written m_start, m_update;
-    std::set<std::string, std::less<>> m_spaces{"particle", "emitter", "system", "user", "engine", "transient", "spawn", "event", "record", "other"};
+    std::set<std::string, std::less<>> m_spaces{"particle", "agent", "signal", "emitter", "system", "user", "engine", "transient", "spawn", "event", "record", "other"};
 
     void problem(const Place place, std::string text, const bool warning = false) { m_problems.push_back({m_file, place, std::move(text), warning}); }
 
@@ -238,6 +244,37 @@ class Compiler
             problem(m_text.place, std::format("an effect has {} values of the game's at most", most_users));
     }
 
+    // An agent is a particle that stays.
+    static bool is_of_particles(const std::string_view kind, const std::string_view stage)
+    {
+        return (begins(kind, "particle.") || begins(kind, "agent.")) && after_point(kind) == stage;
+    }
+
+    // levels = (20, 60, 150), ticks = (1, 2, 4, 8), most_near = (300, 1000)
+    void read_levels(EmitterDraft& draft)
+    {
+        Emitter& made = draft.made;
+        Levels& levels = made.levels;
+        if (const Setting* const ends = made.settings.find("levels"))
+        {
+            levels.count = std::min(u32(ends->width) + 1, Levels::most_levels);
+            const Setting* const ticks = made.settings.find("ticks");
+            const Setting* const most = made.settings.find("most_near");
+            for (u32 i = 0; i < levels.count; ++i)
+            {
+                levels.ends[i] = i + 1 < levels.count ? ends->number[i] : flt_max;
+                levels.every[i] = u32(std::clamp(ticks && i < ticks->width ? ticks->number[i] : float(1u << i), 1.f, 60.f));
+                levels.most[i] = u32(std::max(most && i < most->width ? most->number[i] : 0.f, 0.f));
+            }
+        }
+        for (const Block* const signal : draft.signals)
+            made.signals.push_back(signal->name);
+        if (made.signals.size() > 32)
+            problem(draft.signals.back()->place, "an emitter has 32 signals at most");
+        if (made.target == Target::Card && (levels.count > 1 || !made.signals.empty()))
+            problem(m_text.place, std::format("'{}' lives on the video card, where there are no levels and no signals", made.name));
+    }
+
     // The blocks of an emitter, after those of the one it is like.
     void take_emitter(const Block& text, EmitterDraft& draft, const u32 depth)
     {
@@ -277,7 +314,12 @@ class Compiler
                 draft.handlers.push_back({&block, {}, {}});
             else if (block.kind == "stage")
                 draft.pass_texts.push_back(&block);
-            else if (block.kind == "emitter.spawn" || block.kind == "emitter.update" || block.kind == "particle.spawn" || block.kind == "particle.update")
+            else if (block.kind == "signal")
+            {
+                std::erase_if(draft.signals, [&](const Block* known) { return known->name == block.name; });
+                draft.signals.push_back(&block);
+            }
+            else if (block.kind == "emitter.spawn" || block.kind == "emitter.update" || is_of_particles(block.kind, "spawn") || is_of_particles(block.kind, "update"))
                 draft.stages.push_back(&block);
             else
                 problem(block.place, std::format("an emitter has no '{}'", block.kind));
@@ -308,6 +350,10 @@ class Compiler
             if (const Property* const repeats = text->find("repeat"))
                 if (const auto value = setting(*repeats->value))
                     stage.repeats = u32(std::clamp(value->number[0], 0.f, 64.f));
+            // levels = 1: only for those that are nearest to the camera.
+            if (const Property* const levels = text->find("levels"))
+                if (const auto value = setting(*levels->value))
+                    stage.levels = u32(std::max(value->number[0], 0.f));
             // pairs = 2: for every other particle within two metres, 0 for all of them.
             if (const Property* const pairs = text->find("pairs"))
                 if (const auto value = setting(*pairs->value))
@@ -318,6 +364,7 @@ class Compiler
             if (stage.of_pairs && made.target == Target::Card)
                 problem(text->place, "pairs are looked at by the processor only; the video card reads a grid");
         }
+        read_levels(draft);
         if (made.target == Target::Card)
             for (const RendererDraft& renderer : draft.renderers)
                 if (renderer.made.shown != Shown::Sprites && renderer.made.shown != Shown::Mesh)
@@ -389,6 +436,39 @@ class Compiler
             names_in(statement.body, space, found, seen);
             names_in(statement.otherwise, space, found, seen);
         }
+    }
+
+    // The agent.x that the emitter's own blocks speak of.
+    void find_asked(EmitterDraft& e) const
+    {
+        std::set<const void*> seen;
+        const auto within = [&](const auto& self, const Statements& statements) -> void {
+            for (const Statement& statement : statements)
+            {
+                if (statement.kind == Statement::Kind::Assign && begins(statement.target, "agent."))
+                {
+                    const std::string_view name = after_point(statement.target);
+                    e.asked.emplace(name.substr(0, name.find('.')), statement.place);
+                }
+                self(self, statement.body);
+                self(self, statement.otherwise);
+            }
+        };
+        const auto look = [&](const Block& block) {
+            within(within, block.statements);
+            std::set<std::string> read;
+            names_in(block.statements, "agent.", read, seen);
+            for (const std::string& name : read)
+                e.asked.emplace(name, block.place);
+        };
+        for (const auto& blocks : {e.stages, e.pass_texts, e.signals})
+            for (const Block* const block : blocks)
+                look(*block);
+        for (const HandlerDraft& handler : e.handlers)
+            look(*handler.text);
+        // By its place a page has its level.
+        if (e.made.levels.count > 1)
+            e.asked.emplace("position", Place{});
     }
 
     // -------------------------------------------------------------------------------------------------------- Names
@@ -506,7 +586,10 @@ class Compiler
         Script::Surroundings around;
         around.spaces = m_spaces;
         around.full = [&e](const std::string_view name) {
-            return begins(name, "emitter.") ? std::format("{}.{}", e.made.name, after_point(name)) : std::string(name);
+            return begins(name, "emitter.") ? std::format("{}.{}", e.made.name, after_point(name))
+                : begins(name, "agent.")    ? std::format("particle.{}", after_point(name))
+                : begins(name, "signal.")   ? std::format("particle.signal_{}", after_point(name))
+                                            : std::string(name);
         };
         const auto of_birth = [this, &e, &g, born](const std::string& name, const Type type) {
             Value made;
@@ -577,7 +660,7 @@ class Compiler
         };
         around.begins = keeping(g, e.beginnings, e.particle);
         around.may_write = [](const std::string_view name) {
-            return (begins(name, "particle.") && name != "particle.id" && name != "particle.normalized_age") || begins(name, "transient.") ||
+            return (begins(name, "particle.") && name != "particle.id" && name != "particle.normalized_age" && !is_told(name)) || begins(name, "transient.") ||
                 begins(name, "record.");
         };
         around.event = [this, &e](const Script::Emission& emission) { return is_heard(e, emission.event) ? event_number(e, emission) : Script::nobody_hears; };
@@ -682,6 +765,9 @@ class Compiler
                     e.particle.declare(name, now->type);
                 return now;
             }
+            // Who goes on with every fourth frame lives through four of them at once.
+            if (name == "engine.dt" && !birth && e.made.levels.count > 1 && s->around().stage != "show")
+                return s->read(s->around().stage == "stage" ? "particle.step" : "particle.behind");
             if (name != "particle.normalized_age")
                 return first(name);
             Graph& g = s->graph();
@@ -717,8 +803,21 @@ class Compiler
     {
         s.around().stage = kind;
         for (const Block* const block : e.stages)
-            if (block->kind == kind)
+            if (block->kind == kind || (begins(kind, "particle.") && is_of_particles(block->kind, after_point(kind))))
                 s.run(block->statements);
+    }
+
+    // What a particle has been called since its last tick it answers before anything else.
+    void answer_signals(const EmitterDraft& e, Script& s)
+    {
+        if (e.signals.empty())
+            return;
+        Graph& g = s.graph();
+        s.around().stage = "particle.update";
+        const Node called = s.read("particle.signals")->parts[0];
+        for (u32 i = 0; i < e.signals.size(); ++i)
+            s.branch(g.int_less(g.shift_left(called, 31 - i), g.whole(0)), e.signals[i]->statements, {}, e.signals[i]->place);
+        s.write("particle.signals", s.whole(0));
     }
 
     void write_update(EmitterDraft& e, Script& s)
@@ -733,10 +832,16 @@ class Compiler
             s.write("particle.age", s.of(age, Kind::Float));
             s.kill(g.less_equal(s.read("particle.lifetime")->parts[0], age));
         }
+        answer_signals(e, s);
         run_stage(e, s, "particle.update");
         if (e.moves && !s.has_called("solve"))
             s.run_module("solve");
         tell_of(e, s, "death", g.opposite(s.alive()));
+        if (e.made.levels.count > 1)
+        {
+            s.write("particle.step", *s.read("engine.dt"));
+            s.write("particle.behind", s.number(0));
+        }
     }
 
     void write_spawn(EmitterDraft& e, Written& written, const HandlerDraft* handler)
@@ -764,7 +869,18 @@ class Compiler
         renderer.show = begin(e, false, nullptr, nullptr, "show");
         Script& s = *renderer.show.script;
         const auto record = record_of(renderer.made.shown);
-        s.around().first = [&s, record, first = s.around().first](const std::string& name) -> std::optional<Value> {
+        s.around().first = [&s, &e, record, first = s.around().first](const std::string& name) -> std::optional<Value> {
+            // Between two ticks it goes on the way it went.
+            if (name == "particle.position" && e.made.levels.count > 1)
+            {
+                Graph& g = s.graph();
+                auto place = first(name);
+                const auto velocity = s.read("particle.velocity");
+                const Node behind = s.read("particle.behind")->parts[0];
+                for (u32 i = 0; i < 3; ++i)
+                    place->parts[i] = g.add(place->parts[i], g.multiply(velocity->parts[i], behind));
+                return place;
+            }
             if (!begins(name, "record."))
                 return first(name);
             const auto found = std::ranges::find(record, name, &Standard::name);
@@ -918,6 +1034,8 @@ class Compiler
             for (const auto& [name, value] : e.spawn.script->all())
                 if (begins(name, "particle.") && name != "particle.normalized_age")
                     e.particle.declare(name, value.type);
+            if (is_named(e))
+                e.particle.declare("particle.id", types::whole);
             e.update = begin(e, false, nullptr, nullptr, "particle.update");
             write_update(e, *e.update.script);
             e.passes.clear();
@@ -1007,6 +1125,9 @@ class Compiler
         return nodes;
     }
 
+    // Whether the game may ask for one of its particles by its number.
+    static bool is_named(const EmitterDraft& e) { return e.made.levels.count > 1 || !e.signals.empty() || !e.asked.empty(); }
+
     void find_needed(EmitterDraft& e)
     {
         std::vector<Store::Entry*> waiting;
@@ -1036,6 +1157,13 @@ class Compiler
         });
         for (const RendererDraft& renderer : e.renderers)
             look(renderer.show, record_nodes(renderer));
+        if (is_named(e))
+            attribute(e.particle.find("particle.id")->slot);
+        for (const auto& [name, place] : e.asked)
+            if (const Store::Entry* const entry = e.particle.find("particle." + name))
+                attribute(entry->slot);
+            else if (!e.spawn.script->read("particle." + name))
+                problem(place, std::format("'agent.{}' has no value at the birth", name));
         while (!waiting.empty())
         {
             const Store::Entry entry = *waiting.back();
@@ -1073,7 +1201,7 @@ class Compiler
                 if (same && stage.script->all().contains(entry.name))
                     same = is_unchanged(*stage.graph, final_value(stage, entry), entry, *bits);
             });
-            entry.now_fixed = same && bits;
+            entry.now_fixed = same && bits && !is_told(entry.name) && !e.asked.contains(std::string(after_point(entry.name)));
             if (entry.now_fixed)
                 entry.bits = *bits;
         }
@@ -1356,7 +1484,13 @@ class Compiler
             return {no_slot, entry && entry->fixed ? entry->bits[part] : std::bit_cast<u32>(find_standard(name)->value[part])};
         };
         for (u32 i = 0; i < 3; ++i)
+        {
             made.place[i] = of_particle("particle.position", i);
+            made.velocity[i] = of_particle("particle.velocity", i);
+        }
+        const auto slot_of = [&](const std::string_view name) { return of_particle(name, 0).slot; };
+        made.told = {slot_of("particle.id"), slot_of("particle.behind"), slot_of("particle.level"), slot_of("particle.signals"),
+            slot_of("particle.signal_place"), slot_of("particle.signal_power")};
         for (const Renderer& renderer : made.renderers)
         {
             constexpr std::pair<std::string_view, float> sizes[]{{"particle.size", 0.7072f}, {"particle.ribbon_width", 0.5f}, {"particle.scale", 1.f},
@@ -1452,6 +1586,7 @@ public:
                     problem(block.place, std::format("'{}' cannot be the name of an emitter here", e.made.name));
                 take_emitter(block, e, 0);
                 read_emitter(e);
+                find_asked(e);
             }
             else if (block.kind != "system.spawn" && block.kind != "system.update")
                 problem(block.place, std::format("an effect has no '{}'", block.kind));

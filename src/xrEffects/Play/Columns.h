@@ -32,6 +32,8 @@ struct ColumnKernels
 {
     // Widens a box (the least x, y, z, then the greatest) by the points of the lanes.
     void (*widen)(const float* x, const float* y, const float* z, std::size_t lanes, float* box);
+    // A bit for each of 64 lanes at the most whose point is in the box.
+    std::uint64_t (*within)(const float* x, const float* y, const float* z, std::size_t lanes, const float* box);
     // The greatest of the numbers, whatever their signs, and of what is given.
     float (*greatest)(const float* column, std::size_t lanes, float than);
     // first, first + every, ... ; up to seven numbers more are written.
