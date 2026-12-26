@@ -1,0 +1,100 @@
+// What moves particles. Forces add up in transient.force, `solve` turns them into a velocity and a place.
+
+use "library/maths.effect"
+
+module gravity {
+    stages particle.update
+    input vec3 amount = (0, -9.81, 0)
+    input float scale = 1
+    code { transient.force += way_from_world(amount) * (scale * particle.mass) }
+}
+// Not divided by the mass.
+module accelerate {
+    stages particle.update
+    input vec3 amount
+    input bool world = true
+    code { transient.force += as_way(amount, float(world)) * particle.mass }
+}
+module force {
+    stages particle.update
+    input vec3 amount
+    input bool world = true
+    code { transient.force += as_way(amount, float(world)) }
+}
+// The share of the velocity that goes in a second, evened out over any step.
+module drag {
+    stages particle.update
+    input float amount = 1
+    input float rotational = 0
+    code {
+        transient.drag += amount
+        transient.rotational_drag += rotational
+    }
+}
+module curl_noise {
+    stages particle.update
+    input float strength = 1
+    input float size = 1
+    input vec3 drift = (0, 0, 0)
+    code { transient.force += curl(particle.position / size + drift * engine.time) * strength }
+}
+module wind {
+    stages particle.update
+    input float share = 1
+    code {
+        // Carried along: the air's own speed is what the drag draws the particle to.
+        transient.drag += share
+        transient.force += way_from_world(engine.wind) * (share * particle.mass)
+    }
+}
+module attract {
+    stages particle.update
+    input vec3 to = emitter.position
+    input float strength = 1
+    input float radius = 10
+    input float falloff = 1
+    input float stop = 0
+    code {
+        let way = to - particle.position
+        let far = length(way)
+        transient.force += way / max(far, 0.001) * (strength * pow(saturate(1 - far / radius), falloff))
+        if stop > 0 { if far < stop { kill() } }
+    }
+}
+module vortex {
+    stages particle.update
+    input vec3 center = emitter.position
+    input vec3 axis = (0, 1, 0)
+    input float strength = 1
+    input float pull = 0
+    code {
+        let turned = emitter.space == local ? axis : rotate(engine.rotation, axis)
+        let from = particle.position - center
+        let out = from - turned * dot(from, turned)
+        let away = direction_or(out, (0, 0, 0))
+        transient.force += cross(turned, away) * strength - away * pull
+    }
+}
+module limit_speed {
+    stages particle.update
+    input float most
+    code {
+        let speed = length(particle.velocity)
+        particle.velocity *= speed > most ? most / max(speed, 0.000001) : 1
+    }
+}
+
+module solve {
+    stages particle.update
+    code {
+        let k = transient.drag / particle.mass
+        // The drag's share of this step, exact for any length of it.
+        particle.velocity = (particle.velocity + transient.force * (engine.dt / particle.mass)) * (transient.drag == 0 ? 1 : exp(-k * engine.dt))
+        particle.position += particle.velocity * engine.dt
+        particle.angular_velocity = (particle.angular_velocity + transient.torque * engine.dt)
+            * (transient.rotational_drag == 0 ? 1 : exp(-transient.rotational_drag * engine.dt))
+        particle.rotation += particle.rotation_rate * engine.dt
+        if turns(particle.angular_velocity) { particle.orientation = turned_by(particle.orientation, particle.angular_velocity, engine.dt) }
+    }
+}
+function turns(vec3 rate) { return dot(rate, rate) > 0 }

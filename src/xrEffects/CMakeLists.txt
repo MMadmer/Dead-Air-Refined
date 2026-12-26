@@ -1,0 +1,91 @@
+add_library(xrEffects OBJECT)
+
+target_sources_grouped(
+    TARGET xrEffects
+    NAME "Kernel"
+    FILES
+    "stdafx.h"
+)
+
+target_sources_grouped(
+    TARGET xrEffects
+    NAME "Compile"
+    FILES
+    "Compile/Builtins.cpp"
+    "Compile/Builtins.h"
+    "Compile/Compiler.cpp"
+    "Compile/Compiler.h"
+    "Compile/Library.cpp"
+    "Compile/Library.h"
+    "Compile/Records.cpp"
+    "Compile/Script.cpp"
+    "Compile/Script.h"
+    "Compile/Store.cpp"
+    "Compile/Store.h"
+)
+
+target_sources_grouped(
+    TARGET xrEffects
+    NAME "Effect"
+    FILES
+    "Effect/Effect.h"
+    "Effect/Settings.cpp"
+)
+
+target_sources_grouped(
+    TARGET xrEffects
+    NAME "Language"
+    FILES
+    "Language/Lexer.cpp"
+    "Language/Lexer.h"
+    "Language/Parser.cpp"
+    "Language/Syntax.h"
+)
+
+target_sources_grouped(
+    TARGET xrEffects
+    NAME "Program"
+    FILES
+    "Program/Functions.cpp"
+    "Program/Functions.h"
+    "Program/Graph.cpp"
+    "Program/Graph.h"
+    "Program/Op.h"
+    "Program/Program.cpp"
+    "Program/Program.h"
+    "Program/Tables.cpp"
+    "Program/Tables.h"
+    "Program/Value.cpp"
+    "Program/Value.h"
+)
+
+target_sources_grouped(
+    TARGET xrEffects
+    NAME "Run"
+    FILES
+    "Run/Assembler.h"
+    "Run/Interpreter.h"
+    "Run/Native.cpp"
+    "Run/Native.h"
+    "Run/Runner.cpp"
+    "Run/Runner.h"
+)
+
+target_include_directories(xrEffects
+    PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_SOURCE_DIR}/src"
+    "${CMAKE_SOURCE_DIR}/Externals"
+)
+
+target_link_libraries(xrEffects
+    PRIVATE
+    xrCore
+)
+
+xray_kernels(xrEffects TO_AVX2 Run/Interpreter.kernels.cpp)
+
+target_precompile_headers(xrEffects
+    PRIVATE
+    stdafx.h
+)

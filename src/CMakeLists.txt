@@ -4,7 +4,7 @@ if (WIN32)
 endif()
 
 include(XRay.Kernels)
-set(_modules xrAICore xrAssets xrCDB xrCore xrEngine xrMaterialSystem xrNav xrParticles xrPhysics xrScriptEngine
+set(_modules xrAICore xrAssets xrCDB xrCore xrEffects xrEngine xrMaterialSystem xrNav xrParticles xrPhysics xrScriptEngine
     xrServices xrSound xrUICore)
 foreach (_folder IN LISTS _modules ITEMS xrGame xrContentSync xrNet xrVoxel utils Layers xr_3da tests)
     add_subdirectory(${_folder})

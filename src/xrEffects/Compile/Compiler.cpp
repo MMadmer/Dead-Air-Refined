@@ -1,0 +1,1334 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+#include "stdafx.h"
+#include "Compiler.h"
+#include "Script.h"
+#include "Store.h"
+
+#include <algorithm>
+#include <bit>
+#include <format>
+#include <set>
+
+namespace effects
+{
+namespace
+{
+constexpr u32 most_rounds = 12;
+constexpr u32 most_users = 64;
+constexpr std::string_view automatic_events[]{"birth", "death"};
+
+constexpr std::string_view effect_settings[]{"most", "distance", "fade", "budget", "significance", "warm_up", "tick", "bounds", "culled",
+    "hidden", "seed", "quality", "kind", "pool"};
+constexpr std::string_view emitter_settings[]{"target", "space", "most", "interpolate", "ages", "motion", "quality", "platform", "enabled"};
+
+bool begins(const std::string_view name, const std::string_view with) { return name.starts_with(with); }
+std::string_view after_point(const std::string_view name) { return name.substr(name.find('.') + 1); }
+
+// A stage written down.
+struct Written
+{
+    std::unique_ptr<Graph> graph;
+    std::unique_ptr<Script> script;
+};
+
+struct HandlerDraft
+{
+    const Block* text;
+    Handler made;
+    Written spawn;
+};
+
+struct RendererDraft
+{
+    const Block* text;
+    Renderer made;
+    Written show;
+};
+
+struct EmitterDraft
+{
+    // What it says itself and what it has from the one it is made after.
+    std::vector<const Block*> stages;
+    std::vector<const Property*> properties;
+
+    Emitter made;
+    Store particle;
+    bool interpolated = true, ages = true, moves = true;
+    Written spawn, update;
+    std::vector<Written> passes;
+    std::vector<const Block*> pass_texts;
+    std::vector<HandlerDraft> handlers;
+    std::vector<RendererDraft> renderers;
+    std::map<std::string, std::set<std::string>, std::less<>> told; // of births and deaths, what somebody reads
+    u32 spawners = 0;
+};
+
+Node constant(Graph& g, const Kind kind, const u32 bits)
+{
+    return kind == Kind::Float ? g.number(std::bit_cast<float>(bits)) : kind == Kind::Int ? g.whole(s32(bits)) : g.truth(bits != 0);
+}
+
+Value value_of(Graph& g, const Standard& standard)
+{
+    Value made;
+    made.type = standard.type;
+    for (u32 i = 0; i < standard.type.width; ++i)
+        made.parts[i] = standard.type.kind == Kind::Float ? g.number(standard.value[i])
+            : standard.type.kind == Kind::Int             ? g.whole(s32(standard.value[i]))
+                                                          : g.truth(standard.value[i] != 0);
+    return made;
+}
+
+// What of a value is the same for all; nothing when a part of it is not.
+std::optional<std::array<u32, 4>> bits_of(const Graph& g, const Value& value)
+{
+    std::array<u32, 4> bits{};
+    for (u32 i = 0; i < value.type.width; ++i)
+    {
+        if (!g.is_constant(value.parts[i]))
+            return {};
+        bits[i] = g[value.parts[i]].a;
+    }
+    return bits;
+}
+
+// The slots the nodes are made of.
+template <typename Attribute, typename Input>
+void leaves(const Graph& g, const std::vector<Node>& roots, Attribute&& attribute, Input&& input)
+{
+    std::vector<bool> live(g.codes().size());
+    for (const Node root : roots)
+        if (root != no_node)
+            live[root] = true;
+    for (Node node = Node(live.size()); node--;)
+    {
+        if (!live[node])
+            continue;
+        const Code& code = g[node];
+        const u32 operands = operands_of(code.op);
+        if (operands > 0 || code.op == Op::Answer)
+            live[code.a] = true;
+        if (operands > 1)
+            live[code.b] = true;
+        if (operands > 2)
+            live[code.c] = true;
+        if (code.op == Op::Call)
+            for (const Node argument : g.arguments_of(code))
+                live[argument] = true;
+        if (code.op == Op::Attribute)
+            attribute(code.a);
+        else if (code.op == Op::Input)
+            input(code.a);
+    }
+}
+
+void add_parts(std::vector<Node>& roots, const Value& value)
+{
+    roots.insert(roots.end(), value.parts.begin(), value.parts.begin() + value.type.width);
+}
+
+void add_deeds(std::vector<Node>& roots, const Graph& g)
+{
+    for (Node node = 0; node < g.codes().size(); ++node)
+        if (g[node].impure)
+            roots.push_back(node);
+}
+
+class Compiler
+{
+    const Block& m_text;
+    const std::string& m_file;
+    const Library& m_library;
+    std::vector<Problem>& m_problems;
+
+    std::unique_ptr<Effect> m_made = std::make_unique<Effect>();
+    Store m_instance;
+    std::vector<EmitterDraft> m_emitters;
+    Written m_start, m_update;
+    std::set<std::string, std::less<>> m_spaces{"particle", "emitter", "system", "user", "engine", "transient", "spawn", "event", "record"};
+
+    void problem(const Place place, std::string text, const bool warning = false) { m_problems.push_back({m_file, place, std::move(text), warning}); }
+
+    // ----------------------------------------------------------------------------------------------------- Settings
+
+    std::optional<Setting> setting(const Expression& expression)
+    {
+        Graph graph(Target::Processor);
+        Script script(graph, m_library, m_problems, {.first = [](const std::string&) { return std::nullopt; }}, m_file);
+        const auto value = script.value_or_problem(expression);
+        if (!value)
+            return {};
+        Setting made;
+        if (value->is_symbol())
+        {
+            made.text = value->symbol;
+            return made;
+        }
+        for (u32 i = 0; i < value->type.width; ++i)
+        {
+            if (!graph.is_constant(value->parts[i]))
+            {
+                problem(expression.place, "a plain value is needed here");
+                return {};
+            }
+            made.number[i] = value->type.kind == Kind::Float ? graph.value_of(value->parts[i])
+                : value->type.kind == Kind::Int               ? float(graph.whole_of(value->parts[i]))
+                                                              : float(graph.truth_of(value->parts[i]));
+        }
+        made.width = value->type.width;
+        return made;
+    }
+
+    void read_settings()
+    {
+        m_made->name = m_text.name;
+        for (const Property& property : m_text.properties)
+        {
+            const auto made = setting(*property.value);
+            if (!made)
+                continue;
+            if (!begins(property.name, "user."))
+            {
+                if (std::ranges::find(effect_settings, property.name) == std::end(effect_settings))
+                    problem(property.place, std::format("an effect has no '{}'", property.name));
+                m_made->settings.set(property.name, *made);
+                continue;
+            }
+            User& user = m_made->users.emplace_back();
+            user.name = property.name;
+            if (!made->width)
+            {
+                problem(property.place, "what the game may set is a number or a vector");
+                continue;
+            }
+            const bool truth = property.value->kind == Expression::Kind::Truth;
+            const bool whole = property.value->kind == Expression::Kind::Call && property.value->text == "int";
+            user.type = {truth ? Kind::Truth : whole ? Kind::Int : Kind::Float, made->width};
+            for (u32 i = 0; i < made->width; ++i)
+                user.value[i] = truth ? std::bit_cast<float>(made->number[i] != 0 ? ~0u : 0u) : whole ? std::bit_cast<float>(s32(made->number[i])) : made->number[i];
+        }
+        if (m_made->users.size() > most_users)
+            problem(m_text.place, std::format("an effect has {} values of the game's at most", most_users));
+    }
+
+    // The blocks of an emitter, after those of the one it is like.
+    void take_emitter(const Block& text, EmitterDraft& draft, const u32 depth)
+    {
+        const size_t like = text.name.find(" like ");
+        if (like != text.name.npos && depth < 8)
+        {
+            const std::string_view model = std::string_view(text.name).substr(like + 6);
+            const Block* found = nullptr;
+            for (const Block& block : m_text.blocks)
+                if (block.kind == "emitter" && &block != &text && (block.name == model || begins(block.name, std::string(model) + " like ")))
+                    found = &block;
+            if (!found)
+                found = m_library.emitter(model);
+            if (found)
+                take_emitter(*found, draft, depth + 1);
+            else
+                problem(text.place, std::format("there is no emitter '{}'", model));
+        }
+        for (const Property& property : text.properties)
+        {
+            std::erase_if(draft.properties, [&](const Property* known) { return known->name == property.name; });
+            draft.properties.push_back(&property);
+        }
+        constexpr std::pair<std::string_view, Shown> kinds[]{{"sprites", Shown::Sprites}, {"ribbon", Shown::Ribbon}, {"mesh", Shown::Mesh},
+            {"light", Shown::Light}, {"decal", Shown::Decal}, {"volume", Shown::Volume}};
+        for (const Block& block : text.blocks)
+        {
+            if (const auto shown = std::ranges::find(kinds, block.kind, [](const auto& k) { return k.first; }); shown != std::end(kinds))
+            {
+                // One of the same name takes the place of the model's.
+                std::erase_if(draft.renderers, [&](const RendererDraft& known) { return known.text->kind == block.kind && known.text->name == block.name; });
+                RendererDraft& renderer = draft.renderers.emplace_back();
+                renderer.text = &block;
+                renderer.made.shown = shown->second;
+            }
+            else if (block.kind == "on")
+                draft.handlers.push_back({&block, {}, {}});
+            else if (block.kind == "stage")
+                draft.pass_texts.push_back(&block);
+            else if (block.kind == "emitter.spawn" || block.kind == "emitter.update" || block.kind == "particle.spawn" || block.kind == "particle.update")
+                draft.stages.push_back(&block);
+            else
+                problem(block.place, std::format("an emitter has no '{}'", block.kind));
+        }
+    }
+
+    void read_emitter(EmitterDraft& draft)
+    {
+        Emitter& made = draft.made;
+        for (const Property* const property : draft.properties)
+        {
+            const auto value = setting(*property->value);
+            if (std::ranges::find(emitter_settings, property->name) == std::end(emitter_settings))
+                problem(property->place, std::format("an emitter has no '{}'", property->name));
+            if (value)
+                made.settings.set(property->name, *value);
+        }
+        made.target = made.settings.text("target", "processor") == "card" ? Target::Card : Target::Processor;
+        made.local = made.settings.text("space", "world") == "local";
+        made.most = u32(std::clamp(made.settings.number("most", 1000), 1.f, 1e7f));
+        draft.interpolated = made.settings.truth("interpolate", true);
+        draft.ages = made.settings.truth("ages", true);
+        draft.moves = made.settings.text("motion", "solved") != "none";
+        for (const Block* const text : draft.pass_texts)
+        {
+            Stage& stage = made.stages.emplace_back();
+            stage.name = text->name;
+            if (const Property* const repeats = text->find("repeat"))
+                if (const auto value = setting(*repeats->value))
+                    stage.repeats = u32(std::clamp(value->number[0], 0.f, 64.f));
+        }
+    }
+
+    // on hit of sparks (count = 4, chance = 0.5) { ... }
+    void read_handler(EmitterDraft& draft, HandlerDraft& handler)
+    {
+        const std::string_view name = handler.text->name;
+        const size_t of = name.find(" of ");
+        handler.made.event = name.substr(0, of);
+        const std::string_view source = of == name.npos ? std::string_view(draft.made.name) : name.substr(of + 4);
+        if (source != "world")
+        {
+            for (u32 i = 0; i < m_emitters.size(); ++i)
+                if (m_emitters[i].made.name == source)
+                    handler.made.emitter = i;
+            if (handler.made.emitter == no_slot)
+                problem(handler.text->place, std::format("there is no emitter '{}'", source));
+            else if (m_emitters[handler.made.emitter].made.target != draft.made.target)
+                problem(handler.text->place, std::format("'{}' and '{}' run at different places, one cannot hear the other", source, draft.made.name));
+        }
+        else if (!m_library.channel(handler.made.event))
+            problem(handler.text->place, std::format("there is no channel '{}'", handler.made.event));
+        const auto whole = [&](const std::string_view property, const float otherwise) {
+            const Property* const given = handler.text->find(property);
+            const auto value = given ? setting(*given->value) : std::nullopt;
+            return value ? *value : Setting{{}, {otherwise, otherwise}, 1};
+        };
+        const Setting count = whole("count", 1);
+        handler.made.least = u32(std::max(count.number[0], 0.f));
+        handler.made.most = u32(std::max(count.width > 1 ? count.number[1] : count.number[0], count.number[0]));
+        handler.made.chance = whole("chance", 1).number[0];
+    }
+
+    // The names of a space that statements read, in the modules they call as well.
+    void names_in(const Expression* expression, const std::string_view space, std::set<std::string>& found, std::set<const void*>& seen) const
+    {
+        if (!expression)
+            return;
+        if (expression->kind == Expression::Kind::Name && begins(expression->text, space))
+        {
+            const std::string_view name = after_point(expression->text);
+            found.emplace(name.substr(0, name.find('.')));
+        }
+        for (const Argument& argument : expression->arguments)
+            names_in(argument.value.get(), space, found, seen);
+        for (const Expression::Key& key : expression->keys)
+            names_in(key.value.get(), space, found, seen);
+        if (expression->kind != Expression::Kind::Call)
+            return;
+        if (const Module* const module = m_library.module(expression->text); module && seen.insert(module).second)
+        {
+            for (const Input& input : module->inputs)
+                names_in(input.value.get(), space, found, seen);
+            names_in(module->code, space, found, seen);
+        }
+        if (const Function* const function = m_library.function(expression->text); function && seen.insert(function).second)
+            names_in(function->code, space, found, seen);
+    }
+    void names_in(const Statements& statements, const std::string_view space, std::set<std::string>& found, std::set<const void*>& seen) const
+    {
+        for (const Statement& statement : statements)
+        {
+            names_in(statement.value.get(), space, found, seen);
+            names_in(statement.end.get(), space, found, seen);
+            names_in(statement.condition.get(), space, found, seen);
+            names_in(statement.body, space, found, seen);
+            names_in(statement.otherwise, space, found, seen);
+        }
+    }
+
+    // -------------------------------------------------------------------------------------------------------- Names
+
+    template <typename Leaf>
+    static Value kept(Graph& g, const Store::Entry& entry, Leaf&& leaf)
+    {
+        Value made;
+        made.type = entry.type;
+        for (u32 i = 0; i < entry.type.width; ++i)
+            made.parts[i] = entry.fixed ? constant(g, entry.type.kind, entry.bits[i]) : leaf(entry.slot + i, entry.type.kind);
+        return made;
+    }
+
+    // emitter.x, system.x, engine.x and user.x, and those of another emitter by its name.
+    static const Standard* standard_of_instance(const std::string_view name)
+    {
+        if (begins(name, "engine.") || begins(name, "system."))
+            return find_standard(name);
+        return find_standard(std::format("emitter.{}", after_point(name)));
+    }
+
+    const EmitterDraft* emitter_named(const std::string_view name) const
+    {
+        const auto found = std::ranges::find(m_emitters, name, [](const EmitterDraft& e) { return std::string_view(e.made.name); });
+        return found == m_emitters.end() ? nullptr : &*found;
+    }
+
+    std::optional<Store::Entry> instance_entry(const std::string& name)
+    {
+        if (const Store::Entry* const known = m_instance.find(name))
+            return *known;
+        if (begins(name, "user."))
+        {
+            const auto user = std::ranges::find(m_made->users, name, &User::name);
+            return user == m_made->users.end() ? std::nullopt : std::optional(m_instance.declare(name, user->type));
+        }
+        const Standard* const standard = standard_of_instance(name);
+        return standard ? std::optional(m_instance.declare(name, standard->type)) : std::nullopt;
+    }
+
+    // Where the effect stands, as its particles see it.
+    std::optional<Value> place_of(Graph& g, const std::string& name, const std::function<std::optional<Value>(const std::string&)>& read) const
+    {
+        const EmitterDraft* const emitter = emitter_named(std::string_view(name).substr(0, name.find('.')));
+        if (!emitter)
+            return {};
+        const std::string_view what = after_point(name);
+        if (what == "space")
+        {
+            Value made;
+            made.symbol = emitter->made.local ? "local" : "world";
+            return made;
+        }
+        if (what != "position" && what != "rotation" && what != "scale" && what != "velocity")
+            return {};
+        const std::string engine = std::format("engine.{}", what);
+        return emitter->made.local ? value_of(g, *find_standard(engine)) : read(engine);
+    }
+
+    // What the instance's names are in a program of particles. At a birth it is what they were at that moment of the tick.
+    std::optional<Value> instance_for_particles(Graph& g, const std::string& name, const std::function<Value()>& moment)
+    {
+        const auto read = [&](const std::string& of) -> std::optional<Value> {
+            const auto entry = instance_entry(of);
+            if (!entry)
+                return {};
+            const auto leaf = [&](const u32 slot, const Kind kind) { return g.input(slot, kind); };
+            Value now = kept(g, *entry, leaf);
+            const bool changes = entry->type.kind == Kind::Float && !entry->fixed && of != "engine.dt" && !begins(of, "engine.camera");
+            if (!moment || !changes)
+                return now;
+            const Store::Entry before = m_instance.declare("before." + of, entry->type);
+            const Value then = kept(g, before, leaf);
+            const Node t = moment().parts[0];
+            for (u32 i = 0; i < now.type.width; ++i)
+                now.parts[i] = g.add(then.parts[i], g.multiply(g.subtract(now.parts[i], then.parts[i]), t));
+            return now;
+        };
+        if (auto place = place_of(g, name, read))
+            return place;
+        return read(name);
+    }
+
+    static u32 born_slot(Layout& born, const std::string& name, const Type type) { return born.add(name, type).slot; }
+
+    // -------------------------------------------------------------------------------------------- Stages of particles
+
+    Script::Surroundings around_particles(EmitterDraft& e, Graph& g, const bool birth, Layout* born, const HandlerDraft* handler)
+    {
+        Script::Surroundings around;
+        around.spaces = m_spaces;
+        around.full = [&e](const std::string_view name) {
+            return begins(name, "emitter.") ? std::format("{}.{}", e.made.name, after_point(name)) : std::string(name);
+        };
+        const auto of_birth = [this, &e, &g, born](const std::string& name, const Type type) {
+            Value made;
+            made.type = type;
+            const u32 slot = e.particle.slots() + born_slot(*born, name, type);
+            for (u32 i = 0; i < type.width; ++i)
+                made.parts[i] = g.attribute(slot + i, type.kind);
+            return made;
+        };
+        const std::function<Value()> moment = birth && e.interpolated
+            ? std::function<Value()>([of_birth] { return of_birth("spawn.fraction", types::number); })
+            : std::function<Value()>();
+        around.first = [this, &e, &g, birth, born, handler, of_birth, moment](const std::string& name) -> std::optional<Value> {
+            if (begins(name, "particle."))
+            {
+                if (name == "particle.normalized_age")
+                    return {};
+                const Standard* const standard = find_standard(name);
+                if (birth)
+                {
+                    if (name == "particle.id")
+                        return of_birth("spawn.id", types::whole);
+                    if (name == "particle.position")
+                        return place_of(g, e.made.name + ".position", [&](const std::string& of) { return instance_for_particles(g, of, moment); });
+                    return standard ? std::optional(value_of(g, *standard)) : std::nullopt;
+                }
+                const Store::Entry* entry = e.particle.find(name);
+                if (!entry)
+                {
+                    // It is what it was at the birth, or belongs to it: particle.initial.x, particle.previous.x.
+                    const std::string own = begins(name, "particle.initial.") ? "particle." + name.substr(17)
+                        : begins(name, "particle.previous.")                  ? "particle." + name.substr(18)
+                                                                              : name;
+                    const auto at_birth = e.spawn.script->read(own);
+                    if (!at_birth)
+                        return {};
+                    entry = &e.particle.declare(name, at_birth->type);
+                    if (own != name && !e.particle.find(own))
+                        e.particle.declare(own, at_birth->type);
+                    entry = e.particle.find(name);
+                }
+                return kept(g, *entry, [&](const u32 slot, const Kind kind) { return g.attribute(slot, kind); });
+            }
+            if (begins(name, "spawn."))
+            {
+                if (!birth)
+                    return {};
+                const bool is_whole = name == "spawn.id" || name == "spawn.index" || name == "spawn.count" || name == "spawn.group";
+                if (!is_whole && name != "spawn.fraction" && name != "spawn.dt")
+                    return {};
+                return of_birth(name, {is_whole ? Kind::Int : Kind::Float, 1});
+            }
+            if (begins(name, "event."))
+            {
+                if (!birth || !handler)
+                    return {};
+                const auto type = field_of(*handler, after_point(name));
+                return type ? std::optional(of_birth(name, *type)) : std::nullopt;
+            }
+            if (begins(name, "transient."))
+            {
+                const Standard* const standard = find_standard(name);
+                return standard ? std::optional(value_of(g, *standard)) : std::nullopt;
+            }
+            if (begins(name, "record."))
+                return {};
+            return instance_for_particles(g, name, moment);
+        };
+        around.may_write = [](const std::string_view name) {
+            return (begins(name, "particle.") && name != "particle.id" && name != "particle.normalized_age") || begins(name, "transient.") ||
+                begins(name, "record.");
+        };
+        around.event = [this, &e](const Script::Emission& emission) { return event_number(e, emission); };
+        around.child = [this](const std::string_view effect) {
+            auto& children = m_made->children;
+            const auto known = std::ranges::find(children, effect);
+            if (known != children.end())
+                return u32(known - children.begin());
+            children.emplace_back(effect);
+            return u32(children.size() - 1);
+        };
+        return around;
+    }
+
+    // The type of what an event tells.
+    std::optional<Type> field_of(const HandlerDraft& handler, const std::string_view field) const
+    {
+        if (handler.made.emitter == no_slot)
+        {
+            const Block* const channel = m_library.channel(handler.made.event);
+            const Property* const property = channel ? channel->find(field) : nullptr;
+            if (!property)
+                return {};
+            const bool whole = property->value->kind == Expression::Kind::Call && property->value->text == "int";
+            const u8 width = property->value->kind == Expression::Kind::Vector ? u8(property->value->arguments.size()) : u8(1);
+            return Type{whole ? Kind::Int : Kind::Float, width};
+        }
+        for (const Event& event : m_emitters[handler.made.emitter].made.events)
+            if (event.name == handler.made.event)
+                if (const Layout::Entry* const entry = event.record.find(field))
+                    return entry->type;
+        return {};
+    }
+
+    u32 event_number(EmitterDraft& e, const Script::Emission& emission)
+    {
+        auto& events = e.made.events;
+        auto event = std::ranges::find(events, emission.event, &Event::name);
+        const bool known = event != events.end();
+        if (!known)
+        {
+            events.push_back({emission.event, {}});
+            event = events.end() - 1;
+        }
+        bool same = !known || event->record.entries.size() == emission.fields.size();
+        for (const auto& [name, value] : emission.fields)
+        {
+            if (known)
+            {
+                const Layout::Entry* const entry = event->record.find(name);
+                same &= entry && entry->type == value.type;
+            }
+            else
+                event->record.add(name, value.type);
+        }
+        if (!same)
+            problem(m_text.place, std::format("the event '{}' of '{}' is told in two ways", emission.event, e.made.name));
+        return u32(event - events.begin());
+    }
+
+    void set_seeds(Script& s, EmitterDraft& e, const bool birth)
+    {
+        const s32 of_emitter = s32((u32(&e - m_emitters.data()) + 1) * 0x7f4a7c15u);
+        const auto steady = [&s, of_emitter] {
+            Graph& g = s.graph();
+            const Node base = g.int_add(s.read("engine.seed")->parts[0], g.whole(of_emitter));
+            return g.scatter(g.int_add(g.int_multiply(s.read("particle.id")->parts[0], g.whole(s32(0x9e3779b1u))), base));
+        };
+        s.around().steady_seed = steady;
+        if (birth)
+            s.around().seed = [&s, steady] { return s.graph().scatter(s.graph().int_add(steady(), s.graph().whole(0x51ed270b))); };
+        else
+            s.around().seed = [&s, steady] {
+                Graph& g = s.graph();
+                return g.scatter(g.int_add(steady(), g.int_multiply(s.read("engine.tick")->parts[0], g.whole(s32(0x85ebca6bu)))));
+            };
+    }
+
+    Written begin(EmitterDraft& e, const bool birth, Layout* born, const HandlerDraft* handler, const std::string& stage)
+    {
+        Written made;
+        made.graph = std::make_unique<Graph>(e.made.target);
+        auto around = around_particles(e, *made.graph, birth, born, handler);
+        around.stage = stage;
+        made.script = std::make_unique<Script>(*made.graph, m_library, m_problems, std::move(around), m_file);
+        // How much of its life is behind a particle is never kept: it follows from what is.
+        Script* const s = made.script.get();
+        s->around().first = [s, first = s->around().first](const std::string& name) -> std::optional<Value> {
+            if (name != "particle.normalized_age")
+                return first(name);
+            Graph& g = s->graph();
+            const auto age = s->read("particle.age"), lifetime = s->read("particle.lifetime");
+            return s->of(g.smaller(g.divide(age->parts[0], lifetime->parts[0]), g.number(1)), Kind::Float);
+        };
+        set_seeds(*s, e, birth);
+        return made;
+    }
+
+    static std::vector<std::string> names_with(const Store& store, const std::string_view beginning)
+    {
+        std::vector<std::string> names;
+        for (const Store::Entry& entry : const_cast<Store&>(store).entries())
+            if (begins(entry.name, beginning))
+                names.push_back(entry.name);
+        return names;
+    }
+
+    void tell_of(EmitterDraft& e, Script& s, const std::string_view event, const Node whom)
+    {
+        const auto wanted = e.told.find(event);
+        if (wanted == e.told.end())
+            return;
+        std::vector<std::pair<std::string, Value>> fields;
+        for (const std::string& field : wanted->second)
+            if (auto value = s.read("particle." + field))
+                fields.emplace_back(field, *value);
+        s.tell(std::string(event), whom, std::move(fields));
+    }
+
+    void run_stage(const EmitterDraft& e, Script& s, const std::string_view kind)
+    {
+        s.around().stage = kind;
+        for (const Block* const block : e.stages)
+            if (block->kind == kind)
+                s.run(block->statements);
+    }
+
+    void write_update(EmitterDraft& e, Script& s)
+    {
+        Graph& g = s.graph();
+        for (const std::string& name : names_with(e.particle, "particle.previous."))
+            if (auto value = s.read("particle." + name.substr(18)))
+                s.write(name, *value);
+        if (e.ages)
+        {
+            const Node age = g.add(s.read("particle.age")->parts[0], s.read("engine.dt")->parts[0]);
+            s.write("particle.age", s.of(age, Kind::Float));
+            s.kill(g.less_equal(s.read("particle.lifetime")->parts[0], age));
+        }
+        run_stage(e, s, "particle.update");
+        if (e.moves && !s.has_called("solve"))
+            s.run_module("solve");
+        tell_of(e, s, "death", g.opposite(s.alive()));
+    }
+
+    void write_spawn(EmitterDraft& e, Written& written, const HandlerDraft* handler)
+    {
+        Script& s = *written.script;
+        s.read("particle.id");
+        run_stage(e, s, "particle.spawn");
+        if (handler)
+            s.run(handler->text->statements);
+        for (const std::string& name : names_with(e.particle, "particle.initial."))
+            if (auto value = s.read("particle." + name.substr(17)))
+                s.write(name, *value);
+        tell_of(e, s, "birth", s.graph().truth(true));
+        if (!e.interpolated)
+            return;
+        // What is left of the tick after the birth.
+        s.write("engine.dt", *s.read("spawn.dt"));
+        set_seeds(s, e, false);
+        write_update(e, s);
+    }
+
+    void write_renderer(EmitterDraft& e, RendererDraft& renderer)
+    {
+        renderer.show = begin(e, false, nullptr, nullptr, "show");
+        Script& s = *renderer.show.script;
+        const auto record = record_of(renderer.made.shown);
+        s.around().first = [&s, record, first = s.around().first](const std::string& name) -> std::optional<Value> {
+            if (!begins(name, "record."))
+                return first(name);
+            const auto found = std::ranges::find(record, name, &Standard::name);
+            return found == record.end() ? std::nullopt : std::optional(value_of(s.graph(), *found));
+        };
+        const std::string module_name = "show_" + renderer.text->kind;
+        const Module* const module = m_library.module(module_name);
+        if (!module)
+        {
+            problem(renderer.text->place, std::format("the module '{}' is missing", module_name));
+            return;
+        }
+        std::vector<Script::Given> given;
+        renderer.made.settings = {};
+        for (const Property& property : renderer.text->properties)
+            if (std::ranges::find(module->inputs, property.name, &Input::name) != module->inputs.end())
+                given.push_back({property.name, property.value.get()});
+            else if (const auto value = setting(*property.value))
+                renderer.made.settings.set(property.name, *value);
+        s.run_module(module_name, given);
+    }
+
+    // ------------------------------------------------------------------------------------------- Stages of instances
+
+    Written begin_instance(const bool start)
+    {
+        Written made;
+        made.graph = std::make_unique<Graph>(Target::Processor);
+        Graph& g = *made.graph;
+        Script::Surroundings around;
+        around.spaces = m_spaces;
+        around.first = [this, &g, start](const std::string& name) -> std::optional<Value> {
+            const auto read = [&](const std::string& of) -> std::optional<Value> {
+                const bool outside = is_outside(of);
+                const auto entry = instance_entry(of);
+                if (!entry)
+                    return {};
+                if (start && !outside)
+                {
+                    const Standard* const standard = standard_of_instance(of);
+                    return standard ? std::optional(value_of(g, *standard)) : std::nullopt;
+                }
+                return kept(g, *entry, [&](const u32 slot, const Kind kind) { return g.attribute(slot, kind); });
+            };
+            if (auto place = place_of(g, name, read))
+                return place;
+            return read(name);
+        };
+        around.may_write = [](const std::string_view name) {
+            return !begins(name, "engine.") && !begins(name, "user.") && !begins(name, "particle.") && !name.ends_with(".count");
+        };
+        made.script = std::make_unique<Script>(g, m_library, m_problems, std::move(around), m_file);
+        return made;
+    }
+
+    void enter(Script& s, const EmitterDraft* const e)
+    {
+        const std::string name = e ? e->made.name : "system";
+        s.around().full = [name](const std::string_view given) {
+            return begins(given, "emitter.") ? std::format("{}.{}", name, after_point(given)) : std::string(given);
+        };
+        const s32 whose = s32((e ? u32(e - m_emitters.data()) + 1 : 0) * 0x6c078965u);
+        s.around().steady_seed = [&s, whose] {
+            Graph& g = s.graph();
+            return g.scatter(g.int_add(s.read("engine.seed")->parts[0], g.whole(whose)));
+        };
+        s.around().seed = [&s, steady = s.around().steady_seed] {
+            Graph& g = s.graph();
+            return g.scatter(g.int_add(steady(), g.int_multiply(s.read("engine.tick")->parts[0], g.whole(s32(0x85ebca6bu)))));
+        };
+    }
+
+    void write_instance()
+    {
+        m_start = begin_instance(true);
+        m_update = begin_instance(false);
+        const auto system = [&](Script& s, const std::string_view kind) {
+            enter(s, nullptr);
+            s.around().stage = kind;
+            for (const Block& block : m_text.blocks)
+                if (block.kind == kind)
+                    s.run(block.statements);
+        };
+        system(*m_start.script, "system.spawn");
+        for (EmitterDraft& e : m_emitters)
+        {
+            enter(*m_start.script, &e);
+            run_stage(e, *m_start.script, "emitter.spawn");
+        }
+        declare_all(*m_start.script);
+
+        Script& s = *m_update.script;
+        const auto grow = [&s](const std::string& name) {
+            Graph& g = s.graph();
+            s.write(name, s.of(g.add(s.read(name)->parts[0], s.read("engine.dt")->parts[0]), Kind::Float));
+        };
+        grow("system.age");
+        system(s, "system.update");
+        for (EmitterDraft& e : m_emitters)
+        {
+            enter(s, &e);
+            grow(e.made.name + ".age");
+            e.spawners = 0;
+            s.around().spawn = [this, &s, &e](const Value& count, const Value& first, const Value& every, const Value& group) {
+                const std::string name = std::format("{}.spawner{}", e.made.name, e.spawners++);
+                Graph& g = s.graph();
+                // Nothing is born of one that has ended or of an effect that is about to.
+                const Node ended = g.either(g.opposite(g.int_equal(s.read(e.made.name + ".state")->parts[0], g.whole(0))),
+                    s.read("engine.stopping")->parts[0]);
+                s.write(name + ".count", s.of(g.choose(ended, g.whole(0), count.parts[0]), Kind::Int));
+                s.write(name + ".first", first);
+                s.write(name + ".every", every);
+                s.write(name + ".group", group);
+            };
+            run_stage(e, s, "emitter.update");
+            s.around().spawn = nullptr;
+        }
+        declare_all(s);
+    }
+
+    // What the particles may read from then on.
+    void declare_all(const Script& s)
+    {
+        for (const auto& [name, value] : s.all())
+            if (!value.is_symbol() && !value.is_record())
+                m_instance.declare(name, value.type);
+    }
+
+    // ------------------------------------------------------------------------------------------------------- Rounds
+
+    void write_all()
+    {
+        m_instance.begin_round();
+        m_made->children.clear();
+        for (EmitterDraft& e : m_emitters)
+            e.particle.begin_round();
+        write_instance();
+        for (EmitterDraft& e : m_emitters)
+        {
+            e.made.born = {};
+            e.spawn = begin(e, true, &e.made.born, nullptr, "particle.spawn");
+            write_spawn(e, e.spawn, nullptr);
+            for (const auto& [name, value] : e.spawn.script->all())
+                if (begins(name, "particle.") && name != "particle.normalized_age")
+                    e.particle.declare(name, value.type);
+            e.update = begin(e, false, nullptr, nullptr, "particle.update");
+            write_update(e, *e.update.script);
+            e.passes.clear();
+            for (const Block* const text : e.pass_texts)
+            {
+                e.passes.push_back(begin(e, false, nullptr, nullptr, "stage"));
+                e.passes.back().script->run(text->statements);
+            }
+            for (RendererDraft& renderer : e.renderers)
+                write_renderer(e, renderer);
+        }
+        for (EmitterDraft& e : m_emitters)
+            for (HandlerDraft& handler : e.handlers)
+            {
+                handler.made.born = {};
+                handler.spawn = begin(e, true, &handler.made.born, &handler, "particle.spawn");
+                write_spawn(e, handler.spawn, &handler);
+            }
+    }
+
+    template <typename Visit>
+    static void each_later(const EmitterDraft& e, Visit&& visit)
+    {
+        visit(e.update);
+        for (const Written& pass : e.passes)
+            visit(pass);
+    }
+    template <typename Visit>
+    static void each_birth(const EmitterDraft& e, Visit&& visit)
+    {
+        visit(e.spawn);
+        for (const HandlerDraft& handler : e.handlers)
+            visit(handler.spawn);
+    }
+
+    static Value final_value(const Written& stage, const Store::Entry& entry)
+    {
+        auto value = stage.script->read(entry.name);
+        if (value && value->type == entry.type)
+            return *value;
+        Value none;
+        none.type = entry.type;
+        for (u32 i = 0; i < entry.type.width; ++i)
+            none.parts[i] = constant(*stage.graph, entry.type.kind, 0);
+        return none;
+    }
+
+    std::vector<Node> record_nodes(const RendererDraft& renderer) const
+    {
+        std::vector<Node> nodes{renderer.show.script->alive()};
+        for (const Standard& field : record_of(renderer.made.shown))
+            add_parts(nodes, *renderer.show.script->read(std::string(field.name)));
+        return nodes;
+    }
+
+    void find_needed(EmitterDraft& e)
+    {
+        std::vector<Store::Entry*> waiting;
+        const auto attribute = [&](const u32 slot) {
+            Store::Entry* const entry = e.particle.at_slot(slot);
+            if (entry && !entry->now_needed)
+            {
+                entry->now_needed = true;
+                waiting.push_back(entry);
+            }
+        };
+        const auto input = [&](const u32 slot) {
+            if (Store::Entry* const entry = m_instance.at_slot(slot))
+                entry->now_needed = true;
+        };
+        const auto look = [&](const Written& stage, const std::vector<Node>& roots) { leaves(*stage.graph, roots, attribute, input); };
+        each_later(e, [&](const Written& stage) {
+            std::vector<Node> roots{stage.script->alive()};
+            add_deeds(roots, *stage.graph);
+            look(stage, roots);
+        });
+        for (const RendererDraft& renderer : e.renderers)
+            look(renderer.show, record_nodes(renderer));
+        while (!waiting.empty())
+        {
+            const Store::Entry entry = *waiting.back();
+            waiting.pop_back();
+            each_later(e, [&](const Written& stage) {
+                if (!stage.script->all().contains(entry.name))
+                    return;
+                std::vector<Node> roots;
+                add_parts(roots, final_value(stage, entry));
+                look(stage, roots);
+            });
+        }
+        each_birth(e, [&](const Written& stage) {
+            std::vector<Node> roots{stage.script->alive()};
+            add_deeds(roots, *stage.graph);
+            for (const Store::Entry& entry : e.particle.entries())
+                if (entry.now_needed)
+                    add_parts(roots, final_value(stage, entry));
+            leaves(*stage.graph, roots, [](u32) {}, input);
+        });
+    }
+
+    void find_fixed(EmitterDraft& e)
+    {
+        for (Store::Entry& entry : e.particle.entries())
+        {
+            std::optional<std::array<u32, 4>> bits;
+            bool same = true;
+            each_birth(e, [&](const Written& stage) {
+                const auto found = bits_of(*stage.graph, final_value(stage, entry));
+                same &= found && (!bits || *bits == *found);
+                bits = found;
+            });
+            each_later(e, [&](const Written& stage) {
+                if (same && stage.script->all().contains(entry.name))
+                    same = is_unchanged(*stage.graph, final_value(stage, entry), entry, *bits);
+            });
+            entry.now_fixed = same && bits;
+            if (entry.now_fixed)
+                entry.bits = *bits;
+        }
+    }
+
+    static bool is_unchanged(const Graph& g, const Value& value, const Store::Entry& entry, const std::array<u32, 4>& bits)
+    {
+        for (u32 i = 0; i < entry.type.width; ++i)
+        {
+            const Code& code = g[value.parts[i]];
+            const bool kept_on = code.op == Op::Attribute && code.a == entry.slot + i;
+            if (!kept_on && !(code.op == Op::Constant && code.a == bits[i]))
+                return false;
+        }
+        return true;
+    }
+
+    static bool is_outside(const std::string_view name)
+    {
+        return begins(name, "engine.") || begins(name, "user.") || begins(name, "before.") ||
+            (name.ends_with(".count") && !name.contains(".spawner"));
+    }
+
+    void find_kept_by_instances()
+    {
+        // What the programs of the particles read has been found; what the world reads itself comes to it.
+        const auto need = [&](const std::string& name) {
+            if (Store::Entry* const entry = m_instance.find(name))
+                entry->now_needed = true;
+        };
+        need("system.state");
+        for (const EmitterDraft& e : m_emitters)
+        {
+            need(e.made.name + ".state");
+            for (u32 i = 0; i < e.spawners; ++i)
+                for (const std::string_view part : {"count", "first", "every", "group"})
+                    need(std::format("{}.spawner{}.{}", e.made.name, i, part));
+        }
+        for (const std::string& name : names_with(m_instance, "before."))
+            if (m_instance.find(name)->now_needed)
+                need(name.substr(7));
+
+        std::vector<std::string> waiting;
+        for (const Store::Entry& entry : m_instance.entries())
+            if (entry.now_needed)
+                waiting.push_back(entry.name);
+        const auto attribute = [&](const u32 slot) {
+            Store::Entry* const entry = m_instance.at_slot(slot);
+            if (entry && !entry->now_needed)
+            {
+                entry->now_needed = true;
+                waiting.push_back(entry->name);
+            }
+        };
+        while (!waiting.empty())
+        {
+            const std::string name = waiting.back();
+            waiting.pop_back();
+            if (is_outside(name))
+                continue;
+            const Store::Entry entry = *m_instance.find(name);
+            for (const Written* const stage : {&m_start, &m_update})
+                if (stage->script->all().contains(name))
+                {
+                    std::vector<Node> roots;
+                    add_parts(roots, final_value(*stage, entry));
+                    leaves(*stage->graph, roots, attribute, [](u32) {});
+                }
+        }
+
+        for (Store::Entry& entry : m_instance.entries())
+        {
+            entry.now_fixed = false;
+            if (is_outside(entry.name))
+                continue;
+            const bool begun = m_start.script->all().contains(entry.name) || standard_of_instance(entry.name);
+            auto bits = begun ? bits_of(*m_start.graph, final_value(m_start, entry)) : std::nullopt;
+            if (m_update.script->all().contains(entry.name))
+            {
+                const Value later = final_value(m_update, entry);
+                if (!begun)
+                    bits = bits_of(*m_update.graph, later);
+                if (bits && !is_unchanged(*m_update.graph, later, entry, *bits))
+                    bits.reset();
+            }
+            entry.now_fixed = bits.has_value();
+            if (bits)
+                entry.bits = *bits;
+        }
+    }
+
+    // ----------------------------------------------------------------------------------------------- What comes of it
+
+    // Work that comes out the same for all particles of an instance is done once for it, by its own program.
+    Program hoist(Written& stage, std::vector<Output> outputs, Node alive, std::vector<Output>& of_instance)
+    {
+        const Graph& from = *stage.graph;
+        std::vector<Node> roots{alive};
+        for (const Output& output : outputs)
+            roots.push_back(output.value);
+        add_deeds(roots, from);
+
+        std::vector<bool> live(from.codes().size()), taken_out(from.codes().size());
+        for (const Node root : roots)
+        {
+            live[root] = true;
+            taken_out[root] = from[root].rate == Rate::Instance;
+        }
+        for (Node node = Node(live.size()); node--;)
+        {
+            if (!live[node] || from[node].rate == Rate::Instance)
+                continue;
+            const Code& code = from[node];
+            const auto see = [&](const Node of) {
+                live[of] = true;
+                taken_out[of] = taken_out[of] || from[of].rate == Rate::Instance;
+            };
+            const u32 operands = operands_of(code.op);
+            if (operands > 0 || code.op == Op::Answer)
+                see(code.a);
+            if (operands > 1)
+                see(code.b);
+            if (operands > 2)
+                see(code.c);
+            if (code.op == Op::Call)
+                for (const Node argument : from.arguments_of(code))
+                    see(argument);
+        }
+
+        Graph made(from.target());
+        std::vector<Node> known(from.codes().size(), no_node), known_by_instance(from.codes().size(), no_node);
+        for (Node node = 0; node < known.size(); ++node)
+        {
+            const Code& code = from[node];
+            if (code.op != Op::Input)
+                continue;
+            const Store::Entry* const entry = m_instance.at_slot(code.a);
+            known_by_instance[node] = final_value(m_update, *entry).parts[code.a - entry->slot];
+        }
+        for (Node node = 0; node < known.size(); ++node)
+        {
+            const Code& code = from[node];
+            if (!taken_out[node] || code.op == Op::Input)
+                continue;
+            Node of_theirs = node;
+            Node* const wanted[]{&of_theirs};
+            m_update.graph->copy(from, wanted, known_by_instance);
+            // The same work of two emitters is one.
+            const auto done = std::ranges::find_if(of_instance, [&](const Output& o) { return o.value == of_theirs; });
+            const u32 slot = done != of_instance.end() ? done->slot : m_instance.add_slots(1);
+            if (done == of_instance.end())
+                of_instance.push_back({slot, of_theirs});
+            known[node] = made.input(slot, code.kind);
+        }
+        std::vector<Node> copied = roots;
+        std::vector<Node*> places;
+        for (Node& node : copied)
+            places.push_back(&node);
+        made.copy(from, places, known);
+        for (size_t i = 0; i < outputs.size(); ++i)
+            outputs[i].value = copied[i + 1];
+        return assemble(made, outputs, made.is_constant(copied[0]) ? no_node : copied[0]);
+    }
+
+    static void add_outputs(std::vector<Output>& outputs, const Graph& g, const Store::Entry& entry, const Value& value)
+    {
+        for (u32 i = 0; i < entry.type.width; ++i)
+        {
+            const Code& code = g[value.parts[i]];
+            if (code.op != Op::Attribute || code.a != entry.slot + i)
+                outputs.push_back({entry.slot + i, value.parts[i]});
+        }
+    }
+
+    Kept kept_of(const std::string& name)
+    {
+        const Store::Entry* const entry = m_instance.find(name);
+        return !entry ? Kept{} : entry->fixed ? Kept{no_slot, entry->bits[0]} : Kept{entry->slot, 0};
+    }
+
+    static Node or_none(const Graph& g, const Node alive) { return g.is_constant(alive) && g.truth_of(alive) ? no_node : alive; }
+
+    void finish(EmitterDraft& e, std::vector<Output>& of_instance)
+    {
+        Emitter& made = e.made;
+        made.particle = e.particle.layout();
+        const auto spawn = [&](const Written& stage) {
+            std::vector<Output> outputs;
+            for (const Store::Entry& entry : e.particle.entries())
+                if (entry.slot < Store::behind)
+                {
+                    const Value value = final_value(stage, entry);
+                    for (u32 i = 0; i < entry.type.width; ++i)
+                        outputs.push_back({entry.slot + i, value.parts[i]});
+                }
+            return assemble(*stage.graph, outputs, or_none(*stage.graph, stage.script->alive()));
+        };
+        made.spawn = spawn(e.spawn);
+        const auto later = [&](Written& stage) {
+            std::vector<Output> outputs;
+            for (const Store::Entry& entry : e.particle.entries())
+                if (entry.slot < Store::behind && stage.script->all().contains(entry.name))
+                    add_outputs(outputs, *stage.graph, entry, final_value(stage, entry));
+            return hoist(stage, std::move(outputs), stage.script->alive(), of_instance);
+        };
+        made.update = later(e.update);
+        for (size_t i = 0; i < e.passes.size(); ++i)
+            made.stages[i].program = later(e.passes[i]);
+
+        for (HandlerDraft& handler : e.handlers)
+        {
+            handler.made.spawn = spawn(handler.spawn);
+            handler.made.taken.clear();
+            const Layout* record = nullptr;
+            if (handler.made.emitter != no_slot)
+            {
+                for (const Event& event : m_emitters[handler.made.emitter].made.events)
+                    if (event.name == handler.made.event)
+                        record = &event.record;
+                if (!record)
+                    problem(handler.text->place, std::format("'{}' tells of no '{}'", m_emitters[handler.made.emitter].made.name, handler.made.event));
+            }
+            const Layout channel = record ? Layout{} : channel_record(handler.made.event);
+            if (!record)
+                record = &channel;
+            for (const Layout::Entry& entry : handler.made.born.entries)
+                if (begins(entry.name, "event."))
+                    if (const Layout::Entry* const source = record->find(after_point(entry.name)))
+                        for (u32 i = 0; i < entry.type.width; ++i)
+                            handler.made.taken.emplace_back(source->slot + i, entry.slot + i);
+            made.handlers.push_back(std::move(handler.made));
+        }
+
+        for (RendererDraft& renderer : e.renderers)
+        {
+            std::vector<Node> nodes = record_nodes(renderer);
+            std::vector<Output> outputs;
+            for (u32 i = 1; i < nodes.size(); ++i)
+                outputs.push_back({i - 1, nodes[i]});
+            for (const Standard& field : record_of(renderer.made.shown))
+                renderer.made.record.add(after_point(field.name), field.type);
+            renderer.made.program = assemble(*renderer.show.graph, outputs, or_none(*renderer.show.graph, nodes[0]));
+            made.renderers.push_back(std::move(renderer.made));
+        }
+
+        for (u32 i = 0; i < e.spawners; ++i)
+        {
+            const std::string name = std::format("{}.spawner{}", made.name, i);
+            made.spawners.push_back({kept_of(name + ".count"), kept_of(name + ".first"), kept_of(name + ".every"), kept_of(name + ".group")});
+        }
+        made.state = kept_of(made.name + ".state");
+    }
+
+    Layout channel_record(const std::string_view name) const
+    {
+        Layout made;
+        const Block* const channel = m_library.channel(name);
+        if (channel)
+            for (const Property& property : channel->properties)
+            {
+                HandlerDraft of_channel{channel, {}, {}};
+                of_channel.made.event = name;
+                made.add(property.name, *field_of(of_channel, property.name));
+            }
+        return made;
+    }
+
+    void finish_instance(std::vector<Output> of_instance)
+    {
+        std::vector<Output> at_start;
+        for (const Store::Entry& entry : m_instance.entries())
+        {
+            if (entry.slot >= Store::behind)
+                continue;
+            const std::string_view name = entry.name;
+            if (begins(name, "before."))
+            {
+                const Store::Entry* const now = m_instance.find(name.substr(7));
+                for (u32 i = 0; i < entry.type.width; ++i)
+                    m_made->before.emplace_back(now->slot + i, entry.slot + i);
+            }
+            else if (begins(name, "user."))
+                std::ranges::find(m_made->users, name, &User::name)->slot = entry.slot;
+            else if (is_outside(name))
+            {
+                const bool of_engine = begins(name, "engine.");
+                const auto names = standard_names();
+                const auto standard = std::ranges::find(names, of_engine ? name : std::string_view("emitter.count"), &Standard::name);
+                const EmitterDraft* const emitter = of_engine ? nullptr : emitter_named(name.substr(0, name.find('.')));
+                m_made->told.push_back({u32(standard - names.begin()), entry.slot, emitter ? u32(emitter - m_emitters.data()) : no_slot});
+            }
+            else
+            {
+                if (m_start.script->all().contains(entry.name) || standard_of_instance(entry.name))
+                {
+                    const Value value = final_value(m_start, entry);
+                    for (u32 i = 0; i < entry.type.width; ++i)
+                        at_start.push_back({entry.slot + i, value.parts[i]});
+                }
+                if (m_update.script->all().contains(entry.name))
+                    add_outputs(of_instance, *m_update.graph, entry, final_value(m_update, entry));
+            }
+        }
+        m_made->instance = m_instance.layout();
+        m_made->instance.slots = m_instance.slots();
+        m_made->start = assemble(*m_start.graph, at_start, no_node);
+        m_made->update = assemble(*m_update.graph, of_instance, no_node);
+        m_made->state = kept_of("system.state");
+    }
+
+public:
+    Compiler(const Block& text, const std::string& file, const Library& library, std::vector<Problem>& problems)
+        : m_text(text), m_file(file), m_library(library), m_problems(problems)
+    {}
+
+    std::unique_ptr<Effect> run()
+    {
+        const auto errors = [this] { return std::ranges::count(m_problems, false, &Problem::warning); };
+        const auto before = errors();
+        read_settings();
+        size_t count = 0;
+        for (const Block& block : m_text.blocks)
+            count += block.kind == "emitter";
+        m_emitters.reserve(count);
+        for (const Block& block : m_text.blocks)
+            if (block.kind == "emitter")
+            {
+                EmitterDraft& e = m_emitters.emplace_back();
+                e.made.name = block.name.substr(0, block.name.find(' '));
+                if (e.made.name.empty() || !m_spaces.insert(e.made.name).second)
+                    problem(block.place, std::format("'{}' cannot be the name of an emitter here", e.made.name));
+                take_emitter(block, e, 0);
+                read_emitter(e);
+            }
+            else if (block.kind != "system.spawn" && block.kind != "system.update")
+                problem(block.place, std::format("an effect has no '{}'", block.kind));
+        for (EmitterDraft& e : m_emitters)
+            for (HandlerDraft& handler : e.handlers)
+            {
+                read_handler(e, handler);
+                if (handler.made.emitter == no_slot || std::ranges::find(automatic_events, handler.made.event) == std::end(automatic_events))
+                    continue;
+                std::set<const void*> seen;
+                names_in(handler.text->statements, "event.", m_emitters[handler.made.emitter].told[handler.made.event], seen);
+            }
+        if (errors() != before)
+            return nullptr;
+
+        for (u32 round = 0;; ++round)
+        {
+            write_all();
+            if (errors() != before)
+                return nullptr;
+            for (EmitterDraft& e : m_emitters)
+            {
+                find_needed(e);
+                find_fixed(e);
+            }
+            find_kept_by_instances();
+            bool settled = m_instance.end_round();
+            for (EmitterDraft& e : m_emitters)
+                settled &= e.particle.end_round();
+            if (settled)
+                break;
+            R_ASSERT2(round < most_rounds, "An effect does not come to rest while it is compiled");
+        }
+
+        std::vector<Output> of_instance;
+        for (EmitterDraft& e : m_emitters)
+            finish(e, of_instance);
+        finish_instance(std::move(of_instance));
+        if (errors() != before)
+            return nullptr;
+        for (EmitterDraft& e : m_emitters)
+            m_made->emitters.push_back(std::move(e.made));
+        for (const auto& file : m_library.files())
+            m_made->files.push_back(file->name);
+        return std::move(m_made);
+    }
+};
+} // namespace
+
+std::unique_ptr<Effect> compile(const Block& text, const std::string& file, const Library& library, std::vector<Problem>& problems)
+{
+    return Compiler(text, file, library, problems).run();
+}
+} // namespace effects

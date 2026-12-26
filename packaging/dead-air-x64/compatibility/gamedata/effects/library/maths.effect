@@ -1,0 +1,133 @@
+// What modules share: rotations, directions, spaces and noise.
+
+function rotate(quat q, vec3 v) {
+    let t = cross(q.xyz, v) * 2
+    return v + t * q.w + cross(q.xyz, t)
+}
+function unrotate(quat q, vec3 v) {
+    let t = cross(v, q.xyz) * 2
+    return v + t * q.w + cross(t, q.xyz)
+}
+// First b, then a.
+function turn(quat a, quat b) {
+    return quat(a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz), a.w * b.w - dot(a.xyz, b.xyz))
+}
+// Radians about an axis of length one.
+function turn_about(vec3 axis, float angle) {
+    return quat(axis * sin(angle * 0.5), cos(angle * 0.5))
+}
+// The shortest turn from one direction to another, both of length one.
+function turn_between(vec3 from, vec3 to) {
+    let w = 1 + dot(from, to)
+    let other = abs(from.x) > 0.7 ? vec3(-from.z, 0, from.x) : vec3(0, from.z, -from.y)
+    return normalize(w > 0.0001 ? quat(cross(from, to), w) : quat(other, 0))
+}
+// Forward along z, as near to up as it goes.
+function turn_to(vec3 forward, vec3 up = (0, 1, 0)) {
+    let z = normalize(forward)
+    let side = cross(up, z)
+    let x = normalize(dot(side, side) > 0.000001 ? side : cross(vec3(z.y, z.z, z.x), z))
+    let y = cross(z, x)
+    let trace = x.x + y.y + z.z
+    let w = sqrt(max(1 + trace, 0.0000001)) * 0.5
+    let a = quat((y.z - z.y) / (4 * w), (z.x - x.z) / (4 * w), (x.y - y.x) / (4 * w), w)
+    let ix = sqrt(max(1 + x.x - y.y - z.z, 0.0000001)) * 0.5
+    let b = quat(ix, (y.x + x.y) / (4 * ix), (z.x + x.z) / (4 * ix), (y.z - z.y) / (4 * ix))
+    let iy = sqrt(max(1 - x.x + y.y - z.z, 0.0000001)) * 0.5
+    let c = quat((y.x + x.y) / (4 * iy), iy, (z.y + y.z) / (4 * iy), (z.x - x.z) / (4 * iy))
+    let iz = sqrt(max(1 - x.x - y.y + z.z, 0.0000001)) * 0.5
+    let d = quat((z.x + x.z) / (4 * iz), (z.y + y.z) / (4 * iz), iz, (x.y - y.x) / (4 * iz))
+    let small = x.x > y.y && x.x > z.z ? b : y.y > z.z ? c : d
+    return normalize(trace > 0 ? a : small)
+}
+// A turn that goes on at so many radians a second.
+function turned_by(quat q, vec3 rate, float time) {
+    let angle = length(rate)
+    let axis = rate / max(angle, 0.000001)
+    return normalize(turn(turn_about(axis, angle * time), q))
+}
+
+// Between the space the particles of the emitter are in and the world.
+function to_world(vec3 p) {
+    return emitter.space == local ? engine.position + rotate(engine.rotation, p * engine.scale) : p
+}
+function from_world(vec3 p) {
+    return emitter.space == local ? unrotate(engine.rotation, p - engine.position) / engine.scale : p
+}
+function way_to_world(vec3 v) {
+    return emitter.space == local ? rotate(engine.rotation, v) : v
+}
+function way_from_world(vec3 v) {
+    return emitter.space == local ? unrotate(engine.rotation, v) : v
+}
+// What an author gives in the effect's own space or in the world's, as the particles have it.
+function as_way(vec3 v, float is_world) {
+    return is_world > 0.5 ? way_from_world(v) : (emitter.space == local ? v : rotate(engine.rotation, v))
+}
+
+function length2(vec3 v) { return dot(v, v) }
+// v, or what is given when it has no length.
+function direction_or(vec3 v, vec3 otherwise) {
+    let size = dot(v, v)
+    return size > 0.00000001 ? v / sqrt(max(size, 0.00000001)) : otherwise
+}
+function remap(float x, float a, float b, float c, float d) {
+    return c + (d - c) * saturate((x - a) / (b - a))
+}
+
+// Evenly over a sphere, a ball, a circle and a disc of size one.
+function random_direction() {
+    let z = random(-1, 1)
+    let turn_of = random(6.2831853)
+    let r = sqrt(1 - z * z)
+    return vec3(r * cos(turn_of), z, r * sin(turn_of))
+}
+function random_in_ball() {
+    return random_direction() * pow(random(), 0.33333333)
+}
+function random_on_circle() {
+    let turn_of = random(6.2831853)
+    return vec2(cos(turn_of), sin(turn_of))
+}
+function random_in_disc() {
+    return random_on_circle() * sqrt(random())
+}
+// Evenly over the cap a cone cuts out of a sphere, the angle in degrees from side to side.
+function random_in_cone(vec3 axis, float angle) {
+    let z = lerp(cos(radians(angle * 0.5)), 1, random())
+    let r = sqrt(max(1 - z * z, 0))
+    let around = random_on_circle() * r
+    let side = normalize(abs(axis.y) < 0.99 ? cross((0, 1, 0), axis) : cross((1, 0, 0), axis))
+    return axis * z + side * around.x + cross(axis, side) * around.y
+}
+
+// One corner of the lattice of the noise: how much of it there is at a point and which way it grows.
+function noise_corner(int x, int y, int z, vec3 from, int seed) {
+    let drawn = hash(x, y, z, seed)
+    let g = vec3(bits(drawn, 0, 10), bits(drawn, 10, 10), bits(drawn, 20, 10)) * 2 - 1
+    let near = max(0.6 - dot(from, from), 0)
+    let near2 = near * near
+    let way = dot(g, from)
+    return vec4(g * near2 * near2 - from * (8 * near2 * near * way), near2 * near2 * way) * 32
+}
+// Smooth noise from -1 to 1 in w and the way it grows in xyz.
+function noise(vec3 p, float seed = 0) {
+    let skewed = floor(p + (p.x + p.y + p.z) * 0.33333333)
+    let first = p - skewed + (skewed.x + skewed.y + skewed.z) * 0.16666667
+    let g = vec3(first.x >= first.y ? 1 : 0, first.y >= first.z ? 1 : 0, first.z >= first.x ? 1 : 0)
+    let l = 1 - g
+    let one = min(g, vec3(l.z, l.x, l.y))
+    let two = max(g, vec3(l.z, l.x, l.y))
+    let ix = int(skewed.x)
+    let iy = int(skewed.y)
+    let iz = int(skewed.z)
+    let s = int(seed)
+    return noise_corner(ix, iy, iz, first, s)
+        + noise_corner(ix + int(one.x), iy + int(one.y), iz + int(one.z), first - one + 0.16666667, s)
+        + noise_corner(ix + int(two.x), iy + int(two.y), iz + int(two.z), first - two + 0.33333333, s)
+        + noise_corner(ix + int(1), iy + int(1), iz + int(1), first - 0.5, s)
+}
+// A field that whirls and has neither springs nor drains: where two noises both stay the same.
+function curl(vec3 p) {
+    return cross(noise(p).xyz, noise(p + (31.4, 17.7, 59.2), 977).xyz)
+}

@@ -1,0 +1,53 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// What the programs of effects may ask the world, and who answers.
+#pragma once
+
+#include "Graph.h"
+
+#include <span>
+#include <string_view>
+
+namespace effects
+{
+struct World;
+
+// What the world is asked for the particles of a page, in columns of `lanes` numbers.
+struct Question
+{
+    const World& world;
+    const float* instance;         // of the effect's instance the page is of, the numbers `instance_lanes` apart
+    u32 lanes;
+    const u32* asked;              // all bits for who asks
+    const float* const* arguments;
+    float* const* answers;         // null for one nobody reads
+};
+using Answerer = void (*)(const Question& question);
+
+struct FunctionValue
+{
+    Kind kind;
+    u8 width;
+};
+
+struct WorldFunction
+{
+    std::string_view name;
+    std::span<const FunctionValue> arguments;
+    std::span<const FunctionValue> answers; // with names of their own: ray(...).normal
+    std::span<const std::string_view> answer_names;
+    bool impure;        // it does something: it is asked even if nobody reads the answers
+    Answerer processor; // null for what only the video card knows
+    bool card;          // whether the video card answers it too
+};
+
+// The two every world has: what a particle tells (the number of the event, then its record) and an effect it plays (the
+// number of the effect, a place, a rotation, a velocity and a size).
+constexpr u32 world_event = 0;
+constexpr u32 world_play = 1;
+
+const WorldFunction& world_function(u32 number);
+// no_node for a name no function has.
+u32 find_world_function(std::string_view name);
+} // namespace effects

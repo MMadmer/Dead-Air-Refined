@@ -20,6 +20,12 @@ void decommit_pages(void* at, const size_t bytes)
     VirtualFree(at, bytes, MEM_DECOMMIT);
 }
 
+bool make_code(void* pages, const size_t bytes)
+{
+    DWORD before;
+    return VirtualProtect(pages, bytes, PAGE_EXECUTE_READ, &before) && FlushInstructionCache(GetCurrentProcess(), pages, bytes);
+}
+
 void release_pages(void* pages, size_t /*bytes*/)
 {
     if (pages)

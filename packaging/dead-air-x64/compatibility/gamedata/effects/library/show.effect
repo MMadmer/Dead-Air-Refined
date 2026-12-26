@@ -1,0 +1,57 @@
+// What renderers draw of a particle.
+
+use "library/maths.effect"
+
+module show_sprites {
+    input vec3 position = particle.position
+    input vec2 size = particle.size
+    input float rotation = particle.rotation
+    input color color = particle.color
+    input float frame = particle.frame
+    input vec2 pivot = (0.5, 0.5)
+    input vec2 uv_offset = (0, 0)
+    input vec2 uv_scale = (1, 1)
+    input vec4 material = particle.material
+    input symbol facing = camera | point | direction
+    input symbol align = none | velocity | direction
+    input vec3 direction = particle.facing
+    input vec3 alignment = particle.alignment
+    input vec3 velocity = particle.velocity
+    input float stretch = 0
+    input float camera_offset = particle.camera_offset
+    input bool visible = true
+    code {
+        if !visible { kill() }
+        let at = to_world(position)
+        let way = engine.camera_position - at
+        let to_camera = direction_or(way, -engine.camera_forward)
+        let towards = facing == camera ? -engine.camera_forward : facing == point ? to_camera : way_to_world(direction)
+        let right = engine.camera_right
+        let up = engine.camera_up
+        let longer = 0
+        if align == none {
+            if facing != camera {
+                right = direction_or(cross(engine.camera_up, -towards), engine.camera_right)
+                up = cross(-towards, right)
+            }
+        }
+        else {
+            let moved = align == velocity ? way_to_world(velocity) : way_to_world(alignment)
+            up = direction_or(moved, engine.camera_up)
+            right = direction_or(cross(up, facing == direction ? -towards : -to_camera), engine.camera_right)
+            longer = align == velocity ? length(moved) * stretch : 0
+        }
+        let s = sin(rotation)
+        let c = cos(rotation)
+        let half = (size + vec2(0, longer)) * 0.5
+        let along = (right * c + up * s) * half.x
+        let across = (up * c - right * s) * half.y
+        record.along = along
+        record.across = across
+        record.position = at + to_camera * camera_offset + along * (1 - 2 * pivot.x) + across * (2 * pivot.y - 1)
+        record.color = color
+        record.frame = frame
+        record.uv = (uv_offset, uv_scale)
+        record.material = material
+    }
+}

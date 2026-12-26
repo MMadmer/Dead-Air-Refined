@@ -50,6 +50,12 @@ void decommit_pages(void* at, const size_t bytes)
     mprotect(pages.first, pages.bytes, PROT_NONE);
 }
 
+bool make_code(void* pages, const size_t bytes)
+{
+    const Pages code(pages, bytes);
+    return mprotect(code.first, code.bytes, PROT_READ | PROT_EXEC) == 0;
+}
+
 void release_pages(void* pages, const size_t bytes)
 {
     if (pages)

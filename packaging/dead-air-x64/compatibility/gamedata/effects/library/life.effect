@@ -1,0 +1,59 @@
+// When emitters give birth, and to how many.
+
+module spawn_rate {
+    stages emitter.update
+    input float per_second = 10
+    input int group = 0
+    code {
+        let rate = max(per_second * emitter.spawn_scale, 0)
+        let due = emitter.spawn_left + rate * engine.dt
+        let count = floor(due)
+        let every = 1 / max(rate, 0.000001)
+        spawn(count = int(count), first = every * (1 - emitter.spawn_left), every = every, group = group)
+        emitter.spawn_left = due - count
+    }
+}
+module spawn_burst {
+    stages emitter.update
+    input float count = 10
+    input float at = 0
+    input float chance = 1
+    input int group = 0
+    code {
+        // In the tick that reaches the moment, however long it is.
+        let now = emitter.loop_age
+        let before = now - engine.dt
+        let due = before <= at && now > at && random() < chance
+        spawn(count = due ? int(count * emitter.spawn_scale + 0.5) : int(0), first = max(at - before, 0), every = 0, group = group)
+    }
+}
+module spawn_per_meter {
+    stages emitter.update
+    input float per_meter = 10
+    input int group = 0
+    code {
+        let due = emitter.distance_left + length(engine.velocity) * engine.dt * per_meter * emitter.spawn_scale
+        let count = floor(due)
+        spawn(count = int(count), first = engine.dt / max(count, 1) * 0.5, every = engine.dt / max(count, 1), group = group)
+        emitter.distance_left = due - count
+    }
+}
+module life_cycle {
+    stages emitter.update
+    input symbol loops = forever | once | times
+    input int times = 1
+    input float duration = 1
+    input float delay = 0
+    code {
+        emitter.loop_age += engine.dt
+        let whole = duration + delay
+        let over = emitter.loop_age >= whole
+        if loops == forever { emitter.loop_age = over ? emitter.loop_age % whole : emitter.loop_age }
+        else {
+            let most = loops == once ? int(1) : times
+            emitter.loops += over ? int(1) : int(0)
+            emitter.state = emitter.loops >= most ? int(1) : emitter.state
+            emitter.loop_age = over && emitter.loops < most ? emitter.loop_age - whole : emitter.loop_age
+        }
+    }
+}

@@ -16,6 +16,8 @@ namespace Platform
 [[nodiscard]] bool commit_pages(void* at, size_t bytes);
 // Takes the memory back; the addresses stay reserved.
 void decommit_pages(void* at, size_t bytes);
+// Closes committed pages to writing and lets the processor run what stands in them.
+[[nodiscard]] bool make_code(void* pages, size_t bytes);
 // Gives everything back that one reserve_pages answered, of the same size.
 void release_pages(void* pages, size_t bytes);
 

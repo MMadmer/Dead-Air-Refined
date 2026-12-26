@@ -2,7 +2,7 @@
 include_guard()
 
 # These modules keep to the fourth level.
-set(_strict xrAICore xrAssets xrCDB xrContentSync xrMaterialSystem xrNav xrNet xrParticles xrPhysics xrScriptEngine xrServices xrSound
+set(_strict xrAICore xrAssets xrCDB xrContentSync xrEffects xrMaterialSystem xrNav xrNet xrParticles xrPhysics xrScriptEngine xrServices xrSound
     xrVoxel)
 
 # Headers that are not the engine's own: the libraries', and those the shaders share with it, which are written in their language.

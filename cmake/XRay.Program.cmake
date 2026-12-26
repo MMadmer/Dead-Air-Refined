@@ -10,6 +10,7 @@ set(XRAY_PROGRAM_MODULES
     xrSound
     xrScriptEngine
     xrEngine
+    xrEffects
     xrParticles
     xrPhysics
     xrAICore
