@@ -47,6 +47,20 @@ struct Drawn
     u32 drawing = no_slot; // of the sight, when the video card makes its records
 };
 
+// How a renderer lays its ribbons.
+struct RibbonShape
+{
+    static constexpr u32 most_steps = 16;
+
+    u32 steps;  // between two points; 0: as many as the bend asks for
+    u32 turns;  // strips round the middle
+    bool tube;  // they lie on a circle, else all go through the middle
+    enum class Mapped : u8 { Whole, Metre, Given } mapped; // what the texture goes over
+    float tiles; // how often
+
+    explicit RibbonShape(const Settings& settings);
+};
+
 // A piece of a ribbon between two points, or a part of it when it bends.
 struct RibbonQuad
 {
@@ -90,6 +104,8 @@ private:
     std::vector<RibbonQuad> m_quads;
     std::vector<std::vector<RibbonQuad>> m_quads_of; // of each ribbon renderer, before they are put together
     float m_milliseconds = 0;
+    Fvector m_eye{}, m_forward{};
+    float m_size_at_one = 0;
 
     void list(Player& player, const Viewer& viewer);
     void look(const Player& player, const Viewer& viewer);
@@ -105,5 +121,9 @@ public:
     // What the video card has to do for its own particles.
     const card::Sight& sight() const { return m_sight; }
     float milliseconds() const { return m_milliseconds; }
+    // Who has looked at it, and how large a metre is a metre away, a part of the picture.
+    const Fvector& eye() const { return m_eye; }
+    const Fvector& forward() const { return m_forward; }
+    float size_at_one() const { return m_size_at_one; }
 };
 } // namespace effects

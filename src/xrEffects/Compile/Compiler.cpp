@@ -309,12 +309,13 @@ class Compiler
         }
         constexpr std::pair<std::string_view, Shown> kinds[]{{"sprites", Shown::Sprites}, {"ribbon", Shown::Ribbon}, {"mesh", Shown::Mesh},
             {"light", Shown::Light}, {"decal", Shown::Decal}, {"volume", Shown::Volume}};
+        const auto of_text = [&](const RendererDraft& known) { return std::ranges::any_of(text.blocks, [&](const Block& own) { return &own == known.text; }); };
         for (const Block& block : text.blocks)
         {
             if (const auto shown = std::ranges::find(kinds, block.kind, [](const auto& k) { return k.first; }); shown != std::end(kinds))
             {
                 // One of the same name takes the place of the model's.
-                std::erase_if(draft.renderers, [&](const RendererDraft& known) { return known.text->kind == block.kind && known.text->name == block.name; });
+                std::erase_if(draft.renderers, [&](const RendererDraft& known) { return known.text->kind == block.kind && known.text->name == block.name && !of_text(known); });
                 RendererDraft& renderer = draft.renderers.emplace_back();
                 renderer.text = &block;
                 renderer.made.shown = shown->second;
@@ -357,8 +358,8 @@ class Compiler
         read_levels(draft);
         if (made.target == Target::Card)
             for (const RendererDraft& renderer : draft.renderers)
-                if (renderer.made.shown != Shown::Sprites && renderer.made.shown != Shown::Mesh)
-                    problem(renderer.text->place, "the video card draws sprites and meshes of its own particles; ribbons, lights, decals and volumes are made by the processor only");
+                if (renderer.made.shown != Shown::Sprites && renderer.made.shown != Shown::Mesh && renderer.made.shown != Shown::Ribbon)
+                    problem(renderer.text->place, "the video card draws sprites, ribbons and meshes of its own particles; lights, decals and volumes are made by the processor only");
                 else if (!renderer.made.settings.text("motions").empty())
                     problem(renderer.text->place, "the models of the video card's particles stand still; motions are for an emitter of the processor");
     }
@@ -945,6 +946,11 @@ class Compiler
         renderer.show = begin(e, false, nullptr, nullptr, "show");
         Script& s = *renderer.show.script;
         const auto record = record_of(renderer.made.shown);
+        s.around().written = [&e](const std::string_view name) {
+            const auto writes = [&](const Written& one) { return one.script->has_written(name); };
+            return writes(e.spawn) || writes(e.update) || std::ranges::any_of(e.passes, writes, &PassDraft::written) ||
+                std::ranges::any_of(e.handlers, writes, &HandlerDraft::spawn);
+        };
         s.around().first = [&s, &e, record, first = s.around().first](const std::string& name) -> std::optional<Value> {
             // Between two ticks it goes on the way it went.
             if (name == "particle.position" && e.made.levels.count > 1)
@@ -1130,8 +1136,6 @@ class Compiler
                 else
                     write_meeting(e, stage, pass);
             }
-            for (RendererDraft& renderer : e.renderers)
-                write_renderer(e, renderer);
         }
         for (EmitterDraft& e : m_emitters)
             for (HandlerDraft& handler : e.handlers)
@@ -1140,6 +1144,9 @@ class Compiler
                 handler.spawn = begin(e, true, &handler.made.born, &handler, "particle.spawn");
                 write_spawn(e, handler.spawn, &handler);
             }
+        for (EmitterDraft& e : m_emitters)
+            for (RendererDraft& renderer : e.renderers)
+                write_renderer(e, renderer);
     }
 
     static std::string of_others(const EmitterDraft& e, const Stage& stage) { return std::format("{}.{}.other.", e.made.name, stage.name); }

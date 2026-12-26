@@ -230,6 +230,89 @@ struct OnBoth
         _RELEASE(buffer);
     }
 
+    // A quad of the card begins and ends where the same one of the processor does, as wide and as far along the texture.
+    void check_ribbons(const Show& plain, const Show& made)
+    {
+        const card::Sight& sight = made.sight();
+        const auto ribbons = plain.drawn(Shown::Ribbon);
+        const auto points = plain.records(Shown::Ribbon);
+        CHECK(!ribbons.empty() && made.drawn(Shown::Ribbon).size() == ribbons.size() && sight.drawings.size() == ribbons.size());
+        std::vector<u32> draw_words;
+        std::vector<EffectCard::RibbonDrawing> drawings;
+        constexpr u32 behind = 7, words = 36;
+        u32 quads = 0, args_count = 0;
+        for (u32 i = 0; i < ribbons.size(); ++i)
+        {
+            const u32 one = std::bit_cast<u32>(1.f);
+            draw_words.insert(draw_words.end(), {one, one, one, 0, 1, 0, one, one});
+            const EffectCard::RibbonDrawing& it = drawings.emplace_back(i, i, quads, RibbonShape(made.drawn(Shown::Ribbon)[i].renderer->settings));
+            quads += EffectCard::QuadsOf(sight.drawings[i], it.shape);
+            args_count += EffectCard::RibbonDrawsOf(EffectCard::QuadsOf(sight.drawings[i], it.shape));
+        }
+        gvk::BufferDesc desc{};
+        desc.ByteWidth = u32(draw_words.size() * sizeof(u32));
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_SHADER_RESOURCE;
+        desc.MiscFlags = gvk::RESOURCE_MISC_BUFFER_STRUCTURED;
+        desc.StructureByteStride = 32;
+        const gvk::SubresourceData data{draw_words.data(), 0, 0};
+        gvk::Buffer* buffer = nullptr;
+        gvk::ShaderResourceView* draws = nullptr;
+        CHECK(gvk::Succeeded(HW.pDevice->CreateBuffer(&desc, &data, &buffer)) && gvk::Succeeded(HW.pDevice->CreateShaderResourceView(buffer, nullptr, &draws)));
+        EffectCard::Words vertices;
+        CHECK(vertices.reserve(device.context, (behind + quads) * words) && card.ReserveRibbonDraws(device.context, args_count));
+        const EffectCard::Eye eye{made.eye(), made.size_at_one(), made.forward(), 0};
+        for (u32 frame = 0; frame < 2; ++frame)
+            CHECK(card.ExpandRibbons(device.context, sight, drawings, u32(ribbons.size()), eye, draws, vertices.write, behind));
+        const std::vector<u32> args = read_back(device.context, card.RibbonArguments(), args_count * 5);
+        const std::vector<float> made_of = [&] {
+            const std::vector<u32> bits = read_back(device.context, vertices.buffer, (behind + quads) * words);
+            std::vector<float> numbers(bits.size());
+            std::memcpy(numbers.data(), bits.data(), bits.size() * sizeof(u32));
+            return numbers;
+        }();
+        u32 arg = 0;
+        for (u32 i = 0; i < ribbons.size(); ++i)
+        {
+            const Drawn& of = ribbons[i];
+            const u32 room = EffectCard::QuadsOf(sight.drawings[i], drawings[i].shape);
+            u32 count = 0;
+            for (u32 before = 0; before < room; before += EffectCard::quads_in_piece, ++arg)
+            {
+                CHECK(args[arg * 5 + 1] == 1 && args[arg * 5 + 3] == (behind + drawings[i].first + before) * 4);
+                count += args[arg * 5] / 6;
+            }
+            printf("    ribbons %u: %u quads on the processor, %u on the card, room for %u\n", i, of.count, count, room);
+            if (!drawings[i].shape.steps)
+            {
+                CHECK(std::abs(float(count) - float(of.count)) <= float(of.count) * 0.02f + 1);
+                continue;
+            }
+            CHECK(count == of.count);
+            u32 wrong = 0;
+            for (u32 k = 0; k < std::min(count, of.count); ++k)
+            {
+                const RibbonQuad quad = plain.quads()[of.first + k];
+                const float* const own = made_of.data() + size_t(behind + drawings[i].first + k) * words;
+                for (const u32 side : {0, 1})
+                {
+                    if (side ? quad.step + 1 != quad.steps : quad.step != 0)
+                        continue;
+                    const Record& point = points[quad.point + side];
+                    for (const u32 corner : {0, 1})
+                    {
+                        const float* const vertex = own + (side * 2 + corner) * 9;
+                        const float far = Fvector{vertex[0], vertex[1], vertex[2]}.distance_to(point.place()), along = point.number(10);
+                        wrong += std::abs(far - point.number(3) * 0.5f) > 2e-3f || std::abs(vertex[4] - along) > 4e-3f * std::max(1.f, std::abs(along));
+                    }
+                }
+            }
+            CHECK(!wrong, "%u corners of %u quads are elsewhere", wrong, count);
+        }
+        _RELEASE(draws);
+        _RELEASE(buffer);
+    }
+
     // The effect's text names its target TARGET. What is drawn after so many ticks is the same, and as many. Such a share may
     // differ: a picture finds a surface a tick sooner or later than the world does.
     void compare(const std::string_view text, const u32 ticks, const Viewer& viewer = {}, const float tolerance = 2e-3f, const Shown shown = Shown::Sprites,
@@ -270,6 +353,12 @@ struct OnBoth
         made.make(other.player, viewer);
         CHECK(card.Look(device.context, made.sight()));
 
+        if (shown == Shown::Ribbon)
+        {
+            check_ribbons(plain, made);
+            CHECK(!complaints, "%u complaints about the use of Vulkan", complaints);
+            return;
+        }
         const auto drawn = plain.drawn(shown);
         std::vector<Record> expected;
         for (const Drawn& one : drawn)
@@ -395,6 +484,38 @@ effect tested {
     }
 }
 )", 60, {}, 2e-3f, Shown::Mesh);
+}
+
+TEST(effects_card, ribbons)
+{
+    OnBoth both;
+    both.compare(R"(
+effect tested {
+    emitter trails {
+        target = "TARGET"
+        most = 3000
+        emitter.update { spawn_rate(per_second = 2400) }
+        particle.spawn {
+            particle.lifetime = 100
+            particle.ribbon = spawn.id % 37
+            particle.ribbon_order = float(spawn.id) - 1000
+            particle.ribbon_width = 0.1 + unit(particle.ribbon) * 0.2
+            let turned = float(spawn.id / 37) * 0.3
+            particle.position = (cos(turned), sin(turned), float(spawn.id / 37) * 0.1) + unit(particle.ribbon) * 3
+        }
+        ribbon { steps = 3 }
+        ribbon { steps = 2 shape = tube turns = 5 mapped = metre tiles = 0.5 }
+        ribbon { shape = cross turns = 2 }
+    }
+    emitter one {
+        target = "TARGET"
+        most = 200
+        emitter.update { spawn_burst(count = 130) }
+        particle.spawn { particle.lifetime = 100 particle.position = (float(spawn.index) * 0.1, sin(float(spawn.index)), 0) }
+        ribbon { steps = 1 mapped = given }
+    }
+}
+)", 60, Viewer{.position = {1, 2, -20}, .size_at_one = 0.8f}, 2e-3f, Shown::Ribbon);
 }
 
 // What is told in a tick is answered in it, by several at once.

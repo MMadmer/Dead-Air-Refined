@@ -61,7 +61,6 @@ constexpr Cell volume_cells[cells_in_record]{
 
 // Of a ribbon's record, by the cells above.
 constexpr u32 ribbon_along = 10, ribbon_name = 11, ribbon_order = 12;
-constexpr u32 most_steps = 16;
 
 // By the upper half of the keys, the smallest first; equal ones stay in their order.
 void sort(std::span<u64> keys, u64* spare)
@@ -97,7 +96,7 @@ void sort(std::span<u64> keys, u64* spare)
 
 // The points of a renderer in the order of their ribbons, and the pieces between them: more where a ribbon bends in the
 // picture, none where it is behind the camera.
-void lay_ribbons(std::span<Record> points, std::vector<RibbonQuad>& quads, const Viewer& viewer, const u32 first, const Settings& settings)
+void lay_ribbons(std::span<Record> points, std::vector<RibbonQuad>& quads, const Viewer& viewer, const u32 first, const RibbonShape& shape)
 {
     const ScratchScope scratch;
     const size_t count = points.size();
@@ -121,20 +120,13 @@ void lay_ribbons(std::span<Record> points, std::vector<RibbonQuad>& quads, const
         sorted.push_back(points[u32(keys[i])]);
     std::memcpy(points.data(), &sorted[0], points.size_bytes());
 
-    const u32 steps_asked = u32(std::clamp(settings.number("steps", 0), 0.f, float(most_steps)));
-    // One strip, several that go through the middle, or a tube.
-    const std::string_view shape = settings.text("shape", "plane");
-    const bool tube = shape == "tube";
-    const u32 turns = shape == "plane" ? 1 : u32(std::clamp(settings.number("turns", tube ? 8.f : 2.f), tube ? 3.f : 1.f, 31.f));
-    // How often the texture is repeated: over a metre, or over the whole ribbon.
-    const float tiles = settings.number("tiles", 1);
-    const std::string_view mapped = settings.text("mapped", "whole");
+    const auto& [steps_asked, turns, tube, mapped, tiles] = shape;
     for (size_t begin = 0, end; begin < count; begin = end)
     {
         const u32 name = points[begin].cells[ribbon_name];
         for (end = begin + 1; end < count && points[end].cells[ribbon_name] == name; ++end)
             ;
-        if (mapped != "given")
+        if (mapped != RibbonShape::Mapped::Given)
         {
             float length = 0;
             Fvector last = points[begin].place();
@@ -145,7 +137,7 @@ void lay_ribbons(std::span<Record> points, std::vector<RibbonQuad>& quads, const
                 last = here;
                 points[i].cells[ribbon_along] = std::bit_cast<u32>(length);
             }
-            const float scale = mapped == "whole" ? tiles / std::max(length, 1e-6f) : tiles;
+            const float scale = mapped == RibbonShape::Mapped::Whole ? tiles / std::max(length, 1e-6f) : tiles;
             for (size_t i = begin; i < end; ++i)
                 points[i].cells[ribbon_along] = std::bit_cast<u32>(points[i].number(ribbon_along) * scale);
         }
@@ -170,7 +162,7 @@ void lay_ribbons(std::span<Record> points, std::vector<RibbonQuad>& quads, const
                 const float angle = std::max(i > begin ? bend(i - 1, i) : 0.f, i + 2 < end ? bend(i + 1, i + 2) : 0.f);
                 // As many that none departs from the curve by more than about two pixels of a thousand.
                 const float seen = length * viewer.size_at_one / std::max(depth, 0.1f);
-                steps = std::clamp(u32(std::ceil(std::sqrt(angle * seen * 60.f))), 1u, most_steps);
+                steps = std::clamp(u32(std::ceil(std::sqrt(angle * seen * 60.f))), 1u, RibbonShape::most_steps);
             }
             for (u32 step = 0; step < steps; ++step)
                 for (u32 turn = 0; turn < turns; ++turn)
@@ -179,6 +171,17 @@ void lay_ribbons(std::span<Record> points, std::vector<RibbonQuad>& quads, const
     }
 }
 } // namespace
+
+RibbonShape::RibbonShape(const Settings& settings)
+{
+    // One strip, several that go through the middle, or a tube.
+    const std::string_view shape = settings.text("shape", "plane"), over = settings.text("mapped", "whole");
+    tube = shape == "tube";
+    steps = u32(std::clamp(settings.number("steps", 0), 0.f, float(most_steps)));
+    turns = shape == "plane" ? 1 : u32(std::clamp(settings.number("turns", tube ? 8.f : 2.f), tube ? 3.f : 1.f, 31.f));
+    mapped = over == "whole" ? Mapped::Whole : over == "given" ? Mapped::Given : Mapped::Metre;
+    tiles = settings.number("tiles", 1);
+}
 
 std::span<const Cell> cells_of(const Shown shown)
 {
@@ -388,13 +391,16 @@ void Show::fill(const Player& player, const Viewer& viewer, const Shown shown, c
     {
         m_quads_of[number].clear();
         if (count > 1)
-            lay_ribbons({to, count}, m_quads_of[number], viewer, drawn.first, drawn.renderer->settings);
+            lay_ribbons({to, count}, m_quads_of[number], viewer, drawn.first, RibbonShape(drawn.renderer->settings));
     }
 }
 
 void Show::make(Player& player, const Viewer& viewer)
 {
     const auto began = std::chrono::steady_clock::now();
+    m_eye = viewer.position;
+    m_forward = viewer.forward;
+    m_size_at_one = viewer.size_at_one;
     list(player, viewer);
     look(player, viewer);
     m_quads_of.resize(std::max(m_quads_of.size(), m_items[u32(Shown::Ribbon)].size()));

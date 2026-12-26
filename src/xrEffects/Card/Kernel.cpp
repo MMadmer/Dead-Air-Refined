@@ -1256,7 +1256,8 @@ public:
             };
             Id inside = result.alive ? result.alive : m.yes_or_no(true);
             const Id behind = m.op(Do::FNegate, m.number, {its.reach});
-            for (u32 side = 0; side < 6; ++side)
+            // A point of a ribbon out of sight may have a neighbour in it.
+            for (u32 side = 0; side < 6 && renderer.shown != Shown::Ribbon; ++side)
                 inside = both(inside, m.op(Do::FOrdLessThanEqual, m.truth, {behind, before(side * 4)}));
             m.store(seen, inside);
             if (sorted)

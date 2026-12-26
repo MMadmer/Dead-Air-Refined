@@ -438,6 +438,13 @@ Value Script::value(const Expression& expression)
     return {};
 }
 
+bool Script::has_written(const std::string_view name) const
+{
+    const auto now = m_now.find(name);
+    const auto first = m_first.find(name);
+    return now != m_now.end() && (first == m_first.end() || !same(first->second, now->second));
+}
+
 Value Script::call(const Expression& expression)
 {
     const Deeper deeper(m_depth);
@@ -462,8 +469,8 @@ Value Script::call(const Expression& expression)
         m_around.begins(full, beginning);
         return beginning;
     }
-    // Whether a module has had its turn already, and whether something has been written in this stage: known while the
-    // effect is made.
+    // Whether a module has had its turn already, and whether something has been written in this stage, for a renderer in any
+    // of the emitter's: known while the effect is made.
     if (expression.text == "has_run" || expression.text == "is_written")
     {
         if (expression.arguments.size() != 1 || expression.arguments[0].value->kind != Expression::Kind::Name)
@@ -472,9 +479,7 @@ Value Script::call(const Expression& expression)
         if (expression.text == "has_run")
             return truth(has_called(of_what));
         const std::string full = m_around.full(of_what);
-        const auto now = m_now.find(full);
-        const auto first = m_first.find(full);
-        return truth(now != m_now.end() && (first == m_first.end() || !same(first->second, now->second)));
+        return truth(has_written(full) || (m_around.written && m_around.written(full)));
     }
     if (const Builtin* const builtin = find_builtin(expression.text))
     {

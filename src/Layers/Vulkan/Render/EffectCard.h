@@ -72,6 +72,7 @@ private:
         gvk::ComputeShader *count = nullptr, *rows = nullptr, *move = nullptr; // da_effect_sort_*.cs
         gvk::ComputeShader *sprites = nullptr, *args = nullptr;                // da_effect_card_*.cs
         gvk::ComputeShader *meshes = nullptr, *mesh_args = nullptr;
+        gvk::ComputeShader *strand_keys = nullptr, *strand_sums = nullptr, *strand_scan = nullptr, *strands = nullptr, *strand_args = nullptr; // da_effect_strand*.cs
     } m_shaders;
 
     std::mutex m_lock;
@@ -79,6 +80,7 @@ private:
     Papers m_book, m_sight;
     Words m_tables, m_ground, m_states, m_counts, m_told, m_records, m_seen, m_keys, m_other_keys, m_sort_counts, m_papers, m_pieces, m_args;
     Words m_mesh_papers, m_mesh_parts, m_mesh_counts, m_mesh_args;
+    Words m_strand_keys, m_strand_papers, m_strand_sums, m_strand_pieces, m_strand_args;
     u32 m_tables_count = 0;
     Surroundings m_around;
     gvk::SamplerState* m_linear = nullptr;
@@ -91,7 +93,8 @@ private:
     static bool run(gvk::Context* context, gvk::ComputeShader* shader, std::initializer_list<gvk::ShaderResourceView*> reads,
         std::initializer_list<gvk::UnorderedAccessView*> writes, const std::array<u32, 4>& constants, u32 groups);
     static bool reserve_args(gvk::Context* context, Words& args, u32 draws);
-    bool sort(gvk::Context* context, u32 keys, u32 drawings);
+    // By the lowest `bits` of the keys, the smallest first; equal ones stay in their order.
+    bool sort(gvk::Context* context, Words& keys, u32 count, u32 bits);
     void go_over(gvk::Context* context, const Papers& papers, std::span<const effects::card::Dispatch> dispatches, const std::array<const Words*, 5>& writes);
     void ask(gvk::Context* context, u32 round, u32 states);
 
@@ -146,6 +149,29 @@ public:
     bool ExpandMeshes(gvk::Context* context, const effects::card::Sight& sight, std::span<const MeshDrawing> drawings, std::span<const MeshPart> parts,
         gvk::ShaderResourceView* draws, gvk::UnorderedAccessView* instances, u32 behind);
     gvk::Buffer* MeshArguments() const { return m_mesh_args.buffer; }
+
+    // Ribbons through particles: a drawing of the sight, which of the draws it is and its first quad.
+    struct RibbonDrawing
+    {
+        u32 number, draw, first;
+        effects::RibbonShape shape;
+    };
+    // Who looks at them.
+    struct Eye
+    {
+        Fvector position;
+        float size_at_one;
+        Fvector forward;
+        float unused;
+    };
+    // How many quads there is room for: a ribbon that bends on and on loses the last of them.
+    static u32 QuadsOf(const effects::card::Drawing& drawing, const effects::RibbonShape& shape) { return drawing.room * shape.turns * (shape.steps ? shape.steps : 4); }
+    static u32 RibbonDrawsOf(const u32 quads) { return (quads + quads_in_piece - 1) / quads_in_piece; }
+    bool ReserveRibbonDraws(gvk::Context* context, u32 draws) { return reserve_args(context, m_strand_args, draws); }
+    // Their vertices, four for each quad, behind those of the first `behind`, and the arguments of their draws.
+    bool ExpandRibbons(gvk::Context* context, const effects::card::Sight& sight, std::span<const RibbonDrawing> drawings, u32 draws_count, const Eye& eye,
+        gvk::ShaderResourceView* draws, gvk::UnorderedAccessView* vertices, u32 behind);
+    gvk::Buffer* RibbonArguments() const { return m_strand_args.buffer; }
 
     const Words& Records() const { return m_records; }
     const Words& Seen() const { return m_seen; } // how many records there are of each drawing

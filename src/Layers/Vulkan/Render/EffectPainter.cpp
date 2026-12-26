@@ -79,6 +79,7 @@ struct EffectPainter::Gpu
     EffectCard card; // the particles that live on the video card
     bool has_card = false;
     std::vector<ref_cs> card_shaders;
+    std::vector<EffectCard::RibbonDrawing> card_ribbons; // of this frame
     da_snow_gpu::Buffer draws, records, ribbon_draws, points, quads;
     gvk::Buffer* vertices = nullptr;
     gvk::UnorderedAccessView* vertices_uav = nullptr;
@@ -158,7 +159,12 @@ class EffectPainter::Sprites final : public dxRender_Visual
 public:
     const Gpu* gpu = nullptr;
     u32 first = 0, count = 0; // sprites, or the draws whose arguments the video card writes
-    bool on_card = false;
+    enum class Of : u8
+    {
+        Processor,
+        CardSprites,
+        CardRibbons,
+    } of = Of::Processor;
     u32 cull = 0;
     bool in_hand = false;
 
@@ -170,9 +176,9 @@ public:
         cmd_list.set_xform_world(Fidentity);
         cmd_list.set_Geometry(gpu->geometry._get());
         cmd_list.set_CullMode(cull);
-        if (on_card)
-            cmd_list.RenderIndirect(gpu->card.Arguments(), first * EffectCard::args_bytes, count);
-        for (u32 done = 0; done < count && !on_card; done += Gpu::quads_in_draw)
+        if (of != Of::Processor)
+            cmd_list.RenderIndirect(of == Of::CardSprites ? gpu->card.Arguments() : gpu->card.RibbonArguments(), first * EffectCard::args_bytes, count);
+        for (u32 done = 0; done < count && of == Of::Processor; done += Gpu::quads_in_draw)
         {
             const u32 quads = std::min(count - done, Gpu::quads_in_draw);
             cmd_list.Render(gvk::PT_TRIANGLELIST, (first + done) * 4, 0, quads * 4, 0, quads * 2);
@@ -285,6 +291,7 @@ void EffectPainter::Take(const effects::Show& show, const float dt)
     std::erase_if(m_materials, [](const auto& known) { return known.second.of.expired(); });
     if (m_gpu)
     {
+        m_gpu->card_ribbons.clear();
         take_sprites(show);
         m_meshes->Take(show, m_gpu->has_card ? &m_gpu->card : nullptr, dt);
     }
@@ -335,7 +342,7 @@ EffectPainter::Sprites& EffectPainter::next_visual(const effects::Drawn& of, con
         m_sprites.push_back(std::make_unique<Sprites>());
     Sprites& visual = *m_sprites[m_sprite_draws++];
     visual.gpu = m_gpu;
-    visual.on_card = false;
+    visual.of = Sprites::Of::Processor;
     visual.first = of.first;
     visual.count = of.count;
     visual.cull = material.cull;
@@ -346,7 +353,7 @@ EffectPainter::Sprites& EffectPainter::next_visual(const effects::Drawn& of, con
     return visual;
 }
 
-// Those of the processor, the pieces of ribbons, then those of the video card: so they lie among the vertices.
+// Those of the processor, the pieces of ribbons, then the same of the video card: so they lie among the vertices.
 void EffectPainter::take_sprites(const effects::Show& show)
 {
     const auto drawn = show.drawn(effects::Shown::Sprites), ribbons = show.drawn(effects::Shown::Ribbon);
@@ -366,7 +373,7 @@ void EffectPainter::take_sprites(const effects::Show& show)
         Sprites& visual = next_visual(of, material);
         if (on_card)
         {
-            visual.on_card = true;
+            visual.of = Sprites::Of::CardSprites;
             visual.first = card_draws;
             visual.count = EffectCard::DrawsOf(sight.drawings[of.drawing]);
             card_draws += visual.count;
@@ -376,29 +383,47 @@ void EffectPainter::take_sprites(const effects::Show& show)
             m_records = std::max(m_records, of.first + of.count);
     }
     m_ribbon_draws.resize(ribbons.size());
+    u32 card_quads = 0, card_ribbon_draws = 0;
     for (u32 i = 0; i < ribbons.size(); ++i)
     {
         const effects::Drawn& of = ribbons[i];
-        if (!of.count)
+        const bool on_card = of.drawing != effects::no_slot;
+        if (on_card ? !m_gpu->has_card : !of.count)
             continue;
         const Material& material = material_of(of);
         if (!material.shader)
             continue;
         m_ribbon_draws[i] = draw_of(material, of.fade);
-        next_visual(of, material).first += m_records;
-        m_quads = std::max(m_quads, of.first + of.count);
+        Sprites& visual = next_visual(of, material);
+        if (on_card)
+        {
+            const EffectCard::RibbonDrawing& ribbon = m_gpu->card_ribbons.emplace_back(of.drawing, i, card_quads, effects::RibbonShape(of.renderer->settings));
+            const u32 quads = EffectCard::QuadsOf(sight.drawings[of.drawing], ribbon.shape);
+            visual.of = Sprites::Of::CardRibbons;
+            visual.first = card_ribbon_draws;
+            visual.count = EffectCard::RibbonDrawsOf(quads);
+            card_ribbon_draws += visual.count;
+            card_quads += quads;
+        }
+        else
+        {
+            visual.first += m_records;
+            m_quads = std::max(m_quads, of.first + of.count);
+        }
     }
     // The buffers grow here: the drawing threads only read them.
-    const u32 all = m_records + m_quads + (m_drawings.empty() ? 0 : sight.records);
+    const u32 all = m_records + m_quads + (m_drawings.empty() ? 0 : sight.records) + card_quads;
     const bool done = !all || (m_gpu->reserve(all) && Gpu::room(m_gpu->draws, m_draws.size(), sizeof(Draw)) &&
         Gpu::room(m_gpu->records, m_records, sizeof(effects::Record)) && Gpu::room(m_gpu->ribbon_draws, m_ribbon_draws.size(), sizeof(Draw)) &&
         Gpu::room(m_gpu->points, m_quads ? show.records(effects::Shown::Ribbon).size() : 0, sizeof(effects::Record)) &&
         Gpu::room(m_gpu->quads, m_quads, sizeof(effects::RibbonQuad)) &&
-        (!card_draws || m_gpu->card.ReserveDraws(HW.get_context(CHW::IMM_CTX_ID), card_draws)));
+        (!card_draws || m_gpu->card.ReserveDraws(HW.get_context(CHW::IMM_CTX_ID), card_draws)) &&
+        (!card_ribbon_draws || m_gpu->card.ReserveRibbonDraws(HW.get_context(CHW::IMM_CTX_ID), card_ribbon_draws)));
     if (!done)
     {
         m_records = m_quads = m_sprite_draws = 0;
         m_drawings.clear();
+        m_gpu->card_ribbons.clear();
     }
 }
 
@@ -450,10 +475,11 @@ void EffectPainter::Expand(CBackend& cmd_list)
         da_snow_gpu::dispatch(cmd_list, gpu.pass, groups(m_records), 1, 1, {{0, gpu.draws.srv}, {1, gpu.records.srv}}, {gpu.vertices_uav},
             [&] { cmd_list.set_c("da_effect_records", float(m_records), 0.f, 0.f, 0.f); });
     }
+    if (m_quads || !gpu.card_ribbons.empty())
+        gpu.ribbon_draws.upload(cmd_list, m_ribbon_draws.data(), u32(m_ribbon_draws.size()));
     if (m_quads)
     {
         const auto points = m_show->records(effects::Shown::Ribbon);
-        gpu.ribbon_draws.upload(cmd_list, m_ribbon_draws.data(), u32(m_ribbon_draws.size()));
         gpu.points.upload(cmd_list, points.data(), u32(points.size()));
         gpu.quads.upload(cmd_list, m_show->quads().data(), m_quads);
         da_snow_gpu::dispatch(cmd_list, gpu.ribbons, groups(m_quads), 1, 1, {{0, gpu.ribbon_draws.srv}, {1, gpu.points.srv}, {2, gpu.quads.srv}},
@@ -483,9 +509,13 @@ void EffectPainter::Expand(CBackend& cmd_list)
         around.air_place = da_wind_air_place();
         gpu.card.Surround(around);
         const effects::card::Sight& sight = m_show->sight();
+        const u32 behind = m_records + m_quads;
+        const EffectCard::Eye eye{m_show->eye(), m_show->size_at_one(), m_show->forward(), 0};
         const bool done = gpu.card.Run(context, keeper) &&
-            ((m_drawings.empty() && !m_meshes->HasCard()) || (gpu.card.Look(context, sight) &&
-                (m_drawings.empty() || gpu.card.Expand(context, sight, m_drawings, gpu.draws.srv, gpu.vertices_uav, m_records + m_quads)) &&
+            ((m_drawings.empty() && gpu.card_ribbons.empty() && !m_meshes->HasCard()) || (gpu.card.Look(context, sight) &&
+                (m_drawings.empty() || gpu.card.Expand(context, sight, m_drawings, gpu.draws.srv, gpu.vertices_uav, behind)) &&
+                gpu.card.ExpandRibbons(context, sight, gpu.card_ribbons, u32(m_ribbon_draws.size()), eye, gpu.ribbon_draws.srv, gpu.vertices_uav,
+                    behind + (m_drawings.empty() ? 0 : sight.records)) &&
                 m_meshes->ExpandCard(cmd_list, gpu.card)));
         if (!done)
             gpu.card.DrawNothing(context);

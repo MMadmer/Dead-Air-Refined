@@ -66,7 +66,8 @@ module show_ribbon {
     input float width = particle.ribbon_width
     input color color = particle.color
     input int ribbon = particle.ribbon
-    input float order = particle.ribbon_order
+    // Who does not say goes in the order of birth.
+    input float order = is_written(particle.ribbon_order) ? particle.ribbon_order : float(particle.id)
     input vec3 facing = particle.ribbon_facing
     input float twist = particle.ribbon_twist
     input float along = 0

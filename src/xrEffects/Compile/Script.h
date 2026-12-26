@@ -41,6 +41,7 @@ public:
         std::function<void(const Value& count, const Value& first, const Value& every, const Value& group)> spawn;
         std::function<u32(const Emission& emission)> event; // its number, or nobody_hears
         std::function<u32(std::string_view effect)> child;  // its number
+        std::function<bool(std::string_view name)> written;  // whether a stage before this one has given it another value
         std::set<std::string, std::less<>> spaces;           // the names an emitter's values may be read under
         std::string stage;                                   // particle.update, ...: where modules are asked whether they may stand
     };
@@ -115,6 +116,8 @@ public:
     // A module of the library that is called without anybody having written it.
     void run_module(std::string_view name, std::span<const Given> given = {});
     bool has_called(std::string_view module) const { return m_called.contains(module); }
+    // By its full name.
+    bool has_written(std::string_view name) const;
 
     Value value(const Expression& expression);
     std::optional<Value> value_or_problem(const Expression& expression);
