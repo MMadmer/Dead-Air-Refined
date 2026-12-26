@@ -656,11 +656,14 @@ void Player::settle(Outcome& outcome)
             continue;
         }
         auto& child = calling.by->children[calling.which];
+        const auto& [name, gives] = calling.by->effect->children[calling.which];
         if (!child)
-            child = m_find(calling.by->effect->children[calling.which]);
+            child = m_find(name);
         if (!child)
             continue;
         const Handle handle = play(child, calling.start);
+        for (size_t i = 0; i < gives.size(); ++i)
+            set(handle, gives[i], {&calling.given[i], 1});
         if (Instance* const it = calling.ticket ? instance_of(handle) : nullptr)
         {
             it->ticket = calling.ticket;
@@ -693,7 +696,8 @@ bool Player::weigh(const Troupe& troupe, Instance& it, const u32 instance, Outco
     const bool too_far = limits.distance > 0 && it.distance > distance;
     const bool out_of_sight = limits.sleeps_unseen && !it.fresh && it.unseen > limits.unseen;
     const Reaction reaction = too_far ? limits.culled : limits.hidden;
-    it.asleep = (too_far || out_of_sight) && reaction == Reaction::Rest;
+    // One that was told to stop goes out, asleep it never would.
+    it.asleep = (too_far || out_of_sight) && reaction == Reaction::Rest && !it.stopping;
     if (it.asleep)
     {
         ++outcome.asleep;
@@ -742,10 +746,12 @@ void Player::tick_fold(Troupe& troupe, const u32 fold, Outcome& outcome)
             outcome.particles += it.living;
             continue;
         }
-        if (it.fresh && troupe.limits.warm > 0)
+        const u32 told = troupe.effect->warm == no_slot ? no_slot : troupe.effect->users[troupe.effect->warm].slot;
+        const float warm = !it.fresh ? 0 : told == no_slot ? troupe.limits.warm : troupe.numbers(instance)[told * instance_lanes];
+        if (warm > 0)
         {
-            times[lane] = std::clamp(u32(std::ceil(troupe.limits.warm / troupe.limits.warm_tick)), 1u, warm_ticks);
-            dt[lane] = troupe.limits.warm / float(times[lane]);
+            times[lane] = std::clamp(u32(std::ceil(warm / troupe.limits.warm_tick)), 1u, warm_ticks);
+            dt[lane] = warm / float(times[lane]);
         }
         else if (const float even = troupe.limits.tick; even > 0)
         {
@@ -972,6 +978,12 @@ void Player::begin_cells(Troupe& troupe, const u32 instance, const u32 number) c
     const auto column = [&](const u32 slot) { return reinterpret_cast<u32*>(born + slot * page_lanes); };
     crowd.cells = std::make_unique<CellsKept>();
     crowd.cells->ground = make_numbers(size_t(emitter.grid->pages()) * part.numbers);
+    std::vector<u32> solid;
+    if (part.births.in_level != no_slot)
+    {
+        solid.resize(size_t(emitter.grid->pages()) * 2);
+        find_solid(*m_world, emitter, troupe.instances[instance], solid);
+    }
     for (u32 page = 0; page < emitter.grid->pages(); ++page)
     {
         for (const u32 slot : {part.births.id, part.births.index})
@@ -981,6 +993,8 @@ void Player::begin_cells(Troupe& troupe, const u32 instance, const u32 number) c
                  std::pair{part.births.count, emitter.most}, std::pair{part.births.group, 0u}})
             if (slot != no_slot)
                 std::fill_n(column(slot), page_lanes, bits);
+        for (u32 lane = 0; !solid.empty() && lane < page_lanes; ++lane)
+            column(part.births.in_level)[lane] = std::bit_cast<u32>(float(solid[page * 2 + lane / 32] >> lane % 32 & 1));
         part.spawn.runner->run({.attributes = born, .instance = troupe.numbers(instance), .constants = part.spawn.constants, .tables = tables::begin(),
             .world = m_world, .holder = &holder, .lanes = page_lanes});
         crowd.pages.add(crowd.cells->ground.get() + size_t(page) * part.numbers);
@@ -1176,6 +1190,8 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
         for (u32 i = 0; i < part.stages.size(); ++i)
         {
             const Stage& stage = emitter.stages[i];
+            if (stage.once && crowd.cells && crowd.cells->has_ticked)
+                continue;
             if (stage.meets == Stage::Meets::Linked)
             {
                 link(troupe, instance, number, i);
@@ -1208,6 +1224,8 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
                     crowd.cells->columns[emitter.grid->doubled[place]] = emitter.grid->doubled[place];
             }
         }
+        if (crowd.cells)
+            crowd.cells->has_ticked = true;
         it.living += crowd.living;
         is_empty &= emitter.grid || !crowd.living;
         if (!part.tells)
@@ -1229,7 +1247,7 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
                 velocity = it.place.way(velocity);
             }
             outcome.played.push_back({&troupe, {it.handle, m_slots[it.handle].generation}, played.deed, played.which, played.ticket,
-                {.place = place, .velocity = velocity, .in_hand = it.in_hand, .repeats = n[11] != 0}, n[10], n[12]});
+                {.place = place, .velocity = velocity, .in_hand = it.in_hand, .repeats = n[11] != 0}, n[10], n[12], {n[13], n[14], n[15], n[16]}});
         }
     }
     if (std::ranges::any_of(troupe.effect->emitters, [](const Emitter& emitter) { return emitter.card != nullptr; }))
@@ -1281,7 +1299,14 @@ void Player::live_on_card(Troupe& troupe, const u32 instance, const float dt, co
             it.living += crowd.living;
             if (m_card_goes_on)
             {
-                work.wants.push_back({crowd.card.get(), &emitter, number, 0, 0, 0});
+                u32 solid = 0;
+                if (crowd.card->pieces.empty() && emitter.born.find("spawn.in_level"))
+                {
+                    solid = u32(work.words.size());
+                    work.words.resize(solid + size_t(emitter.grid->pages()) * 2);
+                    find_solid(*m_world, emitter, it, std::span(work.words).subspan(solid));
+                }
+                work.wants.push_back({crowd.card.get(), &emitter, number, 0, 0, solid});
                 ++ask.count;
             }
             continue;
@@ -1666,11 +1691,17 @@ void Player::measure(Troupe& troupe, const u32 instance) const
             continue;
         if (emitter.grid)
         {
-            const auto& extent = emitter.grid->extent;
-            const Fvector half{extent[0] * 0.5f, extent[1] * 0.5f, extent[2] * 0.5f}, at = emitter.local ? Fvector{0, 0, 0} : it.place.position;
-            crowd.bounds = {Fvector().sub(at, half), Fvector().add(at, half)};
-            if (emitter.local)
-                move_box(crowd.bounds, it.place);
+            const GridBox box = box_of(emitter, it);
+            crowd.bounds = {};
+            for (u32 corner = 0; corner < 8; ++corner)
+            {
+                Fvector at = box.corner;
+                for (const auto& [bit, edge] : {std::pair{1u, &box.x}, std::pair{2u, &box.y}, std::pair{4u, &box.z}})
+                    if (corner & bit)
+                        at.add(*edge);
+                crowd.bounds.least.min(at);
+                crowd.bounds.greatest.max(at);
+            }
             const float around = std::max(part.reach, 0.f) + troupe.limits.margin;
             crowd.bounds.least.sub(Fvector{around, around, around});
             crowd.bounds.greatest.add(Fvector{around, around, around});

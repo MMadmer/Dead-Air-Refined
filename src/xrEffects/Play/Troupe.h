@@ -117,6 +117,7 @@ struct CellsKept
 {
     Numbers ground; // all pages, one behind the other
     std::vector<u32> columns;
+    bool has_ticked = false;
 };
 
 // The particles of one emitter of one instance.
@@ -193,6 +194,10 @@ struct Instance
     Holder holder() const { return {body.get(), place.position, velocity}; }
 };
 
+GridBox box_of(const Emitter& emitter, const Instance& it);
+// Which cells of a grid something of the level goes through: two words for each page, a bit for each lane.
+void find_solid(const World& world, const Emitter& emitter, const Instance& it, std::span<u32> bits);
+
 // A program with what runs it.
 struct Act
 {
@@ -207,7 +212,7 @@ struct Act
 // Where the numbers of a birth go, behind those of the particle.
 struct Births
 {
-    u32 fraction = no_slot, dt = no_slot, id = no_slot, index = no_slot, count = no_slot, group = no_slot;
+    u32 fraction = no_slot, dt = no_slot, id = no_slot, index = no_slot, count = no_slot, group = no_slot, in_level = no_slot;
     u32 slots = 0; // with the particle's own
 
     Births() = default;

@@ -1,9 +1,9 @@
--- Effects side by side: boards of eight, each played in front of the camera and shot twice, early and settled
+-- Effects side by side: boards of eight, each played in front of the camera and shot, early and settled
 -- (tools\qa\stand\Invoke-Stand.ps1 -Scenario effects -Save qa_meadow -Tga). qa_effects_boards replaces the boards below; the
--- shots come in their order, two for each. After them, how long a frame takes with qa_effects_crowd (none by default) of the
+-- shots come in their order. After them, how long a frame takes with qa_effects_crowd (none by default) of the
 -- smokes of a campfire around the camera. qa_effects_far is how far the first row stands, 9 metres by default,
--- and qa_effects_late when the settled shot is taken, 1500 milliseconds by default;
--- qa_effects_up lifts them.
+-- qa_effects_up lifts them. qa_effects_shots are the times of the shots of a board, { 250, 1500 } milliseconds by default,
+-- more than a second apart; qa_effects_stop is when its effects are told to stop, after the last shot by default.
 local boards = qa_effects_boards or {
 	{ "explosions\\expl_benzin_00", "amik\\explosion\\explosion_f1", "explosions\\expl_car", "explosions\\campfire_no_flame",
 	  "destroy_fx\\destroy_wood_00", "destroy_fx\\destroy_el_box", "monsters\\bloodsucker_step", "hit_fx\\hit_ground_01" },
@@ -14,10 +14,11 @@ local boards = qa_effects_boards or {
 	{ "zones_mine\\zone_gravity_mine_hit_strong", "zones_mine\\zone_acidic_mine_hit", "vehiclefx\\exhaust_kamaz", "damage_fx\\burn_creatures",
 	  "environment_nature\\tree_leaves_falling_01", "monsters\\polter_black_idle", "industrial_particles\\weapon_smoke", "anomaly2\\anomaly_studen" },
 }
-local crowd, near, late = qa_effects_crowd or 0, qa_effects_far or 9, qa_effects_late or 1500
-local up = qa_effects_up or 0
+local crowd, near, up = qa_effects_crowd or 0, qa_effects_far or 9, qa_effects_up or 0
+local shots = qa_effects_shots or { 250, 1500 }
+local stops = qa_effects_stop or math.huge
 
-local stage, frames, t0, board, fps_frames = 0, 0, 0, 0, 0
+local stage, frames, t0, board, shot, fps_frames = 0, 0, 0, 0, 0, 0
 local playing = {}
 
 local function cmd(s) get_console():execute(s) end
@@ -36,7 +37,7 @@ local function play(name, at)
 end
 
 local function stop_all()
-	for _, one in ipairs(playing) do if one:playing() then one:stop() end end
+	for _, one in ipairs(playing) do if one:playing() then one:stop_deffered() end end
 	playing = {}
 end
 
@@ -65,17 +66,16 @@ local function on_update()
 			return
 		end
 		for i, name in ipairs(boards[board]) do play(name, spot(i - 1)) end
-		stage, t0 = 1, now
-	elseif stage == 1 and now - t0 > 250 then
-		shoot(true) stage = 2
-	elseif stage == 2 then
-		shoot(false) stage = 3
-	elseif stage == 3 and now - t0 > late then
-		shoot(true) stage = 4
-	elseif stage == 4 then
-		shoot(false) stop_all() stage = 8
-	elseif stage == 8 and now - t0 > late + 1500 then -- a shot is named by its second
-		stage = 0
+		stage, t0, shot = 1, now, 0
+	elseif stage == 1 then
+		shoot(false)
+		if now - t0 >= stops or shot == #shots then stop_all() end
+		if shot < #shots and now - t0 > shots[shot + 1] then -- a shot is named by its second
+			shot = shot + 1
+			shoot(true)
+		elseif shot == #shots and now - t0 > shots[shot] + 1500 then
+			stage = 0
+		end
 	elseif stage == 5 and now - t0 > 6000 then
 		fps_frames, t0, stage = 0, now, 6
 	elseif stage == 6 then

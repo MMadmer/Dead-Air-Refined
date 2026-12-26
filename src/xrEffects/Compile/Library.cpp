@@ -47,20 +47,37 @@ bool Library::has(const std::string_view file) const
     return std::ranges::any_of(m_files, [&](const auto& known) { return known->name == file; }) || (m_standard && m_standard->has(file));
 }
 
-const Block* Library::emitter(const std::string_view name, const std::string_view kind) const
+// Its own effect comes first, then its file and those before it, which are those it uses: what is written later under the same
+// name is nothing to it.
+const Block* Library::model_of(const Block& text) const
 {
-    const size_t slash = name.rfind('/');
-    const std::string_view file = slash == name.npos ? std::string_view() : name.substr(0, slash);
-    const std::string_view own = slash == name.npos ? name : name.substr(slash + 1);
-    for (auto source = m_files.rbegin(); source != m_files.rend(); ++source)
-    {
-        if (!file.empty() && (*source)->name != file)
-            continue;
-        for (const Block& effect : (*source)->effects)
-            for (const Block& block : effect.blocks)
-                if (block.kind == kind && block.name == own)
-                    return &block;
-    }
+    const std::string_view whole = std::string_view(text.name).substr(text.name.find(" like ") + 6);
+    const size_t slash = whole.rfind('/');
+    const std::string_view file = slash == whole.npos ? std::string_view() : whole.substr(0, slash);
+    const std::string_view name = slash == whole.npos ? whole : whole.substr(slash + 1);
+    const auto in = [&](const Block& effect, const bool written_alone) -> const Block* {
+        const Block* found = nullptr;
+        for (const Block& block : effect.blocks)
+            if (const std::string_view own = std::string_view(block.name).substr(0, written_alone ? block.name.npos : block.name.find(" like "));
+                block.kind == text.kind && &block != &text && own == name)
+                found = &block;
+        return found;
+    };
+    const auto is_of = [&](const Block& effect) { return !effect.blocks.empty() && &text >= effect.blocks.data() && &text <= &effect.blocks.back(); };
+    auto source = m_files.rbegin();
+    while (source != m_files.rend() && std::ranges::none_of((*source)->effects, is_of))
+        ++source;
+    const auto own = source;
+    if (source == m_files.rend())
+        source = m_files.rbegin();
+    else if (file.empty())
+        if (const Block* const found = in(*std::ranges::find_if((*source)->effects, is_of), false))
+            return found;
+    for (; source != m_files.rend(); ++source)
+        if (file.empty() || (*source)->name == file)
+            for (const Block& effect : (*source)->effects)
+                if (const Block* const found = in(effect, source == own))
+                    return found;
     return nullptr;
 }
 

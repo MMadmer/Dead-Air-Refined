@@ -95,6 +95,7 @@ public:
     bool on_card = false;
     u32 records = 0; // where they begin
     float fade = 1;
+    float crisp = 0;
     Fvector4 media{}, detail{}, absorb{};
 
     Volume() { Type = MT_PARTICLE_EFFECT; }
@@ -190,11 +191,11 @@ void EffectVolumes::Destroy()
     m_volumes_count = m_sheets_count = 0;
     m_show = nullptr;
     m_has_card = m_is_ready = false;
-    for (Cells* const cells : {&m_dense, &m_filled, &m_lit, &m_mixed})
+    for (Cells* const cells : {&m_dense, &m_filled, &m_lit, &m_mixed, &m_glows})
         cells->drop();
     m_rays.drop();
     m_depths.drop();
-    m_size = {};
+    m_size = m_glows_size = {};
     m_width = m_height = 0;
     m_fields.destroy();
     m_cloths.destroy();
@@ -252,6 +253,19 @@ bool EffectVolumes::reserve_cells(const std::array<u32, 3>& size)
     const bool made = create(m_mixed, wanted, gvk::FORMAT_R16G16B16A16_FLOAT) && create(m_dense, part(2), gvk::FORMAT_R16_FLOAT) &&
         create(m_lit, part(2), gvk::FORMAT_R16G16B16A16_FLOAT) && create(m_filled, part(4), gvk::FORMAT_R16_FLOAT);
     m_size = made ? wanted : std::array<u32, 3>{};
+    return made;
+}
+
+// What glows is kept apart for those volumes only whose edges are crisp.
+bool EffectVolumes::reserve_glows(const std::array<u32, 3>& size)
+{
+    std::array<u32, 3> wanted;
+    for (u32 axis = 0; axis < 3; ++axis)
+        wanted[axis] = std::max(m_glows_size[axis], size[axis]);
+    if (wanted == m_glows_size)
+        return true;
+    const bool made = create(m_glows, wanted, gvk::FORMAT_R11G11B10_FLOAT);
+    m_glows_size = made ? wanted : std::array<u32, 3>{};
     return made;
 }
 
@@ -350,6 +364,7 @@ void EffectVolumes::Take(const effects::Show& show, const EffectCard* const card
             std::max(settings.number("edges", 3), 0.f), std::max(settings.number("brightest", 0), 0.f)};
         it.detail = {std::max(settings.number("detail", 0), 0.f), 1 / tile, std::fmod(Device.fTimeGlobal * settings.number("detail_rise", 1) / tile, 64.f),
             settings.number("warms", 0)};
+        it.crisp = std::clamp(settings.number("crisp", 1), 1.f, 8.f);
         it.absorb = {0, 0, 0, std::max(settings.number("milky", 1), 0.f)};
         if (const effects::Setting* const absorb = settings.find("absorb"))
             for (u32 i = 0; i < 3; ++i)
@@ -385,11 +400,16 @@ void EffectVolumes::Take(const effects::Show& show, const EffectCard* const card
         const u32 words = records * u32(effects::cells_in_record);
         return words <= buffer.capacity || buffer.reserve(std::bit_ceil(words), sizeof(u32), true);
     };
-    std::array<u32, 3> greatest{};
+    std::array<u32, 3> greatest{}, crisp{1, 1, 1};
     for (u32 i = 0; i < m_volumes_count; ++i)
         for (u32 axis = 0; axis < 3; ++axis)
-            greatest[axis] = std::max(greatest[axis], m_volumes[i]->cells[axis]);
-    if (m_volumes_count && (!room(m_fields, m_field_records) || !reserve_cells(greatest)))
+        {
+            const u32 cells = m_volumes[i]->cells[axis];
+            greatest[axis] = std::max(greatest[axis], cells);
+            if (m_volumes[i]->crisp > 1)
+                crisp[axis] = std::max(crisp[axis], cells);
+        }
+    if (m_volumes_count && (!room(m_fields, m_field_records) || !reserve_cells(greatest) || !reserve_glows(crisp)))
         m_volumes_count = 0;
     if (quads && (!room(m_cloths, m_sheet_records) || !reserve_quads(quads)))
         m_sheets_count = 0;
@@ -451,17 +471,18 @@ void EffectVolumes::draw(CBackend& cmd_list, const Volume& volume)
         cmd_list.set_c("da_volume_step", strides[quality], float(side), float(width), float(height));
         cmd_list.set_c("da_volume_records", float(volume.records), float(volume.bricks[0]), float(volume.bricks[0] * volume.bricks[1]), 0.f);
         cmd_list.set_c("da_volume_frame", frame, 0.f, 0.f, 0.f);
+        cmd_list.set_c("da_volume_glows", 1.f / float(m_glows_size[0]), 1.f / float(m_glows_size[1]), 1.f / float(m_glows_size[2]), volume.crisp);
     };
     gvk::ShaderResourceView* const records = volume.on_card ? m_card->Records().read : m_fields.srv;
     const auto& bricks = volume.bricks;
     m_fill->run(cmd_list, bricks, {records}, {m_dense.write, m_filled.write}, constants);
     m_light->run(cmd_list, {(bricks[0] + 1) / 2, (bricks[1] + 1) / 2, (bricks[2] + 1) / 2}, {m_dense.read, m_filled.read}, {m_lit.write}, constants);
-    m_mix->run(cmd_list, bricks, {records, m_lit.read}, {m_mixed.write}, constants);
+    m_mix->run(cmd_list, bricks, {records, m_lit.read}, {m_mixed.write, m_glows.write}, constants);
 
     // A pixel more on each side for those the picture mixes.
     const auto small_of = [&](const int at, const int size, const int more) { return std::clamp(at / int(side) + more, 0, (size + int(side) - 1) / int(side)); };
     const Irect rays = Irect{}.set(small_of(rect.lt.x, int(width), -2), small_of(rect.lt.y, int(height), -2), small_of(rect.rb.x, int(width), 3), small_of(rect.rb.y, int(height), 3));
-    m_march->run(cmd_list, {u32(rays.width() + 7) / 8, u32(rays.height() + 7) / 8, 1}, {m_mixed.read, m_filled.read, m_dense.read}, {m_rays.write, m_depths.write}, [&] {
+    m_march->run(cmd_list, {u32(rays.width() + 7) / 8, u32(rays.height() + 7) / 8, 1}, {m_mixed.read, m_filled.read, m_dense.read, m_glows.read}, {m_rays.write, m_depths.write}, [&] {
         constants();
         cmd_list.set_c("da_volume_rect", float(rays.lt.x), float(rays.lt.y), float(rays.width()), float(rays.height()));
     });

@@ -13,6 +13,7 @@
 #include "xrEffects/Play/Bank.h"
 #include "xrEffects/Play/Show.h"
 #include "xrEffects/Program/Program.h"
+#include "xrEffects/Program/Solid.h"
 #include "xrEffects/Run/Runner.h"
 
 #include <bit>
@@ -1184,7 +1185,7 @@ effect torch {
 
     CHECK(bank.prepare("fire\\Torch") != Making::Absent);
     const auto torch = bank.find("fire\\Torch");
-    CHECK(torch && torch->children.size() == 1 && torch->children[0] == "fire/torch/smoke");
+    CHECK(torch && torch->children.size() == 1 && torch->children[0].name == "fire/torch/smoke");
     CHECK(bank.prepare("fire\\Torch") == Making::Ready);
     CHECK(!bank.find("fire/water") && said.size() == 1, "%zu", said.size());
     CHECK(!bank.find("broken") && said.size() == 2, "%zu", said.size());
@@ -1207,4 +1208,106 @@ effect torch {
     const auto changed = bank.reread();
     CHECK(changed.size() == 1 && changed[0].first == torch, "%zu: %s", changed.size(), said.back().c_str());
     CHECK(bank.find("fire\\Torch")->children.empty());
+}
+
+// A surface in cells is near the triangle it is of, and no way along an axis leads through it.
+TEST(effects, triangles_become_cells)
+{
+    constexpr std::array<u32, 3> cells{40, 24, 36};
+    constexpr u32 words = 2;
+    std::mt19937 chance(7);
+    const auto random = [&](const float least, const float most) { return std::uniform_real_distribution(least, most)(chance); };
+    u32 far_ones = 0, holes = 0, crossed = 0;
+    for (u32 time = 0; time < 400; ++time)
+    {
+        std::vector<u32> bits(words * cells[1] * cells[2]);
+        const auto is_in = [&](const std::array<s32, 3>& at) {
+            for (u32 i = 0; i < 3; ++i)
+                if (at[i] < 0 || at[i] >= s32(cells[i]))
+                    return false;
+            return (bits[(at[2] * cells[1] + at[1]) * words + at[0] / 32] >> at[0] % 32 & 1) != 0;
+        };
+        std::array<Fvector, 3> corners;
+        const float size = time % 4 ? 12.f : 60.f;
+        const Fvector middle{random(0, 40), random(0, 24), random(0, 36)};
+        for (Fvector& corner : corners)
+            corner.set(middle.x + random(-size, size), middle.y + random(-size, size), middle.z + random(-size, size));
+        effects::Solid(cells, bits).add(corners);
+        const Fvector normal = Fvector().crossproduct(Fvector().sub(corners[1], corners[0]), Fvector().sub(corners[2], corners[0])).normalize();
+        for (s32 z = 0; z < s32(cells[2]); ++z)
+            for (s32 y = 0; y < s32(cells[1]); ++y)
+                for (s32 x = 0; x < s32(cells[0]); ++x)
+                    if (is_in({x, y, z}))
+                        far_ones += std::abs(normal.dotproduct(Fvector{float(x) + 0.5f, float(y) + 0.5f, float(z) + 0.5f}.sub(corners[0]))) > 1.75f;
+        for (u32 i = 0; i < 200; ++i)
+        {
+            float a = random(0, 1), b = random(0, 1);
+            if (a + b > 1)
+                a = 1 - a, b = 1 - b;
+            Fvector at = corners[0];
+            at.mad(Fvector().sub(corners[1], corners[0]), a).mad(Fvector().sub(corners[2], corners[0]), b);
+            const std::array<s32, 3> cell{s32(std::floor(at.x)), s32(std::floor(at.y)), s32(std::floor(at.z))};
+            if (std::ranges::any_of(std::array{0, 1, 2}, [&](const s32 axis) { return cell[axis] < 1 || cell[axis] >= s32(cells[axis]) - 1; }))
+                continue;
+            u32 deep = 0;
+            for (const u32 axis : {1u, 2u})
+                if (std::abs(normal[axis]) > std::abs(normal[deep]))
+                    deep = axis;
+            ++crossed;
+            bool stops = false;
+            for (s32 step = -1; step <= 1; ++step)
+            {
+                std::array<s32, 3> near_one = cell;
+                near_one[deep] += step;
+                stops |= is_in(near_one);
+            }
+            holes += !stops;
+        }
+    }
+    CHECK(crossed > 10000 && !far_ones && !holes, "%u of %u ways go through, %u cells are far", holes, crossed, far_ones);
+}
+
+TEST(effects, a_child_is_given_its_own_numbers)
+{
+    Stage_of stage(R"(
+use "library/life.effect"
+effect parent {
+    emitter e {
+        emitter.update { spawn(count = int(system.age < 0.02 ? 2 : 0)) }
+        particle.spawn {
+            let n = float(spawn.index)
+            particle.position = (n * 10, 0, 0)
+            play("child", position = particle.position, user.height = n + 3, user.lived = n * 2)
+            particle.lifetime = 0.1
+        }
+        particle.update { particle.age += engine.dt  if particle.age > particle.lifetime { kill() } }
+    }
+}
+effect child {
+    user.height = 1
+    user.lived = 0
+    warm = user.lived
+    emitter e {
+        ages = false
+        emitter.update { spawn(count = int(emitter.age < engine.dt * 1.5 ? 1 : 0)) }
+        particle.spawn { particle.born = system.age }
+        sprites { position = (engine.position.x, user.height, system.age) }
+    }
+}
+)");
+    stage.player.play("parent", {});
+    stage.run(0.1f);
+    Show show;
+    show.make(stage.player, {});
+    std::vector<Fvector> seen;
+    for (const Drawn& drawn : show.drawn(Shown::Sprites))
+        for (const Record& record : show.records(Shown::Sprites).subspan(drawn.first, drawn.count))
+            seen.push_back(record.place());
+    std::ranges::sort(seen, {}, &Fvector::x);
+    CHECK(seen.size() == 2, "%zu", seen.size());
+    if (seen.size() == 2)
+    {
+        CHECK(seen[0].y == 3 && seen[1].y == 4, "%f %f", seen[0].y, seen[1].y);
+        CHECK(seen[0].z < 0.2f && seen[1].z > 1.9f && seen[1].z < 2.2f, "%f %f", seen[0].z, seen[1].z);
+    }
 }

@@ -148,6 +148,7 @@ private:
         u32 which, ticket;
         Start start;
         float volume, pitch; // when it is a sound
+        std::array<float, Played::most_given> given{};
     };
     // What comes of a fold's tick for the world. It waits until all are done.
     struct Outcome

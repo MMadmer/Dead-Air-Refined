@@ -23,6 +23,7 @@ struct Grid
     std::array<u32, 3> bricks{1, 1, 1};
     std::array<float, 3> extent{};     // metres
     std::array<float, 3> size{};       // of a cell
+    std::array<float, 3> middle{};     // metres from the effect
     Edge edge = Edge::Clamp;
     float precision = 4096; // of what is poured, which is added up in whole numbers
     // The slots of a cell that have a second column behind all others: a pass that changes what it reads of other cells
@@ -42,6 +43,12 @@ struct Grid
         return (at & ((1u << shift[axis]) - 1)) << (axis == 0 ? 0 : axis == 1 ? shift[0] : shift[0] + shift[1]);
     }
     bool is_flat() const { return !shift[1]; }
+};
+
+// Where the cells of a grid lie in the world.
+struct GridBox
+{
+    Fvector corner, x, y, z; // the edges go from the corner
 };
 
 // The cells of a grid of an instance as those see them who ask.

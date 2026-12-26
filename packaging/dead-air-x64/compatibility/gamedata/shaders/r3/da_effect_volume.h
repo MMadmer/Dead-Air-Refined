@@ -17,6 +17,7 @@ uniform float4 da_volume_in_z;
 uniform float4 da_volume_texel;		// a cell of the texture that has one for each, w: metres of a cell
 uniform float4 da_volume_media;		// x: the sun's lobe, y: where the surface of a liquid is (0: none), z: how soft the faces are, cells, w: the brightest it gets (0: any)
 uniform float4 da_volume_detail;	// x: cells the noise folds it by, y: tiles of the noise a metre, z: the noise's rise, tiles, w: how much of its glow a surface takes
+uniform float4 da_volume_glows;		// xyz: a cell of the texture of what glows, w: the power it is kept under, 1: it is with the rest
 uniform float4 da_volume_absorb;	// rgb: of a liquid, a metre, w: how milky it is, a metre
 uniform float4 da_volume_step;		// x: cells of a step, y: pixels of the picture for one of the march, zw: the size of the picture
 

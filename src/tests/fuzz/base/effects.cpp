@@ -41,6 +41,11 @@ struct Surroundings final : effects::World
     float exposure(const Fvector&) const override { return 0.5f; }
     void feel_wind(const effects::Question& question) const override { fill(question, 3, 1.5f); }
     void feel_stir(const effects::Question& question) const override { fill(question, 3, 0.5f); }
+    void find_solid(const Fmatrix&, const std::array<u32, 3>& cells, const std::span<u32> bits) const override
+    {
+        if (cells[0] && !bits.empty())
+            bits[0] = 1;
+    }
     void ask_stirred(const effects::Question& question) const override { fill(question, 1, std::bit_cast<float>(~0u)); }
 
 private:

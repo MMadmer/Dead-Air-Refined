@@ -107,6 +107,8 @@ target_sources_grouped(
     "Program/Op.h"
     "Program/Program.cpp"
     "Program/Program.h"
+    "Program/Solid.cpp"
+    "Program/Solid.h"
     "Program/Tables.cpp"
     "Program/Tables.h"
     "Program/World.h"

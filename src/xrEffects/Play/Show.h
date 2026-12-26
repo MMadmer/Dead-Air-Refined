@@ -31,12 +31,6 @@ static_assert(sizeof(Record) == 64);
 
 std::span<const Cell> cells_of(Shown shown);
 
-// Where the cells of a grid lie in the world.
-struct GridBox
-{
-    Fvector corner, x, y, z; // the edges go from the corner
-};
-
 // Particles of one renderer of one instance.
 struct Drawn
 {

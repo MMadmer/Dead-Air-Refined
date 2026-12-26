@@ -11,6 +11,7 @@
 Texture3D<float4> s_mix : register(t0);
 Texture3D<float> s_filled : register(t1);
 Texture3D<float> s_dense : register(t2);
+Texture3D<float3> s_glows : register(t3);
 Texture3D s_cloud_detail;	// three octaves of cells
 
 RWTexture2D<float4> u_ray : register(u0);
@@ -30,16 +31,22 @@ float face(float3 cell)
 
 float4 folded(float3 cell)
 {
-	float4 it = mix_at(cell);
+	const float shown = face(cell);
 	// A cell is some centimetres and the edge of a flame is finer: a noise that rises with it moves the place it is read at.
-	[branch] if (da_volume_detail.x > 0.0f && max(it.a, max(it.r, max(it.g, it.b))) > 1e-3f)
+	[branch] if (da_volume_detail.x > 0.0f)
 	{
 		float3 q = cell * (da_volume_texel.w * da_volume_detail.y);
 		q.y = (q.y - da_volume_detail.z) * 0.5f;
 		const float3 n = s_cloud_detail.SampleLevel(smp_linear, q, 0).rgb - 0.6f;
-		it = mix_at(cell + float3(n.r + 0.6f * n.b, 0.35f * n.b, n.g - 0.6f * n.b) * da_volume_detail.x);
+		cell += float3(n.r + 0.6f * n.b, 0.35f * n.b, n.g - 0.6f * n.b) * da_volume_detail.x;
 	}
-	return it * face(cell);
+	float4 it = mix_at(cell);
+	[branch] if (da_volume_glows.w > 1.0f)
+	{
+		const float3 glow = s_glows.SampleLevel(smp_rtlinear, clamp(cell, 0.5f, da_volume_cells - 0.5f) * da_volume_glows.xyz, 0);
+		it.rgb += glow * pow(max(max(glow.r, max(glow.g, glow.b)), 1e-6f), da_volume_glows.w - 1.0f);
+	}
+	return it * shown;
 }
 
 // How far on along the ray nothing can be: the middles of the bricks round a place are the corners of a cube that is empty.

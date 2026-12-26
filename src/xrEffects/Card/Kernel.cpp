@@ -784,6 +784,13 @@ class Writer
         const Id number = m.op(Do::CompositeExtract, m.word, {m_group, 0});
         return {number, add(of_record(Orders, WORD(Order, ground)), times(number, page_words(columns_of(m_emitter)))), m.bits(page_lanes)};
     }
+    // 1 where the level goes through the cell: a bit for each lane, two words for each page.
+    Id in_level(const PageOf& page)
+    {
+        const Id word = add(add(of_record(Orders, WORD(Order, spawners)), times(page.number, 2)), m.op(Do::ShiftRightLogical, m.word, {m_lane, m.bits(5)}));
+        const Id bit = m.op(Do::ShiftRightLogical, m.word, {get(Words, word), m.op(Do::BitwiseAnd, m.word, {m_lane, m.bits(31)})});
+        return as_word(m.op(Do::ConvertUToF, m.number, {m.op(Do::BitwiseAnd, m.word, {bit, m.bits(1)})}));
+    }
     Id number_of_cell(const PageOf& page) { return add(times(page.number, page_lanes), m_lane); }
     Id own_word(const PageOf& page, const Id column) { return add(add(page.ground, page_head), add(times(column, page_lanes), m_lane)); }
     // A number of a cell of the page as it is read now, for those who go over the cells of their own grid.
@@ -1446,6 +1453,7 @@ public:
             return slot == births.id || slot == births.index ? number_of_cell(page)
                 : slot == births.fraction                    ? m.bits(std::bit_cast<u32>(1.f))
                 : slot == births.count                       ? m.bits(m_emitter.most)
+                : slot == births.in_level                    ? in_level(page)
                                                              : m.bits(0);
         }, page, false);
         return finish();

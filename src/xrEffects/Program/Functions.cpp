@@ -72,7 +72,7 @@ void play_effect(const Question& question)
             question.answers[0][lane] = std::bit_cast<float>(played.ticket);
         }
         if (deed != Played::Deed::Ends)
-            for (u32 i = 0; i < std::size(played.numbers); ++i)
+            for (u32 i = 0; i + 1 < question.argument_count; ++i)
                 played.numbers[i] = question.arguments[1 + i][lane];
     }
 }

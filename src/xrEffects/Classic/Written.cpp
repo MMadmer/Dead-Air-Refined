@@ -34,6 +34,8 @@ struct Domain
 };
 static_assert(sizeof(Domain) == 68);
 
+constexpr std::string_view fires = "da_fire\\"; // and a preset: the effect of its cells
+
 std::string say(const float number) { return std::isfinite(number) ? std::format("{}", number) : number > 0 ? "1e30" : "0"; }
 std::string say(const Fvector& v) { return std::format("({}, {}, {})", say(v.x), say(v.y), say(v.z)); }
 std::string say(const bool truth) { return truth ? "true" : "false"; }
@@ -473,20 +475,76 @@ class Writer
         line("    {}", time);
     }
 
-    void fluid(const u32 number, const Sprite& sprite, const std::string& time)
+    // Its cells are an effect of its own, for they are told how long the fire has burned already.
+    void fire(const u32 number, const Sprite& sprite, const std::string& time)
     {
-        const Fluid* const by = m_definitions.fluid(sprite.fluid);
         begin_emitter(number, 1, time);
         line("    classic_one()");
         line("}}");
-        line("particle.spawn {{ particle.dying = 0 particle.burned = 0 }}");
-        line("particle.update {{");
-        line("    particle.burned += engine.dt");
-        line("    particle.dying = engine.stopping || emitter.state != 0 ? particle.dying + engine.dt : 0");
-        line("    if particle.dying > {} || emitter.gone {{ kill() }}", say(by && !by->blast ? by->dies_in : by ? by->duration : 0.f));
+        line("particle.spawn {{ particle.fine = int(0) particle.coarse = int(0) particle.lived = 0 particle.took = 0 }}");
+        line("particle.update {{ classic_fire(fine = \"{0}{1}\", coarse = \"{0}{1}\\far\") }}", fires, sprite.fluid);
         line("}}");
-        line("volume {{ by = classic_fluid fluid = \"{}\" unseen = true }}", sprite.fluid);
+    }
+
+    // The presets were written for cells that lost more of their heat and of their speed with every step than those of the
+    // library do. The factors stand for that: a preset looks as it has always looked.
+    std::string cells_of_fire(const Fluid& by, const bool is_far)
+    {
+        const float cell = std::clamp(by.number("fluid_cell", 0.035f), 0.015f, 0.12f) * (64.f / 56.f), base = by.number("fluid_base", 0.12f);
+        const float given = by.number("fluid_radius", 0), radius = given > 0 ? given : by.number("radius", 0.32f) * 1.15f;
+        const Fvector box{56 * cell, 84 * cell, 56 * cell}, middle{0, base - 0.6f + box.y * 0.5f, 0};
+        const float wide = std::max(14.f, box.x * 5), high = wide * 0.7f, less = is_far ? 2.f : 1.f;
+        const auto size = [&](const float x, const float y) { return std::format("({}, {}, {})", int(x / less), int(y / less), int(x / less)); };
+        m_text = "use \"library/fires.effect\"\neffect fire {\n";
+        line("tick = 0.0333 warm = user.lived warm_tick = 0.0333 hidden = sleep unseen = 9 distance = 150");
+        line("user.lived = 0 user.hides = 0 user.within = 1000000");
+        line("system.spawn {{");
+        line("    fire_begins(goes_out = {}, smokes_on = {}, box = {}, middle = {}, edge = {}, hides = user.hides, {})", say(std::max(by.number("fluid_douse", 1.2f), 0.05f)),
+            say(std::max(by.number("fluid_smoulder", 10), 1.5f)), say(box), say(middle), say(cell * 8), is_far ? "nearest = user.within" : "farthest = user.within * 1.1");
         line("}}");
+        line("system.update {{ fire_goes() }}");
+        line("emitter holds like fire_holds {{ }}");
+        line("grid gas_far like fire_far {{ cells = {} extent = {} at = {} }}", size(28, 42), say(box), say(middle));
+        line("grid gas like fire {{");
+        line("    cells = {} extent = {} at = {}", size(56, 84), say(box), say(middle));
+        line("    emitter.spawn {{");
+        const auto tells = [&](const std::string_view name, const float value) { line("        emitter.{} = {}", name, say(value)); };
+        tells("base", base);
+        tells("radius", std::max(radius, 0.05f));
+        tells("deep", std::max(by.number("fluid_bed", 0.35f), 0.05f));
+        tells("fuel_there", by.number("fluid_fuel", 0.8f) * 1.3f);
+        tells("catches", by.number("fluid_couple", 4) * 2);
+        tells("blows", by.number("fluid_inject", 0.35f) * 2.5f);
+        tells("smoulders", by.number("fluid_smoulder_soot", 0.5f) * 2);
+        tells("rise", by.number("fluid_buoyancy", 20) * 0.55f);
+        tells("weigh", -by.number("fluid_smoke_lift", 0));
+        tells("swirl", by.number("fluid_vorticity", 0.12f) * 3);
+        tells("smoke_fades", by.number("fluid_smoke_fade", 0.4f));
+        tells("heat_fades", by.number("fluid_cooling", 2.2f) * 0.65f);
+        tells("heat_goes", by.number("fluid_cooling", 2.2f) * 0.35f);
+        tells("burns", by.number("fluid_burn", 6) * 1.5f);
+        tells("kindles", by.number("fluid_ignition", 0.08f));
+        tells("burning_heat", by.number("fluid_t_per_burn", 1.5f));
+        tells("burning_smoke", by.number("fluid_smoke_per_burn", 0.6f) * 8);
+        tells("burning_swells", by.number("fluid_expansion", 0.5f) * 2);
+        line("    }}");
+        const float absorbs = by.number("fluid_absorb", 2), detail = std::clamp(by.number("fluid_detail", 0), 0.f, 4.f);
+        line("    volume {{");
+        line("        by = show_fire glows = {} power = {} hottest = {} absorbs = {} absorbs_hot = {} albedo = {}", say(by.number("fluid_flame", 10) * 3.5f),
+            say(std::max(by.number("fluid_emission_pow", 3), 0.5f) + 0.5f), say(std::max(by.number("fluid_core_t", 1.8f), 0.1f) * 0.75f), say(absorbs),
+            say(by.number("fluid_absorb_hot", 0)), say(by.number("fluid_albedo", 0.6f)));
+        line("        detail = {} detail_size = {} detail_rise = {} brightest = {} warms = {} crisp = 3 edges = {}", say(detail * 0.5f / less),
+            say(std::max(by.number("fluid_detail_size", 0.3f), 0.02f)), say(by.number("fluid_detail_rise", 1.6f)), say(std::max(by.number("fluid_ceiling", 1.3f), 0.f) * 1.15f),
+            say(by.number("fluid_ember", 1.1f)), int(8 / less));
+        line("    }}");
+        line("}}");
+        line("grid plume like fire_plume {{");
+        line("    cells = {} extent = {} at = {}", size(48, 32), say(Fvector{wide, high, wide}), say(Fvector{0, high * 0.5f - 0.6f, 0}));
+        line("    volume {{ by = show_plume edges = {} detail = {} detail_size = 1.6 detail_rise = 0.6 lobe = 0.45 absorbs = {} albedo = {} flame = {} }}", int(8 / less),
+            say(0.9f / less), say(absorbs * 4), say(by.number("fluid_albedo", 0.6f)), say(Fvector{0, base + 0.4f, 0}));
+        line("}}");
+        m_text += "}\n";
+        return std::move(m_text);
     }
 
     void sprites(const u32 number, const Sprite& sprite, const Children& children, const std::string& time)
@@ -596,7 +654,7 @@ class Writer
     {
         const Fluid* const by = sprite.fluid.empty() ? nullptr : m_definitions.fluid(sprite.fluid);
         const bool limited = by ? by->blast : sprite.has(Sprite::time_limit) && sprite.limit >= 0;
-        const float limit = by ? by->duration : sprite.limit;
+        const float limit = by ? by->duration() : sprite.limit;
         const std::string time = std::format("classic_time(limited = {}, limit = {}{})", say(limited), say(limited ? limit : 0.f), of_group);
         if (sprite.fluid == "off" || (!sprite.fluid.empty() && !by) || (sprite.fluid.empty() && !sprite.most))
         {
@@ -605,7 +663,7 @@ class Writer
             line("}}");
         }
         else if (by)
-            fluid(number, sprite, time);
+            fire(number, sprite, time);
         else
             sprites(number, sprite, children, time);
     }
@@ -615,6 +673,13 @@ public:
 
     std::string write(const std::string_view name)
     {
+        if (name.starts_with(fires))
+        {
+            const std::string_view preset = name.substr(fires.size()), far = "\\far";
+            const bool is_far = preset.ends_with(far);
+            const Fluid* const by = m_definitions.fluid(is_far ? preset.substr(0, preset.size() - far.size()) : preset);
+            return by ? cells_of_fire(*by, is_far) : std::string();
+        }
         const Sprite* const sprite = m_definitions.sprite(name);
         const Group* const group = sprite ? nullptr : m_definitions.group(name);
         if (!sprite && !group)

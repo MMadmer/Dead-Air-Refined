@@ -174,6 +174,22 @@ TEST(effects, every_definition_of_a_game)
             }
     });
     const auto took = std::chrono::duration<double>(std::chrono::steady_clock::now() - begun).count();
+    // The fires of cells are effects of their own, which these play.
+    std::set<std::string> fires;
+    for (const auto& effect : kept)
+        for (const Effect::Child& child : effect->children)
+            if (child.name.starts_with("da_fire"))
+                fires.insert(child.name);
+    CHECK(fires.size() == 8, "%zu", fires.size());
+    for (const std::string& name : fires)
+    {
+        std::string why;
+        std::vector<Problem> problems;
+        const std::shared_ptr<const Effect> effect = made(classic::written(all, name, false, why), problems);
+        for (const Problem& problem : problems)
+            ++wrong[std::format("{}: {}", name, to_text(problem))];
+        CHECK(effect && effect->emitters.size() == 4, "%s", name.c_str());
+    }
     // What all of them together weigh: programs that differ in numbers alone have one recipe.
     std::set<const Recipe*> recipes;
     size_t shared = 0, alone = 0;

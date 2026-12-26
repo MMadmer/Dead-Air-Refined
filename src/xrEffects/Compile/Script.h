@@ -57,7 +57,8 @@ public:
         std::function<Node()> steady_seed; // of those that stay the same for a particle's whole life
         std::function<void(const Value& count, const Value& first, const Value& every, const Value& group)> spawn;
         std::function<u32(const Emission& emission)> event; // its number, or nobody_hears
-        std::function<u32(std::string_view name, bool is_sound)> child; // the number of an effect or a sound that is played
+        // The number of an effect or a sound that is played, and what is given to its own numbers.
+        std::function<u32(std::string_view name, bool is_sound, std::vector<std::string> gives)> child;
         std::function<std::optional<std::string>(const CellsAsk& ask, Value& answer)> cells; // answers what is wrong
         std::function<bool(std::string_view name)> written;  // whether a stage before this one has given it another value
         std::set<std::string, std::less<>> spaces;           // the names an emitter's values may be read under

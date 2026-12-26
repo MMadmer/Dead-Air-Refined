@@ -6,6 +6,7 @@
 #include "EnvironmentFrame.h"
 #include "IGame_Level.h"
 #include "xr_collide_form.h"
+#include "xrEffects/Program/Solid.h"
 
 #include <bit>
 
@@ -65,6 +66,38 @@ void EffectsWorld::cast(const effects::Question& question) const
         answer(question.answers + 2, lane, at);
         answer(question.answers + 5, lane, normal);
         put(8, lane, material);
+    }
+}
+
+void EffectsWorld::find_solid(const Fmatrix& place, const std::array<u32, 3>& cells, const std::span<u32> bits) const
+{
+    const CDB::MODEL* const level = g_pWorld ? g_pWorld->ObjectSpace.GetStaticModel() : nullptr;
+    if (!level)
+        return;
+    Fbox box;
+    box.invalidate();
+    for (u32 corner = 0; corner < 8; ++corner)
+    {
+        Fvector at;
+        place.transform_tiny(at, Fvector().set(corner & 1 ? float(cells[0]) : 0.f, corner & 2 ? float(cells[1]) : 0.f, corner & 4 ? float(cells[2]) : 0.f));
+        box.modify(at);
+    }
+    Fvector center, half;
+    box.getcenter(center);
+    box.getradius(half);
+    CDB::COLLIDER found;
+    found.box_query(CDB::OPT_FULL_TEST, level, center, half);
+    Fmatrix to_cells;
+    to_cells.invert_44(place);
+    effects::Solid solid(cells, bits);
+    const CDB::TRI* const triangles = level->get_tris();
+    const Fvector* const points = level->get_verts();
+    for (const CDB::RESULT& one : *found.r_get())
+    {
+        std::array<Fvector, 3> corners;
+        for (u32 i = 0; i < 3; ++i)
+            to_cells.transform_tiny(corners[i], points[triangles[one.id].verts[i]]);
+        solid.add(corners);
     }
 }
 

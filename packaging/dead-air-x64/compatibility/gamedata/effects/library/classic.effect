@@ -699,12 +699,39 @@ module classic_sprites {
         record.velocity = way_to_world(velocity)
     }
 }
-// A simulated fire (dead_air_x64_fire.ltx) stands where the effect does; how long it has burned and how long it has been going
-// out is told to it.
-module classic_fluid {
+// A fire of cells (dead_air_x64_fire.ltx) stands where the effect does: one of small cells near the camera, one of large cells
+// farther away. The one that takes over burns unseen until it looks as a fire that has burned for a while; then the other one
+// goes. What burns as the level comes up has burned for a while as well.
+module classic_fire {
+    stages particle.update
+    input text fine
+    input text coarse
+    input float within = 45         // metres from the camera, at the highest quality of effects
     code {
-        record.position = to_world(particle.position)
-        record.radius = 1
-        record.glow = (particle.burned, particle.dying, 0)
+        let ends = engine.stopping || emitter.state != 0
+        let reach = within * float(engine.quality) / 3
+        let is_near = engine.camera_distance < reach * (particle.fine != 0 ? 1.1 : 1)
+        let begins = particle.lived == 0
+        particle.lived += engine.dt
+        particle.took += engine.dt
+        let lived = begins && engine.time < 5 ? 3.5 : 0
+        let hides = begins ? 0 : 6
+        if !ends && is_near && particle.fine == 0 {
+            particle.fine = play(fine, position = particle.position, repeats = true, user.lived = lived, user.hides = hides, user.within = reach)
+            particle.took = begins ? 10 : 0
+        }
+        if !ends && !is_near && particle.coarse == 0 {
+            particle.coarse = play(coarse, position = particle.position, repeats = true, user.lived = lived, user.hides = hides, user.within = reach)
+            particle.took = begins ? 10 : 0
+        }
+        if particle.fine != 0 && (ends || (!is_near && particle.took > 6.5)) {
+            end(particle.fine)
+            particle.fine = int(0)
+        }
+        if particle.coarse != 0 && (ends || (is_near && particle.took > 6.5)) {
+            end(particle.coarse)
+            particle.coarse = int(0)
+        }
+        if ends { kill() }
     }
 }

@@ -47,6 +47,7 @@ struct Crowd
     u32 page_words = 0;
     u32 idle = 0;    // rounds in which the last piece was not needed
     u32 turned = 0;  // of the cells of a grid: GridRow::turned
+    bool has_ticked = false; // the cells of a grid
     bool is_measured = false;
     Fvector least{}, greatest{}; // its box, as the card told it
 
@@ -61,7 +62,7 @@ struct Want
     u32 number;   // of the emitter in its effect
     u32 births;   // of all spawners
     u32 next;     // the number of the first of them
-    u32 spawners; // where their `Spawned` are among the words
+    u32 spawners; // where their `Spawned` are among the words; of a grid that is not born yet: the bits of cell.in_level
 };
 
 // The tick of an instance: its wants lie side by side.

@@ -45,8 +45,8 @@ private:
     ref_shader m_paper; // a volume's rays into the picture
     ref_geom m_quad;
     // One set for all volumes: each fills the corner it needs right before it is drawn.
-    std::array<u32, 3> m_size{};
-    Cells m_dense, m_filled, m_lit, m_mixed;
+    std::array<u32, 3> m_size{}, m_glows_size{};
+    Cells m_dense, m_filled, m_lit, m_mixed, m_glows;
     u32 m_width = 0, m_height = 0;
     Picture m_rays, m_depths;
 
@@ -67,6 +67,7 @@ private:
     static bool create(Cells& cells, std::array<u32, 3> size, gvk::Format format);
     static bool create(Picture& picture, u32 width, u32 height, gvk::Format format);
     bool reserve_cells(const std::array<u32, 3>& size);
+    bool reserve_glows(const std::array<u32, 3>& size);
     bool reserve_picture(u32 width, u32 height);
     bool reserve_quads(u32 quads);
     void drop_quads();

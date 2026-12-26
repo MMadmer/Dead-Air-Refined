@@ -783,12 +783,13 @@ effect tested {
         cells = (16, 12, 8)
         extent = (4, 3, 2)
         halves = "a, b, c, d, e"
+        at = (0.3, -1, 0)
         cell.spawn {
             cell.a = cell.index.x * 0.1
             cell.b = cell.index.y * 0.1
             cell.c = (cell.index.z * 0.1, 1, 2)
             cell.d = 0.5
-            cell.e = 0
+            cell.e = cell.in_level
         }
         cell.update { cell.e += 0.25 }
         stage spread {

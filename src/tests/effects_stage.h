@@ -81,6 +81,16 @@ struct EmptyWorld final : World
             answer(8, 0);
         }
     }
+    void find_solid(const Fmatrix& place, const std::array<u32, 3>& cells, const std::span<u32> bits) const override
+    {
+        const u32 words = (cells[0] + 31) / 32;
+        for (u32 x = 0; x < cells[0]; ++x)
+            for (u32 y = 0; y < cells[1]; ++y)
+                for (u32 z = 0; z < cells[2]; ++z)
+                    if (Fvector low, high; place.transform_tiny(low, Fvector().set(float(x), float(y), float(z))),
+                        place.transform_tiny(high, Fvector().set(float(x), float(y + 1), float(z))), low.y <= 0 && high.y > 0)
+                        bits[(size_t(z) * cells[1] + y) * words + x / 32] |= 1u << x % 32;
+    }
     void feel_stir(const Question& question) const override { feel_wind(question); }
     void ask_stirred(const Question& question) const override
     {

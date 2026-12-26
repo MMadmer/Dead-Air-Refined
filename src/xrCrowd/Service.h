@@ -49,6 +49,7 @@ public:
     float exposure(const Fvector& point) const override { return m_around.exposure(point); }
     void feel_stir(const effects::Question& question) const override { m_around.feel_stir(question); }
     void ask_stirred(const effects::Question& question) const override { m_around.ask_stirred(question); }
+    void find_solid(const Fmatrix& place, const std::array<u32, 3>& cells, const std::span<u32> bits) const override { m_around.find_solid(place, cells, bits); }
 
     void find_node(const effects::Question& question) const override;
     void lead(const effects::Question& question) const override;

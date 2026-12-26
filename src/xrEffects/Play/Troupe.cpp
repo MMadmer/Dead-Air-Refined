@@ -95,6 +95,48 @@ void Pages::clear()
     m_count = 0;
 }
 
+GridBox box_of(const Emitter& emitter, const Instance& it)
+{
+    const auto& [x, y, z] = emitter.grid->extent;
+    const auto& at = emitter.grid->middle;
+    GridBox made{{at[0] - x * 0.5f, at[1] - y * 0.5f, at[2] - z * 0.5f}, {x, 0, 0}, {0, y, 0}, {0, 0, z}};
+    if (!emitter.local)
+    {
+        made.corner.add(it.place.position);
+        return made;
+    }
+    made.corner = it.place.point(made.corner);
+    for (Fvector* const edge : {&made.x, &made.y, &made.z})
+        *edge = it.place.way(Fvector().mul(*edge, it.place.scale));
+    return made;
+}
+
+void find_solid(const World& world, const Emitter& emitter, const Instance& it, const std::span<u32> bits)
+{
+    const Grid& grid = *emitter.grid;
+    const auto& cells = grid.cells;
+    GridBox box = box_of(emitter, it);
+    Fmatrix place;
+    place.identity();
+    place.i.mul(box.x, 1 / float(cells[0]));
+    place.j.mul(box.y, 1 / float(cells[1]));
+    place.k.mul(box.z, 1 / float(cells[2]));
+    place.c = box.corner;
+    const u32 words = (cells[0] + 31) / 32;
+    std::vector<u32> rows(size_t(words) * cells[1] * cells[2]);
+    world.find_solid(place, cells, rows);
+    for (u32 z = 0; z < cells[2]; ++z)
+        for (u32 y = 0; y < cells[1]; ++y)
+            for (u32 i = 0; i < words; ++i)
+                for (u32 row = rows[(size_t(z) * cells[1] + y) * words + i]; row; row &= row - 1)
+                {
+                    const u32 x = i * 32 + u32(std::countr_zero(row));
+                    const u32 page = grid.page_part(0, x) + grid.page_part(1, y) + grid.page_part(2, z);
+                    const u32 lane = grid.lane_part(0, x) + grid.lane_part(1, y) + grid.lane_part(2, z);
+                    bits[page * 2 + lane / 32] |= 1u << lane % 32;
+                }
+}
+
 Act::Act(const Program& program, const u32 lanes)
     : runner(Runner::of(program, lanes)), constants(reinterpret_cast<const float*>(program.constants.data()))
 {}
@@ -111,6 +153,7 @@ Births::Births(const Layout& particle, const Layout& born) : slots(particle.slot
     index = slot("spawn.index");
     count = slot("spawn.count");
     group = slot("spawn.group");
+    in_level = slot("spawn.in_level");
 }
 
 Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effect(std::move(effect_))
@@ -135,7 +178,7 @@ Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effec
         part.is_herd = !emitter.card && emitter.place[0].slot != no_slot && (emitter.levels.count > 1 ||
             (!in_order && (is_met || std::ranges::any_of(emitter.stages, by_place))));
         part.tells = !emitter.card && (!emitter.events.empty() ||
-            !effect->sounds.empty() || std::ranges::any_of(effect->children, [](const std::string& child) { return !child.empty(); }));
+            !effect->sounds.empty() || std::ranges::any_of(effect->children, [](const Effect::Child& child) { return !child.name.empty(); }));
         for (const Event& event : emitter.events)
             part.channels.push_back(event.of_world ? 0 : no_slot);
         for (const Renderer& renderer : emitter.renderers)

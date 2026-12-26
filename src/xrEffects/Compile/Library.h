@@ -44,9 +44,8 @@ public:
     const Function* function(std::string_view name, std::string_view for_file = {}) const;
     bool has(std::string_view file) const;
     std::optional<std::string> data(const std::string_view file) const { return m_data ? m_data(file) : std::nullopt; }
-    // "file/emitter", or an emitter of any of the files by its name alone.
-    // Or a grid.
-    const Block* emitter(std::string_view name, std::string_view kind = "emitter") const;
+    // What an emitter or a grid of one of the files, "x like y" or "x like file/y", is like.
+    const Block* model_of(const Block& text) const;
     const Block* channel(std::string_view name) const;
     const Block* kind(std::string_view name) const;
     std::span<const std::shared_ptr<const SourceFile>> files() const { return m_files; }

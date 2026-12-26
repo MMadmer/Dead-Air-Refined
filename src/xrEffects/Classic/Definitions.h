@@ -77,12 +77,18 @@ struct Group
     std::vector<Item> items;
 };
 
-// How long a simulated fire burns: all a definition that is drawn as one needs of it.
+// A preset of dead_air_x64_fire.ltx: a fire of cells that stands in place of the sprites.
 struct Fluid
 {
     bool blast = false;
-    float duration = 0;
-    float dies_in = 4.5f; // seconds after it was stopped
+    std::map<std::string, float, std::less<>> numbers;
+
+    float number(const std::string_view key, const float otherwise) const
+    {
+        const auto found = numbers.find(key);
+        return found == numbers.end() ? otherwise : found->second;
+    }
+    float duration() const { return std::max(number("blast_duration", 2.6f), 0.3f); } // of a blast
 };
 
 class Definitions

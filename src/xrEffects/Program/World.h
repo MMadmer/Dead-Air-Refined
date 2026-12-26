@@ -7,7 +7,9 @@
 #include "Functions.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <span>
 #include <vector>
 
 namespace effects
@@ -34,6 +36,10 @@ struct World
     virtual void feel_stir(const Question& question) const = 0;
     // is_stirred(position, radius)
     virtual void ask_stirred(const Question& question) const = 0;
+
+    // cell.in_level: which cells of a box something of the level itself goes through. The box is told by what takes a place in
+    // cells into the world. The bits, clear beforehand, lie in rows along x of whole words, those along y behind one another.
+    virtual void find_solid(const Fmatrix& place, const std::array<u32, 3>& cells, std::span<u32> bits) const = 0;
 
     // What crowds ask. A world without a ground to walk on answers with nothing.
     // node_at(position, node): the ground somebody stands on, the piece of it he stood on last being known (0 when it is not):
@@ -98,7 +104,10 @@ struct Played
 
     u32 which;         // of Effect::children for one that begins, else what `play` answered
     u32 ticket;        // what it answers, 0 when nobody reads it
-    float numbers[13]; // a place, a rotation, a velocity, a size (a sound's volume), 1 for one that repeats, a sound's pitch
+    // A place, a rotation, a velocity, a size (a sound's volume), 1 for one that repeats, a sound's pitch, and what is given to
+    // the effect's own numbers: Effect::Child::gives.
+    static constexpr u32 most_given = 4;
+    float numbers[13 + most_given];
 };
 
 struct Teller

@@ -83,7 +83,7 @@ std::shared_ptr<Effect> Bank::effect_of(const Entry& entry)
             return;
         // An effect of the same file is played by its name alone.
         const std::string own = file.substr(0, file.size() - extension.size());
-        for (std::string& child : effect->children)
+        for (auto& [child, gives] : effect->children)
             if (std::ranges::find(source.effects, child, &Block::name) != source.effects.end())
                 child = own + "/" + child;
     };
@@ -127,9 +127,9 @@ void Bank::make(Entry& entry)
     {
         effect->name = entry.name;
         // What its particles play has to be there when they play it.
-        for (const std::string& child : effect->children)
-            if (!child.empty())
-                prepare(child);
+        for (const Effect::Child& child : effect->children)
+            if (!child.name.empty())
+                prepare(child.name);
         ++m_made;
     }
     entry.effect = effect;
@@ -206,9 +206,9 @@ std::vector<std::pair<std::shared_ptr<const Effect>, std::shared_ptr<const Effec
             if (auto now = effect_of(*entries[i]))
             {
                 now->name = entries[i]->name;
-                for (const std::string& child : now->children)
-                    if (!child.empty())
-                        prepare(child);
+                for (const Effect::Child& child : now->children)
+                    if (!child.name.empty())
+                        prepare(child.name);
                 entries[i]->effect = std::move(now);
                 entries[i]->state = Making::Ready;
             }

@@ -286,12 +286,12 @@ void Definitions::resolve_fluids(const CInifile& rules)
         const pcstr section = is_blast ? blast.c_str() : rules.section_exist(own.c_str()) ? own.c_str() : fire.c_str();
         if (!rules.section_exist(section))
             return;
-        const auto number = [&](const pcstr key, const float otherwise) { return rules.line_exist(section, key) ? rules.r_float(section, key) : otherwise; };
         Fluid made;
         made.blast = is_blast;
-        made.duration = std::max(number("blast_duration", 2.6f), 0.3f);
-        made.dies_in = std::max(number("fluid_smoulder", 10.f), 1.5f) + 3.f;
-        m_fluids.insert_or_assign(preset, made);
+        for (const auto& item : rules.r_section(section).Data)
+            if (item.first.size() && item.second.size())
+                made.numbers[item.first.c_str()] = rules.r_float(section, item.first.c_str());
+        m_fluids.insert_or_assign(preset, std::move(made));
     };
     u32 mapped = 0, blasts = 0, groups = 0;
     // [shader_volume] names the sprites that a volume takes the place of beside the shared table's: the flame and the smoke of
@@ -404,7 +404,7 @@ float Definitions::limit(const std::string_view name) const
         if (one->fluid.empty())
             return one->has(Sprite::time_limit) ? one->limit : -1.f;
         const Fluid* const by = fluid(one->fluid);
-        return by && by->blast ? by->duration : -1.f;
+        return by && by->blast ? by->duration() : -1.f;
     }
     const Group* const one = group(name);
     return one ? one->limit : -1.f;

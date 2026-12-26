@@ -27,7 +27,7 @@ constexpr std::string_view effect_settings[]{"most", "yields", "distance", "fade
     "hidden", "unseen", "seed", "kind", "margin", "lod"};
 constexpr std::string_view emitter_settings[]{"target", "space", "most", "interpolate", "ages", "motion", "quality", "bounds",
     "levels", "ticks", "most_near"};
-constexpr std::string_view grid_settings[]{"target", "space", "cells", "extent", "edge", "precision", "quality", "lasts", "halves"};
+constexpr std::string_view grid_settings[]{"target", "space", "cells", "extent", "edge", "precision", "quality", "lasts", "halves", "at"};
 constexpr u32 most_cells = 1u << 21;
 // Of a particle, what the player writes.
 constexpr std::string_view told_names[]{"particle.behind", "particle.level", "particle.signals", "particle.signal_place", "particle.signal_power"};
@@ -244,8 +244,15 @@ class Compiler
     void read_settings()
     {
         m_made->name = m_text.name;
+        const Property* warm = nullptr;
         for (const Property& property : m_text.properties)
         {
+            // warm = user.lived: whoever plays it tells.
+            if (property.name == "warm" && property.value->kind == Expression::Kind::Name && begins(property.value->text, "user."))
+            {
+                warm = &property;
+                continue;
+            }
             const auto made = setting(*property.value);
             if (!made)
                 continue;
@@ -266,6 +273,14 @@ class Compiler
             user.type = {truth ? Kind::Truth : whole ? Kind::Int : Kind::Float, made->width};
             for (u32 i = 0; i < made->width; ++i)
                 user.value[i] = truth ? std::bit_cast<float>(made->number[i] != 0 ? ~0u : 0u) : whole ? std::bit_cast<float>(s32(made->number[i])) : made->number[i];
+        }
+        if (warm)
+        {
+            const auto told = std::ranges::find(m_made->users, warm->value->text, &User::name);
+            if (told == m_made->users.end() || told->type != types::number)
+                problem(warm->place, std::format("there is no number '{}'", warm->value->text));
+            else
+                m_made->warm = u32(told - m_made->users.begin());
         }
         if (m_made->users.size() > most_users)
             problem(m_text.place, std::format("an effect has {} values of the game's at most", most_users));
@@ -323,17 +338,10 @@ class Compiler
         const size_t like = text.name.find(" like ");
         if (like != text.name.npos && depth < 8)
         {
-            const std::string_view model = std::string_view(text.name).substr(like + 6);
-            const Block* found = nullptr;
-            for (const Block& block : m_text.blocks)
-                if (block.kind == text.kind && &block != &text && (block.name == model || begins(block.name, std::string(model) + " like ")))
-                    found = &block;
-            if (!found)
-                found = m_library.emitter(model, text.kind);
-            if (found)
-                take_emitter(*found, draft, depth + 1);
+            if (const Block* const model = m_library.model_of(text))
+                take_emitter(*model, draft, depth + 1);
             else
-                problem(text.place, std::format("there is no {} '{}'", text.kind, model));
+                problem(text.place, std::format("there is no {} '{}'", text.kind, text.name.substr(like + 6)));
         }
         const bool is_grid = text.kind == "grid";
         for (const Property& property : text.properties)
@@ -421,6 +429,10 @@ class Compiler
         }
         if (flat)
             grid.size[1] = 1;
+        if (const Setting* const at = made.settings.find("at"); at && at->width != 3)
+            problem(place, "a grid is 'at' three numbers of metres from the effect");
+        else if (at)
+            grid.middle = {at->number[0], at->number[1], at->number[2]};
         if (count > most_cells)
             problem(place, std::format("a grid has {} cells at most, not {}", most_cells, count));
         const std::string_view edge = made.settings.text("edge", "clamp");
@@ -513,6 +525,9 @@ class Compiler
             // The cells see at once what has changed of the others, as in a relaxation in two colours.
             else if (property.name == "in_place")
                 made.in_place = value->number[0] != 0;
+            // What stays as it is found out in the first tick: where the walls are.
+            else if (property.name == "once")
+                made.once = value->number[0] != 0;
             else if (property.name != "of")
                 problem(property.place, std::format("a stage has no '{}'", property.name));
         }
@@ -829,7 +844,9 @@ class Compiler
         for (u32 axis = 0; axis < 3; ++axis)
             if (grid.shift[axis])
                 made.parts[axis] = g.add(made.parts[axis],
-                    g.add(g.multiply(index.parts[axis], g.number(grid.size[axis])), g.number(0.5f * (grid.size[axis] - grid.extent[axis]))));
+                    g.add(g.multiply(index.parts[axis], g.number(grid.size[axis])), g.number(grid.middle[axis] + 0.5f * (grid.size[axis] - grid.extent[axis]))));
+            else
+                made.parts[axis] = g.add(made.parts[axis], g.number(grid.middle[axis]));
         return made;
     }
 
@@ -871,7 +888,7 @@ class Compiler
                 place[i] = g.divide(place[i], scale->parts[i]);
         }
         for (u32 i = 0; i < 3; ++i)
-            place[i] = grid.shift[i] ? g.add(g.multiply(place[i], g.number(1 / grid.size[i])), g.number(0.5f * float(grid.cells[i]))) : g.number(0);
+            place[i] = grid.shift[i] ? g.add(g.multiply(place[i], g.number(1 / grid.size[i])), g.number(0.5f * float(grid.cells[i]) - grid.middle[i] / grid.size[i])) : g.number(0);
         return place;
     }
 
@@ -988,6 +1005,8 @@ class Compiler
                 {
                     if (name == "particle.id")
                         return of_birth("spawn.id", types::whole);
+                    if (e.made.grid && name == "particle.in_level")
+                        return of_birth("spawn.in_level", types::number);
                     if (name == "particle.position")
                         return place_of(g, e.made.name + ".position", [&](const std::string& of) { return instance_for_particles(g, of, moment); });
                     return standard ? std::optional(value_of(g, *standard)) : std::nullopt;
@@ -1036,7 +1055,7 @@ class Compiler
         around.begins = keeping(g, e.beginnings, e.particle);
         around.may_write = [is_grid = e.made.grid.has_value()](const std::string_view name) {
             return (begins(name, "particle.") && name != "particle.id" && name != "particle.normalized_age" && !is_told(name) &&
-                       !(is_grid && (name == "particle.index" || name == "particle.position"))) ||
+                       !(is_grid && (name == "particle.index" || name == "particle.position" || name == "particle.in_level"))) ||
                 begins(name, "transient.") || begins(name, "record.");
         };
         around.event = [this, &e](const Script::Emission& emission) {
@@ -1044,13 +1063,16 @@ class Compiler
                 problem(m_text.place, std::format("the cells of '{}' tell of nothing: '{}'", e.made.name, emission.event));
             return is_heard(e, emission.event) ? event_number(e, emission) : Script::nobody_hears;
         };
-        around.child = [this](const std::string_view name, const bool is_sound) {
-            auto& all = is_sound ? m_made->sounds : m_made->children;
-            const auto known = std::ranges::find(all, name);
-            const u32 number = u32(known - all.begin());
-            if (known == all.end())
-                all.emplace_back(name);
-            return is_sound ? number | Played::sound : number;
+        around.child = [this](const std::string_view name, const bool is_sound, std::vector<std::string> gives) {
+            const auto number_in = [](auto& all, auto one) {
+                const auto known = std::ranges::find(all, one);
+                const u32 number = u32(known - all.begin());
+                if (known == all.end())
+                    all.push_back(std::move(one));
+                return number;
+            };
+            return is_sound ? number_in(m_made->sounds, std::string(name)) | Played::sound :
+                              number_in(m_made->children, Effect::Child{std::string(name), std::move(gives)});
         };
         return around;
     }
@@ -1726,6 +1748,12 @@ class Compiler
                 entry->now_needed = true;
         };
         need("system.state");
+        if (m_made->warm != no_slot)
+        {
+            const std::string& name = m_made->users[m_made->warm].name;
+            instance_entry(name);
+            need(name);
+        }
         for (const EmitterDraft& e : m_emitters)
         {
             need(e.made.name + ".state");
@@ -2226,6 +2254,9 @@ public:
             {
                 m_made->has_grids = true;
                 double_columns(emitter, u32(&emitter - m_made->emitters.data()));
+                for (const Stage& stage : emitter.stages)
+                    if (stage.once && !stage.turned.empty())
+                        problem(m_text.place, std::format("'{}' of '{}' runs once: it cannot change what it reads of other cells", stage.name, emitter.name));
                 find_halves(emitter);
                 if (emitter.grid->doubled.size() > 32)
                     problem(m_text.place, std::format("the passes of '{}' change more than 32 of the numbers they read of other cells", emitter.name));

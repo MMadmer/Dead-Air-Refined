@@ -205,21 +205,6 @@ std::span<const Cell> cells_of(const Shown shown)
 
 namespace
 {
-GridBox box_of(const Emitter& emitter, const Instance& it)
-{
-    const auto& extent = emitter.grid->extent;
-    const Fvector half{extent[0] * 0.5f, extent[1] * 0.5f, extent[2] * 0.5f};
-    GridBox made{{}, {extent[0], 0, 0}, {0, extent[1], 0}, {0, 0, extent[2]}};
-    if (!emitter.local)
-    {
-        made.corner.sub(it.place.position, half);
-        return made;
-    }
-    made.corner = it.place.point(Fvector().mul(half, -1));
-    for (Fvector* const edge : {&made.x, &made.y, &made.z})
-        *edge = it.place.way(Fvector().mul(*edge, it.place.scale));
-    return made;
-}
 } // namespace
 
 void Show::list(Player& player, const Viewer& viewer)

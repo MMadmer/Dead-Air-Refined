@@ -320,7 +320,8 @@ void Keeper::add_round(const Work& work)
             crowd.page_words = page_words(columns_of(*want.emitter));
             if (crowd.pieces.empty() && make_room(crowd, pages, pages) == pages)
             {
-                const Order like{.ground = crowd.pieces[0].ground, .numbers = base + ask.numbers, .birth_constants = want.emitter->card->cells.constants, .dt = ask.dt};
+                const Order like{.ground = crowd.pieces[0].ground, .numbers = base + ask.numbers, .birth_constants = want.emitter->card->cells.constants,
+                    .spawners = base + want.spawners, .dt = ask.dt};
                 m_tasks.push_back({0, want.emitter->card->cells.kernel, u32(m_book.orders.size()), pages, true});
                 m_book.orders.push_back(like);
                 crowd.ready = crowd.high = pages;
@@ -447,6 +448,8 @@ void Keeper::add_round(const Work& work)
                 Order like{.ready = crowd.ready, .state = u32(crowd.state * (sizeof(State) / sizeof(u32))), .numbers = base + ask.numbers,
                     .constants = kernel.constants, .dt = ask.dt, .most = emitter.most, .seed = ask.seed};
                 const Stage& its = emitter.stages[stage];
+                if (its.once && crowd.has_ticked)
+                    continue;
                 const u32 phase = stages_from + (before + stage) * repeats_most * steps;
                 if (its.meets != Stage::Meets::Nobody && !meet(ask, its, emitter.card->sortings[stage], like, phase))
                     continue;
@@ -465,6 +468,7 @@ void Keeper::add_round(const Work& work)
             }
             if (emitter.grid)
             {
+                crowd.has_ticked = true;
                 for (u32 place = 0; place < emitter.grid->doubled.size(); ++place)
                     crowd.turned ^= u32(is_turned(emitter, place, u32(emitter.stages.size()))) << place;
                 continue;

@@ -64,18 +64,20 @@ module find_divergence {
     }
 }
 // The pressure that would stop that. One colour of a chessboard after the other, each seeing the new values of the other one,
-// and a little further than it has to go: the stage has `in_place = true` and an even `repeat`.
+// and a little further than it has to go: the stage has `in_place = true` and an even `repeat`. In the last two turns, `calm`
+// says when they come, it goes just as far as it has to: what goes too far leaves the chessboard in the speeds.
 module relax_pressure {
     stages cell.update
     input float eager = 1.7
     input float holds = 1
+    input bool calm = false
     code {
         let low = vec3(beside(press, -1, 0, 0, edge = nothing), beside(press, 0, -1, 0, edge = nothing), beside(press, 0, 0, -1, edge = nothing))
         let high = vec3(beside(press, 1, 0, 0, edge = nothing), beside(press, 0, 1, 0, edge = nothing), beside(press, 0, 0, 1, edge = nothing))
         let all = cell.low.x + cell.low.y + cell.low.z + cell.high.x + cell.high.y + cell.high.z
         let wanted = (dot(cell.low, low) + dot(cell.high, high) - cell.apart) / max(all, 0.000001)
         let mine = (cell.index.x + cell.index.y + cell.index.z + stage.turn) % 2 < 0.5
-        cell.press = !mine ? cell.press : all > 0 && holds > 0 && !is_past_end() ? lerp(cell.press, wanted, eager) : 0
+        cell.press = !mine ? cell.press : all > 0 && holds > 0 && !is_past_end() ? lerp(cell.press, wanted, calm ? 1 : eager) : 0
     }
 }
 // What the pressure there is has not settled yet, for a grid of larger cells to find the rest of it.
@@ -120,13 +122,22 @@ function carried_flow(float time) {
     let z = sample(flow, cell.position - of_z * time, edge = clamp)
     return vec3(x.x, emitter.cells.y > 1 ? y.y : 0, z.z)
 }
+// Between the cells. A long step goes by the speed half a step ago, else it cuts across the eddies.
+function flow_at(vec3 place) {
+    let half = emitter.cell_size * 0.5
+    let x = sample(flow, place + vec3(half.x, 0, 0), edge = clamp)
+    let y = sample(flow, place + vec3(0, half.y, 0), edge = clamp)
+    let z = sample(flow, place + vec3(0, 0, half.z), edge = clamp)
+    return vec3(x.x, y.y, z.z)
+}
 // How much of a cell lies in a ball, with an edge as soft as a cell is large; for a flat grid in a circle.
 function in_ball(vec3 center, float radius) {
     let away = (cell.position - from_own(center)) * vec3(1, emitter.cells.y > 1 ? 1 : 0, 1)
     return saturate((radius - length(away)) / max(emitter.cell_size.x, 0.000001) + 0.5)
 }
 
-// The solid things of a grid, for its cell.spawn or, when they move, for a stage of its own before `faces`.
+// The solid things of a grid, for its cell.spawn or, when they move, for a stage of its own before `faces`; both stages
+// `faces` and `shape` of `gas_far` are to be written again then, without `once`.
 module solid_ball {
     stages cell.spawn, cell.update
     input vec3 center = (0, 0, 0)
@@ -142,15 +153,10 @@ module solid_box {
         cell.solid = max(cell.solid, away.x < size.x * 0.5 && (away.y < size.y * 0.5 || emitter.cells.y < 2) && away.z < size.z * 0.5 ? 1 : 0)
     }
 }
-// Where the world is: a cell that something goes through.
+// Where the level is: a cell that something of it goes through.
 module solid_world {
-    stages cell.spawn, cell.update
-    code {
-        let half = emitter.cell_size * 0.5
-        let a = ray(to_world(cell.position - half), to_world(cell.position + half))
-        let b = ray(to_world(cell.position + vec3(0, half.y, 0)), to_world(cell.position - vec3(0, half.y, 0)))
-        cell.solid = max(cell.solid, a.hit || b.hit ? 1 : 0)
-    }
+    stages cell.spawn
+    code { cell.solid = max(cell.solid, cell.in_level) }
 }
 
 // ----------------------------------------------------------------------------------------------------------- Gas
@@ -209,13 +215,13 @@ effect fluids {
             cell.low = per_cell() * per_cell()
             cell.high = per_cell() * per_cell()
         }
+        stage shape (once = true) { cell.solid = sample(gas.solid, cell.position) }
         stage take {
             cell.apart = sample(gas.rest, cell.position)
-            cell.solid = sample(gas.solid, cell.position)
             cell.press = 0
         }
-        stage faces { find_faces() }
-        stage relax (repeat = 16, in_place = true) { relax_pressure(eager = 1.75) }
+        stage faces (once = true) { find_faces() }
+        stage relax (repeat = 16, in_place = true) { relax_pressure(eager = 1.75, calm = stage.turn > 13) }
     }
 
     // A tick begins with the pressure of what the last one has left, so that what is drawn is what flows.
@@ -255,12 +261,12 @@ effect fluids {
             cell.low = per_cell() * per_cell()
             cell.high = per_cell() * per_cell()
         }
-        stage faces { find_faces() }
+        stage faces (once = true) { find_faces() }
         stage settle { cell.press += sample(gas_far.press, cell.position) }
-        stage relax (repeat = 6, in_place = true) { relax_pressure(eager = 1.5) }
+        stage relax (repeat = 6, in_place = true) { relax_pressure(eager = 1.5, calm = stage.turn > 3) }
         stage follow { follow_pressure() }
         stage carry {
-            let from = cell.position - flow_within() * engine.dt
+            let from = cell.position - flow_at(cell.position - flow_within() * (engine.dt * 0.5)) * engine.dt
             let fade = 1 / (1 + emitter.smoke_fades * engine.dt)
             let cool = 1 / (1 + emitter.heat_fades * engine.dt)
             cell.smoke = max(sample(smoke, from) * fade - emitter.smoke_goes * engine.dt, 0) + cell.poured.smoke

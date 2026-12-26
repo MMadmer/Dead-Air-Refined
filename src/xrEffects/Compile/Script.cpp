@@ -7,6 +7,7 @@
 #include "Samples.h"
 #include "xrEffects/Program/Functions.h"
 #include "xrEffects/Program/Tables.h"
+#include "xrEffects/Program/World.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1135,13 +1136,24 @@ Value Script::play(const Expression& expression)
     const Value what = value(*expression.arguments[0].value);
     if (begins && !what.is_symbol())
         wrong(expression.place, std::format("'{}' begins with the name of {}", expression.text, is_sound ? "a sound" : "an effect"));
-    std::vector<Node> arguments{asked(), begins ? g.whole(s32(m_around.child(what.symbol, is_sound))) : need(what, types::whole, expression.place, expression.text).parts[0]};
+    // play("smoke", user.density = 0.5) gives an effect some of its own numbers.
+    std::vector<std::string> gives;
+    std::vector<Node> given;
+    for (const Argument& argument : expression.arguments)
+        if (begins && !is_sound && argument.name.starts_with("user."))
+        {
+            gives.push_back(argument.name.substr(5));
+            given.push_back(need(value(*argument.value), types::number, argument.value->place, argument.name).parts[0]);
+        }
+    if (gives.size() > Played::most_given)
+        wrong(expression.place, std::format("an effect is given {} numbers at most", Played::most_given));
+    std::vector<Node> arguments{asked(), begins ? g.whole(s32(m_around.child(what.symbol, is_sound, gives))) : need(what, types::whole, expression.place, expression.text).parts[0]};
     if (expression.text == "end")
     {
         g.call(world_end, arguments, true);
         return {};
     }
-    size_t taken = 1;
+    size_t taken = 1 + given.size();
     const auto add = [&](const std::string_view name, const Type type, const std::initializer_list<float> otherwise, const bool may_be_given = true) {
         Value given;
         given.type = type;
@@ -1173,9 +1185,10 @@ Value Script::play(const Expression& expression)
     }
     arguments.push_back(repeats);
     add("pitch", types::number, {1}, is_sound || is_carried);
+    arguments.insert(arguments.end(), given.begin(), given.end());
     if (taken != expression.arguments.size())
         wrong(expression.place, std::format("'{}' takes position{}{}", expression.text, is_sound ? ", volume and pitch" :
-            is_carried ? ", rotation, velocity and scale, or volume and pitch for a sound" : ", rotation, velocity and scale", begins ? ", and repeats" : ""));
+            is_carried ? ", rotation, velocity and scale, or volume and pitch for a sound" : ", rotation, velocity and scale", !begins ? "" : is_sound ? ", and repeats" : ", repeats, and numbers of its own as user.x"));
     const Node call = g.call(begins ? world_play : world_carry, arguments, true);
     return begins ? of(call != no_node ? g.answer(call, 0, Kind::Int) : g.whole(0), Kind::Int) : Value{};
 }

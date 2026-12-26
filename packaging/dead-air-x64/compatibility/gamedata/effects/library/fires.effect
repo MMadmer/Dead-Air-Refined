@@ -1,0 +1,277 @@
+// Fires of wood and blasts of fuel, on the gas of "fluids.effect". Wood gives off fuel where its surface is hot, the fuel
+// burns where it is hot enough, what burns grows, rises and cools, and what is left of it is smoke, which the wind takes.
+//
+//     use "library/fires.effect"
+//     effect hearth {
+//         tick = 0.0333
+//         system.spawn { fire_begins() }
+//         system.update { fire_goes() }
+//         grid gas_far like fire_far { cells = (28, 42, 28) extent = (2.24, 3.36, 2.24) at = (0, 1.2, 0) }
+//         grid gas like fire { cells = (56, 84, 56) extent = (2.24, 3.36, 2.24) at = (0, 1.2, 0) }
+//         grid plume like fire_plume { cells = (48, 32, 48) extent = (14, 9, 14) at = (0, 4, 0) }
+//         emitter holds like fire_holds { }
+//     }
+//
+// It burns until it is told to stop; then the flame dies, the bed steams and smokes for a while, and the effect is over. The
+// numbers of a fire are given to `fire_begins` and stand in `emitter.spawn` of its grids. dead_air_x64_fire.ltx makes such effects of
+// its presets.
+use "library/fluids.effect"
+
+// ----------------------------------------------------------------------------------------------- What a fire looks like
+
+// Soot at 1100 to 1500 K, by its share of the hottest: red at the tips, an orange body, a pale yellow in the core alone.
+function flame_color(float t) {
+    let red = lerp((0.46, 0.040, 0.005), (0.98, 0.17, 0.012), smoothstep(0.05, 0.36, t))
+    let orange = lerp(red, (1.25, 0.39, 0.026), smoothstep(0.34, 0.74, t))
+    let amber = lerp(orange, (1.45, 0.64, 0.065), smoothstep(0.72, 1.12, t))
+    return lerp(amber, (1.60, 1.00, 0.240), smoothstep(1.10, 1.70, t))
+}
+// Of a ball of burning fuel, which goes on to a white that blinds.
+function fireball_color(float t) {
+    let red = lerp((0.55, 0.05, 0.01), (1.00, 0.26, 0.02), smoothstep(0.06, 0.34, t))
+    let orange = lerp(red, (1.70, 0.72, 0.10), smoothstep(0.32, 0.66, t))
+    let yellow = lerp(orange, (3.10, 2.05, 0.80), smoothstep(0.62, 1.00, t))
+    return lerp(yellow, (5.60, 4.40, 2.90), smoothstep(0.96, 1.55, t))
+}
+
+// Hot soot glows by a high power of its heat, which leaves the dark gaps between the tongues; what burns this moment glows
+// most. Soot that has cooled swallows light and scatters that of the sky and of the fire below it.
+module show_fire {
+    input bool blast = false
+    input float glows = 45          // light a metre
+    input float power = 3           // of the heat
+    input float hottest = 2.4       // the heat of the core
+    input float absorbs = 2         // a metre
+    input float absorbs_hot = 0     // how much of that the soot does while it glows
+    input float albedo = 0.6
+    input float lights = 0.7        // of the fire's light on its own smoke
+    input float share = system.share
+    code {
+        let t = cell.heat / hottest
+        let burning = cell.burnt / max(engine.dt, 0.001) * 0.0167
+        let hot = pow(saturate(t), power)
+        let sooty = 0.2 + 8 * burning + 0.2 * cell.smoke * system.alight
+        let thick = cell.smoke * absorbs * lerp(saturate(1 - t * 1.2), 1, absorbs_hot)
+        let grey = pow(lerp(albedo, 0.9, system.steams), 0.4545)
+        record.density = thick * share
+        // The smoke of wood is so fine that it scatters blue the most.
+        record.color = blast ? color(grey, grey, grey, 1) : color(grey * 0.92, grey * 0.97, grey * 1.04, 1)
+        let own = blast ? fireball_color(t) : flame_color(t)
+        let near = (1, 0.42, 0.13) * (lights * system.alight * saturate(t * 2 + 0.15 * cell.smoke) * thick * albedo)
+        record.glow = (own * (hot * sooty * glows) + near) * share
+    }
+}
+
+// Smoke far from the flame: lit by the sky and the sun, near the fire by the fire as well.
+module show_plume {
+    input float absorbs = 6
+    input float albedo = 0.6
+    input float lights = 0.7
+    input vec3 flame = (0, 1, 0)    // where its light comes from, metres from the effect
+    input float share = system.share
+    code {
+        let own = as_own(cell.position)
+        // Inside of the box of the flame the flame's own cells are shown.
+        let thick = cell.smoke * absorbs * (1 - in_flame(own))
+        let grey = pow(lerp(albedo, 0.9, system.steams), 0.4545)
+        record.density = thick * share
+        record.color = color(grey * 0.92, grey * 0.97, grey * 1.04, 1)
+        let away = own - flame
+        record.glow = (1, 0.42, 0.13) * (lights * system.alight * thick * albedo * share / (1 + 2.5 * dot(away, away)))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------- What a fire does
+
+// How deep in the box of the flame's cells a place is: 1 inside, 0 at its walls and beyond.
+function in_flame(vec3 own) {
+    let left = system.flame_half - abs(own - system.flame_middle)
+    return smoothstep(0, system.flame_edge, min(left.x, min(left.y, left.z)))
+}
+
+// The bed: the air right above what is solid near the height of the fire, and a little of that at this very height, so that a
+// fire in the air burns as well.
+module fire_bed {
+    stages cell.update
+    code {
+        let own = as_own(cell.position) - (0, emitter.base, 0)
+        let flat = length((own.x, 0, own.z)) / emitter.radius
+        let rests = beside(solid, 0, -1, 0) > 0.5 ? 1 : beside(solid, 0, -2, 0) > 0.5 ? 0.6 : 0
+        let hangs = 0.5 * saturate(1.5 - abs(own.y) / emitter.cell_size.y)
+        cell.bed = cell.solid > 0.5 || abs(own.y) > emitter.deep ? 0 : max(rests, hangs) * saturate(1 - flat * flat)
+    }
+}
+// What the bed gives off. It breathes as a fire of its size does, and never everywhere alike.
+module fire_feeds {
+    stages cell.update
+    code {
+        let own = as_own(cell.position)
+        let breath = 0.82 + 0.18 * sin(system.age * 9.4248 / sqrt(2 * emitter.radius))
+        // Wood burns in spots which come and go, that is what parts a fire into tongues.
+        let spots = noise((own.x, own.z * 0.3 + system.age * 0.7, own.z) * emitter.spots).w
+        let patches = smoothstep(-0.12, 0.3, spots) * (0.8 + 0.6 * noise(own * 14 + (0.9, -2.5, 0.4) * system.age).w)
+        let given = emitter.fuel_there * cell.bed * patches * breath * system.alight
+        cell.fuel += max(given - cell.fuel, 0) * saturate(emitter.catches * engine.dt)
+        cell.heat = max(cell.heat, 1.1 * saturate(given))
+        cell.flow.y += cell.bed * system.alight * emitter.blows * saturate(engine.dt * 10)
+        // Put out it steams on.
+        cell.smoke = max(cell.smoke, emitter.smoulders * cell.bed * patches * system.smoulders)
+        cell.heat = max(cell.heat, 0.12 * cell.bed * system.smoulders)
+    }
+}
+// The wind takes gas along the more, the higher it is above what shelters it.
+module fire_wind {
+    stages cell.update
+    input float share = 2
+    input float sheltered = 0.5     // metres above the bed
+    input float at_ground = 0
+    code {
+        let above = saturate(at_ground + (as_own(cell.position).y - emitter.base) / sheltered)
+        let air = way_from_world(system.air)
+        let taken = saturate(share * above * above * engine.dt)
+        cell.flow = lerp(cell.flow, vec3(air.x, cell.flow.y, air.z), taken)
+    }
+}
+// Small eddies the cells are too large for: they tear a flame into tongues.
+module fire_flickers {
+    stages cell.update
+    input float strength = 7
+    input float size = 0.22
+    code {
+        let shaken = curl(cell.position / size - (0, 2.2, 0) * engine.time).xyz
+        cell.flow += shaken * (strength * saturate(cell.heat) * engine.dt)
+    }
+}
+module fire_burns {
+    stages cell.update
+    code {
+        let wanted = emitter.burns * max(saturate(cell.heat) - emitter.kindles, 0) * engine.dt
+        cell.burnt = min(cell.fuel, wanted)
+        cell.fuel -= cell.burnt
+        cell.heat += cell.burnt * emitter.burning_heat
+        cell.smoke += cell.burnt * emitter.burning_smoke
+    }
+}
+
+// How a fire goes, for the effect's own blocks: `alight` from its first flame to the last one, `smoulders` after it, `share`
+// of it that is shown.
+module fire_begins {
+    stages system.spawn
+    input float lights_up = 1.2     // seconds
+    input float goes_out = 0.7
+    input float smokes_on = 14
+    input vec3 box = (2.24, 3.36, 2.24)     // of the flame's cells, metres, and its middle
+    input vec3 middle = (0, 1.2, 0)
+    input float edge = 0.3          // how far inside of it the smoke outside begins to fade
+    input float hides = 0           // seconds it burns before it is seen
+    input float nearest = 0         // it is the one that is seen this far from the camera; told to stop anywhere else it only
+    input float farthest = 1000000  // fades away
+    code {
+        system.dying = 0
+        system.leaves = 0
+        system.alight = 0
+        system.smoulders = 0
+        system.steams = 0
+        system.share = 0
+        system.over = 0
+        system.air = (0, 0, 0)
+        system.lights_up = lights_up
+        system.goes_out = goes_out
+        system.smokes_on = smokes_on
+        system.flame_half = box * 0.5
+        system.flame_middle = middle
+        system.flame_edge = edge
+        system.hides = hides
+        system.nearest = nearest
+        system.farthest = farthest
+    }
+}
+module fire_goes {
+    stages system.update
+    code {
+        let is_seen = engine.camera_distance >= system.nearest && engine.camera_distance <= system.farthest
+        system.leaves = engine.stopping && (system.leaves > 0 || (system.dying == 0 && !is_seen)) ? system.leaves + engine.dt : 0
+        system.dying += engine.stopping && system.leaves == 0 ? engine.dt : 0
+        let out = saturate(system.dying / system.goes_out)
+        system.alight = smoothstep(0, system.lights_up, system.age) * (1 - out)
+        let after = saturate((system.dying - system.goes_out) / system.smokes_on)
+        system.smoulders = out * (1 - after) * (1 - after)
+        system.steams = saturate((system.dying - system.goes_out * 0.5) / 1.5)
+        system.share = (system.hides > 0 ? smoothstep(system.hides - 1, system.hides, system.age) : 1) * saturate(1 - system.leaves)
+        system.over = system.leaves > 1 || system.dying > system.goes_out + system.smokes_on + 3 ? 1 : 0
+        system.air = wind_at(engine.position + (0, 1.5, 0)) + stir_at(engine.position + (0, 1, 0))
+    }
+}
+
+// ------------------------------------------------------------------------------------------------- The grids of a fire
+
+effect fires {
+    // The cells alone do not hold an effect that is told to stop: this one does until the fire is over.
+    emitter fire_holds {
+        most = 1
+        ages = false
+        motion = none
+        emitter.update { spawn(count = system.age <= engine.dt * 1.5 ? int(1) : int(0)) }
+        particle.update { if system.over > 0 { kill() } }
+    }
+    grid fire_far like gas_far { target = card emitter.spawn { emitter.open_low = (1, 0, 1) } }
+    grid fire like gas {
+        target = card
+        lasts = 0
+        emitter.spawn {
+            emitter.open_low = (1, 0, 1)
+            emitter.base = 0.12     // metres above the effect: the middle of the bed,
+            emitter.radius = 0.42
+            emitter.deep = 0.35     // and how far above and below it a surface burns
+            emitter.fuel_there = 2.4
+            emitter.catches = 16     // how fast the gas takes it up
+            emitter.spots = 3.4     // of them a metre
+            emitter.blows = 0.8    // metres a second off the bed
+            emitter.smoulders = 3.5
+            emitter.rise = 16
+            emitter.weigh = -2.5
+            emitter.swirl = 0.8
+            emitter.smoke_fades = 0.4
+            emitter.heat_fades = 2
+            emitter.burns = 4.5
+            emitter.kindles = 0.08
+            emitter.burning_heat = 2.5
+            emitter.burning_smoke = 0.35
+            emitter.burning_swells = 0.5
+        }
+        cell.spawn { solid_world() cell.bed = 0 }
+        stage bed (once = true) { fire_bed() }
+        stage feed { fire_feeds() fire_wind() fire_flickers() }
+        stage burn { fire_burns() }
+        volume { by = show_fire detail = 2.5 detail_size = 0.3 detail_rise = 1.6 brightest = 1.3 crisp = 3 warms = 0.5 edges = 6 }
+    }
+    // What leaves the box of the flame, on large cells: it takes what is in the flame's cells and has a pressure of its own.
+    grid fire_plume like gas {
+        target = card
+        lasts = 0
+        emitter.spawn {
+            emitter.base = 0
+            emitter.open_low = (1, 0, 1)
+            emitter.rise = 9
+            emitter.weigh = 0
+            emitter.swirl = 0.35
+            emitter.smoke_fades = 0.12
+            emitter.heat_fades = 0.6
+        }
+        cell.spawn { solid_world() }
+        stage settle { }
+        stage relax (repeat = 14, in_place = true) { relax_pressure(eager = 1.7, calm = stage.turn > 11) }
+        stage feed {
+            let inside = in_flame(as_own(cell.position))
+            cell.smoke = lerp(cell.smoke, sample(gas.smoke, cell.position), inside)
+            cell.heat = lerp(cell.heat, sample(gas.heat, cell.position), inside)
+            cell.flow = lerp(cell.flow, gas_flow(cell.position), inside)
+            fire_wind(share = 1.2, sheltered = 2)
+            gas_stir(strength = 3, size = 1.1, speed = 0.5)
+        }
+        stage burn { }
+        stage divergence { find_divergence() }
+        stage rest { }
+        volume { by = show_plume edges = 8 detail = 0.9 detail_size = 1.6 detail_rise = 0.6 lobe = 0.45 }
+    }
+}
