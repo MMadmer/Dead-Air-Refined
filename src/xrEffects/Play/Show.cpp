@@ -196,6 +196,7 @@ void Show::list(Player& player, const Viewer& viewer)
 {
     for (u32 kind = 0; kind < kinds; ++kind)
         m_items[kind].clear(), m_drawn[kind].clear();
+    m_card_items.clear();
     std::array<u32, kinds> records{};
     player.m_numbers.camera_position = viewer.position;
     player.m_numbers.camera_forward = viewer.forward;
@@ -226,7 +227,7 @@ void Show::list(Player& player, const Viewer& viewer)
                 {
                     const Troupe::Part& of = troupe->parts[part];
                     const Crowd& crowd = troupe->crowd(instance, part);
-                    const u32 living = crowd.living;
+                    const u32 living = crowd.card ? crowd.card->high * page_lanes : crowd.living;
                     if (!living)
                         continue;
                     const bool part_seen = seen && (it.in_hand || viewer.sees(crowd.bounds));
@@ -239,10 +240,13 @@ void Show::list(Player& player, const Viewer& viewer)
                         if (fade <= 0 && !of.shows[show].unseen)
                             continue;
                         const u32 kind = u32(renderer.shown);
-                        m_items[kind].push_back({troupe.get(), instance, part, show, living});
+                        const Item item{troupe.get(), instance, part, show, crowd.card ? 0 : living};
+                        if (crowd.card)
+                            m_card_items.push_back({item, renderer.shown, u32(m_drawn[kind].size())});
+                        m_items[kind].push_back(item);
                         m_drawn[kind].push_back({troupe->effect.get(), of.emitter, &renderer, {it.handle, player.m_slots[it.handle].generation},
                             records[kind], 0, crowd.bounds, distance, fade, it.in_hand});
-                        records[kind] += living;
+                        records[kind] += item.room;
                     }
                 }
             }
@@ -266,9 +270,53 @@ void Show::list(Player& player, const Viewer& viewer)
             m_records[kind].resize(std::bit_ceil(records[kind]));
 }
 
+// What the video card is to make records of.
+void Show::look(const Player& player, const Viewer& viewer)
+{
+    m_sight.clear();
+    if (m_card_items.empty())
+        return;
+    const auto put = [&](const auto& record) {
+        const size_t at = m_sight.words.size();
+        m_sight.words.resize(at + sizeof(record) / sizeof(u32));
+        std::memcpy(m_sight.words.data() + at, &record, sizeof(record));
+        return u32(at);
+    };
+    card::View seen{}, in_hand{};
+    for (u32 side = 0; side < viewer.sides_count; ++side)
+        std::memcpy(seen.sides[side], &viewer.sides[side], sizeof(seen.sides[side]));
+    const Fvector4 way{viewer.forward.x, viewer.forward.y, viewer.forward.z, -viewer.forward.dotproduct(viewer.position)};
+    std::memcpy(seen.way, &way, sizeof(way));
+    std::memcpy(in_hand.way, &way, sizeof(way));
+    const u32 view = put(seen), view_in_hand = put(in_hand);
+
+    const Troupe* troupe = nullptr;
+    u32 instance = 0, numbers = 0;
+    for (const CardItem& item : m_card_items)
+    {
+        Troupe& of = *item.of.troupe;
+        if (troupe != &of || instance != item.of.instance)
+        {
+            troupe = &of;
+            instance = item.of.instance;
+            numbers = u32(m_sight.words.size());
+            const float* const from = of.numbers(instance);
+            for (u32 slot = 0; slot < of.effect->instance.slots; ++slot)
+                put(from[slot * instance_lanes]);
+        }
+        Drawn& drawn = m_drawn[u32(item.shown)][item.drawn];
+        drawn.drawing = u32(m_sight.drawings.size());
+        player.m_keeper.look(m_sight, *of.crowd(instance, item.of.part).card, *drawn.emitter->card, item.of.show, card::is_sorted(*drawn.renderer),
+            numbers, item.drawn, drawn.in_hand ? view_in_hand : view);
+    }
+    card::Keeper::finish(m_sight);
+}
+
 void Show::fill(const Player& player, const Viewer& viewer, const Shown shown, const u32 number)
 {
     const Item& item = m_items[u32(shown)][number];
+    if (m_drawn[u32(shown)][number].drawing != no_slot)
+        return;
     Drawn& drawn = m_drawn[u32(shown)][number];
     Troupe& troupe = *item.troupe;
     const Troupe::Part& part = troupe.parts[item.part];
@@ -332,6 +380,7 @@ void Show::make(Player& player, const Viewer& viewer)
 {
     const auto began = std::chrono::steady_clock::now();
     list(player, viewer);
+    look(player, viewer);
     m_quads_of.resize(std::max(m_quads_of.size(), m_items[u32(Shown::Ribbon)].size()));
 
     struct Task

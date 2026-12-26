@@ -7,6 +7,7 @@
 
 #include "Placement.h"
 
+#include "xrEffects/Card/Keeper.h"
 #include "xrEffects/Effect/Effect.h"
 #include "xrEffects/Program/World.h"
 #include "xrEffects/Run/Runner.h"
@@ -67,6 +68,7 @@ struct Crowd
     u32 next = 0; // the number of the next one born
     Box bounds;   // in the world, of those that live
     std::unique_ptr<Teller> told; // what they have told in this tick
+    std::unique_ptr<card::Crowd> card; // when they live on the video card
 };
 
 enum class Reaction : u8
@@ -164,7 +166,7 @@ struct Troupe : private Noncopyable
         std::vector<Heard> heard;
         struct Showing
         {
-            Act act;
+            Act act; // none on the video card
             bool by_depth; // the farthest is drawn first
             float near_end, far_end; // from the camera, within which it is drawn
             bool unseen;             // out of sight too

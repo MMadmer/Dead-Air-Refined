@@ -1,0 +1,317 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// Particles that live on the video card are the same as those the processor keeps: each effect here is played on both, and
+// what is drawn of it is compared.
+#include "Layers/Vulkan/Render/stdafx.h"
+
+#include "Layers/Vulkan/Render/EffectCard.h"
+#include "Layers/Vulkan/Shader/gvk_shader.h"
+
+#include "effects_stage.h"
+#include "render_device.h"
+
+#include <algorithm>
+#include <cmath>
+#include <format>
+#include <vector>
+
+using namespace tests::of_effects;
+using xray::render::EffectCard;
+using xray::render::HW;
+
+namespace
+{
+u32 complaints = 0; // of the layer that checks how Vulkan is used, where there is one
+
+std::vector<u32> read_back(gvk::Context* const context, const EffectCard::Words& from, const u32 words)
+{
+    std::vector<u32> read(words);
+    if (!words)
+        return read;
+    gvk::BufferDesc desc{};
+    desc.ByteWidth = words * u32(sizeof(u32));
+    desc.Usage = gvk::USAGE_STAGING;
+    desc.CPUAccessFlags = gvk::CPU_ACCESS_READ;
+    gvk::Buffer* buffer = nullptr;
+    CHECK(gvk::Succeeded(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer)));
+    if (!buffer)
+        return read;
+    const gvk::Box all{0, 0, 0, u32(words * sizeof(u32)), 1, 1};
+    context->CopySubresourceRegion(buffer, 0, 0, 0, 0, from.buffer, 0, &all);
+    gvk::MappedSubresource mapped{};
+    if (gvk::Succeeded(context->Map(buffer, 0, gvk::MAP_READ, 0, &mapped)))
+    {
+        std::memcpy(read.data(), mapped.pData, words * sizeof(u32));
+        context->Unmap(buffer, 0);
+    }
+    _RELEASE(buffer);
+    return read;
+}
+
+// The shaders of the game's files, made by the compiler that lies beside the program.
+struct Shaders
+{
+    std::vector<gvk::ComputeShader*> made;
+
+    ~Shaders()
+    {
+        for (gvk::ComputeShader*& shader : made)
+            _RELEASE(shader);
+    }
+    static bool read(const std::string& name, std::string& text)
+    {
+        std::ifstream file(GRIZZLY_TESTS_FOLDER "/../../packaging/dead-air-x64/compatibility/gamedata/shaders/r3/" + name, std::ios::binary);
+        text.assign(std::istreambuf_iterator<char>(file), {});
+        return bool(file);
+    }
+    gvk::ComputeShader* operator()(const pcstr name)
+    {
+        std::string source, error;
+        const std::string file = std::string(name) + ".cs";
+        CHECK(read(file, source), "%s", name);
+        gvk::shader::CompileRequest request;
+        request.source = source.data();
+        request.size = source.size();
+        request.name = file.c_str();
+        request.entry = "main";
+        request.target = "cs_6_6";
+        request.include = [](void*, const char* const included, std::string& text) { return read(included, text); };
+        gvk::shader::CompileResult result;
+        const bool compiled = gvk::shader::Compile(request, result);
+        CHECK(compiled, "%s: %s", name, result.messages.c_str());
+        gvk::shader::Reflection reflection;
+        gvk::ComputeShader* shader = nullptr;
+        if (!compiled || !gvk::shader::Reflect(result.spirv.data(), result.spirv.size(), reflection, error))
+            return nullptr;
+        std::vector<u8> container;
+        gvk::shader::WriteContainer(reflection, result.spirv.data(), result.spirv.size(), container);
+        CHECK(gvk::Succeeded(HW.pDevice->CreateComputeShader(container.data(), container.size(), nullptr, &shader)), "%s", name);
+        return made.emplace_back(shader);
+    }
+};
+
+struct OnBoth
+{
+    tests::RenderDevice device{[](gvk::DeviceCreateInfo& info) {
+        info.validation = true;
+        info.log = [](const char* line) {
+            printf("    %s\n", line);
+            complaints += std::string_view(line).contains("[validation]");
+        };
+    }};
+    Shaders shaders;
+    EffectCard card;
+
+    OnBoth()
+    {
+        complaints = 0;
+        if (HW.pDevice)
+            CHECK(card.Create(std::ref(shaders)));
+    }
+    ~OnBoth() { card.Destroy(); }
+
+    // The effect's text names its target TARGET. What is drawn after so many ticks is the same, and as many.
+    void compare(const std::string_view text, const u32 ticks, const Viewer& viewer = {}, const float tolerance = 2e-3f)
+    {
+        if (!HW.pDevice)
+        {
+            printf("    no video card: nothing is compared\n");
+            return;
+        }
+        const auto on = [&](const std::string_view target) {
+            std::string made(uses);
+            for (size_t at = 0; at < text.size();)
+            {
+                const size_t next = text.find("TARGET", at);
+                made += text.substr(at, next == text.npos ? text.npos : next - at);
+                if (next == text.npos)
+                    break;
+                made += target;
+                at = next + 6;
+            }
+            return made;
+        };
+        Stage_of processor(on("processor")), other(on("card"));
+        const Start start{.place = {.position = {1, 2, 3}}, .seed = 77};
+        const Handle here = processor.player.play("tested", start), there = other.player.play("tested", start);
+        for (u32 tick = 0; tick < ticks; ++tick)
+        {
+            const Moment moment{.dt = 1.f / 60.f, .viewer = viewer};
+            processor.player.tick(moment);
+            other.player.tick(moment);
+            card.Hear(device.context, other.player.keeper());
+            CHECK(card.Run(device.context, other.player.keeper()));
+        }
+        Show plain, made;
+        plain.make(processor.player, viewer);
+        made.make(other.player, viewer);
+        CHECK(card.Look(device.context, made.sight()));
+
+        const auto drawn = plain.drawn(Shown::Sprites);
+        std::vector<Record> expected;
+        for (const Drawn& one : drawn)
+            expected.insert(expected.end(), plain.records(Shown::Sprites).begin() + one.first, plain.records(Shown::Sprites).begin() + one.first + one.count);
+        std::vector<Record> found;
+        const card::Sight& sight = made.sight();
+        const std::vector<u32> seen = read_back(device.context, card.Seen(), u32(sight.drawings.size()));
+        const std::vector<u32> records = read_back(device.context, card.Records(), sight.records * cells_in_record);
+        const std::vector<u32> keys = read_back(device.context, card.Keys(), sight.keys * 2);
+        const auto take = [&](const u32 at) { std::memcpy(&found.emplace_back(), records.data() + size_t(at) * cells_in_record, sizeof(Record)); };
+        for (u32 i = 0; i < sight.drawings.size(); ++i)
+        {
+            const card::Drawing& drawing = sight.drawings[i];
+            if (!drawing.sorted)
+            {
+                for (u32 k = 0; k < seen[i]; ++k)
+                    take(drawing.records + k);
+                continue;
+            }
+            // By the drawing and the depth, the farthest first, those who are not seen behind all others.
+            const u32* const own = keys.data() + size_t(drawing.keys) * 2;
+            const u32 nobody = (1u << card::depth_bits) - 1;
+            for (u32 k = 0; k < drawing.room; ++k)
+            {
+                CHECK(own[k * 2] >> card::depth_bits == i && (!k || own[k * 2 - 2] <= own[k * 2]), "%u of %u", k, drawing.room);
+                CHECK(((own[k * 2] & nobody) != nobody) == (k < seen[i]));
+                if (k < seen[i])
+                    take(own[k * 2 + 1]);
+            }
+        }
+        printf("    %zu and %zu are seen of %u\n", expected.size(), found.size(), processor.player.particles_of(here));
+        CHECK(expected.size() == found.size(), "%zu on the processor, %zu on the card", expected.size(), found.size());
+        CHECK(other.player.particles_of(there) >= processor.player.particles_of(here));
+        if (expected.size() != found.size())
+            return;
+        const auto by_place = [](const Record& a, const Record& b) {
+            for (const u32 axis : {0, 1, 2})
+                if (const float x = cell(a, axis), y = cell(b, axis); std::abs(x - y) > 1e-3f)
+                    return x < y;
+            return false;
+        };
+        // One near the other for each of them, whatever their order is.
+        std::ranges::sort(expected, by_place);
+        std::ranges::sort(found, by_place);
+        u32 wrong = 0;
+        for (size_t i = 0; i < expected.size(); ++i)
+        {
+            bool is_same = false;
+            for (size_t k = i > 8 ? i - 8 : 0; k < std::min(found.size(), i + 9) && !is_same; ++k)
+            {
+                is_same = true;
+                for (u32 which = 0; which < 3; ++which)
+                    is_same &= std::abs(cell(expected[i], which) - cell(found[k], which)) <= tolerance;
+                for (u32 which = 4; which < cells_in_record; ++which)
+                    for (const u32 shift : {0, 16})
+                    {
+                        const float a = half_of(expected[i].cells[which] >> shift & 0xffff), b = half_of(found[k].cells[which] >> shift & 0xffff);
+                        is_same &= !(std::abs(a - b) > tolerance * std::max(1.f, std::abs(a)));
+                    }
+            }
+            if (!is_same && !wrong++)
+                for (const Record* const one : {&expected[i], &found[i]})
+                {
+                    printf("    %g %g %g:", cell(*one, 0), cell(*one, 1), cell(*one, 2));
+                    for (u32 which = 4; which < cells_in_record; ++which)
+                        printf(" %g %g", half_of(one->cells[which] & 0xffff), half_of(one->cells[which] >> 16));
+                    printf("\n");
+                }
+        }
+        CHECK(!wrong, "%u of %zu are not the same", wrong, expected.size());
+        CHECK(!complaints, "%u complaints about the use of Vulkan", complaints);
+    }
+};
+} // namespace
+
+TEST(effects_card, a_fountain)
+{
+    OnBoth both;
+    both.compare(R"(
+effect tested {
+    emitter drops {
+        target = "TARGET"
+        most = 3000
+        emitter.update { spawn_rate(per_second = 2000) spawn_burst(count = 100, at = 0.1) }
+        particle.spawn {
+            particle.lifetime = random(0.2, 0.7)
+            particle.position += random_in_ball() * 0.3
+            particle.velocity = random_direction() * 3 + (0, 5, 0)
+            particle.color = (1, 0.5, 0.2, 1)
+        }
+        particle.update {
+            gravity()
+            drag(amount = 0.5)
+            particle.color.a = curve cubic (particle.normalized_age) { 0: 0, 0.2: 1, 1: 0 }
+            particle.size = lerp(0.2, 1, particle.normalized_age)
+        }
+        sprites { sort = none }
+    }
+}
+)", 60);
+}
+
+// What is told in a tick is answered in it, by several at once.
+TEST(effects_card, events)
+{
+    OnBoth both;
+    both.compare(R"(
+effect tested {
+    emitter shells {
+        target = "TARGET"
+        most = 200
+        emitter.update { spawn_rate(per_second = 60) life_cycle(loops = once, duration = 2) }
+        particle.spawn { particle.lifetime = random(0.3, 0.6) particle.velocity = random_direction() * 4 }
+        sprites { }
+    }
+    emitter sparks {
+        target = "TARGET"
+        most = 4000
+        on death of shells (count = 7) {
+            particle.lifetime = 0.7
+            particle.position = event.position
+            particle.size = 0.5 + spawn.index * 0.1
+        }
+        sprites { sort = none }
+    }
+}
+)", 90);
+}
+
+// More than a page, and more than there was room for at first.
+TEST(effects_card, a_crowd_grows_and_shrinks)
+{
+    OnBoth both;
+    constexpr std::string_view crowd = R"(
+effect tested {
+    emitter many {
+        target = "TARGET"
+        most = 40000
+        space = local
+        emitter.update { spawn_rate(per_second = system.age * 40000) life_cycle(loops = once, duration = 1) }
+        particle.spawn { particle.lifetime = random(0.2, 0.5) particle.position = random_in_ball() * 5 }
+        particle.update { curl_noise(strength = 2, size = 3) }
+        sprites { visible = particle.position.x > 0 }
+    }
+}
+)";
+    both.compare(crowd, 55);
+    both.compare(crowd, 80);
+}
+
+TEST(effects_card, passes_after_the_update)
+{
+    OnBoth both;
+    both.compare(R"(
+effect tested {
+    emitter some {
+        target = "TARGET"
+        most = 500
+        emitter.update { spawn_burst(count = 300) }
+        particle.spawn { particle.lifetime = 100 particle.position = random_in_ball() * 5 particle.velocity = random_direction() }
+        stage squeeze (repeat = 3) { particle.position = particle.position * 0.99 }
+        stage cull { if particle.position.y > 3.5 { kill() } }
+        sprites { align = velocity stretch = 0.1 facing = direction }
+    }
+}
+)", 20);
+}

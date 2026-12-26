@@ -115,11 +115,31 @@ Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effec
         part.emitter = &emitter;
         part.lanes = lanes_of_page(emitter.most);
         part.numbers = std::max(emitter.particle.slots, 1u) * part.lanes;
-        part.tells = !emitter.events.empty() ||
-            std::ranges::any_of(effect->children, [](const std::string& child) { return !child.empty(); });
+        part.tells = !emitter.card && (!emitter.events.empty() ||
+            std::ranges::any_of(effect->children, [](const std::string& child) { return !child.empty(); }));
         for (const Event& event : emitter.events)
             part.channels.push_back(event.of_world ? 0 : no_slot);
-        if (emitter.target == Target::Card)
+        for (const Renderer& renderer : emitter.renderers)
+        {
+            const float far_end = renderer.settings.number("far", 0);
+            part.shows.push_back({emitter.card ? Act() : Act(renderer.program, part.lanes), renderer.settings.text("sort", "depth") != "none",
+                renderer.settings.number("near", 0), far_end > 0 ? far_end : flt_max, renderer.settings.truth("unseen", false)});
+            part.draws_unseen |= part.shows.back().unseen;
+        }
+        for (const Handler& handler : emitter.handlers)
+        {
+            Part::Heard& heard = part.heard.emplace_back();
+            if (handler.emitter != no_slot)
+            {
+                const auto& events = effect->emitters[handler.emitter].events;
+                heard.event = u32(std::ranges::find(events, handler.event, &Event::name) - events.begin());
+            }
+            if (emitter.card)
+                continue;
+            heard.spawn = Act(handler.spawn, part.lanes);
+            heard.births = Births(emitter.particle, handler.born);
+        }
+        if (emitter.card)
             continue;
         part.spawn = Act(emitter.spawn, part.lanes);
         part.births = Births(emitter.particle, emitter.born);
@@ -127,24 +147,6 @@ Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effec
             part.update = Act(emitter.update, part.lanes);
         for (const Stage& stage : emitter.stages)
             part.stages.push_back(Act(stage.program, part.lanes));
-        for (const Handler& handler : emitter.handlers)
-        {
-            Part::Heard& heard = part.heard.emplace_back();
-            heard.spawn = Act(handler.spawn, part.lanes);
-            heard.births = Births(emitter.particle, handler.born);
-            if (handler.emitter != no_slot)
-            {
-                const auto& events = effect->emitters[handler.emitter].events;
-                heard.event = u32(std::ranges::find(events, handler.event, &Event::name) - events.begin());
-            }
-        }
-        for (const Renderer& renderer : emitter.renderers)
-        {
-            const float far_end = renderer.settings.number("far", 0);
-            part.shows.push_back({Act(renderer.program, part.lanes), renderer.settings.text("sort", "depth") != "none",
-                renderer.settings.number("near", 0), far_end > 0 ? far_end : flt_max, renderer.settings.truth("unseen", false)});
-            part.draws_unseen |= part.shows.back().unseen;
-        }
     }
     const auto names = standard_names();
     for (const Effect::Told& told : effect->told)

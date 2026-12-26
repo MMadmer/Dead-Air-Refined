@@ -558,6 +558,21 @@ void Graph::copy(const Graph& from, const std::span<Node* const> nodes, std::vec
             known[node] = shift_right(known[code.a], code.b);
         else if (code.op == Op::ShiftRightSigned)
             known[node] = shift_right_signed(known[code.a], code.b);
+        // What one of the two places knows by itself is worked out at the other.
+        else if (code.op == Op::Sine)
+            known[node] = sine(known[code.a]);
+        else if (code.op == Op::Cosine)
+            known[node] = cosine(known[code.a]);
+        else if (code.op == Op::Power2)
+            known[node] = power2(known[code.a]);
+        else if (code.op == Op::Logarithm2)
+            known[node] = logarithm2(known[code.a]);
+        else if (code.op == Op::ArcSine)
+            known[node] = arc_sine(known[code.a]);
+        else if (code.op == Op::ArcCosine)
+            known[node] = arc_cosine(known[code.a]);
+        else if (code.op == Op::ArcTangent2)
+            known[node] = arc_tangent2(known[code.a], known[code.b]);
         else if (operands == 1)
             known[node] = op(code.op, code.kind, known[code.a]);
         else

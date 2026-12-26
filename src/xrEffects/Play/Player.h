@@ -9,6 +9,7 @@
 
 #include "xrCore/_plane.h"
 
+#include <array>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -82,6 +83,8 @@ public:
     using Find = std::function<std::shared_ptr<const Effect>(std::string_view name)>;
 
 private:
+    static constexpr u32 most_ticks = 4; // of one instance in a frame
+
     struct Slot
     {
         Troupe* troupe = nullptr;
@@ -114,6 +117,7 @@ private:
         std::vector<Calling> played;
         std::vector<std::pair<Troupe*, u32>> over;
         std::vector<std::pair<u32, EventRows>> told;
+        std::array<card::Work, most_ticks> card; // for the video card, of each tick of the frame
         u32 ticked = 0, asleep = 0, particles = 0, born = 0;
     };
     struct Job
@@ -142,6 +146,8 @@ private:
     float m_budget = 0;       // milliseconds of all processors in a frame, none when it is 0
     float m_pressure = 0;     // how far it is exceeded, from 0 to 1
     PlayerCount m_count;
+    card::Keeper m_keeper;
+    bool m_card_goes_on = true;
     std::function<void(const Heard&)> m_listener;
 
     Troupe& troupe_of(const std::shared_ptr<const Effect>& effect);
@@ -155,7 +161,8 @@ private:
     bool weigh(const Troupe& troupe, Instance& it, u32 instance, Outcome& outcome) const;
     void tell(Troupe& troupe, u32 fold, u32 who, std::span<const float> dt) const;
     void run_instances(const Troupe& troupe, const Act& act, u32 fold, u32 who) const;
-    void live(Troupe& troupe, u32 instance, float dt, Outcome& outcome) const;
+    void live(Troupe& troupe, u32 instance, float dt, u32 time, Outcome& outcome) const;
+    void live_on_card(Troupe& troupe, u32 instance, float dt, card::Work& work) const;
     void meet(Troupe& troupe, u32 instance, u32 part, u32 stage) const;
     void measure(Troupe& troupe, u32 instance) const;
     void settle(Outcome& outcome);
@@ -201,5 +208,7 @@ public:
 
     void tick(const Moment& moment);
     const PlayerCount& count() const { return m_count; }
+    // The books of what lives on the video card, for who drives it.
+    card::Keeper& keeper() { return m_keeper; }
 };
 } // namespace effects

@@ -1,0 +1,35 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The kernels of all effects there are. Those with the same code are one, whatever their constants are.
+#pragma once
+
+#include "Kernel.h"
+
+#include <functional>
+#include <span>
+
+namespace effects::card
+{
+struct Kernels // of an emitter
+{
+    struct One
+    {
+        u32 kernel = no_slot;
+        u32 constants = 0; // of its program, among the tables
+    };
+    One life;
+    u32 birth_constants = 0;
+    std::vector<One> births, stages, looks;
+    std::vector<Listener> listeners;
+};
+std::shared_ptr<const Kernels> make_kernels(const Effect& effect, u32 emitter);
+
+// Everything the card has to know before it goes over a round.
+u32 beginning();
+
+u32 kernels_count();
+std::span<const u32> code_of(u32 kernel); // for good
+// Is called for each kernel there is and for every new one, on the thread that makes the effect. None: nobody is.
+void on_kernels(std::function<void(u32 kernel)> told);
+} // namespace effects::card

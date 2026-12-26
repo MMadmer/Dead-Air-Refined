@@ -63,7 +63,7 @@ void ask_stirred(const Question& question) { question.world->ask_stirred(questio
 
 constexpr WorldFunction functions[]{
     {"", {}, 0, {}, {}, true, tell_event, true},
-    {"", {}, 0, ticket, {}, true, play_effect<Played::Deed::Begins>, true},
+    {"", {}, 0, ticket, {}, true, play_effect<Played::Deed::Begins>, false},
     {"", {}, 0, {}, {}, true, play_effect<Played::Deed::Follows>, false},
     {"", {}, 0, {}, {}, true, play_effect<Played::Deed::Ends>, false},
     {"ray", ray_takes, 2, ray_answers, ray_names, false, cast_ray, false},

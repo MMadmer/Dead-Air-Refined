@@ -119,6 +119,11 @@ struct Renderer
     Program program; // makes it out of the particle, every frame
 };
 
+namespace card
+{
+struct Kernels;
+}
+
 struct Emitter
 {
     std::string name;
@@ -136,6 +141,7 @@ struct Emitter
     std::vector<Event> events;
     std::vector<Renderer> renderers;
     std::vector<Spawner> spawners;
+    std::shared_ptr<const card::Kernels> card; // what the video card runs, of one that lives there
     Kept state;         // whole: 0 while it goes on, 1 when nothing more is born
     bool ends = false;  // by itself
     std::array<Kept, 3> place;  // of a particle

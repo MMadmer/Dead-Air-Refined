@@ -34,6 +34,7 @@ struct Drawn
     float distance; // of their middle
     float fade;     // 1 is whole; what is far fades away
     bool in_hand;
+    u32 drawing = no_slot; // of the sight, when the video card makes its records
 };
 
 // A piece of a ribbon between two points, or a part of it when it bends.
@@ -61,7 +62,16 @@ private:
         u32 room; // records that are its own, from `first`
     };
 
+    struct CardItem
+    {
+        Item of;
+        Shown shown;
+        u32 drawn;
+    };
+
     std::array<std::vector<Item>, kinds> m_items;
+    std::vector<CardItem> m_card_items;
+    card::Sight m_sight;
     std::array<std::vector<Drawn>, kinds> m_drawn;
     std::array<std::vector<Record>, kinds> m_records;
     std::vector<RibbonQuad> m_quads;
@@ -69,6 +79,7 @@ private:
     float m_milliseconds = 0;
 
     void list(Player& player, const Viewer& viewer);
+    void look(const Player& player, const Viewer& viewer);
     void fill(const Player& player, const Viewer& viewer, Shown shown, u32 number);
 
 public:
@@ -78,6 +89,8 @@ public:
     std::span<const Drawn> drawn(const Shown shown) const { return m_drawn[u32(shown)]; }
     std::span<const Record> records(const Shown shown) const { return m_records[u32(shown)]; }
     std::span<const RibbonQuad> quads() const { return m_quads; }
+    // What the video card has to do for its own particles.
+    const card::Sight& sight() const { return m_sight; }
     float milliseconds() const { return m_milliseconds; }
 };
 } // namespace effects

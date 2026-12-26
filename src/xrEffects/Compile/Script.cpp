@@ -396,8 +396,18 @@ Value Script::value(const Expression& expression)
     }
     case Is::Binary:
     {
-        const Value left = value(argument(0));
-        return binary(expression.text, left, value(argument(1)), expression.place);
+        Value left = value(argument(0)), right = value(argument(1));
+        // Beside a symbol a bare name is one too, though a value has the same name: `align == velocity`.
+        const auto beside = [&](const Value& known, const Expression& other, Value& its) {
+            if (known.is_symbol() && !its.is_symbol() && other.kind == Is::Name && !other.text.contains('.'))
+            {
+                its = {};
+                its.symbol = other.text;
+            }
+        };
+        if (expression.text == "==" || expression.text == "!=")
+            beside(left, argument(1), right), beside(right, argument(0), left);
+        return binary(expression.text, left, right, expression.place);
     }
     case Is::Choice:
     {

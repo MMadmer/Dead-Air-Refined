@@ -174,6 +174,7 @@ set(XRAY_RENDER_SCENE_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/MotionSets.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/OcclusionBuffer.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/OcclusionBuffer.h"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/EffectCard.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/EffectPainter.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/PictureRows.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/r__dsgraph_build.cpp"

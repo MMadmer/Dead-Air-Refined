@@ -58,9 +58,10 @@ private:
     u32 m_sprite_draws = 0;
     xr_vector<Fire> m_fires;
     xr_vector<Draw> m_draws;
+    xr_vector<u32> m_drawings; // of the sight, those of particles that live on the video card
     const effects::Show* m_show = nullptr;
     u32 m_records = 0;
-    bool m_uploaded = false;
+    bool m_is_expanded = false;
     Gpu* m_gpu = nullptr;
 
     const Material& material_of(const effects::Drawn& drawn);

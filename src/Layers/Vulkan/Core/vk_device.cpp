@@ -1722,6 +1722,7 @@ gvk::Result Device::Init(const DeviceCreateInfo& info)
     f13.subgroupSizeControl = s13.subgroupSizeControl;
     f13.computeFullSubgroups = s13.computeFullSubgroups;
     f13.shaderTerminateInvocation = s13.shaderTerminateInvocation;
+    f13.shaderZeroInitializeWorkgroupMemory = s13.shaderZeroInitializeWorkgroupMemory;
     f13.shaderIntegerDotProduct = s13.shaderIntegerDotProduct;
     // SDKs sharing the device keep their data on its objects (vkCreatePrivateDataSlot: AMD FidelityFX, Streamline).
     f13.privateData = s13.privateData;
@@ -2675,6 +2676,14 @@ void PrewarmPipelines(gvk::Device* device, const void* shipped, size_t shippedSi
 {
     if (IsLayerDevice(device))
         Device::From(device)->pipelines.Prewarm(shipped, shippedSize);
+}
+
+void MakePipeline(gvk::Device* device, gvk::ComputeShader* shader)
+{
+    if (!IsLayerDevice(device) || !shader)
+        return;
+    auto* const cs = static_cast<ComputeShader*>(shader);
+    Device::From(device)->pipelines.Compute(cs, cs->computeLayout);
 }
 
 const NativeCaps* GetNativeCaps(gvk::Device* device)

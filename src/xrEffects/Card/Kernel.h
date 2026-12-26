@@ -1,0 +1,35 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The video card's code of an emitter, as SPIR-V.
+#pragma once
+
+#include "Ledger.h"
+
+#include "xrEffects/Effect/Effect.h"
+
+#include <vector>
+
+namespace effects::card
+{
+// Who is born of an event of an emitter.
+struct Listener
+{
+    u32 emitter, handler; // of the effect, of the emitter
+    u32 event;            // of the one that is heard
+};
+std::vector<Listener> listeners_of(const Effect& effect, u32 emitter);
+
+// The states of the crowds as a round begins.
+std::vector<u32> make_beginning();
+// The living go through a tick, then the spawners' newborn take the free places.
+std::vector<u32> make_life(const Effect& effect, u32 emitter);
+// Who is born of an event takes the free places.
+std::vector<u32> make_birth(const Effect& effect, u32 emitter, u32 handler);
+// A stage: one more pass over the living.
+std::vector<u32> make_stage(const Effect& effect, u32 emitter, u32 stage);
+// Records of those that are seen.
+std::vector<u32> make_look(const Effect& effect, u32 emitter, u32 renderer);
+// By how far the particles are.
+bool is_sorted(const Renderer& renderer);
+} // namespace effects::card

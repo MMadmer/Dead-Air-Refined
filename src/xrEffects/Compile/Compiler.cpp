@@ -5,6 +5,8 @@
 #include "Script.h"
 #include "Store.h"
 
+#include "xrEffects/Card/Kernels.h"
+
 #include <algorithm>
 #include <bit>
 #include <format>
@@ -20,7 +22,7 @@ constexpr std::string_view automatic_events[]{"birth", "death"};
 
 constexpr std::string_view effect_settings[]{"most", "distance", "fade", "budget", "significance", "warm_up", "tick", "bounds", "culled",
     "hidden", "unseen", "seed", "kind", "margin", "lod"};
-constexpr std::string_view emitter_settings[]{"target", "space", "most", "interpolate", "ages", "motion", "quality"};
+constexpr std::string_view emitter_settings[]{"target", "space", "most", "interpolate", "ages", "motion", "quality", "bounds"};
 
 bool begins(const std::string_view name, const std::string_view with) { return name.starts_with(with); }
 std::string_view after_point(const std::string_view name) { return name.substr(name.find('.') + 1); }
@@ -310,6 +312,10 @@ class Compiler
             if (stage.of_pairs && made.target == Target::Card)
                 problem(text->place, "pairs are looked at by the processor only; the video card reads a grid");
         }
+        if (made.target == Target::Card)
+            for (const RendererDraft& renderer : draft.renderers)
+                if (renderer.made.shown == Shown::Light || renderer.made.shown == Shown::Decal || renderer.made.shown == Shown::Volume)
+                    problem(renderer.text->place, "lights, decals and volumes are made by the processor only");
     }
 
     // on hit of sparks (count = 4, chance = 0.5) { ... }
@@ -1440,8 +1446,17 @@ public:
         finish_instance(std::move(of_instance));
         if (errors() != before)
             return nullptr;
+        for (const EmitterDraft& e : m_emitters)
+            for (const Event& event : e.made.events)
+                if (event.of_world && e.made.target == Target::Card)
+                    problem(m_text.place, std::format("'{}' lives on the video card, which tells the world nothing: '{}'", e.made.name, event.name));
+        if (errors() != before)
+            return nullptr;
         for (EmitterDraft& e : m_emitters)
             m_made->emitters.push_back(std::move(e.made));
+        for (u32 i = 0; i < m_made->emitters.size(); ++i)
+            if (m_made->emitters[i].target == Target::Card)
+                m_made->emitters[i].card = card::make_kernels(*m_made, i);
         for (const auto& file : m_library.files())
             m_made->files.push_back(file->name);
         return std::move(m_made);

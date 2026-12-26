@@ -9,6 +9,21 @@ target_sources_grouped(
 
 target_sources_grouped(
     TARGET xrEffects
+    NAME "Card"
+    FILES
+    "Card/Keeper.cpp"
+    "Card/Keeper.h"
+    "Card/Kernel.cpp"
+    "Card/Kernel.h"
+    "Card/Kernels.cpp"
+    "Card/Kernels.h"
+    "Card/Ledger.h"
+    "Card/Module.cpp"
+    "Card/Module.h"
+)
+
+target_sources_grouped(
+    TARGET xrEffects
     NAME "Classic"
     FILES
     "Classic/Definitions.cpp"
