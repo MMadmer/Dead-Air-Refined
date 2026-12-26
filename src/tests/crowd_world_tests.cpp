@@ -276,17 +276,25 @@ TEST(crowd_world, places)
     const u32 seat = effects::number_of_kind("Seat");
     CHECK(seat && seat == effects::number_of_kind("seat") && !effects::number_of_kind(""));
     const u32 a = places.add({seat, {1, 0, 0}, {0, 0, 1}}), b = places.add({seat, {5, 0, 0}, {0, 0, 1}});
-    CHECK(places.take(seat, {4, 0, 0}, 10) == b && places.take(seat, {4, 0, 0}, 2) == 0 && places.take(seat, {4, 0, 0}, 10) == a);
-    CHECK(places.take(seat, {4, 0, 0}, 10) == 0 && !places.take(effects::number_of_kind("fire"), {4, 0, 0}, 10));
+    const u32 near_one = places.take(seat, {4, 0, 0}, 10);
+    CHECK(near_one && places.is_taken(b) && !places.is_taken(a) && places.take(seat, {4, 0, 0}, 2) == 0);
+    const u32 far_one = places.take(seat, {4, 0, 0}, 10);
+    CHECK(far_one && places.is_taken(a) && places.take(seat, {4, 0, 0}, 10) == 0 && !places.take(effects::number_of_kind("fire"), {4, 0, 0}, 10));
     places.pass(2);
-    CHECK(places.hold(a) && places.is_taken(b));
+    CHECK(places.hold(far_one) && places.is_taken(b));
+    // Late, he keeps it as long as nobody comes in between.
     places.pass(2);
-    CHECK(places.hold(a) && !places.hold(b));
+    CHECK(places.hold(far_one) && !places.is_taken(b) && places.hold(near_one) && places.is_taken(b));
+    places.pass(4);
+    const u32 another = places.take(seat, {5, 0, 0}, 1);
+    CHECK(another && another != near_one && !places.hold(near_one) && places.hold(another));
     places.remove(b);
     const u32 c = places.add({seat, {6, 0, 0}, {}});
-    CHECK(c != b && !places.is_taken(b) && places.take(seat, {4, 0, 0}, 10) == c && places.size() == 2);
-    places.leave(c);
-    CHECK(places.take(seat, {4, 0, 0}, 10) == c);
+    CHECK(c != b && !places.is_taken(b) && !places.hold(another) && places.size() == 2);
+    const u32 last = places.take(seat, {6, 0, 0}, 1);
+    CHECK(last && places.is_taken(c));
+    places.leave(last);
+    CHECK(!places.is_taken(c) && !places.hold(last) && places.take(seat, {6, 0, 0}, 1));
 
     // As many sit down as there are seats, and all get up when they no longer want to sit.
     Level level(std::make_unique<DrawnFloor>(room));
@@ -295,14 +303,14 @@ TEST(crowd_world, places)
         seats.push_back(level.service.places().add({seat, {6 + float(i), 0, 4}, {0, 0, -1}}));
     const Handle handle = level.stage.player.play("visitors", {});
     level.run(5);
-    std::set<float> held;
+    u32 held = 0;
     u32 sit = 0;
     level.rows(handle, {"particle.place", "particle.sits"}, [&](const std::span<const float> row) {
-        if (row[0] != 0)
-            held.insert(row[0]);
+        held += row[0] != 0;
         sit += row[1] != 0;
     });
-    CHECK(held.size() == 3 && sit == 3 && !effects::number_of_kind("any"), "%zu held, %u sit", held.size(), sit);
+    const auto taken = std::ranges::count_if(seats, [&](const u32 number) { return level.service.places().is_taken(number); });
+    CHECK(held == 3 && sit == 3 && taken == 3 && !effects::number_of_kind("any"), "%u hold one, %u sit, %d are taken", held, sit, int(taken));
     const float no = 0;
     level.stage.player.set(handle, "wants", {&no, 1});
     level.run(0.1f);

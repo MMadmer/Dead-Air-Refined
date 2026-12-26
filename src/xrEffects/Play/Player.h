@@ -11,10 +11,13 @@
 #include "xrCore/_plane.h"
 
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <functional>
 #include <map>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <unordered_map>
@@ -171,9 +174,19 @@ private:
     std::vector<Slot> m_slots;
     std::vector<u32> m_free;
     std::vector<Channel> m_channels;
-    std::unordered_map<u32, Handle> m_carried; // by the ticket a particle has for it
-    mutable std::atomic<u32> m_tickets{1};
-    std::vector<Sounding> m_sounds; // of this tick
+    struct Carried // an effect or a sound that repeats
+    {
+        Handle whose, child;    // no child for a sound
+        std::string_view sound; // of m_names
+        Fvector position{};
+        float volume = 1, pitch = 1;
+    };
+    std::unordered_map<u32, Carried> m_carried; // by the ticket a particle has for it
+    // Another beginning every time: a ticket out of a save whose effect was over by then means nobody's.
+    mutable std::atomic<u32> m_tickets{1u << 30 | (u32(std::chrono::steady_clock::now().time_since_epoch().count()) & 0x1fffffff)};
+    std::set<std::string, std::less<>> m_names; // of sounds
+    std::vector<Sounding> m_sounds;  // of this tick
+    std::vector<Sounding> m_waiting; // of what was done since: for the next one
     std::vector<Family> m_kinds;
     std::vector<Job> m_jobs;
     Moment m_moment;
@@ -224,6 +237,11 @@ private:
     void measure(Troupe& troupe, u32 instance) const;
     void measure_herd(const Troupe::Part& part, Crowd& crowd, Box& box) const;
     void settle(Outcome& outcome);
+    std::string_view name_of_sound(std::string_view name) { return *m_names.emplace(name).first; }
+    // What the particles of an effect carry has nobody any more.
+    void let_go(Handle whose);
+    std::vector<u8> keep(Handle handle, u32 depth) const;
+    Handle restore(std::span<const u8> bytes, u32 depth);
 
     friend class Show;
     friend class Inspector;
@@ -280,9 +298,10 @@ public:
     bool remove(const Agent& agent);
 
     // An effect as it is now, for a save, and one made again from such bytes; none when they are broken or the effect is there
-    // no more. What an effect of a changed file still knows by its name comes back. In Keep.cpp.
-    std::vector<u8> keep(Handle handle) const;
-    Handle restore(std::span<const u8> bytes);
+    // no more. What an effect of a changed file still knows by its name comes back, and so does what its particles carry. In
+    // Keep.cpp.
+    std::vector<u8> keep(const Handle handle) const { return keep(handle, 0); }
+    Handle restore(const std::span<const u8> bytes) { return restore(bytes, 0); }
 
     void set_quality(u32 quality);
     void set_budget(const float milliseconds) { m_budget = milliseconds; }

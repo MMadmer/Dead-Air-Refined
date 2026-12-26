@@ -31,13 +31,13 @@ class Lexer
 {
     std::string_view m_text;
     size_t m_at = 0;
-    Place m_place{1, 1};
+    Place m_place;
 
     void step();
     void pass_blanks();
 
 public:
-    explicit Lexer(std::string_view text);
+    explicit Lexer(std::string_view text, const std::string* file = nullptr);
     // The next token; one of the kind Sign with a character no sign has is told as wrong by who reads it.
     Token next();
 };

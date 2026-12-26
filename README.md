@@ -359,6 +359,7 @@ checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person 
 - [`vrs.md`](docs/dead-air/render-features/vrs.md) — variable rate shading.
 - [`CLUSTERS.md`](docs/dead-air/CLUSTERS.md) — clusters and automatic levels of detail.
 - [`LIGHT_VOLUMES.md`](docs/dead-air/LIGHT_VOLUMES.md) — local lamps and their shadows.
+- [`EFFECTS.md`](docs/dead-air/EFFECTS.md) — effects and crowds: the language, the library, scripts, fires, what they cost.
 - [`FIRE_LIGHT.md`](docs/dead-air/FIRE_LIGHT.md) — the light of an open fire.
 - [`VOLUMETRIC_LIGHT.md`](docs/dead-air/VOLUMETRIC_LIGHT.md) — the froxel volume of the light in the air: the sun's, the torch's
   and the lamps'.

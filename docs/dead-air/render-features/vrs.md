@@ -38,9 +38,8 @@ part of the Video tab's RTX category.
 | combine_2, post, `da_vrs_debug_pass` (`r__vrs_debug`), UI | display | never |
 
 `scene_stage_guard` brackets the render-size stage; its destructor calls `da_vrs_reset`, so no shading
-rate leaves the scene stage on any exit. Work inside the frame that is no part of it (the fluid
-simulation's volumes, `Render/3DFluid/FluidVolume.cpp`) runs under `da_vrs_pause`: full rate while in
-scope, the previous rate after it.
+rate leaves the scene stage on any exit. The gas of the effects is computed and marched by compute
+passes, which have no shading rate.
 
 ### 2.3 Presets and console (`src/Layers/Vulkan/Deferred/xrRender_console.cpp`)
 
@@ -210,7 +209,6 @@ void da_vrs_luma_upscaled_pass(CBackend&); // after the upscale (an upscaler run
 void da_vrs_debug_pass(CBackend&);  // after phase_pp: r__vrs_debug
 void da_vrs_reset(CBackend&);       // 1x1, no image
 struct da_vrs_scope;                // the pass's rate while in scope (3.3)
-struct da_vrs_pause;                // full rate while in scope, the previous state after it
 ```
 
 `r4_rendertarget_phase_vrs.cpp` holds the targets (`DaVrsTargets` behind `CRenderTarget::m_da_vrs`,
@@ -227,7 +225,6 @@ histogram. `CBackend::set_ShadingRate(base, combiner, image)` caches the last st
 | `Deferred/Base/r2_R_render.cpp` | `da_vrs_rate_pass` before the sun; reset in `scene_stage_guard` |
 | `Deferred/r4_rendertarget_accum_direct.cpp`, `Deferred/da_light_volumes.cpp`, `Deferred/r4_rendertarget_phase_froxels.cpp` | the light scopes |
 | `Deferred/r4_rendertarget_phase_combine.cpp` | the combine scopes, the luma passes, the overlay |
-| `Render/3DFluid/FluidVolume.cpp` | `da_vrs_pause` |
 | `Backend/GpuTimers.h/.cpp` | `VrsRate`, `VrsLuma` (the `vrs=` field) |
 | `Deferred/xrRender_console.cpp` | ladder, `[preset]` field, `r__vrs*`, `r__caps` keys |
 

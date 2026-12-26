@@ -88,13 +88,14 @@ any other blend - and past it nothing of it is computed for the picture.
 
 ## 9. The sprites
 
-The particles are those of the effects (`src/xrEffects`): all effects take their steps in one stage of the frame on all
+The particles are those of the effects ([`EFFECTS.md`](EFFECTS.md), `src/xrEffects`): all effects take their steps in one stage of the frame on all
 threads, after the camera, and `Show` writes a record of 64 bytes for every particle that is seen - its place, axes,
 colour, velocity and frame of the flipbook, at the moment of the picture between two steps. One compute pass at the
 beginning of the picture, `da_effect_sprites.cs`, turns the records into the vertices that every pass of the frame then
 draws, the sun's shadow and the distortion among them (`EffectPainter.cpp`). The vertices are the ones `particle.vs`,
 `particle_unlit.vs`, `deffer_particle.vs` and any shader of a mod for particles always read; an emitter is sorted and
-drawn by itself.
+drawn by itself. Particles that live on the video card have their records written there, and
+`da_effect_card_sprites.cs` makes the same vertices of them.
 
 The pass was held to the quads the processor made before it: the shader compiled as C++, 20 000 random particles over
 every combination of the effects' flags, no corner farther than 0.03 mm away.

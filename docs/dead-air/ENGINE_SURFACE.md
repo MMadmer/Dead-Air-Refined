@@ -19,7 +19,8 @@ of that time (`Layers/xrRender`, `Layers/xrRenderDX11`, `Layers/xrRender_R2`,
 `Layers/xrRenderPC_R4`), whose code the game still uses now lives under
 `Layers/Vulkan`. So do the rows of the game: `xrServerEntities` and the
 folders of `xrGame` are now the modules that `ENGINE_ARCHITECTURE.md` lists,
-and `xrParticles` gave way to `xrEffects`, written anew.
+and the module of particles counted below gave way to `xrEffects`
+(`EFFECTS.md`), written anew.
 
 ## How to reproduce the numbers
 
@@ -87,11 +88,11 @@ vendored code are excluded here and accounted for in the next section.
 | `xrCDB` | 2837 | 3674 | 44% | 12 |
 | `xrGame/ai/stalker` | 1217 | 3842 | 24% | 7 |
 | `xrScriptEngine` | 1156 | 318 | 78% | 12 |
-| `xrParticles` | 752 | 3408 | 18% | 9 |
+| xrParticles | 752 | 3408 | 18% | 9 |
 | `xrGame/ai/{trader,phantom,.}` | 1852 | 0 | **100%** | 12 |
 
 The shape of it: **the render path and the engine core have been worked over
-hard** (renderer 24-34% stock, `xrEngine` 31%, `xrParticles` 18%,
+hard** (renderer 24-34% stock, `xrEngine` 31%, xrParticles 18%,
 `ai/stalker` 24%), because that is where the visible work of this project has
 been - water, clouds, wind, shadows, particles, the HUD, the frame loop.
 **Simulation has barely been touched.** Monsters, physics, pathfinding and

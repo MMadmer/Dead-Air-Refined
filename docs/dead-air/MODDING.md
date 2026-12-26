@@ -2015,15 +2015,20 @@ files without rebuilding `particles.xr`:
   effect `anomaly2\effects\x`; the on-disk layout must mirror archive names to
   replace them.
 - Semantics: an existing name is replaced, a new name is added; removing the
-  file fully restores archive behavior. With no loose files present the
-  registry is byte-identical to the archive.
+  file fully restores archive behavior.
+- Playing: whatever is defined here is played by the engine's effects
+  (`EFFECTS.md`, "Old particles"): the definition is written anew in the
+  language of effects when its name is first played and keeps its looks. A new
+  effect is better written in that language from the start: a file
+  `gamedata/effects/<name>.effect` comes before a definition of the same name.
 - Failure handling: a malformed file is reported in the log with its path and
-  skipped, a malformed `[actions]` with a line saying what is wrong with it
-  (`! Loose particle effect '<name>': [actions] ...`); the archive definition
-  stays intact. The load summary line reports replaced/added/failed counts, and
-  a second one the effects that carried an action list:
-  `* Loose particles: <n> effect(s) carry their action list, <bytes> bytes, crc <x>`
-  (the CRC-32 of each list, XORed together, so the order does not matter).
+  the reason and skipped (`! [effects] the file <path> is left out: <why>`, for
+  a malformed `[actions]` with what is wrong with it); the archive definition
+  stays intact. A list that is cut short or names an unknown type is reported
+  when the effect is first played (`! [effects] There is no effect '<name>': the
+  action list of ...`). The summary line of the start is
+  `* [effects] <n> effects and <m> groups of particles.xr, <k> of them in loose
+  files, <b> broken`.
 - Names between files: a group finds its effects, and the effects it starts with
   one, with a particle's birth and with its death, once everything is read. A name
   no effect has is left out of the group with a line in the log that names both,
@@ -2034,6 +2039,21 @@ files without rebuilding `particles.xr`:
   `_effect`'s `action_count`), which only the SDK particle editor compiles into a
   list, are ignored. The base game ships no loose overrides — the capability
   exists for addons.
+
+## Effects of a mod's own
+
+New effects - sparks, smoke, liquids, fires, beams, trails, models that fly about - and crowds of small creatures are
+written in the language of [`EFFECTS.md`](EFFECTS.md): a text file `gamedata/effects/<name>.effect`, which plays
+under its name wherever the game takes the name of a particle effect. Scripts have the tables `effects` and `crowds` and the class
+`effect_object` for them (`EFFECTS.md`, "Scripts"):
+
+```lua
+local fountain = effects.play("my_mod\\fountain", db.actor:position())   -- gamedata\effects\my_mod\fountain.effect
+fountain:set("rate", 100)                       -- its user.rate
+local smoke = effects.play_on(db.actor, "my_mod\\smoke", "bip01_head")  -- goes with the bone
+effects.listen("noise", function(record, by) end)   -- what effects tell on a channel
+local seat = crowds.add_place("seat", vector():set(10, 0, 5), vector():set(0, 0, 1))
+```
 
 ## Addon script audit
 
@@ -2906,34 +2926,44 @@ sources among it ("Wind").
 ### Shader fire
 
 A campfire's flame is not a sprite flipbook: the effect names listed in `[shader_fire]` of
-`dead_air_x64_fire.ltx` burn as a simulated volume (`CDaFireEffect`, `da_fire.cpp`), and the smoke
-that leaves the volume's box goes on as a thin plume of eroded, lit billboards (`da_smoke.ps`). The
-effect takes the particle effect's slot with its interface, so the campfire object, the group it
-plays and every script around it are untouched; the sparks, the heat haze and the air drawn into
-the fire stay the sprites they were. There is no other flame: a fire is its volume, at any distance
-and on every preset, and one that holds no grid is not drawn.
-
-The preset is `[shader_fire_<name>]`, whose values the DirectX renderers' flame marched on a quad
-until 1.7.0. What the volume takes differently is written in `[shader_volume_<name>]`, a section
-that inherits the preset; the renderer reads it where the file has one and the preset itself
-otherwise.
+`dead_air_x64_fire.ltx` burn as gas on the cells of a grid, and so does the smoke that goes on over the
+flame's box. The engine writes an effect out of the preset (`EFFECTS.md`, "Fires"), and it burns in the
+place of the particle effect of that name: the campfire object, the group it plays and every script around
+it are untouched, and the sparks, the heat haze and the air drawn into the fire stay the sprites they were.
+There is no other flame, at any distance and on every preset of the graphics.
 
 ```ini
-[shader_fire]        ; particle effect name -> preset section, or "off" to draw nothing
+[shader_fire]        ; particle effect name -> preset, or "off" to draw nothing
 explosions\effects\campfire_flame = campfire
 explosions\effects\campfire_glow  = off        ; the glow sprite the flame replaces
 
+[shader_volume]      ; the same table: the sprites a fire is lit and put out with
+explosions\effects\campfire_flame_blowout = off
+
 [shader_fire_campfire]
-radius      = 0.32   ; fuel bed radius, m
-heat_kw     = 100    ; convective heat release, drives the plume rise
+fluid_base      = 0.12   ; the middle of the fuel bed over the effect's origin, m
+fluid_radius    = 0.42   ; its radius, m
+fluid_bed       = 0.35   ; how far above and below it a surface still burns, m
+fluid_cell      = 0.035  ; the box is 64 x 96 x 64 of these, m
+fluid_buoyancy  = 24     ; how hard the heat lifts the gas
 
-[shader_volume_campfire]:shader_fire_campfire
-smoke_rate  = 4      ; puffs per second of the plume over the box; smoke = 0 for none
-smoke_alpha = 0.06   ; opacity of a fresh puff: a dry wood fire smokes little
-
-[shader_volume]      ; the same table, read by the Vulkan renderer alone
-explosions\effects\campfire_flame_blowout = off   ; the sprite flame a fire is put out with
+[shader_volume_campfire]:shader_fire_campfire    ; read in its place where the file has it
+fluid_cooling   = 2.5    ; 1/s: the knob that sets how tall the flame stands
+fluid_fuel      = 1.3    ; how much fuel the bed gives off
+fluid_flame     = 45     ; how hard a flame's soot radiates
+fluid_ceiling   = 1.3    ; the level its strongest colour channel runs up to
+fluid_detail    = 2.5    ; how far the fine noise folds its surface
+fluid_smoke_per_burn = 0.12 ; soot per unit burned: a dry wood fire smokes little
+fluid_ember     = 0.5    ; the glow the hot gas leaves on the wood under it
+fluid_douse     = 0.7    ; seconds the flame takes to die when the fire is put out
+fluid_smoulder  = 14     ; and seconds the bed smokes on
+fluid_smoulder_soot = 3.5 ; how thickly
 ```
+
+`EFFECTS.md` lists every key that is read, what it changes in the effect and the keys of older versions that nothing
+reads any more (`heat_kw`, `intensity`, the `smoke_*` of the plume, `fluid_steam` and others). A mod may also bring the
+whole fire: `gamedata\effects\da_fire\campfire.effect` takes the place of what the engine writes for the preset
+`campfire`.
 
 The light of a camp fire pulses as an open fire's does (`FIRE_LIGHT.md`): its zone section takes
 `idle_light_flicker` (on for a camp fire, off for any other zone) and `idle_light_fire_size` (the width of
@@ -2941,123 +2971,20 @@ the bed in metres, 0.6; a larger fire puffs slower).
 
 The game lights a camp fire and puts one out with groups of their own (`explosions\campfire_enabled`,
 `explosions\campfire_disabled`), played over the fire's effect: a sprite flame, a sprite smoke and
-sparks. The volume grows from its bed and goes out in its own steam, so `[shader_volume]` turns the
-sprite flames and the sprite smoke of those groups off for the Vulkan renderer; the sparks stay. A
-module that brings a fire of its own with such groups lists their sprites there the same way.
+sparks. The gas grows from its bed and goes out in its own steam, so `[shader_volume]` turns the
+sprite flames and the sprite smoke of those groups off; the sparks stay. A module that brings a fire of its own with
+such groups lists their sprites there the same way.
 
-#### The simulation
-
-`CDaFireEffect` builds a 64x96x64 grid (3.5 cm cells, a 2.24 x 3.36 x 2.24 m box) over the fire on
-the engine's 3D fluid subsystem, and the field the grid carries is temperature, fuel, burn and soot
-rather than the stock single density. Fuel is not a blob in mid-air: the level around the fire is
-voxelised once into the grid, and only a cell that rests on a solid one - inside the fire's disc
-and near its bed - is given fuel and a pilot flame. So the flame's base follows whatever the fire
-actually stands on, cell by cell, whether that is the logs, the ground between them or a rooftop,
-and gas leaves each burning surface along that surface's own normal, which is what rolls the flame
-up off the flank of a log instead of standing it over the pile.
-
-Each step advects the field (MacCormack), burns what is hot enough and has fuel left, adds the
-buoyancy of the heat, the jet off the burning surface and the wind (a parcel takes the wind up
-over a fraction of a second, and the closer to the bed the more the fuel shelters it), applies
-vorticity confinement, and projects the velocity through a Jacobi pressure solve whose right hand
-side carries the volume the reaction makes out of the wood.
-
-**Every fire has a grid of its own**, up to `r__fire_fluid_grids` of them (6); where more fires want
-one, the nearest hold them (a blast outranks a campfire by a factor, a fire going out gives way
-first, a holder keeps its grid until another is a quarter nearer). Only a fire drawn in the last
-three seconds claims a grid it does not hold yet; a holder keeps its claim while it burns within
-reach, drawn or not, and a claim stands for a second after it was made, so a fire behind the player
-is still there when they turn round. A grid nobody wants is given up at once, and a campfire keeps
-its voxelised level between grids. What bounds the
-cost is the step, not the count: the fire the player sits at (within 6 m) takes `r__fire_fluid_rate`
-steps a second (60 on the two top presets, 30 below), one within 30 m thirty and one further off
-twenty; of several fires burning at once the nearest keeps its rate, the second takes half and the
-rest a third (never under fifteen); and where the frames are long one step of twice the length
-takes the place of two. Every rate of a preset, what a step adds to the flow, the advection's speed
-limit and the share of a cell's burning the shaders read are converted with the step a grid takes,
-and the step that follows a change of its length carries the stored flow over to the new one: a
-fire burns the same at any of them and does not leap where the rate changes.
-
-A grid starts empty. Under a fire that was burning already it runs unseen until its plume stands -
-3.5 simulated seconds in long steps, a fifth of a second of frames - and the volume then fades in;
-a fire lit before the player's eyes runs unseen for less (2 simulated seconds: until its bed
-has caught) and is shown from its first flame. A fire that is put out is not switched off: the bed stops feeding the flame over
-`fluid_douse` seconds, what is already burning rises and goes out on its own, and the soaked wood
-answers with a burst of steam and smoke and then smokes on for `fluid_smoulder` seconds, thinner
-all the way. The flame's glow and the light it throws on its own smoke go down with the bed's fuel:
-the steam is dense and white, and lit by a fire that is no longer there it stood as a column of
-flame. All of that smoke is the grid's: nothing is drawn at the bed in its place, and the
-plume over the box only carries on what the grid sends up. A fire that has gone out gives its grid
-up.
-
-The volume is drawn by its own ray march (`da_fire_march.h`): hot soot radiates as a power of its
-temperature through a wood flame's colours (dull red tips, an orange body, amber toward the bed, a
-pale yellow core), only the soot that has cooled absorbs - so a flame is never hidden behind its
-own smoke - and where a ray ends on the wood the gas a step back from it lights the embers there.
-A flame's surface is finer than a cell: a fine noise that runs up with the gas folds the surface
-where the field is sampled (`fluid_detail`). The colour runs up to `fluid_ceiling` the way an
-exposure does, scaled whole by its strongest channel, so the thick of a flame keeps its tongues
-instead of going flat and an orange flame stays orange instead of clipping to yellow. Empty air is
-walked at twice the stride, and a pixel the half-resolution march has nothing to offer (a blade of
-grass before the fire) is marched with one sample a cell.
-
-```ini
-[shader_fire_campfire]
-fluid_base      = 0.12   ; the fuel disc's centre above the effect origin, m
-fluid_radius    = 0.42   ; its radius, m (0 = radius * 1.15)
-fluid_bed       = 0.35   ; how far above and below it a surface still counts as fuel, m
-fluid_cooling   = 2.9    ; 1/s - this is the knob that sets how tall the flame stands
-fluid_burn      = 4.5    ; burn per degree over the ignition point, 1/s
-fluid_buoyancy  = 24     ; m/s2 on gas at the core temperature
-
-[shader_volume_campfire]:shader_fire_campfire
-fluid_cooling   = 2.5    ; the volume's own flame height
-fluid_fuel      = 1.3    ; and how much fuel its bed holds
-fluid_flame     = 45     ; how hard a flame's soot radiates
-fluid_ceiling   = 1.3    ; the level its strongest colour channel runs up to
-fluid_detail    = 2.5    ; how far the fine noise folds its surface, cells
-fluid_smoke_per_burn = 0.12 ; soot per unit burned: a dry wood fire smokes little
-fluid_ember     = 0.5    ; the glow the hot gas leaves on the wood under it
-fluid_smoulder_soot = 3.5 ; what a doused bed lays down: steam and smoke
-```
+What bounds the cost: thirty steps a second, small cells only within 45 m of the camera (less at the lower qualities of
+effects, `r__effects_quality`) and cells twice as large beyond, no steps for a fire that has been out of sight for nine
+seconds, and nothing beyond 150 m. `r__gpu_log` shows the drawing of all volumes as `effect_vol`.
 
 #### The fluid blast
 
-The same grid runs explosions. `[shader_blast]` maps a particle effect to a `[shader_blast_<name>]`
-preset, and instead of a fuel bed that burns steadily, a sphere of fuel and heat is thrown into
-the grid over the first tenth of a second and the whole thing lives a couple of seconds. The
-ground under it is read as a grid of downward rays rather than a triangle sweep: a blast has no
-time to pay for the latter, and it is the surface it goes off on that shapes it anyway.
-
-What the charge gets at t = 0 is an outward push that grows with radius (a ball expanding
-uniformly moves fastest at its rim) plus a turbulent velocity of its own, because a clean sphere
-otherwise expands into a clean sphere and a real fireball breaks into lobes from the instability
-of its own surface. Most of the expansion is not that push, though: it is a divergence the
-reaction makes out of nothing, on its own clock - hard at the moment it goes off, decaying, then
-slightly negative as the air rushes back in behind it. That last part is what folds a fireball in
-on itself instead of leaving a ball that simply stops growing. Vorticity confinement is scheduled
-the same way: nothing while the charge is still expanding cleanly, hard through the moments the
-surface is breaking up, then down to a level that keeps the smoke churning without shredding it.
-
-A charge that goes off on the ground cannot expand downward, so what it would have spent going
-down it spends going outward along the surface, dragging the dust of that surface with it: that
-is the ring that runs away from the base. It outlives the charge by about half a second.
-
-Rendering differs from a flame in one thing that matters. A flame must not be hidden behind its
-own smoke, so only cooled soot absorbs there; a fireball is optically thick while it burns and
-what you see is its surface, so `fluid_absorb_hot` lets its glowing soot absorb as well and the
-ball gets a lit face and a dark limb out of it. `fluid_emission_pow` sets how steeply emission
-climbs with temperature - soot in the visible band goes as a very high power of it, so a blast
-uses a steeper curve than a campfire and its cooler skin falls away instead of glowing evenly.
-The brightness ceiling is on luminance rather than on each channel: clamping channels separately
-drags a hot amber core to white and throws its hue away.
-
-An explosion is hooked as a group, not as one of the sprites inside it, and the difference is
-not academic: the same sprite gets played on its own elsewhere in the world - an anomaly in
-Escape plays two of the barrel's - so hooking one sets off a fireball where nothing exploded,
-and that fireball takes the grid away from whatever campfire the player is standing at. The
-group gets a child of ours added to it instead, and the sprites that child makes redundant are
-silenced inside that group alone.
+Explosions burn the same way. `[shader_blast]` maps a particle effect to a `[shader_blast_<name>]` preset; an explosion
+of the game is hooked as a group, for the sprites inside of it are played on their own elsewhere in the world (an anomaly
+in Escape plays two of the barrel's). The group gets a blast in addition, and the sprites that it makes redundant are
+silent inside that group alone.
 
 ```ini
 [shader_blast_group]
@@ -3065,44 +2992,22 @@ explosions\explosion_barrel = barrel
 explosions\expl_mushroom_01 = barrel   ; the helicopter
 explosions\expl_vehichels   = barrel   ; and the cars
 
-[shader_blast_mute]                    ; silenced inside those groups only
+[shader_blast_mute]                    ; silent inside those groups only
 explosions\effects\expl_benzin_05              = 1
 explosions\effects\expl_mushroom_glow00_barrel = 1
 
 [shader_blast_barrel]
-blast_radius     = 1.45   ; the sphere the charge is injected into, m
-blast_lift       = 0.85   ; its centre above the effect origin, m
+blast_radius     = 1.45   ; the ball of fuel the charge is, m
+blast_lift       = 0.85   ; its middle over the effect's origin, m
 blast_duration   = 2.6    ; how long it lives, s
-blast_inject     = 0.15   ; how long the charge keeps going in, s
-blast_speed      = 10     ; outward speed of that gas, m/s
-blast_divergence = 34     ; the expansion the reaction makes, 1/s at the moment it goes off
+blast_inject     = 0.20   ; how long the charge is thrown apart, s
+blast_speed      = 10     ; how hard
+blast_divergence = 8.5    ; how fast what is hot swells at the moment it goes off, 1/s
 blast_ring       = 2.2    ; how hard it runs outward along the ground
 blast_dust       = 1.6    ; and how much dust that tears up
 ```
 
-The flash, the shock distortion and the flying debris are not in the mute list, so they still
-play. A blast outranks a campfire where there are more fires than grids, but by a factor rather
-than absolutely: something going off across the camp has no business taking the grid from the
-fire the player is standing at. It costs about the same as a campfire while it is on screen.
-
-The march itself runs at roughly half resolution and is filtered back up, which is what the
-stock volume does too. Filtering a bright volume across a silhouette drags it half a texel over
-whatever stands in front, and that is where a lit rim around everything inside the volume's own
-outline comes from - a gun the smoke never reached, a blade of grass painted over instead of
-covering the flame behind it. The stock edge detector does not catch it.
-
-So the composite does not trust the filtered value. The full-resolution ray data knows exactly
-how far this pixel's ray travels, and the four low-resolution texels are weighted by how nearly
-their ray agrees with it: a texel that marched past the edge disagrees and drops out. Where none
-of them agrees the ray is simply marched again here. Marching every pixel at full resolution
-fixes it too and costs a third of the frame rate.
-
-`r__fire_fluid_grids` sets how many fires hold a grid at once (6) and `r__fire_fluid_rate` the steps
-a second of the fire the player sits at (preset ladder `30 30 30 60 60`); both are session overrides
-like the other render controls. `r__gpu_log` reports
-`fire` (the volumes drawn) and `fire_sim` (the steps). The log line the fire prints when it builds its grid gives the
-number of cells the flame can take hold on and how far the fuel bed reaches above the effect's
-origin, which is what `fluid_radius` and `fluid_bed` should be sized against.
+The flash, the shock distortion and the flying debris are not in the mute list, so they still play.
 
 The cloud deck is a world object: one coverage field, rendered once per frame into a 16 km
 map around the camera (the Vulkan renderer draws half its rows a frame and the other half the
@@ -3241,8 +3146,8 @@ texture growing to metres, and the `hit_water_hit_distort` discs - and each of t
 expanding ring with a lifetime, which is exactly what the ripple field replaced. They are listed
 in `suppress_effects` of `[water_impact]` and skipped wherever they would play: as a child of a
 material pair's group, as a group child's own child, or played by name from the game. The
-mechanism is the engine's (`da_particle_suppress.h`, consulted by `ParticleGroup.cpp` and by the
-game's own splash calls); the names are data, and the sprays around them are not in the list.
+mechanism is the engine's (`da_particle_suppress.h`, read when the groups of `particles.xr` are written as effects and
+by the game's own splash calls); the names are data, and the sprays around them are not in the list.
 
 Scripts read and drive the service through the environment object:
 

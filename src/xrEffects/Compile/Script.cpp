@@ -56,7 +56,7 @@ Script::Script(Graph& graph, const Library& library, std::vector<Problem>& probl
 
 void Script::wrong(const Place place, std::string text)
 {
-    Problem problem{m_frames.back().file, place, std::move(text)};
+    Problem problem{place.file ? *place.file : m_frames.back().file, place, std::move(text)};
     // One mistake is met once for every stage and every round it is looked at in.
     if (std::ranges::none_of(m_problems, [&](const Problem& known) {
             return known.file == problem.file && known.place.line == place.line && known.place.column == place.column && known.text == problem.text;
@@ -623,7 +623,8 @@ Value Script::ask_world(const u32 function, const Expression& expression)
     if (function == world_body && (m_around.stage.starts_with("effect.") || m_around.stage.starts_with("emitter.")))
         wrong(expression.place, std::format("'{}' is asked for particles", asked_function.name));
     if (expression.arguments.size() < asked_function.needed || expression.arguments.size() > asked_function.arguments.size())
-        wrong(expression.place, std::format("'{}' takes {} values, not {}", asked_function.name, asked_function.needed, expression.arguments.size()));
+        wrong(expression.place, std::format("'{}' takes {} values{}, not {}", asked_function.name, asked_function.needed,
+            asked_function.arguments.size() > asked_function.needed ? std::format(" to {}", asked_function.arguments.size()) : "", expression.arguments.size()));
     std::vector<Node> arguments{asked()};
     for (size_t i = 0; i < asked_function.arguments.size(); ++i)
     {
@@ -1377,7 +1378,9 @@ void Script::branch(const Statement& statement)
     const Node condition = need(value(*statement.condition), types::truth, statement.condition->place, "'if'").parts[0];
     if (g.is_constant(condition))
     {
+        const Values outside = m_frames.back().locals;
         run(g.truth_of(condition) ? statement.body : statement.otherwise);
+        std::erase_if(m_frames.back().locals, [&](const auto& local) { return !outside.contains(local.first); });
         return;
     }
     branch(condition, statement.body, statement.otherwise, statement.place);

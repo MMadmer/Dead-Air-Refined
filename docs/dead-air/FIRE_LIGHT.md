@@ -4,7 +4,7 @@ The light a campfire casts is not steady. A real wood fire puffs: the flame rise
 its top and draws itself in again, several times a second, and the light on everything around it
 grows brighter and yellower with each puff and dimmer and redder between them. Every camp fire of
 the game and every fire light of a module's level shines that way (`FireLight.h`, `FireLight.cpp`
-in xrEngine). The flame itself is the renderer's (`MODDING.md`, *Shader fire*); this is its light.
+in xrEngine). The flame itself is an effect ([`EFFECTS.md`](EFFECTS.md), "Fires"); this is its light.
 
 ## What the light does
 

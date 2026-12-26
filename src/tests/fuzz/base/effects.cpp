@@ -5,6 +5,8 @@
 // They are read, made and played for a second.
 #include "../fuzz.h"
 
+#include "xrCore/FMesh.hpp"
+#include "xrEffects/Compile/Samples.h"
 #include "xrEffects/Play/Bank.h"
 #include "xrEffects/Play/Player.h"
 #include "xrEffects/Play/Show.h"
@@ -136,4 +138,79 @@ effect effect {
         sprites { }
     }
 })");
+}
+
+// A surface to be born on: a model's file, which a module may bring.
+FUZZ(effect_surface)
+{
+    std::string why;
+    (void)effects::read_surface(fuzz::text(bytes), why);
+}
+SEEDS(effect_surface)
+{
+    CMemoryWriter file;
+    file.open_chunk(OGF_VERTICES);
+    file.w_u32(0x112);
+    file.w_u32(3);
+    for (const float number : {-1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 1.f, 0.f, 0.f, 0.f})
+        file.w_float(number);
+    file.close_chunk();
+    file.open_chunk(OGF_INDICES);
+    file.w_u32(3);
+    for (const u16 index : {0, 1, 2})
+        file.w_u16(index);
+    file.close_chunk();
+    seeds.add(file);
+}
+
+namespace
+{
+constexpr const char* kept_effect = R"(use "library/show.effect"
+use "library/motion.effect"
+effect effect {
+    user.rate = 20
+    emitter stays {
+        ages = false
+        emitter.update { spawn(count = int(emitter.age < engine.dt * 1.5 ? 70 : 0)) }
+        particle.spawn { particle.velocity = (random(-1, 1), 0, 1) particle.mood = 3 }
+        particle.update { particle.mood += engine.dt }
+        sprites { size = (particle.mood, 1) }
+    }
+    grid heat { cells = (8, 8, 8) extent = (1, 1, 1) target = processor cell.update { cell.warm += engine.dt } volume { density = cell.warm } }
+})";
+}
+
+// An effect out of a save.
+FUZZ(effect_save)
+{
+    const auto read = [&](const std::string_view file) -> std::optional<std::string> { return file == "effect.effect" ? std::string(kept_effect) : library(file); };
+    static effects::Bank bank(read, {}, [](const std::string&) {});
+    const Surroundings world;
+    effects::Player player([&](const std::string_view other) { return bank.find(other); }, &world);
+    if (!player.is_playing(player.restore(std::span(bytes.data(), bytes.size()))))
+        return;
+    effects::Moment moment;
+    moment.dt = 1.f / 30.f;
+    effects::Show show;
+    for (int step = 0; step < 4; ++step)
+    {
+        player.tick(moment);
+        show.make(player, moment.viewer);
+    }
+}
+SEEDS(effect_save)
+{
+    const auto read = [&](const std::string_view file) -> std::optional<std::string> { return file == "effect.effect" ? std::string(kept_effect) : library(file); };
+    effects::Bank bank(read, {}, [](const std::string&) {});
+    const Surroundings world;
+    effects::Player player([&](const std::string_view other) { return bank.find(other); }, &world);
+    const effects::Handle handle = player.play(bank.find("effect"), {});
+    effects::Moment moment;
+    moment.dt = 1.f / 30.f;
+    for (int step = 0; step < 10; ++step)
+        player.tick(moment);
+    CMemoryWriter file;
+    const std::vector<u8> bytes = player.keep(handle);
+    file.w(bytes.data(), bytes.size());
+    seeds.add(file);
 }

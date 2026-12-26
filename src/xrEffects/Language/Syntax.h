@@ -18,6 +18,7 @@ struct Place
 {
     u32 line = 0;
     u32 column = 0;
+    const std::string* file = nullptr; // SourceFile::path, there for as long as what was read
 };
 
 struct Problem
@@ -147,6 +148,7 @@ struct Function
 struct SourceFile
 {
     std::string name;
+    std::shared_ptr<const std::string> path; // the name for the places
     std::vector<std::string> uses; // of effects this one is made after, and of files of modules
     std::vector<Module> modules;
     std::vector<Function> functions;

@@ -310,6 +310,9 @@ void Player::leave(Troupe& troupe, const u32 instance)
     const u32 index = troupe.instances[instance].handle;
     if (const u32 ticket = troupe.instances[instance].ticket)
         m_carried.erase(ticket);
+    // Its sounds end by themselves; the effects do when they are weighed next.
+    if (troupe.instances[instance].carries)
+        std::erase_if(m_carried, [&](const auto& one) { return !one.second.child && one.second.whose.index == index; });
     for (u32 part = 0; part < troupe.parts.size(); ++part)
         if (const auto& crowd = troupe.crowd(instance, part).card)
             m_keeper.release(*crowd);
@@ -507,6 +510,10 @@ void Player::replace(const std::shared_ptr<const Effect>& before, const std::sha
         it.hidden = was.hidden;
         it.in_hand = was.in_hand;
         it.repeats = was.repeats;
+        it.body = was.body;
+        it.ticket = was.ticket;
+        it.carrier = was.carrier;
+        it.carrier_generation = was.carrier_generation;
         m_slots[it.handle].troupe = &made;
         m_slots[it.handle].instance = instance;
         for (const User& user : now->users)
@@ -517,9 +524,26 @@ void Player::replace(const std::shared_ptr<const Effect>& before, const std::sha
     }
     m_troupes[number] = std::move(m_troupes.back());
     m_troupes.pop_back();
+    for (const Instance& was : old->instances)
+        if (was.carries && m_slots[was.handle].troupe == m_troupes[number].get())
+            let_go({was.handle, m_slots[was.handle].generation});
     // Who plays effects from its particles looks for them again.
     for (const auto& troupe : m_troupes)
         std::ranges::fill(troupe->children, nullptr);
+}
+
+void Player::let_go(const Handle whose)
+{
+    std::erase_if(m_carried, [&](const auto& one) {
+        const auto& [ticket, carried] = one;
+        if (carried.whose != whose)
+            return false;
+        if (carried.child)
+            stop(carried.child);
+        else
+            m_waiting.push_back({Played::Deed::Ends, ticket, {}, carried.position, carried.volume, carried.pitch, true, whose});
+        return !carried.child;
+    });
 }
 
 // ------------------------------------------------------------------------------------------------------------- One tick
@@ -586,6 +610,7 @@ void Player::tick(const Moment& moment)
         }
     }
     m_sounds.clear();
+    std::swap(m_sounds, m_waiting);
     m_card_goes_on = m_keeper.begin();
     std::vector<Outcome> outcomes(tasks.size() - 1);
     xr_parallel_for("Effects", TaskRange<size_t>(0, outcomes.size(), 1), [&](const TaskRange<size_t>& range) {
@@ -637,21 +662,36 @@ void Player::settle(Outcome& outcome)
     for (const Calling& calling : outcome.played)
     {
         const bool begins = calling.deed == Played::Deed::Begins;
-        // What is not known as an effect is a sound: only one of them can have the ticket.
-        if (begins ? (calling.which & Played::sound) != 0 : !m_carried.contains(calling.which))
+        const auto known = begins ? m_carried.end() : m_carried.find(calling.which);
+        // What is not known as an effect is a sound, one that plays once and is not kept, when nothing is known of it at all.
+        if (begins ? (calling.which & Played::sound) != 0 : known == m_carried.end() || !known->second.child)
         {
-            m_sounds.push_back({calling.deed, begins ? calling.ticket : calling.which,
-                begins ? std::string_view(calling.by->effect->sounds[calling.which & ~Played::sound]) : std::string_view(), calling.start.place.position,
-                std::max(calling.volume, 0.f), std::max(calling.pitch, 0.01f), calling.start.repeats, calling.whose});
+            const Carried sound{calling.whose, {}, begins ? name_of_sound(calling.by->effect->sounds[calling.which & ~Played::sound]) : std::string_view(),
+                calling.start.place.position, std::max(calling.volume, 0.f), std::max(calling.pitch, 0.01f)};
+            m_sounds.push_back({calling.deed, begins ? calling.ticket : calling.which, sound.sound, sound.position, sound.volume, sound.pitch,
+                calling.start.repeats, calling.whose});
+            if (begins && calling.ticket && calling.start.repeats)
+            {
+                m_carried.emplace(calling.ticket, sound);
+                if (Instance* const it = instance_of(calling.whose))
+                    it->carries = true;
+            }
+            else if (known != m_carried.end() && calling.deed == Played::Deed::Ends)
+                m_carried.erase(known);
+            else if (known != m_carried.end())
+            {
+                known->second.position = sound.position;
+                known->second.volume = sound.volume;
+                known->second.pitch = sound.pitch;
+            }
             continue;
         }
-        if (calling.deed != Played::Deed::Begins)
+        if (!begins)
         {
-            const auto known = m_carried.find(calling.which);
             if (calling.deed == Played::Deed::Ends)
-                stop(known->second);
+                stop(known->second.child);
             else
-                place(known->second, calling.start.place, calling.start.velocity);
+                place(known->second.child, calling.start.place, calling.start.velocity);
             continue;
         }
         auto& child = calling.by->children[calling.which];
@@ -668,7 +708,9 @@ void Player::settle(Outcome& outcome)
             it->ticket = calling.ticket;
             it->carrier = calling.whose.index;
             it->carrier_generation = calling.whose.generation;
-            m_carried.emplace(calling.ticket, handle);
+            m_carried.emplace(calling.ticket, Carried{calling.whose, handle, {}});
+            if (Instance* const by = instance_of(calling.whose))
+                by->carries = true;
         }
     }
 }

@@ -187,6 +187,7 @@ struct Instance
     bool hidden = false;
     bool in_hand = false; // it is drawn with what the player holds
     bool repeats = false; // it begins anew when it is over
+    bool carries = false; // its particles have played what they carry
     bool is_visible = true;
     std::shared_ptr<const Body> body; // what it is on
     std::vector<std::pair<u32, EventRows>> told; // to it alone, by the numbers of the channels

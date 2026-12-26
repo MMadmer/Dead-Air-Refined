@@ -16,7 +16,7 @@ bool is_letter(const char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <
 bool is_digit(const char c) { return c >= '0' && c <= '9'; }
 } // namespace
 
-Lexer::Lexer(std::string_view text) : m_text(text)
+Lexer::Lexer(std::string_view text, const std::string* const file) : m_text(text), m_place{1, 1, file}
 {
     if (m_text.starts_with("\xEF\xBB\xBF"))
         m_text.remove_prefix(3);
@@ -25,7 +25,7 @@ Lexer::Lexer(std::string_view text) : m_text(text)
 void Lexer::step()
 {
     if (m_text[m_at++] == '\n')
-        m_place = {m_place.line + 1, 1};
+        m_place = {m_place.line + 1, 1, m_place.file};
     else
         ++m_place.column;
 }

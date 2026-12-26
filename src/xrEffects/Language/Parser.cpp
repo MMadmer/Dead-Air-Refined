@@ -39,10 +39,10 @@ constexpr Binding bindings[]{{"||", 1}, {"&&", 2}, {"==", 3}, {"!=", 3}, {"<", 4
 
 class Parser
 {
+    std::shared_ptr<const std::string> m_file;
     Lexer m_lexer;
     Token m_token;
     Token m_ahead;
-    std::string m_file;
     std::vector<Problem>& m_problems;
     u32 m_depth = 0;
     u32 m_last_line = 0; // of the token taken last: a statement may end with its line
@@ -61,7 +61,7 @@ class Parser
     [[noreturn]] void wrong(std::string text) { wrong(m_token.place, std::move(text)); }
     [[noreturn]] void wrong(const Place place, std::string text)
     {
-        m_problems.push_back({m_file, place, std::move(text)});
+        m_problems.push_back({*m_file, place, std::move(text)});
         throw Lost{};
     }
 
@@ -398,6 +398,9 @@ class Parser
         made.kind = need_name("a block");
         while (m_token.kind == Token::Kind::Name || m_token.kind == Token::Kind::Text)
             made.name += (made.name.empty() ? "" : " ") + std::string(take().text);
+        // emitter smoke like library/fluids.effect/gas
+        while (made.name.contains(" like ") && (m_token.is("/") || m_token.is(".") || m_token.kind == Token::Kind::Name))
+            made.name += take().text;
         // stage relax (repeat = 4) { ... }
         if (m_token.is("("))
             for (Argument& argument : arguments())
@@ -461,7 +464,7 @@ class Parser
     Module module()
     {
         Module made;
-        made.file = m_file;
+        made.file = *m_file;
         made.place = m_token.place;
         made.name = need_name("the name of a module");
         need("{");
@@ -493,7 +496,7 @@ class Parser
     Function function()
     {
         Function made;
-        made.file = m_file;
+        made.file = *m_file;
         made.place = m_token.place;
         made.name = need_name("the name of a function");
         need("(");
@@ -510,7 +513,7 @@ class Parser
 
 public:
     Parser(const std::string_view name, const std::string_view text, std::vector<Problem>& problems)
-        : m_lexer(text), m_file(name), m_problems(problems)
+        : m_file(std::make_shared<const std::string>(name)), m_lexer(text, m_file.get()), m_problems(problems)
     {
         m_token = m_lexer.next();
         m_ahead = m_lexer.next();
@@ -519,7 +522,8 @@ public:
     SourceFile file()
     {
         SourceFile made;
-        made.name = m_file;
+        made.name = *m_file;
+        made.path = m_file;
         while (m_token.kind != Token::Kind::End)
         {
             m_depth = 0;

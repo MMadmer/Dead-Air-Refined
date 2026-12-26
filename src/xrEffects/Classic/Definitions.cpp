@@ -293,7 +293,7 @@ void Definitions::resolve_fluids(const CInifile& rules)
                 made.numbers[item.first.c_str()] = rules.r_float(section, item.first.c_str());
         m_fluids.insert_or_assign(preset, std::move(made));
     };
-    u32 mapped = 0, blasts = 0, groups = 0;
+    u32 mapped = 0, groups = 0;
     // [shader_volume] names the sprites that a volume takes the place of beside the shared table's: the flame and the smoke of
     // the groups a camp fire is lit and put out with.
     for (const pcstr table : {"shader_fire", "shader_blast", "shader_volume"})
@@ -313,7 +313,6 @@ void Definitions::resolve_fluids(const CInifile& rules)
             found->second.fluid = item.second.c_str();
             fluid_named(item.second.c_str());
             ++mapped;
-            blasts += xr_strcmp(table, "shader_blast") == 0;
         }
     }
     // An explosion is a group, not one of the sprites in it: the same sprite is played on its own elsewhere in the world. The
@@ -348,7 +347,7 @@ void Definitions::resolve_fluids(const CInifile& rules)
             ++groups;
         }
     if (mapped || groups)
-        Msg("* [fire] shader fire: %u effect(s) drawn as a volume, %u of them blasts; %u explosion group(s)", mapped, blasts, groups);
+        Msg("* [fire] shader fire: %u effect(s) burn as gas on cells, %u explosion group(s)", mapped, groups);
 }
 
 bool Definitions::loops(const Sprite& sprite) const

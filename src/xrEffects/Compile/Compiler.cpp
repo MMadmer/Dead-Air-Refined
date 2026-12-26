@@ -28,6 +28,23 @@ constexpr std::string_view effect_settings[]{"most", "yields", "distance", "fade
 constexpr std::string_view emitter_settings[]{"target", "space", "most", "interpolate", "ages", "motion", "quality", "bounds",
     "levels", "ticks", "most_near"};
 constexpr std::string_view grid_settings[]{"target", "space", "cells", "extent", "edge", "precision", "quality", "lasts", "halves", "at"};
+// Of renderers: of all, and of those that are named, apart from what their modules take.
+struct RendererSetting
+{
+    std::string_view name, of;
+};
+constexpr RendererSetting renderer_settings[]{{"by", ""}, {"near", ""}, {"far", ""}, {"unseen", ""}, {"reach", ""},
+    {"texture", "sprites ribbon decal sheet"}, {"shader", "sprites ribbon decal sheet"}, {"soft", "sprites ribbon decal sheet"},
+    {"frames", "sprites ribbon decal sheet"}, {"blended", "sprites ribbon decal sheet"}, {"cull", "sprites ribbon sheet"}, {"sort", "sprites mesh"},
+    {"shape", "ribbon"}, {"turns", "ribbon"}, {"steps", "ribbon"}, {"mapped", "ribbon"}, {"tiles", "ribbon"},
+    {"models", "mesh"}, {"motions", "mesh"}, {"largest", "mesh"},
+    {"edges", "volume"}, {"detail", "volume"}, {"detail_size", "volume"}, {"detail_rise", "volume"}, {"lobe", "volume"}, {"brightest", "volume"},
+    {"crisp", "volume"}, {"warms", "volume"}, {"surface", "volume"}, {"absorb", "volume"}, {"milky", "volume"}};
+// Settings that are one of a few words.
+constexpr std::pair<std::string_view, std::array<std::string_view, 4>> words[]{{"yields", {"farthest", "oldest"}}, {"culled", {"stop", "remove", "sleep"}},
+    {"hidden", {"play", "stop", "remove", "sleep"}}, {"target", {"processor", "card"}}, {"space", {"world", "local"}}, {"motion", {"solved", "none"}},
+    {"edge", {"clamp", "wrap", "nothing"}}, {"sort", {"depth", "none"}}, {"cull", {"none", "front", "back"}}, {"shape", {"plane", "cross", "tube"}},
+    {"mapped", {"whole", "metre", "given"}}};
 constexpr u32 most_cells = 1u << 21;
 // Of a particle, what the player writes.
 constexpr std::string_view told_names[]{"particle.behind", "particle.level", "particle.signals", "particle.signal_place", "particle.signal_power"};
@@ -189,7 +206,10 @@ class Compiler
     Written m_start, m_update;
     std::set<std::string, std::less<>> m_spaces{"particle", "agent", "signal", "emitter", "system", "user", "engine", "transient", "spawn", "event", "record", "other", "cell", "stage"};
 
-    void problem(const Place place, std::string text, const bool warning = false) { m_problems.push_back({m_file, place, std::move(text), warning}); }
+    void problem(const Place place, std::string text, const bool warning = false)
+    {
+        m_problems.push_back({place.file ? *place.file : m_file, place, std::move(text), warning});
+    }
 
     // ----------------------------------------------------------------------------------------------------- Settings
 
@@ -223,9 +243,23 @@ class Compiler
 
     void keep(Settings& settings, const Property& property, const Setting& value)
     {
+        if (const auto known = std::ranges::find(words, property.name, [](const auto& word) { return word.first; });
+            known != std::end(words) && (value.width || value.text.empty() || !std::ranges::contains(known->second, value.text)))
+        {
+            std::string all;
+            for (const std::string_view word : known->second)
+                if (!word.empty())
+                    all += (all.empty() ? "" : ", ") + std::string(word);
+            problem(property.place, std::format("'{}' is one of: {}", property.name, all));
+        }
+        settings.set(property.name, value);
+    }
+
+    void keep_of_effect(Settings& settings, const Property& property, const Setting& value)
+    {
         if (std::ranges::find(effect_settings, property.name) == std::end(effect_settings))
             problem(property.place, std::format("an effect has no '{}'", property.name));
-        settings.set(property.name, value);
+        keep(settings, property, value);
     }
 
     void read_kind()
@@ -238,7 +272,7 @@ class Compiler
             return problem(m_text.place, std::format("there is no kind '{}'", m_made->kind));
         for (const Property& property : kind->properties)
             if (const auto value = setting(*property.value))
-                keep(m_made->kind_settings, property, *value);
+                keep_of_effect(m_made->kind_settings, property, *value);
     }
 
     void read_settings()
@@ -258,7 +292,7 @@ class Compiler
                 continue;
             if (!begins(property.name, "user."))
             {
-                keep(m_made->settings, property, *made);
+                keep_of_effect(m_made->settings, property, *made);
                 continue;
             }
             User& user = m_made->users.emplace_back();
@@ -436,10 +470,7 @@ class Compiler
         if (count > most_cells)
             problem(place, std::format("a grid has {} cells at most, not {}", most_cells, count));
         const std::string_view edge = made.settings.text("edge", "clamp");
-        const auto known = edge_named(edge);
-        grid.edge = known.value_or(Grid::Edge::Clamp);
-        if (!known)
-            problem(place, "the edge of a grid is clamp, wrap or nothing");
+        grid.edge = edge_named(edge).value_or(Grid::Edge::Clamp);
         grid.precision = std::clamp(made.settings.number("precision", 4096), 1.f, 16777216.f);
         made.most = u32(std::min(count, u64(most_cells)));
         draft.interpolated = draft.ages = draft.moves = false;
@@ -456,7 +487,7 @@ class Compiler
             if (!std::ranges::contains(known, property->name))
                 problem(property->place, std::format("{} has no '{}'", is_grid ? "a grid" : "an emitter", property->name));
             if (value)
-                made.settings.set(property->name, *value);
+                keep(made.settings, *property, *value);
         }
         made.target = made.settings.text("target", "processor") == "card" ? Target::Card : Target::Processor;
         made.local = made.settings.text("space", "world") == "local";
@@ -1327,7 +1358,12 @@ class Compiler
             if (std::ranges::find(module->inputs, property.name, &Input::name) != module->inputs.end())
                 given.push_back({property.name, property.value.get()});
             else if (const auto value = setting(*property.value))
-                renderer.made.settings.set(property.name, *value);
+            {
+                const auto known = std::ranges::find(renderer_settings, property.name, &RendererSetting::name);
+                if (known == std::end(renderer_settings) || (!known->of.empty() && !known->of.contains(renderer.text->kind)))
+                    problem(property.place, std::format("a {} has no '{}'", renderer.text->kind, property.name));
+                keep(renderer.made.settings, property, *value);
+            }
         s.run_module(module_name, given);
     }
 

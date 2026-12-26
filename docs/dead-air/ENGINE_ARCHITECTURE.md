@@ -57,6 +57,13 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 includes `Include/xrAPI/xrAPI.h`, where `GEnv` names them; `xrEngine/device.h` and `xrSound/Sound.h` do it for theirs.
 `xrCommon`, `Common` and `xrCore` are three folders of one module, and no two of its headers include each other.
 
+`xrEffects` is the language, the compiler and the player of all effects, `xrCrowd` the ground, the ways, the places and
+the lanes of crowds ([`EFFECTS.md`](EFFECTS.md)). Both link `xrCore` alone and know neither the renderer nor the game:
+what an effect asks of the world it asks of `effects::World` (`xrEffects/Program/World.h`), which
+`xrEngine/env/EffectsWorld.cpp` answers for the level and `xrCrowd/Service.h` for the crowds, over the floor of `xrNav`.
+`xrEngine/EffectStage.cpp` owns the player, the texts and the crowds and runs their stage of the frame; the renderer
+draws what `effects::Show` has written.
+
 The renderer's own layers, bottom to top: device and memory (`Core`), the backend that makes the device and keeps its
 geometry, states, compiled shaders and timers (`Backend`), the scene (the list of commands and its bindings, proxies,
 instances, palettes, visibility: `Render`), features (trees, grass, snow, clusters, ray tracing), the frame (`Deferred`: its
@@ -180,7 +187,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | PostPhysics | interpolated poses are published, the player's place first of all; where the movers are is read off their bodies; debris takes its steps |
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
 | Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, the bodies in the world, the listener |
-| Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the particles take their steps |
+| Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the effects and the crowds take their steps (`EFFECTS.md`, "How it works") |
 | Pose | who came or went among the restrictors is put into the lists of the creatures; the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others and the light fixtures at the bones that hold them; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, what the entities hear of their objects |

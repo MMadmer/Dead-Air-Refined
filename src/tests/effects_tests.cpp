@@ -767,7 +767,7 @@ effect trail {
             particle.ribbon_order = -particle.id
             particle.position = (particle.id * 0.5, particle.ribbon, 5)
         }
-        ribbon { width = 0.1 tiles = 2 mapped = metres steps = 2 }
+        ribbon { width = 0.1 tiles = 2 mapped = metre steps = 2 }
     }
 }
 )");
@@ -1313,4 +1313,133 @@ effect child {
         CHECK(seen[0].y == 3 && seen[1].y == 4, "%f %f", seen[0].y, seen[1].y);
         CHECK(seen[0].z < 0.2f && seen[1].z > 1.9f && seen[1].z < 2.2f, "%f %f", seen[0].z, seen[1].z);
     }
+}
+
+// A model that moves is told which of the motions of its renderer it does and how many seconds of it have gone.
+TEST(effects, a_model_and_its_motion)
+{
+    Stage_of stage(R"(
+use "library/show.effect"
+effect herd {
+    emitter dogs {
+        ages = false motion = none
+        emitter.update { spawn(count = int(emitter.age < engine.dt * 1.5 ? 3 : 0)) }
+        particle.spawn {
+            particle.position = (float(spawn.index), 0, 0)
+            particle.mesh = 1
+            particle.motion = spawn.index
+        }
+        particle.update { particle.phase += engine.dt * (particle.position.x + 1) }
+        mesh { models = "a, b" motions = "stands, walks, runs" }
+    }
+}
+)");
+    stage.player.play("herd", {});
+    stage.run(1);
+    Show show;
+    show.make(stage.player, {});
+    const auto drawn = show.drawn(Shown::Mesh);
+    CHECK(drawn.size() == 1 && drawn[0].count == 3, "%zu", drawn.size());
+    if (drawn.size() != 1 || drawn[0].count != 3)
+        return;
+    for (const Record& record : show.records(Shown::Mesh).subspan(drawn[0].first, 3))
+    {
+        const float which = record.place().x;
+        CHECK(record.half(13, 1) == which && record.cells[14] == 1, "%f of %f, the model %u", record.half(13, 1), which, record.cells[14]);
+        CHECK_NEAR(record.number(15), which + 1, 0.05f, "how far it is");
+    }
+}
+
+// What the particles of an effect carry comes out of a save with it, under tickets that are nobody else's.
+TEST(effects, what_is_carried_comes_back)
+{
+    Stage_of stage(std::string(uses) + R"(
+effect trail {
+    emitter puffs {
+        emitter.update { spawn_rate(per_second = 60) }
+        particle.spawn { particle.lifetime = 0.2 }
+    }
+}
+effect rocket {
+    emitter body {
+        emitter.update { spawn_burst(count = 2) }
+        particle.spawn {
+            particle.lifetime = 100
+            particle.position = (10 * float(spawn.index), 0, 0)
+            particle.velocity = (0, 0, 1)
+            particle.trail = play("trail", repeats = true)
+            particle.hum = sound("hum", repeats = true)
+        }
+        particle.update { carry(particle.trail) carry(particle.hum, volume = 0.5) }
+    }
+}
+)");
+    const Handle first = stage.player.play("rocket", {});
+    stage.run(1);
+    const std::vector<u8> bytes = stage.player.keep(first);
+    // Of two made from one save each carries its own, and the first goes on with what it has.
+    const Handle second = stage.player.restore(bytes), third = stage.player.restore(bytes);
+    CHECK(stage.player.is_playing(second) && stage.player.is_playing(third));
+    std::set<u32> begun;
+    std::map<u32, float> farthest;
+    for (u32 tick = 0; tick < 30; ++tick)
+    {
+        stage.run(1 / 60.f);
+        for (const Sounding& it : stage.player.sounds())
+        {
+            if (it.deed == Played::Deed::Begins)
+                CHECK(begun.insert(it.ticket).second && it.name == "hum" && it.repeats && (it.whose == second || it.whose == third));
+            farthest[it.ticket] = it.position.z;
+        }
+    }
+    CHECK(begun.size() == 4 && farthest.size() == 6, "%zu begun, %zu heard", begun.size(), farthest.size());
+    for (const auto& [ticket, z] : farthest)
+        CHECK_NEAR(z, 1.5f, 0.05f, "where a sound is");
+    CHECK(stage.player.count().instances == 9, "%u play", stage.player.count().instances);
+    stage.player.remove(second);
+    stage.player.remove(third);
+    stage.run(0.5f);
+    CHECK(stage.player.count().instances == 3, "%u play", stage.player.count().instances);
+
+    for (size_t length = 0; length < bytes.size(); length += 5)
+        CHECK(!stage.player.is_playing(stage.player.restore(std::span(bytes).first(length))), "%zu bytes", length);
+    stage.run(0.5f);
+    CHECK(stage.player.count().instances == 3, "%u play after broken saves", stage.player.count().instances);
+}
+
+// What is misspelt is told, and where: in its own file.
+TEST(effects, misspelt_settings_are_told)
+{
+    const auto told = [](const std::string& text) {
+        std::vector<Problem> problems;
+        (void)compiled(text, problems);
+        std::string all;
+        for (const Problem& problem : problems)
+            all += to_text(problem) + "\n";
+        return all;
+    };
+    const auto of = [](const std::string& effect, const std::string& emitter, const std::string& renderer) {
+        return std::string(uses) + "effect x {\n" + effect + "\nemitter e {\n" + emitter +
+            "\nemitter.update { spawn_rate(per_second = 5) }\n" + renderer + "\n}\n}\n";
+    };
+    CHECK(told(of("culled = sleep yields = oldest", "target = processor space = local", "sprites { sort = none cull = back }")).empty());
+    CHECK(told(of("culled = sleeps", "", "")).contains("'culled' is one of: stop, remove, sleep"));
+    CHECK(told(of("", "target = gpu", "")).contains("'target' is one of: processor, card"));
+    CHECK(told(of("", "", "sprites { sorted = none }")).contains("a sprites has no 'sorted'"));
+    CHECK(told(of("", "", "ribbon { models = \"a\" }")).contains("a ribbon has no 'models'"));
+    CHECK(told(of("", "", "ribbon { shape = round }")).contains("'shape' is one of: plane, cross, tube"));
+    CHECK(told(std::string(uses) + "effect x { emitter e { emitter.update { spawn_rate(per_second = 5) } particle.update { if true { let a = 1 } particle.rotation = a } } }")
+              .contains("'a'"));
+
+    // A model of another file that is wrong is told under that file's name.
+    const std::string model = "effect models {\n emitter smoke {\n  most = 10\n  space = here\n }\n}\n";
+    std::vector<Problem> problems;
+    Shelf own([&](const std::string_view name) -> std::optional<std::string> { return name == "own/models.effect" ? std::optional(model) : library_file(name); });
+    Library library(own.standard(problems), own.reader());
+    library.add(own.take("own/models.effect", problems));
+    const auto source = std::make_shared<const SourceFile>(parse("test.effect", "effect x {\n emitter e like own/models.effect/smoke { }\n}\n", problems));
+    library.add(source);
+    (void)compile(source->effects.front(), "test.effect", library, problems);
+    CHECK(problems.size() == 1 && problems[0].file == "own/models.effect" && problems[0].place.line == 4, "%s",
+        problems.empty() ? "nothing is told" : to_text(problems[0]).c_str());
 }

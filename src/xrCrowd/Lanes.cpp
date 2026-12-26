@@ -26,16 +26,20 @@ u32 Lanes::add(const u32 kind, const std::span<const Fvector> points)
     return u32(m_lanes.size());
 }
 
-void Lanes::lead(const u32 from, const u32 to)
+bool Lanes::lead(const u32 from, const u32 to)
 {
-    if (find(from) && find(to))
-        m_lanes[from - 1].next.push_back(to);
+    if (!find(from) || !find(to))
+        return false;
+    m_lanes[from - 1].next.push_back(to);
+    return true;
 }
 
-void Lanes::open(const u32 lane, const bool is_open)
+bool Lanes::open(const u32 lane, const bool is_open)
 {
-    if (find(lane))
-        m_lanes[lane - 1].is_open = is_open;
+    if (!find(lane))
+        return false;
+    m_lanes[lane - 1].is_open = is_open;
+    return true;
 }
 
 Lanes::Spot Lanes::along(const u32 number, const float distance, const u32 choice) const

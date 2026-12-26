@@ -5,6 +5,7 @@
 #include "effects_stage.h"
 
 #include "xrCore/xr_ini.h"
+#include "xrEffects/Classic/Definitions.h"
 #include "xrEffects/Classic/Fog.h"
 
 #include <algorithm>
@@ -139,6 +140,52 @@ effect blast {
     CHECK(seen[1].soot > 100 && seen[2].soot_at > seen[0].soot_at, "no smoke goes up");
     stage.run(1.5f);
     CHECK(!stage.player.is_playing(blast), "it is still there");
+}
+
+// The camp fires the game's own presets make: each of them burns, on the ground and in the air.
+TEST(effects_fires, the_presets_burn)
+{
+    std::string configs = library_file("../configs/dead_air_x64_fire.ltx").value_or("");
+    IReader reader(configs.data(), configs.size());
+    const CInifile rules(&reader);
+    classic::Definitions all;
+    for (const auto& item : rules.r_section("shader_fire").Data)
+    {
+        classic::Sprite sprite;
+        sprite.name = item.first.c_str();
+        sprite.most = 1;
+        all.add(std::move(sprite));
+    }
+    all.resolve_fluids(rules);
+    for (const std::string preset : {"campfire", "campfire_big", "fireplace"})
+    {
+        std::string why, text = classic::written(all, "da_fire\\" + preset + "\\far", false, why);
+        for (const std::string_view grid : {"like fire_far {", "like fire {", "like fire_plume {"})
+        {
+            const size_t at = text.find(grid);
+            CHECK(at != text.npos, "%s has no grid", preset.c_str());
+            text.insert(at + grid.size(), " target = processor");
+        }
+        Stage_of stage(text);
+        for (const float height : {0.f, 3.f})
+        {
+            const Handle fire = stage.player.play("fire", {.place = {.position = {0, height, 0}}});
+            // A flame flickers: the least of several looks.
+            stage.run(3);
+            double least = 1e9, light = 0;
+            for (u32 i = 0; i < 8; ++i)
+            {
+                stage.run(0.25f);
+                const Seen seen = look_at(stage, 0);
+                least = std::min(least, seen.light);
+                light += seen.light / 8;
+            }
+            printf("    %s at %.0f m: light %.0f, %.0f at the least\n", preset.c_str(), height, light, least);
+            // One of a fireplace is a small one; nothing burns in the air but on a little of its fuel.
+            CHECK(least > (height > 0 ? 0 : preset == "fireplace" ? 40 : 4000), "%s does not burn", preset.c_str());
+            stage.player.remove(fire);
+        }
+    }
 }
 
 // What a level's fog volume says is poured where it says: this one falls from the middle of the ceiling round a solid box.

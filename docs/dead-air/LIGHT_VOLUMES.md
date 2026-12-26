@@ -122,7 +122,8 @@ glass, the water, the point a traced ray met - finds its lamps by its place in t
   is taken from the spatial database, on the screen or not, a point lamp once for its faces. They are sorted by the light
   they give the camera's surroundings (brightness x range^2 / the distance to the sphere squared), and the 256 strongest
   go into the records (`DaGridLight`, 64 bytes, world space, the light volumes' 0.95 of the range and the lamp's LOD). A
-  cap therefore drops the weakest.
+  cap therefore drops the weakest. The lights of effects (`EFFECTS.md`, "What is drawn"; `Render/EffectLights.cpp`) are
+  point lamps without a shadow among them, here and among the volumes of section 2.
 - **The cells.** Two nested levels round the camera of 32 x 16 x 32 cells, of 2 m (32 m out) and of 8 m (128 m out),
   standing on their own lattice so that a lamp at rest keeps its cells while the camera walks. A cell is a mask of 256
   bits, 1 MB for both levels. One dispatch tests every lamp's sphere against every cell's box and a spot's cone against

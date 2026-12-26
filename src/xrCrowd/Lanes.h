@@ -30,8 +30,9 @@ public:
 
     // Between two ticks. A lane is known by a number above 0.
     u32 add(u32 kind, std::span<const Fvector> points);
-    void lead(u32 from, u32 to); // the end of one to the beginning of another
-    void open(u32 lane, bool is_open);
+    // The end of one to the beginning of another. False when there is no such lane.
+    bool lead(u32 from, u32 to);
+    bool open(u32 lane, bool is_open);
     void clear() { m_lanes.clear(); }
     size_t size() const { return m_lanes.size(); }
 

@@ -8,6 +8,7 @@
 
 #include <bit>
 #include <cstring>
+#include <unordered_map>
 
 namespace effects
 {
@@ -15,6 +16,7 @@ namespace
 {
 constexpr u32 mark = 'g' | 'z' << 8 | 'f' << 16 | 'x' << 24, version = 1;
 constexpr u32 longest_name = 256;
+constexpr u32 deepest = 8; // of effects that particles of effects carry
 
 class Writer
 {
@@ -89,7 +91,18 @@ struct Column // of the numbers that were written
 {
     const Layout::Entry* entry; // none when nobody knows it any more
     u32 width;
+    bool may_be_ticket;
 };
+
+// The tickets of then and those of now.
+using Tickets = std::unordered_map<u32, u32>;
+float renewed(const Tickets& tickets, const Column& column, const float number)
+{
+    if (!column.may_be_ticket || tickets.empty())
+        return number;
+    const auto known = tickets.find(std::bit_cast<u32>(number));
+    return known == tickets.end() ? number : std::bit_cast<float>(known->second);
+}
 
 std::vector<Column> read_names(KeptBytes& in, const Layout& layout)
 {
@@ -100,7 +113,7 @@ std::vector<Column> read_names(KeptBytes& in, const Layout& layout)
         const std::string_view name = in.text();
         const Type type{Kind(in.get<u8>()), in.get<u8>()};
         const Layout::Entry* const entry = layout.find(name);
-        columns.push_back({entry && entry->type == type ? entry : nullptr, type.width});
+        columns.push_back({entry && entry->type == type ? entry : nullptr, type.width, type == types::whole});
     }
     return columns;
 }
@@ -113,7 +126,7 @@ void put_placement(Writer& out, const Placement& place)
 }
 } // namespace
 
-std::vector<u8> Player::keep(const Handle handle) const
+std::vector<u8> Player::keep(const Handle handle, const u32 depth) const
 {
     std::vector<u8> bytes;
     const Slot* const slot = find(handle);
@@ -131,6 +144,28 @@ std::vector<u8> Player::keep(const Handle handle) const
     out.put(it.ticks);
     out.put(it.speed);
     out.put(u8(u32(it.fresh) | u32(it.stopping) << 1 | u32(it.paused) << 2 | u32(it.hidden) << 3 | u32(it.in_hand) << 4 | u32(it.repeats) << 5 | u32(it.follows) << 6));
+
+    std::vector<std::pair<u32, const Carried*>> all;
+    if (it.carries && depth < deepest)
+        for (const auto& [ticket, carried] : m_carried)
+            if (carried.whose == handle && (!carried.child || find(carried.child)))
+                all.emplace_back(ticket, &carried);
+    out.put(u32(all.size()));
+    for (const auto& [ticket, carried] : all)
+    {
+        out.put(ticket);
+        out.put(u8(!carried->child));
+        if (carried->child)
+        {
+            const std::vector<u8> child = keep(carried->child, depth + 1);
+            out.put(std::string_view(reinterpret_cast<const char*>(child.data()), child.size()));
+            continue;
+        }
+        out.put(carried->sound);
+        out.put(carried->position);
+        out.put(carried->volume);
+        out.put(carried->pitch);
+    }
 
     put_names(out, troupe.effect->instance);
     const float* const numbers = troupe.numbers(slot->instance);
@@ -160,7 +195,7 @@ std::vector<u8> Player::keep(const Handle handle) const
     return bytes;
 }
 
-Handle Player::restore(const std::span<const u8> bytes)
+Handle Player::restore(const std::span<const u8> bytes, const u32 depth)
 {
     KeptBytes in(bytes);
     if (in.get<u32>() != mark || in.get<u32>() != version)
@@ -181,6 +216,42 @@ Handle Player::restore(const std::span<const u8> bytes)
     if (!in.is_whole())
         return {};
     const Handle handle = play(name, start);
+    if (!find(handle))
+        return {};
+
+    // What is carried comes first: its new tickets go into the numbers.
+    Tickets tickets;
+    std::vector<Handle> children;
+    const u32 count = in.get<u32>();
+    for (u32 i = 0; i < count && in.is_whole(); ++i)
+    {
+        const u32 was = in.get<u32>(), now = m_tickets.fetch_add(1, std::memory_order_relaxed);
+        if (in.get<u8>())
+        {
+            const std::string_view sound = in.text();
+            const Fvector position = in.get<Fvector>();
+            const float volume = in.get<float>(), pitch = in.get<float>();
+            if (!in.is_whole() || !std::isfinite(volume) || !std::isfinite(pitch))
+                continue;
+            const Carried carried{handle, {}, name_of_sound(sound), position, std::max(volume, 0.f), std::max(pitch, 0.01f)};
+            m_carried.emplace(now, carried);
+            m_waiting.push_back({Played::Deed::Begins, now, carried.sound, position, carried.volume, carried.pitch, true, handle});
+        }
+        else
+        {
+            const auto kept = in.take(in.get<u32>());
+            const Handle child = depth < deepest ? restore(kept, depth + 1) : Handle{};
+            Instance* const its = instance_of(child);
+            if (!its)
+                continue;
+            its->ticket = now;
+            its->carrier = handle.index;
+            its->carrier_generation = handle.generation;
+            m_carried.emplace(now, Carried{handle, child, {}});
+            children.push_back(child);
+        }
+        tickets.emplace(was, now);
+    }
     const Slot* const slot = find(handle);
     if (!slot)
         return {};
@@ -193,6 +264,7 @@ Handle Player::restore(const std::span<const u8> bytes)
     it.paused = flags & 4;
     it.hidden = flags & 8;
     it.follows = flags & 64;
+    it.carries = !tickets.empty();
     if (!(flags & 1))
     {
         // What the file did not have then begins as it does in a new one.
@@ -211,7 +283,7 @@ Handle Player::restore(const std::span<const u8> bytes)
         {
             const float number = in.get<float>();
             if (column.entry && in.is_whole())
-                numbers[(column.entry->slot + i) * instance_lanes] = number;
+                numbers[(column.entry->slot + i) * instance_lanes] = renewed(tickets, column, number);
         }
 
     const u32 emitters = in.get<u32>();
@@ -254,7 +326,11 @@ Handle Player::restore(const std::span<const u8> bytes)
             for (const Column& column : columns)
             {
                 for (u32 k = 0; column.entry && k < column.width; ++k)
-                    std::memcpy(&page.numbers[(column.entry->slot + k) * part->lanes + page.lanes], row + k, sizeof(float));
+                {
+                    float number;
+                    std::memcpy(&number, row + k, sizeof(float));
+                    page.numbers[(column.entry->slot + k) * part->lanes + page.lanes] = renewed(tickets, column, number);
+                }
                 row += column.width;
             }
             ++page.lanes;
@@ -267,6 +343,8 @@ Handle Player::restore(const std::span<const u8> bytes)
     }
     if (in.is_whole())
         return handle;
+    for (const Handle child : children)
+        remove(child);
     remove(handle);
     return {};
 }

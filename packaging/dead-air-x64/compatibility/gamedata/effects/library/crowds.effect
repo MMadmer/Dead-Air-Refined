@@ -8,7 +8,7 @@
 //         agent.update { wander(speed = 1.5) go() stay_on_ground() face_way() }
 //         stage aside (pairs = 1.5, levels = 2) { give_way() }
 //         signal frightened { agent.goal = agent.position * 2 - signal.place }
-//         mesh { model = "..." }
+//         mesh { models = "..." }
 //     }
 //
 // The reasons an agent has to go anywhere add up in transient.wish, a velocity. `go` makes a movement of it.

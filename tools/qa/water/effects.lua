@@ -2,7 +2,7 @@
 -- (tools\qa\stand\Invoke-Stand.ps1 -Scenario effects -Save qa_meadow -Tga). qa_effects_boards replaces the boards below; the
 -- shots come in their order. After them, how long a frame takes with qa_effects_crowd (none by default) of the
 -- smokes of a campfire around the camera. qa_effects_far is how far the first row stands, 9 metres by default,
--- qa_effects_up lifts them. qa_effects_shots are the times of the shots of a board, { 250, 1500 } milliseconds by default,
+-- qa_effects_up lifts them (qa_effects_ground = true: off the ground below them, not off the camera's height). qa_effects_shots are the times of the shots of a board, { 250, 1500 } milliseconds by default,
 -- more than a second apart, or a list of such lists, one a board; qa_effects_stop is when its effects are told to stop, after the last shot by default.
 local boards = qa_effects_boards or {
 	{ "explosions\\expl_benzin_00", "amik\\explosion\\explosion_f1", "explosions\\expl_car", "explosions\\campfire_no_flame",
@@ -28,7 +28,9 @@ local function shoot(on) cmd("r__screenshot_every " .. (on and 1 or 0)) end
 local function spot(i)
 	local p, d = device().cam_pos, device().cam_dir
 	local far, side = near + math.floor(i / 4) * 5, (i % 4 - 1.5) * near * 0.36
-	return vector():set(p.x + d.x * far + d.z * side, p.y - 1.2 + up + math.floor(i / 4) * 0.4, p.z + d.z * far - d.x * side)
+	local at = vector():set(p.x + d.x * far + d.z * side, p.y - 1.2 + up + math.floor(i / 4) * 0.4, p.z + d.z * far - d.x * side)
+	if qa_effects_ground then at.y = level.vertex_position(level.vertex_id(at)).y + up end
+	return at
 end
 
 local function play(name, at)

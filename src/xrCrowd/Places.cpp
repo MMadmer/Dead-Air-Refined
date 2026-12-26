@@ -7,6 +7,14 @@
 
 namespace crowd
 {
+// Whose a spot is: how often it was taken, and until when it is his.
+namespace
+{
+constexpr u64 held(const u32 turn, const u32 until) { return u64(turn) << 32 | until; }
+constexpr u32 turn_of(const u64 holding) { return u32(holding >> 32); }
+constexpr u32 until_of(const u64 holding) { return u32(holding); }
+} // namespace
+
 u32 Places::add(const Place& place)
 {
     u32 slot = u32(m_spots.size());
@@ -16,22 +24,19 @@ u32 Places::add(const Place& place)
         m_free.pop_back();
     }
     else
-        m_spots.emplace_back();
+        m_spots.emplace_back().holding = held(m_first_turn, 0);
     Spot& spot = m_spots[slot];
     spot.place = place;
-    spot.until = 0;
     ++m_count;
-    return (spot.generation & ((1u << (31 - number_bits)) - 1)) << number_bits | (slot + 1);
+    return number_of(spot.generation, slot);
 }
 
 const Places::Spot* Places::find(const u32 number) const
 {
-    const u32 slot = (number & ((1u << number_bits) - 1)) - 1;
-    if (!number || slot >= m_spots.size())
+    const u32 slot = (number & slot_mask) - 1;
+    if (!number || slot >= m_spots.size() || !m_spots[slot].place.kind)
         return nullptr;
-    const Spot& spot = m_spots[slot];
-    const bool is_same = (spot.generation & ((1u << (31 - number_bits)) - 1)) == number >> number_bits;
-    return is_same && spot.place.kind ? &spot : nullptr;
+    return number_of(m_spots[slot].generation, slot) == number ? &m_spots[slot] : nullptr;
 }
 
 void Places::remove(const u32 number)
@@ -41,7 +46,8 @@ void Places::remove(const u32 number)
         return;
     spot->place.kind = 0;
     ++spot->generation;
-    m_free.push_back((number & ((1u << number_bits) - 1)) - 1);
+    spot->holding = held(turn_of(spot->holding) + 1, 0);
+    m_free.push_back((number & slot_mask) - 1);
     --m_count;
 }
 
@@ -66,47 +72,61 @@ u32 Places::take(const u32 kind, const Fvector& position, const float radius) co
     while (kind)
     {
         const Spot* nearest = nullptr;
-        u32 number = 0;
+        u32 its_slot = 0;
         float distance = radius * radius;
         for (u32 slot = 0; slot < m_spots.size(); ++slot)
         {
             const Spot& spot = m_spots[slot];
-            if (spot.place.kind != kind || spot.until.load(std::memory_order_relaxed) > m_clock)
+            if (spot.place.kind != kind || until_of(spot.holding.load(std::memory_order_relaxed)) > m_clock)
                 continue;
             if (const float its = spot.place.position.distance_to_sqr(position); its <= distance)
             {
                 distance = its;
                 nearest = &spot;
-                number = (spot.generation & ((1u << (31 - number_bits)) - 1)) << number_bits | (slot + 1);
+                its_slot = slot;
             }
         }
         if (!nearest)
             return 0;
-        u32 free = nearest->until.load(std::memory_order_relaxed);
-        if (free <= m_clock && nearest->until.compare_exchange_strong(free, m_clock + lease))
-            return number;
+        u64 free = nearest->holding.load(std::memory_order_relaxed);
+        const u32 turn = turn_of(free) + 1;
+        if (until_of(free) <= m_clock && nearest->holding.compare_exchange_strong(free, held(turn, m_clock + lease)))
+            return number_of(turn, its_slot);
     }
     return 0;
 }
 
-const Places::Place* Places::hold(const u32 number) const
+const Places::Spot* Places::held_by(const u32 ticket) const
 {
-    const Spot* const spot = find(number);
-    if (!spot || spot->until.load(std::memory_order_relaxed) <= m_clock)
+    const u32 slot = (ticket & slot_mask) - 1;
+    if (!ticket || slot >= m_spots.size() || !m_spots[slot].place.kind)
         return nullptr;
-    spot->until.store(m_clock + lease, std::memory_order_relaxed);
-    return &spot->place;
+    return number_of(turn_of(m_spots[slot].holding.load(std::memory_order_relaxed)), slot) == ticket ? &m_spots[slot] : nullptr;
 }
 
-void Places::leave(const u32 number) const
+const Places::Place* Places::hold(const u32 ticket) const
 {
-    if (const Spot* const spot = find(number))
-        spot->until.store(0, std::memory_order_relaxed);
+    const Spot* const spot = held_by(ticket);
+    if (!spot)
+        return nullptr;
+    // Late, but nobody has come in between: it is his still.
+    u64 was = spot->holding.load(std::memory_order_relaxed);
+    const u64 now = held(turn_of(was), m_clock + lease);
+    return until_of(was) && spot->holding.compare_exchange_strong(was, now) ? &spot->place : nullptr;
+}
+
+void Places::leave(const u32 ticket) const
+{
+    if (const Spot* const spot = held_by(ticket))
+    {
+        u64 was = spot->holding.load(std::memory_order_relaxed);
+        spot->holding.compare_exchange_strong(was, held(turn_of(was), 0));
+    }
 }
 
 bool Places::is_taken(const u32 number) const
 {
     const Spot* const spot = find(number);
-    return spot && spot->until.load(std::memory_order_relaxed) > m_clock;
+    return spot && until_of(spot->holding.load(std::memory_order_relaxed)) > m_clock;
 }
 } // namespace crowd

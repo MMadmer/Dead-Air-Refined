@@ -69,7 +69,7 @@ not in `_preset`/`rspec_*.ltx`; no names of other mods anywhere (material classe
 
 ### 3.3 Acceleration structures
 **Static world BLAS** (built once per level). Walk every sector root recursively (`FHierrarhyVisual` children,
-`FLOD` children, skip `MT_3DFLUIDVOLUME`, LOD billboards and particles; a visited set by pointer). A leaf
+`FLOD` children, skip LOD billboards and particles; a visited set by pointer). A leaf
 `Fvisual`/`FProgressive` qualifies when its shader element 0 has `iPriority/2 == 0`, is not `bStrictB2F` (no glass,
 water, decals) and not distortion-only. Geometry per visual: the level's own vertex and index buffers (they carry
 the build-input and storage usages), 16-bit indices, positions `R32G32B32_FLOAT`; progressive visuals use slide

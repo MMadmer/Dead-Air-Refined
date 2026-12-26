@@ -322,13 +322,13 @@ u32 add_lane(pcstr kind, const object& points)
 }
 void lead_lane(const u32 from, const u32 to)
 {
-    if (stage())
-        stage()->crowds().lanes().lead(from, to);
+    if (stage() && !stage()->crowds().lanes().lead(from, to))
+        complain("there is no such lane:", (std::to_string(from) + ", " + std::to_string(to)).c_str());
 }
 void open_lane(const u32 lane, const bool is_open)
 {
-    if (stage())
-        stage()->crowds().lanes().open(lane, is_open);
+    if (stage() && !stage()->crowds().lanes().open(lane, is_open))
+        complain("there is no such lane:", std::to_string(lane).c_str());
 }
 } // namespace
 

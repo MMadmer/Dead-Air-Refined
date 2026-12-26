@@ -38,7 +38,6 @@ constexpr Standard standards[]{
     {"particle.camera_offset", types::number, {}},
     {"particle.material", types::vec4, {}},
     {"particle.mesh", types::whole, {}},
-    {"particle.visible", types::whole, {}},
     {"particle.pivot", types::vec2, {0.5f, 0.5f}},
     {"particle.id", types::whole, {}},
     {"particle.ribbon", types::whole, {}},
@@ -83,9 +82,6 @@ constexpr Standard standards[]{
     // Of an emitter and of the whole effect.
     {"emitter.age", types::number, {}},
     {"emitter.loop_age", types::number, {}},
-    {"emitter.normalized_loop_age", types::number, {}},
-    {"emitter.loop_duration", types::number, {1}},
-    {"emitter.loop_delay", types::number, {}},
     {"emitter.loops", types::whole, {}},
     {"emitter.state", types::whole, {}},
     {"emitter.spawn_scale", types::number, {1}},
@@ -94,9 +90,6 @@ constexpr Standard standards[]{
     {"emitter.spawn_left", types::number, {}},
     {"system.age", types::number, {}},
     {"system.loop_age", types::number, {}},
-    {"system.normalized_loop_age", types::number, {}},
-    {"system.loop_duration", types::number, {1}},
-    {"system.loop_delay", types::number, {}},
     {"system.loops", types::whole, {}},
     {"system.state", types::whole, {}},
     // What the engine says of the frame and of the place the effect plays at.

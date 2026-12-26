@@ -24,12 +24,8 @@ counted beside it. Every figure below is read that way.
 `r2_R_render.cpp`) and `da_grass_generate` (inside `render_details`). The sun's `mapN` exists only on frames
 that log their anatomy (`render_sun::flush`: the cascade's list is executed apart from its accumulation).
 
-**The fire's simulation is not a per-frame cost.** `CDaFireEffect::fluid_render` (`da_fire.cpp`) steps the grid at
-a fixed 60 Hz (`g_fluid_step`), at most two steps a frame. At 28.9 ms Vulkan runs 1.73 steps a frame, DirectX 11 at
-26.3 ms 1.58: per step 0.90 ms against 0.80 ms. Half of the measured +0.30 ms is the longer Vulkan frame, not the
-API; and a Vulkan frame of 21.9 ms runs 1.31 steps, which takes `fire_sim` to about 1.18 ms with no change at all.
-That 0.38 ms falls out of the other savings and must not be counted as a saving of its own. (The step has followed
-what can be seen since: section 4.4.)
+**The fire's simulation was not a per-frame cost** but one of steps of 60 Hz, so a shorter frame ran fewer of them. The
+simulation measured here is gone: section 4.
 
 ## 2. Vegetation (`trees` 4.95, `shrubs` 1.47, `grass` 0.70, `grass_gen` 1.67, bends 0.61)
 
@@ -236,82 +232,14 @@ a `GVK` `accum_sun_all.ps`. Picture: identical (the same choice and dither per p
 volume setups, two of three layout transitions of the atlas, the pixels of the seam band shaded twice (once
 discarded); estimated 0.15-0.3 ms. Risk: low. Order: after S1, inside the same shader.
 
-## 4. The fire's fluid simulation (`fire_sim` 1.56, `fire` 0.92)
+## 4. The fire's fluid simulation (`fire_sim` 1.56, `fire` 0.92): replaced
 
-### 4.1 How it is drawn today
-
-`CDaFireEffect::fluid_render` runs `CFluidManager::Update` (`Render/3DFluid/FluidManager.cpp`) per 60 Hz step over
-a 64x96x64 grid (`FluidManager.Initialize` in `r2.cpp`). With every compute kernel created (`ComputeReady`) the step is
-`SimulateDaFireCompute`: each stage a dispatch of its `fluid_step_*.cs` kernel (`fluid_kernel_names`); the pressure
-(Jacobi, `fluid_iterations = 12` in `configs\dead_air_x64_fire.ltx`, warm-started from the last step) runs two
-iterations a dispatch (`fluid_step_jacobi_pair.cs`: an 8x8x8 brick with a two-cell halo in group memory, the first
-iteration's cells rounded to the volume's half float), ping-ponging between `RENDER_TARGET_TEMPPRESSURE` and
-`RENDER_TARGET_PRESSURE` so the last pair ends in the pressure's own volume, an odd last pair by
-`fluid_step_jacobi_fast.cs`. The scratch volumes' clears run only while their outer layer may hold something else than
-zeros (`m_bScratchZeroEdges`), the obstacle velocity's only once after a stock volume's obstacles wrote it
-(`m_bObstVelocityZero`). Without the kernels each stage (`AdvectDaFire`, `AdvectVelocityDaFire`,
-`ApplyVorticityConfinement`, `ComputeVelocityDivergenceDaFire`, `ComputePressure`, `ProjectVelocity`) is a rasterised
-draw of 64 slice quads (`dx113DFluidGrid::DrawSlices`, pass `fluid_grid` / `fluid_array`: a geometry shader selects the
-3D target's slice), each with a render-target switch. The draw (`dx113DFluidRenderer::Draw`) clears the
-full-screen RGBA32F `rayDataTex`, draws the box's back and front (`ComputeRayData`), runs two quads over the whole
-screen or the half-size render texture (`ComputeEdgeTexture`: downsample and edge detection), clears and ray casts
-the half-size `rayCastTex` (full quad) and composites with a full-screen quad.
-
-### 4.2 Where the time goes
-
-At 0.9 ms a step on Vulkan for 393 k cells and eighteen passes, the cost is not the arithmetic: it is the slice draws
-through a geometry shader, the target switches (on Vulkan, a rendering begin and end per pass) and the 3D-texture
-barriers. Proof: time `ComputePressure` alone (a sub-slot) and count rendering begins per step with `-vkstats`.
-In the draw, every pass but the box's covers the screen although the fire covers a small part of it.
-
-### 4.3 Proposals
-
-**F1. The fire's draw limited to its box on the screen.** Project the grid box (`m_fMaxDim`, the volume's transform)
-to a pixel rectangle and set it as the scissor of every quad and clear in `dx113DFluidRenderer::Draw`,
-`ComputeRayData`, `ComputeEdgeTexture` (clears become `ClearView`-style rectangle clears). Picture: identical (outside
-the box the ray data is empty and the composite adds nothing). Saving: the full-screen clear of 59 MB of RGBA32F, the
-full-screen downsample, edge and composite quads; estimated 0.3-0.5 ms of 0.92 for a barrel fire at a few metres.
-Risk: low. Measure first: the rectangle's share of the screen on the reference view.
-
-**F2. The simulation step as compute, the same arithmetic.** A `GVK` compute path of `Update`: each stage a dispatch
-over the 3D textures as storage images (the advection samples with the same trilinear sampler), no geometry shader,
-no target switches; the Jacobi pairs as twelve dispatches of the same kernel, or six dispatches doing two iterations
-on 8x8x8 bricks with a two-cell halo in group memory (the same Jacobi values: a halo of two cells makes two sweeps
-exact inside the brick). Changes: `dx113DFluidManager::Update` and the per-stage functions, new `fluid_*.cs` under
-`GVK`, `dx113DFluidGrid` unused on that path. Picture: identical to the rounding of the same operations. Saving:
-estimated 40-50 % of a step, 0.5-0.7 ms at today's frame, about 0.45 ms at the target frame. Risk: medium (nine
-kernels, the boundary and obstacle handling of the slice shaders ported exactly). Measure first: `ComputePressure`'s
-share, and the step with the geometry shader replaced by a vertex-stage layer index (`SV_RenderTargetArrayIndex`
-from the vertex shader, `shaderOutputLayer` of Vulkan 1.2) as a cheaper intermediate.
-
-**F3 (a preset choice only).** Fewer pressure iterations or a 30 Hz step with the volume interpolated change the
-flame's shape and motion: offered only as a lower fire preset, not counted toward G2. Done as `r__fire_fluid_rate`
-(section 4.4), with no interpolation: every rate of a preset and the advection's speed limit are converted with the
-step, and the fold of the flame's surface runs on the frame's clock.
-
-### 4.4 One flame for every fire
-
-The flame marched on a quad and the copies of the nearest fire's grid are gone: every fire is a volume of its own, up
-to six at once (`g_fluid_max`, `r__fire_fluid_grids`), the nearest holding the grids, and a fire without one is not
-drawn. What that costs is held by the step, which follows what can be seen (`CDaFireEffect::fluid_step`): the fire
-the player sits at (within 6 m) takes `r__fire_fluid_rate` steps a second (60 on the two top presets, 30 below), one
-within 30 m thirty, one further off twenty; of several holders the nearest keeps its rate, the second takes half and
-the rest a third, never under fifteen; where a frame is longer than 1.6 steps, one step of twice the length takes the
-place of two. A grid is built one a frame; a fire lit before the player's eyes burns up from its first step, any
-other is stepped hidden for 3.5 simulated seconds, six steps a frame. A fire that has gone out gives its grid up.
-
-The march (`da_fire_march.h`, Vulkan's own text) probes each cell before it samples it and walks empty air at twice
-the stride; the composite marches a pixel the half-resolution pass has nothing to offer with one sample a cell.
-
-Measured on the player's settings, a barrel fire in Cordon, daylight frame 16.7 ms:
-
-| view | `fire` | `fire_sim` |
-|---|---|---|
-| 3 m, before | 0.52-0.56 | 0.45 |
-| 3 m, 60 steps a second | 0.45 | 0.42 |
-| 3 m, 30 steps a second | 0.45 | 0.20 |
-| 8 m | 0.17 | 0.19 |
-| 20 m, night frame 11.2 ms | 0.20 | 0.14 |
+What this section measured and proposed - a grid of 64 x 96 x 64 cells for each fire, stepped at 60 Hz by draws of
+slices and marched on the half-size picture - is deleted. Fires, blasts and the fog of levels are effects on grids of
+cells (`EFFECTS.md`, "Fires"), computed on the card thirty steps a second for as many fires as burn and drawn by one pass
+for all volumes; `effect_vol` of `r__gpu_log` is its timer. Before it went, the old simulation as compute took 0.42 ms a
+frame at 60 steps a second and 0.20 at 30, its drawing 0.45 ms, for a barrel fire 3 m away. The numbers and the
+proposals F1 to F3 in the tables below are the record of that code.
 
 ## 5. The geometry buffer (`static` 1.39, `dynamic` 0.27)
 
@@ -345,7 +273,7 @@ anisotropy is under two (which is what the DirectX driver's filtering optimisati
 | `trees` | +0.55 | two pyramid builds inside the slot (V1's slot on both APIs); the breaks of the G-buffer rendering (load/store of three targets and depth per break); anisotropic `Sample` of the leaf and bark arrays; the tessellated patches (hull and domain stages from DXC) |
 | `shrubs` | +0.29 | the third pyramid and its break; the same samplers; `da_shrub_bloom.ps` (1,300 lines) as DXC SPIR-V |
 | `grass_gen` | +0.21 | the fourth pyramid; `da_grass_gen.cs` as SPIR-V (group barriers, `ByteAddressBuffer` stores via `da_raw_buffer.h`'s SPIR-V path) |
-| `fire_sim` | +0.30 | half is the step count (section 1); the rest the geometry shader slices and per-pass target switches |
+| `fire_sim` | +0.30 | half is the step count (section 1); the rest the geometry shader slices and per-pass target switches (deleted since, section 4) |
 
 How to test each cause without guessing:
 - **Anisotropic filtering**: one run pair with `r__tf_aniso 1`; a gap that closes is the sampler's.
@@ -382,12 +310,12 @@ measurement of each.
 |---|---|---|---|---|---|
 | 1 | C1: cloud march early-out on Vulkan (section 6) | 0.5-0.9 | low | `r4_rendertarget_phase_clouds.cpp`, `da_clouds_march.h` | share of half-size texels under geometry |
 | 2 | V1: pyramid in one dispatch, no depth copy | 0.3-0.5 | low | `da_hzb.cpp`, new `da_hzb_spd.cs` | slot `hzb_build` on both APIs |
-| 3 | F1: fire draw scissored to its box | 0.3-0.5 | low | `dx113DFluidRenderer.cpp` | the box's screen share |
+| 3 | F1 (gone with the code, section 4): fire draw scissored to its box | 0.3-0.5 | low | `dx113DFluidRenderer.cpp` | the box's screen share |
 | 4 | S1: exact shadow early-out, every cascade | 0.4-0.8 | low-medium | `render_phase_sun.cpp`, `r4_rendertarget_accum_direct.cpp`, `shadow.h`, `accum_sun*.ps` | uniform-pixel share per cascade |
 | 5 | G1: explicit level for the remaining anisotropic reads | 0.3-0.45 | low | `sload.h` and the level's G-buffer shaders under `GVK` | `r__tf_aniso 1` pair |
 | 6 | V2: wood without discard | 0.1-0.3 | low | `da_veg.cpp`, `da_tree_cut.cs`, `da_shrub_wood*.ps` | wood `PSInvocations` |
 | 7 | S3: one accumulation after three maps | 0.15-0.3 | low | `render_phase_sun.cpp`, `r4_rendertarget_accum_direct.cpp`, new `accum_sun_all.ps` | atlas transitions in `-vkstats` |
-| 8 | F2: simulation step as compute | 0.45-0.7 | medium | `dx113DFluidManager.cpp`, new `fluid_*.cs` | `ComputePressure` sub-slot |
+| 8 | F2 (gone with the code, section 4): simulation step as compute | 0.45-0.7 | medium | `dx113DFluidManager.cpp`, new `fluid_*.cs` | `ComputePressure` sub-slot |
 | 9 | V3: depth pass for alpha-tested vegetation, G-buffer depth-equal | 0.6-1.5 | medium | `da_veg.cpp`, `da_grass_blades.cpp`, leaf, mass, bloom, head shaders | `r__dbg_trees 65536`; overdraw >= 1.5 |
 | 10 | S2: static casters of cascades 1-2 cached | 0.3-0.6 | medium | `render_phase_sun.cpp`, `Renderer.h`, `r2_rendertarget.cpp`, the graph's split | `sun_veg`, `sun_grass` sub-slots |
 | 11 | V4: grass generation from a cached seed | 0.3-0.6 | high | `da_grass_blades.cpp`, `da_grass_gen.cs`, `da_grass_common.h` | `grass_prep` / `grass_gen` split; kernel without wind |

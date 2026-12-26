@@ -429,8 +429,8 @@ queue, so `rt_tier`/`rt`, `vrs_tier`/`vrs` and `acq` read 0 (section 6.4).
 
 `r__gpu_log N` prints every N frames the mean of every frame resolved since the previous line (`Backend/GpuTimers.cpp`):
 `* [gpu] frame= scene= sun= lights= clouds= march= combine= ms (ao= forward= bloom= aa= post=)`, then the slot fields
-(`ripple join vrs grass grass_gen snow_prep snow_grid snow_layer shrubs_bend trees terrain trees_bb trees_bake
-rt_scene rt_sun rt_ao rt_refl rt_gloss rt_gi rt_lamps fire fire_sim ssr visor light_smap light_vol post_shafts
+(`ripple vrs grass grass_gen snow_prep snow_grid snow_layer shrubs_bend trees terrain trees_bb trees_bake
+rt_scene rt_sun rt_ao rt_refl rt_gloss rt_gi rt_lamps effect_vol ssr visor light_smap light_vol post_shafts
 post_upscale post_mblur post_final post_pp`), the registered fields (`trees_cpu`, `veg_wait`, `terrain_cpu`,
 `grass_cpu`), `frames=` and `named=` (the share of the frame some slot covers). The anatomy follows in
 `[gpu.scene]`, `[gpu.sun]`, `[gpu.combine]`, `[gpu.rt]` and `[gpu.rest]` lines (every slot inside its parent, the time
@@ -814,7 +814,8 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   - the traced lamps' visibility is two bits a lamp in one texel (raytracing.md 3.12): 30 MB at 2560x1440 instead of 120;
   - the screen-space reflections' scene and history go after 60 frames in which the traced reflections answered, and come
     back the frame they are wanted (some 90 MB at 1440p);
-  - the fluid volumes' targets are made the first frame that draws them;
+  - the textures of the effects' volumes, one set for all of them, are made the first frame that draws one and grow with
+    what is asked of them;
   - the shrubs' GPU cut takes the room its lists need (SHRUBS.md), not the 64 MB of the most a frame may ask;
   - the blade grass's ground window is 16 bits a texel (GRASS.md: 32 MB instead of 64 at the Maximum distance);
   - the traced scene's reserve is 256 MB, and a scene refused for memory is built once the memory is free
@@ -923,6 +924,9 @@ shadow maps, the forward passes, the motion vectors and the rays (`Render/Skinni
   `skinning_0`); `SKIN_NONE` is a model without a skeleton. A mod's own shader with branches for `SKIN_1..4` works
   through its `SKIN_0` branch. A mod's `skin.h` that unpacks quantised positions (`ResourceManager::CompatibilityCheck`)
   gets the position and the texture coordinates quantised as it expects.
+- **Crowds.** The models of effects (`EFFECTS.md`, "What is drawn") have no skeleton of their own each: `MeshPoses` keeps
+  the poses of a motion, sixty a second, each worked out once, and all who stand in one in a frame are instances of the
+  same skinned vertices (`Render/MeshPoses.h`, `Render/EffectMeshes.cpp`).
 - **Not here.** Linear blending is what the game's models were weighted for; dual quaternions would change their
   shapes. A mark on a body holds on to the bones it was made on (section 20) and needs no vertices.
 
