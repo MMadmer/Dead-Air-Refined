@@ -751,8 +751,18 @@ new over data like the game's; one figure where one code serves every processor:
 | order of the contacts of a step, 702 points, us | 32.1 | 6.4 | | |
 | the seam of a looped motion, us a clip | 612 to 624 | 364 to 371 | | |
 
-In the game, on a meadow at 1440p Extreme (Dev build, 100 frames of `dar_trace`), the grass takes 0.9 ms of a frame's tasks
-in place of 3.2, and the picture's thread 4.4 ms in place of 6.1. The grass asked the view about its slots one by one
+In the game, at 1440p Extreme, Release with a profile, medians of 100 frames of `dar_trace`, the engine of before and of
+after by turns, two pairs on the meadow and one on the square:
+
+| milliseconds of a frame | meadow, before | after | square, before | after |
+| --- | --- | --- | --- | --- |
+| the main thread, without its wait for the graphics | 7.9 to 8.6 | 6.5 to 7.2 | 6.5 | 5.9 |
+| of it the picture | 4.0 to 4.2 | 2.8 to 3.1 | 2.8 | 2.6 |
+| the grass's cells, on the tasks | 2.3 to 2.5 | 0.6 to 0.7 | 1.9 | 0.6 |
+| the sun's shadows, on the tasks | 2.1 to 2.2 | 1.1 to 1.2 | 1.9 | 1.6 |
+
+The frame rate stays what the video card gives, 61 to 63 and 74 to 75 a second. The recording of the commands (2.0 to 2.1)
+is where it was. The grass asked the view about its slots one by one
 and copied its groups by `vector::insert`; now sixteen slots, and sixteen groups of slots, are one question, and a group is
 written where it stays.
 
