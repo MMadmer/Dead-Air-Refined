@@ -94,6 +94,7 @@ struct EmitterDraft
     std::map<std::string, Place> asked; // written as agent.x: the game reads and writes them, so they are kept whatever is done with them here
     std::map<std::string, std::set<std::string>, std::less<>> told; // of births and deaths, what somebody reads
     std::set<std::string> read_by_others; // of the particles, by the stages of other emitters
+    std::set<std::string> read_past_edge; // of the cells, where there is nothing
     Beginnings beginnings;
     u32 spawners = 0;
 };
@@ -300,6 +301,21 @@ class Compiler
             problem(m_text.place, std::format("'{}' lives on the video card, where there are no levels and no signals", made.name));
     }
 
+    // stage smoke (after = heat): among those there are already.
+    std::vector<PassDraft>::iterator place_of_pass(EmitterDraft& draft, const Block& stage)
+    {
+        for (const Property& property : stage.properties)
+        {
+            if (property.name != "before" && property.name != "after")
+                continue;
+            const auto found = std::ranges::find_if(draft.passes, [&](const PassDraft& known) { return property.value && known.text->name == property.value->text; });
+            if (found != draft.passes.end())
+                return property.name == "after" ? found + 1 : found;
+            problem(property.place, "there is no such stage here");
+        }
+        return draft.passes.end();
+    }
+
     // The blocks of an emitter, after those of the one it is like.
     void take_emitter(const Block& text, EmitterDraft& draft, const u32 depth)
     {
@@ -345,7 +361,7 @@ class Compiler
                 if (model != draft.passes.end())
                     model->text = &block;
                 else
-                    draft.passes.push_back({&block});
+                    draft.passes.insert(place_of_pass(draft, block), {&block});
             }
             // What is done to the cells is done pass by pass.
             else if (is_grid && block.kind == "cell.update")
@@ -371,6 +387,13 @@ class Compiler
             else
                 problem(block.place, std::format("an emitter has no '{}'", block.kind));
         }
+    }
+
+    static std::optional<Grid::Edge> edge_named(const std::string_view name)
+    {
+        return name == "clamp" ? std::optional(Grid::Edge::Clamp) : name == "wrap" ? std::optional(Grid::Edge::Wrap)
+            : name == "nothing" ? std::optional(Grid::Edge::Nothing)
+                                : std::nullopt;
     }
 
     // grid air { cells = (64, 32, 64) extent = (4, 2, 4) edge = nothing ... }, or a flat one: cells = (128, 128) extent = (10, 10)
@@ -400,8 +423,9 @@ class Compiler
         if (count > most_cells)
             problem(place, std::format("a grid has {} cells at most, not {}", most_cells, count));
         const std::string_view edge = made.settings.text("edge", "clamp");
-        grid.edge = edge == "wrap" ? Grid::Edge::Wrap : edge == "nothing" ? Grid::Edge::Nothing : Grid::Edge::Clamp;
-        if (grid.edge == Grid::Edge::Clamp && edge != "clamp")
+        const auto known = edge_named(edge);
+        grid.edge = known.value_or(Grid::Edge::Clamp);
+        if (!known)
             problem(place, "the edge of a grid is clamp, wrap or nothing");
         grid.precision = std::clamp(made.settings.number("precision", 4096), 1.f, 16777216.f);
         made.most = u32(std::min(count, u64(most_cells)));
@@ -478,6 +502,8 @@ class Compiler
                 made.meets = Stage::Meets::Near;
                 made.within = std::max(value->number[0], 0.f);
             }
+            else if (property.name == "before" || property.name == "after")
+                continue; // take_emitter has seen to it
             // The cells see at once what has changed of the others, as in a relaxation in two colours.
             else if (property.name == "in_place")
                 made.in_place = value->number[0] != 0;
@@ -875,6 +901,11 @@ class Compiler
         const Store::Entry entry = *known;
         if ((pours || ask.how == How::Sample) && (entry.type.kind != Kind::Float || (is_poured && !pours)))
             return std::format("'{}' is not something there is between cells", ask.name);
+        const auto edge = ask.edge.empty() ? std::optional(of->made.grid->edge) : edge_named(ask.edge);
+        if (!edge)
+            return "the edge of a grid is clamp, wrap or nothing";
+        if (*edge == Grid::Edge::Nothing)
+            of->read_past_edge.insert(name);
         answer.type = entry.type;
         if (entry.fixed && !pours)
         {
@@ -893,18 +924,14 @@ class Compiler
                                             : g.answer(call, i, entry.type.kind);
         };
         // Those next to the cells of a page are read all at once.
-        const auto away = [&](const u32 axis) { return g.is_constant(ask.place[axis]) ? std::abs(g.whole_of(ask.place[axis])) : 2; };
-        if (ask.how == How::Beside && away(0) + away(1) + away(2) == 1)
+        std::vector<Node> arguments{ask.asked, g.whole(s32(number)), g.whole(s32(entry.slot)), g.whole(entry.type.width), g.whole(s32(*edge))};
+        if (ask.how == How::Beside && std::ranges::all_of(ask.place, [&](const Node away) { return g.is_constant(away); }))
         {
-            const u32 axis = away(0) ? 0 : away(1) ? 1 : 2;
-            if (!of->made.grid->shift[axis])
-                return "a flat grid lies on the plane of x and z";
-            const std::array arguments{ask.asked, g.whole(s32(number)), g.whole(s32(entry.slot)), g.whole(entry.type.width), s.read("particle.id")->parts[0],
-                g.whole(s32(axis)), ask.place[axis]};
+            arguments.push_back(s.read("particle.id")->parts[0]);
+            arguments.insert(arguments.end(), ask.place.begin(), ask.place.end());
             answer_with(g.call(world_beside, arguments, false));
             return {};
         }
-        std::vector<Node> arguments{ask.asked, g.whole(s32(number)), g.whole(s32(entry.slot)), g.whole(entry.type.width)};
         std::array<Node, 3> place = ask.place;
         if (pours || ask.how == How::Sample)
             place = in_cells(s, e.made, of->made, place);
@@ -1397,6 +1424,7 @@ class Compiler
         {
             e.particle.begin_round();
             e.read_by_others.clear();
+            e.read_past_edge.clear();
         }
         write_instance();
         const auto write_births = [this](EmitterDraft& e) {
@@ -1659,7 +1687,7 @@ class Compiler
                     same = is_unchanged(*stage.graph, final_value(stage, entry), entry, *bits);
             });
             // Past the last cell there may be nothing, whatever all the cells have.
-            const bool ends = e.made.grid && e.made.grid->edge == Grid::Edge::Nothing && e.read_by_others.contains(entry.name);
+            const bool ends = e.read_past_edge.contains(entry.name) && bits && std::ranges::any_of(*bits, [](const u32 one) { return one != 0; });
             entry.now_fixed = same && bits && !ends && !is_told(entry.name) && !begins(entry.name, "particle.poured.") && !e.asked.contains(std::string(after_point(entry.name)));
             if (entry.now_fixed)
                 entry.bits = *bits;
@@ -2159,6 +2187,8 @@ public:
         for (EmitterDraft& e : m_emitters)
             m_made->emitters.push_back(std::move(e.made));
         for (Emitter& emitter : m_made->emitters)
+        {
+            std::erase_if(emitter.stages, [](const Stage& stage) { return stage.meets == Stage::Meets::Nobody && stage.program.empty(); });
             if (emitter.grid)
             {
                 m_made->has_grids = true;
@@ -2166,6 +2196,7 @@ public:
                 if (emitter.grid->doubled.size() > 32)
                     problem(m_text.place, std::format("the passes of '{}' change more than 32 of the numbers they read of other cells", emitter.name));
             }
+        }
         if (errors() != before)
             return nullptr;
         const auto asks_body = [](const Program& program) {

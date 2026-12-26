@@ -52,7 +52,7 @@ enum class Do : u16
 // And those of its set of functions GLSL.std.450.
 enum class Math : u32
 {
-    FAbs = 4, Floor = 8, Sin = 13, Cos = 14, Asin = 16, Acos = 17, Atan2 = 25, Exp2 = 29, Log2 = 30, Sqrt = 31,
+    RoundEven = 2, FAbs = 4, Floor = 8, Sin = 13, Cos = 14, Asin = 16, Acos = 17, Atan2 = 25, Exp2 = 29, Log2 = 30, Sqrt = 31,
     FMin = 37, UMin = 38, SMin = 39, FMax = 40, UMax = 41, SMax = 42, SClamp = 45, PackHalf2x16 = 58,
 };
 

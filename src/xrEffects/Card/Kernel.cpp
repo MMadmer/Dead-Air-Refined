@@ -320,10 +320,12 @@ class Writer
                 const std::span<const u32> arguments(program->arguments.data() + step.a, step.b);
                 if (step.c == world_cells || step.c == world_beside || step.c == world_sample || step.c == world_pour)
                 {
-                    const CellsOf cells{program.argument_of(step, cells_grid), program.argument_of(step, cells_slot), program.argument_of(step, cells_width), numbers};
+                    const CellsOf cells{program.argument_of(step, cells_grid), program.argument_of(step, cells_slot), program.argument_of(step, cells_width),
+                        Grid::Edge(program.argument_of(step, cells_edge)), numbers};
                     const auto place = [&](const u32 axis) { return arguments[1 + cells_place + axis]; };
                     if (step.c == world_beside)
-                        answers[i] = cells_beside(cells, word(arguments[1 + cells_first]), program.argument_of(step, cells_axis), s32(program.argument_of(step, cells_away)));
+                        answers[i] = cells_beside(cells, word(arguments[1 + cells_first]),
+                            {program.argument_of(step, cells_away), program.argument_of(step, cells_away + 1), program.argument_of(step, cells_away + 2)});
                     else if (step.c == world_cells)
                         answers[i] = cells_at(cells, {word(place(0)), word(place(1)), word(place(2))});
                     else if (step.c == world_sample)
@@ -574,7 +576,8 @@ class Writer
     struct CellsOf
     {
         u32 grid, slot, width; // of the emitter, the first of the numbers and how many
-        Id numbers;            // of the instance
+        Grid::Edge edge;
+        Id numbers; // of the instance
     };
     // A cell, or what one of its coordinates gives of its number.
     struct Spot
@@ -637,16 +640,16 @@ class Writer
 
     Id is_within(const Id at, const u32 count) { return below(at, m.bits(count)); } // below zero is a large number
     // Of a whole coordinate.
-    Spot part_of(const Grid& grid, const u32 axis, Id at)
+    Spot part_of(const Grid& grid, const Grid::Edge edge, const u32 axis, Id at)
     {
         const u32 count = grid.cells[axis];
         if (count == 1)
-            return {m.bits(0), m.bits(0), grid.edge == Grid::Edge::Nothing ? is(at, 0) : Id{}};
+            return {m.bits(0), m.bits(0), edge == Grid::Edge::Nothing ? is(at, 0) : Id{}};
         Spot made;
-        if (grid.edge == Grid::Edge::Nothing)
+        if (edge == Grid::Edge::Nothing)
             made.inside = is_within(at, count);
         // The rest of a division of what is below zero is not defined on every card.
-        at = grid.edge == Grid::Edge::Wrap ? m.op(Do::UMod, m.word, {add(at, (1u << 30) / count * count), m.bits(count)}) : m.math(Math::SClamp, m.word, {at, m.bits(0), m.bits(count - 1)});
+        at = edge == Grid::Edge::Wrap ? m.op(Do::UMod, m.word, {add(at, (1u << 30) / count * count), m.bits(count)}) : m.math(Math::SClamp, m.word, {at, m.bits(0), m.bits(count - 1)});
         made.page = times(m.op(Do::ShiftRightLogical, m.word, {at, m.bits(grid.shift[axis])}), grid.page_part(axis, 1u << grid.shift[axis]));
         made.lane = times(m.op(Do::BitwiseAnd, m.word, {at, m.bits((1u << grid.shift[axis]) - 1)}), grid.lane_part(axis, 1));
         return made;
@@ -659,32 +662,29 @@ class Writer
     std::vector<Id> cells_at(const CellsOf& cells, const Point& at)
     {
         const Grid& grid = grid_of(cells);
-        return take_spot(cells, ask_grid(cells), together(together(part_of(grid, 0, at[0]), part_of(grid, 1, at[1])), part_of(grid, 2, at[2])));
+        return take_spot(cells, ask_grid(cells), together(together(part_of(grid, cells.edge, 0, at[0]), part_of(grid, cells.edge, 1, at[1])), part_of(grid, cells.edge, 2, at[2])));
     }
 
-    // Of the cell one further along an axis than the one with this number.
-    std::vector<Id> cells_beside(const CellsOf& cells, const Id number, const u32 axis, const s32 away)
+    // Of the cell so many further along each axis than the one with this number.
+    std::vector<Id> cells_beside(const CellsOf& cells, const Id number, const std::array<u32, 3>& away)
     {
         const Grid& grid = grid_of(cells);
-        const u32 side = 1u << grid.shift[axis], bricks = grid.bricks[axis], stride = grid.lane_part(axis, 1), to_next = grid.page_part(axis, side);
-        const Id page = m.op(Do::ShiftRightLogical, m.word, {number, m.bits(std::countr_zero(page_lanes))}), lane = m.op(Do::BitwiseAnd, m.word, {number, m.bits(page_lanes - 1)});
-        const auto along = [&](const Id of, const u32 step, const u32 count) { return m.op(Do::UMod, m.word, {m.op(Do::UDiv, m.word, {of, m.bits(step)}), m.bits(count)}); };
-        const Id inside = is_not(along(lane, stride, side), away > 0 ? side - 1 : 0);
-        const Id at_edge = is(along(page, to_next, bricks), away > 0 ? bricks - 1 : 0);
-        const auto moved = [&](const Id of, const s32 by) { return m.op(Do::IAdd, m.word, {of, m.bits(u32(by))}); };
-        const bool wraps = grid.edge == Grid::Edge::Wrap;
-        const Id over_edge = wraps ? moved(page, -away * s32((bricks - 1) * to_next)) : page;
-        const Id over = moved(lane, -away * s32((side - 1) * stride));
-        Spot cell;
-        cell.page = choose(m.word, inside, page, choose(m.word, at_edge, over_edge, moved(page, away * s32(to_next))));
-        cell.lane = choose(m.word, inside, moved(lane, away * s32(stride)), wraps ? over : choose(m.word, at_edge, lane, over));
-        if (grid.edge == Grid::Edge::Nothing)
-            cell.inside = m.op(Do::LogicalOr, m.truth, {inside, m.op(Do::LogicalNot, m.truth, {at_edge})});
+        Spot cell{m.op(Do::ShiftRightLogical, m.word, {number, m.bits(std::countr_zero(page_lanes))}), m.op(Do::BitwiseAnd, m.word, {number, m.bits(page_lanes - 1)}), {}};
+        for (u32 axis = 0; axis < 3; ++axis)
+        {
+            if (!away[axis])
+                continue;
+            const u32 side = 1u << grid.shift[axis], stride = grid.lane_part(axis, 1), to_next = grid.page_part(axis, side);
+            const auto along = [&](const Id of, const u32 step, const u32 count) { return m.op(Do::UMod, m.word, {m.op(Do::UDiv, m.word, {of, m.bits(step)}), m.bits(count)}); };
+            const Id brick = along(cell.page, to_next, grid.bricks[axis]), in_brick = along(cell.lane, std::max(stride, 1u), side);
+            const Spot part = part_of(grid, cells.edge, axis, add(add(times(brick, side), in_brick), away[axis]));
+            cell = together({subtract(cell.page, times(brick, to_next)), subtract(cell.lane, times(in_brick, stride)), cell.inside}, part);
+        }
         return take_spot(cells, ask_grid(cells), cell);
     }
 
     // The cells round a place, which is told in cells from the corner of the grid, and the part each has in it.
-    void each_corner(const Grid& grid, const Point& place, const std::function<void(const Spot& cell, Id share)>& act)
+    void each_corner(const Grid& grid, const Grid::Edge edge, const Point& place, const std::function<void(const Spot& cell, Id share)>& act)
     {
         Spot parts[3][2];
         Id shares[3][2];
@@ -700,8 +700,8 @@ class Writer
             const Id before = m.math(Math::Floor, m.number, {choose(m.number, known, at, m.real(-1e6f))});
             const Id share = choose(m.number, known, difference(at, before), m.real(0));
             const Id whole = m.op(Do::Bitcast, m.word, {m.op(Do::ConvertFToS, m.type(Do::TypeInt, {32, 1}), {before})});
-            parts[axis][0] = part_of(grid, axis, whole);
-            parts[axis][1] = part_of(grid, axis, add(whole, 1));
+            parts[axis][0] = part_of(grid, edge, axis, whole);
+            parts[axis][1] = part_of(grid, edge, axis, add(whole, 1));
             shares[axis][0] = difference(m.real(1), share);
             shares[axis][1] = share;
         }
@@ -718,7 +718,7 @@ class Writer
     {
         const Asked asked = ask_grid(cells);
         std::vector<Id> sums(4);
-        each_corner(grid_of(cells), place, [&](const Spot& cell, const Id share) {
+        each_corner(grid_of(cells), cells.edge, place, [&](const Spot& cell, const Id share) {
             const std::vector<Id> words = take_spot(cells, asked, cell);
             for (u32 i = 0; i < cells.width; ++i)
             {
@@ -736,12 +736,12 @@ class Writer
         const Grid& grid = grid_of(cells);
         const Asked asked = ask_grid(cells, false);
         m.when(both(pours, asked.is_there), [&] {
-            each_corner(grid, place, [&](const Spot& cell, const Id share) {
+            each_corner(grid, cells.edge, place, [&](const Spot& cell, const Id share) {
                 const auto add_all = [&] {
                     for (u32 i = 0; i < cells.width; ++i)
                     {
                         const Id amount = between(product(product(amounts[i], share), m.real(grid.precision)), -1e9f, 1e9f);
-                        const Id rounded = m.math(Math::Floor, m.number, {sum(amount, m.real(0.5f))});
+                        const Id rounded = m.math(Math::RoundEven, m.number, {amount});
                         const Id whole = m.op(Do::Bitcast, m.word, {m.op(Do::ConvertFToS, m.type(Do::TypeInt, {32, 1}), {rounded})});
                         m.when(is_not(whole, 0), [&] { atomic(Do::AtomicIAdd, Ground, cell_word(cells.grid, asked.ground, asked.columns[i], cell), whole); });
                     }

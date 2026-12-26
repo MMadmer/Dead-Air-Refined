@@ -971,6 +971,7 @@ void Player::begin_cells(Troupe& troupe, const u32 instance, const u32 number) c
     float* const born = static_cast<float*>(scratch.take(size_t(std::max(part.births.slots, 1u)) * page_lanes * sizeof(float), 64));
     const auto column = [&](const u32 slot) { return reinterpret_cast<u32*>(born + slot * page_lanes); };
     crowd.cells = std::make_unique<CellsKept>();
+    crowd.cells->ground = make_numbers(size_t(emitter.grid->pages()) * part.numbers);
     for (u32 page = 0; page < emitter.grid->pages(); ++page)
     {
         for (const u32 slot : {part.births.id, part.births.index})
@@ -982,12 +983,10 @@ void Player::begin_cells(Troupe& troupe, const u32 instance, const u32 number) c
                 std::fill_n(column(slot), page_lanes, bits);
         part.spawn.runner->run({.attributes = born, .instance = troupe.numbers(instance), .constants = part.spawn.constants, .tables = tables::begin(),
             .world = m_world, .holder = &holder, .lanes = page_lanes});
-        crowd.pages.add(part.numbers);
+        crowd.pages.add(crowd.cells->ground.get() + size_t(page) * part.numbers);
         crowd.pages.last().lanes = page_lanes;
         std::memcpy(crowd.pages.last().numbers.get(), born, size_t(emitter.particle.slots) * page_lanes * sizeof(float));
     }
-    for (u32 page = 0; page < crowd.pages.size(); ++page)
-        crowd.cells->pages.push_back(crowd.pages[page].numbers.get());
     for (u32 slot = 0; slot < emitter.particle.slots; ++slot)
         crowd.cells->columns.push_back(slot);
     crowd.living = emitter.most;
@@ -1198,7 +1197,7 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
                         for (u32 page = range.begin(); page < range.end(); ++page)
                             for (const u32 place : stage.turned)
                             {
-                                float* const own = crowd.cells->pages[page];
+                                float* const own = crowd.pages[page].numbers.get();
                                 std::memcpy(own + (slots + place) * page_lanes, own + emitter.grid->doubled[place] * page_lanes, page_lanes * sizeof(float));
                             }
                     });

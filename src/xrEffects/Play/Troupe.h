@@ -23,7 +23,13 @@ namespace effects
 {
 struct FreeNumbers
 {
-    void operator()(float* numbers) const { ::operator delete(numbers, std::align_val_t(64)); }
+    bool are_of_another = false;
+
+    void operator()(float* numbers) const
+    {
+        if (!are_of_another)
+            ::operator delete(numbers, std::align_val_t(64));
+    }
 };
 using Numbers = std::unique_ptr<float[], FreeNumbers>;
 Numbers make_numbers(size_t count);
@@ -48,6 +54,8 @@ public:
     const Page& operator[](const u32 i) const { return i ? m_others[i - 1] : m_first; }
     Page& last() { return (*this)[m_count - 1]; }
     void add(u32 numbers);
+    // One whose memory lies in somebody else's.
+    void add(float* numbers);
     // The first one's memory is kept for the next particles.
     void drop_last();
     void clear();
@@ -107,7 +115,7 @@ struct Herd
 // reads it as it was.
 struct CellsKept
 {
-    std::vector<float*> pages;
+    Numbers ground; // all pages, one behind the other
     std::vector<u32> columns;
 };
 

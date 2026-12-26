@@ -73,6 +73,13 @@ void Pages::add(const u32 numbers)
     ++m_count;
 }
 
+void Pages::add(float* const numbers)
+{
+    Page& page = m_count ? m_others.emplace_back() : m_first;
+    page.numbers = Numbers(numbers, FreeNumbers{true});
+    ++m_count;
+}
+
 void Pages::drop_last()
 {
     if (--m_count)
@@ -273,7 +280,13 @@ std::vector<Cells> Troupe::grids(const u32 instance) const
     std::vector<Cells> made(effect->has_grids ? parts.size() : 0);
     for (size_t part = 0; part < made.size(); ++part)
         if (const auto& cells = crowds[instance * parts.size() + part].cells)
-            made[part] = {&*parts[part].emitter->grid, cells->pages.data(), cells->columns.data()};
+        {
+            const Grid& grid = *parts[part].emitter->grid;
+            Cells& own = made[part] = {&grid, cells->ground.get(), parts[part].numbers, cells->columns.data()};
+            for (u32 axis = 0; axis < 3; ++axis)
+                own.at.axes[axis] = {s32(grid.cells[axis]), s32(grid.shift[axis]), s32(grid.page_part(axis, 1u << grid.shift[axis]) * own.page),
+                    std::countr_zero(std::max(grid.lane_part(axis, 1), 1u))};
+        }
     return made;
 }
 } // namespace effects

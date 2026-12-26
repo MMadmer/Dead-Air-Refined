@@ -1,0 +1,607 @@
+// What flows, on the cells of grids: gas (smoke, fire, fog), a liquid of particles, shallow water and ripples. An effect
+// takes a grid with everything it does and says what is different:
+//
+//     use "library/fluids.effect"
+//     effect campfire {
+//         grid gas_far like gas_far { cells = (16, 32, 16) extent = (2, 4, 2) }
+//         grid gas like gas {
+//             cells = (32, 64, 32)
+//             extent = (2, 4, 2)
+//             emitter.spawn { emitter.rise = 4 }
+//             stage feed { gas_ball(center = (0, -1.7, 0), radius = 0.2, fuel = 4, heat = 1) }
+//         }
+//     }
+//
+// The names of the grids stay as they are here: the passes know one another by them. Speeds are kept on the faces of the
+// cells, each on the lower one of its own axis; everything else in the middle. A flat grid lies on the plane of x and z.
+use "library/maths.effect"
+
+// ------------------------------------------------------------------------------------------- What all of them ask
+
+// One divided by the size of a cell; nothing along an axis of a single cell.
+function per_cell() {
+    return vec3(emitter.cells.x > 1 ? 1 / emitter.cell_size.x : 0, emitter.cells.y > 1 ? 1 / emitter.cell_size.y : 0, emitter.cells.z > 1 ? 1 / emitter.cell_size.z : 0)
+}
+// The speeds on the upper faces. A face that is shut lets nothing through.
+function flow_above() {
+    let x = beside(flow, 1, 0, 0, edge = clamp)
+    let y = beside(flow, 0, 1, 0, edge = clamp)
+    let z = beside(flow, 0, 0, 1, edge = clamp)
+    return vec3(cell.high.x > 0 ? x.x : 0, cell.high.y > 0 ? y.y : 0, cell.high.z > 0 ? z.z : 0)
+}
+// How fast what is in the middle of the cell moves.
+function flow_within() { return (cell.flow + flow_above()) * 0.5 }
+
+// Which faces are open: `low` and `high` weigh them for the pressure. The outer ones are open but for those `open_low` and
+// `open_high` of the emitter shut.
+module find_faces {
+    stages cell.update
+    code {
+        let weight = per_cell() * per_cell()
+        let free = cell.solid > 0.5 ? 0 : 1
+        let last = emitter.cells - 1.5
+        let low = vec3(cell.index.x > 0.5 ? 1 : emitter.open_low.x, cell.index.y > 0.5 ? 1 : emitter.open_low.y, cell.index.z > 0.5 ? 1 : emitter.open_low.z)
+        let high = vec3(cell.index.x < last.x ? 1 : emitter.open_high.x, cell.index.y < last.y ? 1 : emitter.open_high.y, cell.index.z < last.z ? 1 : emitter.open_high.z)
+        let before = vec3(beside(solid, -1, 0, 0, edge = nothing), beside(solid, 0, -1, 0, edge = nothing), beside(solid, 0, 0, -1, edge = nothing))
+        let behind = vec3(beside(solid, 1, 0, 0, edge = nothing), beside(solid, 0, 1, 0, edge = nothing), beside(solid, 0, 0, 1, edge = nothing))
+        cell.low = weight * low * free * vec3(before.x > 0.5 ? 0 : 1, before.y > 0.5 ? 0 : 1, before.z > 0.5 ? 0 : 1)
+        cell.high = weight * high * free * vec3(behind.x > 0.5 ? 0 : 1, behind.y > 0.5 ? 0 : 1, behind.z > 0.5 ? 0 : 1)
+    }
+}
+// The outermost cells of an open upper side are not of the fluid any more: their lower faces are where it ends.
+function is_past_end() {
+    let last = emitter.cells - 1.5
+    return emitter.cells.x > 1 && cell.index.x > last.x && emitter.open_high.x > 0 || emitter.cells.y > 1 && cell.index.y > last.y && emitter.open_high.y > 0 ||
+        emitter.cells.z > 1 && cell.index.z > last.z && emitter.open_high.z > 0
+}
+// How much more leaves a cell in a second than comes into it.
+module find_divergence {
+    stages cell.update
+    input float swells = 0
+    code {
+        let grows = (flow_above() - cell.flow) * per_cell()
+        cell.apart = grows.x + grows.y + grows.z - swells
+    }
+}
+// The pressure that would stop that. One colour of a chessboard after the other, each seeing the new values of the other one,
+// and a little further than it has to go: the stage has `in_place = true` and an even `repeat`.
+module relax_pressure {
+    stages cell.update
+    input float eager = 1.7
+    input float holds = 1
+    code {
+        let low = vec3(beside(press, -1, 0, 0, edge = nothing), beside(press, 0, -1, 0, edge = nothing), beside(press, 0, 0, -1, edge = nothing))
+        let high = vec3(beside(press, 1, 0, 0, edge = nothing), beside(press, 0, 1, 0, edge = nothing), beside(press, 0, 0, 1, edge = nothing))
+        let all = cell.low.x + cell.low.y + cell.low.z + cell.high.x + cell.high.y + cell.high.z
+        let wanted = (dot(cell.low, low) + dot(cell.high, high) - cell.apart) / max(all, 0.000001)
+        let mine = (cell.index.x + cell.index.y + cell.index.z + stage.turn) % 2 < 0.5
+        cell.press = !mine ? cell.press : all > 0 && holds > 0 && !is_past_end() ? lerp(cell.press, wanted, eager) : 0
+    }
+}
+// What the pressure there is has not settled yet, for a grid of larger cells to find the rest of it.
+module find_rest {
+    stages cell.update
+    code {
+        let low = vec3(beside(press, -1, 0, 0, edge = nothing), beside(press, 0, -1, 0, edge = nothing), beside(press, 0, 0, -1, edge = nothing))
+        let high = vec3(beside(press, 1, 0, 0, edge = nothing), beside(press, 0, 1, 0, edge = nothing), beside(press, 0, 0, 1, edge = nothing))
+        let all = cell.low.x + cell.low.y + cell.low.z + cell.high.x + cell.high.y + cell.high.z
+        cell.rest = all > 0 && !is_past_end() ? cell.apart - (dot(cell.low, low) + dot(cell.high, high) - all * cell.press) : 0
+    }
+}
+// The speeds without what would press gas together or tear it apart. Those of shut faces are nothing.
+module follow_pressure {
+    stages cell.update
+    code {
+        let low = vec3(beside(press, -1, 0, 0, edge = nothing), beside(press, 0, -1, 0, edge = nothing), beside(press, 0, 0, -1, edge = nothing))
+        let made = cell.flow - (vec3(cell.press, cell.press, cell.press) - low) * per_cell()
+        cell.flow = vec3(cell.low.x > 0 ? made.x : 0, cell.low.y > 0 ? made.y : 0, cell.low.z > 0 ? made.z : 0)
+    }
+}
+// The speeds go along with themselves. Each face looks back by itself.
+function carried_flow(float time) {
+    let u = cell.flow
+    let left = beside(flow, -1, 0, 0, edge = clamp)
+    let under = beside(flow, 0, -1, 0, edge = clamp)
+    let near = beside(flow, 0, 0, -1, edge = clamp)
+    let right = beside(flow, 1, 0, 0, edge = clamp)
+    let over = beside(flow, 0, 1, 0, edge = clamp)
+    let far = beside(flow, 0, 0, 1, edge = clamp)
+    let left_over = beside(flow, -1, 1, 0, edge = clamp)
+    let left_far = beside(flow, -1, 0, 1, edge = clamp)
+    let right_under = beside(flow, 1, -1, 0, edge = clamp)
+    let under_far = beside(flow, 0, -1, 1, edge = clamp)
+    let right_near = beside(flow, 1, 0, -1, edge = clamp)
+    let over_near = beside(flow, 0, 1, -1, edge = clamp)
+    let of_x = vec3(u.x, (u.y + over.y + left.y + left_over.y) * 0.25, (u.z + far.z + left.z + left_far.z) * 0.25)
+    let of_y = vec3((u.x + right.x + under.x + right_under.x) * 0.25, u.y, (u.z + far.z + under.z + under_far.z) * 0.25)
+    let of_z = vec3((u.x + right.x + near.x + right_near.x) * 0.25, (u.y + over.y + near.y + over_near.y) * 0.25, u.z)
+    let x = sample(flow, cell.position - of_x * time, edge = clamp)
+    let y = sample(flow, cell.position - of_y * time, edge = clamp)
+    let z = sample(flow, cell.position - of_z * time, edge = clamp)
+    return vec3(x.x, emitter.cells.y > 1 ? y.y : 0, z.z)
+}
+// How much of a cell lies in a ball, with an edge as soft as a cell is large; for a flat grid in a circle.
+function in_ball(vec3 center, float radius) {
+    let away = (cell.position - from_own(center)) * vec3(1, emitter.cells.y > 1 ? 1 : 0, 1)
+    return saturate((radius - length(away)) / max(emitter.cell_size.x, 0.000001) + 0.5)
+}
+
+// The solid things of a grid, for its cell.spawn or, when they move, for a stage of its own before `faces`.
+module solid_ball {
+    stages cell.spawn, cell.update
+    input vec3 center = (0, 0, 0)
+    input float radius = 0.5
+    code { cell.solid = max(cell.solid, in_ball(center, radius) > 0.5 ? 1 : 0) }
+}
+module solid_box {
+    stages cell.spawn, cell.update
+    input vec3 center = (0, 0, 0)
+    input vec3 size = (1, 1, 1)
+    code {
+        let away = abs(as_own(cell.position) - center)
+        cell.solid = max(cell.solid, away.x < size.x * 0.5 && (away.y < size.y * 0.5 || emitter.cells.y < 2) && away.z < size.z * 0.5 ? 1 : 0)
+    }
+}
+// Where the world is: a cell that something goes through.
+module solid_world {
+    stages cell.spawn, cell.update
+    code {
+        let half = emitter.cell_size * 0.5
+        let a = ray(to_world(cell.position - half), to_world(cell.position + half))
+        let b = ray(to_world(cell.position + vec3(0, half.y, 0)), to_world(cell.position - vec3(0, half.y, 0)))
+        cell.solid = max(cell.solid, a.hit || b.hit ? 1 : 0)
+    }
+}
+
+// ----------------------------------------------------------------------------------------------------------- Gas
+
+// Smoke and heat that are born in a ball, a second; `push` is a speed it is given.
+module gas_ball {
+    stages cell.update
+    input vec3 center = (0, 0, 0)
+    input float radius = 0.3
+    input float smoke = 0
+    input float heat = 0
+    input float fuel = 0
+    input vec3 push = (0, 0, 0)
+    code {
+        let share = in_ball(center, radius)
+        cell.smoke += smoke * share * engine.dt
+        cell.heat += heat * share * engine.dt
+        cell.fuel += fuel * share * engine.dt
+        cell.flow = lerp(cell.flow, as_way(push, 0), share * (dot(push, push) > 0 ? saturate(engine.dt * 10) : 0))
+    }
+}
+// The wind of the weather and what stirs the air, `share` of the way a second.
+module gas_wind {
+    stages cell.update
+    input float share = 1
+    code { cell.flow = lerp(cell.flow, way_from_world(wind_at(to_world(cell.position))), saturate(share * engine.dt)) }
+}
+// Small eddies the cells are too large for.
+module gas_stir {
+    stages cell.update
+    input float strength = 1
+    input float size = 0.5
+    input float speed = 1
+    code {
+        let shaken = curl(cell.position / size + vec3(0, system.age * speed, 0)) * vec3(1, emitter.cells.y > 1 ? 1 : 0, 1)
+        cell.flow += shaken * (strength * saturate(cell.smoke + cell.heat) * engine.dt)
+    }
+}
+
+effect fluids {
+    // What the pressure of the gas is still short of, on cells twice as large: far things are settled here with little work,
+    // the gas itself begins with the pressure of its last tick and has only the near ones left.
+    grid gas_far {
+        cells = (16, 32, 16)
+        extent = (2, 4, 2)
+        edge = nothing
+        emitter.spawn {
+            emitter.open_low = (1, 1, 1)
+            emitter.open_high = (1, 1, 1)
+        }
+        cell.spawn {
+            cell.solid = 0
+            cell.press = 0
+            cell.apart = 0
+            cell.low = per_cell() * per_cell()
+            cell.high = per_cell() * per_cell()
+        }
+        stage take {
+            cell.apart = sample(gas.rest, cell.position)
+            cell.solid = sample(gas.solid, cell.position)
+            cell.press = 0
+        }
+        stage faces { find_faces() }
+        stage relax (repeat = 16, in_place = true) { relax_pressure(eager = 1.75) }
+    }
+
+    // A tick begins with the pressure of what the last one has left, so that what is drawn is what flows.
+    grid gas {
+        cells = (32, 64, 32)
+        extent = (2, 4, 2)
+        edge = nothing
+        lasts = 4
+        emitter.spawn {
+            emitter.open_low = (1, 1, 1)
+            emitter.open_high = (1, 1, 1)
+            emitter.rise = 2          // metres a second faster every second for each unit of heat,
+            emitter.weigh = 0         // and slower for each of smoke
+            emitter.swirl = 0.3       // what the cells smear of the eddies is given back
+            emitter.smoke_fades = 0.3 // the share that goes in a second,
+            emitter.smoke_goes = 0    // and what goes whatever there is
+            emitter.heat_fades = 1
+            emitter.heat_goes = 0
+            emitter.burns = 2         // fuel in a second where it is hot enough
+            emitter.kindles = 0.1     // the heat it needs
+            emitter.burning_heat = 1  // what comes of a unit of fuel
+            emitter.burning_smoke = 0.2
+            emitter.burning_swells = 1
+        }
+        cell.spawn {
+            cell.solid = 0
+            cell.flow = (0, 0, 0)
+            cell.smoke = 0
+            cell.heat = 0
+            cell.fuel = 0
+            cell.burnt = 0
+            cell.press = 0
+            cell.apart = 0
+            cell.rest = 0
+            cell.whirl = (0, 0, 0)
+            cell.low = per_cell() * per_cell()
+            cell.high = per_cell() * per_cell()
+        }
+        stage faces { find_faces() }
+        stage settle { cell.press += sample(gas_far.press, cell.position) }
+        stage relax (repeat = 6, in_place = true) { relax_pressure(eager = 1.5) }
+        stage follow { follow_pressure() }
+        stage carry {
+            let from = cell.position - flow_within() * engine.dt
+            let fade = 1 / (1 + emitter.smoke_fades * engine.dt)
+            let cool = 1 / (1 + emitter.heat_fades * engine.dt)
+            cell.smoke = max(sample(smoke, from) * fade - emitter.smoke_goes * engine.dt, 0) + cell.poured.smoke
+            cell.heat = max(sample(heat, from) * cool - emitter.heat_goes * engine.dt, 0) + cell.poured.heat
+            cell.fuel = sample(fuel, from) + cell.poured.fuel
+        }
+        // What of it is born: to be replaced.
+        stage feed { }
+        stage burn {
+            cell.burnt = cell.heat > emitter.kindles ? min(cell.fuel, emitter.burns * engine.dt) : 0
+            cell.fuel -= cell.burnt
+            cell.heat += cell.burnt * emitter.burning_heat
+            cell.smoke += cell.burnt * emitter.burning_smoke
+        }
+        stage whirl {
+            let right = beside(flow, 1, 0, 0)
+            let left = beside(flow, -1, 0, 0)
+            let over = beside(flow, 0, 1, 0)
+            let under = beside(flow, 0, -1, 0)
+            let far = beside(flow, 0, 0, 1)
+            let near = beside(flow, 0, 0, -1)
+            let per = per_cell() * 0.5
+            cell.whirl = vec3((over.z - under.z) * per.y - (far.y - near.y) * per.z, (far.x - near.x) * per.z - (right.z - left.z) * per.x,
+                (right.y - left.y) * per.x - (over.x - under.x) * per.y)
+        }
+        stage go {
+            let moved = carried_flow(engine.dt)
+            let light = emitter.rise * cell.heat - emitter.weigh * cell.smoke
+            let lights = vec3(emitter.rise * beside(heat, -1, 0, 0) - emitter.weigh * beside(smoke, -1, 0, 0),
+                emitter.rise * beside(heat, 0, -1, 0) - emitter.weigh * beside(smoke, 0, -1, 0),
+                emitter.rise * beside(heat, 0, 0, -1) - emitter.weigh * beside(smoke, 0, 0, -1))
+            let up = way_from_world((0, 1, 0)) * vec3(1, emitter.cells.y > 1 ? 1 : 0, 1)
+            let grows = vec3(length(beside(whirl, 1, 0, 0)) - length(beside(whirl, -1, 0, 0)), length(beside(whirl, 0, 1, 0)) - length(beside(whirl, 0, -1, 0)),
+                length(beside(whirl, 0, 0, 1)) - length(beside(whirl, 0, 0, -1)))
+            let eddy = cross(direction_or(grows, (0, 0, 0)), cell.whirl) * (emitter.swirl * emitter.cell_size.x)
+            cell.flow = moved + (up * (vec3(light, light, light) + lights) * 0.5 + eddy) * engine.dt + cell.poured.flow
+        }
+        stage divergence { find_divergence(swells = cell.burnt * emitter.burning_swells / max(engine.dt, 0.0001)) }
+        stage rest { find_rest() }
+    }
+
+    // -------------------------------------------------------------------------------------------------------- Liquid
+
+    // The speeds of the particles `drops` below, which make them on their way to and from the cells one liquid that keeps its
+    // volume. The box is shut but for its lid.
+    grid liquid {
+        cells = (32, 32, 32)
+        extent = (2, 2, 2)
+        edge = nothing
+        precision = 65536
+        emitter.spawn {
+            emitter.open_low = (0, 0, 0)
+            emitter.open_high = (0, 1, 0)
+            emitter.dense = 8 // particles in a full cell
+        }
+        cell.spawn {
+            cell.solid = 0
+            cell.flow = (0, 0, 0)
+            cell.before = (0, 0, 0)
+            cell.known = (0, 0, 0)
+            cell.mass = 0
+            cell.on_x = (0, 0)
+            cell.on_y = (0, 0)
+            cell.on_z = (0, 0)
+            cell.press = 0
+            cell.apart = 0
+            cell.low = per_cell() * per_cell()
+            cell.high = per_cell() * per_cell()
+        }
+        stage faces { find_faces() }
+        // What the drops have poured on each face: their speed times the share, and the shares.
+        stage gather {
+            let weight = vec3(cell.poured.on_x.y, cell.poured.on_y.y, cell.poured.on_z.y)
+            let sum = vec3(cell.poured.on_x.x, cell.poured.on_y.x, cell.poured.on_z.x)
+            cell.known = vec3(weight.x > 0.001 ? 1 : 0, weight.y > 0.001 ? 1 : 0, weight.z > 0.001 ? 1 : 0)
+            let made = sum / max(weight, (0.001, 0.001, 0.001)) * cell.known
+            cell.flow = vec3(cell.low.x > 0 ? made.x : 0, cell.low.y > 0 ? made.y : 0, cell.low.z > 0 ? made.z : 0)
+            cell.before = cell.flow
+            cell.mass = cell.poured.mass
+        }
+        // Where there are too many of them they are driven apart, and together where there are too few with others all round:
+        // the volume stays what it was.
+        stage divergence {
+            let least = min(min(min(beside(mass, 1, 0, 0, edge = clamp), beside(mass, -1, 0, 0, edge = clamp)), min(beside(mass, 0, 1, 0), beside(mass, 0, -1, 0, edge = clamp))),
+                min(beside(mass, 0, 0, 1, edge = clamp), beside(mass, 0, 0, -1, edge = clamp)))
+            let more = cell.mass / emitter.dense - 1
+            find_divergence(swells = clamp(more, least > emitter.dense * 0.1 ? -0.5 : 0, 1) * min(0.2 / max(engine.dt, 0.001), 10))
+        }
+        stage relax (repeat = 40, in_place = true) { relax_pressure(eager = 1.8, holds = cell.mass - emitter.dense * 0.1) }
+        stage follow { follow_pressure() }
+        // The drops at the surface need speeds a cell beyond it.
+        stage spread (repeat = 2) {
+            let a = beside(known, 1, 0, 0)
+            let b = beside(known, -1, 0, 0)
+            let c = beside(known, 0, 1, 0)
+            let d = beside(known, 0, -1, 0)
+            let e = beside(known, 0, 0, 1)
+            let f = beside(known, 0, 0, -1)
+            let count = a + b + c + d + e + f
+            let sum = beside(flow, 1, 0, 0) * a + beside(flow, -1, 0, 0) * b + beside(flow, 0, 1, 0) * c + beside(flow, 0, -1, 0) * d +
+                beside(flow, 0, 0, 1) * e + beside(flow, 0, 0, -1) * f
+            let made = lerp(sum / max(count, (1, 1, 1)), cell.flow, cell.known)
+            cell.flow = vec3(cell.low.x > 0 ? made.x : 0, cell.low.y > 0 ? made.y : 0, cell.low.z > 0 ? made.z : 0)
+            cell.known = max(cell.known, min(count, (1, 1, 1)))
+        }
+    }
+    // `lively` 0 is thick, 1 splashes most.
+    emitter drops {
+        most = 40000
+        ages = false
+        motion = none
+        emitter.spawn { emitter.lively = 0.95 }
+        particle.spawn {
+            particle.lifetime = 1000000
+            particle.velocity = (0, 0, 0)
+        }
+        particle.update {
+            particle.velocity += way_from_world((0, -9.81, 0)) * engine.dt
+            pour_drop(particle.velocity)
+        }
+        stage follow {
+            let half = liquid_half_cell()
+            let now = liquid_flow(particle.position)
+            let was = liquid_flow_before(particle.position)
+            particle.velocity = lerp(now, particle.velocity + now - was, emitter.lively)
+            let middle = liquid_flow(particle.position + now * (engine.dt * 0.5))
+            let to = particle.position + middle * engine.dt
+            let ends = liquid_extent() * 0.5 - half * 0.1
+            particle.position = from_own(clamp(as_own(to), -ends, vec3(ends.x, 1000, ends.z)))
+        }
+    }
+
+    // ----------------------------------------------------------------------------------------------------- What pours
+
+    // Sand, gravel, shells: balls that lie on one another and rub, so that they come to rest as a heap. The `pairs` of the
+    // stage are the size of the largest one. Where they end in a tick decides how fast they go.
+    emitter grains {
+        most = 4096
+        ages = false
+        motion = none
+        particle.spawn {
+            particle.lifetime = 1000000
+            particle.velocity = (0, 0, 0)
+            particle.size = 0.1
+        }
+        particle.update {
+            particle.from = particle.position
+            particle.velocity += way_from_world((0, -9.81, 0)) * engine.dt
+            particle.position += particle.velocity * engine.dt
+        }
+        stage touch (pairs = 0.1, repeat = 5) { rub_grains() }
+        stage land { land_grains() }
+        stage rest { rest_grains() }
+    }
+
+    // -------------------------------------------------------------------------------------------------- Shallow water
+
+    // A height of water over a bottom, without a drop lost: what leaves a cell comes into the one beside it.
+    grid water {
+        cells = (128, 128)
+        extent = (20, 20)
+        edge = nothing
+        emitter.spawn {
+            emitter.pull = 9.81
+            emitter.rubs = 0.02  // the bottom, the more the shallower
+            emitter.calms = 0.05 // the share of the speed that goes in a second
+        }
+        cell.spawn {
+            cell.bottom = 0
+            cell.depth = 0
+            cell.flow = (0, 0, 0)
+            cell.share = 1
+            cell.foam = 0
+            cell.high = (1, 1, 1)
+        }
+        // What comes in and goes out: to be replaced.
+        stage feed { }
+        stage go {
+            cell.depth = max(cell.depth + cell.poured.depth, 0)
+            let moved = carried_flow(engine.dt) + cell.poured.flow
+            let level = cell.bottom + cell.depth
+            let left = beside(bottom, -1) + beside(depth, -1)
+            let near = beside(bottom, 0, 0, -1) + beside(depth, 0, 0, -1)
+            let wet = vec2(max(cell.depth, beside(depth, -1)), max(cell.depth, beside(depth, 0, 0, -1)))
+            let pull = emitter.pull * engine.dt
+            let fall = moved.xz - vec2(level - left, level - near) * per_cell().xz * pull
+            let rub = 1 / (1 + (emitter.calms + emitter.rubs * length(moved) / max(cell.depth, 0.01)) * engine.dt)
+            let most = min(emitter.cell_size.x, emitter.cell_size.z) * 0.45 / max(engine.dt, 0.0001)
+            let made = clamp(fall * rub, vec2(-most, -most), vec2(most, most))
+            // Nothing goes over a wall, out of a dry cell, or out of the grid.
+            let goes_x = cell.index.x > 0.5 && wet.x > 0.0001 && (made.x > 0 ? left > cell.bottom : level > beside(bottom, -1))
+            let goes_z = cell.index.z > 0.5 && wet.y > 0.0001 && (made.y > 0 ? near > cell.bottom : level > beside(bottom, 0, 0, -1))
+            cell.flow = vec3(goes_x ? made.x : 0, 0, goes_z ? made.y : 0)
+        }
+        // A cell gives no more than it has.
+        stage limit {
+            let above = vec2(beside(flow, 1).x, beside(flow, 0, 0, 1).z)
+            let out = (max(above.x, 0) + max(-cell.flow.x, 0)) * per_cell().x + (max(above.y, 0) + max(-cell.flow.z, 0)) * per_cell().z
+            cell.share = min(1, 1 / max(out * engine.dt, 0.0001))
+        }
+        stage move {
+            let above = vec2(beside(flow, 1).x, beside(flow, 0, 0, 1).z)
+            let own = cell.depth * cell.share
+            let from_left = cell.flow.x * (cell.flow.x > 0 ? beside(depth, -1) * beside(share, -1) : own)
+            let to_right = above.x * (above.x > 0 ? own : beside(depth, 1) * beside(share, 1))
+            let from_near = cell.flow.z * (cell.flow.z > 0 ? beside(depth, 0, 0, -1) * beside(share, 0, 0, -1) : own)
+            let to_far = above.y * (above.y > 0 ? own : beside(depth, 0, 0, 1) * beside(share, 0, 0, 1))
+            let comes = ((from_left - to_right) * per_cell().x + (from_near - to_far) * per_cell().z) * engine.dt
+            cell.depth = max(cell.depth + comes, 0)
+            // Where it runs together it foams.
+            cell.foam = saturate(sample(foam, cell.position - (cell.flow + vec3(above.x, 0, above.y)) * (0.5 * engine.dt)) * (1 - engine.dt) + max(comes * 4 - 0.02, 0))
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------- Ripples
+
+    // A skin that swings: rain on a puddle, steps in water. What touches it pours into `height`, metres.
+    grid ripples {
+        cells = (128, 128)
+        extent = (4, 4)
+        edge = clamp
+        emitter.spawn {
+            emitter.pace = 0.8  // metres a second
+            emitter.calms = 1.5
+        }
+        cell.spawn {
+            cell.height = 0
+            cell.speed = 0
+        }
+        stage feed { }
+        stage swing {
+            let own = cell.height
+            let bends = (beside(height, 1) + beside(height, -1) - 2 * own) * per_cell().x * per_cell().x +
+                (beside(height, 0, 0, 1) + beside(height, 0, 0, -1) - 2 * own) * per_cell().z * per_cell().z
+            // No faster than a wave may go from cell to cell in a tick.
+            let pace = min(emitter.pace, 0.6 * min(emitter.cell_size.x, emitter.cell_size.z) / max(engine.dt, 0.0001))
+            cell.speed = (cell.speed + bends * pace * pace * engine.dt) / (1 + emitter.calms * engine.dt)
+            cell.height += cell.speed * engine.dt + cell.poured.height
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------- For the particles
+
+// How fast the gas is at a place, and what of a particle goes along with it.
+function gas_flow(vec3 place) {
+    let half = gas.cell_size * 0.5
+    let x = sample(gas.flow, place + vec3(half.x, 0, 0), edge = clamp)
+    let y = sample(gas.flow, place + vec3(0, half.y, 0), edge = clamp)
+    let z = sample(gas.flow, place + vec3(0, 0, half.z), edge = clamp)
+    return vec3(x.x, y.y, z.z)
+}
+module carried_by_gas {
+    stages particle.update
+    input float drag = 5
+    code { transient.force += (gas_flow(particle.position) - particle.velocity) * (drag * particle.mass) }
+}
+// The particle gives the gas smoke, heat, fuel and speed, each second.
+module pour_gas {
+    stages particle.update
+    input float smoke = 0
+    input float heat = 0
+    input float fuel = 0
+    input vec3 push = (0, 0, 0)
+    code {
+        pour(gas.smoke, smoke * engine.dt, particle.position) when smoke > 0
+        pour(gas.heat, heat * engine.dt, particle.position) when heat > 0
+        pour(gas.fuel, fuel * engine.dt, particle.position) when fuel > 0
+        pour(gas.flow, push * engine.dt, particle.position) when dot(push, push) > 0
+    }
+}
+// Two grains part, each by its half, and hold on to one another as far as they are pressed together.
+module rub_grains {
+    stages stage
+    input float friction = 0.6
+    input float stiffness = 0.4 // many touch one: less of it is steadier
+    code {
+        let way = particle.position - other.position
+        let far = sqrt(max(length2(way), 0.00000001))
+        let under = (particle.size.x + other.size.x) * 0.5 - far
+        if under > 0 {
+            let normal = way / far
+            let moved = particle.position - particle.from - (other.position - other.from)
+            let along = moved - normal * dot(moved, normal)
+            let rubs = min(friction * under / max(length(along), 0.000001), 1)
+            particle.position += (normal * under - along * rubs) * (other.mass / max(particle.mass + other.mass, 0.000001) * stiffness)
+        }
+    }
+}
+// On a plane at some height, and on the ground of the world when it is asked for.
+module land_grains {
+    stages stage
+    input float height = -1000000
+    input bool world = false
+    input float friction = 0.6
+    code {
+        let half = particle.size.x * 0.5
+        let up = way_from_world((0, 1, 0))
+        let below = as_own(particle.position).y
+        let found = ray(to_world(particle.from + up * half), to_world(particle.position - up * half))
+        let ground = world && found.hit ? max(as_own(from_world(found.position)).y, height) : height
+        let under = ground + half - below
+        if under > 0 {
+            let moved = particle.position - particle.from
+            let along = moved - up * dot(moved, up)
+            particle.position += up * under - along * min(friction * under / max(length(along), 0.000001), 1)
+        }
+    }
+}
+module rest_grains {
+    stages stage
+    input float calms = 0.5 // the share of the speed that goes in a second
+    code {
+        // What hardly moves lies still.
+        let moved = particle.position - particle.from
+        if length2(moved) < length2(vec3(particle.size.x * 0.002, 0, 0)) { particle.position = particle.from }
+        particle.velocity = (particle.position - particle.from) / max(engine.dt, 0.0001) / (1 + calms * engine.dt)
+    }
+}
+function liquid_half_cell() { return liquid.cell_size * 0.5 }
+function liquid_extent() { return liquid.extent }
+function liquid_flow(vec3 place) {
+    let half = liquid.cell_size * 0.5
+    let x = sample(liquid.flow, place + vec3(half.x, 0, 0), edge = clamp)
+    let y = sample(liquid.flow, place + vec3(0, half.y, 0), edge = clamp)
+    let z = sample(liquid.flow, place + vec3(0, 0, half.z), edge = clamp)
+    return vec3(x.x, y.y, z.z)
+}
+function liquid_flow_before(vec3 place) {
+    let half = liquid.cell_size * 0.5
+    let x = sample(liquid.before, place + vec3(half.x, 0, 0), edge = clamp)
+    let y = sample(liquid.before, place + vec3(0, half.y, 0), edge = clamp)
+    let z = sample(liquid.before, place + vec3(0, 0, half.z), edge = clamp)
+    return vec3(x.x, y.y, z.z)
+}
+module pour_drop {
+    stages particle.update
+    input vec3 speed
+    code {
+        let half = liquid.cell_size * 0.5
+        pour(liquid.mass, 1, particle.position)
+        pour(liquid.on_x, vec2(speed.x, 1), particle.position + vec3(half.x, 0, 0))
+        pour(liquid.on_y, vec2(speed.y, 1), particle.position + vec3(0, half.y, 0))
+        pour(liquid.on_z, vec2(speed.z, 1), particle.position + vec3(0, 0, half.z))
+    }
+}

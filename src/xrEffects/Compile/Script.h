@@ -38,6 +38,7 @@ public:
         } how;
         std::string grid, name;    // none for the cells' own grid
         std::array<Node, 3> place; // whole numbers, or metres
+        std::string edge;          // what there is past the last cell; none for what the grid says itself
         Value amount;
         Node asked;
         Place at;

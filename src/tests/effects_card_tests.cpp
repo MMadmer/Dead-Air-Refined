@@ -14,6 +14,7 @@
 #include "render_device.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <format>
 #include <vector>
@@ -397,20 +398,17 @@ struct OnBoth
         CHECK(other.player.particles_of(there) >= processor.player.particles_of(here));
         if (expected.size() != found.size())
             return;
-        const auto by_place = [](const Record& a, const Record& b) {
-            for (const u32 axis : {0, 1, 2})
-                if (const float x = cell(a, axis), y = cell(b, axis); std::abs(x - y) > 1e-3f)
-                    return x < y;
-            return false;
-        };
         // One near the other for each of them, whatever their order is.
-        std::ranges::sort(expected, by_place);
-        std::ranges::sort(found, by_place);
+        const auto first_axis = [](const Record& record) { return cell(record, 0); };
+        std::ranges::sort(expected, {}, first_axis);
+        std::ranges::sort(found, {}, first_axis);
         u32 wrong = 0;
         for (size_t i = 0; i < expected.size(); ++i)
         {
             bool is_same = false;
-            for (size_t k = i > 8 ? i - 8 : 0; k < std::min(found.size(), i + 9) && !is_same; ++k)
+            const float at = first_axis(expected[i]);
+            for (size_t k = size_t(std::ranges::lower_bound(found, at - tolerance, {}, first_axis) - found.begin());
+                 k < found.size() && first_axis(found[k]) <= at + tolerance && !is_same; ++k)
             {
                 is_same = true;
                 for (u32 which = 0; which < 3; ++which)
@@ -738,6 +736,135 @@ TEST(effects_card, grids)
 }
 
 // Each keeps the numbers of others: a rope holds together, and what follows somebody finds him.
+TEST(effects_card, fluids)
+{
+    OnBoth both;
+    printf("    gas\n");
+    both.compare(R"(
+use "library/fluids.effect"
+effect tested {
+    grid gas_far like gas_far { target = "TARGET" cells = (8, 16, 8) extent = (2, 4, 2) }
+    grid gas like gas {
+        target = "TARGET"
+        cells = (16, 32, 16)
+        extent = (2, 4, 2)
+        cell.spawn { solid_ball(center = (0.2, 0, 0), radius = 0.3) }
+        stage feed {
+            gas_ball(center = (0, -1.5, 0), radius = 0.4, smoke = 1, fuel = 1, heat = 0.5, push = (0.5, 1, 0))
+            gas_stir(strength = 0.5)
+        }
+        sprites { sort = none material = (cell.smoke, cell.heat, cell.flow.x, cell.flow.y) }
+    }
+    emitter sparks {
+        target = "TARGET"
+        emitter.update { spawn_rate(per_second = 200) }
+        particle.spawn { particle.lifetime = 1 place_in_ball(radius = 0.3) particle.position += (0, -1.5, 0) }
+        particle.update { carried_by_gas() pour_gas(smoke = 0.5) }
+        sprites { sort = none }
+    }
+}
+)", 40, {}, 1e-2f);
+    printf("    shallow water\n");
+    both.compare(R"(
+use "library/fluids.effect"
+effect tested {
+    grid water like water {
+        target = "TARGET"
+        cells = (64, 32)
+        extent = (16, 8)
+        cell.spawn {
+            cell.bottom = cell.index.x > 40 ? 0.3 : 0
+            cell.depth = cell.index.x < 16 ? 1 : 0
+        }
+        sprites { sort = none material = (cell.depth, cell.bottom, cell.flow.x, cell.foam) }
+    }
+}
+)", 60, {}, 1e-2f);
+    printf("    a liquid\n");
+    both.compare(R"(
+use "library/fluids.effect"
+effect tested {
+    grid liquid like liquid { target = "TARGET" cells = (16, 16, 16) extent = (2, 2, 2) }
+    emitter drops like drops {
+        target = "TARGET"
+        most = 4096
+        emitter.update { spawn_burst(count = 4096) }
+        particle.spawn { particle.position = engine.position + random((-1, -0.5, -1), (0, 0.5, 1)) }
+        sprites { sort = none material = (particle.velocity, 0) }
+    }
+}
+)", 20, {}, 2e-2f, Shown::Sprites, nullptr, 0.01f);
+    printf("    ripples\n");
+    both.compare(R"(
+use "library/fluids.effect"
+effect tested {
+    grid ripples like ripples {
+        target = "TARGET"
+        cells = (64, 64)
+        extent = (4, 4)
+        sprites { sort = none material = (cell.height * 100, cell.speed, 0, 0) }
+    }
+    emitter feet {
+        target = "TARGET"
+        emitter.update { spawn_rate(per_second = 30) }
+        particle.spawn {
+            particle.lifetime = 0.1
+            place_in_box(size = (3, 0, 3))
+            pour(ripples.height, 0.02, particle.position)
+        }
+    }
+}
+)", 60, {}, 5e-3f);
+}
+
+// How long a tick of a gas of 64 x 64 x 64 cells takes on either side.
+TEST(effects_card, the_speed_of_gas)
+{
+    OnBoth both;
+    if (!HW.pDevice)
+        return;
+    for (const std::string_view target : {"processor", "card"})
+    {
+        Stage_of stage(std::format(R"(
+use "library/fluids.effect"
+effect tested {{
+    grid gas_far like gas_far {{ target = {0} cells = (32, 32, 32) extent = (4, 4, 4) }}
+    grid gas like gas {{
+        target = {0}
+        cells = (64, 64, 64)
+        extent = (4, 4, 4)
+        stage feed {{ gas_ball(center = (0, -1.5, 0), radius = 0.4, smoke = 1, heat = 0.5) }}
+        sprites {{ sort = none material = (cell.smoke, cell.heat, 0, 0) }}
+    }}
+}}
+)",
+            target));
+        const Handle playing = stage.player.play("tested", {});
+        const auto run = [&](const u32 ticks) {
+            for (u32 tick = 0; tick < ticks; ++tick)
+            {
+                stage.player.tick({.dt = 1.f / 60.f});
+                if (target == "processor")
+                    continue;
+                both.card.Hear(both.device.context, stage.player.keeper());
+                CHECK(both.card.Run(both.device.context, stage.player.keeper()));
+            }
+            if (target == "processor")
+                return;
+            Show made;
+            made.make(stage.player, {});
+            CHECK(both.card.Look(both.device.context, made.sight()));
+            read_back(both.device.context, both.card.Seen().buffer, 1);
+        };
+        run(20);
+        CHECK(stage.player.particles_of(playing) == 64 * 64 * 64 + 32 * 32 * 32, "%u", stage.player.particles_of(playing));
+        const auto begin = std::chrono::steady_clock::now();
+        run(target == "card" ? 200 : 40);
+        const double spent = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count();
+        printf("    64 x 64 x 64 on the %s: %.3f ms a tick\n", std::string(target).c_str(), spent / (target == "card" ? 200 : 40));
+    }
+}
+
 TEST(effects_card, links)
 {
     OnBoth both;

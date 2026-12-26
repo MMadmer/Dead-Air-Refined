@@ -96,7 +96,9 @@ target_sources_grouped(
     TARGET xrEffects
     NAME "Program"
     FILES
+    "Program/CellKernels.h"
     "Program/Cells.cpp"
+    "Program/Cells.kernels.cpp"
     "Program/Functions.cpp"
     "Program/Functions.h"
     "Program/Graph.cpp"
@@ -136,7 +138,7 @@ target_link_libraries(xrEffects
     xrCore
 )
 
-xray_kernels(xrEffects TO_AVX2 Run/Interpreter.kernels.cpp Play/Columns.kernels.cpp)
+xray_kernels(xrEffects TO_AVX2 Run/Interpreter.kernels.cpp Play/Columns.kernels.cpp Program/Cells.kernels.cpp)
 
 target_precompile_headers(xrEffects
     PRIVATE

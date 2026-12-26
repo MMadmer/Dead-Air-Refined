@@ -5,6 +5,7 @@
 // brick of four by four by four, or of eight by eight of a flat grid, which lies on the plane of x and z.
 #pragma once
 
+#include "CellKernels.h"
 #include "Program.h"
 
 #include <array>
@@ -14,13 +15,8 @@ namespace effects
 {
 struct Grid
 {
-    // What there is past the last cell.
-    enum class Edge : u8
-    {
-        Clamp,   // the last one goes on
-        Wrap,    // the first one follows
-        Nothing, // zeros
-    };
+    // What there is past the last cell: the last one goes on, the first one follows, or zeros.
+    using Edge = CellsAt::Edge;
 
     std::array<u32, 3> cells{1, 1, 1};
     std::array<u32, 3> shift{2, 2, 2}; // the powers of two of a brick's sides
@@ -51,8 +47,12 @@ struct Grid
 struct Cells
 {
     const Grid* grid = nullptr;
-    float* const* pages = nullptr; // none while it has not begun
-    const u32* columns = nullptr;  // where each slot of a cell is read
+    float* ground = nullptr;      // its pages, one behind the other; none while it has not begun
+    u32 page = 0;                 // the numbers of one
+    const u32* columns = nullptr; // where each slot of a cell is read
+    CellsAt at{};
+
+    float* page_of(const u32 number) const { return ground + size_t(number) * page; }
 };
 
 struct Question;
@@ -60,8 +60,8 @@ void read_cells(const Question& question);
 void sample_cells(const Question& question);
 void pour_cells(const Question& question);
 void read_cells_beside(const Question& question);
-// The arguments: which grid, which numbers of its cells, then a place and what is poured there. Or, for those beside the
-// ones of a page, the first of these and so many cells along one axis.
-constexpr u32 cells_grid = 0, cells_slot = 1, cells_width = 2, cells_place = 3, cells_poured = 6;
-constexpr u32 cells_first = 3, cells_axis = 4, cells_away = 5;
+// The arguments: which grid, which numbers of its cells, what there is past its edge, then a place and what is poured there.
+// Or, for those that lie so many cells away from the ones of a page along each axis, the first of these and the three ways.
+constexpr u32 cells_grid = 0, cells_slot = 1, cells_width = 2, cells_edge = 3, cells_place = 4, cells_poured = 7;
+constexpr u32 cells_first = 4, cells_away = 5;
 } // namespace effects

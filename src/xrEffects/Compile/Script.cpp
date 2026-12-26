@@ -1188,14 +1188,23 @@ Value Script::ask_cells(const Expression& expression)
     const std::string& what = expression.text;
     const bool pours = what == "pour", takes_place = pours || what == "sample";
     const size_t most = pours ? 3 : takes_place ? 2 : 4;
-    const auto& arguments = expression.arguments;
+    std::vector<const Expression*> arguments;
+    std::string edge;
+    bool is_known = true;
+    for (const Argument& one : expression.arguments)
+        if (one.name.empty())
+            arguments.push_back(one.value.get());
+        else if (one.name == "edge" && !pours)
+            edge = value(*one.value).symbol;
+        else
+            is_known = false;
     if (!m_around.cells)
         wrong(expression.place, std::format("'{}' cannot stand here", what));
-    if (arguments.size() < (takes_place ? most : 2) || arguments.size() > most || std::ranges::any_of(arguments, [](const Argument& one) { return !one.name.empty(); }))
+    if (arguments.size() < (takes_place ? most : 2) || arguments.size() > most || !is_known)
         wrong(expression.place, std::format("'{}' takes a name{} and {}", what, pours ? ", an amount" : "", takes_place ? "a place" : "one to three whole numbers"));
 
     // A name that a module has been given stands for itself.
-    const Expression& of = *arguments[0].value;
+    const Expression& of = *arguments[0];
     std::string name = of.text;
     if (of.kind != Expression::Kind::Name || m_frames.back().locals.contains(parts_of(of.text)[0]))
     {
@@ -1206,6 +1215,7 @@ Value Script::ask_cells(const Expression& expression)
     }
     CellsAsk ask{what == "beside" ? CellsAsk::How::Beside : pours ? CellsAsk::How::Pour : takes_place ? CellsAsk::How::Sample : CellsAsk::How::At};
     ask.at = expression.place;
+    ask.edge = edge;
     const auto parts = parts_of(name);
     size_t from = 0;
     if (parts.size() > 1 && parts[0] != "poured")
@@ -1218,7 +1228,7 @@ Value Script::ask_cells(const Expression& expression)
     ask.name = joined(parts, from, taken);
     if (takes_place)
     {
-        const Expression& place = *arguments[pours ? 2 : 1].value;
+        const Expression& place = *arguments[pours ? 2 : 1];
         const Value given = need(value(place), types::vec3, place.place, what);
         std::copy_n(given.parts.begin(), 3, ask.place.begin());
     }
@@ -1230,12 +1240,12 @@ Value Script::ask_cells(const Expression& expression)
                 ask.place[axis] = g.whole(0);
                 continue;
             }
-            const Expression& number = *arguments[axis + 1].value;
+            const Expression& number = *arguments[axis + 1];
             const Value given = value(number);
             ask.place[axis] = given.type == types::whole ? given.parts[0] : g.to_int(g.floor(need(given, types::number, number.place, what).parts[0]));
         }
     if (pours)
-        ask.amount = value(*arguments[1].value);
+        ask.amount = value(*arguments[1]);
     ask.asked = pours ? asked() : g.truth(true);
     Value answer;
     if (const auto problem = m_around.cells(ask, answer))
