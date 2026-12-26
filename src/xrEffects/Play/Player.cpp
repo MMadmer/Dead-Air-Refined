@@ -196,10 +196,10 @@ bool Player::makes_room(Troupe& troupe, const Start& start)
 {
     const Limits& limits = troupe.limits;
     const float distance = m_moment.viewer.position.distance_to(start.place.position);
-    if (limits.distance > 0 && distance > limits.distance && limits.culled != Reaction::Sleep)
+    if (limits.distance > 0 && distance > limits.distance && limits.culled != Reaction::Rest)
         return false;
     const auto make = [&](const u32 playing, const u32 most, const auto& is_rival) {
-        if (!most || playing < most || limits.culled == Reaction::Sleep)
+        if (!most || playing < most || limits.culled == Reaction::Rest)
             return true;
         Troupe* whose = nullptr;
         u32 who = 0;
@@ -262,6 +262,7 @@ Handle Player::play(const std::shared_ptr<const Effect>& effect, const Start& st
     it.place = start.place;
     it.before = start.place.position;
     it.velocity = start.velocity;
+    it.in_hand = start.in_hand;
     it.handle = index;
     m_seed = scatter(m_seed + 0x9e3779b9u);
     const float own = effect->settings.number("seed", 0);
@@ -432,6 +433,7 @@ void Player::replace(const std::shared_ptr<const Effect>& before, const std::sha
         it.stopping = was.stopping;
         it.paused = was.paused;
         it.hidden = was.hidden;
+        it.in_hand = was.in_hand;
         m_slots[it.handle].troupe = &made;
         m_slots[it.handle].instance = instance;
         for (const User& user : now->users)
@@ -550,7 +552,7 @@ bool Player::weigh(const Troupe& troupe, Instance& it, const u32 instance, Outco
     const bool too_far = limits.distance > 0 && it.distance > distance;
     const bool out_of_sight = limits.sleeps_unseen && !it.fresh && it.unseen > limits.unseen;
     const Reaction reaction = too_far ? limits.culled : limits.hidden;
-    it.asleep = (too_far || out_of_sight) && reaction == Reaction::Sleep;
+    it.asleep = (too_far || out_of_sight) && reaction == Reaction::Rest;
     if (it.asleep)
     {
         ++outcome.asleep;
@@ -730,7 +732,7 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, Outcome& o
     for (u32 number = 0; number < troupe.parts.size(); ++number)
     {
         const Troupe::Part& part = troupe.parts[number];
-        if (!part.spawn)
+        if (!part.spawn || !part.active)
             continue;
         Crowd& crowd = troupe.crowd(instance, number);
         const Emitter& emitter = *part.emitter;

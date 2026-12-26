@@ -52,6 +52,8 @@ target_sources_grouped(
     "Play/Placement.h"
     "Play/Player.cpp"
     "Play/Player.h"
+    "Play/Show.cpp"
+    "Play/Show.h"
     "Play/Troupe.cpp"
     "Play/Troupe.h"
 )

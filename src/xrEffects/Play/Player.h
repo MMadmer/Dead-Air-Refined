@@ -33,6 +33,7 @@ struct Start
     Fvector velocity{};
     u32 seed = 0;            // 0 for any
     bool must_play = false;  // whatever its limits say
+    bool in_hand = false;    // it is drawn with what the player holds
 };
 
 // Whose eyes the effects are played for.
@@ -147,7 +148,7 @@ private:
     void measure(Troupe& troupe, u32 instance) const;
     void settle(Outcome& outcome);
 
-    friend class Stagehand;
+    friend class Show;
 
 public:
     Player(Find find, const World* world);

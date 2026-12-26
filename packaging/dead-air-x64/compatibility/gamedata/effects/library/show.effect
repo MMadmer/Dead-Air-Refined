@@ -53,5 +53,112 @@ module show_sprites {
         record.frame = frame
         record.uv = (uv_offset, uv_scale)
         record.material = material
+        record.velocity = way_to_world(velocity)
+    }
+}
+// Particles of one ribbon are drawn as one strip, in the order of `order`.
+module show_ribbon {
+    input vec3 position = particle.position
+    input float width = particle.ribbon_width
+    input color color = particle.color
+    input int ribbon = particle.ribbon
+    input float order = particle.ribbon_order
+    input vec3 facing = particle.ribbon_facing
+    input float twist = particle.ribbon_twist
+    input float along = 0
+    input vec4 material = particle.material
+    input bool visible = true
+    code {
+        if !visible { kill() }
+        record.position = to_world(position)
+        record.width = width
+        record.color = color
+        record.ribbon = ribbon
+        record.order = order
+        record.facing = way_to_world(facing)
+        record.twist = twist
+        record.along = along
+        record.material = material
+    }
+}
+module show_mesh {
+    input vec3 position = particle.position
+    input quat orientation = particle.orientation
+    input vec3 scale = particle.scale
+    input color color = particle.color
+    input int mesh = particle.mesh
+    input float frame = particle.frame
+    input vec3 velocity = particle.velocity
+    input vec4 material = particle.material
+    input symbol facing = own | velocity | camera
+    input bool visible = true
+    code {
+        if !visible { kill() }
+        let at = to_world(position)
+        let own = emitter.space == local ? turn(engine.rotation, orientation) : orientation
+        record.position = at
+        if facing == own { record.orientation = own }
+        else {
+            let towards = facing == velocity ? way_to_world(velocity) : engine.camera_position - at
+            record.orientation = turn(turn_to(direction_or(towards, (0, 0, 1))), orientation)
+        }
+        record.scale = emitter.space == local ? scale * engine.scale : scale
+        record.color = color
+        record.mesh = mesh
+        record.frame = frame
+        record.velocity = way_to_world(velocity)
+        record.material = material
+    }
+}
+module show_light {
+    input vec3 position = particle.position
+    input vec3 offset = (0, 0, 0)
+    input vec3 color = particle.color.rgb * particle.color.a
+    input float intensity = 1
+    input float radius = particle.light_radius
+    input float falloff = particle.light_falloff
+    input float volumetric = 0
+    input bool visible = true
+    code {
+        if !visible { kill() }
+        record.position = to_world(position + offset)
+        record.color = color * intensity
+        record.radius = radius
+        record.falloff = falloff
+        record.volumetric = volumetric
+    }
+}
+module show_decal {
+    input vec3 position = particle.position
+    input quat orientation = particle.orientation
+    input vec3 size = particle.decal_size
+    input color color = particle.color
+    input float frame = particle.frame
+    input vec4 material = particle.material
+    input bool visible = true
+    code {
+        if !visible { kill() }
+        record.position = to_world(position)
+        record.orientation = emitter.space == local ? turn(engine.rotation, orientation) : orientation
+        record.size = size
+        record.color = color
+        record.frame = frame
+        record.material = material
+    }
+}
+module show_volume {
+    input vec3 position = particle.position
+    input float radius = particle.size.x
+    input color color = particle.color
+    input vec3 glow = (0, 0, 0)
+    input float falloff = 1
+    input bool visible = true
+    code {
+        if !visible { kill() }
+        record.position = to_world(position)
+        record.radius = radius
+        record.color = color
+        record.glow = glow
+        record.falloff = falloff
     }
 }

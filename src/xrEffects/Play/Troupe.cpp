@@ -53,7 +53,7 @@ u32 lanes_of_page(const u32 most)
 
 Reaction reaction_of(const std::string_view name, const Reaction otherwise)
 {
-    return name == "stop" ? Reaction::Stop : name == "remove" ? Reaction::Remove : name == "sleep" ? Reaction::Sleep : otherwise;
+    return name == "stop" ? Reaction::Stop : name == "remove" ? Reaction::Remove : name == "sleep" ? Reaction::Rest : otherwise;
 }
 } // namespace
 
@@ -137,7 +137,11 @@ Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effec
             }
         }
         for (const Renderer& renderer : emitter.renderers)
-            part.shows.push_back(Act(renderer.program, part.lanes));
+        {
+            const float far_end = renderer.settings.number("far", 0);
+            part.shows.push_back({Act(renderer.program, part.lanes), renderer.settings.text("sort", "depth") != "none",
+                renderer.settings.number("near", 0), far_end > 0 ? far_end : flt_max});
+        }
     }
     const auto names = standard_names();
     for (const Effect::Told& told : effect->told)
@@ -156,6 +160,8 @@ void Troupe::set_quality(const u32 quality)
         return effect->settings.number_at(name, effect->kind_settings.number_at(name, otherwise, quality), quality);
     };
     const auto text = [&](const std::string_view name) { return effect->settings.text(name, effect->kind_settings.text(name)); };
+    for (Part& part : parts)
+        part.active = quality >= u32(part.emitter->settings.number("quality", 0));
     limits.distance = number("distance", 0);
     limits.fade = number("fade", limits.distance * 0.75f);
     limits.tick = number("tick", 0);
@@ -166,7 +172,7 @@ void Troupe::set_quality(const u32 quality)
     limits.lod = number("lod", 1) != 0;
     limits.culled = reaction_of(text("culled"), Reaction::Stop);
     limits.sleeps_unseen = !text("hidden").empty() && text("hidden") != "play";
-    limits.hidden = reaction_of(text("hidden"), Reaction::Sleep);
+    limits.hidden = reaction_of(text("hidden"), Reaction::Rest);
     // What the world tells is heard for one frame: who listens to it does not miss any.
     if (std::ranges::any_of(effect->emitters, [](const Emitter& e) {
             return std::ranges::any_of(e.handlers, [](const Handler& h) { return h.emitter == no_slot; });

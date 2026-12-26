@@ -799,11 +799,13 @@ class Compiler
             s.write(name, s.of(g.add(s.read(name)->parts[0], s.read("engine.dt")->parts[0]), Kind::Float));
         };
         grow("system.age");
+        grow("system.loop_age");
         system(s, "system.update");
         for (EmitterDraft& e : m_emitters)
         {
             enter(s, &e);
             grow(e.made.name + ".age");
+            grow(e.made.name + ".loop_age");
             e.spawners = 0;
             s.around().spawn = [this, &s, &e](const Value& count, const Value& first, const Value& every, const Value& group) {
                 const std::string name = std::format("{}.spawner{}", e.made.name, e.spawners++);

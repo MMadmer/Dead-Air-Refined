@@ -15,6 +15,7 @@ constexpr Standard sprites[]{
     {"record.frame", types::number, {}},
     {"record.uv", types::vec4, {0, 0, 1, 1}}, // where the texture begins and how much of it there is
     {"record.material", types::vec4, {}},
+    {"record.velocity", types::vec3, {}}, // in the world, a second
 };
 constexpr Standard ribbon[]{
     {"record.position", types::vec3, {}},

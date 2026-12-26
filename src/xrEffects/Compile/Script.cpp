@@ -70,6 +70,14 @@ Value Script::whole(const s32 value) const { return {types::whole, {g.whole(valu
 Value Script::truth(const bool value) const { return {types::truth, {g.truth(value), no_node, no_node, no_node}}; }
 Value Script::of(const Node node, const Kind kind) const { return {{kind, 1}, {node, no_node, no_node, no_node}}; }
 
+bool Script::is_whole(const Node node) const
+{
+    if (g[node].kind != Kind::Float || !g.is_constant(node))
+        return false;
+    const float number = g.value_of(node);
+    return std::abs(number) < 1e9f && std::floor(number) == number;
+}
+
 std::optional<Value> Script::converted(const Value& value, const Type type) const
 {
     if (value.is_symbol() || value.is_record())
@@ -95,6 +103,9 @@ std::optional<Value> Script::converted(const Value& value, const Type type) cons
             made.parts[i] = from;
         else if (type.kind == Kind::Float && value.type.kind == Kind::Int)
             made.parts[i] = g.to_float(from);
+        // 2 is a whole number where one is needed.
+        else if (type.kind == Kind::Int && is_whole(from))
+            made.parts[i] = g.to_int(from);
         else if (type.kind == Kind::Int && value.type.kind == Kind::Float && g.is_constant(from) && std::floor(g.value_of(from)) == g.value_of(from))
             made.parts[i] = g.whole(s32(g.value_of(from)));
         else
@@ -166,7 +177,10 @@ Value Script::binary(const std::string_view sign, Value a, Value b, const Place 
         const Node differ = g.differ(a.parts[0], b.parts[0]);
         return of(sign == "!=" ? differ : g.opposite(differ), Kind::Truth);
     }
-    const bool whole = a.type.kind == Kind::Int && b.type.kind == Kind::Int && sign != "/";
+    const auto as_whole = [&](const Value& v) {
+        return v.type.kind == Kind::Int || std::all_of(v.parts.begin(), v.parts.begin() + v.type.width, [&](const Node part) { return is_whole(part); });
+    };
+    const bool whole = (a.type.kind == Kind::Int || b.type.kind == Kind::Int) && as_whole(a) && as_whole(b) && sign != "/";
     const u8 width = std::max(a.type.width, b.type.width);
     if ((a.type.width != width && a.type.width != 1) || (b.type.width != width && b.type.width != 1))
         wrong(place, std::format("'{}' of {} and {}", sign, name_of(a.type), name_of(b.type)));

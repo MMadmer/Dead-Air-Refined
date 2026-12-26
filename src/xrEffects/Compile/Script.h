@@ -127,6 +127,7 @@ public:
     Value whole(s32 value) const;
     Value truth(bool value) const;
     Value of(Node node, Kind kind) const;
+    bool is_whole(Node node) const;
     std::optional<Value> converted(const Value& value, Type type) const;
     Value need(const Value& value, Type type, Place place, std::string_view what);
     Value binary(std::string_view sign, Value a, Value b, Place place);

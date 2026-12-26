@@ -1,0 +1,83 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// What is drawn of the effects in a frame: records for the video card, and which of them belong together.
+#pragma once
+
+#include "Columns.h"
+#include "Player.h"
+
+#include <span>
+
+namespace effects
+{
+// 64 bytes of any kind of renderer. What stands in them say the cells of the kind (Show.cpp) and the shaders that read
+// them.
+struct Record
+{
+    std::array<u32, cells_in_record> cells;
+};
+static_assert(sizeof(Record) == 64);
+
+std::span<const Cell> cells_of(Shown shown);
+
+// Particles of one renderer of one instance.
+struct Drawn
+{
+    const Effect* effect;
+    const Emitter* emitter;
+    const Renderer* renderer;
+    Handle handle;
+    u32 first; // of the records, or of the quads of the ribbons
+    u32 count;
+    Fvector center;
+    float radius;
+    float distance;
+    bool in_hand;
+};
+
+// A piece of a ribbon between two points, or a part of it when it bends.
+struct RibbonQuad
+{
+    u32 point; // the record it begins with, the next one follows it
+    u32 step : 8;
+    u32 steps : 8;
+    u32 begins : 1; // there is no point before
+    u32 ends : 1;   // and none after the next
+    u32 : 14;
+};
+static_assert(sizeof(RibbonQuad) == 8);
+
+class Show
+{
+public:
+    static constexpr u32 kinds = 6; // of renderers: Shown
+
+private:
+    struct Item
+    {
+        Troupe* troupe;
+        u32 instance, part, show;
+        u32 room; // records that are its own, from `first`
+    };
+
+    std::array<std::vector<Item>, kinds> m_items;
+    std::array<std::vector<Drawn>, kinds> m_drawn;
+    std::array<std::vector<Record>, kinds> m_records;
+    std::vector<RibbonQuad> m_quads;
+    std::vector<std::vector<RibbonQuad>> m_quads_of; // of each ribbon renderer, before they are put together
+    float m_milliseconds = 0;
+
+    void list(Player& player, const Viewer& viewer);
+    void fill(const Player& player, const Viewer& viewer, Shown shown, u32 number);
+
+public:
+    // Of all effects that are in sight, after their tick.
+    void make(Player& player, const Viewer& viewer);
+
+    std::span<const Drawn> drawn(const Shown shown) const { return m_drawn[u32(shown)]; }
+    std::span<const Record> records(const Shown shown) const { return m_records[u32(shown)]; }
+    std::span<const RibbonQuad> quads() const { return m_quads; }
+    float milliseconds() const { return m_milliseconds; }
+};
+} // namespace effects

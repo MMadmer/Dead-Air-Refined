@@ -11,6 +11,23 @@
 
 namespace effects
 {
+// Four bytes of a record that goes to the video card, and the columns they are made of.
+struct Cell
+{
+    enum What : unsigned char
+    {
+        Nothing,
+        Whole,  // the number as it is
+        Halves, // two numbers of half precision, the first in the lower bits
+        Given,  // the same for all rows of a call
+    };
+    static constexpr unsigned char none = 255;
+
+    What what = Nothing;
+    unsigned char first = none, second = none;
+};
+constexpr std::size_t cells_in_record = 16;
+
 struct ColumnKernels
 {
     // Widens a box (the least x, y, z, then the greatest) by the points of the lanes.
@@ -19,6 +36,10 @@ struct ColumnKernels
     float (*greatest)(const float* column, std::size_t lanes, float than);
     // first, first + every, ... ; up to seven numbers more are written.
     void (*ramp)(float* to, float first, float every, std::size_t lanes);
+    // Columns become records of 64 bytes, one behind the other; up to seven records more are written.
+    void (*pack)(const float* columns, std::size_t stride, std::size_t lanes, const Cell* cells, std::uint32_t given, std::uint32_t* records);
+    // How far the points lie along a way, as numbers that sort the farthest first.
+    void (*depths)(const float* x, const float* y, const float* z, std::size_t lanes, const float* way, std::uint32_t* keys);
 };
 } // namespace effects
 

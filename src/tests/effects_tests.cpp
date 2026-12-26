@@ -6,7 +6,7 @@
 
 #include "xrCore/xrCore.h"
 #include "xrEffects/Compile/Compiler.h"
-#include "xrEffects/Play/Player.h"
+#include "xrEffects/Play/Show.h"
 #include "xrEffects/Program/Program.h"
 #include "xrEffects/Run/Runner.h"
 
@@ -519,4 +519,120 @@ effect smoke {
     CHECK(count.instances == 1000);
     CHECK_NEAR(float(count.particles), 60000.f, 1500.f);
     std::printf("a thousand effects, %u particles: %.3f ms a frame\n", count.particles, spent / 60);
+}
+
+namespace
+{
+float half_of(const u32 bits)
+{
+    const u32 exponent = bits >> 10 & 31, mantissa = bits & 1023;
+    const float size = exponent ? std::ldexp(1.f + float(mantissa) / 1024.f, int(exponent) - 15) : std::ldexp(float(mantissa), -24);
+    return bits & 0x8000 ? -size : size;
+}
+float cell(const Record& record, const u32 which) { return std::bit_cast<float>(record.cells[which]); }
+} // namespace
+
+TEST(effects, columns_are_the_same_at_every_level)
+{
+    std::mt19937 dice(7);
+    alignas(64) float columns[25 * page_lanes];
+    for (float& number : columns)
+    {
+        const u32 kind = dice() % 8;
+        number = kind == 0 ? 0.f : kind == 1 ? -1.f / float(1 + dice() % 4096) * 1e-5f : kind == 2 ? std::ldexp(float(s32(dice())), -20) : float(s32(dice())) * 1e-9f;
+    }
+    for (const u32 lanes : {1u, 7u, 8u, 33u, 64u})
+    {
+        std::vector<Record> made[2];
+        std::vector<u32> keys[2];
+        float boxes[2][6], greatest[2];
+        u32 at = 0;
+        for (const simd::Level level : {simd::Level::Base, simd::Level::Avx2})
+        {
+            if (level > simd::level())
+                tests::skip("the processor has no AVX2");
+            const ColumnKernels& kernels = simd::effects_columns.at(level);
+            made[at].resize(page_lanes + 8);
+            keys[at].resize(page_lanes + 8);
+            kernels.pack(columns, page_lanes, lanes, cells_of(Shown::Sprites).data(), 5, made[at][0].cells.data());
+            const float way[]{0.3f, -0.5f, 0.8f, 0.1f};
+            kernels.depths(columns, columns + page_lanes, columns + page_lanes * 2, lanes, way, keys[at].data());
+            std::ranges::fill(boxes[at], 0.f);
+            kernels.widen(columns, columns + page_lanes, columns + page_lanes * 2, lanes, boxes[at]);
+            greatest[at] = kernels.greatest(columns, lanes, 0);
+            ++at;
+        }
+        CHECK(std::memcmp(made[0].data(), made[1].data(), lanes * sizeof(Record)) == 0, "%u lanes", lanes);
+        CHECK(std::memcmp(keys[0].data(), keys[1].data(), lanes * sizeof(u32)) == 0, "%u lanes", lanes);
+        CHECK(std::memcmp(boxes[0], boxes[1], sizeof(boxes[0])) == 0 && greatest[0] == greatest[1], "%u lanes", lanes);
+        for (u32 lane = 0; lane < lanes; ++lane)
+        {
+            const float color = columns[9 * page_lanes + lane];
+            CHECK_NEAR(half_of(made[0][lane].cells[4] & 0xffff), std::clamp(color, -65504.f, 65504.f), std::max(std::abs(color) * 0.0005f, 3e-8f));
+        }
+    }
+}
+
+TEST(effects, what_is_drawn)
+{
+    Stage_of stage(std::string(uses) + R"(
+effect dots {
+    emitter one {
+        emitter.update { spawn_burst(count = 100) }
+        particle.spawn { particle.lifetime = 100 particle.position += (0, 0, 10 + (particle.id * 37) % 100) particle.size = (2, 4) particle.color = (0.5, 2, 1, 0.25) }
+        sprites { visible = particle.position.z < 60 }
+        light { radius = 3 intensity = 2 }
+    }
+}
+effect trail {
+    emitter line {
+        emitter.update { spawn_burst(count = 9) }
+        particle.spawn {
+            particle.lifetime = 100
+            particle.ribbon = particle.id % 2
+            particle.ribbon_order = -particle.id
+            particle.position = (particle.id * 0.5, particle.ribbon, 5)
+        }
+        ribbon { width = 0.1 tiles = 2 mapped = metres steps = 2 }
+    }
+}
+)");
+    Viewer viewer;
+    viewer.sides_count = 1;
+    viewer.sides[0].n = {0, 0, 1};
+    viewer.sides[0].d = 0;
+    stage.player.play("dots", {});
+    stage.player.play("trail", {});
+    stage.player.play("dots", {.place = {.position = {0, 0, -500}}});
+    for (u32 i = 0; i < 3; ++i)
+        stage.player.tick({.dt = 0.01f, .viewer = viewer});
+    Show show;
+    show.make(stage.player, viewer);
+    const auto dots = show.drawn(Shown::Sprites);
+    CHECK(dots.size() == 1, "%zu, %u particles", dots.size(), stage.player.count().particles);
+    if (dots.empty())
+        return;
+    CHECK(dots[0].count == 50, "%u", dots[0].count);
+    const auto records = show.records(Shown::Sprites);
+    for (u32 i = 0; i < 50; ++i)
+    {
+        const Record& record = records[i];
+        CHECK_NEAR(cell(record, 2), float(59 - i), 0.f, "the farthest first");
+        CHECK_NEAR(half_of(record.cells[6] & 0xffff), 1.f, 0.f);
+        CHECK_NEAR(half_of(record.cells[8] >> 16), 2.f, 0.f);
+        CHECK_NEAR(half_of(record.cells[4] >> 16), 2.f, 0.f);
+    }
+    const auto lights = show.drawn(Shown::Light);
+    CHECK(lights.size() == 1 && lights[0].count == 100);
+    CHECK_NEAR(cell(show.records(Shown::Light)[0], 3), 3.f, 0.f);
+    CHECK_NEAR(cell(show.records(Shown::Light)[0], 5), 1.f, 0.f);
+
+    const auto lines = show.drawn(Shown::Ribbon);
+    CHECK(lines.size() == 1 && lines[0].count == (4 + 3) * 2, "%u", lines[0].count);
+    const auto points = show.records(Shown::Ribbon);
+    CHECK_NEAR(cell(points[0], 0), 4.f, 0.f);
+    CHECK_NEAR(cell(points[4], 0), 0.f, 0.f);
+    CHECK_NEAR(cell(points[4], 10), 8.f, 1e-5f, "two for a metre");
+    CHECK_NEAR(cell(points[5], 0), 3.5f, 0.f);
+    CHECK(show.quads()[0].begins && !show.quads()[0].ends && show.quads()[7].ends && show.quads()[8].begins && show.quads()[8].point == 5);
 }

@@ -72,7 +72,7 @@ enum class Reaction : u8
 {
     Stop,   // nothing more is born
     Remove, // it is gone at once
-    Sleep,  // it stands still until it may go on
+    Rest,   // it stands still until it may go on
 };
 
 // What keeps an effect from costing more than it gives.
@@ -86,7 +86,7 @@ struct Limits
     float weight = 1;   // how much of the budget's pressure it feels
     u32 most = 0;       // instances at once
     Reaction culled = Reaction::Stop;
-    Reaction hidden = Reaction::Sleep;
+    Reaction hidden = Reaction::Rest;
     bool sleeps_unseen = false;
     bool lod = true;    // goes on with fewer frames when it is small or out of sight
 };
@@ -114,6 +114,7 @@ struct Instance
     bool paused = false;
     bool asleep = false;
     bool hidden = false;
+    bool in_hand = false; // it is drawn with what the player holds
     bool is_visible = true;
 };
 
@@ -157,7 +158,14 @@ struct Troupe : private Noncopyable
         Births births;
         std::vector<Act> stages;
         std::vector<Heard> heard;
-        std::vector<Act> shows;
+        struct Showing
+        {
+            Act act;
+            bool by_depth; // the farthest is drawn first
+            float near_end, far_end; // from the camera, within which it is drawn
+        };
+        std::vector<Showing> shows;
+        bool active = true; // at this quality
         std::vector<u32> channels; // of each of its events, none for the effect's own
         bool tells;
     };

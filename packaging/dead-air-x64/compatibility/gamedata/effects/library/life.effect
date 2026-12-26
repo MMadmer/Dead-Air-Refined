@@ -38,6 +38,7 @@ module spawn_per_meter {
         emitter.distance_left = due - count
     }
 }
+// How often and how long the emitter goes on. Without it, it goes on for good.
 module life_cycle {
     stages emitter.update
     input symbol loops = forever | once | times
@@ -45,7 +46,6 @@ module life_cycle {
     input float duration = 1
     input float delay = 0
     code {
-        emitter.loop_age += engine.dt
         let whole = duration + delay
         let over = emitter.loop_age >= whole
         if loops == forever { emitter.loop_age = over ? emitter.loop_age % whole : emitter.loop_age }
