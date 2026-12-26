@@ -49,6 +49,7 @@ extern int ps_r__rain_quality;
 
 namespace xray::render
 {
+extern void da_water_field_release();
 bool CRender::sun_cascades_this_frame() const
 {
     if (!ps_r2_ls_flags.test(R2FLAG_SUN) || o.sunstatic || !g_pGamePersistent)
@@ -626,6 +627,7 @@ static void create_main_target()
         xr_delete(RImplementation.Target);
         RImplementation.Target = xr_new<CRenderTarget>();
     }
+    RImplementation.r_sun.forget();
     da_history_request_reset("renderer (re)started");
     // Frame generation starts at the display size once the targets exist.
     da_framegen_start();
@@ -737,6 +739,8 @@ void CRender::create()
     da_framegen_switch();
     // The ray tracing device part goes before the targets, which size its own by its availability.
     da_rt_device_create();
+    take_map_sizes();
+    m_made_with = shader_options();
     create_main_target(); // Main target
     GpuTimers.OnDeviceCreate();
     skinning_create();
@@ -791,11 +795,23 @@ void CRender::destroy()
     da_menu_frame_destroy();
     da_ui_picture_destroy();
     xr_delete(Target);
+    CRenderTarget::da_exposure_forget();
+    da_water_field_release();
     da_rt_device_destroy();
     Quads.Destroy();
     PSLibrary.OnDestroy();
 }
 
+void CRender::take_map_sizes()
+{
+    if (!strstr(Core.Params, "-smap"))
+        o.smapsize = ps_r2_smapsize;
+    m_SMAPSize = o.smapsize;
+    o.rain_smapsize = ps_r3_dyn_wet_surf_sm_res;
+}
+
+// The targets are made again for the settings of the picture. The device stays, and with it all that is not sized or
+// chosen by those settings: buffers, textures, models, the level, the shaders, the swap chain and the upscaler.
 void CRender::reset_begin()
 {
     // Wait for tasks to be done
@@ -806,64 +822,27 @@ void CRender::reset_begin()
 
     // Frame generation stops while its hudless target and the scene surfaces still exist.
     da_framegen_stop();
-    da_item_pictures_destroy();
-    da_dxc_forget_sources();
-    Resources->reset_begin();
-
-    //AVO: let's reload details while changed details options on vid_restart
-    if (b_loaded && (dm_current_size != dm_size ||
-        !fsimilar(ps_r__Detail_density, ps_current_detail_density) ||
-        !fsimilar(ps_r__Detail_height, ps_current_detail_height)))
-    {
-        // The ray tracing scene reads the blades' tables, and the blades point into the detail slots: both go first and
-        // come back after the reload.
-        da_rt_level_unload();
-        da_grass_level_unload();
-        if (Details)
-            Details->Unload();
-        xr_delete(Details);
-    }
-    //-AVO
-
-    GpuTimers.OnDeviceDestroy();
+    // The targets take the same passes again: held, their shaders, pipelines and textures are not made anew. Only the
+    // shaders that read a setting changed since are others.
+    m_kept_passes = Resources->KeepPasses();
+    take_map_sizes();
+    forget_changed_shaders();
     // The SDK context goes before the targets it was created for.
-    da_upscaler_destroy();
+    da_upscaler_reset();
     xr_delete(Target);
-    // Every render target surface is released now (Resources->reset_begin, the target above):
-    // no back buffer view is left, so frame generation may rebuild the swap chain here, before
-    // HW.Reset resizes it and reset_end wraps its buffers again.
+    // No back buffer view is left: frame generation may rebuild the swap chain here, before HW.Reset resizes it and
+    // reset_end wraps its buffers again.
     da_framegen_switch();
-    Lamps.destroy();
-    q_sync_point.Destroy();
 }
 
 void CRender::reset_end()
 {
-    q_sync_point.Create();
-
     create_main_target();
-    Lamps.create();
-    GpuTimers.OnDeviceCreate();
-
-    //AVO: let's reload details while changed details options on vid_restart
-    if (b_loaded && (dm_current_size != dm_size ||
-        !fsimilar(ps_r__Detail_density, ps_current_detail_density) ||
-        !fsimilar(ps_r__Detail_height, ps_current_detail_height)))
-    {
-        Details = xr_new<CDetailManager>();
-        Details->Load();
-        da_grass_level_load();
-        da_rt_level_load();
-    }
-    //-AVO
+    m_kept_passes.clear();
 
     FluidManager.SetScreenSize(Device.dwRenderWidth, Device.dwRenderHeight);
 
     cleanup_contexts();
-
-    // Set this flag true to skip the first render frame,
-    // that some data is not ready in the first frame (for example device camera position)
-    m_bFirstFrameAfterReset = true;
 }
 
 void CRender::OnCameraUpdated()
@@ -889,6 +868,7 @@ void CRender::OnCameraUpdated()
     ProcessHOMTask = HOM.DispatchMTRender();
     if (Details)
     {
+        Details->FollowSettings();
         Details->UpdateRenderState();
         Details->DispatchMTCalc();
     }

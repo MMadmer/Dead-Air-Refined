@@ -230,7 +230,7 @@ public:
     void shader_option_skinning(bool on) { m_skinning = on; }
     // True: `result` is the shader.
     virtual bool shader_compile(pcstr name, IReader* fs, pcstr pFunctionName, pcstr pTarget, u32 Flags,
-        void*& result) = 0;
+        void*& result, u32& settings) = 0;
 
     // Information
     virtual void DumpStatistics(IGameFont& font, IPerformanceAlert* alert) = 0;

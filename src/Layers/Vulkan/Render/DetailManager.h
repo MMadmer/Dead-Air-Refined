@@ -246,6 +246,8 @@ public:
     bool m_blades{};
     // Turns the blades on or off for this manager; a change re-decompresses every cached slot.
     void SetBladesActive(bool active);
+    // Main thread, before the frame's cells are asked for.
+    void FollowSettings();
     u32 SeasonClass(u32 object_id) const;
     // The three constants of an object's draws: stock_season, stock_season_prev, stock_obj.
     void StockSeasonConstants(u32 object_id, Fvector4& cur, Fvector4& prev, Fvector4& obj) const;
@@ -255,13 +257,14 @@ public:
     // get unpacked slot
     DetailSlot QueryDB(int sx, int sz) const;
 
+    void TakeSettings();
     void cache_Initialize();
     void cache_Update(int sx, int sz, Fvector& view);
     // Takes the bounds of a group's slots anew, and which of them have plants.
     void GatherGroup(u32 group);
     void cache_Task(int gx, int gz, Slot* D);
     Slot* cache_Query(int sx, int sz);
-    void cache_Decompress(Slot* D);
+    void cache_Decompress(Slot* D, xrXRC& xrc);
     // cache grid to world
     int cg2w_X(int x) { return cache_cx - dm_size + x; }
     int cg2w_Z(int z) { return cache_cz - dm_size + (dm_cache_line - 1 - z); }

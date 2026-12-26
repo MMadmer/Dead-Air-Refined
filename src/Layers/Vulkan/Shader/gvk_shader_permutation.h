@@ -107,7 +107,9 @@ struct PermutationKey
     uint64_t source = 0; // the text of the sources, the compiler and its arguments
     uint64_t whole() const { return Digest(&source, sizeof(source), Digest(&name, sizeof(name))); }
 };
-PermutationKey KeyOf(const Session& session, Sources& sources, const Permutation& permutation);
+using Closure = std::vector<std::shared_ptr<const SourceFile>>;
+// `files`: the permutation's own source and what it includes.
+PermutationKey KeyOf(const Session& session, Sources& sources, const Permutation& permutation, Closure* files = nullptr);
 
 // What the compiler is run with for a permutation (CommandOf). tools/qa/Check-ShaderCommands.py holds the shader checks to it.
 std::vector<std::wstring> PermutationCommand(const Session& session, Sources& sources, const Permutation& permutation);

@@ -81,11 +81,11 @@ TEST(world, a_changed_setting_of_the_picture_is_named)
 {
     CConsole* const engines = std::exchange(Console, xr_new<CConsole>());
     {
-        int quality = 1, texels = 1024, focus = 3, volume = 5;
+        int quality = 1, occlusion = 1, density = 3, volume = 5;
         CCC_Integer commands[]{
             {"r2_sun_quality", &quality, 0, 9},
-            {"r__map", &texels, 0, 9999},
-            {"r2_dof_kernel", &focus, 0, 9}, // the weather's scripts drive it
+            {"r__rtao", &occlusion, 0, 9},
+            {"r__detail_density", &density, 0, 9}, // the grass follows it by itself
             {"snd_volume", &volume, 0, 9}, // no setting of the picture
         };
         for (CCC_Integer& command : commands)
@@ -95,23 +95,20 @@ TEST(world, a_changed_setting_of_the_picture_is_named)
         settings.Remember();
         CHECK(settings.Changed().empty());
 
-        focus = 4;
+        density = 4;
         volume = 0;
         CHECK(settings.Changed().empty());
 
-        texels = 2048;
-        CHECK(settings.Changed() == "r__map");
+        occlusion = 2;
+        CHECK(settings.Changed() == "r__rtao");
         quality = 2;
-        CHECK(settings.Changed() == "r2_sun_quality, r__map");
+        CHECK(settings.Changed() == "r__rtao, r2_sun_quality");
 
-        texels = 1024;
+        occlusion = 1;
         quality = 1;
         CHECK(settings.Changed().empty());
 
-        int late = 0;
-        CCC_Integer added{"r__late", &late, 0, 9};
-        Console->AddCommand(&added);
-        CHECK(settings.Changed() == "r__late");
+        quality = 2;
         settings.Remember();
         CHECK(settings.Changed().empty());
     }

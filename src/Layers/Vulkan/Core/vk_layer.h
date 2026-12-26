@@ -2297,6 +2297,17 @@ private:
 // Swap chain (vk_swapchain.cpp)
 // ============================================================================================
 
+// While it lives, a chain destroyed stays, retired, for the next one to be made with (oldSwapchain): the window goes from
+// one maker of chains to another at once, where a chain beside none takes the driver a fifth of a second.
+class ChainHandover
+{
+public:
+    explicit ChainHandover(bool open);
+    ~ChainHandover();
+    ChainHandover(const ChainHandover&) = delete;
+    ChainHandover& operator=(const ChainHandover&) = delete;
+};
+
 class SwapChain final : public gvk::SwapChain
 {
 public:

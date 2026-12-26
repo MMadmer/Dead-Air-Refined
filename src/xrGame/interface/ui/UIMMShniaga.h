@@ -22,7 +22,7 @@ protected:
     bool m_bPP{};
 };
 
-class CUIMMShniaga final : public CUIWindow, public CDeviceResetNotifier
+class CUIMMShniaga final : public CUIWindow
 {
 public:
     CUIMMShniaga();
@@ -37,7 +37,6 @@ public:
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
     void SetVisibleMagnifier(bool f);
-    void OnDeviceReset() override;
     enum enum_page_id
     {
         epi_main = 0x00,

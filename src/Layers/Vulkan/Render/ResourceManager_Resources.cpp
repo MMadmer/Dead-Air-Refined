@@ -160,20 +160,6 @@ SGeometry* CResourceManager::CreateGeom(SDeclaration* dcl, VertexBufferHandle vb
     return v_geoms.add(content, Geom);
 }
 
-void CResourceManager::RemarkGeoms()
-{
-    v_geoms.change_all([](SGeometry& geom) {
-        if (geom.vb == RImplementation.Vertex.old_pVB)
-            geom.vb = RImplementation.Vertex.Buffer();
-        // (Else: with both dynamic index buffers gone their addresses may be equal.)
-        if (geom.ib == RImplementation.Index.old_pIB)
-            geom.ib = RImplementation.Index.Buffer();
-        else if (geom.ib == RImplementation.old_QuadIB)
-            geom.ib = RImplementation.QuadIB;
-        return content_of(geom.dcl._get(), geom.vb, geom.ib, geom.vb_stride);
-    });
-}
-
 SGeometry* CResourceManager::CreateGeom(u32 FVF, VertexBufferHandle vb, IndexBufferHandle ib)
 {
     thread_local xr_vector<VertexElement> decl;

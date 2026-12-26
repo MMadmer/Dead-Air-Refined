@@ -3,8 +3,8 @@
 //
 // The reed beds in the ray tracing scene (docs/dead-air/GRASS.md, reed beds). The blades live in the frame's buffers
 // alone, so the rays have clumps of their own: a disc of a community's ground grown here from the rows the generation
-// reads (r3\da_grass_gen.cs, r3\da_grass_common.h), as tall and as headed as on the day the level was loaded, without
-// the wind, the pushes and the snow. The colours are the hit's (r3\rt\rt_geometry.hlsli), of the day it is.
+// reads (r3\da_grass_gen.cs, r3\da_grass_common.h), as headed as on the day the level was loaded and as tall as the
+// grass is set (r__detail_height), without the wind, the pushes and the snow. The colours are the hit's (r3\rt\rt_geometry.hlsli), of the day it is.
 
 #include "stdafx.h"
 #include "da_reeds.h"
@@ -13,6 +13,7 @@
 #include "da_veg_internal.h"
 #include "da_grass_blades.h"
 #include "da_grass_data.h"
+#include "xrCore/Threading/ParallelFor.hpp"
 
 namespace xray::render
 {
@@ -44,12 +45,23 @@ struct Vertex
 };
 static_assert(sizeof(Vertex) == kVertexBytes);
 
+// What a model is a clump of: a patch of `species`, one of the community's, under `water` metres.
+struct Kind
+{
+    u32 community{}, species{}, seed{};
+    float water{};
+};
+
 struct Built
 {
-    GpuBuffer vertices, indices;
-    xr_vector<DaReedRays::Model> models;
+    xr_vector<Kind> kinds;
     xr_vector<DaReedRays::Clump> clumps;
-    bool ready{};
+    bool placed{};
+
+    GpuBuffer vertices, indices;
+    xr_vector<DaReedRays::Model> models; // of the kinds, each in its place
+    float height{}; // r__detail_height they were grown at
+    bool grown{};
 } s_built;
 
 // ---- the shaders' arithmetic (r3\da_grass_hash.h, r3\da_grass_common.h) --------------------------------------------
@@ -442,17 +454,12 @@ void grow_lane(Mesh& m, const DaGrassRows& R, u32 p, float x, float z, float wat
 }
 
 // A clump of community C whose patch is species `main` of it.
-void grow(Mesh& m, const DaGrassCommunity& C, u32 main, Rows* rows, float water, u32 seed)
+void grow(Mesh& m, const DaGrassCommunity& C, u32 main, const Rows* rows, float water, u32 seed)
 {
     float cum[da_community_species], sum = 0.f, dens[da_community_species], most = 0.f;
     for (u32 k = 0; k < C.count; ++k)
     {
-        Rows& R = rows[C.species[k]];
-        if (!R.read)
-        {
-            da_grass_species_rows(C.species[k], R.r);
-            R.read = true;
-        }
+        const Rows& R = rows[C.species[k]];
         cum[k] = sum += C.share[k];
         dens[k] = R.r.prof[6].x * R.r.seas[2].w * R.r.seas[3].z;
         most = std::max(most, dens[k]);
@@ -474,15 +481,11 @@ void grow(Mesh& m, const DaGrassCommunity& C, u32 main, Rows* rows, float water,
     }
 }
 
-bool build(const xr_vector<DaReedBed>& beds, float emerge)
+void place(const xr_vector<DaReedBed>& beds, float emerge)
 {
-    CTimer timer;
-    timer.Start();
-    s_built.ready = true;
+    s_built.placed = true;
     const DaSeasonData& D = da_season_data();
-    xr_vector<Rows> rows(da_grass_species);
     xr_map<u32, u32> models; // community, its species, the depth's class, the variant -> the model
-    Mesh m;
     for (const DaReedBed& b : beds)
     {
         if (b.community < 0 || b.community >= s32(da_grass_communities))
@@ -508,21 +511,9 @@ bool build(const xr_vector<DaReedBed>& beds, float emerge)
                 ;
             const u32 h = cell_seed(iFloor(x * 8.f), iFloor(z * 8.f), 0x52EEDu);
             const u32 key = u32(b.community) | (main << 8) | (depth << 16) | ((h % kVariants) << 24);
-            const auto [it, fresh] = models.try_emplace(key, u32(s_built.models.size()));
+            const auto [it, fresh] = models.try_emplace(key, u32(s_built.kinds.size()));
             if (fresh)
-            {
-                DaReedRays::Model& M = s_built.models.emplace_back();
-                M.vertex = u32(m.v.size());
-                M.index = u32(m.i.size());
-                Mesh clump;
-                grow(clump, C, main, rows.data(), water, hash(key));
-                M.vertices = u32(clump.v.size());
-                M.indices = u32(clump.i.size());
-                m.v.insert(m.v.end(), clump.v.begin(), clump.v.end());
-                m.i.insert(m.i.end(), clump.i.begin(), clump.i.end());
-            }
-            if (!s_built.models[it->second].indices)
-                continue;
+                s_built.kinds.push_back({u32(b.community), main, hash(key), water});
             // On the bed under it, the surface where the clump was grown to have it.
             const float ground = b.depth > 0.f ? b.y_bed + b.depth / std::max(emerge, 0.01f) - water :
                                                  ground_at(x, z, b.y_bed + 1.5f, 3.f, b.y_bed);
@@ -536,7 +527,43 @@ bool build(const xr_vector<DaReedBed>& beds, float emerge)
             c.sky = da_grass_sky_at(x, z);
         }
     }
-    if (s_built.clumps.empty())
+}
+
+// The kinds' models at the height of the plants now.
+bool grow_models()
+{
+    CTimer timer;
+    timer.Start();
+    s_built.height = ps_r__Detail_height;
+    const DaSeasonData& D = da_season_data();
+    xr_vector<Rows> rows(da_grass_species);
+    for (const Kind& kind : s_built.kinds)
+    {
+        const DaGrassCommunity& C = D.communities[kind.community];
+        for (u32 k = 0; k < C.count; ++k)
+        {
+            Rows& R = rows[C.species[k]];
+            if (!std::exchange(R.read, true))
+                da_grass_species_rows(C.species[k], R.r);
+        }
+    }
+    xr_vector<Mesh> clumps(s_built.kinds.size());
+    xr_parallel_for("reeds: clumps", TaskRange<size_t>(0, clumps.size(), 1), [&](const TaskRange<size_t>& range) {
+        for (size_t i = range.begin(); i != range.end(); ++i)
+        {
+            const Kind& kind = s_built.kinds[i];
+            grow(clumps[i], D.communities[kind.community], kind.species, rows.data(), kind.water, kind.seed);
+        }
+    });
+    Mesh m;
+    s_built.models.clear();
+    for (const Mesh& clump : clumps)
+    {
+        s_built.models.push_back({u32(m.v.size()), u32(clump.v.size()), u32(m.i.size()), u32(clump.i.size())});
+        m.v.insert(m.v.end(), clump.v.begin(), clump.v.end());
+        m.i.insert(m.i.end(), clump.i.begin(), clump.i.end());
+    }
+    if (m.i.empty())
         return false;
     if (!make_buffer(s_built.vertices, u32(m.v.size()) * kVertexBytes, m.v.data(), false, true, 0, "reeds ray vertices") ||
         !make_buffer(s_built.indices, u32(m.i.size() * sizeof(u32)), m.i.data(), false, true, 0, "reeds ray indices"))
@@ -548,6 +575,7 @@ bool build(const xr_vector<DaReedBed>& beds, float emerge)
     Msg("* [reeds] ray tracing: %u clumps of %u models, %u triangles in them, %.1f MB (%.1f ms)", u32(s_built.clumps.size()),
         u32(s_built.models.size()), u32(m.i.size() / 3), (s_built.vertices.bytes + s_built.indices.bytes) / 1048576.f,
         timer.GetElapsed_sec() * 1000.f);
+    s_built.grown = true;
     return true;
 }
 } // namespace
@@ -555,7 +583,11 @@ bool build(const xr_vector<DaReedBed>& beds, float emerge)
 bool da_reeds_rays_of(const xr_vector<DaReedBed>& beds, float emerge, DaReedRays& out)
 {
     out.tables = da_grass_tables();
-    if (!out.tables || (!s_built.ready && !build(beds, emerge)) || s_built.clumps.empty())
+    if (!out.tables)
+        return false;
+    if (!s_built.placed)
+        place(beds, emerge);
+    if (s_built.clumps.empty() || (!s_built.grown && !grow_models()))
         return false;
     out.vertices = s_built.vertices.buf;
     out.indices = s_built.indices.buf;
@@ -564,12 +596,24 @@ bool da_reeds_rays_of(const xr_vector<DaReedBed>& beds, float emerge, DaReedRays
     return true;
 }
 
-void da_reeds_rays_release()
+bool da_reeds_rays_outgrown()
+{
+    return s_built.grown && !fsimilar(s_built.height, ps_r__Detail_height);
+}
+
+void da_reeds_rays_forget_models()
 {
     s_built.vertices.release();
     s_built.indices.release();
     s_built.models.clear();
+    s_built.grown = false;
+}
+
+void da_reeds_rays_release()
+{
+    da_reeds_rays_forget_models();
+    s_built.kinds.clear();
     s_built.clumps.clear();
-    s_built.ready = false;
+    s_built.placed = false;
 }
 } // namespace xray::render

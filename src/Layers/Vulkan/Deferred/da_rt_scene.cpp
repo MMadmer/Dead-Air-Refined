@@ -729,6 +729,8 @@ void da_rt_collect_reeds()
     for (const DaReedRays::Clump& c : reeds.clumps)
     {
         const DaReedRays::Model& M = reeds.models[c.model];
+        if (!M.indices)
+            continue;
         DaRtTreeItem& item = g_scene.trees.emplace_back();
         item.mesh.vb = reeds.vertices;
         item.mesh.stride = stride;

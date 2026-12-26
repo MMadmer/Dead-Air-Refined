@@ -68,16 +68,6 @@ void _VertexStream::Unlock(u32 Count, u32 Stride)
     pVB.Unmap();
 }
 
-void _VertexStream::reset_begin()
-{
-    old_pVB = pVB;
-    Destroy();
-}
-void _VertexStream::reset_end()
-{
-    Create();
-}
-
 //////////////////////////////////////////////////////////////////////////
 void _IndexStream::Create()
 {
@@ -127,15 +117,5 @@ void _IndexStream::Unlock(u32 RealCount)
     PGO(Msg("PGO:IB_UNLOCK:%d", RealCount));
     mPosition += RealCount;
     pIB.Unmap();
-}
-
-void _IndexStream::reset_begin()
-{
-    old_pIB = pIB;
-    Destroy();
-}
-void _IndexStream::reset_end()
-{
-    Create();
 }
 } // namespace xray::render

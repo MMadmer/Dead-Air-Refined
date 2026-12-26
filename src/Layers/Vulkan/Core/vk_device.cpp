@@ -526,6 +526,19 @@ struct GatedCalls
     PFN_vkDestroySwapchainKHR destroy = nullptr;
 } g_gated;
 
+// ChainHandover's, under the gate.
+struct Handover
+{
+    bool open = false;
+    VkDevice device = VK_NULL_HANDLE;
+    VkSwapchainKHR chain = VK_NULL_HANDLE;
+    void Finish()
+    {
+        if (chain)
+            g_gated.destroy(device, std::exchange(chain, VK_NULL_HANDLE), nullptr);
+    }
+} g_handover;
+
 std::unique_lock<std::recursive_mutex> TakeGate()
 {
     auto gate = LockPumping(g_swapChainGate, kSwapChainGateLimitMs);
@@ -546,7 +559,12 @@ VkResult VKAPI_PTR GatedCreateSwapchain(VkDevice device, const VkSwapchainCreate
     const VkAllocationCallbacks* allocator, VkSwapchainKHR* swapchain)
 {
     const auto gate = TakeGate();
-    return g_gated.create(device, info, allocator, swapchain);
+    VkSwapchainCreateInfoKHR with = *info;
+    if (!with.oldSwapchain)
+        with.oldSwapchain = g_handover.chain;
+    const VkResult result = g_gated.create(device, &with, allocator, swapchain);
+    g_handover.Finish();
+    return result;
 }
 
 VkResult VKAPI_PTR GatedGetSwapchainImages(VkDevice device, VkSwapchainKHR swapchain, uint32_t* count, VkImage* images)
@@ -558,7 +576,13 @@ VkResult VKAPI_PTR GatedGetSwapchainImages(VkDevice device, VkSwapchainKHR swapc
 void VKAPI_PTR GatedDestroySwapchain(VkDevice device, VkSwapchainKHR swapchain, const VkAllocationCallbacks* allocator)
 {
     const auto gate = TakeGate();
-    g_gated.destroy(device, swapchain, allocator);
+    if (g_handover.open && !g_handover.chain)
+    {
+        g_handover.device = device;
+        g_handover.chain = swapchain;
+    }
+    else
+        g_gated.destroy(device, swapchain, allocator);
 }
 
 // The table's entry goes behind its wrapper once: a later device's table is wrapped again, never a wrapper.
@@ -581,6 +605,19 @@ void GateSwapChainCalls()
     Gate(g_vk.vkDestroySwapchainKHR, g_gated.destroy, &GatedDestroySwapchain);
 }
 } // namespace
+
+ChainHandover::ChainHandover(bool open)
+{
+    const auto gate = TakeGate();
+    g_handover.open = open;
+}
+
+ChainHandover::~ChainHandover()
+{
+    const auto gate = TakeGate();
+    g_handover.open = false;
+    g_handover.Finish();
+}
 
 void TakeDeviceCalls(void* (*deviceProc)(const char* name))
 {

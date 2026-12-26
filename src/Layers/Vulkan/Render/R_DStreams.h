@@ -12,16 +12,11 @@ class _VertexStream
     u32 mDiscardID{}; // ID of discard - usually for caching
 
 public:
-    VertexBufferHandle old_pVB{};
-
-public:
     _VertexStream() = default;
     ~_VertexStream() = default;
 
     void Create();
     void Destroy();
-    void reset_begin();
-    void reset_end();
 
     VertexBufferHandle Buffer() const { return pVB; }
     u32 DiscardID() const { return mDiscardID; }
@@ -47,16 +42,11 @@ class _IndexStream
     u32 mDiscardID{};
 
 public:
-    IndexBufferHandle old_pIB{};
-
-public:
     _IndexStream() = default;
     ~_IndexStream() = default;
 
     void Create();
     void Destroy();
-    void reset_begin();
-    void reset_end();
 
     IndexBufferHandle Buffer() const { return pIB; }
     u32 DiscardID() const { return mDiscardID; }

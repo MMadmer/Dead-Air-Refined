@@ -56,6 +56,16 @@ SPass* CResourceManager::_CreatePass(const SPass& proto)
     return v_passes.add(content, P);
 }
 
+void CResourceManager::ForgetShadersOf(u32 settings)
+{
+    ForgetShaders<SVS>(settings);
+    ForgetShaders<SPS>(settings);
+    ForgetShaders<SGS>(settings);
+    ForgetShaders<SHS>(settings);
+    ForgetShaders<SDS>(settings);
+    ForgetShaders<SCS>(settings);
+}
+
 //--------------------------------------------------------------------------------------------------------------
 SVS* CResourceManager::_CreateVS(cpcstr shader, u32 flags /*= 0*/)
 {

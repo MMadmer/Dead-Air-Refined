@@ -16,6 +16,6 @@ class dxUIShader;
 const dxUIShader* da_item_picture(const UIModelPicture& model, u32 w, u32 h);
 // CRenderBase::Begin: a few of the pictures asked for are drawn, the forgotten ones go.
 void da_item_pictures_frame();
-// Before the device resets or goes away: every picture, model and target.
+// Before the device goes away: every picture, model and target.
 void da_item_pictures_destroy();
 } // namespace xray::render

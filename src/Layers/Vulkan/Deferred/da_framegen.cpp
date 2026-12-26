@@ -39,7 +39,7 @@ namespace
 // Two, by turns: a backend that generates beside the next frame still reads the last one's.
 constexpr pcstr da_rt_hudless[] = { "$user$hudless0", "$user$hudless1" };
 // Frames a started backend waits before it generates: the first ones after a reset have no
-// history (and the renderer skips the first frame after a reset altogether).
+// history.
 constexpr u32 da_fg_settle_frames = 4;
 
 struct framegen_state

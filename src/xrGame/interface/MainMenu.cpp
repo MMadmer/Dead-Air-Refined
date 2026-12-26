@@ -226,32 +226,6 @@ void CMainMenu::Activate(bool bActivate)
             GetUICursor().Show();
 
         Device.Pause(FALSE, TRUE, TRUE, "mm_deactivate2");
-
-        /* Xottab_DUTY:
-
-           Original code does Device.Reset() twice
-           if we are in main menu and game level exist
-
-           The first time is normal reset
-           The second one happens when
-           we are closing main menu
-
-           Probable reason is that level needs to be precached
-
-           Debug does the precache only
-           instead of resetting entire Device
-
-           XXX: find any problems that may happen
-        */
-        if (m_Flags.test(flNeedVidRestart))
-        {
-            m_Flags.set(flNeedVidRestart, FALSE);
-#ifdef NDEBUG
-            Device.Reset("the menu's options");
-#else
-            Device.PreCache(20, false);
-#endif
-        }
     }
 }
 
@@ -1028,13 +1002,6 @@ void CMainMenu::DestroyInternal(bool bForce)
             lua_gc(GEnv.ScriptEngine->lua(), LUA_GCCOLLECT, 0);
         }
     }
-}
-
-void CMainMenu::SetNeedVidRestart() { m_Flags.set(flNeedVidRestart, TRUE); }
-void CMainMenu::OnDeviceReset()
-{
-    if (IsActive() && g_pGameLevel)
-        SetNeedVidRestart();
 }
 
 void CMainMenu::OnUIReset()

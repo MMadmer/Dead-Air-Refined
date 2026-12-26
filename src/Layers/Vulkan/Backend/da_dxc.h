@@ -22,8 +22,6 @@ u32 da_dxc_native_model();
 u32 da_dxc_compiler_model();
 // "[dxc] shaders: ..." at the end of a level's load and at shutdown.
 void da_dxc_log_stats();
-// The shader files may have changed on the disk: the next keys are made of what lies there.
-void da_dxc_forget_sources();
 // The shader folder as the compiler reads it.
 const gvk::shader::Sources& da_dxc_sources();
 
@@ -58,7 +56,8 @@ bool da_dxc_compile_native(pcstr path, pcstr entry, pcstr target, const DaDxcDef
 // ---- engine path (r4_shaders.cpp) ----
 
 // What the caches know a permutation by. Its path is a gvk::shader::SourcePath.
-gvk::shader::PermutationKey da_dxc_key(const gvk::shader::Permutation& permutation);
+gvk::shader::PermutationKey da_dxc_key(const gvk::shader::Permutation& permutation,
+    gvk::shader::Closure* files = nullptr);
 // "combine_1.ps\0123456789abcdef": the name in the player's cache, the log and the layer's reports.
 xr_string da_dxc_name(const gvk::shader::Permutation& permutation, const gvk::shader::PermutationKey& key);
 // The container from the player's cache (shaders_cache_grizzly\r6_v3), else from the release's pack

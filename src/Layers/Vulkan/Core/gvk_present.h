@@ -36,6 +36,9 @@ public:
     // False: the provider paces its own presents and takes no vsync mode. A vsync'd chain is then made with the mode
     // that shows the newest frame without tearing.
     virtual bool TakesVsync() const { return true; }
+    // The provider makes and destroys the window's chain through SwapChainGateFunction, a plain one: the chain of the maker
+    // before is handed to the driver with it.
+    virtual bool TakesOldChain() const { return false; }
 };
 
 // Makes the chain again, now, through `provider` (null: the layer's own). No buffer of the chain may be held.

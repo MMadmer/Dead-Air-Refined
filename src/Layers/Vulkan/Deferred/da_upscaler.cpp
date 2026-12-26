@@ -28,6 +28,8 @@ struct upscaler_state
     IUpscaler* backend{}; // the one the targets are sized for (identity included)
     UpscalerKind kind{};
     int quality{};
+    u32 model{};
+    u32 display_w{}, display_h{}, render_w{}, render_h{};
     bool identity{}; // no SDK backend: the stretch fills the slot
     bool initialised{};
     bool failed{}; // it could not run: native path until r__fsr / r__dlss change
@@ -71,6 +73,25 @@ public:
     pcstr Name() override { return "identity"; }
     bool Temporal() const override { return false; }
 };
+
+std::pair<UpscalerKind, int> da_chosen_upscaler()
+{
+    if (ps_r__dlss)
+        return {UpscalerKind::DLSS, int(ps_r__dlss)};
+    if (ps_r__fsr)
+        return {UpscalerKind::FSR, int(ps_r__fsr)};
+    if (ps_r__xess)
+        return {UpscalerKind::XeSS, int(ps_r__xess)};
+    return {UpscalerKind::None, 0};
+}
+
+// The running backend is what the settings and the display would have made again.
+bool da_upscaler_fits()
+{
+    const upscaler_state& up = g_da_upscaler;
+    return up.backend && up.initialised && !up.identity && std::pair(up.kind, up.quality) == da_chosen_upscaler() &&
+        up.model == ps_r__dlss_model && up.display_w == Device.dwWidth && up.display_h == Device.dwHeight;
+}
 
 const UpscalerBackend* da_find_backend(UpscalerKind kind)
 {
@@ -158,6 +179,12 @@ void da_upscaler_default_render_size(UpscalerKind kind, int quality, u32 display
 
 void da_update_render_size()
 {
+    if (da_upscaler_fits())
+    {
+        Device.dwRenderWidth = g_da_upscaler.render_w;
+        Device.dwRenderHeight = g_da_upscaler.render_h;
+        return;
+    }
     da_release_backend();
     da_render_size_native();
 
@@ -173,24 +200,7 @@ void da_update_render_size()
         ps_r__xess = 0;
     }
 
-    UpscalerKind kind = UpscalerKind::None;
-    int quality = 0;
-    if (ps_r__dlss)
-    {
-        kind = UpscalerKind::DLSS;
-        quality = int(ps_r__dlss);
-    }
-    else if (ps_r__fsr)
-    {
-        kind = UpscalerKind::FSR;
-        quality = int(ps_r__fsr);
-    }
-    else if (ps_r__xess)
-    {
-        kind = UpscalerKind::XeSS;
-        quality = int(ps_r__xess);
-    }
-
+    const auto [kind, quality] = da_chosen_upscaler();
     if (kind == UpscalerKind::None || g_da_upscaler.failed)
         return;
 
@@ -224,6 +234,11 @@ void da_update_render_size()
     g_da_upscaler.backend = backend;
     g_da_upscaler.kind = kind;
     g_da_upscaler.quality = quality;
+    g_da_upscaler.model = ps_r__dlss_model;
+    g_da_upscaler.display_w = dw;
+    g_da_upscaler.display_h = dh;
+    g_da_upscaler.render_w = rw;
+    g_da_upscaler.render_h = rh;
     g_da_upscaler.identity = identity;
     Device.dwRenderWidth = rw;
     Device.dwRenderHeight = rh;
@@ -246,7 +261,7 @@ bool da_upscaler_create()
     else if ((up.kind == UpscalerKind::DLSS || up.kind == UpscalerKind::XeSS) && !up.identity &&
         !frame_target()->rt_Velocity)
         why = "DLSS and XeSS need motion vectors, whose target could not be made";
-    else if (!up.backend->Init(Device.dwWidth, Device.dwHeight, up.quality))
+    else if (!up.initialised && !up.backend->Init(Device.dwWidth, Device.dwHeight, up.quality))
         why = "the backend did not initialise";
 
     if (why)
@@ -268,6 +283,12 @@ bool da_upscaler_create()
     SSManager.SetSceneMipBias(bias, bias < 0.f ? 8u : 0u);
     da_history_request_reset("upscaler started");
     return true;
+}
+
+void da_upscaler_reset()
+{
+    if (!da_upscaler_fits())
+        da_upscaler_destroy();
 }
 
 void da_upscaler_destroy()

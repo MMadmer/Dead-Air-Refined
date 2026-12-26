@@ -350,8 +350,6 @@ bool da_dxc_active() { return g_dxc.engine; }
 
 u32 da_dxc_native_model() { return g_dxc.native_model; }
 
-void da_dxc_forget_sources() { g_sources.forget(); }
-
 const gs::Sources& da_dxc_sources() { return g_sources; }
 
 void da_dxc_log_stats()
@@ -461,7 +459,10 @@ xr_string da_dxc_name(const gs::Permutation& permutation, const gs::PermutationK
     return name + _DELIMITER + digest;
 }
 
-gs::PermutationKey da_dxc_key(const gs::Permutation& permutation) { return gs::KeyOf(g_dxc.session, g_sources, permutation); }
+gs::PermutationKey da_dxc_key(const gs::Permutation& permutation, gs::Closure* files)
+{
+    return gs::KeyOf(g_dxc.session, g_sources, permutation, files);
+}
 
 bool da_dxc_load(const gs::Permutation& permutation, const gs::PermutationKey& key, xr_vector<u8>& object)
 {

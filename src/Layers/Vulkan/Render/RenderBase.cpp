@@ -97,15 +97,12 @@ void CRenderBase::Destroy()
 void CRenderBase::Reset(SDL_Window* hWnd, u32& dwWidth, u32& dwHeight, float& fWidth_2, float& fHeight_2)
 {
     reset_begin();
-    Memory.mem_compact();
 
     HW.Reset();
 
     std::tie(dwWidth, dwHeight) = HW.GetSurfaceSize();
     fWidth_2 = float(dwWidth / 2);
     fHeight_2 = float(dwHeight / 2);
-
-    Resources->reset_end();
 
     // create everything, renderer may use
     reset_end();

@@ -1,8 +1,6 @@
 #include "stdafx.h"
 #pragma hdrstop
 
-#include "xrCore/Memory/Scratch.h"
-
 #include "ResourceManager.h"
 #include "da_texload.h"
 
@@ -11,57 +9,6 @@ namespace xray::render
 namespace texture_residency
 {
 void clear();
-}
-
-void CResourceManager::reset_begin()
-{
-    // destroy state-blocks
-    for (SState* sstate : v_states)
-        _RELEASE(sstate->state);
-
-    // destroy RTs
-    for (auto& rt_pair : m_rtargets)
-        rt_pair.second->reset_begin();
-
-    // destroy DStreams
-    RImplementation.old_QuadIB = RImplementation.QuadIB;
-    RImplementation.QuadIB.Release();
-
-    RImplementation.Index.reset_begin();
-    RImplementation.Vertex.reset_begin();
-}
-
-bool cmp_rt(const CRT* A, const CRT* B) { return A->_order < B->_order; }
-
-void CResourceManager::reset_end()
-{
-    // create RDStreams
-    RImplementation.Vertex.reset_end();
-    RImplementation.Index.reset_end();
-    RImplementation.CreateQuadIB();
-
-    // remark geom's which point to dynamic VB/IB
-    RemarkGeoms();
-
-    // create RTs in the same order as them was first created
-    {
-        // RT
-        const ScratchScope scratch;
-        ScratchVector<CRT*> sorted_rts(scratch, m_rtargets.size());
-        for (auto& rt_pair : m_rtargets)
-            sorted_rts.push_back(rt_pair.second);
-
-        std::sort(sorted_rts.begin(), sorted_rts.end(), cmp_rt);
-
-        for (CRT* rt : sorted_rts)
-            rt->reset_end();
-    }
-
-    // create state-blocks
-    for (SState* sstate : v_states)
-    {
-        sstate->state_code.record(sstate->state);
-    }
 }
 
 template <class C>

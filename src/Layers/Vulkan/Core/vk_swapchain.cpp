@@ -763,14 +763,22 @@ gvk::Result SwapChain::ResizeBuffers(u32 count, u32 width, u32 height, gvk::Form
     if (CommandStream* stream = m_device->Ahead())
         stream->Sync();
     const Platform::WindowSize client = Platform::window_size(m_window);
-    m_desc.Width = width ? width : client.width;
-    m_desc.Height = height ? height : client.height;
+    gvk::SwapChainDesc1 asked = m_desc;
+    asked.Width = width ? width : client.width;
+    asked.Height = height ? height : client.height;
     if (format != gvk::FORMAT_UNKNOWN)
-        m_desc.Format = format;
+        asked.Format = format;
     if (count)
-        m_desc.BufferCount = count;
-    m_desc.Flags = flags;
-    DestroyNative();
+        asked.BufferCount = count;
+    asked.Flags = flags;
+    // A chain that is what was asked for stays.
+    if (m_swapchain && m_backBuffer && !m_outOfDate && asked.Width == m_desc.Width && asked.Height == m_desc.Height &&
+        asked.Format == m_desc.Format && asked.BufferCount == m_desc.BufferCount && asked.Flags == m_desc.Flags)
+        return gvk::Result::Ok;
+    m_desc = asked;
+    // The chain there is goes once the next one is made with it (oldSwapchain): beside none the driver takes a fifth of a
+    // second. A minimized window keeps it, and a present makes the next one.
+    m_outOfDate = true;
     m_outputLost = false; // a minimized window makes no chain that would tell
     const gvk::Result made = CreateNative(m_syncInterval);
     if (gvk::Failed(made))
@@ -824,9 +832,22 @@ bool SetSwapChainProvider(gvk::SwapChain* chain, SwapChainProvider* provider)
         stream->Sync();
     if (s->m_provider == provider && (s->m_swapchain || s->m_minimized))
         return true;
-    s->DestroyNative(true);
-    s->m_provider = provider;
-    if (gvk::Succeeded(s->CreateNative(s->m_syncInterval)) && (s->m_swapchain || s->m_minimized))
+    const auto takes = [](const SwapChainProvider* maker) { return !maker || maker->TakesOldChain(); };
+    // A present may still wait for them until its chain is gone.
+    const std::vector<VkSemaphore> waited = std::exchange(s->m_renderDone, {});
+    bool made = false;
+    {
+        const ChainHandover handover(takes(s->m_provider) && takes(provider));
+        s->DestroyNative(true);
+        s->m_provider = provider;
+        made = gvk::Succeeded(s->CreateNative(s->m_syncInterval)) && (s->m_swapchain || s->m_minimized);
+    }
+    for (VkSemaphore one : waited)
+    {
+        if (one)
+            g_vk.vkDestroySemaphore(s->m_device->vk, one, nullptr);
+    }
+    if (made)
         return true;
     // The layer's own chain again.
     s->m_provider = nullptr;

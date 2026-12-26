@@ -260,6 +260,7 @@ public:
 
     // The swap chain composes the presented image with the UI and the generated frame in passes of its own.
     bool ReadsPresentedImage() const override { return true; }
+    bool TakesOldChain() const override { return true; }
 
     ffxContext* Context() { return m_context ? &m_context : nullptr; }
     VkSwapchainKHR Chain() const { return m_chain; }

@@ -23,7 +23,6 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num 
         return;
 
     R_ASSERT(HW.pDevice && Name && Name[0] && w && h);
-    _order = CPU::QPC(); // Device.GetTimerGlobal()->GetElapsed_clk();
 
     dwWidth = w;
     dwHeight = h;
@@ -106,7 +105,7 @@ void CRT::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num 
         desc.Width = dwWidth;
         desc.Height = dwHeight;
         desc.MipLevels = 1;
-        // A chain of levels: the count rides the flags (a reset makes it again with the same).
+        // A chain of levels: the count rides the flags.
         if (flags.test(CreateMips) && !useAsDepth)
         {
             desc.MipLevels = std::max((flags.get() >> MipsShift) & 31u, 1u);
@@ -256,9 +255,6 @@ void CRT::swap_surface(CBackend& cmd_list, CRT& other)
         target->pTexture->surface_set(target->pSurface);
     }
 }
-
-void CRT::reset_begin() { destroy(); }
-void CRT::reset_end() { create(cName.c_str(), dwWidth, dwHeight, fmt, n_slices, { dwFlags }); }
 
 void resptrcode_crt::create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num /*=1*/, Flags32 flags /*= {}*/)
 {

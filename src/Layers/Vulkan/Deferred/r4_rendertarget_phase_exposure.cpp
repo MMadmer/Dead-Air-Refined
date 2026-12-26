@@ -50,12 +50,21 @@ void CRenderTarget::da_exposure_create()
     t_LUM_dest.create(r2_RT_luminance_cur);
     for (u32 it = 0; it < std::size(rt_LUM_pool); it++)
     {
+        if (rt_LUM_pool[it])
+            continue;
         string256 name;
         xr_sprintf(name, "%s_%d", r2_RT_luminance_pool, it);
         rt_LUM_pool[it].create(name, 1, 1, gvk::FMT_R32F, 1, uav);
         RCache.ClearRT(rt_LUM_pool[it], 0x7f7f7f7f);
     }
     u_setrt(RCache, Device.dwWidth, Device.dwHeight, get_base_rt(), nullptr, nullptr, get_base_zb());
+}
+
+void CRenderTarget::da_exposure_forget()
+{
+    for (ref_rt& adapted : rt_LUM_pool)
+        adapted.destroy();
+    m_nv_gain = 1.f;
 }
 
 void CRenderTarget::phase_exposure(bool blurred)

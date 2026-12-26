@@ -45,7 +45,8 @@ IReader* open_shader(pcstr shader);
 // r4_water_field.cpp: the baked field is a plain texture, not a target, so its lifetime is
 // managed there and only bracketed here.
 extern void da_water_field_create_placeholder();
-extern void da_water_field_release();
+extern void da_water_ripple_reset();
+extern void da_visor_drops_reset();
 
 // 2D texgen (texture adjustment matrix)
 void CRenderTarget::u_compute_texgen_screen(CBackend& cmd_list, Fmatrix& m_Texgen)
@@ -133,12 +134,6 @@ public:
 
 CRenderTarget::CRenderTarget()
 {
-    if (!strstr(Core.Params, "-smap"))
-        RImplementation.o.smapsize = ps_r2_smapsize;
-
-    RImplementation.m_SMAPSize = RImplementation.o.smapsize;
-    RImplementation.o.rain_smapsize = ps_r3_dyn_wet_surf_sm_res;
-
     const auto& options = RImplementation.o;
 
     param_blur = 0.f;
@@ -522,7 +517,6 @@ CRenderTarget::~CRenderTarget()
     da_vrs_targets_destroy(*this);
     for (auto& tex : cloud_readback)
         _RELEASE(tex);
-    da_water_field_release();
     if (t_ao)
         t_ao->surface_set(nullptr);
     _RELEASE(m_ao_none);
@@ -532,6 +526,9 @@ CRenderTarget::~CRenderTarget()
     accum_omnip_geom_destroy();
     accum_point_geom_destroy();
     da_smap_cache_destroy();
+    // What was in the fields went with them.
+    da_water_ripple_reset();
+    da_visor_drops_reset();
 }
 
 void CRenderTarget::reset_light_marker(CBackend& cmd_list, bool bResetStencil)

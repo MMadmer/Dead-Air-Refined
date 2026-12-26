@@ -173,6 +173,8 @@ void AddNumber(std::vector<Definition>& defines, Option option, uint32_t number)
     defines.push_back({kOptions[size_t(option)].detail, std::to_string(number)});
 }
 
+bool ReadsOption(const Closure& files, Option option) { return Reads(files, kOptions[size_t(option)]); }
+
 std::vector<DeclaredPermutation> DeclaredPermutations(Sources& sources, const std::string& path, std::string_view source,
     bool native)
 {

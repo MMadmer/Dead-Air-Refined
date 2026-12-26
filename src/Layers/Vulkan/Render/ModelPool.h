@@ -11,7 +11,6 @@
 #include "xrAssets/Store.h"
 #include "xrCommon/xr_hash.h"
 #include "xrCommon/xr_unordered_map.h"
-#include "xrEngine/PictureSettings.h"
 #include "xrEngine/Render.h"
 
 #include <memory>
@@ -52,7 +51,7 @@ struct ModelTraits
 class CModelPool
 {
 public:
-    CModelPool() { m_settings.Remember(); }
+    CModelPool();
     ~CModelPool();
     CModelPool(const CModelPool&) = delete;
     CModelPool& operator=(const CModelPool&) = delete;
@@ -122,8 +121,7 @@ private:
     std::mutex m_asked_lock;
     xr_unordered_map<shared_str, Assets::Ticket, std::hash<shared_str>> m_asked;
     u32 m_room_made_ms{};
-    // What the models' shaders were made for.
-    PictureSettings m_settings;
+    u64 m_shaders_made_for{}; // CRender::shader_settings() of when the models' were
 
     xr_vector<dxRender_Visual*> ModelsToDelete;
     // Deferred deletes arrive from the parallel graph-build tasks (a particle group

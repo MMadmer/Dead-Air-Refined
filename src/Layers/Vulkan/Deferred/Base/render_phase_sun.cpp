@@ -49,20 +49,25 @@ void render_sun::init()
     o.mt_calc_enabled = RImplementation.o.mt_calculate;
     o.mt_draw_enabled = RImplementation.o.mt_render;
 }
+void render_sun::forget()
+{
+    for (smap_cache& kept : m_smap_cache)
+        kept.valid = false;
+}
 
 // The middle and far cascades cover what lies past the near one, where a shadow that is a frame old cannot be told
 // from a fresh one: their maps are drawn again every r__sun_cache_ms milliseconds, in turn, and a frame between two
 // draws samples the kept map with the matrix it was drawn with. A kept map holds the casters of the view turned
 // da_sun_cache_turn every way (calculate(), the plants, the blades), so it ends with a turn of the camera near that,
 // with the camera's move (a share of the cascade's box), the sun's turn (by the chord, stable for near-parallel
-// directions where acos loses precision) and the targets it was drawn into. Real time, not frames: at a frame time
+// directions where acos loses precision) and the targets it was drawn into (forget()). Real time, not frames: at a frame time
 // over the interval every map is drawn every frame, so a slow machine's shadows sway at its frame rate. The near
 // cascade is drawn every frame: the actor and everything around him live there. Requires rt-array shadow maps, so
 // the local lights (slice 0) cannot clobber the kept slices.
 bool render_sun::cascade_cache_expired(u32 cascade_ind) const
 {
     const smap_cache& c = m_smap_cache[cascade_ind];
-    if (!c.valid || c.target != frame_target())
+    if (!c.valid)
         return true;
 
     if (Device.dwTimeContinual - c.time_ms >= u32(ps_r__sun_cache_ms))
@@ -323,7 +328,6 @@ void render_sun::calculate()
                 c.cam_pos = Device.vCameraPosition;
                 c.cam_dir = Device.vCameraDirection;
                 c.sun_dir = sun->direction;
-                c.target = frame_target();
                 // (The last of two maps drawn together takes its turn half an interval early: decide_maps.)
                 const bool early = m_smap_stagger && cascade_ind + 1 == R__NUM_SUN_CASCADES;
                 c.time_ms = Device.dwTimeContinual - (early ? u32(ps_r__sun_cache_ms) / 2 : 0u);

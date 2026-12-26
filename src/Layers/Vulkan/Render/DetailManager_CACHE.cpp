@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "DetailManager.h"
+#include "xrCore/Threading/ParallelFor.hpp"
 
 namespace xray::render
 {
@@ -161,16 +162,15 @@ void CDetailManager::cache_Update(int v_x, int v_z, Fvector& view)
             }
 
     // Task performer
-    if (cache_task.size() == dm_cache_size) // full unpack, first time
+    if (cache_task.size() == dm_cache_size) // every cell: the first time, other settings
     {
         moved = true;
-        while (!cache_task.empty())
-        {
-            // Decompress and remove task
-            const u32 bestId = u32(cache_task.size()) - 1;
-            cache_Decompress(cache_task[bestId]);
-            cache_task.pop_back();
-        }
+        xr_parallel_for("grass: every cell", TaskRange<size_t>(0, cache_task.size(), 256), [this](const TaskRange<size_t>& range) {
+            xrXRC ground("detail manager");
+            for (size_t i = range.begin(); i != range.end(); ++i)
+                cache_Decompress(cache_task[i], ground);
+        });
+        cache_task.clear();
     }
     else
     {
@@ -217,7 +217,7 @@ void CDetailManager::cache_Update(int v_x, int v_z, Fvector& view)
             if (bestId != invalidIndex)
             {
                 // Decompress and remove task
-                cache_Decompress(cache_task[bestId]);
+                cache_Decompress(cache_task[bestId], xrc);
                 // Only now the slot knows how far its plants reach.
                 if (!moved)
                     GatherGroup(cache_task[bestId]->group);

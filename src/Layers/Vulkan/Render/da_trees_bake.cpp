@@ -10,8 +10,8 @@
 // each level's alpha scaled so the billboard shader's alpha test keeps the cell's coverage (da_tree_bake_cover.cs), the
 // albedo's lod tuning and the hemisphere light's per-vertex scale taken back so lod.ps writes what the mesh wrote
 // (da_tree_bake_mip.ps); the foliage (the share of a texel that is leaves, their translucency) into the half-size
-// foliage atlas da_tree_lod.ps writes the meshes' material from. Every set at the level's first frame and after a
-// device reset; then a few views a frame within about 0.3 ms of the GPU whenever the season's day moved two days and
+// foliage atlas da_tree_lod.ps writes the meshes' material from. Every set at the level's first frame; then
+// a few views a frame within about 0.3 ms of the GPU whenever the season's day moved two days and
 // the species' table changed, or the snow, the sun or the presets moved.
 //
 // The stock path's atlas (level_lods): the level's own atlas copied into a texture of the engine's, every stock-path FLOD
@@ -705,7 +705,6 @@ struct TreeBake
 {
     bool attached{};
     ref_rt rt_d, rt_nm;
-    u64 order_d{}, order_nm{};
     MipTex d, nm;
     // The foliage atlas (half the pair's size, its levels the pair's from the second down) and its texture by the name
     // the trees' billboard shader samples (da_tree_lod.ps).
@@ -727,7 +726,7 @@ struct TreeBake
     };
     xr_vector<Item> batch;
     u32 views_done{};
-    // The next bakes all at once (the level's first frame, a device reset, r__trees_bb_rebake, a jump of the season).
+    // The next bakes all at once (the level's first frame, r__trees_bb_rebake, a jump of the season).
     bool full{true};
     // The season's day the last frame saw (a jump past kDaySteps from it re-bakes everything at once).
     float seen_day{-1e9f};
@@ -781,11 +780,11 @@ void tree_release()
     g_tb.idle = false;
 }
 
-// The atlas pair's levels (a device reset or a new level made them again: everything bakes again).
+// The atlas pair's levels (a new level made them again: everything bakes again).
 bool tree_attach(const DaTreeBbAtlas& info)
 {
     if (g_tb.attached && g_tb.rt_d && g_tb.rt_nm && g_tb.rt_d->pSurface == g_tb.d.tex && g_tb.rt_nm->pSurface == g_tb.nm.tex &&
-        g_tb.rt_d->_order == g_tb.order_d && g_tb.rt_nm->_order == g_tb.order_nm && g_tb.info.width == info.width &&
+        g_tb.info.width == info.width &&
         g_tb.info.height == info.height && g_tb.info.cell == info.cell && g_tb.st.size() == info.templates)
         return true;
     const bool again = g_tb.attached;
@@ -804,13 +803,11 @@ bool tree_attach(const DaTreeBbAtlas& info)
         g_tb.mtl_ref = RImplementation.Resources->_CreateTexture(info.material);
         g_tb.mtl_ref->surface_set(g_tb.mtl.tex);
     }
-    g_tb.order_d = g_tb.rt_d->_order;
-    g_tb.order_nm = g_tb.rt_nm->_order;
     g_tb.info = info;
     g_tb.st.assign(info.templates, TmplState{});
     g_tb.attached = true;
     g_tb.full = true;
-    g_tb.reason = again ? "the atlas made again (a device reset)" : "the level's first frame";
+    g_tb.reason = again ? "the atlas made again" : "the level's first frame";
     return true;
 }
 

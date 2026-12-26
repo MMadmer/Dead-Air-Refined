@@ -309,7 +309,7 @@ atlas packing; the mask target exists while `r__rt_shadows` is on and the tier t
 | World cache of the traced light (3.15) | no | yes | yes | yes |
 
 The trace resolutions and the targets follow the quality the renderer started with (targets are made at the renderer's
-start and at `vid_restart`).
+start and at a `vid_restart` after a change).
 
 ### 3.15 The light really bounces
 The global illumination keeps the stock ambient and adds what a bake cannot know: the light of the lamps, the fires and

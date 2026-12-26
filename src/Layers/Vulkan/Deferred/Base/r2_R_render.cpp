@@ -258,14 +258,6 @@ void CRender::Render()
         return;
     }
 
-    if (m_bFirstFrameAfterReset)
-    {
-        m_bFirstFrameAfterReset = false;
-        // The reset the renderer reset asked for would be used up by a frame that draws nothing.
-        da_history_carry_reset();
-        return;
-    }
-
     // From here to the upscale in phase_combine the scene draws at the render size, with the
     // scene's own texture LOD bias while an upscaler runs (da_temporal.h). Every way out of the
     // frame returns to the display stage.

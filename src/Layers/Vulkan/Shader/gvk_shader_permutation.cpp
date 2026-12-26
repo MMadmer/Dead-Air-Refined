@@ -320,9 +320,9 @@ const char* EntryPoint(char stage, std::string_view source)
     return stage == 'v' ? named(kVertex) : stage == 'p' ? named(kPixel) : "main";
 }
 
-PermutationKey KeyOf(const Session& session, Sources& sources, const Permutation& permutation)
+PermutationKey KeyOf(const Session& session, Sources& sources, const Permutation& permutation, Closure* files)
 {
-    const auto closure = sources.closure(FolderOf(permutation), permutation.source);
+    Closure closure = sources.closure(FolderOf(permutation), permutation.source);
 
     Hasher source;
     source.number(CompilerDigest());
@@ -345,6 +345,8 @@ PermutationKey KeyOf(const Session& session, Sources& sources, const Permutation
         name.text(define.name);
         name.text(define.value);
     }
+    if (files)
+        *files = std::move(closure);
     return {name.value, source.value};
 }
 

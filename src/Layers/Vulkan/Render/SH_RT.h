@@ -36,8 +36,6 @@ public:
     void create(LPCSTR Name, u32 w, u32 h, gvk::LegacyFormat f, u32 slices_num = 1, Flags32 flags = {},
         const TargetPlace& place = {});
     void destroy();
-    void reset_begin();
-    void reset_end();
     BOOL valid() { return !!pTexture; }
 
     void set_slice_read(int slice);
@@ -61,8 +59,6 @@ public:
     u32 dwHeight{};
     gvk::LegacyFormat fmt{};
     u32 n_slices{};
-
-    u64 _order{};
 };
 
 struct resptrcode_crt : public resptr_base<CRT>

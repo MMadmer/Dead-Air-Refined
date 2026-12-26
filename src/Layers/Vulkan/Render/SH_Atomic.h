@@ -27,7 +27,12 @@ struct SInputSignature : public xr_resource_flagged
 };
 using ref_input_sign = resptr_core<SInputSignature, resptr_base<SInputSignature>>;
 //////////////////////////////////////////////////////////////////////////
-struct SVS : public xr_resource_named
+struct xr_resource_shader : public xr_resource_named
+{
+    u32 settings{}; // those of CRender::shader_options its sources read, a bit each
+};
+
+struct SVS : public xr_resource_shader
 {
     gvk::VertexShader* sh;
     R_constant_table constants;
@@ -39,7 +44,7 @@ struct SVS : public xr_resource_named
 using ref_vs = resptr_core<SVS, resptr_base<SVS>>;
 
 //////////////////////////////////////////////////////////////////////////
-struct SPS : public xr_resource_named
+struct SPS : public xr_resource_shader
 {
     gvk::PixelShader* sh;
     R_constant_table constants;
@@ -50,7 +55,7 @@ struct SPS : public xr_resource_named
 using ref_ps = resptr_core<SPS, resptr_base<SPS>>;
 
 //////////////////////////////////////////////////////////////////////////
-struct SGS : public xr_resource_named
+struct SGS : public xr_resource_shader
 {
     gvk::GeometryShader* sh;
     R_constant_table constants;
@@ -59,7 +64,7 @@ struct SGS : public xr_resource_named
 };
 using ref_gs = resptr_core<SGS, resptr_base<SGS>>;
 
-struct SHS : public xr_resource_named
+struct SHS : public xr_resource_shader
 {
 	gvk::HullShader* sh;
     R_constant_table constants;
@@ -68,7 +73,7 @@ struct SHS : public xr_resource_named
 };
 using ref_hs = resptr_core<SHS, resptr_base<SHS>>;
 
-struct SDS : public xr_resource_named
+struct SDS : public xr_resource_shader
 {
     gvk::DomainShader* sh;
     R_constant_table constants;
@@ -77,7 +82,7 @@ struct SDS : public xr_resource_named
 };
 using ref_ds = resptr_core<SDS, resptr_base<SDS>>;
 
-struct SCS : public xr_resource_named
+struct SCS : public xr_resource_shader
 {
     gvk::ComputeShader* sh;
     R_constant_table constants;

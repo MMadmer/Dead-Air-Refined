@@ -215,7 +215,7 @@ public:
     void Destroy();
 
     // What for goes into the log with the time it took.
-    void Reset(pcstr what_for, bool precache = true);
+    void Reset(pcstr what_for);
     // The picture's settings changed since the renderer's targets were made, by name.
     [[nodiscard]] xr_string ChangedPictureSettings() const { return picture_settings.Changed(); }
 

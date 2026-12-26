@@ -92,12 +92,6 @@ void da_history_request_reset(pcstr why)
     g_da_reset_pending = true;
 }
 
-void da_history_carry_reset()
-{
-    if (g_da_frame.reset)
-        g_da_reset_pending = true;
-}
-
 void da_temporal_frame_begin()
 {
     // A menu over a scene that is drawn is the interface over a frame like any other.

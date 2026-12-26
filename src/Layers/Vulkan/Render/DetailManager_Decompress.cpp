@@ -40,7 +40,7 @@ IC bool InterpolateAndDither(float* alpha255, u32 x, u32 y, u32 sx, u32 sy, u32 
     return c > dither[col][row];
 }
 
-void CDetailManager::cache_Decompress(Slot* S)
+void CDetailManager::cache_Decompress(Slot* S, xrXRC& xrc)
 {
     VERIFY(S);
     Slot& D = *S;

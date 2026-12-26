@@ -113,12 +113,15 @@ void da_upscaler_default_render_size(UpscalerKind kind, int quality, u32 display
 // ---- lifetime (r2.cpp, the render target) -------------------------------------------------------
 
 // Picks the backend for r__fsr / r__dlss and sets Device.dwRenderWidth/dwRenderHeight. First
-// thing the render target does, before any target is created.
+// thing the render target does, before any target is created. A running backend that is the one the settings
+// would make again stays.
 void da_update_render_size();
 // Initialises the picked backend after the targets exist. false = it failed: the upscaler is off
 // until its setting changes and the caller rebuilds the targets at display size.
 bool da_upscaler_create();
-// Shuts the backend down; before the targets go (reset_begin, destroy).
+// Before the targets are made again: shuts down a backend the settings or the display no longer fit.
+void da_upscaler_reset();
+// Shuts the backend down; before the targets go.
 void da_upscaler_destroy();
 // The running backend (null when none), and its runtime failure.
 IUpscaler* da_upscaler_current();

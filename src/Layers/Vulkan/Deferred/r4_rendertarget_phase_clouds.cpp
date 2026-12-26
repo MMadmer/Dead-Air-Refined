@@ -11,7 +11,6 @@ namespace xray::render
 // engine's full transform, whose conventions the reprojection must not have to match) and the
 // frame counter for the temporal blend of the march.
 static Fvector4 g_da_cloud_prev_r{}, g_da_cloud_prev_u{}, g_da_cloud_prev_d{};
-static bool g_da_cloud_hist_valid = false;
 static u32 g_da_cloud_frame = 0;
 
 static int da_cloud_tier()
@@ -60,13 +59,13 @@ static void da_cloud_draw_quad(CBackend& cmd_list, ref_geom& g_combine)
 }
 
 // The volumetric march's constants.
-static void da_cloud_march_constants(CBackend& cmd_list, int tier, const ref_rt& target)
+static void da_cloud_march_constants(CBackend& cmd_list, int tier, const ref_rt& target, bool history)
 {
     da_cloud_set_camera(cmd_list);
     // Tier 2 marches 16 steps, tier 3 marches 28; the temporal blend gives both the rest.
     const float steps = tier >= 3 ? 24.f : 14.f;
-    const float blend = g_da_cloud_hist_valid ? ps_r__clouds_temporal : 0.f;
-    cmd_list.set_c("da_cloud_temporal", blend, float(g_da_cloud_frame % 4096), g_da_cloud_hist_valid ? 1.f : 0.f, steps);
+    const float blend = history ? ps_r__clouds_temporal : 0.f;
+    cmd_list.set_c("da_cloud_temporal", blend, float(g_da_cloud_frame % 4096), history ? 1.f : 0.f, steps);
     cmd_list.set_c("da_cloud_prev_r", g_da_cloud_prev_r);
     cmd_list.set_c("da_cloud_prev_u", g_da_cloud_prev_u);
     cmd_list.set_c("da_cloud_prev_d", g_da_cloud_prev_d);
@@ -78,7 +77,6 @@ static void da_cloud_history_advance(CBackend& cmd_list, const ref_rt& current, 
 {
     HW.get_context(cmd_list.context_id)->CopyResource(history->pSurface, current->pSurface);
     da_cloud_remember_camera();
-    g_da_cloud_hist_valid = true;
     ++g_da_cloud_frame;
 }
 
@@ -97,7 +95,7 @@ void CRenderTarget::phase_clouds_march()
     const int tier = da_cloud_tier();
     if (tier < 2)
     {
-        g_da_cloud_hist_valid = false;
+        clouds_history = false;
         return;
     }
 
@@ -114,11 +112,12 @@ void CRenderTarget::phase_clouds_march()
     cmd_list.set_ColorWriteEnable();
 
     cmd_list.set_Element(s_clouds_march->E[0]);
-    da_cloud_march_constants(cmd_list, tier, rt_clouds[0]);
+    da_cloud_march_constants(cmd_list, tier, rt_clouds[0], clouds_history);
     da_cloud_draw_quad(cmd_list, g_combine);
     cmd_list.set_Textures(&g_da_cloud_no_textures);
 
     da_cloud_history_advance(cmd_list, rt_clouds[0], rt_clouds[1]);
+    clouds_history = true;
 
     u_setrt_scene_base(cmd_list);
 }

@@ -346,7 +346,7 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
 #endif
 
         // Compile
-        const bool compiled = RImplementation.shader_compile(name, file, c_entry, c_target, flags, (void*&)sh);
+        const bool compiled = RImplementation.shader_compile(name, file, c_entry, c_target, flags, (void*&)sh, sh->settings);
 
         FS.r_close(file);
 
@@ -358,6 +358,24 @@ T* CResourceManager::CreateShader(cpcstr name, pcstr filename /*= nullptr*/, u32
         CHECK_OR_EXIT(compiled, "Your video card doesn't meet game requirements.\n\nTry to lower game settings.");
 
         return sh;
+    }
+}
+
+// Whoever holds such a shader keeps it; the name is made again for the settings of then.
+template <typename T>
+void CResourceManager::ForgetShaders(u32 settings)
+{
+    typename ShaderTypeTraits<T>::MapType& sh_map = GetShaderMap<typename ShaderTypeTraits<T>::MapType>();
+    for (auto it = sh_map.begin(); it != sh_map.end();)
+    {
+        T* const sh = it->second;
+        if (sh->settings & settings)
+        {
+            it = sh_map.erase(it);
+            sh->dwFlags &= ~xr_resource_flagged::RF_REGISTERED;
+        }
+        else
+            ++it;
     }
 }
 

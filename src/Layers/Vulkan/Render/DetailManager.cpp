@@ -256,8 +256,12 @@ CDetailManager::CDetailManager() : xrc("detail manager")
     m_time_rot_2 = 0;
     m_time_pos = 0;
     m_global_time_old = 0;
+    TakeSettings();
+}
 
-    // KD: variable detail radius
+// KD: variable detail radius
+void CDetailManager::TakeSettings()
+{
     dm_size = dm_current_size;
     dm_cache_line = dm_current_cache_line;
     dm_cache1_line = dm_current_cache1_line;
@@ -270,6 +274,25 @@ CDetailManager::CDetailManager() : xrc("detail manager")
     m_group_boxes.resize((m_groups.size() + CullBoxes::COUNT - 1) / CullBoxes::COUNT);
     m_grid.resize(size_t(dm_cache_line) * dm_cache_line);
     m_slots = std::make_unique<Slot[]>(dm_cache_size);
+}
+
+// The level's models and slots stay: only the cells round the eye are made for the radius, the density and the height.
+void CDetailManager::FollowSettings()
+{
+    if (dm_size == dm_current_size && fsimilar(ps_r__Detail_density, ps_current_detail_density) &&
+        fsimilar(ps_current_detail_height, ps_r__Detail_height))
+        return;
+    WaitForCalc();
+    for (u32 i = 0; i < std::size(m_visibles); ++i)
+    {
+        for (auto& visible : m_visibles[i])
+            visible.clear();
+        m_visibleObjectIds[i].clear();
+    }
+    cache_task.clear();
+    TakeSettings();
+    if (dtFS)
+        cache_Initialize();
 }
 
 CDetailManager::~CDetailManager()

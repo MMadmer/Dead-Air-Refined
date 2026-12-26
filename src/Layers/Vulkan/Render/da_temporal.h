@@ -31,9 +31,6 @@ Fvector2 da_jitter_clip();
 bool da_history_reset();
 // Requests a history reset for the next frame (level load, teleport, camera cut, size change).
 void da_history_request_reset(pcstr why);
-// A frame that took this frame's reset and then rendered nothing (the first one after a renderer
-// reset) hands it on to the next frame.
-void da_history_carry_reset();
 // The environment the previous frame drew with (xrEngine/env/EnvironmentFrame.h), this frame's after a history reset: what
 // moves with the wind, the water and the weather is deformed a second time with it for the motion vectors.
 const env::EnvironmentFrame& da_environment_prev();

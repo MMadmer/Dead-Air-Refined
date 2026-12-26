@@ -32,7 +32,8 @@ void CRenderDevice::Destroy()
     xr_delete(Statistic);
 }
 
-void CRenderDevice::Reset(pcstr what_for, bool precache /*= true*/)
+// The frame after it shows the game again, so it raises no loading screen and precaches nothing.
+void CRenderDevice::Reset(pcstr what_for)
 {
     const auto dwWidth_before = dwWidth;
     const auto dwHeight_before = dwHeight;
@@ -41,20 +42,6 @@ void CRenderDevice::Reset(pcstr what_for, bool precache /*= true*/)
     // A timer of its own: the global one stands still while the game is paused (a reset from the main menu).
     CTimer timer;
     timer.Start();
-
-    // The loading screen comes up first and the renderer is reset under it (the options applied as the menu closes):
-    // a frame of the game's hands it to its own presenter, which draws it meanwhile. Not inside a loading, which shows
-    // it already, not before the first one, which has no screen to show yet, not where the precache shows none, and
-    // not for a device that cannot draw now (a frame of it would reset it once more, inside this reset).
-    if (precache &&
-        !load_screen_renderer.IsActive() &&
-        g_pGamePersistent &&
-        g_pGamePersistent->IsLoaded() &&
-        GEnv.Render->GetDeviceState() == DeviceState::Normal)
-    {
-        load_screen_renderer.Start(false);
-        g_pGamePersistent->LoadStage();
-    }
 
     m_imgui_render->OnDeviceResetBegin();
 
@@ -69,13 +56,7 @@ void CRenderDevice::Reset(pcstr what_for, bool precache /*= true*/)
     SetupStates();
     picture_settings.Remember();
 
-    if (precache)
-        PreCache(20, false);
-
     Msg("*** RESET [%u ms], the renderer's %u ms: %s", u32(timer.GetElapsed_ms()), renderer_ms, what_for);
-
-    // TODO: Remove this! It may hide crash
-    Memory.mem_compact();
 
     seqDeviceReset.Process();
     if (dwWidth_before != dwWidth || dwHeight_before != dwHeight)

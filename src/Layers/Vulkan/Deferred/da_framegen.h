@@ -71,8 +71,8 @@ struct da_framegen_registrar
 // finishes the presents it queued (they read the hudless copy).
 void da_framegen_stop();
 // Renderer create (before the main target) and reset_begin (after the targets are gone), where no
-// back buffer view exists: the running backend stops, and when r__framegen asks for another one
-// the swap chain is rebuilt through the new backend's provider.
+// back buffer view exists: the running backend stops, and only when r__framegen asks for another one
+// is the swap chain rebuilt, through the new backend's provider.
 void da_framegen_switch();
 // Renderer create and reset_end, once the targets exist: the backend starts at the display size.
 void da_framegen_start();

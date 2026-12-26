@@ -121,9 +121,9 @@ static bool create_shader(LPCSTR const pTarget, u32 const* buffer, size_t const 
 }
 
 // An engine shader from the player's cache or the release's pack, else through DXC.
-static bool make_shader(const gs::Permutation& permutation, bool disasm, void*& result)
+static bool make_shader(const gs::Permutation& permutation, bool disasm, void*& result, gs::Closure& files)
 {
-    const gs::PermutationKey key = da_dxc_key(permutation);
+    const gs::PermutationKey key = da_dxc_key(permutation, &files);
     // Refused by DXC, by the layer or by the release's pack: no cache probe, no compile.
     if (da_dxc_refused(permutation, key))
         return false;
@@ -157,8 +157,57 @@ static bool make_shader(const gs::Permutation& permutation, bool disasm, void*& 
     return created;
 }
 
+// The macros and the values that a release brings compiled are gvk_shader_options.inl's.
+xr_vector<CRender::ShaderOption> CRender::shader_options() const
+{
+    xr_vector<ShaderOption> options;
+    const auto choose = [&options](gs::Option option, u32 value) { options.push_back({option, value}); };
+    choose(gs::Option::ShadowMap, m_SMAPSize);
+    choose(gs::Option::StaticSun, o.sunstatic);
+    // What the advanced post-process draws.
+    if (o.advancedpp)
+    {
+        choose(gs::Option::SoftWater, ps_r2_ls_flags.test(R2FLAG_SOFT_WATER));
+        choose(gs::Option::SoftParticles, ps_r2_ls_flags.test(R2FLAG_SOFT_PARTICLES));
+        choose(gs::Option::DepthOfField, ps_r2_ls_flags.test(R2FLAG_DOF));
+        choose(gs::Option::LensDirt, 1);
+        choose(gs::Option::ScreenShafts, ps_r2_sss_enable);
+        choose(gs::Option::SunShafts, ps_r_sun_shafts);
+        choose(gs::Option::SunQuality, ps_r_sun_quality);
+        choose(gs::Option::SteepParallax, ps_r2_ls_flags.test(R2FLAG_STEEP_PARALLAX));
+    }
+    choose(gs::Option::Technicolor, ps_r2_technicolor);
+    choose(gs::Option::Vignette, ps_r2_vignette);
+    choose(gs::Option::FilmGrain, ps_r2_filmgrain);
+    choose(gs::Option::LensWater, ps_r2_lenswater);
+    choose(gs::Option::Reflections, ps_r_water_reflection);
+    choose(gs::Option::ReflectionJitter, ps_r_water_reflection && ps_r2_ls_flags_ext.test(R3FLAGEXT_SSR_JITTER));
+    return options;
+}
+
+u64 CRender::shader_settings() const
+{
+    // Which of a model's textures its shader takes is a setting too (Blender_Recorder.cpp, TextureDescrManager.cpp).
+    const u32 taken[] = {ps_r2_ls_flags.test(R2FLAG_DETAIL_BUMP), u32(ps_r__parallax_force)};
+    u64 key = gs::Digest(taken, sizeof(taken));
+    for (const ShaderOption& one : shader_options())
+        key = gs::Digest(&one.value, sizeof(one.value), key);
+    return key;
+}
+
+void CRender::forget_changed_shaders()
+{
+    xr_vector<ShaderOption> now = shader_options();
+    u32 changed = 0;
+    for (size_t i = 0; i < m_made_with.size(); ++i)
+        changed |= u32(m_made_with[i] != now[i]) << i;
+    if (changed)
+        Resources->ForgetShadersOf(changed);
+    m_made_with = std::move(now);
+}
+
 bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
-    pcstr pTarget, u32 Flags, void*& result)
+    pcstr pTarget, u32 Flags, void*& result, u32& settings)
 {
     // A cold cache compiles for a long while on the main thread (a renderer restart, the first start): it is alive.
     da_watchdog_beat();
@@ -186,37 +235,22 @@ bool CRender::shader_compile(pcstr name, IReader* fs, pcstr pFunctionName,
     permutation.entry = pFunctionName;
     permutation.target = pTarget;
 
-    // The macros and the values that a release brings compiled are gvk_shader_options.inl's.
     std::vector<gs::Definition>& defines = permutation.defines;
-    const auto choose = [&defines](gs::Option option, u32 value) { gs::AddOption(defines, option, value); };
     for (const gvk::ShaderMacro& macro : m_ShaderOptions)
         defines.push_back({macro.Name, macro.Definition ? macro.Definition : ""});
     gs::AddConstants(defines);
-    gs::AddNumber(defines, gs::Option::ShadowMap, m_SMAPSize);
-    choose(gs::Option::StaticSun, o.sunstatic);
+    gs::AddOption(defines, gs::Option::Skinning, m_skinning != 0);
     if (o.forcegloss)
         defines.push_back({"FORCE_GLOSS", std::to_string(o.forcegloss_v)});
-    choose(gs::Option::Skinning, m_skinning != 0);
+    const xr_vector<ShaderOption> options = shader_options();
+    for (const auto [option, value] : options)
+        option == gs::Option::ShadowMap ? gs::AddNumber(defines, option, value) : gs::AddOption(defines, option, value);
 
-    // What the advanced post-process draws.
-    if (o.advancedpp)
-    {
-        choose(gs::Option::SoftWater, ps_r2_ls_flags.test(R2FLAG_SOFT_WATER));
-        choose(gs::Option::SoftParticles, ps_r2_ls_flags.test(R2FLAG_SOFT_PARTICLES));
-        choose(gs::Option::DepthOfField, ps_r2_ls_flags.test(R2FLAG_DOF));
-        choose(gs::Option::LensDirt, 1);
-        choose(gs::Option::ScreenShafts, ps_r2_sss_enable);
-        choose(gs::Option::SunShafts, ps_r_sun_shafts);
-        choose(gs::Option::SunQuality, ps_r_sun_quality);
-        choose(gs::Option::SteepParallax, ps_r2_ls_flags.test(R2FLAG_STEEP_PARALLAX));
-    }
-    choose(gs::Option::Technicolor, ps_r2_technicolor);
-    choose(gs::Option::Vignette, ps_r2_vignette);
-    choose(gs::Option::FilmGrain, ps_r2_filmgrain);
-    choose(gs::Option::LensWater, ps_r2_lenswater);
-    choose(gs::Option::Reflections, ps_r_water_reflection);
-    choose(gs::Option::ReflectionJitter, ps_r_water_reflection && ps_r2_ls_flags_ext.test(R3FLAGEXT_SSR_JITTER));
-
-    return make_shader(permutation, o.disasm, result);
+    gs::Closure files;
+    const bool made = make_shader(permutation, o.disasm, result, files);
+    settings = 0;
+    for (size_t i = 0; i < options.size(); ++i)
+        settings |= u32(gs::ReadsOption(files, options[i].option)) << i;
+    return made;
 }
 } // namespace xray::render

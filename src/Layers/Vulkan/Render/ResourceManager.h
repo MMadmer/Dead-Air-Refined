@@ -81,13 +81,14 @@ public:
         }
         return false;
     }
-    // All of them again, for `change` makes other contents of theirs; it answers the new hash.
-    template <typename Change>
-    void change_all(Change&& change)
+    // One more user of each: what nobody else holds stays while they are kept.
+    xr_vector<resptr_core<T, resptr_base<T>>> keep() const
     {
-        const auto before = std::exchange(m_all, {});
-        for (const auto& [content, one] : before)
-            m_all.emplace(one->content = change(*one), one);
+        xr_vector<resptr_core<T, resptr_base<T>>> kept;
+        kept.reserve(m_all.size());
+        for (const auto& [content, one] : m_all)
+            kept.emplace_back(one);
+        return kept;
     }
     size_t size() const { return m_all.size(); }
 
@@ -266,8 +267,10 @@ public:
     void OnDeviceCreate(LPCSTR name);
     void OnDeviceDestroy(BOOL bKeepTextures);
 
-    void reset_begin();
-    void reset_end();
+    // The passes there are, with their shaders, pipelines and textures.
+    xr_vector<ref_pass> KeepPasses() const { return v_passes.keep(); }
+    // These settings (xr_resource_shader::settings) are others now: the shaders that read them are found no more.
+    void ForgetShadersOf(u32 settings);
 
     void CompatibilityCheck();
 
@@ -286,8 +289,6 @@ public:
     SGeometry* CreateGeom(u32 FVF, VertexBufferHandle vb, IndexBufferHandle ib);
 
     void DeleteGeom(const SGeometry* VS);
-    // The dynamic buffers were made again.
-    void RemarkGeoms();
     void DeferredLoad(BOOL E) { bDeferredLoad = E; }
     void BeginDeferredUpload();
     void DeferredUpload();
@@ -321,6 +322,9 @@ private:
 
     template <typename T>
     bool DestroyShader(const T* sh);
+
+    template <typename T>
+    void ForgetShaders(u32 settings);
 
     template <typename T>
     bool reclaim(xr_vector<T*>& vec, const T* ptr)

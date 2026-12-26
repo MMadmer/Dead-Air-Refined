@@ -92,7 +92,9 @@ public:
     ref_rt rt_da_mblur_tile;
     ref_rt rt_da_mblur_near;
 
-    ref_rt rt_LUM_pool[2]; // 1xfp32,1x1,		exp-result -> scaler
+    // The exposure the eye has adapted to, one texel, the last frame's and this one's: it outlives the targets, or the
+    // picture would flash with every one of them made again.
+    inline static ref_rt rt_LUM_pool[2];
     ref_texture t_LUM_src; // source
     ref_texture t_LUM_dest; // destination & usage for current frame
 
@@ -209,6 +211,7 @@ private:
     // the field's noise per pixel.
     ref_rt rt_cloud_map;
     ref_rt rt_clouds[2]; // the volumetric march at half resolution: current, history
+    bool clouds_history{}; // the second one holds a frame
     ref_shader s_clouds_march;
     ref_shader s_clouds_composite;
     gvk::Texture2D* cloud_readback[2]{}; // one texel of the cloud map, the sun's column, two frames deep
@@ -269,7 +272,7 @@ private:
     bool m_da_bloom_ran{}; // the pyramid is this frame's: combine_2 adds it
     u32 m_da_lexp_frame{}; // the frame the local exposure's maps were last made
     float m_da_lexp_strength{}; // the local exposure of this frame, 0: combine_2 leaves it out
-    float m_nv_gain{1.f}; // the night vision's gain in the exposure the meter last wrote
+    inline static float m_nv_gain{1.f}; // the night vision's gain in the exposure the meter last wrote
     bool m_da_mblur_ran{}; // the motion blur's tiles are this frame's: combine_2 gathers along them
     Fmatrix m_da_mblur_prev{}; // this frame's view space to the previous frame's clip space
 
@@ -367,6 +370,7 @@ public:
     void accum_reflected(CBackend& cmd_list, light* L);
 
     void da_exposure_create();
+    static void da_exposure_forget(); // the renderer goes: the adapted exposure with it
     void phase_exposure(bool blurred); // blurred: the final pass reads the meter's picture
     void da_save_picture_create();
     // The finished frame reduced to the picture of a save; the target keeps the texture.

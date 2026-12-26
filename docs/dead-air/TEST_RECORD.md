@@ -569,3 +569,23 @@ suite `openness` give the cost of the parts.
 | Time to load | `frame_cost` and `soak` (`qa_soak_loads = 8`): the sum of the log's phases, Cordon (`qa_pedro`) and Jupiter (`light_test`) | Pass: Cordon 9.3 s after a start and 3.1 s for each of eight loads that follow, Jupiter 10.4 s; the longest phase that was, 17.1 s, is 1.2 s |
 | Time of a frame | `frame_cost`: Cordon at a clear noon and in a storm, Jupiter at 01:00; `storm_check` for the frame a discharge begins in | Pass: 62 frames a second at noon (the processor's frame 9.9 ms, the card's 15.8), 74 in the storm (8.7 ms, 12.2), 77 on Jupiter at night (9.6 ms, 13.5 with frames in flight); the same view of Cordon was 52 before the overhaul and is 58 after it; the shadow map of a discharge costs 0.34-0.36 ms in its one frame |
 | Memory of the card | `r__vram_census` at the end of the same runs | Pass: 3 904 MB of the process at noon with no map of the rain, 3 947 MB in the storm with its three maps of 16 MB, 4 491 MB on Jupiter |
+
+## The options applied without a loading screen (1.7.0)
+
+The runs of 26.12.2026, Dev, the QA rig on the player's settings (as above), `Run-WaterQa.ps1 -Scenario settings_apply -Save
+fogqa`; the time of the reset from the log's `*** RESET`, then the longest frame. The loading screen was raised by no step.
+Before, every `vid_restart` took 355 to 396 ms, whatever had changed, with twenty frames of the loading screen after it.
+
+| Run | Result |
+| --- | --- |
+| Nothing changed, the sharpness, the volumetric light | No reset, ordinary frames |
+| The grass's height, density, radius | No reset; 118, 35 and 24 ms |
+| Ray tracing off, on | 20 ms, 38 ms; 20 ms, 77 ms |
+| The vignette, the size of the shadow map | 27 ms, 47 ms; 26 ms, 58 ms |
+| FSR in place of DLSS | 56 ms, 76 ms |
+| FSR's frame generation on, off | 72 ms, 88 ms; 85 ms, 103 ms (320 and 286 ms beside no old swap chain) |
+| The resolution, and back | 70 ms, 212 ms; 66 ms, 182 ms: the longest frame loads the interface's textures again |
+| The menu opened and closed in one tick | No reset, 307 ms |
+
+Not run: the menu's closing by itself, HDR output on and off, DLSS frame generation (the card has none), the Release build, the
+unit tests.

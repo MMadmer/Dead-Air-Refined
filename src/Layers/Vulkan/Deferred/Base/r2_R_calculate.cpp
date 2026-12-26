@@ -108,13 +108,6 @@ void CRender::Calculate()
     o.mt_calculate  = ps_r2_mt_calculate > 0;
     o.mt_render     = ps_r2_mt_render > 0;
 
-    if (m_bFirstFrameAfterReset)
-    {
-        // Nothing is drawn, but this frame's occlusion task is already running.
-        TaskScheduler->Wait(ProcessHOMTask);
-        return;
-    }
-
     // Render draws no scene under such a menu and would never sync the rain and sun passes.
     if (IMainMenu* menu = g_pGamePersistent->m_pMainMenu; menu && menu->CanSkipSceneRendering())
         return;

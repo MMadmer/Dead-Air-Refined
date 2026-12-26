@@ -270,6 +270,8 @@ void CModelPool::ForgetNames()
     m_names.clear();
 }
 
+CModelPool::CModelPool() : m_shaders_made_for(RImplementation.shader_settings()) {}
+
 CModelPool::~CModelPool()
 {
     DeleteQueue();
@@ -486,11 +488,12 @@ void CModelPool::ClearPool(bool complete)
 // A shader is made for the settings of its time: the models kept from before a change of them are read again.
 void CModelPool::OnLevelLoad()
 {
-    if (m_settings.Changed().empty())
+    const u64 settings = RImplementation.shader_settings();
+    if (m_shaders_made_for == settings)
         return;
     const bool kept = !m_kept.empty();
     ClearPool(true);
-    m_settings.Remember();
+    m_shaders_made_for = settings;
     if (kept)
         Prefetch();
 }

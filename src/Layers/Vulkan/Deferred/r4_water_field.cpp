@@ -178,7 +178,9 @@ bool has_surface(const ref_texture& tex)
 // (da_water_map2.w only tells them whether to believe what comes back).
 void da_water_field_create_placeholder()
 {
-    publish_placeholder();
+    // The map is the level's, not the targets': it stays when they are made again.
+    if (!has_surface(g_field_tex))
+        publish_placeholder();
 }
 
 void da_water_field_release()

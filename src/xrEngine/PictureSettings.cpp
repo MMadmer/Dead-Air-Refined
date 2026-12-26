@@ -6,61 +6,54 @@
 #include "XR_IOConsole.h"
 #include "xr_ioc_cmd.h"
 
-#include <algorithm>
-#include <string_view>
+#include <iterator>
 
 namespace
 {
-// Focus, the visor, sunlight and colour of the weather, the season a level's loading takes over, and the card's
-// abilities, which are no setting.
-constexpr std::string_view not_made_from[] = {
-    "r2_aberration", "r2_aberration_val", "r2_dof", "r2_dof_diff_far", "r2_dof_diff_near", "r2_dof_far", "r2_dof_focus",
-    "r2_dof_kernel", "r2_dof_near", "r2_dof_pickable", "r2_dof_sky", "r2_dof_time", "r2_lensdirt_val",
-    "r2_lenswater_val", "r2_sun_lumscale", "r2_sun_lumscale_amb", "r2_sun_lumscale_hemi", "r2_vibrance_val", "r__caps",
-    "r__season", "r__season_day", "r__season_daylight", "r__season_weather",
+// A setting that starts to size or to choose a target, or to pick a shader of the renderer's own, belongs here.
+constexpr pcstr made_from[] = {
+    // the window and the swap chain
+    "vid_mode", "vid_window_mode", "vid_monitor", "r__hdr_output", "r__framegen",
+    // the render size
+    "r__dlss", "r__dlss_model", "r__fsr", "r__xess",
+    // the traced effects
+    "r__rtao", "r__rt_gi", "r__rt_quality", "r__rt_reflections", "r__rt_shadows",
+    // the other targets
+    "r2_lenswater", "r2_ssao_mode", "r2_sun_quality", "r2_smap_size", "r3_dynamic_wet_surfaces_sm_res", "r__visor_drops",
+    "r__water_ripple",
+    // what the renderer's own shaders are compiled with (CRender::shader_settings)
+    "r2_dof_enable", "r2_filmgrain", "r2_soft_particles", "r2_soft_water", "r2_sss_enable", "r2_steep_parallax",
+    "r2_sun_shafts", "r2_technicolor", "r2_vignette", "r3_water_refl", "r3_water_refl_jitter",
 };
 
-bool counts(std::string_view name)
+xr_string value_of(pcstr name)
 {
-    const bool renderer = name.size() > 2 && name[0] == 'r' && (name[1] == '_' || (name[1] >= '0' && name[1] <= '9'));
-    if (!renderer && !name.starts_with("rs_") && !name.starts_with("vid_"))
-        return false;
-    return std::ranges::find(not_made_from, name) == std::end(not_made_from);
-}
-
-template <typename Take>
-void each_setting(const Take& take)
-{
-    for (const auto& [name, command] : Console->Commands)
-    {
-        if (!counts(name))
-            continue;
-        IConsole_Command::TStatus value;
-        command->GetStatus(value);
-        if (value[0])
-            take(name, value);
-    }
+    IConsole_Command* const command = Console->GetCommand(name);
+    if (!command)
+        return {};
+    IConsole_Command::TStatus value{};
+    command->GetStatus(value);
+    return value;
 }
 } // namespace
 
 void PictureSettings::Remember()
 {
     m_values.clear();
-    each_setting([this](pcstr name, pcstr value) { m_values.emplace_back(name, value); });
+    for (pcstr name : made_from)
+        m_values.push_back(value_of(name));
 }
 
 xr_string PictureSettings::Changed() const
 {
     xr_string names;
-    auto kept = m_values.begin();
-    each_setting([&](pcstr name, pcstr value)
+    for (size_t i = 0; i < std::size(made_from); ++i)
     {
-        kept = std::find_if(kept, m_values.end(), [name](const auto& one) { return one.first >= name; });
-        if (kept != m_values.end() && kept->first == name && kept->second == value)
-            return;
+        if (i < m_values.size() && m_values[i] == value_of(made_from[i]))
+            continue;
         if (!names.empty())
             names += ", ";
-        names += name;
-    });
+        names += made_from[i];
+    }
     return names;
 }

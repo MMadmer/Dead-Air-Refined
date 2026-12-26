@@ -35,6 +35,11 @@ struct Module;
 struct LevelCuts;
 }
 
+namespace gvk::shader
+{
+enum class Option : u32;
+}
+
 namespace xray::render
 {
 class SceneTargets;
@@ -200,6 +205,8 @@ struct render_sun : public i_render_phase
     void calculate() override;
     void render() override;
     void flush() override;
+    // The maps are made anew: nothing kept is in them.
+    void forget();
 
     void accumulate_cascade(u32 cascade_ind);
 
@@ -212,15 +219,14 @@ struct render_sun : public i_render_phase
     Fvector m_snap_anchor[R__NUM_SUN_CASCADES]{};
 
     // The middle and far maps kept between their draws (render_phase_sun.cpp). A kept map is only ever sampled
-    // with the matrix it was drawn with, so the pair is stored together. Lifecycle events need no explicit hooks:
-    // any pause longer than the interval (level load, device reset) ends the slot by age before it is sampled again.
+    // with the matrix it was drawn with, so the pair is stored together. A level's loading is longer than the
+    // interval: it ends the slot by age before it is sampled again.
     struct smap_cache
     {
         Fmatrix xform; // matrix the cached map was rendered with
         Fvector cam_pos; // camera position at render time
         Fvector cam_dir; // camera direction at render time
         Fvector sun_dir; // sun direction at render time
-        const void* target{ nullptr }; // the render targets it was drawn into (a device reset makes them anew)
         u32 time_ms{ 0 };
         bool valid{ false };
     };
@@ -359,8 +365,6 @@ public:
     SMAP_Allocator LP_smap_pool;
 
     R_sync_point q_sync_point;
-
-    bool m_bFirstFrameAfterReset{}; // Determines weather the frame is the first after resetting device.
 
     bool m_fast_geom_loaded{};
 
@@ -529,7 +533,7 @@ public:
     // The same of the traced reflections (pass_reflections).
     std::atomic<bool> traced_displayed{};
     bool shader_compile(pcstr name, IReader* fs,
-        pcstr pFunctionName, pcstr pTarget, u32 Flags, void*& result) override;
+        pcstr pFunctionName, pcstr pTarget, u32 Flags, void*& result, u32& settings) override;
 
     // Information
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
@@ -607,7 +611,25 @@ public:
     void addShaderOption(pcstr name, pcstr value);
     void clearAllShaderOptions() { m_ShaderOptions.clear(); }
 
+    // What the settings make of the shaders: those made at another answer are others.
+    u64 shader_settings() const;
+
 private:
+    struct ShaderOption
+    {
+        gvk::shader::Option option;
+        u32 value;
+        bool operator==(const ShaderOption&) const = default;
+    };
+    // The same options in the same order whatever the settings are.
+    xr_vector<ShaderOption> shader_options() const;
+    void forget_changed_shaders();
+    void take_map_sizes();
+
+    // The passes held through a reset, and the settings the shaders there are were made with.
+    xr_vector<ref_pass> m_kept_passes;
+    xr_vector<ShaderOption> m_made_with;
+
     xr_vector<gvk::ShaderMacro> m_ShaderOptions;
 
     IRender_Sector::sector_id_t largest_sector_id{ IRender_Sector::INVALID_SECTOR_ID };

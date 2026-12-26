@@ -32,6 +32,8 @@ void AddConstants(std::vector<Definition>& defines);
 void AddOption(std::vector<Definition>& defines, Option option, uint32_t value);
 // Adds a GVK_NUMBER's macro, whatever the number.
 void AddNumber(std::vector<Definition>& defines, Option option, uint32_t number);
+// Whether one of the files names a macro of the option: a shader none of whose files does is the same at its every value.
+bool ReadsOption(const Closure& files, Option option);
 
 struct DeclaredPermutation
 {

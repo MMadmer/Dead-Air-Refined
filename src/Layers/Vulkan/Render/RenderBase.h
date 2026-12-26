@@ -132,7 +132,6 @@ public:
     _IndexStream Index;
 
     IndexStagingBuffer QuadIB;
-    IndexBufferHandle old_QuadIB;
 
 protected:
     R_dsgraph_structure contexts_pool[R__NUM_CONTEXTS];

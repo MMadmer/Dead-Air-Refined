@@ -387,13 +387,21 @@ All of them are registered by `Deferred/xrRender_console.cpp`. Token **names** a
 | `r__gpu_capture` | call | - | no | a RenderDoc capture of the next frame |
 | `r__vram_census` | call | - | no | the video memory by kind and by creator, the largest resources, the places of the frame's targets, and the textures loaded for drawing that no pass drew (section 13) |
 
-Changing `r__aa`, `r__fsr`, `r__dlss`, `r__dlss_model`, `r__xess`, `r__framegen`, `r__hdr_output` or `r__upscale_sharpness` applies
-without a restart (`vid_restart` recreates the targets, the upscaler contexts and, for frame generation, the swap chain). The console
-of each feature is in its document (`render-features/`). `r__low_latency`, `r__hdr_paper_white` and `r__hdr_peak` change with
-the next frame, without that restart. A `vid_restart` asked for while a level loads (the game's `xr_actor.script` asks at every load) makes the
-targets again only when a setting of the picture (`r_*`, `rs_*`, `vid_*`) has changed since they were made
-(`PictureSettings`); at any other time it always does. The log's `*** RESET` line says what a reset was for and which
-settings had changed.
+Changing `r__aa`, `r__fsr`, `r__dlss`, `r__dlss_model`, `r__xess`, `r__framegen` or `r__hdr_output` applies without a restart of
+the game, at the next `vid_restart`. `r__upscale_sharpness`, `r__low_latency`, `r__hdr_paper_white`, `r__hdr_peak` and the grass
+(`r__detail_density`, `r__detail_height`, `r__detail_radius`) change with the next frame, without a `vid_restart`. The console of
+each feature is in its document (`render-features/`).
+
+A `vid_restart` makes the targets again only when a setting they are made from has changed since (the list in
+`PictureSettings.cpp`), whoever asks for it and whenever; otherwise it does nothing. The log's `*** RESET` line says what a reset
+was for and which settings had changed. No reset raises the loading screen. It keeps what the change does not touch:
+
+- buffers, textures, models, the grass, the water map, the adapted exposure;
+- the passes with their pipelines, but for the shaders whose sources name a macro of a changed setting
+  (`CRender::forget_changed_shaders`);
+- the upscaler, while its kind, quality, model and display size are the same;
+- the swap chain, while its size and format are the same. A new one is made with the old one handed to the driver
+  (`oldSwapchain`), from the layer's own chain to FSR's frame generation and back too (`ChainHandover`).
 
 ### 6.2 `r__caps` keys
 

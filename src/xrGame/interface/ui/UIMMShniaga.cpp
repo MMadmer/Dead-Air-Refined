@@ -130,7 +130,6 @@ void CUIMMShniaga::InitShniaga(CUIXml& xml_doc, LPCSTR path)
     m_sound->music_Play();
 }
 
-void CUIMMShniaga::OnDeviceReset() {}
 
 void CUIMMShniaga::CreateList(xr_vector<CUIStatic*>& lst, CUIXml& xml_doc, LPCSTR path, bool required /*= true*/)
 {

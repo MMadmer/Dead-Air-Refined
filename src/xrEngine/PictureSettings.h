@@ -2,8 +2,8 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
-// What the picture's console settings (r_*, rs_*, vid_*) said when the renderer's targets were last made. The settings
-// the game's scripts drive in play do not count: every frame, or the loading of a level, reads them itself.
+// What the settings the window, the swap chain and the renderer's targets are made from said when they were last made.
+// Every other setting of the picture is read by the frame itself and needs no reset.
 class PictureSettings
 {
 public:
@@ -13,5 +13,5 @@ public:
     [[nodiscard]] xr_string Changed() const;
 
 private:
-    xr_vector<std::pair<xr_string, xr_string>> m_values; // the name and the value, in the console's order
+    xr_vector<xr_string> m_values; // in the order of the list, empty for a command there is none of
 };

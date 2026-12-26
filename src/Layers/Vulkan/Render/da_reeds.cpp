@@ -217,6 +217,12 @@ void da_reeds_level_unload()
 
 void da_reeds_apply_switch()
 {
+    if (s.loaded && da_reeds_rays_outgrown())
+    {
+        da_rt_level_unload();
+        da_reeds_rays_forget_models();
+        da_rt_level_load();
+    }
     if (!s.loaded || s.detached == (ps_r__reeds != 0))
         return;
     // The ray tracing scene holds the hierarchies' models: it lets go of them first and gathers them again after the

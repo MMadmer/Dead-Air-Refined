@@ -30,7 +30,6 @@ class CMainMenu : public IMainMenu,
                   public pureRender,
                   public CDialogHolder,
                   public CUIWndCallback,
-                  public CDeviceResetNotifier,
                   public CUIResetNotifier
 {
     CUIDialogWnd* m_startDialog;
@@ -43,11 +42,10 @@ class CMainMenu : public IMainMenu,
         flNeedChangeCapture = (1 << 3),
         flRestoreCursor = (1 << 4),
         flGameSaveScreenshot = (1 << 5),
-        flNeedVidRestart = (1 << 6),
-        flNeedUIRestart = (1 << 7),
+        flNeedUIRestart = (1 << 6),
         // the menu opened over a level: the level draws once more, without the menu, for the render
         // target of the game's frame ($user$game_frame)
-        flFrameCapture = (1 << 8),
+        flFrameCapture = (1 << 7),
     };
     Flags16 m_Flags;
     string_path m_screenshot_name;
@@ -136,8 +134,6 @@ public:
     // before the menu exists, or from the console while the console still owns the input.
     static void RequestModsDialog();
 
-    void SetNeedVidRestart();
-    void OnDeviceReset() override;
     void OnUIReset() override;
 
     CEventNotifierCallback::CID m_script_reset_event_cid;
