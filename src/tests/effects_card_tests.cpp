@@ -436,8 +436,9 @@ struct OnBoth
             return;
         // One near the other for each of them, whatever their order is.
         const auto first_axis = [](const Record& record) { return cell(record, 0); };
-        std::ranges::sort(expected, {}, first_axis);
-        std::ranges::sort(found, {}, first_axis);
+        const auto place = [](const Record& record) { return std::array{cell(record, 0), cell(record, 1), cell(record, 2)}; };
+        std::ranges::sort(expected, {}, place);
+        std::ranges::sort(found, {}, place);
         u32 wrong = 0;
         for (size_t i = 0; i < expected.size(); ++i)
         {
@@ -769,6 +770,51 @@ TEST(effects_card, grids)
         replace("COUNT", kind.count);
         both.compare(text, 5, {}, 4e-3f, Shown::Sprites, nullptr, 2e-3f);
     }
+}
+
+// Two numbers of a cell share a word: whatever a pass writes of them, the other one stays.
+TEST(effects_card, halves_of_cells)
+{
+    OnBoth both;
+    both.compare(R"(
+effect tested {
+    grid cells {
+        target = "TARGET"
+        cells = (16, 12, 8)
+        extent = (4, 3, 2)
+        halves = "a, b, c, d, e"
+        cell.spawn {
+            cell.a = cell.index.x * 0.1
+            cell.b = cell.index.y * 0.1
+            cell.c = (cell.index.z * 0.1, 1, 2)
+            cell.d = 0.5
+            cell.e = 0
+        }
+        cell.update { cell.e += 0.25 }
+        stage spread {
+            cell.b = sample(b, cell.position + (0.1, 0.05, 0.02))
+            let of_a = beside(a, 1, 0, 0) + beside(a, -1, 0, 0)
+            cell.a = of_a * 0.25 + sample(a, cell.position + (0.03, 0.02, 0.1)) * 0.5
+        }
+        stage first { cell.a = cell.a * 0.9 + 0.1 + cell.poured.a }
+        stage second { cell.b = cell.b * 0.9 + 0.2 + cell.poured.b }
+        stage lots (repeat = 3) { cell.c = (beside(c, 0, 0, 1).x, beside(c, 0, 0, 1).y * 0.9, cell.d) }
+        stage last { cell.d = cell.d * 0.5 + cell.e }
+        sprites { sort = none material = (cell.a, cell.b, cell.c.x, cell.c.y) color = (cell.c.z, cell.d, cell.e, 1) }
+    }
+    emitter pours {
+        target = "TARGET"
+        emitter.update { spawn_rate(per_second = 200) }
+        particle.spawn {
+            particle.lifetime = 0.2
+            place_in_ball(radius = 0.8)
+            pour(cells.a, 0.5, particle.position)
+            pour(cells.b, 0.25, particle.position)
+        }
+        sprites { sort = none }
+    }
+}
+)", 9, {}, 6e-3f);
 }
 
 // Each keeps the numbers of others: a rope holds together, and what follows somebody finds him.

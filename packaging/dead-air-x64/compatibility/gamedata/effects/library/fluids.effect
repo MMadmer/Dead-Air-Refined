@@ -197,6 +197,7 @@ effect fluids {
         cells = (16, 32, 16)
         extent = (2, 4, 2)
         edge = nothing
+        halves = "solid, press, apart, low, high"
         emitter.spawn {
             emitter.open_low = (1, 1, 1)
             emitter.open_high = (1, 1, 1)
@@ -222,6 +223,7 @@ effect fluids {
         cells = (32, 64, 32)
         extent = (2, 4, 2)
         edge = nothing
+        halves = "solid, flow, smoke, heat, fuel, burnt, press, apart, rest, whirl, low, high"
         lasts = 4
         emitter.spawn {
             emitter.open_low = (1, 1, 1)

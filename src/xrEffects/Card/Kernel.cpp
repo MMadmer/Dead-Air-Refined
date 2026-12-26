@@ -62,6 +62,7 @@ class Writer
     Module m;
     const Effect& m_effect;
     const Emitter& m_emitter;
+    std::map<u32, CellColumns> m_columns; // of the grids that are read
     u32 m_number = 0;                // of the emitter
     std::optional<u32> m_stage;      // whose kernel this is
     std::vector<Listener> m_listeners;
@@ -589,13 +590,28 @@ class Writer
     const Grid& grid_of(const CellsOf& cells) const { return *m_effect.emitters[cells.grid].grid; }
     Id of_row(const u32 grid, const Id numbers, const u32 word) { return get(Words, add(numbers, grid_row(m_effect, grid) + word)); }
 
+    const CellColumns& columns_of_grid(const u32 grid) { return m_columns.try_emplace(grid, m_effect.emitters[grid]).first->second; }
+    // A number out of the word it lies in.
+    Id out_of_word(const Id word, const u32 half)
+    {
+        if (!half)
+            return word;
+        const Id both_halves = m.math(Math::UnpackHalf2x16, m.type(Do::TypeVector, {m.number, 2}), {word});
+        return as_word(m.op(Do::CompositeExtract, m.number, {both_halves, half - 1}));
+    }
+    Id word_of_halves(const Id lower, const Id upper)
+    {
+        const auto held = [&](const Id word) { return between(as_number(word), -65504.f, 65504.f); };
+        return m.math(Math::PackHalf2x16, m.word, {m.op(Do::CompositeConstruct, m.type(Do::TypeVector, {m.number, 2}), {held(lower), held(upper)})});
+    }
     // Which of the columns of a number is read; the other one is written by a pass that turns it.
     Id column_of(const u32 grid, const u32 slot, const Id numbers, const bool other = false)
     {
         const Emitter& of = m_effect.emitters[grid];
+        const CellColumns::Of& lies = columns_of_grid(grid).of[slot];
         const auto doubled = std::ranges::find(of.grid->doubled, slot);
         if (doubled == of.grid->doubled.end())
-            return m.bits(slot);
+            return m.bits(lies.column);
         const u32 place = u32(doubled - of.grid->doubled.begin());
         Id turned = m.op(Do::ShiftRightLogical, m.word, {of_row(grid, numbers, WORD(GridRow, turned)), m.bits(place)});
         // What is known of this tick: the passes of the emitters before this one are over.
@@ -604,7 +620,7 @@ class Writer
             turned = add(turned, 1);
         if (m_stage && grid == m_number && of.stages[*m_stage].repeats > 1 && std::ranges::contains(of.stages[*m_stage].turned, place))
             turned = add(turned, of_record(Orders, WORD(Order, fill)));
-        return add(times(m.op(Do::BitwiseAnd, m.word, {turned, m.bits(1)}), of.particle.slots + place - slot), slot);
+        return add(times(m.op(Do::BitwiseAnd, m.word, {turned, m.bits(1)}), lies.other - lies.column), lies.column);
     }
     Id cell_word(const u32 grid, const Id ground, const Id column, const Spot& cell)
     {
@@ -624,7 +640,7 @@ class Writer
         made.ground = of_row(cells.grid, cells.numbers, WORD(GridRow, ground));
         made.is_there = is_not(made.ground, no_slot);
         for (u32 i = 0; i < cells.width; ++i)
-            made.columns.push_back(doubled ? column_of(cells.grid, cells.slot + i, cells.numbers) : m.bits(cells.slot + i));
+            made.columns.push_back(doubled ? column_of(cells.grid, cells.slot + i, cells.numbers) : m.bits(columns_of_grid(cells.grid).of[cells.slot + i].column));
         return made;
     }
     // Zeros where there is nothing.
@@ -633,8 +649,15 @@ class Writer
         const Id there = cell.inside ? both(asked.is_there, cell.inside) : asked.is_there;
         std::vector<Id> words(4);
         const Id somewhere = choose(m.word, asked.is_there, asked.ground, m.bits(0));
+        const std::vector<CellColumns::Of>& lie = columns_of_grid(cells.grid).of;
+        Id last;
         for (u32 i = 0; i < cells.width; ++i)
-            words[i] = choose(m.word, there, get(Ground, cell_word(cells.grid, somewhere, asked.columns[i], cell)), m.bits(0));
+        {
+            const CellColumns::Of& lies = lie[cells.slot + i];
+            if (!i || lies.partner != cells.slot + i - 1)
+                last = choose(m.word, there, get(Ground, cell_word(cells.grid, somewhere, asked.columns[i], cell)), m.bits(0));
+            words[i] = out_of_word(last, lies.half);
+        }
         return words;
     }
 
@@ -762,11 +785,12 @@ class Writer
         return {number, add(of_record(Orders, WORD(Order, ground)), times(number, page_words(columns_of(m_emitter)))), m.bits(page_lanes)};
     }
     Id number_of_cell(const PageOf& page) { return add(times(page.number, page_lanes), m_lane); }
+    Id own_word(const PageOf& page, const Id column) { return add(add(page.ground, page_head), add(times(column, page_lanes), m_lane)); }
     // A number of a cell of the page as it is read now, for those who go over the cells of their own grid.
     Id own_number(const PageOf& page, const u32 slot, const Id numbers)
     {
         return slot == m_emitter.told.id ? number_of_cell(page)
-                                         : get(Ground, add(add(page.ground, page_head), add(times(column_of(m_number, slot, numbers), page_lanes), m_lane)));
+                                         : out_of_word(get(Ground, own_word(page, column_of(m_number, slot, numbers))), columns_of_grid(m_number).of[slot].half);
     }
 
     void go_over_cells(const Program& program, const u32 slots, const u32 constants, const std::function<Id(u32 slot)>& attribute, const PageOf& page, const bool waits)
@@ -783,8 +807,18 @@ class Writer
                 continue;
             const auto& doubled = m_emitter.grid->doubled;
             const bool turns = m_stage && std::ranges::any_of(m_emitter.stages[*m_stage].turned, [&](const u32 place) { return doubled[place] == slot; });
-            const Id to = m_stage ? column_of(m_number, slot, numbers, turns) : m.bits(slot);
-            put(Ground, add(add(page.ground, page_head), add(times(to, page_lanes), m_lane)), result.slots[slot]);
+            const CellColumns::Of& lies = columns_of_grid(m_number).of[slot];
+            const bool has_both = lies.half && result.slots[lies.partner];
+            if (has_both && lies.half == 2)
+                continue; // the lower one has taken it along
+            const Id to = own_word(page, m_stage ? column_of(m_number, slot, numbers, turns) : m.bits(lies.column));
+            if (!lies.half)
+            {
+                put(Ground, to, result.slots[slot]);
+                continue;
+            }
+            const Id partner = has_both ? result.slots[lies.partner] : out_of_word(get(Ground, to), 3 - lies.half);
+            put(Ground, to, lies.half == 1 ? word_of_halves(result.slots[slot], partner) : word_of_halves(partner, result.slots[slot]));
         }
     }
 
@@ -1631,7 +1665,34 @@ std::vector<u32> make_beginning()
     none.emitters.emplace_back();
     return Writer(none).beginning();
 }
-u32 columns_of(const Emitter& emitter) { return emitter.particle.slots + (emitter.grid ? u32(emitter.grid->doubled.size()) : 0); }
+CellColumns::CellColumns(const Emitter& grid) : of(grid.particle.slots)
+{
+    const std::vector<u32>& doubled = grid.grid->doubled;
+    std::map<std::vector<bool>, u32> alone; // by the passes that turn it
+    for (const u32 slot : grid.grid->halves)
+    {
+        std::vector<bool> turning;
+        const u32 place = u32(std::ranges::find(doubled, slot) - doubled.begin());
+        for (const Stage& stage : grid.stages)
+            turning.push_back(std::ranges::contains(stage.turned, place));
+        turning.push_back(place < doubled.size());
+        const auto [waiting, is_first] = alone.try_emplace(std::move(turning), slot);
+        if (is_first)
+            continue;
+        of[waiting->second] = {.half = 1, .partner = slot};
+        of[slot] = {.half = 2, .partner = waiting->second};
+        alone.erase(waiting);
+    }
+    for (Of& it : of)
+        it.column = it.other = it.half == 2 ? of[it.partner].column : count++;
+    for (const u32 slot : doubled)
+        if (of[slot].half != 2)
+            of[slot].other = count++;
+    for (Of& it : of)
+        if (it.half == 2)
+            it.other = of[it.partner].other;
+}
+u32 columns_of(const Emitter& emitter) { return emitter.grid ? CellColumns(emitter).count : emitter.particle.slots; }
 bool is_turned(const Emitter& grid, const u32 place, const u32 stages)
 {
     u32 turns = 0;

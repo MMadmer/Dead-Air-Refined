@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <bit>
 #include <format>
+#include <ranges>
 #include <set>
 
 namespace effects
@@ -26,7 +27,7 @@ constexpr std::string_view effect_settings[]{"most", "yields", "distance", "fade
     "hidden", "unseen", "seed", "kind", "margin", "lod"};
 constexpr std::string_view emitter_settings[]{"target", "space", "most", "interpolate", "ages", "motion", "quality", "bounds",
     "levels", "ticks", "most_near"};
-constexpr std::string_view grid_settings[]{"target", "space", "cells", "extent", "edge", "precision", "quality", "lasts"};
+constexpr std::string_view grid_settings[]{"target", "space", "cells", "extent", "edge", "precision", "quality", "lasts", "halves"};
 constexpr u32 most_cells = 1u << 21;
 // Of a particle, what the player writes.
 constexpr std::string_view told_names[]{"particle.behind", "particle.level", "particle.signals", "particle.signal_place", "particle.signal_power"};
@@ -2109,6 +2110,26 @@ class Compiler
         }
     }
 
+    // `halves` names the numbers for which sixteen bits are enough. One that nobody reads is not kept at all.
+    void find_halves(Emitter& emitter)
+    {
+        for (const auto part : emitter.settings.text("halves") | std::views::split(','))
+        {
+            std::string_view name(part.begin(), part.end());
+            name.remove_prefix(std::min(name.find_first_not_of(' '), name.size()));
+            name = name.substr(0, name.find_last_not_of(' ') + 1);
+            const Layout::Entry* const kept = emitter.particle.find(std::format("particle.{}", name));
+            if (!kept)
+                continue;
+            if (kept->type.kind != Kind::Float)
+                problem(m_text.place, std::format("'{}' of '{}' is no number that could be kept as a half", name, emitter.name));
+            for (u32 i = 0; i < kept->type.width; ++i)
+                emitter.grid->halves.push_back(kept->slot + i);
+        }
+        std::ranges::sort(emitter.grid->halves);
+        emitter.grid->halves.erase(std::ranges::unique(emitter.grid->halves).begin(), emitter.grid->halves.end());
+    }
+
 public:
     Compiler(const Block& text, const std::string& file, const Library& library, std::vector<Problem>& problems)
         : m_text(text), m_file(file), m_library(library), m_problems(problems)
@@ -2205,6 +2226,7 @@ public:
             {
                 m_made->has_grids = true;
                 double_columns(emitter, u32(&emitter - m_made->emitters.data()));
+                find_halves(emitter);
                 if (emitter.grid->doubled.size() > 32)
                     problem(m_text.place, std::format("the passes of '{}' change more than 32 of the numbers they read of other cells", emitter.name));
             }

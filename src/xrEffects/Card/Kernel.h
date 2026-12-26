@@ -20,7 +20,22 @@ struct Listener
 };
 std::vector<Listener> listeners_of(const Effect& effect, u32 emitter);
 
-// The columns of a particle, or of a cell with those that some of its numbers have twice.
+// Where the numbers of a cell lie: some have a second column for the passes that change what they read of others, and two
+// halves that such passes turn together share a word.
+struct CellColumns
+{
+    struct Of
+    {
+        u32 column, other;    // the same when there is only one
+        u32 half = 0;         // 1 is the lower one of a word, 2 the upper, 0 when it has all of it
+        u32 partner = no_slot; // the slot of the other half
+    };
+    std::vector<Of> of; // each slot
+    u32 count = 0;
+
+    explicit CellColumns(const Emitter& grid);
+};
+// The columns of a particle, or of a cell.
 u32 columns_of(const Emitter& emitter);
 // Whether a doubled number of a cell is in its other column after so many stages of a tick.
 bool is_turned(const Emitter& grid, u32 place, u32 stages);

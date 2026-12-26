@@ -28,6 +28,7 @@ struct Grid
     // The slots of a cell that have a second column behind all others: a pass that changes what it reads of other cells
     // leaves what was there alone.
     std::vector<u32> doubled;
+    std::vector<u32> halves; // the slots of which the video card keeps two in a word
 
     u32 count() const { return cells[0] * cells[1] * cells[2]; }
     u32 pages() const { return bricks[0] * bricks[1] * bricks[2]; }
