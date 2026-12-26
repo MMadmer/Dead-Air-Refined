@@ -31,6 +31,12 @@ static_assert(sizeof(Record) == 64);
 
 std::span<const Cell> cells_of(Shown shown);
 
+// Where the cells of a grid lie in the world.
+struct GridBox
+{
+    Fvector corner, x, y, z; // the edges go from the corner
+};
+
 // Particles of one renderer of one instance.
 struct Drawn
 {
@@ -45,6 +51,7 @@ struct Drawn
     float fade;     // 1 is whole; what is far fades away
     bool in_hand;
     u32 drawing = no_slot; // of the sight, when the video card makes its records
+    GridBox box{};         // for what shows the cells of a grid
 };
 
 // How a renderer lays its ribbons.
@@ -79,7 +86,7 @@ static_assert(sizeof(RibbonQuad) == 8);
 class Show
 {
 public:
-    static constexpr u32 kinds = 6; // of renderers: Shown
+    static constexpr u32 kinds = 8; // of renderers: Shown
 
 private:
     struct Item

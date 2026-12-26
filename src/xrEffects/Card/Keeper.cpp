@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "stdafx.h"
 #include "Keeper.h"
+#include "xrEffects/Play/Show.h"
 
 #include "xrEffects/Program/Functions.h"
 
@@ -519,7 +520,8 @@ void Keeper::look(Sight& sight, const Crowd& crowd, const Kernels& kernels, cons
         sight.dispatches.push_back({kernel.kernel, first, u32(sight.entries.size()) - first, false});
     }
     into.room += room;
-    sight.records += room;
+    // Those of cells are smaller.
+    sight.records += room * kernel.words / u32(cells_in_record);
     if (sorted)
         sight.keys += room;
 }

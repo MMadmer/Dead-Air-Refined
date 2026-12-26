@@ -38,8 +38,8 @@ struct ColumnKernels
     float (*greatest)(const float* column, std::size_t lanes, float than);
     // first, first + every, ... ; up to seven numbers more are written.
     void (*ramp)(float* to, float first, float every, std::size_t lanes);
-    // Columns become records of 64 bytes, one behind the other; up to seven records more are written.
-    void (*pack)(const float* columns, std::size_t stride, std::size_t lanes, const Cell* cells, std::uint32_t given, std::uint32_t* records);
+    // Columns become records of so many cells (four times some), one behind the other; up to seven records more are written.
+    void (*pack)(const float* columns, std::size_t stride, std::size_t lanes, const Cell* cells, std::size_t count, std::uint32_t given, std::uint32_t* records);
     // How far the points lie along a way, as numbers that sort the farthest first.
     void (*depths)(const float* x, const float* y, const float* z, std::size_t lanes, const float* way, std::uint32_t* keys);
 };

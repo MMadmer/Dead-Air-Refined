@@ -107,13 +107,13 @@ XR_LANES I half(const F given)
 }
 
 void pack(const float* const columns, const std::size_t stride, const std::size_t lanes, const effects::Cell* const cells,
-    const std::uint32_t given, std::uint32_t* const records)
+    const std::size_t count, const std::uint32_t given, std::uint32_t* const records)
 {
     using effects::Cell;
     for (std::size_t from = 0; from < lanes; from += LANES)
     {
         alignas(64) std::uint32_t rows[effects::cells_in_record][LANES];
-        for (std::size_t cell = 0; cell < effects::cells_in_record; ++cell)
+        for (std::size_t cell = 0; cell < count; ++cell)
         {
             const Cell& c = cells[cell];
             const auto column = [&](const unsigned char which) { return load(columns + which * stride + from); };
@@ -131,16 +131,16 @@ void pack(const float* const columns, const std::size_t stride, const std::size_
             store(rows[cell], made);
         }
         for (int part = 0; part < LANES; part += 4)
-            for (std::size_t cell = 0; cell < effects::cells_in_record; cell += 4)
+            for (std::size_t cell = 0; cell < count; cell += 4)
             {
                 const auto row = [&](const std::size_t which) { return _mm_load_ps(reinterpret_cast<const float*>(rows[cell + which] + part)); };
                 __m128 a = row(0), b = row(1), c = row(2), d = row(3);
                 _MM_TRANSPOSE4_PS(a, b, c, d);
-                float* const to = reinterpret_cast<float*>(records + (from + part) * effects::cells_in_record + cell);
+                float* const to = reinterpret_cast<float*>(records + (from + part) * count + cell);
                 _mm_storeu_ps(to, a);
-                _mm_storeu_ps(to + effects::cells_in_record, b);
-                _mm_storeu_ps(to + effects::cells_in_record * 2, c);
-                _mm_storeu_ps(to + effects::cells_in_record * 3, d);
+                _mm_storeu_ps(to + count, b);
+                _mm_storeu_ps(to + count * 2, c);
+                _mm_storeu_ps(to + count * 3, d);
             }
     }
 }

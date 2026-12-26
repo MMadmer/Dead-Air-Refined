@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #include "stdafx.h"
 #include "Kernels.h"
+#include "xrEffects/Play/Show.h"
 
 #include "xrEffects/Program/Tables.h"
 
@@ -77,7 +78,7 @@ std::shared_ptr<const Kernels> make_kernels(const Effect& effect, const u32 emit
         summing();
     }
     for (u32 i = 0; i < of.renderers.size(); ++i)
-        made->looks.push_back({keep(make_look(effect, emitter, i)), keep_constants(of.renderers[i].program)});
+        made->looks.push_back({keep(make_look(effect, emitter, i)), keep_constants(of.renderers[i].program), u32(cells_of(of.renderers[i].shown).size())});
     made->listeners = listeners_of(effect, emitter);
     beginning();
     return made;

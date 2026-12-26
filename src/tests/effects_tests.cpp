@@ -727,7 +727,7 @@ TEST(effects, columns_are_the_same_at_every_level)
             const ColumnKernels& kernels = simd::effects_columns.at(level);
             made[at].resize(page_lanes + 8);
             keys[at].resize(page_lanes + 8);
-            kernels.pack(columns, page_lanes, lanes, cells_of(Shown::Sprites).data(), 5, made[at][0].cells.data());
+            kernels.pack(columns, page_lanes, lanes, cells_of(Shown::Sprites).data(), cells_in_record, 5, made[at][0].cells.data());
             const float way[]{0.3f, -0.5f, 0.8f, 0.1f};
             kernels.depths(columns, columns + page_lanes, columns + page_lanes * 2, lanes, way, keys[at].data());
             std::ranges::fill(boxes[at], 0.f);

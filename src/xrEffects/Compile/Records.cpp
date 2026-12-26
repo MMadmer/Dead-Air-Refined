@@ -62,6 +62,17 @@ constexpr Standard volume[]{
     {"record.glow", types::vec3, {}},
     {"record.falloff", types::number, {1}},
 };
+constexpr Standard field[]{
+    {"record.glow", types::vec3, {}},      // of a metre
+    {"record.density", types::number, {}}, // the share of the light that is lost in a metre, as an exponent
+    {"record.color", types::vec4, {1, 1, 1, 1}},
+};
+constexpr Standard sheet[]{
+    {"record.position", types::vec3, {}},
+    {"record.color", types::vec4, {1, 1, 1, 1}}, // a hole where the last one is nothing
+    {"record.uv", types::vec2, {}},
+    {"record.material", types::vec2, {}},
+};
 } // namespace
 
 std::span<const Standard> record_of(const Shown shown)
@@ -74,6 +85,8 @@ std::span<const Standard> record_of(const Shown shown)
     case Shown::Light: return light;
     case Shown::Decal: return decal;
     case Shown::Volume: return volume;
+    case Shown::Field: return field;
+    case Shown::Sheet: return sheet;
     }
     return {};
 }

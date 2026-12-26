@@ -341,7 +341,7 @@ class Compiler
             draft.properties.push_back(&property);
         }
         constexpr std::pair<std::string_view, Shown> kinds[]{{"sprites", Shown::Sprites}, {"ribbon", Shown::Ribbon}, {"mesh", Shown::Mesh},
-            {"light", Shown::Light}, {"decal", Shown::Decal}, {"volume", Shown::Volume}};
+            {"light", Shown::Light}, {"decal", Shown::Decal}, {"volume", Shown::Volume}, {"sheet", Shown::Sheet}};
         const auto of_text = [&](const auto& known) { return std::ranges::any_of(text.blocks, [&](const Block& own) { return &own == known.text; }); };
         for (const Block& block : text.blocks)
         {
@@ -351,7 +351,7 @@ class Compiler
                 std::erase_if(draft.renderers, [&](const RendererDraft& known) { return known.text->kind == block.kind && known.text->name == block.name && !of_text(known); });
                 RendererDraft& renderer = draft.renderers.emplace_back();
                 renderer.text = &block;
-                renderer.made.shown = shown->second;
+                renderer.made.shown = shown->second == Shown::Volume && text.kind == "grid" ? Shown::Field : shown->second;
             }
             else if (block.kind == "stage")
             {
@@ -456,9 +456,14 @@ class Compiler
         for (PassDraft& pass : draft.passes)
             made.stages.push_back(read_stage(pass));
         read_levels(draft);
+        for (const RendererDraft& renderer : draft.renderers)
+            if (renderer.made.shown == Shown::Sheet && (!made.grid || !made.grid->is_flat()))
+                problem(renderer.text->place, "a sheet lies over the cells of a flat grid");
+            else if (renderer.made.shown == Shown::Field && made.grid->is_flat())
+                problem(renderer.text->place, "a volume fills the cells of a grid that is not flat: a sheet lies over those of a flat one");
         if (made.target == Target::Card)
             for (const RendererDraft& renderer : draft.renderers)
-                if (renderer.made.shown != Shown::Sprites && renderer.made.shown != Shown::Mesh && renderer.made.shown != Shown::Ribbon)
+                if (renderer.made.shown == Shown::Light || renderer.made.shown == Shown::Decal || renderer.made.shown == Shown::Volume)
                     problem(renderer.text->place, "the video card draws sprites, ribbons and meshes of its own particles; lights, decals and volumes are made by the processor only");
                 else if (!renderer.made.settings.text("motions").empty())
                     problem(renderer.text->place, "the models of the video card's particles stand still; motions are for an emitter of the processor");
@@ -1283,7 +1288,7 @@ class Compiler
             return found == record.end() ? std::nullopt : std::optional(value_of(s.graph(), *found));
         };
         // Which module makes the records: `by = my_sprites` in place of the library's.
-        std::string module_name = "show_" + renderer.text->kind;
+        std::string module_name = renderer.made.shown == Shown::Field ? "show_field" : "show_" + renderer.text->kind;
         if (const Property* const by = renderer.text->find("by"))
             if (const auto given = setting(*by->value); given && !given->width)
                 module_name = given->text;
@@ -2003,6 +2008,13 @@ class Compiler
         {
             constexpr std::pair<std::string_view, float> sizes[]{{"particle.size", 0.7072f}, {"particle.ribbon_width", 0.5f}, {"particle.scale", 1.f},
                 {"particle.light_radius", 1.f}, {"particle.decal_size", 0.8661f}, {"particle.size", 1.f}};
+            if (is_of_cells(renderer.shown))
+            {
+                // The box holds them all; how far a sheet goes out of it is told in metres.
+                Reach& reach = made.reach.emplace_back(Reach{{}, 1, renderer.settings.number("reach", 0)});
+                reach.parts[0].bits = std::bit_cast<u32>(1.f);
+                continue;
+            }
             const auto [name, factor] = sizes[u32(renderer.shown)];
             Reach& reach = made.reach.emplace_back(Reach{{}, find_standard(name)->type.width, factor * renderer.settings.number("reach", 1)});
             for (u32 i = 0; i < reach.width; ++i)

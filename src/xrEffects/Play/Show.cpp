@@ -58,6 +58,10 @@ constexpr Cell volume_cells[cells_in_record]{
     whole(0), whole(1), whole(2), whole(3), // the place, the radius
     halves(4, 5), halves(6, 7),             // the colour
     halves(8, 9), halves(10, 11), given};   // the glow, the falloff
+constexpr Cell field_cells[]{halves(0, 1), halves(2, 3), halves(4, 5), halves(6, 7)}; // the glow, the density, the colour
+constexpr Cell sheet_cells[]{
+    whole(0), whole(1), whole(2), halves(7, 8), // the place, the texture's
+    halves(3, 4), halves(5, 6), halves(9, 10), {}}; // the colour, the material's two
 
 // Of a ribbon's record, by the cells above.
 constexpr u32 ribbon_along = 10, ribbon_name = 11, ribbon_order = 12;
@@ -193,9 +197,30 @@ std::span<const Cell> cells_of(const Shown shown)
     case Shown::Light: return light_cells;
     case Shown::Decal: return decal_cells;
     case Shown::Volume: return volume_cells;
+    case Shown::Field: return field_cells;
+    case Shown::Sheet: return sheet_cells;
     }
     return {};
 }
+
+namespace
+{
+GridBox box_of(const Emitter& emitter, const Instance& it)
+{
+    const auto& extent = emitter.grid->extent;
+    const Fvector half{extent[0] * 0.5f, extent[1] * 0.5f, extent[2] * 0.5f};
+    GridBox made{{}, {extent[0], 0, 0}, {0, extent[1], 0}, {0, 0, extent[2]}};
+    if (!emitter.local)
+    {
+        made.corner.sub(it.place.position, half);
+        return made;
+    }
+    made.corner = it.place.point(Fvector().mul(half, -1));
+    for (Fvector* const edge : {&made.x, &made.y, &made.z})
+        *edge = it.place.way(Fvector().mul(*edge, it.place.scale));
+    return made;
+}
+} // namespace
 
 void Show::list(Player& player, const Viewer& viewer)
 {
@@ -247,13 +272,16 @@ void Show::list(Player& player, const Viewer& viewer)
                         if (fade <= 0 && !of.shows[show].unseen)
                             continue;
                         const u32 kind = u32(renderer.shown);
-                        const Item item{troupe.get(), instance, part, show, crowd.card ? 0 : living};
+                        const bool of_cells = is_of_cells(renderer.shown);
+                        const Item item{troupe.get(), instance, part, show, crowd.card ? 0 : of_cells ? living * u32(cells_of(renderer.shown).size()) / u32(cells_in_record) : living};
                         if (crowd.card)
                             m_card_items.push_back({item, renderer.shown, u32(m_drawn[kind].size())});
                         m_items[kind].push_back(item);
                         m_drawn[kind].push_back({troupe->effect.get(), of.emitter, &renderer, {it.handle, player.m_slots[it.handle].generation},
                             records[kind], 0, crowd.bounds, distance, fade, it.in_hand});
                         records[kind] += item.room;
+                        if (of_cells)
+                            m_drawn[kind].back().box = box_of(*of.emitter, it);
                     }
                 }
             }
@@ -340,6 +368,32 @@ void Show::fill(const Player& player, const Viewer& viewer, const Shown shown, c
     const Cell* const cells = cells_of(shown).data();
     const bool by_depth = showing.by_depth && (shown == Shown::Sprites || shown == Shown::Mesh);
 
+    const Holder holder = troupe.instances[item.instance].holder();
+    const std::vector<Cells> grids = troupe.grids(item.instance);
+    const auto run = [&](const Page& page, float* const columns) {
+        return showing.act.runner->run({.attributes = page.numbers.get(), .instance = troupe.numbers(item.instance), .constants = showing.act.constants,
+            .tables = tables::begin(), .results = columns, .world = player.m_world, .holder = &holder, .grids = grids.empty() ? nullptr : grids.data(), .lanes = page.lanes});
+    };
+    if (is_of_cells(shown))
+    {
+        const size_t words = cells_of(shown).size();
+        u32* const to = m_records[u32(shown)][drawn.first].cells.data();
+        xr_parallel_for("Effects: cells", TaskRange<u32>(0, crowd.pages.size(), 32), [&](const TaskRange<u32>& range) {
+            const ScratchScope scratch;
+            float* const columns = static_cast<float*>(scratch.take(size_t(drawn.renderer->record.slots) * page_lanes * sizeof(float), 64));
+            for (u32 page = range.begin(); page < range.end(); ++page)
+            {
+                const u64 seen = run(crowd.pages[page], columns);
+                u32* const own = to + page * page_lanes * words;
+                simd::effects_columns->pack(columns, page_lanes, page_lanes, cells, words, number, own);
+                for (u64 unseen = ~seen; unseen; unseen &= unseen - 1)
+                    std::fill_n(own + size_t(std::countr_zero(unseen)) * words, words, 0u);
+            }
+        });
+        drawn.count = item.room;
+        return;
+    }
+
     const ScratchScope scratch;
     float* const columns = static_cast<float*>(scratch.take(size_t(drawn.renderer->record.slots) * part.lanes * sizeof(float), 64));
     // Seven more than there are: the kernel fills whole registers.
@@ -347,8 +401,6 @@ void Show::fill(const Player& player, const Viewer& viewer, const Shown shown, c
     ScratchVector<u64> keys(scratch, by_depth ? item.room : 0);
     const float way[]{viewer.forward.x, viewer.forward.y, viewer.forward.z, -viewer.forward.dotproduct(viewer.position)};
 
-    const Holder holder = troupe.instances[item.instance].holder();
-    const std::vector<Cells> grids = troupe.grids(item.instance);
     u32 count = 0;
     for (u32 i = 0; i < crowd.pages.size(); ++i)
     {
@@ -363,12 +415,10 @@ void Show::fill(const Player& player, const Viewer& viewer, const Shown shown, c
                 (!showing.unseen && !drawn.in_hand && !viewer.sees(box)))
                 continue;
         }
-        const u64 seen = showing.act.runner->run({.attributes = page.numbers.get(), .instance = troupe.numbers(item.instance),
-            .constants = showing.act.constants, .tables = tables::begin(), .results = columns, .world = player.m_world, .holder = &holder, .grids = grids.empty() ? nullptr : grids.data(),
-            .lanes = page.lanes});
+        const u64 seen = run(page, columns);
         if (!seen)
             continue;
-        simd::effects_columns->pack(columns, part.lanes, page.lanes, cells, number, made[count].cells.data());
+        simd::effects_columns->pack(columns, part.lanes, page.lanes, cells, cells_in_record, number, made[count].cells.data());
         std::array<u32, page_lanes + 8> depths;
         if (by_depth)
             simd::effects_columns->depths(columns, columns + part.lanes, columns + part.lanes * 2, page.lanes, way, depths.data());

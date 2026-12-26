@@ -5,6 +5,7 @@
 
 #include "EffectPainter.h"
 #include "EffectMeshes.h"
+#include "EffectVolumes.h"
 #include "da_snow_gpu.h"
 #include "da_temporal.h"
 #include "da_wind_local.h"
@@ -187,7 +188,7 @@ public:
     }
 };
 
-EffectPainter::EffectPainter() : m_meshes(std::make_unique<EffectMeshes>()) {}
+EffectPainter::EffectPainter() : m_meshes(std::make_unique<EffectMeshes>()), m_volumes(std::make_unique<EffectVolumes>()) {}
 EffectPainter::~EffectPainter() { Destroy(); }
 
 void EffectPainter::Create()
@@ -200,6 +201,8 @@ void EffectPainter::Create()
     }
     else if (!m_gpu->has_card)
         Msg("! Effects that live on the video card are not drawn: a shader da_effect_sort_*.cs or da_effect_card_*.cs is missing or does not compile");
+    if (m_gpu && !m_volumes->Create())
+        Msg("! The volumes and sheets of effects are not drawn: a shader da_effect_volume*.* or da_effect_sheet.cs is missing or does not compile");
 }
 
 void EffectPainter::Destroy()
@@ -209,6 +212,7 @@ void EffectPainter::Destroy()
     m_fires.clear();
     m_lights.Clear();
     m_meshes->Destroy();
+    m_volumes->Destroy();
     m_decals.clear();
     m_show = nullptr;
     m_records = m_quads = 0;
@@ -293,7 +297,12 @@ void EffectPainter::Take(const effects::Show& show, const float dt)
     {
         m_gpu->card_ribbons.clear();
         take_sprites(show);
-        m_meshes->Take(show, m_gpu->has_card ? &m_gpu->card : nullptr, dt);
+        EffectCard* const card = m_gpu->has_card ? &m_gpu->card : nullptr;
+        m_meshes->Take(show, card, dt);
+        m_volumes->Take(show, card, [&](const effects::Drawn& of) {
+            const Material& material = material_of(of);
+            return EffectVolumes::Cloth{material.shader, material.cull};
+        });
     }
     take_decals(show);
     m_lights.Take(show, Device.vCameraPosition);
@@ -490,6 +499,7 @@ void EffectPainter::Expand(CBackend& cmd_list)
     }
 
     m_meshes->Expand(cmd_list);
+    bool card_is_done = false;
     if (gpu.has_card)
     {
         // The particles of the video card live on whether they are seen or not.
@@ -511,15 +521,16 @@ void EffectPainter::Expand(CBackend& cmd_list)
         const effects::card::Sight& sight = m_show->sight();
         const u32 behind = m_records + m_quads;
         const EffectCard::Eye eye{m_show->eye(), m_show->size_at_one(), m_show->forward(), 0};
-        const bool done = gpu.card.Run(context, keeper) &&
-            ((m_drawings.empty() && gpu.card_ribbons.empty() && !m_meshes->HasCard()) || (gpu.card.Look(context, sight) &&
+        card_is_done = gpu.card.Run(context, keeper) &&
+            ((m_drawings.empty() && gpu.card_ribbons.empty() && !m_meshes->HasCard() && !m_volumes->HasCard()) || (gpu.card.Look(context, sight) &&
                 (m_drawings.empty() || gpu.card.Expand(context, sight, m_drawings, gpu.draws.srv, gpu.vertices_uav, behind)) &&
                 gpu.card.ExpandRibbons(context, sight, gpu.card_ribbons, u32(m_ribbon_draws.size()), eye, gpu.ribbon_draws.srv, gpu.vertices_uav,
                     behind + (m_drawings.empty() ? 0 : sight.records)) &&
                 m_meshes->ExpandCard(cmd_list, gpu.card)));
-        if (!done)
+        if (!card_is_done)
             gpu.card.DrawNothing(context);
     }
+    m_volumes->Expand(cmd_list, card_is_done);
 }
 
 void EffectPainter::List(R_dsgraph_structure& graph) const
@@ -546,6 +557,7 @@ void EffectPainter::List(R_dsgraph_structure& graph) const
         graph.add_part(part, nullptr);
     }
     m_meshes->List(graph);
+    m_volumes->List(graph);
     if (!graph.o.is_main_pass)
         return;
     for (const Fire& fire : m_fires)

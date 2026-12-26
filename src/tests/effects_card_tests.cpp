@@ -315,6 +315,40 @@ struct OnBoth
         _RELEASE(buffer);
     }
 
+    // Of each cell at its own place.
+    void compare_cells(const Show& plain, const Show& made, const Shown shown, const float tolerance)
+    {
+        const card::Sight& sight = made.sight();
+        const std::vector<u32> records = read_back(device.context, card.Records().buffer, sight.records * cells_in_record);
+        const auto drawn = plain.drawn(shown), on_card = made.drawn(shown);
+        CHECK(drawn.size() == on_card.size() && !drawn.empty(), "%zu and %zu", drawn.size(), on_card.size());
+        const std::span<const Cell> cells = cells_of(shown);
+        for (size_t i = 0; i < drawn.size(); ++i)
+        {
+            const card::Drawing& drawing = sight.drawings[on_card[i].drawing];
+            const u32* const expected = plain.records(shown)[drawn[i].first].cells.data();
+            const u32* const found = records.data() + size_t(drawing.records) * cells_in_record;
+            CHECK(size_t(drawing.room) * cells.size() == drawn[i].count * cells_in_record, "%u and %u", drawing.room, drawn[i].count);
+            u32 wrong = 0;
+            float greatest = 0;
+            for (u32 word = 0; word < drawing.room * cells.size(); ++word)
+            {
+                const bool is_whole = cells[word % cells.size()].what == Cell::Whole;
+                for (const u32 shift : {0, 16})
+                {
+                    const auto number = [&](const u32 bits) { return is_whole ? std::bit_cast<float>(bits) : half_of(bits >> shift & 0xffff); };
+                    const float a = number(expected[word]), b = number(found[word]);
+                    greatest = std::max(greatest, std::abs(a));
+                    if (std::abs(a - b) > tolerance * std::max(1.f, std::abs(a)) && !wrong++)
+                        printf("    word %u of cell %zu: %g and %g\n", word % u32(cells.size()), word / cells.size(), a, b);
+                }
+            }
+            printf("    %u cells, the greatest number %g\n", drawing.room, greatest);
+            CHECK(!wrong && greatest > 0, "%u numbers of %u cells are not the same", wrong, drawing.room);
+        }
+        CHECK(!complaints, "%u complaints about the use of Vulkan", complaints);
+    }
+
     // The effect's text names its target TARGET. What is drawn after so many ticks is the same, and as many. Such a share may
     // differ: a picture finds a surface a tick sooner or later than the world does.
     void compare(const std::string_view text, const u32 ticks, const Viewer& viewer = {}, const float tolerance = 2e-3f, const Shown shown = Shown::Sprites,
@@ -361,6 +395,8 @@ struct OnBoth
             CHECK(!complaints, "%u complaints about the use of Vulkan", complaints);
             return;
         }
+        if (effects::is_of_cells(shown))
+            return compare_cells(plain, made, shown, tolerance);
         const auto drawn = plain.drawn(shown);
         std::vector<Record> expected;
         for (const Drawn& one : drawn)
@@ -815,6 +851,36 @@ effect tested {
     }
 }
 )", 60, {}, 5e-3f);
+}
+
+TEST(effects_card, cells_are_shown)
+{
+    OnBoth both;
+    both.compare(R"(
+effect tested {
+    grid smoke {
+        target = "TARGET"
+        space = local
+        cells = (16, 8, 12)
+        extent = (2, 1, 1.5)
+        cell.spawn { cell.dense = saturate(1 - length(cell.position)) }
+        cell.update { cell.dense += 0.01 }
+        volume { density = cell.dense * 3 glow = (cell.dense * 5, 0.25, 0) color = (0.5, 0.25, 0.125, 1) visible = cell.index.x > 2 }
+    }
+}
+)", 5, {}, 2e-3f, Shown::Field);
+    both.compare(R"(
+effect tested {
+    grid cloth {
+        target = "TARGET"
+        cells = (24, 16)
+        extent = (3, 2)
+        cell.spawn { cell.up = sin(cell.position.x * 3) * 0.2 }
+        cell.update { cell.up += 0.01 }
+        sheet { offset = (0, cell.up, 0) color = (0.5, 0.25, 0.125, 1) visible = cell.index.x > 2 || cell.index.z > 3 }
+    }
+}
+)", 5, {}, 2e-3f, Shown::Sheet);
 }
 
 // How long a tick of a gas of 64 x 64 x 64 cells takes on either side.

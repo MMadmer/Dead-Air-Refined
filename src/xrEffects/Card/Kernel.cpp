@@ -1506,10 +1506,12 @@ public:
         const PageOf page = open(WORD(Look, ground), WORD(Look, page), WORD(Look, ready));
         const Id is_living = below(m_lane, page.living);
         const std::span<const Cell> cells = cells_of(renderer.shown);
+        const u32 width = u32(cells.size());
+        const bool of_cells = is_of_cells(renderer.shown);
         const Id seen = m.variable(m.truth), key = m.variable(m.word);
         m.store(seen, m.yes_or_no(false));
-        std::vector<Id> packed(cells_in_record);
-        for (u32 i = 0; i < cells_in_record; ++i)
+        std::vector<Id> packed(width);
+        for (u32 i = 0; i < width; ++i)
             if (cells[i].what != Cell::Nothing)
                 packed[i] = m.variable(m.word);
 
@@ -1537,7 +1539,7 @@ public:
             Id inside = result.alive ? result.alive : m.yes_or_no(true);
             const Id behind = m.op(Do::FNegate, m.number, {its.reach});
             // A point of a ribbon out of sight may have a neighbour in it.
-            for (u32 side = 0; side < 6 && renderer.shown != Shown::Ribbon; ++side)
+            for (u32 side = 0; side < 6 && renderer.shown != Shown::Ribbon && !of_cells; ++side)
                 inside = both(inside, m.op(Do::FOrdLessThanEqual, m.truth, {behind, before(side * 4)}));
             m.store(seen, inside);
             if (sorted)
@@ -1547,7 +1549,7 @@ public:
                 m.store(key, subtract(m.bits((1u << depth_bits) - 2), least(near_first, m.bits((1u << depth_bits) - 2))));
             }
             const Id pair = m.type(Do::TypeVector, {m.number, 2});
-            for (u32 i = 0; i < cells_in_record; ++i)
+            for (u32 i = 0; i < width; ++i)
                 switch (cells[i].what)
                 {
                 case Cell::Nothing: break;
@@ -1560,6 +1562,13 @@ public:
                 }
         });
 
+        if (of_cells)
+        {
+            const Id to = add(times(of_record(Orders, WORD(Look, records)), cells_in_record), times(add(times(page.number, page_lanes), m_lane), width));
+            for (u32 i = 0; i < width; ++i)
+                put(Told, add(to, i), packed[i] ? choose(m.word, m.load(m.truth, seen), m.load(m.word, packed[i]), m.bits(0)) : m.bits(0));
+            return finish();
+        }
         const Id marks = shared_marks();
         mark(marks, m.load(m.truth, seen));
         wait();

@@ -17,6 +17,7 @@ struct Kernels // of an emitter
     {
         u32 kernel = no_slot;
         u32 constants = 0; // of its program, among the tables
+        u32 words = 0; // of a record that it makes
     };
     One life;
     One cells; // of a grid, the birth of all of them

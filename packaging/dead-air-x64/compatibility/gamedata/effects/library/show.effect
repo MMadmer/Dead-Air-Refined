@@ -155,6 +155,36 @@ module show_decal {
         record.material = material
     }
 }
+// What fills the box of a grid: smoke, fire, fog. `density` is how much of the light is lost in a metre, `color` what the
+// rest of it is sent on with, `glow` the light it gives by itself.
+module show_field {
+    input float density = 0
+    input color color = (1, 1, 1, 1)
+    input vec3 glow = (0, 0, 0)
+    input bool visible = true
+    code {
+        if !visible { kill() }
+        record.density = density * color.a
+        record.color = color
+        record.glow = glow
+    }
+}
+// A cloth through the middles of the cells of a flat grid: water, a flag. It has any shader a level has.
+module show_sheet {
+    input vec3 position = particle.position
+    input vec3 offset = (0, 0, 0)
+    input color color = particle.color
+    input vec2 uv = vec2(cell.index.x, cell.index.z) * vec2(emitter.cell_size.x, emitter.cell_size.z)
+    input vec2 material = (1, 0) // how much of the sky it sees
+    input bool visible = true
+    code {
+        if !visible { kill() }
+        record.position = to_world(position + offset)
+        record.color = color
+        record.uv = uv
+        record.material = material
+    }
+}
 module show_volume {
     input vec3 position = particle.position
     input float radius = particle.size.x

@@ -16,6 +16,7 @@ namespace xray::render
 {
 struct R_dsgraph_structure;
 class EffectMeshes;
+class EffectVolumes;
 
 // A particle that lies on what the G-buffer holds, for one frame (da_decals.cpp).
 struct EffectDecal
@@ -71,6 +72,7 @@ private:
     xr_vector<Fire> m_fires;
     EffectLights m_lights;
     std::unique_ptr<EffectMeshes> m_meshes;
+    std::unique_ptr<EffectVolumes> m_volumes;
     xr_vector<EffectDecal> m_decals;
     xr_vector<Draw> m_draws, m_ribbon_draws;
     xr_vector<u32> m_drawings; // of the sight, those of particles that live on the video card

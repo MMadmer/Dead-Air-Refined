@@ -178,6 +178,7 @@ set(XRAY_RENDER_SCENE_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/EffectLights.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/EffectMeshes.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/EffectPainter.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/EffectVolumes.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/MeshCloud.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/MeshPoses.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/PictureRows.h"

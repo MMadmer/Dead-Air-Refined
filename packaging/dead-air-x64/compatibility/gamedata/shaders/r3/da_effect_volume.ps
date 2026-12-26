@@ -1,0 +1,90 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// What the march has found (da_effect_volume_march.cs) comes into the picture. Of a march with fewer rays than the picture has
+// pixels, by those round a pixel whose way ended where its own does.
+#include "common.h"
+#include "da_particle_light.h"
+#include "da_effect_volume_ray.h"
+
+Texture2D<float4> s_ray : register(t20);
+Texture2D<float2> s_ray_depth : register(t21);
+Texture3D<float4> s_mix : register(t22);
+
+// The scene's fog between the eye and what is `far` away: over what covers, and before what glows.
+float3 in_fog(float3 light, float covers, VolumeRay ray, float far)
+{
+	const float clear = saturate(calc_fogging(float4(eye_position + ray.world * far, 1.0f)));
+	return lerp(da_scene_from_display(fog_color.rgb) * covers, light, clear);
+}
+
+float4 water(VolumeRay ray, float4 it, float far, float2 pixel)
+{
+	const float cover = saturate(it.a);
+	if (cover < 0.01f)
+		return 0.0f;
+	it.xy /= it.a;
+	const float inside = it.z / it.a;
+	float3 N = float3(it.x, 1.0f - abs(it.x) - abs(it.y), it.y);
+	N.xz -= select(N.xz >= 0.0f, 1.0f, -1.0f) * saturate(-N.y);
+	N = normalize(N);
+	const float3 V = normalize(ray.world), P = eye_position + ray.world * far;
+	if (dot(N, V) > 0.0f)
+		N = normalize(N - V * (dot(N, V) * 1.02f));
+	// What is behind, moved by the bend of the ray.
+	const float2 size = da_volume_step.zw;
+	const float2 bend = mul((float3x3)m_V, N).xy * float2(1.0f, -1.0f) * (0.18f * min(inside, 0.6f) / max(far, 0.3f));
+	const float2 there = clamp(pixel / size + bend, 0.5f / size, 1.0f - 0.5f / size);
+	const float3 behind = s_image.SampleLevel(smp_rtlinear, da_volume_scene(int2(there * size)) > far ? there : pixel / size, 0).rgb;
+	const float3 body = s_mix.SampleLevel(smp_rtlinear, da_volume_uvw(ray.from + ray.along * (far + 1.5f / length(ray.along)), 1.0f), 0).rgb;
+	const float3 R = reflect(V, N);
+	const float3 sky = da_particle_env.rgb * lerp(env_s0.SampleLevel(smp_rtlinear, R, 0).rgb, env_s1.SampleLevel(smp_rtlinear, R, 0).rgb, da_particle_env.w);
+	const float fresnel = 0.02f + 0.98f * pow(1.0f - saturate(-dot(N, V)), 5.0f);
+	const float shine = 60.0f * pow(saturate(dot(R, -L_sun_dir_w.xyz)), 400.0f) * da_particle_sun_vis(P);
+	const float3 seen = (sky * sky + da_particle_amb.rgb) * lerp(0.35f, 1.0f, saturate(R.y + 0.5f)) + da_particle_sun.rgb * shine;
+	const float3 light = lerp(behind * exp(-da_volume_absorb.rgb * inside) + body * (1.0f - exp(-da_volume_absorb.w * inside)), da_particle_exposed(seen), fresnel);
+	return float4(in_fog(light, 1.0f, ray, far) * cover, cover) * da_volume_corner.w;
+}
+
+float4 main(float4 at : SV_Position) : SV_Target
+{
+	const int2 pixel = int2(at.xy);
+	const float scene = da_volume_scene(pixel);
+	float4 light = 0.0f;
+	float far = 0.0f;
+	[branch] if (da_volume_step.y < 1.5f)
+	{
+		light = s_ray.Load(int3(pixel, 0));
+		far = s_ray_depth.Load(int3(pixel, 0)).y;
+	}
+	else
+	{
+		const float2 place = at.xy / da_volume_step.y - 0.5f;
+		const int2 first = int2(floor(place));
+		const float2 share = place - float2(first);
+		const int2 last = int2(ceil(da_volume_step.zw / da_volume_step.y)) - 1;
+		float sum = 1e-6f, met = 1e-6f;
+		for (int i = 0; i < 4; ++i)
+		{
+			const int3 one = int3(clamp(first + int2(i & 1, i >> 1), 0, last), 0);
+			const float2 depth = s_ray_depth.Load(one);
+			// A ray that ends behind what it was to show is as good as one that ends with it.
+			const float before = depth.y > 0.0f ? min(abs(depth.x - scene), max(depth.y * 1.02f - min(depth.x, scene), 0.0f) + 0.02f * abs(depth.x - scene)) : abs(depth.x - scene);
+			const float weight = (i & 1 ? share.x : 1.0f - share.x) * (i & 2 ? share.y : 1.0f - share.y) / (0.01f * scene + before) + 1e-5f / (1e-3f + abs(depth.x - scene));
+			const float4 its = s_ray.Load(one);
+			light += its * weight;
+			sum += weight;
+			far += depth.y * weight * its.a;
+			met += weight * its.a;
+		}
+		light /= sum;
+		far /= met;
+	}
+	if (max(light.a, max(light.r, max(light.g, light.b))) <= 1e-4f)
+		discard;
+	const VolumeRay ray = da_volume_ray(at.xy, scene);
+	if (da_volume_media.y > 0.0f)
+		return water(ray, light, far, at.xy);
+	return float4(in_fog(light.rgb, light.a, ray, far), saturate(light.a));
+}
