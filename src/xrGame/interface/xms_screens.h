@@ -30,8 +30,8 @@ bool WaitsForLevel();
 // The screen stands on a level this game can draw under the main menu (its `world`, on Vulkan).
 bool DrawsWorld(const XMS::ScreenDecl& screen);
 
-// `level` may be null or empty when it is not known yet.
-Choice Choose(XMS::ScreenSurface surface, pcstr level);
+// `level` may be null or empty when it is not known yet. `named`: only a screen whose `levels` name it.
+Choice Choose(XMS::ScreenSurface surface, pcstr level, bool named = false);
 
 // The menu's choice, kept while it is open: everything in it that asks - the music, the windows - reads this.
 Choice& CurrentMenu();

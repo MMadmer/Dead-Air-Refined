@@ -248,7 +248,7 @@ bool XmsScreens::WaitsForLevel()
     return false;
 }
 
-XmsScreens::Choice XmsScreens::Choose(ScreenSurface surface, pcstr level)
+XmsScreens::Choice XmsScreens::Choose(ScreenSurface surface, pcstr level, bool named)
 {
     Choice c;
     if (!forced_choice(c, surface))
@@ -257,16 +257,16 @@ XmsScreens::Choice XmsScreens::Choose(ScreenSurface surface, pcstr level)
         // call important; every other screen of a module, drawn at random; the game's own screen last - with
         // whatever a classic mod made of it.
         xr_vector<Candidate> pool;
+        const auto fits = [&](const ScreenDecl& d) { return (!named || !d.levels.empty()) && shows(d, surface, level); };
         const auto add = [&](const Module& m, bool important_only) {
             for (const ScreenDecl& d : m.screens.screens)
-                if ((!important_only || d.important) && shows(d, surface, level))
+                if ((!important_only || d.important) && fits(d))
                     pool.push_back({ &m, &d, d.weight });
         };
         // A claim counts only where the module has something to show: a screen limited to one level
         // leaves every other level to the rest.
         const Module* only = claimant([&](const Module& m) {
-            return m.screens.only_screens[surface] && std::any_of(m.screens.screens.begin(), m.screens.screens.end(),
-                [&](const ScreenDecl& d) { return shows(d, surface, level); });
+            return m.screens.only_screens[surface] && std::any_of(m.screens.screens.begin(), m.screens.screens.end(), fits);
         });
         if (only)
             add(*only, false);

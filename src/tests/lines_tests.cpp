@@ -176,6 +176,25 @@ TEST(ui, a_text_breaks_alike_on_every_screen)
     }
 }
 
+TEST(ui, a_line_that_is_not_on_the_left_keeps_no_space_at_its_end)
+{
+    const Screen screen(1440);
+    CUILines lines;
+    lines.SetFont(UI().Font().pFontLetterica18Russian);
+    lines.SetTextComplexMode();
+    lines.m_wndSize.set(120.f, 0.f);
+    lines.SetText("A detector finds what the eye does not see");
+    for (const auto align : {CGameFont::alLeft, CGameFont::alCenter, CGameFont::alRight})
+    {
+        lines.SetTextAlignment(align);
+        lines.ParseText();
+        CHECK(lines.Lines().size() > 1);
+        for (size_t line = 0; line + 1 < lines.Lines().size(); ++line)
+            CHECK(lines.Lines()[line].Text().ends_with(' ') == (align == CGameFont::alLeft));
+        CHECK(lines.Lines().back().Text().ends_with("see"));
+    }
+}
+
 TEST(ui, a_word_stands_in_the_same_place_on_every_screen)
 {
     constexpr size_t letters = 7;

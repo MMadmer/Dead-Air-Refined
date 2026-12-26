@@ -26,7 +26,11 @@ public:
     u32 GetTextColor() { return m_dwTextColor; }
     void SetFont(CGameFont* pFont);
     CGameFont* GetFont() { return m_pFont; }
-    void SetTextAlignment(ETextAlignment al) { m_eTextAlign = al; }
+    void SetTextAlignment(ETextAlignment al)
+    {
+        if (std::exchange(m_eTextAlign, al) != al)
+            uFlags.set(flNeedReparse, true);
+    }
     ETextAlignment GetTextAlignment() { return m_eTextAlign; }
     void SetVTextAlignment(EVTextAlignment al) { m_eVTextAlign = al; }
     EVTextAlignment GetVTextAlignment() { return m_eVTextAlign; }

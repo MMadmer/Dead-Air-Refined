@@ -96,6 +96,10 @@ public:
     // Draws with gamedata\fonts\<face>.ttf until the next Initialize, an em of so many pixels; nought: lines as high as
     // the texture's. The texture stays where the font cannot be read.
     void UseFace(pcstr face, float size);
+    // The size of the letters in pixels: an em of the face, the line of a texture's.
+    float Em() const { return m_face ? m_face.size : fCurrentHeight; }
+    // FontFaces::Finish of its letters.
+    bool FinishLetters() const { return m_faces && m_faces->Finish(); }
     void SetColor(u32 C) override { dwCurrentColor = C; }
     u32 GetColor() const override { return dwCurrentColor; }
     void SetHeightI(float S) override;

@@ -300,6 +300,24 @@ TEST(text, a_letter_a_text_misses_is_drawn_before_those_asked_ahead)
     CHECK(picture && picture->u1 * FontFaces::PageSide < 1.f && picture->v1 * FontFaces::PageSide < 1.f);
 }
 
+TEST(text, a_picture_made_once_has_all_its_letters)
+{
+    SquareLetters letters;
+    CHECK(letters.face != nullptr);
+    if (!letters.face)
+        return;
+    CHECK(!letters.faces.Finish());
+    for (u32 letter = 0; letter < 400; ++letter)
+        letters.Want(letter);
+    letters.faces.Update(++letters.frame);
+    for (u32 letter = 380; letter < 420; ++letter)
+        letters.Picture(letter);
+    CHECK(letters.faces.Finish());
+    for (u32 letter = 380; letter < 420; ++letter)
+        CHECK(letters.Picture(letter) != nullptr);
+    CHECK(!letters.faces.Finish());
+}
+
 TEST(text, pages_of_letters_grow_and_then_go_round)
 {
     SquareLetters letters;

@@ -797,6 +797,33 @@
 	<string id="new_military">
 		<text>Army Warehouses</text>
 	</string>
+	<string id="l03u_agr_underground">
+		<text>Agroprom Underground</text>
+	</string>
+	<string id="l04u_labx18">
+		<text>Lab X18</text>
+	</string>
+	<string id="l08u_brainlab">
+		<text>Lab X16</text>
+	</string>
+	<string id="l10u_bunker">
+		<text>Lab X10</text>
+	</string>
+	<string id="l12u_control_monolith">
+		<text>Monolith Control Center</text>
+	</string>
+	<string id="l12u_sarcofag">
+		<text>Sarcophagus</text>
+	</string>
+	<string id="l13u_warlab">
+		<text>Military Laboratory</text>
+	</string>
+	<string id="jupiter_underground">
+		<text>Pripyat-1 Underpass</text>
+	</string>
+	<string id="labx8">
+		<text>Lab X8</text>
+	</string>
 	<!-- The options dialog's own texts - tabs, buttons, the questions it asks, the quality presets - have no English text: English only. -->
 	<string id="ui_mm_options_n">
 		<text>Options</text>

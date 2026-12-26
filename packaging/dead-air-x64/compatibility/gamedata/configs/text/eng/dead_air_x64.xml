@@ -240,6 +240,48 @@
     <string id="st_loading_menu_world">
         <text>Loading the main menu world</text>
     </string>
+    <string id="st_loading_ai_objects">
+        <text>Loading AI objects</text>
+    </string>
+    <string id="st_loading_alife_simulator">
+        <text>Server: Loading the life simulation</text>
+    </string>
+    <string id="st_loading_cform">
+        <text>Loading object shapes</text>
+    </string>
+    <string id="st_loading_details">
+        <text>Loading details</text>
+    </string>
+    <string id="st_loading_geometry">
+        <text>Loading geometry</text>
+    </string>
+    <string id="st_loading_saved_game">
+        <text>Loading the game</text>
+    </string>
+    <string id="st_loading_sectors_portals">
+        <text>Loading sectors and portals</text>
+    </string>
+    <string id="st_loading_shaders">
+        <text>Loading shaders</text>
+    </string>
+    <string id="st_loading_spatial_db">
+        <text>Loading the spatial database</text>
+    </string>
+    <string id="st_loading_textures">
+        <text>Loading textures</text>
+    </string>
+    <string id="st_opening_stream">
+        <text>Opening the stream</text>
+    </string>
+    <string id="st_prefetching_objects">
+        <text>Caching objects</text>
+    </string>
+    <string id="st_server_connecting">
+        <text>Server: Connecting</text>
+    </string>
+    <string id="st_server_starting">
+        <text>Server: Starting</text>
+    </string>
     <string id="ui_mm_quit2desktop">
         <text>Quit to Desktop</text>
     </string>

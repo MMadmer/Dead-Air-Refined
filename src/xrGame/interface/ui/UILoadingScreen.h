@@ -13,6 +13,7 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Windows/UIWindow.h"
 
+class CGameFont;
 class CUIProgressBar;
 
 class CApplication;
@@ -31,6 +32,14 @@ class UILoadingScreen final : public ILoadingScreen, public CUIWindow
     CUIStatic* loadingHeader;
     CUIStatic* loadingTipNumber;
     CUIStatic* loadingTip;
+    // The name of the level, where the layout has a place for it: in a typeface of its own, smaller where the name is
+    // wider than its window, and drawn by a shader of a mod's where the layout names one
+    CUIStatic* loadingLevel{};
+    std::unique_ptr<CGameFont> m_level_font;
+    shared_str m_level_face, m_level_shader;
+    float m_level_size{}; // an em in units of the interface
+    void ShowLevelName();
+
     // A module's screen, under everything else; what the layout itself has as its background gives way to it.
     CUIXmsScreenLayers* m_screen{};
     xr_vector<CUIWindow*> m_stock_background;
@@ -66,6 +75,7 @@ class UILoadingScreen final : public ILoadingScreen, public CUIWindow
 
 public:
     UILoadingScreen();
+    ~UILoadingScreen() override;
 
     void Initialize() override;
 

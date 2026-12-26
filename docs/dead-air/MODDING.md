@@ -5266,6 +5266,7 @@ constants, each to any shader that declares it:
 | `xms_ui_uv` | the part of its texture it shows: u0, v0, u1, v1 |
 | `xms_ui_cursor` | the cursor in pixels, then over the screen 0..1 |
 | `xms_ui_progress` | the loading's progress 0..1, eased, then as it is |
+| `xms_ui_letters` | the size of the letters in pixels, for the shader of `loading_level` |
 | `screen_res` | the screen: width, height, 1 / width, 1 / height |
 
 On the loading screen a shader keeps moving while the level loads (see below). The loading screen's bar
@@ -5325,8 +5326,23 @@ each half of the one above it, for a wide blur of few samples. An XMS module nee
 **The loading screen** is `ui_mm_loading_screen.xml` and `ui_mm_loading_screen_16.xml`: the engine's built-in
 layouts node for node, the bar a thin line low on the screen without the black frame (the built-in layouts drew
 the bar under the picture, out of sight). Every node but `background` is optional: `loading_progress`,
-`loading_progress_percent`, `loading_stage`, `loading_header`, `loading_tip_number`, `loading_tip`, `loading_logo`.
-The background can be a video (with its sound) or a GIF.
+`loading_progress_percent`, `loading_stage`, `loading_header`, `loading_tip_number`, `loading_tip`, `loading_logo`,
+`loading_level`. The background can be a video (with its sound) or a GIF.
+
+`loading_level` shows the name of the level that loads: the string whose id is the level's, nothing where the
+language has none. The layouts of the game do not have it; a mod adds it with a layout of its own or an XML patch:
+
+```xml
+<loading_level x="51" y="640" width="512" height="64">
+	<text align="l" vert_align="b" r="204" g="201" b="194" font="letterica25" face="my_face" size="50" shader="my_letters"/>
+</loading_level>
+```
+
+`face` is a font file of `gamedata\fonts` and `size` its em in units of the 768 lines of the interface; a name wider
+than the node is drawn smaller to fit. `shader` draws the text instead of the plain letters: its `.s` reads the text
+as a picture from `s_base` (colour multiplied by coverage), and `xms_ui_letters.x` is the size of the letters in
+pixels. Where the game draws the loading screen itself (exclusive full screen, `loading_screen_async 0`) the letters
+are plain. A screen's `hide = stage` hides the name together with the stage.
 
 **The bar is the screen's one progress, and a mod replaces it.** `loading_progress` gives it all: its place and
 size, its direction (`horz`, `mode`), its form - a texture, a shape, or a shader of the mod's own over the whole
@@ -5577,8 +5593,8 @@ no saves. Every part of its time and weather is the screen's to choose, and each
 - **As the game starts, it shows its start screen**, `configs\ui\ui_mm_start_screen.xml`: the first loading of a
   run, when it is the main menu's world, has it in place of the loading screen - the title, a fog rising from the
   bottom, the engine's lockup and a throbber, with no bar, stage or tip. Every later loading of the world (back from
-  a game) has the loading screen. A module's loading screen chosen for that first loading (one for every loading, or
-  one whose `levels` name the world's level) is shown instead, as for any loading. The layout is read like the loading screen's, its
+  a game) has the loading screen. A module's loading screen is shown instead only when its `levels` name the
+  world's level; one for every loading leaves the start to the start screen. The layout is read like the loading screen's, its
   `background` node alone; a mod replaces the file to give the start a screen of its own - a static with a shader
   keeps moving there as on the loading screen. The game's own is one static drawn whole by
   `shaders\r3\da_start_screen` (`textures\ui\ui_start_title`, `ui_start_smoke`). The log says

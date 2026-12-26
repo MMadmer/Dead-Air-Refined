@@ -16,6 +16,7 @@
 #include "xrUICore/ProgressBar/UIProgressBar.h"
 #include "xrEngine/da_media.h"
 #include "xrEngine/da_loading_presenter.h"
+#include "xrEngine/GameFont.h"
 #include "interface/ui/UIXmsScreenLayers.h"
 #include "interface/xms_screens.h"
 #include "level/Actor_Flags.h"
@@ -35,6 +36,8 @@ UILoadingScreen::UILoadingScreen()
     alwaysShowStage = false;
     UILoadingScreen::Initialize();
 }
+
+UILoadingScreen::~UILoadingScreen() = default;
 
 void UILoadingScreen::Initialize()
 {
@@ -98,6 +101,14 @@ void UILoadingScreen::Initialize()
     loadingTipNumber = UIHelper::CreateStatic(uiXml, "loading_tip_number", this, false);
     loadingTip = UIHelper::CreateStatic(uiXml, "loading_tip", this, false);
 
+    loadingLevel = UIHelper::CreateStatic(uiXml, "loading_level", this, false);
+    if (loadingLevel)
+    {
+        m_level_face = uiXml.ReadAttrib("loading_level:text", 0, "face", "");
+        m_level_size = uiXml.ReadAttribFlt("loading_level:text", 0, "size", 32.f);
+        m_level_shader = uiXml.ReadAttrib("loading_level:text", 0, "shader", "");
+    }
+
     // The game's start screen: a layout of its own over the rest, hidden but while the game starts
     CUIXml startXml;
     if (startXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_mm_start_screen.xml", false) && startXml.NavigateToNode("background"))
@@ -156,6 +167,32 @@ void UILoadingScreen::SetLevelName(const char* name)
     m_level = name ? name : "";
     if (m_screen_waits && IsShown() && !m_level.empty())
         ChooseScreen();
+    ShowLevelName();
+}
+
+void UILoadingScreen::ShowLevelName()
+{
+    if (!loadingLevel)
+        return;
+    ScopeLock scope(&loadingLock);
+
+    shared_str name;
+    if (m_level.empty() || !StringTable().translate(m_level.c_str(), name))
+        name = "";
+    if (m_level_face.size())
+    {
+        // made anew: the language and the size of the screen may have changed since
+        m_level_font = std::make_unique<CGameFont>("ui_font_letter_25");
+        m_level_font->SetInterval(1.f, 1.f);
+        const float size = m_level_size * float(Device.dwHeight) / UI_BASE_HEIGHT;
+        const float room = loadingLevel->GetWidth() * float(Device.dwWidth) / UI_BASE_WIDTH;
+        m_level_font->UseFace(m_level_face.c_str(), size);
+        if (const float width = m_level_font->SizeOf_(name.c_str()); width > room)
+            m_level_font->UseFace(m_level_face.c_str(), size * room / width);
+        loadingLevel->SetFont(m_level_font.get());
+    }
+    loadingLevel->SetText(name.c_str());
+    m_dirty = true;
 }
 
 void UILoadingScreen::SetMainMenuLoading(const char* name)
@@ -174,10 +211,10 @@ void UILoadingScreen::ChooseScreen()
     m_screen_waits = m_level.empty() && XmsScreens::WaitsForLevel();
     XmsScreens::Choice choice;
     if (!m_screen_waits)
-        choice = XmsScreens::Choose(XMS::ScreenLoading, m_level.c_str());
+        choice = XmsScreens::Choose(XMS::ScreenLoading, m_level.c_str(), m_starting && m_start);
 
     const bool own = choice.module && choice.screen;
-    // the game starting: its start screen, where no module gives the loading one
+    // the game starting: its start screen, where no module's screen is made for this very level
     const bool start = !own && !m_screen_waits && m_starting && m_start;
     if (!m_screen_waits)
         Msg("* [screens] loading: %s.%s, level [%s]", own ? choice.module->id.c_str() : "game",
@@ -202,6 +239,7 @@ void UILoadingScreen::ChooseScreen()
     keep(loadingProgress, XMS::ScreenHideBar);
     keep(loadingProgressPercent, XMS::ScreenHidePercent);
     keep(loadingStage, XMS::ScreenHideStage);
+    keep(loadingLevel, XMS::ScreenHideStage);
     keep(loadingHeader, XMS::ScreenHideTip);
     keep(loadingTipNumber, XMS::ScreenHideTip);
     keep(loadingTip, XMS::ScreenHideTip);
@@ -258,6 +296,7 @@ void UILoadingScreen::Show(bool show)
         m_published.clear();
         m_dirty = true;
         ChooseScreen();
+        ShowLevelName();
     }
     CUIWindow::Show(show);
     if (!show)
@@ -299,6 +338,7 @@ struct ScreenItem
     CUIStatic* st{};
     CUIProgressBar* bar{};
     xr_string signature;
+    shared_str text_shader; // draws the text's picture
     bool silent{};
 };
 
@@ -338,7 +378,15 @@ DaLoadingLayer::Kind texture_kind(CUIStatic* st)
     }
 }
 
-void collect(CUIWindow* parent, CUIStatic* percent, const CUIXmsScreenLayers* layers, xr_vector<ScreenItem>& items)
+struct ScreenParts
+{
+    CUIStatic* percent{};
+    CUIStatic* level{};
+    shared_str level_shader;
+    const CUIXmsScreenLayers* layers{};
+};
+
+void collect(CUIWindow* parent, const ScreenParts& parts, xr_vector<ScreenItem>& items)
 {
     for (CUIWindow* w : parent->GetChildWndList())
     {
@@ -397,21 +445,26 @@ void collect(CUIWindow* parent, CUIStatic* percent, const CUIXmsScreenLayers* la
         {
             items.push_back({ texture_kind(st), false, [st] { st->DrawTexture(); }, r, st, nullptr,
                 describe(r, st->GetTextureColor(), st->GetStaticItem()->TextureName().c_str()) });
-            items.back().silent = layers->Silent(st);
-            collect(st, percent, layers, items);
-            items.push_back({ st == percent ? DaLoadingLayer::Kind::Percent : DaLoadingLayer::Kind::Picture, true,
+            items.back().silent = parts.layers->Silent(st);
+            collect(st, parts, items);
+            items.push_back({ st == parts.percent ? DaLoadingLayer::Kind::Percent : DaLoadingLayer::Kind::Picture, true,
                 [st] {
                     st->DrawText();
                     UI().RenderFont();
                 },
                 r, st, nullptr, describe(r, st->GetTextColor(), st->GetText() ? st->GetText() : "") });
+            if (st == parts.level && parts.level_shader.size())
+            {
+                items.back().kind = DaLoadingLayer::Kind::Shader;
+                items.back().text_shader = parts.level_shader;
+            }
             continue;
         }
 
         if (w->GetShapeSkin())
             items.push_back({ DaLoadingLayer::Kind::Picture, false, [w] { w->DrawShapeSkinAlone(); }, r, nullptr, nullptr,
                 describe(r, 0, "skin") });
-        collect(w, percent, layers, items);
+        collect(w, parts, items);
     }
 }
 
@@ -421,6 +474,13 @@ DaPicture rasterize(const Irect& rect, const std::function<void()>& draw)
     if (!GEnv.Render->RenderUIPicture(rect, draw, *pixels))
         return {};
     return pixels;
+}
+
+// A text's picture is kept, so it is made of all its letters: those that were not drawn yet are, and it is made again.
+DaPicture rasterize_text(const Irect& rect, const std::function<void()>& draw, CUIStatic* st)
+{
+    DaPicture pixels = rasterize(rect, draw);
+    return st->GetFont() && st->GetFont()->FinishLetters() ? rasterize(rect, draw) : pixels;
 }
 
 Irect clamp_to_screen(Irect r)
@@ -448,7 +508,7 @@ bool UILoadingScreen::Publish()
         items.push_back({ DaLoadingLayer::Kind::Picture, false, [this] { DrawShapeSkinAlone(); }, r, nullptr, nullptr,
             describe(r, 0, "skin") });
     }
-    collect(this, loadingProgressPercent, m_screen, items);
+    collect(this, { loadingProgressPercent, loadingLevel, m_level_shader, m_screen }, items);
 
     // the layers: items [first, last), a run of still pictures one, anything else one of its own
     xr_vector<std::pair<size_t, size_t>> runs;
@@ -507,7 +567,7 @@ bool UILoadingScreen::Publish()
                     string16 buf;
                     xr_sprintf(buf, "%d%%", p);
                     head.st->SetText(buf);
-                    pictures->push_back(rasterize(rect, head.draw));
+                    pictures->push_back(rasterize_text(rect, head.draw, head.st));
                 }
                 head.st->SetText(text.c_str());
                 was.percents = pictures;
@@ -518,7 +578,7 @@ bool UILoadingScreen::Publish()
                     for (size_t i = first; i < last; ++i)
                         items[i].draw();
                 };
-                was.pixels = rasterize(rect, draw);
+                was.pixels = head.text ? rasterize_text(rect, draw, head.st) : rasterize(rect, draw);
                 if (!was.pixels && rect.width() > 0 && rect.height() > 0)
                     return false;
             }
@@ -527,7 +587,12 @@ bool UILoadingScreen::Publish()
         layer.pixels = was.pixels;
         layer.percents = was.percents;
 
-        if (head.kind == DaLoadingLayer::Kind::Media || head.kind == DaLoadingLayer::Kind::Shader)
+        if (head.text_shader.size())
+        {
+            layer.shader = head.text_shader;
+            layer.letters = head.st->GetFont()->Em();
+        }
+        else if (head.kind == DaLoadingLayer::Kind::Media || head.kind == DaLoadingLayer::Kind::Shader)
         {
             // Where and how the static draws its texture (CUIStaticItem::RenderInternal says it, into the
             // interface's shader state, as the picture above was drawn) and what of: the presenter draws it the same.

@@ -23,7 +23,8 @@ struct DaLoadingLayer
     {
         Picture, // drawn by the game: the pixels of rect
         Media, // a video (with its sound), a GIF or a Theora video of `texture`; `pixels` until it plays
-        Shader, // a static drawn by a mod's shader `shader` over `texture`; `pixels` where it cannot be built here
+        Shader, // a static drawn by a mod's shader `shader` over `texture`; `pixels` where it cannot be built here, and
+                // what the shader draws over where no texture is named (a text)
         Fill, // the progress bar's fill at 100 %: shown up to the progress, cut the way the bar cuts it
         Percent, // the per cent text: `percents`, the pictures of 0..100 %
     };
@@ -38,6 +39,7 @@ struct DaLoadingLayer
     Fvector4 uv{ 0.f, 0.f, 1.f, 1.f };
     u32 color{ 0xFFFFFFFF };
     bool silent{}; // Media: a video that keeps its sound to itself
+    float letters{}; // Shader over a text: the size of its letters in pixels
 
     // Fill: the bar's rectangle in screen pixels, its orientation (CUIProgressBar::EOrientMode), and a tint by the
     // progress (from min through middle to max) where the bar has one

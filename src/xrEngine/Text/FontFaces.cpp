@@ -37,24 +37,30 @@ class LetterBaker
     bool m_drawing{};
     std::atomic<bool> m_any_drawn{};
 
+    bool DrawNext(std::unique_lock<std::mutex>& lock)
+    {
+        if (m_waiting.empty())
+            return false;
+        DrawnLetter drawn{m_waiting.back(), {}};
+        m_waiting.pop_back();
+        lock.unlock();
+
+        const TrueTypeFont& font = drawn.wish.face->m_font;
+        GlyphOutline outline;
+        font.Outline(font.GlyphOf(drawn.wish.character), outline);
+        drawn.field = DrawGlyphField(outline);
+
+        lock.lock();
+        m_drawn.push_back(std::move(drawn));
+        m_any_drawn.store(true, std::memory_order_relaxed);
+        return true;
+    }
+
     void Run()
     {
         std::unique_lock lock(m_lock);
-        while (!m_waiting.empty())
-        {
-            DrawnLetter drawn{m_waiting.back(), {}};
-            m_waiting.pop_back();
-            lock.unlock();
-
-            const TrueTypeFont& font = drawn.wish.face->m_font;
-            GlyphOutline outline;
-            font.Outline(font.GlyphOf(drawn.wish.character), outline);
-            drawn.field = DrawGlyphField(outline);
-
-            lock.lock();
-            m_drawn.push_back(std::move(drawn));
-            m_any_drawn.store(true, std::memory_order_relaxed);
-        }
+        while (DrawNext(lock))
+            ;
         m_drawing = false;
     }
 
@@ -79,6 +85,16 @@ public:
                 std::rotate(it, it + 1, m_waiting.end());
         if (!m_waiting.empty() && !std::exchange(m_drawing, true))
             m_job = TaskScheduler->AddServiceJob(JobPriority::High, "letters", [this] { Run(); });
+    }
+
+    // Draws the next letter on the calling thread; with none left, waits for the one the job is at.
+    void Help()
+    {
+        std::unique_lock lock(m_lock);
+        if (DrawNext(lock))
+            return;
+        lock.unlock();
+        TaskScheduler->Wait(m_job);
     }
 
     void Take(xr_vector<DrawnLetter>& drawn)
@@ -201,7 +217,18 @@ void FontFaces::Miss(FontFace& face, char16_t character)
     if (letter.state != FontFace::State::Ahead)
         return;
     letter.state = FontFace::State::Missed;
+    ++m_missing;
     m_missed.push_back({&face, character});
+}
+
+bool FontFaces::Finish()
+{
+    if (!m_missing)
+        return false;
+    // what has no room on the pages this frame stays missing
+    for (Update(m_frame); m_missing && m_drawn.empty(); Update(m_frame))
+        m_baker->Help();
+    return true;
 }
 
 void FontFaces::Update(u32 frame)
@@ -275,8 +302,10 @@ bool FontFaces::Place(const DrawnLetter& drawn)
 {
     const GlyphField& field = drawn.field;
     FontFace::Letter& letter = drawn.wish.face->At(drawn.wish.character);
+    const bool missed = letter.state == FontFace::State::Missed;
     if (!field.width)
     {
+        m_missing -= missed;
         letter.state = FontFace::State::Empty;
         return true;
     }
@@ -297,6 +326,7 @@ bool FontFaces::Place(const DrawnLetter& drawn)
         first + (float(rect.lt.x) + 0.5f) * texel, (float(rect.lt.y) + 0.5f) * texel, first + (float(rect.rb.x) - 0.5f) * texel,
         (float(rect.rb.y) - 0.5f) * texel, drawn.wish.face->Advance(drawn.wish.character)};
     letter.page = u8(m_filling);
+    m_missing -= missed;
     letter.state = FontFace::State::Drawn;
     return true;
 }

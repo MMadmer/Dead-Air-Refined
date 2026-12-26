@@ -309,6 +309,7 @@ public:
         m_screen = xr_new<UILoadingScreen>();
         m_screen->SetAutoDelete(true);
         AttachChild(m_screen);
+        m_screen->SetLevelName(g_pGameLevel ? Level().name().c_str() : "zaton");
         m_screen->Show(true);
         // the tip whole or none, as IGame_Persistent::LoadTitle shows it
         shared_str header, number, tip;

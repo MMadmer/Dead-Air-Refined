@@ -207,7 +207,10 @@ void CUILines::BreakByWords(CUILine& line)
                     last_break = 0;
                 }
                 const u32 begin = signs[from].begin;
-                broken.AddSubLine({ subline.m_text.substr(begin, signs[idx].end - begin), subline.m_color });
+                // the space a line ends at would push a centred or right-aligned one off its place
+                const bool hanging = over && signs[idx].space && m_eTextAlign != CGameFont::alLeft;
+                const u32 end = hanging ? signs[idx].begin : signs[idx].end;
+                broken.AddSubLine({ subline.m_text.substr(begin, end - begin), subline.m_color });
                 from = idx + 1;
             }
             else

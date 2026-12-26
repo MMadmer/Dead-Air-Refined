@@ -1468,11 +1468,13 @@ private:
         // a video, a GIF, a shader are made once per item: a new picture of the same item is its fallback
         if (!sameItem && (layer.kind == DaLoadingLayer::Kind::Media || layer.kind == DaLoadingLayer::Kind::Shader))
         {
-            state.source = open_source(layer.texture.c_str(), layer.silent);
+            const bool named = layer.texture.size() != 0;
+            if (named)
+                state.source = open_source(layer.texture.c_str(), layer.silent);
             if (layer.kind == DaLoadingLayer::Kind::Shader)
             {
                 state.program = build(layer.shader.c_str());
-                if (!state.source)
+                if (named && !state.source)
                     m_gpu.load_dds(layer.texture.c_str(), state.image);
             }
         }
@@ -1566,7 +1568,7 @@ private:
 
         case DaLoadingLayer::Kind::Shader:
         {
-            const Texture* base = state.source ? state.frame : &state.image;
+            const Texture* base = !layer.texture.size() ? &state.picture : state.source ? state.frame : &state.image;
             Program* p = state.program.get();
             if (!p)
             {
@@ -1581,6 +1583,7 @@ private:
             p->set("xms_ui_uv", layer.uv);
             p->set("xms_ui_cursor", { 0.f, 0.f, 0.f, 0.f });
             p->set("xms_ui_progress", { m_eased, progress.load(std::memory_order_relaxed), 0.f, 0.f });
+            p->set("xms_ui_letters", { layer.letters, 0.f, 0.f, 0.f });
             p->set("screen_res", { float(m_width), float(m_height), 1.f / float(m_width), 1.f / float(m_height) });
             p->set("timers", { seconds, seconds * 10.f, seconds / 10.f, std::sin(seconds) });
             draw_quad(cmd, rect, layer.uv, rgba(layer.color), base, p);

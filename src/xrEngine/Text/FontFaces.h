@@ -116,6 +116,9 @@ public:
     void Want(FontFace& face, char16_t character);
     // Puts what is drawn into the pages, and has what was asked for since drawn. `frame`: the number of this one.
     void Update(u32 frame);
+    // Draws every letter the texts so far lacked, before it returns: for a picture of a text that is made once and kept.
+    // False when they lacked none and the picture is whole as it is.
+    bool Finish();
 
     // What letters are drawn with, whatever page they lie on.
     IUIShader& Shader() { return *m_shader; }
@@ -154,5 +157,6 @@ private:
     u32 m_frame{};
     xr_vector<LetterWish> m_wanted, m_missed; // since the last Update; a missed one is among the wanted or was before
     xr_vector<DrawnLetter> m_drawn;           // and not on a page yet
+    u32 m_missing{};                          // letters a text missed and still has not
     std::unique_ptr<LetterBaker> m_baker;     // from the first face on
 };
