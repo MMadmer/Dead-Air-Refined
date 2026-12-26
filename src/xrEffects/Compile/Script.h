@@ -20,6 +20,7 @@ namespace effects
 class Script
 {
 public:
+    static constexpr u32 nobody_hears = ~0u;
     struct Emission
     {
         std::string event;
@@ -30,13 +31,15 @@ public:
     {
         // What a name is when the stage begins; nothing for one that does not exist.
         std::function<std::optional<Value>(const std::string& name)> first;
+        // Such a value it has from the beginning on, unless something gives it another before.
+        std::function<void(const std::string& name, const Value& value)> begins;
         // The full name of what is called `emitter.x` and the like.
         std::function<std::string(std::string_view name)> full = [](const std::string_view name) { return std::string(name); };
         std::function<bool(std::string_view name)> may_write = [](std::string_view) { return true; };
         std::function<Node()> seed;        // of the numbers `random` gives here
         std::function<Node()> steady_seed; // of those that stay the same for a particle's whole life
         std::function<void(const Value& count, const Value& first, const Value& every, const Value& group)> spawn;
-        std::function<u32(const Emission& emission)> event; // its number
+        std::function<u32(const Emission& emission)> event; // its number, or nobody_hears
         std::function<u32(std::string_view effect)> child;  // its number
         std::set<std::string, std::less<>> spaces;           // the names an emitter's values may be read under
         std::string stage;                                   // particle.update, ...: where modules are asked whether they may stand

@@ -18,6 +18,8 @@ struct World
     virtual void cast(const Question& question) const = 0;
     // wind_at(position): what the weather blows there.
     virtual void feel_wind(const Question& question) const = 0;
+    // How much of the wind reaches a point, 0..1.
+    virtual float exposure(const Fvector& point) const = 0;
     // stir_at(position): what moves the air there besides, as a blast or a rotor does.
     virtual void feel_stir(const Question& question) const = 0;
     // is_stirred(position, radius)

@@ -1,8 +1,6 @@
 // The actions of particles.xr and of the .pe files: the engine writes the effects of these files anew with them. Each does in
 // a step of 33 milliseconds what it always did.
 
-use "library/maths.effect"
-
 // ------------------------------------------------------------------------------------------------------ Places and ways
 
 // Where an action stands: it turns with the effect or only moves with it.

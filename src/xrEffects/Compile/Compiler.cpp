@@ -48,6 +48,9 @@ struct RendererDraft
     Written show;
 };
 
+// What values begin with where nobody gives them another, as numbers of no graph.
+using Beginnings = std::map<std::string, std::pair<Type, std::array<u32, 4>>>;
+
 struct EmitterDraft
 {
     // What it says itself and what it has from the one it is made after.
@@ -63,6 +66,7 @@ struct EmitterDraft
     std::vector<HandlerDraft> handlers;
     std::vector<RendererDraft> renderers;
     std::map<std::string, std::set<std::string>, std::less<>> told; // of births and deaths, what somebody reads
+    Beginnings beginnings;
     u32 spawners = 0;
 };
 
@@ -146,6 +150,7 @@ class Compiler
 
     std::unique_ptr<Effect> m_made = std::make_unique<Effect>();
     Store m_instance;
+    Beginnings m_beginnings;
     std::vector<EmitterDraft> m_emitters;
     Written m_start, m_update;
     std::set<std::string, std::less<>> m_spaces{"particle", "emitter", "system", "user", "engine", "transient", "spawn", "event", "record", "other"};
@@ -397,6 +402,30 @@ class Compiler
         return made;
     }
 
+    static std::function<void(const std::string&, const Value&)> keeping(Graph& g, Beginnings& beginnings, Store& store)
+    {
+        return [&](const std::string& name, const Value& value) {
+            auto& [type, bits] = beginnings[name];
+            type = value.type;
+            for (u32 i = 0; i < type.width; ++i)
+                bits[i] = g[value.parts[i]].a;
+            store.declare(name, type);
+        };
+    }
+
+    static void begin_with(Script& s, const Beginnings& beginnings)
+    {
+        for (const auto& [name, start] : beginnings)
+            if (!s.all().contains(name))
+            {
+                Value value;
+                value.type = start.first;
+                for (u32 i = 0; i < value.type.width; ++i)
+                    value.parts[i] = constant(s.graph(), value.type.kind, start.second[i]);
+                s.write(name, std::move(value));
+            }
+    }
+
     // emitter.x, system.x, engine.x and user.x, and those of another emitter by its name.
     static const Standard* standard_of_instance(const std::string_view name)
     {
@@ -545,11 +574,12 @@ class Compiler
                 return {};
             return instance_for_particles(g, name, moment);
         };
+        around.begins = keeping(g, e.beginnings, e.particle);
         around.may_write = [](const std::string_view name) {
             return (begins(name, "particle.") && name != "particle.id" && name != "particle.normalized_age") || begins(name, "transient.") ||
                 begins(name, "record.");
         };
-        around.event = [this, &e](const Script::Emission& emission) { return event_number(e, emission); };
+        around.event = [this, &e](const Script::Emission& emission) { return is_heard(e, emission.event) ? event_number(e, emission) : Script::nobody_hears; };
         around.child = [this](const std::string_view effect) {
             auto& children = m_made->children;
             const auto known = std::ranges::find(children, effect);
@@ -579,6 +609,14 @@ class Compiler
                 if (const Layout::Entry* const entry = event.record.find(field))
                     return entry->type;
         return {};
+    }
+
+    bool is_heard(const EmitterDraft& e, const std::string_view event) const
+    {
+        const u32 number = u32(&e - m_emitters.data());
+        return m_library.channel(event) || std::ranges::any_of(m_emitters, [&](const EmitterDraft& other) {
+            return std::ranges::any_of(other.handlers, [&](const HandlerDraft& handler) { return handler.made.emitter == number && handler.made.event == event; });
+        });
     }
 
     u32 event_number(EmitterDraft& e, const Script::Emission& emission)
@@ -634,7 +672,15 @@ class Compiler
         made.script = std::make_unique<Script>(*made.graph, m_library, m_problems, std::move(around), m_file);
         // How much of its life is behind a particle is never kept: it follows from what is.
         Script* const s = made.script.get();
-        s->around().first = [s, first = s->around().first](const std::string& name) -> std::optional<Value> {
+        s->around().first = [s, &e, birth, first = s->around().first](const std::string& name) -> std::optional<Value> {
+            // In the rest of the tick after its birth: write_spawn gives it once it is known that somebody reads it.
+            if (birth && (begins(name, "particle.initial.") || begins(name, "particle.previous.")))
+            {
+                const auto now = s->read("particle." + name.substr(begins(name, "particle.initial.") ? 17 : 18));
+                if (now)
+                    e.particle.declare(name, now->type);
+                return now;
+            }
             if (name != "particle.normalized_age")
                 return first(name);
             Graph& g = s->graph();
@@ -699,6 +745,7 @@ class Compiler
         run_stage(e, s, "particle.spawn");
         if (handler)
             s.run(handler->text->statements);
+        begin_with(s, e.beginnings);
         for (const std::string& name : names_with(e.particle, "particle.initial."))
             if (auto value = s.read("particle." + name.substr(17)))
                 s.write(name, *value);
@@ -769,6 +816,7 @@ class Compiler
                 return place;
             return read(name);
         };
+        around.begins = keeping(g, m_beginnings, m_instance);
         around.may_write = [](const std::string_view name) {
             return !begins(name, "engine.") && !begins(name, "user.") && !begins(name, "particle.") && !is_outside(name);
         };
@@ -810,6 +858,7 @@ class Compiler
             enter(*m_start.script, &e);
             run_stage(e, *m_start.script, "emitter.spawn");
         }
+        begin_with(*m_start.script, m_beginnings);
         declare_all(*m_start.script);
 
         Script& s = *m_update.script;

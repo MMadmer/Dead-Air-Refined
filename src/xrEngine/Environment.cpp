@@ -154,6 +154,12 @@ env::WeatherFrame CEnvironment::weather_frame() const
     return w;
 }
 
+IEnvironment::OpenWind CEnvironment::TellOpenWind() const
+{
+    const env::WindFrame& air = env::frame().wind;
+    return {air.SteadyBreeze(1.5f), {air.field_ofs.x, air.field_ofs.y, air.Swing()}};
+}
+
 void CEnvironment::Publish()
 {
     env::EnvironmentFrame& next = env::next_frame();

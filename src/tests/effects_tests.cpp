@@ -245,11 +245,11 @@ namespace
 {
 std::unique_ptr<Effect> made_of(const std::string_view text, std::vector<Problem>& problems)
 {
-    Library library;
-    const Reader reader = [&](const std::string_view name) -> std::optional<std::string> {
+    Shelf shelf([&](const std::string_view name) -> std::optional<std::string> {
         return name == "test.effect" ? std::optional(std::string(text)) : library_file(name);
-    };
-    gather(library, "test.effect", reader, problems);
+    });
+    Library library(shelf.standard(problems));
+    gather(library, "test.effect", shelf, problems);
     if (std::ranges::any_of(problems, [](const Problem& p) { return !p.warning; }))
         return nullptr;
     return compile(library.files().back()->effects.front(), "test.effect", library, problems);

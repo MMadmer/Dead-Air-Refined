@@ -289,18 +289,17 @@ void CRender::Render()
 
     GpuTimers.FrameBegin();
     enter_frame_pass(FramePass::GBuffer);
-    // The effects' sprites of this frame, before any view draws them.
-    {
-        CGpuTimerScope gpu_prep(CGpuTimers::Prep);
-        Effects.Expand(RCache);
-    }
-
     // What the blasts, anomalies and rotors do to the plants, ahead of everything that bends one, and the sky of the
     // moment, ahead of everything that reflects it.
     {
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
         da_wind_local_run(RCache);
         da_sky_run(RCache);
+    }
+    // The effects' particles of this frame, before any view draws them and while the last frame's geometry is still there.
+    {
+        CGpuTimerScope gpu_prep(CGpuTimers::Prep);
+        Effects.Expand(RCache);
     }
 
     // The season's ground window, snow depth and the blades' tiles and push field, in this order: the snow sits on

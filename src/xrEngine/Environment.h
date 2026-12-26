@@ -61,6 +61,7 @@ public:
     shared_str SwitchCycle(const shared_str& cycle) override;
     const effects::World& EffectsWorld() const override { return effects_world; }
     Fvector BreezeAt(const Fvector& point) const override { return env::frame().wind.BreezeAt(point, 1.5f); }
+    OpenWind TellOpenWind() const override;
 
     void RenderSky();
     void RenderFlares();

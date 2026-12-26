@@ -191,7 +191,7 @@ struct Troupe : private Noncopyable
         u32 from;
         u32 width;
         u32 emitter;
-        enum class Of : u8 { Tick, Instance, Count, SpawnScale } of;
+        enum class Of : u8 { Tick, Instance, Count, SpawnScale, Exposure } of;
     };
 
     std::shared_ptr<const Effect> effect;
@@ -233,7 +233,7 @@ struct TickNumbers
 {
     float time;
     Fvector camera_position, camera_forward, camera_up, camera_right;
-    Fvector wind;
+    Fvector wind, open_wind, gusts;
     u32 quality;
 };
 // And what of an instance.

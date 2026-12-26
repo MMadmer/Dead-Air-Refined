@@ -1,0 +1,49 @@
+// The air: the weather's wind with its gusts and what blasts, anomalies and rotors stir up.
+
+// Goes with the air. Light things take a great share.
+module in_air {
+    stages particle.update
+    input float share = 1
+    input float weather = 1
+    input float stirred = 1
+    code {
+        let at = to_world(particle.position)
+        let flow = (0, 0, 0)
+        if weather != 0 { flow += wind_at(at) * weather }
+        if stirred != 0 { flow += stir_at(at) * stirred }
+        transient.drag += share
+        transient.steady_force += way_from_world(flow) * share
+    }
+}
+// The same wind for all of the effect's particles, as it blows at the camera: the cheapest.
+module wind {
+    stages particle.update
+    input float share = 1
+    code {
+        transient.drag += share
+        transient.steady_force += way_from_world(engine.wind) * share
+    }
+}
+
+// The field of the gusts (r3\da_wind_core.h) for the video card, where the world is not asked.
+function gust_hash(vec2 cell) {
+    let p = frac(frac((cell + 4096) / 64) * 64 * vec2(127.1, 311.7))
+    let d = p.x * (p.x + 34.23) + p.y * (p.y + 34.23)
+    return frac((p.x + d) * (p.y + d))
+}
+function gust_noise(vec2 at) {
+    let cell = floor(at)
+    let f = at - cell
+    let s = f * f * (3 - 2 * f)
+    return lerp(lerp(gust_hash(cell), gust_hash(cell + (1, 0)), s.x), lerp(gust_hash(cell + (0, 1)), gust_hash(cell + (1, 1)), s.x), s.y)
+}
+function wind_at_on_card(vec3 position) {
+    let at = (position.xz - engine.gusts.xy) / 40
+    let drawn = saturate((gust_noise(at) * 0.62 + gust_noise(at * 2.17 + 13.7) * 0.38 - 0.35) * 2)
+    let gust = drawn * drawn * (3 - 2 * drawn)
+    let angle = (gust_noise(at * 0.53 + (91.7, 33.1)) * 2 - 1) * engine.gusts.z
+    let s = sin(angle)
+    let c = cos(angle)
+    let way = engine.open_wind
+    return vec3(way.x * c + way.z * s, way.y, way.z * c - way.x * s) * ((0.6 + 0.65 * gust * gust) * engine.exposure)
+}

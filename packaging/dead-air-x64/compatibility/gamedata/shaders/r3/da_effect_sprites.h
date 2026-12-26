@@ -10,7 +10,7 @@
 struct EffectDraw
 {
 	float3 fade;			// of the colour, of the coverage and of the size; 1 is whole
-	uint blended;
+	uint seen;				// the lowest bit: blended into its next frame; the rest: how fast it is lost near surfaces (particle.ps)
 	uint frame_columns;
 	uint frame_count;		// 0 when the texture has no frames
 	float2 frame_size;
@@ -47,6 +47,9 @@ void put(uint at, float3 pos, uint color, float2 tc, float3 next)
 	vertices.Store3(at + 24, asuint(float3(tc + next.xy, next.z)));
 }
 
+// Goes with the blend toward the next frame, which is below 1.
+float softness(EffectDraw e) { return float(e.seen & ~1u); }
+
 // The sprite with this number among the vertices.
 void write_sprite(EffectSprite p, EffectDraw e, uint place)
 {
@@ -68,9 +71,10 @@ void write_sprite(EffectSprite p, EffectDraw e, uint place)
 		const float2 corner = frame_corner(e, frame);
 		from = corner + from * e.frame_size;
 		to = corner + to * e.frame_size;
-		if (e.blended)
+		if (e.seen & 1)
 			next = float3(frame_corner(e, (frame + 1) % e.frame_count) - corner, moment - frame);
 	}
+	next.z += softness(e);
 
 	const uint at = place * 4 * vertex_size;
 	put(at, p.pos - across - along, color, float2(from.x, to.y), next);

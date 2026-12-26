@@ -33,7 +33,7 @@ public:
     struct Draw
     {
         float fade_color, fade_alpha, fade_size;
-        u32 blended; // on the way to the next frame of the texture
+        u32 seen; // da_effect_sprites.h: blended into the next frame of the texture, and how soft it is near surfaces
         u32 frame_columns, frame_count; // no frames when there are none
         Fvector2 frame_size;
     };
@@ -77,6 +77,11 @@ private:
     const effects::Show* m_show = nullptr;
     u32 m_records = 0, m_quads = 0; // sprites, then pieces of ribbons
     bool m_is_expanded = false;
+    struct Scene // the geometry's camera
+    {
+        u32 frame = 0, width = 0, height = 0;
+        Fmatrix view, project;
+    } m_scene;
     Gpu* m_gpu = nullptr;
 
     const Material& material_of(const effects::Drawn& drawn);

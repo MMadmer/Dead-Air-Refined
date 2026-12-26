@@ -1,0 +1,148 @@
+// Size, colour and pictures of particles over their life. Those that scale begin with what the particle was born with, or
+// with what has been written in this tick before them, so that several of them stand one behind another.
+
+module scale_size {
+    stages particle.update
+    input vec2 by
+    code { particle.size = (is_written(particle.size) ? particle.size : particle.initial.size) * by }
+}
+module scale_mesh {
+    stages particle.update
+    input vec3 by
+    code { particle.scale = (is_written(particle.scale) ? particle.scale : particle.initial.scale) * by }
+}
+module scale_color {
+    stages particle.update
+    input vec4 by
+    code { particle.color = (is_written(particle.color) ? particle.color : particle.initial.color) * by }
+}
+module scale_light {
+    stages particle.update
+    input float by
+    code { particle.light_radius = (is_written(particle.light_radius) ? particle.light_radius : particle.initial.light_radius) * by }
+}
+// Seen by and by, gone by and by: shares of the life.
+module fade {
+    stages particle.update
+    input float rise = 0.1
+    input float fall = 0.5
+    code { scale_color(by = (1, 1, 1, ramp_in_out(particle.normalized_age, max(rise, 0.0001), min(fall, 0.9999)))) }
+}
+// Metres a second in, a scale out.
+module size_by_speed {
+    stages particle.update
+    input float slow = 0
+    input float fast = 10
+    input vec2 at_slow = (1, 1)
+    input vec2 at_fast = (1, 2)
+    code { scale_size(by = lerp(at_slow, at_fast, share_of(length(particle.velocity), slow, fast))) }
+}
+module color_by_speed {
+    stages particle.update
+    input float slow = 0
+    input float fast = 10
+    input vec4 at_slow = (1, 1, 1, 0)
+    input vec4 at_fast = (1, 1, 1, 1)
+    code { scale_color(by = lerp(at_slow, at_fast, share_of(length(particle.velocity), slow, fast))) }
+}
+// Keeps what is far from vanishing: no smaller on the picture than such a share of its height.
+module keep_visible {
+    stages particle.update
+    input float least = 0.001
+    code {
+        let far = length(engine.camera_position - to_world(particle.position))
+        let size = is_written(particle.size) ? particle.size : particle.initial.size
+        particle.size = max(size, vec2(far * least, far * least))
+    }
+}
+// Out of the way of the eyes, and away in the distance. Metres.
+module fade_by_distance {
+    stages particle.update
+    input float near_gone = 0
+    input float near_whole = 1
+    input float far_whole = 100000
+    input float far_gone = 200000
+    code {
+        let far = length(engine.camera_position - to_world(particle.position))
+        scale_color(by = (1, 1, 1, share_of(far, near_gone, near_whole) * (1 - share_of(far, far_whole, far_gone))))
+    }
+}
+module random_color {
+    stages particle.spawn
+    input vec4 from
+    input vec4 to
+    code { particle.color = lerp(from, to, random()) }
+}
+// So many shares of the circle of hues to either side, and so much of the brightness.
+module vary_color {
+    stages particle.spawn
+    input float hue = 0.05
+    input float saturation = 0
+    input float value = 0.1
+    code {
+        let hsv = rgb_to_hsv(particle.color.rgb)
+        let made = vec3(frac(hsv.x + random(-1, 1) * hue), saturate(hsv.y * (1 + random(-1, 1) * saturation)), hsv.z * (1 + random(-1, 1) * value))
+        particle.color = vec4(hsv_to_rgb(made), particle.color.a)
+    }
+}
+// Glows by its heat, which it loses: kelvins at the birth and the share of them that goes in a second.
+module glow {
+    stages particle.update
+    input float kelvin = 2500
+    input float cooling = 0.5
+    input float brightness = 1
+    code {
+        let heat = kelvin * exp(-cooling * particle.age)
+        // Of what it gives off, the share that is seen grows far faster than the heat.
+        scale_color(by = vec4(glow_color(heat) * (brightness * pow(heat / kelvin, 6)), 1))
+    }
+}
+
+// Pictures of a sheet, one after another: over the life, or so many a second.
+module flipbook {
+    stages particle.spawn, particle.update
+    input float first = 0
+    input float count = 16
+    input symbol over = life | time
+    input float per_second = 25
+    input float times = 1
+    input bool from_random = false
+    input bool blend = true
+    code {
+        let start = from_random ? fixed_random(7301, 0, count) : 0
+        let gone = over == life ? particle.normalized_age * count * times : particle.age * per_second
+        let at = over == life && !from_random ? min(gone, count * times - 0.001) : gone
+        let frame = (start + at) % count
+        particle.frame = first + (blend ? frame : floor(frame))
+    }
+}
+module random_frame {
+    stages particle.spawn
+    input int first = 0
+    input int count = 4
+    code { particle.frame = float(random_int(first, first + count - int(1))) }
+}
+
+// How heavy it is by how much room it takes: kilograms in a cubic metre.
+module mass_by_size {
+    stages particle.spawn
+    input float density = 1000
+    input symbol shape = ball | box
+    code {
+        let size = particle.scale
+        particle.mass = max(density * size.x * size.y * size.z * (shape == ball ? 0.5235988 : 1), 0.000001)
+    }
+}
+// Particles in the world grow with the effect that made them.
+module scale_with_effect {
+    stages particle.spawn
+    code {
+        if emitter.space != local {
+            particle.size *= vec2(engine.scale.x, engine.scale.y)
+            particle.scale *= engine.scale
+            particle.velocity *= engine.scale
+            particle.ribbon_width *= engine.scale.x
+            particle.light_radius *= engine.scale.x
+        }
+    }
+}

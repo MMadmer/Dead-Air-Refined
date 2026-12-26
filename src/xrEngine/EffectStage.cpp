@@ -108,6 +108,9 @@ void EffectStage::Tick(const float dt)
     };
     side(1, 0), side(-1, 0), side(1, 1), side(-1, 1);
     moment.wind = m_environment.BreezeAt(viewer.position);
+    const auto [open_wind, gusts] = m_environment.TellOpenWind();
+    moment.open_wind = open_wind;
+    moment.gusts = gusts;
 
     m_player.tick(moment);
     m_show.make(m_player, viewer);

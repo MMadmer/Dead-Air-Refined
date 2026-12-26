@@ -1,0 +1,84 @@
+// How particles are turned.
+
+module random_orientation_at_birth {
+    stages particle.spawn
+    code { particle.orientation = random_orientation() }
+}
+// Degrees: a sprite's own turn at its birth and a second.
+module spin_sprite {
+    stages particle.spawn
+    input float from = 0
+    input float to = 360
+    input float slowest = 0
+    input float fastest = 0
+    input bool both_ways = true
+    code {
+        particle.rotation = radians(random(from, to))
+        particle.rotation_rate = radians(random(slowest, fastest)) * (both_ways ? random_sign() : 1)
+    }
+}
+// Radians a second about each axis, or about a random one.
+module spin {
+    stages particle.spawn
+    input vec3 rate = (0, 0, 0)
+    input float random_rate = 0
+    code { particle.angular_velocity = random_rate == 0 ? rate : rate + random_direction() * random(random_rate) }
+}
+module torque {
+    stages particle.update
+    input vec3 amount
+    code { transient.torque += amount }
+}
+// A model's z looks where it flies.
+module face_velocity {
+    stages particle.spawn, particle.update
+    input vec3 up = (0, 1, 0)
+    input float share_per_second = 0
+    code {
+        let speed = length2(particle.velocity)
+        let wanted = turn_to(direction_or(particle.velocity, (0, 0, 1)), up)
+        let q = share_per_second == 0 ? wanted : slerp(particle.orientation, wanted, 1 - exp(-share_per_second * engine.dt))
+        particle.orientation = speed > 0.0001 ? q : particle.orientation
+    }
+}
+module face_point {
+    stages particle.spawn, particle.update
+    input vec3 point = engine.camera_position
+    input vec3 up = (0, 1, 0)
+    input float share_per_second = 0
+    code {
+        let wanted = turn_to(direction_or(way_from_world(point - to_world(particle.position)), (0, 0, 1)), way_from_world(up))
+        particle.orientation = share_per_second == 0 ? wanted : slerp(particle.orientation, wanted, 1 - exp(-share_per_second * engine.dt))
+    }
+}
+// An axis of the model along a direction, however it is turned about it.
+module align {
+    stages particle.spawn, particle.update
+    input vec3 to
+    input vec3 axis = (0, 1, 0)
+    input float share_per_second = 0
+    code {
+        let now = rotate(particle.orientation, axis)
+        let wanted = turn(turn_between(now, normalize(to)), particle.orientation)
+        particle.orientation = share_per_second == 0 ? wanted : slerp(particle.orientation, wanted, 1 - exp(-share_per_second * engine.dt))
+    }
+}
+// Behind `collide`: what it has touched makes it roll, and at last lie on its side `axis`.
+module roll {
+    stages particle.update
+    input float radius = 0.05
+    input vec3 axis = (0, 0, 0)
+    input float settling = 8
+    code {
+        if transient.touched {
+            let normal = way_from_world(transient.touch_normal)
+            particle.angular_velocity = cross(normal, particle.velocity) / max(radius, 0.001)
+            if length2(axis) > 0 {
+                let now = rotate(particle.orientation, axis)
+                let side = dot(now, normal) < 0 ? -normal : normal
+                let slow = 1 - saturate(length(particle.velocity) - 0.3)
+                particle.orientation = slerp(particle.orientation, turn(turn_between(now, side), particle.orientation), slow * (1 - exp(-settling * engine.dt)))
+            }
+        }
+    }
+}

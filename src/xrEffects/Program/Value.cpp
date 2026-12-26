@@ -53,6 +53,8 @@ constexpr Standard standards[]{
     // What the modules of a stage leave for the one that moves the particles.
     {"transient.force", types::vec3, {}},
     {"transient.drag", types::number, {}},
+    {"transient.steady_force", types::vec3, {}}, // of the forces, what stays the same all through the tick, as weight does
+    {"transient.most_speed", types::number, {}}, // 0 for none
     {"transient.torque", types::vec3, {}},
     {"transient.rotational_drag", types::number, {}},
     // Of an emitter and of the whole effect.
@@ -92,6 +94,9 @@ constexpr Standard standards[]{
     {"engine.seed", types::whole, {}},
     {"engine.quality", types::whole, {}},
     {"engine.wind", types::vec3, {}},
+    {"engine.open_wind", types::vec3, {}}, // what the weather blows where nothing is in its way, without its gusts
+    {"engine.gusts", types::vec3, {}},     // how far their field has gone, along x and z, and how far they turn the wind, radians
+    {"engine.exposure", types::number, {1}}, // how much of the wind reaches the effect
     {"engine.between", types::number, {1}}, // of the last two ticks, for what is drawn
     {"engine.stopping", types::truth, {}},
     {"engine.middle", types::vec3, {}}, // of the box all its particles were in

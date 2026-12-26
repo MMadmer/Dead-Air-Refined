@@ -17,16 +17,34 @@ void Library::add(std::shared_ptr<const SourceFile> file)
     m_files.push_back(std::move(file));
 }
 
-const Module* Library::module(const std::string_view name) const
+namespace
 {
-    const auto found = m_modules.find(name);
-    return found == m_modules.end() ? nullptr : found->second;
+constexpr std::string_view standard_folder = "library/";
 }
 
-const Function* Library::function(const std::string_view name) const
+const Module* Library::module(const std::string_view name, const std::string_view for_file) const
 {
-    const auto found = m_functions.find(name);
-    return found == m_functions.end() ? nullptr : found->second;
+    if (m_standard && for_file.starts_with(standard_folder))
+        if (const Module* const own = m_standard->module(name))
+            return own;
+    if (const auto found = m_modules.find(name); found != m_modules.end())
+        return found->second;
+    return m_standard ? m_standard->module(name) : nullptr;
+}
+
+const Function* Library::function(const std::string_view name, const std::string_view for_file) const
+{
+    if (m_standard && for_file.starts_with(standard_folder))
+        if (const Function* const own = m_standard->function(name))
+            return own;
+    if (const auto found = m_functions.find(name); found != m_functions.end())
+        return found->second;
+    return m_standard ? m_standard->function(name) : nullptr;
+}
+
+bool Library::has(const std::string_view file) const
+{
+    return std::ranges::any_of(m_files, [&](const auto& known) { return known->name == file; }) || (m_standard && m_standard->has(file));
 }
 
 const Block* Library::emitter(const std::string_view name) const
@@ -75,15 +93,31 @@ void Shelf::put(std::shared_ptr<const SourceFile> file)
     m_files.insert_or_assign(file->name, std::move(file));
 }
 
+std::shared_ptr<const Library> Shelf::standard(std::vector<Problem>& problems)
+{
+    {
+        const std::scoped_lock lock(m_lock);
+        if (m_standard)
+            return m_standard;
+    }
+    const auto made = std::make_shared<Library>();
+    gather(*made, "library/standard.effect", *this, problems);
+    const std::scoped_lock lock(m_lock);
+    if (!m_standard)
+        m_standard = made;
+    return m_standard;
+}
+
 void Shelf::forget()
 {
     const std::scoped_lock lock(m_lock);
     m_files.clear();
+    m_standard = nullptr;
 }
 
 void gather(Library& library, const std::string_view file, Shelf& shelf, std::vector<Problem>& problems)
 {
-    if (std::ranges::any_of(library.files(), [&](const auto& known) { return known->name == file; }))
+    if (library.has(file))
         return;
     auto source = shelf.take(file, problems);
     if (!source)
@@ -94,11 +128,5 @@ void gather(Library& library, const std::string_view file, Shelf& shelf, std::ve
     for (const std::string& used : source->uses)
         gather(library, used, shelf, problems);
     library.add(std::move(source));
-}
-
-void gather(Library& library, const std::string_view file, const Reader& reader, std::vector<Problem>& problems)
-{
-    Shelf shelf(reader);
-    gather(library, file, shelf, problems);
 }
 } // namespace effects

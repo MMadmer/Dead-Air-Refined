@@ -83,6 +83,10 @@ struct WindFrame
     float GustAt(float x, float z) const;
     float DeviationAt(float x, float z) const;
     float FieldAt(float x, float z) const;
+    // How far the field turns the heading at the most, radians.
+    float Swing() const;
+    // The breeze without the field: what it would be with neither gusts nor lulls.
+    Fvector SteadyBreeze(float height_above_ground) const;
     // Velocity of the air at a point, m/s, whatever stands about it: the weather's wind and what the local sources, the
     // walkers and the shots' wakes add to it. What reaches a place under a roof or behind a wall is EnvironmentFrame::AirAt.
     Fvector At(const Fvector& pos, float height_above_ground = 1.5f) const;

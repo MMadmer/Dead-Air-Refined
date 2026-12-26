@@ -68,6 +68,8 @@ void EffectsWorld::cast(const effects::Question& question) const
     }
 }
 
+float EffectsWorld::exposure(const Fvector& point) const { return frame().WindExposure(point); }
+
 void EffectsWorld::feel_wind(const effects::Question& question) const
 {
     const EnvironmentFrame& now = frame();

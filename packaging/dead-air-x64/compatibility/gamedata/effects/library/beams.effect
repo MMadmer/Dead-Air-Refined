@@ -1,0 +1,67 @@
+// Beams, lightning and trails: ribbons whose points know where on them they are, particle.along, from 0 to 1.
+
+// All points of a beam are born at once: `spawn_burst(count = 32)`, `beam_points()`, then `beam(...)` in both stages.
+module beam_points {
+    stages particle.spawn
+    input int beam = spawn.group
+    code {
+        particle.along = spawn.count > int(1) ? float(spawn.index) / float(spawn.count - int(1)) : 0
+        particle.ribbon = beam
+        particle.ribbon_order = particle.along
+    }
+}
+// From one point to another by a curve that leaves the first along one way and comes to the second along another.
+module beam {
+    stages particle.spawn, particle.update
+    input vec3 from = (0, 0, 0)
+    input vec3 to
+    input vec3 leaves = (0, 0, 0)
+    input vec3 comes = (0, 0, 0)
+    input bool world = false
+    code {
+        let a = world ? from_world(from) : from_own(from)
+        let d = world ? from_world(to) : from_own(to)
+        let way = (d - a) / 3
+        let b = a + (length2(leaves) == 0 ? way : as_way(leaves, float(world)))
+        let c = d - (length2(comes) == 0 ? way : as_way(comes, float(world)))
+        particle.position = bezier(a, b, c, d, particle.along)
+        particle.beam_way = direction_or(bezier_way(a, b, c, d, particle.along), (0, 1, 0))
+        particle.beam_length = length(d - a)
+        particle.velocity = (0, 0, 0)
+    }
+}
+// Behind `beam`: the crooked way of lightning, another one so many times a second. The ends stay where they are.
+module beam_crooked {
+    stages particle.update
+    input float amount = 0.2
+    input float size = 0.5
+    input float per_second = 20
+    input int octaves = 3
+    input float ends = 0.1
+    input float drift = 0
+    code {
+        let turn_of = floor(engine.time * per_second) * 7.31 + float(particle.ribbon) * 31.7
+        let at = vec3(particle.along * particle.beam_length / size, turn_of, engine.time * drift)
+        let off = vec3(rough_noise(at, octaves, 11), rough_noise(at, octaves, 23), rough_noise(at, octaves, 47))
+        let across = off - particle.beam_way * dot(off, particle.beam_way)
+        let free = smoothstep(0, ends, particle.along) * (1 - smoothstep(1 - ends, 1, particle.along))
+        particle.position += across * (amount * free)
+    }
+}
+// The width from one end to the other.
+module taper {
+    stages particle.spawn, particle.update
+    input float from = 1
+    input float to = 0
+    input float power = 1
+    code { particle.ribbon_width = (is_written(particle.ribbon_width) ? particle.ribbon_width : particle.initial.ribbon_width) * lerp(from, to, pow(particle.along, power)) }
+}
+// A trail of an effect that moves: `spawn_per_meter`, then this, and the points stay where they were born.
+module trail_points {
+    stages particle.spawn
+    input int trail = 0
+    code {
+        particle.ribbon = trail
+        particle.ribbon_order = float(particle.id)
+    }
+}

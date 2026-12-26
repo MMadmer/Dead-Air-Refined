@@ -13,18 +13,47 @@ module spawn_rate {
         emitter.spawn_left = due - count
     }
 }
+// At a moment of the loop, and again every so many seconds when `every` is given.
 module spawn_burst {
     stages emitter.update
     input float count = 10
     input float at = 0
+    input float every = 0
+    input int times = 0
     input float chance = 1
     input int group = 0
     code {
         // In the tick that reaches the moment, however long it is.
         let now = emitter.loop_age
         let before = now - engine.dt
-        let due = before <= at && now > at && random() < chance
-        spawn(count = due ? int(count * emitter.spawn_scale + 0.5) : int(0), first = max(at - before, 0), every = 0, group = group)
+        let due = before <= at && now > at
+        let first = at - before
+        if every > 0 {
+            let turn_of = max(ceil((before - at) / every), 0)
+            let next = at + turn_of * every
+            due = before <= next && now > next && (times == 0 || turn_of < float(times))
+            first = next - before
+        }
+        due = due && random() < chance
+        spawn(count = due ? int(count * emitter.spawn_scale + 0.5) : int(0), first = max(first, 0), every = 0, group = group)
+    }
+}
+module spawn_per_frame {
+    stages emitter.update
+    input float count = 1
+    input int group = 0
+    code { spawn(count = int(count * emitter.spawn_scale + 0.5), first = 0, every = engine.dt / max(count, 1), group = group) }
+}
+// At once each time something becomes true: a value of the game, a phase of the loop.
+module spawn_when {
+    stages emitter.update
+    input bool condition
+    input float count = 10
+    input int group = 0
+    code {
+        let now = condition ? 1 : 0
+        spawn(count = now > or_else(emitter.spawned_when, 0) ? int(count * emitter.spawn_scale + 0.5) : int(0), first = 0, every = 0, group = group)
+        emitter.spawned_when = now
     }
 }
 module spawn_per_meter {
@@ -36,6 +65,33 @@ module spawn_per_meter {
         let count = floor(due)
         spawn(count = int(count), first = engine.dt / max(count, 1) * 0.5, every = engine.dt / max(count, 1), group = group)
         emitter.distance_left = due - count
+    }
+}
+// Over when nobody is left and nothing has been born for so long.
+module end_when_empty {
+    stages emitter.update
+    input float after = 0.1
+    code { emitter.state = emitter.count == int(0) && emitter.age > after ? int(1) : emitter.state }
+}
+module kill_far {
+    stages particle.update
+    input float radius
+    input vec3 center = engine.camera_position
+    code { if length2(to_world(particle.position) - center) > radius * radius { kill() } }
+}
+// In or out of a ball or a box of the effect's own space.
+module kill_in {
+    stages particle.update
+    input symbol shape = ball | box | below
+    input vec3 center = (0, 0, 0)
+    input float radius = 1
+    input vec3 size = (1, 1, 1)
+    input bool outside = false
+    code {
+        let at = as_own(particle.position) - center
+        let far = abs(at) * 2 - size
+        let inside = shape == ball ? dot(at, at) < radius * radius : (shape == box ? max(far.x, max(far.y, far.z)) < 0 : at.y < 0)
+        if inside != outside { kill() }
     }
 }
 // How often and how long the emitter goes on. Without it, it goes on for good.

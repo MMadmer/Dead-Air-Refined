@@ -7,6 +7,7 @@
 #include "EffectMeshes.h"
 #include "da_snow_gpu.h"
 #include "da_temporal.h"
+#include "da_wind_local.h"
 
 #include "xrCore/Hitches.h"
 #include "xrEngine/EffectStage.h"
@@ -256,7 +257,10 @@ const EffectPainter::Material& EffectPainter::material_of(const effects::Drawn& 
     }
     const std::string_view cull = settings.text("cull", "none");
     it.cull = cull == "front" ? CULL_CCW : cull == "back" ? CULL_CW : CULL_NONE;
-    it.draw = {1, 1, 1, settings.truth("blended", false), 1, 0, {1, 1}};
+    // How many metres before a surface a particle begins to be lost.
+    const float soft = settings.number("soft", -1);
+    const u32 softness = soft < 0 ? 0 : soft < 1e-3f ? 0xffff : clampr(iFloor(16 / soft + 0.5f), 1, 0xffff);
+    it.draw = {1, 1, 1, softness << 1 | u32(settings.truth("blended", false)), 1, 0, {1, 1}};
     if (const effects::Setting* const frames = settings.find("frames"); frames && frames->width >= 2)
     {
         it.draw.frame_columns = std::max(u32(frames->number[0]), 1u);
@@ -428,6 +432,9 @@ void EffectPainter::take_decals(const effects::Show& show)
 
 void EffectPainter::Expand(CBackend& cmd_list)
 {
+    const Scene last = m_scene;
+    if (last.frame != Device.dwFrame)
+        m_scene = {Device.dwFrame, RImplementation.Target->rt_Position->dwWidth, RImplementation.Target->rt_Position->dwHeight, Device.mView, Device.mProject};
     if (!m_gpu || !m_show || m_is_expanded)
         return;
     m_is_expanded = true;
@@ -461,6 +468,18 @@ void EffectPainter::Expand(CBackend& cmd_list)
         effects::card::Keeper& keeper = g_pGamePersistent->Effects().player().keeper();
         gvk::Context* const context = HW.get_context(cmd_list.context_id);
         gpu.card.Hear(context, keeper);
+        EffectCard::Surroundings around;
+        if (last.frame + 1 == Device.dwFrame && last.width == m_scene.width && last.height == m_scene.height)
+        {
+            around.scene = RImplementation.Target->rt_Position->pTexture->get_SRView();
+            around.view = last.view;
+            around.project = last.project;
+            around.width = last.width;
+            around.height = last.height;
+        }
+        around.air = da_wind_air_view();
+        around.air_place = da_wind_air_place();
+        gpu.card.Surround(around);
         const effects::card::Sight& sight = m_show->sight();
         const bool done = gpu.card.Run(context, keeper) &&
             ((m_drawings.empty() && !m_meshes->HasCard()) || (gpu.card.Look(context, sight) &&

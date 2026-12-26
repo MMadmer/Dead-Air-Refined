@@ -93,6 +93,59 @@ struct Shaders
     }
 };
 
+// What a camera sees of the floor of the test's world, and a steady stream of air round it.
+struct Pictures
+{
+    static constexpr u32 width = 1280, height = 720;
+    gvk::Resource *scene = nullptr, *air = nullptr;
+    EffectCard::Surroundings around;
+
+    explicit Pictures(const Fvector& eye, const Fvector& way)
+    {
+        around.view.build_camera_dir(eye, Fvector(way).normalize(), {0, 1, 0});
+        around.project.build_projection(deg2rad(70.f), float(height) / width, 0.1f, 300.f);
+        around.width = width;
+        around.height = height;
+        around.air_place = {eye.x, eye.y, eye.z, 1};
+
+        // The normal of the floor as the camera has it, folded into the octahedron (gbuffer_pack.h).
+        Fvector up;
+        around.view.transform_dir(up, {0, 1, 0});
+        const float size = std::abs(up.x) + std::abs(up.y) + std::abs(up.z);
+        float flat[2]{up.x / size, up.y / size};
+        if (up.z > 0)
+            for (const u32 axis : {0, 1})
+                flat[axis] = (1 - std::abs((axis ? up.x : up.y) / size)) * (up[axis] >= 0 ? 1.f : -1.f);
+        std::vector<Fvector4> pixels(width * height);
+        for (u32 y = 0; y < height; ++y)
+            for (u32 x = 0; x < width; ++x)
+            {
+                const Fvector in_view{((x + 0.5f) / width * 2 - 1) / around.project.i.x, (1 - (y + 0.5f) / height * 2) / around.project.j.y, 1};
+                const float falls = around.view.j.dotproduct(in_view);
+                pixels[size_t(y) * width + x] = {flat[0], flat[1], falls < -1e-4f ? eye.y / -falls : 0, 0};
+            }
+        const std::vector<Fvector4> stream(4 * 4 * 4, Fvector4{1, 0, 0, 0});
+        const gvk::Texture2DDesc picture{width, height, 1, 1, gvk::FORMAT_R32G32B32A32_FLOAT, {1, 0}, gvk::USAGE_DEFAULT, gvk::BIND_SHADER_RESOURCE, 0, 0};
+        const gvk::Texture3DDesc volume{4, 4, 4, 1, gvk::FORMAT_R32G32B32A32_FLOAT, gvk::USAGE_DEFAULT, gvk::BIND_SHADER_RESOURCE, 0, 0};
+        const gvk::SubresourceData of_picture{pixels.data(), width * u32(sizeof(Fvector4)), 0};
+        const gvk::SubresourceData of_volume{stream.data(), 4 * sizeof(Fvector4), 16 * sizeof(Fvector4)};
+        gvk::Texture2D* flat_one = nullptr;
+        gvk::Texture3D* deep_one = nullptr;
+        CHECK(gvk::Succeeded(HW.pDevice->CreateTexture2D(&picture, &of_picture, &flat_one)) && gvk::Succeeded(HW.pDevice->CreateTexture3D(&volume, &of_volume, &deep_one)));
+        scene = flat_one;
+        air = deep_one;
+        CHECK(gvk::Succeeded(HW.pDevice->CreateShaderResourceView(scene, nullptr, &around.scene)));
+        CHECK(gvk::Succeeded(HW.pDevice->CreateShaderResourceView(air, nullptr, &around.air)));
+    }
+    ~Pictures()
+    {
+        _RELEASE(around.scene);
+        _RELEASE(around.air);
+        _RELEASE(scene);
+        _RELEASE(air);
+    }
+};
+
 struct OnBoth
 {
     tests::RenderDevice device{[](gvk::DeviceCreateInfo& info) {
@@ -177,8 +230,10 @@ struct OnBoth
         _RELEASE(buffer);
     }
 
-    // The effect's text names its target TARGET. What is drawn after so many ticks is the same, and as many.
-    void compare(const std::string_view text, const u32 ticks, const Viewer& viewer = {}, const float tolerance = 2e-3f, const Shown shown = Shown::Sprites)
+    // The effect's text names its target TARGET. What is drawn after so many ticks is the same, and as many. Such a share may
+    // differ: a picture finds a surface a tick sooner or later than the world does.
+    void compare(const std::string_view text, const u32 ticks, const Viewer& viewer = {}, const float tolerance = 2e-3f, const Shown shown = Shown::Sprites,
+        const Pictures* const pictures = nullptr, const float may_differ = 0)
     {
         if (!HW.pDevice)
         {
@@ -199,6 +254,7 @@ struct OnBoth
             return made;
         };
         Stage_of processor(on("processor")), other(on("card"));
+        card.Surround(pictures ? pictures->around : EffectCard::Surroundings{});
         const Start start{.place = {.position = {1, 2, 3}}, .seed = 77};
         const Handle here = processor.player.play("tested", start), there = other.player.play("tested", start);
         for (u32 tick = 0; tick < ticks; ++tick)
@@ -285,7 +341,7 @@ struct OnBoth
                     printf("\n");
                 }
         }
-        CHECK(!wrong, "%u of %zu are not the same", wrong, expected.size());
+        CHECK(float(wrong) <= may_differ * float(expected.size()), "%u of %zu are not the same", wrong, expected.size());
         CHECK(!complaints, "%u complaints about the use of Vulkan", complaints);
     }
 };
@@ -405,4 +461,44 @@ effect tested {
     }
 }
 )", 20);
+}
+
+// The floor as the last frame has shown it stands in for the floor of the world, and the air of the volume for its air.
+TEST(effects_card, the_world_is_asked)
+{
+    OnBoth both;
+    if (!HW.pDevice)
+        return;
+    const Pictures pictures({1, 4, -5}, {0, -0.6f, 1});
+    both.compare(R"(
+effect tested {
+    emitter drops {
+        target = "TARGET"
+        most = 500
+        emitter.update { spawn_burst(count = 300) }
+        particle.spawn {
+            particle.lifetime = 100
+            particle.position += random_in_ball() * 0.5
+            particle.velocity = random_direction() * 0.5
+        }
+        particle.update {
+            gravity()
+            collide(bounce = 0.5, friction = 0.2, passes = 1)
+        }
+        sprites { sort = none }
+    }
+}
+)", 55, {}, 6e-2f, Shown::Sprites, &pictures, 0.1f);
+    both.compare(R"(
+effect tested {
+    emitter dust {
+        target = "TARGET"
+        most = 500
+        emitter.update { spawn_burst(count = 300) }
+        particle.spawn { particle.lifetime = 100 particle.position += random_in_ball() }
+        particle.update { in_air(share = 3, weather = 0) }
+        sprites { sort = none }
+    }
+}
+)", 30, {}, 2e-3f, Shown::Sprites, &pictures);
 }

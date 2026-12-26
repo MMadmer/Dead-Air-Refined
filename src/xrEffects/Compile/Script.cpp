@@ -439,6 +439,35 @@ Value Script::call(const Expression& expression)
         wrong(expression.place, "functions call one another without an end");
     if (expression.text == "play")
         return play(expression);
+    // What a module remembers from tick to tick, and what it begins with.
+    if (expression.text == "or_else")
+    {
+        if (expression.arguments.size() != 2 || expression.arguments[0].value->kind != Expression::Kind::Name)
+            wrong(expression.place, "'or_else' takes a name and what it begins with");
+        const std::string full = m_around.full(expression.arguments[0].value->text);
+        if (auto known = read(full))
+            return *known;
+        const Value beginning = value(*expression.arguments[1].value);
+        if (!m_around.begins || !m_around.may_write(full) || beginning.is_symbol() || beginning.is_record() ||
+            !std::ranges::all_of(std::span(beginning.parts).first(beginning.type.width), [&](const Node node) { return g.is_constant(node); }))
+            wrong(expression.place, std::format("'{}' cannot begin with this", expression.arguments[0].value->text));
+        m_around.begins(full, beginning);
+        return beginning;
+    }
+    // Whether a module has had its turn already, and whether something has been written in this stage: known while the
+    // effect is made.
+    if (expression.text == "has_run" || expression.text == "is_written")
+    {
+        if (expression.arguments.size() != 1 || expression.arguments[0].value->kind != Expression::Kind::Name)
+            wrong(expression.place, std::format("'{}' takes a name", expression.text));
+        const std::string& of_what = expression.arguments[0].value->text;
+        if (expression.text == "has_run")
+            return truth(has_called(of_what));
+        const std::string full = m_around.full(of_what);
+        const auto now = m_now.find(full);
+        const auto first = m_first.find(full);
+        return truth(now != m_now.end() && (first == m_first.end() || !same(first->second, now->second)));
+    }
     if (const Builtin* const builtin = find_builtin(expression.text))
     {
         std::vector<Value> arguments;
@@ -455,7 +484,7 @@ Value Script::call(const Expression& expression)
                 builtin->most > builtin->least ? std::format(" to {}", builtin->most) : "", arguments.size()));
         return builtin->make(*this, arguments, expression.place);
     }
-    if (const Function* const function = m_library.function(expression.text))
+    if (const Function* const function = m_library.function(expression.text, m_frames.back().file))
         return call_function(*function, expression);
     if (const u32 function = find_world_function(expression.text); function != no_node)
         return ask_world(function, expression);
@@ -488,6 +517,13 @@ Value Script::call_function(const Function& function, const Expression& expressi
 Value Script::ask_world(const u32 function, const Expression& expression)
 {
     const WorldFunction& asked_function = world_function(function);
+    if (g.target() == Target::Card && !asked_function.card)
+    {
+        // What the weather blows is worked out from its numbers there.
+        if (const Function* const instead = m_library.function(std::format("{}_on_card", asked_function.name)))
+            return call_function(*instead, expression);
+        wrong(expression.place, std::format("the video card does not know '{}'", asked_function.name));
+    }
     if (expression.arguments.size() < asked_function.needed || expression.arguments.size() > asked_function.arguments.size())
         wrong(expression.place, std::format("'{}' takes {} values, not {}", asked_function.name, asked_function.needed, expression.arguments.size()));
     std::vector<Node> arguments{asked()};
@@ -805,9 +841,15 @@ void Script::assign(const Statement& statement)
         given = std::move(whole_value);
     }
     if (local)
+    {
         *local = std::move(given);
-    else
-        write(full, std::move(given));
+        return;
+    }
+    // What `solve` has already made a velocity of does nothing any more.
+    constexpr std::string_view solved[]{"transient.force", "transient.drag", "transient.steady_force", "transient.most_speed", "transient.torque", "transient.rotational_drag"};
+    if (full.starts_with("transient.") && has_called("solve") && std::ranges::find(solved, full) != std::end(solved))
+        wrong(statement.place, std::format("'{}' comes after the forces have been solved: what moves the particles stands before 'solve' and 'collide'", full));
+    write(full, std::move(given));
 }
 
 std::vector<Script::Given> Script::given_of(const std::vector<Argument>& arguments)
@@ -953,10 +995,10 @@ void Script::call_module(const Expression& call_of, const Place place)
         emit(call_of);
         return;
     }
-    const Module* const module = m_library.module(name);
+    const Module* const module = m_library.module(name, m_frames.back().file);
     if (!module)
     {
-        if (m_library.function(name) || find_builtin(name) || find_world_function(name) != no_node)
+        if (m_library.function(name, m_frames.back().file) || find_builtin(name) || find_world_function(name) != no_node)
         {
             value(call_of);
             return;
@@ -965,13 +1007,13 @@ void Script::call_module(const Expression& call_of, const Place place)
     }
     if (!module->stages.empty() && std::ranges::find(module->stages, m_around.stage) == module->stages.end())
         wrong(place, std::format("'{}' does not stand in {}", name, m_around.stage));
-    m_called.insert(name);
     Frame frame;
     frame.file = module->file;
     take_inputs(module->inputs, given_of(call_of.arguments), place, name, frame);
     m_frames.push_back(std::move(frame));
     run(module->code);
     m_frames.pop_back();
+    m_called.insert(name);
 }
 
 // play("spark", position = ...) begins an effect and answers a ticket, carry(ticket, position = ...) takes it along and
@@ -1084,7 +1126,10 @@ void Script::emit(const Expression& expression)
 void Script::tell(const std::string& event, const Node whom, std::vector<std::pair<std::string, Value>> fields)
 {
     const Emission emission{event, std::move(fields)};
-    std::vector<Node> arguments{whom, g.whole(s32(m_around.event(emission)))};
+    const u32 number = m_around.event(emission);
+    if (number == nobody_hears)
+        return;
+    std::vector<Node> arguments{whom, g.whole(s32(number))};
     for (const auto& [name, field] : emission.fields)
         arguments.insert(arguments.end(), field.parts.begin(), field.parts.begin() + field.type.width);
     g.call(world_event, arguments, true);

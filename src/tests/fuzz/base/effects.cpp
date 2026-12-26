@@ -38,6 +38,7 @@ struct Surroundings final : effects::World
                     question.answers[i][lane] = values[i];
         }
     }
+    float exposure(const Fvector&) const override { return 0.5f; }
     void feel_wind(const effects::Question& question) const override { fill(question, 3, 1.5f); }
     void feel_stir(const effects::Question& question) const override { fill(question, 3, 0.5f); }
     void ask_stirred(const effects::Question& question) const override { fill(question, 1, std::bit_cast<float>(~0u)); }

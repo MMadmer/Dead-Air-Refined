@@ -1,0 +1,264 @@
+// Where particles are born. The shapes stand in the effect's own space, about its middle; `turned` and `stretch` change the
+// shape before that. Each tells outwards in particle.normal, for velocity_outwards and whoever wants to know.
+
+function own_place(vec3 p, vec3 center, quat turned, vec3 stretch) {
+    let own = rotate(turned, p * stretch) + center
+    return emitter.space == local ? own : rotate(engine.rotation, own * engine.scale)
+}
+function own_way(vec3 way, quat turned, vec3 stretch) {
+    let own = rotate(turned, direction_or(way / stretch, (0, 1, 0)))
+    return emitter.space == local ? own : rotate(engine.rotation, own)
+}
+// Of the birth among those of its tick, from 0 to 1.
+function birth_share() { return (float(spawn.index) + 0.5) / float(spawn.count) }
+
+module place_at {
+    stages particle.spawn
+    input vec3 offset
+    input vec3 jitter = (0, 0, 0)
+    code { particle.position += own_place(offset + random_in_box(jitter * 2), (0, 0, 0), (0, 0, 0, 1), (1, 1, 1)) }
+}
+// A ball, a shell or a part of either: `hollow` is the share of the radius nobody is born in, `angle` opens the ball like a cone.
+module place_in_ball {
+    stages particle.spawn
+    input float radius = 1
+    input float hollow = 0
+    input float angle = 360
+    input symbol spread = random | even
+    input vec3 center = (0, 0, 0)
+    input quat turned = (0, 0, 0, 1)
+    input vec3 stretch = (1, 1, 1)
+    code {
+        let u = spread == even ? birth_share() : random()
+        let round_of = spread == even ? float(spawn.index) * 2.3999632 : random(6.2831853)
+        let y = lerp(1, cos(radians(angle * 0.5)), u)
+        let r = sqrt(max(1 - y * y, 0))
+        let way = vec3(r * cos(round_of), y, r * sin(round_of))
+        let far = hollow == 1 ? radius : radius * pow(lerp(hollow * hollow * hollow, 1, random()), 0.33333333)
+        particle.position += own_place(way * far, center, turned, stretch)
+        particle.normal = own_way(way, turned, stretch)
+    }
+}
+module place_in_box {
+    stages particle.spawn
+    input vec3 size = (1, 1, 1)
+    input symbol on = volume | surface | edges
+    input vec3 center = (0, 0, 0)
+    input quat turned = (0, 0, 0, 1)
+    code {
+        let at = random_in_box((1, 1, 1))
+        let way = (0, 1, 0)
+        if on == volume {
+            let far = abs(at)
+            way = far.x > far.y && far.x > far.z ? vec3(sign(at.x), 0, 0) : (far.y > far.z ? vec3(0, sign(at.y), 0) : vec3(0, 0, sign(at.z)))
+        }
+        if on == surface {
+            // A pair of sides by its area.
+            let area = vec3(size.y * size.z, size.x * size.z, size.x * size.y)
+            let drawn = random() * (area.x + area.y + area.z)
+            let end = random_sign()
+            way = drawn < area.x ? vec3(end, 0, 0) : (drawn < area.x + area.y ? vec3(0, end, 0) : vec3(0, 0, end))
+            at = way * 0.5 + at * (1 - abs(way))
+        }
+        if on == edges {
+            let drawn = random() * (size.x + size.y + size.z)
+            let along = drawn < size.x ? (1, 0, 0) : (drawn < size.x + size.y ? (0, 1, 0) : (0, 0, 1))
+            let ends = vec3(random_sign(), random_sign(), random_sign()) * 0.5
+            at = at * along + ends * (1 - along)
+            way = normalize(ends * (1 - along))
+        }
+        particle.position += own_place(at * size, center, turned, (1, 1, 1))
+        particle.normal = own_way(way, turned, (1, 1, 1))
+    }
+}
+// Upright, its middle in the middle.
+module place_in_cylinder {
+    stages particle.spawn
+    input float radius = 1
+    input float height = 1
+    input float hollow = 0
+    input float angle = 360
+    input symbol spread = random | even
+    input vec3 center = (0, 0, 0)
+    input quat turned = (0, 0, 0, 1)
+    input vec3 stretch = (1, 1, 1)
+    code {
+        let round_of = radians(angle) * (spread == even ? birth_share() : random())
+        let far = radius * sqrt(lerp(hollow * hollow, 1, random()))
+        let way = vec3(cos(round_of), 0, sin(round_of))
+        particle.position += own_place(way * far + vec3(0, random(-0.5, 0.5) * height, 0), center, turned, stretch)
+        particle.normal = own_way(way, turned, stretch)
+    }
+}
+// A disc lies flat; hollow = 1 makes it a ring.
+module place_in_disc {
+    stages particle.spawn
+    input float radius = 1
+    input float hollow = 0
+    input float angle = 360
+    input symbol spread = random | even
+    input vec3 center = (0, 0, 0)
+    input quat turned = (0, 0, 0, 1)
+    input vec3 stretch = (1, 1, 1)
+    code {
+        let round_of = radians(angle) * (spread == even ? birth_share() : random())
+        let far = radius * sqrt(lerp(hollow * hollow, 1, random()))
+        let way = vec3(cos(round_of), 0, sin(round_of))
+        particle.position += own_place(way * far, center, turned, stretch)
+        particle.normal = own_way(way, turned, stretch)
+    }
+}
+// From its tip upwards, the angle from side to side.
+module place_in_cone {
+    stages particle.spawn
+    input float length = 1
+    input float angle = 40
+    input float hollow = 0
+    input float from = 0
+    input vec3 center = (0, 0, 0)
+    input quat turned = (0, 0, 0, 1)
+    code {
+        let up = length * pow(lerp(from * from * from, 1, random()), 0.33333333)
+        let far = tan(radians(angle * 0.5)) * up * sqrt(lerp(hollow * hollow, 1, random()))
+        let around = random_on_circle()
+        let at = vec3(around.x * far, up, around.y * far)
+        particle.position += own_place(at, center, turned, (1, 1, 1))
+        particle.normal = own_way(at, turned, (1, 1, 1))
+    }
+}
+module place_on_plane {
+    stages particle.spawn
+    input vec2 size = (1, 1)
+    input symbol on = surface | edges
+    input vec3 center = (0, 0, 0)
+    input quat turned = (0, 0, 0, 1)
+    code {
+        let at = vec2(random(-0.5, 0.5), random(-0.5, 0.5))
+        if on == edges {
+            let along = random() * (size.x + size.y) < size.x
+            at = along ? vec2(at.x, random_sign() * 0.5) : vec2(random_sign() * 0.5, at.y)
+        }
+        particle.position += own_place(vec3(at.x * size.x, 0, at.y * size.y), center, turned, (1, 1, 1))
+        particle.normal = own_way((0, 1, 0), turned, (1, 1, 1))
+    }
+}
+// A ring as thick as it is wanted, flat on the ground.
+module place_in_torus {
+    stages particle.spawn
+    input float radius = 1
+    input float thickness = 0.25
+    input float hollow = 0
+    input float angle = 360
+    input vec3 center = (0, 0, 0)
+    input quat turned = (0, 0, 0, 1)
+    input vec3 stretch = (1, 1, 1)
+    code {
+        let round_of = radians(angle) * random()
+        let out = vec3(cos(round_of), 0, sin(round_of))
+        let around = random_on_circle()
+        let way = out * around.x + (0, around.y, 0)
+        let far = thickness * sqrt(lerp(hollow * hollow, 1, random()))
+        particle.position += own_place(out * radius + way * far, center, turned, stretch)
+        particle.normal = own_way(way, turned, stretch)
+    }
+}
+// A line that winds round a ring so many times this way and so many times that way.
+module place_on_knot {
+    stages particle.spawn
+    input float radius = 1
+    input float thickness = 0.4
+    input int around = 2
+    input int through = 3
+    input float jitter = 0
+    input symbol spread = random | even
+    input vec3 center = (0, 0, 0)
+    input quat turned = (0, 0, 0, 1)
+    code {
+        let t = (spread == even ? birth_share() : random()) * 6.2831853
+        let a = t * float(around)
+        let b = t * float(through)
+        let out = radius + thickness * cos(b)
+        let at = vec3(out * cos(a), thickness * sin(b), out * sin(a))
+        particle.position += own_place(at + random_in_ball() * jitter, center, turned, (1, 1, 1))
+        particle.normal = own_way(at - vec3(radius * cos(a), 0, radius * sin(a)), turned, (1, 1, 1))
+    }
+}
+module place_on_line {
+    stages particle.spawn
+    input vec3 from = (0, 0, 0)
+    input vec3 to = (0, 1, 0)
+    input symbol spread = random | even
+    input float jitter = 0
+    code {
+        let share = spread == even ? birth_share() : random()
+        particle.position += own_place(lerp(from, to, share) + random_in_ball() * jitter, (0, 0, 0), (0, 0, 0, 1), (1, 1, 1))
+        particle.normal = own_way(to - from, (0, 0, 0, 1), (1, 1, 1))
+    }
+}
+// One in each cell, row after row, layer after layer.
+module place_on_grid {
+    stages particle.spawn
+    input vec3 cells = (10, 1, 10)
+    input vec3 spacing = (1, 1, 1)
+    input vec3 jitter = (0, 0, 0)
+    input int index = particle.id
+    input vec3 center = (0, 0, 0)
+    input quat turned = (0, 0, 0, 1)
+    code {
+        let i = float(index)
+        let cell = vec3(i % cells.x, floor(i / (cells.x * cells.z)) % cells.y, floor(i / cells.x) % cells.z)
+        let at = (cell - (cells - 1) * 0.5) * spacing + random_in_box(jitter)
+        particle.position += own_place(at, center, turned, (1, 1, 1))
+        particle.normal = own_way((0, 1, 0), turned, (1, 1, 1))
+    }
+}
+// A ground under each of them: from so far above to so far below. Who finds none is not born.
+module place_on_ground {
+    stages particle.spawn
+    input float above = 2
+    input float below = 10
+    input float height = 0
+    input bool objects = false
+    code {
+        let at = to_world(particle.position)
+        let found = ray(at + vec3(0, above, 0), at - vec3(0, below, 0), objects)
+        if !found.hit { kill() }
+        particle.position = from_world(found.position + found.normal * height)
+        particle.normal = way_from_world(found.normal)
+    }
+}
+
+// Round a line through a point, as fast as is wanted, or to an angle of the moment.
+module turn_around {
+    stages particle.update
+    input vec3 center = (0, 0, 0)
+    input vec3 axis = (0, 1, 0)
+    input float degrees_per_second = 90
+    code {
+        let q = turn_about(normalize(axis), radians(degrees_per_second) * engine.dt)
+        particle.position = from_own(center + rotate(q, as_own(particle.position) - center))
+    }
+}
+// Every so often a step aside.
+module jitter {
+    stages particle.update
+    input float amount = 0.1
+    input float per_second = 10
+    code {
+        let now = int(floor(engine.time * per_second))
+        let before = int(floor((engine.time - engine.dt) * per_second))
+        let drawn = hash(particle.id, now, engine.seed)
+        if now != before { particle.position += (vec3(bits(drawn, 0, 10), bits(drawn, 10, 10), bits(drawn, 20, 10)) * 2 - 1) * amount }
+    }
+}
+// Dust, snow, spores about the camera: who leaves the box on one side comes in on the other.
+module wrap_round_camera {
+    stages particle.spawn, particle.update
+    input vec3 size = (20, 10, 20)
+    input vec3 center = engine.camera_position
+    code {
+        let corner = center - size * 0.5
+        let at = (to_world(particle.position) - corner) / size
+        particle.position = from_world(corner + (at - floor(at)) * size)
+    }
+}

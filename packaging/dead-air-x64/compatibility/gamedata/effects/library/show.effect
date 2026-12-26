@@ -1,7 +1,5 @@
 // What renderers draw of a particle.
 
-use "library/maths.effect"
-
 module show_sprites {
     input vec3 position = particle.position
     input vec2 size = particle.size
@@ -12,7 +10,8 @@ module show_sprites {
     input vec2 uv_offset = (0, 0)
     input vec2 uv_scale = (1, 1)
     input vec4 material = particle.material
-    input symbol facing = camera | point | direction
+    input symbol facing = camera | point | direction | own
+    input quat orientation = particle.orientation
     input symbol align = none | velocity | direction
     input vec3 direction = particle.facing
     input vec3 alignment = particle.alignment
@@ -25,11 +24,16 @@ module show_sprites {
         let at = to_world(position)
         let way = engine.camera_position - at
         let to_camera = direction_or(way, -engine.camera_forward)
-        let towards = facing == camera ? -engine.camera_forward : facing == point ? to_camera : way_to_world(direction)
+        let towards = facing == camera || facing == own ? -engine.camera_forward : facing == point ? to_camera : way_to_world(direction)
         let right = engine.camera_right
         let up = engine.camera_up
         let longer = 0
-        if align == none {
+        if facing == own {
+            // A sheet that lies as it has been turned: its picture upright along y, its face along z.
+            right = way_to_world(rotate(orientation, (1, 0, 0)))
+            up = way_to_world(rotate(orientation, (0, 1, 0)))
+        }
+        else if align == none {
             if facing != camera {
                 right = direction_or(cross(engine.camera_up, -towards), engine.camera_right)
                 up = cross(-towards, right)

@@ -1,0 +1,182 @@
+// What particles run into. These modules stand behind everything that moves them: the first of them solves the forces.
+
+// The answer to a surface: what is left of a velocity that hits it.
+function bounced(vec3 velocity, vec3 normal, float bounce, float friction) {
+    let into = min(dot(velocity, normal), 0)
+    let along = velocity - normal * into
+    // The rub is as strong as the blow.
+    let left = max(1 - friction * (1 + bounce) * -into / max(length(along), 0.0001), 0)
+    return along * left - normal * (into * bounce)
+}
+
+// The world: the level, and what moves in it when `objects` are asked about. On the video card it is what the last frame
+// has shown. Who hits something is told in transient.touched and transient.touch_normal, listeners hear `collision`.
+module collide {
+    stages particle.update
+    input float bounce = 0.3
+    input float friction = 0.3
+    input float radius = 0
+    input float roughness = 0
+    input float rest_below = 0.15
+    input int passes = 1
+    input bool objects = false
+    input bool sticks = false
+    input bool kills = false
+    code {
+        let rests = particle.resting
+        let from = to_world(particle.position)
+        let orientation = particle.orientation
+        let rotation = particle.rotation
+        if !has_run(solve) { solve() }
+        let to = to_world(particle.position)
+        let velocity = way_to_world(particle.velocity)
+        let normal = (0, 1, 0)
+        let blow = velocity
+        let material = int(0)
+        let place = to
+        let touched = false
+        for i in 0..passes {
+            let moved = to - from
+            let way = direction_or(moved, (0, -1, 0))
+            // Who lies still is not asked about again.
+            if !rests && dot(moved, moved) > 0.0000001 {
+                let found = ray(from, to + way * radius, objects)
+                if found.hit {
+                    let faced = dot(found.normal, way) > 0 ? -found.normal : found.normal
+                    normal = roughness == 0 ? faced : normalize(faced + random_direction() * roughness)
+                    blow = velocity
+                    material = found.material
+                    place = found.position
+                    touched = true
+                    velocity = bounced(velocity, normal, bounce, friction)
+                    from = found.position + faced * (radius + 0.003)
+                    // The last pass stays at the surface, one before it goes on with what is left of the tick.
+                    to = i + int(1) == passes ? from : from + velocity * (engine.dt * (1 - found.share))
+                }
+            }
+        }
+        if touched {
+            if kills { kill() }
+            let slow = sticks || (dot(velocity, velocity) < rest_below * rest_below && normal.y > 0.5)
+            if slow { velocity = (0, 0, 0) }
+            rests = slow && !objects
+        }
+        transient.touched = touched
+        transient.touch_normal = normal
+        particle.resting = rests
+        particle.position = from_world(rests && !touched ? from : to)
+        particle.velocity = rests ? (0, 0, 0) : way_from_world(velocity)
+        if rests {
+            particle.orientation = orientation
+            particle.rotation = rotation
+            particle.angular_velocity = (0, 0, 0)
+        }
+        event(collision, position = from_world(place), normal = way_from_world(normal), velocity = way_from_world(blow), material = material) when touched
+    }
+}
+
+// One plane, in the effect's own space: the cheapest floor there is.
+module collide_with_plane {
+    stages particle.update
+    input vec3 point = (0, 0, 0)
+    input vec3 normal = (0, 1, 0)
+    input float bounce = 0.3
+    input float friction = 0.3
+    input float radius = 0
+    input bool kills = false
+    code {
+        if !has_run(solve) { solve() }
+        let up = as_way(normalize(normal), 0)
+        let under = radius - dot(particle.position - from_own(point), up)
+        let touched = under > 0
+        let blow = particle.velocity
+        if touched {
+            if kills { kill() }
+            particle.position += up * under
+            particle.velocity = dot(particle.velocity, up) < 0 ? bounced(particle.velocity, up, bounce, friction) : particle.velocity
+        }
+        transient.touched = touched
+        transient.touch_normal = way_to_world(up)
+        event(collision, position = particle.position, normal = up, velocity = blow, material = int(0)) when touched
+    }
+}
+// A ball or a box in the effect's own space that nobody leaves, or nobody gets into.
+module keep_in {
+    stages particle.update
+    input symbol shape = ball | box
+    input vec3 center = (0, 0, 0)
+    input float radius = 1
+    input vec3 size = (1, 1, 1)
+    input float bounce = 0.3
+    input float friction = 0
+    input bool outside = false
+    code {
+        if !has_run(solve) { solve() }
+        let at = as_own(particle.position) - center
+        let far = 0
+        let way = (0, 1, 0)
+        if shape == ball {
+            far = length(at) - radius
+            way = direction_or(at, (0, 1, 0))
+        }
+        else {
+            // The side that is the nearest, or the furthest passed.
+            let past = abs(at) - size * 0.5
+            let axis = past.x > past.y && past.x > past.z ? (1, 0, 0) : (past.y > past.z ? (0, 1, 0) : (0, 0, 1))
+            far = max(past.x, max(past.y, past.z))
+            way = axis * vec3(sign(at.x), sign(at.y), sign(at.z))
+        }
+        let inwards = as_way(outside ? way : -way, 0)
+        if outside ? far < 0 : far > 0 {
+            particle.position += inwards * abs(far)
+            particle.velocity = dot(particle.velocity, inwards) < 0 ? bounced(particle.velocity, inwards, bounce, friction) : particle.velocity
+        }
+    }
+}
+// On a rope or a rod: with gravity it is a pendulum.
+module keep_distance {
+    stages particle.update
+    input vec3 to = emitter.position
+    input float length = 1
+    input symbol how = rod | rope
+    input float stiffness = 1
+    code {
+        if !has_run(solve) { solve() }
+        let way = particle.position - to
+        let far = sqrt(max(length2(way), 0.000001))
+        let needed = how == rod ? length : min(far, length)
+        let shift = way / far * ((needed - far) * stiffness)
+        particle.position += shift
+        particle.velocity += shift / max(engine.dt, 0.0001)
+    }
+}
+// In a stage of pairs: two that touch part, each by its half. `stage apart (pairs = 16, within = 0.2) { push_apart(radius = 0.1) }`
+module push_apart {
+    stages stage
+    input float radius = particle.size.x * 0.5
+    input float other_radius = other.size.x * 0.5
+    input float stiffness = 1
+    code {
+        let way = particle.position - other.position
+        let far = length(way)
+        let under = radius + other_radius - far
+        let share = other.mass / max(particle.mass + other.mass, 0.000001)
+        if under > 0 {
+            let shift = way / max(far, 0.0001) * (under * share * stiffness)
+            particle.position += shift
+            particle.velocity += shift / max(engine.dt, 0.0001)
+        }
+    }
+}
+// Likewise: a flock. Near ones keep apart, all go about the same way and stay together.
+module flock {
+    stages stage
+    input float apart = 1
+    input float along = 0.5
+    input float together = 0.2
+    code {
+        let way = other.position - particle.position
+        let near = 1 / max(dot(way, way), 0.01)
+        particle.velocity += ((other.velocity - particle.velocity) * along + way * together - way * (near * apart)) * engine.dt
+    }
+}

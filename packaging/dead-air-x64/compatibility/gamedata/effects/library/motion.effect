@@ -1,25 +1,27 @@
-// What moves particles. Forces add up in transient.force, `solve` turns them into a velocity and a place.
-
-use "library/maths.effect"
+// What moves particles. Forces add up in transient.force and transient.steady_force, `solve` turns them into a velocity and
+// a place. It runs by itself behind the modules of the stage, or where it stands.
+//
+// The steady ones are those that do not depend on where the particle is or how it moves: they are solved without any error,
+// so that an effect which ticks seldom goes the same way as one that ticks every frame.
 
 module gravity {
     stages particle.update
     input vec3 amount = (0, -9.81, 0)
     input float scale = 1
-    code { transient.force += way_from_world(amount) * (scale * particle.mass) }
+    code { transient.steady_force += way_from_world(amount) * (scale * particle.mass) }
 }
 // Not divided by the mass.
 module accelerate {
     stages particle.update
     input vec3 amount
     input bool world = true
-    code { transient.force += as_way(amount, float(world)) * particle.mass }
+    code { transient.steady_force += as_way(amount, float(world)) * particle.mass }
 }
 module force {
     stages particle.update
     input vec3 amount
     input bool world = true
-    code { transient.force += as_way(amount, float(world)) }
+    code { transient.steady_force += as_way(amount, float(world)) }
 }
 // The share of the velocity that goes in a second, evened out over any step.
 module drag {
@@ -31,20 +33,53 @@ module drag {
         transient.rotational_drag += rotational
     }
 }
+// Carried by something that flows: the particle takes on its velocity, the sooner the greater the share.
+module carried {
+    stages particle.update
+    input vec3 flow
+    input float share = 1
+    input bool world = true
+    code {
+        transient.drag += share
+        transient.steady_force += as_way(flow, float(world)) * share
+    }
+}
+// Whirls. As a force they push, as a flow the particles go with them.
 module curl_noise {
     stages particle.update
     input float strength = 1
     input float size = 1
     input vec3 drift = (0, 0, 0)
-    code { transient.force += curl(particle.position / size + drift * engine.time) * strength }
-}
-module wind {
-    stages particle.update
-    input float share = 1
+    input symbol mode = force | flow
+    input float share = 2
+    input int octaves = 1
+    input vec3 stretch = (1, 1, 1)
     code {
-        // Carried along: the air's own speed is what the drag draws the particle to.
-        transient.drag += share
-        transient.force += way_from_world(engine.wind) * (share * particle.mass)
+        let at = particle.position / (size * stretch) + drift * engine.time
+        let way = curl(at)
+        let part = 1
+        for i in 1..octaves {
+            part *= 0.5
+            at = at * 2.03 + (17.1, 5.3, 41.7)
+            way += curl(at) * part
+        }
+        if mode == force { transient.force += way * strength }
+        else {
+            transient.drag += share
+            transient.force += way * (strength * share)
+        }
+    }
+}
+// Another push every time, so many times a second.
+module shake {
+    stages particle.update
+    input float strength = 1
+    input float per_second = 30
+    code {
+        let turn_of = int(floor(engine.time * per_second))
+        let drawn = hash(particle.id, turn_of, engine.seed)
+        let way = vec3(bits(drawn, 0, 10), bits(drawn, 10, 10), bits(drawn, 20, 10)) * 2 - 1
+        transient.steady_force += way * (strength * particle.mass)
     }
 }
 module attract {
@@ -61,40 +96,193 @@ module attract {
         if stop > 0 { if far < stop { kill() } }
     }
 }
+module attract_to_line {
+    stages particle.update
+    input vec3 from = emitter.position
+    input vec3 to = emitter.position + (0, 1, 0)
+    input float strength = 1
+    input float radius = 10
+    input float falloff = 1
+    code {
+        let way = closest_on_line(particle.position, from, to) - particle.position
+        let far = length(way)
+        transient.force += way / max(far, 0.001) * (strength * pow(saturate(1 - far / radius), falloff))
+    }
+}
+// Stays quiet at any stiffness: the step is solved for where it ends.
+module spring {
+    stages particle.update
+    input vec3 to = emitter.position
+    input float stiffness = 10
+    input float damping = 1
+    input float length = 0
+    code {
+        let way = to - particle.position
+        let far = length2(way)
+        let stretched = length == 0 ? way : way * (1 - length / sqrt(max(far, 0.000001)))
+        let h = engine.dt / particle.mass
+        let after = (particle.velocity + stretched * (stiffness * h)) / (1 + h * damping + h * engine.dt * stiffness)
+        transient.force += (after - particle.velocity) / max(h, 0.000001)
+    }
+}
 module vortex {
     stages particle.update
     input vec3 center = emitter.position
     input vec3 axis = (0, 1, 0)
     input float strength = 1
     input float pull = 0
+    input float lift = 0
+    input float radius = 0
+    input float falloff = 1
     code {
         let turned = emitter.space == local ? axis : rotate(engine.rotation, axis)
         let from = particle.position - center
         let out = from - turned * dot(from, turned)
         let away = direction_or(out, (0, 0, 0))
-        transient.force += cross(turned, away) * strength - away * pull
+        let share = radius == 0 ? 1 : pow(saturate(1 - length(out) / max(radius, 0.001)), falloff)
+        transient.force += (cross(turned, away) * strength - away * pull + turned * lift) * share
+    }
+}
+// Away from a ball: the harder the nearer to its middle.
+module avoid {
+    stages particle.update
+    input vec3 center
+    input float radius = 1
+    input float strength = 10
+    code {
+        let way = particle.position - center
+        let far = length(way)
+        transient.force += way / max(far, 0.001) * (strength * saturate(1 - far / radius))
+    }
+}
+module match_velocity {
+    stages particle.update
+    input vec3 velocity = engine.velocity
+    input float share = 1
+    code { transient.force += (way_from_world(velocity) - particle.velocity) * (share * particle.mass) }
+}
+// A leaf, a sheet of paper, a feather: the air presses on its flat side, which faces along z of its orientation, and turns it.
+module flutter {
+    stages particle.update
+    input vec3 air = (0, 0, 0)
+    input float area = 1
+    input float edge = 0.05
+    input float turning = 6
+    input float damping = 1.5
+    code {
+        let against = way_from_world(air) - particle.velocity
+        let flat = rotate(particle.orientation, (0, 0, 1))
+        let through = dot(against, flat)
+        // Implicit along the flat side, where the resistance is great.
+        let grip = area * abs(through)
+        transient.force += flat * (through * grip / (1 + grip * engine.dt / particle.mass)) + against * edge
+        // The pressure stands before the middle: the sheet turns across the stream and overshoots.
+        let side = cross(flat, against)
+        transient.torque += side * (turning * through / (1 + abs(through)))
+        transient.rotational_drag += damping
+    }
+}
+module limit_force {
+    stages particle.update
+    input float most
+    code {
+        let whole = transient.force + transient.steady_force
+        let size = length(whole)
+        let share = size > most ? most / max(size, 0.000001) : 1
+        transient.force *= share
+        transient.steady_force *= share
     }
 }
 module limit_speed {
     stages particle.update
     input float most
+    code { transient.most_speed = transient.most_speed == 0 ? most : min(transient.most_speed, most) }
+}
+module scale_velocity {
+    stages particle.update
+    input vec3 by
+    code { particle.velocity = particle.initial.velocity * by }
+}
+
+// ------------------------------------------------------------------------------------------------------------ At birth
+
+module add_velocity {
+    stages particle.spawn
+    input vec3 amount
+    input bool world = false
+    code { particle.velocity += as_way(amount, float(world)) }
+}
+module velocity_in_cone {
+    stages particle.spawn
+    input vec3 axis = (0, 1, 0)
+    input float angle = 30
+    input float speed = 1
+    input float falloff = 0
+    input bool world = false
     code {
-        let speed = length(particle.velocity)
-        particle.velocity *= speed > most ? most / max(speed, 0.000001) : 1
+        let turned = as_way(normalize(axis), float(world))
+        let way = random_in_cone(turned, angle)
+        // With a falloff the outer ones are slower.
+        let share = falloff == 0 ? 1 : pow(saturate((dot(way, turned) - cos(radians(angle * 0.5))) / max(1 - cos(radians(angle * 0.5)), 0.0001)), falloff)
+        particle.velocity += way * (speed * share)
     }
 }
+module velocity_from_point {
+    stages particle.spawn
+    input vec3 center = emitter.position
+    input float speed = 1
+    input float radius = 0
+    code {
+        let way = particle.position - center
+        let share = radius == 0 ? 1 : saturate(1 - length(way) / max(radius, 0.001))
+        particle.velocity += direction_or(way, random_direction()) * (speed * share)
+    }
+}
+// Along what the module of the place found to be outwards.
+module velocity_outwards {
+    stages particle.spawn
+    input float speed = 1
+    code { particle.velocity += particle.normal * speed }
+}
+module inherit_velocity {
+    stages particle.spawn
+    input float share = 1
+    input float most = 0
+    code {
+        let speed = length(engine.velocity)
+        let kept = most == 0 ? share : share * min(1, most / max(speed, 0.0001))
+        particle.velocity += way_from_world(engine.velocity) * kept
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------- The solver
 
 module solve {
     stages particle.update
     code {
+        let dt = engine.dt
+        let steady = transient.steady_force / particle.mass
+        let other = transient.force / particle.mass
         let k = transient.drag / particle.mass
-        // The drag's share of this step, exact for any length of it.
-        particle.velocity = (particle.velocity + transient.force * (engine.dt / particle.mass)) * (transient.drag == 0 ? 1 : exp(-k * engine.dt))
-        particle.position += particle.velocity * engine.dt
-        particle.angular_velocity = (particle.angular_velocity + transient.torque * engine.dt)
-            * (transient.rotational_drag == 0 ? 1 : exp(-transient.rotational_drag * engine.dt))
-        particle.rotation += particle.rotation_rate * engine.dt
-        if turns(particle.angular_velocity) { particle.orientation = turned_by(particle.orientation, particle.angular_velocity, engine.dt) }
+        let x = k * dt
+        // Of a step under a drag: what is left of the velocity, how long the rest of it works, and how long a steady force does.
+        let kept = transient.drag == 0 ? 1 : exp(-x)
+        let first = transient.drag == 0 ? 1 : (x < 0.01 ? 1 - x * 0.5 : (1 - kept) / max(x, 0.01))
+        let second = transient.drag == 0 ? 0.5 : (x < 0.01 ? 0.5 - x * 0.16666667 : (1 - first) / max(x, 0.01))
+        let after = particle.velocity * kept + (steady + other) * (dt * first)
+        if transient.most_speed == 0 {
+            particle.position += particle.velocity * (dt * first) + steady * (dt * dt * second) + other * (dt * dt * first)
+            particle.velocity = after
+        }
+        else {
+            let speed = length(after)
+            particle.velocity = after * (speed > transient.most_speed ? transient.most_speed / max(speed, 0.000001) : 1)
+            particle.position += particle.velocity * dt
+        }
+        particle.angular_velocity = (particle.angular_velocity + transient.torque * dt)
+            * (transient.rotational_drag == 0 ? 1 : exp(-transient.rotational_drag * dt))
+        particle.rotation += particle.rotation_rate * dt
+        if turns(particle.angular_velocity) { particle.orientation = turned_by(particle.orientation, particle.angular_velocity, dt) }
     }
 }
 function turns(vec3 rate) { return dot(rate, rate) > 0 }

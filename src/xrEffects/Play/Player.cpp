@@ -497,7 +497,8 @@ void Player::tick(const Moment& moment)
     const auto began = std::chrono::steady_clock::now();
     m_moment = moment;
     m_time += moment.dt;
-    m_numbers = {m_time, moment.viewer.position, moment.viewer.forward, moment.viewer.up, moment.viewer.right, moment.wind, m_quality};
+    m_numbers = {m_time, moment.viewer.position, moment.viewer.forward, moment.viewer.up, moment.viewer.right, moment.wind, moment.open_wind,
+        moment.gusts, m_quality};
     for (Channel& channel : m_channels)
     {
         std::swap(channel.now, channel.next);
@@ -772,6 +773,8 @@ void Player::tell(Troupe& troupe, const u32 fold, u32 who, const std::span<const
                 *to = std::bit_cast<float>(troupe.crowd(instance, telling.emitter).living);
             else if (telling.of == Troupe::Telling::Of::SpawnScale)
                 *to = it.spawn_scale;
+            else if (telling.of == Troupe::Telling::Of::Exposure)
+                *to = m_world ? m_world->exposure(it.place.position) : 1.f;
             else
             {
                 const float* const from = (telling.of == Troupe::Telling::Of::Tick ? reinterpret_cast<const float*>(&m_numbers) :

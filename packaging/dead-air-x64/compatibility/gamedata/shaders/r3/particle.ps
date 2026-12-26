@@ -38,7 +38,11 @@ float4 main( v2p I ) : SV_Target
 #ifdef DA_PARTICLE_HARD
 	const float3 light = 1.0f, tc2 = 0.0f;
 #else
-	const float3 light = I.light, tc2 = I.tc2;
+	const float3 light = I.light;
+	// Behind the blend into the next frame there is how many sixteenths of the softness a metre is, twice; none is the usual 1.3.
+	float3 tc2 = I.tc2;
+	const float softness = floor( tc2.z * 0.5f + 0.25f );
+	tc2.z = max( tc2.z - softness * 2.0f, 0.0f );
 #endif
 	float4 tex = s_base.Sample( smp_base, I.tc0);
 	// An animated flipbook blends into its next frame (DOOM Eternal): the sequence plays smoothly instead of stepping.
@@ -63,7 +67,12 @@ float4 main( v2p I ) : SV_Target
 	// Soft against the scene, and against the eye (DOOM Eternal's camera fade): a puff the camera walks through
 	// dissolves over the last 40 cm before the near plane instead of being cut by it (z is the clip depth, the view
 	// depth less the near plane's; a muzzle's smoke past 0.6 m stays whole).
-	const float soft = Contrast( saturate(spaceDepth*1.3h), 2) * smoothstep( 0.0f, 0.4f, I.tctexgen.z );
+#ifdef DA_PARTICLE_HARD
+	const float rate = 1.3f;
+#else
+	const float rate = softness > 0.5f ? softness / 16.0f : 1.3f;
+#endif
+	const float soft = Contrast( saturate(spaceDepth*rate), 2) * smoothstep( 0.0f, 0.4f, I.tctexgen.z );
 	// Faded toward what leaves the frame as it is, once: an additive particle by its light, a blended one by its
 	// coverage (the stock faded both, which darkened a puff's soft edge toward black), a multiplying one toward white or
 	// grey (fading those toward black darkened what they crossed).

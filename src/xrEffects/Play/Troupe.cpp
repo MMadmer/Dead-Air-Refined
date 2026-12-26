@@ -26,6 +26,8 @@ constexpr Source sources[]{
     OF_TICK(camera_up),
     OF_TICK(camera_right),
     OF_TICK(wind),
+    OF_TICK(open_wind),
+    OF_TICK(gusts),
     OF_TICK(quality),
     OF_INSTANCE("dt", dt),
     OF_INSTANCE("tick", tick),
@@ -43,6 +45,7 @@ constexpr Source sources[]{
     OF_INSTANCE("radius", radius),
     {"emitter.count", Of::Count, 0},
     {"emitter.spawn_scale", Of::SpawnScale, 0},
+    {"engine.exposure", Of::Exposure, 0},
 };
 #undef OF_TICK
 #undef OF_INSTANCE

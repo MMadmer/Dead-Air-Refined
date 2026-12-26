@@ -66,10 +66,10 @@ constexpr WorldFunction functions[]{
     {"", {}, 0, ticket, {}, true, play_effect<Played::Deed::Begins>, false},
     {"", {}, 0, {}, {}, true, play_effect<Played::Deed::Follows>, false},
     {"", {}, 0, {}, {}, true, play_effect<Played::Deed::Ends>, false},
-    {"ray", ray_takes, 2, ray_answers, ray_names, false, cast_ray, false},
+    {"ray", ray_takes, 2, ray_answers, ray_names, false, cast_ray, true},
     {"wind_at", place, 1, way, {}, false, feel_wind, false},
-    {"stir_at", place, 1, way, {}, false, feel_stir, false},
-    {"is_stirred", ball, 2, yes_or_no, {}, false, ask_stirred, false},
+    {"stir_at", place, 1, way, {}, false, feel_stir, true},
+    {"is_stirred", ball, 2, yes_or_no, {}, false, ask_stirred, true},
 };
 } // namespace
 

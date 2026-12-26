@@ -109,7 +109,7 @@ void main(uint3 id : SV_DispatchThreadID)
 		const float4 c = saturate(s.color * float4(e.fade.xxx, e.fade.y));
 		const uint4 parts = (uint4)(c * 255.0f + 0.5f);
 		const uint color = parts.w << 24 | parts.x << 16 | parts.y << 8 | parts.z;
-		put(at + k * 2 * vertex_size, s.pos + (s.right * low.x + s.up * low.y) * wide, color, float2(s.along, v0), 0);
-		put(at + (k * 2 + 1) * vertex_size, s.pos + (s.right * high.x + s.up * high.y) * wide, color, float2(s.along, v1), 0);
+		put(at + k * 2 * vertex_size, s.pos + (s.right * low.x + s.up * low.y) * wide, color, float2(s.along, v0), float3(0, 0, softness(e)));
+		put(at + (k * 2 + 1) * vertex_size, s.pos + (s.right * high.x + s.up * high.y) * wide, color, float2(s.along, v1), float3(0, 0, softness(e)));
 	}
 }

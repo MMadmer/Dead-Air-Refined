@@ -38,12 +38,12 @@ std::optional<std::string> file_of(const std::string& name)
 
 std::unique_ptr<Effect> made(const std::string& text, std::vector<Problem>& problems)
 {
-    Library library;
-    const Reader reader = [&](const std::string_view name) -> std::optional<std::string> {
+    Shelf shelf([&](const std::string_view name) -> std::optional<std::string> {
         return name == "classic.effect" ? std::optional(text) :
                                           file_of(GRIZZLY_TESTS_FOLDER "/../../packaging/dead-air-x64/compatibility/gamedata/effects/" + std::string(name));
-    };
-    gather(library, "classic.effect", reader, problems);
+    });
+    Library library(shelf.standard(problems));
+    gather(library, "classic.effect", shelf, problems);
     if (std::ranges::any_of(problems, [](const Problem& p) { return !p.warning; }))
         return nullptr;
     return compile(library.files().back()->effects.front(), "classic.effect", library, problems);

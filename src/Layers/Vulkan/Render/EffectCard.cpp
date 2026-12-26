@@ -89,6 +89,13 @@ bool EffectCard::Create(const FindShader& find)
         find("da_effect_card_args"), find("da_effect_card_meshes"), find("da_effect_card_mesh_args")};
     if (!m_shaders.count || !m_shaders.rows || !m_shaders.move || !m_shaders.sprites || !m_shaders.args || !m_shaders.meshes || !m_shaders.mesh_args)
         return false;
+    gvk::SamplerDesc linear{};
+    linear.Filter = gvk::FILTER_MIN_MAG_MIP_LINEAR;
+    linear.AddressU = linear.AddressV = linear.AddressW = gvk::TEXTURE_ADDRESS_WRAP;
+    linear.ComparisonFunc = gvk::COMPARISON_NEVER;
+    linear.MaxLOD = gvk::FLOAT32_MAX;
+    if (gvk::Failed(HW.pDevice->CreateSamplerState(&linear, &m_linear)))
+        return false;
     m_is_made = true;
     card::on_kernels([this](const u32 number) { make(number); });
     return true;
@@ -102,6 +109,8 @@ void EffectCard::Destroy()
     for (gvk::ComputeShader*& shader : m_kernels)
         _RELEASE(shader);
     m_kernels.clear();
+    _RELEASE(m_linear);
+    m_around = {};
     for (Answer& answer : m_answers)
     {
         _RELEASE(answer.buffer);
@@ -148,13 +157,31 @@ gvk::ComputeShader* EffectCard::kernel(const u32 number)
 void EffectCard::go_over(gvk::Context* const context, const Papers& papers, const std::span<const card::Dispatch> dispatches,
     const std::array<const Words*, 5>& writes)
 {
-    gvk::ShaderResourceView* const reads[card::reads]{papers.entries.read, papers.orders.read, papers.words.read, m_tables.read};
+    gvk::ShaderResourceView* const reads[card::pictures_end]{papers.entries.read, papers.orders.read, papers.words.read, m_tables.read, m_around.scene, m_around.air};
     gvk::UnorderedAccessView* write_views[card::writes];
     for (u32 i = 0; i < card::writes; ++i)
         write_views[i] = writes[i]->write;
-    gvk::SaveComputeSection(context, card::reads, card::writes);
-    context->SetShaderResources(gvk::Stage::CS, 0, card::reads, reads);
+    gvk::SaveComputeSection(context, card::pictures_end, card::writes);
+    context->SetShaderResources(gvk::Stage::CS, 0, card::pictures_end, reads);
+    context->SetSamplers(gvk::Stage::CS, 0, 1, &m_linear);
     context->CSSetUnorderedAccessViews(0, card::writes, write_views, nullptr);
+    card::Pass pass{};
+    const Fmatrix &view = m_around.view, &project = m_around.project;
+    if (m_around.scene)
+    {
+        const Fvector* const axes[4]{&view.i, &view.j, &view.k, &view.c};
+        for (u32 row = 0; row < 3; ++row)
+            for (u32 axis = 0; axis < 4; ++axis)
+                pass.view[row][axis] = (*axes[axis])[row];
+        pass.project[0] = project.i.x * 0.5f;
+        pass.project[1] = project.j.y * -0.5f;
+        pass.project[2] = project.k.x * 0.5f + 0.5f;
+        pass.project[3] = project.k.y * -0.5f + 0.5f;
+        pass.size[0] = float(m_around.width);
+        pass.size[1] = float(m_around.height);
+    }
+    if (m_around.air)
+        std::memcpy(pass.air, &m_around.air_place, sizeof(pass.air));
     const u32 beginning = card::beginning();
     constexpr u32 most_groups = 65535;
     for (const card::Dispatch& dispatch : dispatches)
@@ -168,7 +195,8 @@ void EffectCard::go_over(gvk::Context* const context, const Papers& papers, cons
         const u32 step = of_orders ? most_groups * effects::page_lanes : most_groups;
         for (u32 done = 0; done < dispatch.count; done += step)
         {
-            const card::Pass pass{dispatch.first + done, std::min(dispatch.count - done, step), {}};
+            pass.first = dispatch.first + done;
+            pass.count = std::min(dispatch.count - done, step);
             gvk::ConstantBinding constants{{}, 0, gvk::Stage::CS};
             if (!context->WriteConstants(&pass, sizeof(pass), constants.constants))
                 continue;

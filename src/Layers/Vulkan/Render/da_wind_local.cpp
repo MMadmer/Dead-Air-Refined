@@ -354,6 +354,7 @@ void da_wind_local_destroy()
 
 Fvector4 da_wind_local_place(bool prev) { return g_volumes.place[prev]; }
 Fvector4 da_wind_air_place() { return g_volumes.air; }
+gvk::ShaderResourceView* da_wind_air_view() { return g_volumes.named[volAir][0] ? g_volumes.named[volAir][0]->get_SRView() : nullptr; }
 
 bool da_wind_local_reaches(const Fvector& pos, float radius, bool prev)
 {

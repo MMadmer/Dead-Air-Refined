@@ -69,6 +69,12 @@ public:
     // What effects ask of the world, and the wind at a point.
     virtual const effects::World& EffectsWorld() const = 0;
     virtual Fvector BreezeAt(const Fvector& point) const = 0;
+    // The weather's wind for those who work out the gusts of many points themselves (engine.open_wind, engine.gusts).
+    struct OpenWind
+    {
+        Fvector wind, gusts;
+    };
+    virtual OpenWind TellOpenWind() const = 0;
 };
 
 // The ground of a level that is made of voxels, likewise (VoxelTerrain.h).

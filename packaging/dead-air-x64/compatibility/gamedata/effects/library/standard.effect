@@ -1,0 +1,14 @@
+// The library every effect has without asking for it. A module of the author's own with the same name takes the place of
+// one of these for the effects that use it.
+
+use "library/maths.effect"
+use "library/life.effect"
+use "library/places.effect"
+use "library/motion.effect"
+use "library/collide.effect"
+use "library/turning.effect"
+use "library/look.effect"
+use "library/beams.effect"
+use "library/weather.effect"
+use "library/show.effect"
+use "library/classic.effect"

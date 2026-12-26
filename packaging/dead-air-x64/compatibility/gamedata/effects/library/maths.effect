@@ -64,6 +64,13 @@ function way_from_world(vec3 v) {
 function as_way(vec3 v, float is_world) {
     return is_world > 0.5 ? way_from_world(v) : (emitter.space == local ? v : rotate(engine.rotation, v))
 }
+// A particle's place in the effect's own space, wherever the emitter keeps it, and the other way round.
+function as_own(vec3 p) {
+    return emitter.space == local ? p : unrotate(engine.rotation, p - engine.position) / engine.scale
+}
+function from_own(vec3 p) {
+    return emitter.space == local ? p : engine.position + rotate(engine.rotation, p * engine.scale)
+}
 
 function length2(vec3 v) { return dot(v, v) }
 // v, or what is given when it has no length.
@@ -73,6 +80,63 @@ function direction_or(vec3 v, vec3 otherwise) {
 }
 function remap(float x, float a, float b, float c, float d) {
     return c + (d - c) * saturate((x - a) / (b - a))
+}
+// How far x is on the way from a to b, 0 to 1.
+function share_of(float x, float a, float b) { return saturate((x - a) / (b - a)) }
+function snap(float x, float step_of) { return round(x / step_of) * step_of }
+// Up to 1 and down again, over and over.
+function there_and_back(float x) { return 1 - abs(frac(x * 0.5) * 2 - 1) }
+function smooth_min(float a, float b, float over) {
+    let h = saturate(0.5 + 0.5 * (b - a) / over)
+    return lerp(b, a, h) - over * h * (1 - h)
+}
+function angle_between(vec3 a, vec3 b) { return acos(clamp(dot(normalize(a), normalize(b)), -1, 1)) }
+function rotate2(vec2 v, float angle) {
+    let s = sin(angle)
+    let c = cos(angle)
+    return vec2(v.x * c - v.y * s, v.x * s + v.y * c)
+}
+function closest_on_line(vec3 p, vec3 from, vec3 to) {
+    let way = to - from
+    return from + way * saturate(dot(p - from, way) / max(dot(way, way), 0.000001))
+}
+// Part of the way from one turn to another.
+function slerp(quat a, quat b, float share) {
+    let d = dot(a, b)
+    let near = d < 0 ? -b : b
+    let angle = acos(min(abs(d), 1))
+    let s = sin(angle)
+    let mixed = angle > 0.001 ? (a * sin((1 - share) * angle) + near * sin(share * angle)) / max(s, 0.0001) : lerp(a, near, share)
+    return normalize(mixed)
+}
+
+// Waves from -1 to 1, one for each whole number.
+function sine_wave(float x) { return sin(x * 6.2831853) }
+function triangle_wave(float x) { return 1 - abs(frac(x + 0.25) * 4 - 2) }
+function saw_wave(float x) { return frac(x) * 2 - 1 }
+function square_wave(float x, float share = 0.5) { return frac(x) < share ? 1 : -1 }
+
+// Over a life that goes from 0 to 1.
+function ramp_in(float x, float over) { return smoothstep(0, over, x) }
+function ramp_out(float x, float from) { return 1 - smoothstep(from, 1, x) }
+function ramp_in_out(float x, float over, float from) { return ramp_in(x, over) * ramp_out(x, from) }
+function ease_in(float x, float power = 2) { return pow(saturate(x), power) }
+function ease_out(float x, float power = 2) { return 1 - pow(1 - saturate(x), power) }
+function ease_in_out(float x, float power = 2) {
+    let y = saturate(x)
+    return y < 0.5 ? 0.5 * pow(2 * y, power) : 1 - 0.5 * pow(2 - 2 * y, power)
+}
+// Beyond 1 and back a few times until it stays there.
+function settle(float x, float times = 3, float stiffness = 6) { return 1 - exp(-stiffness * x) * cos(times * 6.2831853 * x) }
+
+// A curve that leaves a towards b and comes to d from c.
+function bezier(vec3 a, vec3 b, vec3 c, vec3 d, float t) {
+    let u = 1 - t
+    return a * (u * u * u) + b * (3 * u * u * t) + c * (3 * u * t * t) + d * (t * t * t)
+}
+function bezier_way(vec3 a, vec3 b, vec3 c, vec3 d, float t) {
+    let u = 1 - t
+    return (b - a) * (3 * u * u) + (c - b) * (6 * u * t) + (d - c) * (3 * t * t)
 }
 
 // Evenly over a sphere, a ball, a circle and a disc of size one.
@@ -99,6 +163,53 @@ function random_in_cone(vec3 axis, float angle) {
     let around = random_on_circle() * r
     let side = normalize(abs(axis.y) < 0.99 ? cross((0, 1, 0), axis) : cross((1, 0, 0), axis))
     return axis * z + side * around.x + cross(axis, side) * around.y
+}
+
+// One draw for all of its parts.
+function random_between(vec3 a, vec3 b) { return lerp(a, b, random()) }
+function random_sign(float chance = 0.5) { return random() < chance ? 1 : -1 }
+// By the bell curve.
+function random_normal(float middle = 0, float spread = 1) {
+    return middle + spread * sqrt(-2 * log(1 - random() * 0.999999)) * cos(random(6.2831853))
+}
+function random_in_box(vec3 size) { return vec3(random(-0.5, 0.5), random(-0.5, 0.5), random(-0.5, 0.5)) * size }
+function random_orientation() {
+    let share = random()
+    let a = random_on_circle() * sqrt(1 - share)
+    let b = random_on_circle() * sqrt(share)
+    return quat(a, b)
+}
+// The directions of so many points that lie evenly over a sphere, one after the other.
+function even_direction(float index, float count) {
+    let y = 1 - (index + 0.5) * 2 / max(count, 1)
+    let r = sqrt(max(1 - y * y, 0))
+    let around = index * 2.3999632
+    return vec3(r * cos(around), y, r * sin(around))
+}
+
+// Colours: hue, saturation and value from 0 to 1.
+function hsv_to_rgb(vec3 hsv) {
+    let k = saturate(abs(frac(hsv.x + (1, 0.66666667, 0.33333333)) * 6 - 3) - 1)
+    return hsv.z * lerp((1, 1, 1), k, hsv.y)
+}
+function rgb_to_hsv(vec3 rgb) {
+    let most = max(rgb.x, max(rgb.y, rgb.z))
+    let least = min(rgb.x, min(rgb.y, rgb.z))
+    let range = max(most - least, 0.000001)
+    let hue = most == rgb.x ? (rgb.y - rgb.z) / range : (most == rgb.y ? 2 + (rgb.z - rgb.x) / range : 4 + (rgb.x - rgb.y) / range)
+    return vec3(frac(hue / 6), (most - least) / max(most, 0.000001), most)
+}
+function shift_hue(vec3 rgb, float by) {
+    let hsv = rgb_to_hsv(rgb)
+    return hsv_to_rgb(vec3(frac(hsv.x + by), hsv.y, hsv.z))
+}
+function luminance(vec3 rgb) { return dot(rgb, (0.2126, 0.7152, 0.0722)) }
+// The colour of what glows with heat, its brightest part 1, by its temperature in kelvins.
+function glow_color(float kelvin) {
+    return curve linear (kelvin) {
+        800: (1, 0, 0), 1000: (1, 0.029, 0), 1300: (1, 0.097, 0), 1700: (1, 0.194, 0), 2200: (1, 0.313, 0.028), 3000: (1, 0.484, 0.154),
+        4000: (1, 0.659, 0.379), 5000: (1, 0.795, 0.63), 6500: (1, 0.944, 0.992), 9000: (0.675, 0.74, 1), 15000: (0.462, 0.582, 1)
+    }
 }
 
 // One corner of the lattice of the noise: how much of it there is at a point and which way it grows.
@@ -130,4 +241,32 @@ function noise(vec3 p, float seed = 0) {
 // A field that whirls and has neither springs nor drains: where two noises both stay the same.
 function curl(vec3 p) {
     return cross(noise(p).xyz, noise(p + (31.4, 17.7, 59.2), 977).xyz)
+}
+// Noise with finer and finer parts, each half as strong as the one before.
+function rough_noise(vec3 p, int octaves = 4, float seed = 0) {
+    let sum = noise(p, seed).w
+    let part = 1
+    let at = p
+    for i in 1..octaves {
+        part *= 0.5
+        at = at * 2.03 + (17.1, 5.3, 41.7)
+        sum += noise(at, seed).w * part
+    }
+    return sum
+}
+// How far the nearest of points strewn over space is: one in every cell of size 1.
+function cells(vec3 p, float seed = 0) {
+    let cell = floor(p)
+    let nearest = 9
+    for x in -1..2 {
+        for y in -1..2 {
+            for z in -1..2 {
+                let corner = cell + vec3(float(x), float(y), float(z))
+                let drawn = hash(int(corner.x), int(corner.y), int(corner.z), int(seed))
+                let there = corner + vec3(bits(drawn, 0, 10), bits(drawn, 10, 10), bits(drawn, 20, 10)) - p
+                nearest = min(nearest, dot(there, there))
+            }
+        }
+    }
+    return sqrt(nearest)
 }

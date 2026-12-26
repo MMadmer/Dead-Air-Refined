@@ -128,6 +128,14 @@ float WindFrame::ShakeAt(const Fvector& p) const
     return total;
 }
 
+float WindFrame::Swing() const { return da_wind_dev_angle(1.f, norm); }
+
+Fvector WindFrame::SteadyBreeze(float height_above_ground) const
+{
+    const float speed = SpeedMs() * da_wind_profile(height_above_ground, roughness);
+    return Fvector{_sin(dir) * speed, 0.f, _cos(dir) * speed}.mad(surge, DA_WS_SPEED);
+}
+
 Fvector WindFrame::BreezeAt(const Fvector& pos, float height_above_ground) const
 {
     const float heading = dir + da_wind_dev_angle(DeviationAt(pos.x, pos.z), norm);

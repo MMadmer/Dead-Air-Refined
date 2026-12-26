@@ -30,13 +30,14 @@ public:
 enum class Do : u16
 {
     ExtInstImport = 11, ExtInst = 12, MemoryModel = 14, EntryPoint = 15, ExecutionMode = 16, Capability = 17,
-    TypeVoid = 19, TypeBool = 20, TypeInt = 21, TypeFloat = 22, TypeVector = 23, TypeImage = 25, TypeSampledImage = 27,
+    TypeVoid = 19, TypeBool = 20, TypeInt = 21, TypeFloat = 22, TypeVector = 23, TypeImage = 25, TypeSampler = 26,
+    TypeSampledImage = 27,
     TypeArray = 28, TypeRuntimeArray = 29, TypeStruct = 30, TypePointer = 32, TypeFunction = 33,
     ConstantTrue = 41, ConstantFalse = 42, Constant = 43, ConstantComposite = 44, ConstantNull = 46,
     Function = 54, FunctionEnd = 56, Variable = 59, Load = 61, Store = 62, AccessChain = 65,
     Decorate = 71, MemberDecorate = 72, CompositeConstruct = 80, CompositeExtract = 81,
-    ImageSampleExplicitLod = 88, ImageFetch = 95,
-    ConvertFToS = 110, ConvertSToF = 111, ConvertUToF = 112, Bitcast = 124,
+    SampledImage = 86, ImageSampleExplicitLod = 88, ImageFetch = 95,
+    ConvertFToU = 109, ConvertFToS = 110, ConvertSToF = 111, ConvertUToF = 112, Bitcast = 124,
     FNegate = 127, IAdd = 128, FAdd = 129, ISub = 130, FSub = 131, IMul = 132, FMul = 133, UDiv = 134, FDiv = 136, UMod = 137,
     LogicalEqual = 164, LogicalNotEqual = 165, LogicalOr = 166, LogicalAnd = 167, LogicalNot = 168, Select = 169,
     IEqual = 170, INotEqual = 171, UGreaterThan = 172, UGreaterThanEqual = 174, ULessThan = 176, SLessThan = 177,
@@ -51,12 +52,13 @@ enum class Do : u16
 // And those of its set of functions GLSL.std.450.
 enum class Math : u32
 {
-    Floor = 8, Sin = 13, Cos = 14, Asin = 16, Acos = 17, Atan2 = 25, Exp2 = 29, Log2 = 30, Sqrt = 31,
+    FAbs = 4, Floor = 8, Sin = 13, Cos = 14, Asin = 16, Acos = 17, Atan2 = 25, Exp2 = 29, Log2 = 30, Sqrt = 31,
     FMin = 37, UMin = 38, SMin = 39, FMax = 40, UMax = 41, SMax = 42, PackHalf2x16 = 58,
 };
 
 enum class Storage : u32
 {
+    UniformConstant = 0,
     Input = 1,
     Uniform = 2,
     Workgroup = 4,

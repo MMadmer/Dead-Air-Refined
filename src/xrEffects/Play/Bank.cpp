@@ -65,7 +65,7 @@ std::shared_ptr<Effect> Bank::effect_of(const Entry& entry)
     std::shared_ptr<Effect> effect;
     const std::string name = file_name(entry.name);
     const auto compiled = [&](const std::string& file, const std::string_view wanted) {
-        Library library;
+        Library library(m_shelf.standard(problems));
         gather(library, file, m_shelf, problems);
         if (std::ranges::any_of(problems, [](const Problem& problem) { return !problem.warning; }))
             return;
@@ -107,7 +107,7 @@ std::shared_ptr<Effect> Bank::effect_of(const Entry& entry)
             return nullptr;
         }
         SourceFile source = parse(entry.name, text, problems);
-        Library library;
+        Library library(m_shelf.standard(problems));
         for (const std::string& used : source.uses)
             gather(library, used, m_shelf, problems);
         const auto whole = std::make_shared<const SourceFile>(std::move(source));

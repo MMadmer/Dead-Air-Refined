@@ -30,6 +30,13 @@ enum Read : u32
     Tables,  // the curves and the constants of the programs
     reads,
 };
+// Pictures of the world for those who ask about it, their registers behind those.
+enum Picture : u32
+{
+    Scene = reads, // the last frame's geometry: the packed normal and the depth in the camera's space, 0 for the sky
+    Air,           // what moves the air besides the weather, metres a second; it repeats every 128, 64 and 128 metres
+    pictures_end,
+};
 enum Write : u32
 {
     Ground,
@@ -46,7 +53,15 @@ struct Pass
     u32 first; // of the entries, or of the orders
     u32 count;
     u32 pad[2];
+    // The camera the scene was drawn with: what gives a point's three coordinates in its space, then the way from there to the
+    // picture (what is multiplied, then what is added) and the picture's size, 0 without a scene.
+    float view[3][4];
+    float project[4];
+    float size[2];
+    u32 unused[2];
+    float air[4]; // the middle of the volume, and more than 0 while anything of it moves
 };
+static_assert(sizeof(Pass) == 112);
 
 // What a crowd does in a round.
 struct Order

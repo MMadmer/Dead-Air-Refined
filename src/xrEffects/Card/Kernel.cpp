@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <bit>
 #include <functional>
+#include <map>
 #include <optional>
 #include <ranges>
 
@@ -19,7 +20,7 @@ namespace effects::card
 namespace
 {
 // Of the renderer's registers (gvk_shader.h): t0 and u0.
-constexpr u32 read_binding = 16, write_binding = 64;
+constexpr u32 read_binding = 16, sampler_binding = 48, write_binding = 64;
 constexpr u32 decoration_block = 2, decoration_array_stride = 6, decoration_non_writable = 24, decoration_binding = 33, decoration_set = 34,
               decoration_offset = 35;
 constexpr u32 built_in_group = 26, built_in_lane = 29;
@@ -41,7 +42,8 @@ class Writer
     std::vector<Listener> m_listeners;
     std::array<Id, reads> m_reads{};
     std::array<Id, writes> m_writes{};
-    Id m_read_type, m_write_type, m_pass;
+    std::array<Id, u32(pictures_end) - u32(reads)> m_pictures{};
+    Id m_read_type, m_write_type, m_pass, m_sampler;
     Id m_lane, m_group;
     Id m_record; // of the order or the look, its first word
 
@@ -83,15 +85,17 @@ class Writer
     {
         if (!m_pass)
         {
-            const Id type = m.new_type(Do::TypeStruct, {m.word, m.word, m.word, m.word});
+            constexpr u32 words = sizeof(Pass) / sizeof(u32);
+            const Id array = m.new_type(Do::TypeArray, {m.type(Do::TypeVector, {m.word, 4}), m.bits(words / 4)});
+            m.decorate(array, {decoration_array_stride, 16});
+            const Id type = m.new_type(Do::TypeStruct, {array});
             m.decorate(type, {decoration_block});
-            for (u32 i = 0; i < 4; ++i)
-                m.decorate_member(type, i, {decoration_offset, i * 4});
+            m.decorate_member(type, 0, {decoration_offset, 0});
             m_pass = m.global(Storage::Uniform, type);
             m.decorate(m_pass, {decoration_set, 0});
             m.decorate(m_pass, {decoration_binding, 0});
         }
-        return m.load(m.word, m.op(Do::AccessChain, m.pointer(Storage::Uniform, m.word), {m_pass, m.bits(word)}));
+        return m.load(m.word, m.op(Do::AccessChain, m.pointer(Storage::Uniform, m.word), {m_pass, m.bits(0), m.bits(word / 4), m.bits(word % 4)}));
     }
 
     Id add(const Id a, const Id b) { return m.op(Do::IAdd, m.word, {a, b}); }
@@ -163,6 +167,7 @@ class Writer
     Result act(const Program& program, const u32 slots, const Id numbers, const Id constants, const Column& attribute, const bool tells = false)
     {
         std::vector<Number> made(program.steps.size());
+        std::map<u32, std::vector<Id>> answers; // words, by the step of the question
         const auto word = [&](const u32 step) {
             Number& it = made[step];
             if (!it.word)
@@ -275,10 +280,15 @@ class Writer
             case Op::ArcCosine: function(Math::Acos); break;
             case Op::Call:
             {
-                // What is asked of the world so far is one thing: that an event is told.
-                R_ASSERT2(step.c == world_event, "The video card does not know this function");
                 const std::span<const u32> arguments(program.arguments.data() + step.a, step.b);
-                if (tells)
+                if (step.c != world_event)
+                {
+                    std::vector<Id> given;
+                    for (const u32 argument : arguments.subspan(1))
+                        given.push_back(number(argument));
+                    answers[i] = ask(world_function(step.c).name, truth(arguments[0]), given);
+                }
+                else if (tells)
                 {
                     std::vector<Id> row;
                     for (const u32 argument : arguments.subspan(2))
@@ -288,7 +298,7 @@ class Writer
                 }
                 break;
             }
-            case Op::Answer: R_ASSERT2(false, "The video card does not know this function"); break;
+            case Op::Answer: it.word = answers.at(step.a)[step.by]; break;
             }
         }
         Result result;
@@ -298,6 +308,196 @@ class Writer
         if (program.alive != no_node)
             result.alive = truth(program.alive);
         return result;
+    }
+
+    // ------------------------------------------------------------------------------------------------------ The world
+
+    using Point = std::array<Id, 3>;
+
+    Id sum(const Id a, const Id b) { return m.op(Do::FAdd, m.number, {a, b}); }
+    Id difference(const Id a, const Id b) { return m.op(Do::FSub, m.number, {a, b}); }
+    Id product(const Id a, const Id b) { return m.op(Do::FMul, m.number, {a, b}); }
+    Id quotient(const Id a, const Id b) { return m.op(Do::FDiv, m.number, {a, b}); }
+    Id greater(const Id a, const Id b) { return m.math(Math::FMax, m.number, {a, b}); }
+    Id between(const Id a, const float least, const float most) { return m.math(Math::FMin, m.number, {greater(a, m.real(least)), m.real(most)}); }
+    Id is_less(const Id a, const Id b) { return m.op(Do::FOrdLessThan, m.truth, {a, b}); }
+    Id size_of(const Id a) { return m.math(Math::FAbs, m.number, {a}); }
+    Id on_the_way(const Id from, const Id to, const Id share) { return sum(from, product(difference(to, from), share)); }
+    Id number_of_pass(const u32 word) { return as_number(of_pass(word)); }
+
+    Id picture(const Picture which)
+    {
+        const bool is_volume = which == Air;
+        const Id type = m.type(Do::TypeImage, {m.number, is_volume ? 2u : 1u, 0, 0, 0, 1, 0});
+        Id& made = m_pictures[u32(which) - u32(reads)];
+        if (!made)
+        {
+            made = m.global(Storage::UniformConstant, type);
+            m.decorate(made, {decoration_set, 0});
+            m.decorate(made, {decoration_binding, read_binding + which});
+        }
+        return m.load(type, made);
+    }
+    Id numbers_4() { return m.type(Do::TypeVector, {m.number, 4}); }
+    Id part(const Id of, const u32 which) { return m.op(Do::CompositeExtract, m.number, {of, which}); }
+
+    Point in_view(const std::span<const Id> place)
+    {
+        Point its;
+        for (u32 row = 0; row < 3; ++row)
+        {
+            its[row] = number_of_pass(WORD(Pass, view) + row * 4 + 3);
+            for (u32 axis = 0; axis < 3; ++axis)
+                its[row] = sum(its[row], product(place[axis], number_of_pass(WORD(Pass, view) + row * 4 + axis)));
+        }
+        return its;
+    }
+    // The point's place in the scene's picture, in pixels.
+    std::array<Id, 2> pixel_of(const Point& point)
+    {
+        const Id depth = greater(point[2], m.real(0.05f));
+        std::array<Id, 2> at;
+        for (u32 axis = 0; axis < 2; ++axis)
+            at[axis] = product(sum(product(quotient(point[axis], depth), number_of_pass(WORD(Pass, project) + axis)), number_of_pass(WORD(Pass, project) + 2 + axis)),
+                number_of_pass(WORD(Pass, size) + axis));
+        return at;
+    }
+    Id scene_at(const std::array<Id, 2>& pixel)
+    {
+        const Id whole = m.type(Do::TypeInt, {32, 1});
+        const auto cell = [&](const u32 axis) { return m.op(Do::ConvertFToS, whole, {pixel[axis]}); };
+        const Id place = m.op(Do::CompositeConstruct, m.type(Do::TypeVector, {whole, 2}), {cell(0), cell(1)});
+        constexpr u32 with_level = 2;
+        return m.op(Do::ImageFetch, numbers_4(), {picture(Scene), place, with_level, m.bits(0)});
+    }
+    // How far the point is behind what is seen there; out of the picture nothing is known, which is as if it were far behind.
+    Id behind_scene(const Point& point)
+    {
+        const std::array<Id, 2> pixel = pixel_of(point);
+        const Id depth = part(scene_at(pixel), 2);
+        Id is_known = is_less(m.real(0.05f), point[2]);
+        for (u32 axis = 0; axis < 2; ++axis)
+            is_known = both(is_known, both(m.op(Do::FOrdLessThanEqual, m.truth, {m.real(0), pixel[axis]}), is_less(pixel[axis], number_of_pass(WORD(Pass, size) + axis))));
+        const Id sky = m.op(Do::FOrdLessThanEqual, m.truth, {depth, m.real(0)});
+        return choose(m.number, is_known, choose(m.number, sky, m.real(-1e6f), difference(point[2], depth)), m.real(1e6f));
+    }
+
+    // From one point to another against what the last frame has shown: the way passes from before a surface to behind it, and not
+    // so far behind that it may be past the thing. A long way is looked at more often.
+    std::vector<Id> ray(const Id asked, const std::span<const Id> given)
+    {
+        const Id found = m.variable(m.truth), share = m.variable(m.number), before = m.variable(m.number);
+        Point normal;
+        for (Id& axis : normal)
+            m.store(axis = m.variable(m.number), m.real(0));
+        m.store(found, m.yes_or_no(false));
+        m.store(share, m.real(1));
+        const Id has_scene = is_less(m.real(0), number_of_pass(WORD(Pass, size)));
+        m.when(both(asked, has_scene), [&] {
+            const Point from = in_view(given.subspan(0, 3)), to = in_view(given.subspan(3, 3));
+            const auto at = [&](const Id part_of_way) {
+                Point point;
+                for (u32 axis = 0; axis < 3; ++axis)
+                    point[axis] = on_the_way(from[axis], to[axis], part_of_way);
+                return point;
+            };
+            constexpr float pixels_a_step = 12, most_steps = 8;
+            const std::array<Id, 2> first = pixel_of(from), last = pixel_of(to);
+            const Id length = greater(size_of(difference(first[0], last[0])), size_of(difference(first[1], last[1])));
+            const Id steps = m.math(Math::Floor, m.number, {between(sum(product(length, m.real(1 / pixels_a_step)), m.real(1)), 1, most_steps)});
+            const Id thickness = sum(m.real(0.4f), quotient(size_of(difference(to[2], from[2])), steps));
+            m.store(before, behind_scene(from));
+            m.repeat(m.op(Do::ConvertFToU, m.word, {steps}), [&](const Id i) {
+                m.when(m.op(Do::LogicalNot, m.truth, {m.load(m.truth, found)}), [&] {
+                    const Id done = m.op(Do::ConvertUToF, m.number, {i});
+                    const Point point = at(quotient(sum(done, m.real(1)), steps));
+                    const Id last_behind = m.load(m.number, before), behind = behind_scene(point);
+                    // What lies on a surface is now a little before it, now a little behind: as fine as the picture's depth is.
+                    const Id slack = sum(m.real(0.01f), product(size_of(point[2]), m.real(1 / 512.f)));
+                    const Id passes = both(both(m.op(Do::FOrdLessThanEqual, m.truth, {last_behind, slack}), is_less(m.real(0), behind)), is_less(behind, thickness));
+                    m.when(passes, [&] {
+                        m.store(found, m.yes_or_no(true));
+                        const Id within = between(quotient(m.op(Do::FNegate, m.number, {last_behind}), greater(difference(behind, last_behind), m.real(1e-6f))), 0, 1);
+                        m.store(share, quotient(sum(done, within), steps));
+                    });
+                    m.store(before, behind);
+                });
+            });
+            m.when(m.load(m.truth, found), [&] {
+                // The octahedron unfolds (gbuffer_pack.h), and the normal goes back into the world.
+                const Id seen = scene_at(pixel_of(at(m.load(m.number, share))));
+                const std::array<Id, 2> flat{part(seen, 0), part(seen, 1)};
+                Point its;
+                its[2] = difference(sum(size_of(flat[0]), size_of(flat[1])), m.real(1));
+                const Id fold = between(its[2], 0, 1);
+                for (u32 axis = 0; axis < 2; ++axis)
+                    its[axis] = choose(m.number, is_less(flat[axis], m.real(0)), sum(flat[axis], fold), difference(flat[axis], fold));
+                const Id square = sum(sum(product(its[0], its[0]), product(its[1], its[1])), product(its[2], its[2]));
+                const Id size = m.math(Math::Sqrt, m.number, {greater(square, m.real(1e-12f))});
+                for (u32 axis = 0; axis < 3; ++axis)
+                {
+                    Id world = m.real(0);
+                    for (u32 row = 0; row < 3; ++row)
+                        world = sum(world, product(its[row], number_of_pass(WORD(Pass, view) + row * 4 + axis)));
+                    m.store(normal[axis], quotient(world, size));
+                }
+            });
+        });
+        const Id its_share = m.load(m.number, share);
+        std::vector<Id> answers{choose(m.word, m.load(m.truth, found), m.bits(~0u), m.bits(0)), as_word(its_share)};
+        for (u32 axis = 0; axis < 3; ++axis)
+            answers.push_back(as_word(on_the_way(given[axis], given[axis + 3], its_share)));
+        for (const Id axis : normal)
+            answers.push_back(as_word(m.load(m.number, axis)));
+        answers.push_back(m.bits(0)); // what it is made of the picture does not tell
+        return answers;
+    }
+
+    // Of the volume round the camera, as da_wind_air.h reads it.
+    Point stir(const Id asked, const std::span<const Id> place)
+    {
+        std::array<Id, 3> away;
+        for (u32 axis = 0; axis < 3; ++axis)
+            away[axis] = size_of(difference(place[axis], number_of_pass(WORD(Pass, air) + axis)));
+        const Id inside = product(between(product(difference(m.real(59), greater(away[0], away[2])), m.real(0.1f)), 0, 1),
+            between(product(difference(m.real(27), away[1]), m.real(0.2f)), 0, 1));
+        Point way;
+        for (Id& axis : way)
+            m.store(axis = m.variable(m.number), m.real(0));
+        const Id moves = is_less(m.real(0.5f), number_of_pass(WORD(Pass, air) + 3));
+        m.when(both(asked, both(moves, is_less(m.real(0), inside))), [&] {
+            const Id sampler = m.type(Do::TypeSampler, {});
+            if (!m_sampler)
+            {
+                m_sampler = m.global(Storage::UniformConstant, sampler);
+                m.decorate(m_sampler, {decoration_set, 0});
+                m.decorate(m_sampler, {decoration_binding, sampler_binding});
+            }
+            const Id volume = m.type(Do::TypeImage, {m.number, 2, 0, 0, 0, 1, 0});
+            const Id image = picture(Air);
+            const Id with_sampler = m.op(Do::SampledImage, m.type(Do::TypeSampledImage, {volume}), {image, m.load(sampler, m_sampler)});
+            const Id at = m.op(Do::CompositeConstruct, m.type(Do::TypeVector, {m.number, 3}),
+                {product(place[0], m.real(1 / 128.f)), product(place[1], m.real(1 / 64.f)), product(place[2], m.real(1 / 128.f))});
+            constexpr u32 with_level = 2;
+            const Id moved = m.op(Do::ImageSampleExplicitLod, numbers_4(), {with_sampler, at, with_level, m.real(0)});
+            for (u32 axis = 0; axis < 3; ++axis)
+                m.store(way[axis], product(part(moved, axis), inside));
+        });
+        for (Id& axis : way)
+            axis = m.load(m.number, axis);
+        return way;
+    }
+
+    std::vector<Id> ask(const std::string_view name, const Id asked, const std::vector<Id>& given)
+    {
+        if (name == "ray")
+            return ray(asked, given);
+        const Point way = stir(asked, std::span(given).first(3));
+        if (name == "stir_at")
+            return {as_word(way[0]), as_word(way[1]), as_word(way[2])};
+        R_ASSERT2(name == "is_stirred", "The video card does not know this function");
+        const Id square = sum(sum(product(way[0], way[0]), product(way[1], way[1])), product(way[2], way[2]));
+        return {choose(m.word, is_less(m.real(1e-4f), square), m.bits(~0u), m.bits(0))};
     }
 
     // --------------------------------------------------------------------------------------------------------- Events

@@ -67,6 +67,7 @@ struct EmptyWorld final : World
         if (question.answers[0])
             std::fill_n(question.answers[0], question.lanes, 0.f);
     }
+    float exposure(const Fvector&) const override { return 1; }
     void feel_wind(const Question& question) const override
     {
         for (u32 axis = 0; axis < 3; ++axis)
@@ -89,11 +90,11 @@ struct Stage_of
     explicit Stage_of(const std::string_view text)
     {
         std::vector<Problem> problems;
-        Library library;
-        const Reader reader = [&](const std::string_view name) -> std::optional<std::string> {
+        Shelf shelf([&](const std::string_view name) -> std::optional<std::string> {
             return name == "test.effect" ? std::optional(std::string(text)) : library_file(name);
-        };
-        gather(library, "test.effect", reader, problems);
+        });
+        Library library(shelf.standard(problems));
+        gather(library, "test.effect", shelf, problems);
         for (const Block& effect : library.files().back()->effects)
             effects[effect.name] = compile(effect, "test.effect", library, problems);
         tell(problems);

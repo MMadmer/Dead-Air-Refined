@@ -32,6 +32,15 @@ public:
         void upload(gvk::Context* context, const void* data, u32 words, u32 at = 0) const;
     };
 
+    // What particles may ask the world about: the last frame's geometry with the camera it was drawn with, and the moved air.
+    struct Surroundings
+    {
+        gvk::ShaderResourceView *scene = nullptr, *air = nullptr; // card::Scene and card::Air; none is known without them
+        Fmatrix view, project;
+        u32 width = 0, height = 0;
+        Fvector4 air_place{};
+    };
+
 private:
     // What a kernel reads of a frame.
     struct Papers
@@ -71,6 +80,8 @@ private:
     Words m_tables, m_ground, m_states, m_counts, m_told, m_records, m_seen, m_keys, m_other_keys, m_sort_counts, m_papers, m_pieces, m_args;
     Words m_mesh_papers, m_mesh_parts, m_mesh_counts, m_mesh_args;
     u32 m_tables_count = 0;
+    Surroundings m_around;
+    gvk::SamplerState* m_linear = nullptr;
     std::array<Answer, 4> m_answers;
     u32 m_next_answer = 0;
     bool m_is_made = false;
@@ -99,6 +110,8 @@ public:
     bool Create(const FindShader& find);
     void Destroy();
 
+    // For the rounds from here on.
+    void Surround(const Surroundings& around) { m_around = around; }
     // How many there are, of the latest frame the card is through with.
     void Hear(gvk::Context* context, effects::card::Keeper& keeper);
     // What is in the book is done.

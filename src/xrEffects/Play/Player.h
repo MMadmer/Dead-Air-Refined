@@ -59,7 +59,7 @@ struct Moment
 {
     float dt = 0;
     Viewer viewer;
-    Fvector wind{};
+    Fvector wind{}, open_wind{}, gusts{}; // as engine.wind and the others of these names
 };
 
 // An event of the whole world with its record, as the game hears it.

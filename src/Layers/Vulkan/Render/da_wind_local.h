@@ -24,6 +24,8 @@ void da_wind_local_destroy();
 Fvector4 da_wind_local_place(bool prev);
 // The same of the air's volume, which has no frame before.
 Fvector4 da_wind_air_place();
+// The volume itself, for the native passes; null without one.
+gvk::ShaderResourceView* da_wind_air_view();
 // The springs hold something within `radius` of a point (after begin, any thread).
 bool da_wind_local_reaches(const Fvector& pos, float radius, bool prev);
 } // namespace xray::render
