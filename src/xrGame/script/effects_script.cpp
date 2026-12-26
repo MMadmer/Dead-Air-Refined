@@ -25,30 +25,30 @@ using luabind::object;
 EffectStage* stage() { return g_pGamePersistent && g_pGamePersistent->HasEffects() ? &g_pGamePersistent->Effects() : nullptr; }
 effects::Player* player() { return stage() ? &stage()->player() : nullptr; }
 
-// As many numbers as are asked for out of a number, a truth, a vector or a list of numbers.
-bool read(const object& value, const u32 width, float (&numbers)[4])
+// The numbers of a number, a truth, a vector or a list of up to four; how many there are, 0 for anything else.
+u32 read(const object& value, float (&numbers)[4])
 {
     switch (luabind::type(value))
     {
-    case LUA_TNUMBER: numbers[0] = luabind::object_cast<float>(value); return width == 1;
-    case LUA_TBOOLEAN: numbers[0] = luabind::object_cast<bool>(value); return width == 1;
+    case LUA_TNUMBER: numbers[0] = luabind::object_cast<float>(value); return 1;
+    case LUA_TBOOLEAN: numbers[0] = luabind::object_cast<bool>(value); return 1;
     case LUA_TTABLE:
-        for (u32 i = 0; i < width; ++i)
+        for (u32 i = 0; i < std::size(numbers); ++i)
         {
             const object one = value[i + 1];
             if (luabind::type(one) != LUA_TNUMBER)
-                return false;
+                return i;
             numbers[i] = luabind::object_cast<float>(one);
         }
-        return true;
+        return u32(std::size(numbers));
     case LUA_TUSERDATA:
-        if (const auto vector = luabind::object_cast_nothrow<Fvector>(value, std::optional<Fvector>()); vector && width == 3)
+        if (const auto vector = luabind::object_cast_nothrow<Fvector>(value, std::optional<Fvector>()); vector)
         {
             std::copy_n(&vector->x, 3, numbers);
-            return true;
+            return 3;
         }
-        return false;
-    default: return false;
+        return 0;
+    default: return 0;
     }
 }
 
@@ -83,7 +83,7 @@ bool read_record(const std::string_view channel, const object& record, xr_vector
         if (luabind::type(value) == LUA_TNIL)
             continue;
         float given[4]{};
-        if (!read(value, entry.type.width, given))
+        if (read(value, given) != entry.type.width)
         {
             complain("a record has another kind of", entry.name.c_str());
             continue;
@@ -142,9 +142,8 @@ public:
         if (!playing())
             return false;
         float numbers[4]{};
-        for (const u32 width : {1u, 3u, 4u, 2u})
-            if (read(value, width, numbers))
-                return player()->set(m_handle, name, {numbers, width});
+        if (const u32 width = read(value, numbers))
+            return player()->set(m_handle, name, {numbers, width});
         complain("no number, truth, vector or list was given for", name);
         return false;
     }
@@ -153,7 +152,7 @@ public:
         xr_vector<float> numbers;
         return playing() && read_record(channel, record, numbers) && player()->tell(m_handle, channel, numbers);
     }
-    xr_string save() const
+    luabind::string save() const
     {
         const std::vector<u8> bytes = playing() ? player()->keep(m_handle) : std::vector<u8>();
         return {reinterpret_cast<pcstr>(bytes.data()), bytes.size()};
@@ -193,7 +192,7 @@ public:
         const effects::Agent who = agent(emitter, id);
         const auto type = playing() ? player()->type_of(who, name) : std::nullopt;
         float numbers[4]{};
-        return type && read(value, type->width, numbers) && player()->set(who, name, {numbers, type->width});
+        return type && read(value, numbers) == type->width && player()->set(who, name, {numbers, type->width});
     }
     bool remove_one(pcstr emitter, const u32 id) { return playing() && player()->remove(agent(emitter, id)); }
 
@@ -265,7 +264,7 @@ ScriptEffect play_on_bone(CScriptGameObject* const whose, pcstr name, pcstr bone
 }
 ScriptEffect play_on(CScriptGameObject* const whose, pcstr name) { return play_on_bone(whose, name, nullptr); }
 
-ScriptEffect load(const xr_string& bytes)
+ScriptEffect load(const luabind::string& bytes)
 {
     effects::Player* const of = player();
     return ScriptEffect(of ? of->restore({reinterpret_cast<const u8*>(bytes.data()), bytes.size()}) : effects::Handle{});

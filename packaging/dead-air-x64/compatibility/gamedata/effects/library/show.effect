@@ -94,6 +94,8 @@ module show_mesh {
     input float frame = particle.frame
     input vec3 velocity = particle.velocity
     input vec4 material = particle.material
+    input int motion = particle.motion
+    input float phase = particle.phase
     input symbol facing = own | velocity | camera
     input bool visible = true
     code {
@@ -112,6 +114,8 @@ module show_mesh {
         record.frame = frame
         record.velocity = way_to_world(velocity)
         record.material = material
+        record.motion = float(motion)
+        record.phase = phase
     }
 }
 module show_light {

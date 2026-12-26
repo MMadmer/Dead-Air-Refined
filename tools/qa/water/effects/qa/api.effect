@@ -1,0 +1,42 @@
+// What effects_api.lua plays: a crowd that is counted, asked, called and kept.
+use "library/crowds.effect"
+use "library/life.effect"
+use "library/places.effect"
+use "library/show.effect"
+
+channel qa_ask { position = (0, 0, 0) loudness = 1 }
+channel qa_told { position = (0, 0, 0) loudness = 1 }
+
+effect "qa/api" {
+    emitter agents {
+        most = 40   ages = false   interpolate = false
+        emitter.update { life_cycle(loops = once, duration = 1) spawn_burst(count = 20) }
+        agent.spawn {
+            place_in_disc(radius = 3)
+            stand_on_ground()
+            agent.strength = user.strength
+            agent.startles = 0
+            agent.arrivals = 0
+        }
+        agent.update {
+            visit_place(kind = "qa_bed", radius = 100)
+            go()
+            stay_on_ground()
+            if agent.is_there { agent.arrivals += 1 }
+        }
+        signal startled { agent.startles += 1 }
+        sprites { texture = "pfx\pfx_spark_01" }
+    }
+    emitter ears {
+        most = 40
+        on qa_ask of world {
+            particle.position = event.position
+            particle.lifetime = 100
+            event(qa_told, position = event.position, loudness = event.loudness)
+        }
+        sprites { texture = "pfx\pfx_spark_01" }
+    }
+    user.strength = 1.0
+    user.way = (0, 0, 0)
+    user.tint = (1, 1, 1, 1)
+}

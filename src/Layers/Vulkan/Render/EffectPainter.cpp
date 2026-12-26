@@ -234,8 +234,10 @@ const EffectPainter::Material& EffectPainter::material_of(const effects::Drawn& 
     const Hitches::Scope work(Hitches::Work::Particles, drawn.effect->name.c_str());
     it = {.of = drawn.effect->weak_from_this()};
     const bool on_surfaces = drawn.renderer->shown == effects::Shown::Decal;
-    const std::string shader(settings.text("shader", on_surfaces ? "effects\\wallmark" : "particles\\alpha_blend")), texture(settings.text("texture"));
-    if (const auto ready = m_ready.find(std::format("{}\n{}", shader, texture)); ready != m_ready.end())
+    const std::string shader(settings.text("shader", on_surfaces ? "effects\\wallmark" : "particles\\blend")), texture(settings.text("texture"));
+    if (texture.empty())
+        Msg("! [effects] '%s': a renderer of '%s' names no texture, nothing of it is drawn", drawn.effect->name.c_str(), drawn.emitter->name.c_str());
+    else if (const auto ready = m_ready.find(std::format("{}\n{}", shader, texture)); ready != m_ready.end())
         it.shader = ready->second;
     else
         it.shader.create(shader.c_str(), texture.c_str());
