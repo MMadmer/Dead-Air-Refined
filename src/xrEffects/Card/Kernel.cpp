@@ -62,6 +62,8 @@ class Writer
     Module m;
     const Effect& m_effect;
     const Emitter& m_emitter;
+    u32 m_number = 0;                // of the emitter
+    std::optional<u32> m_stage;      // whose kernel this is
     std::vector<Listener> m_listeners;
     std::array<Id, reads> m_reads{};
     std::array<Id, writes> m_writes{};
@@ -180,6 +182,11 @@ class Writer
         Id alive;              // none when all are
     };
     using Column = std::function<Id(u32 slot)>;
+
+    struct PageOf
+    {
+        Id number, ground, living; // in its crowd, its first word, who lives in it
+    };
 
     // The numbers of a step under each of the names its bits may have.
     struct Number
@@ -311,7 +318,25 @@ class Writer
             case Op::Call:
             {
                 const std::span<const u32> arguments(program->arguments.data() + step.a, step.b);
-                if (step.c != world_event)
+                if (step.c == world_cells || step.c == world_beside || step.c == world_sample || step.c == world_pour)
+                {
+                    const CellsOf cells{program.argument_of(step, cells_grid), program.argument_of(step, cells_slot), program.argument_of(step, cells_width), numbers};
+                    const auto place = [&](const u32 axis) { return arguments[1 + cells_place + axis]; };
+                    if (step.c == world_beside)
+                        answers[i] = cells_beside(cells, word(arguments[1 + cells_first]), program.argument_of(step, cells_axis), s32(program.argument_of(step, cells_away)));
+                    else if (step.c == world_cells)
+                        answers[i] = cells_at(cells, {word(place(0)), word(place(1)), word(place(2))});
+                    else if (step.c == world_sample)
+                        answers[i] = cells_round(cells, {number(place(0)), number(place(1)), number(place(2))});
+                    else
+                    {
+                        std::vector<Id> amounts;
+                        for (const u32 argument : arguments.subspan(1 + cells_poured))
+                            amounts.push_back(number(argument));
+                        pour(cells, truth(arguments[0]), {number(place(0)), number(place(1)), number(place(2))}, amounts);
+                    }
+                }
+                else if (step.c != world_event)
                 {
                     std::vector<Id> given;
                     for (const u32 argument : arguments.subspan(1))
@@ -544,6 +569,225 @@ class Writer
         return {choose(m.word, is_less(m.real(1e-4f), square), m.bits(~0u), m.bits(0))};
     }
 
+    // ---------------------------------------------------------------------------------------------------------- Cells
+
+    struct CellsOf
+    {
+        u32 grid, slot, width; // of the emitter, the first of the numbers and how many
+        Id numbers;            // of the instance
+    };
+    // A cell, or what one of its coordinates gives of its number.
+    struct Spot
+    {
+        Id page, lane;
+        Id inside; // none when it is always one
+    };
+
+    const Grid& grid_of(const CellsOf& cells) const { return *m_effect.emitters[cells.grid].grid; }
+    Id of_row(const u32 grid, const Id numbers, const u32 word) { return get(Words, add(numbers, grid_row(m_effect, grid) + word)); }
+
+    // Which of the columns of a number is read; the other one is written by a pass that turns it.
+    Id column_of(const u32 grid, const u32 slot, const Id numbers, const bool other = false)
+    {
+        const Emitter& of = m_effect.emitters[grid];
+        const auto doubled = std::ranges::find(of.grid->doubled, slot);
+        if (doubled == of.grid->doubled.end())
+            return m.bits(slot);
+        const u32 place = u32(doubled - of.grid->doubled.begin());
+        Id turned = m.op(Do::ShiftRightLogical, m.word, {of_row(grid, numbers, WORD(GridRow, turned)), m.bits(place)});
+        // What is known of this tick: the passes of the emitters before this one are over.
+        const u32 passed = !m_stage || grid > m_number ? 0 : grid < m_number ? u32(of.stages.size()) : *m_stage;
+        if (is_turned(of, place, passed) != other)
+            turned = add(turned, 1);
+        if (m_stage && grid == m_number && of.stages[*m_stage].repeats > 1 && std::ranges::contains(of.stages[*m_stage].turned, place))
+            turned = add(turned, of_record(Orders, WORD(Order, fill)));
+        return add(times(m.op(Do::BitwiseAnd, m.word, {turned, m.bits(1)}), of.particle.slots + place - slot), slot);
+    }
+    Id cell_word(const u32 grid, const Id ground, const Id column, const Spot& cell)
+    {
+        const Id page = add(add(ground, times(cell.page, page_words(columns_of(m_effect.emitters[grid])))), page_head);
+        return add(add(page, times(column, page_lanes)), cell.lane);
+    }
+
+    // Whether the grid is there, its first word and the columns of what is asked.
+    struct Asked
+    {
+        Id is_there, ground;
+        std::vector<Id> columns;
+    };
+    Asked ask_grid(const CellsOf& cells, const bool doubled = true)
+    {
+        Asked made;
+        made.ground = of_row(cells.grid, cells.numbers, WORD(GridRow, ground));
+        made.is_there = is_not(made.ground, no_slot);
+        for (u32 i = 0; i < cells.width; ++i)
+            made.columns.push_back(doubled ? column_of(cells.grid, cells.slot + i, cells.numbers) : m.bits(cells.slot + i));
+        return made;
+    }
+    // Zeros where there is nothing.
+    std::vector<Id> take_spot(const CellsOf& cells, const Asked& asked, const Spot& cell)
+    {
+        const Id there = cell.inside ? both(asked.is_there, cell.inside) : asked.is_there;
+        std::vector<Id> words(4);
+        const Id somewhere = choose(m.word, asked.is_there, asked.ground, m.bits(0));
+        for (u32 i = 0; i < cells.width; ++i)
+            words[i] = choose(m.word, there, get(Ground, cell_word(cells.grid, somewhere, asked.columns[i], cell)), m.bits(0));
+        return words;
+    }
+
+    Id is_within(const Id at, const u32 count) { return below(at, m.bits(count)); } // below zero is a large number
+    // Of a whole coordinate.
+    Spot part_of(const Grid& grid, const u32 axis, Id at)
+    {
+        const u32 count = grid.cells[axis];
+        if (count == 1)
+            return {m.bits(0), m.bits(0), grid.edge == Grid::Edge::Nothing ? is(at, 0) : Id{}};
+        Spot made;
+        if (grid.edge == Grid::Edge::Nothing)
+            made.inside = is_within(at, count);
+        // The rest of a division of what is below zero is not defined on every card.
+        at = grid.edge == Grid::Edge::Wrap ? m.op(Do::UMod, m.word, {add(at, (1u << 30) / count * count), m.bits(count)}) : m.math(Math::SClamp, m.word, {at, m.bits(0), m.bits(count - 1)});
+        made.page = times(m.op(Do::ShiftRightLogical, m.word, {at, m.bits(grid.shift[axis])}), grid.page_part(axis, 1u << grid.shift[axis]));
+        made.lane = times(m.op(Do::BitwiseAnd, m.word, {at, m.bits((1u << grid.shift[axis]) - 1)}), grid.lane_part(axis, 1));
+        return made;
+    }
+    Spot together(const Spot& a, const Spot& b)
+    {
+        return {add(a.page, b.page), add(a.lane, b.lane), a.inside && b.inside ? both(a.inside, b.inside) : a.inside ? a.inside : b.inside};
+    }
+
+    std::vector<Id> cells_at(const CellsOf& cells, const Point& at)
+    {
+        const Grid& grid = grid_of(cells);
+        return take_spot(cells, ask_grid(cells), together(together(part_of(grid, 0, at[0]), part_of(grid, 1, at[1])), part_of(grid, 2, at[2])));
+    }
+
+    // Of the cell one further along an axis than the one with this number.
+    std::vector<Id> cells_beside(const CellsOf& cells, const Id number, const u32 axis, const s32 away)
+    {
+        const Grid& grid = grid_of(cells);
+        const u32 side = 1u << grid.shift[axis], bricks = grid.bricks[axis], stride = grid.lane_part(axis, 1), to_next = grid.page_part(axis, side);
+        const Id page = m.op(Do::ShiftRightLogical, m.word, {number, m.bits(std::countr_zero(page_lanes))}), lane = m.op(Do::BitwiseAnd, m.word, {number, m.bits(page_lanes - 1)});
+        const auto along = [&](const Id of, const u32 step, const u32 count) { return m.op(Do::UMod, m.word, {m.op(Do::UDiv, m.word, {of, m.bits(step)}), m.bits(count)}); };
+        const Id inside = is_not(along(lane, stride, side), away > 0 ? side - 1 : 0);
+        const Id at_edge = is(along(page, to_next, bricks), away > 0 ? bricks - 1 : 0);
+        const auto moved = [&](const Id of, const s32 by) { return m.op(Do::IAdd, m.word, {of, m.bits(u32(by))}); };
+        const bool wraps = grid.edge == Grid::Edge::Wrap;
+        const Id over_edge = wraps ? moved(page, -away * s32((bricks - 1) * to_next)) : page;
+        const Id over = moved(lane, -away * s32((side - 1) * stride));
+        Spot cell;
+        cell.page = choose(m.word, inside, page, choose(m.word, at_edge, over_edge, moved(page, away * s32(to_next))));
+        cell.lane = choose(m.word, inside, moved(lane, away * s32(stride)), wraps ? over : choose(m.word, at_edge, lane, over));
+        if (grid.edge == Grid::Edge::Nothing)
+            cell.inside = m.op(Do::LogicalOr, m.truth, {inside, m.op(Do::LogicalNot, m.truth, {at_edge})});
+        return take_spot(cells, ask_grid(cells), cell);
+    }
+
+    // The cells round a place, which is told in cells from the corner of the grid, and the part each has in it.
+    void each_corner(const Grid& grid, const Point& place, const std::function<void(const Spot& cell, Id share)>& act)
+    {
+        Spot parts[3][2];
+        Id shares[3][2];
+        for (u32 axis = 0; axis < 3; ++axis)
+        {
+            if (grid.cells[axis] == 1)
+            {
+                parts[axis][0] = {m.bits(0), m.bits(0), {}};
+                continue;
+            }
+            const Id at = difference(place[axis], m.real(0.5f));
+            const Id known = both(m.op(Do::FOrdLessThanEqual, m.truth, {m.real(-1e6f), at}), m.op(Do::FOrdLessThanEqual, m.truth, {at, m.real(1e6f)}));
+            const Id before = m.math(Math::Floor, m.number, {choose(m.number, known, at, m.real(-1e6f))});
+            const Id share = choose(m.number, known, difference(at, before), m.real(0));
+            const Id whole = m.op(Do::Bitcast, m.word, {m.op(Do::ConvertFToS, m.type(Do::TypeInt, {32, 1}), {before})});
+            parts[axis][0] = part_of(grid, axis, whole);
+            parts[axis][1] = part_of(grid, axis, add(whole, 1));
+            shares[axis][0] = difference(m.real(1), share);
+            shares[axis][1] = share;
+        }
+        for (u32 z = 0; z < 2; ++z)
+            for (u32 y = 0; y < (grid.cells[1] == 1 ? 1u : 2u); ++y)
+                for (u32 x = 0; x < 2; ++x)
+                {
+                    const Id flat = product(shares[0][x], shares[2][z]);
+                    act(together(together(parts[0][x], parts[1][y]), parts[2][z]), shares[1][y] ? product(flat, shares[1][y]) : flat);
+                }
+    }
+
+    std::vector<Id> cells_round(const CellsOf& cells, const Point& place)
+    {
+        const Asked asked = ask_grid(cells);
+        std::vector<Id> sums(4);
+        each_corner(grid_of(cells), place, [&](const Spot& cell, const Id share) {
+            const std::vector<Id> words = take_spot(cells, asked, cell);
+            for (u32 i = 0; i < cells.width; ++i)
+            {
+                const Id part = product(as_number(words[i]), share);
+                sums[i] = sums[i] ? sum(sums[i], part) : part;
+            }
+        });
+        for (u32 i = 0; i < cells.width; ++i)
+            sums[i] = as_word(sums[i]);
+        return sums;
+    }
+
+    void pour(const CellsOf& cells, const Id pours, const Point& place, const std::vector<Id>& amounts)
+    {
+        const Grid& grid = grid_of(cells);
+        const Asked asked = ask_grid(cells, false);
+        m.when(both(pours, asked.is_there), [&] {
+            each_corner(grid, place, [&](const Spot& cell, const Id share) {
+                const auto add_all = [&] {
+                    for (u32 i = 0; i < cells.width; ++i)
+                    {
+                        const Id amount = between(product(product(amounts[i], share), m.real(grid.precision)), -1e9f, 1e9f);
+                        const Id rounded = m.math(Math::Floor, m.number, {sum(amount, m.real(0.5f))});
+                        const Id whole = m.op(Do::Bitcast, m.word, {m.op(Do::ConvertFToS, m.type(Do::TypeInt, {32, 1}), {rounded})});
+                        m.when(is_not(whole, 0), [&] { atomic(Do::AtomicIAdd, Ground, cell_word(cells.grid, asked.ground, asked.columns[i], cell), whole); });
+                    }
+                };
+                if (cell.inside)
+                    m.when(cell.inside, add_all);
+                else
+                    add_all();
+            });
+        });
+    }
+
+    // A dispatch over cells is one of a single grid: its groups are the pages, all of which are there.
+    PageOf open_cells()
+    {
+        m_record = times(of_pass(WORD(Pass, first)), sizeof(Order) / 4);
+        const Id number = m.op(Do::CompositeExtract, m.word, {m_group, 0});
+        return {number, add(of_record(Orders, WORD(Order, ground)), times(number, page_words(columns_of(m_emitter)))), m.bits(page_lanes)};
+    }
+    Id number_of_cell(const PageOf& page) { return add(times(page.number, page_lanes), m_lane); }
+    // A number of a cell of the page as it is read now, for those who go over the cells of their own grid.
+    Id own_number(const PageOf& page, const u32 slot, const Id numbers)
+    {
+        return slot == m_emitter.told.id ? number_of_cell(page)
+                                         : get(Ground, add(add(page.ground, page_head), add(times(column_of(m_number, slot, numbers), page_lanes), m_lane)));
+    }
+
+    void go_over_cells(const Program& program, const u32 slots, const u32 constants, const std::function<Id(u32 slot)>& attribute, const PageOf& page, const bool waits)
+    {
+        const Id numbers = of_record(Orders, WORD(Order, numbers));
+        const auto told = [&](const u32 slot) { return slot == m_effect.turn ? of_record(Orders, WORD(Order, fill)) : Id{}; };
+        const Result result = act(program, slots, numbers, of_record(Orders, constants), attribute, false, told);
+        // The others of the page have read it by then.
+        if (waits)
+            wait();
+        for (u32 slot = 0; slot < m_emitter.particle.slots; ++slot)
+        {
+            if (!result.slots[slot] || slot == m_emitter.told.id)
+                continue;
+            const auto& doubled = m_emitter.grid->doubled;
+            const bool turns = m_stage && std::ranges::any_of(m_emitter.stages[*m_stage].turned, [&](const u32 place) { return doubled[place] == slot; });
+            const Id to = m_stage ? column_of(m_number, slot, numbers, turns) : m.bits(slot);
+            put(Ground, add(add(page.ground, page_head), add(times(to, page_lanes), m_lane)), result.slots[slot]);
+        }
+    }
+
     // --------------------------------------------------------------------------------------------------------- Events
 
     Id scatter(Id bits)
@@ -598,19 +842,16 @@ class Writer
 
     // ---------------------------------------------------------------------------------------------------------- Pages
 
-    struct PageOf
-    {
-        Id number, ground, living; // in its crowd, its first word, who lives in it
-    };
-
-    // Reads the entry of the group and its order or look.
+    // Reads the entry of the group and its order or look. All cells of a page live.
     PageOf open(const u32 ground, const u32 page, const u32 ready)
     {
         const Id entry = get(Entries, add(of_pass(WORD(Pass, first)), m.op(Do::CompositeExtract, m.word, {m_group, 0})));
         m_record = times(m.op(Do::ShiftRightLogical, m.word, {entry, m.bits(entry_page_bits)}), 16);
         const Id in_piece = m.op(Do::BitwiseAnd, m.word, {entry, m.bits(most_pages - 1)});
         const Id number = add(of_record(Orders, page), in_piece);
-        const Id first = add(of_record(Orders, ground), times(in_piece, page_words(m_emitter.particle.slots)));
+        const Id first = add(of_record(Orders, ground), times(in_piece, page_words(columns_of(m_emitter))));
+        if (m_emitter.grid)
+            return {number, first, m.bits(page_lanes)};
         const Id written = below(number, of_record(Orders, ready));
         const Id living = choose(m.word, written, get(Ground, first), m.bits(0));
         return {number, first, living};
@@ -1105,7 +1346,7 @@ class Writer
 
 public:
     Writer(const Effect& effect, const u32 emitter)
-        : m_effect(effect), m_emitter(effect.emitters[emitter]), m_listeners(listeners_of(effect, emitter))
+        : m_effect(effect), m_emitter(effect.emitters[emitter]), m_number(emitter), m_listeners(listeners_of(effect, emitter))
     {
         read_place();
     }
@@ -1163,10 +1404,31 @@ public:
         go_over(nullptr, &birth, false);
         return finish();
     }
+    std::vector<u32> cells()
+    {
+        const Births births(m_emitter.particle, m_emitter.born);
+        const PageOf page = open_cells();
+        go_over_cells(m_emitter.spawn, births.slots, WORD(Order, birth_constants), [&](const u32 slot) {
+            return slot == births.id || slot == births.index ? number_of_cell(page)
+                : slot == births.fraction                    ? m.bits(std::bit_cast<u32>(1.f))
+                : slot == births.count                       ? m.bits(m_emitter.most)
+                                                             : m.bits(0);
+        }, page, false);
+        return finish();
+    }
     std::vector<u32> stage(const u32 number)
     {
         const Stage& stage = m_emitter.stages[number];
-        if (stage.meets == Stage::Meets::Nobody)
+        m_stage = number;
+        if (m_emitter.grid)
+        {
+            const PageOf page = open_cells();
+            const Id numbers = of_record(Orders, WORD(Order, numbers));
+            std::vector<Id> read(m_emitter.particle.slots);
+            go_over_cells(stage.program, u32(read.size()), WORD(Order, constants),
+                [&](const u32 slot) { return read[slot] ? read[slot] : read[slot] = own_number(page, slot, numbers); }, page, stage.in_place);
+        }
+        else if (stage.meets == Stage::Meets::Nobody)
             go_over(&stage.program, nullptr, false);
         else
             meet(stage);
@@ -1253,7 +1515,11 @@ public:
 
         m.when(is_living, [&] {
             std::vector<Id> read(m_emitter.particle.slots);
-            const auto attribute = [&](const u32 slot) { return read[slot] ? read[slot] : read[slot] = get(Ground, column(page, slot, m_lane)); };
+            const auto attribute = [&](const u32 slot) {
+                if (!read[slot])
+                    read[slot] = m_emitter.grid ? own_number(page, slot, of_record(Orders, WORD(Look, numbers))) : get(Ground, column(page, slot, m_lane));
+                return read[slot];
+            };
             const Result result = act(renderer.program, renderer.record.slots, of_record(Orders, WORD(Look, numbers)), of_record(Orders, WORD(Look, constants)), attribute);
             const auto of = [&](const u32 slot) { return result.slots[slot] ? result.slots[slot] : m.bits(0); };
             // In the picture: the record's place, which is one of the world, with the particle's reach.
@@ -1356,6 +1622,18 @@ std::vector<u32> make_beginning()
     none.emitters.emplace_back();
     return Writer(none).beginning();
 }
+u32 columns_of(const Emitter& emitter) { return emitter.particle.slots + (emitter.grid ? u32(emitter.grid->doubled.size()) : 0); }
+bool is_turned(const Emitter& grid, const u32 place, const u32 stages)
+{
+    u32 turns = 0;
+    for (const Stage& stage : grid.stages | std::views::take(stages))
+        if (std::ranges::contains(stage.turned, place))
+            turns += stage.repeats;
+    return turns % 2;
+}
+u32 grid_row(const Effect& effect, const u32 emitter) { return effect.instance.slots + effect.body_points * 9 + emitter * u32(sizeof(GridRow) / 4); }
+
+std::vector<u32> make_cells(const Effect& effect, const u32 emitter) { return Writer(effect, emitter).cells(); }
 std::vector<u32> make_life(const Effect& effect, const u32 emitter) { return Writer(effect, emitter).life(); }
 std::vector<u32> make_birth(const Effect& effect, const u32 emitter, const u32 handler) { return Writer(effect, emitter).birth(handler); }
 std::vector<u32> make_stage(const Effect& effect, const u32 emitter, const u32 stage) { return Writer(effect, emitter).stage(stage); }

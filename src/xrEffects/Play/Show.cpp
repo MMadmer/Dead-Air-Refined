@@ -312,6 +312,12 @@ void Show::look(const Player& player, const Viewer& viewer)
                 put(from[slot * instance_lanes]);
             if (of.effect->body_points)
                 card::put_surface(m_sight.words, of.instances[instance].holder(), of.effect->body_points);
+            for (u32 part = 0; part < of.parts.size() && of.effect->has_grids; ++part)
+            {
+                const auto& grid = of.crowd(instance, part).card;
+                const bool is_there = of.parts[part].emitter->grid && grid && grid->high;
+                put(is_there ? card::GridRow{grid->pieces[0].ground, grid->turned} : card::GridRow{no_slot, 0});
+            }
         }
         Drawn& drawn = m_drawn[u32(item.shown)][item.drawn];
         drawn.drawing = u32(m_sight.drawings.size());

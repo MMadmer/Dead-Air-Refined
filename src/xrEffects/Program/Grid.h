@@ -59,6 +59,9 @@ struct Question;
 void read_cells(const Question& question);
 void sample_cells(const Question& question);
 void pour_cells(const Question& question);
-// The arguments of these three before those that change from one to the next.
+void read_cells_beside(const Question& question);
+// The arguments: which grid, which numbers of its cells, then a place and what is poured there. Or, for those beside the
+// ones of a page, the first of these and so many cells along one axis.
 constexpr u32 cells_grid = 0, cells_slot = 1, cells_width = 2, cells_place = 3, cells_poured = 6;
+constexpr u32 cells_first = 3, cells_axis = 4, cells_away = 5;
 } // namespace effects

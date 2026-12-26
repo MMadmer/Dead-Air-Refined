@@ -884,6 +884,26 @@ class Compiler
         }
 
         const u32 number = u32(of - m_emitters.data());
+        const auto answer_with = [&](const Node call) {
+            if (call == no_node)
+                return;
+            asked.push_back({call, number, name});
+            for (u32 i = 0; i < entry.type.width && !pours; ++i)
+                answer.parts[i] = is_poured ? g.multiply(g.to_float(g.answer(call, i, Kind::Int)), g.number(1 / of->made.grid->precision))
+                                            : g.answer(call, i, entry.type.kind);
+        };
+        // Those next to the cells of a page are read all at once.
+        const auto away = [&](const u32 axis) { return g.is_constant(ask.place[axis]) ? std::abs(g.whole_of(ask.place[axis])) : 2; };
+        if (ask.how == How::Beside && away(0) + away(1) + away(2) == 1)
+        {
+            const u32 axis = away(0) ? 0 : away(1) ? 1 : 2;
+            if (!of->made.grid->shift[axis])
+                return "a flat grid lies on the plane of x and z";
+            const std::array arguments{ask.asked, g.whole(s32(number)), g.whole(s32(entry.slot)), g.whole(entry.type.width), s.read("particle.id")->parts[0],
+                g.whole(s32(axis)), ask.place[axis]};
+            answer_with(g.call(world_beside, arguments, false));
+            return {};
+        }
         std::vector<Node> arguments{ask.asked, g.whole(s32(number)), g.whole(s32(entry.slot)), g.whole(entry.type.width)};
         std::array<Node, 3> place = ask.place;
         if (pours || ask.how == How::Sample)
@@ -897,13 +917,7 @@ class Compiler
             const Value amount = s.need(ask.amount, entry.type, ask.at, "pour");
             arguments.insert(arguments.end(), amount.parts.begin(), amount.parts.begin() + entry.type.width);
         }
-        const Node call = g.call(pours ? world_pour : ask.how == How::Sample ? world_sample : world_cells, arguments, pours);
-        if (call == no_node)
-            return {};
-        asked.push_back({call, number, name});
-        for (u32 i = 0; i < entry.type.width && !pours; ++i)
-            answer.parts[i] = is_poured ? g.multiply(g.to_float(g.answer(call, i, Kind::Int)), g.number(1 / of->made.grid->precision))
-                                        : g.answer(call, i, entry.type.kind);
+        answer_with(g.call(pours ? world_pour : ask.how == How::Sample ? world_sample : world_cells, arguments, pours));
         return {};
     }
 
@@ -2038,7 +2052,7 @@ class Compiler
             const Recipe& recipe = *stage.program.recipe;
             for (const Step& step : recipe.steps)
             {
-                if (stage.in_place || step.op != Op::Call || (step.c != world_cells && step.c != world_sample) || stage.program.argument_of(step, cells_grid) != number)
+                if (stage.in_place || step.op != Op::Call || (step.c != world_cells && step.c != world_sample && step.c != world_beside) || stage.program.argument_of(step, cells_grid) != number)
                     continue;
                 for (u32 slot = stage.program.argument_of(step, cells_slot), end = slot + stage.program.argument_of(step, cells_width); slot < end; ++slot)
                 {
@@ -2149,7 +2163,11 @@ public:
             {
                 m_made->has_grids = true;
                 double_columns(emitter, u32(&emitter - m_made->emitters.data()));
+                if (emitter.grid->doubled.size() > 32)
+                    problem(m_text.place, std::format("the passes of '{}' change more than 32 of the numbers they read of other cells", emitter.name));
             }
+        if (errors() != before)
+            return nullptr;
         const auto asks_body = [](const Program& program) {
             return std::ranges::any_of(program->steps, [](const Step& step) { return step.op == Op::Call && step.c == world_body; });
         };

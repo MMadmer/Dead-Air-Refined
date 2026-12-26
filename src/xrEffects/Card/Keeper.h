@@ -46,6 +46,7 @@ struct Crowd
     u32 living = 0;  // at most
     u32 page_words = 0;
     u32 idle = 0;    // rounds in which the last piece was not needed
+    u32 turned = 0;  // of the cells of a grid: GridRow::turned
     bool is_measured = false;
     Fvector least{}, greatest{}; // its box, as the card told it
 
@@ -71,6 +72,7 @@ struct Ask
     u32 seed;
     u32 first, count;
     bool hears; // what is told in it is answered
+    u32 grids = no_slot; // the rows of its grids, among the words
 };
 
 // Who is born of what the world has told: their number in the order of the births and the row each of them is told of.
@@ -142,6 +144,7 @@ class Keeper : private Noncopyable
     struct Task
     {
         u32 phase, kernel, order, pages;
+        bool is_whole = false; // goes over the pages of its order and needs no list of them
         std::pair<u32, u32> rank() const { return {phase, kernel}; }
     };
 

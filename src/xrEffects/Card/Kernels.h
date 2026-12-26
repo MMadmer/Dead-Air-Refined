@@ -19,6 +19,7 @@ struct Kernels // of an emitter
         u32 constants = 0; // of its program, among the tables
     };
     One life;
+    One cells; // of a grid, the birth of all of them
     u32 birth_constants = 0;
     std::vector<One> births, stages, looks;
     struct Sorting // of those a stage meets

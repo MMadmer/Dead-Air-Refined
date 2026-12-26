@@ -6,6 +6,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <cstring>
 
 namespace effects
 {
@@ -105,6 +106,66 @@ void read_cells(const Question& question)
         for (u32 i = 0; i < asked.width; ++i)
             if (question.answers[i])
                 question.answers[i][lane] = inside ? page[asked.of->columns[asked.slot + i] * page_lanes + x.lane + y.lane + z.lane] : 0;
+    }
+}
+
+// Of the cells that lie so many further along one axis than those of a page. Rows of cells lie together: most of them in the
+// page itself, the rest in the next one.
+template <u32 Stride, u32 Side, s32 Away>
+void copy_beside(float* to, const float* own, const float* next)
+{
+    constexpr u32 inside = (Side - 1) * Stride, all = Side * Stride;
+    for (u32 row = 0; row < page_lanes; row += all)
+        if constexpr (Away > 0)
+        {
+            std::memcpy(to + row, own + row + Stride, inside * sizeof(float));
+            std::memcpy(to + row + inside, next + row, Stride * sizeof(float));
+        }
+        else
+        {
+            std::memcpy(to + row, next + row + inside, Stride * sizeof(float));
+            std::memcpy(to + row + Stride, own + row, inside * sizeof(float));
+        }
+}
+
+void read_cells_beside(const Question& question)
+{
+    const Asked asked(question);
+    if (!asked.of)
+        return leave_at_zero(question);
+    const Grid& grid = *asked.of->grid;
+    const u32 number = Asked::whole(question, cells_first) / page_lanes, axis = Asked::whole(question, cells_axis);
+    const s32 away = s32(Asked::whole(question, cells_away)), step = away > 0 ? 1 : -1;
+    const u32 side = 1u << grid.shift[axis], bricks = grid.bricks[axis];
+    const s32 to_next = s32(grid.page_part(axis, side));
+    const s32 brick = s32(number / u32(to_next) % bricks), next_brick = brick + step;
+    const bool at_edge = next_brick < 0 || next_brick >= s32(bricks);
+    const float* const own = asked.of->pages[number];
+    const float* const next = !at_edge ? asked.of->pages[s32(number) + step * to_next]
+        : grid.edge == Grid::Edge::Wrap ? asked.of->pages[s32(number) - step * s32(bricks - 1) * to_next]
+                                        : nullptr;
+    const auto copy = std::array{
+        std::array{&copy_beside<1, 4, -1>, &copy_beside<1, 4, 1>},
+        std::array{&copy_beside<4, 4, -1>, &copy_beside<4, 4, 1>},
+        std::array{&copy_beside<16, 4, -1>, &copy_beside<16, 4, 1>},
+        std::array{&copy_beside<1, 8, -1>, &copy_beside<1, 8, 1>},
+        std::array{&copy_beside<8, 8, -1>, &copy_beside<8, 8, 1>},
+    }[grid.is_flat() ? (axis ? 4 : 3) : axis][away > 0];
+    for (u32 i = 0; i < asked.width; ++i)
+    {
+        float* const to = question.answers[i];
+        if (!to)
+            continue;
+        const u32 column = asked.of->columns[asked.slot + i] * page_lanes;
+        if (next)
+            copy(to, own + column, next + column);
+        else
+            for (u32 lane = 0; lane < question.lanes; ++lane)
+            {
+                const u32 stride = grid.lane_part(axis, 1);
+                const s32 at = s32(lane / stride % side), then = std::clamp(at + away, 0, s32(side) - 1);
+                to[lane] = then != at + away && grid.edge == Grid::Edge::Nothing ? 0 : own[column + lane + u32(then - at) * stride];
+            }
     }
 }
 

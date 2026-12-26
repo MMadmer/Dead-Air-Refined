@@ -56,8 +56,13 @@ std::shared_ptr<const Kernels> make_kernels(const Effect& effect, const u32 emit
 {
     const Emitter& of = effect.emitters[emitter];
     auto made = std::make_shared<Kernels>();
-    made->life = {keep(make_life(effect, emitter)), keep_constants(of.update)};
-    made->birth_constants = keep_constants(of.spawn);
+    if (of.grid)
+        made->cells = {keep(make_cells(effect, emitter)), keep_constants(of.spawn)};
+    else
+    {
+        made->life = {keep(make_life(effect, emitter)), keep_constants(of.update)};
+        made->birth_constants = keep_constants(of.spawn);
+    }
     for (u32 i = 0; i < of.handlers.size(); ++i)
         made->births.push_back({keep(make_birth(effect, emitter, i)), keep_constants(of.handlers[i].spawn)});
     for (u32 i = 0; i < of.stages.size(); ++i)

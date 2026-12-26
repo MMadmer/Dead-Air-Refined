@@ -655,6 +655,88 @@ effect tested {
 )", 6, {}, 4e-3f, Shown::Sprites, nullptr, 2e-3f);
 }
 
+// The cells of a grid: their neighbours, what lies between them, what is poured into them, passes in two colours, all
+// edges, solid and flat ones, turned with the effect or not.
+constexpr std::string_view cells_text = R"(
+effect tested {
+    grid air {
+        target = "TARGET"
+        SPACE
+        cells = CELLS
+        extent = EXTENT
+        edge = EDGE
+        cell.spawn {
+            cell.heat = sin(cell.position.x * 2) + cos(cell.position.z * 1.5) + cell.index.y * 0.1
+            cell.flow = (cos(cell.position.z), 0.2, sin(cell.position.x)) * 2
+            cell.mass = 0
+            cell.press = 0
+        }
+        stage take {
+            cell.mass = cell.mass * 0.9 + cell.poured.mass
+            cell.flow += cell.poured.flow
+        }
+        stage carry {
+            let from = cell.position - cell.flow * engine.dt * 4
+            cell.heat = sample(heat, from)
+            cell.flow = sample(flow, from)
+        }
+        stage press (repeat = 7) {
+            let around = beside(press, 1) + beside(press, -1) + beside(press, 0, 0, 1) + beside(press, 0, 0, -1) UP
+            cell.press = (around - cell.heat * 0.1) / COUNT
+        }
+        stage relax (repeat = 4, in_place = true) {
+            let mine = (cell.index.x + cell.index.y + cell.index.z + stage.turn) % 2 < 0.5
+            cell.mass = mine ? lerp(cell.mass, (beside(mass, 1) + beside(mass, -1)) / 2, 0.3) : cell.mass
+        }
+        cell.update { cell.heat += cell_at(press, cell.index.x + 1, cell.index.y, cell.index.z - 2) * 0.01 }
+        sprites { sort = none size = 0.1 color = (cell.heat, cell.press, cell.mass, 1) material = (cell.flow, 0) }
+    }
+    emitter dust {
+        target = "TARGET"
+        most = 500
+        emitter.update { spawn_rate(per_second = 6000) }
+        particle.spawn {
+            particle.lifetime = 100
+            particle.position = engine.position + random_in_ball() * 1.5
+            particle.velocity = (0, 0, 0)
+            particle.warm = 0.0
+        }
+        particle.update {
+            pour(air.mass, 0.5, particle.position)
+            pour(air.flow, (0.02, 0.01, 0), particle.position)
+        }
+        stage follow {
+            particle.warm = sample(air.heat, particle.position)
+            particle.position += sample(air.flow, particle.position) * engine.dt * 0.1
+        }
+        sprites { sort = none size = 0.1 color = (particle.warm * 0.1, 0, 0, 1) }
+    }
+}
+)";
+
+TEST(effects_card, grids)
+{
+    OnBoth both;
+    struct Kind
+    {
+        const char *space, *cells, *extent, *edge, *up, *count;
+    };
+    for (const Kind& kind : {Kind{"space = local", "(16, 12, 20)", "(4, 3, 5)", "clamp", "+ beside(press, 0, 1) + beside(press, 0, -1)", "6"},
+             Kind{"space = world", "(16, 12, 20)", "(4, 3, 5)", "nothing", "+ beside(press, 0, 1) + beside(press, 0, -1)", "6"},
+             Kind{"space = world", "(32, 24)", "(4, 3)", "wrap", "", "4"}})
+    {
+        std::string text(cells_text);
+        const auto replace = [&](const std::string_view what, const char* with) { text.replace(text.find(what), what.size(), with); };
+        replace("SPACE", kind.space);
+        replace("CELLS", kind.cells);
+        replace("EXTENT", kind.extent);
+        replace("EDGE", kind.edge);
+        replace("UP", kind.up);
+        replace("COUNT", kind.count);
+        both.compare(text, 5, {}, 4e-3f, Shown::Sprites, nullptr, 2e-3f);
+    }
+}
+
 // Each keeps the numbers of others: a rope holds together, and what follows somebody finds him.
 TEST(effects_card, links)
 {

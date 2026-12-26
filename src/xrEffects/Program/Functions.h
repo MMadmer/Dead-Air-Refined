@@ -71,6 +71,7 @@ constexpr u32 world_body = 8;
 constexpr u32 world_cells = 17;
 constexpr u32 world_sample = 18;
 constexpr u32 world_pour = 19;
+constexpr u32 world_beside = 20;
 constexpr u32 world_ground = 9; // the first of those crowds ask
 
 const WorldFunction& world_function(u32 number);

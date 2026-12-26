@@ -66,6 +66,8 @@ void Work::add(const Work& other)
     {
         ask.numbers += word;
         ask.first += want;
+        if (ask.grids != no_slot)
+            ask.grids += word;
         asks.push_back(ask);
     }
     for (Want one : other.wants)
@@ -230,9 +232,14 @@ void Keeper::write_dispatches(std::vector<Task>& tasks, std::vector<u32>& entrie
     {
         const u32 first = u32(entries.size());
         for (end = begin; end < tasks.size() && tasks[begin].rank() == tasks[end].rank(); ++end)
-            for (u32 page = 0; page < tasks[end].pages; ++page)
+        {
+            if (tasks[end].is_whole)
+                dispatches.push_back({tasks[end].kernel, tasks[end].order, tasks[end].pages, !end || tasks[end].phase != tasks[end - 1].phase});
+            for (u32 page = 0; page < tasks[end].pages && !tasks[end].is_whole; ++page)
                 entries.push_back(entry_of(tasks[end].order, page));
-        dispatches.push_back({tasks[begin].kernel, first, u32(entries.size()) - first, !begin || tasks[begin].phase != tasks[begin - 1].phase});
+        }
+        if (!tasks[begin].is_whole)
+            dispatches.push_back({tasks[begin].kernel, first, u32(entries.size()) - first, !begin || tasks[begin].phase != tasks[begin - 1].phase});
     }
     tasks.clear();
 }
@@ -255,6 +262,8 @@ void Keeper::add_round(const Work& work)
         {
             const Want& want = wants[i];
             Crowd& crowd = *want.crowd;
+            if (want.emitter->grid)
+                continue;
             if (crowd.state == no_slot)
             {
                 if (m_free_states.empty())
@@ -275,6 +284,8 @@ void Keeper::add_round(const Work& work)
             const Want& want = wants[i];
             Crowd& crowd = *want.crowd;
             const Emitter& emitter = *want.emitter;
+            if (emitter.grid)
+                continue;
             const u32 most_pages_of = std::min(pages_of(emitter.most), most_pages);
             const u32 births = std::min(want.births, emitter.most);
             Now& it = now[i];
@@ -287,7 +298,7 @@ void Keeper::add_round(const Work& work)
                 .constants = emitter.card->life.constants, .birth_constants = emitter.card->birth_constants, .births = it.births, .fill = it.fill,
                 .next = want.next, .spawners = base + want.spawners, .dt = ask.dt, .most = emitter.most, .seed = ask.seed};
             if (pages)
-                order(want, like, 0, emitter.card->life, pages);
+                order(want, like, ask.grids != no_slot, emitter.card->life, pages);
             else if (!emitter.handlers.empty())
                 m_book.orders.push_back(like); // for its state alone
             it.orders = u32(m_book.orders.size()) - it.begins;
@@ -295,6 +306,28 @@ void Keeper::add_round(const Work& work)
             crowd.high = pages;
         }
     const u32 crowds = u32(m_book.orders.size()) - first_order;
+
+    // The cells of a grid are born before anybody asks for them.
+    for (const Ask& ask : asks)
+        for (u32 i = ask.first; i < ask.first + ask.count; ++i)
+        {
+            const Want& want = wants[i];
+            if (!want.emitter->grid)
+                continue;
+            Crowd& crowd = *want.crowd;
+            const u32 pages = want.emitter->grid->pages();
+            crowd.page_words = page_words(columns_of(*want.emitter));
+            if (crowd.pieces.empty() && make_room(crowd, pages, pages) == pages)
+            {
+                const Order like{.ground = crowd.pieces[0].ground, .numbers = base + ask.numbers, .birth_constants = want.emitter->card->cells.constants, .dt = ask.dt};
+                m_tasks.push_back({0, want.emitter->card->cells.kernel, u32(m_book.orders.size()), pages, true});
+                m_book.orders.push_back(like);
+                crowd.ready = crowd.high = pages;
+                crowd.living = want.emitter->most;
+            }
+            if (crowd.high)
+                std::memcpy(&m_book.words[base + ask.grids + want.number * (sizeof(GridRow) / 4)], std::array{crowd.pieces[0].ground, crowd.turned}.data(), sizeof(GridRow));
+        }
 
     // Who is born of what is told.
     const auto counter = [&] {
@@ -315,7 +348,7 @@ void Keeper::add_round(const Work& work)
         const Kernels::One& kernel = emitter.card->births[handler];
         const Order like{.ready = crowd.ready, .state = u32(crowd.state * (sizeof(State) / sizeof(u32))), .numbers = base + ask.numbers,
             .birth_constants = kernel.constants, .next = want.next, .dt = ask.dt, .hearing = hearing, .most = emitter.most, .seed = ask.seed};
-        order(want, like, 1 + handler, kernel, fill);
+        order(want, like, 1 + (ask.grids != no_slot) + handler, kernel, fill);
         crowd.ready = std::max(crowd.ready, fill);
         crowd.high = std::max(crowd.high, fill);
         now[which].births += births;
@@ -396,6 +429,9 @@ void Keeper::add_round(const Work& work)
         return true;
     };
     for (const Ask& ask : asks)
+    {
+        // Where there are grids each pass sees what those of the emitters before it have done.
+        u32 passes = 0;
         for (u32 i = ask.first; i < ask.first + ask.count; ++i)
         {
             const Want& want = wants[i];
@@ -403,21 +439,39 @@ void Keeper::add_round(const Work& work)
             const Emitter& emitter = *want.emitter;
             if (!crowd.high)
                 continue;
+            const u32 before = ask.grids != no_slot ? std::exchange(passes, passes + u32(emitter.stages.size())) : 0;
             for (u32 stage = 0; stage < emitter.stages.size(); ++stage)
             {
                 const Kernels::One& kernel = emitter.card->stages[stage];
                 Order like{.ready = crowd.ready, .state = u32(crowd.state * (sizeof(State) / sizeof(u32))), .numbers = base + ask.numbers,
                     .constants = kernel.constants, .dt = ask.dt, .most = emitter.most, .seed = ask.seed};
                 const Stage& its = emitter.stages[stage];
-                const u32 phase = stages_from + stage * repeats_most * steps;
+                const u32 phase = stages_from + (before + stage) * repeats_most * steps;
                 if (its.meets != Stage::Meets::Nobody && !meet(ask, its, emitter.card->sortings[stage], like, phase))
                     continue;
                 for (u32 time = 0; time < std::min(its.repeats, repeats_most); ++time)
-                    order(want, like, phase + time * steps + steps - 1, kernel, crowd.high);
+                {
+                    like.fill = time;
+                    if (!emitter.grid)
+                    {
+                        order(want, like, phase + time * steps + steps - 1, kernel, crowd.high);
+                        continue;
+                    }
+                    like.ground = crowd.pieces[0].ground;
+                    m_tasks.push_back({phase + time * steps, kernel.kernel, u32(m_book.orders.size()), crowd.high, true});
+                    m_book.orders.push_back(like);
+                }
+            }
+            if (emitter.grid)
+            {
+                for (u32 place = 0; place < emitter.grid->doubled.size(); ++place)
+                    crowd.turned ^= u32(is_turned(emitter, place, u32(emitter.stages.size()))) << place;
+                continue;
             }
             crowd.living = std::min(crowd.living + now[i].births, pages_of(emitter.most) * page_lanes);
             crowd.rounds.push_back({round, now[i].births, now[i].fill});
         }
+    }
 
     if (m_tasks.empty())
         return;

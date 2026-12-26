@@ -192,7 +192,8 @@ void EffectCard::go_over(gvk::Context* const context, const Papers& papers, cons
         if (!shader)
             continue;
         context->CSSetShader(shader);
-        // The beginning goes over orders, 64 in a group, the others over a page in each.
+        // The beginning goes over orders, 64 in a group, the others over a page in each; a grid has fewer pages than there may
+        // be groups.
         const bool of_orders = dispatch.kernel == beginning;
         const u32 step = of_orders ? most_groups * effects::page_lanes : most_groups;
         for (u32 done = 0; done < dispatch.count; done += step)

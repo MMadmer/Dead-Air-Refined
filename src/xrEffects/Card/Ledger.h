@@ -74,7 +74,7 @@ struct Order
     u32 constants;       // of the program of the living, among the tables
     u32 birth_constants; // and of the newborn
     u32 births;          // asked for by the spawners, all together
-    u32 fill;            // births go to the pages before this one
+    u32 fill;            // births go to the pages before this one; of a stage: how many times it has run in this tick
     u32 next;            // the number of the first newborn
     u32 spawners;        // in the words, a Spawned for each spawner of the emitter
     float dt;
@@ -84,6 +84,13 @@ struct Order
     u32 seed;            // of the chances of this round
 };
 static_assert(sizeof(Order) == 64);
+
+// Of a grid of an instance: a row for each emitter of its effect, behind the instance's numbers and the points of its body.
+struct GridRow
+{
+    u32 ground; // the first word of its cells, no_slot when there are none
+    u32 turned; // of each doubled number (Grid::doubled): whether it is read in its second column as the round begins
+};
 
 // Births of a spawner.
 struct Spawned

@@ -126,6 +126,7 @@ constexpr WorldFunction functions[]{
     {"", {}, 0, of_cells, {}, false, read_cells, true},
     {"", {}, 0, of_cells, {}, false, sample_cells, true},
     {"", {}, 0, {}, {}, true, pour_cells, true},
+    {"", {}, 0, of_cells, {}, false, read_cells_beside, true},
 };
 } // namespace
 

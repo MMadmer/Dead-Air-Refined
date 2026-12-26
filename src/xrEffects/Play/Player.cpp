@@ -1261,6 +1261,11 @@ void Player::live_on_card(Troupe& troupe, const u32 instance, const float dt, co
         put(numbers[slot * instance_lanes]);
     if (troupe.effect->body_points)
         card::put_surface(work.words, it.holder(), troupe.effect->body_points);
+    if (troupe.effect->has_grids)
+    {
+        ask.grids = u32(work.words.size());
+        work.words.resize(work.words.size() + troupe.parts.size() * (sizeof(card::GridRow) / sizeof(u32)), no_slot);
+    }
 
     for (u32 number = 0; number < troupe.parts.size(); ++number)
     {
@@ -1271,6 +1276,17 @@ void Player::live_on_card(Troupe& troupe, const u32 instance, const float dt, co
         Crowd& crowd = troupe.crowd(instance, number);
         if (!crowd.card)
             crowd.card = std::make_unique<card::Crowd>();
+        if (emitter.grid)
+        {
+            crowd.living = emitter.most;
+            it.living += crowd.living;
+            if (m_card_goes_on)
+            {
+                work.wants.push_back({crowd.card.get(), &emitter, number, 0, 0, 0});
+                ++ask.count;
+            }
+            continue;
+        }
         m_keeper.hear(*crowd.card);
         crowd.living = crowd.card->living;
         it.living += crowd.living;
