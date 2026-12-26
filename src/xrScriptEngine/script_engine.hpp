@@ -149,8 +149,8 @@ public:
     template<typename... Args>
     int error_log(cpcstr format, Args... args)
     {
-        string4096 log;
-        const int result = xr_sprintf(log, format, std::forward<Args>(args)...);
+        string4096 log; // a longer text is cut
+        const int result = std::snprintf(log, sizeof(log), format, args...);
         constexpr cpcstr header = "! [LUA][ERROR] ";
         Log(header, log);
         return result;
@@ -163,8 +163,8 @@ public:
 
         if (message == LuaMessageType::Error || message == LuaMessageType::Message || g_LuaDebug.test(1))
         {
-            string4096 log;
-            result = xr_sprintf(log, format, std::forward<Args>(args)...);
+            string4096 log; // a longer text is cut
+            result = std::snprintf(log, sizeof(log), format, args...);
 
             auto [logHeader, luaLogHeader] = get_message_headers(message);
             Log(logHeader, log);
