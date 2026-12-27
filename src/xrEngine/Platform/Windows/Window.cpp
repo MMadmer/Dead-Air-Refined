@@ -11,6 +11,8 @@
 #include <SDL3/SDL.h>
 #include <setupapi.h>
 
+#include <utility>
+
 namespace Platform
 {
 namespace
@@ -50,6 +52,14 @@ void keep_off_taskbar(SDL_Window* window)
 }
 
 void show_unfocused(SDL_Window* window) { ShowWindow(handle(window), SW_SHOWNA); }
+
+void show_cursor(const bool show)
+{
+    // The system counts the calls, for each thread its own.
+    static thread_local bool shown = true;
+    if (std::exchange(shown, show) != show)
+        ShowCursor(show);
+}
 
 // A laptop's integrated and discrete card alike. Only devices on the PCI bus count; the virtual displays of streaming and VR
 // software are display adapters too.

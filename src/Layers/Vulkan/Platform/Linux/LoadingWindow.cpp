@@ -18,4 +18,5 @@ bool LoadingWindow::visible() const { return false; }
 void LoadingWindow::hide() {}
 bool LoadingWindow::show(const void*, WindowSize) { return false; }
 void LoadingWindow::answer() {}
+std::string LoadingWindow::cursor() const { return {}; }
 } // namespace Platform

@@ -880,6 +880,7 @@ private:
     u32 m_opened{};
     // the frames of a loading: how many, the longest wait between two
     u32 m_frameCount{}, m_lastFrame{}, m_longest{}, m_slow{}, m_firstFrame{};
+    bool m_cursorTold{};
     // what the frames took, from the first command to the window, in microseconds
     u64 m_spent{};
     // loading_screen_capture: frames of its own saved four times a second, for the QA of what the game cannot
@@ -1333,6 +1334,13 @@ private:
     {
         if (m_window.show(m_readback.mapped, { m_width, m_height }))
             drawing.store(true, std::memory_order_release);
+        if (m_cursorTold)
+            return;
+        if (const std::string cursor = m_window.cursor(); !cursor.empty())
+        {
+            m_cursorTold = true;
+            Msg("! [loading] a cursor shows over the screen: %s", cursor.c_str());
+        }
     }
 
     // ---- the layers ---------------------------------------------------------------------------------------
@@ -1885,6 +1893,7 @@ private:
                 m_opened = m_easedAt = now;
                 m_eased = progress.load(std::memory_order_relaxed);
                 m_frameCount = m_longest = m_slow = m_firstFrame = 0;
+                m_cursorTold = false;
                 m_spent = 0;
             }
             else if (!shown && m_shown)

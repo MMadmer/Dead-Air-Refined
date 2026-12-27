@@ -5,6 +5,7 @@
 #include "IInputReceiver.h"
 #include "GameFont.h"
 #include "XR_IOConsole.h"
+#include "Platform/Window.h"
 #include "xrCore/Text/CodePage.h"
 
 CInput* pInput = nullptr;
@@ -775,6 +776,7 @@ void CInput::GrabInput(const bool grab)
 
 void CInput::ShowCursor(const bool show)
 {
+    Platform::show_cursor(show);
     if (show)
         SDL_ShowCursor();
     else

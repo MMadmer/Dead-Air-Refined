@@ -8,6 +8,7 @@
 #include "Common/Noncopyable.hpp"
 
 #include <memory>
+#include <string>
 
 namespace Platform
 {
@@ -34,6 +35,8 @@ public:
     bool show(const void* pixels, WindowSize size);
     // Takes what the system has for the window.
     void answer();
+    // What shows a cursor over the window all the same, for the log; empty: nothing does.
+    [[nodiscard]] std::string cursor() const;
 
 private:
     struct State;

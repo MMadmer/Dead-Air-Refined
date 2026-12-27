@@ -68,6 +68,9 @@ void ask_window(SDL_Window* window, const WindowChange change)
 // (A window whose parent is known is no window of its own to the desktops.)
 void keep_off_taskbar(SDL_Window*) {}
 
+// (SDL hides it itself.)
+void show_cursor(bool) {}
+
 void show_unfocused(SDL_Window* window)
 {
     SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");

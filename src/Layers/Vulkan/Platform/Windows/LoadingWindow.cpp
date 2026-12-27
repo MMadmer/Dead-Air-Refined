@@ -8,6 +8,8 @@
 #include <dwmapi.h>
 
 #include <cstring>
+#include <format>
+#include <iterator>
 
 namespace Platform
 {
@@ -54,9 +56,8 @@ bool LoadingWindow::make()
     m_state->window = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, type.lpszClassName, L"", WS_POPUP, 0, 0, 16, 16, nullptr,
         nullptr, type.hInstance, nullptr);
     m_state->cloak(true);
-    // The cursor belongs to the thread and starts as the arrow, which shows as soon as the mouse is over the window and
-    // stays until the thread takes its first message.
-    SetCursor(nullptr);
+    // Over the windows of this thread, whichever cursor is set there: a thread starts with the arrow.
+    ShowCursor(FALSE);
     return m_state->window;
 }
 
@@ -126,5 +127,24 @@ void LoadingWindow::answer()
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
+}
+
+std::string LoadingWindow::cursor() const
+{
+    CURSORINFO info{ sizeof(info) };
+    DWORD front = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &front);
+    if (!visible() || m_state->cloaked || front != GetCurrentProcessId() || !GetCursorInfo(&info) || !(info.flags & CURSOR_SHOWING) ||
+        !info.hCursor || !PtInRect(&m_state->place, info.ptScreenPos))
+        return {};
+
+    const HWND under = WindowFromPoint(info.ptScreenPos);
+    char type[64]{};
+    GetClassNameA(under, type, int(std::size(type)));
+    DWORD process = 0;
+    const DWORD thread = GetWindowThreadProcessId(under, &process);
+    return std::format("{} at {},{}, over the window '{}' of {} thread {}{}", static_cast<const void*>(info.hCursor), info.ptScreenPos.x,
+        info.ptScreenPos.y, type, process == front ? "the game's" : "another program's", thread,
+        IsHungAppWindow(under) ? ", which answers nothing" : "");
 }
 } // namespace Platform

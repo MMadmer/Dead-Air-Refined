@@ -36,6 +36,10 @@ void ask_window(SDL_Window* window, WindowChange change);
 void keep_off_taskbar(SDL_Window* window);
 void show_unfocused(SDL_Window* window);
 
+// The cursor over the windows of the calling thread, whichever is set there: over a window whose thread answers nothing for
+// seconds, as in a loading, the system may set the arrow by itself.
+void show_cursor(bool show);
+
 // The graphics cards of this computer as the system names them, UTF-8, separated by a comma; empty when it says none.
 [[nodiscard]] std::string graphics_cards();
 // A note over everything else, in UTF-8; returns when it was read.
