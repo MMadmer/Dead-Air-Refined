@@ -344,6 +344,7 @@ checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person 
 - [`ANIMATIONS.md`](docs/dead-air/ANIMATIONS.md) — the hands' animations.
 - [`ANIMATION_STUDY.md`](docs/dead-air/ANIMATION_STUDY.md) — how far the present clips carry: motion matching and what goes round it.
 - [`INTERFACE_PLAN.md`](docs/dead-air/INTERFACE_PLAN.md) — how the new interface is to be built: what is kept between frames, facts, screens, old windows.
+- [`LIFE_SIMULATION_PLAN.md`](docs/dead-air/LIFE_SIMULATION_PLAN.md) — how the new simulation of the world is to be built: people, factions, mutants, the day, the degradation and its speed.
 - [`PDA_3D.md`](docs/dead-air/PDA_3D.md) — the PDA in the hands.
 
 **Rendering**
