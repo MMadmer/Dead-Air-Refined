@@ -961,7 +961,7 @@ public:
         for (const StampItem& it : stamp_sink[k])
             if (const u32 rec = frame_slot[it.rec]; rec != ~0u)
             {
-                stamp_frame.push_back({it.pass, rec, it.tmpl});
+                stamp_frame.push_back({it.pass, rec, it.word});
                 ++mesh_pass_n[it.pass];
             }
         stamp_sink[k].clear();
@@ -3312,12 +3312,12 @@ public:
         const u32 last = meshes[tmpl_mesh[I.tmpl]].levels - 1;
         return std::min(u32(std::max(ps_r__trees_st_lod, 0)) + coarser, last);
     }
-    // The word of a tree's item in a pass that is not the view's, on a level: unmorphed, whole, its foliage as the next
-    // level begins (Mesh::pass_level).
-    u32 pass_word(const Instance& I, u32 level) const
+    // The word of a tree's item in a pass that is not the view's, on a level: unmorphed, its foliage as the next level
+    // begins (Mesh::pass_level), `share` of its shadow left.
+    u32 pass_word(const Instance& I, u32 level, float share) const
     {
         const Mesh& M = meshes[tmpl_mesh[I.tmpl]];
-        return item_word(0.f, Mesh::level_z(M.pass_level(level)), 1.f);
+        return item_word(0.f, Mesh::level_z(M.pass_level(level)), share);
     }
     u32 mesh_list(u32 slot, const Instance& I, u32 level, u32 flags) const
     {
@@ -3816,16 +3816,16 @@ public:
 
     // One plant in sun cascade c: a card where the cascade's texels cannot tell it from the mesh; else a tree c + 1 coarser
     // than its finest, a bush - smaller on the map - c; in the farthest cascade their last.
-    void cascade(u32 c, u32 i) override
+    void cascade(u32 c, u32 i, float share) override
     {
         const Instance& I = instances[i];
         if (stamps_on && stamp_fits(I, cascade_texel(c)))
         {
-            stamp_push(1 + c, i);
+            stamp_push(1 + c, i, share);
             return;
         }
         const u32 level = c + 1 >= cols.cascades ? meshes[tmpl_mesh[I.tmpl]].levels - 1 : mesh_caster_level(I, I.bush ? c : 1 + c);
-        mesh_push(1 + c, i, level, pass_word(I, level), leaf_depth(I, level, cascade_texel(c), depth_held[c], i));
+        mesh_push(1 + c, i, level, pass_word(I, level, share), leaf_depth(I, level, cascade_texel(c), depth_held[c], i));
     }
 
     // ---- Shadows as cards (docs/dead-air/TREES.md) ----------------------------------------------------------------
@@ -3847,7 +3847,7 @@ public:
     };
     struct StampItem
     {
-        u32 pass, rec, tmpl;
+        u32 pass, rec, word; // the word: the template, from bit 16 on the share of its shadow
     };
     xr_vector<Stamp> stamps; // by template
     xr_vector<StampItem> stamp_frame, stamp_sink[kFrameSinks];
@@ -3969,14 +3969,14 @@ public:
         return std::max(across, down) * I.scale <= kStampTexels * texel;
     }
 
-    void stamp_push(u32 pass, u32 i)
+    void stamp_push(u32 pass, u32 i, float share)
     {
-        const u32 rec = frame_record(*this, i), tmpl = instances[i].tmpl;
+        const u32 rec = frame_record(*this, i), word = instances[i].tmpl | (u32(std::lround(share * 65535.f)) << 16);
         if (const u32 run = frame_run(); run != ~0u)
-            stamp_sink[run].push_back({pass, i, tmpl});
+            stamp_sink[run].push_back({pass, i, word});
         else if (rec != ~0u)
         {
-            stamp_frame.push_back({pass, rec, tmpl});
+            stamp_frame.push_back({pass, rec, word});
             ++mesh_pass_n[pass];
         }
     }
@@ -3993,7 +3993,7 @@ public:
             const StampItem& it = stamp_frame[k];
             if (!stamp_n[it.pass - 1]++)
                 stamp_first[it.pass - 1] = k;
-            words.insert(words.end(), {it.rec, it.tmpl});
+            words.insert(words.end(), {it.rec, it.word});
         }
         if (!upload_items(cmd, stamp_item_b, words, "trees shadow cards"))
             std::fill(std::begin(stamp_n), std::end(stamp_n), 0u);
@@ -4129,7 +4129,7 @@ public:
         if (I.dead || !(I.red || leafy(I.species)))
             return;
         const u32 last = meshes[tmpl_mesh[I.tmpl]].levels - 1;
-        mesh_push(kRainPass, i, last, pass_word(I, last), 0u);
+        mesh_push(kRainPass, i, last, pass_word(I, last, 1.f), 0u);
     }
 
     // A shadowed local light: by the light's map texel at the plant - the level the view would pick for the plant as tall
@@ -4137,7 +4137,7 @@ public:
     // finer than the view would pick for a camera at the light, nor than one level coarser than a tree's finest (a
     // bush's finest).
     static constexpr float kLampLeafTexels = 1.5f;
-    void light(u32 i, float px_m, const Fvector& at) override
+    void light(u32 i, float px_m, const Fvector& at, float share) override
     {
         const Instance& I = instances[i];
         if (mesh_lights.empty() || mesh_lights_frame != Device.dwFrame)
@@ -4161,7 +4161,7 @@ public:
         }
         const u32 depth = leaf_depth(I, level, texel, *lamp_hold, i);
         if (const u32 rec = frame_record(*this, i); rec != ~0u)
-            light_items.push_back({mesh_list(u32(mesh_lights.size() - 1), I, level, depth), rec, pass_word(I, level)});
+            light_items.push_back({mesh_list(u32(mesh_lights.size() - 1), I, level, depth), rec, pass_word(I, level, share)});
     }
 };
 

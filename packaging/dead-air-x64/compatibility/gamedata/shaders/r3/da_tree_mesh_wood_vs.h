@@ -19,7 +19,14 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID TREE_MESH_
 	const float morph = tree_mesh_morph(item.y), fade = tree_mesh_fade(item.y);
 	const shrub_inst I = shrub_inst_load(item.x);
 	const tree_mesh_vtx V = tree_mesh_load(tm_mesh.x + vid);
-	const float3 q_rest = shrub_world(I, V.p + V.next * morph);
+	// The bone's radius (model metres: 0.5 cm x 2^(k/3)).
+	const float r = 0.005f * exp2(float((V.flags >> 3) & 31u) / 3.0f);
+	float3 at = V.p + V.next * morph;
+#ifdef SHRUB_SHADOW
+	// (A shadow that fades with the distance grows thin.)
+	at -= V.n * (r * (1.0f - fade));
+#endif
+	const float3 q_rest = shrub_world(I, at);
 	const float h_rest = shrub_root_height(I, q_rest);
 	float3 q = q_rest, n = normalize(shrub_world_nrm(I, V.n)), t = normalize(shrub_world_dir(I, V.d));
 	tree_mesh_move(q, n, t, I, V.w8, h_rest, false);
@@ -37,9 +44,7 @@ v2p_shrub_wood	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID TREE_MESH_
 	O.hpos = mul(m_WVP, float4(q, 1.0f));
 	O.hpos_cur = mul(m_WVP_nojit, float4(q, 1.0f));
 	O.hpos_prev = mul(m_WVP_prev, float4(qp, 1.0f));
-	// The bone's radius (model metres: 0.5 cm x 2^(k/3)) and its order off the trunk; the young twig's skin up to the
-	// species' twig radius.
-	const float r = 0.005f * exp2(float((V.flags >> 3) & 31u) / 3.0f);
+	// The bone's order off the trunk; the young twig's skin up to the species' twig radius.
 	const uint level = (V.flags >> 1) & 3u;
 	const float twig_r = shrub_prof(I.species, 16).w;
 	const float twig = I.dead || twig_r <= 0.0f ? 0.0f : 1.0f - smoothstep(0.6f * twig_r, twig_r, r);

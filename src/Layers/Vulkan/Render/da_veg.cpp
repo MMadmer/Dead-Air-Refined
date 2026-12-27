@@ -1112,8 +1112,8 @@ bool walk_fits(const Population& P, bool cascades)
         }
     };
     if (cascades)
-        for (const auto& [c, i] : P.cascade_order)
-            count(i);
+        for (const Population::Caster& it : P.cascade_order)
+            count(it.instance);
     else
         for (const auto& [d, i] : P.view_order)
             count(i);
@@ -1133,7 +1133,10 @@ void walk_parallel(Population& P, bool cascades)
             t_frame_run = k;
             if (cascades)
                 for (size_t q = first; q != last; ++q)
-                    P.cascade(P.cascade_order[q].first, P.cascade_order[q].second);
+                {
+                    const Population::Caster& it = P.cascade_order[q];
+                    P.cascade(it.cascade, it.instance, it.share);
+                }
             else
                 for (size_t q = first; q != last; ++q)
                     P.view(P.view_order[q].second, P.view_order[q].first);
@@ -1152,8 +1155,8 @@ void walk_parallel(Population& P, bool cascades)
         }
     };
     if (cascades)
-        for (const auto& [c, i] : P.cascade_order)
-            take(i);
+        for (const Population::Caster& it : P.cascade_order)
+            take(it.instance);
     else
         for (const auto& [d, i] : P.view_order)
             take(i);
@@ -1195,19 +1198,15 @@ void build_frame()
             if (da_sun_cascade_renders(c))
                 P.cascades_drawn |= 1u << c;
         P.frame_begin();
-        // A cascade takes an instance whose shadow can reach its box: the instance's ground footprint swept away from
-        // the sun by its shadow's length passes within the box's reach round the camera (a sphere grown by the shadow
-        // in every direction took every tree within a hundred and seventy metres into a twenty-metre map).
+        // The plants' shadows end at one distance in every cascade, by the farthest they cast into: the way of an
+        // instance's shadow over the ground, from its foot away from the sun, passes within `edge` of the camera. They
+        // fade out over the last band before it (fade_out). A nearer shadow goes into every map it falls on
+        // (render_sun::reaches): the maps are fitted to the view and lie ahead of the camera, so a distance round it
+        // left the plants of a map's far side without a shadow up to where the next map took over.
         const float elev = std::max(L.sun.y, 0.17f);
         const float shadow[2] = {shadow_reach(P, false), shadow_reach(P, true)};
-        float reach[2][kCascades]{}, reach_max = P.reach();
-        for (u32 b = 0; b < 2; ++b)
-            for (u32 c = 0; c < P.cascades; ++c)
-                if (P.cascades_drawn & (1u << c))
-                {
-                    reach[b][c] = 0.75f * cascade_size(c) + shadow[b];
-                    reach_max = std::max(reach_max, reach[b][c]);
-                }
+        const float edge = P.cascades_drawn ? 0.75f * cascade_size(P.cascades - 1) : 0.f;
+        const float reach_max = std::max(P.reach(), P.cascades_drawn ? edge + std::max(shadow[0], shadow[1]) : 0.f);
         float away_x = -L.sun.x, away_z = -L.sun.z;
         const float away_len = std::sqrt(away_x * away_x + away_z * away_z);
         away_x = away_len > 1e-4f ? away_x / away_len : 0.f;
@@ -1258,21 +1257,24 @@ void build_frame()
                 const float d = std::max(I.bound.P.distance_to(L.cam) - 0.5f * I.bound.R, 0.f);
                 if (cell_view && (cell_inside || view.testSphere_dirty(I.bound.P, I.bound.R)) && RImplementation.HOM.visible(I.box))
                     P.view_order.push_back({d, i});
-                if (!any_cascade)
+                if (!any_cascade || d >= edge + shadow[I.bush])
                     continue;
                 const float ax = L.cam.x - I.bound.P.x, az = L.cam.z - I.bound.P.z;
                 const float u = std::clamp(ax * away_x + az * away_z, 0.f, shadow[I.bush]);
-                const float gap2 = (ax - away_x * u) * (ax - away_x * u) + (az - away_z * u) * (az - away_z * u);
+                const float gap = std::hypot(ax - away_x * u, az - away_z * u);
+                const float share = std::min(fade_out(edge + I.bound.R, gap), fade_out(edge + shadow[I.bush], d));
+                if (share <= 0.f)
+                    continue;
                 // (0 unknown, 1 no, 2 yes: into the view as it is, into the turned one.)
                 u32 cast[2] = {0, 0};
                 for (u32 c = 0; c < P.cascades; ++c)
-                    if ((P.cascades_drawn & (1u << c)) && d < reach[I.bush][c] && gap2 < _sqr(0.75f * cascade_size(c) + I.bound.R))
+                    if ((P.cascades_drawn & (1u << c)) && RImplementation.r_sun.reaches(c, I.bound.P, I.bound.R * kSwayMargin))
                     {
                         const u32 wide = c > 0 && kept_turn > 0.f ? 1 : 0;
                         if (!cast[wide])
                             cast[wide] = casts_into_view(I, wide ? kept_turn : 0.f) ? 2 : 1;
                         if (cast[wide] == 2)
-                            P.cascade_order.push_back({c, i});
+                            P.cascade_order.push_back({c, i, share});
                     }
             }
         });
@@ -1280,9 +1282,9 @@ void build_frame()
         // A cascade's plants from the sun's side on: the map's depth test turns the texels of the ones behind away before
         // their shader runs. A map is the same in any order.
         std::stable_sort(P.cascade_order.begin(), P.cascade_order.end(), [&](const auto& a, const auto& b) {
-            if (a.first != b.first)
-                return a.first < b.first;
-            return P.instances[a.second].bound.P.dotproduct(L.sun) > P.instances[b.second].bound.P.dotproduct(L.sun);
+            if (a.cascade != b.cascade)
+                return a.cascade < b.cascade;
+            return P.instances[a.instance].bound.P.dotproduct(L.sun) > P.instances[b.instance].bound.P.dotproduct(L.sun);
         });
     }
     if (mt && walk_fits(P, false))
@@ -1299,9 +1301,9 @@ void build_frame()
     else
     {
         CpuSpan span;
-        for (const auto& [c, i] : P.cascade_order)
-            if (record_room(P, i))
-                P.cascade(c, i);
+        for (const Population::Caster& it : P.cascade_order)
+            if (record_room(P, it.instance))
+                P.cascade(it.cascade, it.instance, it.share);
     }
     CpuSpan span;
     // The rain's occlusion map: the crowns over its square, from above, in a frame that draws them (r3_R_rain.cpp).
@@ -1781,7 +1783,9 @@ void da_veg_lights_prepare(CBackend& cmd, const DaVegLight* lights, u32 count)
     for (u32 li = 0; li < count; ++li)
     {
         const DaVegLight& light = lights[li];
-        if (light.position.distance_to(L.cam) > kLightReach || light.range <= 0.f)
+        // (The plants' shadows of a lamp fade out before the lamp is too far to have them.)
+        const float share = fade_out(kLightReach, light.position.distance_to(L.cam));
+        if (share <= 0.f || light.range <= 0.f)
             continue;
         ++g.lights_near;
         CFrustum frustum;
@@ -1809,7 +1813,7 @@ void da_veg_lights_prepare(CBackend& cmd, const DaVegLight* lights, u32 count)
                 if ((I.bush && !bushes) || I.bound.P.distance_to(light.position) > light.range + r ||
                     !frustum.testSphere_dirty(I.bound.P, r) || !record_room(P, i))
                     continue;
-                P.light(i, px_m, light.position);
+                P.light(i, px_m, light.position, share);
             }
         });
         if (P.light_end())

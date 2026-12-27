@@ -267,6 +267,22 @@ the view holds them to `kStLeafPx` pixels, and no finer than the view would pick
 it reads is held until it changes by `kLightSizeHold` (1.25) either way (`da_veg.cpp`). The rain map draws the last
 level's foliage alone, for a leafy tree.
 
+### Where a plant's shadow ends
+
+The shadows of the plants end at one distance in every sun cascade, by the farthest cascade the plants cast into: the way
+of the shadow over the ground passes within three quarters of that cascade's size of the camera, and the plant's own
+radius (270 m and the radius on Extreme). Over the last `kBand` (15 %) of it the shadow fades: whole at the near side of
+the band, none at the distance itself, so nothing appears farther out than it did and nothing appears at once. The share
+is the plant's (`Population::Caster`), the same in every map: a card keeps that share of its texels, a mesh that share
+of its leaves while its wood grows thin (`da_tree_stamp.ps`, `da_tree_mesh_leaf_vs.h`, `da_tree_mesh_wood_vs.h`). A
+shadowed local light's plants fade the same way before `kLightReach`.
+
+Which map takes a plant is asked of the map (`render_sun::reaches`): a shadow falls along the light, so it lies on the
+map's square exactly when the plant does, seen from the sun. The maps are therefore placed first (`render_sun::place`),
+right after `r_sun.init()`. They lie ahead of the camera, and at a low sun a map covers several times its size of ground
+along the light: a distance round the camera, which chose the plants before, left the far side of the near and the middle
+map without them, and a tree's whole shadow came at once at some eighty metres.
+
 ### Shadows as cards
 
 A plant's shadow in a sun cascade is a card where the cascade's texels cannot tell it from the mesh's

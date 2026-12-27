@@ -11,7 +11,7 @@
 #include "da_shrub_common.h"
 #include "da_tree_stamp.h"
 
-ByteAddressBuffer	da_tree_stamp_items	: register(t7);	// the cards: the plant's record, its template
+ByteAddressBuffer	da_tree_stamp_items	: register(t7);	// the cards: the plant's record; its template, from bit 16 on the share of its shadow
 ByteAddressBuffer	da_tree_stamp_table	: register(t8);	// the templates: the pictures' reach, low and high (model metres), first tile
 uniform float4		da_tree_stamp;	// x the cascade's cards, y its first
 
@@ -27,6 +27,7 @@ struct v2p_stamp
 	nointerpolation float	span		: TEXCOORD2;	// the reach both ways of it in the map
 	nointerpolation float	share		: TEXCOORD3;	// the second picture's
 	nointerpolation uint2	tile		: TEXCOORD4;
+	nointerpolation float	cover		: TEXCOORD5;	// the share of its texels that casts
 	float4	hpos						: SV_Position;
 };
 
@@ -39,7 +40,7 @@ v2p_stamp	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 		return O;
 	const uint2 item = da_tree_stamp_items.Load2((uint(da_tree_stamp.y + 0.5f) + card) * 8u);
 	const shrub_inst I = shrub_inst_load(item.x);
-	const uint4 row = da_tree_stamp_table.Load4(item.y * 16u);
+	const uint4 row = da_tree_stamp_table.Load4((item.y & 0xFFFFu) * 16u);
 	const float reach = asfloat(row.x), low = asfloat(row.y), high = asfloat(row.z);
 
 	// Towards the light: the way along which the map's two sides stand still (the map's own, not the weather's sun).
@@ -71,6 +72,7 @@ v2p_stamp	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	O.depth = at.z + STAMP_BIAS * saturate(h / STAMP_BIAS_RAMP) * deeper;
 	O.span = span;
 	O.share = turn - floor(turn);
+	O.cover = float(item.y >> 16) / 65535.0f;
 	O.tile = row.w + uint2(view, (view + 1u) % uint(DA_STAMP_VIEWS));
 	// The card itself is flat to the light and stands before all of the plant: a pixel's own depth is never nearer.
 	const float2 ends = float2(mul(m_WVP, float4(shrub_world(I, float3(0.0f, high, 0.0f)), 1.0f)).z,

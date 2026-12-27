@@ -200,16 +200,30 @@ struct render_sun : public i_render_phase
     render_sun() : i_render_phase("sun_render") {}
 
     void init() override;
+    // The frame's maps are fitted to the view, before anything picks its casters by them (reaches).
+    void place();
     void calculate() override;
     void render() override;
     void flush() override;
     // The maps are made anew: nothing kept is in them.
     void forget();
+    // A caster of that radius casts into the cascade's map: seen from the sun it stands over the map's square, however
+    // long its shadow is and wherever it falls.
+    bool reaches(u32 cascade_ind, const Fvector& at, float radius) const;
 
     void accumulate_cascade(u32 cascade_ind);
 
     sun::cascade m_sun_cascades[R__NUM_SUN_CASCADES];
     light* sun{ nullptr };
+
+    // Where the frame's cascades look from and what they take (place).
+    struct cascade_view
+    {
+        CFrustum frustum;
+        Fvector from;
+        Fmatrix xform;
+    };
+    cascade_view m_views[R__NUM_SUN_CASCADES];
 
     u32 contexts_ids[R__NUM_SUN_CASCADES];
 

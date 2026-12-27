@@ -356,7 +356,12 @@ public:
     u32 cascades{}; // the sun cascades the plants cast into this frame
     u32 cascades_drawn{}; // of them, the ones whose maps are drawn this frame (a bit a cascade; a kept map takes nothing)
     xr_vector<std::pair<float, u32>> view_order;  // the frame's instances in view, by distance
-    xr_vector<std::pair<u32, u32>> cascade_order; // the frame's instances in a cascade's reach (cascade, instance)
+    struct Caster
+    {
+        u32 cascade, instance;
+        float share; // of its shadow, 1 whole
+    };
+    xr_vector<Caster> cascade_order; // the frame's instances that cast into the cascades
     // r__gpu_log: the CPU time of the frame's choice since the last line.
     std::atomic<u64> cpu_ticks{};
     std::atomic<u32> cpu_frames{};
@@ -424,12 +429,13 @@ public:
     // How finely bush i bends at distance d (r3\da_tree_mesh_bend.h): the levels of its axes that turn, a fraction the
     // share of the last one's turn; 0 a bush too far to see it.
     virtual float bend_detail(u32 i, float d) const = 0;
-    // Instance i in the view at distance d, in sun cascade c, in the rain map, in a shadowed local light.
+    // Instance i in the view at distance d, in sun cascade c, in the rain map, in a shadowed local light. `share` of a
+    // shadow: it fades out before the distance it ends at (fade_out).
     virtual void view(u32 i, float d) = 0;
-    virtual void cascade(u32 c, u32 i) = 0;
+    virtual void cascade(u32 c, u32 i, float share) = 0;
     virtual void rain(u32 i) = 0;
     // (A light's: px_m its map's texels a metre wide at a metre from the light, at the lamp's position.)
-    virtual void light(u32 i, float px_m, const Fvector& at) = 0;
+    virtual void light(u32 i, float px_m, const Fvector& at, float share) = 0;
     // A tree's words of its record (words 20..23: its trunk's sway).
     virtual void record_tail(u32 i, u32* words) const = 0;
 };
@@ -490,6 +496,8 @@ Fvector4* tables();
 // Packing helpers (the shaders' formats)
 // ======================================================================================================
 float smoothstep(float a, float b, float x);
+// The share of a shadow that ends at the distance `end`: whole up to the band of the end, none at the end itself.
+inline float fade_out(float end, float d) { return 1.f - smoothstep((1.f - kBand) * end, end, d); }
 float box_distance(const Fbox& b, const Fvector& p);
 // The non-empty cells of P whose boxes meet box, in the grid's order: the grid's rectangle under it, grown by the
 // instances' overhang (a walk of every cell of the level took a hundred lamp faces 0.4 ms).

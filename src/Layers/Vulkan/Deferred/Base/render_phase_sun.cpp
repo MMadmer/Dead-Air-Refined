@@ -115,8 +115,11 @@ bool da_sun_cascade_renders(u32 cascade)
     return s.o.active && cascade < R__NUM_SUN_CASCADES && s.m_smap_render[cascade];
 }
 
-void render_sun::calculate()
+void render_sun::place()
 {
+    if (!o.active)
+        return;
+
     // The middle and far boxes are the quality preset's (xrRender_sync_preset_derived), read every
     // frame so a console change shows at once; the near one keeps the 20 m set in init().
     constexpr float fBias = -0.0000025f;
@@ -163,17 +166,13 @@ void render_sun::calculate()
     // Also compute virtual light position and sector it is inside
     xr_vector<Fplane> cull_planes;
 
-    CFrustum cull_frustum[R__NUM_SUN_CASCADES];
-    Fvector3 cull_COP[R__NUM_SUN_CASCADES];
-    Fmatrix cull_xform[R__NUM_SUN_CASCADES];
-
     for (u32 cascade_ind = 0; cascade_ind < R__NUM_SUN_CASCADES; ++cascade_ind)
     {
         cull_planes.clear();
 
         //******************************* Need to be placed after cuboid built **************************
         // COP - 100 km away
-        cull_COP[cascade_ind].mad(Device.vCameraPosition, sun->direction, -tweak_COP_initial_offs);
+        m_views[cascade_ind].from.mad(Device.vCameraPosition, sun->direction, -tweak_COP_initial_offs);
 
         using t_cuboid = FixedConvexVolume<false>;
 
@@ -211,9 +210,9 @@ void render_sun::calculate()
         );
         //////////////////////////////////////////////////////////////////////////
         // snap view-position to pixel
-        cull_xform[cascade_ind].mul(mdir_Project, mdir_View);
+        m_views[cascade_ind].xform.mul(mdir_Project, mdir_View);
         Fmatrix cull_xform_inv;
-        cull_xform_inv.invert(cull_xform[cascade_ind]);
+        cull_xform_inv.invert(m_views[cascade_ind].xform);
 
         for (int p = 0; p < 8; p++)
         {
@@ -250,22 +249,22 @@ void render_sun::calculate()
         // rebuild the view transform with the shift.
         mdir_View.identity();
         mdir_View.build_camera_dir(cam_shifted, L_dir, L_up);
-        cull_xform[cascade_ind].identity();
-        cull_xform[cascade_ind].mul(mdir_Project, mdir_View);
-        cull_xform_inv.invert(cull_xform[cascade_ind]);
+        m_views[cascade_ind].xform.identity();
+        m_views[cascade_ind].xform.mul(mdir_Project, mdir_View);
+        cull_xform_inv.invert(m_views[cascade_ind].xform);
 
         // The texel grid is aligned in steps of four texels.
         constexpr float align_granularity = 4.f;
 
         // Create frustum for query
-        cull_frustum[cascade_ind]._clear();
+        m_views[cascade_ind].frustum._clear();
         for (auto& cull_plane : cull_planes)
-            cull_frustum[cascade_ind]._add(cull_plane);
+            m_views[cascade_ind].frustum._add(cull_plane);
 
         {
-            Fvector cam_pixel = wform(m_viewport, wform(cull_xform[cascade_ind], m_snap_anchor[cascade_ind]));
+            Fvector cam_pixel = wform(m_viewport, wform(m_views[cascade_ind].xform, m_snap_anchor[cascade_ind]));
             Fvector shift_proj = lightXZshift;
-            cull_xform[cascade_ind].transform_dir(shift_proj);
+            m_views[cascade_ind].xform.transform_dir(shift_proj);
             m_viewport.transform_dir(shift_proj);
 
             // Dead zone around zero: the stock sign-only snap flips between +4 and -4 texels
@@ -296,7 +295,7 @@ void render_sun::calculate()
             diff.mul(sign_test);
             Fmatrix adjust;
             adjust.translate(diff);
-            cull_xform[cascade_ind].mulB_44(adjust);
+            m_views[cascade_ind].xform.mulB_44(adjust);
         }
 
         // Snap hysteresis. The volume is refit every frame, and actor idle sway keeps the
@@ -306,14 +305,14 @@ void render_sun::calculate()
         // one node of it; a real sun or camera move walks farther and applies immediately.
         {
             const Fmatrix& previous = m_sun_cascades[cascade_ind].xform;
-            const float* fresh = cull_xform[cascade_ind][0];
+            const float* fresh = m_views[cascade_ind].xform[0];
             const float* held = previous[0];
             float drift = 0.f;
             for (int e = 0; e < 16; ++e)
                 drift = _max(drift, _abs(fresh[e] - held[e]));
             const float neighbour_node = 4.5f * 2.f / float(RImplementation.o.smapsize);
             if (_valid(drift) && drift < neighbour_node)
-                cull_xform[cascade_ind] = previous;
+                m_views[cascade_ind].xform = previous;
         }
 
         // The cache decision lands here, before the matrix goes anywhere else: reusing the
@@ -324,7 +323,7 @@ void render_sun::calculate()
             if (cascade_ind > 0)
             {
                 smap_cache& c = m_smap_cache[cascade_ind];
-                c.xform = cull_xform[cascade_ind];
+                c.xform = m_views[cascade_ind].xform;
                 c.cam_pos = Device.vCameraPosition;
                 c.cam_dir = Device.vCameraDirection;
                 c.sun_dir = sun->direction;
@@ -335,21 +334,21 @@ void render_sun::calculate()
             }
         }
         else
-            cull_xform[cascade_ind] = m_smap_cache[cascade_ind].xform;
+            m_views[cascade_ind].xform = m_smap_cache[cascade_ind].xform;
 
-        m_sun_cascades[cascade_ind].xform = cull_xform[cascade_ind];
+        m_sun_cascades[cascade_ind].xform = m_views[cascade_ind].xform;
 
         // The grid's anchor follows the camera by whole steps of the grid, so it stays near it (the grid turns with the
         // sun about the anchor) and never changes its phase: an anchor taken anew every four metres of the way drew
         // every shadow's edge again a fraction of a texel aside, all of them in one frame.
         {
             Fvector& anchor = m_snap_anchor[cascade_ind];
-            Fvector step = wform(m_viewport, wform(cull_xform[cascade_ind], Device.vCameraPosition));
-            step.sub(wform(m_viewport, wform(cull_xform[cascade_ind], anchor)));
+            Fvector step = wform(m_viewport, wform(m_views[cascade_ind].xform, Device.vCameraPosition));
+            step.sub(wform(m_viewport, wform(m_views[cascade_ind].xform, anchor)));
             step.x = roundf(step.x / align_granularity) * align_granularity;
             step.y = roundf(step.y / align_granularity) * align_granularity;
             Fmatrix to_world;
-            to_world.invert(cull_xform[cascade_ind]);
+            to_world.invert(m_views[cascade_ind].xform);
             m_viewport_inv.transform_dir(step);
             to_world.transform_dir(step);
             if (_valid(step))
@@ -361,12 +360,20 @@ void render_sun::calculate()
         sun->X.D[cascade_ind].maxX = limit;
         sun->X.D[cascade_ind].minY = 0;
         sun->X.D[cascade_ind].maxY = limit;
-        sun->X.D[cascade_ind].combine = cull_xform[cascade_ind];
-
-        // full-xform
+        sun->X.D[cascade_ind].combine = m_views[cascade_ind].xform;
     }
+}
 
-    const auto process_cascade = [&, this](const TaskRange<u32>& range)
+bool render_sun::reaches(u32 cascade_ind, const Fvector& at, float radius) const
+{
+    const sun::cascade& map = m_sun_cascades[cascade_ind];
+    const Fvector p = wform(map.xform, at);
+    return std::max(_abs(p.x), _abs(p.y)) <= 1.f + 2.f * radius / map.size;
+}
+
+void render_sun::calculate()
+{
+    const auto process_cascade = [this](const TaskRange<u32>& range)
     {
         for (u32 cascade_ind = range.begin(); cascade_ind != range.end(); ++cascade_ind)
         {
@@ -381,9 +388,9 @@ void render_sun::calculate()
                 dsgraph.o.phase = CRender::PHASE_SMAP;
                 dsgraph.r_pmask(true, RImplementation.o.Tshadows);
                 dsgraph.o.sector_id = RImplementation.get_largest_sector();
-                dsgraph.o.xform = cull_xform[cascade_ind];
-                dsgraph.o.view_frustum = cull_frustum[cascade_ind];
-                dsgraph.o.view_pos = cull_COP[cascade_ind];
+                dsgraph.o.xform = m_views[cascade_ind].xform;
+                dsgraph.o.view_frustum = m_views[cascade_ind].frustum;
+                dsgraph.o.view_pos = m_views[cascade_ind].from;
                 // Ray traced sun shadows cover the static casters of the near and middle maps.
                 dsgraph.o.rt_skip_static = cascade_ind < 2 && da_rt_skip_static_casters();
                 dsgraph.o.rt_skip_moving = dsgraph.o.rt_skip_static;

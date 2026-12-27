@@ -630,3 +630,16 @@ QA rig, the player's own settings (1440p, Extreme, ray tracing), 27.12.2026. `sn
 | The same in July | Crowns and their shade as before |
 
 Outside the game: the suites `snow_ground`, `ground_water`, `ground_prints`, `drawn_water`, and every other one on Release.
+
+## The plants' shadows by distance (1.7.0)
+
+QA rig, the player's own settings (1440p, Extreme, ray tracing), 27.12.2026. `snow_views.lua`, the save `trees`, the sun
+at 26.6 degrees unless named.
+
+| What | Result |
+|---|---|
+| Two walks of 60 steps of 0.5 m, headings 180 and 0, the plants chosen by the distance round the camera and by the map | Before, a tree's whole shadow came or went in one frame: the pixels lit without it fell from 5036 to 1603, from 3627 to 1790 and from 7215 to 776. By the map it stands all the way |
+| The end brought nearer (`r__sun_cascade_far 120`, `r__sun_cascade_mid 40`), the same walk | The shadow of a tree crossing the band grows from nothing to whole, the wood's and the leaves'; no step |
+| The end at 260 .. 140 m by twenty from one place (the plants' cards), the sun at 51.7 degrees | A shadow within the band is paler, past it there is none |
+| Plants in the maps, three views | Near 17-19 before, 22-34 now; middle 64-89 before, 108-129 now; far the same (318, 362, 434): the distance is as it was |
+| The sun's GPU time, three views | 2.02, 2.48, 2.21 ms before; 2.10, 2.71, 2.37 ms now: the shadows that were missing |

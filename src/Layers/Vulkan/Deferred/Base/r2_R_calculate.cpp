@@ -176,6 +176,7 @@ void CRender::Calculate()
 
     r_main.init();
     r_sun.init();
+    r_sun.place();
     r_rain.init();
     r_flash.init();
 
