@@ -8,6 +8,21 @@ interface as it is built takes the place of this plan.
 The rules it follows are those of `ENGINE_ARCHITECTURE.md`: data goes down and events come up, one owner for every piece
 of state, the frame is declared, one way of doing a thing, old content is untouched.
 
+### The rule of the minimum
+
+It stands over the whole design and decides what a screen may hold:
+
+- **What the game tells by itself is not in the interface**: a sound, a look, the hands, the thing itself. The game is
+  a hardcore one, and what it keeps silent about stays unsaid: the dose without a dosimeter, the reason of a refusal it
+  does not name, a forecast, a chance, a threshold, a danger near by.
+- **An erased picture and an empty string are decisions of the game's authors, not faults.** The shipped files hold both
+  (`ui_inGame2_triangle_*`, `ui_hud_hit_mark`, `gun_jammed`, `st_game_over`); a new part never shows what they hide.
+- **The first form that can be read is used**: a picture, a sign, a scale, a number, one word, a sentence. The same
+  thing is told once on a screen. An empty list is empty.
+- **A device is a device.** Without a charge its glass is black, with nothing on it and nothing about it.
+- An exception is made only where the player asked for it: an option which is off by default, or a lesson, which has an
+  option of its own.
+
 ## 1. What there is
 
 Read in the sources and counted over the layouts and scripts the game mounts today.
@@ -103,8 +118,8 @@ A chain of four, each asked only when the one before it changed:
 
 ### Motion
 
-What moves without changing is not drawn again. A window, a list being scrolled, a mark in the world, a notice coming in
-belong to a *motion*: an offset in whole pixels, an opacity, a tint and a cut. It is a row of a small table; a run
+What moves without changing is not drawn again. A window, a list being scrolled, a dot of the minimap, a notice coming
+in belong to a *motion*: an offset in whole pixels, an opacity, a tint and a cut. It is a row of a small table; a run
 carries the number of its row and the vertex shaders of the interface add it (`keeps_corners` knows which those are). A
 fade of a window of 300 parts is one number a frame.
 
@@ -137,12 +152,13 @@ phase before the windows and reads the game in one place. A group is read only w
 
 | Group | Source | When it is read |
 |---|---|---|
-| `Vitals` health, stamina, bleeding, radiation, hunger, thirst, sleep, mind | the player's condition | each frame, in the steps the ticks show |
+| `Vitals` health, stamina, hunger, thirst, sleep, what a medicine does | the player's condition | each frame, in the steps the ticks show |
+| `Dose` the dose last measured, or none | the dosimeter, at the end of a measurement | as an event; there is no fact of the true dose |
 | `Hands` weapon, rounds, kind of round, mode, jam, battery | the item in the hands | `Inventory::Revision()` and the item's state |
 | `Load` items, weight, limits, slots, belt | `Inventory` | `Inventory::Revision()` |
 | `Partner` who is spoken to, searched or traded with, his money and mood | the talk, the box, the body | when it opens and by his revision |
 | `Look` what the eye rests upon and what can be done with it | `InteractionFocus` | when the object or the offers change |
-| `Danger` hits, grenades, anomalies, weather to hide from | `screen::mark_damage` and its like | as events |
+| `Danger` the side of a hit, a grenade near by | `screen::mark_damage` and its like | as events |
 | `Place` level, hour, temperature, heading | the level, the weather | the hour by the minute, the heading as a motion |
 | `Tasks`, `Contacts`, `News`, `Records` | the managers | by their revisions |
 | `Rules` settings a window shows | the console | when a command is executed |
@@ -157,8 +173,9 @@ phase before the windows and reads the game in one place. A group is read only w
   call windows.
 
 **An act** is a function of `interface/acts` that asks the game to do something: move, use, split, trade, install,
-answer, mark on the map, set an option. It returns whether it was done and why not, as an id of a string, so no refusal
-is silent. Reading the game for the design found more than twenty places where it refuses without a word.
+answer, mark on the map, set an option. It returns whether it was done and why not, as an id of a string. The screen
+decides whether the player is told: a control which cannot be used is dim, and a reason is written only where the game
+writes one today.
 
 A window therefore knows structs and functions, and `GrizzlyTests` opens any screen with made-up facts and no level.
 
@@ -172,7 +189,6 @@ The windows of the game are a table, like the services of the start and the syst
 
 | Layer, bottom to top | Holds | Surface |
 |---|---|---|
-| World | marks in the world, names, distances | one, all in motions |
 | Hud | the quiet HUD | one |
 | Notice | news, subtitles, lessons, custom statics of scripts | one |
 | Dialog | the stack of windows, scripts' windows among them | one a window |
@@ -196,7 +212,10 @@ from them.
 
 **The HUD** is a list of parts, each with a rule of when it is seen, written over facts: *on change*, *while critical*,
 *while held*, *always*, *never*, with the time it stays. The player's options and the mods change the rule, not the
-code. A part that is not seen is not awake and has no record.
+code. A part that is not seen is not awake and has no record. The parts are those of today: the minimap with the hour,
+health, stamina, the rounds and the mode of fire, the crosshair, the signs of medicines, news, the act the eye rests
+upon, a grenade; and with their options, off by default, the side of a hit, the enemy's health, the distance, the belt.
+`dar_damage_indicator` is on today and goes off by default with the new HUD.
 
 ## 6. The kit
 
@@ -215,7 +234,8 @@ item, question, notice, sign of a key.
 
 **The hint strip** is not written by hand. A screen declares its input as rows: the action, the key and the button it
 has by default, the label, when it is possible, what it runs. The strip, the pad, the keyboard and the page of controls
-read the same rows. Lua windows keep `OnKeyboard`.
+read the same rows. The strip shows at most three rows marked as special to the screen, and "Back". Lua windows keep
+`OnKeyboard`.
 
 **Lessons** are a table as well: the fact that shows the player needs it, the action it names, how often it may appear,
 what counts as learnt. What was learnt is kept with the player's settings, not in the save. One option turns all of them
