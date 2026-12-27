@@ -8,7 +8,8 @@ the renderer turns that into a picture. Data: `SEASON_DATA.md` (`configs/dead_ai
 Code: `src/Layers/Vulkan/Render/da_ground.{h,cpp}` (the collision mesh on the GPU, the near ground window, the snow
 shells),
 `src/Layers/Vulkan/Render/da_snow.{h,cpp}` (everything else), `src/Layers/Vulkan/Render/da_snow_gpu.h` (their private
-GPU helpers). Shaders (`shaders/r3`): `da_ground_*`, `da_snow_*`; the public headers `da_snow_sample.h` (the
+GPU helpers), `src/Layers/Vulkan/Render/da_prints.{h,cpp}` (prints in ground without snow). Shaders (`shaders/r3`):
+`da_ground_*`, `da_snow_*`, `da_prints*`; the public headers `da_snow_sample.h` (the
 current depth for any shader), `da_snow_light.h` (the lighting of snow pixels) and `da_snow_ice.h` (the ice
 of the season, shared with `water.ps`).
 
@@ -239,6 +240,52 @@ When the season melts the snow the trail maps go; they start empty when it comes
 belong to the game they were trodden in. The stamps (step 2)
 and the pool (step 4) read the same smooth season depth as the composite, so a print's depth is the
 creature's sink exactly.
+
+## Prints in soft ground
+
+Where no snow lies the ground itself takes prints: mud, sand and soaked earth. It is the second mode of the trail maps, with
+maps, constants and passes of its own (`da_prints.{h,cpp}`, `da_prints_land.h`, shaders `da_prints_*.cs`), so the snow is
+drawn as if it did not exist; what presses is told apart where it presses, and no place takes both.
+
+**What presses** (`src/xrGame/place/soft_ground.cpp`, WINTER.md "Prints in soft ground") tells the depth a load presses into
+the ground dry and soaked, by the game's material under it. **How deep that is now** the renderer finds from the rain the
+ground holds at the print's place (WEATHER.md, "The ground"): dry earth keeps nothing, soaked earth 3.5 cm under a man, sand a soft dent when it is dry.
+Frozen ground (under -3 C) takes none. A print is a few centimetres deep, 12 at most, and no geometry is made for it.
+
+| Map | Format | Window | Texel | Holds |
+|---|---|---|---|---|
+| L0 | R32_UINT, toroidal | 24 / 24 / 36 / 48 / 48 m | 2.3 cm | the depth under the ground round it, in the snow's encoding |
+| L1 | R32_UINT, toroidal | 96 / 96 / 192 / 192 / 192 m | 18.75 cm | the same, coarse: what is far and what L0 left behind |
+| `$user$da_prints` | R8G8B8A8_SNORM, toroidal | L0's | 2.3 cm | height, slopes along x and z, how far the ground round a point stands over it |
+
+The maps have as many texels as the snow's. They are made when the first print is told that can be seen, and go a minute
+after the last one closed: only in a thaw do both sets exist. The processor keeps the list of the tiles of 1.5 m that hold
+prints (`prints::Land`): how deep at most, and when each was last worked on. A frame does nothing for any other tile, and
+nothing at all without prints. In this order:
+
+1. **Scroll.** The windows move by whole tiles. L1 is cleared where it goes, L0 takes L1's prints there
+   (`da_snow_clear.cs`, `da_snow_scroll.cs`).
+2. **Closing** (`da_prints_ooze.cs`). Wet ground flows back: half of a print's depth in five minutes of soaked ground, with
+   the square of the soak, a hundredth of that when the ground is dry and not at all when it is frozen; its walls run
+   together by a 3 x 3 blur of small weight. The loss is the same share in the same time, so the time a tile waited is made
+   up for in one step: a near tile is worked on every two seconds of soaked ground (32 a frame at most), a far one only when
+   it comes into L0 or its prints are gone. Nothing of a print is kept but its depth in the map.
+3. **Stamps** (`da_prints_stamp.cs`, one group a print): a capsule with a flat floor and a wall that slides over a share of
+   its width, wide in dry sand; a boot from the heel to the toes, narrow and shallow under the arch; a bowl for craters and
+   for the dead. What L0 cannot hold goes to L1, wider and as much shallower. The deepest wins.
+4. **Pool** (`da_prints_pool.cs`): the tiles that changed hand their mean depth to L1.
+5. **Composite** (`da_prints_composite.cs`): the height with a low rim (half of the mean depth round a point, 1.5 cm at most),
+   its slopes and the hollow, for the tiles that changed.
+
+**In the picture** (`da_prints.h`, read by the terrain's shaders `deffer_impl_flat.ps` and `da_voxel.ps`): within 6 / 10 /
+14 m of the eye (Default / High / Extreme) the ray goes on under the surface to the print's floor and the ground's own
+layers are read there; the slopes tilt the normal, pebbles and straw are pressed flat, the floor is darker and, in the wet,
+darker still and glossier, the walls take a share of the sky. Where water stands on the ground, prints deeper than its level
+hold some: the level follows the standing water of the puddles from 4.5 cm down to 1.2 cm under the ground, and there is
+none in ground that is not soaked. It is the water of a puddle: `da_print_water` gives `da_puddles` the same number in the
+terrain's pass, the reflections' and the wet ground's.
+
+`r__snow_stats` says how many tiles hold prints and what the last frame did; the passes are inside the timer `SnowPrep`.
 
 ## The snow grid
 
@@ -632,6 +679,9 @@ ice at their feet).
 - The flat shore the grid keeps beside frozen water is lit as snow (code 31) where little or none lies on it: a
   bare strip of gravel there loses its normal map's relief.
 - No snow footstep sounds, no walkable ice, no winter sun path (decision D14).
+- Prints in soft ground lie on terrain alone and are drawn straight down: a road, a floor and a steep bank show none. A
+  save does not keep them. A boot has no tread: a texel is 2.3 cm. Prints L0 left behind come back as dents without a
+  form. The water in them is a picture: `PuddleAt`, which the splashes ask, does not know it.
 
 ## QA
 

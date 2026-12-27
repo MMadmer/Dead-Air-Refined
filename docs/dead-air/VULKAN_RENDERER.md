@@ -430,7 +430,7 @@ queue, so `rt_tier`/`rt`, `vrs_tier`/`vrs` and `acq` read 0 (section 6.4).
 `r__gpu_log N` prints every N frames the mean of every frame resolved since the previous line (`Backend/GpuTimers.cpp`):
 `* [gpu] frame= scene= sun= lights= clouds= march= combine= ms (ao= forward= bloom= aa= post=)`, then the slot fields
 (`ripple vrs grass grass_gen snow_prep snow_grid snow_layer shrubs_bend trees terrain trees_bb trees_bake
-rt_scene rt_sun rt_ao rt_refl rt_gloss rt_gi rt_lamps effect_vol ssr visor light_smap light_vol post_shafts
+rt_scene rt_sun rt_ao rt_refl rt_gloss rt_gi rt_lamps effect_vol ssr visor light_smap light_vol retro_sheets post_shafts
 post_upscale post_mblur post_final post_pp`), the registered fields (`trees_cpu`, `veg_wait`, `terrain_cpu`,
 `grass_cpu`), `frames=` and `named=` (the share of the frame some slot covers). The anatomy follows in
 `[gpu.scene]`, `[gpu.sun]`, `[gpu.combine]`, `[gpu.rt]` and `[gpu.rest]` lines (every slot inside its parent, the time
@@ -815,7 +815,8 @@ the process there (`VK_EXT_memory_budget`) is some 7.25 GB, the rest is the desk
   - the screen-space reflections' scene and history go after 60 frames in which the traced reflections answered, and come
     back the frame they are wanted (some 90 MB at 1440p);
   - the textures of the effects' volumes, one set for all of them, are made the first frame that draws one and grow with
-    what is asked of them;
+    what is asked of them; what the volumes cast (`EFFECTS.md`: a map of 2 MB and 2 MB over the view at 2560x1440) is there
+    while one casts and goes 600 frames after;
   - the shrubs' GPU cut takes the room its lists need (SHRUBS.md), not the 64 MB of the most a frame may ask;
   - the blade grass's ground window is 16 bits a texel (GRASS.md: 32 MB instead of 64 at the Maximum distance);
   - the traced scene's reserve is 256 MB, and a scene refused for memory is built once the memory is free
@@ -995,6 +996,14 @@ portal's opening is asked for with 1/128 of the screen round it.
   builds) show the mesh and the tiles.
 - The suite `occlusion` holds the picture to rays through every triangle; `occlusion_bench` prints the time of a picture and
   of a question.
+- `IRender::BoxMayBeSeen` asks it for the engine: it waits for the frame's job. The far squads are asked about by it.
+
+### 18.2 Two bodies for one
+
+An object may show a share of its pixels only (`vis_data::share`), by the dither of the draw distances. With `vis_data::rest` it
+shows the pixels another of the share left over leaves: a figure of `EFFECTS.md`, "Life beyond the online radius", and the object that takes over from
+it make one whole body between them. A skinned model that shows a share is drawn by one level of detail, for the
+passage from level to level uses the same dither. A model that goes back to the pool is whole again.
 
 ## 19. The surface of a pixel
 

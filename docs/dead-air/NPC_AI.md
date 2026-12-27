@@ -38,6 +38,9 @@ senses parts. The mercenaries' coordination, the cover share over layouts and th
   breaks.
 - **They search.** After losing you, a squad searches from where it last knew you were; military, Duty and
   mercenaries sweep in pairs and quietly, and a squad gives up one man at a time.
+- **A weapon in the hands is noticed.** Hold it on somebody who is at peace with you and he says so, twice, before
+  anybody fires; lower it or put it away and it is over. What he does until then is a matter of his temper, and those who
+  stand by have eyes too.
 - **Hostility spreads by knowledge.** Attacking someone makes enemies of those who saw it or were told, not of every
   member of the faction within 100 m.
 
@@ -296,7 +299,7 @@ facing (+-30 degrees, 30-60 m) and a suspicion, never his enemy's position or hi
 pooling of combat members is off.
 
 Kinds (the Lua value, 0-based): contact, update, lost, man_down, leader_down, taking_fire, grenade, reloading,
-flanking, cover_me, fall_back, attack, help, search_assign, all_clear, surrender. Channels (0-based): voice, hushed,
+flanking, cover_me, fall_back, attack, help, search_assign, all_clear, surrender, threatened. Channels (0-based): voice, hushed,
 radio, gesture, pda, hq.
 
 ## Tactics
@@ -459,6 +462,84 @@ of combat a reported enemy (a mate's sighting, the HQ's relay) farther than `[ai
 the NPC never saw itself alerts it without making it one to fight: the guards of Cordon's checkpoint went over to the
 rookies' village after one man was seen on the hill by it.
 
+## People and the player's weapon
+
+While they are at peace with him, people mind what the player does with his hands and how close he keeps to them. One
+thing measures the hands, one ladder answers, and the scripts move the body and speak ("The Lua side"). No radius holds
+everybody at gunpoint and no message goes to all who are near: each person answers for what he sees himself, in his own
+update. Every number of this part is ours; they stand in `[ai_social*]` of the data file.
+
+**The posture** (`src/xrGame/player/WeaponPosture.h`) is what the hands say to people, taken once a frame from the item in
+the hands and from the ray of the player's crosshair, which is cast anyway:
+
+| Kind | When |
+|---|---|
+| away | empty hands, a detector, a bolt, binoculars lowered; in a seat |
+| drawn | a weapon in the hands that lies on nobody |
+| muzzle | it has rested on one person for `muzzle_ms` (0.7 s), no farther than `muzzle_m` (5 m) |
+| sights | it is aimed and has rested on him for `sights_ms` (0.35 s) at any distance; a blade within `blade_m`; a grenade in the hand, on nobody in particular too |
+| glass | binoculars at the eyes |
+
+A weapon that passes over somebody says nothing, a trembling hand keeps its target until it has been elsewhere for
+`off_ms`, and a run lowers the weapon. A window or a talk that puts the weapon away is no sign of peace: it counts as drawn
+while the slot is shut and for `hold_ms` after it, so closing a window is no new threat. A holster is taken at its word at
+once.
+
+**Who notices.** A person takes the weapon in after `notice_ms` (0.3-0.9 s, by the person) when he sees the player within
+`see_m`, has heard him reload or handle an item right behind his back, or a neighbour of his community is on a ladder
+already. An aim from the dark, from behind or from far away is not noticed. A bullet past him needs no eyes.
+
+**The ladder of the threatened**
+
+| Step | Becomes | Out of it |
+|---|---|---|
+| 1 notice | he looks, stops | |
+| 2 word | after `word_ms`: the first warning | a lowered muzzle leads no farther |
+| 3 stand | under the sights for `stand_ms` more, and `voiceless_ms` on top when no phrase could be said; at once after a shot | |
+| 4 unwatched | the careful and the frightened, once the player has not looked their way for `unwatched_ms`: they go, the frightened and traders call for the guards | watched again for `rewatched_ms`: back to 3 |
+| 5 fight | the bold alone, armed, seeing the player: both `warnings` have been spoken and he has been under the sights, or bullets have gone past him, for `count_ms` without a break since the second | see below |
+
+A break in the pressure begins the count anew. The ladder is over when nothing has pressed him for `calm_ms` (1.5 s after a
+muzzle, 3 s at the first steps, 4 s from the stand on), when he has lost the player for `lost_ms`, or when the two begin to
+talk. A frightened man whom nobody has come to help draws after `draw_ms` and goes on as a bold one, warnings included. A
+friend never opens fire, nor does anybody whose last step the script has set lower.
+
+**Tempers** - bold, careful, frightened - are judged when a ladder begins, from the rank, the community, the mates near by,
+the wounds and a constant of the person (`[ai_social_temper]`), so the same man takes it the same way tomorrow. A friend is
+always careful; of the others an unarmed man and an ecologist are always frightened, and a man alone below the third band is
+never bold.
+
+**Those who see it.** One incident goes on at a time on a level, about the first person who has come to words; whoever else is
+threatened climbs a ladder of his own and has the next one. Mates (his squad, or his community within `mates_m`) take a part
+when they see the player or him: they look, stand by him from his third step on - the bold once the player looks away - and
+the bold fire after him, each with a delay of his own. Others within `strangers_m` look on from the third step, and the
+unarmed and the frightened leave. A call goes out as the message `threatened`, by voice and radio, to who can hear it; it
+names no enemy and moves nobody's attitude. Up to `guards_come` guards come, and an armed man of the caller's community when
+no guard has answered in `guards_wait_ms`; they speak from `guard_talk_m` on, then draw, then count. No more than `mates_max`,
+`strangers_max` and `answer_max` people take part, look on and fight at once.
+
+**A fight by the ladder** makes the player an enemy of this one person through his attitude alone: no goodwill is spent and
+nothing of it is saved. It ends when the player's weapon has been away for `yield_ms`, when he has been out of sight for
+`fight_lost_ms`, or when he is farther than `fight_m`. A hit on somebody who does not fight yet is another matter: from there
+on the relations of the game decide.
+
+**Company.** An ordinary person whose script allows it also minds being followed (closer than `follow_m`, behind him, the same
+way), crowded and stared at, through binoculars too. One clock counts it and runs back when it is over; at `steps_s` (10, 16,
+22, 28, 38, 46 s) come a glance over the shoulder, a look, words, a demand, turning off the way and an answer: the bold see
+to it themselves, the others call a guard. Whom he has neither seen nor heard he does not mind. A queue at a trader is no crowd,
+and in a passage narrower than `narrow_m` walking behind somebody is no pursuit.
+
+**Memory.** Who had to say a word remembers it for `remember_h` hours of the game, and worse when it came to the stand or to a
+hit: the next time he notices sooner and minds company at twice the pace, and when it was worse he begins with words. Of who
+goes offline while the player stays on the level no more than `away_h` is left. Chunk `AIS1` ("Save data").
+
+**The look aside** (`[ai_social_glance]`) turns the spine, the shoulders and the head over whatever the body does, on a chair
+and at an animation point too, up to `yaw_deg` and `pitch_deg` from where the body faces. It gives way to an aimed weapon and
+is not worked out farther than `far_m` from the camera.
+
+Nobody minds the player's weapon while a scene holds his controls (`level.disable_input`), nor does anybody who fights, is
+wounded, answers another danger or belongs to a community of `never`.
+
 ## The Lua side
 
 `dead_air_x64_ai.script` (auto-started) wraps base DA scripts at run time and keeps each original, so
@@ -487,6 +568,85 @@ them.
   online; the vertex is now applied only on its own level and within `offline_vertex_max_m` of where ALife brings the
   NPC online. The save format is unchanged.
 
+### People and the player's weapon: `dead_air_x64_ai_social.script`
+
+The engine measures the posture of the player's hands and climbs the ladder of every person. This script says who may
+climb it and how far, moves the body, chooses the words and gives everybody back to his work. It is on with
+`ai_feature social`; switched off, the wrapped functions of the base scripts answer as they always did. Its numbers are
+`[ai_social_script]` and `[ai_social_voice]` of the data file, all of them ours.
+
+**Who takes part.** The engine is told of a person (`ai_social_person`) at the first tick after he is spawned and after
+every reset of his logic, again when the weapon comes to rest on him, and whenever he takes a part in anything of this: a
+task may have come since.
+
+| Person | Kind | Last step | Minds being followed |
+|---|---|---|---|
+| a community of `never`, a scheme of `alone_schemes`, everybody while the player fights in the arena | none | - | no |
+| a companion of the player | companion | 2, a word | no |
+| a logic with `trade` | trader | 4 | no |
+| `guard_words` in the name of his logic or of its file | guard | 5, or 4 as below | no |
+| a story id, a giver of a task, a logic written by hand | ordinary | 4 | no |
+| a logic that keeps him out of combat with the player (`combat_ignore_cond`, as in the no-fight zone of a base) | as he would be | 4 | as he would |
+| a scheme of `seated_schemes` | ordinary | 5 | no |
+| anybody else | ordinary | 5 | yes |
+
+Nobody whose last step is below 5 opens fire. A logic is written by hand when the job of his smart terrain has a file of
+its own, or when he has a file of logic and no terrain. He, a person with a story id and a trader never walk: what would
+move them is played on the spot or not at all.
+
+**The body.** The generic scheme `da_social` stands in the planner of every stalker between the anomaly and the meeting:
+combat, danger and an anomaly go before it; the meeting, corpses and the wounded, the idle motions and the job after it.
+Its evaluator is true while there is something to play, and gives way to a wound, a blow and a talk. It also gives way
+to a meeting whose own section names `actor_has_weapon`, as soon as that meeting has noticed the player; the defaults of
+`xr_meet` do not count as an answer of his own.
+
+| Role and step | Bold | Careful | Frightened |
+|---|---|---|---|
+| threatened, 1 and 2 | stops and looks, steps out of the line of a lowered weapon | the same | the same |
+| threatened, 3 | aims | backs away | hands up |
+| threatened, 4 | aims | goes to his people | hands up |
+| mate, 3 and 4 | aims | goes away | goes away |
+| bystander, 2 | goes away | goes away | goes away |
+| guard, 1 to 3 | runs to the caller, warns, aims | the same | the same |
+| followed, 4 to 6 | stops and demands, turns off the way, shoves within 2 m | the same, but leaves at the last step | as the careful |
+
+At the first two steps only the `halt_schemes` stop; all others stay in their seat or on their way and turn the head. A
+trader does not back away: he aims or raises his hands, and ducks from a shot. A guard called because somebody is
+followed stands by and demands, and does not draw. After the third step a person looks at the player for a few seconds of
+his own (`settle_s`) before he returns to his work.
+
+**Words** are recordings of his own voice, `[ai_social_voice]`, played beside the sound themes, whose state is part of
+the save. A voice of its own (`human_01_custom`) borrows what it lacks from the common one. A word of the ladder
+interrupts what he was saying. The two warnings are reported by `ai_social_warned` when the phrase has started; a person
+without recordings warns nobody and therefore never opens fire. Warnings and the words of who backs away or raises his
+hands keep no pause, all others keep one person's pause and everybody's. A guard who has come speaks for the one who
+called him. While the weapon is only in the hands, the nearest guard, trader or eldest of a fire remarks on it now and
+then; a remark is no warning.
+
+**Traders** do no business with a weapon on them from the third step on. Sidorovich, who has no planner, is watched by
+the posture alone: under the sights, or with a grenade in the player's hand near by, he stops the talk, moves and speaks
+angrily, and serves again as soon as it is over. Another trader of his scheme whose model has not his motions, as the
+Forester, only stops the talk.
+
+**Stories at a fire.** From the second step on, the sights, a grenade, a blade or a shot at anybody of the circle break a
+story off; so do a muzzle that stays on the teller and his leaving. The story keeps its phrase: after `quiet_s` of quiet
+the same teller says the broken phrase again and goes on, until `story_keep_s` is over or he is dead. In the meantime no
+other story begins, nor does one while somebody of the circle has a part in a threat. A listener who leaves does not end
+it, and a teller greets nobody and cannot be spoken to while he tells. Music breaks off in the same way and begins anew.
+
+**After a danger** everybody within 60 m of the player stands ready for a time of his own (`ready_s`) and looks round
+before he returns, so a camp does not sit down in one moment. While a person is on a ladder the player is no danger to
+him (`xr_danger`): the ladder answers, not the danger scheme.
+
+**The answer stays with those who gave the warnings.** Who fights by the ladder (`ai_social_fights`) makes nobody else an
+enemy: hits on him and his reports do not spread hostility, his community does not count as fighting the player, and his
+smart terrain raises no alarm. A death is another matter: when the player kills a threatened person, the mates who stand by
+him and see the player become his enemies for good.
+
+Wrapped, with the originals kept: `xr_meet.process_npc_usability`, the evaluators `xr_meet.evaluator_contact` and
+`xr_danger.evaluator_danger`, `update` and `unregister_npc` of the camp of `sr_camp`, `set_story` of `sound_manager`, and
+`reset_scheme` and the motion requests of `mob_trader`. The script keeps nothing in a save.
+
 ## Architecture
 
 `CAI_Stalker::shedule_Update`, alive branch, in this order:
@@ -498,7 +658,7 @@ them.
 4. `da_ai_pre_memory` - the bullets that passed close by become estimates of the shooters.
 5. `memory().update(dt)` - the visual memory looks by the stock rules, beliefs back the lookups.
 6. `da_ai_post_memory` - knowledge (ageing, forgetting) -> comms (sender decisions, due deliveries) -> morale ->
-   tactics (roles, fire intent) -> search; then the per-squad step, at most every 250 ms.
+   tactics (roles, fire intent) -> search -> the player's weapon; then the per-squad step, at most every 250 ms.
 7. `Think()` - the planner.
 
 Other hooks: `da_ai_spawn` (end of `net_Spawn`, alive only: state, profile, radio trait, restored beliefs),
@@ -506,11 +666,12 @@ Other hooks: `da_ai_spawn` (end of `net_Spawn`, alive only: state, profile, radi
 actually applied, after the Lua before-hit callback), `da_ai_update_cl` (the fire gate, decided on the main thread
 before the object handler is queued: with `mt_object_handler` the object handlers of different stalkers run in
 parallel, so nothing they reach may run Lua or touch another NPC's state), the weapon's shot and fire-loop hooks,
-the bullet near-miss queue, and `da_ai_forget` when the objects of a game go
+the bullet near-miss queue, `da_ai_update_actor` (the player's own update: the scripts hear of his posture and of the steps
+of the ladders there, where no stalker is online too), and `da_ai_forget` when the objects of a game go
 (`CLevel::remove_objects`: the end of the level, and a saved game loaded over it).
 
 State: `CAI_Stalker` holds one `DaAi::NpcState*` (profile, sim squad id, band, radio trait and one pointer per part:
-knowledge, senses, comms, tactics, morale, search). Squads are keyed by the sim squad id (`m_group_id`; an NPC without
+knowledge, senses, comms, tactics, morale, search, the player's weapon). Squads are keyed by the sim squad id (`m_group_id`; an NPC without
 one is a squad of one); the AI leader is the alive member with the highest band (ties: rank, then the engine
 commander order), not the engine's lowest-id commander. Offline NPCs have no state and receive nothing. Budget: 48 new
 rays per frame round-robin (`[ai_config] rays_per_frame`); rays that already existed and only changed flags are
@@ -570,6 +731,7 @@ as `stalker_ids.da_property_*` / `stalker_ids.da_action_*`.
 | `0x00DA0006` | `prop_flank_role` | property | the ordered flanker with a covered route (not while a burst of the grace ends) |
 | `0x00DA0010` | `prop_search_spot` | property | holds an assigned, uncleared search spot |
 | `0x00DA0011` | `prop_search_cover` | property | its search partner moves and it overwatches |
+| `0x00DA0020` | `prop_social` | property | the ladder asks for his body; in the planner by the script alone |
 | `0x00DA0101` | `op_suppress_fire` | operator, weight 2 | bursts at the own last-seen point and the cover edges beside it |
 | `0x00DA0102` | `op_fall_back` | operator | move to the fall-back cover |
 | `0x00DA0103` | `op_hold_ambush` | operator | hold cover, fire only inside the band |
@@ -578,6 +740,7 @@ as `stalker_ids.da_property_*` / `stalker_ids.da_action_*`.
 | `0x00DA0106` | `op_flank` | operator | run the ordered covered route (one step to `PureEnemy`: kill enemy weighs 4); in cover at its end |
 | `0x00DA0110` | `op_search_sweep` | operator | search sub-planner: sweep a spot |
 | `0x00DA0111` | `op_search_overwatch` | operator | search sub-planner: cover the partner |
+| `0x00DA0120` | `op_social` | operator | what he does on his ladder; in the planner by the script alone |
 
 Replaced evaluators keep their ids and hold the stock one, which they call when their feature is off: `Panic`
 (morale), `EnemySeeMe` (knowledge), `TooFarToKillEnemy` (tactics; re-enables the stock get-distance sub-planner),
@@ -628,7 +791,9 @@ changes the NPC's community; the radio trait is never re-rolled.
 `[ai_armour_classes]`, `[ai_armour_overrides]` (DA NPCs wear no outfit item, so the suit class is read from the visual's
 name), `[ai_errors]`, `[ai_noise]`, `[ai_light]`, `[ai_comms]`,
 `[ai_comms_barks]`, `[ai_comms_voice]`, `[ai_comms_kinds]`, `[ai_comms_lines]`, `[ai_tactics]`, `[ai_morale]`,
-`[ai_morale_weapons]`, `[ai_morale_monsters]`, `[ai_modifiers]`, `[ai_search]`, `[ai_sworn_enemies]`, `[ai_script]`.
+`[ai_morale_weapons]`, `[ai_morale_monsters]`, `[ai_modifiers]`, `[ai_search]`, `[ai_social]`, `[ai_social_ladder]`,
+`[ai_social_follow]`, `[ai_social_temper]`, `[ai_social_glance]`, `[ai_social_script]`, `[ai_social_voice]`,
+`[ai_sworn_enemies]`, `[ai_script]`. A file without `[ai_social]` leaves the player's weapon out of it.
 
 A module patches it like any other config (`patch\*.ltxp`):
 
@@ -651,7 +816,7 @@ and typed, every character target defined, the class, rule and armour tables wel
 
 ## Save data
 
-Two versioned `.scov` chunks (`SAVE_COMPATIBILITY.md`); `.scop` and `.scoc` are unchanged, and the memory managers keep
+Three versioned `.scov` chunks (`SAVE_COMPATIBILITY.md`); `.scop` and `.scoc` are unchanged, and the memory managers keep
 their save layout (the values are estimates for stalkers).
 
 - `AIK1` - beliefs of online stalkers (at most 16 per NPC, younger than their forget time), applied when the NPC
@@ -659,8 +824,11 @@ their save layout (the values are estimates for stalkers).
   memory pool loaded from `.scop` gives no stalker a belief.
 - `AIT1` - the session table of radio traits (rolled or not, carries a radio), for every NPC that has been online, so
   the trait survives loads and offline periods. A save without it rolls every NPC once at its next online spawn.
+- `AIS1` - who remembers the player's manner, how badly and for how much longer. A save without it is one in which nobody
+  remembers anything.
 
-Awareness, suppression, morale, fatigue, roles, search plans and messages in flight are transient and reset on load.
+Awareness, suppression, morale, fatigue, roles, search plans, ladders, a fight by the ladder and messages in flight are
+transient and reset on load.
 
 ## Lua API
 
@@ -687,6 +855,13 @@ rest for stalkers; any other object returns the neutral value:
 | `npc:ai_profile(key)` | the resolved profile value as a string |
 | `npc:ai_weapon_class(item)` | `pistol`, `smg`, `shotgun`, `rifle_old`, `rifle`, `mg`, `dmr`, `launcher`, or empty |
 | `npc:ai_danger_near(pos, radius, since)` | the type of the nearest danger the NPC holds within `radius` of `pos`, perceived at or after `since` (`time_global`), else -1 |
+| `npc:ai_social_person(kind, last_step, follow)` | - (who he is on the ladder, how far he may go, whether he minds company; kind 0 leaves him alone and ends what goes on). `dead_air_x64_ai_social` calls it anew after a reset of his logic and when the weapon comes to rest on him: a mod uses `leave_alone(npc)` of that script instead |
+| `npc:ai_social_warned()` | - (a warning has just been spoken: the ladder counts from here) |
+| `npc:ai_social_role()` | 0 none, 1 threatened, 2 mate, 3 bystander, 4 guard, 5 followed |
+| `npc:ai_social_step()` | the step of his role, 0 = none |
+| `npc:ai_social_temper()` | 0 bold, 1 careful, 2 frightened: of the ladder he is on, else the one he would begin with |
+| `npc:ai_social_fights()` | bool (he fights the player by the ladder alone) |
+| `npc:ai_glance(obj, seconds)` | - (turns his head to `obj` over whatever his body does; 0 seconds: until it is ended, nil ends it) |
 
 Sources (0-based): none, seen, heard_shot, heard_step, heard_reload, heard_item, heard_voice, hit, near_miss,
 muzzle_flash, flashlight, report_voice, report_hushed, report_radio, report_gesture, report_pda, report_hq, witness,
@@ -702,6 +877,13 @@ Reports: `dead_air_x64_ai.subscribe_report(fn)` / `unsubscribe_report(fn)`; `fn(
 sender)` is called for a delivery, at most once per receiver and target per 2 s, with the kind and channel indices
 above, from a once-per-frame dispatch (at most a frame after the delivery, never inside an NPC's update). It is not a
 `RegisterScriptCallback` name: DA's callback table is a closed local, an unknown name is dropped silently.
+
+The engine calls two functions of `dead_air_x64_ai_social`, once a frame from the player's update and at most a frame late:
+`on_player_posture(kind, tool, target_id, previous_kind)` when the posture changes and `on_social_step(npc, role, step,
+previous, temper, cause, about)` when a ladder does. Several steps of one person in a frame come as one; `target_id` and
+`about` are 65535 for nobody. Kinds: 0 away, 1 drawn, 2 muzzle, 3 sights, 4 glass; tools: 0 none, 1 firearm, 2 blade,
+3 grenade, 4 glass; causes: 0 none, 1 muzzle, 2 sights, 3 grenade, 4 shot, 5 blade, 6 following, 7 crowding, 8 staring,
+9 a mate, 10 called.
 
 ## Console diagnostics
 
@@ -727,21 +909,23 @@ object's own records and names the first difference of each. To compare two buil
 
 Feature names: `knowledge`, `hearing`, `near_miss`, `comms`,
 `radio`, `doctrine`, `cover_score`, `roles`, `suppression`, `grenades`, `reaction`, `settle`, `morale`, `search`,
-`scripts`. A part switched off falls back to the stock path; beliefs keep being recorded, so switching it back on is
-seamless.
+`scripts`, `social`. A part switched off falls back to the stock path; beliefs keep being recorded, so switching it back on is
+seamless. What is no part of people asks `social` too: the round of a mutant's day, how a flesh and a tushkano take a sound
+(MODDING.md, "The brain of a mutant") and the small animals (MODDING.md, "Small animals").
 
 Output: `[ai] t=<s> dt=<s> frames=<n> key=value ...` and `[ai] c=<community> key=value ...`, a long table on several
 lines with the same prefix (under 1000 characters each). `p_*_us` are microseconds per second of game time (ms per frame = value x dt / frames / 1000).
 
 | Part | Counters |
 |---|---|
-| core | `npcs`, `squads`, `profile_default` (NPCs on the default profile), `rays`, `rays_deferred`, `p_total_us`, `p_max_us` (worst single NPC update), `p_max_pre_us`, `p_max_know_us`, `p_max_comms_us`, `p_max_morale_us`, `p_max_tactics_us`, `p_max_search_us`, `p_max_squad_us` (worst of each part of an NPC update: what `p_max_us` is made of), `p_max_comms_tx_us`, `p_max_comms_rx_us` (the comms part's sending and taking in; inside them `p_max_comms_snd_us` the sound starts, `p_max_comms_desc_us` the spot descriptions, `p_max_comms_msg_us` one delivery's handlers), `p_max_flank_us` (a flank route search step), `p_max_sq_comms_us`, `p_max_sq_tactics_us`, `p_max_sq_morale_us`, `p_max_sq_search_us` (each lane's part of the squad step) |
+| core | `npcs`, `squads`, `profile_default` (NPCs on the default profile), `rays`, `rays_deferred`, `p_total_us`, `p_max_us` (worst single NPC update), `p_max_pre_us`, `p_max_know_us`, `p_max_comms_us`, `p_max_morale_us`, `p_max_tactics_us`, `p_max_search_us`, `p_max_social_us`, `p_max_squad_us` (worst of each part of an NPC update: what `p_max_us` is made of), `p_max_comms_tx_us`, `p_max_comms_rx_us` (the comms part's sending and taking in; inside them `p_max_comms_snd_us` the sound starts, `p_max_comms_desc_us` the spot descriptions, `p_max_comms_msg_us` one delivery's handlers), `p_max_flank_us` (a flank route search step), `p_max_sq_comms_us`, `p_max_sq_tactics_us`, `p_max_sq_morale_us`, `p_max_sq_search_us` (each lane's part of the squad step) |
 | knowledge | `k_seen`, `k_heard`, `k_hit`, `k_report`, `k_rumour`, `k_restored`, `k_forgot`, `k_aim_fallback`, `k_blind_shot` (a shot at a target not in own sight outside suppression; must stay 0), `k_candidates`, `k_callback` (calls of the script's enemy callback), `p_know_us`, `p_know_cand_us` (its enemy-candidate part) |
 | senses | `s_noise_shot`, `s_noise_shot_sil` (shots heard, of them with a suppressor), `s_near_miss`, `s_heard_err`, `p_sense_us` |
 | comms | `c_sent_<ch>`, `c_recv_<ch>` (voice, hushed, radio, gesture, pda, hq), `c_lat_voice_ms`, `c_lat_radio_ms`, `c_lat_min_ms`, `c_rep_err`, `c_net_lost`, `c_witness`, `c_relay`, `c_radio_npcs`, `c_radio_violation` (must stay 0), `c_deferred` (work left for the next update by the per-update shares), `p_comms_us` |
 | tactics | `t_shots`, `t_shots_supp`, `t_shots_oob`, `t_react_ms` (identification to the first command to fire at him over an unbroken sight; fire-on-order holds and out-of-band targets are left out), `t_react_due_ms` (the reaction the gate waited for, same samples), `t_react_base_ms` (its rolled `react_ms`), `t_cover_ms`, `t_combat_ms`, `t_open_m`, `t_flank`, `t_flank_role` (flank orders taken), `t_flank_noroute` (dropped: no covered route), `t_alt_advance` / `t_alt_grenade` / `t_alt_hold` (the leader found no covered flank route and chose this instead), `t_suppress`, `t_fallback`, `t_ambush`, `t_advance`, `t_grenade`, `t_return_fire` (exchanges started), `p_tactics_us` |
 | morale | `m_worried`, `m_panicked`, `m_retreat_orderly`, `m_retreat_scatter`, `m_relocate`, `m_surrender`, `m_leader_known`, `m_casualty_known`, `m_recovered`, `m_help_shout`, `p_morale_us` |
 | search | `r_search`, `r_spots`, `r_cleared`, `r_found`, `r_giveup`, `r_giveup_spread_ms`, `r_quiet`, `r_investigate`, `r_torch_on`, `r_handover` (search handovers of a lost contact), `r_drop` (engine combat left while its enemy was alive, believed and not given up), `r_plan_deferred` (spot plans left for a later update), `p_search_us` |
+| the player's weapon | `x_notice`, `x_word`, `x_stand` (steps of the threatened), `x_call`, `x_guard` (guards who came), `x_fight`, `x_follow` (who began to mind company), `x_calm` (ladders that ended by themselves), `p_social_us` |
 
 ## Performance budget
 
@@ -749,6 +933,7 @@ lines with the same prefix (under 1000 characters each). `p_*_us` are microsecon
 |---|---|
 | all AI code (`p_total_us`) with 16+ online stalkers in combat | average <= 0.5 ms per frame; `p_max_us` <= 0.4 ms for one NPC update |
 | each part | <= 0.15 ms per frame (knowledge, senses), <= 0.1 ms (others) |
+| the player's weapon | nothing for whoever is farther than `near_m` and has no part; no ray of its own, no walk over all people, no allocation in a frame |
 | new rays | 48 per frame, round-robin, deferred beyond |
 | rays of the eyes | bounded by how many think in a frame ("Sight") |
 | memory | <= 4 KB per NPC, <= 2 KB per squad |
@@ -814,6 +999,8 @@ those near its fights); scenarios and criteria in `TEST_RECORD.md` ("NPC AI"). E
   up to a schedule period, longest far from the player: the army came 1.40x its gate, now 1.16x).
 - Stock DA NPCs saw 20-38 m in clear weather; stalkers now see to the fog, so open ground is more dangerous than
   before.
+- **The figures beyond the online radius are a picture** ([`EFFECTS.md`](EFFECTS.md), "Life beyond the online radius"). They have no senses, know nothing and take part in
+  nothing until the simulation makes objects of them.
 
 ## Decisions, and what was rejected
 

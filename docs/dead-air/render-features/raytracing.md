@@ -173,7 +173,7 @@ Order inside `phase_combine`: combine_1 -> scene grab ->
      tier, 3.14); a hit the frame shows (8-pixel edge margin, depth within max(0.05, 0.01 z)) takes its colour from `rt_SSR` (the lit, fogged frame, linear light).
    - **Off-screen shading**: albedo, vertex normal, sun = `L_sun_color * DA_LIGHT_DIFFUSE * N.L *` its own shadow ray (from Medium) and
      the clouds' shadow (3.13), the lamps of 3.15, ambient = hemi x `L_hemi_color` + `L_ambient`, emissive materials
-     added; then the combine_1 fog (camera to hit) and the current exposure, so both paths are the scene's linear light
+     added; then the haze (camera to hit: the frame's amount, the colour of its full depth, WEATHER.md) and the current exposure, so both paths are the scene's linear light
      (`OUTPUT_TRANSFORM.md`).
    - Miss: alpha 0.
    Output `$user$rt_refl` RGBA16F (rgb, confidence: 1 hit, edge-faded for reuse, 0 miss).

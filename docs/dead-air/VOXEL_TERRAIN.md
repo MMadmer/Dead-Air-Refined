@@ -154,6 +154,9 @@ material allows it. The level's `level.details` says what grows, as on any level
 time of the build. A level on a terrain is out in the open with or without that file: where it has none, the snow's bake
 (`da_snow_bake.cpp`) takes the terrain itself for the ground the slots would say.
 
+Prints in soft ground (SNOW.md) lie on the topmost surface: the game's material of the terrain under a foot says how deep,
+and the terrain's pixel reads its layers at the floor of the print. The floor of a cave shows none.
+
 ## Collision
 
 The triangles of the finest level, made where a query first comes and kept within 48 MB. They stand beside the static model

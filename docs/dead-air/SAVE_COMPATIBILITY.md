@@ -28,6 +28,9 @@ one behind every time; a load keeps the last of them. The console command
 `dar_story_state` writes to the log how much every registry holds and what it
 takes in a save.
 
+Small animals and the round of a mutant's day (MODDING.md) keep nothing: the flocks follow from the night, the place and
+the bodies, whose time of death `.scop` has always held, and the round from the hour and the home.
+
 ## Frozen container format
 
 All scalar values are explicitly encoded in little-endian order. Container
@@ -125,11 +128,13 @@ ID can be reused; ordinary online/offline transitions keep the record alive.
 | `0x584DFF03` | 1 | Run-time vars of a module PDA layout (`XmsPda`, MODDING.md "PDA layouts"): `u8 version`, `u32 count`, `count` pairs of zero-terminated name and value (cp1251). Absent when no script set a var. |
 | `AIK1` | 1 | NPC beliefs (`NPC_AI.md` "Knowledge"), 32-byte records: `u16 npcId`, `u16 targetId`, `u32 npcSectionCRC`, `f32 x, y, z`, `f32 err`, `u32 ageMs`, `u8 source`, `u8 confidence` (0..255), `u16 flags` (bit 0 enemy, bit 1 own sighting). Absent when no online stalker holds a belief. |
 | `AIT1` | 1 | NPC radio traits (`NPC_AI.md` "Communication"): `u16 npcId`, `u32 npcSectionCRC`, `u8 flags` (bit 0 rolled, bit 1 carries a radio), sorted by id. |
+| `AIS1` | 1 | What people remember of the player's manner (`NPC_AI.md` "People and the player's weapon"), 12-byte records: `u16 npcId`, `u32 npcSectionCRC`, `u8 level` (1 warned, 2 worse), `u8 flags` (bit 0 warned, bit 1 fought), `u32 secondsLeft` of game time, sorted by id. Absent when nobody remembers anything. |
 | `IDS1` | 1 | The object ids that were given back last and are free, no more than 4,096, `u16` each, in the order they were given back. After a load every other free id is handed out before them, so an id does not become somebody else's while something may still name its old owner. Absent when none was given back. |
 | `XMK1` | 1 | The absent modules this save keeps content of (below, "What a module brings"): `u32 count`, then per module `stringZ id`, `stringZ version`, `u16 ns`, `u32 spawnBase`, `u32 spawnSize`. Absent when no module is kept. |
 | `0x584F0000\|ns` | 1 | A module's ALife objects: `u32 count`, `stringZ module id`, `stringZ module version`, then `count` records `u16 objectId`, `u16 parentId` (`0xFFFF` none), `u8 flags` (bit 0: owned by declaration), `stringZ section`, `u64 classId` (the section's `class` the record was written by), `stringZ parentSection` (empty without a parent), `u32 size`, then `size` bytes: `u16 spawnSize`, the spawn packet, `u16 updateSize`, the update packet - exactly what the object registry writes into `.scop` for an object. Parents come before their children. Absent when the module has no object. |
 | `0x58450000\|ns` | 1 | What the game's own objects carry of a module's data: `u32 count`, `stringZ module id`, `stringZ module version`, then records `u16 objectId`, `u32 sectionCRC`, `u8 kind` and the kind's fields: 1 loaded ammo type and 2 grenade type (`u8 value`, `u8 written`), 3 a shotgun's cartridges (`u32 writtenCRC`, `u8 n`, `n` × (`u8 place`, `u8 value`)), 4 an installed upgrade (`u32 writtenCRC`, `u8 place`, `stringZ upgrade`), 5 the actor's model (`stringZ worn`, `stringZ written`), 6 a quest task of the module in the actor's task registry (`u16 registryKey`, `u16 place`, `u32 size`, then the task as the registry writes it: id and `CGameTask`). `written` is the value `.scop` was given, `writtenCRC` the CRC-32 of the list as `.scop` holds it - the game's own entries, the module entries left out or set to the first type. A kind this build does not know ends the reading of the chunk. Absent when nothing names the module's data. |
 | `0x56580000\|n` | 1 | What the running game dug and built of one level's voxel terrain (`VOXEL_TERRAIN.md`, "Saves"), a chunk a level: `stringZ level name`, then the bytes of `vox_save_edits`; `n` counts the levels in the order they were first changed in. A level's chunk is replaced while that level is played and kept as it is meanwhile. Over 16 MiB the save keeps the level's last chunk that fitted, with a line in the log. Absent for a level nobody changed. |
+| `0x57470000\|n` | 1 | The wetness of one level's ground (`WEATHER.md`, "The ground"), a chunk a level: `stringZ level name`, `u64 gameTimeMs`, `f32 x, z` of the grid's corner and `f32 cell` in metres, `u16 width, depth`, `f32 x, z` of the clouds' drift, `u8 look`, `u32 size`, then `size` bytes of LZO1X: the film of every cell, the soak, the pool, each byte less the one before it in its row. `size` 0 is a dry level. A level's chunk is replaced while that level is played and kept with its time meanwhile. A damaged chunk is passed over with a line in the log; without one the ground begins as the weather implies. |
 | `0x584DFF04` | 1 | The radios' state (`xms_radio.script`, `xms.save_data("xms.radio", ...)`): an opaque blob on the per-module data channel under the core pseudo-namespace `0xFF04`, kept like the quest runtime's. |
 | `0x4F430000\|c` | 1 | The state of component `c` of the game's objects (below, "Components"): `u32 count`, then `count` records `u16 objectId`, `u32 sectionCRC`, `u16 version`, `u32 size` and `size` bytes, sorted by id. Absent when no object has one. |
 
@@ -137,7 +142,7 @@ The XMS module set manifest (`XMS1`) and the per-module data (`0x584D0000|ns`)
 and spawn-ledger (`0x584C0000|ns`) chunk families are described in
 `XMS_ARCHITECTURE.md`; a core blob such as `0x584DFF01` follows the module blob
 rules (opaque payload, version 1, erased when the owner stores an empty blob).
-The six families `0x584D`, `0x584C`, `0x584F`, `0x5845`, `0x5658` and `0x4F43` are ranges by the
+The seven families `0x584D`, `0x584C`, `0x584F`, `0x5845`, `0x5658`, `0x5747` and `0x4F43` are ranges by the
 high word: no fixed chunk id is registered inside them (`save_extension_chunk_ids.h`
 proves it at compile time).
 
@@ -375,6 +380,13 @@ online spawn and keep the result. The original 0.98b ignores both chunks, an old
 keeps them byte-for-byte, and `.scop` / `.scoc` are unchanged: the memory managers keep their
 layout and simply hold estimates for stalkers.
 
+AIS1 keeps for how much longer an NPC remembers that the player held a weapon on him. The time is what is left, not a
+moment of the clock, and runs on from the clock of the loaded game. Staging validates the size, the level, the flags and
+the time, and drops every copy of a doubled id; a record whose NPC has another section by now is dropped when it is asked
+for, one whose object is unregistered goes with the object, and the table is cleared on a new game and before the chunk is
+staged. A save without the chunk is one in which nobody remembers anything. Ladders and fights by them are not kept, and
+`.scop` / `.scoc` are unchanged.
+
 A bad container header, directory, binding, or payload CRC is never interpreted
 speculatively. A bad payload CRC drops only that chunk. Within a structurally
 valid current chunk, a semantically invalid or duplicate object record is
@@ -411,8 +423,8 @@ the start of the next one.
   components of `.scov`, `lua` the storage of the scripts,
   `script_method` what is called an override.
 - **What is copied by the writer**: the order of the objects' records, the loaded save's unknown chunks (an immutable
-  shared list) and the edits of a voxel terrain (an immutable field) are taken by reference and turned into bytes on the
-  background writer, with the compression, the container's merge, the checksums, the files and the commit.
+  shared list), the edits of a voxel terrain (an immutable field) and the wetness of the ground (immutable cells) are taken by
+  reference and turned into bytes on the background writer, with the compression, the container's merge, the checksums, the files and the commit.
 - A capture that fails anywhere leaves the previous group as it is.
 
 **The frame of a save is to stand still for 16 ms at most**, on a machine the game recommends and in a world of tens of

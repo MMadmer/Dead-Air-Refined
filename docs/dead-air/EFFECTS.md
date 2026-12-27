@@ -16,13 +16,14 @@ The first half of this document is for those who write effects, the second for t
 
 Sources: `src/xrEffects` (the language: `Language`, `Compile`, `Program`; the machine code: `Run`; the playing:
 `Play`; the video card's half: `Card`; the old particles, fires and fog: `Classic`), `src/xrCrowd` (the ground, the
-ways, the places and the lanes of crowds), `src/xrEngine/EffectStage.cpp` (the stage of the frame),
+ways, the places and the lanes of crowds; `Far*`: the life beyond the online radius), `src/xrEngine/EffectStage.cpp` (the
+stage of the frame), `src/xrEngine/FarStage.cpp` (the figures and lights of that life),
 `src/xrEngine/EffectSounds.cpp`, `src/xrEngine/EffectBody.cpp`, `src/xrEngine/env/EffectsWorld.cpp` (what the world
 answers), `src/xrEngine/Profile/EffectsTool.cpp` (the window), `src/Layers/Vulkan/Render/EffectPainter.cpp`,
-`EffectVolumes.cpp`, `EffectMeshes.cpp`, `EffectLights.cpp`, `EffectCard.cpp`, `MeshPoses.cpp` (the drawing), shaders
+`EffectVolumes.cpp`, `SmokeShade.h`, `EffectMeshes.cpp`, `EffectLights.cpp`, `EffectCard.cpp`, `MeshPoses.cpp` (the drawing), shaders
 `r3/da_effect_*`, `src/xrGame/script/effects_script.cpp` (Lua). The library: `gamedata/effects/library`. The checks
 outside the engine: `GrizzlyTests effects`, `effects_library`, `effects_fluids`, `effects_fires`, `effects_card`,
-`crowds`, `crowd_world`; in the game: `tools/qa/stand/Invoke-Stand.ps1 -Scenario effects_api`.
+`smoke_shade`, `crowds`, `crowd_world`, `far_life`; in the game: `tools/qa/stand/Invoke-Stand.ps1 -Scenario effects_api`.
 
 ## A first effect
 
@@ -85,7 +86,7 @@ log says why once. After `effects_reread` an effect whose new text is broken goe
 | Command | Values | What it does |
 |---|---|---|
 | `effects_reread` | - | reads the files of the effects again |
-| `effects_list` | - | writes the effects that play into the log, the dearest first: milliseconds, instances, how many are in sight and at rest, particles on the processor and on the video card |
+| `effects_list` | the beginning of a name | writes the effects that play into the log, the dearest first: milliseconds, instances, how many are in sight and at rest, particles on the processor and on the video card. With the beginning of a name only those, and where each of their instances is |
 | `r__effects_quality` | 0 to 3 (3) | the quality: `engine.quality`, the settings that are given by quality, the emitters that have a least one, the detail of volumes |
 | `r__effects_budget` | 0 to 50 ms (4) | how long all effects together may take a frame before they are thinned out ("What it costs"); 0 is no limit |
 | `r3_volumetric_smoke` | on, off (on) | the fog volumes of levels |
@@ -171,7 +172,7 @@ is 2, `float(particle.id)`, `vec3(particle.color)` takes the first three parts, 
 | `gravity(scale = 0.5)` | runs a module; its inputs are given by their names |
 | `event(hit, position = p) when found.hit` | a call that is made only under a condition |
 | `if c { } else if d { } else { }` | |
-| `for i in 0..4 { }` | `i` is 0, 1, 2, 3; the bounds are plain numbers, 64 turns at most |
+| `for i in 0..4 { }` | `i` is 0, 1, 2, 3; the bounds are plain numbers, 64 turns at most. A block takes 131,072 statements at most, those of its loops and of what it calls among them |
 | `return v` | the answer of a function, not under a condition that differs from particle to particle |
 
 The operators, the weakest first: `? :`, `||`, `&&`, `== !=`, `< > <= >=`, `+ -`, `* / %`, and before a value `-` and
@@ -180,7 +181,10 @@ divisor.
 
 Eight particles go through a program at once (or 64 on the video card), so both sides of an `if` are worked out and
 the condition chooses between the values. What costs is therefore everything that is written, not what is chosen; only
-a question to the world, an event, `play` and the like are done for nobody whose condition does not hold.
+a question to the world, an event, `play` and the like are done for nobody whose condition does not hold. A name that
+is written on one side or on both has to be of one type after them: a whole number and a float become a float, while
+numbers of different widths, a truth beside a number, or a text that differs are errors. A name that `let` makes within
+the braces ends with them, and one of the same name outside is as it was.
 
 A **curve** is a value over a number:
 
@@ -291,6 +295,7 @@ Pictures (`.tga` of 8, 24 or 32 bits, up to some 131 000 points) and fields (`.f
 | `wind_at(position)` | the wind of the weather with its gusts, as much of it as reaches the effect, `vec3` | yes |
 | `stir_at(position)` | what blasts, anomalies and rotors make of the air, `vec3` | yes |
 | `is_stirred(position, radius)` | whether there is any of that | yes |
+| `rain_at(position)` | the rain or the snow of that place, 0 to 1, as much of it as the roofs let through | no |
 | `on_body(pick)` | a point of the skin of what the effect is played on: `.position`, `.normal`, `.velocity`; `pick` 0 to 1 chooses it. Only in the blocks of particles | yes |
 
 An effect that asks `on_body` is played on the body of the object it is given to (`effects.play_on`, or the engine's
@@ -609,7 +614,7 @@ the scene (`LIT_PARTICLES.md`).
 `shape = plane` turns its face to the camera or to `facing`, `tube` is round, `cross` puts `turns` planes across each other.
 `steps` puts so many pieces between two particles, 0 as many as the bend asks for, 16 at most. `mapped = whole` lays
 the picture `tiles` times over the whole, `mapped = metre` so many times over a metre, `mapped = given` takes the
-input `along`.
+input `along`. Along a ribbon the picture repeats, whatever the shader says of its edges; across it the shader decides.
 
 **Meshes**: `models = "a, b, c"` names up to 16 models without a skeleton or with one, `mesh` chooses.
 `motions = "run_0, idle_0"` names motions of their skeletons, `motion` chooses one and `phase` is the time in it, in
@@ -626,9 +631,21 @@ their picture on what they hold, along their z.
 volume is large in the picture) goes through the cells; the light of the sun is worked out through the volume itself,
 the sky and the lamps light it as well.
 
+What has `density` and is no liquid takes the sun from the world behind it: the ground, plants, particles, other volumes
+and the air. Only `density` counts, not `glow`: a fire shades the ground by its soot. A volume casts while it is in
+sight and great enough in the picture; from `r__effects_quality` 1 on, the greatest first:
+
+| `r__effects_quality` | 0 | 1 | 2 | 3 |
+|---|---|---|---|---|
+| volumes that cast | 0 | 4 | 8 | 16 |
+| from this part of the picture's height on, whole at twice as much | - | 0.06 | 0.04 | 0.025 |
+| texels of a side of the shadow's map, at most 0.5 m each | - | 256 | 384 | 512 |
+
+A volume out of sight casts as well, so long as its shadow may fall into the picture within 100 m of it.
+
 | Setting | Default | |
 |---|---|---|
-| `edges` | 3 | cells over which the sides of the box are softened |
+| `edges` | 3 | cells over which the sides of the box are softened and its corners rounded |
 | `detail`, `detail_size`, `detail_rise` | 0, 0.3, 1 | a fine noise folds what is seen by so many cells; its size in metres, and how fast it rises, metres a second |
 | `lobe` | 0.5 | how much the sun shines through towards the eye, -0.95 to 0.95 |
 | `brightest` | 0 | the glow is scaled down to no more than this by its strongest channel; 0 is no limit |
@@ -809,6 +826,7 @@ it names; the effect of `particles.xr` keeps its name, its group and whoever pla
 | `[shader_blast_group]` | the name of a group = a preset: the group gets a blast in addition |
 | `[shader_blast_mute]` | the sprite effects that are silent within those groups, and only there |
 | `[shader_blast_<name>]` | the preset of a blast; where it is, the preset is one |
+| `[hot_air]` | the name of a sprite effect = how strongly it bends the picture behind it, 0 to 1; 1 where it is not named |
 | `[shader_volume_<name>]`, `[shader_fire_<name>]` | the preset of a fire: the first of them where the file has it. The shipped ones inherit the second |
 
 A fire exists twice, as `da_fire\<name>` with fine cells and `da_fire\<name>\far` with half as many along each axis.
@@ -827,13 +845,13 @@ The keys of a fire, with the value that stands for one that is missing:
 | `fluid_bed` | 0.35 | `deep` |
 | `fluid_fuel`, `fluid_couple`, `fluid_inject` | 0.8, 4, 0.35 | `fuel_there`; `catches`, twice as much; `blows`, 2.5 times as much |
 | `fluid_burn`, `fluid_ignition` | 6, 0.08 | `burns` x 1.5; `kindles` |
-| `fluid_t_per_burn`, `fluid_smoke_per_burn`, `fluid_expansion` | 1.5, 0.6, 0.5 | `burning_heat`; `burning_smoke` x 8; `burning_swells` x 2 |
+| `fluid_t_per_burn`, `fluid_smoke_per_burn`, `fluid_expansion` | 1.5, 0.6, 0.5 | `burning_heat`; `burning_smoke` x 5; `burning_swells` x 2 |
 | `fluid_cooling` | 2.2 | `heat_fades` x 0.85 and `heat_goes` x 0.55: the height of the flame |
 | `fluid_buoyancy`, `fluid_smoke_lift`, `fluid_vorticity` | 20, 0, 0.12 | `rise` x 0.55; `weigh`, with the other sign; `swirl` x 3 |
 | `fluid_smoke_fade` | 0.4 | `smoke_fades` |
 | `fluid_douse`, `fluid_smoulder`, `fluid_smoulder_soot` | 1.2, 10, 0.5 | `goes_out`; `smokes_on`, 1.5 at the least; `smoulders` x 2 |
 | `fluid_flame`, `fluid_emission_pow`, `fluid_core_t` | 10, 3, 1.8 | `glows` x 3.5; `power` + 0.5; `hottest` x 0.75 |
-| `fluid_absorb`, `fluid_absorb_hot`, `fluid_albedo` | 2, 0, 0.6 | `absorbs` (of the plume four times as much); `absorbs_hot`; `albedo` |
+| `fluid_absorb`, `fluid_absorb_hot`, `fluid_albedo` | 2, 0, 0.6 | `absorbs` (of the plume twice as much); `absorbs_hot`; `albedo` |
 | `fluid_detail`, `fluid_detail_size`, `fluid_detail_rise` | 0, 0.3, 1.6 | `detail` x 0.5, up to 4 before; the other two as they are |
 | `fluid_ceiling`, `fluid_ember` | 1.3, 1.1 | `brightest` x 1.15; `warms` |
 
@@ -1224,7 +1242,7 @@ Effects of any kind, old ones too, and crowds are given to Lua as two tables, `e
 
 | Call | What it does |
 |---|---|
-| `effects.play(name, position)` | plays an effect in the world and answers an `effect_object` |
+| `effects.play(name, position)` | plays an effect in the world and answers an `effect_object`. What scripts have begun goes with them when the level is left or a game is loaded |
 | `effects.play(name, position, direction)` | the same with the effect's z axis along a direction |
 | `effects.play(name, matrix)` | the same with a place, a turn and a scale |
 | `effects.play_on(object, name)`, `effects.play_on(object, name, bone)` | plays it on a game object, or on a bone of it by its name: it goes with it every frame, holds to its skin when it asks `on_body`, and stops when the object leaves |
@@ -1360,6 +1378,13 @@ The table `crowds` of the scripts:
 
 Places and lanes go with the level, and so do those a script has made.
 
+**A bullet** reaches one of a crowd by `effects::Player::call_along`: the first agent that stands within a radius of the
+way from one point to another answers a signal, and its number comes back. The engine's small animals are shot by it.
+
+**The engine's own crowds** are the small animals of the levels: crows over the bodies, rats at night
+(`gamedata\effects\animals.effect`; `MODDING.md`, "Small animals"). A module adds kinds of its own by a config, without a
+script.
+
 **One of them becomes a creature** when a script wants it: `near` finds it, `get_of` answers its place and its
 numbers, the script creates the creature there and `remove_one` takes the agent out in the same frame. The way back is
 a call to an effect that hears a channel and gives birth to one at `event.position`.
@@ -1368,6 +1393,81 @@ a call to an effect that hears a channel and gives birth to one at `event.positi
 to and fro. An agent of level 3 lives through eight frames at once, which its modules see as one step of `engine.dt`;
 between them it goes on along its velocity. Agents are kept in the order of a curve through space, so those of a page
 are neighbours.
+
+## Life beyond the online radius
+
+A creature is an object of the game near the player only: from about 225 metres on it becomes one, and past about 275 it
+stops being one. Beyond that the simulation moves its squad from one point of its graph to the next. The squads of the
+level that is up are shown there all the same: figures where they can be seen, torches and camp fires as points of light at
+night. It is a picture. No script finds or counts a figure, no creature senses one, nothing hits one, none makes a sound,
+and nothing of it is saved.
+
+**The simulation is read, never changed.** `src/xrGame/alife/far_reader.h` holds the simulator by a `const` reference and
+answers with values (`src/xrCrowd/FarReport.h`); `src/xrGame/run/far_life_game.cpp` adds what the tables of the scripts say
+of the place and the job of a member, read as they lie there, without a call into a script. What shows the squads knows
+the interface `crowd::far_life::Source` alone, every method of which is `const` and gives copies. The two files have a rule of
+their own in `tools/check/layers.py`, which refuses every name that could change, choose or note anything. In a frame 16 of
+all scheduled objects are looked at, 8 squads and 12 members are read; only as a level comes up all of them are gone through
+once.
+
+**Where a figure is** (`FarRoutes`, `FarSquads`). A squad on its way goes from point to point over the ground of the level
+(`Ways`, as a crowd does) at the pace the simulation has, two metres behind the place it says. Nobody goes through a wall:
+where no way over the ground is known yet nobody is shown. A squad that rests stands where its members will become objects:
+at the place of the job the scripts have given each, where they stood last, or where the server has them, in this order.
+What they do there goes by the name of the job: they sit at a camp fire, sleep, keep guard, walk about or stand. As the
+player comes nearer, the time until the squad becomes real is foretold from his distance and speed, and each member goes to
+his place in that time. A squad that is put somewhere else at once - more than twenty metres from where it is shown - is
+taken there at once: the figures fade where they are and appear at the other place.
+
+**The change to the object and back** (`src/xrEngine/FarStage.cpp`). When the object of a member has come, it appears over
+0.3 seconds by the dither of the draw distances, and the figure keeps exactly the pixels the object leaves
+(`vis_data::rest`): together they are one body. The figure slides to the place of the object meanwhile. The figure waits up to five
+seconds for an object the simulation has promised. When an object goes, its place, look and motion are kept, the figure begins
+with them in the same frame and passes over to its own motion.
+
+**Who is seen.** The unit is a squad with a box round its members. It is asked in this order, and the first no ends it:
+is it nearer than the limit and than the far plane of the weather, is it large enough or has it a light, is it in the camera's
+view, does the occlusion picture of the frame show it (`VULKAN_RENDERER.md`, 18.1; a level without `level.hom` has none), does a ray
+reach it. Rays are sent by a task, 16 a frame at the most, to a member in turn, against the collision mesh of the level, and
+answered in the next frame; a squad in view is asked about five times a second. An answer holds for 0.7 seconds, and whoever
+comes into the picture unasked is taken for seen until the first one. A ray goes a little over the head of its target, so
+whoever comes out from behind a hill is there in time. Trees have no part in it, as they have none in the collision mesh.
+
+| Step | A squad nobody sees | A squad that is seen |
+|---|---|---|
+| Reading | the same few of all, every frame | the same |
+| The place | a few numbers, every fourth frame | a few numbers every frame, and a step over the ground for each member |
+| The test | a box against four planes; in the view the occlusion picture; behind something a ray five times a second | the same |
+| The figure | none: out of the lists of the renderer at once, its model let go after ten seconds | a skinned model at the level of detail its distance gives, posed by the jobs of the frame; below 12 pixels by every third frame |
+| The weapon | none | one more model from 24 pixels on |
+| Shadow | none | where the sun's cascades reach |
+| Light | none | a point in the one draw of all far lights |
+
+No figure is less than 4 pixels high. Models come through the lane of assets and are asked for when the squad is within
+the view or ten degrees beside it; one is made a frame. The quality of the effects sets the limits:
+
+| Quality | Figures | Farthest, metres | Lights |
+|---|---|---|---|
+| 0 | 16 | 350 | 64 |
+| 1 | 32 | 500 | 128 |
+| 2 | 64 | 700 | 192 |
+| 3 | 96 | 1000 | 256 |
+
+The nearest go first. Where the weather hides everything beyond the online radius, and on a level that is smaller than it,
+nothing of all this runs.
+
+**Lights.** People light their torches at the hours the scripts have (from 19 o'clock on until the hour of 5 is over), but for zombies, those who sleep, sit
+at a fire or keep hidden at their job. A torch is brightest to whoever stands in its way and faint from the side and from
+behind; nearer than 500 metres it has a faint patch on the ground before it. When its owner has become an object, the point
+burns as his torch does and fades between 200 and 120 metres. A camp fire burns when people of a resting squad are within 14
+metres of it, unless the rain puts it out under the open sky; one that is an object burns as the object does. Its glow stands
+in from 130 metres on, where the effect of the fire is no longer drawn. The lights are quads added to the picture in one draw
+(`src/Layers/Vulkan/Render/da_far_lights.cpp`, shader `r3/da_far_light`), behind the haze and the depth of the scene. None of them lights anything.
+
+**What is not the same as the object.** A script that gives a creature another look as it spawns makes it change its clothes
+in those 0.3 seconds. Who has never been an object may have no weapon until its script gives it one. The route
+back is the same way turned round. A creature whose model has no walk or no idle motion of the usual names is not shown.
+Poltergeists are not either.
 
 ## Old particles
 
@@ -1414,9 +1514,11 @@ for eight at once.
 **A frame** (`Play/Player.cpp`, `EffectStage`) is one stage of the frame's table after the camera
 (`ENGINE_ARCHITECTURE.md`, section 3), on all threads. What was told on channels in the last frame is given out; each
 fold weighs its instances (too far, out of sight, small), updates systems and emitters, then page after page the older
-particles, the births of the spawners, those of the events, and the stages. A stage of pairs sorts the particles into
-cells of a grid as large as its reach first. In an effect with grids all emitters are updated and born before the
-stages of all of them run. What was told, played and asked for stands in order at the end, whatever thread was faster.
+particles, the births of the spawners, those of the events, and the stages. A stage of pairs compares the boxes of
+the pages with its reach before it looks at particles; pages hold what lies side by side, for the particles are sorted
+along a curve through space now and then. In an effect with grids all emitters are updated and born before the
+stages of all of them run, and the events of those stages are answered after them. An emitter that tells events goes
+before those that hear them, wherever they are written; of two that hear one another the first one written begins. What was told, played and asked for stands in order at the end, whatever thread was faster.
 `Show` then writes the records of what is seen: 64 bytes for a sprite, mostly in 16-bit numbers.
 
 **On the video card** (`Card`) the same graph becomes a compute shader for each block. All particles lie in one buffer
@@ -1431,7 +1533,26 @@ Memory nobody uses goes back after 128 rounds.
 (`da_effect_sprites.cs`, `da_effect_ribbons.cs`), read by every pass that shows them; meshes are drawn by instances in
 every view, from the skinned poses of `MeshPoses.cpp`; volumes are filled, lit through themselves
 (`da_effect_volume_light.cs`), marched and laid over the picture in the forward stage. `r__gpu_log` shows them as
-`effect_vol`.
+`effect_vol`, with what they cast.
+
+**What volumes cast** (`EffectVolumes::cast`, `SmokeShade.h`) is made at the beginning of the picture, before anything
+is lit:
+
+- **The sun's shadow** is one map across the light, laid round the volumes that cast. `da_effect_volume_shade.cs` sends a
+  ray through each volume for every texel its box covers and leaves the optical depth and the layer the smoke lies in: what
+  stands before the layer towards the sun is not shaded, what stands in it by its share. Volumes behind one another on a
+  line become one layer that has the depth, the middle and the spread of both. The map's texels stay on a lattice and
+  change their size by half octaves, so a shadow at rest does not swim. A group of volumes wider than the map leaves out
+  those that do not fit, the smallest in the picture first.
+- `da_smoke_shadow.h` reads it: `sunmask` of `shadow.h`, where the clouds' shadow is read, for every surface and plant;
+  `da_particle_light.h` for particles, rain and glass; the integration of the air; and the light of a volume itself, which
+  asks at the place where its ray to the sun leaves its own box and so takes the others alone.
+- **The air** gets the density in a grid over the view, a cell for 16 pixels a side and 64 slices
+  (`da_effect_volume_air.cs`): VOLUMETRIC_LIGHT.md, section 2.
+
+Without a volume that casts there is no pass and no memory: the map is a texel of zeros and its matrix puts every place
+outside of it. The memory goes back 600 frames after the last one. The traced reflections and the traced light do not see
+the shadow, the fine noise of `detail` is not in it, and the smoke takes nothing of the light of lamps on surfaces.
 
 **Limits.**
 

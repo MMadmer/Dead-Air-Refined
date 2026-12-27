@@ -49,6 +49,13 @@ are gone; the far cascade now covers only what lies past the middle one, at a be
   sun's hue, isotropic on purpose (the shafts must not crowd the sun - see the history of the stock shader), at four
   times the weather's shaft strength (`sun_shafts_intensity` + `r2_sun_shafts_value`, times the cloud cover's sun
   visibility).
+- **Smoke** (the volumes of effects, `EFFECTS.md`) takes part in the integration alone. The sun's light in a slice is
+  dimmed by the smoke before it (`da_smoke_shadow.h`), so a column of smoke throws its shadow through the shafts; the
+  injected sun term stays without it, because the volumes light themselves by that term and through their own cells. What
+  the slices behind the smoke send to the eye - the sun's, the torch's, the lamps' - is dimmed by the smoke's density in the
+  view (`$user$da_smoke_air`, R16F). The smoke adds no light here: its own march has it. The march lies over the scene
+  and the glow is added after it, so neither dims the other twice. The transmittance the integral keeps is the air's. The
+  grid is made while the air has shown light in the frame before.
 - **Apply**: every pixel reads the integral at its depth (the sky at the far plane) into the volumetric light target,
   which `combine_volumetric` adds to the scene through the tone map, as it did the shafts. The light levels off at
   four times the strength by some 80 m of lit air: near things stay clear, the distance gets the sunlit haze, and the
@@ -107,6 +114,10 @@ them with `r2_sun_shafts` off and without a sun too, on the Low tier's grid.
 - **Check**: `python tools\qa\render\lamp_air.py` holds the stretch to a sum over fine steps (within 0.0004 of the slice)
   and the gain to the slices' light (0.997 of it over 3000 rays through spots of many shapes); it also holds a group's
   test of a cube face to the froxels that fall in that face.
+
+The volume ends at 200 m, and what it adds stays the same past them. The haze that hides the distance and has the colour of the
+sky is not in it: it is a volume of its own that begins at the eye and goes to the end of the weather's fog (`WEATHER.md`,
+"The haze"), so nothing changes where this one ends.
 
 Limits: the volume ends at 200 m, the traced lamps at the world light grid's 128 m; the traced pass gives every projector
 the round picture of the stock spot (`lights\lights_spot01`); the plants, which are no part of the rays' scene, cast no

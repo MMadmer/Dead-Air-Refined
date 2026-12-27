@@ -267,6 +267,47 @@ the view holds them to `kStLeafPx` pixels, and no finer than the view would pick
 it reads is held until it changes by `kLightSizeHold` (1.25) either way (`da_veg.cpp`). The rain map draws the last
 level's foliage alone, for a leafy tree.
 
+### Shadows as cards
+
+A plant's shadow in a sun cascade is a card where the cascade's texels cannot tell it from the mesh's
+(`da_trees.cpp`, "Shadows as cards"; `da_tree_stamps.h`, `da_tree_stamp.vs`, `da_tree_stamp.ps`). In practice that is
+the farthest cascade of the presets from Low up: the texel is 0.12 m on Default and 0.18 m on Extreme.
+
+*The picture.* A template has `DA_STAMP_VIEWS` (16) pictures, 22.5 degrees apart round its trunk, 64 by 128 texels
+each in one 16-bit depth atlas 2048 texels wide (two templates in 128 lines: 96 templates are 25 MB). A picture is
+the mesh the farthest cascade would draw - its last level's wood and foliage, depth-only or cut out by its texture as
+`leaf_depth` has it for the tile's texel, in the look its billboard has -, carried along the sun onto the upright plane
+through the trunk that faces the sun's side. It holds how far before or behind that plane the plant stands, so the card
+gives the map the plant's own depth: a crown shades itself, and nothing behind it is lit through it.
+
+*The bake.* All the pictures stand for one height of the sun. They are baked again as a whole once the sun has climbed
+or sunk by one degree (`kStampTurn`: a shadow's edge moves under a texel), once the season's day has moved by half a day,
+when the preset's share of the leaves moves, and on `r__trees_bb_rebake`. The bake is two draws a template, sixteen
+instances each, about what the farthest cascade spent on the plants every frame before; it runs on the immediate context
+before the cascades' lists do (`da_trees_bake_frame`), so a card never waits for its picture and no mesh stands in for
+one. It counts under `trees_bake`.
+
+*The card.* The vertex shader takes the light's way from the map's own matrix, turns it into the model's space and
+stands the plane there: a leaning, stretched or mirrored plant casts its own shadow. The two pictures nearest the sun's
+side are mixed texel by texel, a share of the texels each, so a shadow turns with the sun without a step. The trunk's sway
+bends the card as it bends the mesh; a limb's own sway and a bush's bend are under a texel here and are left out. The
+card keeps up to 0.6 m clear of the crown it shades (`STAMP_BIAS`: the picture may be from a side eleven degrees off), and
+nothing at the ground, where the shadow meets the trunk.
+
+*What it gives* (the rig of "Cost" below, the forest village on Cordon at nine in the morning, medians of the GPU):
+the far cascade 0.267 ms with every mesh and 0.215 with the cards at the eye's height, 0.262 and 0.220 from forty-five
+metres above; all of the sun 2.76 and 2.65 ms. By eye the shadows are the same.
+
+*Who takes it* (`stamp_fits`). A plant whose picture's texel is at most `kStampTexels` (1.5) of the cascade's, which
+leaves out the near and the middle cascades everywhere and the tallest trees on Default; one that wears its template's
+look (a dead bush among live ones keeps its mesh). With the sun over 70 degrees every plant keeps its mesh. The rain map and
+the shadowed local lights draw meshes.
+
+`r__trees_stats` prints the cards of each cascade beside the triangles
+of the meshes left.
+
+### The lists
+
 The lists are made and uploaded in `da_veg_frame_prepare`, before `r_sun.run()` starts the cascades' task on a worker:
 the task draws the same lists, and while they were made after it had started it could draw the frame before's lists, or
 half of them, with this frame's records - the shadow of every tree gone, or a wrong mass in its place, for a frame.
@@ -342,9 +383,17 @@ billboard's alpha rises while the mesh leaves: each leaf by its own hash against
 anchor (its motion vector exact), the wood under the far bark's dither. Past `R` a tree is the two of its eight views
 nearest the camera's, blended as the stock billboards are, through its own transform - its heading, its size, its
 mirror (the picture's normal turned with it) - and in its stock FLOD's mean vertex light, drawn with the stock `lod`
-shaders and states on the module's atlas pair, `da_tree_lod.ps` writing the foliage material from the foliage atlas, after the trees' G-buffer draws. A cell set without its
+states on the module's atlas pair by `da_tree_lod.vs` and `da_tree_lod.ps`, which writes the foliage material from the
+foliage atlas, after the trees' G-buffer draws, near to far. The processor writes one 48-byte record a card
+(`cards_upload`: its corner, its two sides, its two cells, its alpha and the blend); the vertices are the shader's. The
+crown leans with the wind field at the plant's root, less and less down to it, and the root stands still. A cell set without its
 picture yet - not baked, no room for it in the atlas, or a bake without its shaders - leaves its trees on their mesh's
 last level out to the far distance until the cell is baked.
+
+**Views from above** are not baked. The billboards begin where a tree is 72 pixels tall at the most (Extreme), about
+390 m away at 1440 lines and 195 m at 720, a two-metre bush at about 78 m. A camera forty metres up looks down on such a
+tree by 6 to 12 degrees and on the nearest such bush by 27, where a side view is off by the cosine of that angle: 2 and
+11 percent of its height.
 
 **A template's views.** Eight orthographic views round the trunk, 45 degrees apart, each framing the model's own outline
 from that side (its wood's and its foliage's widest at the finest level, the gutter round it), the template's mesh drawn under its own vertex shaders and the bake's pixel shaders
@@ -356,9 +405,9 @@ space, the hemisphere light, and whether the sample is a leaf with its transluce
 resolved into a staging chain - the coverage the samples' share, the rest their mean over the covered ones -, its
 empty texels filled from the levels above (push-pull: the filtering meets the leaves' colours, not black). Each
 level's alpha is scaled so the billboards' alpha test at the preset's reference (`r__aref_quality`) keeps the cell's
-coverage (`da_tree_bake_cover.cs`). What `lod.vs` and `lod.ps` do to a texel is taken back so the G-buffer gets what
+coverage (`da_tree_bake_cover.cs`). What the billboards' shaders do to a texel is taken back so the G-buffer gets what
 the mesh gave it: the albedo's saturation and brightness (`r__lod_sat`, `r__lod_bright`), and the hemisphere light
-over the facets' vertex light (`lod.vs`: x 3.1, then `r__lod_hemi`). The sun is no part of the bake: `da_tree_lod.ps`
+over the facets' vertex light (x 3.1 as `lod.vs`, then `r__lod_hemi`). The sun is no part of the bake: `da_tree_lod.ps`
 takes the leaves' sunlit side and their translucency under the frame's sun.
 
 **When.** Every cell set at the level's first frame (the level log's `[trees] billboards baked` line), after a device

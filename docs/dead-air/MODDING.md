@@ -1717,6 +1717,21 @@ models load too, keeps its speed and flags, and the log says so.
 A game that reads descriptions states `asset-descriptions` in its version resources'
 `EngineAbilities`; an older game never looks for the files and loads the containers as they are.
 
+**A dense model needs nothing for the distance.** The game makes a model's coarser levels itself, down to an eighth of its
+triangles, and one that is still dense there - 512 triangles, so about four thousand of its own - becomes far away a card with
+pictures the game takes of it (CLUSTERS.md, "Impostors"). It holds for a model that moves as one piece, a plain `.ogf` of an
+old mod as well: every part of it bound to one and the same bone, without glass or glow. No file, texture or key is asked for, and
+a crate or a panel keeps its exact outline. Skinned models and models with a far model of their own are drawn as they
+always were. A model that must stay its mesh at any distance says so in its user data, in the `.ogf` or in the `userdata` of
+its description:
+
+```ini
+[lod]
+impostor = off
+```
+
+User data of any kind make a light part an object instead of debris (*A part is debris*, below).
+
 **A material set** (`TEXTURE_MAPS.md`) is three textures by one name: the base colour `<name>`, the
 normal `<name>_n` and the surface `<name>_rma` (roughness, metalness, ambient occlusion, height), as
 DDS or KTX2. A surface of a model the game loads (an `.ogf`, not level geometry) wears one when its
@@ -2583,6 +2598,55 @@ brighter right under the lamp, darker toward its edge. Surfaces, the volumetric 
 particles alike. Look constants, re-applied by the preset sync: `r__light_falloff` (1; 0 the stock
 window, between them a blend), `r__light_falloff_core` (k, 4), `r__light_falloff_gain` (1.7).
 
+## Eyes and signs in the light of a lamp
+
+The eyes of red dogs, pseudodogs, cats, boars, fleshes, chimeras, tushkanos and rats, and the stock road signs return the light of a lamp
+to the one who bears it (`SPECULAR.md`, section 6). `configs\dead_air_x64_retroreflection.ltx` says which models and
+which textures do; a module adds its own by a patch of that config:
+
+```ini
+#file dead_air_x64_retroreflection.ltx
+[eyes_of_models]
+monsters\my_wolf\*      = eyes_my_wolf            ; every model of the folder
+monsters\my_wolf\*_big  = eyes_my_wolf, 1.3       ; the same creature, 1.3 times larger
+monsters\my_wolf\*_dead = none
+
+[sheets_of_textures]
+my_mod\my_number_plate  = signs                   ; a section of the game's
+my_mod\my_barrier       = my_barrier_sheet
+
+[eyes_my_wolf]
+eye_left   = bip01_head, -0.06, 0.95, 0.51, -0.37, 0, 0.93
+eye_right  = bip01_head,  0.06, 0.95, 0.51,  0.37, 0, 0.93
+radius     = 0.008
+color      = 0.6, 1.0, 0.4
+strength   = 300
+spread     = 2.5
+
+[my_barrier_sheet]
+color      = 1, 1, 1
+strength   = 18
+spread     = 1.5
+part_white = 0, 0.5, 1, 0.75
+```
+
+- **The lists.** A model is named as in `visual`, a texture as the model or the level names it, both without the
+  extension. The names take `*` and `?`; of the masks a name fits, the one with the most letters holds. `none` takes a
+  name out: a mod whose creature under a stock name has no such eyes says so.
+- **An eye** is a line `eye_...`: the bone that moves it, its place and the way it looks, in metres of the pose the model
+  rests in (of the model, not of the bone). The place is a point of the eyeball's surface. A bone alone is an eye at the
+  bone that looks along z, for skeletons with a bone in every eye. A model may have any number of them. An eye whose bone
+  is hidden is not drawn.
+- **`radius`** is that of the pupil in metres, `color` and `strength` how many times brighter than a white sheet of paper
+  beside it the returned light is, `spread` the angle in degrees between the lamp and the viewer at which half of it is
+  left.
+- **A sheet** is the first texture of a shader that writes the G-buffer, of the level or of a model. A mark over another
+  surface (`effects\wallmark` and its like) and a blended picture are not taken. `part_...` lines, eight at most, are the
+  edges of what returns light in the picture: left, upper, right, lower, from 0 to 1. The colour of the picture itself
+  goes over the light.
+- Lines that cannot be read are told in the log, `! [retroreflection]`.
+- The eyes of a creature shut when it sleeps and 5 seconds after its death.
+
 ## Decals with normal and gloss
 
 The wallmarks - bullet holes, blood, scorch - are boxes that project their pictures onto the level
@@ -2655,6 +2719,10 @@ weapon takes others with `snd_shoot_layers = <section of that file>` in its sect
 
 A sound past 10 m arrives by the speed of sound, so a script that delays a far explosion or thunder by
 hand no longer needs to. How far the NPCs hear it, and when, does not change.
+
+**The wind** (the wind service, "Wind service and cloud deck") carries what comes with it: past 50 m under the open sky a
+sound from upwind is up to 3 to 5 dB louder and heard farther, one from downwind loses 6 to 12 dB, the highs most. Still air
+changes nothing, a rule needs no word for it, and the NPCs hear as before (`SOUND.md`, "The wind").
 
 `snd_geom_reverb` (1; 0 off, 2 logs the rooms that are measured) is for the session. The rooms need
 `snd_efx`. The room is heard on what sounds in the world and on the player's own weapon and body,
@@ -2940,6 +3008,9 @@ explosions\effects\campfire_glow  = off        ; the glow sprite the flame repla
 [shader_volume]      ; the same table: the sprites a fire is lit and put out with
 explosions\effects\campfire_flame_blowout = off
 
+[hot_air]            ; how strongly an effect bends the picture behind it, 0 to 1
+explosions\effects\campfire_distort = 0.2
+
 [shader_fire_campfire]
 fluid_base      = 0.12   ; the middle of the fuel bed over the effect's origin, m
 fluid_radius    = 0.42   ; its radius, m
@@ -3023,6 +3094,12 @@ weather's fog, an overcast still darkens the sky down to the horizon, as that do
 the cycle's opacity: up to 70 % in a storm, nothing in fair weather. The haze takes the same
 share off the sky colour its fogged silhouettes converge to (`da_sky_tint`, its `w` the share the
 deck's pass reads): converging to the undarkened sky, a storm's far trees stood white against it.
+
+A shader that stands in the haze includes `da_fog_common.h` and takes it with one fetch: `da_haze_at(uv, distance)` by the place on
+the screen and the metres from the eye, or `da_haze_at_pixel(position)` by its own `SV_Position`. `rgb` is the light of the haze,
+linear and at the frame's exposure, `a` how much it hides; `da_haze_over(light, haze)` puts it over a colour of the scene. The
+texture and its sampler are bound for any shader that reads them, whatever `.s` names it. The functions of the older
+copies - `da_fog_height`, `da_fog_ceiling`, `da_fog_mix_sky` and the rest - stay and mean what they meant.
 
 Quality follows the preset like the other preset-driven switches:
 
@@ -3456,6 +3533,8 @@ described in [`ANIMATIONS.md`](ANIMATIONS.md). What a mod can plug into:
   scene that lasts as long as a window, not a fixed length - and `game.scene_active()` says
   whether one is standing, which is the only way a fresh session can tell that a held scene
   outlived the script state that put it there.
+- **Where the player looks**: `db.actor:set_actor_direction(yaw[, pitch])` turns the active camera, in radians; without
+  `pitch` the view is level.
 - **Climbing over a ledge**: `ledge_search()` makes a search, `search:find(db.actor)` says whether there is a ledge before
   the actor. What is looked for is set beforehand: `lowest` (1.4) and `highest` (2.53) above the feet, `depth` (1.3) along
   the view in `steps` (15) rays, `headroom` (1.7) above the top, `by_gaze` (true: no higher than the actor looks), `wide`
@@ -3757,8 +3836,9 @@ Wading is implemented in full.
 Everything is parameterised on one number, the rain rate `R` in mm/h, solved from the weather's
 `rain_density` (`da_precip_rate`). Drop count, streak length, splash rate, puddle fill
 and the extinction folded into the fog all come off it, so they cannot disagree with each other.
-`rain_density` itself is untouched as the authored input and as what `level.get_rain_volume()`
-means to the dozen scripts that read it.
+`rain_density` itself is untouched as the authored input, the mean of the country; what falls at the eye
+(WEATHER.md, "Where it falls") is what `level.rain_factor()` and `level.get_rain_volume()` mean to the
+dozen scripts that read them. `level.rain_at(place)` and `level.wetness_at(place)` ask for any other place.
 
 `r__rain_quality` is the ladder: how many drops there are at every rung, streak lighting from 3, rain into the
 ripple field at 4.
@@ -4092,6 +4172,23 @@ The fresnel exponent is the physical 5 (`da_puddle_refl.ps`). Every `r__puddles_
 is never written to `user.ltx`. The rain occlusion map covers exactly the wet radius
 (`r3_dynamic_wet_surfaces_far`), so ground under a roof stays dry out to the fade edge.
 
+Soaked ground takes prints of feet, wheels, bodies and blasts, closes over them slowly, and holds water in the deep ones
+(SNOW.md, "Prints in soft ground"). How the ground gives follows from the game's material of its triangles. The section
+`[ground_prints]` of `dead_air_x64_seasons.ltx` changes a material or adds one:
+
+```ini
+[ground_prints]           ; <material> = <dry>, <soaked> [, <slump>] | none
+earth = 0.0015, 0.035     ; metres under a man's boot in dry ground and in soaked
+sand  = 0.018, 0.014, 0.8 ; the share of a print's width that its dry walls slide down over, 0.35 when it is not said
+```
+
+The name is the material's without its folder (`materials\earth`). Built in: `default`, `earth`, `earth_slide`,
+`earth_death` as above, `dirt` 0.0015 / 0.04, `grass` 0 / 0.02, `sand` as above, and for the materials of modules `clay`
+0.004 / 0.045, `silt` 0.01 / 0.05, `mud` 0.02 / 0.06, `swamp` 0.035 / 0.06. Any other is hard. The maps show 2 mm and more and
+12 cm at most. Prints show on terrain alone, that of a level (`deffer_impl_flat.ps`) and that of a module
+(VOXEL_TERRAIN.md); a shader of a module's own that calls `da_puddles` with three arguments draws its puddles without the
+water of the prints.
+
 The wet gloss belongs to continuous surfaces. The rain passes (`rain_patch_normal.ps`,
 `rain_apply_normal_gloss.ps`) darken every wet pixel and add gloss to it; the gloss feeds the
 hemisphere specular (`hmodel`: sky reflection x material Fresnel x gloss), whose Fresnel peaks
@@ -4131,11 +4228,21 @@ otherwise (the bare dome under the cloud deck is as dark as the ambient). While 
 Fresnel is capped at 0.45: rings roughen the water everywhere, and the far puddles were perfect
 mirrors of the fog, the brightest things on the ground.
 
-Ground wetness starts over with a level load. The accumulator (the `rain_params` binder in
-`r2.cpp`, buildup and drying in minutes) carried a storm's puddles and dark ground into a save
-made in clear weather. A level load asks the binder to resolve itself on the first
-frame after the load, when the restored weather is current: raining - the ground has been under
-it for a while (wetness 1), dry - dry (0). Nothing is saved; `.scop`/`.scoc`/`.scov` are unchanged.
+The ground is wet where it has rained, and the save keeps it (WEATHER.md, "The ground"). A shader asks for the wetness of its
+place by `da_wetness.h`, which every pass has the texture for; nothing is to be bound:
+
+| Name | Is |
+| --- | --- |
+| `float4 da_wet_at(float2 xz)` | film, soak, standing water and the rain now, 0..1 each, at a place of the world; one fetch, none while the level is alike everywhere |
+| `float4 da_wet_at_view(float3 pos_v)` | the same for a place in view space |
+| `da_wetness` | the same four at the eye |
+| `da_wet_most` | the most of each in the level: a pass that needs water skips itself by it |
+| `rain_params` | x the rain and y the standing water at the eye, z `r__puddles_size`, w `r__puddles_debug` |
+
+`da_puddles` takes the four numbers as its fifth argument and returns them in `wet`; with three arguments it asks for them itself.
+`da_wet_level(porosity)` and `da_wet_litter(cover, grain)` go by the eye, `da_wet_level(porosity, here)` and
+`da_wet_litter(cover, grain, film)` by the place. A cycle that writes `wetness` and no rain wets nothing: what shines is ground that
+rain has fallen on.
 
 Two fades that used to be cuts: a tree impostor thins out through its alpha test over the last
 4x span of its size measure before `r__veg_discard` and over the last 12 % of the weather's
@@ -5595,6 +5702,30 @@ us wins. Behaviour that changed:
 - NPCs are issued grenades at spawn by profile (`grenade_issue`); `configs\ai_tweaks\xrs_kill_wounded.ltx` names Duty
   `dolg`, as the game does.
 
+**People answer to the player's weapon and to his company.** Who is at peace with the player looks up when a weapon rests
+on him, asks for it to be put away, warns twice and only then answers; who is followed for long minds that too. The
+engine climbs the ladder, `dead_air_x64_ai_social.script` moves and speaks (`NPC_AI.md`). A meeting whose own section
+names `actor_has_weapon` goes before the common answer, so a camp that forbids weapons keeps its rules.
+
+- To leave a person alone, name his scheme in `alone_schemes` or his community in `never` of `[ai_social_script]`. From
+  a script, `dead_air_x64_ai_social.leave_alone(npc)` does it while he is online, and `leave_alone(npc, false)` ends it.
+- `npc:ai_social_role()`, `ai_social_step()` and `ai_social_temper()` give numbers, whose names are the tables `ROLE`,
+  `STEP`, `FOLLOW` and `TEMPER` of `dead_air_x64_ai_social`; `npc:ai_social_fights()` is true while he fights the player
+  by the ladder alone, without a change of goodwill. On an object that is no stalker they answer 0 and false.
+- `npc:ai_glance(object, seconds)` turns his head and shoulders to an object over whatever his body does, for any
+  purpose of a mod: 0 seconds last until `npc:ai_glance(nil, 0)`, and a later glance replaces the earlier one.
+- `npc:has_trader_anim(name)` tells whether a trader's model has a motion, false on anybody else. A trader aimed at shows
+  his anger when his model has `talk_angry_0`, `wonder` and `talk_1`; any other only closes the talk.
+- `dead_air_x64_ai_social.on_player_posture(kind, tool, target_id, previous_kind)` and
+  `dead_air_x64_ai_social.on_social_step(npc, role, step, previous, temper, cause, about)` are called by the engine for
+  every change, once a frame at most. A mod that wants to hear of them wraps them and calls the original.
+- A logic with `guard` in the name of its section or its file belongs to a guard, who comes when a frightened person
+  calls; other words go into `guard_words`. Persons with a story id, givers of a task, persons with a logic written by
+  hand and persons whose `combat_ignore_cond` holds for the player warn but never open fire.
+- The words are paths in `[ai_social_voice]`, below the voice of the person and without the number at the end. A new
+  voice speaks as soon as it has one of the recordings; a voice without the warnings never opens fire.
+- `ai_feature social 0` switches all of it off and gives the base scripts back.
+
 **Reports to scripts.** `dead_air_x64_ai.subscribe_report(fn)` / `unsubscribe_report(fn)` register
 `fn(receiver, target, kind, channel, sender)`, called for a delivered message (at most once per receiver and target
 per 2 s, from a once-per-frame dispatch at most a frame later; kind and channel indices in `NPC_AI.md`). It is not a `RegisterScriptCallback` name: DA's callback table is a
@@ -5674,6 +5805,9 @@ in the log (`! [section] row = ...`) and left out; the rest of the rows works.
 | `afraid` | the enemy is too strong for it |
 | `hit`, `hit_within:<ms>` | it remembers a hit; one that recent |
 | `hears_dangerous`, `hears_interesting` | a sound of that kind |
+| `sound_nearer:<m>` | the place of the sound it minds most is nearer |
+| `hour:<from>-<until>` | the hour of the game is among these, over midnight too: `hour:21-5` |
+| `social` | the feature `social` is switched on (`ai_feature`, `NPC_AI.md`) |
 | `corpse` | it knows a corpse to eat |
 | `despondent`, `health_below:<0..1>` | its morale is gone; its health is under that share |
 | `at_home` | it stands within its home |
@@ -5690,15 +5824,37 @@ The states a mutant may choose between, by the choice. The first one is of the m
 
 | Choice | States | Rows of the engine, the most important first |
 |---|---|---|
-| (the mutant) | `Rest`, `Panic`, `Attack`, `Eat`, `HearInterestingSound`, `HearDangerousSound`, `Hitted` for all; `Controlled` where a controller may lead it; `Custom`, `Vampire_Execute` (bloodsucker), `Attack_Psy` (psy dog), `Attack_AttackHidden` (poltergeist) | `drag`, `busy`, `controlled`, `vampire`, `hide`, `panic`, `attack`, `hit`, `interest`, `alarm`, `eat`, `rest`, as far as the species has them |
+| (the mutant) | `Rest`, `Panic`, `Attack`, `Eat`, `HearInterestingSound`, `HearDangerousSound`, `RaiseHead` (it stops and looks towards the sound for some seconds), `Hitted` for all; `Controlled` where a controller may lead it; `Custom`, `Vampire_Execute` (bloodsucker), `Attack_Psy` (psy dog), `Attack_AttackHidden` (poltergeist) | `drag`, `busy`, `controlled`, `vampire`, `hide`, `panic`, `attack`, `hit`, `interest`, `alarm`, `eat`, `rest`, as far as the species has them; `startled`, `listen`, `near_shot`, `far_shot` (flesh, tushkano) |
 | `attack` | `Attack_MoveToHomePoint`, `Attack_Steal`, `AttackCamp`, `Attack_FindEnemy`, `Attack_RunAway`, `Attack_RunAttack`, `Attack_OnTheRun`, `Attack_Melee`, `Attack_Run` | `home`, `steal`, `camp`, `search`, `flee`, `lunge`, `on_the_run`, `melee`, `run` |
-| `rest` | `SmartTerrainTask`, `CustomMoveToRestrictor`, `Rest_MoveToHomePoint`, `Squad_Rest`, `Squad_RestFollow`, `Rest_WalkGraphPoint`, `Rest_Idle`, `Rest_Fun`, `Rest_Sleep` | `task`, `restrictor`, `home`, `squad_rest`, `squad_follow`, `stroll`, `idle` |
+| `rest` | `SmartTerrainTask`, `CustomMoveToRestrictor`, `Rest_MoveToHomePoint`, `Squad_Rest`, `Squad_RestFollow`, `Rest_Round`, `Rest_WalkGraphPoint`, `Rest_Idle`, `Rest_Fun`, `Rest_Sleep` | `task`, `restrictor`, `home`, `squad_rest`, `squad_follow`, `round`, `stroll`, `idle` |
+| `round` | `Rest_Den`, `Rest_Water`, `Rest_Shelter`, `Rest_Carrion` | `den`, `water`, `shelter`, `carrion`, as far as the species has them |
 
 The species are `bloodsucker`, `boar`, `burer`, `cat`, `chimera`, `controller`, `dog`, `flesh`, `fracture`,
 `poltergeist`, `pseudodog`, `pseudogigant`, `psy_dog`, `snork`, `tushkano` and `zombie`; a species is the class of a
 section, not its name. The rows of the engine with their priorities are `src/xrGame/creature/ai/monsters/brain_rows.cpp`. The
 attack of a dog, a burer, a controller, a chimera and a poltergeist is one state with rules of its own: they make no
-choice `attack`. A dog rests by rules of its own too.
+choice `attack`. A dog rests by rules of its own too, but for its round.
+
+**The round of a day.** A mutant that rests at a home goes where its hour leads it, over the choice `round`: to
+the most closed-in place near the middle of its home, to a bank of water, to cover, or to a body. It walks there, stays for
+a while, and is back at its rest between two trips. The home has to be a point of the level, as the scheme `mob_home` gives
+it with `gulag_point` and `set_home` with a vertex. The hours are ours:
+
+| | Den | Water | Shelter | Carrion |
+|---|---|---|---|---|
+| by day: `boar`, `dog`, `flesh`, `pseudodog`, `pseudogigant`, `snork` | 21-5 | 5-8 | 12-15 | 5-21 |
+| by night: `bloodsucker`, `burer`, `cat`, `chimera`, `tushkano` | 6-19 | 19-22 | | 19-6 |
+
+A place is one the home has: without water about nobody goes to drink, nor from ice. No place lies beyond the middle
+radius of the home, where the row `home` would fetch the mutant back, and one nobody could come to in the time of a slow walk is not tried again.
+In a pack the leader goes and the others follow as they do when he strolls. A mutant with a story of its own, one of a
+squad with a story and one whose home is a path have no round, and neither have `controller`, `fracture`, `poltergeist`, `psy_dog` and `zombie`. `rest.round = off` in the section of a brain takes it from a species
+(a `dog` rests by rules of its own: it is taken from it by `off` for each of the four, `round.den = off` and so on),
+`round.water = 300, Rest_Water, hour:5-22, until_done` changes one hour of it. Nothing of it is saved: after a load the hour
+says anew where to go.
+
+**Who is shy.** A `flesh` and a `tushkano` run from a noise within five metres and from a shot within sixty, and lift
+their heads towards what is farther. How far they hear at all is `max_hear_dist` of their sections, as before.
 
 Mutants of one team, squad and group are a **pack**. Its leader is the one that spoke up to lead (a dog that wakes the
 pack) while it lives, else the living one with the lowest object id, and the pack is ordered by the brain of its leader.
@@ -5719,6 +5875,77 @@ side). The engine has `lead = 900, front, nearest, 1`, `rear = 800, behind, fart
 
 What scripts do to a mutant stands above its brain: a scripted action, a captured body and a global action (rest, eat,
 attack, panic) work as they did, and the skills are asked again when the script lets go.
+
+## Small animals
+
+Crows over a carcass and rats at night are crowds of the effects (`EFFECTS.md`, "Crowds"), no creatures: they have no
+object, no section in the spawn and no body to loot, no creature senses them, and nothing of them is saved. A flock
+follows from the night, the place and the bodies that lie about, so after a load the same places have theirs again.
+Which kinds there are, `configs\dead_air_x64_animals.ltx` says; it is merged into `system.ltx` before the XMS config
+stage, so a module's `.ltxp` or `configs\xms\*.ltx` adds a kind, patches a key or takes a kind out.
+
+```ini
+[animals]                                 ; <a name of the kind> = <its section>
+my_mod_frogs = my_mod_frogs
+
+[my_mod_frogs]
+behaviour    = my_mod/frogs.effect/pond   ; gamedata\effects\my_mod\frogs.effect, its emitter `pond`
+models       = my_mod\frog
+motions      = sit_0, leap_0
+where        = water_edge
+hours        = 20-4
+count        = 2, 5
+wary_radius  = 4
+user.spread  = 3
+```
+
+| Key | When it is not given | What it says |
+|---|---|---|
+| `behaviour` | has to be given | `<file under gamedata\effects>/<emitter>`: whose life the kind leads |
+| `models`, `motions` | have to be given | as in the renderer `mesh`; the behaviour says in which order it expects the motions |
+| `lengths` | 1 each | how many seconds each motion lasts; the behaviours of the engine repeat by them what the model plays once |
+| `count` | 1, 1 | the fewest and the most of a flock, up to 64 |
+| `where` | has to be given | `carrion` (a body), `nook` (closed in by walls), `water_edge` (within two metres of it, not frozen), `wood`, `ground` (anywhere) |
+| `levels` | all | the names of the levels it lives on |
+| `sky` | `any` | `open`, `closed` (under a roof) or `any`; under the open sky nobody comes during a blowout |
+| `hours` | always | `<from>-<until>`, over midnight as well |
+| `carrion_age` | 0 | for how many minutes of the game the body has to have lain |
+| `most_rain` | any | in millimetres an hour |
+| `distance` | 20, 60 | how far from the camera a flock may appear, in metres up to 150; it is let go at 1.3 times the greater number |
+| `most` | 1 | how many flocks of the kind there are at once, up to 32 |
+| `chance` | 1 | the share of the places that are taken in a night, or of the bodies |
+| `again` | 60 | for how many minutes of the game a place stays empty after its flock was hurt or driven off |
+| `wary_radius` | 0 | somebody slower than `rush_speed` so near, in metres: they make off quietly; within a quarter of it they run |
+| `rush_radius`, `rush_speed` | 0, 3 | somebody so near and at least so fast (metres a second): they run |
+| `shot_radius` | 0 | a shot or an explosion that is heard so near drives them off |
+| `blast_radius`, `hit_radius` | 0, 0.2 | an explosion kills them within the one, a bullet that passes within the other |
+| `voice`, `voice_every` | none; 8, 20 | the series of sounds each of them makes, and the least and the most seconds between two |
+| `voice_frightened`, `voice_shot` | none | the series for when they are driven off, and when one is shot |
+| `user.<name>` | what the behaviour has | a number of the behaviour. All that its emitter reads have to be here; `user.count` and `user.length_<n>` come from `count` and `lengths` |
+
+An unknown key, a value that cannot be read and a missing key are named in the log
+(`! [animals] '<kind>' is left out: [<section>] ...`), and the other kinds are there all the same.
+
+A **behaviour** is an emitter of a crowd. The game sends it the signals `wary` (somebody comes slowly), `frightened` and
+`shot`, each with the place of the danger; a kind with a `wary_radius` asks `avoid_bodies` in its emitter, for who is
+about is gathered only while an effect asks. When its time is over, when the camera is too far away or when the body is
+gone, the flock is told to stop: `engine.stopping` is true, and its animals leave and end themselves with `kill()`.
+The attributes `silent`, `cries`, `falls` and `dead` are what the voices go by. The engine has two behaviours, both in
+`gamedata\effects\animals.effect`:
+
+- `in_air`: birds circle over a place, scatter from shots, and fall when they are hit. The motions: gliding, flapping,
+  falling, lying. The numbers: `size`, `speed`, `ring`, `height`, `scatter`, `calm`;
+- `on_ground`: animals sit, eat and wander about a place, walk away or run. The motions: sitting, eating, walking,
+  running, dying, looking about. The numbers: `size`, `spread`, `walk_speed`, `run_speed`, `walk_pace`, `run_pace`,
+  `gone`, `calm`.
+
+**What the game's own models give.** The crow has motions for the air alone, so the crows of the game circle over the
+bodies and never land. The rats are the model `monsters\rat\rat_weak1` at half its size. There is no frog, no small bird,
+no hare and no insect among the models of the game: `water_edge`, `wood` and `ground` are there for modules and no kind of
+the engine lives there. The distances, chances and speeds in the file are numbers of our own.
+
+The crows that scripts and `sr_crow_spawner` create (`CAI_Crow`) and the rats that are monsters stay what they are.
+`ai_feature social 0` sends all small animals away and lets none come.
 
 ## What a mutant is made of
 
@@ -5940,7 +6167,7 @@ on; all of it off with `r3_dynamic_wet_surfaces`):
 - **2: the glint** (`da_wet_glint.h`): a film of water adds a second, narrow highlight of the sun, the moon and the
   lamps to what lies under the open sky. It is part of `da_spec_ggx` (`lmodel.h`), so every light that uses the light
   model has it. The film is gone about a minute after the rain. The ground under a stand of grass holds no
-  film (`da_wet_litter`, `da_wetness.h`): its passes write no gloss there while it is wet, and a surface without gloss
+  film of its place (`da_wet_litter`, `da_wetness.h`): its passes write no gloss there while it is wet, and a surface without gloss
   takes neither the layer's shine nor the glint.
 - `r__puddles_force 1` shows all three at once, without a rain.
 

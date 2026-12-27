@@ -74,7 +74,8 @@ something 2% faster. Before a single optimization lands:
   until it is given again or the level ends, and saves them to
   `appdata\logs\path_queries_<level>.bin`, saying how many found a way and why
   the others did not: the goal is on other ground, out of reach, closed off, or
-  the search was given up. `GrizzlyTests --game <folder> --path-log <file>
+  the search was given up, and what all of them took, saw and how many goals they
+  had. `GrizzlyTests --game <folder> --path-log <file>
   nav_bench.replay` asks them again on one thread and on all of them: the same
   answers, and what they cost. A long way of a creature that walked on while it
   was looked for is not asked again.
@@ -726,6 +727,23 @@ begins, and the frame waited for it. It is a slice a frame now, the plan one of 
 of the clusters it crosses is cut once for every way that minds it instead of once a plan. `nav_bench.lookups_paths_and_covers`
 prints what a way costs in all, its longest slice, its slices, and its length against the way found node by node. These
 figures are not taken yet.
+
+**Ways under an alarm.** A shot among sixty people or a blowout has many ask for a way in the same second. By the code this
+costs the game thread little: a question is a push into a queue and an answer a swap of arrays, and how many are asked in a
+frame is held down by the budget of the thinking (`CSheduler`), since a way is asked for after a turn has set its goal. The
+searches run beside the picture, a slice each a frame, and nothing bounds their sum: sixty whole slices are 120 ms of all
+workers together. No search is shared between people, for three reasons:
+
+- they hardly ever go to one place. A job of a smart terrain belongs to one person and has a path of its own, so have a
+  cover and a place in a squad; only the leaders of squads on the way to one smart terrain have one goal;
+- a field from the goal (`crowd::Ways`) has no direction to go by. Over open ground it sees every node of a disc, some
+  64,000 within 100 m at cells of 0.7 m, where a search towards a goal sees some hundreds;
+- each search has its own closed nodes: the restrictors of its creature and the obstacles that creature has met.
+
+What can still show in a frame is searched on the game thread: who runs into an obstacle has his way anew in that very call
+(`stalker_movement_manager_obstacles::rebuild_path`), up to 2048 nodes and a search of up to 4096 round the obstacle.
+`tools/qa/water/mass_alarm.lua` measures all of it: the longest frame, the thinking and the searches in ten seconds of calm,
+after a shot and as a blowout begins. The figures above are reckoned from 0.24 us a node; the scenario has not been run yet.
 
 **What the processor can do at once.** The hot functions of the profile were gone through one by one: a better order of the
 data first, then SSE2, and AVX2 and AVX-512 where they were measured to gain (`src/xrCore/Simd/Kernels.h`,

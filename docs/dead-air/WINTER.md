@@ -137,14 +137,15 @@ Everything the rain drives follows the liquid share:
 
 | System | Rule |
 |---|---|
+| what falls at a place | `env::frame().rain.At(place)`, snow as rain (WEATHER.md, "Where it falls"); the numbers below are at the eye, the snow cover takes the weather's own |
 | rain rate, fog | `rain_mmh = 25 d^1.5 liquid`; snow thickens the haze: `ext += 2.5 S^0.7` (S mm/h w.e.) |
-| published wetness | `env::frame().weather`: `wetness` = authored wetness x liquid (the wet look, the rain map); `snow` = max(authored, snow rate) |
+| published wetness | `env::frame().weather`: `wetness` = authored wetness x liquid; the wet look and the rain map go by `env::frame().wet` (WEATHER.md, "The ground"), which only the liquid share wets; `snow` = max(authored, snow rate) |
 | rain sheet | divided between streaks and flakes by the liquid share |
 | rain bed sound | x liquid (snowfall is silent) |
 | visor | (liquid + 0.3 snow) x sky cover |
 | crowns | none from flakes, none on snow, a crown on ice instead of a ring |
 | lightning | `thunder_ok` |
-| campfires | doused by density x (liquid + 0.3 snow) |
+| campfires | doused by the rain of their place x (liquid + 0.3 snow) |
 | AI hearing | the rain noise floor x (liquid + 0.15 snow) |
 | `level.get_rain_volume()` | unchanged (all precipitation), so shipped scripts keep their meaning |
 
@@ -268,6 +269,22 @@ Craters have no pack: their floor is bare ground.
 (a roof, a trailer, a block: within 0.8 m under the texel's top - a slope's run and the beams a roof carries -
 up to the snow lying there, `da_snow_open_depth_at`), so the actor, the NPCs and the monsters leave their prints
 on the snow the shells lay on the roofs as well (SNOW.md, the roof map).
+
+## Prints in soft ground
+
+The same bodies press ground without snow (`src/xrGame/place/soft_ground.cpp`; the picture: SNOW.md, "Prints in soft
+ground"). Each print is told once, when it is made, through `env::ground::add` (`src/xrEngine/env/GroundPrints.h`): who
+stands still costs nothing. Where more than a centimetre of snow lies, and under water, nothing is pressed.
+
+| Who | When | What |
+|---|---|---|
+| feet of everybody within 96 m of the camera | a foot is set down: slower than 0.35 of the body's speed and 0.25 m/s, its sole within 6 cm of the ground a ray finds; again when it slid 6 cm | on two feet a boot along the body's heading, the toes turned out, 29 x 10 cm for a man and by the foot radius of the snow's profile for the others; on four a disc of 0.55 of that radius |
+| physics in motion within 40 m, up to 8 objects of up to 16 elements | every 8 cm that an element goes with its underside on the ground | its way, as wide as the element is across it: wheels, barrels, a body that is dragged |
+| the dead | they come to rest | a bowl under each element that lies on the ground |
+| blasts and stomps | near the ground | a core and six lobes, 0.3 of the blast's radius (0.6-3 m); 3 cm deep in dry ground too, if it is soft at all |
+
+The depth is the material's (`[ground_prints]`, MODDING.md) under the pressure of a man who stands on one foot, times what
+the load presses: `(kg / m2 / 2750) ^ 0.6`, from 0.15 to 2. The snow's rows `none` leave no prints here either.
 
 ## Steps
 

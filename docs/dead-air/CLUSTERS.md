@@ -1,6 +1,6 @@
 # The level's geometry by clusters and the automatic levels of detail (1.6.3)
 
-Two systems after the cluster pipelines and the automatic levels of detail of the shipped engines (Karis et al., the
+Three systems, the first two after the cluster pipelines and the automatic levels of detail of the shipped engines (Karis et al., the
 virtualized geometry talk of SIGGRAPH 2021, and the engines' reducers and screen sizes), built on this engine's own
 geometry:
 
@@ -10,14 +10,16 @@ geometry:
   vertex buffer.
 - **The automatic levels of detail** of the model meshes that ship without their own: a chain of coarser index lists
   reduced from the full mesh, switched by the model's size on the screen and crossfaded by a dither.
+- **The impostors** of the dense models: past the last level of its chain a model that moves as one piece is a card with
+  pictures of it, taken by the engine from its own mesh.
 
 Sources: `src/Layers/Vulkan/Render/da_mesh_simplify.{h,cpp}` (the simplifier), `da_graph_partition.{h,cpp}` (the graph
 partitioner), `da_cluster_dag.{h,cpp}` (the hierarchy of one mesh), `da_clusters.{h,cpp}` (the level, the views, the draws),
-`da_autolod.{h,cpp}` (the chains); shaders `r3/da_cluster.h`, `r3/da_cluster_cull.cs`, `r3/da_cluster_args.cs`,
-`r3/da_cluster_expand.cs`, `r3/da_fade.h` (the complementary dither). Hooks: `r2_loader.cpp` (load, unload),
+`da_autolod.{h,cpp}` (the chains), `da_impostors.{h,cpp}` and `da_impostor_shape.h` (the impostors); shaders `r3/da_cluster.h`, `r3/da_cluster_cull.cs`, `r3/da_cluster_args.cs`,
+`r3/da_cluster_expand.cs`, `r3/da_fade.h` (the complementary dither), `r3/da_impostor*` (the pictures and the card). Hooks: `r2_loader.cpp` (load, unload),
 `r2_R_render.cpp` (the frame, the main view), `render_phase_sun.cpp` (the cascades), `r2_R_lights.cpp` (the lamp faces),
 `r__dsgraph_render.cpp` (the draws), `FSkinned.cpp` (the chains of the skinned and rigid meshes). The checks outside the
-engine: `GrizzlyTests clusters`.
+engine: `GrizzlyTests clusters`, `GrizzlyTests impostor`.
 
 ## The hierarchy
 
@@ -152,6 +154,52 @@ deviation several times smaller than the measured one.
 old one (`da_fade.h`: the same interleaved gradient noise, the new level the complementary pixels - none drawn twice,
 none missing), TAA resolving it. The shadow maps take the camera's level at once.
 
+## Impostors
+
+The chain stops at an eighth of the triangles: a model of 40 thousand keeps 5 thousand however small it stands on the
+screen. A model whose coarsest levels still have 512 triangles or more together is drawn, once it is small enough, as a
+card of four vertices on which every pixel finds the surface in pictures of the model.
+
+**Which models.** One whose parts are all rigid, ride one bone and are drawn in one pass of the G-buffer: no skinned
+model, no glass, no glow, no model with a far model of its own (`OGF_S_LODS`), none whose user data refuse it
+(MODDING.md, "A module's models, textures and sounds"). The hands and what they hold are never cards. It is asked once a
+model (`da_impostor_begin`, at the load) and weighed once its chains are made.
+
+**The shape** is chosen by the mesh (`da_impostor_shape.h`). A face of the model's box is filled when four fifths of its
+area are triangles that look out of it and lie within a twentieth of the longest side under it. When every face is, the
+bottom and the edges of a thin sheet aside, the model gets a **shell**: six pictures of 64 x 64, one a face, on which the
+ray enters the box - the outline of a crate, a container or a panel is exact from any side. Any other model gets **views**: 8 x 8
+pictures of 32 x 32 from directions all round it, the cells of an octahedral map. A pixel takes one of the four views round
+the eye's direction by its own chance, in the shares of their nearness, and TAA resolves them.
+
+**The pictures** are taken when a model first stands at twice the size at which its card takes over, one model a frame, and
+not before its textures have come (`da_texture_stream_there`): the coarsest level of its mesh is drawn by its own G-buffer
+shader on a sheet of twice the resolution, from so far away that the relief of a material lies flat, and the
+sheet is taken down into the atlas with four levels. A texel holds the colour and the covered share, the normal and the
+height over the middle of the model, the gloss, the material's code with its metal. Nothing of the light is in them: a card is lit where it
+stands, by the hemisphere of its object, the sun, the lamps and the rain of the frame.
+
+**The atlas** is 2048 x 2048 in three targets (50 MB with its levels, 4 MB more for the sheet), made with the first pictures: 128 shells or 64
+models of views. Pictures no view has drawn for 90 frames give their place to a model that waits; the
+whole is freed after 4096 frames without any use. When the textures of the season change, the pictures are taken anew, each
+into its own place once the new textures have come; the card shows the former ones until then.
+
+**The card** crosses the ball round the model and faces the eye. All of it is reckoned in the model's space from the
+draw's own matrix, the eye as well, so one shader serves the main view, the sun's cascades and the lamps' faces. A pixel meets
+the flat picture, then the surface as high as it stands there, and writes the depth of that place: the card meets the ground,
+other models and its own shadow as the mesh does. In the G-buffer it carries what a rigid model does: the
+normal, the material, the motion vector, the wetness of its object.
+
+**The switch.** A card stands for the model when a texel of its picture is no larger than a pixel of the screen: the
+diameter of a model of views at 32 pixels, the longest edge of a shell at 64. It goes back to its mesh a tenth later. The
+change crosses over `r__fade_time` by the complementary dither. The shadow maps follow the main view's word; a model it
+has not judged goes by its size there, and a light nearer than eight radii takes the mesh. A shadow stands off by a
+texel and a half of the picture.
+
+**What they give** (an RTX 3070 Laptop GPU, 2560x1440, Extreme, ray tracing at Ultra; two thousand models of 40 thousand
+triangles each on Cordon, `dense_scene.py`; medians of the GPU, twice each way): the frame 15.5 ms with the last levels of
+the chains and 11.5 with the cards, the G-buffer 5.1 and 2.7, the sun 2.9 and 1.2, its far cascade 1.76 and 0.19.
+
 ## Cost
 
 The QA rig (`tools/qa/water/veg_cost.lua`: modes interleaved at each heading, a 2.5 s settle, 3 s windows of
@@ -199,6 +247,8 @@ depth buffer, and a mask from the depth alone would take their casters away.
 - `r__autolod 0|1` (default 1), `r__autolod_min_tris <64..65535>` (default 400, from the next model load),
   `r__autolod_px <0.25..32>` (default 2), `r__autolod_scale <0.05..20>` (QA, default 1: the screen sizes scaled),
   `r__autolod_stats`: the chains built, found in the store, on the GPU, the meshes left whole, the triangles.
+- `r__impostors_stats`: the atlas, the models in it, their shapes and when each was last drawn. The field of dense models to
+  measure them on: `tools/qa/render/dense_scene.py`.
 - `r__gpu_log` adds a `[tris]` line: the pipeline statistics of the G-buffer, the sun and the local lights (primitives into
   the input assembler, to the rasterizer and drawn, vertex and pixel shader runs), per frame.
 

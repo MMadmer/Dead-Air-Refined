@@ -64,6 +64,11 @@ what an effect asks of the world it asks of `effects::World` (`xrEffects/Program
 `xrEngine/EffectStage.cpp` owns the player, the texts and the crowds and runs their stage of the frame; the renderer
 draws what `effects::Show` has written.
 
+`xrEngine/FarStage.cpp` shows those the simulation has beyond the online radius ([`EFFECTS.md`](EFFECTS.md), "Life beyond the
+online radius"). It knows them through `crowd::far_life::Source` (`xrCrowd/FarReport.h`), an interface of `const` methods
+that give copies. `xrGame/alife/far_reader.cpp` reads the simulation for it and `xrGame/run/far_life_game.cpp` the tables of the
+scripts; `tools/check/layers.py` holds the names neither may use.
+
 The renderer's own layers, bottom to top: device and memory (`Core`), the backend that makes the device and keeps its
 geometry, states, compiled shaders and timers (`Backend`), the scene (the list of commands and its bindings, proxies,
 instances, palettes, visibility: `Render`), features (trees, grass, snow, clusters, ray tracing), the frame (`Deferred`: its
@@ -496,6 +501,8 @@ by it, or falls on its feet.
   creature goes by changes while somebody reads it, nobody waits, and a question asked anew or given up is answered to
   nobody. An agent's `Patience` says how long who found no way is not heard. What must have its way in this very call does
   the first part of the work itself: a short way is there, a long one is gone on with by the workers (`Agent::carry_on`).
+- Each creature has a search of its own, however many go off at once: their goals and what is closed to them differ
+  (OPTIMIZATION_PLAN.md, "Ways under an alarm"). A field from a goal that many share is what crowds have (`crowd::Ways`).
 - A path is `Nav::PathPoint`s: a place, its node, the speed's index, the up of a body there and how it is come to: on foot,
   over a surface, by letting go. `Nav::advance` goes along it by a distance, `Nav::ahead` looks where a distance leads,
   `Nav::target_of` makes the `MotionTarget` of a step, `Nav::up_at` says how a body leans between two points.

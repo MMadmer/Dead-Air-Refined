@@ -61,7 +61,7 @@ of the second on the mixer's, and the second alone speaks to OpenAL.
 | `SoundRoutes` | `SoundRoutes.{h,cpp}` | the ways to the listener through rooms, doors and windows, for all sounds at once |
 | `SoundRooms` | `SoundRoom.{h,cpp}` | what a place answers to a sound, measured or authored, and which four are heard |
 | `SoundSky` | `SoundSky.{h,cpp}` | how much of the open air comes in to the listener from each side, and the roof over him |
-| `SoundBands`, `SoundAir` | `SoundAcoustics.h` | decibels in three bands, the air |
+| `SoundBands`, `SoundAir`, `SoundWind` | `SoundAcoustics.h` | decibels in three bands, the air, the wind |
 | `SoundSelection` | `SoundSelection.{h,cpp}` | which of the sounds that ask for a voice get one |
 | The streamer mode | `SoundRender_Rights.cpp` | which sounds may play in a broadcast |
 | `SoundEvent` | `SoundEvent.{h,cpp}` | a sound made of several that follow the numbers and the moments of a thing |
@@ -125,7 +125,8 @@ together do. A paused sound, or one whose speed is below a hundredth, stands sti
 
 - A sound asks for a voice while it is audible: louder than a hundredth of the full scale by its own numbers - the
   player's volume makes everything quieter alike and hides nothing -, and within its greatest distance. One that went
-  out of hearing asks again 3 dB above the limit, or at 97 % of the distance.
+  out of hearing asks again 3 dB above the limit, or at 97 % of the distance. Both limits are those of the sound as the
+  wind leaves it.
 - When more ask than there are, the most important get them. Importance is the volume at the listener times the priority
   the game gives; a short sound loses half of it towards its end, a paused one has none. Who has a voice counts 3 dB
   more and keeps a new one for 150 ms at least, and of two alike the older goes first: voices do not go to and fro.
@@ -172,6 +173,8 @@ done is heard as it is done. One that is stopped before it has come is over for 
 and the listener still hears as much of it as it sounded. Lightning is therefore heard after it is seen without the game counting anything. **What
 comes nearer sounds higher** (Doppler), by the distance itself, the listener's own motion included: from 3 m/s on, whole
 from 12 m/s, so walking detunes nothing, and what is put somewhere else does not howl.
+
+**The wind** carries what comes with it and thins what comes against it ("The wind", below).
 
 **Through the walls.** A ray from the listener to the source collects every face it meets; a wall takes what its
 material says of a sheet of it (`GameMtlLib.cpp`: absorption, transmission and scattering by the material's name), and
@@ -248,6 +251,65 @@ piece begins, how long it is). Which section it is the rule of the sound says (`
 none. A weapon that is made of layers itself (`snd_1_layer`) or names another section has said it all.
 
 What NPCs hear is none of this: they hear a sound when it is made, by the rules of `NPC_AI.md`.
+
+## The wind
+
+The wind is slower at the ground than above it. A sound that goes with it is therefore bent down and passes over what the
+ground takes; one that goes against it is bent up, and past some fifty metres the listener stands in a shadow that only
+the unrest of the air lets some of it into. So a howl from upwind is near and one from downwind is thin, and where the
+wind comes from is to be heard. `SoundWind` is the one term for it, in the three bands of every loss, and in still air
+it is nothing: every volume is what it is without it.
+
+    loss = most(with or against) * (1 - 20 h / d) * (1 - exp(-(|v| - 0.35) / 1.4))
+
+- `v` is the part of the wind that blows along the way from the sound to the listener, in metres a second. Below 0.35 it
+  changes nothing, so a wind that turns across the way passes through nothing at all on its way from one to the other.
+- `d` is as much of the way as lies under the open sky, and `h` the height that part runs over the ground, 2.5 m at the
+  least. Nothing happens before 20 h, which is 50 m for whoever stands on the ground; at 100 m it is half of the most, at
+  200 m three quarters. A helicopter 80 m up has none of it nearer than 800 m.
+- The most, in decibels at 250 Hz, 1250 Hz and 5 kHz, is a gain of 3, 4 and 5 with the wind and a loss of 6, 10 and 12
+  against it.
+
+**Where it comes from.**
+
+- The bands and the speeds are those of the CONCAWE model of noise in the open ([report 4/81][concawe], section 4 and
+  appendix II), which was measured in winds up to 7 m/s. In air that is neither stable nor unstable its meteorological
+  term is nothing for a component of the wind within 0.5 m/s, and past 3 m/s it is whole. Far away it makes, at 250 Hz,
+  1 kHz and 4 kHz, 6, 12 and 8 dB of loss against the wind and 6, 5 and 7 dB of gain with it; at 200 m between a half and
+  nine tenths of that. The report has the wind at 11 m; at 2.5 m over the ground of the Zone the same wind is two thirds
+  as fast, so 0.35 m/s stand for its 0.5, and at its 3 m/s seven tenths of the most are reached: where the report steps
+  from category to category, the term goes on smoothly.
+- What the report gains with the wind is mostly what the ground had taken in still air. A sound of the game loses nothing
+  to the ground in still air, so it gains less here. Of the loss the highest band has a little more than was measured: a
+  shadow is the deeper the higher the tone.
+- The distance goes by the meteorological term of ISO 9613-2 (1996, section 8), which is nothing up to ten times the
+  heights of both ends together and grows as `1 - 10 (hs + hr) / d` from there. Shadows are known to begin some 50 m
+  from a source at the ground and to take 20 to 30 dB at their deepest ([L. Hannah, New Zealand Acoustics 20/1][hannah]);
+  the game stops well before that, so that a shot against the wind is thin and not gone.
+
+**The wind it goes by** is that of the wind service (`WindFrame::SteadyBreeze`, 2.5 m over the ground), gusts and lulls
+included; the game tells it once a frame with the air (`ISoundManager::set_air`). A way of some hundred metres lies
+across many tongues of the field of gusts, so the one at the listener's place is left out. The sound engine follows it in
+three seconds: a gust is heard to bring a far sound nearer, and nothing warbles.
+
+**What lies in the wind** a sound finds out with the looks for its way (`SoundPath`). Eight places in a row along the
+straight way are asked whether anything is over them and how far the ground is under them: all at the first look, one at
+every further one, two rays each at the most. The part of a way in a house, in a tunnel or in the ground is out of the
+wind; a level without a sky has none, and neither has a sound nearer than 50 m: for them, and in still air, no ray is
+cast. The corners of a way round are too near to the straight line to matter at such a distance.
+
+**How far a sound carries** goes with it. A sound that the wind makes louder has its greatest distance farther out by as
+much as it is louder, by a half at the very most; against the wind the distance stays, and the sound falls below the
+limit of hearing sooner. A sound that only the wind could bring into hearing looks for its way before it is given up.
+No sound is louder for the wind than it is beside its source.
+
+**What has no wind.** The sounds of the weather and the ambience of the world, which come from everywhere; everything flat;
+and what has `occlusion = 0` in its rule, the beds of places. The delay of a sound is that of still air: a gale changes it
+by three hundredths. **The NPCs hear as they did**: how far a sound reaches them is a rule of the game, on which stealth
+and the scripts of mods rest, and no wind changes it.
+
+[concawe]: https://www.concawe.eu/wp-content/uploads/rpt_81-4ocr-2004-01264-01-e-1.pdf
+[hannah]: https://www.acoustics.org.nz/sites/www.acoustics.org.nz/files/journal/pdfs/Hannah_L_NZA2007_b.pdf
 
 ## The mix
 
@@ -487,7 +549,7 @@ The rules, the layers and the limits are held by results: `check` over the scene
 
 | Section | Keys |
 |---|---|
-| `[scene]` | `level` the collision and the materials of a level of the game (`--game`) in place of walls; `seconds`; `output` headphones, stereo, quad, 5.1, 7.1; `rate` (48000); `step` seconds of a frame; `hitch` = when, how long a frame takes that long; `pause` = from, to; `voices` how many there are; `game_tables` on: the game's tables of the mix and of the rules in place of the scene's own; `room` on for the reverb and the muffling; `range` auto, headphones, speakers or night |
+| `[scene]` | `level` the collision and the materials of a level of the game (`--game`) in place of walls; `seconds`; `output` headphones, stereo, quad, 5.1, 7.1; `rate` (48000); `step` seconds of a frame; `hitch` = when, how long a frame takes that long; `pause` = from, to; `voices` how many there are; `game_tables` on: the game's tables of the mix and of the rules in place of the scene's own; `room` on for the reverb and the muffling; `range` auto, headphones, speakers or night; `wind` metres a second and where to |
 | `[listener]` | `position`, `velocity`, `direction`, `turn` in degrees a second to the right |
 | `[sound]`, `[sound.<name>]` | `file`, `tail`, `after` = when, file, when, file, ...: sounds that are added to it as it plays; `start`, `again` when it is played once more, `stop`, `fades`; `delay` the engine is to begin it after; `position` (without one the sound is flat), `velocity`; `flat`, `looped`, `music`, `open_air`, `point`; `part` = from, seconds: a piece of it; `volume`, `speed`, `from` seconds into the sound; `range` the least and the greatest distance, `size`; `count` and `radius` of a circle of them; `owned` on: somebody plays it; `bus`, `rule` that whoever plays it gives it |
 | `[event.<name>]` | a sound event: `file`, a `.sndevent` among the test sounds; `position`, `velocity`, `size`, `volume`; `start`, `stop`, `fades`; `number.<name>` = when, how much, when, how much, ..., straight in between; `moment.<name>` = when, when, ... |

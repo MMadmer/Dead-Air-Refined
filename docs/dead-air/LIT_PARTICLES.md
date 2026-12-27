@@ -13,7 +13,8 @@ Every particle was drawn at its authored colour in any light: night smoke glowed
 bright as in the noon sun. The deferred particle blender also gave every blend mode the BLEND pixel shader, so the
 fog-by-blend split of the first DOOM wave (additive particles lose their light in the fog, blended ones take the
 fog's colour) never reached the game; it now picks `particle`, `particle_add`, `particle_mul`, `particle_mul2` by
-the blend.
+the blend. How much fog there is and its colour every one of them takes from the frame's haze, as the scene behind it does
+(`WEATHER.md`, "The haze").
 
 ## 2. The light, per vertex
 
@@ -21,7 +22,8 @@ the blend.
 
 - **Sun:** the sun light's colour at the diffuse's 0.35 of a puff lit on one half, times its visibility - the
   froxel volume's sun term (the cascades and the cloud shadow, `VOLUMETRIC_LIGHT.md`), read at the vertex. Outside
-  the volume, or on a frame without it, the clouds' share of the sun.
+  the volume, or on a frame without it, the clouds' share of the sun. The shadow of the effects' smoke comes on top
+  (`da_smoke_shadow.h`, `EFFECTS.md`).
 - **Sky:** the irradiance cubes `env_s0/1` looked up and to the side, tinted and squared as `hmodel.h` does.
 - **Ambient:** the weather's ambient at the scene's scale.
 - **Local lights:** every lamp that reaches the vertex and whose light the camera sees, from the world light grid

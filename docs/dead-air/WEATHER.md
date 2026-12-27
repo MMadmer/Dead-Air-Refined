@@ -134,7 +134,7 @@ the sun stands now.
   stands, and its light is multiplied by the model for the sun's height now over the model for the painted height, to the
   power the picture follows it by, between a half and twice. At the painted height that is one: the picture is what was
   painted. `sky_rotation` turns only a picture without a sun of its own.
-- **One sky for everything**: `sky2.ps` draws the dome from the pictures themselves; the haze, the reflections, the water,
+- **One sky for everything**: `sky2.ps` draws the dome from the pictures themselves; the haze (below), the reflections, the water,
   the particles and the rays read one cube of the same (`da_sky_now.cs`), with mips, under the names of both of the two
   pictures. It is made anew when the sun or the mix has moved by what can be seen, a face a frame (0.14 ms a face of 1024
   texels), and not otherwise.
@@ -144,17 +144,47 @@ the sun stands now.
 With `dynamic_sun_dir = false` in the `[environment]` section the sun stands as the keys say, and the pictures and the colours
 are as written.
 
-What the model does not reach:
-
-- **The air between the eye and a far thing** has no volume of its own light: how thick the haze is comes from the weather's
-  fog, its colour from the blurred cube of the sky behind the thing (`da_fog_mix_sky`), the same at a hundred metres as at
-  the horizon. Such a volume (Hillaire 2020: 32 x 32 x 32 cells) is a pass of the renderer's, to be read by the combine, the
-  water and the particles alike in the place of that sample.
-- **The clouds** (`da_cloud_lights`) and the lit air (`r4_rendertarget_phase_froxels.cpp`) take the sun with what the air has
-  left of it, for it is `sun_color`; the clouds' light from the sky is the key's `fog_color` and not the cube's.
+What the model does not reach: **the clouds** (`da_cloud_lights`) and the lit air (`r4_rendertarget_phase_froxels.cpp`) take
+the sun with what the air has left of it, for it is `sun_color`; the clouds' light from the sky is the key's `fog_color` and
+not the cube's.
 
 Code: `src/Layers/Vulkan/Render/da_sky.{h,cpp}`, `src/xrEngine/env/SunLight.{h,cpp}`, `env::SkySun`. Check:
 `python tools\qa\render\sky_model.py`.
+
+## The haze
+
+The air between the eye and a thing sends light of its own and hides what is behind it. Both are made once a frame as a
+volume over the view, after Hillaire 2020 (`da_haze.cs`): 48 cells across the screen, 32 down and 32 away from the eye, their
+distances growing with the square to where the weather's fog is full (`fog_distance`), past which nothing changes. Half of
+them lie in the first quarter of that way, where the edges of the forests are. A cell holds the light the haze before it sends
+to the eye and how much of what is behind it hides.
+
+- **How much** is the weather's: the ramp of `fog_density` and `fog_distance`, with the layer over the ground
+  (`r__fog_height`), the rain's extinction and the ceiling (`r__fog_max`) over it (`da_fog_height`, `da_fog_ceiling`).
+- **The colour of the full haze** is the sky behind it, blurred and drawn toward the horizon, mixed with the key's `fog_color`
+  by `r__fog_sky` (`da_fog_mix_sky`). An evening keeps the mood its author gave it, and a far silhouette goes over into the sky.
+- **The colour of the thin haze** is that of the lit air about the eye: the mean of the same colour round the whole horizon,
+  moved by the sun as drops and molecules send its light on (the phases of `da_sky_air.h`, the sun's light as the air and
+  the clouds have left it) - brighter and warmer toward the sun, darker and bluer away from it, never past twice the mean nor
+  under a half of it. The one goes over into the other as the haze thickens, so a tree at a hundred metres stands in the air
+  of its place and not in the colour of the horizon behind it.
+- **Without a sun to go by** the haze has the colour of its full depth at every distance: under the ground, at night, in a
+  weather effect whose picture is no hour's of a day, and everywhere with `dynamic_sun_dir = false`. Between two pictures of
+  which one tells of its sun it goes over with them. Within a house the ways are short, and there is next to no haze to colour.
+- **Every pass takes it with one fetch**, by the place on the screen and the distance (`da_haze_at`, `da_fog_common.h`): the
+  scene (`combine_1.ps`), the water, the glass, the particles, the volumes of the effects, the rain, the snow in the air and the
+  puddles. The volume holds light at the frame's exposure, so a puff of smoke and the hill behind it fade into one colour.
+  The hits of rays that the screen does not show have no place in the view: they work out the same amount themselves, with
+  the colour of the full haze (`rt/rt_material.hlsli`).
+- **A shower that is far off** ("What falls") is a grey curtain under its cloud. While the rain has gaps a column of the volume
+  goes 4 km along its way under the deck in 24 steps and gathers what falls there; the haze over the land takes that amount in
+  place of the rain at the eye, and what falls out there beyond what falls here draws the full haze toward the grey of water in
+  the shade of its own cloud. The same column leaves its share over the sky in a picture of 48 by 32 texels (`$user$da_curtain`),
+  which `da_clouds.ps` lays over the deck. Who walks into the shower goes over into the rain round the camera without an edge:
+  both are the same number at the same places. The sky in the reflections has the deck without the curtain.
+
+The sunlit glow and the light of the lamps in the first 200 m are another volume (`VOLUMETRIC_LIGHT.md`), added to this one. Code:
+`src/Layers/Vulkan/Render/da_haze.{h,cpp}`; the pass is `haze` in `r__gpu_log`. Checks: `python tools\qa\render\air_haze.py`, the suite `haze`.
 
 ## Snow
 
@@ -189,6 +219,36 @@ Blowing snow is also seen: low, nearly level streams of fine grains round knee t
 
 ## What falls
 
+### Where it falls
+
+The weather says how much falls in the mean of the country, `rain_density`; the cells of the cloud deck say where
+(`src/xrEngine/env/RainField.{h,cpp}`, the law itself in `shaders/r3/da_rain_field.h`, one arithmetic for the sky and the engine).
+They are the cells the clouds are drawn from, 2.2 km to one, and they go with the wind aloft (`WindFrame::cloud_ofs`, a sum of
+its steps: a wind that turns bends their way and does not throw them elsewhere). With `u` the share of the sky that has less
+cloud than a place, `d` the rain of the weather and `s` a smooth step:
+
+    rain(u) = top * s((u - a) / 0.25),   a = 0.55 - 0.8 d,   top = d / (the mean of s over all u)
+
+So the mean of all places is `d` whatever it is. Only the heaviest rain falls everywhere alike; from 0.7 on it is thin in
+places and dry in none, and the lighter the weather, the more of the country stays dry between the showers: a seventh of it at
+0.5, two fifths at 0.2, a half at 0.05. The rule reads the weather's numbers and no names. A weather whose clouds are thinner than 0.2 (`clouds_color`) goes over into a rain that is alike
+everywhere, and so rains a level without a sky. The rain a timeline brings falls by the place along its way, the heavier of the
+two wins.
+
+At the eye the rain follows its place over four seconds, and what the weather asks over eight; the first moments of a level and
+a jump of the game's clock take it as it is. `env::frame()` tells:
+
+| Number | Is |
+|---|---|
+| `rain.At(place)` | the rain of a place under the open sky, 0 to 1, from any thread |
+| `weather.rain_density`, `precipitation` | what falls at the eye: the streaks, the sound, the visor, the lenses, the hearing of the creatures, `level.rain_factor()`, `level.get_rain_volume()` |
+| `weather.asked_rain` | what the weather asks of the country: the clouds, the wind, the climate and the snow cover go by it |
+
+Snow falls by the same rule. The snow cover (WINTER.md) is one for a level and takes the weather's own number. A camp fire goes out
+in the rain of its own place, and an effect asks for that of any place by `rain_at` (EFFECTS.md, "What asks the world").
+
+### The drops round the camera
+
 The streaks, the flakes, the blown grains and the splash crowns round the camera are placed, sheltered and culled by one
 compute pass a frame (`src/Layers/Vulkan/Render/da_rain_sheet.cpp`, `shaders/r3/da_rain_sheet.cs`) and drawn by three
 indirect draws, each with a script a mod may replace (`effects_rain.s`, `effects_rain_flake.s`, `effects_rain_splash.s`:
@@ -219,6 +279,45 @@ did (`tools/qa/render/stirred_air.py`). What falls is told by the frame's
 rates: the count follows the heavier of the rain and the snow, and is divided by `liquid` between streaks and flakes.
 The sheet is heard and felt on the processor (`src/xrEngine/Rain.cpp`): five rays round the eye, one a frame, say how
 much of the sky is open for the rain's sound, the visor and `level.get_rain_volume()`.
+
+## The ground
+
+The water on the ground is a grid over the level (`src/xrEngine/env/GroundWater.{h,cpp}`): cells of 8 to 16 m, 256 a side at the
+most, over the map of the level's openness. A cell holds four numbers from 0 to 1, a byte each:
+
+| Number | Comes | Goes |
+|---|---|---|
+| film, the shine of wet surfaces | in 5 s | in 60 s |
+| soak, what the ground has taken up | in 90 s | in 6 min |
+| pool, what stands in the hollows | in 180 s | in 10 min |
+| rain, what falls there now as water | | |
+
+The first column is for the heaviest rain; a lighter one takes up to four times as long for the film and the soak, and fills the hollows by
+its own strength. The second is for 15 C, a wind of 3 m/s and no sun. The ground dries as many times faster as
+
+    2^((t - 15) / 20) * (0.4 + 0.2 w + sun)
+
+says, with `t` the air in C (the factor between a half and two), `w` the wind that reaches the cell in m/s, no more than 10, and
+`sun` the height of the sun times its share past the clouds where it reaches the cell: not behind a wall or a hill, 0.4 through
+leaves. In frost nothing dries. `r__puddles_buildup` and `r__puddles_dry` move all the clocks together, `r__puddles_force`
+makes the whole ground as wet as it says.
+
+- **The work is a job**: a step every tenth of a second while the ground changes, half a second while its bytes stay the same,
+  none on dry ground under a dry sky. A step takes the seconds that have passed in one formula, so a hundred short ones and a
+  long one come to the same.
+- **Time that has jumped** - a sleep, a load, a script - is worked in one job: the last hour of the player's clock by the minute, with the
+  weather the climate had then and the clouds where they stood, and what was before it as one stretch. The game's clock counts
+  a tenth here, the measure of the clocks above being the player's.
+- **A level without a saved ground** begins as the half an hour before has left it. The save keeps the grid
+  (SAVE_COMPATIBILITY.md, `0x57470000|n`); a level left behind keeps its own with the time it was left, and is as wet as the hours since
+  have made it when the player comes back.
+- **The engine** asks `env::frame().wet.At(place)`; the puddles under a bullet or a blast (`EnvironmentFrame::PuddleAt`), the prints in
+  soft ground (SNOW.md) and the water on objects go by their own places.
+- **The shaders** ask `da_wet_at(xz)` of `da_wetness.h` (MODDING.md, "Rain puddles, wet ground and the far fades"): one fetch,
+  and none while the level is alike everywhere (`src/Layers/Vulkan/Render/da_ground_wet.{h,cpp}`). The grid knows no roofs: under
+  one the hemisphere of the surface and the map of the rain keep a place dry, as before.
+
+Checks: the suites `rain_field` and `ground_water`, the fuzzer's target `ground_of_a_level`.
 
 ## Ice
 
@@ -357,13 +456,17 @@ stay the scripts' and their skies the keys'.
 `level.air_temperature()` (C), `level.snow_depth()` (m, open ground; 0 underground), `level.ice_thickness()` (m,
 standing water; 0 underground), `level.sky_hours()`.
 
+`level.rain_at(place)` is the rain at a place under the open sky, 0 to 1: there what `level.rain_factor()` is where the player
+stands. It does not ask for a roof. `level.wetness_at(place)` is how wet the ground is there, 0 to 1, the more of its film and its
+soak; 0 under a roof.
+
 ## QA
 
 | Command | Does |
 |---|---|
 | `qa_climate_state` | the weather now (sky, air, cloud, what falls, wind, fog), the snowpack, the ice, the thresholds, the next 24 hours of skies |
 | `qa_climate_force <sky\|off> [precip] [air]` | forces the live weather (the history keeps the climate's own) |
-| `qa_rain_state` | what falls: state, density, drift, liquid, snow rate; the cover and the exposure at the eye |
+| `qa_rain_state` | what falls: state, density, drift, liquid, snow rate; the cover and the exposure at the eye; what the weather asks and what falls here, the ground at the eye and the most of the level |
 | `qa_snowpack <m> [fresh m]` | sets the snowpack (the next load recomputes it) |
 | `qa_ice <m> [running m]` | sets the ice |
 

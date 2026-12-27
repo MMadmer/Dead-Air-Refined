@@ -34,6 +34,9 @@ renderers before 1.7.0 removed them.
   after it) and returns before the shadow filter where the light model lights nothing (a surface turned from the
   lamp), and before the contact shadow's march and the projector's read where the shadow is zero.
 - The unshadowed lamps light with the last batch; a shadowed face whose map had no casters lights nothing, as before.
+- After the volumes of a batch the road signs of the view are drawn over their own pixels with the lamps of the batch
+  whose light they return to the viewer (`da_retro_draw_sheets`; SPECULAR.md, section 6), with the same records, maps and
+  masks bound. A view without such a sign or such a lamp has no draw of them. The timer is `retro_sheets`.
 - The hands and the weapon take a lamp's shadow as the world where they are does (1.7.0, Vulkan): the shadow map at
   their position rebuilt in the world, or the traced rays left from there. They were lit unshadowed by the map's lamps,
   and a lamp behind a wall made the weapon shine in a dark cellar.
@@ -137,7 +140,9 @@ glass, the water, the point a traced ray met - finds its lamps by its place in t
   body, its film and foam, and the lamps' glint by the sun's lobe): they have no shadow of a lamp, so they take only
   the lamps the camera sees light by (`DA_LIGHT_SEEN`) - a lamp of a closed room stays there. The hits of the global
   illumination, of the glossy and of the water's reflections (`render-features/raytracing.md` 3.15) take every lamp and
-  trace its shadow. The froxels of the air where the shadows are rays (`VOLUMETRIC_LIGHT.md`, section 4) take the lamps
+  trace its shadow. The eyes of animals (SPECULAR.md, section 6) take every lamp too, on the processor
+  (`da_light_grid_records`), with a ray through the level to each whose light returns. The froxels of the
+  air where the shadows are rays (`VOLUMETRIC_LIGHT.md`, section 4) take the lamps
   the camera sees light by, a shadow ray to one of them a froxel.
 - **In the air.** A record holds the lamp's gain in the air, its reach there and the reach of its fixture
   (`DaGridLight.info`), and whether it is another lamp than the frame before (`DA_LIGHT_CHANGED`).

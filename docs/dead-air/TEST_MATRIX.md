@@ -83,6 +83,7 @@ game, `game` starts the real game on the hidden desktop.
 | `stirred_air` | The haze and the drops moved by a local source of wind, on the graphics card: they stay under a roof's edge and across the eye. | `python tools/qa/render/stirred_air.py` | a graphics card with Vulkan, Python's numpy, unpacked | full | - |
 | `wind_volume` | The volumes of the local wind have their shapes, on the graphics card. | `python tools/qa/render/wind_volume.py` | a graphics card with Vulkan, Python's numpy, unpacked | full | - |
 | `sky_model` | A painted sky under the sun of its moment: one mean light for every sun, the colours of one, the painted sun found where it was painted. | `python tools/qa/render/sky_model.py` | a graphics card with Vulkan, Python's numpy, unpacked | full | - |
+| `air_haze` | The volume of the haze hides at every distance what the weather's fog hides, its full colour is the sky's behind it, and only its thin part goes by the sun. | `python tools/qa/render/air_haze.py` | a graphics card with Vulkan, Python's numpy, unpacked | full | - |
 
 ### Renderer
 
@@ -112,13 +113,14 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | Suite | Holds | Labels | Tests | Goldens |
 | --- | --- | --- | --- | --- |
 | `alife` | The pace of the offline world: the same at any frame rate, owed when a pass is cut short, never more than a round; the time a pass of it takes; and which objects the player's distance brings online and sends away. | unit | 4 | - |
+| `animals` | Small animals (src/xrGame/level/small_animals_rules.h): what a config says of a kind, which places are theirs in a night, the effect made out of it, and how the flocks of the game's own config live. | unit | 10 | - |
 | `animation` | Skeletons under test: the game's own models without their meshes, posed by their own motions. | golden, gamedata | 27 | `animation_poses.txt`, `animation_timing.txt` |
 | `anomaly` | The phases of an anomaly, its moments, forces and doses: the same by the time at any frame rate; and how a section makes one. | unit | 11 | - |
 | `artefact` | Artefacts and detectors: what a section says of an artefact, the overrides scripts leave for one, a detector's signal and lamp. | unit | 4 | - |
 | `assets` | The loader every kind of asset goes through (xrAssets): what is needed sooner comes first, a ticket names one work, a frame finishes what it has time for, and a store keeps what is used and lets go of the rest. | unit | 15 | - |
 | `belief` | What a creature takes to be so (src/xrGame/creature/ai/perception/beliefs.h): which of two estimates is kept and how one ages. | unit | 7 | - |
 | `bindings` | Everything the engine gives to scripts, by the names and the kinds of values Lua sees: a script written for any earlier version calls these. What a C++ type is called and how a value reaches the engine is no part of it. | golden | 2 | `bindings/class_ids.txt`, `bindings/scripts.txt` |
-| `brains` | How a mutant chooses what to do (src/xrGame/creature/ai/monsters/skills.h): the rows of every species against its rules written out as code, over all the facts they ask for. | unit | 7 | - |
+| `brains` | How a mutant chooses what to do (src/xrGame/creature/ai/monsters/skills.h): the rows of every species against its rules written out as code, over all the facts they ask for. | unit | 9 | - |
 | `camera` | The view of an actor (xrEngine/camera): a pose and the matrix of it, dampers that do not see the frame rate, effects over it, another camera come to without a jump, and the box that keeps it out of walls. | unit | 17 | - |
 | `card` | What is kept for the account of a card that hangs or is lost, with this program as the card. | unit | 6 | - |
 | `climb` | Bodies on walls and ceilings: their headings there (BodyLevel.h), their leaps from one surface to another (Leap.h), and ways over a level that is drawn here, gone from end to end. | unit | 7 | - |
@@ -144,25 +146,38 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `crash` | This program starts itself to die in every way a game does, and reads what its reporter made of it. | unit | 10 | - |
 | `creature` | The heading and the pitch a creature is drawn with between its updates. | golden | 1 | `creature/drawn_turn.txt` |
 | `creature_kind` | What a creature is, as rows (src/xrGame/creature/ai/monsters/creature_kind.h): the ones of the engine are read whole, and what they lead to is there to be played. | unit | 19 | - |
+| `crowd_world` | What crowds know of the level: the ground, the ways over it, places, lanes and bodies. | unit | 8 | - |
+| `crowds` | Crowds: particles that stay and go on at levels of their own. | unit | 7 | - |
 | `decal` | Marks on surfaces and bodies (Render/da_decal_marks.h): the box one is thrown through, the pane its picture rests on, the bones that carry it, whose place a new one takes and how an old one fades. | unit | 7 | - |
 | `definitions` | What configs\gameplay says of infos, articles, dialogs, persons and tasks. The original game's files are told whole: their golden is the word of the released engine, against which this file compiles as well. | golden, gamedata | 5 | `definitions/original.txt` |
 | `detector` | Artefacts and detectors: what a section says of an artefact, the overrides scripts leave for one, a detector's signal and lamp. | unit | 4 | - |
+| `effects` | The effects of particles.xr in the language of effects. The system of effects: its language, its compiler, and that machine code and the interpreter give the same numbers. | unit, gamedata | 30 | - |
+| `effects_card` | Particles that live on the video card are the same as those the processor keeps: each effect here is played on both, and what is drawn of it is compared. | unit | 15 | - |
+| `effects_fires` | What of the library is seen as a volume: a camp fire that burns, goes out and steams, a blast, a level's fog. | unit | 4 | - |
+| `effects_fluids` | The fluids of the library: gas goes up where it is hot and is neither pressed nor torn, water keeps its volume and comes to rest, a liquid of particles fills its box from below, ripples go round and calm down. | unit | 5 | - |
+| `effects_language` | What the language of effects promises at its edges, and who answers whom while an effect plays. | unit | 10 | - |
+| `effects_library` | The standard library: every module of it stands wherever it may and plays, on the processor and as a program for the video card, and those with an answer that is known give it. | unit | 6 | - |
 | `entities` | The packets of every class of server entity: what a save, all.spawn and a module's spawn layer hold of an object. Each class is made from settings of its own, its fields get values no two of which are alike, and the bytes are the golden. | golden | 5 | `entities/packets.txt` |
-| `env` | The weather: the mix of two cycles, sources of wind, the air under a roof and the water are held to their goldens; the sky waits for its pictures. | golden | 13 | `env/weather_mix.txt`, `env/wind_and_water.txt` |
+| `env` | The weather: the mix of two cycles, sources of wind, the air under a roof and the water are held to their goldens; the sky waits for its pictures. | golden | 14 | `env/weather_mix.txt`, `env/wind_and_water.txt` |
 | `env_bench` | the times of `env` | bench | 1 | - |
 | `events` | The events of the level's objects: what a script writes into an M_EVENT packet is the event the engine posts itself, and what is said is heard in the order it was said. | unit | 7 | - |
+| `far_life` | The life beyond the online radius: where the figures of far squads are, who of them is asked about, and what is read. | unit | 11 | - |
 | `files` | The file system: archives and loose files are found as the released engine found them, a file that is written is whole or the one of before, and what is read ahead of the loaders is followed from file to file and forgotten when names change. | golden | 13 | `files/list.txt` |
 | `files_bench` | the times of `files` | bench | 1 | - |
 | `film` | The videos the system decodes (xrCore/Platform/VideoFile.h, xrEngine/da_media.h): the picture and the sound of data/video/film.mp4, a second long - red over blue for its first half, green for the other, a tone on the left. The Theora films the engine decodes itself (xrEngine/xrTheora_Surface.h): a sound one of any key frames, a damaged one. data/video/film.avi, the same pictures for a texture; data/video/frames.gif, three frames whose colours follow a rule. | unit | 8 | - |
 | `focus_score` | Which of the items lying about the player means (xrGame/player/FocusScore.h): the one nearest to the line of his look within reach, the same one for as long as nothing is clearly nearer, and the next one when something hides it. | unit | 4 | - |
 | `frame` | The frame's schedule (xrEngine/Frame): the systems run by phase in the order of their table, the queues and the call lists hold when what they run changes them. | unit | 11 | - |
 | `fx` | Lights the objects carry: colour tracks keep the author's colours on every frame and are smooth between them, and a fixture shows what it was last told, whatever it was before. Contacts with surfaces: who gets a sound, dust, a mark. Debris: a body comes to rest on its side, stays out of what stands, and gives way to a man by its weight. | unit, gamedata | 18 | - |
+| `ground_prints` | Prints in soft ground: how each material gives, the list of what pressed it, how wet ground closes, and what the two languages have to agree on. | unit | 13 | - |
+| `ground_water` | The water on the ground (env/GroundWater.h): the clocks it comes and goes by, the showers that wet a part of a level, what is told of it at a place, and the chunk of a save. | unit | 10 | - |
 | `hands` | The hands of the first-person view, without a player: how they come after the view. | unit | 3 | - |
 | `hands_director` | Whose the player's hands are (xrGame/item/HandsDirector): every two owners in both orders of coming and going, what is shut meanwhile, and what those who show something in the hands are told. | unit | 7 | - |
 | `hazard` | The detectors' clicks and what an indicator shows, against release 1.6.8. | unit | 3 | - |
+| `haze` | The haze of the frame (da_haze.h): how far its thin part goes by the lit air, and the volume's size in the two languages. | unit | 5 | - |
 | `hitches` | The story of a slow frame (xrCore/Hitches.h): what it did, what it waited for, and only for a frame unlike the others. | unit | 4 | - |
 | `hitches_bench` | the times of `hitches` | bench | 1 | - |
 | `image` | The grid of lights over the picture (Deferred/da_light_grid_math.h): no cell misses a lamp that lights a point of it. | unit | 3 | - |
+| `impostor` | The impostors of the far models (docs/dead-air/CLUSTERS.md "Impostors"): a box gets a shell and nothing else does, the parts of a model make one shape, no two models share a place of the atlas, and a direction finds the picture that was taken along it. | unit | 5 | - |
 | `ini` | The reader of configs (xrCore, CInifile): sections, their parents and their keys are what the released engine read of the same files. | golden | 2 | `ini/resolved.txt` |
 | `input` | The keys, the mouse and the gamepad on their way to the game: nothing pressed or moved is lost, everything is told in its order, and the last look at the devices takes motion alone. | unit | 12 | - |
 | `interface` | What the windows of the interface are made of: the layouts they share, the pictures the XML describes, the frames of the animated ones, the colours. No screen is asked. | unit | 6 | - |
@@ -201,7 +216,6 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `pace` | The late start of a frame (Deferred/LateStart.h): input read after the wait is younger, and no frame is lost by it. And how fast presents come beside the display (Core/present_pacing.h), which says how many of them may be queued. | unit | 4 | - |
 | `pack` | How a pack orders itself (src/xrGame/creature/ai/monsters/pack.h): the same leader, numbers and ways whatever order its members joined in, and the built-in roles against their rule written out as code. | unit | 5 | - |
 | `packet` | NET_Packet: the bytes of every value, which saves and the scripts of old mods hold, what a copy carries and what the end of a packet means. | unit | 6 | - |
-| `particles` | Effects play as they were authored: every action and every shape of a domain, run over the same random numbers, ends with the particles the engine of 1.6 ended with (golden/particles.txt). | golden | 7 | `particles.txt` |
 | `pda_motions` | Which cycle the hands hold the PDA by (xrGame/player/PdaMotions.h): the one that says most of what the player does among those a set of motions has, down to the plain idle. | unit | 3 | - |
 | `perception` | What an eye finds (src/xrGame/creature/ai/perception): how much of the light gets through a level, and where on a body it looks. | unit | 6 | - |
 | `perception_bench` | the times of `perception` | bench | 1 | - |
@@ -214,10 +228,12 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `presence` | Bodies in the world (xrGame/object/presence.h): how fast one goes from two places of it, and what the wind does to it. And what the hands on the gamepad feel of the hits it takes (xrGame/player/HitRumble.h). | unit | 4 | - |
 | `prof` | The profiler's ring, its bars, sums and traces (xrEngine/Profile/Timeline.h): whole events alone, whatever is cut off. | unit | 8 | - |
 | `protect` | Protected mode (docs/dead-air/MOD_CATALOG.md, 9.3): where a script may write while a module of the mod catalog is enabled. | unit | 3 | - |
+| `rain_field` | The rain of a place (env/RainField.h): the mean of a country is what its weather asks for, a shower stands under the cloud the sky shows, moves with it, and comes to the eye over seconds. | unit | 9 | - |
 | `random` | Random numbers and the tables of noise: sequences by a seed are those of the released engine, ranges are even, and every thread has a stream of its own. | golden | 6 | `random/noise.txt`, `random/sequences.txt` |
 | `readers` | The readers of packed data, of lines and of chunks: the same bytes in, the same out as of the released engine, for a file that was cut off as well. | golden | 3 | `readers/chunks.txt`, `readers/lines.txt`, `readers/lzh.txt` |
 | `relations` | Who is whose friend: the lists of the original game's configs, what they make of two people, what is remembered of deeds and how a save holds it. | golden, gamedata | 5 | `relations/original.txt`, `relations/save.txt` |
 | `render` | The arithmetic of the renderer without a device: skinning, the rooms a thing is in, leaves by distance, the record of a draw, the places in a buffer and on the pages of the lamps' shadows, the order of a mesh's triangles, the sight of a lamp and the places of a frame's targets in memory. | unit | 32 | - |
+| `retro` | What returns the light of a lamp to the one who bears it (RetroLight.h, RetroConfig.h): the lobe, what is left out without a look at the pixels, the disc of an eye, and the config, the game's own among them. | unit | 12 | - |
 | `rules` | The rules of a module's formats that more than one program implements, each held to the cases of src/tests/data/rules: the pages a module may name, the order of its files, what of its code works with the network, the names of overlay.things, fog profiles, patches and the inheritance they follow, the exact cut of a triangle, the buttons of a PDA interface. | unit | 8 | - |
 | `rumble` | Bodies in the world (xrGame/object/presence.h): how fast one goes from two places of it, and what the wind does to it. And what the hands on the gamepad feel of the hits it takes (xrGame/player/HitRumble.h). | unit | 2 | - |
 | `sampler` | The look from outside at what the threads are doing (Platform/Sampler.h), which the profiler of the console counts. | unit | 4 | - |
@@ -241,25 +257,30 @@ it reads a game and is skipped without one; `bench`: measures, in a preset of it
 | `simd_render` | What the renderer counts several numbers at once is what the plain code beside it here answers, at every level of instructions the processor has: leaves and spheres against a view, portals, a picture's transparency, the frames of a skinned vertex, triangles seen from above, half floats and the constants of a draw. | unit | 10 | - |
 | `simd_world` | The kernels of the world: the voxels of the air navigation and the way down the collision tree, at every level of instructions against the plain rule; and the loops over keys and matrices that were made faster beside them. | unit | 7 | - |
 | `smart_cover` | The description of a smart cover is a table of a script, a mod's among them: what is wrong in it is named in the log and left out, and the rest of the cover stands. | unit | 2 | - |
+| `smoke_shade` | The shadow of the volumes of effects (SmokeShade.h): where its map lies, which volumes come onto it, how the smoke of a line is kept and what part of the view's air a volume is in. | unit | 10 | - |
+| `social` | People and the player's weapon: what his hands say (src/xrGame/player/WeaponPosture.h), the tempers, the ladders and the clock of company (src/xrGame/creature/da_ai_social_rules.h), what is remembered of him (chunk AIS1) and the settings. | unit | 20 | - |
+| `social_script` | The Lua side of people and the player's weapon (dead_air_x64_ai_social.script), run with the shipped numbers over a small world of Lua: people who keep what the script does with them, the parts of the base scripts it wraps, a clock of its own. | unit | 20 | - |
 | `solver` | The solver of rigid bodies (src/xrPhysics/Solver, docs/dead-air/ENGINE_ARCHITECTURE.md, section 5), without the game's objects: bodies over a ground of triangles. | unit | 31 | - |
 | `sound` | The sound engine without a device: the meter against known signals, and the scenes of data/sound played twice into a recording. | unit | 25 | - |
 | `sound_bench` | the times of `sound` | bench | 1 | - |
 | `sound_feed` | The sound of a film on its way through the mixer (xrSound/SoundFeed.h, SoundFilms.h), without a device: what is fed is what is heard, in two channels, on the bus of the music; how far the listener has come is told; what goes fades out. | unit | 6 | - |
+| `sound_wind` | The wind on the way of a sound (xrSound/SoundAcoustics.h, SoundPath.h): what it brings and what it takes by the distance, the heading and the strength, and how much of a way lies in it. What is heard of it are the scenes wind*.ltx. | unit | 10 | - |
 | `spare_time` | What a frame has to spare: told by what the frames before it waited, never more than they did. | unit | 2 | - |
 | `spatial` | The octree of the level's objects (xrCDB/ISpatial.h): its answers are those of the released engine, in one order, while other threads ask and things move. | golden | 7 | `spatial_answers.txt` |
 | `spatial_bench` | the times of `spatial` | bench | 1 | - |
 | `spawn_queue` | Whose turn it is to become an object of the level: the nearest first, whole, and not without its assets for a while. | unit | 6 | - |
 | `staging` | Which name a module may go by (docs/dead-air/XMS_ARCHITECTURE.md) and what the next start does with the staged ones: a removal or an update touches the folders of its own module alone. | unit | 4 | - |
+| `stamp` | The plants' shadow pictures (docs/dead-air/TREES.md "Shadows as cards"): a template's mesh stays inside its tile of the atlas from every side and at every height of the sun; a point read back from its picture by the rule of r3\da_tree_stamp.vs stands on the ray of light through the point it was, at its depth. | unit | 2 | - |
 | `start` | The start of the engine's services (xrEngine/Start/EngineServices.h): each after what it needs, ended before it, and the engine's own table can be started. | unit | 4 | - |
 | `story` | What the simulation remembers of a story: the infos somebody knows, the news the player got, whose an id is, and how often a task is asked whether it is over. | unit | 9 | - |
 | `story_bench` | the times of `story` | bench | 2 | - |
 | `strings` | How a line is cut into items and a path into its parts, as the released engine cut them: configs and scripts depend on every corner of it. | golden | 1 | `strings/items.txt` |
-| `text` | The outlines of TrueType fonts, the pictures letters are drawn from and the pages these lie on (xrEngine/Text). | unit | 5 | - |
+| `text` | The outlines of TrueType fonts, the pictures letters are drawn from and the pages these lie on (xrEngine/Text). | unit | 6 | - |
 | `text_bench` | the times of `text` | bench | 1 | - |
 | `trade` | What things cost with those who trade: the lists of the original game's configs, and how a price is counted from them. | golden, gamedata | 3 | `trade/original.txt`, `trade/price.txt` |
 | `trigger` | Who is inside of the volumes that listen (xrGame/object/triggers/TriggerWorld.h): the order they hear of it in, what a frame is too long for, things and volumes that go, and a crowd against asking everybody about everything. | unit | 10 | - |
 | `trigger_bench` | the times of `trigger` | bench | 1 | - |
-| `ui` | The texts of the interface (xrUICore/Lines) with the engine's fonts: where they break and where their letters stand on screens of different sizes. Up to 1440 lines a font is the picture of its letters, above that their outlines. The drawing list of the interface (Render/ui_draw_list.h) and the texts it shows: runs join only where the picture stays the same, a text is read in its encoding, a key has its sign. | unit | 11 | - |
+| `ui` | The texts of the interface (xrUICore/Lines) with the engine's fonts: where they break and where their letters stand on screens of different sizes. Up to 1440 lines a font is the picture of its letters, above that their outlines. The drawing list of the interface (Render/ui_draw_list.h) and the texts it shows: runs join only where the picture stays the same, a text is read in its encoding, a key has its sign. | unit | 12 | - |
 | `ui_bench` | the times of `ui` | bench | 1 | - |
 | `updates` | What an update is made of: the bytes of a release kept between two starts of the game, the pack that says the cheapest way to a file, the patch between two builds of a program, and the journal that makes an update one step. | unit | 31 | - |
 | `upgrades` | The upgrades of items as the configs describe them: what an item can have, in which order, and what is said of a config that is wrong. The golden is what the upgrade manager of version 1.7.0 made of the configs Dead Air itself shipped. | golden, gamedata | 3 | `upgrades/original.txt` |
@@ -314,6 +335,7 @@ They run, show and measure; what they say is read by a person.
 | `tools/qa/pieces/break_piece.py` | Damages a level piece on purpose, one way at a time: what the game has to refuse and go on without |
 | `tools/qa/pieces/cut_piece.py` | Cuts the visuals inside a box out of a compiled level of the game into a level piece of a test module |
 | `tools/qa/render/Run-RenderQa.ps1` | Runs the render QA sweep described in PROJECT_RULES.md section 8.1 |
+| `tools/qa/render/dense_scene.py` | A module that stands a field of dense rigid models on a level, for the measurement of what is drawn of them far away (docs/dead-air/CLUSTERS.md "Impostors") |
 | `tools/qa/render/gpu_compute.py` | Runs a compute shader of the game on the graphics card without the game |
 | `tools/qa/saves/scop_records.py` | What a save group holds, read the way the base game's reader takes it: the ALife object records of a .scop (id, parent, section, name, and for a placeholder its custom data, flags and shapes) and the chunk types of a .scov |
 | `tools/qa/shader_options.py` | What the renderer's shaders are compiled with, read from its own sources (src/Layers/Vulkan/Shader): the macros and the quality presets of gvk_shader_options.inl, the arguments of the compiler |

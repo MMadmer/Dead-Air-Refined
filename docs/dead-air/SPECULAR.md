@@ -77,3 +77,35 @@ frame (`model_env_lq.vs/.ps`), after DOOM Eternal's glass:
   paints at its alpha, lit like the lit particles (`LIT_PARTICLES.md`) - all through the scene's exposure. The frame
   behind shows through what the dirt and the mirror leave.
 - `r__particle_light 0` brings the stock glass back.
+
+## 6. Eyes and signs
+
+The eyes of an animal and the sheeting of a road sign return the light of a lamp to the lamp, so that the one who bears
+it sees them shine from afar and the one beside him does not. Which models have such eyes and which textures are such
+sheets is told by `dead_air_x64_retroreflection.ltx` (MODDING.md, "Eyes and signs in the light of a lamp").
+
+- **The model** (`da_retro.h`, `RetroLight.h`): the way to the viewer is mirrored about the normal, and an ordinary
+  microfacet lobe is taken of the mirrored way and the lamp (the minimal retroreflective microfacet model). Along the
+  surface the half vector is then the difference of the ways to the lamp and to the viewer, across it their sum: next to
+  the line of view that keeps the digits a cosine loses. The lobe is (1 / (1 + tan^2 / w))^2, held to zero at tan^2 = 15 w;
+  w comes of the angle between the lamp and the viewer at which half of the light is left, 1.5 degrees for a sign and 2.5
+  for an eye. An eye looks at whoever sees it: its normal is the way to the viewer.
+- **What it costs without a lamp.** The half vector stands off the normal by at least half of the angle between the lamp
+  and the viewer, whichever way the surface looks: past `lobe_reach` nothing returns, and the processor leaves a sheet or
+  an eye out by its place alone (`may_return`, `returned`). With none left there is no pass, no upload and no draw.
+- **Signs** (`da_retro_sheet.ps`). The main view notes the visuals it lists whose shader's first texture is a sheet
+  (`Shader::retro`). After every batch of the light volumes each is drawn once more over its own pixels, into the
+  accumulator, with the four first lamps of the batch whose light may return: their records, shadow maps, traced masks,
+  beams and projectors are the volumes' (LIGHT_VOLUMES.md, section 2), so the light has the lamp's cone, colour, shadow
+  and range. `combine_1` puts the picture's colour, the haze and the exposure over it. A part of the picture alone may
+  return light: an atlas holds the front of a sign beside its back and its post.
+- **Eyes** (`da_retro_eyes.vs`, `da_retro_eyes.ps`). A creature's eyes are noted where the main view lists the creature,
+  posed by their bones; a dead one's go out 5 seconds after its death, a sleeping one's are shut. The processor takes for
+  each up to four lamps of the light grid (LIGHT_VOLUMES.md, section 8) whose light returns, with the share the level's
+  own geometry lets through (`through_level`); the player's lamp sits at his eyes and needs no ray. The eyes are discs
+  drawn over the combined scene with its depth test, dimmed by the haze, before the picture is copied for the water and
+  the upscaler. A disc lies in the plane across the view, as narrow as the eye is turned aside, and stands as far before
+  the head as it is wide; the lids and the socket hide it between 40 and 65 degrees.
+- **Far eyes.** A disc is never narrower than two pixels: what it is widened by leaves its light (`footprint`), so the
+  eyes of a pack at the end of a torch's beam are faint points that hold still, seen before the bodies are. What an eye
+  may be against the white of the picture is capped after that, colour kept.
