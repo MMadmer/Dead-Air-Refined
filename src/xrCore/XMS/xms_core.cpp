@@ -534,6 +534,18 @@ void parse_screen_key(ScreenDecl& d, pcstr key, pcstr value)
     }
 }
 
+void parse_cursor_key(CursorDecl& c, pcstr key, pcstr value)
+{
+    if (0 == xr_strcmp(key, "file"))
+        c.picture.file = value;
+    else if (0 == xr_strcmp(key, "texture"))
+        c.picture.base_file = value;
+    else if (0 == xr_strcmp(key, "size"))
+        c.size = number_of(value, 5.f, 1.f, 100.f);
+    else if (0 == xr_strcmp(key, "point"))
+        scan(value, c.point_x, c.point_y);
+}
+
 void parse_track_key(TrackDecl& t, pcstr key, pcstr value)
 {
     if (0 == xr_strcmp(key, "file"))
@@ -617,6 +629,51 @@ void finish_screens(Module& m)
         Msg("! XMS: module [%s] %s ignored - [%s] is not a path inside the module", m.id.c_str(), what, file.c_str());
     };
 
+    const auto mount_picture = [&](ScreenLayer& layer, const xr_string& name, pcstr what, bool pages) {
+        if (layer.file.empty())
+            return;
+        if (!normalize_rel_path(layer.file))
+        {
+            refused(what, layer.file);
+            layer.file.clear();
+            return;
+        }
+        const xr_string virt = "xms_screens\\" + folder + "\\" + name;
+        const xr_string ext = extension_of(layer.file);
+        if (is_screen_texture(ext))
+        {
+            layer.kind = ScreenLayer::Texture;
+            layer.name = virt;
+            mount("textures\\" + layer.name + ext, layer.file);
+        }
+        else if (ext == ".s" || ext == ".ps")
+        {
+            const xr_string stem = layer.file.substr(0, layer.file.size() - ext.size());
+            const size_t slash = stem.rfind('\\');
+            layer.kind = ScreenLayer::Shader;
+            layer.name = xr_lowered(slash == xr_string::npos ? stem.c_str() : stem.c_str() + slash + 1);
+            if (0 != xr_strnicmp(stem.c_str(), "gamedata\\shaders\\r3\\", 20))
+            {
+                mount("shaders\\r3\\" + layer.name + ".s", stem + ".s");
+                mount("shaders\\r3\\" + layer.name + ".ps", stem + ".ps");
+            }
+            if (layer.base_file.empty())
+                return;
+            const xr_string base_ext = extension_of(layer.base_file);
+            if (normalize_rel_path(layer.base_file) && is_screen_texture(base_ext))
+            {
+                layer.base = virt + "_base";
+                mount("textures\\" + layer.base + base_ext, layer.base_file);
+            }
+            else
+                refused("shader texture", layer.base_file);
+        }
+        else if (pages && (ext == ".html" || ext == ".htm"))
+            layer.kind = ScreenLayer::Page;
+        else
+            Msg("! XMS: module [%s] %s [%s] ignored - the game does not know this kind of file", m.id.c_str(), what, layer.file.c_str());
+    };
+
     // A manifest of before the pause menu had keys of its own spoke of both menus with its menu_* keys.
     if (!(s.pause_stated & 1))
         s.only_screens[ScreenPause] = s.only_screens[ScreenMenu];
@@ -668,50 +725,10 @@ void finish_screens(Module& m)
         for (ScreenLayer& layer : d.layers)
         {
             const u32 index = n++;
-            if (layer.file.empty())
-                continue;
-            if (!normalize_rel_path(layer.file))
-            {
-                refused("screen layer", layer.file);
-                layer.file.clear();
-                continue;
-            }
-            const xr_string ext = extension_of(layer.file);
-            if (is_screen_texture(ext))
-            {
-                layer.kind = ScreenLayer::Texture;
-                layer.name = "xms_screens\\" + folder + "\\" + d.id + "_" + xr_string(std::to_string(index).c_str());
-                mount("textures\\" + layer.name + ext, layer.file);
-            }
-            else if (ext == ".s" || ext == ".ps")
-            {
-                const xr_string stem = layer.file.substr(0, layer.file.size() - ext.size());
-                const size_t slash = stem.rfind('\\');
-                layer.kind = ScreenLayer::Shader;
-                layer.name = xr_lowered(slash == xr_string::npos ? stem.c_str() : stem.c_str() + slash + 1);
-                if (0 != xr_strnicmp(stem.c_str(), "gamedata\\shaders\\r3\\", 20))
-                {
-                    mount("shaders\\r3\\" + layer.name + ".s", stem + ".s");
-                    mount("shaders\\r3\\" + layer.name + ".ps", stem + ".ps");
-                }
-                if (!layer.base_file.empty())
-                {
-                    const xr_string base_ext = extension_of(layer.base_file);
-                    if (normalize_rel_path(layer.base_file) && is_screen_texture(base_ext))
-                    {
-                        layer.base = "xms_screens\\" + folder + "\\" + d.id + "_" + xr_string(std::to_string(index).c_str()) + "_base";
-                        mount("textures\\" + layer.base + base_ext, layer.base_file);
-                    }
-                    else
-                        refused("shader texture", layer.base_file);
-                }
-            }
-            else if (ext == ".html" || ext == ".htm")
-                layer.kind = ScreenLayer::Page;
-            else
-                Msg("! XMS: module [%s] screen layer [%s] ignored - the game does not know this kind of file", m.id.c_str(), layer.file.c_str());
+            mount_picture(layer, d.id + "_" + xr_string(std::to_string(index).c_str()), "screen layer", true);
         }
     }
+    mount_picture(m.cursor.picture, "cursor", "cursor", false);
 
     for (size_t i = s.tracks.size(); i-- > 0;)
     {
@@ -898,6 +915,8 @@ void parse_manifest(Module& m, char* text)
             parse_track_key(entry_of(m.screens.tracks, section + 6), key, value);
         else if (0 == strncmp(section, "playlist.", 9) && section[9])
             parse_playlist_key(entry_of(m.screens.playlists, section + 9), key, value);
+        else if (0 == xr_strcmp(section, "cursor"))
+            parse_cursor_key(m.cursor, key, value);
         else if (0 == xr_strcmp(section, "radio"))
         {
             if (0 == xr_strcmp(key, "music"))
@@ -2518,6 +2537,15 @@ bool ModeActive(pcstr mode_id)
         if (mode == needle)
             return true;
     return false;
+}
+
+const CursorDecl* ShownCursor()
+{
+    const auto& modules = Modules();
+    for (auto it = modules.rbegin(); it != modules.rend(); ++it)
+        if (it->cursor.picture.kind != ScreenLayer::Empty && ModuleApplies(*it))
+            return &it->cursor;
+    return nullptr;
 }
 
 bool ModuleApplies(const Module& m)

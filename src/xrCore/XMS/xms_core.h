@@ -218,6 +218,14 @@ struct ScreensRules
     xr_vector<PlaylistDecl> playlists;
 };
 
+// [cursor] of a manifest: the cursor of the game's interface. Contract: docs/dead-air/MODDING.md, "The cursor".
+struct CursorDecl
+{
+    ScreenLayer picture;  // a texture or a shader; Empty: the module leaves the cursor as it is
+    float size{5.f};      // its height, per cent of the screen's
+    float point_x{0.f}, point_y{0.f}; // the point that clicks, per cent of the picture from its left top corner
+};
+
 // One console command of a module: a [commands] line `name = <script>.<function>` and its
 // [command.<name>] section. The game registers it once every stock command exists and calls
 // the function with the text typed after the name. Contract: MODDING.md, "Console commands".
@@ -269,6 +277,7 @@ struct Module
     xr_vector<PathMap> redirect_maps;
     WorldRules world;
     ScreensRules screens;
+    CursorDecl cursor;
     // [pda] layout: the module's PDA interface, a .pdaasset path relative to the module root
     // ('\' separators, never climbing out). Empty = the module leaves the PDA alone. Only the
     // last applying module that declares one is used (XmsPda); contract: MODDING.md "PDA layouts".
@@ -493,6 +502,8 @@ inline constexpr char PlainMode[] = "plain";
 //   a mode it provides   -> that mode is active, beside the ones it names
 //   no mode, none provided -> the ordinary game
 bool ModuleApplies(const Module& m);
+// The cursor the interface shows now: the last one of the load order whose module applies; null: the game's own.
+const CursorDecl* ShownCursor();
 // The same for a game started in `mode_id` alone ("" = the ordinary game): what the new-game screen offers
 // of a module before the game exists.
 bool ModuleRunsIn(const Module& m, pcstr mode_id);

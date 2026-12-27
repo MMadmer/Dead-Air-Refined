@@ -1,0 +1,81 @@
+#pragma hlsl 2021
+// The cursor: the arrow of the original game with the wear of the title - nibbled edges, small holes and a few chips.
+// Drawn from its form alone, so it is sharp at any resolution.
+#include "common.h"
+
+static const float3 ASH = float3(0.80, 0.788, 0.761);
+static const float PICTURE = 1.06;	// the side of the picture, in heights of the arrow
+static const float MARGIN = 0.03;	// from the corner of the picture to the point of the arrow
+static const float SCALE = 0.30;	// of the wear, as if the arrow were a letter of the title
+static const float BAND = 0.022;	// how far in the wear of an edge reaches
+
+static const int CORNERS = 7;
+static const float2 CORNER[CORNERS] =
+{
+	float2(0.0, 0.0), float2(9.0, 6.5), float2(6.3, 8.0), float2(10.4, 15.3), float2(7.6, 16.7), float2(4.1, 9.2), float2(1.9, 10.6)
+};
+
+float hash2(float2 p)
+{
+	float3 q = frac(p.xyx * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return frac((q.x + q.y) * q.z);
+}
+
+float noise2(float2 p)
+{
+	float2 i = floor(p), f = frac(p), u = f * f * (3.0 - 2.0 * f);
+	return lerp(lerp(hash2(i), hash2(i + float2(1.0, 0.0)), u.x), lerp(hash2(i + float2(0.0, 1.0)), hash2(i + float2(1.0, 1.0)), u.x), u.y);
+}
+
+float fbm(float2 p)
+{
+	float s = 0.0, a = 0.5;
+	[unroll] for (int i = 0; i < 5; i++)
+	{
+		s += a * noise2(p);
+		p = float2(0.8 * p.x + 0.6 * p.y, -0.6 * p.x + 0.8 * p.y) * 2.03 + 17.1;
+		a *= 0.5;
+	}
+	return s;
+}
+
+// The distance to the outline, in heights of the arrow, negative inside; the corners are a little round.
+float outline(float2 p)
+{
+	p *= 17.0;
+	float d = dot(p - CORNER[0], p - CORNER[0]), side = 1.0;
+	[unroll] for (int i = 0; i < CORNERS; i++)
+	{
+		float2 a = CORNER[i], b = CORNER[(i + CORNERS - 1) % CORNERS];
+		float2 e = b - a, w = p - a, near = w - e * saturate(dot(w, e) / dot(e, e));
+		d = min(d, dot(near, near));
+		bool above = p.y >= a.y, below = p.y < b.y, left = e.x * w.y > e.y * w.x;
+		if ((above && below && left) || !(above || below || left))
+			side = -side;
+	}
+	return side * sqrt(d) / 17.0 - 0.012;
+}
+
+float4 main(v2p_TL I) : SV_Target
+{
+	float2 q = I.Tex0.xy * PICTURE - MARGIN;
+	float pixel = max(fwidth(q.y), 1e-4);
+
+	// four samples a pixel, and no detail finer than the arrow can show
+	float step_ = SCALE * pixel, fine = min(190.0, 1.0 / (step_ * 3.0)), aa = clamp(step_ * 20.0, 0.006, 0.08), k = 0.0;
+	[unroll] for (int n = 0; n < 4; n++)
+	{
+		float2 g = q + (float2(n & 1, n >> 1) - 0.5) * 0.5 * pixel, w = g * SCALE + 7.3;
+		float d = outline(g), edge = smoothstep(-BAND * 1.5, 0.0, d);
+		float grunge = fbm(w * 34.0) * 0.62 + noise2(w * fine) * 0.38;
+		float holes = smoothstep(-aa, aa, grunge + edge * 0.13 - 0.655);
+		float chips = smoothstep(-aa, aa, (fbm(w * 17.0 + 5.3) - 0.70) * 2.0);
+		k += 0.25 * smoothstep(pixel * 0.5, -pixel * 0.5, d) * (1.0 - max(holes, chips));
+	}
+
+	// the grain of the print
+	float2 p = q * SCALE + 7.3, fibre = q / max(pixel, 0.0055);
+	float grain = (hash2(floor(fibre)) - 0.5) * 0.5 + (noise2(float2(p.x * 90.0, fibre.y * 0.8)) - 0.5) * 0.5 + (fbm(p * 60.0) - 0.5) * 0.9;
+	return float4(ASH * (1.0 + grain * 0.26) * k, k);
+}

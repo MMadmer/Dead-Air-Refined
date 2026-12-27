@@ -68,8 +68,9 @@
 //   seat drives it (MODDING.md, "Vehicles").
 // - turrets: any object may carry weapons on turrets of its model, one for each gunner's seat or commanded by a script
 //   (MODDING.md, "Weapons on an object").
+// - module-cursor: a module draws the interface's cursor with a picture or a shader of its own (MODDING.md, "The cursor").
 #define DAR_ENGINE_ABILITIES \
-    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds pause-frame font-faces level-links sound-events object-parts seats chassis turrets"
+    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds pause-frame font-faces level-links sound-events object-parts seats chassis turrets module-cursor"
 
 #ifndef RC_INVOKED
 namespace DeadAirRefined

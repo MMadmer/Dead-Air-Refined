@@ -3,10 +3,14 @@
 class CUIWindow;
 class CUIStatic;
 
+namespace XMS { struct CursorDecl; }
+
 class CUICursor : public pureRender, public CDeviceResetNotifier, public CUIResetNotifier
 {
     Fvector2 vPos{};
     CUIStatic* m_static{};
+    const XMS::CursorDecl* m_shown{}; // a module's; null: the game's own
+    Fvector2 m_point{};               // the point that clicks, from the picture's corner
     Fvector2 vPrevPos{};
     Fvector2 correction;
     bool bVisible{};

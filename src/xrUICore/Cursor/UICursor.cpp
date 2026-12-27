@@ -7,16 +7,38 @@
 #include "Buttons/UIBtnHint.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/da_media.h"
+#include "xrCore/XMS/xms_core.h"
 
 void CUICursor::InitInternal()
 {
     m_static = xr_new<CUIStatic>("ui_ani_cursor");
-    m_static->InitTextureEx("ui" DELIMITER "ui_ani_cursor", "hud" DELIMITER "cursor");
-    Frect rect;
-    rect.set(0.0f, 0.0f, 40.0f, 40.0f);
-    m_static->SetTextureRect(rect);
+    m_shown = XMS::ShownCursor();
     Fvector2 sz;
-    sz.set(rect.rb);
+    if (m_shown)
+    {
+        const XMS::ScreenLayer& picture = m_shown->picture;
+        const float height = m_shown->size * 0.01f * UI_BASE_HEIGHT;
+        sz.set(height, height);
+        if (picture.kind == XMS::ScreenLayer::Shader)
+            m_static->InitTextureEx(picture.base.empty() ? "ui" DELIMITER "ui_common" : picture.base.c_str(), picture.name.c_str());
+        else
+        {
+            m_static->InitTextureEx(picture.name.c_str(), "hud" DELIMITER "default");
+            u32 w = 0, h = 0;
+            if (da_media_size(picture.name.c_str(), w, h) && w && h)
+                sz.x *= float(w) / float(h);
+        }
+        m_point.set(m_shown->point_x * 0.01f * sz.x * UICore::get_current_kx(), m_shown->point_y * 0.01f * sz.y);
+    }
+    else
+    {
+        m_static->InitTextureEx("ui" DELIMITER "ui_ani_cursor", "hud" DELIMITER "cursor");
+        Frect rect;
+        rect.set(0.0f, 0.0f, 40.0f, 40.0f);
+        m_static->SetTextureRect(rect);
+        sz.set(rect.rb);
+        m_point = {};
+    }
     sz.x *= UICore::get_current_kx();
 
     m_static->SetWndSize(sz);
@@ -87,7 +109,7 @@ void CUICursor::OnRender()
     if (!IsVisible())
         return;
 
-    m_static->SetWndPos(vPos);
+    m_static->SetWndPos(Fvector2().sub(vPos, m_point));
     m_static->Update();
     m_static->Draw();
 }
@@ -103,6 +125,9 @@ void publish_cursor(const Fvector2& pos)
 
 void CUICursor::SetVisible(bool visible)
 {
+    // (Another game mode may bring another module's cursor.)
+    if (visible && !bVisible && XMS::ShownCursor() != m_shown)
+        OnUIReset();
     bVisible = visible;
     pInput->MovesCursor(visible);
 }

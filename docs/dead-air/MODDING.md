@@ -5612,6 +5612,37 @@ no saves. Every part of its time and weather is the screen's to choose, and each
   `shaders\r3\da_start_screen` (`textures\ui\ui_start_title`, `ui_start_smoke`). The log says
   `* [screens] loading: game.start, level [<level>]`.
 
+## The cursor
+
+A module draws the cursor of the game's interface - the menus, the inventory, the PDA - with a picture or with a shader of
+its own:
+
+```ini
+[cursor]
+file    = screens\my_cursor.s    ; a shader (.s with its .ps beside it), or a picture: .dds .seq .gif and the videos of a screen
+texture = screens\my_cursor.dds  ; the shader alone: what it draws over, as s_base; may be left out
+size    = 5                      ; its height, per cent of the screen's (1..100, 5 when left out)
+point   = 0 0                    ; the point that clicks, per cent of the picture from its left top corner
+```
+
+A picture keeps its proportions; a shader is given a square. The files are mounted under names of the module's own, as
+those of a screen, and a shader is written as a screen's is. The cursor is drawn on the screen and on the display of the
+device in hands alike, so its shader reads its place from `I.Tex0` (0..1 over the picture) and the size of a pixel from
+`fwidth`, not from `I.HPos`:
+
+```hlsl
+float4 main(v2p_TL I) : SV_Target
+{
+	float2 p = I.Tex0.xy - 0.5;
+	float ring = abs(length(p) - 0.4) - 0.04, pixel = fwidth(p.y);
+	float k = smoothstep(pixel, -pixel, ring);
+	return float4(float3(0.80, 0.79, 0.76) * k, k); // with blend.one, blend.invsrcalpha in the .s
+}
+```
+
+One cursor is shown: that of the last module of the load order which declares one and runs in the current game (its
+`mode`). It comes before a classic mod's `ui\ui_ani_cursor`, which is the game's own cursor.
+
 ## Streamer mode
 
 For a player who streams or records: while the mode is on, nothing copyrighted plays - on the radio, in the menus,

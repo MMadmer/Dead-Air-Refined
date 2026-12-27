@@ -237,6 +237,9 @@ void add_module(Report& r, const XMS::Module& m)
         r.say("locked", m.world.locked);
     }
     add_screens(r, m.screens);
+    if (const XMS::CursorDecl& c = m.cursor; c.picture.kind != XMS::ScreenLayer::Empty)
+        r.line(std::format("  cursor {} as {} over '{}' kind {} size {:g} point {:g} {:g}", c.picture.file.c_str(), c.picture.name.c_str(),
+            c.picture.base.c_str(), int(c.picture.kind), c.size, c.point_x, c.point_y));
 }
 
 std::string stated(bool has, float value) { return has ? std::format("{:g}", value) : "-"; }

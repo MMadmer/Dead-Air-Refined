@@ -22,6 +22,9 @@
   mounts textures/from_vfs from pictures
   mounts textures\xms_screens\qa_first\paused_0.dds from pictures\night.dds
   mounts textures\xms_screens\qa_first\night_0.dds from pictures\night.dds
+  mounts shaders\r3\arrow.s from pictures\arrow.s
+  mounts shaders\r3\arrow.ps from pictures\arrow.ps
+  mounts textures\xms_screens\qa_first\cursor_base.dds from pictures\night.dds
   mounts sounds\xms_screens\qa_first\calm.ogg from music\calm.ogg
   mounts sounds\xms_radio\qa_first\calm.ogg from music\calm.ogg
   redirects textures/ui/old_name.dds to textures/ui/icon.dds
@@ -52,6 +55,7 @@
   track calm: file 'music\calm.ogg' sound '' as xms_screens\qa_first\calm play 2 radio true 'xms_radio\qa_first\calm' weight 3 volume 0.5
   track loud: file '' sound 'music\loud' as music\loud play 0 radio false 'music\loud' weight 1 volume 1
   playlist evening: Evening shuffle false play 4 radio true: loud, calm
+  cursor pictures\arrow.s as arrow over 'xms_screens\qa_first\cursor_base' kind 2 size 3.5 point 10 20
 
 == module qa.second
   layer 2 ns 2 spawns 256 root modules\second\
@@ -82,6 +86,7 @@ gamedata\textures\from_vfs\first.dds of qa.first: modules\first\pictures\first.d
 gamedata\textures\from_vfs\night.dds of qa.first: modules\first\pictures\night.dds
 gamedata\textures\xms_screens\qa_first\paused_0.dds of qa.first: modules\first\pictures\night.dds
 gamedata\textures\xms_screens\qa_first\night_0.dds of qa.first: modules\first\pictures\night.dds
+gamedata\textures\xms_screens\qa_first\cursor_base.dds of qa.first: modules\first\pictures\night.dds
 gamedata\sounds\xms_screens\qa_first\calm.ogg of qa.first: modules\first\music\calm.ogg
 gamedata\sounds\xms_radio\qa_first\calm.ogg of qa.first: modules\first\music\calm.ogg
 gamedata\configs\tuning.ltx of qa.second: modules\second\gamedata\configs\tuning.ltx
