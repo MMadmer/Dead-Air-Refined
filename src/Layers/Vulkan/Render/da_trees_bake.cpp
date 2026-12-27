@@ -9,8 +9,9 @@
 // the bake camera's view space, the hemisphere light, the foliage), its empty texels filled from the coarser levels,
 // each level's alpha scaled so the billboard shader's alpha test keeps the cell's coverage (da_tree_bake_cover.cs), the
 // albedo's lod tuning and the hemisphere light's per-vertex scale taken back so lod.ps writes what the mesh wrote
-// (da_tree_bake_mip.ps); the foliage (the share of a texel that is leaves, their translucency) into the half-size
-// foliage atlas da_tree_lod.ps writes the meshes' material from. Every set at the level's first frame; then
+// (da_tree_bake_mip.ps); the foliage (the share of a texel that is leaves, their translucency) and the snow's share of its
+// albedo into the half-size foliage atlas da_tree_lod.ps writes the meshes' material and the frame's snow from (the bake
+// itself lays the snow in a neutral grey: r3\da_shrub_snow.h). Every set at the level's first frame; then
 // a few views a frame within about 0.3 ms of the GPU whenever the season's day moved two days and
 // the species' table changed, or the snow, the sun or the presets moved.
 //
@@ -100,6 +101,8 @@ public:
         C.r_dx11Texture("s_shrub_leaf_n", "da\\shrub_leaf_n");
         C.r_dx11Texture("s_shrub_bark_d", "da\\shrub_bark_d");
         C.r_dx11Texture("s_shrub_bark_n", "da\\shrub_bark_n");
+        C.r_dx11Texture("env_s0", r2_T_envs0);
+        C.r_dx11Texture("env_s1", r2_T_envs1);
         C.r_dx11Sampler("smp_base");
         C.r_dx11Sampler("smp_linear");
         C.r_dx11Sampler("smp_rtlinear");
@@ -355,12 +358,12 @@ bool gpu()
         return g_sh.gpu;
     if (!shaders())
         return false;
-    const gvk::Format rgba = gvk::FORMAT_R8G8B8A8_UNORM, rg = gvk::FORMAT_R8G8_UNORM;
-    bool ok = g_sh.ss_d.create(kSSize, kSSize, 1, rgba) && g_sh.ss_nm.create(kSSize, kSSize, 1, rgba) && g_sh.ss_m.create(kSSize, kSSize, 1, rg) &&
+    const gvk::Format rgba = gvk::FORMAT_R8G8B8A8_UNORM;
+    bool ok = g_sh.ss_d.create(kSSize, kSSize, 1, rgba) && g_sh.ss_nm.create(kSSize, kSSize, 1, rgba) && g_sh.ss_m.create(kSSize, kSSize, 1, rgba) &&
         g_sh.ss_z.create(kSSize, kSSize) && g_sh.stage_d.create(kStage, kStage, kLevels, rgba) &&
-        g_sh.stage_nm.create(kStage, kStage, kLevels, rgba) && g_sh.stage_m.create(kStage, kStage, kLevels, rg) &&
+        g_sh.stage_nm.create(kStage, kStage, kLevels, rgba) && g_sh.stage_m.create(kStage, kStage, kLevels, rgba) &&
         g_sh.fill_d.create(kStage, kStage, kLevels, rgba) && g_sh.fill_nm.create(kStage, kStage, kLevels, rgba) &&
-        g_sh.fill_m.create(kStage, kStage, kLevels, rg);
+        g_sh.fill_m.create(kStage, kStage, kLevels, rgba);
     ok = ok && make_buffer(g_sh.quads_b, kMaxQuads * kQuadRec, nullptr) && make_buffer(g_sh.cells_b, kMaxCells * 16, nullptr) &&
         make_buffer(g_sh.k_b, kMaxCells * kKLevels * 4, nullptr, true) && make_buffer(g_sh.inst_b, kMaxInst * kInstRec, nullptr) &&
         make_buffer(g_sh.tables_b, kTabTotal * 16, nullptr) && make_buffer(g_sh.lut_b, 256 * 4, nullptr);
@@ -798,7 +801,7 @@ bool tree_attach(const DaTreeBbAtlas& info)
         return false;
     }
     // (Without it the billboards write lod.ps's material: no leaves.)
-    if (info.material && g_tb.mtl.create(info.width / 2, info.height / 2, g_tb.d.levels - 1, gvk::FORMAT_R8G8_UNORM))
+    if (info.material && g_tb.mtl.create(info.width / 2, info.height / 2, g_tb.d.levels - 1, gvk::FORMAT_R8G8B8A8_UNORM))
     {
         g_tb.mtl_ref = RImplementation.Resources->_CreateTexture(info.material);
         g_tb.mtl_ref->surface_set(g_tb.mtl.tex);
@@ -919,7 +922,7 @@ void tree_draw_view(CBackend& cmd, const TreeBake::Item& it, u32 f)
         // (The sun straight ahead of the camera: the leaves' translucency at its full value, the billboard's shader turns
         // it to the frame's sun, and the parts' sunlit side too.)
         cmd.set_c("da_shrub_sun", vx.fwd.x, vx.fwd.y, vx.fwd.z, L.snow);
-        cmd.set_c("da_shrub_up", up.x, up.y, up.z, 0.f);
+        cmd.set_c("da_shrub_up", up.x, up.y, up.z, 1.f);
         // (No wind motor bends a baked tree.)
         cmd.set_c("da_wm_info", 0.f, 0.f, 0.f, 0.f);
         cmd.set_c("da_wm_info_prev", 0.f, 0.f, 0.f, 0.f);
@@ -1978,12 +1981,8 @@ void dump_texture(CBackend& cmd, gvk::Texture2D* source, pcstr name)
         desc.ArraySize, desc.MipLevels };
     std::vector<u8> bytes;
     const bool ok_dds = img::write_dds(info, views, img::DdsHeaderStyle::Default, bytes) && save(dds, bytes);
-    // (The PNG of the top level as RGBA: the PNG writer takes no two-channel image - the foliage atlas's dump failed.)
-    img::Image rgba;
-    img::ImageView top = images.front().view();
-    if (top.format != img::Format::R8G8B8A8_Unorm && img::convert_image(top, img::Format::R8G8B8A8_Unorm, rgba))
-        top = rgba.view();
-    const bool ok_png = img::write_png(top, bytes) && save(png, bytes);
+    // (The PNG: the top level alone.)
+    const bool ok_png = img::write_png(images.front().view(), bytes) && save(png, bytes);
     Msg("* [trees] dump: %s, %u levels -> %s%s", name, desc.MipLevels, dds, ok_dds && ok_png ? "" : " (FAILED)");
 }
 

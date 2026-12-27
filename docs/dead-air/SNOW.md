@@ -87,12 +87,14 @@ fields, the yellow snow and the shells, lets the bake go and creates their textu
 them in, and the snow is drawn from then on (the frames before draw none, as before the onset), so the snow's onset
 costs no frame:
 the class weights and factors as baked (RGBA8, `$user$da_snow_weights`, `$user$da_snow_factors`), the
-level's snow base: the bake's topmost surface opened with a 3 x 3 square, the terrain wherever that surface is a
-cover - more than 0.6 m over the bake's terrain (`R16_UNORM`, `$user$da_snow_base`; 0 is reserved for texels with
+level's snow base: the bake's ground under a cover and, where nothing stands over the ground, what faces the sky - the
+ground itself, a walked deck, a low thing on it (`R16_UNORM`, `$user$da_snow_base`; 0 is reserved for texels with
 no collision under them, `SSnowField::solid`: the backdrop beyond the playable area, whose height is only the
 hole-filled ground - the grid does not stand there, the layer paints that backdrop with the surface as its own
-base), the shelter of the covers (`R8_UNORM`, `$user$da_snow_shelter`: the cover mask eroded by one texel, so
-walls, fences and posts drop out and only a building's or a vehicle's inside is sheltered), the terrain and the
+base), the shelter of the covers (`R8_UNORM`, `$user$da_snow_shelter`), the clearance of the entrances (`R8_UNORM`,
+`$user$da_snow_clear`: the deepest the ground's snow lies there, 2.55 m and so no limit away from doors, gates and
+low windows), the kinds of the covers dilated by a texel (`R8_UNORM`, `$user$da_snow_overhang`: 0 nothing stands over
+the ground within a metre, 0.5 a solid object, 1 an overhang; the window's resolve and the layer), the ground and the
 topmost surface themselves (`R16_UNORM`, `$user$da_snow_ground`, `$user$da_snow_top`: the ground window's cover
 test, the layer's static surfaces past the window), and the road edges (`R8_UNORM`, `$user$da_snow_road`: the exact
 Euclidean distance from a road texel to the road's edge, 0..12.75 m, from the road weight; the wheel tracks
@@ -102,9 +104,12 @@ run along its iso-lines). The depth of a texel is the bake's formula, evaluated 
 D_c = clamp(S_c A_c - Mc_c M_c, 0, cap)    D = sum_c w_c D_c      (classes open, under trees, road, drift)
 ```
 
-The level texture's depth is multiplied by one minus the shelter texel, the fine texture's by one minus the
-window's shelter (below, blended into the level's at the window's edge): no snow lies under a roof, a deck or a
-bus, whatever the 1 m fields say. `da_snow_level.cs` writes it over the whole level when what it reads of the season moved (and once more the
+The depth of the ground's snow is `min(D * (1 - shelter), clearance)` (`da_sn_ground_depth`), in every pass that makes it
+and on the processor (`da_snow_depth_at`): the level texture takes the level's shelter, the fine one the window's (below,
+blended into the level's at the window's edge), both the level's clearance, bilinear (`da_sn_clear`). No snow lies under
+a roof, a deck or a bus, and it rises from an entrance outward instead of standing against the door. The trails are
+resolved against that depth, so snowfall never fills an entrance over its limit. The snow on covers (the shells, the
+layer's coat) knows neither. `da_snow_level.cs` writes it over the whole level when what it reads of the season moved (and once more the
 next frame, so the previous half settles), otherwise only around the coarse trail window when its trails
 changed. What it reads is compared at the precision the stored depth has: `S` and `Mc` to one u16 depth step at
 the largest class factor (`cap / 65535 / 2.7`), the compacted residual shares to 1/256, the cap. The
@@ -115,7 +120,7 @@ than a step for minutes, so they do not recomposite every frame.
 
 At level load every collision triangle goes to the GPU as `(i0, i1, i2, flags)` with every vertex (the grass
 rasterises its own ground from the same upload, `da_ground_cdb()`); `flags` = GMLib material index, passable,
-water (liquid and passable), road (`[snow_bake] road` materials; gravel within `rail_dilation` of a `rail`
+water (a liquid face the game draws as water: below), road (`[snow_bake] road` materials; gravel within `rail_dilation` of a `rail`
 material lying just above it is railway ballast, not road). The triangles that can carry snow are indexed by
 16 m cells on the CPU.
 
@@ -133,26 +138,18 @@ rebuilds the strip and an 8-texel apron (`k_apron`, `DA_GR_AP`: the reach of the
 - `Hg`: `Htop` opened with a 3 x 3 square - posts, rails, wires and thin props drop out, so snow passes under
   them and they stick out of it; roofs, walls and banks stay. Where a water surface lies more than 5 cm over it,
   `Hg` is that surface: the grid crosses frozen water on it and the shore is no step;
-- a cover: `Hg` more than 0.35 m over the texel's floor and more than 0.6 m over the level's terrain (a roof,
-  a bus, a block; the road over a culvert is terrain, no cover; where the collision has no floor under a cover
-  more than a metre over the terrain, or a lower one the bake found a cover at - a block or a stump with no floor
-  in the collision, whose top as the base ran the grid up on to it in sheets and teeth -, the terrain stands in),
-  and no node of the level's AI walks on it: a bridge's
-  deck, a platform or a flat roof with a ladder is ground, its snow the grid's with its trails (`s_gr_walk`, the
-  bake's highest node per metre in the texel's 3 x 3 metres, within -0.5..+0.3 m of the top). The bake decides
-  the same at 1 m (`SSnowField::cover`, `shelter`, `da_snow_cover_at` in `da_snow_field.h`), so the level base,
-  the CPU's depth (`da_snow_depth_at`: no snow of the sky under a cover; the stock grass under an eave is no longer
-  hidden as if snowed in) and the shells take one rule;
-- the snow base (`$user$da_ground_base`, RGBA32F, x): `Hg`, the floor under a cover - never lower than 0.3 m
-  under the terrain (a cellar's floor ran the grid down along the walls, a moat round the house) nor higher than
-  10 cm over it (a plinth's teeth in the doorway). The ground's snow runs on under the eaves and round a bus or a
-  wall up to its sides; it never climbs a roof (the old grid did, and hung curtains, torn shards and a ribbon
-  along a wire from every eave); the cover's own snow is a shell;
-- the cover's floor: beside a small cover (up to some five texels across) the ground round it as the eroded top
-  reaches it, ground-like (within half a metre of the terrain: by a house's wall it was a sill or an eave, and the
-  grid hung from it in curtains), never more than 5 cm under it (a crate's collision sunk into the ground faced up
-  there, and the visible ground showed through the snow in a bare wedge); else the terrain as above. A low block or a
-  stump with no floor in the collision is a cover where the bake found one (`bake > 0.25`);
+- a cover: `Hg` more than 0.35 m over the bake's ground where the bake knows of a cover (`SSnowField::cover`, dilated by a
+  texel: `s_gr_overhang` > 0.25) and no node of the level's AI walks on it: a bridge's deck, a platform or a flat roof with
+  a ladder is ground, its snow the grid's with its trails (`s_gr_walk`). Where the bake knows of no cover, the opened top is
+  the ground whatever its height over the ground texture. A voxel terrain answers for itself, since it may have been dug
+  after the bake: there more than a metre over it, or a floor between, is a cover too. What lies under more than 0.25 m of
+  water is a pond's bed and no cover;
+- the snow base (`$user$da_ground_base`, RGBA32F, x): `Hg`, and under a cover the ground: the height of the nearest texel
+  that is no cover within two texels, else the bake's ground. The bake's metre is too coarse at a wall's foot: the base sank
+  under the visible ground there in teeth. The cover's own floor is taken where it is level with that (5 cm under to 10 cm
+  over): exact under an eave or an arch, never a cellar's bottom or a raised floor. The ground's snow runs up to a wall's
+  foot and on under it, and never climbs a roof; the cover's own snow is a shell;
+- the shells (`shells_build`) take only faces with a cover of the bake within a texel;
 - the shelter (z): from the share of the 5 x 5 texels round it under an **overhang** (`smoothstep(0.35, 0.9,
   share)`): 1 deep under a roof (no snow on its floor, not along its walls either), a part under an eave (the wind
   blows some under), none a texel out from the footprint - a soft drip line, no moat. Only an overhang shelters
@@ -161,10 +158,9 @@ rebuilds the strip and an 8-texel apron (`k_apron`, `DA_GR_AP`: the reach of the
   cart, a car, a stump - the ground's snow runs on at its full depth up to its sides and on under it, hidden
   (sheltered like a roof, every block and stump stood in a ragged moat a texel or two wide, the 1 m squares of
   the bake drawn into the snow);
-- the opened top itself (w): what the layer's exposure looks up at;
+- the opened top itself (w);
 - the cliff taper (y): 0 on a texel next to a jump of the base (more than max(0.35 m, 50 degrees over a
-  texel)) or next to no surface - never a jump into a cover's footprint (a raised floor behind a wall is no bank) unless the texel stands over 1.2 m above that cover's base (a walked railway deck over the ground: the grid hung from it in curtains)
-  -, 1 half a metre away; under a water surface the texel stores `-1 - taper`, so the snow knows the lake bed
+  texel)) or next to no surface - a cover's footprint is no cliff -, 1 half a metre away; under a water surface the texel stores `-1 - taper`, so the snow knows the lake bed
   under it and the taper runs on across the waterline;
 - the shore (`$user$da_ground_shore`, RGBA32F): x the opened solid surface under the water too (the bed), y the
   highest water surface within 8 texels (a separable square max over the raw water map), z how far inside that
@@ -234,7 +230,7 @@ Every frame, in this order:
    the 3 x 3 (1 2 1: the overlapping bowls left a staircase of texels and terraces down a trench's walls); at its
    floor (no deeper neighbour) it keeps its depth, so a rat's or a tushkan's print a texel or two wide does not
    lose a third of it. The share of the snow a print compacted (`depression / 3 cm`) goes to the trod map. The
-   season depth is multiplied by one minus the shelter first.
+   season depth is under the shelter and the entrances' clearance first.
 
 When the season melts the snow the trail maps go; they start empty when it comes back, and after every load: the trails
 belong to the game they were trodden in. The stamps (step 2)
@@ -323,14 +319,17 @@ A vertex stands on the snow base raised by the current depth, and only where geo
   cuts the triangle: so the clip line falls where the raise is zero, and a patch's edge meets the ground
   without a lip (the first in-game round showed a 1-3 cm vertical cut round every thaw patch). The layer draws
   the thinner snow.
-- **No curtains**: the base never climbs a cover (the floor under it stands in), so a house, a bus or a block
-  is no cliff; the snow runs to its walls and on under it, where the shelter takes it to nothing. A vertex across
-  a jump of the base that remains - a bank, a retaining wall - (more than max(0.35 m, 50 degrees over the spacing),
-  slopes steeper than 60 degrees, no surface) is a cliff vertex; every triangle touching one is clipped
-  away (`SV_ClipDistance` -1000 at that corner leaves a sliver), cells with three cliff corners are culled
-  (`SV_CullDistance`); the height tapers to nothing within half a metre of a cliff. Inside the window a step cuts
-  only where the resolve sees a cliff within half a metre (taper under 1): the base steps across a cover's footprint by
-  design, and cut there a crate's or a stump's edge tore the grid into a ragged hole. Tree trunks and branches
+- **No curtains**: the base never climbs a cover (the ground under it stands in), so a house, a bus or a block
+  is no cliff; the snow runs to its walls and on under it, where the shelter takes it to nothing. Snow drapes a step of
+  half a metre on a slope of 50 degrees at most: a vertex whose base differs from a neighbour's by more than
+  `0.5 m + 1.2 x the spacing` - a retaining wall, a roof's edge, a quay - or which has no surface is a cliff vertex, over
+  water as over land and in the window as past it; every triangle touching one is clipped away (`SV_ClipDistance` -1000
+  at that corner leaves a sliver), cells with three cliff corners are culled (`SV_CullDistance`); the height tapers to
+  nothing within half a metre of a cliff the window's resolve sees. A lower step bends the base at both its ends by more
+  than ground does (`0.25 m + 0.3 x the spacing` off the line through the neighbours): its triangles are marked, and the
+  pixel shader discards what of them hangs - the base interpolated over the triangle more than 8 cm above the base of the
+  place. The test is of the base alone: a print's walls change the depth and never tear the sheet, and an unmarked
+  triangle pays nothing. Tree trunks and branches
   (`[snow_bake] trunk`) and the `skip` materials are no snow base: the snow lies on the ground round a trunk,
   never on a sheet stretched over its collision.
 - **Frozen water**: where water whose ice (`da_snow_ice.h`, the rule `water.ps` and `env::WaterMap::IceAt`
@@ -338,7 +337,7 @@ A vertex stands on the snow base raised by the current depth, and only where geo
   snow on the ice, or by `0.04 m + 3 depth steps` over bare ice (the water mesh bobs by 1/30 m), and the
   deferred light shades the ice like the ground. Across the shore nothing switches per vertex: the base and
   the depth both blend by the pond's water share, so the bank's snow and the sheet are one surface along the
-  waterline, and a bank is no cliff toward the water below it (up to a metre). **The waterline is continuous**
+  waterline; a bank is a cliff toward the water only where it is one over land. **The waterline is continuous**
   (`da_sn_pond`): within 8 window texels of the collision's liquid faces the share is the bilinear ground (the
   bed under the water too) against the level of that water (`da_sn_shore`), 0.5 where the ground lies 3 cm
   under it, ramping over 4 cm of height, plus a micro-relief noise of +-1.2 cm (lobes of 1.3 m and 0.4 m) that
@@ -457,7 +456,8 @@ scratch targets (accumulator, generic 1), `da_snow_apply.ps` writes back the pix
 target cannot be read while written). Per pixel:
 
 - **Skipped**: foliage codes 27-30 (blades carry their own snow), the first-person view, the lake bed (a pixel
-  more than 3 cm under the water surface of the window). The first-person view is told apart by the hardware
+  more than 3 cm under the water surface of the window; what stands out of open water takes its snow as it emerges).
+  The first-person view is told apart by the hardware
   depth, as every pass after the G-buffer does (`da_first_person.h`): the HUD is rasterised into the top slice
   of the depth range (`r2_hud_depth_limit`), and the passes read a copy of the depth (`$user$depth_copy`, taken once
   the G-buffer is finished, since the depth stays bound for the stencil test).
@@ -473,30 +473,38 @@ target cannot be read while written). Per pixel:
 - **A shell pixel** (code 31 with the shell's mark, a hemi of 1; told by its height over the ground's snow, a
   coarse ring's chord over a hollow and the snow on a pond's ice running onto the bank lost their trails and ice)
   is deep snow: no trails, no pond, no ruts; its normal is the shell's plus the pack's own.
-- **Exposure**: only what lies above the fall line shelters a pixel - an eave, a bridge deck; a bank, a kerb or a
-  wall foot beside it does not (the first round counted a bank as cover, which bared the inner side of every road
-  cut and hillside path: the brown streaks of January). The fall line climbs upwind by the flakes' slant (at most
-  27 degrees); five taps of the window's opened topmost surface (wires and posts removed): straight over the pixel
-  at 0.3 m (0.4 of the weight) and a cross of four at 1.2 m, 0.35 m out (the soft edge of an eave). Past the window
-  the depth's shelter does it. Only taken where snow can lie at all.
-- **Coverage**: `smoothstep(0.5 cm, 3 cm, D) * exposure * slope` (full to 50 degrees, nothing past 70; a pixel
+- **A height and the base** (`da_sn_slack`): the height of a pixel is read off the depth buffer, and the snow base is a
+  raster, so the two never agree to the centimetre. Everything the layer tells by comparing them - the ground's snow from
+  what stands over it, a pond's sheet, a lake's bed, the ground from a cellar under it - takes one slack and eases over as
+  much again: 5 mm, three steps of the depth buffer at that distance (14 cm at 200 m), what the pixel's own surface rises
+  across its footprint, and past the near window what a metre's texel loses of the slope. Near the camera it is the 5 mm
+  and a ramp of 4 cm (over 15, a rifle in its hollow took the snow's cover). With one fixed tolerance the slopes past the
+  grid flickered in brown strips as the camera walked.
+- **Far ground**: past the near window no height decides on open ground. Where the bake knows of no cover within a metre
+  (`da_sn_cover`) what faces up is the ground itself, and only what reads a metre and more off the base - somebody walking
+  there - is something else. The cover there is a function of the place alone, without any history.
+- **Coverage**: `smoothstep(0.5 cm, 3 cm, D) * slope` (full to 50 degrees, nothing past 70; a pixel
   on the snow base takes the slope of the ground over 2 m where its normal map is steeper, so the bumps of a
-  ground texture strip no snow); thin snow goes first on dark ground (down to 0.65 of the cover under 4 cm on
+  ground texture strip no snow); the depth carries the covers' shelter, and what comes of no depth (the dust of the onset
+  and melt days, the roads) takes it here. Snow of 5 to 10 cm and more on the base covers whole whatever the slope - the
+  depth has taken the slope's share already -, a wall's foot under its surface with it: beside the grid's end, at its
+  reach, a step or a wall, the layer goes on as the grid did, without a bare band. Thin snow goes first on dark ground
+  (down to 0.65 of the cover under 4 cm on
   black asphalt); on onset and melt days the class cover keys over the same noise the depth uses, on a ragged
-  0.6 m margin; roads covered kerb to kerb from December to February (`cover.z` = 1, decision D5). A static surface
-  standing above the snow surface and open to the sky - a roof past the shells' reach, a crate's or a slab's top,
-  a sill, a wreck's roof - carries the snow a roof keeps (the same formula as the shells) as a cover of its own:
-  the pixel itself stands a cover's height over the snow (eased in from 15 to 30 cm: not the ground a body or a
-  boot lies on), lies open to the sky (at most 6 cm over the raster's highest point, under it by no more than a
-  rim's or a rail's 60 cm - a truck's bed lies that far under its collision box -, 15 cm over it, and the slope's run
-  over a texel) and faces up, by its own normal as well. (Gated by its
-  texel's top over the texel's base instead, a stump's roots, a crate's slats and a trailer's bed beside its rails
-  turned white in the window's 0.25 m squares: sheets with toothed edges.) Anything else above the snow
-  surface - corpses, creatures, tree crowns - gets at most a light up-facing dusting (decision D8; winter trees
-  carry their own snow). The step from what lies under the snow to what stands in it is 4 cm (over 15, a rifle in
-  its hollow took the snow's cover). What stands over the snow facing sideways or down - a wall, a trunk, a fence,
-  a body's flank - leaves the pass before the season's, the slope's and the exposure's lookups (a good share of
-  the screen), and an up-facing top over the snow skips the slope's and the exposure's (neither changes it).
+  0.6 m margin; roads covered kerb to kerb from December to February (`cover.z` = 1, decision D5).
+- **The coat**: a static surface standing above the snow surface and open to the sky - a roof past the shells' reach, a
+  crate's or a slab's top, a step, a kerb, a low wall, a fence's cap, a balcony - carries the snow a roof keeps (the same
+  formula as the shells) as a cover of its own. The pixel and the static surface under it both stand over the snow, from
+  the first 2 to 5 cm on: not the ground a body or a boot lies on. The pixel lies on the topmost static surface of its
+  texel (`da_sn_lying_on`): at most 15 cm over it, under it by no more than a rim's or a rail's 60 cm - a truck's bed lies
+  that far under its collision box -, 15 cm for what rises less than that (a stump's roots, a crate's slats and a
+  trailer's bed beside its rails turned white in the window's 0.25 m squares), and the slope's run over a texel. Where the
+  texel holds something taller which the surface ends at - the wall behind a step or a plinth, a balcony's rail - the
+  texel beside it at the pixel's own height answers for it.
+- **Anything else above the snow surface** - corpses, creatures, tree crowns - gets at most a light up-facing dusting (decision D8; winter trees
+  carry their own snow). What stands over the snow facing sideways or down - a wall, a trunk, a fence,
+  a body's flank - leaves the pass before the season's and the slope's lookups (a good share of
+  the screen), and an up-facing top over the snow skips the slope's (it does not change it).
 - **See-through**: thin snow lets the ground through by the two-way diffuse transmission of a scattering slab,
   `T = 1 / (1 + 0.135 d_we / r_e)`, opacity `1 - T^2` (water equivalent `d_we` in mm, grain radius `r_e` in mm
   by age and wetness): a centimetre of old snow is about half see-through, 4 cm hide the ground, 17 cm of
@@ -518,7 +526,10 @@ target cannot be read while written). Per pixel:
   bank over those texels had no colour and drew a black notch, the December limit of earlier rounds), wetter
   and darker on south
   faces in the thaw, water-logged in hollows late in the thaw, roadside dirt and litter under trees, fresh snow
-  brighter while it falls; **prints** at 0.8 of the snow's albedo (the trod map: compacted, never dark grey -
+  brighter while it falls; **under trees** the class's colour and its darker sky term act by what the crowns keep of
+  their leaves today, one constant of the frame (`crown_shade` in `da_snow.cpp`: the leaves out and still hanging over
+  the level's trees, by the area of their crowns, a third at least; under bare crowns the class at full strength drew
+  dark squares on the snow round every lone tree); **prints** at 0.8 of the snow's albedo (the trod map: compacted, never dark grey -
   the floor of a print is never thinner than the compacted residual); **roads**: compacted white-grey
   snow with the wheel tracks of a lane each way, 1.0 m and 2.6 m in from either edge (`$user$da_snow_road`),
   broken along the road, 8 % greyer, a little dirtier and glossier, 2 cm grooves. The snow's albedo carries a
@@ -618,13 +629,13 @@ bluish, sunlit snow neutral. Its specular takes the light without the albedo's d
 | grid in the near sun cascade | - | 28 m | 28 m | 28 m | 28 m |
 
 GPU memory: ground window 9 / 9 / 9 / 36 / 36 MB (the shore texture 4 / 16 MB of it), trails (L0 + fine +
-trod + L1) 10 / 10 / 25 / 40 / 40 MB, the level fields 15 B per m^2 of the level box (39 MB on a 1.6 km level),
+trod + L1) 10 / 10 / 25 / 40 / 40 MB, the level fields 24 B per m^2 of the level box (61 MB on a 1.6 km level),
 the collision mesh 16 B per triangle and 12 B per vertex (about 50 MB on the largest level).
 
 Measured on the stand in the first round (Extreme, January on l01_escape, GPU timers `snow_prep` +
 `snow_grid` + `snow_layer`, static / turning camera): DirectX 12 at native 2560x1440 1.46 / 1.62 ms, within
 the 1.7 ms target; with DLSS Balanced (1484x834) 0.57 / 0.63 ms on DirectX 12 and 0.67 / 0.73 ms on DirectX
-11. The polish keeps the work per pixel where it was (the exposure is five base lookups instead of five to ten;
+11. The polish keeps the work per pixel where it was (the exposure's five base lookups of that round are gone since;
 the compaction and road reads are four loads each, the road's on road pixels only) and makes the fine
 composite cheaper (49 texel evaluations per 8 x 8 group instead of eight per texel). From May to October the
 passes cost nothing (skipped). Round 1 of the polish stood at its limit (1.64-1.70 ms native, the layer
@@ -646,21 +657,39 @@ early out takes the layer to 0.36-0.40 ms, the shadows' cascade boxes and the se
 noise of `sun`: 0.07 + 0.22-0.25 + 0.36-0.40 = some 0.7 ms. The same frames without snow (July) cost 2.7 ms more
 (the grass 0.83 ms alone): a winter frame is cheaper than a summer one.
 
-### Water held above the ground (22.11.2026)
-Puddles on flat roofs and decks are water too. In the ice months three paths took them for a pond the street lay in and
-lifted the ground's snow to the roof along the walls, a white sheet seen through every window (Pripyat's blocks):
-- the baked field's bed was the terrain under the building (`Level_load.cpp`): where the field makes water deeper than
-  1.5 m, a ray from over the surface now takes the first solid face under it as the bed (a roof's puddle: the roof);
-- `da_sn_pond` (grid, layer): no share and no level where the ground lies half a metre under the field's bed, or the
-  window's water level stands a metre over the point's own base;
-- the window's resolve: water standing on a cover (a raised solid surface over the terrain and the floor that the AI
-  does not walk) leaves the texel the cover's, its base the floor under it;
-- the grid: a step of a storey and more (`max(1.2 m, 1.2 x cell)`) is a cliff over water and inside the window too.
-QA: `tools/qa/water/snow_facade.lua` (`qa_snowpack`, `qa_ice`, `r__dbg_snow 1`: the stripes were green grid with cyan
-ice at their feet).
+### Water is what the game draws as water
+The levels carry liquid faces which nothing draws: the frames of windows, cellars, whole floors of buildings, a square of
+tiles. Taken for ponds, they stood on Pripyat's facades as white sheets and froze in dry cellars. `env::drawn_water`
+(`src/xrEngine/env/DrawnWater.{h,cpp}`) keeps a liquid face under 45 degrees only where its centre lies in the box (with
+10 cm to spare) of a surface which the renderer draws as water. The renderer names those surfaces at the level's load
+(`CRender::PublishWater`, `CEnvironment::level_water`): the level's own visuals whose shader is a water pass
+(`da_is_water_pass`), and those of a module's level pieces (`effects\water*` in the piece's shader table). The log says how
+many: `* [water] N surface(s) drawn, M more in the level's pieces`. Under every drawn surface of the stock levels lies its
+liquid collision, within 10 cm.
+
+Who asks: the near ground window (only drawn water carries the water flag, the rest is not rasterised), the bake (a texel is
+water, with no snow of its own, under drawn water alone), and the level's water map and bodies (`Level_load.cpp`), so with
+them the ice, the waves and the ripples. The material a foot steps on and a bullet hits stays the collision's.
+
+A puddle on a flat roof is held by the roof: the window keeps such a texel the cover's, `da_sn_pond` gives neither a share
+nor a level where the ground lies half a metre under the field's bed, and the field's own bed there is the first solid face
+under the surface. Water beside which the ground lies lower than its bank gives no level either, so it lifts and cuts
+nothing of the snow past a wall or a rim.
+Tests: `src/tests/drawn_water_tests.cpp`. QA: `tools/qa/water/snow_views.lua`, `tools/qa/water/snow_facade.lua`.
+
+### A house's wall and the snow base
+The base of a street and that of a roof lie a texel apart, and read between texels it climbs the whole wall: at some height
+of the facade the wall seemed to lie on the ground and took a white band. Two rules keep it off. The ground which the bake
+gives a wall's texels (`da_gr_ground`) is the lower one where two heights lie more than 2.5 m apart within a metre, and a
+roof beside them is no ground of theirs; and a steep face takes the ground's snow only where the base is one surface
+(`da_sn_base_whole`), in the near window as past it.
 
 ## Known limits
 
+- A window sill narrower than the near window's texel stays bare unless the texel beside it holds a part of it: the raster
+  keeps the roof's height over both, and nothing else in the G-buffer tells a sill from the shoulder of somebody who
+  stands at that wall.
+- Past the near window a loose thing less than a metre high on open ground (a body) goes under the ground's snow.
 - Shells come from the collision mesh: where it simplifies a roof (a single plane over corrugated sheets) the
   shell follows the plane; crumpled or small covers keep only the layer's cover (no thickness).
 - The prints on a roof live in the near trail window alone: the roof map is not handed down to L1, so they go

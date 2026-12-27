@@ -3596,6 +3596,10 @@ screenshot, and there is no per-weather water colour to get wrong.
 
 ### What the engine solves
 
+A liquid face of the collision counts as water only where the game draws a water surface over it (`SNOW.md`, "Water is what
+the game draws as water"): a level's or a level piece's water needs both, the drawn surface with a water shader and the
+liquid collision under it.
+
 At level load `measure_water_body()` (`Level_load.cpp`) sweeps the static collision for the liquid
 game material, bins the triangles into a 32x32 grid, flood-fills that into connected sheets, and
 keeps the eight largest with their own footprint and their own measured depth (one downward ray

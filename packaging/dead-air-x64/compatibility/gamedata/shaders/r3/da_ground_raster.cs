@@ -6,8 +6,9 @@
 // thread per work item: a triangle and a 32 x 32 chunk of the rectangle being rebuilt. Coverage is
 // conservative (a texel the triangle touches anywhere is in) and so is the height: the plane's maximum
 // over the texel square, clamped to the triangle, so bilinear reads never dip under the real surface.
-// Non-passable triangles go to the solid map, water (liquid and passable) to the water map; the other
-// passable materials (crowns, bushes, volumes) are skipped. Heights are stored order-preserving
+// Non-passable triangles go to the solid map, water (liquid, passable and resting in its bed: da_ground.h) to
+// the water map; everything else that is passable (crowns, bushes, volumes, the liquid planes of a building's
+// floors which stick out of its walls) is skipped. Heights are stored order-preserving
 // (see da_ground_ord) and merged with InterlockedMax: the topmost surface wins. The low map keeps the
 // lowest surface facing up at each texel centre (the plane's value there, the complement of its order so
 // that InterlockedMax picks the least): the ground under a roof, a deck or a vehicle.

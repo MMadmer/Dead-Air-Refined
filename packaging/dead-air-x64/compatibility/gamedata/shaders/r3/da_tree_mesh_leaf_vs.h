@@ -99,14 +99,15 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID TREE_MESH_
 	const float3 o = shrub_world_dir(I, mid_m + (V.p - mid_m) * sc - anchor) * grow;
 #endif
 	const float h = shrub_root_height(I, aw);
-	float3 n = normalize(shrub_world_nrm(I, V.n));
+	const float3 n0 = normalize(shrub_world_nrm(I, V.n));
+	float3 n = n0;
 	const float3 side = normalize(shrub_world_dir(I, V.d));
 	float3 tw = side;
 #ifdef TREE_MESH_LEAF_FAR
 	float3 q = aw + o;
 	tree_mesh_move(q, n, tw, I, la.w, h, false);
 #else
-	const float3 n0 = n, mid = normalize(cross(n, side) + float3(0.0f, 1e-5f, 0.0f));
+	const float3 mid = normalize(cross(n, side) + float3(0.0f, 1e-5f, 0.0f));
 	const float tip = saturate(1.0f - V.uv.y);
 	const float amp = shrub_prof(sp, 1).z;
 	const float3 q = tree_mesh_leaf_at(I, aw, o, side, mid, tip, hash, amp, lit, la.w, h, false, n, tw);
@@ -146,7 +147,7 @@ v2p_shrub_leaf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID TREE_MESH_
 		const float3 cw = aw - shrub_world(I, tm_b.xyz);
 		const float3 crown = cw / max(length(cw), 1e-3f) + float3(0.0f, 0.3f, 0.0f);
 		shrub_leaf_look(O, I, sp, K0, F.rank, F.fall, F.withered, lit, hash, kind, false, n, tw * mirror, mirror, crown, to_eye, view_z,
-			px_w, layer, 0.0f, uint(leaf_flags + 0.5f));
+			px_w, layer, 0.0f, uint(leaf_flags + 0.5f), anchor, n0);
 	}
 	O.hpos = mul(m_WVP, float4(q, 1.0f));
 	O.hpos_cur = mul(m_WVP_nojit, float4(q, 1.0f)).xyw;

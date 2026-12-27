@@ -3,12 +3,13 @@
 //
 // The level's snow fields at 1 m (docs/dead-air/WINTER.md), baked from the collision mesh and
 // level.details and kept in the store of cooked data (docs/dead-air/ASSETS.md):
-//   ground  - the terrain, hole-filled (roofs and decks do not count as ground);
+//   ground  - the surface open country goes on over (SnowGround.h), filled in under roofs, decks and objects;
 //   top     - the topmost non-passable surface, where snow lies (roofs and decks get snow, nothing
 //             under them); passable things - tree crowns, bushes, water, occluders - are skipped;
 //   classes - open, under trees (passable crowns and tree visuals), road (paved collision materials
 //             minus railway ballast, wide paved yards excepted), drift (the lee of walls, fences,
 //             buildings and forest edges for the westerly winter wind, windward toes, hollows, yards);
+//   clear   - the most snow that may lie before doorways, gates and low windows (SnowOpenings.h);
 //   factors - accumulation A (slope, lee, hollows, canopy), melt M (sun aspect, tree wells, lee,
 //             paving), a two-octave noise and the neglect N;
 //   LUT     - this level's 365 days of (S_c, Mc_c) per class, solved from histograms of its own
@@ -17,11 +18,14 @@
 
 #include "StdAfx.h"
 #include "level/da_snow_bake.h"
+#include "level/SnowGround.h"
+#include "level/SnowOpenings.h"
 #include "object/da_snow_deformers.h"
 #include "xrEngine/da_snow_field.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/VoxelTerrain.h"
 #include "xrEngine/env/TopRaster.h"
+#include "xrEngine/env/DrawnWater.h"
 #include "xrAssets/Cooked.h"
 #include "xrAssets/Lane.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -29,6 +33,8 @@
 #include "base/ai_space.h"
 #include "xrAICore/Navigation/level_graph.h"
 
+#include <algorithm>
+#include <cstdlib>
 #include <memory>
 #include <optional>
 #include <span>
@@ -38,10 +44,10 @@
 
 namespace
 {
-constexpr float none_y = -1e30f;
+constexpr float none_y = snow::no_surface;
 constexpr u32 max_dim = 4096;     // texels per axis; the largest shipped level is 1.6 km
 // Rises with every change of what the bake makes of the same data and of how the store keeps it (cooked_snow).
-constexpr u32 snow_bake_version = 1;
+constexpr u32 snow_bake_version = 2;
 
 // ---- Data ---------------------------------------------------------------------------------------------
 
@@ -55,7 +61,7 @@ struct SBakeNumbers
     float slope_lo = 0.35f, slope_hi = 0.75f; // slope = a, b: saturate((ny - a) / b)
     float canopy_height = 2.f;                // crown_h
     float tree_disc_radius = 2.4f, tree_disc_weight = 0.7f; // tree_disc = a x the half-width, weight
-    float canopy_blur = 3.f, canopy_class = 0.5f, canopy_lee_cut = 0.3f, canopy_snow = 0.45f;
+    float canopy_blur = 3.f, canopy_class = 0.5f, canopy_soft = 0.2f, canopy_lee_cut = 0.3f, canopy_snow = 0.45f;
     float well_lo = 0.2f, well_hi = 0.6f;     // tree_well = a, b (the melt weight is melt's b)
     float forest_area = 300.f;
     float obstacle = 0.8f, lee_cap = 2.5f, blob_area = 4.f, wall_ny = 0.3f;
@@ -78,6 +84,8 @@ struct SBakeNumbers
     float cover_eps = 0.01f;
     u32 lut_bins = 256;
     float rail_dilation = 8.f, wide_paved = 25.f;
+    snow::GroundNumbers ground;
+    snow::OpeningNumbers openings;
 };
 struct SBakeParams : SBakeNumbers
 {
@@ -157,7 +165,7 @@ SBakeParams read_params()
     v("tree_disc", {&disc_factor, &p.tree_disc_weight});
     p.tree_disc_radius = disc_factor * tree_half_width;
     v("canopy_blur", {&p.canopy_blur});
-    v("canopy_class", {&p.canopy_class});
+    v("canopy_class", {&p.canopy_class, &p.canopy_soft});
     v("canopy_lee", {&p.canopy_lee_cut});
     v("canopy_shield", {&p.canopy_snow});
     v("tree_well", {&p.well_lo, &p.well_hi});
@@ -226,6 +234,12 @@ SBakeParams read_params()
     p.lut_bins = u32(clampr(bins, 32.f, 1024.f));
     v("rail_dilation", {&p.rail_dilation});
     v("wide_paved", {&p.wide_paved});
+    v("ground_step", {&p.ground.slope, &p.ground.agree, &p.ground.kerb});
+    v("ground_object", {&p.ground.object_area, &p.ground.terrace});
+    v("ground_room", {&p.ground.room});
+    v("opening", {&p.openings.narrowest, &p.openings.widest, &p.openings.depth, &p.openings.entered});
+    v("clear", {&p.openings.trodden, &p.openings.rise, &p.openings.pad});
+    v("clear_sill", {&p.openings.sill});
     l("road", p.road);
     l("ballast", p.ballast);
     l("rail", p.rail);
@@ -243,6 +257,14 @@ SBakeParams read_params()
     p.floor_a = clampr(p.floor_a, 1e-5f, 0.1f);
     p.cover_eps = clampr(p.cover_eps, 0.001f, 0.05f);
     p.wind_dirs = clampr(p.wind_dirs, 1u, 8u);
+    p.canopy_soft = std::max(p.canopy_soft, 0.01f);
+    p.openings.narrowest = clampr(p.openings.narrowest, 0.1f, 10.f);
+    p.openings.widest = clampr(p.openings.widest, p.openings.narrowest, 20.f);
+    p.openings.depth = clampr(p.openings.depth, 0.1f, 3.f);
+    p.openings.entered = clampr(p.openings.entered, 0.1f, p.openings.depth);
+    p.openings.trodden = clampr(p.openings.trodden, 0.f, 1.f);
+    p.openings.pad = clampr(p.openings.pad, 0.f, 10.f);
+    p.openings.rise = clampr(p.openings.rise, 0.05f, 5.f);
     return p;
 }
 
@@ -259,6 +281,7 @@ enum : u16
     mc_trunk = 1 << 6,
     mc_soil = 1 << 7,
     mc_fence = 1 << 8,
+    mc_clear = 1 << 9, // seen through: a window's pane
 };
 
 // A data name matches the full material name ("materials\asphalt") or its last part ("asphalt").
@@ -308,6 +331,8 @@ xr_vector<u16> material_classes(const SBakeParams& p)
             c |= mc_soil;
         if (in_list(p.fence, name))
             c |= mc_fence;
+        if (m->fVisTransparencyFactor > 0.5f)
+            c |= mc_clear;
         cls[i] = c;
     }
     return cls;
@@ -318,27 +343,8 @@ xr_vector<u16> material_classes(const SBakeParams& p)
 using env::raster_centres;
 using env::raster_cover;
 
-struct SGrid
-{
-    int nx{}, nz{};
-    float x0{}, z0{}, texel{1.f};
-    size_t size() const { return size_t(nx) * size_t(nz); }
-    size_t at(int x, int z) const { return size_t(z) * size_t(nx) + size_t(x); }
-    float cx(int x) const { return x0 + (float(x) + 0.5f) * texel; }
-    float cz(int z) const { return z0 + (float(z) + 0.5f) * texel; }
-    // World to texel-index space where index i sits exactly on the centre of texel i.
-    float fx(float wx) const { return (wx - x0) / texel - 0.5f; }
-    float fz(float wz) const { return (wz - z0) / texel - 0.5f; }
-};
-
-template <typename F>
-void parallel_rows(int nz, const F& fn)
-{
-    xr_parallel_for("snow: bake", TaskRange<size_t>(0, size_t(nz)), [&](const TaskRange<size_t>& r) {
-        for (size_t z = r.begin(); z != r.end(); ++z)
-            fn(int(z));
-    });
-}
+using snow::parallel_rows;
+using SGrid = snow::Grid;
 
 // Box blur of radius r (window 2r + 1), edges replicated, separable.
 xr_vector<float> box_blur(const SGrid& g, const xr_vector<float>& src, int r)
@@ -374,6 +380,9 @@ xr_vector<float> box_blur(const SGrid& g, const xr_vector<float>& src, int r)
     });
     return out;
 }
+
+// A blur without the box's corners: a tree stays round in it.
+xr_vector<float> round_blur(const SGrid& g, const xr_vector<float>& src, int r) { return box_blur(g, box_blur(g, src, r), r); }
 
 // Chamfer distance (m) to the nearest seed texel, two passes with 1 and sqrt(2) steps.
 xr_vector<float> distance_to(const SGrid& g, const xr_vector<u8>& seed)
@@ -457,80 +466,6 @@ void filter_components(const SGrid& g, xr_vector<u8>& mask, float min_area_texel
     }
 }
 
-// Pyramid hole fill: texels without a value take the mean of the valid ones around them, coarser
-// and coarser until every hole is covered (buildings, the parts of the level no slot describes).
-void fill_holes(int nx, int nz, xr_vector<float>& v, const xr_vector<u8>& valid)
-{
-    struct SLevel
-    {
-        int nx, nz;
-        xr_vector<float> v;
-        xr_vector<u8> ok;
-    };
-    xr_vector<SLevel> levels;
-    levels.push_back({nx, nz, v, valid});
-    for (;;)
-    {
-        const SLevel& L = levels.back();
-        bool holes = false;
-        for (const u8 o : L.ok)
-            if (!o)
-            {
-                holes = true;
-                break;
-            }
-        if (!holes || (L.nx <= 1 && L.nz <= 1))
-            break;
-        SLevel N;
-        N.nx = (L.nx + 1) / 2;
-        N.nz = (L.nz + 1) / 2;
-        N.v.assign(size_t(N.nx) * N.nz, 0.f);
-        N.ok.assign(size_t(N.nx) * N.nz, 0);
-        for (int z = 0; z < N.nz; ++z)
-            for (int x = 0; x < N.nx; ++x)
-            {
-                double sum = 0.0;
-                int cnt = 0;
-                for (int dz = 0; dz < 2; ++dz)
-                    for (int dx = 0; dx < 2; ++dx)
-                    {
-                        const int sx = x * 2 + dx, sz = z * 2 + dz;
-                        if (sx < L.nx && sz < L.nz && L.ok[size_t(sz) * L.nx + sx])
-                        {
-                            sum += L.v[size_t(sz) * L.nx + sx];
-                            ++cnt;
-                        }
-                    }
-                if (cnt)
-                {
-                    N.v[size_t(z) * N.nx + x] = float(sum / cnt);
-                    N.ok[size_t(z) * N.nx + x] = 1;
-                }
-            }
-        levels.push_back(std::move(N));
-    }
-    for (size_t li = levels.size() - 1; li > 0; --li)
-    {
-        const SLevel& C = levels[li];
-        SLevel& F = levels[li - 1];
-        for (int z = 0; z < F.nz; ++z)
-            for (int x = 0; x < F.nx; ++x)
-            {
-                const size_t i = size_t(z) * F.nx + x;
-                if (F.ok[i])
-                    continue;
-                const size_t j = size_t(z / 2) * C.nx + size_t(x / 2);
-                if (C.ok[j])
-                {
-                    F.v[i] = C.v[j];
-                    F.ok[i] = 1;
-                }
-            }
-    }
-    v = std::move(levels.front().v);
-}
-
-// 2D value noise on a hashed lattice (smooth-step fade), -1..1, a pure function of the world position.
 // Hermite step of x from a to b, 0..1.
 float smooth_step(float a, float b, float x)
 {
@@ -538,6 +473,7 @@ float smooth_step(float a, float b, float x)
     return t * t * (3.f - 2.f * t);
 }
 
+// 2D value noise on a hashed lattice (smooth-step fade), -1..1, a pure function of the world position.
 float value_noise2(float x, float z, u32 seed)
 {
     const float fx = std::floor(x), fz = std::floor(z);
@@ -766,13 +702,18 @@ struct SBakeSource
     xr_vector<u16> mtl; // the classes of the game's materials
     SGrid g;
     xr_vector<float> walk; // SSnowField::walk
+    xr_vector<u8> links; // snow::Links
     std::span<const Fvector> trees; // the places of the tree visuals
+
+    [[nodiscard]] u16 material(u32 index) const { return index < mtl.size() ? mtl[index] : u16(0); }
 };
 // What a bake says of itself in the log.
 struct SBakeFigures
 {
     u32 classes[da_snow_classes]{}; // the texels that receive snow
-    u32 small_objects{}, overhangs{}, solid_objects{};
+    u32 ground{}, parts{}, elevated{}; // texels of the ground the sky sees, its pieces, texels of what stands over it
+    u32 overhangs{}, solid_objects{};
+    u32 openings{};
 };
 
 SBakeSource bake_source(CObjectSpace& space, const CVoxelTerrain& terrain)
@@ -790,15 +731,53 @@ SBakeSource bake_source(CObjectSpace& space, const CVoxelTerrain& terrain)
 
     xr_vector<float>& walk = source.walk;
     walk.assign(g.size(), -flt_max);
+    source.links.assign(g.size(), 0);
     if (ai().get_level_graph())
     {
         const CLevelGraph& graph = ai().level_graph();
-        for (u32 v = 0, nv = graph.header().vertex_count(); v < nv; ++v)
+        const u32 nodes = graph.header().vertex_count();
+        const auto texel_of = [&g](const Fvector& p, int& x, int& z) {
+            x = iFloor((p.x - g.x0) / g.texel);
+            z = iFloor((p.z - g.z0) / g.texel);
+            return g.has(x, z);
+        };
+        xr_vector<float> lowest(g.size(), flt_max);
+        for (u32 v = 0; v < nodes; ++v)
         {
             const Fvector p = graph.vertex_position(v);
-            const int x = iFloor((p.x - g.x0) / g.texel), z = iFloor((p.z - g.z0) / g.texel);
-            if (x >= 0 && z >= 0 && x < g.nx && z < g.nz)
-                walk[g.at(x, z)] = std::max(walk[g.at(x, z)], p.y);
+            int x, z;
+            if (!texel_of(p, x, z))
+                continue;
+            const size_t i = g.at(x, z);
+            walk[i] = std::max(walk[i], p.y);
+            lowest[i] = std::min(lowest[i], p.y);
+        }
+        // The nodes of a texel within this of its highest, or of its lowest, stand on the same floor.
+        constexpr float floor_of = 0.3f;
+        for (u32 v = 0; v < nodes; ++v)
+        {
+            const Fvector p = graph.vertex_position(v);
+            int x, z;
+            if (!texel_of(p, x, z))
+                continue;
+            const size_t i = g.at(x, z);
+            for (u32 side = 0; side < 4; ++side)
+            {
+                // (a link goes both ways: of the two nodes the first tells of it)
+                const u32 to = graph.value(v, side);
+                if (to <= v || !graph.valid_vertex_id(to))
+                    continue;
+                const Fvector q = graph.vertex_position(to);
+                int qx, qz;
+                if (!texel_of(q, qx, qz) || std::abs(qx - x) + std::abs(qz - z) != 1)
+                    continue;
+                const size_t j = g.at(qx, qz);
+                u8& links = source.links[std::min(i, j)];
+                if (p.y >= walk[i] - floor_of && q.y >= walk[j] - floor_of)
+                    links |= qx != x ? snow::links_high_x : snow::links_high_z;
+                if (p.y <= lowest[i] + floor_of && q.y <= lowest[j] + floor_of)
+                    links |= qx != x ? snow::links_low_x : snow::links_low_z;
+            }
         }
     }
     if (g_pGamePersistent)
@@ -816,13 +795,16 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
     const SBakeParams& P = source.P;
     const SGrid& g = source.g;
     const xr_vector<float>& walk = source.walk;
-    const auto mclass = [&](u32 idx) { return idx < source.mtl.size() ? source.mtl[idx] : u16(0); };
+    const auto mclass = [&](u32 idx) { return source.material(idx); };
     const size_t n = g.size();
 
-    // ---- Collision raster: top, walls, crowns, water sheets --------------------------------------------
+    // ---- Collision raster: top, floors, walls, crowns, water sheets ------------------------------------
     xr_vector<float> top(n, none_y), top_ny(n, 0.f), wall(n, none_y), crown(n, none_y), water(n, none_y);
+    xr_vector<float> floor(n, flt_max); // the lowest surface facing up
+    xr_vector<Fvector2> top_slope(n, Fvector2{0.f, 0.f});
     xr_vector<u16> top_mtl(n, 0xffff), wall_mtl(n, 0xffff);
     const u32 tcount = u32(model->get_tris_count());
+    const xr_vector<u8> drawn_water = env::drawn_water(*model);
     for (u32 t = 0; t < tcount; ++t)
     {
         const CDB::TRI& tri = tris[t];
@@ -844,7 +826,7 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
         }
         if (mc & mc_water)
         {
-            if (_abs(ny) >= 0.7071f)
+            if (drawn_water[t])
                 raster_centres(g, a, b, c, [&](size_t i, float y) { water[i] = std::max(water[i], y); });
             continue;
         }
@@ -861,10 +843,12 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
         // Trunks and branches stand in the snow, they carry no snow surface (their walls still count).
         if (ny > 0.05f && !(mc & mc_trunk))
             raster_centres(g, a, b, c, [&](size_t i, float y) {
+                floor[i] = std::min(floor[i], y);
                 if (y > top[i])
                 {
                     top[i] = y;
                     top_ny[i] = ny;
+                    top_slope[i] = {-nrm.x / nrm.y, -nrm.z / nrm.y};
                     top_mtl[i] = u16(tri.face.material);
                 }
             });
@@ -894,20 +878,23 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
                     wall[i] = y;
                     wall_mtl[i] = material;
                 }
-                if (y > top[i] && !(mclass(material) & mc_skip))
+                if (mclass(material) & mc_skip)
+                    continue;
+                floor[i] = std::min(floor[i], y);
+                if (y > top[i])
                 {
                     top[i] = y;
                     top_ny[i] = ny;
+                    top_slope[i] = {gx, gz};
                     top_mtl[i] = material;
                 }
             }
         });
 
-    // The highest solid surface facing up anywhere in each texel, sampled at nine points of it: what the covers are
-    // told by (the centre alone missed a stump or a post narrower than the metre, and the window, finding no cover
-    // there, laid the snow's base on its top and tore the snow round it).
+    // The highest solid surface facing up anywhere in each texel, sampled at nine points of it, and where it was: what
+    // the covers are told by (the centre alone missed a stump or a post narrower than the metre, and the window, finding
+    // no cover there, laid the snow's base on its top and tore the snow round it).
     xr_vector<float> top_max(top);
-    // (and where it was: against the ground right there, a slope's higher corner is no cover)
     xr_vector<Fvector2> top_max_at(n);
     for (int z = 0; z < g.nz; ++z)
         for (int x = 0; x < g.nx; ++x)
@@ -943,69 +930,34 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
         }
     }
 
-    // ---- Ground: the terrain under everything, hole-filled -------------------------------------------
-    xr_vector<float> ground(n, 0.f);
-    xr_vector<u8> slot_ok(n, 0);
-    {
-        xr_vector<float> g0(n, 0.f);
-        xr_vector<u8> g0_ok(n, 0);
-        for (int z = 0; z < g.nz; ++z)
-            for (int x = 0; x < g.nx; ++x)
-            {
-                const size_t i = g.at(x, z);
-                float lo, hi;
-                if (slots ? !slots->span(g.cx(x), g.cz(z), lo, hi) : !terrain.Height(g.cx(x), g.cz(z), lo))
-                    continue;
-                if (!slots)
-                    hi = lo;
-                slot_ok[i] = 1;
-                g0_ok[i] = 1;
-                // The collision wherever it lies within the slot's ground span: 1 m sharper than the
-                // 2 m slot. A roof or a pit takes the span's middle.
-                g0[i] = (top[i] > none_y && top[i] >= lo - 0.5f && top[i] <= hi + 0.5f) ? top[i] : 0.5f * (lo + hi);
-            }
-        xr_vector<float> filled = g0;
-        fill_holes(g.nx, g.nz, filled, g0_ok);
-        for (size_t i = 0; i < n; ++i)
+    // ---- Ground: the surface open country goes on over ------------------------------------------------
+    xr_vector<Fvector2> described(n); // the span the level's description or its voxel terrain has for the ground
+    parallel_rows(g.nz, [&](int z) {
+        for (int x = 0; x < g.nx; ++x)
         {
-            if (slot_ok[i])
-                ground[i] = g0[i];
+            float lo, hi;
+            Fvector2& span = described[g.at(x, z)];
+            if (slots)
+                span = slots->span(g.cx(x), g.cz(z), lo, hi) ? Fvector2{lo, hi} : Fvector2{1.f, 0.f};
             else
-                ground[i] = (top[i] > none_y && _abs(top[i] - filled[i]) < 1.5f) ? top[i] : filled[i];
+                span = terrain.Height(g.cx(x), g.cz(z), lo) ? Fvector2{lo, lo} : Fvector2{1.f, 0.f};
         }
-    }
-
-    // Small things standing on the ground are no ground: the slot's span (a few decimetres over its lowest point)
-    // or the 1.5 m off the filled ground took a stump's, a block's, a cart's top for the terrain, and the snow lay on
-    // them as on a bank, torn at their edges. The ground opened with a 3 x 3 m square (erode, then dilate) drops what
-    // is narrower than that and keeps slopes; where the AI walks on a top, it is terrain after all.
-    {
-        xr_vector<float> ero(n), open(n);
-        const auto pass = [&](const xr_vector<float>& src, xr_vector<float>& dst, bool lo) {
-            parallel_rows(g.nz, [&](int z) {
-                for (int x = 0; x < g.nx; ++x)
-                {
-                    float m = src[g.at(x, z)];
-                    for (int dz = -1; dz <= 1; ++dz)
-                        for (int dx = -1; dx <= 1; ++dx)
-                        {
-                            const int sx = clampr(x + dx, 0, g.nx - 1), sz = clampr(z + dz, 0, g.nz - 1);
-                            const float v = src[g.at(sx, sz)];
-                            m = lo ? std::min(m, v) : std::max(m, v);
-                        }
-                    dst[g.at(x, z)] = m;
-                }
-            });
-        };
-        pass(ground, ero, true);
-        pass(ero, open, false);
-        for (size_t i = 0; i < n; ++i)
-            if (ground[i] - open[i] > 0.25f && !da_snow_walkable(ground[i], walk[i]))
-            {
-                ground[i] = open[i];
-                ++figures.small_objects;
-            }
-    }
+    });
+    snow::Ground found = snow::find_ground(g,
+        {.top = top,
+            .slope = top_slope,
+            .high = top_max,
+            .high_at = top_max_at,
+            .floor = floor,
+            .terrain = described,
+            .walk = walk,
+            .links = source.links},
+        P.ground);
+    const xr_vector<float> ground = std::move(found.height);
+    figures.ground = found.texels;
+    figures.parts = found.parts;
+    figures.elevated = found.elevated;
+    xr_release(described, top_slope, floor);
 
     // ---- Masks -----------------------------------------------------------------------------------------
     xr_vector<u8> is_ground(n, 0), recv(n, 0), is_water(n, 0);
@@ -1025,8 +977,9 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
         if (crown[i] > none_y && crown[i] - ground[i] >= P.canopy_height)
             canopy[i] = 1.f;
     {
-        const int r = std::max(iCeil(P.tree_disc_radius / g.texel), 1);
-        const float r2 = _sqr(P.tree_disc_radius / g.texel);
+        // (half its weight at its radius, all of it near the trunk: the crown thins out toward its edge)
+        const float inner = 0.5f * P.tree_disc_radius, outer = 1.5f * P.tree_disc_radius;
+        const int r = std::max(iCeil(outer / g.texel), 1);
         for (const Fvector& t : source.trees)
         {
             const int cx = iFloor(g.fx(t.x) + 0.5f), cz = iFloor(g.fz(t.z) + 0.5f);
@@ -1034,14 +987,15 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
                 for (int dx = -r; dx <= r; ++dx)
                 {
                     const int x = cx + dx, z = cz + dz;
-                    if (x < 0 || z < 0 || x >= g.nx || z >= g.nz || float(dx * dx + dz * dz) > r2)
+                    if (!g.has(x, z))
                         continue;
+                    const float ax = g.cx(x) - t.x, az = g.cz(z) - t.z;
                     float& c = canopy[g.at(x, z)];
-                    c = std::max(c, P.tree_disc_weight);
+                    c = std::max(c, P.tree_disc_weight * (1.f - smooth_step(inner, outer, _sqrt(ax * ax + az * az))));
                 }
         }
     }
-    const xr_vector<float> T = box_blur(g, canopy, std::max(int(P.canopy_blur / g.texel) / 2, 1));
+    const xr_vector<float> T = round_blur(g, canopy, std::max(int(P.canopy_blur / g.texel) / 2, 1));
     xr_vector<float>().swap(canopy);
 
     // Roads: paved collision at ground level, without the railway ballast; wide paved yards apart.
@@ -1203,8 +1157,12 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
     // ---- Classes: road over drift over trees over open; water carries none ----------------------------
     constexpr u8 cls_none = 255;
     xr_vector<u8> cls(n, da_snow_open);
+    // How much of an open or a wooded texel is under trees: over a band of T, so that the crowns have no outline.
+    xr_vector<float> wooded(n, 0.f);
     for (size_t i = 0; i < n; ++i)
     {
+        if (recv[i])
+            wooded[i] = smooth_step(P.canopy_class - P.canopy_soft, P.canopy_class + P.canopy_soft, T[i]);
         if (is_water[i])
             cls[i] = cls_none;
         else if (recv[i])
@@ -1221,7 +1179,6 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
     }
 
     SSnowField field;
-    field.ground = ground;
     field.top.resize(n);
     field.solid.resize(n);
     for (size_t i = 0; i < n; ++i)
@@ -1233,16 +1190,17 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
     // solid (faces down) or is a floor (faces up). A slab left well over the ground under it (a roof's or a deck's
     // underside, a ceiling) or a floor more than 1.2 m under a roof of one sheet with nothing between is an overhang;
     // a solid left at the ground (a block's, a car's bottom) or a low object of one surface (a stump) is solid.
-    const auto overhang_at = [&](CDB::COLLIDER& xrc, float x, float z, float y_top, float y_ground) {
-        const float y0 = y_top + 0.1f, y1 = y_ground - 0.5f;
+    // And the floor under it at about the ground's height, where there is one: the ground itself, going on in there.
+    const auto cover_at = [&](CDB::COLLIDER& xrc, float x, float z, float y_top, float y_ground) {
+        const float y0 = y_top + 0.1f, y1 = y_ground - 0.7f;
         xrc.ray_query(0, model, Fvector{x, y0, z}, Fvector{0.f, -1.f, 0.f}, y0 - y1);
         struct Hit
         {
             float y, ny;
         };
-        Hit hits[16];
+        Hit hits[64];
         u32 k = 0;
-        for (size_t r = 0; r < xrc.r_count() && k < 16; ++r)
+        for (size_t r = 0; r < xrc.r_count() && k < std::size(hits); ++r)
         {
             const CDB::RESULT& res = xrc.r_begin()[r];
             const CDB::TRI& tri = tris[res.id];
@@ -1257,63 +1215,62 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
             hits[k++] = {y0 - res.range, nrm.y / len};
         }
         std::sort(hits, hits + k, [](const Hit& a, const Hit& b) { return a.y > b.y; });
-        u32 i = 0;
-        while (i < k && hits[i].ny < 0.f)
-            ++i;
-        if (i >= k)
-            return false;
-        if (i + 1 >= k)
-            return hits[i].y - y_ground > 1.2f;
-        const Hit& next = hits[i + 1];
-        if (next.ny > 0.f)
-            return hits[i].y - next.y > 1.2f;
-        float below = y_ground;
-        for (u32 j = i + 2; j < k; ++j)
-            if (hits[j].ny > 0.f)
-            {
-                below = hits[j].y;
-                break;
-            }
-        // (a vehicle's or a cart's body under 1.5 m: no roof - the wind fills the snow in under it, bare it read as
-        // a pit round its wheels)
-        return next.y - below > 1.5f;
+        const auto overhangs = [&] {
+            u32 i = 0;
+            while (i < k && hits[i].ny < 0.f)
+                ++i;
+            if (i >= k)
+                return false;
+            if (i + 1 >= k)
+                return hits[i].y - y_ground > 1.2f;
+            const Hit& next = hits[i + 1];
+            if (next.ny > 0.f)
+                return hits[i].y - next.y > 1.2f;
+            float below = y_ground;
+            for (u32 j = i + 2; j < k; ++j)
+                if (hits[j].ny > 0.f)
+                {
+                    below = hits[j].y;
+                    break;
+                }
+            // (a vehicle's or a cart's body under 1.5 m: no roof - the wind fills the snow in under it, bare it read as
+            // a pit round its wheels)
+            return next.y - below > 1.5f;
+        };
+        const Hit* const floor_hit =
+            std::find_if(hits, hits + k, [&](const Hit& h) { return h.ny > 0.f && h.y <= y_ground + 0.1f; });
+        const bool level = floor_hit != hits + k && floor_hit->y >= y_ground - 0.6f;
+        return std::pair{overhangs(), level ? floor_hit->y : y_ground};
     };
-    // The ground bilinear at a point (texel centres at +0.5).
-    const auto field_at = [&](const xr_vector<float>& v, const Fvector2& p) {
-        const float fx = clampr(g.fx(p.x), 0.f, float(g.nx - 1)), fz = clampr(g.fz(p.y), 0.f, float(g.nz - 1));
-        const int x0 = clampr(iFloor(fx), 0, std::max(g.nx - 2, 0)), z0 = clampr(iFloor(fz), 0, std::max(g.nz - 2, 0));
-        const int x1 = std::min(x0 + 1, g.nx - 1), z1 = std::min(z0 + 1, g.nz - 1);
-        const float tx = fx - float(x0), tz = fz - float(z0);
-        const float a = v[g.at(x0, z0)] + (v[g.at(x1, z0)] - v[g.at(x0, z0)]) * tx;
-        const float b = v[g.at(x0, z1)] + (v[g.at(x1, z1)] - v[g.at(x0, z1)]) * tx;
-        return a + (b - a) * tz;
-    };
-    // The covers (da_snow_cover_at): a solid top over the terrain no node of the 3 x 3 texels round it walks on (a
-    // deck's own nodes stop short of its edge), an overhang or a solid object; the shelter, the overhangs eroded by a
-    // texel.
+    // The covers: what stands over the ground (SnowGround.h) and no node of the 3 x 3 texels round it walks on (a deck's
+    // own nodes stop short of its edge), an overhang or a solid object; the shelter, the overhangs eroded by a texel.
     field.cover.assign(n, 0);
+    xr_vector<float> under(ground);
     parallel_rows(g.nz, [&](int z) {
         CDB::COLLIDER xrc;
         for (int x = 0; x < g.nx; ++x)
         {
             const size_t i = g.at(x, z);
-            const float tm = top_max[i];
-            if (tm <= none_y || tm - field_at(field.ground, top_max_at[i]) <= da_snow_cover_over)
+            if (!found.stands[i])
                 continue;
+            const float tm = top_max[i];
             bool walked = false;
             for (int dz = -1; dz <= 1 && !walked; ++dz)
                 for (int dx = -1; dx <= 1 && !walked; ++dx)
                 {
                     const int sx = x + dx, sz = z + dz;
                     walked = sx >= 0 && sz >= 0 && sx < g.nx && sz < g.nz && da_snow_walkable(tm, walk[g.at(sx, sz)]) &&
-                        da_snow_deck_node(walk[g.at(sx, sz)], field.ground[g.at(sx, sz)]);
+                        da_snow_deck_node(walk[g.at(sx, sz)], ground[g.at(sx, sz)]);
                 }
             if (walked)
                 continue;
-            const float cx = g.x0 + (float(x) + 0.5f) * g.texel, cz = g.z0 + (float(z) + 0.5f) * g.texel;
-            field.cover[i] = overhang_at(xrc, cx, cz, tm, field.ground[i]) ? 2 : 1;
+            const auto [overhang, level] = cover_at(xrc, g.cx(x), g.cz(z), tm, ground[i]);
+            field.cover[i] = overhang ? 2 : 1;
+            if (ground[i] < top[i])
+                under[i] = level;
         }
     });
+    field.ground = std::move(under);
     // An overhang is a roof over open space, broad enough to keep the snow off: a cover's connected texels with fewer
     // than five of overhang are a solid object (a tall stump or a post open at its bottom read as a sheet over a floor
     // more than 1.2 m under it, and sheltered a bare pit round itself).
@@ -1373,7 +1330,42 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
         figures.solid_objects += c == 1 ? 1u : 0u;
     }
 
-    // Soft weights: one-hot classes over the class_blur neighbourhood, normalised; water stays at zero.
+    // ---- Entrances: the snow trodden down before doorways, gates and low windows ------------------------
+    {
+        xr_vector<u8> roofed(n, 0);
+        xr_vector<float> base(n, none_y);
+        for (size_t i = 0; i < n; ++i)
+        {
+            if (!field.solid[i])
+                continue;
+            base[i] = field.cover[i] ? field.ground[i] : field.top[i];
+            // (a flat roof the AI walks on is no cover, and has a house under it all the same)
+            roofed[i] = field.cover[i] == 2 || (!field.cover[i] && field.top[i] - field.ground[i] > 1.5f);
+        }
+        xr_vector<snow::Front> fronts = snow::find_fronts(g, base, roofed);
+        const auto stops = [](const void* context, u32 material) {
+            return !(static_cast<const SBakeSource*>(context)->material(material) & (mc_skip | mc_clear));
+        };
+        xr_parallel_for("snow: bake", TaskRange<size_t>(0, fronts.size()), [&](const TaskRange<size_t>& r) {
+            for (size_t f = r.begin(); f != r.end(); ++f)
+            {
+                snow::Front& front = fronts[f];
+                const Fvector direction = front.direction();
+                for (u32 place = 0; place < snow::Front::places; ++place)
+                    for (u32 height = 0; height < snow::Front::heights.size(); ++height)
+                    {
+                        CDB::RAY_HIT hit;
+                        front.free[place][height] = CDB::ray_nearest(0, *model, front.from(g, place, height), direction,
+                            snow::Front::reach, stops, &source, hit) ? hit.range : snow::Front::reach;
+                    }
+            }
+        });
+        const snow::Openings openings = snow::find_openings(g, fronts, roofed, source.links, P.openings);
+        figures.openings = openings.count;
+        field.clear = snow::clear_before(g, openings.samples, P.openings);
+    }
+
+    // Soft weights: the classes over the class_blur neighbourhood, normalised; water stays at zero.
     field.weights.assign(n, 0);
     const int blur_r = std::max(int(P.class_blur / g.texel) / 2, 0);
     parallel_rows(g.nz, [&](int z) {
@@ -1390,10 +1382,17 @@ SSnowField bake_snow(const SBakeSource& source, const SDetailSlots* slots, SBake
                     const int xx = x + dx, zz = z + dz;
                     if (xx < 0 || zz < 0 || xx >= g.nx || zz >= g.nz)
                         continue;
-                    const u8 c = cls[g.at(xx, zz)];
+                    const size_t j = g.at(xx, zz);
+                    const u8 c = cls[j];
                     if (c == cls_none)
                         continue;
-                    w[c] += 1.f;
+                    if (c == da_snow_open || c == da_snow_trees)
+                    {
+                        w[da_snow_open] += 1.f - wooded[j];
+                        w[da_snow_trees] += wooded[j];
+                    }
+                    else
+                        w[c] += 1.f;
                     sum += 1.f;
                 }
             // Rounded to bytes that sum to exactly 255; the dominant class takes the rounding.
@@ -1549,6 +1548,7 @@ Assets::Recipe snow_recipe(const SBakeSource& source)
     FS.update_path(details, "$level$", "level.details");
     recipe.add_file(details);
     add_all(source.walk);
+    add_all(source.links);
     add_all(source.trees);
     const SSnowTargets& targets = da_snow_targets();
     recipe.add(targets.cap);
@@ -1569,6 +1569,7 @@ void cooked_snow(auto& field, const auto& part)
     part(field.solid);
     part(field.cover);
     part(field.shelter);
+    part(field.clear);
     part(field.weights);
     part(field.factors);
     part(field.lut_S);
@@ -1616,8 +1617,9 @@ private:
 
 void report_snow(pcstr level, const SSnowField& field, const SBakeFigures& figures, float ms, bool cooked)
 {
-    Msg("* [snow] ground: %u texels of small objects off the terrain", figures.small_objects);
-    Msg("* [snow] covers: %u texels of overhangs, %u of solid objects", figures.overhangs, figures.solid_objects);
+    Msg("* [snow] ground: %u texels in %u parts, %u stand over it", figures.ground, figures.parts, figures.elevated);
+    Msg("* [snow] covers: %u texels of overhangs, %u of solid objects, %u openings kept clear", figures.overhangs,
+        figures.solid_objects, figures.openings);
     const u32* classes = figures.classes;
     const u32 receivers = classes[0] + classes[1] + classes[2] + classes[3];
     const float inv_r = receivers ? 1.f / float(receivers) : 0.f;

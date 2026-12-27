@@ -494,6 +494,18 @@ float3 rt_plant_albedo( RtGeometry g, RtInstance inst, RtTriangle t, float2 bary
 	return pow( max( c * light.yzw * ( leaf ? lerp( 0.5f, 1.0f, lit ) : 1.0f ), 0.0f ), 1.0f / 2.2f );
 }
 
+// The light a crown lets through where a ray meets any of its triangles, by the leaves it has today: `through` in full leaf,
+// all of it with none. Keep in sync with da_veg_leaves (da_veg.cpp), by which a bare crown is left out of the scene.
+float rt_canopy( uint instance_index, float through, RtView v )
+{
+	const RtInstance inst = rt_instance_of( instance_index, v );
+	[branch] if ( v.veg.x == 0xFFFFFFFFu || !( inst.flags & RT_INST_PLANT ) || ( inst.flags & RT_INST_RED ) )
+		return through;
+	const float4 K0 = rt_veg_season( inst, v );
+	const float marcescent = rt_veg_prof( inst, v, 18u ).x * lerp( 0.08f, 1.0f, float( inst.flags >> 28 ) * ( 1.0f / 15.0f ) );
+	return lerp( 1.0f, through, saturate( max( K0.x * ( 1.0f - K0.w ), marcescent ) ) );
+}
+
 // Whether a candidate on a leaf's triangle is on the leaf: in the oval inside the triangle, as large as it is grown today.
 bool rt_leaf_solid( RtGeometry g, RtInstance inst, uint primitive, float2 bary, RtView v )
 {

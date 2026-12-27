@@ -372,6 +372,7 @@ private:
     // Beside the main line: files and buffers.
     void LoadGeometry();
     void PublishTrees();
+    void PublishWater();
     void FinishLevel();
     void LoadBuffers(IReader* fs, bool alternative);
     void LoadVisuals(IReader* fs);
@@ -429,6 +430,7 @@ public:
     IReader* PieceTextureRead(pcstr path) const;
 
 private:
+    void FindPieces();
     void LoadPieces();
     void UnloadPieces();
     bool AttachPiece(LevelPieces& pieces, u32 index);

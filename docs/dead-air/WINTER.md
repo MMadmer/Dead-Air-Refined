@@ -7,7 +7,8 @@ the ice and the deformers. The renderer side (the snow grid, the full-screen sno
 `SNOW.md`; the data is `SEASON_DATA.md` (`configs/dead_air_x64_seasons.ltx`).
 
 Code: `src/xrEngine/da_snow_field.{h,cpp}` (storage, frame, precipitation, CPU replica, QA commands),
-`src/xrGame/level/da_snow_bake.cpp` (the level bake), `src/xrGame/place/da_snow_deformers.cpp` (stamps),
+`src/xrGame/level/da_snow_bake.cpp` (the level bake), `SnowGround.{h,cpp}` and `SnowOpenings.{h,cpp}` beside it (its
+ground and its entrances), `src/xrGame/place/da_snow_deformers.cpp` (stamps),
 `src/Layers/Vulkan/Render/da_rain_sheet.cpp` (snowfall), `shaders/r3/water.ps` (ice).
 
 ## The level bake
@@ -15,26 +16,28 @@ Code: `src/xrEngine/da_snow_field.{h,cpp}` (storage, frame, precipitation, CPU r
 Once per level load, right after the water field (`Level_load.cpp`), `da_snow_bake_level()` hands the level's field to
 `da_snow_field_set()`. It comes out of the store of cooked data (`ASSETS.md`, "Cooked data"), or `bake_snow` rasterises
 the collision mesh at 1 m over the level's box and the store keeps what came out. The key is over the collision, the
-classes of its materials, `level.details`, the AI's nodes, the places of the trees, `[snow_bake]` and the season's keys
+classes of its materials, `level.details`, the AI's nodes and their links, the places of the trees, `[snow_bake]` and the season's keys
 of every day; a change of the bake raises `snow_bake_version`. A level on a voxel terrain is baked at every load: its
 ground is the save's.
 
 | Field | What it is |
 |---|---|
-| `ground` | the terrain under everything: the collision surface where it lies inside the `level.details` slot's ground span, the span's middle under roofs and decks, hole-filled (pyramid) where no slot was written |
+| `ground` | the surface open country is made of, found by how it goes on ("Ground" below): the topmost surface itself wherever that is ground, filled in from round about under roofs, decks and objects |
 | `top` | the topmost non-passable surface facing up: snow lies on roofs and decks, nothing under them. Passable materials (crowns, bushes, water, occluders: `[snow_bake] skip`) and tree trunks (`[snow_bake] trunk`: the snow lies round a trunk, not on its branches) are skipped; `solid` = 1 where any collision gave a top, 0 where `top` is the hole-filled ground |
 | `weights` | soft class weights (open, under trees, road, drift), RGBA8 summing to 255; zero on water |
 | `factors` | RGBA8: A/2 (accumulation), M/2 (melt), noise n, neglect N |
 | `lut_S`, `lut_Mc` | 365 days of this level's per-class season scalars |
 | `walk` | the highest node of the level's AI in the texel: the surfaces it walks on (a deck's node stands within -0.25..+0.3 m of a top and more than 0.25 m over its own metre's ground, `da_snow_walkable`, `da_snow_deck_node`: within half a metre every low prop by a path was a deck, and on a slope the ground's nodes uphill stood at a stump's edge) |
-| `cover` | where `top` is a cover over the ground (more than `da_snow_cover_over` = 0.35 m over it, and no AI node of the 3 x 3 texels round it on it - a deck the AI walks, a bridge, a porch, is ground): 2 an overhang, 1 a solid object |
+| `cover` | what stands over the ground anywhere in the texel (more than `da_snow_cover_over` = 0.35 m over it, and no AI node of the 3 x 3 texels round it on it - a deck the AI walks, a bridge, a porch, takes the ground's snow; `ground` stays the ground under it): 2 an overhang, 1 a solid object |
 | `shelter` | 255 deep under an overhang (the overhangs eroded by a texel): no snow from the sky reaches the ground there |
+| `clear` | the most snow the ground may have, in centimetres, 255 no limit: little before a doorway, a gate or a low window, more with every metre from it ("Entrances" below); read bilinearly |
 
 Classes (road over drift over trees over open; ground receivers only, everything else - roofs, steep faces -
 is open with its slope taking the snow off):
 
-- **under trees**: passable crowns `crown_h` above the ground, plus a disc round every tree visual, blurred
-  over `canopy_blur`; `T >= canopy_class`.
+- **under trees**: passable crowns `crown_h` above the ground, plus a disc round every tree visual that thins out
+  toward its edge, blurred over `canopy_blur` in two passes (one box drew squares and diamonds under lone trees);
+  `T >= canopy_class`. The weight comes over a band of T (`canopy_class` +- 0.2), so a crown has no outline.
 - **road**: road materials at ground level (`[snow_bake] road`: asphalt, gravel, concrete) minus railway
   ballast (gravel within `rail_dilation` of `rail` materials). Paved areas a `wide_paved` disc fits in
   (yards, plazas) stay open class with the road melt (decision D5).
@@ -73,12 +76,32 @@ The log says what came out:
 (one line per month with snow; the class shares are those of the hard-class ground receivers, escape's
 reference values are in followup_4: open 0.825, trees 0.045, road 0.017, drift 0.113).
 
-**Ground.** Small things standing on the ground are no ground: the slot's span or the 1.5 m off the filled ground
-took a stump's, a block's, a cart's top for the terrain. The ground is opened with a 3 x 3 m square (erode, then
-dilate: what is narrower drops out, slopes stay) where it stood more than 0.25 m over that and the AI does not walk
-there (`* [snow] ground: <n> texels of small objects off the terrain`). **The covers' top** is the highest solid
-surface facing up anywhere in the texel, sampled at nine points of it, against the ground at that very point (the
-centre alone missed a stump or a post narrower than the metre).
+**Ground.** `SnowGround.{h,cpp}` finds it in what the sky sees, for the 2 m slots of `level.details` lie by decimetres
+off the surface that is drawn: held to them, a yard's own asphalt was a cover, the snow's base sank under it and a bare
+band ran along every wall. Two neighbouring texels are one surface where the step between them is what ground does
+(`ground_step`): up to 1.2 m a metre when the slopes of both say so within 0.25 m, up to 0.45 m whatever they say, and
+wherever the AI walks from the one to the other (stairs). What is one surface is a part, and a part is ground unless it
+is elevated:
+
+- the greatest part is the land; a large one (`ground_object`, 60 m2) is ground where the slots agree with half of it
+  and none where they lie well under half of it;
+- otherwise a part is elevated when more than half of its rim falls: an object when it is small (a block, a car, a stump),
+  a roof when it is large and falls by more than a terrace does (1 m). A raised plaza, a plinth, a pavement, an
+  embankment and a quarry's bench are ground;
+- a surface with a floor more than `ground_room` (1.8 m) under it and no slot at its height is looked at by itself: a
+  roof or a deck where more of its rim falls than goes on as the ground. So a house dug into a hill is a house though the
+  slope runs on to its roof, a bridge is a bridge though the road runs on to it, and a street over a cellar is a street.
+
+The ground of a ground texel is that surface itself, never lowered. Under everything else it is filled in from the ground
+round about and evened out, kept within half a metre of the slot's span where the span is about right, and where the ray
+of the cover (below) meets a floor at about that height it is that floor. The slots are evidence and no height, but where
+the level has no collision at all.
+
+**What stands over the ground**: every elevated texel, and on the ground's own texels what is narrower than they are:
+the highest solid surface facing up at any of nine points of the texel, more than 0.35 m over the surfaces of the ground
+of the 3 x 3 texels carried on to that very point. The far side of a kerb, of a plinth or of a bank is no object. So with
+no cover in the 3 x 3 texels round a place, what faces the sky there is the ground (or a deck the AI walks), which the
+ground window goes by.
 
 **Covers.** A ray down from over a cover's top tells its kind: the top entered, the next solid face met either
 leaves the solid (faces down) or is a floor (faces up). A slab left well over the ground under it (a roof's or a
@@ -94,8 +117,20 @@ read as a sheet over a floor more than 1.2 m under it, and sheltered a bare pit 
 much of each:
 
 ```
-* [snow] covers: <n> texels of overhangs, <n> of solid objects
+* [snow] ground: <n> texels in <n> parts, <n> stand over it
+* [snow] covers: <n> texels of overhangs, <n> of solid objects, <n> openings kept clear
 ```
+
+**Entrances.** `SnowOpenings.{h,cpp}` finds the doorways, the gates and the low windows, and `clear` is the most snow
+the ground may have round them. From every texel in the open beside a covered one (an overhang, or a flat roof the AI
+walks on) level rays go under the cover, three to a metre and at five heights from 0.15 to 0.9 m, 4.5 m far; passable
+materials and what is seen through (a pane) do not stop them, and a door is no static collision. Along a row of them the
+wall is where they stop; an opening is a gap of 0.6 to 5 m in it (`opening`) behind which there is a metre of room under
+the roof, or 0.4 m where a link of the AI crosses the wall's line. A wall must stand beside it, 1.7 m of it on both sides
+together: a colonnade's posts are none, and neither is the open side of a shed. At a door the snow is a trodden layer
+(`clear`: 8 cm), at a window it ends 10 cm under the sill (`clear_sill`); it stays so for 1.2 m and rises by 0.35 m with
+every metre from there on. The depth of the ground's snow is `min(season depth * (1 - shelter), clear)`, on the CPU
+(`da_snow_depth_at`) and on the GPU; the snow on the covers does not know of it.
 
 A level without `level.details` (underground, interiors) gets no field: no snow, no stamps.
 

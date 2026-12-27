@@ -30,6 +30,7 @@
 #include "da_ground.h"
 #include "da_prints.h"
 #include "da_snow_gpu.h"
+#include "da_veg_internal.h"
 
 #include "xrCDB/Frustum.h"
 #include "xrEngine/da_snow_field.h"
@@ -102,6 +103,7 @@ constexpr pcstr k_name_trod = "$user$da_snow_trod";
 constexpr pcstr k_name_road = "$user$da_snow_road";
 constexpr pcstr k_name_terrain = "$user$da_snow_ground";
 constexpr pcstr k_name_shelter = "$user$da_snow_shelter";
+constexpr pcstr k_name_clear = "$user$da_snow_clear";
 constexpr pcstr k_name_top = "$user$da_snow_top";
 constexpr pcstr k_name_walk = "$user$da_snow_walk";
 constexpr pcstr k_name_overhang = "$user$da_snow_overhang";
@@ -235,6 +237,8 @@ public:
             C.r_dx11Texture("s_da_sn_weights", k_name_weights);
             C.r_dx11Texture("s_da_sn_factors", k_name_factors);
             C.r_dx11Texture("s_da_sn_base", k_name_base);
+            C.r_dx11Texture("s_da_sn_shelter", k_name_shelter);
+            C.r_dx11Texture("s_da_sn_overhang", k_name_overhang);
             C.r_dx11Texture("s_da_ground_base", k_name_ground_base);
             C.r_dx11Texture("s_da_ground_shore", k_name_ground_shore);
             C.r_dx11Texture("s_da_sn_trod", k_name_trod);
@@ -290,8 +294,10 @@ struct State
     float texel = 1.f;
     Fvector2 origin{};
     float ymin = 0.f, yrange = 1.f;
-    Texture weights, factors, base, level, road, terrain, shelter, top, walk, overhang;
+    Texture weights, factors, base, level, road, terrain, shelter, top, walk, overhang, clear;
     Texture stain_cells, stains;
+    xr_vector<float> crowns;  // by species, the area of the level's crowns (crown_shade)
+    size_t crowns_of = 0;     // the plants counted in it
     xr_vector<Fvector4> stain_list; // for r__snow_stats
     Fvector4 stain_xf{}; // xy the stain grid's origin, z its cell (m), w cells per row (0: none)
     u32 terrain_version = 0; // counts the terrain uploads (da_snow_level_terrain)
@@ -321,6 +327,7 @@ struct State
     float cap = k_cap_default;
     float share_open = 0.5f, share_road = 0.9f;
     float rho_open = 250.f; // kg/m3 of the open snow now: how far a planted foot sinks into it
+    float shade = 1.f;      // of the crowns' summer shade, what the day's leaves keep (crown_shade)
     bool layer_on = false;
     bool depth_on = false;
     Fvector4 fine_xf{}, level_xf{}, misc{};
@@ -345,15 +352,16 @@ bool ensure_shaders()
     g.shaders_tried = true;
     const std::pair<pcstr, pcstr> fields[] = {{"s_da_sn_weights", k_name_weights}, {"s_da_sn_factors", k_name_factors}};
     const std::pair<pcstr, pcstr> bases[] = {{"s_da_sn_base", k_name_base}, {"s_da_ground_base", k_name_ground_base}};
-    // the shelter of covers: the window's (in its base) and the level's
-    const std::pair<pcstr, pcstr> shelter = {"s_da_sn_shelter", k_name_shelter};
+    // the shelter of covers: the window's (in its base) and the level's; the clearance of the entrances
+    const std::pair<pcstr, pcstr> shelter = {"s_da_sn_shelter", k_name_shelter}, clear = {"s_da_sn_clear", k_name_clear};
     bool ok = g.cs_clear.create("da_snow_clear", {});
-    ok = ok && g.cs_stamp.create("da_snow_stamp", {fields[0], fields[1], bases[0], bases[1], shelter, {"s_da_sn_top", k_name_top}, {"s_da_sn_terrain", k_name_terrain}});
+    ok = ok && g.cs_stamp.create("da_snow_stamp", {fields[0], fields[1], bases[0], bases[1], shelter, clear,
+        {"s_da_sn_top", k_name_top}, {"s_da_sn_terrain", k_name_terrain}});
     ok = ok && g.cs_scroll.create("da_snow_scroll", {{"s_da_sn_l1", k_name_l1}});
     ok = ok && g.cs_refill.create("da_snow_refill", {});
-    ok = ok && g.cs_pool.create("da_snow_pool", {{"s_da_sn_l0", k_name_l0}, fields[0], fields[1], bases[1], shelter});
-    ok = ok && g.cs_composite.create("da_snow_composite", {{"s_da_sn_l0", k_name_l0}, fields[0], fields[1], bases[1], shelter});
-    ok = ok && g.cs_level.create("da_snow_level", {{"s_da_sn_l1", k_name_l1}, fields[0], fields[1], shelter});
+    ok = ok && g.cs_pool.create("da_snow_pool", {{"s_da_sn_l0", k_name_l0}, fields[0], fields[1], bases[1], shelter, clear});
+    ok = ok && g.cs_composite.create("da_snow_composite", {{"s_da_sn_l0", k_name_l0}, fields[0], fields[1], bases[1], shelter, clear});
+    ok = ok && g.cs_level.create("da_snow_level", {{"s_da_sn_l1", k_name_l1}, fields[0], fields[1], shelter, clear});
     for (pcstr file : {"da_snow_grid.vs", "da_snow_grid.ps", "da_snow_skyfill.ps", "da_snow_layer.ps", "da_snow_apply.ps",
              "da_fullscreen.vs", "da_snow_shell.vs", "da_snow_shell.ps", "da_snow_grid_shadow.vs"})
         ok = ok && shader_exists(file);
@@ -403,6 +411,8 @@ void placeholders()
         g.walk.placeholder(k_name_walk, gvk::FORMAT_R16_UNORM);
     if (!g.overhang.named)
         g.overhang.placeholder(k_name_overhang, gvk::FORMAT_R8_UNORM);
+    if (!g.clear.named)
+        g.clear.placeholder(k_name_clear, gvk::FORMAT_R8_UNORM);
     if (!g.stain_cells.named)
         g.stain_cells.placeholder(k_name_stain_cells, gvk::FORMAT_R32_UINT);
     if (!g.stains.named)
@@ -443,9 +453,12 @@ void level_release()
     g.top.placeholder(k_name_top, gvk::FORMAT_R16_UNORM);
     g.walk.placeholder(k_name_walk, gvk::FORMAT_R16_UNORM);
     g.overhang.placeholder(k_name_overhang, gvk::FORMAT_R8_UNORM);
+    g.clear.placeholder(k_name_clear, gvk::FORMAT_R8_UNORM);
     g.stain_cells.placeholder(k_name_stain_cells, gvk::FORMAT_R32_UINT);
     g.stains.placeholder(k_name_stains, gvk::FORMAT_R32G32B32A32_FLOAT);
     g.stain_xf.set(0.f, 0.f, 0.f, 0.f);
+    g.crowns.clear();
+    g.crowns_of = 0;
     g.uploaded = false;
     g.level_fresh = true;
     g.season_moved_prev = true;
@@ -464,8 +477,9 @@ void sync_field()
     trails_release();
     const SSnowField* f = da_snow_field();
     const size_t cells = f ? size_t(f->dim_x) * f->dim_z : 0;
-    g.field = f && cells && f->weights.size() == cells && f->factors.size() == cells && f->top.size() == cells &&
-        f->texel > 0.f;
+    const auto whole = [cells](const auto&... fields) { return ((fields.size() == cells) && ...); };
+    g.field = cells && f->texel > 0.f && whole(f->weights, f->factors, f->top, f->ground, f->solid, f->walk) &&
+        whole(f->cover, f->shelter, f->clear);
     if (!g.field)
         return;
     g.dim_x = f->dim_x;
@@ -535,10 +549,6 @@ void road_edges(const SSnowField& f, xr_vector<u8>& out)
     }
 }
 
-// The level's textures, once per bake: weights and factors as baked, the snow base (the topmost surface
-// opened with a 3 x 3 square at 1 m, the terrain under a cover), the shelter of the covers (their mask
-// eroded by a texel: walls and posts drop out), the terrain and the topmost surface themselves, the road
-// edges, the depth texture the composite fills.
 // Yellow snow: where a man or a dog relieved himself - rarely, at the foot of a tree or a stump in the open, more
 // rarely at a static object's or a wall's foot, never amid the houses (by the overhangs' density round it). A stain
 // stands a little off what it was made against, some 20 to 60 cm across its core (the photo pack: a darker amber core
@@ -555,9 +565,6 @@ struct StainBuild
 void stains_build(const SSnowField& f, const xr_vector<Fvector>& trees, StainBuild& out)
 {
     const u32 w = f.dim_x, h = f.dim_z;
-    const size_t cells = size_t(w) * h;
-    if (f.cover.size() != cells)
-        return;
     // the overhangs' summed-area table: how built-up the 41 x 41 m round a point is
     xr_vector<u32> sat((size_t(w) + 1) * (h + 1), 0);
     for (u32 z = 0; z < h; ++z)
@@ -657,6 +664,7 @@ void stains_build(const SSnowField& f, const xr_vector<Fvector>& trees, StainBui
 
 // The level fields, made off the main thread when the snow comes (build_start) and taken in by the next publish
 // (build_poll): the snow's 56 MB on Cordon and its shells stay out of video memory through the seasons without it.
+constexpr u32 k_maps = 10;
 struct LevelBuild
 {
     u32 stamp = 0;
@@ -664,9 +672,8 @@ struct LevelBuild
     float ymin = 0.f, yrange = 1.f;
     xr_vector<u32> weights, factors;
     xr_vector<u16> base, terrain, top, walk;
-    xr_vector<u8> road, shelter, overhang;
-    // weights, factors, base, road, terrain, shelter, top, walk, overhang
-    gvk::Texture2D* maps[9]{};
+    xr_vector<u8> road, shelter, overhang, clear;
+    gvk::Texture2D* maps[k_maps]{}; // in the order of k_map_names
     xr_vector<Fvector> trees;
     StainBuild stains;
     gvk::Texture2D* stain_maps[2]{};
@@ -675,36 +682,32 @@ struct LevelBuild
     bool ok = false;
     bool abandoned = false;
 };
-constexpr pcstr k_map_names[9] = {k_name_weights, k_name_factors, k_name_base, k_name_road, k_name_terrain, k_name_shelter,
-    k_name_top, k_name_walk, k_name_overhang};
-constexpr gvk::Format k_map_formats[9] = {gvk::FORMAT_R8G8B8A8_UNORM, gvk::FORMAT_R8G8B8A8_UNORM, gvk::FORMAT_R16_UNORM,
+constexpr pcstr k_map_names[k_maps] = {k_name_weights, k_name_factors, k_name_base, k_name_road, k_name_terrain, k_name_shelter,
+    k_name_top, k_name_walk, k_name_overhang, k_name_clear};
+constexpr gvk::Format k_map_formats[k_maps] = {gvk::FORMAT_R8G8B8A8_UNORM, gvk::FORMAT_R8G8B8A8_UNORM, gvk::FORMAT_R16_UNORM,
     gvk::FORMAT_R8_UNORM, gvk::FORMAT_R16_UNORM, gvk::FORMAT_R8_UNORM, gvk::FORMAT_R16_UNORM, gvk::FORMAT_R16_UNORM,
-    gvk::FORMAT_R8_UNORM};
+    gvk::FORMAT_R8_UNORM, gvk::FORMAT_R8_UNORM};
 std::unique_ptr<LevelBuild> g_build;
 TaskHandle g_build_job;
 
-// The CPU half, the field held (da_snow_field_read_begin).
+// The CPU half, the field held (da_snow_field_read_begin): the weights, the factors, the shelter and the entrances'
+// clearance as baked; the snow base - the ground under a cover, elsewhere what faces the sky (the ground itself, or a
+// low thing on it) -, the ground and the topmost surface themselves and the highest one the AI walks on; the kinds of the
+// covers and the road's edges.
 void build_fields(const SSnowField* f, LevelBuild& b)
 {
-    const size_t cells = size_t(b.w) * b.h;
-
     const u32 w = b.w, h = b.h;
+    const size_t cells = size_t(w) * h;
 
     xr_vector<float> top(cells), ground(cells);
     float lo = flt_max, hi = -flt_max;
-    const bool has_ground = f->ground.size() == cells;
-    const bool has_solid = f->solid.size() == cells;
     const auto valid = [](float y) { return y > -1e4f && y < 1e5f; };
     for (size_t i = 0; i < cells; ++i)
     {
-        float y = f->top[i];
-        if (!valid(y) && has_ground)
-            y = f->ground[i];
-        if (!valid(y))
-            y = flt_max;
-        top[i] = y;
-        ground[i] = has_ground && valid(f->ground[i]) ? f->ground[i] : y;
-        for (const float v : {y, ground[i]})
+        const bool grounded = valid(f->ground[i]);
+        top[i] = valid(f->top[i]) ? f->top[i] : (grounded ? f->ground[i] : flt_max);
+        ground[i] = grounded ? f->ground[i] : top[i];
+        for (const float v : {top[i], ground[i]})
             if (v != flt_max)
             {
                 lo = std::min(lo, v);
@@ -723,50 +726,6 @@ void build_fields(const SSnowField* f, LevelBuild& b)
         if (ground[i] == flt_max)
             ground[i] = top[i];
     }
-    // Covers: the bake's (da_snow_cover_at: a solid top a cover's height over the terrain, no deck the AI walks), else
-    // the height alone. The ground's snow lies on the terrain there, and the cover keeps the sky's snow off it.
-    const bool baked = f->cover.size() == cells && f->shelter.size() == cells;
-    xr_vector<u8> cover(cells, 0);
-    for (size_t i = 0; i < cells; ++i)
-        cover[i] = baked ? f->cover[i] : ((!has_solid || f->solid[i]) && top[i] - ground[i] > da_snow_cover_over ? 1 : 0);
-    xr_vector<float> snow_base(cells);
-    for (size_t i = 0; i < cells; ++i)
-        snow_base[i] = cover[i] ? ground[i] : top[i];
-    // opening: erosion then dilation, each separable over 3 texels
-    xr_vector<float> tmp(cells);
-    const auto pass = [&](const xr_vector<float>& src, xr_vector<float>& dst, bool horizontal, bool erode) {
-        for (u32 z = 0; z < h; ++z)
-            for (u32 x = 0; x < w; ++x)
-            {
-                float v = src[size_t(z) * w + x];
-                for (int d = -1; d <= 1; d += 2)
-                {
-                    const int sx = int(x) + (horizontal ? d : 0), sz = int(z) + (horizontal ? 0 : d);
-                    if (sx < 0 || sz < 0 || sx >= int(w) || sz >= int(h))
-                        continue;
-                    const float s = src[size_t(sz) * w + sx];
-                    v = erode ? std::min(v, s) : std::max(v, s);
-                }
-                dst[size_t(z) * w + x] = v;
-            }
-    };
-    pass(snow_base, tmp, true, true);
-    pass(tmp, snow_base, false, true);
-    pass(snow_base, tmp, true, false);
-    pass(tmp, snow_base, false, false);
-    // the shelter: the cover mask eroded by one texel (a 3 x 3 minimum)
-    xr_vector<u8>& shelter = b.shelter;
-    shelter = baked ? f->shelter : xr_vector<u8>(cells, 0);
-    for (u32 z = 1; !baked && z + 1 < h; ++z)
-        for (u32 x = 1; x + 1 < w; ++x)
-        {
-            u8 v = 255;
-            for (int dz = -1; dz <= 1 && v; ++dz)
-                for (int dx = -1; dx <= 1 && v; ++dx)
-                    if (!cover[size_t(z + dz) * w + x + dx])
-                        v = 0;
-            shelter[size_t(z) * w + x] = v;
-        }
 
     b.ymin = lo - 1.f;
     b.yrange = std::max(hi - lo + 2.f, 1.f);
@@ -780,8 +739,9 @@ void build_fields(const SSnowField* f, LevelBuild& b)
     terrain.resize(cells);
     top16.resize(cells);
     walk.assign(cells, 0);
-    // The covers' kinds (da_snow_cover_at) for the window's resolve - 255 an overhang (it shelters the ground under
-    // it), 128 a solid object -, dilated by a texel: an eave's texels at the 1 m cell's edge are the roof's.
+    // The covers' kinds (SSnowField::cover) for the window's resolve and the layer - 255 an overhang (it shelters the
+    // ground under it), 128 a solid object -, dilated by a texel: an eave's texels at the 1 m cell's edge are the
+    // roof's, and 0 says that nothing stands over the ground within a metre.
     xr_vector<u8>& overhang = b.overhang;
     overhang.assign(cells, 0);
     for (u32 z = 0; z < h; ++z)
@@ -794,8 +754,7 @@ void build_fields(const SSnowField* f, LevelBuild& b)
                     const int sx = int(x) + dx, sz = int(z) + dz;
                     if (sx < 0 || sz < 0 || sx >= int(w) || sz >= int(h))
                         continue;
-                    const size_t j = size_t(sz) * w + sx;
-                    const u8 kind = baked ? f->cover[j] : u8(cover[j] != 0 ? 2 : 0);
+                    const u8 kind = f->cover[size_t(sz) * w + sx];
                     v = std::max<u8>(v, kind == 2 ? 255 : (kind == 1 ? 128 : 0));
                 }
             overhang[size_t(z) * w + x] = v;
@@ -804,18 +763,19 @@ void build_fields(const SSnowField* f, LevelBuild& b)
     // the hole-filled ground). The layer still paints snow there; the grid does not stand on it.
     for (size_t i = 0; i < cells; ++i)
     {
-        base[i] = (has_solid && !f->solid[i]) ? u16(0) : encode(snow_base[i]);
+        base[i] = f->solid[i] ? encode(f->cover[i] ? ground[i] : top[i]) : u16(0);
         terrain[i] = encode(ground[i]);
         top16[i] = encode(top[i]);
         // the highest surface the AI walks on (0: none), for the window's cover test (da_ground_resolve.cs)
-        if (f->walk.size() == cells && f->walk[i] > -1e4f)
+        if (f->walk[i] > -1e4f)
             walk[i] = encode(f->walk[i]);
     }
 
     road_edges(*f, b.road);
     b.weights = f->weights;
     b.factors = f->factors;
-
+    b.shelter = f->shelter;
+    b.clear = f->clear;
 }
 
 gvk::Texture2D* make_map(u32 w, u32 h, gvk::Format fmt, const void* data, u32 pitch)
@@ -852,10 +812,10 @@ void build_run(LevelBuild* b)
     }
     if (b->ok)
     {
-        const void* data[9] = {b->weights.data(), b->factors.data(), b->base.data(), b->road.data(), b->terrain.data(),
-            b->shelter.data(), b->top.data(), b->walk.data(), b->overhang.data()};
-        const u32 texel[9] = {4, 4, 2, 1, 2, 1, 2, 2, 1};
-        for (u32 i = 0; i < 9 && b->ok; ++i)
+        const void* data[k_maps] = {b->weights.data(), b->factors.data(), b->base.data(), b->road.data(), b->terrain.data(),
+            b->shelter.data(), b->top.data(), b->walk.data(), b->overhang.data(), b->clear.data()};
+        const u32 texel[k_maps] = {4, 4, 2, 1, 2, 1, 2, 2, 1, 1};
+        for (u32 i = 0; i < k_maps && b->ok; ++i)
             b->ok = (b->maps[i] = make_map(b->w, b->h, k_map_formats[i], data[i], b->w * texel[i])) != nullptr;
         const StainBuild& s = b->stains;
         if (b->ok && !s.grid.empty())
@@ -866,7 +826,8 @@ void build_run(LevelBuild* b)
         }
         da_ground_shells_upload(b->shells);
     }
-    xr_release(b->trees, b->weights, b->factors, b->base, b->terrain, b->top, b->walk, b->road, b->shelter, b->overhang);
+    xr_release(b->trees, b->weights, b->factors, b->base, b->terrain, b->top, b->walk, b->road, b->shelter, b->overhang,
+        b->clear);
     b->ms = timer.GetElapsed_sec() * 1000.f;
 }
 
@@ -911,9 +872,10 @@ void build_poll()
         build_discard(*b);
         return;
     }
-    for (u32 i = 0; i < 9; ++i)
+    Texture* const maps[k_maps] = {&g.weights, &g.factors, &g.base, &g.road, &g.terrain, &g.shelter, &g.top, &g.walk,
+        &g.overhang, &g.clear};
+    for (u32 i = 0; i < k_maps; ++i)
     {
-        Texture* maps[9] = {&g.weights, &g.factors, &g.base, &g.road, &g.terrain, &g.shelter, &g.top, &g.walk, &g.overhang};
         maps[i]->adopt(k_map_names[i], b->maps[i], b->w, b->h, k_map_formats[i]);
         b->maps[i] = nullptr;
     }
@@ -945,7 +907,7 @@ void build_poll()
     // A stain map made without its pair.
     build_discard(*b);
     Msg("* [snow] level fields %ux%u at %.2f m, base %.1f..%.1f m, %.1f MB, %.0f ms off the main thread", b->w, b->h,
-        g.texel, g.ymin, g.ymin + g.yrange, size_t(b->w) * b->h * 23.f / (1024.f * 1024.f), b->ms);
+        g.texel, g.ymin, g.ymin + g.yrange, size_t(b->w) * b->h * 24.f / (1024.f * 1024.f), b->ms);
 }
 
 // The field changed or the renderer goes: a running build is let go of (or waited for, `wait`).
@@ -1053,6 +1015,29 @@ void quad(CBackend& cmd)
     cmd.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
 }
 
+// How much of their summer shade the level's crowns keep today: the leaves which are out and still hang, over the
+// trees by the area of their crowns. Bare wood keeps a third.
+float crown_shade()
+{
+    const da_veg::Population& plants = da_veg::plants();
+    if (g.crowns_of != plants.instances.size())
+    {
+        g.crowns_of = plants.instances.size();
+        g.crowns.assign(da_veg::kSpecies, 0.f);
+        for (const da_veg::Instance& tree : plants.instances)
+            if (!tree.bush && !tree.dead)
+                g.crowns[tree.species] += _sqr(tree.bound.R);
+    }
+    float area = 0.f, leaves = 0.f;
+    for (u32 s = 0; s < g.crowns.size(); ++s)
+    {
+        const Fvector4& day = da_veg::tables()[da_veg::kTabSeas + s * da_veg::kSeasF4]; // x the leaf out, w the fallen share
+        area += g.crowns[s];
+        leaves += g.crowns[s] * day.x * (1.f - day.w);
+    }
+    return std::max(area > 0.f ? leaves / area : 0.f, 1.f / 3.f);
+}
+
 // The frame's constants every snow pass reads (r3\da_snow_sample.h, da_snow_common.h).
 void set_common(CBackend& cmd)
 {
@@ -1064,7 +1049,7 @@ void set_common(CBackend& cmd)
     cmd.set_c("da_snow_Mc", fr.Mc);
     cmd.set_c("da_snow_S_prev", fr.S_prev);
     cmd.set_c("da_snow_Mc_prev", fr.Mc_prev);
-    cmd.set_c("da_sn_lvl", g.ymin, g.yrange, 0.f, 0.f);
+    cmd.set_c("da_sn_lvl", g.ymin, g.yrange, g.shade, 0.f);
     Fvector4 win, win2;
     da_ground_window(win, win2);
     win2.z = float(ps_r__dbg_snow);
@@ -1478,6 +1463,7 @@ void da_snow_frame_publish()
     const float rho = 80.f * fr.state.x + 250.f * fr.state.y + 350.f * fr.state.z + 425.f * fr.state.w + 600.f * slush;
     g.share_open = clampr(rho / 550.f, 0.15f, 1.f);
     g.rho_open = rho;
+    g.shade = crown_shade();
     g.share_road = clampr((rho + (500.f - rho) * clampr(fr.dirt.z, 0.f, 1.f)) / 550.f, 0.15f, 1.f);
     g.level_xf.set(1.f / g.texel, 1.f / g.texel, -g.origin.x / g.texel, -g.origin.y / g.texel);
 
@@ -1636,7 +1622,6 @@ void da_snow_apply_layer(CBackend& cmd_list)
     const Fvector& sun_rgb = weather.sun_color;
     const float sun_lum = 0.2126f * sun_rgb.x + 0.7152f * sun_rgb.y + 0.0722f * sun_rgb.z;
     const float sun_strength = sun.y > 0.02f ? clampr((sun_lum - 0.08f) * 2.5f, 0.f, 1.f) : 0.f;
-    const env::WindFrame& air = env::frame().wind;
     const float metres_per_px = 2.f * std::tan(deg2rad(Device.fFOV) * 0.5f) / float(std::max(Device.dwRenderHeight, 1u));
     const float covered = std::max(std::max(fr.cover.x, fr.cover.y), std::max(fr.cover.z, fr.cover.w));
 
@@ -1645,7 +1630,6 @@ void da_snow_apply_layer(CBackend& cmd_list)
         cmd_list.set_c("da_sn_v2w", Device.mInvView);
         cmd_list.set_c("da_sn_w2v", Device.mView);
         cmd_list.set_c("da_sn_sun", sun.x, sun.y, sun.z, sun_strength);
-        cmd_list.set_c("da_sn_wind", std::sin(air.dir), std::cos(air.dir), clampr(0.3f * air.SpeedMs(), 0.f, 1.f), 0.f);
         // dusting from the cover keys only while the depth model has (almost) nothing to draw
         // the glints' strength (r__snow_glint) and reach
         cmd_list.set_c("da_sn_layer", covered > 0.f ? clampr(1.f - fr.mean_depth / 0.01f, 0.f, 1.f) : 0.f, 0.3f, ps_r__snow_glint, metres_per_px);
@@ -1705,6 +1689,7 @@ void da_snow_destroy()
     g.top.destroy();
     g.walk.destroy();
     g.overhang.destroy();
+    g.clear.destroy();
     g.stain_cells.destroy();
     g.stains.destroy();
     g.level.destroy();

@@ -4,8 +4,8 @@
 //
 // Shared helpers of the snow passes (da_snow_*.cs/.vs/.ps, docs/dead-air/SNOW.md): the level fields at
 // 1 m, the snow base (the grey-opened topmost surface the snow lies on, the floor under a cover - a roof,
-// a deck, a vehicle -, the water surface over water), the shelter of the covers,
-// the season depth per class (bilinear, and the smooth cubic B-spline the depth textures carry), the
+// a deck, a vehicle -, the water surface over water) and how far a height may read off it, the shelter of the
+// covers and the clearance of the entrances, the season depth per class (bilinear, and the smooth cubic B-spline the depth textures carry), the
 // ragged margin of thin snow, the trail resolve and the baked water field. Integer and float textures
 // are read with Load, so every stage can use them.
 #ifndef DA_SNOW_COMMON_H
@@ -22,6 +22,8 @@ Texture2D<float4> s_da_sn_weights; // RGBA8: open, under trees, road, drift (sum
 Texture2D<float4> s_da_sn_factors; // RGBA8: A / 2, M / 2, n * 0.5 + 0.5, N
 Texture2D<float> s_da_sn_base;     // R16_UNORM: snow base of the level (y = da_sn_lvl.x + v * da_sn_lvl.y), 0 = no collision
 Texture2D<float> s_da_sn_shelter;  // R8_UNORM: 1 where a cover keeps the sky's snow off the level texel
+Texture2D<float> s_da_sn_clear;    // R8_UNORM over 2.55 m: the deepest the ground's snow lies before a door or a low window; 1 = no limit
+Texture2D<float> s_da_sn_overhang; // R8_UNORM, dilated by a texel: what stands over the ground - 0 nothing, 0.5 a solid object, 1 an overhang
 // Near window of da_ground.cpp, toroidal (world texel modulo da_sn_win2.x): x = the snow base (the grey-opened
 // topmost non-passable surface, the floor under a cover; world y, DA_SN_NONE where nothing is; the water
 // surface over water), y = cliff taper 0..1 on land, -1 - taper under a water surface, z = the shelter of a
@@ -36,7 +38,7 @@ Texture2D<float4> s_da_ground_shore;
 Texture2D<float4> s_water_field;
 Texture2D<float> s_water_class;
 
-uniform float4 da_sn_lvl;  // x lowest base y, y base range (m), zw unused
+uniform float4 da_sn_lvl;  // x lowest base y, y base range (m), z how much of a crown's shade the day's leaves keep, w unused
 uniform float4 da_sn_win;  // xy window centre (m), z valid half-size (m), w blend band to the level base (m)
 uniform float4 da_sn_win2; // x texels per side, y texels per metre, z QA view (r__dbg_snow), w unused
 static const float4 da_water_map = da_frame.da_water_map;  // xy the level's min xz, zw 1 / extent (zero without a field)
@@ -49,10 +51,11 @@ uniform float4 da_snow_S_prev;
 uniform float4 da_snow_Mc_prev;
 
 // The sky term of snow on the ground, the grid's and the layer's alike: open snow sees nearly all the sky,
-// snow under the crowns (their class weight) much less. (0.95 at most: a hemi of 1 marks a shell's pixel.)
+// snow under the crowns (their class weight) much less while they wear their leaves; bare branches keep
+// little of it. (0.95 at most: a hemi of 1 marks a shell's pixel.)
 float da_sn_sky(float trees)
 {
-	return lerp(0.95, 0.5, trees);
+	return lerp(0.95, 0.5, trees * da_sn_lvl.z);
 }
 
 uint da_sn_u16(float v)
@@ -191,12 +194,44 @@ float2 da_sn_level_coord(float2 xz)
 	return xz * da_snow_level_xf.xy + da_snow_level_xf.zw - 0.5;
 }
 
+// How far xz lies past the near ground window: 0 inside it, 1 from its edge on, over the band where its fields
+// blend into the level's.
+float da_sn_past_window(float2 xz)
+{
+	const float2 d = abs(xz - da_sn_win.xy);
+	return saturate((max(d.x, d.y) - (da_sn_win.z - da_sn_win.w)) / max(da_sn_win.w, 1e-3));
+}
+
+// What stands over the ground within a metre of xz: 0 nothing - what faces the sky there is the ground itself -,
+// 0.5 a solid object, 1 an overhang.
+float da_sn_cover(float2 xz)
+{
+	return s_da_sn_overhang.Load(int3(int2(floor(xz * da_snow_level_xf.xy + da_snow_level_xf.zw)), 0));
+}
+
+// The deepest the ground's snow may lie at xz (m), bilinear: it rises from nothing at an entrance.
+float da_sn_clear(float2 xz)
+{
+	const float2 p = da_sn_level_coord(xz);
+	const float2 i = floor(p);
+	const float2 f = p - i;
+	const int2 t = int2(i);
+	return 2.55 * lerp(lerp(s_da_sn_clear.Load(int3(t, 0)), s_da_sn_clear.Load(int3(t + int2(1, 0), 0)), f.x),
+		lerp(s_da_sn_clear.Load(int3(t + int2(0, 1), 0)), s_da_sn_clear.Load(int3(t + int2(1, 1), 0)), f.x), f.y);
+}
+
+// The ground's snow of season depth D under a cover's shelter and an entrance's clearance: the one rule of every
+// pass that makes the depth, and of the processor's (da_snow_depth_at).
+float da_sn_ground_depth(float D, float shelter, float clear)
+{
+	return min(D * (1.0 - shelter), clear);
+}
+
 // How much a cover (a roof, a deck, a vehicle) keeps the sky's snow off the ground at xz, 0..1: the near
 // window's (its last texel fading), blended into the level's over the band at the window's edge.
 float da_sn_shelter(float2 xz)
 {
-	const float2 d = abs(xz - da_sn_win.xy);
-	const float lw = saturate((max(d.x, d.y) - (da_sn_win.z - da_sn_win.w)) / max(da_sn_win.w, 1e-3));
+	const float lw = da_sn_past_window(xz);
 	float s = 0.0;
 	[branch] if (lw > 0.0)
 	{
@@ -243,7 +278,7 @@ float da_sn_depth_smooth(float2 xz)
 			row += wx[k] * da_sn_texel_depth(t0 + int2(k, j));
 		D += wz[j] * row;
 	}
-	return da_sn_shape(max(D, 0.0), xz, 1.0, patchy) * (1.0 - da_sn_shelter(xz));
+	return da_sn_ground_depth(da_sn_shape(max(D, 0.0), xz, 1.0, patchy), da_sn_shelter(xz), da_sn_clear(xz));
 }
 
 // The season depth (no trails) at xz, bilinear over the level texels: the 1 m level texture's read of a
@@ -260,13 +295,11 @@ float da_sn_depth_bilinear(float2 xz)
 
 struct da_sn_field
 {
-	float2 D;  // season depth now, previous frame (bilinear, unshaped)
 	float4 w;  // class weights
 	float4 f;  // factors
 };
 
-// Bilinear over the four texel centres around xz: the class weights and factors (the look of the snow),
-// with the season depth alongside.
+// Bilinear over the four texel centres around xz: the class weights and factors (the look of the snow).
 da_sn_field da_sn_season(float2 xz)
 {
 	const float2 p = da_sn_level_coord(xz);
@@ -275,18 +308,13 @@ da_sn_field da_sn_season(float2 xz)
 	const int2 t = int2(i);
 	const float4 bw = float4((1.0 - fr.x) * (1.0 - fr.y), fr.x * (1.0 - fr.y), (1.0 - fr.x) * fr.y, fr.x * fr.y);
 	da_sn_field r;
-	r.D = float2(0.0, 0.0);
 	r.w = float4(0.0, 0.0, 0.0, 0.0);
 	r.f = float4(0.0, 0.0, 0.0, 0.0);
 	[unroll] for (int k = 0; k < 4; ++k)
 	{
 		const int2 tk = t + int2(k & 1, k >> 1);
-		const float4 w = s_da_sn_weights.Load(int3(tk, 0));
-		const float4 f = s_da_sn_factors.Load(int3(tk, 0));
-		const float2 D = float2(dot(w, da_sn_class_depth(f, da_snow_S, da_snow_Mc)), dot(w, da_sn_class_depth(f, da_snow_S_prev, da_snow_Mc_prev)));
-		r.D += D * bw[k];
-		r.w += w * bw[k];
-		r.f += f * bw[k];
+		r.w += s_da_sn_weights.Load(int3(tk, 0)) * bw[k];
+		r.f += s_da_sn_factors.Load(int3(tk, 0)) * bw[k];
 	}
 	return r;
 }
@@ -345,9 +373,7 @@ float3 da_sn_window_base(float2 xz)
 // hides the step); the level base knows no water. DA_SN_NONE where no collision lies under xz.
 float3 da_sn_base(float2 xz)
 {
-	const float2 d = abs(xz - da_sn_win.xy);
-	const float r = max(d.x, d.y);
-	const float lw = saturate((r - (da_sn_win.z - da_sn_win.w)) / max(da_sn_win.w, 1e-3));
+	const float lw = da_sn_past_window(xz);
 	float3 b = float3(0.0, 1.0, 0.0);
 	bool level_ok = true;
 	[branch] if (lw > 0.0)
@@ -364,6 +390,47 @@ float3 da_sn_base(float2 xz)
 			b = wb;
 	}
 	return b;
+}
+
+// Whether the snow base is one surface at xz (1) or steps over a cliff there (0): between a street's texel and a roof's
+// it climbs a house's whole wall within the texel.
+float da_sn_base_whole(float2 xz)
+{
+	const float lw = da_sn_past_window(xz);
+	float whole = 1.0;
+	[branch] if (lw > 0.0)
+	{
+		const int2 t = int2(floor(da_sn_level_coord(xz)));
+		const float4 b = float4(s_da_sn_base.Load(int3(t, 0)), s_da_sn_base.Load(int3(t + int2(1, 0), 0)),
+			s_da_sn_base.Load(int3(t + int2(0, 1), 0)), s_da_sn_base.Load(int3(t + int2(1, 1), 0)));
+		const float rise = (max(max(b.x, b.y), max(b.z, b.w)) - min(min(b.x, b.y), min(b.z, b.w))) * da_sn_lvl.y;
+		whole = 1.0 - smoothstep(0.75, 1.5, rise);
+	}
+	[branch] if (lw < 1.0)
+	{
+		const int n = int(da_sn_win2.x);
+		const int2 t = int2(floor(xz * da_sn_win2.y - 0.5));
+		const float4 b = float4(s_da_ground_base.Load(int3(da_sn_wrap(t, n), 0)).x, s_da_ground_base.Load(int3(da_sn_wrap(t + int2(1, 0), n), 0)).x,
+			s_da_ground_base.Load(int3(da_sn_wrap(t + int2(0, 1), n), 0)).x, s_da_ground_base.Load(int3(da_sn_wrap(t + int2(1, 1), n), 0)).x);
+		const float rise = max(max(b.x, b.y), max(b.z, b.w)) - min(min(b.x, b.y), min(b.z, b.w));
+		whole = lerp(1.0 - smoothstep(1.0, 2.0, rise * da_sn_win2.y), whole, lw);
+	}
+	return whole;
+}
+
+// Three depth-buffer steps at view depth z (D24S8, near plane 0.05 m): the thinnest separation that wins.
+float da_sn_dz(float view_z)
+{
+	return view_z * view_z * (3.0 / (0.05 * 16777216.0));
+}
+
+// How far the height of a place may read off the snow base with nothing standing there: the depth buffer's steps at
+// view depth z, what a surface of gradient g rises across the pixel's footprint (m) and what the base's texel (m; 0
+// inside the near window, whose base is the collision's own) loses of it. Whatever compares a pixel's height with the
+// base takes this slack and eases over as much again, so no surface goes over to another in the steps of the reading.
+float da_sn_slack(float view_z, float footprint, float g, float texel)
+{
+	return 0.005 + da_sn_dz(view_z) + g * footprint + texel * (0.02 + 0.5 * g);
 }
 
 // Slope over +-e from three heights: central, or the gentler side where the two disagree by more than
@@ -477,6 +544,8 @@ float2 da_sn_flood(float2 xz, float hg)
 	// On the field, ground half a metre and more under the water's own bed lies under the roof or the floor that
 	// holds the water (a flat roof's puddle), not in it: the ice lifted the street's snow to the roof along the walls.
 	const float bed = (wf.y > 0.5) ? saturate((hg - (wf.z - 0.5)) / 0.1) : 1.0;
+	[branch] if (bank * bed <= 0.0)
+		return float2(DA_SN_NONE, 0.0);
 	return float2(level, saturate((level - hg) / 0.05) * reach * bank * bed);
 }
 
@@ -529,8 +598,7 @@ float da_sn_ice_whole(float2 xz)
 // (1 near the water, 0 at its end) faded out over the band at the window's edge.
 float3 da_sn_shore(float2 xz, float wet)
 {
-	const float2 d = abs(xz - da_sn_win.xy);
-	const float lw = saturate((max(d.x, d.y) - (da_sn_win.z - da_sn_win.w)) / max(da_sn_win.w, 1e-3));
+	const float lw = da_sn_past_window(xz);
 	[branch] if (lw >= 1.0)
 		return float3(DA_SN_NONE, 0.0, 0.0);
 	const int n = int(da_sn_win2.x);
@@ -556,6 +624,8 @@ float3 da_sn_shore(float2 xz, float wet)
 	// surface; ground lower than that lies past a wall or a rim (a liquid face on a house's floor made the path by
 	// the house a pond's bank: a sheet of ice and snow raised over it, torn at its edges)
 	const float bank = lerp(saturate((0.2 - u) / 0.05), 1.0, saturate(wet * 2.0));
+	[branch] if (bank <= 0.0)
+		return float3(DA_SN_NONE, 0.0, reach);
 	return float3(lvl, saturate((u - 0.03) * 25.0 + 0.5) * bank, reach);
 }
 

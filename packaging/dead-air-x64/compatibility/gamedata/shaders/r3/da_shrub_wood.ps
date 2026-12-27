@@ -10,13 +10,13 @@
 // shoots (the species' share of the bark's relief and detail kept: a warty spindle's warts on its green twigs); a tree's
 // upper bark breaking through its lower in patches over its zone; near a junction the parent's bark (a second mapping,
 // the two met by their relief: no seam where they meet); crustose lichen in patches on the old stems where the texture
-// lets it settle; the noises by the rest position, one over every seam; the snow on the upper side takes the snow
-// code.
+// lets it settle; the noises by the rest position, one over every seam; the snow on the upper side in the ground snow's
+// white (da_shrub_snow.h), under the wood's own code: the snow's is the snow layer's grid.
 
 #include "common.h"
 #include "da_velocity.h"
-#include "da_material_codes.h"
 #include "da_shrub_common.h"
+#include "da_shrub_snow.h"
 #include "da_lattice.h"
 
 struct p_shrub_wood
@@ -419,8 +419,10 @@ f_deffer	main	(p_shrub_wood I)
 	const float top = sqrt(saturate(1.0f - ay * ay));
 	const float snow = I.misc.z * smoothstep(0.35f, 0.6f, top) * smoothstep(0.5f, 0.8f, ny / max(top, 1e-3f));
 	N = normalize(lerp(N, normalize(N + 0.6f * da_shrub_up.xyz), snow));
-	c = lerp(c, float3(0.8f, 0.82f, 0.85f), snow);
-	float3 albedo = shrub_to_albedo(c * I.lit.xyz);
+	const float3 snow_c = float3(I.hpos_cur.z, I.hpos_prev.z, I.zone.w);
+	float3 albedo = lerp(shrub_to_albedo(c * I.lit.xyz), snow_c, snow);
+	// (The bake's snow is its grey under the far shade.)
+	SHRUB_SNOWED(snow * snow_c.r / SHRUB_SNOW_BAKED);
 	[branch] if (da_shrub_chunk0.y > 0.5f)
 	{
 		const uint dbg = uint(da_shrub_chunk0.y + 0.5f);
@@ -441,10 +443,9 @@ f_deffer	main	(p_shrub_wood I)
 			q = w_alt < 0.002f ? float3(0.4f, 0.4f, 0.4f) : shrub_dbg_checker(alt_u, alt_v, alt_wa, alt_wb, alt_k);
 		albedo = q;
 	}
-	const float gloss = lerp(gloss_old, 0.008f + 0.05f * I.pv_g.w, twig) * (1.0f - snow);
-	// Oren-Nayar bark (stock material 0); the snow's own code where it lies.
-	const float mtl = snow > 0.5f ? da_mtl_from_code(DA_MTL_SNOW) : 0.125f;
-	f_deffer O = pack_gbuffer(float4(N, I.alb_h.w * lerp(1.0f, cavity, 0.7f)), float4(I.pv_g.xyz, mtl), float4(saturate(albedo), gloss));
+	const float gloss = lerp(lerp(gloss_old, 0.008f + 0.05f * I.pv_g.w, twig), SHRUB_SNOW_GLOSS, snow);
+	// Oren-Nayar bark (stock material 0).
+	f_deffer O = pack_gbuffer(float4(N, I.alb_h.w * lerp(1.0f, cavity, 0.7f)), float4(I.pv_g.xyz, 0.125f), float4(saturate(albedo), gloss));
 	O.velocity = da_velocity(I.hpos_cur, I.hpos_prev);
 	return O;
 }

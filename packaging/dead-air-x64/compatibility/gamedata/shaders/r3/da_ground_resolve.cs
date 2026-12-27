@@ -7,29 +7,32 @@
 //   Hg       Htop opened with a 3 x 3 square (erode, then dilate): posts, rails, wires and thin props drop
 //            out, so the snow passes under them and they stick out of it. Under a water surface Hg is that
 //            surface: the snow grid crosses frozen water on it, and the shore is no step
-//   base     the surface the ground's snow lies on. Hg, except where Hg is something standing over the
-//            ground - a roof, a deck, a vehicle, a block: more than 0.35 m over the lowest floor of the
-//            texel (the low map) and more than 0.6 m over the level's terrain (the bake's ground), and no
-//            node of the level's AI walks on it (a bridge's deck, a platform: ground, with its trails). There
-//            the base is that floor: the ground's snow runs on under the eaves and round a bus or a wall
-//            up to its sides, never up a roof (the snow shells lie on top of those, da_snow_shell.vs)
+//   base     the surface the ground's snow lies on: Hg, except where Hg is a cover, something standing over the
+//            ground - a roof, a wall, a vehicle, a block. Whether one stands there the bake knows (its covers,
+//            dilated by a texel); where it knows of none, Hg is the ground, whatever its height. A cover's base
+//            is the ground beside it, as far as that reaches in, then the bake's ground under it, or its own
+//            floor level with those: the ground's snow runs on under the eaves and up to a wall's foot at the
+//            height of the ground one sees there, never up a roof (the snow shells lie on top of those,
+//            da_snow_shell.vs)
 //   shelter  how much of the sky's snow such a cover keeps off the ground under it, from the share of the
 //            5 x 5 texels round it under a cover: 1 deep under a roof (no snow on its floor, not along its
 //            walls either), a part under an eave or the edge of a vehicle (the wind blows some under), none a
 //            texel out from the footprint: a soft drip line, no moat
 //   taper    0 on a cliff texel (a jump of the base or no surface), 1 at half a metre from the nearest
-//            one: the snow grid thins to nothing at a bank instead of hanging a curtain. Under a water
-//            surface the texel stores -1 - taper (the snow skips the lake bed under it)
+//            one: the snow grid thins to nothing at a bank instead of hanging a curtain, over water as over
+//            land. A cover's footprint is no cliff. Under a water surface the texel stores -1 - taper (the
+//            snow skips the lake bed under it)
 //   shore    the continuous quantities of the waterline: the opened solid surface under the water too (the
 //            bed), the highest water surface within DA_GR_AP texels and how far inside that reach the texel
 //            lies (1 up to half of it, 0 at its end). The snow passes cut a frozen pond's sheet where the
 //            bilinear ground crosses that level (da_sn_shore), not along the water texels' squares.
+// The water is what the game draws as water (env/DrawnWater.h), a pond's or a puddle's on a roof.
 // Texels outside the window are read as "nothing here": the toroidal map holds another place there.
 
 Texture2D<uint> s_gr_solid;
 Texture2D<uint> s_gr_water;
 Texture2D<uint> s_gr_low;
-// The level's terrain at 1 m (da_snow.cpp, R16_UNORM: y = da_gr_lvl.x + v * da_gr_lvl.y, 0 = none).
+// The level's ground at 1 m (da_snow.cpp, R16_UNORM: y = da_gr_lvl.x + v * da_gr_lvl.y, 0 = none).
 Texture2D<float> s_gr_ground;
 // The highest node of the level's AI in each of those texels, the same encoding (0 = none).
 Texture2D<float> s_gr_walk;
@@ -45,8 +48,8 @@ RWTexture2D<float4> u_shore : register(u2);
 uniform float4 da_gr_rect;  // world texels x0, z0, x1, z1 (exclusive) to write
 uniform float4 da_gr_win;   // x texel (m), y texels per metre, z texels per side, w taper radius (texels, 1..2)
 uniform float4 da_gr_valid; // world texels x0, z0, x1, z1 (exclusive) the window holds
-uniform float4 da_gr_level; // the terrain texture: texel = xz * xy + zw (texel centres at +0.5)
-uniform float4 da_gr_lvl;   // x lowest y, y range (m), z 1 = the terrain texture is there, w unused
+uniform float4 da_gr_level; // the bake's textures: texel = xz * xy + zw (texel centres at +0.5)
+uniform float4 da_gr_lvl;   // x lowest y, y range (m), zw unused
 
 #define DA_GR_NONE (-10000.0)
 #define DA_GR_T 16
@@ -55,20 +58,33 @@ uniform float4 da_gr_lvl;   // x lowest y, y range (m), z 1 = the terrain textur
 #define DA_GR_S0 (DA_GR_T + 2 * DA_GR_AP)
 #define DA_GR_S1 (DA_GR_S0 - 2)
 #define DA_GR_S2 (DA_GR_S1 - 2)
-#define DA_GR_S3 (DA_GR_S2 - 2)
+#define DA_GR_S3 (DA_GR_S2 - 4)
+#define DA_GR_S4 (DA_GR_S3 - 2)
 // A water surface this far above the opened solid surface makes the texel a water texel.
 #define DA_GR_WET 0.05
-// A cover: this far over the texel's lowest floor and over the terrain (da_snow_field.h, da_snow_cover_over).
-#define DA_GR_OVER_FLOOR 0.35
-#define DA_GR_OVER_TERRAIN 0.35
+// Water no deeper than this over a cover stands on it.
+#define DA_GR_PUDDLE 0.25
+// A cover: this far over the ground (da_snow_field.h, da_snow_cover_over). A floor so far under it is another surface.
+#define DA_GR_OVER 0.35
+// Two heights of the ground this far apart within a metre are a street and a roof, no slope.
+#define DA_GR_STOREY 2.5
+// The kinds of cover: an overhang shelters the ground under it, a solid object only takes the ground's snow under it,
+// hidden; a deck the level's AI walks is none, but no ground beside a cover either.
+#define DA_GR_OVERHANG 1.0
+#define DA_GR_SOLID 0.5
+#define DA_GR_DECK 0.1
+// Over it: a cover.
+#define DA_GR_COVER 0.25
 
 groupshared float gs_top[DA_GR_S0 * DA_GR_S0];
 groupshared float gs_wat[DA_GR_S0 * DA_GR_S0];
 groupshared float gs_ero[DA_GR_S1 * DA_GR_S1];
 groupshared float gs_hg[DA_GR_S2 * DA_GR_S2];
-groupshared float gs_base[DA_GR_S2 * DA_GR_S2];
+// The base without the ground beside: Hg, or the bake's ground under a cover.
+groupshared float gs_under[DA_GR_S2 * DA_GR_S2];
 groupshared float gs_cover[DA_GR_S2 * DA_GR_S2];
-groupshared float gs_cliff[DA_GR_S3 * DA_GR_S3];
+groupshared float gs_base[DA_GR_S3 * DA_GR_S3];
+groupshared float gs_cliff[DA_GR_S4 * DA_GR_S4];
 // The water level along each row over the output columns: the highest surface within DA_GR_AP texels, and
 // DA_GR_AP minus the distance to the nearest water texel in that row (-1: none).
 groupshared float gs_lvl_row[DA_GR_S0 * DA_GR_T];
@@ -98,16 +114,15 @@ float da_gr_surface(float hg, float water)
 	return (water > DA_GR_NONE * 0.5 && water > hg + DA_GR_WET) ? water : hg;
 }
 
-// The level's terrain at a window texel, bilinear (DA_GR_NONE: none there, or no terrain texture).
-float da_gr_terrain(int2 t)
+// The level's ground at a window texel, bilinear (DA_GR_NONE: none there). `dug`: a voxel terrain says it itself, as it is
+// now: the bake does not know what was dug since.
+float da_gr_ground(int2 t, out bool dug)
 {
-	// A voxel terrain says it itself, as it is now: the bake does not know what was dug since.
 	float vy;
 	float2 vs;
-	[branch] if (da_gr_lvl.z > 0.5 && voxel_ground((float2(t) + 0.5) * da_gr_win.x, vy, vs))
+	dug = voxel_ground((float2(t) + 0.5) * da_gr_win.x, vy, vs);
+	[branch] if (dug)
 		return vy;
-	[branch] if (da_gr_lvl.z < 0.5)
-		return DA_GR_NONE;
 	const float2 xz = (float2(t) + 0.5) * da_gr_win.x;
 	const float2 p = xz * da_gr_level.xy + da_gr_level.zw - 0.5;
 	const float2 i = floor(p);
@@ -117,15 +132,15 @@ float da_gr_terrain(int2 t)
 	const float c = s_gr_ground.Load(int3(q + int2(0, 1), 0)), d = s_gr_ground.Load(int3(q + int2(1, 1), 0));
 	[branch] if (min(min(a, b), min(c, d)) <= 0.0)
 		return DA_GR_NONE;
-	return da_gr_lvl.x + lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y) * da_gr_lvl.y;
+	// (Of a street and a roof the street: in between, the ground of a house's walls climbed them.)
+	const float lo = min(min(a, b), min(c, d)), hi = max(max(a, b), max(c, d));
+	return da_gr_lvl.x + (((hi - lo) * da_gr_lvl.y > DA_GR_STOREY) ? lo : lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y)) * da_gr_lvl.y;
 }
 
 // Does the level's AI walk on a surface at about y round a window texel (its own 1 m texel and the eight round it:
 // a deck's nodes stop short of its edge), a node over its metre's ground (da_snow_walkable, da_snow_deck_node)?
 bool da_gr_walked(int2 t, float y)
 {
-	[branch] if (da_gr_lvl.z < 0.5)
-		return false;
 	const int2 q = int2(floor(((float2(t) + 0.5) * da_gr_win.x) * da_gr_level.xy + da_gr_level.zw));
 	bool walked = false;
 	[unroll] for (int j = -1; j <= 1; ++j)
@@ -140,14 +155,19 @@ bool da_gr_walked(int2 t, float y)
 	return walked;
 }
 
-// The bake's kind of cover over a window texel: 1 an overhang (a roof, an eave: it shelters the ground under it), 0.5
-// a solid object (a block, a car, a stump: the ground's snow runs on at its full depth up to its sides), 0 none.
+// The bake's kind of cover over a window texel: 1 an overhang (a roof, an eave), 0.5 a solid object (a block, a car, a
+// stump), 0 none.
 float da_gr_bake_cover(int2 t)
 {
-	[branch] if (da_gr_lvl.z < 0.5)
-		return 1.0;
 	const int2 q = int2(floor(((float2(t) + 0.5) * da_gr_win.x) * da_gr_level.xy + da_gr_level.zw));
 	return s_gr_overhang.Load(int3(q, 0));
+}
+
+// The lowest surface facing up at a window texel (DA_GR_NONE: none).
+float da_gr_low(int2 t)
+{
+	const uint v = da_gr_inside(t) ? s_gr_low.Load(int3(da_gr_addr(t), 0)) : 0u;
+	return (v == 0u) ? DA_GR_NONE : da_ground_unord(~v);
 }
 
 [numthreads(DA_GR_T, DA_GR_T, 1)]
@@ -196,100 +216,105 @@ void main(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID, uint gi : SV_Gro
 	}
 	GroupMemoryBarrierWithGroupSync();
 
-	// dilation: the highest eroded of the 3 x 3, then the water surface over it; a cover over the floor and
-	// the terrain hands the base to the floor
+	// dilation: the highest eroded of the 3 x 3; the covers and the ground under them; elsewhere the water surface
+	// over it
 	[loop] for (uint k2 = gi; k2 < uint(DA_GR_S2 * DA_GR_S2); k2 += DA_GR_T * DA_GR_T)
 	{
 		const int2 c = int2(k2 % DA_GR_S2, k2 / DA_GR_S2) + 1;
-		float m = DA_GR_NONE, lo_e = -DA_GR_NONE;
+		float m = DA_GR_NONE;
 		[unroll] for (int j = -1; j <= 1; ++j)
 			[unroll] for (int i = -1; i <= 1; ++i)
-			{
-				const float e = gs_ero[(c.y + j) * DA_GR_S1 + c.x + i];
-				m = max(m, e);
-				lo_e = min(lo_e, e);
-			}
+				m = max(m, gs_ero[(c.y + j) * DA_GR_S1 + c.x + i]);
 		const int2 t = org + c + 1;
-		const uint lw = da_gr_inside(t) ? s_gr_low.Load(int3(da_gr_addr(t), 0)) : 0u;
-		const float low = (lw == 0u) ? DA_GR_NONE : da_ground_unord(~lw);
-		const bool has_floor = low > DA_GR_NONE * 0.5 && m - low > DA_GR_OVER_FLOOR;
-		// Water standing on a cover (a flat roof's puddle, a vehicle's) is held by it, not a pond on the ground: the texel
-		// is the cover's, its base the floor under it. Taken for a pond, its surface was the base and the cliff test
-		// forgave water: the street's snow rose to the roof along the walls, a white sheet behind every window.
-		const float terrain_m = (m > DA_GR_NONE * 0.5) ? da_gr_terrain(t) : DA_GR_NONE;
-		const bool held = terrain_m > DA_GR_NONE * 0.5 && m - terrain_m > DA_GR_OVER_TERRAIN &&
-			(has_floor || m - terrain_m > 1.0) && !da_gr_walked(t, m);
-		const float hg = held ? m : da_gr_surface(m, gs_wat[(c.y + 1) * DA_GR_S0 + c.x + 1]);
-		gs_hg[k2] = hg;
-		bool cover = false;
-		float under = hg;
-		const float bake = da_gr_bake_cover(t);
-		float terrain_t = DA_GR_NONE;
-		[branch] if (hg == m && m > DA_GR_NONE * 0.5)
+		const float water = gs_wat[(c.y + 1) * DA_GR_S0 + c.x + 1];
+		float cover = 0.0;
+		float ground = DA_GR_NONE;
+		// (What lies deeper under water than a puddle is a pond's bed, a wreck or a stone on it: the pond is the surface.)
+		[branch] if (m > DA_GR_NONE * 0.5 && water < m + DA_GR_PUDDLE)
 		{
-			const float terrain = da_gr_terrain(t);
-			terrain_t = terrain;
-			[branch] if (terrain > DA_GR_NONE * 0.5)
+			const float bake = da_gr_bake_cover(t);
+			bool known = bake > DA_GR_COVER;
+			// A voxel terrain may have been dug from under a thing the bake took for ground: there the height over it says so,
+			// with a floor between or a metre's difference.
+			[branch] if (known || da_vx_place.w > 0.0)
 			{
-				// over the terrain: the floor under it, or the terrain where the collision has no floor there; never a
-				// raised floor (a house's plinth): the ground's snow runs on under it at the terrain's level, hidden,
-				// instead of ramping up into the doorway in white teeth; nor a cellar's (the grid ran down into it
-				// along the walls, a moat round the house)
-				// (a low block or a stump with no floor in the collision under it is a cover where the bake found one: as
-				// the base its top ran the grid up on to it, torn into sheets and teeth at its edges)
-				cover = m - terrain > DA_GR_OVER_TERRAIN && (has_floor || m - terrain > 1.0 || bake > 0.25) &&
-					!da_gr_walked(t, m);
-				// The ground the cover stands on: beside a small one (a stump, a crate, up to some five texels across) the
-				// ground round it, as the eroded top reaches it - the bake's metre-wide terrain lay a few decimetres
-				// under it there and the snow's surface sank under the visible ground in a bare wedge -, else the
-				// terrain.
-				// (and a floor known so never more than 5 cm under it: a crate's collision sunk into the ground faced up
-				// there, the base followed it down and the visible ground showed through the snow)
-				// (ground-like only: by a house's wall the lowest eroded top round a texel was a sill or an eave, and the
-				// grid hung from it down the wall in white curtains)
-				const bool ring = lo_e > DA_GR_NONE * 0.5 && lo_e < m - DA_GR_OVER_TERRAIN && lo_e < terrain + 0.5;
-				const float ref = ring ? max(terrain, lo_e) : terrain;
-				under = has_floor ? clamp(low, ref - (ring ? 0.05 : 0.3), ref + 0.1) : ref;
-				// A floor level with the ground round the cover is a passage's - under a bridge's arch -, not a cellar's: the
-				// floor itself (held to the terrain, the snow's base hung over it and crossed the bridge's face in a band)
-				[branch] if (has_floor && lo_e > DA_GR_NONE * 0.5 && abs(low - lo_e) < 0.2)
-					under = low;
-			}
-			else
-			{
-				cover = has_floor && da_gr_lvl.z < 0.5;
-				under = low;
+				bool dug;
+				ground = da_gr_ground(t, dug);
+				const float over = (ground > DA_GR_NONE * 0.5) ? m - ground : 0.0;
+				[branch] if (dug && !known && over > DA_GR_OVER)
+				{
+					const float low = da_gr_low(t);
+					known = over > 1.0 || (low > DA_GR_NONE * 0.5 && m - low > DA_GR_OVER);
+				}
+				// The bake's kind is a metre wide and dilated by one: only a cover standing an overhang's clearance (1.5 m,
+				// da_snow_bake.cpp) over the ground takes it - crates a metre from a house's eave took the eave's and stood in a
+				// bare patch.
+				[branch] if (known && over > DA_GR_OVER)
+					cover = da_gr_walked(t, m) ? DA_GR_DECK : (bake > 0.75 && over > 1.5) ? DA_GR_OVERHANG : DA_GR_SOLID;
 			}
 		}
-		// 1 an overhang (it shelters), 0.5 a solid object (it only takes the ground's snow under it, hidden). The bake's
-		// kind is a metre wide and dilated by one: only a cover standing an overhang's clearance (1.5 m, da_snow_bake.cpp)
-		// over the terrain takes it - crates a metre from a house's eave took the eave's and stood in a bare patch.
-		// (negative: a cover whose base the terrain clamp holds well over its own floor - a bridge's side, ramping from
-		// the ground to the deck: its steps are no cover's footprint the cliff test forgives, or the grid hung a curtain
-		// under the arch; nor does it shelter)
-		const float kind = (bake > 0.75 && m - terrain_t > 1.5) ? 1.0 : 0.5;
-		const bool hanging = cover && has_floor && under > low + DA_GR_OVER_TERRAIN;
-		gs_cover[k2] = cover ? (hanging ? -kind : kind) : 0.0;
-		gs_base[k2] = cover ? under : hg;
+		// The water on a cover is held by it, no pond the ground lies in: the texel stays the cover's.
+		const bool covered = cover > DA_GR_COVER;
+		const float hg = covered ? m : da_gr_surface(m, water);
+		gs_hg[k2] = hg;
+		gs_cover[k2] = cover;
+		gs_under[k2] = covered ? ground : hg;
+	}
+	GroupMemoryBarrierWithGroupSync();
+
+	// The base. A cover's texels within two of its edge take the height of the ground nearest to them: the bake's is a
+	// metre wide, and a wall's own texels, which reach out from its foot, let the base sink under the visible ground there
+	// in teeth. A roof beside them is no ground of theirs.
+	[loop] for (uint kb = gi; kb < uint(DA_GR_S3 * DA_GR_S3); kb += DA_GR_T * DA_GR_T)
+	{
+		const int2 c = int2(kb % DA_GR_S3, kb / DA_GR_S3) + 2;
+		const int ci = c.y * DA_GR_S2 + c.x;
+		float base = gs_under[ci];
+		[branch] if (gs_cover[ci] > DA_GR_COVER)
+		{
+			float nearest = 1e6, sum = 0.0, count = 0.0;
+			[loop] for (int j = -2; j <= 2; ++j)
+				[loop] for (int i = -2; i <= 2; ++i)
+				{
+					const int cn = ci + j * DA_GR_S2 + i;
+					const float y = gs_under[cn];
+					const float d = float(i * i + j * j);
+					[branch] if (gs_cover[cn] <= 0.0 && y > DA_GR_NONE * 0.5 && y < gs_under[ci] + DA_GR_STOREY && d <= nearest)
+					{
+						const float keep = (d < nearest) ? 0.0 : 1.0;
+						sum = sum * keep + y;
+						count = count * keep + 1.0;
+						nearest = d;
+					}
+				}
+			base = (count > 0.0) ? sum / count : base;
+			// Its own floor where that is level with it, exact under an eave and a bridge's arch. Not a house's raised floor (the
+			// snow climbed into the doorway in white teeth) nor a cellar's or a sunken crate's bottom (a moat along the walls).
+			const float low = da_gr_low(org + c + 2);
+			[branch] if (low > DA_GR_NONE * 0.5 && gs_hg[ci] - low > DA_GR_OVER)
+				base = clamp(low, base - 0.05, base + 0.1);
+		}
+		gs_base[kb] = base;
 	}
 	GroupMemoryBarrierWithGroupSync();
 
 	// cliffs: no surface, or a step to a neighbour above what a 50 degree slope gives over one texel; never
-	// into a cover's footprint (a raised floor behind a wall is no bank: the snow outside runs to the wall) unless
+	// into a cover's footprint (the ground runs on under it: the snow outside goes up to the wall whole) unless
 	// the texel stands well over the cover's base - a walked bridge deck over the ground: the grid hung from it in curtains
 	const float jump = max(0.35, 1.2 * da_gr_win.x);
-	[loop] for (uint k3 = gi; k3 < uint(DA_GR_S3 * DA_GR_S3); k3 += DA_GR_T * DA_GR_T)
+	[loop] for (uint k3 = gi; k3 < uint(DA_GR_S4 * DA_GR_S4); k3 += DA_GR_T * DA_GR_T)
 	{
-		const int2 c = int2(k3 % DA_GR_S3, k3 / DA_GR_S3) + 1;
-		const int ci = c.y * DA_GR_S2 + c.x;
+		const int2 c = int2(k3 % DA_GR_S4, k3 / DA_GR_S4) + 1;
+		const int ci = c.y * DA_GR_S3 + c.x;
+		const int cc = (c.y + 2) * DA_GR_S2 + c.x + 2;
 		const float h = gs_base[ci];
-		const bool cov = gs_cover[ci] > 0.25;
+		const bool cov = gs_cover[cc] > DA_GR_COVER;
 		const float bl = gs_base[ci - 1], br = gs_base[ci + 1];
-		const float bd = gs_base[ci - DA_GR_S2], bu = gs_base[ci + DA_GR_S2];
-		const float hl = (cov || (gs_cover[ci - 1] > 0.25 && h < bl + 1.2)) ? h : bl;
-		const float hr = (cov || (gs_cover[ci + 1] > 0.25 && h < br + 1.2)) ? h : br;
-		const float hd = (cov || (gs_cover[ci - DA_GR_S2] > 0.25 && h < bd + 1.2)) ? h : bd;
-		const float hu = (cov || (gs_cover[ci + DA_GR_S2] > 0.25 && h < bu + 1.2)) ? h : bu;
+		const float bd = gs_base[ci - DA_GR_S3], bu = gs_base[ci + DA_GR_S3];
+		const float hl = (cov || (gs_cover[cc - 1] > DA_GR_COVER && h < bl + 1.2)) ? h : bl;
+		const float hr = (cov || (gs_cover[cc + 1] > DA_GR_COVER && h < br + 1.2)) ? h : br;
+		const float hd = (cov || (gs_cover[cc - DA_GR_S2] > DA_GR_COVER && h < bd + 1.2)) ? h : bd;
+		const float hu = (cov || (gs_cover[cc + DA_GR_S2] > DA_GR_COVER && h < bu + 1.2)) ? h : bu;
 		const float lo = min(min(hl, hr), min(hd, hu));
 		const bool none = min(h, lo) < DA_GR_NONE * 0.5;
 		const float rise = max(max(abs(hl - h), abs(hr - h)), max(abs(hd - h), abs(hu - h)));
@@ -301,19 +326,20 @@ void main(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID, uint gi : SV_Gro
 	const bool alive = t.x < int(da_gr_rect.z) && t.y < int(da_gr_rect.w) && da_gr_inside(t);
 	[branch] if (alive)
 	{
-		const int2 c3 = int2(tid.xy) + (DA_GR_AP - 3);
+		const int2 c4 = int2(tid.xy) + (DA_GR_AP - 5);
 		const int radius = int(da_gr_win.w);
 		float dist = 1e6;
 		[loop] for (int j = -radius; j <= radius; ++j)
 		{
 			[loop] for (int i = -radius; i <= radius; ++i)
 			{
-				[branch] if (gs_cliff[(c3.y + j) * DA_GR_S3 + c3.x + i] > 0.5)
+				[branch] if (gs_cliff[(c4.y + j) * DA_GR_S4 + c4.x + i] > 0.5)
 					dist = min(dist, length(float2(i, j)) * da_gr_win.x);
 			}
 		}
 		const int2 c0 = int2(tid.xy) + DA_GR_AP;
 		const int c2 = (int(tid.y) + DA_GR_AP - 2) * DA_GR_S2 + int(tid.x) + DA_GR_AP - 2;
+		const int c3 = (int(tid.y) + DA_GR_AP - 4) * DA_GR_S3 + int(tid.x) + DA_GR_AP - 4;
 		float shelter = 0.0;
 		[unroll] for (int sj = -2; sj <= 2; ++sj)
 			[unroll] for (int si = -2; si <= 2; ++si)
@@ -322,12 +348,12 @@ void main(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID, uint gi : SV_Gro
 		// A pit - a cellar's stairwell, a trench - walled on most sides within a metre keeps most of the sky's snow off its
 		// floor: filled to the ground's level, the stairs lay under a flat sheet torn at its walls.
 		{
-			const float b0 = gs_base[c2];
+			const float b0 = gs_base[c3];
 			float walls = 0.0, all = 0.0;
 			[unroll] for (int pj = -4; pj <= 4; pj += 2)
 				[unroll] for (int pi = -4; pi <= 4; pi += 2)
 				{
-					const float bn = gs_base[c2 + pj * DA_GR_S2 + pi];
+					const float bn = gs_base[c3 + pj * DA_GR_S3 + pi];
 					walls += (bn > DA_GR_NONE * 0.5 && bn > b0 + 0.8) ? 1.0 : 0.0;
 					all += 1.0;
 				}
@@ -339,7 +365,7 @@ void main(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID, uint gi : SV_Gro
 			[unroll] for (int oi = -1; oi <= 1; ++oi)
 				open = max(open, gs_ero[(c0.y - 1 + oj) * DA_GR_S1 + c0.x - 1 + oi]);
 		const float hg = gs_hg[c2];
-		const float surface = gs_base[c2];
+		const float surface = gs_base[c3];
 		const float top = gs_top[c0.y * DA_GR_S0 + c0.x];
 		const float water = gs_wat[c0.y * DA_GR_S0 + c0.x];
 		const float taper = saturate(dist / 0.5);

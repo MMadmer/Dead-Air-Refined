@@ -14,15 +14,17 @@
 #include "da_shrub_common.h"
 #ifdef SHRUB_SHADOW
 #include "da_shrub_mass.h"
+#else
+#include "da_shrub_snow.h"
 #endif
 
 struct v2p_shrub_mass
 {
 	float4	hpos		: SV_Position;
 #ifndef SHRUB_SHADOW
-	float4	hpos_cur	: TEXCOORD0;
-	float4	hpos_prev	: TEXCOORD1;
-	float4	pv_x		: TEXCOORD2;	// view-space position, x across the quad (-1..1)
+	float4	hpos_cur	: TEXCOORD0;	// z the snow's albedo (green)
+	float4	hpos_prev	: TEXCOORD1;	// z the snow's albedo (blue)
+	float4	pv_x		: TEXCOORD2;	// view-space position, w the snow's albedo (red, G-buffer encoding)
 	float4	n_y			: TEXCOORD3;	// the part's normal (view space), the leaves' clump level (continuous: cells of 4^w)
 	float4	t_h			: TEXCOORD4;	// the quad's x direction (view space), hemi x occlusion
 #endif
@@ -165,7 +167,12 @@ v2p_shrub_mass	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	O.hpos = mul(m_WVP, float4(q, 1.0f));
 	O.hpos_cur = mul(m_WVP_nojit, float4(q, 1.0f));
 	O.hpos_prev = mul(m_WVP_prev, float4(qp, 1.0f));
-	O.pv_x = float4(mul(m_WV, float4(q, 1.0f)).xyz, cx);
+	float3 snow = 0.0f;
+	[branch] if (da_shrub_sun.w > 0.0f)
+		snow = shrub_snow_albedo(da_shrub_up.w > 0.5f);
+	O.hpos_cur.z = snow.g;
+	O.hpos_prev.z = snow.b;
+	O.pv_x = float4(mul(m_WV, float4(q, 1.0f)).xyz, snow.r);
 	// The light inside the crown, as the near leaves have it (da_shrub_leaf_vs.h; the pixel shader tints its leaves).
 	const float3 leaf_c = I.red ? shrub_seas(I.species, 7).rgb
 		: shrub_leaf_colour_k(I.species, shrub_seas_lead(I.species, I.lead), E.a, E.b, light, V.hash, 0.0f).rgb;

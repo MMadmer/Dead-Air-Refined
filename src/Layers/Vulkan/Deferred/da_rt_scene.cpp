@@ -31,6 +31,7 @@
 #include "Layers/Vulkan/Render/r__sector.h"
 #include "Layers/Vulkan/Render/da_reeds.h"
 #include "Layers/Vulkan/Render/da_veg.h"
+#include "Layers/Vulkan/Render/da_veg_internal.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "xrCore/FMesh.hpp"
@@ -500,6 +501,8 @@ struct DaRtScene
     xr_vector<DaRtBlas> blases;
     xr_vector<DaRtInstanceDesc> instances; // static + multiple-use, CPU copy
     xr_vector<DaRtInstanceRecord> instance_records;
+    xr_vector<u32> crowns;       // the instances of the plants' leaves
+    xr_vector<float> crowns_day; // by species, the leaves they were last masked by (da_rt_shed_crowns)
     xr_vector<DaRtGeometryRecord> records;
     DaRtBuffer* geometry_table{};
     DaRtBuffer* instance_table{};
@@ -925,6 +928,32 @@ bool da_rt_create_tlas(u32 capacity)
     return true;
 }
 
+// A crown without a leaf today is not there for any ray: the rays which take a crown for a whole - the sky's light under it -
+// would find the summer's shade under a bare bush, the others would test every fallen leaf.
+void da_rt_shed_crowns()
+{
+    if (g_scene.crowns.empty())
+        return;
+    xr_vector<float> day(da_veg::kSpecies);
+    for (u32 s = 0; s < day.size(); ++s)
+        day[s] = da_veg_leaves(s, 0.f, 0.f) + 2.f * da_veg_leaves(s, 1.f, 1.f);
+    if (day == g_scene.crowns_day)
+        return;
+    g_scene.crowns_day = std::move(day);
+    constexpr float bare = 0.01f;
+    for (const u32 i : g_scene.crowns)
+    {
+        const u32 flags = g_scene.instance_records[i].flags;
+        const bool leafy = (flags & kInstRed) ||
+            da_veg_leaves(((flags >> 8) & 0xFF) - 1, float((flags >> 24) & 0xF) / 15.f, float(flags >> 28) / 15.f) > bare;
+        const u32 mask = leafy ? kMaskFoliage : 0;
+        if (g_scene.instances[i].mask == mask)
+            continue;
+        g_scene.instances[i].mask = mask;
+        g_scene.tlas_valid = false;
+    }
+}
+
 // Records the top-level build over the static instances and `dynamic` more (moving objects).
 bool da_rt_build_tlas(DaRtSection& section, const DaRtInstanceDesc* dynamic, u32 dynamic_count, bool fast_build)
 {
@@ -1125,6 +1154,8 @@ bool da_rt_scene_build()
 
     g_scene.instances.clear();
     g_scene.instance_records.clear();
+    g_scene.crowns.clear();
+    g_scene.crowns_day.clear();
     xr_vector<u32> instance_blas; // the structure each instance points at, once it exists
     constexpr u32 cull_none = da_rt_instance_cull_disable;
     for (u32 b = 0; b < g_scene.blases.size(); ++b)
@@ -1147,6 +1178,8 @@ bool da_rt_scene_build()
         // A trunk reaches the occlusion rays' candidate loop, which accepts it near the root only.
         da_rt_instance(d, item.world, blas.first_record, item.mask,
             cull_none | (item.record.flags & kInstTrunk ? da_rt_instance_force_non_opaque : 0u), 0);
+        if (item.mask == kMaskFoliage && (item.record.flags & kInstPlant) && (item.mesh.flags & kGeomAlpha))
+            g_scene.crowns.push_back(u32(g_scene.instances.size()) - 1);
         g_scene.instance_records.push_back(item.record);
         instance_blas.push_back(tree_blas[i]);
     }
@@ -1693,7 +1726,10 @@ void da_rt_select_moving(const DaRtTier& tier, bool shadows)
     if (shadows && ps_r__actor_shadow && g_pWorld && g_pWorld->pHUD)
     {
         for (const ScenePart& part : g_pWorld->pHUD->Actor_Shadow_Parts())
+        {
+            da_rt_pose(part.visual);
             sel.roots.push_back({nullptr, part.visual, part.xform, 0.5f});
+        }
     }
     if (!shadows)
         return;
@@ -2064,7 +2100,9 @@ void da_rt_update_dynamic(DaRtSection& section)
     if (!refits.empty())
     {
         CGpuTimerScope gpu(CGpuTimers::RtSceneBlas);
-        // The skinning is complete before the builds read its vertices.
+        // A part posed anew since the frame's flush took its place just now: skinned here, or its structure would be built
+        // over whatever lay there. The skinning is complete before the builds read its vertices.
+        skinning_flush();
         section.barrier();
         constexpr u32 skinned_flags = DaRtBuildFastBuild | DaRtBuildAllowUpdate;
         xr_vector<DaRtBuild> builds;
@@ -2150,6 +2188,7 @@ void da_rt_update_dynamic(DaRtSection& section)
     bool built = false;
     {
         CGpuTimerScope gpu(CGpuTimers::RtSceneTlas);
+        da_rt_shed_crowns();
         built = da_rt_build_tlas(section, frame.instances.data(), dynamic_count, true);
     }
 

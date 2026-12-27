@@ -103,9 +103,13 @@ public:
         C.r_dx11Texture("s_shrub_leaf_n", "da\\shrub_leaf_n");
         C.r_dx11Texture("s_shrub_bark_d", "da\\shrub_bark_d");
         C.r_dx11Texture("s_shrub_bark_n", "da\\shrub_bark_n");
+        // The sky's light on the snow the plants bear (r3\da_shrub_snow.h).
+        C.r_dx11Texture("env_s0", r2_T_envs0);
+        C.r_dx11Texture("env_s1", r2_T_envs1);
         C.r_dx11Sampler("smp_base");
         // (The leaves' cut-out asks the isotropic level of detail through it: r3\da_shrub_leaf_ps.h.)
         C.r_dx11Sampler("smp_linear");
+        C.r_dx11Sampler("smp_rtlinear");
         C.r_CullMode(gvk::LEGACY_CULL_NONE);
         C.r_End();
     }
@@ -1875,6 +1879,15 @@ bool da_veg_rt_tables(gvk::Buffer*& buffer, u32& prof_f4, u32& seas_first, u32& 
     seas_f4 = kSeasF4;
     snow = g.latch.snow;
     return true;
+}
+
+// (rt_canopy of rt\rt_geometry.hlsli does the same.)
+float da_veg_leaves(u32 species, float lead, float youth)
+{
+    const Fvector4* seas = &g.tables[kTabSeas + species * kSeasF4];
+    const float out = std::lerp(seas[0].x, seas[3].w, lead), fallen = std::lerp(seas[0].w, seas[5].w, lead);
+    const float marcescent = g.tables[species * kProfF4 + 18].x * std::lerp(0.08f, 1.f, youth);
+    return std::max(out * (1.f - fallen), marcescent);
 }
 
 namespace da_veg

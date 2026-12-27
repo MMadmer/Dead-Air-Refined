@@ -55,6 +55,8 @@
 
 namespace xray::render
 {
+bool da_is_water_pass(const SPass* pass); // r4_rendertarget_phase_sky_water_velocity.cpp
+
 void CRender::level_Load(xray::load::Graph& load)
 {
     using xray::load::Lane;
@@ -96,7 +98,9 @@ void CRender::level_Load(xray::load::Graph& load)
         // modules add goes in right after the sectors exist.
         ApplyLevelCuts();
         LoadOverlayVisuals();
+        FindPieces();
         PublishTrees();
+        PublishWater();
     }, .title = "st_loading_sectors_portals"});
 
     // The stock bushes and trees the procedural vegetation stands in for.
@@ -287,6 +291,7 @@ void CRender::level_Unload()
     if (g_pGamePersistent)
     {
         env::services().level_trees.clear();
+        env::services().level_water.clear();
         env::feedback().green = 0.f;
         if (env::services().eff_WindVeg)
             env::services().eff_WindVeg->OnLevelUnload();
@@ -1467,7 +1472,7 @@ IReader* CRender::PieceTextureRead(pcstr path) const
     return xr_new<PieceFileReader>(data, bytes.size());
 }
 
-void CRender::LoadPieces()
+void CRender::FindPieces()
 {
     if (!XMS::Active())
         return;
@@ -1555,7 +1560,12 @@ void CRender::LoadPieces()
         streamed += piece->stream ? 1 : 0;
     Msg("* [pieces] %s: %u piece(s) found, %u streamed", level_name, u32(m_pieces->pieces.size()),
         ps_r__pieces_stream ? streamed : 0);
+}
 
+void CRender::LoadPieces()
+{
+    if (!m_pieces)
+        return;
     // What is not streamed loads with the level; the rest at the first frame, where the camera stands.
     for (u32 i = 0; i < m_pieces->pieces.size(); ++i)
         if (!m_pieces->pieces[i]->stream || !ps_r__pieces_stream)
@@ -1565,6 +1575,78 @@ void CRender::LoadPieces()
     std::sort(read.begin(), read.end());
     for (const u32 i : read)
         AttachPiece(*m_pieces, i);
+}
+
+namespace
+{
+// The water of a piece that is not read yet: its shaders do not exist, the game's water goes by their names.
+void piece_water(const xr_string& folder, xr_vector<Fbox>& surfaces)
+{
+    string_path path;
+    strconcat(path, folder.c_str(), "piece");
+    xr_vector<u8> bytes;
+    if (!xms_read_physical(path, bytes))
+        return;
+    IReader file(bytes.data(), bytes.size());
+    xr_vector<bool> water;
+    if (IReader* shaders = file.open_chunk(fsL_SHADERS))
+    {
+        const auto cut_short = [&] { return !shaders->elapsed() || !memchr(shaders->pointer(), 0, shaders->elapsed()); };
+        for (u32 left = shaders->elapsed() >= 4 ? shaders->r_u32() : 0; left && !cut_short(); --left)
+        {
+            xr_string entry;
+            shaders->r_stringZ(entry);
+            water.push_back(entry.starts_with("effects\\water"));
+        }
+        shaders->close();
+    }
+    if (std::find(water.begin(), water.end(), true) == water.end())
+        return;
+    if (IReader* visuals = file.open_chunk(fsL_VISUALS))
+    {
+        u32 index = 0;
+        while (IReader* visual = visuals->open_chunk(index++))
+        {
+            ogf_header H;
+            if (visual->find_chunk(OGF_HEADER) == sizeof(H))
+            {
+                visual->r(&H, sizeof(H));
+                if (H.shader_id < water.size() && water[H.shader_id])
+                    surfaces.push_back(Fbox().set(H.bb.min, H.bb.max));
+            }
+            visual->close();
+        }
+        visuals->close();
+    }
+}
+} // namespace
+
+// The level's water by the boxes of the surfaces that are drawn (env/DrawnWater.h): what hangs in the sectors now, and
+// what the modules' pieces will hang there.
+void CRender::PublishWater()
+{
+    auto& surfaces = env::services().level_water;
+    surfaces.clear();
+    const auto gather = [&](const auto& self, dxRender_Visual* visual) -> void
+    {
+        if (visual->getType() == MT_HIERRARHY)
+        {
+            for (dxRender_Visual* child : static_cast<FHierrarhyVisual*>(visual)->children)
+                self(self, child);
+            return;
+        }
+        const Shader* shader = visual->shader._get();
+        if (shader && shader->E[0] && !shader->E[0]->passes.empty() && da_is_water_pass(shader->E[0]->passes[0]._get()))
+            surfaces.push_back(visual->vis.box);
+    };
+    for (CSector* sector : get_imm_context().Sectors)
+        if (dxRender_Visual* root = sector->root())
+            gather(gather, root);
+    const size_t standing = surfaces.size();
+    if (m_pieces)
+        for (const LevelPieces::Piece* piece : m_pieces->pieces)
+            piece_water(piece->folder, surfaces);
+    Msg("* [water] %zu surface(s) drawn, %zu more in the level's pieces", standing, surfaces.size() - standing);
 }
 
 // The safe point's part: the shaders, the textures, the visuals and the links into the sector roots. The caller

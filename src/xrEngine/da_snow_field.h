@@ -16,13 +16,17 @@ struct SSnowField
     u32 dim_x = 0, dim_z = 0;
     Fvector2 origin{};
     float texel = 1.f;
-    xr_vector<float> ground;  // world y of the ground (terrain, hole-filled)
+    xr_vector<float> ground;  // world y of the surface open country is made of: top itself wherever the sky sees it,
+                              // filled in from round about under what stands over it
     xr_vector<float> top;     // world y of the topmost non-passable surface (roofs, decks get snow)
     xr_vector<u8> solid;      // 1 where collision lies under the texel; 0: top is the hole-filled ground
     xr_vector<float> walk;    // world y of the highest surface the level's AI walks on (its nodes), -flt_max: none
-    xr_vector<u8> cover;      // where top is a cover over the ground (da_snow_cover_at): 2 an overhang (a roof, an
-                              // eave, a deck over open space), 1 a solid object standing there (a block, a car), 0 none
+    xr_vector<u8> cover;      // what stands over the ground there, anywhere in the texel: 2 an overhang (a roof, an eave,
+                              // a deck over open space), 1 a solid object (a block, a car), 0 nothing: with none in the
+                              // 3 x 3 texels round a place, what faces the sky there is the ground
     xr_vector<u8> shelter;    // 255 deep under an overhang (the overhangs eroded by a texel): no snow of the sky there
+    xr_vector<u8> clear;      // the greatest depth of the ground's snow in centimetres (da_snow_clear_m): little before
+                              // a door or a low window, more with every metre from it, da_snow_no_limit elsewhere
     xr_vector<u32> weights;   // RGBA8 unorm soft class weights: r open, g under trees, b road, a drift (sum 1)
     xr_vector<u32> factors;   // RGBA8 unorm: r A/2 (accumulation, 0..2), g M/2 (melt, 0..2), b n*0.5+0.5 (noise -1..1), a N (neglect 0..1)
     // This level's season scalars per day (365 entries), per class x open, y trees, z road, w drift:
@@ -32,13 +36,16 @@ struct SSnowField
     xr_vector<Fvector4> lut_S, lut_Mc;
 };
 
-// A cover (docs/dead-air/SNOW.md, covers): a solid top this far over the terrain which the level's AI does not walk
-// on - a roof, a vehicle, a block, a stump; the ground's snow lies on the terrain or the floor under it, and the snow
+constexpr u8 da_snow_no_limit = 255;
+inline float da_snow_clear_m(u8 v) { return float(v) * 0.01f; }
+
+// A cover (docs/dead-air/SNOW.md, covers): a solid top this far over the ground which the level's AI does not walk
+// on - a roof, a vehicle, a block, a stump; the ground's snow lies on the ground or the floor under it, and the snow
 // on top is the shells' (da_ground.cpp, the high ones) or the layer's cover. Only an overhang shelters the ground
 // under it: round a solid object the ground's snow runs on at its full depth up to its sides (sheltered, the snow
 // sank into a ragged moat a texel or two wide round every block and stump). A deck the AI walks (a bridge, a
 // platform, a flat roof with a ladder) is ground: its snow is the trodden ground's, with its trails. The bake (1 m),
-// the window's resolve (da_ground_resolve.cs, DA_GR_OVER_TERRAIN) and the shells take the same test.
+// the window's resolve (da_ground_resolve.cs, DA_GR_OVER) and the shells take the same test.
 constexpr float da_snow_cover_over = 0.35f;
 // (a node more than 25 cm under the top is the ground beside a crate or a block, not the block's own: within half a
 // metre every low prop by a path was a deck and the snow's base climbed it)
@@ -123,7 +130,10 @@ void da_snow_stamps_forget();                        // neither list is drawn: w
 
 // CPU replica of the season snow (no trails): depth (m) and the snow surface y at a world position.
 float da_snow_depth_at(float x, float z);
-// The same without the overhangs' shelter: the snow lying on a cover's top (a roof's, a trailer's) - the shells'.
+// The most snow that may lie on the ground there (SSnowField::clear), m.
+float da_snow_clear_at(const SSnowField& field, float x, float z);
+// The depth without the overhangs' shelter and the cleared entrances: the snow lying on a cover's top (a roof's, a
+// trailer's) - the shells'.
 float da_snow_open_depth_at(float x, float z);
 float da_snow_surface_y(float x, float z);
 // The mean height of the bare ground within `radius` of a place, without a step as the place moves; -flt_max without a

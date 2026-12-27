@@ -116,6 +116,10 @@ void CActor::update_shadow_caster(bool enabled)
         m_shadow_caster_name = name;
         bind_shadow_caster(body);
     }
+    // The caster's own pose too: left to the first shadow map that drew him, it changed under the rays that had already
+    // skinned him, and his shadow lost its body for the frame.
+    if (IKinematics* caster = smart_cast<IKinematics*>(m_shadow_caster))
+        caster->CalculateBones(TRUE);
 
     // The matrices are taken here rather than inside the passes: shadow maps are built from several contexts at once,
     // and the gear rides on the bones just calculated.

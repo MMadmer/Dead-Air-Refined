@@ -232,6 +232,8 @@ target_sources_grouped(
     Environment.h
     Environment_editor.cpp
     env/BodyWeather.cpp
+    env/DrawnWater.cpp
+    env/DrawnWater.h
     env/EffectsWorld.cpp
     env/EffectsWorld.h
     env/EnvironmentFrame.cpp

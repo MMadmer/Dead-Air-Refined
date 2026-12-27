@@ -14,8 +14,9 @@
 //     such thickness the raise ramps up from nothing; below it the ramp runs on under the base, so the
 //     clip line (SV_ClipDistance, the full-screen snow layer draws the rest) falls exactly where the
 //     raise is zero and a patch's edge meets the ground without a lip;
-//   - tapered to nothing within half a metre of a cliff, and culled across one (SV_CullDistance), so
-//     no curtain hangs from a wall, a roof edge or a bank;
+//   - tapered to nothing within half a metre of a cliff, and cut across a step of the base steeper than snow
+//     lies (clip and SV_CullDistance), over water as over land, so no sheet hangs from a wall, a roof edge or a
+//     quay; over a lower step the pixel shader ends the sheet where its base leaves the ground's;
 //   - over frozen water (da_snow_ice.h, the rule water.ps draws by) the grid is a sheet: the snow on the
 //     ice, or the bare ice a few centimetres over the water mesh's bob, and the snow layer shades the ice
 //     like the ground. Across the shore the depth blends by the pond's water share, continuous over the
@@ -124,24 +125,15 @@ DA_SN_GRID_OUT main(float2 ij : POSITION, uint iid : SV_InstanceID)
 	const float4 hr = float4(hx0, hx1, hz0, hz1);
 	const float4 hn = select(hr > DA_SN_NONE * 0.5, max(hr, lvl), hr);
 	const float2 slope = float2(hn.y - hn.x, hn.w - hn.z) / (2.0 * s);
-	// Mostly water: flat, never a cliff. A bank is no cliff toward the water below it either, up to a metre:
-	// its snow runs down the bank to the ice instead of the sheet ending on a row of grid cells.
 	const float4 wn = float4(bx0.z, bx1.z, bz0.z, bz1.z);
-	const float4 jn = abs(hn - hb);
-	const float4 jl = select(and(wn > 0.5, jn < 1.0), (0.0).xxxx, jn);
 	const bool shore = max(max(wn.x, wn.y), max(wn.z, wn.w)) > 0.5 || lvl > DA_SN_NONE * 0.5;
-	// Inside the window a step cuts only where its resolve sees a cliff within half a metre (taper under 1): the base
-	// steps across a cover's footprint by design, and cut there a crate's or a stump's edge tore the grid's triangles
-	// into a ragged hole beside it. (The taper alone thins the snow, not the base: trusted alone, a wall's raised
-	// texels hung the grid from the eaves in curtains.) Past the window the level base knows no taper.
-	const float2 wd = abs(x - da_sn_win.xy);
-	const bool in_window = max(wd.x, wd.y) < da_sn_win.z - da_sn_win.w;
-	const bool steep = max(max(jl.x, jl.y), max(jl.z, jl.w)) > max(0.35, 1.2 * s) || (!shore && dot(slope, slope) > 3.0);
-	// A step of a storey and more is a wall, over water or not, in the window or not: water's "never a cliff" let a frozen
-	// puddle at a wall's foot keep its triangle to the roof the level's AI walks (a deck, the base) and hung the sheet up
-	// the wall, a white column behind the windows.
-	const bool wall = max(max(jn.x, jn.y), max(jn.z, jn.w)) > max(1.2, 1.2 * s);
-	const bool cliff = none || wall || (wsh < 0.5 && steep && (!in_window || b0.y < 0.999));
+	// Snow drapes a step of half a metre on a slope of 50 degrees at most: the base changing by more over the spacing is
+	// a wall, a roof's edge or a quay, over water or not, and no triangle crosses it. A lower step bends the base sharper
+	// than ground does at both its ends: its triangles ask the pixel shader to end the sheet where it leaves the ground.
+	// (Vertices closer together than the window's texels see a share of the step each.)
+	const float4 jn = abs(hn - hb);
+	const bool cliff = none || max(max(jn.x, jn.y), max(jn.z, jn.w)) > 0.5 * min(s * da_sn_win2.y, 1.0) + 1.2 * s;
+	const bool step_near = max(abs(hn.x + hn.y - 2.0 * hb), abs(hn.z + hn.w - 2.0 * hb)) > 0.25 + 0.3 * s;
 
 	// The depth the vertex stands for is its cells', not its own point's: rings of 12.5 cm and coarser read a 4.7 cm
 	// trail at single points, so a print showed by whichever vertex fell in it and changed its shape each time the
@@ -233,9 +225,10 @@ DA_SN_GRID_OUT main(float2 ij : POSITION, uint iid : SV_InstanceID)
 	o.Nw = Nw;
 	o.Pw = P;
 	o.Pv = mul(m_V, float4(P, 1.0));
-	// a bank vertex beside frozen water asks the pixel shader for its per-pixel cut, like a wet one; a land vertex
-	// over a hollow asks for the land's (negative)
-	o.wet = ice_shore ? 1.0 : (wsh > 0.0 ? wsh : (hollow < 0.03 && D.x > hollow + 0.03 ? -1.0 : 0.0));
+	// a bank vertex beside frozen water asks the pixel shader for its per-pixel cut, like a wet one
+	o.wet = ice_shore ? 1.0 : wsh;
+	o.dry = float2((hollow < 0.03 && D.x > hollow + 0.03) ? 1.0 : 0.0, step_near ? 1.0 : 0.0);
+	o.hb = hb;
 	o.hpos = mul(m_VP, float4(P, 1.0));
 	o.hpos.z -= da_sn_grid.w * o.hpos.w;
 	o.hcur = mul(m_VP_nojit, float4(P, 1.0));

@@ -7,7 +7,7 @@
 // tiers put there: lod.ps's saturation and brightness (da_lod_tune) taken back from the albedo; the hemisphere light
 // over what lod.vs and lod.ps multiply it by (the facets' vertex light x 3.1 x r__lod_hemi, per template); the coverage
 // scaled by the cell's factor of this level (da_tree_bake_cover.cs), so the alpha test keeps the cell's coverage at
-// every level; the foliage as it is (its atlas half the pair's size: this level is its level above; the top level
+// every level; the foliage and the snow's share as they are (their atlas half the pair's size: this level is its level above; the top level
 // alone, TREE_BAKE_MIP_TOP, writes the pair alone).
 
 #include "common.h"
@@ -16,7 +16,7 @@
 Texture2D<float4>	da_tree_bake_fill		: register(t0);	// the staging's filled albedo and coverage, every level
 Texture2D<float4>	da_tree_bake_fill_nm	: register(t1);	// its normal and hemisphere light
 ByteAddressBuffer	da_tree_bake_k			: register(t2);	// a cell's alpha factor by level
-Texture2D<float4>	da_tree_bake_fill_m		: register(t3);	// its foliage
+Texture2D<float4>	da_tree_bake_fill_m		: register(t3);	// its foliage and snow
 uniform float4		da_tree_bake_m;	// x the level, z the levels a cell has
 uniform float4		da_tree_bake_t;	// x lod.ps's saturation, y its brightness (r__lod_sat, r__lod_bright)
 

@@ -105,4 +105,6 @@ bool da_veg_rays(DaVegRays& out);
 // (rewritten when the day moves), a species' profile rows, the season block's first float4 and a species' season
 // rows, the snow on the branches now; false while no plants stand.
 bool da_veg_rt_tables(gvk::Buffer*& buffer, u32& prof_f4, u32& seas_first, u32& seas_f4, float& snow);
+// The share of its leaves a plant of the species has on its crown today, 0..1; lead and youth as DaVegRays::Plant has them.
+float da_veg_leaves(u32 species, float lead, float youth);
 } // namespace xray::render

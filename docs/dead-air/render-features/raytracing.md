@@ -247,8 +247,10 @@ The characters, the player and every moving object are in every effect, the sun'
   mask 0x7B (the world without the crowns' cards and the player's shadow model). One pixel of each 2x2 block is traced a
   frame (the glossy pass's pattern), on Ultra by two rays.
   - Miss: counts toward the share of rays that reached the sky. From Medium a canopy test (one opaque any-hit query
-    against the crowns, mask `FOLIAGE`, 40 m) lets 30 % through. A miss below the horizon is the far ground under a
-    drop: no sky share.
+    against the crowns, mask `FOLIAGE`, 40 m) lets 30 % through a crown in full leaf, more by the leaves it has lost
+    (`rt_canopy`). A crown without a leaf today is out of the scene (`da_rt_shed_crowns`: its instance's mask, set anew
+    when the day's leaves change): under bare bushes the snow lay in round dark spots of the summer's shade. A miss below
+    the horizon is the far ground under a drop: no sky share.
   - Hit: its albedo times the direct light on it (3.15), plus the world cache's light there.
   - A hit the screen does not show sends, in every eighth visit of a pixel, one more ray of its own: its light goes into
     the world cache at the hit (3.15).

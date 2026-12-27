@@ -10,7 +10,8 @@
 // Over water the sheet ends per pixel, not along the grid's triangles: at the ice front (cover one half,
 // as water.ps and gameplay take it), and at the waterline where the bank's snow is thin. A frozen pond's
 // waterline is continuous (da_sn_pond), so is its sheet's edge. Across the shore the depth blends by the
-// water share (da_snow_grid.vs), so deep snow on the ice runs on into the bank's.
+// water share (da_snow_grid.vs), so deep snow on the ice runs on into the bank's. Across a step of the base the
+// sheet ends where its own base leaves the ground's; only the triangles the vertex shader marked pay for any of it.
 
 #include "common.h"
 #include "da_velocity.h"
@@ -31,6 +32,13 @@ float da_sn_grid_trees(float2 xz)
 	return lerp(lerp(w00, w10, f.x), lerp(w01, w11, f.x), f.y);
 }
 
+// Whether the sheet hangs at xz: the base interpolated over its triangle stands off the `ground` there. Of the base
+// alone: a print's walls change the depth and never tear the sheet.
+bool da_sn_grid_hangs(da_sn_grid_v2p I, float ground)
+{
+	return I.dry.y > 0.001 && I.hb > ground + 0.08;
+}
+
 f_deffer main(da_sn_grid_v2p I)
 {
 	[branch] if (I.wet > 0.001 && da_sn_debug() < 2)
@@ -42,6 +50,9 @@ f_deffer main(da_sn_grid_v2p I)
 		float3 pond = float3(DA_SN_NONE, 0.0, 0.0);
 		[branch] if (da_snow_ice.x > 0.02)
 			pond = da_sn_pond(I.Pw.xz, b);
+		// (a shore within a hand's breadth under the pond's level is its ice's, not its ground's)
+		[branch] if (da_sn_grid_hangs(I, (pond.x < b.x + 0.25) ? max(b.x, pond.x) : b.x))
+			discard;
 		const float2 ice = da_sn_ice_at(I.Pw.xz);
 		// A hole broken into the ice is open water whatever the window says of the water there.
 		[branch] if (da_ice_state.x > 0.5 && da_ice_marks(I.Pw.xz, 0.02).open > 0.5)
@@ -72,11 +83,11 @@ f_deffer main(da_sn_grid_v2p I)
 	// On land the grid ends per pixel over a hollow finer than its cells (a print, a dropped item's bare floor): left
 	// standing it was a lid, and the snow layer saw through it to whatever lay behind along the view - a weapon on the
 	// ground showed through the snow from some angles.
-	else [branch] if (I.wet < -0.001 && da_sn_debug() < 2)
+	else [branch] if (max(I.dry.x, I.dry.y) > 0.001 && da_sn_debug() < 2)
 	{
-		const float3 b = da_sn_base(I.Pw.xz);
+		const float ground = da_sn_base(I.Pw.xz).x;
 		const float Dl = da_snow_depth(I.Pw.xz);
-		[branch] if (Dl < 0.03 && I.Pw.y > b.x + Dl + 0.03)
+		[branch] if ((I.dry.x > 0.001 && Dl < 0.03 && I.Pw.y > ground + Dl + 0.03) || da_sn_grid_hangs(I, ground))
 			discard;
 	}
 	const float3 Nv = normalize(mul(m_V, float4(normalize(I.Nw), 0.0)));

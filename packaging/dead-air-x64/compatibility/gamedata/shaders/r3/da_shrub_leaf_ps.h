@@ -17,6 +17,7 @@
 #include "da_velocity.h"
 #include "da_material_codes.h"
 #include "da_shrub_common.h"
+#include "da_shrub_snow.h"
 
 struct p_shrub_leaf
 {
@@ -106,14 +107,16 @@ f_deffer	main	(p_shrub_leaf I)
 	N = normalize(N + V * saturate((kind == SHRUB_LEAF_NEEDLES ? 0.35f : 0.12f) - dot(N, V)));
 
 	// The upper side: the texture's luminance (the veins, the mottling, the margin), the veins a touch yellower; the
-	// underside its own. The factors are linear, the albedo is in the G-buffer's encoding.
-	float3 up = alb_h.rgb * pow(max(D.r * 2.0f, 0.0f), 1.0f / 2.2f);
-	up = lerp(up, up * float3(1.03f, 1.02f, 0.9f), D.g * 0.4f);
+	// underside its own. The factors are linear, the albedo is in the G-buffer's encoding. Snow hides them.
+	const float snow = float((I.b.w >> 8) & 0xFFu) / 255.0f;
+	float3 up = alb_h.rgb * lerp(pow(max(D.r * 2.0f, 0.0f), 1.0f / 2.2f), 1.0f, snow);
+	up = lerp(up, up * float3(1.03f, 1.02f, 0.9f), D.g * 0.4f * (1.0f - snow));
 	const float3 dn = und_t.rgb * pow(max(Nm.a * 2.0f, 0.0f), 1.0f / 2.2f);
 	float3 albedo = lerp(dn, up, side_k);
 	// A card's or a sprig's twig (a vein at one, no light through it): the twig colour.
 	const float twig = saturate((D.g - 0.9f) * 10.0f) * saturate(1.0f - D.b * 20.0f);
 	albedo = lerp(albedo, shrub_leaf_u8x4_f(I.b.y).rgb * pow(max(D.r * 2.0f, 0.0f), 1.0f / 2.2f), twig);
+	SHRUB_SNOWED(snow * side_k * (1.0f - twig));
 
 	float gloss = f16tof32(I.b.z >> 16) * Nm.b * lerp(0.5f, 1.0f, side_k) * (1.0f - 0.5f * twig);
 	{

@@ -615,3 +615,18 @@ ones that had failed there once more after the repair (a layout of a saved effec
 with one and two explosions.
 
 Not run in the game: the Forester, whose model lacks the motions of anger (the suite `social_script` plays him), and the game itself on Linux.
+
+## Snow on what it lies on, the player's shadow (1.7.0)
+
+QA rig, the player's own settings (1440p, Extreme, ray tracing), 27.12.2026. `snow_views.lua` and `player_shadow.lua`.
+
+| What | Result |
+|---|---|
+| The player's shadow on the ground and on a trunk, standing and stepping aside | Whole and steady; 0 of 1200 frames with an unskinned shadow model, 250 of 1401 before |
+| A far slope of Cordon in December, 60 steps of 8 cm | The strip which flipped between snow and grass is gone; what still changes is the thin branches passing before it |
+| Pripyat in January, 45 cm: houses from the street in eight directions and from above | No white sheets and bands on the walls; entrances, windows and plinths clear; yards, porches' roofs, flat roofs and parapets covered |
+| The liquid faces of the stock levels against the drawn water (offline, every level) | Every drawn surface has its collision within 10 cm; the rest of the liquid faces is drawn nowhere |
+| Cordon's village in January from the air and in the yards | Paths, yards and roofs covered; no round dark spots under the bare bushes |
+| The same in July | Crowns and their shade as before |
+
+Outside the game: the suites `snow_ground`, `ground_water`, `ground_prints`, `drawn_water`, and every other one on Release.

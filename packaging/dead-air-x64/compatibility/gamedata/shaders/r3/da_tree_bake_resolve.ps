@@ -4,7 +4,8 @@
 //
 // The billboards' bake (da_trees_bake.cpp): a view drawn at n x n samples a texel, resolved into the staging - its
 // coverage the share of the samples covered, its albedo, normal and hemisphere light the mean over the covered ones,
-// its foliage the share of the covered ones that are leaves and their mean translucency; a stock-path cell (mode 2)
+// its foliage the share of the covered ones that are leaves and their mean translucency, its snow's share their mean; a
+// stock-path cell (mode 2)
 // its alpha by the level's quantile map from the coverage onto Dead Air's bake and its colour by the level's linear
 // gains (the offline bake's calibration, pipeline\seasons_lods.py).
 
@@ -49,20 +50,21 @@ f_tree_bake	main	(v2p_tree_bake_quad I)
 	const int ss = int(da_tree_bake_r.x + 0.5f);
 	// (The texel's centre interpolates to the middle of its block of samples.)
 	const int2 o = int2(floor(I.src - 0.5f * float(ss) + 0.5f));
-	float w = 0.0f, h = 0.0f, l = 0.0f, lt = 0.0f;
+	float w = 0.0f, h = 0.0f, l = 0.0f, lt = 0.0f, s = 0.0f;
 	float3 c = float3(0.0f, 0.0f, 0.0f), n = float3(0.0f, 0.0f, 0.0f);
 	[loop] for (int y = 0; y < ss; ++y)
 		[loop] for (int x = 0; x < ss; ++x)
 		{
 			const float4 a = da_tree_bake_ss.Load(int3(o + int2(x, y), 0));
 			const float4 b = da_tree_bake_ss_nm.Load(int3(o + int2(x, y), 0));
-			const float2 m = da_tree_bake_ss_m.Load(int3(o + int2(x, y), 0)).rg;
+			const float3 m = da_tree_bake_ss_m.Load(int3(o + int2(x, y), 0)).rgb;
 			w += a.a;
 			c += a.rgb * a.a;
 			n += tree_bake_n_in(b.rgb) * a.a;
 			h += b.a * a.a;
 			l += m.x * a.a;
 			lt += m.y * a.a;
+			s += m.z * a.a;
 		}
 	f_tree_bake O;
 	O.albedo = float4(0.0f, 0.0f, 0.0f, 0.0f);
@@ -82,6 +84,6 @@ f_tree_bake	main	(v2p_tree_bake_quad I)
 	// (A sample's normal faces the bake's camera; the mean keeps a hair of it where the samples cancel.)
 	O.normal = float4(tree_bake_n_out(normalize(n + float3(0.0f, 0.0f, -1e-4f))), saturate(h));
 	// (A leaf sample's translucency is stored times its leaf: the mean over the leaves.)
-	O.mtl = float4(saturate(l / w), l > 0.0f ? saturate(lt / l) : 0.0f, 0.0f, 0.0f);
+	O.mtl = float4(saturate(l / w), l > 0.0f ? saturate(lt / l) : 0.0f, saturate(s / w), 0.0f);
 	return O;
 }

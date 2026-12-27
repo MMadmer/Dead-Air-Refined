@@ -73,7 +73,8 @@ uint2 gi_trace_pixel( uint2 id )
 	return min( id * 2u + offset, uint2( view.size.xy ) - 1u );
 }
 
-// The crowns in a ray's way, their leaves as whole triangles (no test, the first one ends it): the sky a canopy lets through.
+// The crowns in a ray's way, their leaves as whole triangles (no test, the first one ends it): the sky a canopy lets through
+// in the leaf it has today.
 float gi_canopy( float3 origin, float3 dir, float tmax )
 {
 	[branch] if ( gi2.x >= 0.999f )
@@ -86,7 +87,7 @@ float gi_canopy( float3 origin, float3 dir, float tmax )
 	RayQuery<RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
 	q.TraceRayInline( rt_scene, RAY_FLAG_NONE, RT_MASK_FOLIAGE, ray );
 	q.Proceed();
-	return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? gi2.x : 1.0f;
+	return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? rt_canopy( q.CommittedInstanceIndex(), gi2.x, view ) : 1.0f;
 }
 
 // The light a ray brings back: (bounced light, reached the sky), and where it met the world. A blade, a leaf or a twig sways

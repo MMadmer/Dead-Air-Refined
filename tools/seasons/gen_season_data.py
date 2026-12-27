@@ -683,7 +683,7 @@ def folder_at(cat, d):
 
 def bake_section(ltx):
     s = ltx.section('snow_bake', [
-        'Thresholds of the 1 m level bake (brief 3.3, followup_4 2): lengths in metres, heights above the hole-filled',
+        'Thresholds of the 1 m level bake (brief 3.3, followup_4 2): lengths in metres, heights above the',
         'ground, angles in degrees, materials by GMLib name. Axes: +x east, +z north.'])
     s += [
         ('texel', '1'),
@@ -693,7 +693,7 @@ def bake_section(ltx):
         ('crown_h', '2'),                 # passable crown at least this far above ground = canopy
         ('tree_disc', '0.8, 0.7'),        # tree visuals: disc of a x bbox half-width at weight b
         ('canopy_blur', '3'),
-        ('canopy_class', '0.5'),          # under_trees where T >= this
+        ('canopy_class', '0.5, 0.2'),     # under_trees where T >= a, its weight rising from a - b to a + b
         ('canopy_lee', '0.3'),            # lee fades out from T = this to T = 1 (a wood)
         ('canopy_shield', '0.45'),        # A *= 1 - a T
         ('tree_well', '0.2, 0.6'),        # M += melt b x a smooth bump over a < T < b
@@ -727,6 +727,12 @@ def bake_section(ltx):
         ('lut_bins', '256'),
         ('rail_dilation', '8'),
         ('wide_paved', '25'),             # paved area a disc of this diameter fits in: open-class depth, road melt (D5)
+        ('ground_step', '1.2, 0.25, 0.45'),  # a step of a m a metre the slopes of both sides foretell within b m, any of c m
+        ('ground_object', '60, 1'),       # a part standing over what is round it: an object under a m2, a roof over b m
+        ('ground_room', '1.8'),           # a floor deeper than this under a surface: it may be a roof or a deck
+        ('opening', '0.6, 5, 1, 0.4'),    # gaps of a..b m along a wall with c m of room behind, d m where the AI walks in
+        ('clear', '0.08, 0.35, 1.2'),     # snow at a doorway, its rise a metre outward, the metres before it begins
+        ('clear_sill', '0.1'),            # before a low window the snow ends this far under the sill
         ('road', 'materials\\asphalt, materials\\gravel, materials\\concrete'),
         ('rail', 'materials\\metal, materials\\metal_pipe'),
         ('skip', 'materials\\bush, materials\\bush_sux, materials\\death, materials\\fake, materials\\occ, '

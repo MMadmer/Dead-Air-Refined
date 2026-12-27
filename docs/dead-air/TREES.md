@@ -373,8 +373,8 @@ No billboard atlas ships: the engine draws every far picture of the vegetation i
   `level_lods` and `level_lods_nm`), A8R8G8B8, 4096 wide, a cell set's eight views in one row of 128-pixel cells, each
   view's uv inset by a gutter that holds the tree beyond its edges, a chain of levels down to a cell's texel. 64-pixel cells for every row when
   they do not fit 4096 lines. Beside the pair the
-  bake's foliage atlas `$user$da_tree_bb_mtl` (R8G8, half their size): the share of a texel's covered samples that are
-  leaves, and their translucency.
+  bake's foliage atlas `$user$da_tree_bb_mtl` (R8G8B8A8, half their size): the share of a texel's covered samples that are
+  leaves, their translucency, and the snow's share of the texel's albedo.
 - **The stock path's `level_lods`**: a copy of the level's atlas whose vegetation cells are drawn again (below).
 
 **The distance.** `R`, where the billboards begin, is where a 20 m tree stands the preset's `bb_px` render pixels tall
@@ -401,14 +401,16 @@ from that side (its wood's and its foliage's widest at the finest level, the gut
 coarsest that still has every limb, the last but one of three levels and more, else the last (`Mesh::bb_level`) - and
 every leaf the preset draws (the items at `z` 0), at the set's look (its trees' mean youth, the hemisphere light, dead,
 the red needles, the day's species tables, the snow). The bake writes the albedo, the normal in the bake camera's view
-space, the hemisphere light, and whether the sample is a leaf with its translucency. Four by four samples a texel,
+space, the hemisphere light, whether the sample is a leaf with its translucency, and the snow's share of its albedo. Four by four samples a texel,
 resolved into a staging chain - the coverage the samples' share, the rest their mean over the covered ones -, its
 empty texels filled from the levels above (push-pull: the filtering meets the leaves' colours, not black). Each
 level's alpha is scaled so the billboards' alpha test at the preset's reference (`r__aref_quality`) keeps the cell's
 coverage (`da_tree_bake_cover.cs`). What the billboards' shaders do to a texel is taken back so the G-buffer gets what
 the mesh gave it: the albedo's saturation and brightness (`r__lod_sat`, `r__lod_bright`), and the hemisphere light
 over the facets' vertex light (x 3.1 as `lod.vs`, then `r__lod_hemi`). The sun is no part of the bake: `da_tree_lod.ps`
-takes the leaves' sunlit side and their translucency under the frame's sun.
+takes the leaves' sunlit side and their translucency under the frame's sun. Nor is the snow's colour: the bake lays the
+snow in a neutral grey (`SHRUB_SNOW_BAKED`; `da_shrub_up.w` 1 tells the shaders of the bake), and `da_tree_lod.ps` puts the
+frame's snow (`SHRUBS.md`, "Snow on the plants") in its place by its share, so no change of the light bakes anything again.
 
 **When.** Every cell set at the level's first frame (the level log's `[trees] billboards baked` line), after a device
 reset, and on `r__trees_bb_rebake`. A jump of the season past two days (a save of another day, a time skip,

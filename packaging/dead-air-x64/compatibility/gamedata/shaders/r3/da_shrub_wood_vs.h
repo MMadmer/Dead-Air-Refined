@@ -22,6 +22,9 @@
 #include "common.h"
 #include "da_velocity.h"
 #include "da_shrub_common.h"
+#ifndef SHRUB_SHADOW
+#include "da_shrub_snow.h"
+#endif
 
 #ifdef SHRUB_WOOD_FAR
 // The far wood's (da_shrub_wood_far.ps): the bark's mean colour with its zone, lichen, algae, snow and the crown's light
@@ -35,17 +38,16 @@ struct v2p_shrub_wood
 	float4	n_a			: TEXCOORD3;	// view-space normal, hemi x occlusion
 	float4	alb_w		: TEXCOORD4;	// albedo (G-buffer encoding: the lower bark's of a zoned tree), the radius over the
 									// pixel floor (the wire rule's share)
-	float	snow		: TEXCOORD5;
-	float4	up_z		: TEXCOORD6;	// a zoned tree's upper bark's albedo, the zone's share at the vertex (-1 none)
-	float4	pr_k		: TEXCOORD7;	// the bark's rest position (the near wood's pr), the boundary run's frequency
+	float4	up_z		: TEXCOORD5;	// a zoned tree's upper bark's albedo, the zone's share at the vertex (-1 none)
+	float4	pr_k		: TEXCOORD6;	// the bark's rest position (the near wood's pr), the boundary run's frequency
 };
 #else
 struct v2p_shrub_wood
 {
 	float4	hpos		: SV_Position;
 #ifndef SHRUB_SHADOW
-	float4	hpos_cur	: TEXCOORD0;
-	float4	hpos_prev	: TEXCOORD1;
+	float4	hpos_cur	: TEXCOORD0;	// z the snow's albedo (red, G-buffer encoding, the far shade on it)
+	float4	hpos_prev	: TEXCOORD1;	// z the snow's albedo (green)
 	float4	pv_g		: TEXCOORD2;	// view-space position, the young twig's gloss
 	float4	n_u			: TEXCOORD3;	// view-space normal, the turn round the stem (0..1 from the axis's phase)
 	float4	t_v			: TEXCOORD4;	// view-space axis direction, the bark's v (tiles along)
@@ -60,7 +62,8 @@ struct v2p_shrub_wood
 												// the tiles round the segment's first and last ring
 	float	ring		: TEXCOORD11;	// 0 at the segment's first ring .. 1 at its last
 	float4	zone		: TEXCOORD12;	// a tree's upper bark: x its layer (-1 none), y its share here, z its tile's
-									// mean luminance (negative: it takes the lower's ridges first); w 0
+									// mean luminance (negative: it takes the lower's ridges first); w the
+									// snow's albedo (blue)
 	nointerpolation float	upper_tiles	: TEXCOORD13;	// the upper bark's tiles per the lower's
 	float3	pr			: TEXCOORD14;	// the rest position (m from the root, the instance's own offset): the bark's noises
 	float3	jn			: TEXCOORD15;	// a second bark mapping near a junction, the parent's - the place against the
@@ -246,7 +249,13 @@ void	shrub_wood_outputs	(inout v2p_shrub_wood O, shrub_inst I, float3 q, float3 
 	// into its bark, an olive-brown felt - the light round a trunk is the stand's gaps' and the ground's as much as the
 	// crown's. w: the species' tile, world metres - the upper bark's tongues.)
 	const float3 tint = I.tree ? lerp(cl.yzw, 1.0f, 0.67f * (1.0f - twig)) : cl.yzw;
-	O.lit = float4(tint * shrub_far_shade(light, view_z), SHRUB_BARK_TILE * max(shrub_prof(I.species, 14).w, 0.25f));
+	const float far_k = shrub_far_shade(light, view_z);
+	O.lit = float4(tint * far_k, SHRUB_BARK_TILE * max(shrub_prof(I.species, 14).w, 0.25f));
+	float3 snow_c = 0.0f;
+	[branch] if (da_shrub_sun.w > 0.0f)
+		snow_c = shrub_snow_albedo(da_shrub_up.w > 0.5f) * shrub_to_albedo(far_k.xxx).x;
+	O.hpos_cur.z = snow_c.r;
+	O.hpos_prev.z = snow_c.g;
 	// (A tree's widened wood stands whole: its pixels at the ratio itself, the pixel shader's root of its square.)
 	const float wr = r_true / max(floor_r, 1e-5f);
 	O.misc = float4(shrub_prof(I.species, 10).z, twig, snow, I.tree ? wr * wr : wr);
@@ -275,7 +284,7 @@ void	shrub_wood_outputs	(inout v2p_shrub_wood O, shrub_inst I, float3 q, float3 
 	// foot as low as its height asks) or by the wood's age (its radius), the trunk and the limbs only - the young wood
 	// wears the upper bark all along, but a dead twig or stub its weathered old bark (in the young one's smooth skin a
 	// dead stub on an old trunk read as a pale dowel).
-	O.zone = float4(-1.0f, 0.0f, 1.0f, 0.0f);
+	O.zone = float4(-1.0f, 0.0f, 1.0f, snow_c.b);
 	[branch] if (I.tree)
 	{
 		const float4 Z = shrub_prof(I.species, 17);
@@ -293,7 +302,7 @@ void	shrub_wood_outputs	(inout v2p_shrub_wood O, shrub_inst I, float3 q, float3 
 			const float k = lerp(level >= 2u && !stub ? 1.0f : k_age, level_p >= 2u ? 1.0f : k_age_p, J.w);
 			const float3 upper_mean = pow(max(s_shrub_bark_d.Load(int4(0, 0, int(Z.x + 0.5f), int(mips) - 1)).rgb, 0.0f), 2.2f);
 			// (z: the upper bark's mean luminance, negative where it takes the ridges first.)
-			O.zone = float4(Z.x, k, max(dot(upper_mean, float3(0.2126f, 0.7152f, 0.0722f)), 1e-4f) * (Z.w > 3.5f ? -1.0f : 1.0f), 0.0f);
+			O.zone.xyz = float3(Z.x, k, max(dot(upper_mean, float3(0.2126f, 0.7152f, 0.0722f)), 1e-4f) * (Z.w > 3.5f ? -1.0f : 1.0f));
 		}
 	}
 }
@@ -301,9 +310,9 @@ void	shrub_wood_outputs	(inout v2p_shrub_wood O, shrub_inst I, float3 q, float3 
 
 #if !defined(SHRUB_SHADOW) && defined(SHRUB_WOOD_FAR)
 // The far wood's colour of a bark (its mean in the species' tint, its cavity's): the young growth's over it, the lichen's
-// and the algae's means, the snow.
+// and the algae's means.
 float3	shrub_far_colour	(shrub_inst I, float3 bark, float cavity, float twig, float old_k, float h_rel, float foot, float shade_side,
-	float snow, float3 young_c)
+	float3 young_c)
 {
 	const float3 LUMW = float3(0.2126f, 0.7152f, 0.0722f);
 	float3 c = lerp(bark, young_c, twig) * lerp(1.0f, cavity, 0.35f);
@@ -311,8 +320,7 @@ float3	shrub_far_colour	(shrub_inst I, float3 bark, float cavity, float twig, fl
 	// shaded side.)
 	const float lichen = shrub_prof(I.species, 10).w * old_k * saturate(1.0f - 1.2f * h_rel);
 	c = lerp(c, dot(c, LUMW) * 1.15f * float3(0.93f, 1.03f, 0.9f), 0.075f * saturate(lichen * 3.0f));
-	c = lerp(c, c * float3(0.8f, 1.0f, 0.7f), saturate(shrub_prof(I.species, 10).w * old_k * foot * shade_side) * 0.6f);
-	return lerp(c, float3(0.8f, 0.82f, 0.85f), snow);
+	return lerp(c, c * float3(0.8f, 1.0f, 0.7f), saturate(shrub_prof(I.species, 10).w * old_k * foot * shade_side) * 0.6f);
 }
 
 // The far wood's outputs (da_shrub_wood_far.ps), the near ones' arguments: the bark as its tile's mean (its last mip) in
@@ -361,20 +369,25 @@ void	shrub_wood_outputs	(inout v2p_shrub_wood O, shrub_inst I, float3 q, float3 
 	const float foot = saturate(1.0f - (C.y - root.y - I.ground) / 0.4f);
 	const float3 sun_xz = normalize(float3(da_shrub_sun.x, 0.0f, da_shrub_sun.z) + float3(1e-4f, 0.0f, 0.0f));
 	const float shade_side = saturate(-dot(normalize(float3(n.x, 0.0f, n.z) + float3(1e-4f, 0.0f, 0.0f)), sun_xz) + 0.25f);
-	const float3 lit = (I.tree ? lerp(cl.yzw, 1.0f, 0.67f * (1.0f - twig)) : cl.yzw) * shrub_far_shade(light, view_z);
+	const float far_k = shrub_far_shade(light, view_z);
+	const float3 lit = (I.tree ? lerp(cl.yzw, 1.0f, 0.67f * (1.0f - twig)) : cl.yzw) * far_k;
+	float3 snow_c = 0.0f;
+	[branch] if (snow > 0.0f)
+		snow_c = shrub_snow_albedo(da_shrub_up.w > 0.5f) * shrub_to_albedo(far_k.xxx).x;
 	// (The cavity's shade on the normal's occlusion by the zone's share here: the hem's tongues are the pixel shader's.)
 	const float cavity_k = lerp(cavity, cavity_up, saturate(zone_k));
-	O.pv_g = float4(mul(m_WV, float4(q, 1.0f)).xyz, lerp(0.015f, 0.008f + 0.05f * shrub_prof(I.species, 4).z, twig) * (1.0f - snow));
+	O.pv_g = float4(mul(m_WV, float4(q, 1.0f)).xyz,
+		lerp(lerp(0.015f, 0.008f + 0.05f * shrub_prof(I.species, 4).z, twig), SHRUB_SNOW_GLOSS, snow));
 	O.n_a = float4(mul((float3x3)m_WV, n), saturate(I.hemi) * ao * lerp(1.0f, cavity_k, 0.7f));
 	const float wr = r_true / max(floor_r, 1e-5f);
-	O.alb_w = float4(shrub_to_albedo(shrub_far_colour(I, bark * tint, cavity, twig, old_k, h_rel, foot, shade_side, snow, young_c) * lit),
-		I.tree ? wr * wr : wr);
-	O.snow = snow;
+	O.alb_w = float4(lerp(shrub_to_albedo(shrub_far_colour(I, bark * tint, cavity, twig, old_k, h_rel, foot, shade_side, young_c) * lit),
+		snow_c, snow), I.tree ? wr * wr : wr);
 	O.up_z = float4(0.0f, 0.0f, 0.0f, zone_k);
 	O.pr_k = 0.0f;
 	[branch] if (zone_k >= 0.0f)
 	{
-		O.up_z.rgb = shrub_to_albedo(shrub_far_colour(I, bark_up * tint, cavity_up, twig, old_k, h_rel, foot, shade_side, snow, young_c) * lit);
+		O.up_z.rgb = lerp(shrub_to_albedo(shrub_far_colour(I, bark_up * tint, cavity_up, twig, old_k, h_rel, foot, shade_side, young_c) * lit),
+			snow_c, snow);
 		// (The near wood's rest position and run frequency: the hem's tongues where the near bark has them.)
 		O.pr_k = float4(q_rest - root + float3(shrub_u01(shrub_hash(I.seed * 3u + 1u)), shrub_u01(shrub_hash(I.seed * 3u + 2u)),
 			shrub_u01(shrub_hash(I.seed * 3u + 3u))) * 64.0f, clamp(0.3f / max(SHRUB_BARK_TILE * max(shrub_prof(I.species, 14).w, 0.25f), 0.05f), 0.6f, 2.5f));

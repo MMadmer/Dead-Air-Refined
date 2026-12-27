@@ -523,7 +523,7 @@ void da_snow_field_set(SSnowField&& field)
     const size_t n = size_t(field.dim_x) * size_t(field.dim_z);
     const bool ok = n && field.texel > 0.f && field.ground.size() == n && field.top.size() == n &&
         field.weights.size() == n && field.factors.size() == n && field.lut_S.size() == 365 &&
-        field.lut_Mc.size() == 365 && (field.solid.empty() || field.solid.size() == n) &&
+        field.lut_Mc.size() == 365 && field.clear.size() == n && (field.solid.empty() || field.solid.size() == n) &&
         (field.cover.empty() || field.cover.size() == n) && (field.shelter.empty() || field.shelter.size() == n);
     if (!ok)
     {
@@ -869,6 +869,13 @@ float da_snow_depth_at(float x, float z)
     const auto at = [&](size_t i) {
         return da_snow_texel_depth(*f, i, S, Mc) * (sheltered ? 1.f - float(f->shelter[i]) * (1.f / 255.f) : 1.f);
     };
+    return std::min(bilerp(t, at(t.i00), at(t.i10), at(t.i01), at(t.i11)), da_snow_clear_at(*f, x, z));
+}
+
+float da_snow_clear_at(const SSnowField& f, float x, float z)
+{
+    const STexelTap t = tap(f, x, z);
+    const auto at = [&](size_t i) { return da_snow_clear_m(f.clear[i]); };
     return bilerp(t, at(t.i00), at(t.i10), at(t.i01), at(t.i11));
 }
 
@@ -890,7 +897,7 @@ float da_snow_surface_y(float x, float z)
     if (!f)
         return -flt_max;
     const STexelTap t = tap(*f, x, z);
-    // the ground's snow lies on the terrain under a cover, on the top elsewhere
+    // the ground's snow lies on the ground under a cover, on the top elsewhere (a deck the AI walks)
     const bool covers = !f->cover.empty();
     const auto base = [&](size_t i) { return covers && f->cover[i] ? f->ground[i] : f->top[i]; };
     return bilerp(t, base(t.i00), base(t.i10), base(t.i01), base(t.i11)) + da_snow_depth_at(x, z);

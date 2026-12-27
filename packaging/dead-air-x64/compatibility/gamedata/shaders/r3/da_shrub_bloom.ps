@@ -24,6 +24,7 @@
 #include "common.h"
 #include "da_velocity.h"
 #include "da_material_codes.h"
+#include "da_shrub_snow.h"
 
 struct p_shrub_bloom
 {
@@ -1472,7 +1473,11 @@ f_deffer	main	(p_shrub_bloom I)
 	// raspberry at a quarter of its colour). A willow's cotton and the petals let the light through as blades do.
 	const bool solid = what > 0.5f && what < 1.5f && (shape < 8.5f || shape > 9.5f);
 	const bool juicy = shape < 1.5f || (shape > 2.5f && shape < 4.5f) || shape > 9.5f;
-	const float mtl = da_pack_foliage_mtl(solid ? (juicy ? 0.517f : 0.3f) : (what > 1.5f ? 0.5f : 0.75f), I.hpos.xy, uint(frame));
+	// (The snow on a flower or a catkin lets no more light through than a snowed leaf, and is as dull.)
+	const float tr = lerp(solid ? (juicy ? 0.517f : 0.3f) : (what > 1.5f ? 0.5f : 0.75f), DA_FOLIAGE_TR_MIN, I.c2.w);
+	gloss = lerp(gloss, SHRUB_SNOW_GLOSS, I.c2.w);
+	SHRUB_SNOWED(I.c2.w);
+	const float mtl = da_pack_foliage_mtl(tr, I.hpos.xy, uint(frame));
 	f_deffer O = pack_gbuffer(float4(N, I.t_h.w * ao), float4(I.pv_u.xyz, mtl), float4(saturate(colour), gloss));
 	O.velocity = da_velocity(I.hpos_cur, I.hpos_prev);
 	return O;

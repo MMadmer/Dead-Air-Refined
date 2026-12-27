@@ -6,11 +6,10 @@
 // colour as the vertices worked it out - a zoned tree's two barks by the hem's tongues here (the near bark's boundary run
 // over the zone's share: a white poplar's dark foot kept its tongues, not a gradient between two rings) -, the tube's
 // normal; a twig the wire rule widened keeps its share of the pixels as the near wood's (da_shrub_wood.ps); the snow on
-// the upper side takes the snow code.
+// the upper side is in the colour.
 
 #include "common.h"
 #include "da_velocity.h"
-#include "da_material_codes.h"
 #include "da_shrub_common.h"
 
 struct p_shrub_wood_far
@@ -21,9 +20,8 @@ struct p_shrub_wood_far
 	float4	pv_g		: TEXCOORD2;
 	float4	n_a			: TEXCOORD3;
 	float4	alb_w		: TEXCOORD4;
-	float	snow		: TEXCOORD5;
-	float4	up_z		: TEXCOORD6;
-	float4	pr_k		: TEXCOORD7;
+	float4	up_z		: TEXCOORD5;
+	float4	pr_k		: TEXCOORD6;
 };
 
 f_deffer	main	(p_shrub_wood_far I)
@@ -42,8 +40,7 @@ f_deffer	main	(p_shrub_wood_far I)
 		const float zs = saturate(zy + (shrub_zone_run(I.pr_k.xyz, I.pr_k.w) - 0.5f) * 7.0f * zy * (1.0f - zy));
 		alb = lerp(alb, I.up_z.rgb, saturate((zs * 1.3f - 0.3f) / 0.7f));
 	}
-	const float mtl = I.snow > 0.55f ? da_mtl_from_code(DA_MTL_SNOW) : 0.125f;
-	f_deffer O = pack_gbuffer(float4(normalize(I.n_a.xyz), I.n_a.w), float4(I.pv_g.xyz, mtl), float4(saturate(alb), I.pv_g.w));
+	f_deffer O = pack_gbuffer(float4(normalize(I.n_a.xyz), I.n_a.w), float4(I.pv_g.xyz, 0.125f), float4(saturate(alb), I.pv_g.w));
 	O.velocity = da_velocity(I.hpos_cur, I.hpos_prev);
 	return O;
 }

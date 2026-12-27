@@ -4,7 +4,8 @@
 //
 // The current snow depth of the fine window ($user$da_snow_fine, da_snow.cpp) over a list of 64 x 64
 // tiles: the season depth from the level fields as a cubic B-spline (da_sn_depth_smooth: no slope crease
-// at the 1 m texel borders) with the ragged margin of thin snow, the fine trail map resolved against it
+// at the 1 m texel borders) with the ragged margin of thin snow, never deeper than the clearance of an entrance
+// (so neither are the trails snowfall refills), the fine trail map resolved against it
 // (RotTR: carve only where the deformer reached below the surface; never below the compacted residual),
 // and the slight rim the displaced snow builds beside a print. The previous frame's depth moves to the
 // high half, so the motion vectors of every consumer see what the surface did. How much of the snow a
@@ -32,7 +33,7 @@ uniform float4 da_sn_fresh1;
 
 groupshared uint gs_l0[DA_SN_GS * DA_SN_GS];
 groupshared float gs_lv[DA_SN_LV * DA_SN_LV];
-groupshared float gs_road[DA_SN_LV * DA_SN_LV];
+groupshared float2 gs_place[DA_SN_LV * DA_SN_LV]; // x the clearance of the entrances (unorm), y the road's share
 
 bool da_sn_in_rect(int2 t, float4 r)
 {
@@ -60,7 +61,7 @@ void main(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID, uint gi : SV_Gro
 	{
 		const int2 t = lv0 + int2(gi % DA_SN_LV, gi / DA_SN_LV);
 		gs_lv[gi] = da_sn_texel_depth(t);
-		gs_road[gi] = s_da_sn_weights.Load(int3(t, 0)).z;
+		gs_place[gi] = float2(s_da_sn_clear.Load(int3(t, 0)), s_da_sn_weights.Load(int3(t, 0)).z);
 	}
 	GroupMemoryBarrierWithGroupSync();
 
@@ -82,16 +83,16 @@ void main(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID, uint gi : SV_Gro
 				row += wx[i] * gs_lv[(s0.y + j) * DA_SN_LV + s0.x + i];
 			D += wz[j] * row;
 		}
-		D = da_sn_shape(max(D, 0.0), xz, 1.0, patchy) * (1.0 - da_sn_shelter(xz));
-
-		// the road's share of the texel at the true point, bilinear (the compacted residual of a print there)
+		// at the true point: the clearance of the entrances (da_sn_clear, the same terms in the same order) and the
+		// road's share of the texel (the compacted residual of a print there)
 		const float2 pr = da_sn_level_coord(xz);
 		const float2 pri = floor(pr);
 		const float2 fr = pr - pri;
 		const int2 r0 = int2(pri) - lv0;
-		const float road = lerp(lerp(gs_road[r0.y * DA_SN_LV + r0.x], gs_road[r0.y * DA_SN_LV + r0.x + 1], fr.x),
-			lerp(gs_road[(r0.y + 1) * DA_SN_LV + r0.x], gs_road[(r0.y + 1) * DA_SN_LV + r0.x + 1], fr.x), fr.y);
-		const float share = lerp(da_sn_comp.x, da_sn_comp.y, road);
+		const float2 place = lerp(lerp(gs_place[r0.y * DA_SN_LV + r0.x], gs_place[r0.y * DA_SN_LV + r0.x + 1], fr.x),
+			lerp(gs_place[(r0.y + 1) * DA_SN_LV + r0.x], gs_place[(r0.y + 1) * DA_SN_LV + r0.x + 1], fr.x), fr.y);
+		D = da_sn_ground_depth(da_sn_shape(max(D, 0.0), xz, 1.0, patchy), da_sn_shelter(xz), 2.55 * place.x);
+		const float share = lerp(da_sn_comp.x, da_sn_comp.y, place.y);
 		const int2 c = int2(tid.xy) + DA_SN_AP;
 		float surf = da_sn_resolve(D, gs_l0[c.y * DA_SN_GS + c.x], share);
 

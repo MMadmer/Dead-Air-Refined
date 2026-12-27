@@ -38,6 +38,8 @@ public:
     // Every tree of the level by its root, said by the renderer as a level is loaded and until it is unloaded: the plants'
     // sound and the bake of the snow go by it.
     xr_vector<Fvector> level_trees;
+    // The boxes of every water surface the renderer draws in the level, said the same way (env/DrawnWater.h).
+    xr_vector<Fbox> level_water;
 
     CEffect_Rain* eff_Rain{};
     CEffect_WindVeg* eff_WindVeg{};

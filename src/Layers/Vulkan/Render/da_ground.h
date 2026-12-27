@@ -14,7 +14,8 @@ class CBackend;
 
 // The collision triangles of the level as raw SRVs: verts = float3 per vertex (12 B), tris = uint4 per
 // triangle (i0, i1, i2, flags) with flags bits 0-15 the GMLib material index, bit 16 passable, bit 17 water
-// (liquid and passable), bit 18 road (asphalt / gravel / concrete, rails excluded).
+// (liquid and passable, and drawn as water: env/DrawnWater.h), bit 18 road (asphalt / gravel /
+// concrete, rails excluded).
 struct DaGroundCdb
 {
     gvk::ShaderResourceView* verts = nullptr;

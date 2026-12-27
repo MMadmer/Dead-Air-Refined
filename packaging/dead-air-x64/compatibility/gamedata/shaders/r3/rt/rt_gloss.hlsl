@@ -89,7 +89,7 @@ float gl_canopy( float3 origin, float3 dir, float tmax )
 	RayQuery<RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES> q;
 	q.TraceRayInline( rt_scene, RAY_FLAG_NONE, RT_MASK_FOLIAGE, ray );
 	q.Proceed();
-	return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? 0.3f : 1.0f;
+	return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT ? rt_canopy( q.CommittedInstanceIndex(), 0.3f, view ) : 1.0f;
 }
 
 #define GL_FOOTPRINT 1

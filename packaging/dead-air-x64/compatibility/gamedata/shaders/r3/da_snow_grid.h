@@ -10,12 +10,6 @@
 // The water mesh bobs by 1/30 m (watermove.h): bare ice stands above that.
 #define DA_SN_ICE_LIFT 0.04
 
-// Three depth-buffer steps at view depth z (D24S8, near plane 0.05 m): the thinnest separation that wins.
-float da_sn_dz(float view_z)
-{
-	return view_z * view_z * (3.0 / (0.05 * 16777216.0));
-}
-
 // The lowest the snow surface may lie beside a frozen pond of this level, seen at view depth z: over the
 // water mesh's bob by the depth steps it needs to win. Anything lower (the sheet, the bank's foot and the
 // flat shore just above the waterline) is drawn over by the water mesh's own ice as it bobs.
@@ -39,11 +33,13 @@ struct da_sn_grid_v2p
 	float3 Pw : TEXCOORD1;    // world position
 	float3 Pv : TEXCOORD2;    // view position
 	float wet : TEXCOORD3;    // water share at the vertex, 1 on a bank beside frozen water (da_snow_grid.ps cuts per pixel there)
-	float4 hcur : TEXCOORD4;  // unjittered clip position now
-	float4 hprev : TEXCOORD5; // unjittered clip position on the previous frame
+	float2 dry : TEXCOORD4;   // the land's cuts: x over a hollow finer than the cells, y across a step of the base
+	float hb : TEXCOORD5;     // the height of the snow base the vertex stands on
+	float4 hcur : TEXCOORD6;  // unjittered clip position now
+	float4 hprev : TEXCOORD7; // unjittered clip position on the previous frame
 	float4 hpos : SV_Position;
 	float clip : SV_ClipDistance0;  // < 0: the snow is too thin for geometry here (the layer draws it)
-	float2 cull : SV_CullDistance0; // x < 0 at all three corners: a cliff; y: inside the finer level
+	float2 cull : SV_CullDistance0; // x < 0 at all three corners: a step no snow lies on; y: inside the finer level
 };
 
 #endif // DA_SNOW_GRID_H

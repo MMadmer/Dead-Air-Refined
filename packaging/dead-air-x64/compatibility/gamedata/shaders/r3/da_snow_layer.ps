@@ -6,11 +6,14 @@
 // pixel (stencil 1) gets the snow of its world position, at every distance, on every deferred shader
 // without editing any of them. The result goes to two scratch targets; da_snow_apply.ps writes it back
 // (a G-buffer target cannot be read while it is written).
-//   coverage  snow depth (season + trails, its thin margin ragged), slope, exposure (what lies over the
-//             fall line shelters, a bank beside it does not), dark ground losing thin snow first, the
-//             class cover keys on onset/melt days, roads covered whole from December to February (D5),
-//             a static surface standing over the snow (a roof past the shells' reach, a crate, a sill) its
-//             own cover, anything else above the snow surface at most a light up-facing dusting (D8)
+//   coverage  snow depth (season + trails, the covers' shelter, its thin margin ragged), slope, dark ground
+//             losing thin snow first, the class cover keys on onset/melt days, roads covered whole from
+//             December to February (D5); deep snow covers whole, as the grid that ends beside it;
+//             a static surface standing over the snow (a roof past the shells' reach, a crate, a step, a
+//             fence's cap) its own cover, anything else above it at most a light up-facing dusting (D8).
+//             A height is compared with the snow base by the slack of its reading (da_sn_slack), and past
+//             the near window the place alone tells the ground where nothing stands over it (da_sn_cover):
+//             the cover of a far pixel never turns on the steps of the depth buffer
 //   look      the class albedo of the month, compacted prints and roads (tyre ruts, a little dirt),
 //             water-logged hollows, litter, thin snow letting the ground through (two-way diffuse
 //             transmission) and breaking into a mottle at its margin, a subtle wet dark ring around
@@ -33,7 +36,6 @@
 uniform float4x4 da_sn_v2w;  // view -> world
 uniform float4x4 da_sn_w2v;  // world -> view
 uniform float4 da_sn_sun;    // xyz world direction to the sun, w its strength 0..1 (0 while it is down or hidden)
-uniform float4 da_sn_wind;   // xy direction the wind blows to (xz), z tan of the flakes' slant, w unused
 uniform float4 da_sn_layer;  // x onset/melt dusting weight, y dusting above the surface, z glint strength, w metres per pixel at 1 m
 uniform float4 da_sn_layer2; // x snowfall freshness 0..1, y detail normal range (m), z glint range (m), w unused
 
@@ -105,31 +107,6 @@ float3 da_sn_noise(float2 p, uint salt)
 	return float3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, du.x * ((b - a) + k * u.y), du.y * ((c - a) + k * u.x));
 }
 
-// Share of the sky's snowfall reaching p. Only what lies above the fall line from p shelters it (a roof,
-// an eave, a bridge deck); a bank, a kerb or a wall foot beside it does not. The fall line climbs upwind
-// by the flakes' slant; five taps of the snow base: straight over p at 0.3 m (0.4 of the weight) and a
-// cross of four at 1.2 m, 0.35 m out (the soft edge of an eave). The base is a conservative raster (each
-// texel holds its highest point), so on a slope it stands up to half a texel's rise above the surface:
-// not cover.
-// The opened topmost surface at xz in the near window (DA_SN_NONE beyond it: past the window the depth itself
-// carries the covers' shelter).
-float da_sn_cover_top(float2 xz)
-{
-	const float2 d = abs(xz - da_sn_win.xy);
-	[branch] if (max(d.x, d.y) > da_sn_win.z)
-		return DA_SN_NONE;
-	const int n = int(da_sn_win2.x);
-	const float2 p = xz * da_sn_win2.y - 0.5;
-	const float2 i = floor(p);
-	const float2 f = p - i;
-	const int2 t = int2(i);
-	const float4 h = float4(s_da_ground_base.Load(int3(da_sn_wrap(t, n), 0)).w, s_da_ground_base.Load(int3(da_sn_wrap(t + int2(1, 0), n), 0)).w,
-		s_da_ground_base.Load(int3(da_sn_wrap(t + int2(0, 1), n), 0)).w, s_da_ground_base.Load(int3(da_sn_wrap(t + int2(1, 1), n), 0)).w);
-	[branch] if (min(min(h.x, h.y), min(h.z, h.w)) < DA_SN_NONE * 0.5)
-		return max(max(h.x, h.y), max(h.z, h.w));
-	return lerp(lerp(h.x, h.y, f.x), lerp(h.z, h.w, f.x), f.y);
-}
-
 // The topmost static surface at xz (x) and its texel (y, m): the near window's raw raster (each texel its highest
 // point), the level's 1 m field beyond it. DA_SN_NONE where nothing is.
 float2 da_sn_static_top(float2 xz)
@@ -144,21 +121,20 @@ float2 da_sn_static_top(float2 xz)
 	return float2((v > 0.0) ? da_sn_lvl.x + v * da_sn_lvl.y : DA_SN_NONE, 1.0 / da_snow_level_xf.x);
 }
 
-float da_sn_exposure(float3 p, float3 n)
+// The height of the static surface p lies on where it is the topmost there, DA_SN_NONE where p is under something or
+// stands on it: the top of p's own texel - p at most a loose thing's height over it (15 cm) and `reach` under it, with
+// the rise of a surface of gradient g over the texel and the slack of its reading -, or, where that texel holds something taller which the surface
+// ends at (a house's wall by its steps and its porch, a balcony's rail), the one of the four beside it at p's height.
+float da_sn_lying_on(float3 p, float g, float reach, float slack)
 {
-	const float2 grad = -n.xz / max(n.y, 0.25);
-	const float lift = 0.5 * (abs(grad.x) + abs(grad.y)) / max(da_sn_win2.y, 1.0);
-	const float2 slant = -da_sn_wind.xy * min(da_sn_wind.z, 0.5);
-	float clear = 0.0;
-	[unroll] for (int k = 0; k < 5; ++k)
-	{
-		const float h = (k == 0) ? 0.3 + lift : 1.2;
-		const float2 o = (k == 0) ? float2(0.0, 0.0) : float2((k == 1) ? 0.35 : ((k == 2) ? -0.35 : 0.0), (k == 3) ? 0.35 : ((k == 4) ? -0.35 : 0.0));
-		const float yT = da_sn_cover_top(p.xz + o + slant * h);
-		const float c = (yT < DA_SN_NONE * 0.5) ? 1.0 : saturate((p.y + h - yT) / 0.15 + 0.5);
-		clear += c * ((k == 0) ? 0.4 : 0.15);
-	}
-	return clear;
+	const float2 own = da_sn_static_top(p.xz);
+	const float run = g * own.y + slack, over = 0.15 + slack;
+	[branch] if (p.y > own.x - reach - run)
+		return (p.y < own.x + over) ? own.x : DA_SN_NONE;
+	const float4 tops = float4(da_sn_static_top(p.xz + float2(own.y, 0.0)).x, da_sn_static_top(p.xz - float2(own.y, 0.0)).x,
+		da_sn_static_top(p.xz + float2(0.0, own.y)).x, da_sn_static_top(p.xz - float2(0.0, own.y)).x);
+	const float4 level = select(and(p.y < tops + over, p.y > tops - 0.15 - run), tops, DA_SN_NONE.xxxx);
+	return max(max(level.x, level.y), max(level.z, level.w));
 }
 
 float da_sn_level_now(int2 t)
@@ -559,6 +535,11 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 	const float view_dist = length(Pv);
 	const float footprint = view_dist * da_sn_layer.w;
 	float3 base = da_sn_base(Pw.xz);
+	// How far this pixel's height may read off the base (da_sn_slack), by its own slope while it faces up.
+	const float up = saturate((Nw.y - 0.35) * 5.0);
+	const float grad = sqrt(saturate(1.0 - Nw.y * Nw.y)) / max(Nw.y, 0.35);
+	const float past = da_sn_past_window(Pw.xz);
+	const float slack = da_sn_slack(view_z, footprint, grad * up, past / da_snow_level_xf.x);
 	float D;
 	float2 dgrad;
 	da_sn_depth_grad(Pw.xz, D, dgrad);
@@ -614,7 +595,7 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 		{
 			float2 ice = da_sn_ice_at(Pw.xz);
 			frozen_pond = ice.x > 0.5;
-			[branch] if (frozen_pond && waterline.y > 0.5 && Pw.y > waterline.x - 0.02 && Pw.y < waterline.x + max(ice.y, D) + 0.5)
+			[branch] if (frozen_pond && waterline.y > 0.5 && Pw.y > waterline.x - 0.015 - slack && Pw.y < waterline.x + max(ice.y, D) + 0.5 + slack)
 			{
 				const float bank = saturate((0.75 - waterline.y) * 4.0);
 				ice.y = max(ice.y, D * bank);
@@ -626,10 +607,12 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 		}
 	}
 	// Under the water surface of open water (base.x is that surface there): the lake bed stays as it is, the
-	// water pass draws over it; a grid pixel on it is the sheet of a closing ice front.
+	// water pass draws over it, and what stands out of it takes snow as it emerges; a grid pixel on it is the sheet of a
+	// closing ice front.
+	float emerged = 1.0;
 	[branch] if (base.z > 0.5 && !frozen_pond && !shell)
 	{
-		[branch] if (grid && Pw.y > base.x - 0.02)
+		[branch] if (grid && Pw.y > base.x - 0.015 - slack)
 		{
 			const float2 ice = da_sn_ice_at(Pw.xz);
 			[branch] if (ice.x > 0.5)
@@ -640,7 +623,9 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 				return o;
 			}
 		}
-		[branch] if (!grid && Pw.y < base.x - 0.03)
+		[flatten] if (!grid)
+			emerged = saturate((Pw.y - base.x + 0.035 - slack) / max(slack, 0.01));
+		[branch] if (emerged <= 0.0)
 		{
 			[branch] if (dbg > 0)
 				da_sn_write(o, P, Nw, 0.0, true, float3(0.9, 0.0, 0.9), C.a, hemi_in);
@@ -655,14 +640,29 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 	if (backdrop)
 		base.x = Pw.y - D;
 	// Anything standing above the snow surface gets at most a light up-facing dusting (D8) - but a static
-	// surface lying open to the sky (a roof past the shells' reach, a crate's or a slab's top, a sill: on the
+	// surface lying open to the sky (a roof past the shells' reach, a crate's or a slab's top, a step: on the
 	// collision's topmost surface) carries the snow a roof keeps, as a cover of its own. The grid is the snow
-	// surface itself (at a shore it stands over the bank's thin snow where the snow on the ice runs on). The step
-	// from what lies under the snow to what stands in it is a few centimetres: over 15, a rifle lying in its dent
-	// took the snow's cover and went out of sight.
-	const float above = grid ? 0.0 : saturate((Pw.y - (base.x + D) - 0.005) / 0.04);
+	// surface itself (at a shore it stands over the bank's thin snow where the snow on the ice runs on). Near the
+	// camera the step from what lies under the snow to what stands in it is a few centimetres: over 15, a rifle lying
+	// in its dent took the snow's cover and went out of sight. What lies a storey under the base (a cellar, a
+	// passage under the ground) takes none.
+	const float over = Pw.y - (base.x + D);
+	float above = 0.0, below = 0.0;
+	[branch] if (!grid)
+	{
+		above = saturate((over - slack) / max(slack, 0.04));
+		below = saturate((base.x - Pw.y - 0.3 - slack) / 0.3);
+		// Past the near window the base is one of metre texels, and a height tells the ground from what stands on it by
+		// chance. Where no cover stands within a metre the ground itself faces the sky, whatever its height reads: only
+		// what reads a metre off it and more is something else (somebody walking there).
+		[branch] if (past * up > 0.0 && max(above, below) > 0.0 && da_sn_cover(Pw.xz) < 0.25)
+		{
+			above = lerp(above, saturate((over - 1.0 - slack) / 0.5), past * up);
+			below = lerp(below, saturate((base.x - Pw.y - 1.0 - slack) / 0.5), past * up);
+		}
+	}
 	// What stands over the snow facing sideways or down - a wall, a trunk, a fence, a body's flank - takes none of
-	// the layer's snow: out before the season's, the slope's and the exposure's lookups (a good share of the screen;
+	// the layer's snow: out before the season's and the slope's lookups (a good share of the screen;
 	// before, the ground's slope under a wall's foot gave it a strip of dust).
 	[branch] if (above >= 1.0 && Nw.y <= 0.35)
 		return o;
@@ -692,10 +692,12 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 	}
 	// The slope that sheds snow is the ground's, not its normal map's: a pixel lying on the snow base
 	// takes the steeper of the two only where the geometry itself is steep.
-	// (A steep face at a cliff of the base is the cliff itself - a pit's wall in a voxel terrain: the snow surface crosses
-	// it in a line.)
-	const bool on_base = surf > 0.5 && abs(Pw.y - base.x) < 0.2 && (Nw.y > 0.35 || base.y > 0.02);
-	const float ny = on_base ? max(Nw.y, rsqrt(1.0 + dot(gb, gb))) : Nw.y;
+	// (A steep face at a cliff of the base is the cliff itself - a pit's wall in a voxel terrain, a house's: the snow
+	// surface crosses it in a line.)
+	float on_base = (Nw.y > 0.35 || base.y > 0.02) ? surf * (1.0 - above) * (1.0 - below) : 0.0;
+	[branch] if (!grid && (1.0 - up) * on_base > 0.0)
+		on_base *= lerp(da_sn_base_whole(Pw.xz), 1.0, up);
+	const float ny = lerp(Nw.y, max(Nw.y, rsqrt(1.0 + dot(gb, gb))), on_base);
 
 	// ---- coverage --------------------------------------------------------------------------
 	const float slope = saturate((ny - 0.35) / 0.40);
@@ -710,36 +712,37 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 	// last. By class, not by the pixel's albedo: a texture's light and dark texels would keep and lose it in
 	// turn and freckle the whole surface.
 	const float dark = lerp(dot(w, float4(0.85, 0.9, 0.65, 1.0)), 1.0, saturate(D / 0.04));
-	const float lay = max(smoothstep(0.005, 0.03, D) * dark, dust);
 	// December to February a road is snow from kerb to kerb (D5)
 	const float road = saturate((da_snow_cover.z - 0.95) * 20.0) * step(0.004, w.z);
-	// the exposure (five base lookups) only where snow can lie at all, and not on the grid (its cover is 1)
-	float expo = 0.0;
-	[branch] if (!grid && above < 1.0 && max(lay, road * step(0.2, ny)) > 0.001)
-		expo = da_sn_exposure(Pw, Nw);
-	float cov = lay * expo * slope;
-	cov = lerp(cov, max(cov, expo * saturate((ny - 0.2) / 0.3)), road);
+	// The depth carries the covers' shelter; the dust and the road's cover, which come of no depth, take it here.
+	float sky = 1.0;
+	[branch] if (!grid && above < 1.0 && max(dust, road) > 0.0)
+		sky = 1.0 - da_sn_shelter(Pw.xz);
+	const float lay = max(smoothstep(0.005, 0.03, D) * dark, dust * sky);
+	// Snow deep enough for the grid lies whole: the depth has taken the slope's share, and beside the grid's end - its
+	// reach, a wall's foot, a step - the layer goes on as the grid did.
+	const float whole = smoothstep(0.05, 0.1, D) * on_base;
+	float cov = lay * lerp(slope, 1.0, whole);
+	cov = lerp(cov, max(cov, sky * saturate((ny - 0.2) / 0.3)), road) * (1.0 - below) * emerged;
 	// The roof's own cover on a static top over the snow (above).
 	float coat = 0.0;
 	float Dcoat = 0.0;
 	float2 coat_g = float2(0.0, 0.0);
-	[branch] if (above > 0.0 && ny > 0.5 && Nw.y > 0.45)
+	[branch] if (above > 0.0 && Nw.y > 0.5)
 	{
-		// On a cover only - the pixel itself standing a cover's height over the snow (a roof, a slab, a vehicle, a
-		// stump; not the ground a body or a boot lies on), eased in over its lowest 15 cm - and open to the sky: 15 cm
-		// over the raster's highest point at most, under it by no more than a rim's or a rail's height (60 cm: a truck's
-		// bed lies that far under its collision box, and its coat came out in diagonal teeth) and the slope's run over a
-		// texel. (Gated by its texel's top over the texel's base instead, a stump's flaring
-		// roots, a crate's slats and a trailer's bed beside its rails turned white in squares of the 0.25 m window:
-		// sheets with toothed edges.)
-		const float2 st = da_sn_static_top(Pw.xz);
-		const float dy = Pw.y - st.x;
-		const float run = st.y * sqrt(saturate(1.0 - ny * ny)) / ny;
-		const float over = Pw.y - (base.x + D);
-		[branch] if (st.x > DA_SN_NONE * 0.5 && over > 0.15 && dy < 0.15 && dy > -(0.6 + run))
+		// On what stands over the snow and lies open to the sky (da_sn_lying_on): the pixel and the static surface under
+		// it both rise from it, so a kerb and a step carry snow from their first centimetres on, and a body, a boot or a
+		// rifle on the ground does not. A roof, a slab or a vehicle may lie under its texel's top by a rim's or a rail's
+		// height (60 cm: a truck's bed lies that far under its collision box, and its coat came out in diagonal teeth);
+		// what rises less than 15 to 30 cm, by a quarter of that (a stump's flaring roots and a crate's slats turned
+		// white in squares of the window's texels).
+		const float top = da_sn_lying_on(Pw, grad, lerp(0.15, 0.6, smoothstep(0.15, 0.3, over)), slack);
+		const float rise = min(over, top - (base.x + D));
+		const float risen = saturate((rise - 0.02 - 0.5 * slack) / max(slack, 0.03));
+		[branch] if (risen > 0.0)
 		{
-			Dcoat = da_sn_roof_depth(Pw.xz, ny).x;
-			coat = smoothstep(0.005, 0.03, Dcoat) * smoothstep(0.15, 0.3, over);
+			Dcoat = da_sn_roof_depth(Pw.xz, Nw.y).x;
+			coat = smoothstep(0.005, 0.03, Dcoat) * risen;
 			// Pressed by a boot or a bullet (the roof map, as on the shells): the coat thins where it was pressed - the
 			// cover under it shows through a print's floor - and its slope shades the print's walls.
 			const float dep = da_sn_roof_dep(Pw.xz);
@@ -754,7 +757,7 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 		}
 	}
 	// the dusting (a corpse, a creature, a loose prop) grows while it snows: a fresh body is not white
-	cov = lerp(cov, max(da_sn_layer.y * slope * (0.4 + 0.6 * da_sn_layer2.x), coat), above);
+	cov = lerp(cov, max(da_sn_layer.y * slope * (0.4 + 0.6 * da_sn_layer2.x), coat) * emerged, above);
 	[branch] if (grid)
 		cov = 1.0;
 
@@ -797,7 +800,7 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 	// which drew lighter and darker slabs along the terrain's edges. Eased in over 3 cm of that rise, so nothing
 	// switches along a line.
 	float Dr = D;
-	const float lift = (grid && !backdrop && !shell) ? saturate((Pw.y - (base.x + D) - 0.02) / 0.03) : 0.0;
+	const float lift = (grid && !backdrop && !shell) ? saturate((over - 0.015 - slack) / max(slack, 0.03)) : 0.0;
 	[branch] if (lift > 0.0)
 	{
 		Dr = lerp(D, max(D, da_sn_ice_at(Pw.xz).y), lift);
@@ -806,8 +809,9 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 	}
 	// The grid's own snow is deep (from its thinnest drawn depth on); thinner snow it keeps - the flat shore of
 	// a frozen pond and the bank beside it - breaks up like the layer's thin snow, eased over 3 to 5 cm: switched
-	// at 4 cm, the see-through on one side and the opaque clumps on the other drew tone steps along that depth.
-	const float thin = grid ? saturate((0.05 - Dr) / 0.02) : 1.0;
+	// at 4 cm, the see-through on one side and the opaque clumps on the other drew tone steps along that depth. The
+	// layer's deep snow is as whole as the grid's.
+	const float thin = grid ? saturate((0.05 - Dr) / 0.02) : 1.0 - whole;
 	float R = da_sn_opacity(Dr, rho, re);
 	// Thin snow is no even film: it lies in the ground's hollows and in the shade of its lumps and leaves
 	// the bumps first, so a thinning margin breaks into clumps before the ground shows through whole
@@ -860,7 +864,9 @@ da_sn_layer_out main(float2 tc : TEXCOORD0, float4 pos2d : SV_Position
 	}
 
 	// ---- albedo ------------------------------------------------------------------------------
-	float3 A = (w.x + w.w) * da_snow_albedo_open.rgb + w.y * da_snow_albedo_trees.rgb + w.z * da_snow_albedo_road.rgb;
+	// (under bare crowns the snow is as white as in the open: only what their leaves keep is the trees' own)
+	const float shade = w.y * da_sn_lvl.z;
+	float3 A = (w.x + w.w + w.y - shade) * da_snow_albedo_open.rgb + shade * da_snow_albedo_trees.rgb + w.z * da_snow_albedo_road.rgb;
 	A *= 1.0 - 0.3 * saturate(wet - da_snow_surf.z);
 	// prints: compacted, denser snow at about three quarters of the fresh snow's albedo
 	A *= lerp(1.0, 0.8, trod);

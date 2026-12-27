@@ -24,6 +24,7 @@
 #include <array>
 #include "xrCDB/xr_area.h"
 #include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/env/DrawnWater.h"
 #include "xrEngine/env/Openness.h"
 #include "xrEngine/env/Water.h"
 #include "xrEngine/env/Weather.h"
@@ -202,23 +203,6 @@ bool is_liquid(const CDB::TRI& tri)
 {
     const SGameMtl* mtl = GMLib.GetMaterialByIdx(u16(tri.face.material));
     return mtl && mtl->Flags.test(SGameMtl::flLiquid);
-}
-
-// Least |n.y| a liquid face may have and still count as a water SURFACE: 45 degrees. The liquid
-// material is on more than water sheets - the rookie village cellars on Cordon carry it on their
-// floors and on 2.3 m walls. A wall projects to a sliver in XZ, misses every texel centre and was
-// stamped by its centroid at its TOP vertex, so the field put a surface over the cellar a metre
-// above the eye of anyone standing in it. A waterfall's face is not a surface to stand under either.
-constexpr float water_surface_min_ny = 0.7071f;
-
-bool is_water_surface(const CDB::TRI& tri, const Fvector* verts)
-{
-    if (!is_liquid(tri))
-        return false;
-    Fvector n;
-    n.mknormal_non_normalized(verts[tri.verts[0]], verts[tri.verts[1]], verts[tri.verts[2]]);
-    const float len = n.magnitude();
-    return len > EPS_S && _abs(n.y) >= water_surface_min_ny * len;
 }
 
 // ---- The baked water field -------------------------------------------------------------------
@@ -515,7 +499,7 @@ void bake_shore(xr_vector<env::WaterMap::Texel>& field, const float texel)
 // wave attenuation to the wade state reads this instead of asking the collision again, so it is
 // worth a few dozen milliseconds once per level. Runs after measure_water_body has found the
 // bodies, whose measured depth is the fallback where the detail grid has no ground.
-void bake_water_field(CObjectSpace& space, const env::OpennessFrame& openness, env::WaterMap& map)
+void bake_water_field(CObjectSpace& space, const xr_vector<u8>& water, const env::OpennessFrame& openness, env::WaterMap& map)
 {
     CDB::MODEL* model = space.GetStaticModel();
     const CDB::TRI* tris = space.GetStaticTris();
@@ -554,12 +538,12 @@ void bake_water_field(CObjectSpace& space, const env::OpennessFrame& openness, e
 
     bool any = false;
 
-    // Every liquid triangle, unstrided - the body measurement can afford to skip one because it
+    // Every triangle of water, unstrided - the body measurement can afford to skip one because it
     // only wants an extent and a mean, but a triangle skipped here is a hole in the map.
     for (u32 i = 0; i < count; ++i)
     {
         const CDB::TRI& tri = tris[i];
-        if (!is_water_surface(tri, verts))
+        if (!water[i])
             continue;
 
         const Fvector& va = verts[tri.verts[0]];
@@ -815,7 +799,7 @@ void bake_water_field(CObjectSpace& space, const env::OpennessFrame& openness, e
 // sweep qa_water_goto walks. The extent gives the sea-state solver its fetch, the mean depth
 // gives the waves their shallow-water attenuation and the optics their path length. A level
 // with no liquid triangle has no body, and costs nothing further.
-void measure_water_body(CObjectSpace& space, xr_vector<env::WaterBody>& bodies)
+void measure_water_body(CObjectSpace& space, const xr_vector<u8>& water, xr_vector<env::WaterBody>& bodies)
 {
     CDB::MODEL* model = space.GetStaticModel();
     const CDB::TRI* tris = space.GetStaticTris();
@@ -833,7 +817,7 @@ void measure_water_body(CObjectSpace& space, xr_vector<env::WaterBody>& bodies)
     for (u32 i = 0; i < count; i += stride)
     {
         const CDB::TRI& tri = tris[i];
-        if (!is_water_surface(tri, verts))
+        if (!water[i])
             continue;
         for (int k = 0; k < 3; ++k)
             extent.modify(verts[tri.verts[k]]);
@@ -852,7 +836,7 @@ void measure_water_body(CObjectSpace& space, xr_vector<env::WaterBody>& bodies)
     for (u32 i = 0; i < count; i += stride)
     {
         const CDB::TRI& tri = tris[i];
-        if (!is_water_surface(tri, verts))
+        if (!water[i])
             continue;
 
         Fvector c;
@@ -970,12 +954,14 @@ void da_bake_world_fields(CObjectSpace& space)
     CEnvironment& environment = env::services();
     environment.openness.Load(*space.GetStaticModel(), space.GetBoundingVolume());
     env::WaterMap map;
-    measure_water_body(space, map.bodies);
+    // The liquid faces nothing draws are left out: no ponds of window frames and cellars.
+    const xr_vector<u8> water = env::drawn_water(*space.GetStaticModel());
+    measure_water_body(space, water, map.bodies);
     // Unconditionally, and not only where the sweep above found water. The field's water
     // channels come out empty on a dry level - which is correct, and every consumer gates on
     // coverage rather than on the map existing - but the puddle fill it bakes alongside them is
     // terrain concavity, and that is worth having on the levels that are nothing but terrain.
-    bake_water_field(space, environment.openness.State(), map);
+    bake_water_field(space, water, environment.openness.State(), map);
     environment.water.SetMap(std::move(map));
     // The season's snow: 1 m fields of ground, top and classes and this level's LUT, after the water it reads.
     da_snow_bake_level();

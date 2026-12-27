@@ -6960,7 +6960,7 @@ ref_spring_mid   = 109.5
 ref_spring_late  = 134.5
 ref_summer       = 195.5
 
-; Thresholds of the 1 m level bake (brief 3.3, followup_4 2): lengths in metres, heights above the hole-filled
+; Thresholds of the 1 m level bake (brief 3.3, followup_4 2): lengths in metres, heights above the
 ; ground, angles in degrees, materials by GMLib name. Axes: +x east, +z north.
 [snow_bake]
 texel           = 1
@@ -6970,7 +6970,7 @@ slope           = 0.35, 0.4
 crown_h         = 2
 tree_disc       = 0.8, 0.7
 canopy_blur     = 3
-canopy_class    = 0.5
+canopy_class    = 0.5, 0.2
 canopy_lee      = 0.3
 canopy_shield   = 0.45
 tree_well       = 0.2, 0.6
@@ -7004,6 +7004,12 @@ cover_eps       = 0.01
 lut_bins        = 256
 rail_dilation   = 8
 wide_paved      = 25
+ground_step     = 1.2, 0.25, 0.45
+ground_object   = 60, 1
+ground_room     = 1.8
+opening         = 0.6, 5, 1, 0.4
+clear           = 0.08, 0.35, 1.2
+clear_sill      = 0.1
 road            = materials\asphalt, materials\gravel, materials\concrete
 rail            = materials\metal, materials\metal_pipe
 skip            = materials\bush, materials\bush_sux, materials\death, materials\fake, materials\occ, materials\water, materials\water_radiation

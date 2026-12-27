@@ -17,15 +17,6 @@
 // r__motion_vectors view).
 namespace xray::render
 {
-
-namespace
-{
-// The water visuals the forward pass is about to draw, with their screen-space area (for the
-// LOD the forward pass picks). Collected before it, because drawing consumes the lists; once per
-// frame for everybody who redraws them (the motion vectors, the ray traced reflections' requests).
-xr_vector<R_dsgraph::_NormalItem> g_da_water_velocity_items;
-u32 g_da_water_collect_frame = u32(-1);
-
 // The water surface shaders: water.vs through water_soft (effects_water.s and its two
 // siblings). The distortion element (waterd*) never reaches the normal lists.
 bool da_is_water_pass(const SPass* pass)
@@ -35,6 +26,14 @@ bool da_is_water_pass(const SPass* pass)
     pcstr name = pass->program->vs->cName.c_str();
     return name && !strncmp(name, "water", 5) && strncmp(name, "waterd", 6);
 }
+
+namespace
+{
+// The water visuals the forward pass is about to draw, with their screen-space area (for the
+// LOD the forward pass picks). Collected before it, because drawing consumes the lists; once per
+// frame for everybody who redraws them (the motion vectors, the ray traced reflections' requests).
+xr_vector<R_dsgraph::_NormalItem> g_da_water_velocity_items;
+u32 g_da_water_collect_frame = u32(-1);
 
 // The da_fullscreen.vs quad: xy is the clip-space position, zw the texture coordinate.
 void da_velocity_quad(CBackend& cmd_list, ref_geom& geom)

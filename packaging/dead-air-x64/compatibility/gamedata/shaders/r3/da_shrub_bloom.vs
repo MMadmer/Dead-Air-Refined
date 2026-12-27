@@ -18,6 +18,7 @@
 #include "common.h"
 #include "da_velocity.h"
 #include "da_shrub_common.h"
+#include "da_shrub_snow.h"
 
 // Fruit layouts (da_shrub_bloom.ps reads the same codes).
 #define FL_SINGLE	0.0f	// one fruit on its stalk, a pair on one stalk, a few fanned on their own
@@ -43,7 +44,7 @@ struct v2p_shrub_bloom
 										// times its stalk's base's distance behind the quad's centre, w its layout (FL_*)
 	float4	fb			: TEXCOORD9;	// x the group's radius, y a stalk's radius (quad units; a pod's too), z a shrivelled
 										// fruit's size
-	float4	c2			: TEXCOORD10;	// the stalks' colour (G-buffer encoding; a pod's too)
+	float4	c2			: TEXCOORD10;	// the stalks' colour (G-buffer encoding; a pod's too), w the snow's share of c0
 };
 
 #ifndef SHRUB_BLOOM_OWN_SITES
@@ -323,11 +324,14 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID SHRUB_BLO
 	}
 	// Snow on a flower's or a catkin's upper side. Not on a fruit group or a pod: their quad turns to the eye, and from
 	// above every one of them read as snowed over, the haws under it pink-white (snow slides off a round fruit).
-	const float snow = what == 1.0f ? 0.0f : da_shrub_sun.w * saturate(n.y);
-	c0 = lerp(c0, 0.82f, snow * 0.6f);
+	const float snow = what == 1.0f ? 0.0f : 0.6f * da_shrub_sun.w * saturate(n.y);
 	// Past the near cascade, the self-shadow the far shadow maps lose (as the leaves round it).
 	const float far_k = shrub_far_shade(float(E.w.w & 0xFFu) / 255.0f, max(dot(site - da_shrub_cam.xyz, da_shrub_fwd.xyz), 0.05f));
-	O.c0 = float4(shrub_to_albedo(c0 * cl.yzw * far_k), what);
+	const float shade = shrub_to_albedo(far_k.xxx).x;
+	float3 c0_e = shrub_to_albedo(c0 * cl.yzw * far_k);
+	[branch] if (snow > 0.0f)
+		c0_e = lerp(c0_e, shrub_snow_albedo(da_shrub_up.w > 0.5f) * shade, snow);
+	O.c0 = float4(c0_e, what);
 	O.c1 = float4(shrub_to_albedo(c1 * cl.yzw * far_k), shape);
 	O.misc = float4(what == 1.0f ? P3.w : P3.y, stage, V.hash, aspect);
 	if (group || pod)
@@ -352,7 +356,7 @@ v2p_shrub_bloom	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID SHRUB_BLO
 		// An inflorescence's florets: their diameter over its length, and the axis between them.
 		const float floret = shrub_seas(sp, 12).w;
 		O.fb = float4(floret > 0.0f ? floret : 0.12f, 0.0f, 0.0f, 0.0f);
-		O.c2 = float4(shrub_to_albedo(lerp(shrub_seas(sp, 10).rgb, leaf_mean, 0.7f) * cl.yzw), 0.0f);
+		O.c2 = float4(shrub_to_albedo(lerp(shrub_seas(sp, 10).rgb, leaf_mean, 0.7f) * cl.yzw), snow * shade);
 	}
 	return O;
 }

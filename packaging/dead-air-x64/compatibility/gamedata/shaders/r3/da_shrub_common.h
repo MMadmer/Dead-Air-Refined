@@ -66,7 +66,8 @@ uniform float4	da_shrub_time;	// x time, y previous time, z 1 = motion vectors, 
 #define SHRUB_MV_NEAR		15.0f
 bool	shrub_mv_deform	(float3 p)	{ return da_shrub_time.z > 0.5f && dot(p - da_shrub_cam.xyz, da_shrub_fwd.xyz) < SHRUB_MV_NEAR; }
 uniform float4	da_shrub_sun;	// xyz towards the sun (world), w snow on the branches now (0..1)
-// The world's up in view space (the pixel shaders' way to the world: m_V reads zero there in these passes).
+// The world's up in view space (the pixel shaders' way to the world: m_V reads zero there in these passes), w 1: the
+// billboards' bake.
 uniform float4	da_shrub_up;
 uniform float4	da_shrub_bend_cap;	// x the bend buffer's slots of this frame, y of a frame back (the view's); past them the
 							// vertex shaders walk the chain of axes themselves
@@ -1000,6 +1001,28 @@ float4	shrub_crown_light	(float vis, uint s, bool dead, float3 leaf)
 float	shrub_translucency	(float tr, float3 to_cam)
 {
 	return lerp(DA_FOLIAGE_TR_MIN, tr, smoothstep(-0.15f, 0.55f, dot(-to_cam, da_shrub_sun.xyz)));
+}
+
+// Where the snow lies on the leaves: in clumps, whole on the ones it takes and none on the rest, so that a branch reads as
+// white caps over dark needles (an even wash turned a conifer to beige cotton). The clump's draw (0..1) at a leaf's place m
+// at rest in its model - the billboards' bake takes the same leaves -, in cells of SHRUB_SNOW_CLUMP metres whose borders
+// each leaf's own place frays.
+#define SHRUB_SNOW_CLUMP	0.3f
+float	shrub_snow_draw	(float3 m)
+{
+	const uint3 b = asuint(m);
+	const uint h = shrub_hash(b.x * 0x8da6b343u ^ b.y * 0xd8163841u ^ b.z * 0xcb1ab31fu);
+	const float3 fray = float3(h & 0x3FFu, (h >> 10) & 0x3FFu, (h >> 20) & 0x3FFu) * (1.0f / 1023.0f) - 0.5f;
+	const uint3 c = asuint(int3(floor(m * (1.0f / SHRUB_SNOW_CLUMP) + 0.6f * fray)));
+	return shrub_u01(shrub_hash(c.x * 0x8da6b343u ^ c.y * 0xd8163841u ^ c.z * 0xcb1ab31fu ^ 0x9e3779b9u));
+}
+
+// The snow's share of a leaf whose clump drew `draw`, where `chance` of the snow lies: over the draws its mean is the
+// chance itself, whatever the ramp between the two.
+float	shrub_snow_cap	(float chance, float draw)
+{
+	const float ramp = max(0.4f * min(chance, 1.0f - chance), 1e-4f);
+	return chance > 0.0f ? saturate((chance - draw) / ramp + 0.5f) : 0.0f;
 }
 
 // The live greens: a little of the blade grass's extra chroma (the weathers' warm light and the colour grade take a

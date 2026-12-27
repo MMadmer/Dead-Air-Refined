@@ -4,10 +4,12 @@
 //
 // The upgraded trees' and bushes' far billboards (da_trees.cpp cards_upload, docs/dead-air/TREES.md "The billboards"):
 // a plant's card shows its two views nearest the eye's at once, as the stock billboards do (lod.vs). Its crown sways with
-// the field, the heading and the waveform of the trunks (da_trees.cpp trunk_push); its root stands still.
+// the field, the heading and the waveform of the trunks (da_trees.cpp trunk_push); its root stands still. The frame's
+// snow on the plants goes with it (da_shrub_snow.h): da_tree_lod.ps puts it in place of the bake's.
 
 #include "common.h"
 #include "da_wind_field.h"
+#include "da_shrub_snow.h"
 
 // A card: its picture's top left corner in the world, w the hemisphere light; the way across the picture, w its two views'
 // cells of the atlas, 16 bits each; the way down it, w its alpha and the second view's share, 16 bits each.
@@ -21,9 +23,9 @@ struct vf
 	float3	Pe			: TEXCOORD0;
 	float2	tc0			: TEXCOORD1;
 	float2	tc1			: TEXCOORD2;
-	float4	af			: COLOR1;		// hemisphere light, the same, alpha, factor
-	float4	hpos_cur	: TEXCOORD7;	// motion vector (da_velocity.h)
-	float4	hpos_prev	: TEXCOORD8;
+	float4	af			: COLOR1;		// hemisphere light, the snow's albedo (green), alpha, factor
+	float4	hpos_cur	: TEXCOORD7;	// motion vector (da_velocity.h), z the snow's albedo (red)
+	float4	hpos_prev	: TEXCOORD8;	// the same, z the snow's albedo (blue)
 	float4	hpos		: SV_Position;
 };
 
@@ -70,12 +72,15 @@ vf	main	(uint vid : SV_VertexID, uint iid : SV_InstanceID)
 	// The camera's motion only: the card's own sway is small this far out.
 	o.hpos_cur = mul(m_VP_nojit, pos);
 	o.hpos_prev = mul(m_VP_prev, pos);
+	const float3 snow = shrub_snow_albedo(false);
+	o.hpos_cur.z = snow.r;
+	o.hpos_prev.z = snow.b;
 	o.Pe = mul(m_V, pos).xyz;
 	const uint row = uint(da_tree_card_atlas.z + 0.5f);
 	const float2 at = gutter + float2(u, v) * texels;
 	o.tc0 = (float2(cell.x % row, cell.x / row) * side_px + at) * da_tree_card_atlas.xy;
 	o.tc1 = (float2(cell.y % row, cell.y / row) * side_px + at) * da_tree_card_atlas.xy;
-	o.af = float4(r0.w, r0.w, float(af & 0xFFFFu) / 65535.0f, float(af >> 16) / 65535.0f);
+	o.af = float4(r0.w, snow.g, float(af & 0xFFFFu) / 65535.0f, float(af >> 16) / 65535.0f);
 	return o;
 }
 FXVS;

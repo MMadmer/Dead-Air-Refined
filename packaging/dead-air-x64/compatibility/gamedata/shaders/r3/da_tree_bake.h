@@ -4,8 +4,9 @@
 //
 // The billboards' runtime bake (docs/dead-air/TREES.md, da_trees_bake.cpp): what its passes share - the targets it
 // renders (the albedo and its coverage; the normal in the bake camera's view space and the hemisphere light, what the
-// stock lod.ps reads from level_lods and level_lods_nm; the foliage, what the trees' own billboard shader da_tree_lod.ps
-// writes the material from) and the quads of its passes over the staging and the atlases.
+// stock lod.ps reads from level_lods and level_lods_nm; the foliage and the snow, what the trees' own billboard shader
+// da_tree_lod.ps writes the material and the snow's colour from) and the quads of its passes over the staging and the
+// atlases.
 #ifndef DA_TREE_BAKE_H
 #define DA_TREE_BAKE_H
 
@@ -13,7 +14,8 @@ struct f_tree_bake
 {
 	float4	albedo	: SV_Target0;	// rgb the albedo as the G-buffer holds it, a the coverage
 	float4	normal	: SV_Target1;	// rgb the normal (x 0.5 + 0.5), a the hemisphere light
-	float4	mtl		: SV_Target2;	// r the share of the covered samples that are foliage, g their translucency (below)
+	float4	mtl		: SV_Target2;	// r the share of the covered samples that are foliage, g their translucency (below), b the
+									// snow's share of the albedo (da_shrub_snow.h SHRUB_SNOWED)
 };
 // (The atlas pair's top level alone: the foliage's atlas is half their size, its levels theirs from the second down.)
 struct f_tree_bake_pair
@@ -36,11 +38,12 @@ float3	tree_bake_n_in	(float3 c)	{ return c * 2.0f - 1.0f; }
 float3	tree_bake_n_out	(float3 n)	{ return n * 0.5f + 0.5f; }
 
 // A sample's foliage from the material its G-buffer shader wrote (m) and a leaf's translucency (tr, the near tiers' own
-// looking into the sun): foliage or not, and the translucency over the codes' least, of their span (da_material_codes.h).
-float4	tree_bake_mtl_out	(float m, float tr)
+// looking into the sun): foliage or not, and the translucency over the codes' least, of their span (da_material_codes.h);
+// the snow's share of its albedo as it is.
+float4	tree_bake_mtl_out	(float m, float tr, float snow)
 {
 	const float leaf = da_is_foliage(m) ? 1.0f : 0.0f;
-	return float4(leaf, leaf * saturate((tr - DA_FOLIAGE_TR_MIN) / (3.0f * DA_FOLIAGE_TR_STEP)), 0.0f, 0.0f);
+	return float4(leaf, leaf * saturate((tr - DA_FOLIAGE_TR_MIN) / (3.0f * DA_FOLIAGE_TR_STEP)), saturate(snow), 0.0f);
 }
 
 // sRGB-encoded colours to linear and back (the stock path's gains are linear, as the offline bake's).

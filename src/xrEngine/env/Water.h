@@ -59,7 +59,8 @@ struct WaterMap
     };
     // Metres of standing water that a fill of 1 means (DA_PUDDLE_FILL_MAX in r3\da_puddles.h).
     static constexpr float fill_depth = .25f;
-    // The classes of the water: standing 0, indoors, running. The shaders read them as 0, 0.5 and 1.
+    // The classes of the water: standing 0, indoors - a cellar, a flooded storey: it never freezes -, running. The shaders
+    // read them as 0, 0.5 and 1.
     static constexpr u8 class_indoor = 128;
     static constexpr u8 class_running = 255;
 

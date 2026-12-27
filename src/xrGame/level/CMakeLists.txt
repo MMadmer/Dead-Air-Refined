@@ -48,6 +48,10 @@ xray_game_module(xrGameLevel
     small_animals.h
     small_animals_rules.cpp
     small_animals_rules.h
+    SnowGround.cpp
+    SnowGround.h
+    SnowOpenings.cpp
+    SnowOpenings.h
     sound_obstacles.h
     space_restriction.cpp
     space_restriction.h

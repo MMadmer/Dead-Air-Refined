@@ -1,20 +1,21 @@
 #pragma hlsl 2021
 // [DA] The upgraded trees' far billboards (da_tree_lod.vs, docs/dead-air/TREES.md "The billboards"): lod.ps
-// as it is, its one change the material - the foliage's codes the trees' near tiers write (da_shrub_cluster.ps), where
+// as it is but for the material - the foliage's codes the trees' near tiers write (da_shrub_cluster.ps), where
 // the bake found leaves (da_trees_bake.cpp: the foliage atlas, the share of a texel that is leaves and their
-// translucency), so the light through a forest's leaves against the sun goes on past the billboards' distance. The
-// stock path's billboards keep lod.ps.
+// translucency), so the light through a forest's leaves against the sun goes on past the billboards' distance - and the
+// snow, the frame's own in place of the bake's grey (da_shrub_snow.h). The stock path's billboards keep lod.ps.
 
 #include "common.h"
 #include "sload.h"
 #include "shared\frame_constants.h"
+#include "da_shrub_snow.h"
 
 // x = hemi share, y = saturation, z = brightness (r__lod_* knobs; 1/1/1 = stock).
 static const float4 da_lod_tune = da_frame.da_lod_tune;
 // x the frame (0 .. 63) the foliage codes' dither turns with, as the near tiers' (0 without motion vectors).
 uniform float4	da_tree_lod;
 // The bake's foliage atlas (half the pair's size): r the share of the texel that is leaves, g their translucency over the
-// codes' least, of their span (da_material_codes.h).
+// codes' least, of their span (da_material_codes.h), b the snow's share of its albedo.
 Texture2D	s_tree_mtl;
 
 struct vf
@@ -22,9 +23,9 @@ struct vf
 	float3	position	: TEXCOORD0;
 	float2	tc0			: TEXCOORD1;	// base0
 	float2	tc1			: TEXCOORD2;	// base1
-	float4	af			: COLOR1;		// hemisphere light, the same, alpha, factor
-	float4	hpos_cur	: TEXCOORD7;	// motion vector (da_velocity.h)
-	float4	hpos_prev	: TEXCOORD8;
+	float4	af			: COLOR1;		// hemisphere light, the snow's albedo (green), alpha, factor
+	float4	hpos_cur	: TEXCOORD7;	// motion vector (da_velocity.h), z the snow's albedo (red)
+	float4	hpos_prev	: TEXCOORD8;	// the same, z the snow's albedo (blue)
 	float4	hpos		: SV_Position;
 };
 
@@ -50,7 +51,7 @@ f_deffer	main	(vf I)
 	clip(D.w * I.af.z - def_aref);
 
 	const float4 H = lerp(s_hemi.Sample(smp_linear, I.tc0), s_hemi.Sample(smp_linear, I.tc1), I.af.w);
-	const float2 M = lerp(s_tree_mtl.Sample(smp_base, I.tc0).rg, s_tree_mtl.Sample(smp_base, I.tc1).rg, I.af.w);
+	const float3 M = lerp(s_tree_mtl.Sample(smp_base, I.tc0).rgb, s_tree_mtl.Sample(smp_base, I.tc1).rgb, I.af.w);
 	float3 N = normalize(H.xyz * 2.0f - 1.0f);
 	// (A mirrored tree's picture runs the other way across the view, its normals with it.)
 	if (ddx(I.tc0.x) * ddx(I.position.x) + ddy(I.tc0.x) * ddy(I.position.x) < 0.0f)
@@ -62,6 +63,7 @@ f_deffer	main	(vf I)
 	// the small bake texture ate.
 	const float hemi = H.w * I.af.x * da_lod_tune.x;
 	float3 rgb = lerp(dot(D.rgb, float3(0.299f, 0.587f, 0.114f)).xxx, D.rgb, da_lod_tune.y) * da_lod_tune.z;
+	rgb = max(rgb + M.z * (float3(I.hpos_cur.z, I.af.y, I.hpos_prev.z) - SHRUB_SNOW_BAKED), 0.0f);
 
 	// The far tiers take back four fifths of the sun's share their parts' normals gain over their leaves' (a far part's
 	// cells at a fifth of their own facing: 0.48 of the share, da_shrub_cluster.ps); the bake leaves it out, a billboard
@@ -72,7 +74,7 @@ f_deffer	main	(vf I)
 		rgb *= pow(max(1.0f - 0.48f * M.x * sunlit, 0.0f), 1.0f / 2.2f);
 	}
 
-	O = pack_gbuffer(float4(N, hemi), float4(I.position + N * def_virtualh / 2.h, tree_lod_mtl(M, I.position, I.hpos.xy)), float4(rgb, def_gloss));
+	O = pack_gbuffer(float4(N, hemi), float4(I.position + N * def_virtualh / 2.h, tree_lod_mtl(M.xy, I.position, I.hpos.xy)), float4(rgb, def_gloss));
 
 	// Motion vector (da_velocity.h)
 	O.velocity = da_velocity(I.hpos_cur, I.hpos_prev);

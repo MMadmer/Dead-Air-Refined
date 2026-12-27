@@ -13,6 +13,7 @@
 #include "common.h"
 #include "da_velocity.h"
 #include "da_shrub_mass.h"
+#include "da_shrub_snow.h"
 
 // The sun's share on a part's shading normal N (view space); the trees' billboard bake takes its mean over the sun's
 // headings (da_tree_bake_mass.ps: one billboard stands for trees turned every way).
@@ -134,16 +135,13 @@ f_deffer	main	(p_shrub_mass I)
 	// twigs keep theirs.
 	// (Not a needle brush's: its cells face the eye with the crown's light of the tufts they stand for - with the far
 	// self-shade on top a juniper's far crown went near black, half its near tier's light.)
-	colour *= needles ? 1.0f : shrub_far_shade(light, I.pv_x.z);
+	const float shade = needles ? 1.0f : shrub_far_shade(light, I.pv_x.z);
+	colour *= shade;
 	[branch] if (M.leaf > 0.5f && M.bloom < 0.5f)
 	{
 		const float y_c = dot(colour, float3(0.2126f, 0.7152f, 0.0722f));
 		colour = lerp(y_c.xxx, colour, blob ? 0.93f : 0.97f);
 	}
-	// Snow on the part's upper side, the near leaves' rule (da_shrub_leaf_vs.h) on its dome's normal and its leaf's: a
-	// wash of half the snow over every part turned the far conifers to beige cotton.
-	const float3 n_snow = normalize(n_part + (needles ? 0.0f : 0.5f) * nl);
-	colour = lerp(colour, float3(0.8f, 0.82f, 0.85f), da_shrub_sun.w * saturate(dot(n_snow, up_v) * 1.8f - 0.4f));
 
 	// Half its own, half the part's, the own half fading as the leaf goes edge-on, kept on the viewer's side - the near
 	// leaves' rule (da_shrub_leaf_ps.h); a cell of a few pixels keeps two fifths of its own half, the rest growing in
@@ -158,7 +156,8 @@ f_deffer	main	(p_shrub_mass I)
 	// where it faces the sun, by the sun's share of the light: under an overcast sky or at night the share gains nothing.)
 	const float l_sun = dot(L_sun_color.rgb, float3(0.2126f, 0.7152f, 0.0722f)), l_sky = dot(L_hemi_color.rgb, float3(0.2126f, 0.7152f, 0.0722f));
 	const float sunlit = l_sun / max(l_sun + l_sky, 1e-4f) * SHRUB_SUNLIT(N);
-	colour *= 1.0f - 0.8f * (1.0f - 2.0f * foot) * sunlit;
+	const float sun_k = 1.0f - 0.8f * (1.0f - 2.0f * foot) * sunlit;
+	colour *= sun_k;
 	// The species' own far value and chroma on its open, light top, where its calibration is off (shrub_prof row 16: a
 	// dog rose's young leaflets on its canes' tips; the body kept - a trim of the whole colour left the tops pale).
 	// (Skipped where the species keeps the defaults: one value for a whole draw of it.)
@@ -168,9 +167,22 @@ f_deffer	main	(p_shrub_mass I)
 		const float top = smoothstep(0.35f, 0.85f, I.part.w);
 		colour = lerp(dot(colour, float3(0.2126f, 0.7152f, 0.0722f)).xxx, colour, lerp(1.0f, P16.z, top)) * lerp(1.0f, P16.y, top);
 	}
+	// Snow on the part's upper side, the near leaves' rule (da_shrub_leaf_vs.h) on its dome's normal and its leaf's, each
+	// cell - a leaf, or a clump of them far off - by its own draw.
+	float3 albedo = shrub_to_albedo(colour);
+	[branch] if (da_shrub_sun.w > 0.0f)
+	{
+		const float3 n_snow = normalize(n_part + (needles ? 0.0f : 0.5f) * nl);
+		const float snow = shrub_snow_cap(da_shrub_sun.w * saturate(dot(n_snow, up_v) * 1.8f - 0.4f), frac(M.h * 43.7f + I.dens.w));
+		const float snow_k = shrub_to_albedo((shade * sun_k).xxx).x;
+		albedo = lerp(albedo, float3(I.pv_x.w, I.hpos_cur.z, I.hpos_prev.z) * snow_k, snow);
+		tr = lerp(tr, DA_FOLIAGE_TR_MIN, snow);
+		gloss = lerp(gloss, SHRUB_SNOW_GLOSS, snow);
+		SHRUB_SNOWED(snow * snow_k);
+	}
 	const float mtl = M.leaf > 0.5f ? da_pack_foliage_mtl(tr, I.hpos.xy, uint(frame)) : 0.125f;
 	f_deffer O = pack_gbuffer(float4(N, M.leaf > 0.5f ? shrub_face_hemi(I.t_h.w, N) : I.t_h.w), float4(I.pv_x.xyz, mtl),
-		float4(saturate(shrub_to_albedo(colour)), gloss));
+		float4(saturate(albedo), gloss));
 	O.velocity = da_velocity(I.hpos_cur, I.hpos_prev);
 	return O;
 }

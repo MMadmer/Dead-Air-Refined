@@ -322,6 +322,21 @@ took any, and a stock patch's interpolated normal faces in (its light comes from
 the shading normal's. The pixel shaders reach the world through `da_shrub_up` (the world's up in view space, set
 per draw): `m_V` reads zero in these passes, and the snow line and the leaves' downward hemi below drew nothing.
 
+**Snow on the plants** (`da_shrub_snow.h`). It is as white as the ground's beside it under any sun. The ground's snow is
+lit and white-balanced by its material code (`SNOW.md`, `da_snow_light.h`, `combine_1.ps`); a plant keeps its own code -
+the snow's is the snow layer's grid - and under a warm sun and a warm sky its snow, a white of its own, read beige. So
+its albedo is the ground snow's (`da_snow_albedo_open` x `DA_SNOW_TINT`) times what the snow's code does to the frame's
+light: the light of the sky's zenith and of the sun (on half of a crown's snow) on a level place of the ground's snow
+over the same light on a plant, by the ground's own functions, held under the encoding's one with its hue kept. One
+colour a frame, worked out by the vertex shaders, for every distance step: the leaves, the wood, the flowers and the
+billboards. It is mixed over the plant in the G-buffer's encoding, which the light multiplies, under the crown's far
+shade but not its green light; a snowed leaf lets through the least the foliage's codes hold and is as dull as snow.
+On the leaves it lies in clumps: the chance is the snow x the facing up (a needle sprig's mostly by the crown's normal,
+before the wind), and a leaf takes it whole or not at all by the draw of its cell of 0.3 m at rest in its model
+(`shrub_snow_draw`, `shrub_snow_cap`: the mean over the cells is the chance), so a conifer's branch is white caps over
+dark needles; an even wash of the same mean turned the crowns to beige cotton. The billboards' bake takes the same
+leaves and lays the snow in a neutral grey, its share of a texel beside the foliage's (`TREES.md`).
+
 **Where they sit.** A bush's flowers, fruits and catkins sit at its leaves' places, as a tree's do (`TREES.md`, "Flowers,
 fruit and catkins"): `bloom_m2` and `catkin_m2` say how many a square metre of the crown's surface bears, counted on the
 photographs, so a small bush and a large one of a species bear alike; `bloom_place` says whether they are a twig's end or its

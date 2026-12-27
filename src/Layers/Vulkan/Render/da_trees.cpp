@@ -2520,7 +2520,8 @@ public:
         if (!cards_geometry())
             return false;
         // The cards draw with the stock billboards' states (r3\details_lod.s l_special) and their lod.ps, writing the
-        // foliage material of the meshes from the bake's foliage atlas, on the module's atlas pair.
+        // foliage material of the meshes from the bake's foliage atlas and the frame's snow (the sky's light on it from the
+        // environment's cubes: r3\da_shrub_snow.h), on the module's atlas pair.
         static class CBlender_da_tree_bb : public IBlender
         {
         public:
@@ -2540,8 +2541,11 @@ public:
                 C.r_dx11Texture("s_base", kBbAlbedo);
                 C.r_dx11Texture("s_hemi", kBbNormal);
                 C.r_dx11Texture("s_tree_mtl", kBbMaterial);
+                C.r_dx11Texture("env_s0", r2_T_envs0);
+                C.r_dx11Texture("env_s1", r2_T_envs1);
                 C.r_dx11Sampler("smp_base");
                 C.r_dx11Sampler("smp_linear");
+                C.r_dx11Sampler("smp_rtlinear");
                 C.r_End();
             }
         } b_bb;

@@ -275,7 +275,7 @@ to stock.
 
 ### `[snow_bake]` (WORLD's 1 m level bake)
 
-Lengths in m, heights above the hole-filled ground, angles in degrees, materials by GMLib name. Axes: +x east,
+Lengths in m, heights above the ground, angles in degrees, materials by GMLib name. Axes: +x east,
 +z north.
 
 | Field | Meaning |
@@ -284,8 +284,8 @@ Lengths in m, heights above the hole-filled ground, angles in degrees, materials
 | `receiver_ny`, `ground_dy` | a ground receiver faces up (normal y > a) and its top is within `ground_dy` of the ground (no roofs, decks, wall tops) |
 | `slope` | `SlopeF = saturate((ny - a) / b)` |
 | `crown_h`, `crown` | passable crown materials at least `crown_h` above ground are canopy |
-| `tree_disc` | tree visuals add a disc of a x the bbox half-width at weight b |
-| `canopy_blur`, `canopy_class`, `canopy_lee`, `canopy_shield` | T = blur(canopy); under_trees where T >= class; lee x (1 - smoothstep(lee, 1, T)) (a lone tree calms the drift a little, a wood all of it); A *= 1 - shield T |
+| `tree_disc` | tree visuals add a disc of weight b: whole to half the radius a x the bbox half-width, half of it at the radius, gone at one and a half |
+| `canopy_blur`, `canopy_class`, `canopy_lee`, `canopy_shield` | T = blur(canopy), two box passes; under_trees where T >= a, its weight rising smoothly from a - b to a + b; lee x (1 - smoothstep(lee, 1, T)) (a lone tree calms the drift a little, a wood all of it); A *= 1 - shield T |
 | `tree_well` | a smooth bump over a < T < b, 1 in the middle (`melt` b weighs it) |
 | `forest_area` | connected crowns of at least this many m2 act as a drift obstacle |
 | `obstacle_h`, `obstacle_cap`, `obstacle_area`, `wall_ny`, `trunk` | obstacles: at least `obstacle_h` high, height capped, blobs under `obstacle_area` m2 and trunks dropped; walls are \|ny\| < `wall_ny` |
@@ -306,6 +306,12 @@ Lengths in m, heights above the hole-filled ground, angles in degrees, materials
 | `cover_eps` | a texel counts as covered above this depth |
 | `lut_bins` | histogram bins of the per-level S/Mc solve |
 | `road`, `rail`, `rail_dilation`, `wide_paved` | road mask = road materials on the ground minus gravel within `rail_dilation` of rail materials; paved areas a `wide_paved` m disc fits in get open-class depth with road melt |
+| `ground_step` | the ground goes on from a texel to the next over a step of up to a m a metre when the slopes of both say so within b m, and over any step of up to c m |
+| `ground_object` | a part of the surface that stands over what is round it is an object under a m2; a larger one is a roof when it stands more than b m over it, else a terrace of the ground |
+| `ground_room` | a surface with a floor more than this under it may be a roof or a deck though the ground runs on to it |
+| `opening` | doorways, gates and low windows: gaps of a to b m along a building's wall with c m of room behind its line, d m where the AI walks in |
+| `clear` | the most snow at a doorway, its rise with every metre outward, the metres round the opening it begins after |
+| `clear_sill` | before a low window the snow ends this far under the sill |
 | `skip` | passable materials the top raster ignores |
 | `soil` | soil materials (drifts form only on soil, never on roads) |
 

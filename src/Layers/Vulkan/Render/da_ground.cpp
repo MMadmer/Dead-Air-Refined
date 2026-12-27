@@ -9,9 +9,10 @@
 // of 16 texels. A strip the camera moves into is cleared, rasterised from the triangles of its cells
 // (da_ground_raster.cs: conservative, the topmost surface wins; the lowest floor besides) and resolved
 // together with an apron (da_ground_resolve.cs): Htop, the base the ground's snow lies on (the opened Hg, or
-// the floor under a roof, a deck or a vehicle), the shelter such a cover gives, the cliff taper of the snow
-// grid and the continuous quantities of the waterline (the bed under the water, the level of the water
-// within reach).
+// the ground a roof, a wall or a vehicle stands on, where the bake knows of such a cover), the shelter it gives,
+// the cliff taper of the snow grid and the continuous quantities of the waterline (the bed under the water, the
+// level of the water within reach). Water is what is drawn as water (env/DrawnWater.h): the other liquid faces
+// are not rasterised.
 // Snow shells, once per bake: the snow lying on everything standing over the terrain - roofs, decks,
 // vehicles, crates, slabs, fence tops - as real geometry built from the collision's faces that look up
 // (da_snow_shell.vs raises them by the roof's snow, rounded off toward their open edges), so a roof's snow
@@ -25,6 +26,7 @@
 
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "xrEngine/da_snow_field.h"
+#include "xrEngine/env/DrawnWater.h"
 #include "xrCDB/Frustum.h"
 
 #include <execution>
@@ -190,7 +192,7 @@ Fvector centroid(const CDB::TRI& t, const Fvector* v)
 
 // The rows of the triangle buffer: indices and flags (da_ground.h). Railway ballast is gravel too: a
 // gravel triangle within the dilation of a rail (a rail material lying just above gravel) is no road.
-void build_rows(const CDB::MODEL& model, const Fbox& bounds, xr_vector<u32>& rows)
+void build_rows(const CDB::MODEL& model, const Fbox& bounds, const xr_vector<u8>& drawn_water, xr_vector<u32>& rows)
 {
     const MaterialLists lists = read_lists();
     const u32 materials = u32(GMLib.CountMaterial());
@@ -230,6 +232,8 @@ void build_rows(const CDB::MODEL& model, const Fbox& bounds, xr_vector<u32>& row
         r[1] = t.verts[1];
         r[2] = t.verts[2];
         r[3] = material < materials ? mflags[material] : (material & 0xFFFFu);
+        if (!drawn_water[i])
+            r[3] &= ~k_flag_water;
         if (material >= materials || !mkind[material])
             continue;
         if (mkind[material] == 1)
@@ -561,16 +565,16 @@ void resolve_rect(CBackend& cmd, const Rect& r, const Rect& window)
     if (o.empty())
         return;
     const float radius = g.texel <= 0.26f ? 2.f : 1.f;
-    // the level's terrain tells a roof from a hill (the floor under a cover is the low map's)
+    // the ground under the covers and the covers themselves are the bake's
     Fvector4 level_xf, level_y;
-    const bool terrain = da_snow_level_terrain(level_xf, level_y) != 0;
+    da_snow_level_terrain(level_xf, level_y);
     dispatch(cmd, g.resolve, u32(o.width() + 15) / 16, u32(o.height() + 15) / 16, 1, {{kVoxelHeightsSlot, g.voxel.heights}},
         {g.top.uav, g.base.uav, g.shore.uav}, [&] {
         cmd.set_c("da_gr_rect", float(o.x0), float(o.z0), float(o.x1), float(o.z1));
         cmd.set_c("da_gr_win", g.texel, 1.f / g.texel, float(g.n), radius);
         cmd.set_c("da_gr_valid", float(window.x0), float(window.z0), float(window.x1), float(window.z1));
         cmd.set_c("da_gr_level", level_xf);
-        cmd.set_c("da_gr_lvl", level_y.x, level_y.y, terrain ? 1.f : 0.f, 0.f);
+        cmd.set_c("da_gr_lvl", level_y.x, level_y.y, 0.f, 0.f);
         da_voxel_ground_constants(cmd, g.voxel);
     });
 }
@@ -637,6 +641,18 @@ bool covered_at(CDB::MODEL* model, const Fvector& p)
     return false;
 }
 
+// Whether the bake knows of a cover within a texel of xz (the window's resolve reads the covers so too): without one
+// everything there is ground.
+bool cover_near(const SSnowField& f, float x, float z)
+{
+    const int cx = iFloor((x - f.origin.x) / f.texel), cz = iFloor((z - f.origin.y) / f.texel);
+    for (int sz = std::max(cz - 1, 0); sz <= std::min(cz + 1, int(f.dim_z) - 1); ++sz)
+        for (int sx = std::max(cx - 1, 0); sx <= std::min(cx + 1, int(f.dim_x) - 1); ++sx)
+            if (f.cover[size_t(sz) * f.dim_x + sx])
+                return true;
+    return false;
+}
+
 // A surface the level's AI walks on at about y round xz (the 3 x 3 texels of the bake's nodes): a deck, ground.
 bool walked_at(const SSnowField& f, float x, float z, float y)
 {
@@ -683,7 +699,8 @@ namespace
 void shells_build(const SSnowField& f, DaGroundShells& out)
 {
     const size_t cells = size_t(f.dim_x) * f.dim_z;
-    if (!g.cpu_tris || !g.cpu_verts || f.ground.size() != cells || f.top.size() != cells || g.tri_flags.size() != g.tri_count)
+    if (!g.cpu_tris || !g.cpu_verts || f.ground.size() != cells || f.top.size() != cells || f.cover.size() != cells ||
+        g.tri_flags.size() != g.tri_count)
         return;
     CDB::MODEL* model = g.model;
     if (!model)
@@ -691,8 +708,8 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
     CTimer timer;
     timer.Start();
 
-    // 1. The faces snow lies on over the terrain: solid, facing up under 60 degrees, every corner over the
-    //    terrain and the face's middle a cover's height over it.
+    // 1. The faces snow lies on over the ground: solid, facing up under 60 degrees, of a cover of the bake, every
+    //    corner over the ground and the face's middle well over it.
     struct Face
     {
         u32 v[3]; // welded corners
@@ -725,14 +742,12 @@ void shells_build(const SSnowField& f, DaGroundShells& out)
         if (!(n.y >= k_shell_ny))
             continue;
         const Fvector m = centroid(t, g.cpu_verts);
-        const float terrain = field_at(f, f.ground, m.x, m.z);
-        if (m.y - terrain < k_shell_over)
+        if (!cover_near(f, m.x, m.z) || m.y - field_at(f, f.ground, m.x, m.z) < k_shell_over)
             continue;
         if (a.y - field_at(f, f.ground, a.x, a.z) < 0.3f || b.y - field_at(f, f.ground, b.x, b.z) < 0.3f ||
             c.y - field_at(f, f.ground, c.x, c.z) < 0.3f)
             continue;
-        // a deck the AI walks is ground (the grid's, with its trails); a low block with no floor under it too (the
-        // window's resolve keeps its top as the base: a shell there stood on the grid's own snow)
+        // a deck the AI walks beside a cover is ground (the grid's, with its trails)
         if (walked_at(f, m.x, m.z, m.y))
             continue;
         // a face under another surface (a floor under a roof): the 1 m top field first, a ray to be sure
@@ -1106,16 +1121,19 @@ void da_ground_level_load()
     if (!model || !model->get_tris_count() || !model->get_verts_count())
         return;
 
-    std::unique_lock lock(g_cpu_readers);
     CTimer timer;
     timer.Start();
+    // (Before the lock: it shares its rays with the other threads. The level's water map, on the loading's other lane,
+    // asks the same for itself.)
+    const xr_vector<u8> drawn_water = env::drawn_water(*model);
+    std::unique_lock lock(g_cpu_readers);
     g.bounds.invalidate();
     const Fvector* verts = model->get_verts();
     const u32 vcount = u32(model->get_verts_count());
     for (u32 i = 0; i < vcount; ++i)
         g.bounds.modify(verts[i]);
     xr_vector<u32> rows;
-    build_rows(*model, g.bounds, rows);
+    build_rows(*model, g.bounds, drawn_water, rows);
     if (!raw_buffer(verts, vcount * sizeof(Fvector), g.verts, g.verts_srv) ||
         !raw_buffer(rows.data(), u32(rows.size() * sizeof(u32)), g.tris, g.tris_srv))
     {
