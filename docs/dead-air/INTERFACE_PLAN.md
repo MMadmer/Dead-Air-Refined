@@ -12,11 +12,14 @@ of state, the frame is declared, one way of doing a thing, old content is untouc
 
 It stands over the whole design and decides what a screen may hold:
 
+- **What a body feels and the game has no other way to tell must be shown.** A man knows where a blow came from; in the
+  game only the red arc says it, so the arc is on by default and lies over an open window, for the game goes on under it.
+  This rule stands above the others. Radiation is not of this kind: nobody feels it, and only a dosimeter tells it.
 - **What the game tells by itself is not in the interface**: a sound, a look, the hands, the thing itself. The game is
   a hardcore one, and what it keeps silent about stays unsaid: the dose without a dosimeter, the reason of a refusal it
   does not name, a forecast, a chance, a threshold, a danger near by.
 - **An erased picture and an empty string are decisions of the game's authors, not faults.** The shipped files hold both
-  (`ui_inGame2_triangle_*`, `ui_hud_hit_mark`, `gun_jammed`, `st_game_over`); a new part never shows what they hide.
+  (`ui_inGame2_triangle_*`, `gun_jammed`, `st_game_over`); a new part never shows what they hide.
 - **The first form that can be read is used**: a picture, a sign, a scale, a number, one word, a sentence. The same
   thing is told once on a screen. An empty list is empty.
 - **A device is a device.** Without a charge its glass is black, with nothing on it and nothing about it.
@@ -192,6 +195,7 @@ The windows of the game are a table, like the services of the start and the syst
 | Hud | the quiet HUD | one |
 | Notice | news, subtitles, lessons, custom statics of scripts | one |
 | Dialog | the stack of windows, scripts' windows among them | one a window |
+| Pain | the arcs of hits, over an open window, for the game does not stop under it | one |
 | Modal | questions, over everything that asked | one |
 | System | the save sign, the loading, the console, the cursor, hints | one |
 | Device | the PDA and screens of devices in the hands | one a device, drawn into its texture when its surface changed |
@@ -214,8 +218,11 @@ from them.
 *while held*, *always*, *never*, with the time it stays. The player's options and the mods change the rule, not the
 code. A part that is not seen is not awake and has no record. The parts are those of today: the minimap with the hour,
 health, stamina, the rounds and the mode of fire, the crosshair, the signs of medicines, news, the act the eye rests
-upon, a grenade; and with their options, off by default, the side of a hit, the enemy's health, the distance, the belt.
-`dar_damage_indicator` is on today and goes off by default with the new HUD.
+upon, a grenade, the side of a hit; and with their options, off by default, the enemy's health, the distance, the belt.
+
+The side of a hit keeps its option (`dar_damage_indicator`, on as today) and has a layer of its own, `Pain`, over the
+dialogs. Today `CHUDManager::RenderUI` draws the arcs before the windows, and an open inventory hides them while the
+player is being shot at.
 
 ## 6. The kit
 
