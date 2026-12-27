@@ -68,6 +68,14 @@ is off:
   the drops and their splashes out from under it; `--out` draws the haze round a vortex;
 - `sky_model.py` - the sky of the moment (`da_sky_*.cs`): that every sun's sky keeps one mean light, that the sun of a
   painted sky is found where it was painted and an even deck is left alone, that at its own hour a picture is itself,
-  turned, and what each pass costs.
+  turned, and what each pass costs;
+- `air_haze.py` - the volume of the frame's haze (`da_haze.cs`): what it hides at any pixel and distance against the
+  formula of the fog, its colour without a sun and with one ahead of the eye and behind it, and what the pass costs.
 
 The times are those of the card's own timestamps; run them while nothing else uses the card.
+
+## A field of dense models
+
+`dense_scene.py` writes a module that stands up to 4096 dense rigid models of its own making on a level, for the
+measurement of the levels of detail and the impostors (docs/dead-air/CLUSTERS.md). It goes into the modules of the rig, never
+into the game, and is deleted with the run.

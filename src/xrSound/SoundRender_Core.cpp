@@ -377,6 +377,7 @@ CSoundRender_Core::Moment CSoundRender_Core::advance(double real_dt)
 {
     ScopeLock lock(&m_update_lock);
     m_now += real_dt;
+    m_wind.follow(float(real_dt));
     m_volumes = mix().volumes();
     const SoundMixer::Report report = m_mixer.report();
     Moment now{ .listener = m_listener.position, .air = m_air, .dt = float(real_dt) };
@@ -584,9 +585,10 @@ void CSoundRender_Core::follow_choice()
     m_mixer.choose_device(Parent.DeviceName(m_device_choice), SoundDevice::Headphones(m_headphones));
 }
 
-void CSoundRender_Core::set_air(float temperature, float humidity)
+void CSoundRender_Core::set_air(float temperature, float humidity, const Fvector& wind)
 {
     ScopeLock lock(&m_update_lock);
+    m_wind.tell(wind);
     if (!m_air.is(temperature, humidity))
         m_air.set(temperature, humidity);
 }

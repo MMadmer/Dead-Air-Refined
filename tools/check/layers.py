@@ -140,6 +140,12 @@ WORDS = [
          "a thread waits by std::this_thread or Platform/Thread.h; pages, the command line and the browser are asked of src/xrCore/Platform"),
     Rule("stack", "alloca _alloca _malloca", ["src/*"], [],
          "a list whose length is known only while the engine runs lies in a ScratchScope (src/xrCore/Memory/Scratch.h)"),
+    Rule("reader", "brain movement detail patrol const_cast smart_cast cast_* get_current_task can_switch_online can_switch_offline need_update "
+         "specific_character get_object Random", ["src/xrGame/alife/far_reader.*"], [],
+         "who shows the far ones reads the simulation by what is const, and calls nothing that chooses, finds or notes anything there"),
+    Rule("reader", "lua_call lua_pcall lua_cpcall lua_resume lua_gettable lua_getfield lua_rawset lua_rawseti lua_settable lua_setfield lua_setglobal "
+         "lua_setfenv lua_setmetatable const_cast functor", ["src/xrGame/run/far_life_game.*"], [],
+         "who shows the far ones reads the tables of the scripts as they lie there: nothing of the scripts is called or changed"),
 ]
 MACHINE = re.compile(r"(?i)\b[A-Z]:[\\/]{1,2}(?:Games|Users|Work|Projects|Tools|Program Files)\b")
 MACHINE_WHY = "where a thing lies on this machine is asked of tools/places.py"

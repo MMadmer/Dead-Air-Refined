@@ -9,6 +9,7 @@
 #include "xrPhysics/PHCommander.h"
 #include "xrPhysics/PHScriptCall.h"
 #include "object/da_snow_deformers.h"
+#include "object/soft_ground.h"
 
 #include "xrPhysics/IPHWorld.h"
 #include "xrPhysics/IActivationShape.h"
@@ -463,8 +464,10 @@ void CPhysicsShellHolder::PHLoadState(IReader& P)
 bool CPhysicsShellHolder::register_schedule() const { return (b_sheduled); }
 void CPhysicsShellHolder::on_physics_disable()
 {
-    // Come to rest: a corpse, loot, a prop leaves its footprint in the snow instead of lying buried.
+    // Come to rest: a corpse, loot, a prop leaves its footprint in the snow instead of lying buried, a corpse in soft
+    // ground too.
     da_snow_deform_settled(*this);
+    soft_ground::lie(*this);
 }
 
 Fmatrix& CPhysicsShellHolder::ObjectXFORM() { return XFORM(); }

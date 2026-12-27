@@ -19,6 +19,14 @@ enum EMonsterState
     eStateRest_WalkToCover = eStateRest | 6,
     eStateRest_LookOpenPlace = eStateRest | 7,
 
+    eStateRest_Round = eStateRest | 8,
+    eStateRest_Den = eStateRest | 9,
+    eStateRest_Water = eStateRest | 10,
+    eStateRest_Carrion = eStateRest | 11,
+    eStateRest_Shelter = eStateRest | 12,
+    eStateRest_Place_Go = eStateRest | 13,
+    eStateRest_Place_Stay = eStateRest | 14,
+
     // -------------------------------------------------------------
 
     eStateEat = eGlobalState << 2,
@@ -100,6 +108,8 @@ enum EMonsterState
 
     eStateHearInterestingSound_MoveToDest = eStateHearInterestingSound | 1,
     eStateHearInterestingSound_LookAround = eStateHearInterestingSound | 2,
+
+    eStateRaiseHead = eStateHearInterestingSound | 3,
 
     // -------------------------------------------------------------
 

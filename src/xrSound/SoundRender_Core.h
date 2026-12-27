@@ -98,6 +98,7 @@ private:
     Listener m_listener;
     std::atomic<float> m_world_volume{ 1.f };
     SoundAir m_air;
+    SoundWind m_wind; // the same for a whole update
     SoundRooms m_rooms;
     std::array<SoundRoom, SoundRooms::HEARD> m_rooms_heard; // by the last update
     SoundRoutes m_routes;
@@ -177,7 +178,7 @@ public:
     void stop_emitters() override;
     int pause_emitters(bool pauseState) override;
     void set_master_volume(float f) override { m_world_volume = f; }
-    void set_air(float temperature, float humidity) override;
+    void set_air(float temperature, float humidity, const Fvector& wind) override;
 
     void play_music(const void* owner, const SoundMusicList& list) override;
     void stop_music(const void* owner) override;
@@ -199,6 +200,7 @@ public:
     [[nodiscard]] const SoundRules& rules() const { return Parent.Rules(); }
     [[nodiscard]] float volume(u8 bus) const { return m_volumes[bus]; }
     [[nodiscard]] const SoundAir& air() const { return m_air; }
+    [[nodiscard]] const SoundWind& wind() const { return m_wind; }
     [[nodiscard]] const SoundSky& sky() const { return m_sky; }
     // Of the scene the listener is in; none of any other.
     [[nodiscard]] const SoundRoutes* routes(const ISoundScene& scene) const

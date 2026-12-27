@@ -24,6 +24,10 @@ public:
     // The sampler the context's draws take for the handle; null for an invalid one.
     gvk::SamplerState* state(u32 contextId, SHandle handle) const;
 
+    // A twin of the state that repeats the picture along u. Made beforehand, found by the sampler itself while drawing.
+    void MakeRepeating(SHandle handle);
+    gvk::SamplerState* repeating(u32 contextId, const gvk::SamplerState* of) const;
+
     void SetMaxAnisotropy(u32 uiMaxAniso);
     void SetMipLODBias(float uiMipLODBias);
 
@@ -43,6 +47,7 @@ private:
         IDeviceState* m_pState;
         StateDecs m_desc;
         IDeviceState* m_pSceneState; // the scene variant (SetSceneMipBias), null without one
+        SHandle m_repeating = SHandle(hInvalidHandle);
     };
 
 private:

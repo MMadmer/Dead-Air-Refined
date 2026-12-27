@@ -41,6 +41,11 @@ void CTraderAnimation::head_callback(CBlend* B)
 /////////////////////////////////////////////////////////////////////////////////////////
 // Animation management
 /////////////////////////////////////////////////////////////////////////////////////////
+bool CTraderAnimation::has_animation(LPCSTR anim) const
+{
+    return smart_cast<IKinematicsAnimated*>(m_trader->Visual())->ID_Cycle_Safe(anim).valid();
+}
+
 void CTraderAnimation::set_animation(LPCSTR anim)
 {
     m_anim_global = anim;

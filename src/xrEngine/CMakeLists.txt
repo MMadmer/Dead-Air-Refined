@@ -128,6 +128,8 @@ target_sources_grouped(
     EffectSounds.h
     EffectStage.cpp
     EffectStage.h
+    FarStage.cpp
+    FarStage.h
 )
 
 target_sources_grouped(
@@ -234,10 +236,16 @@ target_sources_grouped(
     env/EffectsWorld.h
     env/EnvironmentFrame.cpp
     env/EnvironmentFrame.h
+    env/GroundPrints.cpp
+    env/GroundPrints.h
+    env/GroundWater.cpp
+    env/GroundWater.h
     env/Lightning.cpp
     env/Lightning.h
     env/Openness.cpp
     env/Openness.h
+    env/RainField.cpp
+    env/RainField.h
     env/Sky.cpp
     env/Sky.h
     env/SunLight.cpp

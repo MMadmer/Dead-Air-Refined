@@ -226,7 +226,8 @@ void Show::list(Player& player, const Viewer& viewer)
                 if (!it.living || it.hidden || it.asleep)
                     continue;
                 const bool seen = it.in_hand || viewer.sees(it.bounds);
-                if (!seen && !std::ranges::any_of(troupe->parts, &Troupe::Part::draws_unseen))
+                const bool casts = troupe->casts && !seen && viewer.sees_shadow(it.bounds);
+                if (!seen && !casts && !std::ranges::any_of(troupe->parts, &Troupe::Part::draws_unseen))
                     continue;
                 in_sight = true;
                 it.between = troupe->limits.tick > 0 ? std::min(it.waiting / troupe->limits.tick, 1.f) : 1.f;
@@ -245,7 +246,8 @@ void Show::list(Player& player, const Viewer& viewer)
                     {
                         // Of a crowd each page is looked at by itself (fill).
                         const bool in_reach = crowd.herd || (distance >= of.shows[show].near_end && distance <= of.shows[show].far_end);
-                        if (!in_reach || (!part_seen && !of.shows[show].unseen))
+                        const bool part_casts = of.shows[show].casts && !part_seen && viewer.sees_shadow(crowd.bounds);
+                        if (!in_reach || (!part_seen && !part_casts && !of.shows[show].unseen))
                             continue;
                         const Renderer& renderer = of.emitter->renderers[show];
                         const float fade = crowd.herd ? 1.f : share;
@@ -387,12 +389,18 @@ void Show::fill(const Player& player, const Viewer& viewer, const Shown shown, c
         const Page& page = crowd.pages[i];
         if (crowd.herd && i < crowd.herd->looks.size())
         {
-            Box box = crowd.herd->looks[i].box;
-            const float distance = box.distance_to(viewer.position), reach = crowd.herd->reach;
-            box.least.sub(Fvector{reach, reach, reach});
-            box.greatest.add(Fvector{reach, reach, reach});
+            Box box = crowd.herd->looks[i].box, wide = box;
+            const float reach = crowd.herd->reach;
+            wide.least.sub(Fvector{reach, reach, reach});
+            wide.greatest.add(Fvector{reach, reach, reach});
+            if (part.emitter->local && !box.is_empty())
+            {
+                move_box(box, troupe.instances[item.instance].place);
+                move_box(wide, troupe.instances[item.instance].place);
+            }
+            const float distance = box.distance_to(viewer.position);
             if (distance < showing.near_end || distance >= showing.far_end || (viewer.farthest > 0 && distance > viewer.farthest) ||
-                (!showing.unseen && !drawn.in_hand && !viewer.sees(box)))
+                (!showing.unseen && !drawn.in_hand && !viewer.sees(wide)))
                 continue;
         }
         const u64 seen = run(page, columns);

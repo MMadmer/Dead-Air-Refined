@@ -5,6 +5,7 @@
 #include "Layers/Vulkan/Render/Blender.h"
 #include "Layers/Vulkan/Render/Blender_Recorder.h"
 #include "Layers/Vulkan/Render/ResourceManager_ScriptGuard.h"
+#include "Layers/Vulkan/Render/da_retro.h"
 //	adopt_compiler don't have = operator And it can't have = operator
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrScriptEngine/script_space.hpp"
@@ -491,6 +492,7 @@ Shader* CResourceManager::_lua_Create(LPCSTR d_shader, LPCSTR s_textures)
 
     // Prepare
     _ParseList(C.L_textures, s_textures);
+    S.retro = da_retro_sheet_of(C.L_textures[0].c_str());
     C.detail_texture = nullptr;
     C.detail_scaler = nullptr;
 

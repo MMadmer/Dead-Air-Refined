@@ -80,6 +80,8 @@ void CStalkerAnimationManager::renew_bone_turns()
             for (Fmatrix& turn : turns)
                 turn.mulA_43(recoil);
         }
+        if (sight.glancing())
+            sight.add_glance(turns);
     }
 
     for (size_t i = 0; i < std::size(turns); ++i)

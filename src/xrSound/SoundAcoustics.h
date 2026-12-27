@@ -121,3 +121,53 @@ public:
     [[nodiscard]] float speed() const { return m_speed; } // metres a second
     [[nodiscard]] const SoundBands& loss() const { return m_loss; } // of a metre
 };
+
+// The wind on a long way over the ground. It blows the faster the higher it is, so a sound that goes with it is bent
+// down and passes over what the ground takes, and one that goes against it is bent up and leaves a shadow. Where the
+// numbers come from is in docs/dead-air/SOUND.md, "The wind".
+class SoundWind
+{
+public:
+    // A way as the wind finds it.
+    struct Way
+    {
+        float share{};  // of it that lies under the open sky
+        float height{}; // metres over the ground, of that share
+    };
+
+    static constexpr float HEIGHT = 2.5f; // metres over the ground: of the lowest way there is, and of the wind it is told
+    static constexpr float HEIGHTS = 20.f; // of a way: so far it goes before the wind has a say in it
+    static constexpr float NEAREST = HEIGHT * HEIGHTS;
+    static constexpr float LOUDEST = 1.5f; // times as loud as in still air, and so as far, at the most
+
+    void tell(const Fvector& velocity) { m_told = velocity; } // metres a second
+    void follow(float dt)
+    {
+        m_velocity.lerp(Fvector(m_velocity), m_told, 1.f - std::exp(-dt / SETTLING));
+    }
+
+    // Hard enough for any sound to be heard otherwise.
+    [[nodiscard]] bool blows() const { return m_velocity.square_magnitude() > CALM * CALM; }
+
+    // What it takes of a sound, in decibels, below zero what it brings; `line` goes from the sound to the listener.
+    [[nodiscard]] SoundBands loss(const Fvector& line, const Way& way) const
+    {
+        const float length = line.magnitude();
+        const float open = length * way.share, nearest = HEIGHTS * std::max(way.height, HEIGHT);
+        if (open <= nearest)
+            return {};
+        const float along = line.dotproduct(m_velocity) / length;
+        const float strength = std::abs(along) - CALM;
+        if (strength <= 0.f)
+            return {};
+        return (along > 0.f ? WITH : AGAINST) * ((1.f - nearest / open) * (1.f - std::exp(-strength / STRONG)));
+    }
+
+private:
+    static constexpr float SETTLING = 3.f; // seconds to 63 % of a change: a gust is heard, a flutter is not
+    static constexpr float CALM = .35f;    // metres a second along the way that change nothing
+    static constexpr float STRONG = 1.4f;  // and past them to 63 % of all there is
+    static constexpr SoundBands WITH{ -3.f, -4.f, -5.f }, AGAINST{ 6.f, 10.f, 12.f };
+
+    Fvector m_told{}, m_velocity{};
+};

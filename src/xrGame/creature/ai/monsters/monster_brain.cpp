@@ -25,6 +25,8 @@
 #include "object/Entity.h"
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
+#include "object/Level.h"
+#include "level/da_ai.h"
 
 namespace
 {
@@ -183,6 +185,9 @@ bool CMonsterBrain::holds(const Skills::Condition& condition)
         return object->HitMemory.is_hit() && object->HitMemory.get_last_hit_time() + u32(value) > now;
     case Word::hears_interesting: return object->hear_interesting_sound;
     case Word::hears_dangerous: return object->hear_dangerous_sound;
+    case Word::sound_nearer:
+        return object->SoundMemory.IsRememberSound() &&
+            object->Position().distance_to(object->SoundMemory.GetSound().position) < value;
     case Word::corpse: return object->CorpseMan.get_corpse();
     case Word::despondent: return object->Morale.is_despondent();
     case Word::health_below: return object->conditions().GetHealth() < value;
@@ -193,6 +198,8 @@ bool CMonsterBrain::holds(const Skills::Condition& condition)
     case Word::follow_ordered: return told(SC_FOLLOW);
     case Word::role: return told(SC_ATTACK, condition.name);
     case Word::chance: return Random.randF() < value;
+    case Word::hour: return condition.hours.holds(float(Level().GetGameDayTimeMS()) / 3600000.f);
+    case Word::social: return DaAi::feature(DaAi::Feature::social);
     case Word::busy: return object->com_man().ta_is_active();
     // What only one species or one choice knows.
     default: return false;

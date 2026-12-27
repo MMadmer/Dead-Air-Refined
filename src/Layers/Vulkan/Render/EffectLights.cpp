@@ -14,6 +14,16 @@ namespace
 constexpr u32 most_apart = 96; // as many stay as they are
 constexpr float darkest = 1e-3f;
 
+// A light by its number in the list, with what it is sorted by.
+template <typename Key>
+struct Numbered
+{
+    Key key;
+    u32 light;
+
+    auto operator<=>(const Numbered&) const = default;
+};
+
 float brightness_of(const Fvector& color) { return 0.2126f * color.x + 0.7152f * color.y + 0.0722f * color.z; }
 
 // The cell of a light, whose size goes by its reach: only what reaches about as far is put together.
@@ -42,7 +52,7 @@ void EffectLights::Take(const effects::Show& show, const Fvector& eye)
     const ScratchScope scratch;
     if (m_all.size() > most_apart)
     {
-        ScratchVector<std::pair<u64, u32>> cells(scratch, m_all.size());
+        ScratchVector<Numbered<u64>> cells(scratch, m_all.size());
         for (u32 i = 0; i < m_all.size(); ++i)
             cells.push_back({cell_of(m_all[i]), i});
         std::sort(cells.begin(), cells.end());
@@ -51,9 +61,9 @@ void EffectLights::Take(const effects::Show& show, const Fvector& eye)
         {
             EffectLight sum{};
             float weight = 0;
-            for (end = begin; end < cells.size() && cells[end].first == cells[begin].first; ++end)
+            for (end = begin; end < cells.size() && cells[end].key == cells[begin].key; ++end)
             {
-                const EffectLight& one = m_all[cells[end].second];
+                const EffectLight& one = m_all[cells[end].light];
                 const float share = brightness_of(one.color);
                 weight += share;
                 sum.place.mad(one.place, share);
@@ -72,7 +82,7 @@ void EffectLights::Take(const effects::Show& show, const Fvector& eye)
     if (m_all.size() <= most)
         return;
 
-    ScratchVector<std::pair<float, u32>> order(scratch, m_all.size());
+    ScratchVector<Numbered<float>> order(scratch, m_all.size());
     for (u32 i = 0; i < m_all.size(); ++i)
     {
         const EffectLight& light = m_all[i];
@@ -81,12 +91,12 @@ void EffectLights::Take(const effects::Show& show, const Fvector& eye)
     }
     std::nth_element(order.begin(), order.begin() + most, order.end(), std::greater<>());
     // The last ones fade out: none of them goes out at once.
-    const float least = order[most].first;
+    const float least = order[most].key;
     ScratchVector<EffectLight> kept(scratch, most);
     for (u32 i = 0; i < most; ++i)
     {
-        EffectLight& light = kept.emplace_back(m_all[order[i].second]);
-        light.color.mul(std::min(2.f * (1.f - least / order[i].first), 1.f));
+        EffectLight& light = kept.emplace_back(m_all[order[i].light]);
+        light.color.mul(std::min(2.f * (1.f - least / order[i].key), 1.f));
     }
     m_all.assign(kept.begin(), kept.end());
 }

@@ -123,6 +123,19 @@ void EffectsWorld::feel_stir(const effects::Question& question) const
             answer(question.answers, lane, now.StirAt(point(question.arguments, lane)));
 }
 
+void EffectsWorld::feel_rain(const effects::Question& question) const
+{
+    if (!question.answers[0])
+        return;
+    const EnvironmentFrame& now = frame();
+    for (u32 lane = 0; lane < question.lanes; ++lane)
+        if (question.asked[lane])
+        {
+            const Fvector at = point(question.arguments, lane);
+            question.answers[0][lane] = now.rain.At(at) * now.openness.Sky(at);
+        }
+}
+
 void EffectsWorld::ask_stirred(const effects::Question& question) const
 {
     const EnvironmentFrame& now = frame();

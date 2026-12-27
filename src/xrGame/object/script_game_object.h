@@ -254,6 +254,7 @@ public:
     bool EndClimb(const Fvector& feet);
     bool IsClimbing() const;
     void SetActorDirection(float dir);
+    void SetActorDirection(float dir, float pitch);
     void SetNpcPosition(Fvector pos);
     void DisableHitMarks(bool disable);
     bool DisableHitMarks() const;
@@ -316,6 +317,7 @@ public:
     void set_default_panic_threshold();
 
     // CAI_Trader
+    bool has_trader_anim(LPCSTR anim) const;
     void set_trader_global_anim(LPCSTR anim);
     void set_trader_head_anim(LPCSTR anim);
     void set_trader_sound(LPCSTR sound, LPCSTR anim);

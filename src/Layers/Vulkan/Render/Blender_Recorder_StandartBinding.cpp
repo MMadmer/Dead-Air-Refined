@@ -13,6 +13,9 @@
 #include "xrEngine/da_ice.h"
 #include "xrEngine/da_media.h"
 #include "Layers/Vulkan/Render/da_snow.h"
+#include "Layers/Vulkan/Render/da_prints.h"
+#include "Layers/Vulkan/Render/da_ground_wet.h"
+#include "Layers/Vulkan/Render/da_haze.h"
 #include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
@@ -481,8 +484,8 @@ static class cl_da_wind_field_prev : public R_frame_setup
 
 // The cloud deck (da_clouds.h): one field for the visible clouds, their shadow and the sun
 // shafts. params: coverage from the weather's cloud opacity, the deck's base altitude, and
-// the field's world-space drift - the aloft wind integrated by the service, along the aloft
-// heading. params2: quality tier, thickness, the service clock, shadow density.
+// the field's world-space drift - the aloft wind integrated by the service.
+// params2: quality tier, thickness, the service clock, shadow density.
 // The weather's clouds_color alpha was the OPACITY of the stock cloud texture, never a sky
 // fraction: a "clear" cycle authors ~0.3 and means "faint clouds", not "70% blue". Mapped to
 // coverage it spans scattered fair-weather cumulus at the low end and a closed deck at the
@@ -498,7 +501,7 @@ static float da_cloud_cover_from_weather()
         return ps_r__clouds_cover;
     const float alpha = clampr(e.clouds_color.w, 0.f, 1.f);
     const float cover = 0.2f + 0.55f * alpha;
-    return clampr(cover + (closed_deck - cover) * clampr(e.rain_density * 1.5f, 0.f, 1.f) * alpha, 0.f, 1.f);
+    return clampr(cover + (closed_deck - cover) * clampr(e.asked_rain * 1.5f, 0.f, 1.f) * alpha, 0.f, 1.f);
 }
 
 // How far an overcast darkens the sky where the fog hides the deck (da_clouds.ps): none in fair weather, 70 % under
@@ -521,7 +524,7 @@ static class cl_da_cloud_params : public R_frame_setup
         const env::WindFrame& air = env::frame().wind;
         // r__clouds_cover pins the coverage for tuning and QA; -1 follows the weather.
         const float cover = da_cloud_cover_from_weather();
-        cmd_list.set_c(C, cover, air.cloud_altitude, _sin(air.dir_aloft) * air.cloud_run, _cos(air.dir_aloft) * air.cloud_run);
+        cmd_list.set_c(C, cover, air.cloud_altitude, air.cloud_ofs.x, air.cloud_ofs.y);
     }
 } binder_da_cloud_params;
 
@@ -557,7 +560,7 @@ void da_rt_cloud_constants(Fvector4& params, Fvector4& params2, Fvector4& map)
 {
     const env::WindFrame& air = env::frame().wind;
     const float cover = da_cloud_cover_from_weather();
-    params.set(cover, air.cloud_altitude, _sin(air.dir_aloft) * air.cloud_run, _cos(air.dir_aloft) * air.cloud_run);
+    params.set(cover, air.cloud_altitude, air.cloud_ofs.x, air.cloud_ofs.y);
     const int quality = ps_r__clouds_quality_override >= 0 ? ps_r__clouds_quality_override : ps_r__clouds_quality;
     params2.set(float(quality), air.cloud_thickness, air.time, cover > 0.02f ? 1.f : 0.f);
     map.set(g_da_cloud_map_center_x, g_da_cloud_map_center_z, g_da_cloud_map_extent, 1.f / g_da_cloud_map_extent);
@@ -1035,6 +1038,16 @@ static class cl_da_snow_misc : public R_frame_setup
     void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_snow_misc()); }
 } binder_da_snow_misc;
 
+// Prints in soft ground (r3\da_prints.h).
+static class cl_da_prints_xf : public R_frame_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_prints_xf()); }
+} binder_da_prints_xf;
+static class cl_da_prints_look : public R_frame_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_prints_look()); }
+} binder_da_prints_look;
+
 // Blade grass ground tint of the terrain (deffer_impl_flat.ps): cover map mapping, strength and fade,
 // the canopy colours of the 16 communities at the day and at the latched folder's reference day. The
 // values are a copy of what the main thread latched, safe from any context.
@@ -1142,6 +1155,22 @@ void CBlender_Compile::SetMapping()
 {
     // The depth buffer as the G-buffer left it, for every pass that reads it (da_depth.h).
     r_dx11Texture("s_depth_copy", r2_RT_depth_copy);
+
+    // The haze of the frame (da_haze_at of da_fog_common.h), between the cells of its volume and never past them.
+    r_dx11Texture("s_da_haze", da_haze_rt);
+    if (const ref_constant S = program.ps ? program.ps->constants.get("smp_da_haze") : ref_constant{})
+    {
+        i_Address(S->samp.index, gvk::TADDRESS_CLAMP);
+        i_Filter(S->samp.index, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
+    }
+
+    // The wetness of the ground (da_wet_at of da_wetness.h), the level's edge going on for ever.
+    r_dx11Texture("s_da_ground_wet", da_ground_wet_rt);
+    if (const ref_constant S = program.ps ? program.ps->constants.get("smp_da_ground_wet") : ref_constant{})
+    {
+        i_Address(S->samp.index, gvk::TADDRESS_CLAMP);
+        i_Filter(S->samp.index, gvk::TEXF_LINEAR, gvk::TEXF_NONE, gvk::TEXF_LINEAR);
+    }
 
     // misc
     r_Constant("m_hud_params", &binder_hud_params); //--#SM+#--
@@ -1313,6 +1342,8 @@ void CBlender_Compile::SetMapping()
     r_Constant("da_snow_fine_xf", &binder_da_snow_fine_xf);
     r_Constant("da_snow_level_xf", &binder_da_snow_level_xf);
     r_Constant("da_snow_misc", &binder_da_snow_misc);
+    r_Constant("da_prints_xf", &binder_da_prints_xf);
+    r_Constant("da_prints_look", &binder_da_prints_look);
     r_Constant("da_gcover_xf", &binder_da_gcover_xf);
     r_Constant("da_gtint", &binder_da_gtint);
     r_Constant("da_gtint2", &binder_da_gtint2);

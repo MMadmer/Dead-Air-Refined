@@ -45,6 +45,8 @@ void da_texture_stream_want(const ShaderElement& sh, float radius, const Fvector
 // level ended is asked for here. What is `seen` in the picture asks for the missing ones first and at the size it needs; it
 // is drawn from the frame they have come.
 bool da_texture_stream_there(const Shader& shader, float radius, const Fvector& place, float dist_sq, bool seen);
+// Whether a file of one of its textures is on its way, the first one or another season's.
+bool da_texture_stream_comes(const Shader& shader);
 // A texture lost its file: no shader is known to be whole any more.
 void da_texture_stream_unloaded();
 // How large an object of `radius` at squared distance `dist_sq` stands on the screen, in pixels: the need of whatever is

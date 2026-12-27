@@ -10,6 +10,7 @@
 #include "creature/da_ai_tactics.h"
 #include "creature/da_ai_morale.h"
 #include "creature/da_ai_search.h"
+#include "creature/da_ai_social.h"
 
 #include "creature/ai/stalker/ai_stalker.h"
 #include "object/Level.h"
@@ -64,12 +65,14 @@ void destroy_squad_state(SquadState* squad)
 
 void destroy_lanes(NpcState& state)
 {
+    Social::destroy(state.social);
     Search::destroy(state.search);
     Morale::destroy(state.morale);
     Tactics::destroy(state.tactics);
     Comms::destroy(state.comms);
     Sense::destroy(state.sense);
     Know::destroy(state.know);
+    state.social = nullptr;
     state.search = nullptr;
     state.morale = nullptr;
     state.tactics = nullptr;
@@ -248,6 +251,7 @@ NpcState* add(CAI_Stalker& npc)
     state->tactics = Tactics::create(npc);
     state->morale = Morale::create(npc);
     state->search = Search::create(npc);
+    state->social = Social::create(npc);
     return state;
 }
 

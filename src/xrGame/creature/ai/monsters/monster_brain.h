@@ -22,6 +22,7 @@ struct BrainKind
     StateNode::Tree tree;
     std::span<const Skills::Row> rows;
     bool jumps{}; // its states send the body to jump
+    std::span<const Skills::Row> round{}; // of its day, for one that rests at a home of its own
 };
 
 class CMonsterBrain : public CStateChoice
@@ -44,6 +45,8 @@ public:
 
     // Once a think of a living monster.
     void update();
+
+    const BrainKind& kind() const { return m_kind; }
 
     void force_script_state(EMonsterState state) { select_state(state); }
     void execute_script_state();

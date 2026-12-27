@@ -90,8 +90,12 @@ constexpr Row flesh_rows[] = {
     {"panic", "800, Panic, enemy, afraid, !hit"},
     {"attack", "700, Attack, enemy"},
     {"hit", "600, Hitted, hit"},
-    {"interest", "500, HearInterestingSound, hears_interesting"},
-    {"alarm", "400, HearDangerousSound, hears_dangerous"},
+    {"startled", "510, HearDangerousSound, social, hears_interesting, sound_nearer:5"},
+    {"interest", "500, HearInterestingSound, hears_interesting, !social"},
+    {"listen", "490, RaiseHead, social, hears_interesting, until_done, rested:8000"},
+    {"alarm", "400, HearDangerousSound, hears_dangerous, !social"},
+    {"near_shot", "395, HearDangerousSound, social, hears_dangerous, sound_nearer:60"},
+    {"far_shot", "390, RaiseHead, social, hears_dangerous, until_done, rested:8000"},
     {"eat", "300, Eat, corpse, until_done"},
     {"rest", "0, Rest"},
 };
@@ -137,8 +141,12 @@ constexpr Row tushkano_rows[] = {
     {"panic", "800, Panic, enemy, afraid"},
     {"attack", "700, Attack, enemy"},
     {"hit", "600, Hitted, hit"},
-    {"alarm", "500, HearDangerousSound, hears_dangerous"},
-    {"interest", "400, HearDangerousSound, hears_interesting"},
+    {"alarm", "500, HearDangerousSound, hears_dangerous, !social"},
+    {"near_shot", "495, HearDangerousSound, social, hears_dangerous, sound_nearer:60"},
+    {"far_shot", "490, RaiseHead, social, hears_dangerous, until_done, rested:8000"},
+    {"startled", "410, HearDangerousSound, social, hears_interesting, sound_nearer:5"},
+    {"interest", "400, HearDangerousSound, hears_interesting, !social"},
+    {"listen", "390, RaiseHead, social, hears_interesting, until_done, rested:8000"},
     {"eat", "300, Eat, corpse, until_done"},
     {"rest", "0, Rest"},
 };
@@ -171,8 +179,23 @@ constexpr Row rest_rows[] = {
     {"home", "700, Rest_MoveToHomePoint, until_done"},
     {"squad_rest", "600, Squad_Rest, rest_ordered"},
     {"squad_follow", "500, Squad_RestFollow, follow_ordered"},
+    {"round", "450, Rest_Round, social, until_done"},
     {"stroll", "400, Rest_WalkGraphPoint, strolls"},
     {"idle", "0, Rest_Idle"},
+};
+
+// Who is about by day. An hour stands before `until_done`: when it is over, so is the stay.
+constexpr Row round_of_day_rows[] = {
+    {"den", "400, Rest_Den, hour:21-5, until_done, rested:60000"},
+    {"water", "300, Rest_Water, hour:5-8, until_done, rested:900000"},
+    {"shelter", "200, Rest_Shelter, hour:12-15, until_done, rested:600000"},
+    {"carrion", "100, Rest_Carrion, hour:5-21, until_done, rested:600000"},
+};
+
+constexpr Row round_of_night_rows[] = {
+    {"den", "400, Rest_Den, hour:6-19, until_done, rested:60000"},
+    {"water", "300, Rest_Water, hour:19-22, until_done, rested:900000"},
+    {"carrion", "100, Rest_Carrion, hour:19-6, until_done, rested:600000"},
 };
 
 constexpr Row poltergeist_rest_rows[] = {
@@ -206,5 +229,7 @@ constinit const Rows zombie = zombie_rows;
 constinit const Rows attack = attack_rows;
 constinit const Rows rest = rest_rows;
 constinit const Rows poltergeist_rest = poltergeist_rest_rows;
+constinit const Rows round_of_day = round_of_day_rows;
+constinit const Rows round_of_night = round_of_night_rows;
 constinit const Rows pack = pack_rows;
 } // namespace BrainRows

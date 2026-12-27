@@ -74,7 +74,8 @@ void CAI_Stalker::script_register(lua_State* luaState)
                 value("da_property_contact_lost", DaAi::Ids::prop_contact_lost),
                 value("da_property_flank_role", DaAi::Ids::prop_flank_role),
                 value("da_property_search_spot", DaAi::Ids::prop_search_spot),
-                value("da_property_search_cover", DaAi::Ids::prop_search_cover)
+                value("da_property_search_cover", DaAi::Ids::prop_search_cover),
+                value("da_property_social", DaAi::Ids::prop_social)
             ]
 
             .enum_("action")
@@ -151,7 +152,8 @@ void CAI_Stalker::script_register(lua_State* luaState)
                 value("da_action_search_handover", DaAi::Ids::op_search_handover),
                 value("da_action_flank", DaAi::Ids::op_flank),
                 value("da_action_search_sweep", DaAi::Ids::op_search_sweep),
-                value("da_action_search_overwatch", DaAi::Ids::op_search_overwatch)
+                value("da_action_search_overwatch", DaAi::Ids::op_search_overwatch),
+                value("da_action_social", DaAi::Ids::op_social)
             ]
 
             .enum_("sounds")

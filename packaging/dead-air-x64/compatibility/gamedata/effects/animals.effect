@@ -1,0 +1,260 @@
+// What the small animals of the levels do. A kind of configs\dead_air_x64_animals.ltx takes one of these emitters by `like`
+// and gives it a model, the motions and the numbers; the game sends the signals. Each effect plays by itself as well.
+
+// In one of the motions of the model, `lasts` seconds long: it goes round, for most motions of the game's animals end.
+module in_motion {
+    stages particle.update
+    input int motion
+    input float lasts
+    input float rate = 1
+    input bool once = false
+    code {
+        let next = motion == particle.motion ? particle.phase + engine.dt * rate : 0
+        particle.phase = once ? min(next, lasts) : next % lasts
+        particle.motion = motion
+    }
+}
+// A sound every now and then, as long as it lives.
+module voice {
+    stages particle.update
+    input text name
+    input float least = 8
+    input float most = 20
+    code {
+        let left = or_else(particle.silent, 5) - engine.dt
+        let speaks = left <= 0 && or_else(particle.dead, 0) == 0
+        sound(name) when speaks
+        particle.silent = speaks ? random(least, most) : left
+    }
+}
+// A sound of who has been frightened, and of who has been shot.
+module cry {
+    stages particle.update
+    input text name
+    code {
+        sound(name) when or_else(particle.cries, 0) > 0
+        particle.cries = 0
+    }
+}
+module cry_shot {
+    stages particle.update
+    input text name
+    code {
+        sound(name) when or_else(particle.falls, 0) > 0
+        particle.falls = 0
+    }
+}
+// Which way to run from a danger: on, when that leads away from it, or else aside.
+function away_from(vec3 danger, vec3 place, vec3 faced) {
+    let from = direction_or((place - danger) * (1, 0, 1), faced)
+    return dot(faced, from) > -0.3 ? normalize(faced + from * 0.5) : normalize(from + cross((0, 1, 0), from) * 0.6)
+}
+
+// Birds over a place: they come from afar, circle, scatter from shots and fall when they are hit. The motions: gliding,
+// flapping, falling, lying.
+effect crows {
+    distance = 143   fade = 143   culled = remove   margin = 1   budget = 0
+    user.count = 5
+    user.size = 1
+    user.speed = 7      // metres a second
+    user.ring = 10      // how far from the middle they circle
+    user.height = 14    // and how high
+    user.scatter = 45   // how much farther after a shot
+    user.calm = 20      // seconds until they are back
+    user.length_0 = 1
+    user.length_1 = 1
+    user.length_2 = 1
+    user.length_3 = 0.07
+    emitter in_air {
+        most = 64   ages = false   interpolate = false
+        levels = (40, 90)   ticks = (1, 2, 4)
+        emitter.update { life_cycle(loops = once, duration = 1) spawn_burst(count = user.count) }
+        agent.spawn {
+            place_in_disc(radius = 90, hollow = 0.7)
+            agent.position += (0, user.height + random(10, 25), 0)
+            agent.velocity = normalize(engine.position - agent.position) * user.speed
+            agent.orientation = turn_to(direction_or(agent.velocity * (1, 0, 1), (0, 0, 1)))
+            agent.scale = vec3(1, 1, 1) * (user.size * random(0.9, 1.1))
+            agent.radius = 0.5
+            agent.ring = user.ring * random(0.5, 1.4)
+            agent.above = user.height * random(0.7, 1.3)
+            agent.side = random_sign()
+            agent.phase = random()
+            agent.silent = random(0, 10)
+            agent.fear = 0
+            agent.bolts = 0
+            agent.dead = 0
+            agent.lies = 0
+            agent.cries = 0
+            agent.falls = 0
+        }
+        agent.update {
+            agent.fear = max(agent.fear - engine.dt, 0)
+            agent.bolts = max(agent.bolts - engine.dt, 0)
+            agent.dead += agent.dead > 0 ? engine.dt : 0
+            let own = (agent.position - engine.position) * (1, 0, 1)
+            let far = length(own)
+            let out = own / max(far, 0.01)
+            let flees = agent.bolts > 0 || engine.stopping
+            let ring = agent.ring + (agent.fear > 0 ? user.scatter : 0)
+            let rise = clamp((engine.position.y + agent.above - agent.position.y) * 0.15, -0.35, 0.35)
+            let circle = vec3(out.z, 0, -out.x) * agent.side - out * clamp((far - ring) / 8, -1, 1) + (0, rise, 0)
+            let ahead = direction_or(agent.velocity * (1, 0, 1), (0, 0, 1)) + (0, 0.3, 0)
+            if agent.dead == 0 {
+                transient.wish += normalize(flees ? ahead : circle) * (user.speed * (flees || agent.fear > 0 ? 1.5 : 1))
+                go(share = 1.5)
+            } else {
+                gravity(scale = 1 - agent.lies)
+                drag(amount = 0.3)
+            }
+            solve()
+            if agent.dead > 0 && agent.lies == 0 {
+                let ground = ray(particle.previous.position, agent.position - (0, 0.15, 0))
+                if ground.hit {
+                    agent.position = ground.position
+                    agent.velocity = (0, 0, 0)
+                    agent.lies = 1
+                }
+            }
+            face_way(share_per_second = 4)
+            let flaps = flees || rise > 0.08 || unit(hash(agent.id, int(floor(engine.time * 0.4)))) < 0.35
+            in_motion(
+                motion = agent.lies > 0 ? int(3) : agent.dead > 0 ? int(2) : flaps ? int(1) : int(0),
+                lasts = agent.lies > 0 ? user.length_3 : agent.dead > 0 ? user.length_2 : flaps ? user.length_1 : user.length_0)
+            let seen_from = length(agent.position - engine.camera_position)
+            if (engine.stopping && agent.dead == 0 && seen_from > 120) || (agent.dead > 120 && seen_from > 25) { kill() }
+        }
+        stage apart (pairs = 3) { give_way(speed = 1) }
+        signal frightened {
+            agent.cries = agent.fear == 0 && agent.dead == 0 && random() < 0.4 ? 1 : 0
+            agent.fear = user.calm
+            agent.bolts = random(2, 5)
+        }
+        signal shot {
+            agent.falls = agent.dead == 0 ? 1 : 0
+            agent.dead = max(agent.dead, 0.001)
+        }
+        mesh { models = "monsters\crow\crow" motions = "fly_idle, fly_fwd, death_idle, death_drop" }
+    }
+}
+
+// On the ground: they sit, eat and wander about a place, make off from who comes slowly, and run from who comes fast, from
+// shots and from blasts. The motions: sitting, eating, walking, running, dying, looking about.
+effect rats {
+    distance = 80   fade = 80   culled = remove   margin = 1   budget = 0
+    user.count = 6
+    user.size = 0.5
+    user.spread = 4         // metres about the place that are theirs
+    user.walk_speed = 0.5   // metres a second
+    user.run_speed = 2.6
+    user.walk_pace = 0.55   // the speeds the motions were made for, of a model at its own size
+    user.run_pace = 2.2
+    user.gone = 16          // how far from the camera one who runs may vanish
+    user.calm = 12          // seconds until they sit again
+    user.length_0 = 0.56
+    user.length_1 = 0.36
+    user.length_2 = 0.56
+    user.length_3 = 0.7
+    user.length_4 = 1.5
+    user.length_5 = 0.56
+    emitter on_ground {
+        most = 64   ages = false   interpolate = false
+        levels = (15, 40)   ticks = (1, 2, 4)
+        emitter.update { life_cycle(loops = once, duration = 1) spawn_burst(count = user.count) }
+        agent.spawn {
+            place_in_disc(radius = user.spread)
+            stand_on_ground()
+            // Nobody is born in a wall.
+            if agent.node == 0 {
+                agent.position = engine.position
+                stand_on_ground()
+            }
+            agent.scale = vec3(1, 1, 1) * (user.size * random(0.85, 1.15))
+            agent.orientation = turn_about((0, 1, 0), random(6.2831853))
+            agent.radius = 0.12
+            agent.phase = random()
+            agent.way = (0, 0, 1)
+            agent.side = random_sign()
+            agent.goal = agent.position
+            agent.does = random_int(0, 1)
+            agent.does_for = random(1, 7)
+            agent.silent = random(0, 20)
+            agent.wary = 0
+            agent.looks = 0
+            agent.fear = 0
+            agent.ran = 0
+            agent.dead = 0
+            agent.cries = 0
+            agent.falls = 0
+        }
+        agent.update {
+            agent.fear = max(agent.fear - engine.dt, 0)
+            agent.wary = max(agent.wary - engine.dt, 0)
+            agent.looks = max(agent.looks - engine.dt, 0)
+            agent.dead += agent.dead > 0 ? engine.dt : 0
+            let lives = agent.dead == 0
+            let flees = agent.fear > 0 || engine.stopping
+            agent.ran = flees ? agent.ran + engine.dt : 0
+
+            // Undisturbed it does something else every few seconds: it sits, eats, or goes somewhere near.
+            agent.does_for -= engine.dt
+            if agent.does_for <= 0 {
+                let there = random_in_disc() * user.spread
+                agent.goal = engine.position + vec3(there.x, 0, there.y)
+                agent.does = random_int(0, 2)
+                agent.does_for = random(2, 7)
+            }
+            let strays = length((agent.position - engine.position) * (1, 0, 1)) > user.spread * 1.3
+            if lives {
+                avoid_bodies(room = 0.4, speed = 2)
+                if flees { transient.wish += agent.way * user.run_speed }
+                else if agent.wary > 0 { transient.wish += agent.way * (agent.looks > 0 ? 0 : user.walk_speed * 1.5) }
+                else if strays || agent.does == 2 { seek(to = agent.goal, speed = user.walk_speed, stop = 0.2) }
+                go(share = 6)
+            } else { drag(amount = 10) }
+            stay_on_ground()
+
+            // Before a wall it turns aside.
+            let speed = length((agent.position - particle.previous.position) * (1, 0, 1)) / max(engine.dt, 0.001)
+            let wanted = length(agent.velocity * (1, 0, 1))
+            if lives && (flees || agent.wary > 0) && wanted > 0.3 && speed < wanted * 0.3 {
+                agent.way = cross((0, 1, 0), agent.way) * agent.side
+                agent.velocity = agent.way * wanted
+            }
+            face_way(share_per_second = 10)
+
+            let goes = lives && speed > 0.05 && (flees || agent.looks == 0)
+            let does = !lives ? int(4) : goes ? (flees ? int(3) : int(2)) : agent.looks > 0 && !flees ? int(5) : agent.does == 1 && !flees ? int(1) : int(0)
+            in_motion(
+                motion = does,
+                lasts = !lives ? user.length_4 : goes ? (flees ? user.length_3 : user.length_2) : does == 5 ? user.length_5 : does == 1 ? user.length_1 : user.length_0,
+                rate = goes ? speed / max((flees ? user.run_pace : user.walk_pace) * agent.scale.x, 0.01) : 1,
+                once = !lives)
+
+            // Who runs vanishes behind the player's back, or far enough away.
+            let from_eye = agent.position - engine.camera_position
+            let seen_from = length(from_eye)
+            let is_behind = dot(from_eye, engine.camera_forward) < seen_from * 0.5
+            if (lives && agent.ran > 5 && seen_from > user.gone * (is_behind ? 1 : 2)) || (agent.dead > 120 && seen_from > 25) { kill() }
+        }
+        stage aside (pairs = 0.6, levels = 2) { give_way() }
+        signal wary {
+            agent.looks = agent.wary > 0 ? agent.looks : 0.6
+            agent.wary = 1.5
+            agent.way = away_from(signal.place, agent.position, rotate(agent.orientation, (0, 0, 1)))
+        }
+        signal frightened {
+            agent.cries = agent.fear == 0 && agent.dead == 0 && random() < 0.4 ? 1 : 0
+            agent.fear = user.calm * random(0.7, 1)
+            agent.way = away_from(signal.place, agent.position, rotate(agent.orientation, (0, 0, 1)))
+        }
+        signal shot {
+            agent.falls = agent.dead == 0 ? 1 : 0
+            agent.dead = max(agent.dead, 0.001)
+        }
+        mesh {
+            models = "monsters\rat\rat_weak1"
+            motions = "stand_idle_0, stand_eat_0, stand_walk_fwd_0, stand_run_0, death_init, stand_look_around_0"
+        }
+    }
+}

@@ -17,6 +17,8 @@ constexpr float kRainGuard = 8.f;
 constexpr u32 kRainRefresh = 66;
 // How long the maps outlast the last of the rain, milliseconds: a shower that stops and starts makes them once.
 constexpr u32 kRainMapsHeld = 60000;
+// The least wetness of the ground that shows, as rain_patch_normal.ps has it.
+constexpr float kRainLeast = 0.004f;
 
 // Straight down on the square: x stays, z is the map's up, the depth grows with the way down.
 Fmatrix rain_view(const Fvector& middle, float half)
@@ -69,8 +71,11 @@ void render_rain::init()
 {
     // (Snow wets nothing; what falls asks for the map in either season.)
     const bool was_wet = wet;
-    rain_factor = env::frame().weather.wetness;
-    wet = ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF) && rain_factor >= EPS_L;
+    const auto near_is_wet = [] {
+        const env::GroundWet most = env::frame().wet.MostWithin(Device.vCameraPosition, ps_r3_dyn_wet_surf_far);
+        return std::max({most.film, most.soak, most.pool}) >= kRainLeast;
+    };
+    wet = ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF) && env::frame().wet.look >= EPS_L && near_is_wet();
     o.active = false;
     const bool wanted = wet || da_rain_sheet_falls();
     hold_maps(wanted);
@@ -84,7 +89,9 @@ void render_rain::init()
     const float texel = 2.f * half / float(RImplementation.o.rain_smapsize);
     const bool inside = square.laid && fsimilar(square.half, half) && _abs(eye.x - square.middle.x) <= kRainGuard &&
         _abs(eye.z - square.middle.z) <= kRainGuard && _abs(eye.y - square.middle.y) <= above * 0.5f;
-    if (inside && (was_wet || !wet) && Device.dwTimeContinual - drawn_at < kRainRefresh)
+    // (While the ground only dries, what has kept it dry is what stood there when the rain ended.)
+    const bool falls = env::frame().weather.rain_density >= EPS_L || da_rain_sheet_falls();
+    if (inside && (was_wet || !wet) && (!falls || Device.dwTimeContinual - drawn_at < kRainRefresh))
         return;
 
     o.active = true;

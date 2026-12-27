@@ -91,6 +91,7 @@ EffectStage::EffectStage(const IEnvironment& environment)
     : m_bank(&read_effect_file, read_old_definitions(), [](const std::string& line) { Msg("! [effects] %s", line.c_str()); }),
       m_crowds(environment.EffectsWorld()),
       m_player([this](const std::string_view name) { return m_bank.find(name); }, &m_crowds),
+      m_far(m_crowds.ways()),
       m_environment(environment)
 {}
 
@@ -120,6 +121,9 @@ float EffectStage::Tick(const float dt)
         plane.d = (at(3, 3) + sign * at(3, axis)) / length;
     };
     side(1, 0), side(-1, 0), side(1, 1), side(-1, 1);
+    // At the lowest quality nothing of an effect shades the world.
+    if (ps_effects_quality > 0)
+        viewer.shadows.mul(m_environment.SunlightWay(), effects::shadow_reach);
     moment.wind = m_environment.BreezeAt(viewer.position);
     const auto [open_wind, gusts] = m_environment.TellOpenWind();
     moment.open_wind = open_wind;
@@ -127,6 +131,7 @@ float EffectStage::Tick(const float dt)
 
     m_crowds.begin_tick(moment.dt);
     m_player.tick(moment);
+    m_far.go_on(dt, viewer);
     m_crowds.end_tick();
     m_sounds.Take(m_player);
     m_show.make(m_player, viewer);

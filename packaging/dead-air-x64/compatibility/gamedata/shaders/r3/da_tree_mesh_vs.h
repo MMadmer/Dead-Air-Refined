@@ -24,6 +24,7 @@ ByteAddressBuffer	da_tree_mesh_item	: register(t9);	// the draw's items: the rec
 uniform float4	da_tree_mesh;
 uniform float4	da_tree_mesh_b;
 uniform float4	da_tree_mesh_lod;
+uniform float4	da_tree_mesh_card;	// x the fourth word of a merged draw's record, below
 // A merged draw's (da_trees.cpp draw_plan: da_tree_mesh.w its group's first record + 1): each draw's own record (64
 // bytes) - the three integers of da_tree_mesh and a word unused, da_tree_mesh_b, da_tree_mesh_lod, then the inverse of
 // a leaf card's mean area in its texture's square (da_tree_mesh_leaf_depth.vs) and three words unused.
@@ -43,7 +44,7 @@ void	tree_mesh_setup	(uint draw)
 		tm_mesh = asuint(da_tree_mesh.xyz);
 		tm_b = da_tree_mesh_b;
 		tm_lod = da_tree_mesh_lod;
-		tm_card = 1.0f;
+		tm_card = da_tree_mesh_card.x;
 		return;
 	}
 	const uint at = (first - 1u + draw) * 64u;

@@ -67,6 +67,7 @@ public:
         // Parts of Lights
         LightSmap, // the local lamps' shadow maps, every atlas batch
         LightVolumes, // the lamps' instanced volumes (da_light_volumes.cpp), every atlas batch
+        RetroSheets, // the signs that return the lamps' light (da_retro_draw.cpp), every atlas batch
         // Parts of CombinePost
         PostShafts, // the screen-space sun shafts
         PostUpscale, // the upscaler
@@ -77,6 +78,7 @@ public:
         // frames that r__gpu_log logs. Each names its parent in the table of GpuTimers.cpp; a child is bracketed
         // inside its parent, and the log gives its time inside the parent and the parent's time no child covers.
         Prep, // the frame's work ahead of any view: the particles' sprites, the local winds
+        Haze, // the volume of the frame's haze
         ScenePrep, // the cluster hierarchy's frame, the automatic levels of detail, the G-buffer's preparation
         SceneCull, // the main view's cluster cull
         SceneTargets, // the G-buffer's targets set and closed
@@ -103,6 +105,7 @@ public:
         LightFog, // the lamps in the air, and all the air of the froxel volume into the scene
         CombineClear, // the combine's targets cleared and set
         Combine1, // combine_1: the ambient, the sky's light and the fog over the G-buffer
+        RetroEyes, // the eyes that return the lamps' light (da_retro_draw.cpp)
         CombineGrab, // the opaque scene's copy (reflections, the upscaler, the bloom)
         CombinePuddles, // the puddles' reflections
         CombineVelocity, // the sky's and the water's velocity, the reactive mask

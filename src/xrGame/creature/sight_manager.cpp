@@ -29,6 +29,10 @@
 #include "creature/sight_control_action.h"
 #include "base/sight_manager_space.h"
 #include "creature/stalker_movement_manager_base.h"
+#include "object/Level.h"
+#include "player/Actor.h"
+#include "xrEngine/IGame_Level.h"
+#include "xrEngine/xr_object_list.h"
 
 using MonsterSpace::SBoneRotation;
 
@@ -36,6 +40,32 @@ using MonsterSpace::SBoneRotation;
 static Fvector const s_danger_factors = {.0f, .50f, .50f};
 static Fvector const s_free_factors = {.25f, .25f, .50f};
 static float const s_factor_lerp_speed = 1.f;
+
+// How far, how fast and with which bones a person looks aside ([ai_social_glance] of dead_air_x64_ai.ltx).
+struct GlanceRules
+{
+    GlanceRules(const CInifile& ini, const shared_str& section)
+    {
+        const auto read = [&](pcstr key, float& value) {
+            if (ini.line_exist(section.c_str(), key))
+                value = ini.r_float(section.c_str(), key);
+        };
+        read("yaw_deg", yaw);
+        read("pitch_deg", pitch);
+        read("speed_deg", speed);
+        read("spine", shares[0]);
+        read("shoulder", shares[1]);
+        read("head", shares[2]);
+        read("far_m", far_m);
+        yaw = deg2rad(yaw);
+        pitch = deg2rad(pitch);
+        speed = deg2rad(speed);
+    }
+
+    float yaw{75.f}, pitch{25.f}, speed{220.f};
+    float shares[3]{.1f, .25f, .65f};
+    float far_m{30.f};
+};
 
 CSightManager::CSightManager(CAI_Stalker* object) : inherited(object)
 {
@@ -47,6 +77,8 @@ void CSightManager::reinit()
     inherited::reinit();
     m_enabled = true;
     m_turning_in_place = false;
+    m_glance_object = u16(-1);
+    m_glance_yaw = m_glance_pitch = 0.f;
 
     VERIFY(_valid(s_free_factors));
     m_current.m_head.m_factor = s_free_factors.x;
@@ -57,6 +89,7 @@ void CSightManager::reinit()
 void CSightManager::reload(LPCSTR section)
 {
     m_bones = &def_of<StalkerBones>(object().cNameSect());
+    m_glance_rules = &def_of<GlanceRules>("ai_social_glance");
     m_max_left_angle = deg2rad(READ_IF_EXISTS(pSettings, r_float, section, "max_left_torso_angle", 90.f));
     m_max_right_angle = deg2rad(READ_IF_EXISTS(pSettings, r_float, section, "max_right_torso_angle", 60.f));
 }
@@ -423,13 +456,19 @@ float xr_lerp(float low, float high, float value)
 }
 }
 
+Fvector CSightManager::head_angles() const
+{
+    SBoneRotation const& head = object().movement().m_head;
+    SBoneRotation const& body = object().movement().m_body;
+    return Fvector().set(angle_normalize_signed(-(head.current.pitch - body.current.pitch)),
+        angle_normalize_signed(-(head.current.yaw - body.current.yaw)),
+        angle_normalize_signed(head.current.roll - body.current.roll));
+}
+
 void CSightManager::process_action(float const time_delta)
 {
     VERIFY(_valid(time_delta));
     VERIFY(_valid(s_factor_lerp_speed));
-
-    SBoneRotation const& head = object().movement().m_head;
-    SBoneRotation const& body = object().movement().m_body;
 
     Fvector const& factors = current_action().use_torso_look() ? s_danger_factors : s_free_factors;
     VERIFY(_valid(factors));
@@ -459,10 +498,7 @@ void CSightManager::process_action(float const time_delta)
     m_current.m_spine.m_factor = xr_lerp(m_current.m_spine.m_factor, factors.z, s_factor_lerp_speed * time_delta);
     VERIFY(_valid(m_current.m_spine.m_factor));
 
-    Fvector const angles = Fvector().set(angle_normalize_signed(-(head.current.pitch - body.current.pitch)),
-        angle_normalize_signed(-(head.current.yaw - body.current.yaw)),
-        angle_normalize_signed(head.current.roll - body.current.roll));
-
+    Fvector const angles = head_angles();
     m_current.m_head.m_rotation.setXYZ(Fvector(angles).mul(m_current.m_head.m_factor));
     m_current.m_shoulder.m_rotation.setXYZ(Fvector(angles).mul(m_current.m_shoulder.m_factor));
     m_current.m_spine.m_rotation.setXYZ(Fvector(angles).mul(m_current.m_spine.m_factor));
@@ -669,4 +705,73 @@ void CSightManager::enable(bool const value)
         return;
 
     adjust_orientation();
+}
+
+void CSightManager::glance(u16 object, u32 ms)
+{
+    m_glance_object = object;
+    m_glance_until = ms ? Device.dwTimeGlobal + ms : 0;
+}
+
+Fvector2 CSightManager::glance_angles()
+{
+    if (m_glance_until && Device.dwTimeGlobal >= m_glance_until)
+        m_glance_object = u16(-1);
+    // Who aims looks where he aims.
+    if (m_glance_object == u16(-1) || m_aiming_type != aiming_none)
+        return {0.f, 0.f};
+    const auto* target = smart_cast<const CGameObject*>(Level().Objects.net_Find(m_glance_object));
+    if (!target)
+    {
+        m_glance_object = u16(-1);
+        return {0.f, 0.f};
+    }
+
+    Fvector to;
+    if (const auto* person = smart_cast<const CAI_Stalker*>(target))
+        to = person->eye_matrix.c;
+    else if (const auto* actor = smart_cast<const CActor*>(target))
+        to.set(actor->Position()).add(Fvector().set(0.f, actor->CurrentHeight, 0.f));
+    else
+        target->Center(to);
+    to.sub(object().eye_matrix.c);
+    if (to.square_magnitude() < EPS_L)
+        return {m_glance_yaw, m_glance_pitch};
+
+    float heading, pitch;
+    to.getHP(heading, pitch);
+    float yaw = angle_normalize_signed(heading - object().XFORM().k.getH());
+    // Somebody right behind him is looked at over the shoulder he has begun with.
+    if (_abs(yaw) > PI - PI_DIV_6 && yaw * m_glance_yaw < 0.f)
+        yaw = -yaw;
+
+    const Fvector turned = m_enabled ? head_angles() : Fvector().set(0.f, 0.f, 0.f);
+    const GlanceRules& rules = *m_glance_rules;
+    return {clampr(yaw, -rules.yaw, rules.yaw) - turned.y, clampr(pitch, -rules.pitch, rules.pitch) - turned.x};
+}
+
+void CSightManager::update_glance(float time_delta)
+{
+    if (m_glance_object == u16(-1) && !glancing())
+        return;
+    if (object().Position().distance_to_sqr(Device.vCameraPosition) > _sqr(m_glance_rules->far_m))
+    {
+        m_glance_yaw = m_glance_pitch = 0.f;
+        return;
+    }
+    const Fvector2 angles = glance_angles();
+    const float step = m_glance_rules->speed * time_delta;
+    m_glance_yaw += clampr(angles.x - m_glance_yaw, -step, step);
+    m_glance_pitch += clampr(angles.y - m_glance_pitch, -step, step);
+}
+
+void CSightManager::add_glance(Fmatrix (&turns)[3]) const
+{
+    for (size_t bone = 0; bone < std::size(turns); ++bone)
+    {
+        const float share = m_glance_rules->shares[bone];
+        Fmatrix turn;
+        turn.setXYZ(m_glance_pitch * share, m_glance_yaw * share, 0.f);
+        turns[bone].mulA_43(turn);
+    }
 }

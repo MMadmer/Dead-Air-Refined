@@ -76,8 +76,7 @@ Texture2D	s_leaves;
 #include "da_light_units.h"
 #endif
 
-// x = rain density 0..1.
-static const float4 rain_params = da_frame.rain_params;
+#include "da_wetness.h"			// the rain of a place
 
 // ---- Ice of the season (docs/dead-air/WINTER.md, da_snow_ice.h) ----------------------------------
 // The ice front, the snow on the ice and the bare ice follow one rule with the snow grid, which draws the
@@ -275,7 +274,7 @@ float4 main( vf I ) : SV_Target
 		// the very same weight the rings hand over on - otherwise the top preset is the one that
 		// draws every drop twice. Below that rung nothing changes: the analytic layer is all
 		// there is, and it is really wind chop on the normal map rather than a drop each.
-		const float rain = saturate( rain_params.x );
+		const float rain = saturate( da_wet_at( Pw.xz ).w );
 		const float rain_w = ( da_rain2.z >= 3.5f ) ? ( 1.0f - wfield ) : 1.0f;
 		[branch]
 		if ( rain > 0.004f && rain_w > 0.001f )
@@ -627,6 +626,7 @@ float4 main( vf I ) : SV_Target
 		final = lerp( final, ice_rgb, ice );
 	}
 	// ---- atmosphere ------------------------------------------------------------------------
+	float4 haze = 0.0f;
 	[branch]
 	if ( under )
 	{
@@ -639,31 +639,12 @@ float4 main( vf I ) : SV_Target
 	}
 	else
 	{
-		// I.fog is visibility off the fog plane; the height layer, the density ceiling and the
-		// sky colour come from the shared header, so the surface dissolves at the same distance
-		// and into the same colour as the shore around it.
-		float  fogd = saturate( 1.0f - I.fog );
-		float3 fogrgb = fog_color.rgb;
-		[branch]
-		if ( da_fog_extras_on() )
-		{
-			fogd = da_fog_height( fogd, Pw, eye_position, dist );
-			[branch]
-			if ( da_fog.x > 0.001f )
-			{
-				const float3 vd = da_fog_sky_dir( Pw, eye_position );
-				const float3 e0 = s_env0.SampleLevel( smp_base, vd, da_fog.y ).xyz;
-				const float3 e1 = s_env1.SampleLevel( smp_base, vd, da_fog.y ).xyz;
-				fogrgb = da_fog_mix_sky( fogrgb, lerp( e0, e1, L_ambient.w ), vd );
-			}
-		}
-		fogd = da_fog_ceiling( fogd );
 		// The surface carries its own background now, so there is nothing behind it to fog
 		// separately - fogging the finished radiance is the whole of it, and it lands on the
 		// same colour the combine painted the shore with.
-		final = lerp( final, fogrgb, fogd );
+		haze = da_haze_at( I.hpos.xy * pos_decompression_params2.zw, dist );
 	}
 
-	return float4( da_scene_from_display( final ), 1.0f );
+	return float4( da_haze_over( da_scene_from_display( final ), haze ), 1.0f );
 #endif	// DA_WATER_RT_REQUEST
 }

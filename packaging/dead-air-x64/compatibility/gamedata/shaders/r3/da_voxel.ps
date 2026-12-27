@@ -11,6 +11,7 @@
 #include "common.h"
 #include "da_velocity.h"
 #include "da_puddles.h"
+#include "da_prints.h"
 #include "da_voxel_common.h"
 
 struct p_voxel
@@ -211,6 +212,10 @@ f_deffer	main	(p_voxel I)
 	side *= side * side;
 	side /= side.x + side.y + side.z;
 	const float3 px = ddx(I.pw), py = ddy(I.pw);
+	// Prints in soft ground: the layers below are read where the eye sees the print's floor. They lie on the topmost
+	// surface alone.
+	const da_print PR = da_print_at(I.pw, N, 1.0f - below);
+	I.pw.xz += PR.shift;
 	const float slope = smoothstep(0.37f, 0.53f, 1.0f - abs(N.y));	// from some 50 to 60 degrees
 	float3 C = 0.0f, n_sum = 0.0f;
 	float G = 0.0f, total = 0.0f, best = 0.0f;
@@ -292,6 +297,8 @@ f_deffer	main	(p_voxel I)
 	float4 D = float4(C * inv, I.pv_sky.w);
 	G *= inv;
 	float3 Nw = total > 0.0f ? normalize(n_sum) : N;
+	[branch] if (PR.there)
+		Nw = da_print_normal(PR, Nw, N, float3(PR.slope.x, 0.0f, PR.slope.y));
 
 	// The far ground in large patches: the detail's mips are one colour there.
 	[branch] if (da_macro_var.x > 0.001f && main_tex != 0xFFFFFFFFu)
@@ -308,6 +315,7 @@ f_deffer	main	(p_voxel I)
 
 	// ---- Under the grass: the season's colour, the litter, the tufts' shade ----
 	float sky_open = 1.0f, litter_dry = 1.0f;
+	const float4 wet_here = da_wet_at(I.pw.xz);
 	[branch] if (da_gtint.y > 0.001f && below < 0.5f)
 	{
 		const float2 cover_uv = I.pw.xz * da_gcover_xf.xy + da_gcover_xf.zw;
@@ -346,13 +354,13 @@ f_deffer	main	(p_voxel I)
 		D.rgb = lerp(D.rgb, litter, lerp(0.65f, 0.85f, under) * g_near * da_gcanopy[gp].w);
 		D.rgb *= 1.0f - max(lerp(0.25f, 0.1f, under) * g_near * da_gcanopy_ref[gp].w * spread, foot);
 		G *= lerp(1.0f, saturate(1.0f - dist / max(da_gtint2.z, 1.0f)), cover);
-		litter_dry = da_wet_litter(cover, grain);
+		litter_dry = da_wet_litter(cover, grain, wet_here.x);
 	}
 
 	// ---- Rain: damp ground and puddles (deffer_impl_flat.ps) ----
 	float3 Nv = normalize(mul((float3x3)m_V, Nw));
-	const da_puddle_result PDL = da_puddles(I.pv_sky.xyz, D.w, Nv);
-	const float hemi = PDL.hemi * sky_open;
+	const da_puddle_result PDL = da_puddles(I.pv_sky.xyz, D.w, Nv, PR.water, wet_here);
+	const float hemi = PDL.hemi * sky_open * da_print_sky(PR);
 	[branch] if (PDL.dbg_paint)
 	{
 		D.rgb = PDL.dbg_color;
@@ -366,6 +374,11 @@ f_deffer	main	(p_voxel I)
 		{
 			Nv = PDL.N;
 			G = lerp(G, max(G, saturate(da_puddle_look.x)), PDL.mask);
+		}
+		[branch] if (PR.there)
+		{
+			D.rgb = da_print_albedo(PR, D.rgb, PDL.damp);
+			G = da_print_gloss(PR, G, PDL.damp * da_puddle_look.z);
 		}
 	}
 	G *= litter_dry;

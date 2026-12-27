@@ -205,6 +205,8 @@ public:
     void set_Resources(gvk::Stage stage, u32 first, u32 count, gvk::ShaderResourceView* const* views);
     // The slots past the array, and those of an invalid handle, read the context's default sampler.
     void set_Samplers(gvk::Stage stage, const CSamplerStateCache::HArray& handles);
+    void set_Sampler(gvk::Stage stage, u32 slot, gvk::SamplerState* sampler);
+    gvk::SamplerState* sampler_at(gvk::Stage stage, u32 slot) const { return samplers.at(stage, slot); }
 
     // Everything the pass binds. A compute pass leaves the program and the states of the draws as they are.
     IC void set_Pass(SPass* P);

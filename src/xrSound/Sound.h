@@ -325,8 +325,9 @@ public:
     // Of everything but the music.
     virtual void set_master_volume(float f = 1.f) = 0;
     // Degrees Celsius and the share of the water the air could hold: how fast sound goes in it, and what is left of it
-    // far away.
-    virtual void set_air(float temperature, float humidity) = 0;
+    // far away; and the wind over open country in metres a second, SoundWind::HEIGHT over the ground: what comes with it
+    // carries farther than what comes against it.
+    virtual void set_air(float temperature, float humidity, const Fvector& wind) = 0;
 
     // One list plays at a time, for whoever asked last. The list that plays already goes on where it is; another one
     // takes over, and an empty one is silence.

@@ -541,6 +541,39 @@ TEST(env, openness)
     CHECK_NEAR(open.Wind({57.f, 0.f, 23.f}, 0.f), 1.f, 1e-3f, "behind a sign over the head");
 }
 
+// What the water on the ground asks: the ground beside what stands on it, and the shade of a wall by the hour.
+TEST(env, open_ground_and_the_sun)
+{
+    using Kind = env::OpennessSource::Kind;
+    Blocks level;
+    level.box({0.f, -1.f, 0.f}, {60.f, 0.f, 60.f});
+    level.box({24.f, 0.f, 4.f}, {26.f, 6.f, 34.f});
+    level.box({40.f, 3.f, 40.f}, {52.f, 9.f, 52.f}, 1);
+    env::OpennessMap map;
+    env::OpennessSource source;
+    source.vertices = level.vertices.data();
+    source.triangles = level.triangles.data();
+    source.count = u32(level.triangles.size());
+    source.bounds.set({0.f, -1.f, 0.f}, {60.f, 9.f, 60.f});
+    source.kinds = {Kind::solid, Kind::crown};
+    map.Bake(source);
+    env::OpennessFrame open;
+    open.map = &map;
+
+    CHECK_NEAR(open.OpenGround(28.f, 20.f, 8.f).y, 0.f, 0.2f, "beside the wall");
+    CHECK_NEAR(open.OpenGround(46.f, 46.f, 8.f).y, 0.f, 0.2f, "under the tree");
+    CHECK(_valid(open.OpenGround(-500.f, 20.f, 8.f)), "off the level");
+
+    const Fvector low_west{-0.866f, 0.5f, 0.f}, low_east{0.866f, 0.5f, 0.f}, high_west{-0.1f, 0.995f, 0.f};
+    CHECK(open.Sun({28.f, 0.f, 20.f}, low_west) == 0.f, "in the shade of the wall");
+    CHECK(open.Sun({28.f, 0.f, 20.f}, low_east) == 1.f, "with the wall behind");
+    CHECK(open.Sun({28.f, 0.f, 20.f}, high_west) == 1.f, "at noon");
+    CHECK(open.Sun({28.f, 0.f, 20.f}, {0.f, 1.f, 0.f}) == 1.f, "with the sun overhead");
+    CHECK(open.Sun({28.f, 0.f, 20.f}, {0.8f, -0.6f, 0.f}) == 0.f, "at night");
+    const float leaves = open.Sun({36.f, 0.f, 46.f}, low_east);
+    CHECK(leaves > 0.f && leaves < 1.f, "through leaves");
+}
+
 // What each source does to the air: out, in, round, down and along; a held one comes and goes with its owner; past the
 // field's room the farthest are left out, and a cell of its index gives what all the rows asked one by one do.
 TEST(env, wind_sources)
@@ -839,9 +872,9 @@ TEST(env, wind_and_water)
         float rain_mmh, extinction;
         da_precip_rate(clampr(env.weather.now.rain_density, 0.f, 1.f), 1.f, 0.f, rain_mmh, extinction);
 
-        print(text, "%d wind %.4f %.4f %.4f %.4f %.4f %.4f %.4f | %.3f %.3f %.4f %.3f %.4f %.4f %.3f %.4f %.4f\n", i, air.dir,
+        print(text, "%d wind %.4f %.4f %.4f %.4f %.4f %.4f %.4f | %.3f %.3f %.4f %.4f %.4f %.3f %.4f %.4f\n", i, air.dir,
             air.dir_aloft, air.norm, air.var, air.gust, air.gust_smooth, air.gust_event, air.field_ofs.x, air.field_ofs.y, air.tree_phase,
-            air.cloud_run, air.puddle_run_rain, air.puddle_run_wind, air.time, air.aloft_ms, air.base);
+            air.puddle_run_rain, air.puddle_run_wind, air.time, air.aloft_ms, air.base);
         for (u32 row = 0; row < air.motors; ++row)
         {
             const float* p = air.motor_pos[row / 4][row % 4];

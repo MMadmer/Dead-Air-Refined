@@ -38,6 +38,7 @@ void CBlender_rain::Compile(CBlender_Compile& C)
         // The puddle mask the terrain G-buffer draws (da_puddles.h), for the standing water on the
         // ground: its fill map and the ripple field, bound under the names that pass uses.
         C.r_dx11Texture("s_puddle_fill", r2_RT_puddle_fill);
+        C.r_dx11Texture("s_da_prints", "$user$da_prints");
         C.r_dx11Texture("s_water_ripple", r2_RT_water_ripple "0");
         C.r_dx11Texture("s_water_field", r2_RT_water_field);
         C.r_dx11Sampler("smp_rtlinear");

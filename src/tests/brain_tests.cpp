@@ -28,6 +28,8 @@ struct Facts
     bool begins; // the state asked for can begin
     bool done; // the state that ran last is complete
     u32 last; // the state that ran last
+    bool social; // the feature switch
+    bool within_5, within_60; // metres to the sound
 };
 
 struct Mind final : Skills::Chooser
@@ -53,6 +55,8 @@ struct Mind final : Skills::Chooser
         case Word::corpse: return facts.corpse;
         case Word::busy: return facts.busy;
         case Word::drags: return facts.drags;
+        case Word::social: return facts.social;
+        case Word::sound_nearer: return condition.value < 30.f ? facts.within_5 : facts.within_60;
         default: CHECK(!"a word no species asks for at its root"); return false;
         }
     }
@@ -89,6 +93,20 @@ std::optional<u32> hears(const Facts& f, bool interesting_first)
     return {};
 }
 
+// Who is shy runs from what is near, and lifts its head at what is far.
+std::optional<u32> heeds(const Facts& f, bool interesting_first)
+{
+    const auto to = [&f](bool heard, bool is_near) -> std::optional<u32> {
+        if (heard && is_near)
+            return eStateHearDangerousSound;
+        if (heard && goes_on(f, eStateRaiseHead))
+            return eStateRaiseHead;
+        return {};
+    };
+    const auto noise = to(f.interesting, f.within_5), shot = to(f.dangerous, f.within_60);
+    return interesting_first ? (noise ? noise : shot) : (shot ? shot : noise);
+}
+
 u32 boar(const Facts& f)
 {
     if (f.controlled)
@@ -104,7 +122,9 @@ u32 flesh(const Facts& f)
 {
     if (!f.controlled && f.enemy && f.hit)
         return eStateAttack;
-    return boar(f);
+    if (!f.social || f.controlled || f.enemy || f.hit)
+        return boar(f);
+    return heeds(f, true).value_or(eats_or_rests(f));
 }
 
 u32 cat(const Facts& f)
@@ -134,7 +154,14 @@ u32 fracture(const Facts& f)
     return eats_or_rests(f);
 }
 
-u32 tushkano(const Facts& f) { return f.controlled ? u32(eStateControlled) : fracture(f); }
+u32 tushkano(const Facts& f)
+{
+    if (f.controlled)
+        return eStateControlled;
+    if (!f.social || f.enemy || f.hit)
+        return fracture(f);
+    return heeds(f, false).value_or(eats_or_rests(f));
+}
 
 u32 pseudodog(const Facts& f)
 {
@@ -201,19 +228,21 @@ u32 dog(const Facts& f)
     return f.busy ? nothing : eats_or_rests(f);
 }
 
-void compare(pcstr species, BrainRows::Rows rows, u32 (*rules)(const Facts&))
+// The last three facts are asked for by those who are shy.
+void compare(pcstr species, BrainRows::Rows rows, u32 (*rules)(const Facts&), bool is_shy = false)
 {
     const Skills::Table table = table_of(rows);
-    Skills::Choice choice(table);
     u32 wrong = 0;
-    for (const u32 last : {nothing, u32(eStateRest), u32(eStateEat), u32(eStateVampire_Execute)})
+    for (const u32 last :
+        {nothing, u32(eStateRest), u32(eStateEat), u32(eStateVampire_Execute), u32(eStateRaiseHead)})
     {
-        for (u32 bits = 0; bits < 1u << 14; ++bits)
+        for (u32 bits = 0; bits < 1u << (is_shy ? 17 : 14); ++bits)
         {
             const auto bit = [bits](u32 i) { return (bits >> i & 1) != 0; };
             const Facts facts{bit(0), bit(1), bit(2), bit(3), bit(4), bit(5), bit(6), bit(7), bit(8), bit(9), bit(10),
-                bit(11), bit(12), bit(13), last};
+                bit(11), bit(12), bit(13), last, bit(14), bit(15), bit(15) || bit(16)};
             Mind mind(facts);
+            Skills::Choice choice(table);
             const Skills::Skill* const skill = choice.choose(mind, last, 1000);
             const u32 state = skill ? skill->state : nothing;
             if (state != rules(facts) && !wrong++)
@@ -230,8 +259,12 @@ struct Below final : Skills::Chooser
     std::set<Word> true_words;
     std::set<u32> begins;
     bool complete{};
+    float hour{};
 
-    bool holds(const Skills::Condition& condition) override { return holds(condition.word); }
+    bool holds(const Skills::Condition& condition) override
+    {
+        return condition.word == Word::hour ? condition.hours.holds(hour) : holds(condition.word);
+    }
     bool holds(Word word) const { return true_words.contains(word); }
     bool can_begin(u32 state) override { return begins.contains(state); }
     bool done() override { return complete; }
@@ -272,6 +305,8 @@ TEST(brains, every_row_is_read)
     check("attack", BrainRows::attack);
     check("rest", BrainRows::rest);
     check("poltergeist_rest", BrainRows::poltergeist_rest);
+    (void)table_of(BrainRows::round_of_day);
+    (void)table_of(BrainRows::round_of_night);
 }
 
 TEST(brains, species_choose_by_their_rules)
@@ -283,12 +318,12 @@ TEST(brains, species_choose_by_their_rules)
     compare("chimera", BrainRows::chimera, chimera);
     compare("controller", BrainRows::controller, controller);
     compare("dog", BrainRows::dog, dog);
-    compare("flesh", BrainRows::flesh, flesh);
+    compare("flesh", BrainRows::flesh, flesh, true);
     compare("fracture", BrainRows::fracture, fracture);
     compare("poltergeist", BrainRows::poltergeist, poltergeist);
     compare("pseudodog", BrainRows::pseudodog, pseudodog);
     compare("psy_dog", BrainRows::psy_dog, psy_dog);
-    compare("tushkano", BrainRows::tushkano, tushkano);
+    compare("tushkano", BrainRows::tushkano, tushkano, true);
     compare("zombie", BrainRows::zombie, zombie);
 }
 
@@ -358,15 +393,16 @@ TEST(brains, rest_chooses_by_its_rules)
 {
     static constexpr u32 states[] = {
         eStateSmartTerrainTask, eStateCustomMoveToRestrictor, eStateRest_MoveToHomePoint};
+    constexpr u32 rounds = eStateRest_Round;
 
     u32 wrong = 0;
     for (const bool flies : {false, true})
     {
         const Skills::Table table = table_of(flies ? BrainRows::poltergeist_rest : BrainRows::rest);
         Skills::Choice choice(table);
-        for (const u32 last : {nothing, states[0], states[1], states[2], u32(eStateRest_Idle)})
+        for (const u32 last : {nothing, states[0], states[1], states[2], rounds, u32(eStateRest_Idle)})
         {
-            for (u32 bits = 0; bits < 1u << 7; ++bits)
+            for (u32 bits = 0; bits < 1u << 9; ++bits)
             {
                 Below mind;
                 for (u32 i = 0; i < 3; ++i)
@@ -380,6 +416,11 @@ TEST(brains, rest_chooses_by_its_rules)
                 if (strolls)
                     mind.true_words.insert(Word::strolls);
                 mind.complete = bits >> 6 & 1;
+                const bool social = bits >> 7 & 1;
+                if (social)
+                    mind.true_words.insert(Word::social);
+                if (bits >> 8 & 1)
+                    mind.begins.insert(rounds);
 
                 const auto rules = [&]() -> u32 {
                     for (const u32 state : states)
@@ -391,6 +432,8 @@ TEST(brains, rest_chooses_by_its_rules)
                         return eStateSquad_Rest;
                     if (follows)
                         return eStateSquad_RestFollow;
+                    if (social && (last == rounds ? !mind.complete : mind.begins.contains(rounds)))
+                        return rounds;
                     return strolls ? eStateRest_WalkGraphPoint : eStateRest_Idle;
                 };
                 const Skills::Skill* const skill = choice.choose(mind, last, 1000);
@@ -399,6 +442,59 @@ TEST(brains, rest_chooses_by_its_rules)
         }
     }
     CHECK(!wrong, "%u of the cases", wrong);
+}
+
+// The hours of a day and of a night, with a home that has a place of every kind.
+TEST(brains, the_round_follows_the_hour)
+{
+    const auto at = [](BrainRows::Rows rows, float hour, std::initializer_list<u32> places) {
+        const Skills::Table table = table_of(rows);
+        Skills::Choice choice(table);
+        Below mind;
+        mind.hour = hour;
+        mind.begins = places;
+        const Skills::Skill* const skill = choice.choose(mind, nothing, 1000);
+        return skill ? skill->state : nothing;
+    };
+    const std::initializer_list<u32> all = {eStateRest_Den, eStateRest_Water, eStateRest_Carrion, eStateRest_Shelter};
+    for (u32 half = 0; half < 48; ++half)
+    {
+        const float hour = float(half) * .5f;
+        const u32 by_day = hour < 5 || hour >= 21 ? u32(eStateRest_Den) : hour < 8 ? u32(eStateRest_Water) :
+            hour >= 12 && hour < 15 ? u32(eStateRest_Shelter) : u32(eStateRest_Carrion);
+        const u32 by_night = hour >= 6 && hour < 19 ? u32(eStateRest_Den) : hour >= 19 && hour < 22 ?
+            u32(eStateRest_Water) : u32(eStateRest_Carrion);
+        CHECK(at(BrainRows::round_of_day, hour, all) == by_day, "%f", hour);
+        CHECK(at(BrainRows::round_of_night, hour, all) == by_night, "%f", hour);
+    }
+    // Without water about, or anything at all.
+    CHECK(at(BrainRows::round_of_day, 6, {eStateRest_Den, eStateRest_Carrion}) == eStateRest_Carrion);
+    CHECK(at(BrainRows::round_of_day, 6, {eStateRest_Den}) == nothing);
+}
+
+// Who has drunk does not go to drink again when he is called away and begins his round anew.
+TEST(brains, the_round_remembers_what_is_done)
+{
+    const Skills::Table table = table_of(BrainRows::round_of_day);
+    Skills::Choice choice(table);
+    Below mind;
+    mind.hour = 6;
+    mind.begins = {eStateRest_Water, eStateRest_Carrion};
+    const auto chosen = [&](u32 last, u32 now) {
+        const Skills::Skill* const skill = choice.choose(mind, last, now);
+        return skill ? skill->state : nothing;
+    };
+    CHECK(chosen(nothing, 1000) == eStateRest_Water);
+    CHECK(chosen(eStateRest_Water, 2000) == eStateRest_Water);
+    mind.complete = true;
+    CHECK(chosen(eStateRest_Water, 3000) == eStateRest_Carrion);
+    CHECK(chosen(nothing, 4000) == eStateRest_Carrion);
+    CHECK(chosen(nothing, 903000) == eStateRest_Carrion);
+    CHECK(chosen(nothing, 903001) == eStateRest_Water);
+    // The hour is over: so is what it was for.
+    mind.complete = false;
+    mind.hour = 8;
+    CHECK(chosen(eStateRest_Water, 904000) == eStateRest_Carrion);
 }
 
 TEST(brains, a_skill_rests_when_it_is_done)
@@ -482,6 +578,11 @@ TEST(brains, a_wrong_row_says_what_is_wrong)
     refused("1, Panic, after:Nowhere", "Nowhere");
     refused("1, Panic, role", "takes a name");
     refused("1, Panic, rested:1000", "until_done");
+    refused("1, Panic, sound_nearer", "takes a number");
+    refused("1, Panic, social:1", "takes no value");
+    refused("1, Panic, hour", "takes two hours");
+    refused("1, Panic, hour:21", "takes two hours");
+    refused("1, Panic, hour:21-25", "takes two hours");
     refused("1, Panic, until_done, until_done", "once");
     refused("1, none, until_done", "none");
 }

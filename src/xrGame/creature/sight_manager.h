@@ -13,6 +13,7 @@
 
 class CGameObject;
 class CSightAction;
+struct GlanceRules;
 struct StalkerBones;
 
 namespace LevelGraph
@@ -80,9 +81,20 @@ private:
     bool m_enabled{ true };
     bool m_turning_in_place{};
 
+    // A look aside on top of the turns of the sight, whatever holds the sight.
+    const GlanceRules* m_glance_rules{};
+    u32 m_glance_until{}; // 0: until it is ended
+    u16 m_glance_object{u16(-1)};
+    float m_glance_yaw{};
+    float m_glance_pitch{};
+
 private:
     bool aim_target(Fvector& my_position, Fvector& aim_target, const CGameObject* object) const;
     void process_action(float const time_delta);
+    // Of the head against the body, as the sight turns it.
+    Fvector head_angles() const;
+    // Where the glance would turn it on top of that: yaw and pitch, both 0 when there is none.
+    Fvector2 glance_angles();
 
 public:
     CSightManager(CAI_Stalker* object);
@@ -113,6 +125,13 @@ public:
     IC bool turning_in_place() const;
     IC bool enabled() const;
     void enable(bool value);
+
+    // Turns the head to an object for so many milliseconds, for good with 0; u16(-1) ends it.
+    void glance(u16 object, u32 ms);
+    void update_glance(float time_delta);
+    [[nodiscard]] bool glancing() const { return m_glance_yaw != 0.f || m_glance_pitch != 0.f; }
+    // Adds the glance to the turns of the spine, the shoulders and the head.
+    void add_glance(Fmatrix (&turns)[3]) const;
 
 private:
     void adjust_orientation();

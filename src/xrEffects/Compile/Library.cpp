@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <format>
+#include <set>
 
 namespace effects
 {
@@ -132,9 +133,10 @@ void Shelf::forget()
     m_standard = nullptr;
 }
 
-void gather(Library& library, const std::string_view file, Shelf& shelf, std::vector<Problem>& problems)
+// Files may use one another: what is being gathered already is not begun again.
+static void gather(Library& library, const std::string_view file, Shelf& shelf, std::vector<Problem>& problems, std::set<std::string, std::less<>>& begun)
 {
-    if (library.has(file))
+    if (library.has(file) || !begun.emplace(file).second)
         return;
     auto source = shelf.take(file, problems);
     if (!source)
@@ -143,7 +145,13 @@ void gather(Library& library, const std::string_view file, Shelf& shelf, std::ve
         return;
     }
     for (const std::string& used : source->uses)
-        gather(library, used, shelf, problems);
+        gather(library, used, shelf, problems, begun);
     library.add(std::move(source));
+}
+
+void gather(Library& library, const std::string_view file, Shelf& shelf, std::vector<Problem>& problems)
+{
+    std::set<std::string, std::less<>> begun;
+    gather(library, file, shelf, problems, begun);
 }
 } // namespace effects

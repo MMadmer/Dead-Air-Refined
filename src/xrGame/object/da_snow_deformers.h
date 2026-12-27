@@ -7,7 +7,14 @@
 #pragma once
 
 struct Presence;
+struct SnowProfile;
 class CPhysicsShellHolder;
+class IGameObject;
+
+// What a creature is to the ground it goes over: what its own rows say, else its class.
+const SnowProfile& da_snow_profile_of(CPhysicsShellHolder& creature);
+// Null when it is not in motion by the physics on its own: carried, alive, asleep.
+CPhysicsShellHolder* da_snow_in_motion(IGameObject* object);
 
 // A living body in the world, once a frame (presence.h): its feet and its belly.
 void da_snow_deform_body(const Presence& body, CPhysicsShellHolder& object);

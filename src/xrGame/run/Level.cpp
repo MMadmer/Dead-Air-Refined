@@ -11,6 +11,8 @@
 #include "object/Level.h"
 #include "level/voxel_terrain_game.h"
 #include "level/crowd_level.h"
+#include "level/small_animals.h"
+#include "run/far_life_game.h"
 #include "script/effects_script.h"
 #include "level/level_air.h"
 #include "level/level_roads.h"
@@ -104,6 +106,7 @@ CLevel::~CLevel()
         CParticlesObject::Destroy(ps);
     m_StaticParticles.clear();
     xr_delete(m_ModuleDress);
+    m_SmallAnimals.reset();
     // Unload sounds
     // unload prefetched sounds
     sound_registry.clear();
@@ -177,6 +180,12 @@ void CLevel::cl_Process_Event(const GameEvent& event)
 
 void CLevel::OnTerrainChanged(const Fbox& box) { VoxelGame::OnChanged(box); }
 
+void CLevel::OnSoundMade(const u32 type, const Fvector& place, const float range)
+{
+    if (m_SmallAnimals)
+        m_SmallAnimals->Hear(type, place, range);
+}
+
 void CLevel::OnFrame()
 {
     CScriptGameObject::ReleaseRetired(false);
@@ -212,6 +221,9 @@ void CLevel::OnFrame()
     VoxelGame::OnFrame();
     EffectsScript::Update();
     CrowdLevel::TellBodies();
+    if (m_SmallAnimals)
+        m_SmallAnimals->Update();
+    FarLifeGame::Tell();
     env::services().weather.SetClock(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
 }
 

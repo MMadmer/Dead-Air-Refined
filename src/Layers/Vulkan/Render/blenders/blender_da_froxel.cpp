@@ -30,6 +30,8 @@ void CBlender_da_froxel::Compile(CBlender_Compile& C)
         C.r_ComputePass("da_froxel_integrate");
         C.r_dx11Texture("s_froxel_cur", da_froxel_cur_rt);
         C.r_dx11Texture("s_froxel_lamps", da_froxel_lamps_rt);
+        C.r_dx11Texture("s_da_smoke", "$user$da_smoke");
+        C.r_dx11Texture("s_smoke_air", "$user$da_smoke_air");
         C.r_dx11Sampler("smp_rtlinear");
         C.r_End();
         break;

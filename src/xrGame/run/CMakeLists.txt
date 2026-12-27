@@ -7,6 +7,8 @@ xray_game_module(xrGameRun
     da_opt_bench.h
     da_profiler.cpp
     da_profiler.h
+    far_life_game.cpp
+    far_life_game.h
     frame_systems.cpp
     GamePersistent.cpp
     Level.cpp

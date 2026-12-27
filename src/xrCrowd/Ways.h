@@ -48,6 +48,15 @@ public:
     Lead lead(const Fvector& goal, u32 goal_node, const Fvector& place, u32 node, std::vector<Wish>& wishes) const;
     void wish(std::span<const Wish> wishes) const;
 
+    enum class Traced : u8
+    {
+        Found,
+        Growing, // what is not known yet has been wished for
+        NoWay
+    };
+    // The whole way at once, from corner to corner, for one who is to be found anywhere on it. When lead may be asked.
+    Traced trace(const Fvector& goal, u32 goal_node, const Fvector& from, u32 node, std::vector<Fvector>& way) const;
+
     // Between two ticks: the fields grow, those nobody has asked for in a while go.
     void begin_to_grow();
     void finish_growing();
@@ -92,7 +101,15 @@ private:
     TaskHandle m_growing;
     u32 m_turn = 1;
 
+    struct Next
+    {
+        u32 node;
+        Fvector place;
+    };
+
     u32 step(u32 node, u32 side) const;
+    // As far on as one gets in a straight line: the ways of the nodes themselves have eight directions only.
+    Next ahead(const Field& field, const Fvector& goal, u32 goal_node, const Fvector& place, u32 node) const;
     void grow(Field& field, u32 most_nodes) const;
 };
 } // namespace crowd

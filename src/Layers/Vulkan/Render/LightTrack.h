@@ -17,7 +17,7 @@ struct SRainOnObjects
     float soaked; // what stood in it all along holds
     bool held; // soaked is given, not grown (r__puddles_force, the effect switched off)
 };
-SRainOnObjects da_rain_on_objects();
+SRainOnObjects da_rain_on_objects(const Fvector& place);
 
 class CROS_impl : public IRender_ObjectSpecific
 {

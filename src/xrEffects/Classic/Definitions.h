@@ -49,6 +49,7 @@ struct Sprite
     Fvector still{-PI_DIV_2, 0, 0};           // how one is turned that does not move
 
     float wind = 0;    // the share of it they drift in
+    float bends = 1;   // how strongly hot air bends the picture behind it, of what the sprites themselves say
     std::string fluid; // the simulated fire that stands in place of the sprites; "off" for nothing at all
 
     bool has(const u32 all) const { return (flags & all) == all; }

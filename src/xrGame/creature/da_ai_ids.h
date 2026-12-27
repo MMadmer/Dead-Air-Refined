@@ -17,6 +17,7 @@ inline constexpr u32 prop_contact_lost = 0x00DA0005;
 inline constexpr u32 prop_flank_role = 0x00DA0006;
 inline constexpr u32 prop_search_spot = 0x00DA0010;
 inline constexpr u32 prop_search_cover = 0x00DA0011;
+inline constexpr u32 prop_social = 0x00DA0020; // of the scripts alone: no planner of the engine has it
 
 // operators (plain CStalkerActionBase subclasses)
 inline constexpr u32 op_suppress_fire = 0x00DA0101;
@@ -27,4 +28,5 @@ inline constexpr u32 op_search_handover = 0x00DA0105;
 inline constexpr u32 op_flank = 0x00DA0106;
 inline constexpr u32 op_search_sweep = 0x00DA0110;
 inline constexpr u32 op_search_overwatch = 0x00DA0111;
+inline constexpr u32 op_social = 0x00DA0120; // the same
 } // namespace DaAi::Ids

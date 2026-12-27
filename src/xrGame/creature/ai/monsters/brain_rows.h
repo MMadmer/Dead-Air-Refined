@@ -30,6 +30,10 @@ extern const Rows attack;
 extern const Rows rest;
 extern const Rows poltergeist_rest;
 
+// The round of a day, "round": of those who are about by day, and by night.
+extern const Rows round_of_day;
+extern const Rows round_of_night;
+
 // The roles of an attack (pack.h), "squad".
 extern const Rows pack;
 } // namespace BrainRows

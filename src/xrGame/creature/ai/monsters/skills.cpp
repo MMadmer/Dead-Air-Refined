@@ -19,6 +19,7 @@ enum class Takes : u8
     number,
     state,
     name,
+    hours,
 };
 
 struct Known
@@ -40,6 +41,7 @@ constexpr Known known_words[] = {
     {"hit_within", Word::hit_within, Takes::number},
     {"hears_interesting", Word::hears_interesting},
     {"hears_dangerous", Word::hears_dangerous},
+    {"sound_nearer", Word::sound_nearer, Takes::number},
     {"corpse", Word::corpse},
     {"despondent", Word::despondent},
     {"health_below", Word::health_below, Takes::number},
@@ -54,6 +56,8 @@ constexpr Known known_words[] = {
     {"role", Word::role, Takes::name},
     {"strolls", Word::strolls},
     {"chance", Word::chance, Takes::number},
+    {"hour", Word::hour, Takes::hours},
+    {"social", Word::social},
     {"opening", Word::opening},
     {"after", Word::after, Takes::state},
     {"rested", Word::rested, Takes::number},
@@ -97,6 +101,14 @@ bool read_condition(std::string_view text, Condition& condition, xr_string& mist
         if (!rest.empty())
             return true;
         mistake = sentence("\"", name, "\" takes a name");
+        return false;
+    case Takes::hours:
+        if (const std::optional<HourRange> hours = HourRange::read(rest))
+        {
+            condition.hours = *hours;
+            return true;
+        }
+        mistake = sentence("\"", name, "\" takes two hours, as in 21-5");
         return false;
     }
     return false;

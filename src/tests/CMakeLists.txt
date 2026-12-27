@@ -19,7 +19,7 @@ list(APPEND _tests fuzz/fuzz.cpp fuzz/fuzz.h ${_fuzz_base} ${_fuzz_game})
 set(_foreign_readers xrVulkanImage xrVulkanShader xrVoxel) # what the program itself reaches through other modules
 
 # These see a module from inside: its headers, its definitions.
-set_source_files_properties(animation_tests.cpp effects_card_tests.cpp upscale_tests.cpp linux/nvidia_tests.cpp PROPERTIES
+set_source_files_properties(animation_tests.cpp effects_card_tests.cpp ground_prints_tests.cpp upscale_tests.cpp linux/nvidia_tests.cpp PROPERTIES
     INCLUDE_DIRECTORIES "$<TARGET_PROPERTY:xrRender,INCLUDE_DIRECTORIES>"
     COMPILE_DEFINITIONS "$<TARGET_PROPERTY:xrRender,COMPILE_DEFINITIONS>"
 )
@@ -35,6 +35,7 @@ target_link_libraries(GrizzlyTests PRIVATE ${XRAY_PROGRAM_MODULES} ${_foreign_re
 target_link_libraries(GrizzlyTests PRIVATE MINIZIP::minizipstatic ZLIB::ZLIBSTATIC Ogg::Ogg Theora::Theora)
 if (WIN32)
     target_link_options(GrizzlyTests PRIVATE "/STACK:0x200000") # what the program has
+    xray_stage_shader_compiler(GrizzlyTests)
     # The mixer lies beside the program: the system has a library of the same name that lacks what the engine needs.
     add_custom_command(TARGET GrizzlyTests POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:OpenAL::OpenAL>" "$<TARGET_FILE_DIR:GrizzlyTests>"

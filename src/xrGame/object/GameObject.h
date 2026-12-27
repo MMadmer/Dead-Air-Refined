@@ -234,6 +234,8 @@ public:
     virtual bool Ready() override { return getReady(); } // update only if active and fully initialized by/for network
     void renderable_Parts(SceneParts& parts) override;
     void renderable_Drawn() override;
+    // Whether its eyes, if it has any, return no light of a lamp: it sleeps or is long dead.
+    virtual bool eyes_shut() const { return false; }
     virtual void OnEvent(const GameEvent& event);
     virtual void Hit(SHit* pHDS) override {}
     virtual bool BonePassBullet(int boneID) override { return FALSE; }

@@ -4,7 +4,7 @@
 #pragma once
 
 // Per-NPC and per-squad state of the human NPC AI. Runtime only: nothing here is saved except what the know lane
-// writes to AIK1 and the trait table writes to AIT1. Offline NPCs have no state.
+// writes to AIK1, the trait table to AIT1 and the social lane to AIS1. Offline NPCs have no state.
 
 class CAI_Stalker;
 class IGameObject;
@@ -19,6 +19,7 @@ struct CommsState;
 struct TacticsState;
 struct MoraleState;
 struct SearchState;
+struct SocialState;
 struct CommsSquad;
 struct TacticsSquad;
 struct MoraleSquad;
@@ -36,6 +37,7 @@ struct NpcState
     TacticsState* tactics{};
     MoraleState* morale{};
     SearchState* search{};
+    SocialState* social{};
 
     // core bookkeeping
     CAI_Stalker* owner{};

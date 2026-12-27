@@ -118,6 +118,12 @@ enum : u32
 };
 
 DaFroxelFrame g_frame;
+u32 g_shown = 0; // the last frame the air showed light, 0: none yet
+
+DaAirSpan froxel_span()
+{
+    return {{kNear, kFar - kNear, 1.f / (kFar - kNear), kFar}, {1.f / Device.mProject.i.x, 1.f / Device.mProject.j.y, 0.f, 0.f}};
+}
 float g_ground = -flt_max; // the ground's height round the camera, -flt_max: none is known (an underground level)
 
 // The player's own torch, the volume's one local light (DOOM Eternal injects its lights into the froxels). From the
@@ -335,6 +341,14 @@ void capture_torch()
 
 const DaFroxelFrame& da_froxel_frame() { return g_frame; }
 
+// It is asked before the frame knows its lights: the frame before answers.
+std::optional<DaAirSpan> da_air_span()
+{
+    if (!g_shown || g_shown + 1 < Device.dwFrame)
+        return {};
+    return froxel_span();
+}
+
 void da_froxel_capture()
 {
     g_ground = da_snow_ground_mean(Device.vCameraPosition.x, Device.vCameraPosition.z, kGroundRadius);
@@ -467,8 +481,9 @@ bool CRenderTarget::phase_froxel_air(CBackend& cmd_list, bool lamps)
 
     g_frame.frame = Device.dwFrame;
     g_frame.grid.set(float(f.w), float(f.h), float(f.d), 0.f);
-    g_frame.range.set(kNear, kFar - kNear, 1.f / (kFar - kNear), kFar);
-    g_frame.ray.set(1.f / Device.mProject.i.x, 1.f / Device.mProject.j.y, 0.f, 0.f);
+    const DaAirSpan span = froxel_span();
+    g_frame.range = span.range;
+    g_frame.ray = span.ray;
 
     detach_outputs(cmd_list);
     if (cascades)
@@ -565,11 +580,13 @@ void CRenderTarget::phase_froxel_apply(CBackend& cmd_list)
     const bool lamps = l.frame == Device.dwFrame;
     if (!froxels_ran() || (f.glow.square_magnitude() <= 0.f && f.torch <= 0.f && !lamps))
         return;
+    g_shown = Device.dwFrame;
     PIX_EVENT_CTX(cmd_list, phase_froxel_apply);
     detach_outputs(cmd_list);
     dispatch(cmd_list, &*f.shader->E[1], f.uav[kInt], (f.w + 7) / 8, (f.h + 7) / 8, 1, [&]
     {
         set_grid(cmd_list, g_frame.grid);
+        cmd_list.set_c("m_froxel_v2w", Device.mInvView);
         cmd_list.set_c("da_froxel_sun", f.glow.x, f.glow.y, f.glow.z, 0.f);
         cmd_list.set_c("da_froxel_air_lamps", lamps ? 1.f : 0.f, 1.f / kExtinction, 0.f, 0.f);
         // The torch in view space: position and 1 / range^2 (0: none), direction and the cone's cosine, its light at

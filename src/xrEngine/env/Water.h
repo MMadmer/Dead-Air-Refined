@@ -137,11 +137,10 @@ struct WaterFrame
     float eye_depth{};
     float eye_surface{};
 
-    // The puddles the renderer draws now: how wet the ground is and the share of it they take, 0..1 (Feedback).
-    float puddle_wet{};
+    // The share of the ground the puddles take as the renderer draws them, 0..1 (Feedback).
     float puddle_size{};
-    // How much of a puddle the open ground holds at a point (EnvironmentFrame::PuddleAt).
-    float PuddleAt(const Fvector& pos, float ground_ny) const;
+    // How much of a puddle the open ground holds at a point (EnvironmentFrame::PuddleAt). standing: GroundWet::pool there.
+    float PuddleAt(const Fvector& pos, float ground_ny, float standing) const;
 };
 
 class Water

@@ -8,7 +8,7 @@ extern int da_wet_detail();
 
 void CRenderTarget::draw_rain(CBackend& cmd_list, light& RainSetup)
 {
-    const float fRainFactor = env::frame().weather.wetness;
+    const float fRainFactor = env::frame().wet.look;
 
     // Common calc for quad-rendering
     u32 Offset;

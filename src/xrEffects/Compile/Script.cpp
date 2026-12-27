@@ -20,6 +20,7 @@ namespace
 {
 constexpr u32 deepest_call = 48; // calls within calls
 constexpr u32 most_turns = 64;
+constexpr u32 most_done = 1u << 17; // statements of a stage, those of all it calls and of every turn of a loop
 constexpr std::string_view letters[]{"xyzw", "rgba"};
 
 std::vector<std::string_view> parts_of(std::string_view name)
@@ -48,13 +49,41 @@ struct Deeper
 };
 } // namespace
 
+// What a function or a module knows, for as long as it runs.
+class Script::Open
+{
+    std::deque<Frame>& m_frames;
+
+public:
+    Open(std::deque<Frame>& frames, Frame frame) : m_frames(frames) { m_frames.push_back(std::move(frame)); }
+    ~Open() { m_frames.pop_back(); }
+};
+
+// A value begun inside of braces ends with them, and the one outside that had its name is there again.
+class Script::Braces
+{
+    Frame& m_frame;
+
+public:
+    explicit Braces(Frame& frame) : m_frame(frame) { m_frame.begun.emplace_back(); }
+    ~Braces()
+    {
+        for (auto& [name, outside] : m_frame.begun.back())
+            if (outside)
+                m_frame.locals.insert_or_assign(name, std::move(*outside));
+            else
+                m_frame.locals.erase(name);
+        m_frame.begun.pop_back();
+    }
+};
+
 Script::Script(Graph& graph, const Library& library, std::vector<Problem>& problems, Surroundings around, std::string file)
     : g(graph), m_library(library), m_problems(problems), m_around(std::move(around)), m_asked(graph.truth(true)), m_alive(graph.truth(true))
 {
-    m_frames.push_back({{}, std::move(file), {}, false});
+    m_frames.push_back({.file = std::move(file)});
 }
 
-void Script::wrong(const Place place, std::string text)
+void Script::report(const Place place, std::string text)
 {
     Problem problem{place.file ? *place.file : m_frames.back().file, place, std::move(text)};
     // One mistake is met once for every stage and every round it is looked at in.
@@ -62,7 +91,30 @@ void Script::wrong(const Place place, std::string text)
             return known.file == problem.file && known.place.line == place.line && known.place.column == place.column && known.text == problem.text;
         }))
         m_problems.push_back(std::move(problem));
+}
+
+void Script::wrong(const Place place, std::string text)
+{
+    report(place, std::move(text));
     throw Lost{};
+}
+
+void Script::endless(const Place place, std::string text)
+{
+    if (!std::exchange(m_is_endless, true))
+        report(place, std::move(text));
+    throw Endless{};
+}
+
+void Script::begin_value(const std::string& name, Value value)
+{
+    Frame& frame = m_frames.back();
+    if (!frame.begun.empty())
+    {
+        const auto known = frame.locals.find(name);
+        frame.begun.back().try_emplace(name, known == frame.locals.end() ? std::nullopt : std::optional(known->second));
+    }
+    frame.locals.insert_or_assign(name, std::move(value));
 }
 
 // ------------------------------------------------------------------------------------------------------------- Values
@@ -108,12 +160,25 @@ std::optional<Value> Script::converted(const Value& value, const Type type) cons
         // 2 is a whole number where one is needed.
         else if (type.kind == Kind::Int && is_whole(from))
             made.parts[i] = g.to_int(from);
-        else if (type.kind == Kind::Int && value.type.kind == Kind::Float && g.is_constant(from) && std::floor(g.value_of(from)) == g.value_of(from))
+        else if (type.kind == Kind::Int && value.type.kind == Kind::Float && g.is_constant(from) && std::floor(g.value_of(from)) == g.value_of(from) &&
+            std::abs(g.value_of(from)) < 2147483648.f)
             made.parts[i] = g.whole(s32(g.value_of(from)));
         else
             return {};
     }
     return made;
+}
+
+Type Script::common(const Value& a, const Value& b) const
+{
+    if (a.type == b.type)
+        return a.type;
+    // A 2 beside a whole number is one.
+    const auto fits = [&](const Value& v) {
+        return v.type.kind == Kind::Int || std::all_of(v.parts.begin(), v.parts.begin() + v.type.width, [&](const Node part) { return is_whole(part); });
+    };
+    const bool whole = (a.type.kind == Kind::Int || b.type.kind == Kind::Int) && fits(a) && fits(b);
+    return {a.type.kind == b.type.kind ? a.type.kind : whole ? Kind::Int : Kind::Float, std::max(a.type.width, b.type.width)};
 }
 
 Value Script::need(const Value& value, const Type type, const Place place, const std::string_view what)
@@ -123,14 +188,14 @@ Value Script::need(const Value& value, const Type type, const Place place, const
     if (value.is_symbol())
         wrong(place, std::format("{}: '{}' is not known here", what, value.symbol));
     if (value.is_record())
-        wrong(place, std::format("{}: one of the answer's values has to be named, as in answer.{}", what, value.fields.front().first));
+        wrong(place, std::format("{}: one of the answer's values has to be named, as in answer.{}", what, value.fields.front().name));
     wrong(place, std::format("{}: {} is needed, this is {}", what, name_of(type), name_of(value.type)));
 }
 
 bool Script::same(const Value& a, const Value& b)
 {
     return a.type == b.type && a.symbol == b.symbol && std::ranges::equal(a.parts, b.parts) &&
-        std::ranges::equal(a.fields, b.fields, [](const auto& x, const auto& y) { return x.first == y.first && same(x.second, y.second); });
+        std::ranges::equal(a.fields, b.fields, [](const auto& x, const auto& y) { return x.name == y.name && same(x.value, y.value); });
 }
 
 Value Script::choose(const Node condition, const Value& yes, const Value& no) const
@@ -141,7 +206,7 @@ Value Script::choose(const Node condition, const Value& yes, const Value& no) co
     for (u32 i = 0; i < yes.type.width; ++i)
         made.parts[i] = g.choose(condition, yes.parts[i], no.parts[i]);
     for (size_t i = 0; i < made.fields.size(); ++i)
-        made.fields[i].second = choose(condition, yes.fields[i].second, no.fields[i].second);
+        made.fields[i].value = choose(condition, yes.fields[i].value, no.fields[i].value);
     return made;
 }
 
@@ -208,9 +273,7 @@ Value Script::binary(const std::string_view sign, Value a, Value b, const Place 
     if (sign == "%")
         return each(type.kind, [&](const Node x, const Node y) {
             // The sign of the divisor, as a place in something that repeats.
-            const Node p = whole ? g.to_float(x) : x, q = whole ? g.to_float(y) : y;
-            const Node turns = g.floor(g.divide(p, q));
-            return whole ? g.int_subtract(x, g.int_multiply(y, g.to_int(turns))) : g.subtract(p, g.multiply(turns, q));
+            return whole ? g.int_remainder(x, y) : g.subtract(x, g.multiply(g.floor(g.divide(x, y)), y));
         });
 
     if (width != 1 && !equals)
@@ -356,6 +419,10 @@ std::optional<Value> Script::value_or_problem(const Expression& expression)
     {
         return {};
     }
+    catch (const Endless&)
+    {
+        return {};
+    }
 }
 
 Value Script::value(const Expression& expression)
@@ -419,17 +486,9 @@ Value Script::value(const Expression& expression)
         Value yes = value(argument(1)), no = value(argument(2));
         if (yes.is_record() || no.is_record() || yes.is_symbol() || no.is_symbol())
             wrong(expression.place, "'?' chooses between numbers");
-        if (yes.type != no.type)
-        {
-            // A 2 beside a whole number is one.
-            const auto fits = [&](const Value& v) {
-                return v.type.kind == Kind::Int || std::all_of(v.parts.begin(), v.parts.begin() + v.type.width, [&](const Node part) { return is_whole(part); });
-            };
-            const bool whole = (yes.type.kind == Kind::Int || no.type.kind == Kind::Int) && fits(yes) && fits(no);
-            const Type type{yes.type.kind == no.type.kind ? yes.type.kind : whole ? Kind::Int : Kind::Float, std::max(yes.type.width, no.type.width)};
-            yes = need(yes, type, argument(1).place, "'?'");
-            no = need(no, type, argument(2).place, "'?'");
-        }
+        const Type type = common(yes, no);
+        yes = need(yes, type, argument(1).place, "'?'");
+        no = need(no, type, argument(2).place, "'?'");
         return choose(condition, yes, no);
     }
     case Is::Call: return call(expression);
@@ -450,7 +509,7 @@ Value Script::call(const Expression& expression)
 {
     const Deeper deeper(m_depth);
     if (m_depth > deepest_call)
-        wrong(expression.place, "functions call one another without an end");
+        endless(expression.place, "functions call one another without an end");
     if (expression.text == "play" || expression.text == "sound")
         return play(expression);
     if (expression.text == "beside" || expression.text == "cell_at" || expression.text == "sample" || expression.text == "pour")
@@ -513,18 +572,9 @@ Value Script::call_function(const Function& function, const Expression& expressi
     frame.file = function.file;
     frame.returns = true;
     take_inputs(function.inputs, given_of(expression.arguments), expression.place, function.name, frame);
-    m_frames.push_back(std::move(frame));
-    try
-    {
-        run(function.code);
-    }
-    catch (...)
-    {
-        m_frames.pop_back();
-        throw;
-    }
+    const Open open(m_frames, std::move(frame));
+    run(function.code);
     const auto returned = std::move(m_frames.back().returned);
-    m_frames.pop_back();
     if (!returned)
         wrong(expression.place, std::format("'{}' answers nothing", function.name));
     return *returned;
@@ -549,7 +599,10 @@ Value Script::sample(const Expression& expression)
     const auto samples = is_surface ? read_surface(*file, why) : is_field ? read_field(*file, why) : read_picture(*file, why);
     if (!samples)
         wrong(expression.place, std::format("'{}': {}", name, why));
-    const u32 first = tables::put(samples->numbers), axes = is_field ? 3 : 2;
+    const auto room = tables::put(samples->numbers);
+    if (!room)
+        wrong(expression.place, std::string(tables::no_room));
+    const u32 first = *room, axes = is_field ? 3 : 2;
     if (is_surface)
     {
         const Node pick = need(value(*expression.arguments[1].value), types::number, expression.place, "a number").parts[0];
@@ -660,7 +713,7 @@ Value Script::ask_world(const u32 function, const Expression& expression)
                                                  : g.truth(false);
         if (asked_function.answers.size() == 1)
             return answer;
-        record.fields.emplace_back(asked_function.answer_names[i], std::move(answer));
+        record.fields.emplace_back(std::string(asked_function.answer_names[i]), std::move(answer));
     }
     return record;
 }
@@ -805,7 +858,10 @@ Value Script::curve(const Expression& expression)
     for (u32 c = 0; c < type.width; ++c)
         for (u32 i = 0; i <= pieces; ++i)
             table.push_back(read_curve(keys, begin + length * float(i) / float(pieces), c, cubic));
-    const u32 first = tables::put(table);
+    const auto room = tables::put(table);
+    if (!room)
+        wrong(expression.place, std::string(tables::no_room));
+    const u32 first = *room;
 
     const Node scaled = g.multiply(g.subtract(at, g.number(begin)), g.number(float(pieces) / length));
     const Node place = g.smaller(g.larger(scaled, g.number(0)), g.number(float(pieces) - 0.001f));
@@ -859,18 +915,37 @@ void Script::run(const Statements& statements)
         }
         catch (const Lost&)
         {}
+        catch (const Endless&)
+        {
+            if (m_frames.size() > 1)
+                throw;
+            return;
+        }
     }
+}
+
+void Script::run_for(const Node condition, const Statements& statements, const Place place)
+{
+    try
+    {
+        branch(condition, statements, {}, place);
+    }
+    catch (const Lost&)
+    {}
+    catch (const Endless&)
+    {}
 }
 
 void Script::one(const Statement& statement)
 {
     using Is = Statement::Kind;
+    if (m_is_endless || ++m_done > most_done)
+        endless(statement.place, std::format("a stage takes more than {} statements, those of its loops and of what it calls among them", most_done));
     switch (statement.kind)
     {
     case Is::Let:
     {
-        Value made = value(*statement.value);
-        m_frames.back().locals.insert_or_assign(statement.target, std::move(made));
+        begin_value(statement.target, value(*statement.value));
         break;
     }
     case Is::Assign: assign(statement); break;
@@ -941,8 +1016,12 @@ void Script::assign(const Statement& statement)
     if (is_part)
     {
         Value whole_value = *before;
-        for (size_t i = 0; i < parts[taken].size(); ++i)
-            whole_value.parts[part_of(parts[taken][i])] = given.parts[i];
+        if (const auto field = std::ranges::find(whole_value.fields, parts[taken], &NamedValue::name);
+            field != whole_value.fields.end())
+            field->value = std::move(given);
+        else
+            for (size_t i = 0; i < parts[taken].size(); ++i)
+                whole_value.parts[part_of(parts[taken][i])] = given.parts[i];
         given = std::move(whole_value);
     }
     if (local)
@@ -1013,17 +1092,8 @@ void Script::take_inputs(const std::vector<Input>& inputs, const std::span<const
             else if (input.value)
             {
                 // A default is read among the inputs before it.
-                m_frames.push_back(frame);
-                try
-                {
-                    made = value(*input.value);
-                }
-                catch (...)
-                {
-                    m_frames.pop_back();
-                    throw;
-                }
-                m_frames.pop_back();
+                const Open open(m_frames, frame);
+                made = value(*input.value);
             }
             else
                 wrong(place, std::format("'{}' of '{}' has to be given", input.name, whose));
@@ -1047,11 +1117,12 @@ void Script::run_module(const std::string_view name, const std::span<const Given
         Frame frame;
         frame.file = module->file;
         take_inputs(module->inputs, given, module->place, name, frame);
-        m_frames.push_back(std::move(frame));
+        const Open open(m_frames, std::move(frame));
         run(module->code);
-        m_frames.pop_back();
     }
     catch (const Lost&)
+    {}
+    catch (const Endless&)
     {}
 }
 
@@ -1081,7 +1152,7 @@ void Script::call_module(const Expression& call_of, const Place place)
 {
     const Deeper deeper(m_depth);
     if (m_depth > deepest_call)
-        wrong(place, "modules call one another without an end");
+        endless(place, "modules call one another without an end");
     const std::string& name = call_of.text;
     if (name == "kill")
     {
@@ -1120,9 +1191,10 @@ void Script::call_module(const Expression& call_of, const Place place)
     Frame frame;
     frame.file = module->file;
     take_inputs(module->inputs, given_of(call_of.arguments), place, name, frame);
-    m_frames.push_back(std::move(frame));
-    run(module->code);
-    m_frames.pop_back();
+    {
+        const Open open(m_frames, std::move(frame));
+        run(module->code);
+    }
     m_called.insert(name);
 }
 
@@ -1315,24 +1387,24 @@ void Script::emit(const Expression& expression)
     if (const Block* const channel = m_library.channel(emission.event))
     {
         // What all listeners of the world hear has one form, whoever tells it.
-        std::vector<std::pair<std::string, Value>> fields;
+        std::vector<NamedValue> fields;
         for (const Property& property : channel->properties)
         {
             const Value otherwise = value(*property.value);
-            const auto given = std::ranges::find(emission.fields, property.name, [](const auto& f) { return std::string_view(f.first); });
+            const auto given = std::ranges::find(emission.fields, property.name, &NamedValue::name);
             const bool is_given = given != emission.fields.end();
-            fields.emplace_back(property.name, is_given ? need(given->second, otherwise.type, expression.place, property.name) : otherwise);
+            fields.emplace_back(property.name, is_given ? need(given->value, otherwise.type, expression.place, property.name) : otherwise);
             if (is_given)
                 emission.fields.erase(given);
         }
         if (!emission.fields.empty())
-            wrong(expression.place, std::format("the channel '{}' has no '{}'", channel->name, emission.fields.front().first));
+            wrong(expression.place, std::format("the channel '{}' has no '{}'", channel->name, emission.fields.front().name));
         emission.fields = std::move(fields);
     }
     tell(emission.event, asked(), std::move(emission.fields));
 }
 
-void Script::tell(const std::string& event, const Node whom, std::vector<std::pair<std::string, Value>> fields)
+void Script::tell(const std::string& event, const Node whom, std::vector<NamedValue> fields)
 {
     const Emission emission{event, std::move(fields)};
     const u32 number = m_around.event(emission);
@@ -1357,9 +1429,9 @@ void Script::merge(const Node condition, const Values& yes, const Values& no, Va
     {
         const auto other = no.find(name);
         if (other != no.end())
-            into.insert_or_assign(name, choose(condition, value, other->second));
+            into.insert_or_assign(name, merged(condition, name, value, other->second, place));
         else if (const auto first = m_first.find(name); first != m_first.end())
-            into.insert_or_assign(name, choose(condition, value, first->second));
+            into.insert_or_assign(name, merged(condition, name, value, first->second, place));
         else
             alone(name, value);
     }
@@ -1367,10 +1439,32 @@ void Script::merge(const Node condition, const Values& yes, const Values& no, Va
         if (!yes.contains(name))
         {
             if (const auto first = m_first.find(name); first != m_first.end())
-                into.insert_or_assign(name, choose(condition, first->second, value));
+                into.insert_or_assign(name, merged(condition, name, first->second, value, place));
             else
                 alone(name, value);
         }
+}
+
+// What a name is after a condition that some fulfil and others do not.
+Value Script::merged(const Node condition, const std::string& name, Value yes, Value no, const Place place)
+{
+    if (same(yes, no))
+        return yes;
+    if (yes.is_symbol() || no.is_symbol())
+        wrong(place, std::format("'{}' cannot be one text for some of the particles and another for the rest", name));
+    if (yes.is_record() || no.is_record())
+    {
+        if (!std::ranges::equal(yes.fields, no.fields, {}, &NamedValue::name, &NamedValue::name))
+            wrong(place, std::format("'{}' is not of one kind on both sides of the condition", name));
+        for (size_t i = 0; i < yes.fields.size(); ++i)
+            yes.fields[i].value = merged(condition, name + "." + yes.fields[i].name, yes.fields[i].value, no.fields[i].value, place);
+        return yes;
+    }
+    const Type type = common(yes, no);
+    const auto a = converted(yes, type), b = converted(no, type);
+    if (!a || !b)
+        wrong(place, std::format("'{}' is {} on one side of the condition and {} on the other", name, name_of(yes.type), name_of(no.type)));
+    return choose(condition, *a, *b);
 }
 
 void Script::branch(const Statement& statement)
@@ -1378,9 +1472,8 @@ void Script::branch(const Statement& statement)
     const Node condition = need(value(*statement.condition), types::truth, statement.condition->place, "'if'").parts[0];
     if (g.is_constant(condition))
     {
-        const Values outside = m_frames.back().locals;
+        const Braces braces(m_frames.back());
         run(g.truth_of(condition) ? statement.body : statement.otherwise);
-        std::erase_if(m_frames.back().locals, [&](const auto& local) { return !outside.contains(local.first); });
         return;
     }
     branch(condition, statement.body, statement.otherwise, statement.place);
@@ -1396,6 +1489,7 @@ void Script::branch(const Node condition, const Statements& yes_side, const Stat
         m_asked = who;
         try
         {
+            const Braces braces(m_frames.back());
             run(statements);
         }
         catch (...)
@@ -1413,10 +1507,9 @@ void Script::branch(const Node condition, const Statements& yes_side, const Stat
     if (m_frames.back().returned)
         wrong(place, "'return' cannot stand under a condition that differs from particle to particle; '?' chooses a value");
     merge(condition, yes, no, m_now, place);
-    // A value begun inside of the braces ends with them.
     m_frames.back().locals.clear();
     for (const auto& [name, was] : locals)
-        m_frames.back().locals.emplace(name, choose(condition, yes_locals.at(name), no_locals.at(name)));
+        m_frames.back().locals.emplace(name, merged(condition, name, yes_locals.at(name), no_locals.at(name), place));
 }
 
 void Script::loop(const Statement& statement)
@@ -1428,13 +1521,13 @@ void Script::loop(const Statement& statement)
         return g.whole_of(node);
     };
     const s32 begin = bound(*statement.value), end = bound(*statement.end);
-    if (end - begin > s32(most_turns))
+    if (s64(end) - begin > most_turns)
         wrong(statement.place, std::format("a loop turns {} times at most", most_turns));
     for (s32 i = begin; i < end && !m_frames.back().returned; ++i)
     {
-        m_frames.back().locals.insert_or_assign(statement.target, whole(i));
+        const Braces braces(m_frames.back());
+        begin_value(statement.target, whole(i));
         run(statement.body);
     }
-    m_frames.back().locals.erase(statement.target);
 }
 } // namespace effects

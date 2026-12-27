@@ -210,6 +210,7 @@ void IGame_Level::SoundEvent_Register(const ref_sound& S, float range)
     VERIFY(_valid(snd_position));
     VERIFY(_valid(p->max_ai_distance));
     VERIFY(_valid(p->volume));
+    OnSoundMade(u32(S->g_type), snd_position, range);
 
     // Query objects
     Fvector bb_size = {range, range, range};

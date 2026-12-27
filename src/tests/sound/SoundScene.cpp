@@ -480,6 +480,7 @@ public:
         GEnv.Sound->set_owners({[](const IGameObject* object) { return object ? ObjectHandle{0} : ObjectHandle{}; },
             [](ObjectHandle) { return true; }});
         DefaultSoundScene = GEnv.Sound->create_scene();
+        GEnv.Sound->set_air(15.f, .6f, vector(ini, "scene", "wind", {}));
         if (m_walls)
         {
             Fbox bounds;

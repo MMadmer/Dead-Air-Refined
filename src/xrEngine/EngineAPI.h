@@ -75,6 +75,8 @@ public:
         Fvector wind, gusts;
     };
     virtual OpenWind TellOpenWind() const = 0;
+    // The way the light of the sky's lamp goes, zero while it gives none.
+    virtual Fvector SunlightWay() const = 0;
 };
 
 // The ground of a level that is made of voxels, likewise (VoxelTerrain.h).

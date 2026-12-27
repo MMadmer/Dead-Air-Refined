@@ -29,6 +29,11 @@ CALifeMonsterMovementManager::~CALifeMonsterMovementManager()
 
 bool CALifeMonsterMovementManager::completed() const { return (true); }
 bool CALifeMonsterMovementManager::actual() const { return (true); }
+OfflineLeg CALifeMonsterMovementManager::leg() const
+{
+    return m_path_type == MovementManager::ePathTypeNoPath ? OfflineLeg{} : std::as_const(*m_detail).leg();
+}
+
 void CALifeMonsterMovementManager::update()
 {
     switch (path_type())

@@ -7,6 +7,8 @@
 
 #include "xrCore/_random.h"
 
+#include <array>
+
 class SoundGeometry;
 class SoundRoutes;
 
@@ -21,6 +23,7 @@ public:
     {
         Fvector listener{}, source{};
         float size{}; // of the source, the radius in metres
+        bool wind{};  // has a say in what is heard: what is over the way and under it is asked too
     };
 
     SoundPath() = default;
@@ -42,6 +45,10 @@ public:
     [[nodiscard]] const SoundBands& loss() const { return m_loss; }
     [[nodiscard]] Fvector direction(const Fvector& straight) const;
 
+    // The straight way as the wind finds it, once a look has asked. A sound that is out of hearing keeps what is known.
+    [[nodiscard]] bool in_the_wind_known() const { return m_wind_known; }
+    [[nodiscard]] const SoundWind::Way& in_the_wind() const { return m_wind; }
+
 private:
     // A way round by two corners, one on either side of what stands in between.
     struct Round
@@ -62,6 +69,15 @@ private:
     SoundBands m_aim, m_loss;       // decibels
     Fvector m_turn_aim{}, m_turn{}; // from where the sound is to where it is heard from, for a source a metre away
 
+    // Places in a row along the straight way, asked in turns: how high over the ground each is, below zero under a roof
+    // or in the ground.
+    static constexpr u32 PLACES = 8;
+    std::array<float, PLACES> m_heights{};
+    u32 m_next_place{};
+    bool m_wind_known{};
+    SoundWind::Way m_wind_aim, m_wind;
+
+    void look_into_the_wind(const SoundGeometry& geometry, const Ends& ends, bool first);
     void look_round(const SoundGeometry& geometry, const Ends& ends, float first, float last, u32 tries);
     void draw_tighter(const SoundGeometry& geometry, const Ends& ends);
 };

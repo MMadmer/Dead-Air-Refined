@@ -12,7 +12,7 @@
 #include "da_first_person.h"
 #include "da_wetness.h"
 
-// da_wet_film (cl_da_wet_film): x the film on the ground under the open sky, 0 while there is none or the preset
+// da_wet_film (cl_da_wet_film): x the most of the film on the ground of the level, 0 while there is none or the preset
 // leaves the glint out; yzw the world's up in view space.
 static const float4 da_wet_film = da_frame.da_wet_film;
 
@@ -24,7 +24,7 @@ static float da_px_film = 0.0f;
 void da_wet_film_pixel(gbuffer_data gbd)
 {
 	[branch] if (da_wet_film.x > 0.0f && !da_first_person(int2(gbd.pixel), gbd.P.z))
-		da_px_film = da_wet_film.x * saturate((gbd.hemi - 0.30f) * 2.2f) * saturate((dot(gbd.N, da_wet_film.yzw) - 0.5f) * 2.5f)
+		da_px_film = da_wet_at_view(gbd.P).x * saturate((gbd.hemi - 0.30f) * 2.2f) * saturate((dot(gbd.N, da_wet_film.yzw) - 0.5f) * 2.5f)
 			* da_film_holds(gbd.gloss);
 }
 

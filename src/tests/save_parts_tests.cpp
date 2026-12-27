@@ -14,6 +14,7 @@
 #include "xrGame/alife/alife_time_manager.h"
 #include "xrGame/creature/da_ai_knowledge.h"
 #include "xrGame/creature/da_ai_profile.h"
+#include "xrGame/creature/da_ai_social.h"
 #include "xrGame/alife/game_news.h"
 #include "xrGame/base/save_extension_container.h"
 #include "xrGame/alife/save_extension_gameplay.h"
@@ -484,5 +485,6 @@ TEST(save_parts, the_records_of_the_npcs_have_one_size)
     };
     CHECK(DaAi::Know::stage(payload_of(32, 1)) && !DaAi::Know::stage(payload_of(31, 1)) && !DaAi::Know::stage(payload_of(33, 1)), "a belief is 32 bytes");
     CHECK(DaAi::Traits::stage(payload_of(7, 1)) && !DaAi::Traits::stage(payload_of(6, 1)) && !DaAi::Traits::stage(payload_of(8, 1)), "a trait is 7 bytes");
+    CHECK(DaAi::Social::stage(payload_of(12, 1)) && !DaAi::Social::stage(payload_of(11, 1)) && !DaAi::Social::stage(payload_of(13, 1)), "a manner is 12 bytes");
     SaveExtensionGameplay::clear_state();
 }

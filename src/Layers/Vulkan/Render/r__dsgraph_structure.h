@@ -2,10 +2,12 @@
 
 #include "xrEngine/IRenderable.h"
 #include "LeafGroup.h"
+#include "da_retro.h"
 #include "r__sector.h"
 
 namespace xray::render
 {
+class CKinematics;
 class FTreeVisual;
 
 extern float r_ssaGLOD_start, r_ssaGLOD_end;
@@ -102,6 +104,9 @@ struct R_dsgraph_structure
     R_dsgraph::mapSorted_T mapWmark; // sorted
     R_dsgraph::mapSorted_T mapEmissive;
     R_dsgraph::mapSorted_T mapHUDEmissive;
+
+    // What of the main view returns the light of a lamp to the viewer.
+    RetroView retro;
 
     xr_vector<CSector*> Sectors;
     xr_vector<CPortal*> Portals;
@@ -239,6 +244,7 @@ struct R_dsgraph_structure
         mapWmark.clear();
         mapEmissive.clear();
         mapHUDEmissive.clear();
+        retro.clear();
         cmd_list.Invalidate();
     }
 
@@ -278,15 +284,19 @@ struct R_dsgraph_structure
     void add_part(const ScenePart& part, IRenderable* root);
     // The same for what the viewer sees of himself (CCustomHUD).
     void add_viewer_parts(std::span<const ScenePart> parts);
-    void add_leafs_dynamic(const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual);
+    // share: of its pixels in the main view, what another thing in its place leaves it.
+    void add_leafs_dynamic(const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual, float share = 1.f);
+    // The card of a dense model far away (da_impostors.h): the share it takes from the mesh.
+    float add_impostor(const ScenePart& part, IRenderable* root, CKinematics& model);
 
-    void insert_dynamic(const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual, Fvector& Center);
+    void insert_dynamic(
+        const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual, Fvector& Center, float share = 1.f);
     // Takes a visual of the level with no tests of its own; cover: the share of its pixels that is drawn.
     void insert_static(dxRender_Visual* pVisual, float cover = 1.f);
 
     // The fade across the draw distance (r__dsgraph_build.cpp): only the main view has one.
     bool fade_view() const;
-    float fade_gate(dxRender_Visual* visual, bool in_range);
+    static float fade_gate(VisFade& fade, bool in_range);
     // r__fade_stats: what this frame draws whole and what fading.
     u32 fade_counts[2]{};
 

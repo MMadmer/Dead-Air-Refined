@@ -53,7 +53,10 @@ module show_fire {
         let sooty = 0.2 + 8 * burning + (blast ? 0.6 : 0.2) * cell.smoke * system.alight
         let thick = cell.smoke * absorbs * lerp(saturate(1 - t * 1.2), 1, absorbs_hot)
         let grey = pow(lerp(albedo, 0.9, system.steams), 0.4545)
-        record.density = thick * share
+        // What a blast drives to the walls of its box would stand there in a square: it thins out in a ragged round before them.
+        let from_middle = (cell.index + 0.5) * 2 / emitter.cells - 1
+        let ragged = length((from_middle.x, 0, from_middle.z)) + 0.2 * noise(cell.position * 0.6).w
+        record.density = thick * share * (blast ? 1 - smoothstep(0.55, 0.98, ragged) : 1)
         // The smoke of wood is so fine that it scatters blue the most.
         record.color = blast ? color(grey, grey, grey, 1) : color(grey * 0.92, grey * 0.97, grey * 1.04, 1)
         let own = blast ? fireball_color(t) : flame_color(t)

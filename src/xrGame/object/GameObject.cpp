@@ -884,7 +884,7 @@ void CGameObject::renderable_Parts(SceneParts& parts)
 {
     const CGameObject* parent = smart_cast<CGameObject*>(H_Parent());
     const bool ghost = IsGhost() || (parent && parent->IsGhost());
-    parts.add(*this, Visual(), XFORM(), ghost ? ScenePart::Ghost : 0);
+    parts.add(*this, Visual(), XFORM(), (ghost ? ScenePart::Ghost : 0) | (eyes_shut() ? ScenePart::EyesShut : 0));
 }
 
 void CGameObject::renderable_Drawn()

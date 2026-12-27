@@ -237,6 +237,8 @@ bool CEntityAlive::net_Spawn(CSE_Abstract* DC)
 
     conditions().reinit();
     inherited::net_Spawn(DC);
+    if (!g_Alive())
+        Level().m_Carrion.add(*this);
 
     m_dripping.clear();
     m_burning.clear();
@@ -255,6 +257,7 @@ void CEntityAlive::net_Destroy()
 {
     const Seat* const seat = m_sitting.seat();
     m_sitting.drop();
+    Level().m_Carrion.remove(*this);
     inherited::net_Destroy();
     // Once the level finds him by his id no more: he is awaited like anybody who is not there yet.
     if (seat)
@@ -348,6 +351,7 @@ void CEntityAlive::Die(IGameObject* who)
     m_sitting.leave(SeatManner::Forced);
     RELATION_REGISTRY().Action(smart_cast<CEntityAlive*>(who), this, RELATION_REGISTRY::KILL);
     inherited::Die(who);
+    Level().m_Carrion.add(*this);
 
     const CGameObject* who_object = smart_cast<const CGameObject*>(who);
     if (const auto& listener = callback(GameObject::eDeath))

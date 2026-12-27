@@ -4,6 +4,7 @@
 #include "Value.h"
 
 #include <algorithm>
+#include <format>
 
 namespace effects
 {
@@ -126,7 +127,12 @@ std::optional<Type> type_named(const std::string_view name)
     return found == std::end(type_names) ? std::nullopt : std::optional(found->type);
 }
 
-std::string name_of(const Type type) { return std::string(std::ranges::find(type_names, type, &TypeName::type)->name); }
+std::string name_of(const Type type)
+{
+    if (const auto known = std::ranges::find(type_names, type, &TypeName::type); known != std::end(type_names))
+        return std::string(known->name);
+    return std::format("{} {}", type.width, type.kind == Kind::Int ? "ints" : type.kind == Kind::Truth ? "bools" : "floats");
+}
 
 const Layout::Entry* Layout::find(const std::string_view name) const
 {

@@ -33,6 +33,9 @@ struct FrontFrame
     float strikes{}; // of its lightning, a minute
     // How far the deck is closed, 0..1, at -reach, a third of that, the same ahead and +reach along the way.
     std::array<float, 4> clouds{};
+    // The rain it brings, 0..1, at even places from -reach to +reach along the way: the middle one is the eye.
+    static constexpr u32 rain_places = 17;
+    std::array<float, rain_places> rain{};
 };
 
 // The numbers of EnvironmentFrame::weather, without the flash of a discharge.
@@ -66,10 +69,11 @@ struct WeatherFrame
     float sun_shafts{};
     float sun_reflection{};
 
-    float rain_density{}; // how much falls, 0..1, whatever it is
+    float rain_density{}; // how much falls at the eye, 0..1, whatever it is (RainFrame)
+    float asked_rain{}; // the weather's own, the mean of the country with a storm's over the eye: the sky's and the clouds'
     Fvector3 rain_color{};
-    float wetness{}; // of what is out in it: what falls as water
-    float snow{}; // what falls as snow, or what the weather is written with
+    float wetness{}; // of what is out in it at the eye: what falls as water
+    float snow{}; // what falls as snow at the eye, or what the weather is written with
     float season{}; // the factor the scripts set (CEnvironment::SetSeason)
 
     float water_intensity{1.f};

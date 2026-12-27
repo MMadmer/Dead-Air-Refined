@@ -154,6 +154,56 @@ TEST(crowds, signals)
     CHECK(stage.player.get(one, "frights") == std::optional(std::array<float, 4>{2}));
 }
 
+// A bullet reaches the first of them that stands by its way, and nobody else.
+TEST(crowds, call_along)
+{
+    Stage_of stage(rats);
+    const Handle handle = play(stage, 2000, 40);
+    stage.run(1);
+    const auto places = [&] {
+        std::vector<std::pair<u32, Fvector>> all;
+        Inspector(stage.player).rows(handle, 0, {"particle.id", "particle.position"}, [&](const std::span<const float> row) {
+            all.emplace_back(u32(row[0]), Fvector{row[1], row[2], row[3]});
+        });
+        return all;
+    };
+    constexpr float radius = 0.2f;
+    u32 wrong = 0, met = 0;
+    for (u32 shot = 0; shot < 60; ++shot)
+    {
+        const float turn = float(shot) * 0.7f, aside = float(shot % 7) * 3 - 9;
+        const Fvector way{std::cos(turn), 0, std::sin(turn)}, from{-way.x * 25 - way.z * aside, 0, -way.z * 25 + way.x * aside};
+        const Fvector to = Fvector().mad(from, way, shot % 3 ? 50.f : 12.f);
+        // The same by asking everybody.
+        u32 first = no_slot;
+        float nearest = 1e9f;
+        for (const auto& [id, place] : places())
+        {
+            const float along = std::clamp(Fvector(place).sub(from).dotproduct(way), 0.f, from.distance_to(to));
+            if (along < nearest && Fvector().mad(from, way, along).distance_to(place) <= radius)
+                nearest = along, first = id;
+        }
+        const u32 answered = stage.player.call_along(handle, 0, "frightened", from, to, radius, 1);
+        wrong += answered != first;
+        met += first != no_slot;
+    }
+    CHECK(!wrong && met > 20, "%u of 60 wrong, %u met somebody", wrong, met);
+
+    const Handle others = play(stage, 50, 5);
+    stage.run(0.5f);
+    CHECK(stage.player.call_along(others, 0, "frightened", {-9, 0, 40}, {9, 0, 40}, radius, 1) == no_slot);
+    CHECK(stage.player.call_along(others, 0, "no_such_signal", {-9, 0, 0}, {9, 0, 0}, 5, 1) == no_slot);
+    const u32 one = stage.player.call_along(others, 0, "frightened", {-9, 0, 0}, {9, 0, 0}, 5, 1);
+    CHECK(one != no_slot);
+    stage.run(0.1f);
+    u32 frightened = 0;
+    Inspector(stage.player).rows(others, 0, {"particle.id", "particle.frights"}, [&](const std::span<const float> row) {
+        frightened += row[1] > 0;
+        wrong += row[1] > 0 && u32(row[0]) != one;
+    });
+    CHECK(frightened == 1 && !wrong, "%u answered", frightened);
+}
+
 // The game reads, writes and takes away one of them by its number.
 TEST(crowds, agents)
 {

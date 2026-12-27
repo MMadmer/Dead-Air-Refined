@@ -1,0 +1,54 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// A far model's impostor in the G-buffer (da_impostor_card.h): the surface its own shaders wrote into the pictures, in the
+// light the model stands in now.
+
+#define DA_MODEL_WET
+#include "common.h"
+#include "da_dither.h"
+#include "da_fade.h"
+#include "da_wet_model.h"
+#include "da_impostor_card.h"
+
+Texture2D<float>	s_impostor_word;	// the material's code, 32 a material set, 64 its metal
+
+struct vf
+{
+	impostor_card	card;
+	nointerpolation float4	view_x		: TEXCOORD6;
+	nointerpolation float4	view_y		: TEXCOORD7;
+	nointerpolation float4	view_z		: TEXCOORD8;
+	nointerpolation float4	hemi_pos	: TEXCOORD9;
+	nointerpolation float4	hemi_neg	: TEXCOORD10;
+	float4	hpos_cur					: TEXCOORD11;
+	float4	hpos_prev					: TEXCOORD12;
+	float4	hpos						: SV_Position;
+};
+
+f_deffer	main	(vf I, out float depth : SV_DepthGreaterEqual)
+{
+	da_fade_clip(I.hpos_cur);
+	const float2 pixel = I.hpos.xy + 5.588238f * da_fade.y;
+	impostor_met met = impostor_meet(I.card, float2(da_dither_cut(pixel), da_dither_cut(pixel + float2(47.0f, 17.0f))));
+	// A texel half covered is half its pixels.
+	clip(met.base.w - lerp(0.3f, 0.7f, da_dither_cut(pixel + float2(29.0f, 71.0f))));
+
+	const float3x4 to_view = float3x4(I.view_x, I.view_y, I.view_z);
+	const float3 P = mul(to_view, float4(met.at, 1.0f));
+	float3 N = normalize(mul((float3x3)to_view, met.normal));
+	const float3 up = mul(N, (float3x3)m_V);
+	const float hemi = saturate(dot(select(up < 0.0f, I.hemi_neg.xyz, I.hemi_pos.xyz), abs(up)));
+	depth = max(impostor_depth(I.card, met.at), I.hpos.z);
+
+	const uint word = uint(s_impostor_word.Load(met.texel) * 255.0f + 0.5f);
+	da_gbuf_set = word & 32u;
+	da_gbuf_metal = word & 64u;
+	const float mtl = da_mtl_from_code(word & 31u);
+	da_wet_model(float4(I.card.at, I.hemi_pos.w), P, depth, da_porosity(mtl), met.base.xyz, met.gloss, N);
+
+	f_deffer O = pack_gbuffer(float4(N, hemi * H_MODELS), float4(P, mtl), float4(met.base.xyz, met.gloss));
+	O.velocity = da_velocity(I.hpos_cur, I.hpos_prev);
+	return O;
+}

@@ -10,6 +10,8 @@
 
 #define DA_VOLUME_SKY	100000.0f
 
+uniform float4 da_volume_view;	// as pos_decompression_params, of the view the volume is seen in: the scene's or the hands'
+
 struct VolumeRay
 {
 	float3 world;		// in the world, for a metre of depth
@@ -21,7 +23,7 @@ struct VolumeRay
 VolumeRay da_volume_ray(float2 pixel, float scene)
 {
 	VolumeRay ray;
-	const float3 view = float3(pixel * pos_decompression_params.zw - pos_decompression_params.xy, 1.0f);
+	const float3 view = float3(pixel * da_volume_view.zw - da_volume_view.xy, 1.0f);
 	ray.world = mul(view, (float3x3)m_V);
 	ray.from = da_volume_to_cells(eye_position);
 	ray.along = da_volume_way_to_cells(ray.world);

@@ -81,6 +81,8 @@ xray_game_module(xrGamePlayer
     step_manager_defs.h
     surface_trace.cpp
     Torch.cpp
+    WeaponPosture.cpp
+    WeaponPosture.h
     zone_effector.cpp
     zone_effector.h
 )

@@ -108,6 +108,7 @@ public:
         C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
         C.r_StencilRef(0x01);
         C.r_dx11Texture("s_puddle_fill", r2_RT_puddle_fill);
+        C.r_dx11Texture("s_da_prints", "$user$da_prints");
         C.r_dx11Texture("s_water_ripple", r2_RT_water_ripple "0");
         C.r_dx11Texture("s_water_field", r2_RT_water_field);
         C.r_dx11Texture("s_grass_cover", "$user$grass_cover");

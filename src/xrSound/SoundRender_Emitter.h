@@ -56,6 +56,8 @@ private:
     float m_distance{};   // to the listener
     float m_away{};       // metres a second it goes away from him
     SoundPath m_path;
+    SoundBands m_wind;      // what the wind takes of it, below zero what it brings,
+    float m_brought{ 1.f }; // and how much louder it comes for it
     const SoundRule* m_rule{};
     float m_level{ 1.f }; // what the rule makes of the recording,
     bool m_levelled{};    // once that is known
@@ -82,6 +84,10 @@ private:
     [[nodiscard]] float own_volume() const { return p_source.base_volume * p_source.volume * m_level; }
     [[nodiscard]] float slider() const; // what the player's volumes and the table make of its bus
     [[nodiscard]] float size() const;
+    [[nodiscard]] bool in_the_wind() const;
+    void feel_the_wind();
+    // From where on nothing is heard of it.
+    [[nodiscard]] float farthest() const { return p_source.max_distance * std::max(m_brought, 1.f); }
     // What the distance leaves of it, and what of that its way does.
     [[nodiscard]] float carried() const;
     [[nodiscard]] SoundBands lost_on_the_way() const;
@@ -151,7 +157,8 @@ public:
     void update(float real_dt, float stood, const SoundAir& air);
     // then those that are late look for their ways to the listener, side by side,
     [[nodiscard]] float lateness() const; // against how often they are to: 1 is due, nothing for who needs none
-    [[nodiscard]] float straight_volume() const { return carried() * own_volume(); } // without what stands in between
+    // Without what stands in between.
+    [[nodiscard]] float straight_volume() const { return carried() * m_brought * own_volume(); }
     [[nodiscard]] SoundPath::Ends ends() const;
     // Beside whatever the game does with the sound meanwhile; without any tries it only glances.
     void look(const SoundPath::Ends& from, u32 tries);

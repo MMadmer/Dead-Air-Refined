@@ -22,6 +22,7 @@ struct DaAutoLod
 {
     std::atomic<int> refs{1};
     std::atomic<bool> ready{};
+    std::atomic<bool> failed{}; // it is done and there is no chain
     // The source.
     xr_vector<float> pos, attr;
     xr_vector<u16> bones, idx;
@@ -232,7 +233,10 @@ public:
         DaAutoLod& L = *m_lod;
         // (The chain may be a maker's by now.)
         if (!m_come || !L.ib)
+        {
+            L.failed = m_come;
             return true;
+        }
         L.decl.push_back(gvk::DECL_END());
         L.geom.create(L.decl.data(), L.vb, L.ib);
         // The screen sizes: the full level 2, each next where its deviation is the pixel error's share of the reference
@@ -359,6 +363,17 @@ bool da_autolod_choose(DaAutoLod* L, CBackend& cmd, const Fsphere& sphere, DaAut
         out.tris[1] = L->tris[prev];
         out.count = 2;
     }
+    return true;
+}
+
+bool da_autolod_coarsest(const DaAutoLod& L, DaAutoLodDraw& out)
+{
+    if (!L.ready)
+        return L.failed;
+    out.geom = &L.geom;
+    out.first[0] = L.first[L.lods - 1];
+    out.tris[0] = L.tris[L.lods - 1];
+    out.count = 1;
     return true;
 }
 

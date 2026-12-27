@@ -222,7 +222,8 @@ TEST(effects_library, functions_know_their_answers)
         "length(rotate(turn_between((1, 0, 0), (0, 0, 1)), (1, 0, 0)) - (0, 0, 1))",
         "length(rotate(turn_to((1, 2, 3)), (0, 0, 1)) - normalize((1, 2, 3)))",
         "length(closest_on_line((1, 1, 0), (0, 0, 0), (5, 0, 0)) - (1, 0, 0))",
-        "snap(0.37, 0.25) - 0.25", "luminance((1, 1, 1)) - 1", "length(rotate2((1, 0), 1.5707963) - (0, 1))", "smooth_min(1, 5, 0.5) - 1"};
+        "snap(0.37, 0.25) - 0.25", "luminance((1, 1, 1)) - 1", "length(rotate2((1, 0), 1.5707963) - (0, 1))", "smooth_min(1, 5, 0.5) - 1",
+        "rain_at((4, 2, 0)) - 0.5", "rain_at((-4, 2, 0))"};
     for (const std::string_view what : zero)
     {
         const Shot played = play(emitter_of("ages = false motion = none", "spawn_burst(count = 1)", std::format("particle.position = ({}, 0, 0)", what), ""), 0.1f);

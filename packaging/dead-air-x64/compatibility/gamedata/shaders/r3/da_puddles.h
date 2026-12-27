@@ -176,10 +176,13 @@ struct da_puddle_result
 	float  damp;	// общая мокрота (шире луж), 0..1
 	float3 dbg_color;	// цвет для отладочных режимов; применяется вызывающим
 	bool   dbg_paint;	// красить ли dbg_color
+	float4 wet;		// da_wet_at of the place
 };
 
 // pos_v — положение точки В ПРОСТРАНСТВЕ ВИДА (I.position.xyz в deffer_*).
-da_puddle_result da_puddles(float3 pos_v, float hemi_in, float3 N_in)
+// print_water: the water that stands in a print of the soft ground there, 0..1 (da_print_water of da_prints.h).
+// here: the wetness of the place (da_wet_at of da_wetness.h).
+da_puddle_result da_puddles(float3 pos_v, float hemi_in, float3 N_in, float print_water, float4 here)
 {
 	da_puddle_result R;
 	R.N = N_in;
@@ -192,13 +195,12 @@ da_puddle_result da_puddles(float3 pos_v, float hemi_in, float3 N_in)
 	R.damp = 0.0f;
 	R.dbg_color = 0.0f;
 	R.dbg_paint = false;
+	R.wet = here;
 
-	// rain_params.y is now specifically the STANDING WATER accumulator - the mask, the rim and
-	// the threshold ladder below are unchanged and still read it, so the fp32 replica of this
-	// mask in env/Water.cpp still agrees with the picture. What used to be one number for
-	// everything is split in da_wetness; damp takes the film and the porous term instead.
-	const float wet = rain_params.y;
-	const float damp_w = saturate(da_wetness.x * 0.6f + da_wetness.y);
+	// The mask, the rim and the threshold ladder below go by the STANDING WATER of the place, as
+	// the fp32 replica of this mask in env/Water.cpp does. Damp takes the film and the porous term.
+	const float wet = here.z;
+	const float damp_w = saturate(here.x * 0.6f + here.y);
 	const bool dbg      = rain_params.w > 0.5f;	// r__puddles_debug 1 — три величины по каналам
 	const bool dbg_fill = rain_params.w > 1.5f;	// 2 — заливка чёрным/белым
 	const bool dbg_hard = rain_params.w > 2.5f;	// 3 — вода абсолютно тёмного цвета (проба)
@@ -208,7 +210,8 @@ da_puddle_result da_puddles(float3 pos_v, float hemi_in, float3 N_in)
 	// без [branch]: производные ниже остаются в равномерном потоке и компилятор не ругается.
 	// Both clocks have to be dry: three seconds into a shower the ground is already dark while
 	// there is not a puddle anywhere yet, and the old single test threw that away.
-	if (wet < 0.01f && damp_w < 0.01f && !dbg)
+	// (The level's, not the place's: that one is a texture's and no uniform condition.)
+	if (da_wet_most.z < 0.01f && saturate(da_wet_most.x * 0.6f + da_wet_most.y) < 0.01f && !dbg)
 		return R;
 
 	// Мировое положение точки.
@@ -218,6 +221,10 @@ da_puddle_result da_puddles(float3 pos_v, float hemi_in, float3 N_in)
 
 	// Геометрическая нормаль из производных мировой позиции — без матричных допущений.
 	const float3 gn_w = normalize(cross(ddy(pos_w), ddx(pos_w)));
+
+	// Dry ground between the showers.
+	[branch] if (wet < 0.01f && damp_w < 0.01f && !dbg)
+		return R;
 
 	// Under a pond, a lake or a river (the level's baked water field: covered here, its surface above the ground)
 	// no puddle stands and no rain wets the ground: the water body is there, and its surface draws it. The bed of
@@ -303,7 +310,7 @@ da_puddle_result da_puddles(float3 pos_v, float hemi_in, float3 N_in)
 	const float d_max = max(da_puddle_look2.x, 1.0f);
 	const float dist_fade = saturate((d_max - pos_v.z) / (d_max * 0.25f));
 
-	float puddles = smoothstep(0.0f, 0.10f, n - thr) * wet * slope * sky * dist_fade;
+	float puddles = max(smoothstep(0.0f, 0.10f, n - thr) * wet, print_water) * slope * sky * dist_fade;
 
 	// ---- Осушение от взрывов: вода выплеснута, слой воды исчезает и медленно возвращается.
 	// Гасится ТОЛЬКО маска воды: damp (тёмная мокрая земля) намеренно не трогается — мокрое
@@ -427,7 +434,7 @@ da_puddle_result da_puddles(float3 pos_v, float hemi_in, float3 N_in)
 	// one lattice cell per ring and a layer more for every quarter of rain intensity. Analytic
 	// (da_wetness.h) because a deferred-geometry shader cannot be given a sampler, and the
 	// same call runs in the reflection pass, so both halves tilt the water identically.
-	const float2 rain_ripple = da_rain_rings(wp, da_wetness.w, da_wet_params.y) * near_f;
+	const float2 rain_ripple = da_rain_rings(wp, here.w, da_wet_params.y) * near_f;
 	ripple += rain_ripple;
 	R.ripple_amp = 0.18f * chop_now * near_f * da_puddle_look.w + length(rain_ripple);
 
@@ -504,6 +511,11 @@ da_puddle_result da_puddles(float3 pos_v, float hemi_in, float3 N_in)
 	// отдельной ручкой, чтобы видеть его вклад отдельно от потемнения.
 
 	return R;
+}
+
+da_puddle_result da_puddles(float3 pos_v, float hemi_in, float3 N_in)
+{
+	return da_puddles(pos_v, hemi_in, N_in, 0.0f, da_wet_at_view(pos_v));
 }
 
 // The albedo wet ground should have, for the caller that owns the G-buffer write.

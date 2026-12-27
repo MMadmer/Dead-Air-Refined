@@ -47,9 +47,11 @@ u32 keep(std::vector<u32> code)
     return kernel;
 }
 
-u32 keep_constants(const Program& program)
+std::optional<u32> keep_constants(const Program& program)
 {
-    return program.constants.empty() ? 0 : tables::put({reinterpret_cast<const float*>(program.constants.data()), program.constants.size()});
+    if (program.constants.empty())
+        return 0;
+    return tables::put({reinterpret_cast<const float*>(program.constants.data()), program.constants.size()});
 }
 } // namespace
 
@@ -57,19 +59,25 @@ std::shared_ptr<const Kernels> make_kernels(const Effect& effect, const u32 emit
 {
     const Emitter& of = effect.emitters[emitter];
     auto made = std::make_shared<Kernels>();
+    bool fits = true;
+    const auto constants_of = [&](const Program& program) {
+        const auto at = keep_constants(program);
+        fits &= at.has_value();
+        return at.value_or(0);
+    };
     if (of.grid)
-        made->cells = {keep(make_cells(effect, emitter)), keep_constants(of.spawn)};
+        made->cells = {keep(make_cells(effect, emitter)), constants_of(of.spawn)};
     else
     {
-        made->life = {keep(make_life(effect, emitter)), keep_constants(of.update)};
-        made->birth_constants = keep_constants(of.spawn);
+        made->life = {keep(make_life(effect, emitter)), constants_of(of.update)};
+        made->birth_constants = constants_of(of.spawn);
     }
     for (u32 i = 0; i < of.handlers.size(); ++i)
-        made->births.push_back({keep(make_birth(effect, emitter, i)), keep_constants(of.handlers[i].spawn)});
+        made->births.push_back({keep(make_birth(effect, emitter, i)), constants_of(of.handlers[i].spawn)});
     for (u32 i = 0; i < of.stages.size(); ++i)
     {
         const Stage& stage = of.stages[i];
-        made->stages.push_back({keep(make_stage(effect, emitter, i)), keep_constants(stage.program)});
+        made->stages.push_back({keep(make_stage(effect, emitter, i)), constants_of(stage.program)});
         Kernels::Sorting& sorting = made->sortings.emplace_back();
         if (stage.meets == Stage::Meets::Nobody)
             continue;
@@ -78,10 +86,10 @@ std::shared_ptr<const Kernels> make_kernels(const Effect& effect, const u32 emit
         summing();
     }
     for (u32 i = 0; i < of.renderers.size(); ++i)
-        made->looks.push_back({keep(make_look(effect, emitter, i)), keep_constants(of.renderers[i].program), u32(cells_of(of.renderers[i].shown).size())});
+        made->looks.push_back({keep(make_look(effect, emitter, i)), constants_of(of.renderers[i].program), u32(cells_of(of.renderers[i].shown).size())});
     made->listeners = listeners_of(effect, emitter);
     beginning();
-    return made;
+    return fits ? made : nullptr;
 }
 
 u32 beginning()

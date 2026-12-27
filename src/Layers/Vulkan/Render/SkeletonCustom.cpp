@@ -8,6 +8,7 @@
 #include "SkeletonX.h"
 #include "SkinVertex.h"
 #include "da_decals.h"
+#include "da_impostors.h"
 #include "xrCore/FMesh.hpp"
 #include "xrCore/Math/SurfaceSampler.h"
 #include "xrCore/XMS/xms_assets.h"
@@ -77,11 +78,18 @@ void CKinematics::motion_advance(const Fmatrix& world)
     m_motion.frame = frame;
 }
 
+void CKinematics::delete_impostor_card()
+{
+    ImpostorCard* card = impostor_card.exchange(nullptr);
+    xr_delete(card);
+}
+
 CKinematics::~CKinematics()
 {
     poses::phase().forget(*this);
     IBoneInstances_Destroy();
     da_decals_remove(*this);
+    delete_impostor_card();
 
     if (m_lod)
     {
@@ -421,6 +429,7 @@ void CKinematics::Copy(dxRender_Visual* P)
     bone_map_N = pFrom->bone_map_N;
     bone_map_P = pFrom->bone_map_P;
     m_visible_bones = pFrom->m_visible_bones;
+    eyes = pFrom->eyes;
     Visibility_Invalidate();
 
     IBoneInstances_Create();
@@ -451,6 +460,7 @@ void CKinematics::Spawn()
     m_pose_reading = 0;
     CalculateBones_Invalidate();
     da_decals_remove(*this);
+    delete_impostor_card();
     shown_frame = u32(-1);
     Visibility_Invalidate();
     iRoot = m_tree->root();

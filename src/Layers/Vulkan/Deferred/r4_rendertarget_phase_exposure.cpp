@@ -67,6 +67,12 @@ void CRenderTarget::da_exposure_forget()
     m_nv_gain = 1.f;
 }
 
+void CRenderTarget::begin_exposure()
+{
+    t_LUM_src->surface_set(rt_LUM_pool[0]->pSurface);
+    t_LUM_dest->surface_set(rt_LUM_pool[1]->pSurface);
+}
+
 void CRenderTarget::phase_exposure(bool blurred)
 {
     PIX_EVENT(phase_exposure);
@@ -92,7 +98,7 @@ void CRenderTarget::phase_exposure(bool blurred)
     dispatch(da_exposure_e_meter, rt_Bloom_1, rt_da_meter, kBlocks,
         [this] { RCache.set_c("da_meter", ps_r2_ls_bloom_threshold, m_bHasActiveVolumetric ? 1.f : 0.f, 0.f, 0.f); });
 
-    dispatch(da_exposure_e_adapt, rt_LUM_pool[1], ref_rt{}, 1, [this] {
+    dispatch(da_exposure_e_adapt, rt_LUM_pool[1], ref_rt{}, 1, [] {
         // The share of the way to the new exposure this frame covers: 1 - exp(-dt * rate) is the same adaptation at any
         // frame rate and never overshoots on a hitch.
         const float adapt = 1.f - std::exp(-std::min(Device.fTimeDelta, 0.25f) * ps_r2_tonemap_adaptation);

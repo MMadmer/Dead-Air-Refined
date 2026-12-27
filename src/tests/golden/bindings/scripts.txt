@@ -2080,6 +2080,12 @@ cover_point.level_vertex_id	number()
 cover_point.position	vector()
 cpure_server_object	class : ipure_server_object
 create_ini_file	ini_file(string)
+crowds.add_lane	number(string, any)
+crowds.add_place	number(string, vector, vector)
+crowds.is_taken	bool(number)
+crowds.lead_lane	(number, number)
+crowds.open_lane	(number, bool)
+crowds.remove_place	(number)
 cse_abstract	class : cpure_server_object
 cse_abstract.STATE_Read	(net_packet, number)
 cse_abstract.STATE_Write	(net_packet)
@@ -3229,6 +3235,26 @@ duality.set	duality(number, number)
 duality.v	number
 editor	bool()
 ef_storage	cef_storage()
+effect_object	class
+effect_object.call	number(string, string, vector, number, number)
+effect_object.call_one	bool(string, number, string, vector, number)
+effect_object.count	number()
+effect_object.get_of	any(string, number, string)
+effect_object.hide	(bool)
+effect_object.move	(matrix) | (vector) | (vector, vector)
+effect_object.near	any(string, vector, number)
+effect_object.pause	(bool)
+effect_object.playing	bool()
+effect_object.position	vector()
+effect_object.remove	()
+effect_object.remove_one	bool(string, number)
+effect_object.restart	()
+effect_object.save	string()
+effect_object.set	bool(string, any)
+effect_object.set_of	bool(string, number, string, any)
+effect_object.speed	(number)
+effect_object.stop	()
+effect_object.tell	bool(string, any)
 effector	class
 effector.__init	(number, number)
 effector.finish	()
@@ -3244,6 +3270,13 @@ effector_params.color_gray	color
 effector_params.dual	duality
 effector_params.gray	number
 effector_params.noise	noise
+effects.exists	bool(string)
+effects.forget	(number)
+effects.listen	number(string, function)
+effects.load	effect_object(string)
+effects.play	effect_object(string, matrix) | effect_object(string, vector) | effect_object(string, vector, vector)
+effects.play_on	effect_object(game_object, string) | effect_object(game_object, string, string)
+effects.tell	bool(string, any)
 entity_action	class
 entity_action.__init	() | (entity_action)
 entity_action.all	bool()
@@ -3463,6 +3496,7 @@ game_object.ai_belief_source	number(game_object)
 game_object.ai_danger_near	number(vector, number, number)
 game_object.ai_enemy_sees_me	bool(game_object)
 game_object.ai_fear	number()
+game_object.ai_glance	(game_object, number)
 game_object.ai_has_radio	bool()
 game_object.ai_inform	(game_object, vector, number, number)
 game_object.ai_is_leader	bool()
@@ -3471,6 +3505,12 @@ game_object.ai_morale	number()
 game_object.ai_profile	string(string)
 game_object.ai_role	number()
 game_object.ai_searching	bool()
+game_object.ai_social_fights	bool()
+game_object.ai_social_person	(number, number, bool)
+game_object.ai_social_role	number()
+game_object.ai_social_step	number()
+game_object.ai_social_temper	number()
+game_object.ai_social_warned	()
 game_object.ai_suppression	number()
 game_object.ai_weapon_class	string(game_object)
 game_object.aim_bone_id	(string) | string()
@@ -3905,7 +3945,7 @@ game_object.sell_condition	(ini_file, string) | (number, number)
 game_object.sell_item_exponent	(number)
 game_object.set_active_task	(CGameTask)
 game_object.set_actor_adrenaline_time	(number)
-game_object.set_actor_direction	(number)
+game_object.set_actor_direction	(number) | (number, number)
 game_object.set_actor_jump_speed	(number)
 game_object.set_actor_max_walk_weight	(number)
 game_object.set_actor_max_weight	(number)
@@ -4544,6 +4584,7 @@ level.physics_world	physics_world()
 level.prefetch_sound	(string)
 level.present	bool()
 level.press_action	(number)
+level.rain_at	number(vector)
 level.rain_factor	number()
 level.ray_pick	bool(vector, vector, number, number, rq_result, game_object)
 level.release_action	(number)
@@ -4590,6 +4631,7 @@ level.valid_vertex_id	bool(number)
 level.vertex_id	number(vector)
 level.vertex_in_direction	number(number, vector, number)
 level.vertex_position	vector(number)
+level.wetness_at	number(vector)
 level_texture_unload_supported	bool()
 lfs._DESCRIPTION	string
 lfs._VERSION	string
@@ -5332,6 +5374,7 @@ stalker_ids.da_action_return_fire	= 14287108
 stalker_ids.da_action_search_handover	= 14287109
 stalker_ids.da_action_search_overwatch	= 14287121
 stalker_ids.da_action_search_sweep	= 14287120
+stalker_ids.da_action_social	= 14287136
 stalker_ids.da_action_suppress_fire	= 14287105
 stalker_ids.da_property_contact_lost	= 14286853
 stalker_ids.da_property_flank_role	= 14286854
@@ -5340,6 +5383,7 @@ stalker_ids.da_property_return_fire	= 14286852
 stalker_ids.da_property_search_cover	= 14286865
 stalker_ids.da_property_search_spot	= 14286864
 stalker_ids.da_property_should_fall_back	= 14286851
+stalker_ids.da_property_social	= 14286880
 stalker_ids.da_property_suppress_role	= 14286850
 stalker_ids.detect_anomaly	= 11
 stalker_ids.get_out_of_anomaly	= 10

@@ -483,6 +483,19 @@ std::optional<SnowProfile> SnowProfile::read(pcstr words, const SnowProfile& bas
 
 const SnowProfile& SnowProfile::usual() { return profile_fallback; }
 
+const SnowProfile& da_snow_profile_of(CPhysicsShellHolder& creature) { return profile_of(creature); }
+
+CPhysicsShellHolder* da_snow_in_motion(IGameObject* object)
+{
+    CPhysicsShellHolder* const h = object ? smart_cast<CPhysicsShellHolder*>(object) : nullptr;
+    if (!h || object->H_Parent() || object->getDestroy())
+        return nullptr;
+    if (const CEntityAlive* const alive = smart_cast<CEntityAlive*>(h); alive && alive->g_Alive())
+        return nullptr;
+    const CPhysicsShell* const shell = h->PPhysicsShell();
+    return shell && shell->isActive() && shell->isEnabled() ? h : nullptr;
+}
+
 void da_snow_deform_body(const Presence& body, CPhysicsShellHolder& object)
 {
     const SSnowField* field = da_snow_field();
@@ -591,16 +604,8 @@ void moving_frame(const SSnowField& field)
             m.count = u32(-1); // not seen yet in this scan
         for (ISpatial* s : found)
         {
-            IGameObject* go = s->dcast_GameObject();
-            CPhysicsShellHolder* h = go ? smart_cast<CPhysicsShellHolder*>(go) : nullptr;
-            if (!h || go->H_Parent() || go->getDestroy())
-                continue;
-            if (const CEntityAlive* alive = smart_cast<CEntityAlive*>(h); alive && alive->g_Alive())
-                continue;
-            CPhysicsShell* shell = h->PPhysicsShell();
-            if (!shell || !shell->isActive() || !shell->isEnabled())
-                continue;
-            if (g_moving.size() >= moving_max && !g_moving.count(h->ID()))
+            const CPhysicsShellHolder* h = da_snow_in_motion(s->dcast_GameObject());
+            if (!h || (g_moving.size() >= moving_max && !g_moving.count(h->ID())))
                 continue;
             SMoving& m = g_moving[h->ID()];
             if (m.count == u32(-1))

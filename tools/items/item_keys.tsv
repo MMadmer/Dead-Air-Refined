@@ -29,7 +29,6 @@ item	allow_ricochet	bool	0		ammo	0	0		xrGame/base/ammo_def.cpp
 item	always_load	bool	0	false	device,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
 item	ammo_class	list	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		*	0	0		xrGame/alife/alife_object.cpp
 item	ammo_elapsed	int	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/base/weapon_def.cpp
-item	ammo_limit	int	WP_BINOC,WP_KNIFE,WP_PDA3D,WP_RG6,WP_RPG7,WP_SHOTG,WP_VINT,WP_WALTH,W_BINOC,W_FN2000,W_KNIFE,W_LR300,W_RG6,W_RPG7,W_SVU,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		device,knife,launcher,pda,shotgun,weapon	0	0		xrGame/alife/xrServer_Objects_ALife_Items.cpp
 item	ammo_mag_size	int	WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		*	0	0		xrGame/item/inventory_item_upgrade.cpp
 item	animation_slot	int	AF_BAST,AF_BDROP,AF_BGRAV,AF_CTA,AF_DUMMY,AF_EBALL,AF_FBALL,AF_GALAN,AF_GRAVI,AF_MBALL,AF_NEEDL,AF_RHAIR,AF_THORN,AF_ZUDA,ARTEFACT,DET_ADVA,DET_ELIT,DET_SCIE,DET_SIMP,D_ADVANC,D_ELITE,D_FLARE,D_SCIENT,D_SIMDET,G_F1,G_F1_S,G_RGD5,G_RGD5_S,II_BOLT,SCRPTART,WP_AK74,WP_ASHTG,WP_BINOC,WP_BM16,WP_GROZA,WP_HPSA,WP_KNIFE,WP_LR300,WP_PDA3D,WP_PM,WP_RG6,WP_RPG7,WP_SHOTG,WP_SVD,WP_SVU,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_BINOC,W_BM16,W_FN2000,W_FORT,W_GROZA,W_HPSA,W_KNIFE,W_LR300,W_PM,W_RG6,W_RPG7,W_SHOTGN,W_SVD,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		artefact,detector,device,grenade,knife,launcher,other,pda,shotgun,weapon	0	0		xrGame/item/HudItem.cpp
 item	antirad	string	0		*	0	0		archive/scripts/bind_artefact.script
@@ -495,7 +494,6 @@ item	walk_accel	float	0	1	backpack	0	0		xrGame/player/ActorBackpack.cpp
 item	weapon_class	string	0		*	0	0		xrGame/run/object_factory_spawner.cpp
 item	wm_size	float	AMMO,AMMO_S,A_M209,A_OG7B,A_VOG25,G_F1,G_F1_S,G_FAKE,G_RGD5,G_RGD5_S,G_RPG7,II_EXPLO,S_EXPLO,S_M209,S_OG7B,S_VOG25,WP_KNIFE,W_KNIFE		ammo,grenade,item,knife,other	0	0		xrGame/item/Explosive.cpp
 item	work_time_sec	float	D_FLARE		device	0	0		xrGame/item/flare.cpp
-item	working_particles	particles	D_FLARE		device	0	0		xrGame/item/flare.cpp
 item	wound_protection	float	1		helmet,outfit	0	0		xrGame/player/ActorHelmet.cpp
 item	wounds_heal_perc	float	1		eatable,medicine	0	0		xrGame/object/EntityCondition.cpp
 item	xms_trade	string	0		*	0	1		gamedata/scripts/xms_characters.script

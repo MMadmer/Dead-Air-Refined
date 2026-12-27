@@ -9,6 +9,7 @@
 #include "object/CharacterPhysicsSupport.h"
 #include "object/Level.h"
 #include "object/da_snow_deformers.h"
+#include "object/soft_ground.h"
 #include "xrEngine/CameraBase.h"
 #include "xrEngine/xr_level_controller.h"
 #include "base/actor_defs.h"
@@ -76,8 +77,9 @@ void Stomp::on_threat()
     const Fvector place = Fvector().mad(body.Position(), body.drive().frame().up, 0.1f);
     m_hit_sound.play_at_pos(&body, place);
     body.PlayParticles(m_particles, place, body.Direction());
-    // The stomp leaves a crater in the snow (only where it lands on the ground with snow under it).
+    // The stomp leaves a crater in the snow or in soft ground, where it lands on them.
     da_snow_deform_crater(body.Position(), crater_radius);
+    soft_ground::blast(body.Position(), crater_radius);
 
     CActor* const actor = const_cast<CActor*>(smart_cast<const CActor*>(body.EnemyMan.get_enemy()));
     if (actor && !(actor->MovingState() & (ACTOR_DEFS::mcJump | ACTOR_DEFS::mcFall)))

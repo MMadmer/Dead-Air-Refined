@@ -45,7 +45,7 @@ static std::span<const StateNode> dog_states()
     return nodes;
 }
 
-static const BrainKind dog_kind{"dog", dog_states, BrainRows::dog};
+static const BrainKind dog_kind{"dog", dog_states, BrainRows::dog, false, BrainRows::round_of_day};
 static constexpr float home_guard_distance = 6.f; // m, an enemy this near is a danger to the home wherever it stands
 static constexpr u32 hit_news_time = 1000; // ms, a hit is told to the pack for so long
 

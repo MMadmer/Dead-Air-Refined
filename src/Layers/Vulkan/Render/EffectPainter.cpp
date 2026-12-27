@@ -6,8 +6,8 @@
 #include "EffectPainter.h"
 #include "EffectMeshes.h"
 #include "EffectVolumes.h"
+#include "HandsView.h"
 #include "da_snow_gpu.h"
-#include "da_temporal.h"
 #include "da_wind_local.h"
 
 #include "xrCore/Hitches.h"
@@ -24,48 +24,44 @@ namespace xray::render
 {
 namespace
 {
-void apply_texgen(CBackend& cmd_list, const Fmatrix& to_clip)
+// A ribbon is longer than its picture, and the shaders of particles hold theirs at its edges.
+
+void make_repeating(const Shader& shader)
 {
-    const Fmatrix to_texture =
-    {
-        {0.5f, 0.0f, 0.0f}, 0.0f,
-        {0.0f, -0.5f, 0.0f}, 0.0f,
-        {0.0f, 0.0f, 1.0f}, 0.0f,
-        {0.5f, 0.5f, 0.0f}, 1.0f
-    };
-    Fmatrix both;
-    both.mul(to_texture, to_clip);
-    cmd_list.set_c("mVPTexgen", both);
+    for (const ref_selement& element : shader.E)
+        for (const ref_pass& pass : element ? element->passes : decltype(element->passes){})
+        {
+            const auto& samplers = pass->state->state->samplers(gvk::Stage::PS);
+            if (const ref_constant picture = pass->constants->get("smp_base"); picture && picture->samp.index < samplers.size())
+                SSManager.MakeRepeating(samplers[picture->samp.index]);
+        }
 }
 
-// What is held in the hands is seen through the projection of the hands. Lives as long as the draw.
-class HandsView
+// Lives as long as the draw.
+class RepeatedPicture
 {
     CBackend& m_cmd;
-    const Fmatrix m_project;
-    const bool m_on;
+    u32 m_slot = 0;
+    gvk::SamplerState* m_own = nullptr;
 
 public:
-    HandsView(CBackend& cmd_list, const bool on) : m_cmd(cmd_list), m_project(cmd_list.xforms.m_p), m_on(on)
+    RepeatedPicture(CBackend& cmd_list, const bool on) : m_cmd(cmd_list)
     {
-        if (!on)
+        const R_constant* const picture = on ? cmd_list.get_c("smp_base") : nullptr;
+        if (!picture)
             return;
-        Fmatrix project, full;
-        project.build_projection(deg2rad(psHUD_FOV * Device.fFOV), Device.fASPECT, HUD_VIEWPORT_NEAR, env::frame().weather.far_plane);
-        // Jittered like the rest of the scene the temporal pass resolves.
-        project = da_jitter_project(project);
-        full.mul(project, cmd_list.xforms.m_v);
-        cmd_list.set_xform_project(project);
-        RImplementation.rmNear(cmd_list);
-        apply_texgen(cmd_list, full);
+        m_slot = picture->samp.index;
+        gvk::SamplerState* const own = cmd_list.sampler_at(gvk::Stage::PS, m_slot);
+        if (gvk::SamplerState* const twin = SSManager.repeating(cmd_list.context_id, own))
+        {
+            m_own = own;
+            cmd_list.set_Sampler(gvk::Stage::PS, m_slot, twin);
+        }
     }
-    ~HandsView()
+    ~RepeatedPicture()
     {
-        if (!m_on)
-            return;
-        RImplementation.rmNormal(m_cmd);
-        m_cmd.set_xform_project(m_project);
-        apply_texgen(m_cmd, m_cmd.xforms.m_vp);
+        if (m_own)
+            m_cmd.set_Sampler(gvk::Stage::PS, m_slot, m_own);
     }
 };
 } // namespace
@@ -167,13 +163,14 @@ public:
         CardRibbons,
     } of = Of::Processor;
     u32 cull = 0;
-    bool in_hand = false;
+    bool in_hand = false, is_ribbon = false;
 
     Sprites() { Type = MT_PARTICLE_EFFECT; }
 
     void Render(CBackend& cmd_list, float, bool) override
     {
         const HandsView hands(cmd_list, in_hand);
+        const RepeatedPicture picture(cmd_list, is_ribbon);
         cmd_list.set_xform_world(Fidentity);
         cmd_list.set_Geometry(gpu->geometry._get());
         cmd_list.set_CullMode(cull);
@@ -190,6 +187,8 @@ public:
 
 EffectPainter::EffectPainter() : m_meshes(std::make_unique<EffectMeshes>()), m_volumes(std::make_unique<EffectVolumes>()) {}
 EffectPainter::~EffectPainter() { Destroy(); }
+
+void EffectPainter::Register(CResourceManager& resources) { EffectVolumes::Register(resources); }
 
 void EffectPainter::Create()
 {
@@ -251,6 +250,8 @@ const EffectPainter::Material& EffectPainter::material_of(const effects::Drawn& 
     else
         it.shader.create(shader.c_str(), texture.c_str());
 
+    if (it.shader && drawn.renderer->shown == effects::Shown::Ribbon)
+        make_repeating(*it.shader);
     const ref_selement& element = it.shader ? it.shader->E[SE_R2_NORMAL_HQ] : ref_selement{};
     if (element && !element->passes.empty() && element->passes[0]->state)
     {
@@ -327,7 +328,9 @@ EffectPainter::Sprites& EffectPainter::next_visual(const effects::Drawn& of, con
     visual.count = of.count;
     visual.cull = material.cull;
     visual.in_hand = of.in_hand;
+    visual.is_ribbon = of.renderer->shown == effects::Shown::Ribbon;
     visual.shader = material.shader;
+    visual.vis.fade = {}; // it was another's in the last frame
     visual.vis.box.set(of.bounds.least, of.bounds.greatest);
     visual.vis.box.getsphere(visual.vis.sphere.P, visual.vis.sphere.R);
     return visual;

@@ -1,0 +1,15 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The disc of an eye that returns light (da_retro_eyes.vs), behind the haze of the frame.
+
+#include "common.h"
+#include "da_fog_common.h"
+#include "da_retro_eyes.h"
+
+float4 main(v2p_retro_eye I) : SV_Target
+{
+	const float cover = saturate((1.0f - length(I.disc)) * I.light.w + 0.5f);
+	return float4(I.light.rgb * (cover * (1.0f - da_haze_at_pixel(I.hpos).a)), 0.0f);
+}

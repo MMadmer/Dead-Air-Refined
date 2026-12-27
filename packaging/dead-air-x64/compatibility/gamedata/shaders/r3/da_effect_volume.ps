@@ -5,18 +5,20 @@
 // What the march has found (da_effect_volume_march.cs) comes into the picture. Of a march with fewer rays than the picture has
 // pixels, by those round a pixel whose way ended where its own does.
 #include "common.h"
+#include "da_fog_common.h"
 #include "da_particle_light.h"
+#include "da_smoke_shadow.h"
 #include "da_effect_volume_ray.h"
 
 Texture2D<float4> s_ray : register(t20);
 Texture2D<float2> s_ray_depth : register(t21);
 Texture3D<float4> s_mix : register(t22);
 
-// The scene's fog between the eye and what is `far` away: over what covers, and before what glows.
-float3 in_fog(float3 light, float covers, VolumeRay ray, float far)
+// The scene's haze between the eye and what is `far` away: over what covers, and before what glows.
+float3 in_haze(float3 light, float covers, VolumeRay ray, float far, float2 pixel)
 {
-	const float clear = saturate(calc_fogging(float4(eye_position + ray.world * far, 1.0f)));
-	return lerp(da_scene_from_display(fog_color.rgb) * covers, light, clear);
+	const float4 haze = da_haze_at(pixel / da_volume_step.zw, far * ray.metres);
+	return da_haze_over(light, float4(haze.rgb * covers, haze.a));
 }
 
 float4 water(VolumeRay ray, float4 it, float far, float2 pixel)
@@ -41,10 +43,10 @@ float4 water(VolumeRay ray, float4 it, float far, float2 pixel)
 	const float3 R = reflect(V, N);
 	const float3 sky = da_particle_env.rgb * lerp(env_s0.SampleLevel(smp_rtlinear, R, 0).rgb, env_s1.SampleLevel(smp_rtlinear, R, 0).rgb, da_particle_env.w);
 	const float fresnel = 0.02f + 0.98f * pow(1.0f - saturate(-dot(N, V)), 5.0f);
-	const float shine = 60.0f * pow(saturate(dot(R, -L_sun_dir_w.xyz)), 400.0f) * da_particle_sun_vis(P);
+	const float shine = 60.0f * pow(saturate(dot(R, -L_sun_dir_w.xyz)), 400.0f) * da_particle_sun_vis(P) * da_smoke_transmittance(P);
 	const float3 seen = (sky * sky + da_particle_amb.rgb) * lerp(0.35f, 1.0f, saturate(R.y + 0.5f)) + da_particle_sun.rgb * shine;
 	const float3 light = lerp(behind * exp(-da_volume_absorb.rgb * inside) + body * (1.0f - exp(-da_volume_absorb.w * inside)), da_particle_exposed(seen), fresnel);
-	return float4(in_fog(light, 1.0f, ray, far) * cover, cover) * da_volume_corner.w;
+	return float4(in_haze(light, 1.0f, ray, far, pixel) * cover, cover) * da_volume_corner.w;
 }
 
 float4 main(float4 at : SV_Position) : SV_Target
@@ -86,5 +88,5 @@ float4 main(float4 at : SV_Position) : SV_Target
 	const VolumeRay ray = da_volume_ray(at.xy, scene);
 	if (da_volume_media.y > 0.0f)
 		return water(ray, light, far, at.xy);
-	return float4(in_fog(light.rgb, light.a, ray, far), saturate(light.a));
+	return float4(in_haze(light.rgb, light.a, ray, far, at.xy), saturate(light.a));
 }

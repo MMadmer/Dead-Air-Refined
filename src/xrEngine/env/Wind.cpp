@@ -229,7 +229,7 @@ void Wind::Reseed(float seed)
     // The state after a reseed is a function of the seed and the weather alone.
     m_now.field_ofs.set(0.f, 0.f);
     m_now.tree_phase = 0.f;
-    m_now.cloud_run = 0.f;
+    SetDeck({0.f, 0.f});
     m_now.puddle_run_rain = 0.f;
     m_now.puddle_run_wind = 0.f;
     m_profile_smooth = -1.f;
@@ -363,7 +363,10 @@ void Wind::Tick(float delta)
 
     // Aloft: the surface layer's profile at the height of the clouds, held to 25 m/s - as a ratio it has no bound.
     now.aloft_ms = std::min(25.f, now.SpeedMs() * da_wind_profile(1500.f, now.roughness));
-    now.cloud_run = fmodf(now.cloud_run + std::max(now.aloft_ms, 0.4f) * delta, 1.e6f);
+    const float deck_step = std::max(now.aloft_ms, 0.4f) * delta;
+    m_deck[0] = std::fmod(m_deck[0] + double(_sin(now.dir_aloft) * deck_step), 1.e6);
+    m_deck[1] = std::fmod(m_deck[1] + double(_cos(now.dir_aloft) * deck_step), 1.e6);
+    now.cloud_ofs.set(float(m_deck[0]), float(m_deck[1]));
 
     // (A whole number of the wave's periods.)
     now.tree_phase = fmodf(now.tree_phase + delta, 1024.f * PI_MUL_2);

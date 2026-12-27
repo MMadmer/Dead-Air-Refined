@@ -870,29 +870,9 @@ bool tree_item(const Population& P, u32 set, u32 row, TreeBake::Item& it, xr_vec
     const DaTreeBbTemplate& tb = it.tb;
     it.set = set;
     it.row = row;
-    // The record: the template on itself (identity), no wind and no sway, its look's flags, hemi and sun 1 (the
-    // hemisphere light's per-placement part goes through the facets' vertex light).
-    u32 rec[kInstRec / 4]{};
-    const float rows[12] = {1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f};
-    memcpy(rec, rows, sizeof(rows));
-    const u32 flags = (tb.dead ? kInstDead : 0u) | (tb.bush ? 0u : kInstTree) | (tb.red ? kInstRed : 0u);
-    // (A young tree's spring lead is 0.6 .. 1 of its youth's share, da_trees.cpp build: their mean.)
-    rec[12] = (tb.species & 0xFFu) | (flags << 8) | (u8f(tb.youth * 0.8f) << 24);
-    rec[13] = 0;
-    rec[14] = u8f(1.f) | (u8f(1.f) << 8);
-    rec[15] = f16(1.f) | (0x5bd1u << 16);
-    rec[16] = h2(1.f, 0.f);
-    rec[17] = h2(0.f, 0.f);
-    rec[18] = h2(1.f, 0.f);
-    rec[19] = h2(0.f, 0.f);
-    rec[20] = h2(0.f, 0.f);
-    rec[21] = h2(0.f, 0.f);
-    rec[22] = h2(T.height, 0.f);
-    rec[23] = u8f(tb.youth) << 24;
-    // (No bends: a baked plant stands at rest.)
-    rec[24] = ~0u;
-    rec[25] = 0;
-    recs.insert(recs.end(), std::begin(rec), std::end(rec));
+    // The record: the template on itself (its hemi and sun 1: the hemisphere light's per-placement part goes through the
+    // facets' vertex light).
+    da_trees_rest_record(tb, {1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f, 0.f, 0.f, 0.f, 1.f, 0.f}, recs);
     // The views: each facet's quad onto its cell inside the gutter (the view fills the whole cell, the gutter the trees
     // beyond the facet's edges).
     const float gu = float(g_tb.info.gutter) / float(g_tb.info.width), gv = float(g_tb.info.gutter) / float(g_tb.info.height);
@@ -2080,6 +2060,7 @@ void da_trees_bake_frame(CBackend& cmd)
         for (TmplState& s : g_tb.st)
             s.baked = false;
         g_rebake_lods = true;
+        da_trees_stamps_stale();
     }
     // (The GPU's last bake frame, a few frames old: the cost of a view for the progressive budget - not a frame a full
     // bake or a level_lods composition went into.)
@@ -2109,9 +2090,14 @@ void da_trees_bake_frame(CBackend& cmd)
         return;
     u32 views = 0;
     bool lods = false;
-    const bool full = g_tb.full;
+    const bool full = g_tb.full, stamps = trees && da_trees_stamps_due();
     {
         Work work(cmd);
+        if (stamps)
+        {
+            work.begin();
+            da_trees_stamps_bake(cmd);
+        }
         views = tree_frame(work);
         lods = lods_frame(work);
         if (g_dump.exchange(false))
@@ -2120,9 +2106,9 @@ void da_trees_bake_frame(CBackend& cmd)
             dump(cmd);
         }
     }
-    if ((full && views) || lods)
+    if ((full && views) || lods || stamps)
         g_tb.calm = Device.dwFrame + 6;
-    g_tb.recent[g_tb.recent_at++ & 3] = full || lods ? 0 : views;
+    g_tb.recent[g_tb.recent_at++ & 3] = full || lods || stamps ? 0 : views;
 }
 
 void da_trees_bake_stats()

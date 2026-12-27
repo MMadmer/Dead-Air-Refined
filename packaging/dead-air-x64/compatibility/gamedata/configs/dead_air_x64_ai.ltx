@@ -1458,6 +1458,7 @@ help                            = help
 search_assign                   = search1_with_allies
 all_clear                       = all_clear
 surrender                       = panic_human
+threatened                      = need_backup ; the player threatens him at peace: a call for the guards
 
 ; Kind -> ms one squad says it (by voice or into the radio) about one target at most once in; the message still goes.
 [ai_comms_say_interval]
@@ -1483,6 +1484,7 @@ help                            = voice, radio, pda
 search_assign                   = voice, gesture, radio
 all_clear                       = voice, gesture, radio
 surrender                       = voice
+threatened                      = voice, radio
 
 ; Extra voice lines by the NPC's voice prefix, for kinds no stock bark says (base DA voice sets).
 [ai_comms_lines]
@@ -1863,6 +1865,101 @@ stalker                         = bandit, actor_bandit
 bandit                          = actor_stalker
 ; [ai:search] end ai_search
 
+; [ai:social] begin ai_social
+; People and the player's weapon while they are at peace with him: the posture of his hands, the ladder of whoever is
+; threatened and of those who see it, company that is minded. Every number here is ours unless it says otherwise.
+[ai_social]
+never                           = zombied, monolith ; communities that take no part
+near_m                          = 20        ; m: nearer than this company is judged
+muzzle_m                        = 5         ; m: a lowered muzzle says nothing farther away
+muzzle_ms                       = 700       ; it must rest on one person this long
+sights_ms                       = 350       ; and the sights this long
+off_ms                          = 400       ; elsewhere before the person is let go
+blade_m                         = 2.5
+grenade_m                       = 15
+hold_ms                         = 4000      ; a weapon put away by a window counts as drawn for this long after it
+see_m                           = 60        ; m: farther away a person does not make out a weapon on him
+behind_m                        = 4         ; m: reloading behind his back is noticed this near
+behind_ms                       = 2000      ; and for this long
+watch_deg                       = 35        ; the player looks at whoever is this near the middle of his view
+unwatched_ms                    = 1500      ; not watched for this long, people act
+rewatched_ms                    = 500
+draw_ms                         = 3000      ; the frightened draw when nobody has come by then
+mates_m                         = 12        ; m: people of his community this near stand by him
+mates_max                       = 4
+strangers_m                     = 15        ; m: the others this near look on
+strangers_max                   = 6
+answer_max                      = 3         ; no more fight at once
+guards_come                     = 2         ; as many answer a call
+guards_wait_ms                  = 3000      ; others go when no guard has answered by then
+guard_talk_m                    = 12        ; m: a guard speaks from here on
+remember_h                      = 6         ; game hours the player's manner is remembered
+away_h                          = 1         ; and no more than this when the person is away from the player
+manner_mult                     = 0.5       ; the first steps are this much shorter for who remembers
+lookback_s                      = 20        ; afterwards he looks back for this long
+lookback_m                      = 12
+
+[ai_social_ladder]
+notice_ms                       = 300, 900  ; from the weapon to the look, by the person
+word_ms                         = 1200      ; to the first words
+stand_ms                        = 3000      ; to the stand, once he was warned
+voiceless_ms                    = 2500      ; this much more when no phrase could be said
+warnings                        = 2         ; spoken before anybody fires
+count_ms                        = 4000      ; under the sights since the last of them
+calm_ms                         = 1500, 3000, 4000 ; it is over: after a muzzle, the first steps, the stand
+lost_ms                         = 6000      ; the player is out of sight and hearing
+shot_ms                         = 6000      ; a bullet past him threatens for this long
+mate_delay_ms                   = 400, 1200 ; a mate fires after the threatened one, by the person
+yield_ms                        = 5000      ; a fight is over: the player's weapon is away
+fight_lost_ms                   = 30000     ; or he is out of sight
+fight_m                         = 60        ; m: or he has gone
+
+[ai_social_follow]
+follow_m                        = 3.5
+speed_min                       = 0.6       ; m/s: slower is standing
+same_way                        = 0.7       ; cosine between the ways of the two
+behind                          = 0.3       ; cosine past the shoulder
+crowd_m                         = 1.2
+crowd_rate                      = 0.5       ; seconds of the clock a second; following counts 1
+stare_m                         = 4
+stare_deg                       = 8
+stare_rate                      = 0.5
+glass_m                         = 15        ; m: binoculars on him
+glass_rate                      = 1
+decay                           = 1         ; and without any of it the clock runs back
+steps_s                         = 10, 16, 22, 28, 38, 46 ; a glance, a look, words, a demand, he turns away, he answers
+narrow_m                        = 3         ; m: a passage this narrow leaves no other way than behind him
+trader_queue_m                  = 4         ; m: standing close is a queue here
+
+; courage = rank * (band - 1) / 3 + community + mates * (near ones, up to 3) / 3 - hurt * (1 - health)
+;           + character * (-1..1, a constant of the person)
+[ai_social_temper]
+rank                            = 0.4
+mates                           = 0.25
+hurt                            = 0.3
+character                       = 0.25
+backed                          = 0.15      ; less courage is enough beside a bold one and for a guard who was called
+bold_from                       = 0.35
+timid_below                     = -0.1
+timid                           = ecolog    ; communities that are frightened whatever their courage
+community_dolg                  = 0.15
+community_killer                = 0.2
+community_army                  = 0.15
+community_bandit                = 0.1
+community_freedom               = 0.05
+community_csky                  = -0.05
+
+; A look aside over whatever the body does.
+[ai_social_glance]
+yaw_deg                         = 75
+pitch_deg                       = 25
+speed_deg                       = 220       ; degrees a second
+spine                           = 0.1       ; shares of the turn
+shoulder                        = 0.25
+head                            = 0.65
+far_m                           = 30        ; m from the camera: farther away nobody sees it
+; [ai:social] end ai_social
+
 ; [ai:script] begin ai_script
 ; The Lua side: dead_air_x64_ai.script and the overlay copies of base scripts it owns.
 [ai_script]
@@ -1883,3 +1980,41 @@ surrender_check_ms              = 250       ; surrender check period per NPC
 ; the level it was taken on and within this distance of where ALife brings the NPC online.
 offline_vertex_max_m            = 150
 ; [ai:script] end ai_script
+
+; [ai:social] begin ai_social_script
+; People and the player's weapon, the Lua side: dead_air_x64_ai_social.script. Scheme names are those of the logic
+; ([walker@guard] = walker); nil stands for a person without a scheme.
+[ai_social_script]
+never                           = zombied, monolith, arena_enemy ; communities left alone
+alone_schemes                   = remark, reach_task, smartcover, sleeper, vehicle ; nobody is called away from these
+seated_schemes                  = animpoint, camper, campfire_point ; company beside these is no matter
+halt_schemes                    = walker, patrol, beh, nil ; stop at the first steps, others turn the head
+guard_words                     = guard     ; in the name of the logic or its file: he comes when called
+warning_gap_s                   = 2.5       ; from the first warning to the second
+settle_s                        = 3, 6      ; he looks at the player after a ladder, everybody his own time in the range
+ready_s                         = 2, 6      ; he stands ready after a danger, everybody his own time in the range
+quiet_s                         = 6         ; quiet at a fire before a broken story goes on
+story_keep_s                    = 300       ; a story broken longer ago is forgotten
+guard_stop_m                    = 3         ; m before the caller
+remark_m                        = 8         ; a weapon in the hands is remarked on from this near
+remark_s                        = 60, 150   ; pause after a remark, random range
+grenade_m                       = 15        ; a grenade in the hand stops a trader behind bars from trading this near
+trader_word_s                   = 12        ; pause between his angry lines
+pause_own_s                     = 8         ; one person's pause between words; warnings and cries keep no pause
+pause_all_s                     = 2         ; everybody's pause after somebody's words
+after_chance                    = 0.5       ; of a word when it is over
+
+; Words -> recordings below the voice of the person, without the number at the end. The first path that has recordings
+; is taken, for each path the voice's own folder before the common one. A person without recordings for first and second
+; gives no warning, and who gives no warning never opens fire.
+[ai_social_voice]
+turn_away                       = talk\use\no_weapon_ ; a muzzle, a weapon in the hands
+first                           = threat\drop_weapon\dropweapon_, threat\stop\stop_ ; the first warning
+second                          = threat\back_off\backoff_, threat\drop_weapon\dropweapon_ ; the second one
+leave                           = threat\back_off\backoff_ ; the careful, going
+fear                            = reactions\story\fear_, states\panic_human\panic_human_ ; hands up
+wait                            = states\meet\meet_wait_ ; to a follower
+demand                          = threat\back_off\backoff_ ; to a follower who goes on
+insult                          = talk\use\abuse_ ; with a shove
+after                           = talk\use\no_weapon_ ; when it is over
+; [ai:social] end ai_social_script

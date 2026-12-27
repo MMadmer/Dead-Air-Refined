@@ -15,6 +15,7 @@ class CSE_ALifeMonsterAbstract;
 class CALifeMonsterMovementManager;
 class CSE_ALifeSmartZone;
 class NET_Packet;
+struct OfflineLeg;
 
 class CALifeMonsterBrain
 {
@@ -58,6 +59,7 @@ public:
 public:
     IC object_type& object() const;
     IC movement_manager_type& movement() const;
+    OfflineLeg leg() const;
     CSE_ALifeSmartZone& smart_terrain();
     IC void can_choose_alife_tasks(bool value);
 

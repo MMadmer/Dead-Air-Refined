@@ -79,7 +79,6 @@ public:
     // one that is broken now is not among them. On the thread that finds them.
     std::vector<std::pair<std::shared_ptr<const Effect>, std::shared_ptr<const Effect>>> reread();
 
-    std::vector<std::string> old_names() const { return m_old.names(); }
     std::vector<std::pair<std::string, std::string>> old_materials() const { return m_old.materials(); }
     u32 made() const { return m_made; }
     float milliseconds() const { return float(m_microseconds) * 0.001f; }

@@ -29,16 +29,23 @@ std::optional<Type> type_named(std::string_view name);
 std::string name_of(Type type);
 
 // What an expression is while a stage is compiled: a number or a vector of them, or a word that only the compiler reads.
+struct NamedValue;
 struct Value
 {
     Type type;
     std::array<Node, 4> parts{no_node, no_node, no_node, no_node};
     std::string symbol; // a word, or a text
-    std::vector<std::pair<std::string, Value>> fields; // of what a function answers with several values
+    std::vector<NamedValue> fields; // of what a function answers with several values
 
     bool is_symbol() const { return !symbol.empty(); }
-    bool is_record() const { return !fields.empty(); }
+    bool is_record() const;
 };
+struct NamedValue
+{
+    std::string name;
+    Value value;
+};
+inline bool Value::is_record() const { return !fields.empty(); }
 
 // Which numbers of a page belong to which name.
 struct Layout

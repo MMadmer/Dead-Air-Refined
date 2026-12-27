@@ -225,9 +225,17 @@ struct Said
     effects::Handle by;
 };
 xr_vector<OnObject> s_on_objects;
+xr_vector<effects::Handle> s_begun; // by scripts: they go with them
 xr_vector<Listener> s_listeners;
 xr_vector<Said> s_said;
 u32 s_last_listener = 0;
+
+ScriptEffect begun(const effects::Handle handle)
+{
+    if (handle)
+        s_begun.push_back(handle);
+    return ScriptEffect(handle);
+}
 
 Fmatrix place_on(const CGameObject& object, const u16 bone)
 {
@@ -238,7 +246,7 @@ Fmatrix place_on(const CGameObject& object, const u16 bone)
 ScriptEffect play(pcstr name, const Fmatrix& place)
 {
     effects::Player* const of = player();
-    return ScriptEffect(of ? of->play(name, {.place = effects::Placement::of(place)}) : effects::Handle{});
+    return begun(of ? of->play(name, {.place = effects::Placement::of(place)}) : effects::Handle{});
 }
 ScriptEffect play_at(pcstr name, const Fvector& place) { return play(name, Fmatrix().translate(place)); }
 ScriptEffect play_towards(pcstr name, const Fvector& place, const Fvector& direction) { return play(name, towards(place, direction)); }
@@ -260,14 +268,14 @@ ScriptEffect play_on_bone(CScriptGameObject* const whose, pcstr name, pcstr bone
     const effects::Handle handle = of->play(name, {.place = effects::Placement::of(place_on(object, bone)), .body = body});
     if (handle)
         s_on_objects.push_back({handle, &object, object.ID(), bone, body});
-    return ScriptEffect(handle);
+    return begun(handle);
 }
 ScriptEffect play_on(CScriptGameObject* const whose, pcstr name) { return play_on_bone(whose, name, nullptr); }
 
 ScriptEffect load(const luabind::string& bytes)
 {
     effects::Player* const of = player();
-    return ScriptEffect(of ? of->restore({reinterpret_cast<const u8*>(bytes.data()), bytes.size()}) : effects::Handle{});
+    return begun(of ? of->restore({reinterpret_cast<const u8*>(bytes.data()), bytes.size()}) : effects::Handle{});
 }
 
 bool exists(pcstr name) { return stage() && stage()->bank().find(name); }
@@ -339,6 +347,7 @@ void Update()
     effects::Player* const of = player();
     if (!of)
         return;
+    std::erase_if(s_begun, [&](const effects::Handle effect) { return !of->is_playing(effect); });
     std::erase_if(s_on_objects, [&](const OnObject& one) {
         if (!of->is_playing(one.effect))
             return true;
@@ -384,8 +393,13 @@ void Reset()
     s_listeners.clear();
     s_said.clear();
     s_on_objects.clear();
+    const auto theirs = std::exchange(s_begun, {});
     if (effects::Player* const of = player())
+    {
+        for (const effects::Handle effect : theirs)
+            of->remove(effect);
         of->listen({});
+    }
 }
 } // namespace EffectsScript
 

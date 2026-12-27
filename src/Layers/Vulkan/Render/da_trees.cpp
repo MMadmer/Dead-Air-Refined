@@ -40,9 +40,11 @@
 #include "xrAssets/Lane.h"
 #include "xrCommon/xr_hash_map.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
+#include "Layers/Vulkan/Backend/StateManager/SamplerStateCache.h"
 #include "Layers/Vulkan/Core/gvk_memory.h"
+#include "da_tree_stamps.h"
 
-// The wind field's maths, shared with the vertex shaders (one file, two compilers).
+// The wind field's maths, shared with the shaders (one file, two compilers).
 #include "../../../../packaging/dead-air-x64/compatibility/gamedata/shaders/r3/da_wind_core.h"
 
 #include <bit>
@@ -108,6 +110,8 @@ constexpr u32 kStMostSites = 6000;
 constexpr float kStBloomPx = 2.5f;
 // The billboards' atlas: its width and its cell (px), the cell halved when the level's templates do not fit 4096 lines.
 constexpr u32 kBbWidth = 4096, kBbCell = 128;
+// The cards an instance of the billboards' draw holds (r3\da_tree_lod.vs).
+constexpr u32 kBbDrawCards = 64;
 // The atlas pair's names (the facet shader's s_base and s_hemi) and the bake's foliage atlas's (its s_tree_mtl).
 constexpr pcstr kBbAlbedo = "$user$da_tree_bb", kBbNormal = "$user$da_tree_bb_nm", kBbMaterial = "$user$da_tree_bb_mtl";
 
@@ -423,7 +427,7 @@ struct Placement
     float sunk{};
     float hemi{1.f}, sun{1.f};
     // The stock billboard's mean vertex light: the far billboard's.
-    u32 bb_light{}, bb_sun{};
+    float bb_hemi{}; // the mean light of its billboards, 0..1
     float top{};
     s32 species{-1};
     bool dead{}, red{};
@@ -693,11 +697,16 @@ public:
     string64 species_pin{}, bush_pin{};
     xr_vector<Placement> placements;
     xr_vector<Hull> hulls; // a template's collision
-    // The billboards: the atlas pair, each template's cells, the facets' shader, this frame's billboards.
+    // The billboards: the atlas pair, each template's cells, their shader, the cards' index buffer (SV_VertexID only: the
+    // vertex stream is a placeholder), this frame's billboards and their records.
     ref_rt bb_d, bb_nm;
     u32 bb_w{}, bb_h{}, bb_cell{};
     xr_vector<BbCell> bb;
     ref_shader s_bb;
+    GpuBuffer bb_cards_b;
+    VertexStagingBuffer bb_vb;
+    IndexStagingBuffer bb_ib;
+    ref_geom bb_geom;
     bool bb_ready{};
     struct BbItem
     {
@@ -707,6 +716,18 @@ public:
     };
     xr_vector<BbItem> bb_frame;
     xr_vector<BbItem> bb_sink[kFrameSinks];
+    // A card (r3\da_tree_lod.vs).
+    struct BbCard
+    {
+        Fvector corner;
+        float hemi;
+        Fvector across;
+        u32 cells;
+        Fvector down;
+        u32 alpha_factor;
+    };
+    static_assert(sizeof(BbCard) == 48);
+    xr_vector<BbCard> bb_cards;
     u32 bb_drawn{};
 
     // ---- SpeedTree models (docs/dead-air/TREES.md, "SpeedTree models") ----
@@ -937,6 +958,13 @@ public:
     {
         bb_frame.insert(bb_frame.end(), bb_sink[k].begin(), bb_sink[k].end());
         bb_sink[k].clear();
+        for (const StampItem& it : stamp_sink[k])
+            if (const u32 rec = frame_slot[it.rec]; rec != ~0u)
+            {
+                stamp_frame.push_back({it.pass, rec, it.tmpl});
+                ++mesh_pass_n[it.pass];
+            }
+        stamp_sink[k].clear();
         for (const MeshItem& it : mesh_sink[k])
             if (const u32 rec = frame_slot[it.rec]; rec != ~0u)
             {
@@ -989,8 +1017,11 @@ public:
         // upscaler's input).
         R = kBbTreeHeight * latch().px_per_m / cols.bb_px * lod;
         bb_frame.clear();
+        bb_cards.clear();
         mesh_frame.clear();
+        stamp_frame.clear();
         std::fill(std::begin(mesh_pass_n), std::end(mesh_pass_n), 0u);
+        stamps_frame();
     }
 
     // QA (r__dbg_trees): 1 the wood, 8 the foliage, 512 every shadow map and the rain map (256 the billboards:
@@ -2416,19 +2447,13 @@ public:
             if (P.tmpl == ~0u)
                 continue;
             BbCell& B = bb[P.tmpl];
-            float light[5]{};
+            float hemi = 0.f;
             for (const FLOD::_face& F : static_cast<const FLOD*>(P.flod)->facets)
                 for (const FLOD::_vertex& v : F.v)
-                {
-                    const u32 c = v.c_rgb_hemi;
-                    const float one[5] = {float(color_get_R(c)), float(color_get_G(c)), float(color_get_B(c)), float(color_get_A(c)), float(v.c_sun)};
-                    for (u32 k = 0; k < 5; ++k)
-                        light[k] += one[k] / 32.f;
-                }
-            P.bb_light = color_rgba(u32(light[0] + 0.5f), u32(light[1] + 0.5f), u32(light[2] + 0.5f), u32(light[3] + 0.5f));
-            P.bb_sun = u32(light[4] + 0.5f);
+                    hemi += float(color_get_A(v.c_rgb_hemi)) / 32.f;
+            P.bb_hemi = hemi / 255.f;
             ++n_tree[P.tmpl];
-            B.hemi += P.hemi / std::max(light[3] / 255.f, 0.05f);
+            B.hemi += P.hemi / std::max(P.bb_hemi, 0.05f);
             B.youth += P.youth;
             B.bush = P.bush;
             // (A dead tree is its species' dead variant; a bush's template has its live ones' picture while any lives.)
@@ -2492,8 +2517,10 @@ public:
         bb_nm.create(kBbNormal, bb_w, bb_h, gvk::FMT_A8R8G8B8, 1, mips);
         if (!bb_d || !bb_d->valid() || !bb_nm || !bb_nm->valid())
             return false;
-        // The facets draw with the stock billboard shaders (lod.vs; da_tree_lod.ps: lod.ps writing the foliage material of
-        // the meshes from the bake's foliage atlas) and states (r3\details_lod.s l_special) on the module's atlas pair.
+        if (!cards_geometry())
+            return false;
+        // The cards draw with the stock billboards' states (r3\details_lod.s l_special) and their lod.ps, writing the
+        // foliage material of the meshes from the bake's foliage atlas, on the module's atlas pair.
         static class CBlender_da_tree_bb : public IBlender
         {
         public:
@@ -2505,7 +2532,9 @@ public:
                 IBlender::Compile(C);
                 if (C.iElement > 0)
                     return;
-                C.r_Pass("lod", "da_tree_lod", FALSE, TRUE, TRUE);
+                C.r_Pass("da_tree_lod", "da_tree_lod", FALSE, TRUE, TRUE);
+                // (A card always faces the eye; a mirrored tree's winds the other way round.)
+                C.r_CullMode(gvk::LEGACY_CULL_NONE);
                 C.r_Stencil(TRUE, gvk::CMP_ALWAYS, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);
                 C.r_StencilRef(0x01);
                 C.r_dx11Texture("s_base", kBbAlbedo);
@@ -2521,130 +2550,156 @@ public:
         return bb_ready;
     }
 
-    // The meshes' frame on the immediate context before the G-buffer (the billboards' cells are the bake's:
-    // da_trees_bake.cpp).
-    void frame_upload(CBackend& cmd) override { mesh_upload(cmd); }
+    // kBbDrawCards cards, two triangles each.
+    bool cards_geometry()
+    {
+        constexpr u32 verts = kBbDrawCards * 4;
+        static const VertexElement decl[] = {{0, 0, gvk::DECLTYPE_FLOAT1, gvk::DECLMETHOD_DEFAULT, gvk::DECLUSAGE_POSITION, 0}, gvk::DECL_END()};
+        bb_vb.Create(verts * sizeof(float));
+        memset(bb_vb.Map(), 0, verts * sizeof(float));
+        bb_vb.Unmap(true);
+        xr_vector<u16> indices;
+        for (u32 card = 0; card < kBbDrawCards; ++card)
+            for (const u32 corner : {0u, 1u, 2u, 2u, 1u, 3u})
+                indices.push_back(u16(card * 4 + corner));
+        bb_ib.Create(indices.size() * sizeof(u16));
+        memcpy(bb_ib.Map(), indices.data(), indices.size() * sizeof(u16));
+        bb_ib.Unmap(true);
+        bb_geom.create(decl, bb_vb, bb_ib);
+        return bool(bb_geom);
+    }
+    static void cards_render(CBackend& cmd, u32 n)
+    {
+        cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, kBbDrawCards * 4, 0, kBbDrawCards * 2, (n + kBbDrawCards - 1) / kBbDrawCards);
+    }
 
-    // The far billboards in the G-buffer: each tree's two views nearest the eye's, blended as the stock billboards
-    // are (r__dsgraph_render_lods.cpp) - shifted half a radius toward the eye, the billboard's alpha its band's and the
-    // far plane's dissolve -, near to far.
-    // A placement's billboard frame: its eight views' normals in the world, whether its transform mirrors. Static: made
-    // at a placement's first billboard, kept until the population is released.
+    // The meshes' and the billboards' frame on the immediate context before the G-buffer (the billboards' cells are the
+    // bake's: da_trees_bake.cpp).
+    void frame_upload(CBackend& cmd) override
+    {
+        mesh_upload(cmd);
+        cards_upload(cmd);
+        stamps_upload(cmd);
+    }
+
+    // A placement's eight views' normals in the world. Static: made at a placement's first billboard, kept until the
+    // population is released.
     struct BbFrame
     {
         Fvector normal[8]{};
-        bool mirrored{}, made{};
+        bool made{};
     };
     xr_vector<BbFrame> bb_frames;
-    const BbFrame& bb_placement(u32 pi)
+    const Fvector* bb_normals(u32 pi)
     {
         if (bb_frames.size() != placements.size())
             bb_frames.assign(placements.size(), BbFrame{});
         BbFrame& F = bb_frames[pi];
-        if (!F.made)
-        {
-            const Placement& P = placements[pi];
+        if (!std::exchange(F.made, true))
             for (u32 f = 0; f < 8; ++f)
             {
-                P.xf.transform_dir(F.normal[f], view_dir(f));
+                placements[pi].xf.transform_dir(F.normal[f], view_dir(f));
                 F.normal[f].normalize_safe();
             }
-            F.mirrored = det3(P.xf) < 0.f;
-            F.made = true;
-        }
-        return F;
+        return F.normal;
     }
+    // The frame's cards, near to far: each plant's two views nearest the eye's, one over the other as the stock billboards
+    // are (r__dsgraph_render_lods.cpp) - shifted half a radius toward the eye, the alpha its band's and the far plane's
+    // dissolve.
+    void cards_upload(CBackend& cmd)
+    {
+        bb_cards.clear();
+        if (bb_frame.empty() || !bb_ready)
+            return;
+        std::sort(bb_frame.begin(), bb_frame.end(), [](const BbItem& a, const BbItem& b) { return a.d < b.d; });
+        const Latch& L = latch();
+        const auto share = [](float x) { return u32(std::clamp(x, 0.f, 1.f) * 65535.f + 0.5f); };
+        bb_cards.reserve(bb_frame.size());
+        for (const BbItem& item : bb_frame)
+        {
+            const Instance& I = instances[item.inst];
+            const Placement& P = placements[I.placement];
+            Fvector dir;
+            dir.sub(I.bound.P, L.cam);
+            const float dist = dir.magnitude();
+            dir.div(std::max(dist, EPS_S));
+            float alpha = item.alpha;
+            if (L.far_plane > 1.f)
+                alpha *= std::clamp((L.far_plane * 0.97f - dist) / (L.far_plane * 0.12f), 0.f, 1.f);
+            // The eight views as the plant stands: the two nearest the way it is looked at.
+            const Fvector* N = bb_normals(I.placement);
+            u32 best = 0, next = 1;
+            float d_best = -2.f, d_next = -2.f, d_third = -2.f;
+            for (u32 f = 0; f < 8; ++f)
+            {
+                const float dd = dir.dotproduct(N[f]);
+                if (dd > d_best)
+                {
+                    d_third = d_next;
+                    next = best;
+                    d_next = d_best;
+                    best = f;
+                    d_best = dd;
+                }
+                else if (dd > d_next)
+                {
+                    d_third = d_next;
+                    next = f;
+                    d_next = dd;
+                }
+                else if (dd > d_third)
+                    d_third = dd;
+            }
+            const float factor = 0.5f + 0.5f * (1.f - (d_next - d_third) / std::max(d_best - d_third, 1e-5f));
+            // The card between the two views' quads (their corners: the top left, the top right, the low right, the low left).
+            const Fvector(&A)[4] = bb[I.tmpl].view[next].corner;
+            const Fvector(&B)[4] = bb[I.tmpl].view[best].corner;
+            Fvector corner[4];
+            for (const u32 k : {0u, 1u, 3u})
+            {
+                Fvector p;
+                p.lerp(A[k], B[k], factor);
+                P.xf.transform_tiny(corner[k], p);
+            }
+            BbCard card;
+            card.across.sub(corner[1], corner[0]);
+            card.down.sub(corner[3], corner[0]);
+            card.corner.mad(corner[0], dir, -0.5f * I.bound.R);
+            card.hemi = P.bb_hemi * 3.1f; // (lod.vs's L_SCALE)
+            card.cells = (I.tmpl * 8 + next) | ((I.tmpl * 8 + best) << 16);
+            card.alpha_factor = share(alpha) | (share(factor) << 16);
+            bb_cards.push_back(card);
+        }
+        const u32 bytes = u32(bb_cards.size() * sizeof(BbCard));
+        if (!room(bb_cards_b, bytes, false, true, 0, "trees billboards' cards"))
+        {
+            bb_cards.clear();
+            return;
+        }
+        const gvk::Box box{0, 0, 0, bytes, 1, 1};
+        HW.get_context(cmd.context_id)->UpdateSubresource(bb_cards_b.buf, 0, &box, bb_cards.data(), 0, 0);
+    }
+    // The far billboards in the G-buffer.
     void render_billboards(CBackend& cmd) override
     {
         bb_drawn = 0;
-        if (bb_frame.empty() || !bb_ready || (ps_r__dbg_trees & 256))
+        if (bb_cards.empty() || (ps_r__dbg_trees & 256))
             return;
         CGpuTimerScope gpu(CGpuTimers::TreesBb);
-        std::sort(bb_frame.begin(), bb_frame.end(), [](const BbItem& a, const BbItem& b) { return a.d < b.d; });
-        const Latch& L = latch();
-        const FLOD* first = static_cast<const FLOD*>(placements[instances[bb_frame.front().inst].placement].flod);
-        const u32 stride = first->geom->vb_stride;
-        const u32 fit = RImplementation.Vertex.GetSize() / (stride * 4);
+        const u32 n = u32(bb_cards.size());
         cmd.set_xform_world(Fidentity);
-        for (size_t at = 0; at < bb_frame.size();)
-        {
-            const u32 n = u32(std::min<size_t>(bb_frame.size() - at, fit));
-            u32 offset = 0;
-            auto* V = static_cast<FLOD::_hw*>(RImplementation.Vertex.Lock(n * 4, stride, offset));
-            for (u32 j = 0; j < n; ++j, ++at)
-            {
-                const BbItem& item = bb_frame[at];
-                const Instance& I = instances[item.inst];
-                const Placement& P = placements[I.placement];
-                const BbCell& B = bb[I.tmpl];
-                const BbView* views = B.view;
-                const BbFrame& F = bb_placement(I.placement);
-                Fvector dir, shift;
-                dir.sub(I.bound.P, L.cam);
-                const float dist = dir.magnitude();
-                dir.div(std::max(dist, EPS_S));
-                shift.mul(dir, -0.5f * I.bound.R);
-                float alpha = item.alpha;
-                if (L.far_plane > 1.f)
-                    alpha *= std::clamp((L.far_plane * 0.97f - dist) / (L.far_plane * 0.12f), 0.f, 1.f);
-                const u32 uA = u32(std::clamp(iFloor(alpha * 255.f), 0, 255));
-                // The eight views as the tree stands: the two nearest the way it is looked at.
-                const Fvector* N = F.normal;
-                u32 best = 0, next = 1;
-                float d_best = -2.f, d_next = -2.f, d_third = -2.f;
-                for (u32 f = 0; f < 8; ++f)
-                {
-                    const float dd = dir.dotproduct(N[f]);
-                    if (dd > d_best)
-                    {
-                        d_third = d_next;
-                        next = best;
-                        d_next = d_best;
-                        best = f;
-                        d_best = dd;
-                    }
-                    else if (dd > d_next)
-                    {
-                        d_third = d_next;
-                        next = f;
-                        d_next = dd;
-                    }
-                    else if (dd > d_third)
-                        d_third = dd;
-                }
-                const float factor = 0.5f + 0.5f * (1.f - (d_next - d_third) / std::max(d_best - d_third, 1e-5f));
-                const u32 uF = u32(std::clamp(iFloor(factor * 255.5f), 0, 255));
-                // (A mirrored tree's quads wind the other way round: their corners across.) Each vertex is made here and
-                // written whole: the buffer is the GPU's write-combined memory, and a read of it (a sum in place, a chained
-                // assignment) stalls on the bus.
-                for (const u32 id : {3u, 0u, 2u, 1u})
-                {
-                    const u32 k = F.mirrored ? (id ^ 1u) : id;
-                    FLOD::_hw v;
-                    P.xf.transform_tiny(v.p0, views[next].corner[k]);
-                    P.xf.transform_tiny(v.p1, views[best].corner[k]);
-                    v.p0.add(shift);
-                    v.p1.add(shift);
-                    v.n0 = N[next];
-                    v.n1 = N[best];
-                    v.sun_af = color_rgba(P.bb_sun, P.bb_sun, uA, uF);
-                    v.t0 = views[next].uv[k];
-                    v.t1 = views[best].uv[k];
-                    v.rgbh0 = P.bb_light;
-                    v.rgbh1 = P.bb_light;
-                    *V++ = v;
-                }
-            }
-            RImplementation.Vertex.Unlock(n * 4, stride);
-            cmd.set_Element(s_bb->E[0]);
-            // (The foliage codes' dither turns with the frame as the meshes' does: da_tree_lod.ps.)
-            cmd.set_c("da_tree_lod", float(da_dither_frame()), 0.f, 0.f, 0.f);
-            // (The billboards' sway takes the trees' frame-wide wave and wind: no stock tree may have set them.)
-            FTreeVisual::SetupInstancedGlobals(cmd);
-            cmd.set_Geometry(&*first->geom);
-            cmd.Render(gvk::PT_TRIANGLELIST, offset, 0, n * 4, 0, n * 2);
-            bb_drawn += n;
-        }
+        cmd.set_Element(s_bb->E[0]);
+        // (The foliage codes' dither turns with the frame as the meshes' does: da_tree_lod.ps.)
+        cmd.set_c("da_tree_lod", float(da_dither_frame()), 0.f, 0.f, 0.f);
+        cmd.set_c("da_tree_card", float(n), float(bb_cell), 0.f, 0.f);
+        cmd.set_c("da_tree_card_atlas", 1.f / float(bb_w), 1.f / float(bb_h), float(bb_w / bb_cell), 0.f);
+        cmd.set_Resource(gvk::Stage::VS, 0, bb_cards_b.srv);
+        // (The billboards' sway takes the trees' frame-wide wave and wind: no stock tree may have set them.)
+        FTreeVisual::SetupInstancedGlobals(cmd);
+        cmd.set_Geometry(bb_geom);
+        cards_render(cmd, n);
+        cmd.set_CullMode(CULL_CCW);
+        bb_drawn = n;
     }
 
     // ---- Lifecycle ----
@@ -2746,6 +2801,7 @@ public:
         growing = false;
         if (!build_billboards())
             Msg("! [trees] the billboard atlas could not be made: the far trees keep their meshes' last level");
+        stamps_create();
         build_grid(*this);
         tables_dirty();
         loaded = active = !instances.empty();
@@ -3085,7 +3141,15 @@ public:
         s_bb.destroy();
         bb_d.destroy();
         bb_nm.destroy();
+        bb_cards_b.release();
+        stamps_release();
+        bb_geom.destroy();
+        if (bb_vb.IsValid())
+            bb_vb.Release();
+        if (bb_ib.IsValid())
+            bb_ib.Release();
         bb.clear();
+        bb_cards.clear();
         bb_frame.clear();
         bb_frames.clear();
         for (xr_vector<u8>& h : depth_held)
@@ -3636,6 +3700,8 @@ public:
         }
         const bool cut = pass < kCutSlots && cut_frame[pass] == Device.dwFrame;
         draw_plan(cmd, plans[pass], cut ? mesh_cut_items_b[pass] : mesh_item_b, mesh_rec_b, mesh_args_b[pass], pass, sun, texel, pass);
+        if (pass && pass <= kCascades)
+            stamps_draw(cmd, pass, sun, texel);
     }
     // A sun cascade's cut by its planes, or the view's (pass 0, no planes) inside a break another pass made.
     void cut_cascade(CBackend& cmd, u32 pass, const Fvector4* planes) override
@@ -3744,13 +3810,283 @@ public:
         mesh_push(0, i, level, item_word(morph, z, fR), (fR < 1.f ? kListFade : 0u) | Mesh::part_of(level, z) * kListPart);
     }
 
-    // One plant in sun cascade c: a tree c + 1 coarser than its finest, a bush - smaller on the map - c; in the farthest
-    // cascade their last.
+    // One plant in sun cascade c: a card where the cascade's texels cannot tell it from the mesh; else a tree c + 1 coarser
+    // than its finest, a bush - smaller on the map - c; in the farthest cascade their last.
     void cascade(u32 c, u32 i) override
     {
         const Instance& I = instances[i];
+        if (stamps_on && stamp_fits(I, cascade_texel(c)))
+        {
+            stamp_push(1 + c, i);
+            return;
+        }
         const u32 level = c + 1 >= cols.cascades ? meshes[tmpl_mesh[I.tmpl]].levels - 1 : mesh_caster_level(I, I.bush ? c : 1 + c);
         mesh_push(1 + c, i, level, pass_word(I, level), leaf_depth(I, level, cascade_texel(c), depth_held[c], i));
+    }
+
+    // ---- Shadows as cards (docs/dead-air/TREES.md) ----------------------------------------------------------------
+    // A plant's shadow in a cascade as a card (r3\da_tree_stamp.vs) with a picture of the shadow: the template's mesh as the
+    // farthest cascade draws it, carried along the sun onto the upright plane through its trunk that faces the sun's side,
+    // from DA_STAMP_VIEWS sides (da_tree_stamps.h). One depth atlas holds them all for one height of the sun and one day of
+    // the season; it is baked again whole, before the cascade's list runs, once the sun has climbed or sunk by kStampTurn
+    // or the look has moved - so a card never waits for its picture. A plant takes the card where a texel of its picture is
+    // at most kStampTexels of the cascade's, and only where it wears its template's look.
+    // (Near the zenith a shadow is a view from above: the plane's picture would be all smear, the meshes cast.)
+    static constexpr float kStampTurn = 0.0175f, kStampZenith = 0.94f, kStampTexels = 1.5f, kStampDay = 0.5f;
+    static constexpr u32 kStampSets = 128;
+    struct Stamp
+    {
+        u32 tile{~0u}; // its first tile, ~0u none
+        float stretch{1.f}; // its plants' mean width over their height, both over the model's
+        float rise{}; // the tangent of the sun's height in the model's space
+        StampBox box;
+    };
+    struct StampItem
+    {
+        u32 pass, rec, tmpl;
+    };
+    xr_vector<Stamp> stamps; // by template
+    xr_vector<StampItem> stamp_frame, stamp_sink[kFrameSinks];
+    gvk::Texture2D* stamp_tex{};
+    gvk::DepthStencilView* stamp_dsv{};
+    gvk::ShaderResourceView* stamp_srv{};
+    u32 stamp_w{}, stamp_h{}, stamp_sets{};
+    GpuBuffer stamp_rec_b, stamp_word_b, stamp_table_b, stamp_item_b;
+    u32 stamp_first[kCascades]{}, stamp_n[kCascades]{};
+    // The frame draws cards, their pictures are to be baked first; what they were made for.
+    bool stamps_on{}, stamps_due{}, stamps_made{};
+    float stamp_sun{}, stamp_day{}, stamp_thin[2]{};
+    u32 stamp_bakes{};
+
+    void stamps_create()
+    {
+        stamps_release();
+        if (!bb_ready || instances.empty() || !da_trees_bake_available())
+            return;
+        stamps.assign(templates.size(), Stamp{});
+        for (u32 t = 0; t < stamps.size() && stamp_sets < kStampSets; ++t)
+            if (bb[t].placement)
+                stamps[t].tile = stamp_sets++ * DA_STAMP_VIEWS;
+        xr_vector<std::pair<float, u32>> width(stamps.size(), {0.f, 0u});
+        for (const Instance& I : instances)
+        {
+            const auto column = [&I](u32 k) { return Fvector{I.row[0][k], I.row[1][k], I.row[2][k]}.magnitude(); };
+            width[I.tmpl].first += std::sqrt(column(0) * column(2)) / std::max(column(1), 1e-3f);
+            ++width[I.tmpl].second;
+        }
+        for (u32 t = 0; t < stamps.size(); ++t)
+            if (width[t].second)
+                stamps[t].stretch = width[t].first / float(width[t].second);
+        stamp_w = DA_STAMP_ROW * DA_STAMP_W;
+        stamp_h = (stamp_sets * DA_STAMP_VIEWS + DA_STAMP_ROW - 1) / DA_STAMP_ROW * DA_STAMP_H;
+        gvk::Texture2DDesc desc{};
+        desc.Width = stamp_w;
+        desc.Height = std::max<u32>(stamp_h, DA_STAMP_H);
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = gvk::FORMAT_R16_TYPELESS;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = gvk::USAGE_DEFAULT;
+        desc.BindFlags = gvk::BIND_DEPTH_STENCIL | gvk::BIND_SHADER_RESOURCE;
+        gvk::DepthStencilViewDesc depth{};
+        depth.Format = gvk::FORMAT_D16_UNORM;
+        depth.ViewDimension = gvk::DSV_DIMENSION_TEXTURE2D;
+        gvk::ShaderResourceViewDesc view{};
+        view.Format = gvk::FORMAT_R16_UNORM;
+        view.ViewDimension = gvk::SRV_DIMENSION_TEXTURE2D;
+        view.Texture2D.MipLevels = 1;
+        if (!stamp_sets || gvk::Failed(HW.pDevice->CreateTexture2D(&desc, nullptr, &stamp_tex)) ||
+            gvk::Failed(HW.pDevice->CreateDepthStencilView(stamp_tex, &depth, &stamp_dsv)) ||
+            gvk::Failed(HW.pDevice->CreateShaderResourceView(stamp_tex, &view, &stamp_srv)) ||
+            !make_buffer(stamp_table_b, u32(stamps.size()) * 16, nullptr, false, true, 0, "trees shadow table"))
+        {
+            Msg("! [trees] the atlas of the plants' shadows could not be made: every cascade draws their meshes");
+            stamps_release();
+        }
+    }
+
+    void stamps_release()
+    {
+        _RELEASE(stamp_srv);
+        _RELEASE(stamp_dsv);
+        _RELEASE(stamp_tex);
+        for (GpuBuffer* b : {&stamp_rec_b, &stamp_word_b, &stamp_table_b, &stamp_item_b})
+            b->release();
+        stamps.clear();
+        stamp_frame.clear();
+        std::fill(std::begin(stamp_n), std::end(stamp_n), 0u);
+        stamp_w = stamp_h = stamp_sets = stamp_bakes = 0;
+        stamps_on = stamps_due = stamps_made = false;
+    }
+
+    // The frame's decision, before its plants are picked: whether it draws cards and for what height of the sun their
+    // pictures stand (the light's own way: a weather may hold it off the sun's, CLight_DB::Update).
+    void stamps_frame()
+    {
+        stamps_on = false;
+        std::fill(std::begin(stamp_n), std::end(stamp_n), 0u);
+        const auto* light_of_sun = static_cast<const xray::render::light*>(RImplementation.Lights.sun._get());
+        if (!stamp_srv || !light_of_sun)
+            return;
+        const float up = -light_of_sun->direction.y;
+        if (up <= 0.01f || up >= kStampZenith)
+            return;
+        stamps_on = true;
+        const float sun = std::asin(up), day = da_season_day(), days = std::abs(day - stamp_day);
+        if (stamps_made && std::abs(sun - stamp_sun) < kStampTurn && std::min(days, 365.f - days) < kStampDay &&
+            std::equal(mesh_thin, mesh_thin + 2, stamp_thin))
+            return;
+        stamp_sun = sun;
+        stamp_day = day;
+        std::copy(mesh_thin, mesh_thin + 2, stamp_thin);
+        stamps_made = stamps_due = true;
+        for (u32 t = 0; t < stamps.size(); ++t)
+        {
+            Stamp& S = stamps[t];
+            if (S.tile == ~0u)
+                continue;
+            const Mesh& M = meshes[tmpl_mesh[t]];
+            float breadth = 0.f;
+            for (const Fvector2& w : outlines[t])
+                breadth = std::max({breadth, std::abs(w.x), std::abs(w.y)});
+            S.rise = std::tan(sun) * S.stretch;
+            // (A leaf grown about its middle sticks out by half its card's diagonal at most.)
+            S.box = stamp_box(breadth, templates[t].lo.y, templates[t].hi.y, 0.7f * M.leaf_len * M.lv[M.levels - 1].scale, S.rise);
+        }
+    }
+
+    bool stamp_fits(const Instance& I, float texel) const
+    {
+        const Stamp& S = stamps[I.tmpl];
+        const BbCell& B = bb[I.tmpl];
+        if (S.tile == ~0u || I.dead != B.dead || I.red != B.red)
+            return false;
+        const float across = 2.f * S.box.reach / float(DA_STAMP_W), down = (S.box.high - S.box.low) / float(DA_STAMP_H) * std::cos(stamp_sun);
+        return std::max(across, down) * I.scale <= kStampTexels * texel;
+    }
+
+    void stamp_push(u32 pass, u32 i)
+    {
+        const u32 rec = frame_record(*this, i), tmpl = instances[i].tmpl;
+        if (const u32 run = frame_run(); run != ~0u)
+            stamp_sink[run].push_back({pass, i, tmpl});
+        else if (rec != ~0u)
+        {
+            stamp_frame.push_back({pass, rec, tmpl});
+            ++mesh_pass_n[pass];
+        }
+    }
+
+    void stamps_upload(CBackend& cmd)
+    {
+        if (stamp_frame.empty())
+            return;
+        std::stable_sort(stamp_frame.begin(), stamp_frame.end(), [](const StampItem& a, const StampItem& b) { return a.pass < b.pass; });
+        xr_vector<u32> words;
+        words.reserve(stamp_frame.size() * 2);
+        for (u32 k = 0; k < stamp_frame.size(); ++k)
+        {
+            const StampItem& it = stamp_frame[k];
+            if (!stamp_n[it.pass - 1]++)
+                stamp_first[it.pass - 1] = k;
+            words.insert(words.end(), {it.rec, it.tmpl});
+        }
+        if (!upload_items(cmd, stamp_item_b, words, "trees shadow cards"))
+            std::fill(std::begin(stamp_n), std::end(stamp_n), 0u);
+    }
+
+    // Every template's pictures: a draw of its wood and one of its foliage, an instance a view, its record the model's way
+    // into the view's tile (the rain map's pass: nothing sways). The cascades' lists are being recorded meanwhile: what they
+    // bind - the atlas, the table - was made with the level and only its content changes here.
+    void stamps_bake(CBackend& cmd)
+    {
+        stamps_due = false;
+        ++stamp_bakes;
+        xr_vector<u32> recs, words, table(stamps.size() * 4, 0u);
+        recs.reserve(stamp_sets * DA_STAMP_VIEWS * (kInstRec / 4));
+        words.reserve(stamp_sets * DA_STAMP_VIEWS * 2);
+        const auto bits = [](float v) { return std::bit_cast<u32>(v); };
+        for (u32 t = 0; t < stamps.size(); ++t)
+        {
+            const Stamp& S = stamps[t];
+            DaTreeBbTemplate look;
+            if (S.tile == ~0u || !da_trees_bb_template(t, look))
+                continue;
+            const Mesh& M = meshes[tmpl_mesh[t]];
+            const u32 word = item_word(0.f, Mesh::level_z(M.pass_level(M.levels - 1)), 1.f);
+            for (u32 view = 0; view < DA_STAMP_VIEWS; ++view)
+            {
+                float rows[12];
+                stamp_rows(S.box, S.rise, view, S.tile + view, float(stamp_w), float(stamp_h), rows);
+                da_trees_rest_record(look, rows, recs);
+                words.insert(words.end(), {S.tile + view, word});
+            }
+            const u32 row[4] = {bits(S.box.reach), bits(S.box.low), bits(S.box.high), S.tile};
+            std::copy(std::begin(row), std::end(row), table.begin() + t * 4);
+        }
+        if (!upload_items(cmd, stamp_rec_b, recs, "trees shadow records") || !upload_items(cmd, stamp_word_b, words, "trees shadow items") ||
+            !upload_items(cmd, stamp_table_b, table, "trees shadow table"))
+            return;
+        RImplementation.Target->u_setrt(cmd, stamp_w, stamp_h, nullptr, nullptr, nullptr, stamp_dsv);
+        cmd.SetViewport({0.f, 0.f, float(stamp_w), float(stamp_h), 0.f, 1.f});
+        cmd.set_Stencil(FALSE);
+        cmd.ClearZB(stamp_dsv, 1.f);
+        cmd.set_xform_world(Fidentity);
+        cmd.set_xform_view(Fidentity);
+        cmd.set_xform_project(Fidentity);
+        // (The foliage depth-only or cut out by its texture as a map of the tile's texels would have it: leaf_depth.)
+        const auto depth_only = [this](u32 t) {
+            const Mesh& M = meshes[tmpl_mesh[t]];
+            return M.leaf_len * M.lv[M.levels - 1].scale < kDepthTexels * 2.f * stamps[t].box.reach / float(DA_STAMP_W);
+        };
+        const auto leaves = [this](u32 t) { return !bb[t].dead && (bb[t].red || leafy(templates[t].species)); };
+        const auto draw = [&](const ref_shader& shader, u32 kind, auto wanted) {
+            bool begun = false;
+            for (u32 t = 0; t < stamps.size(); ++t)
+            {
+                if (stamps[t].tile == ~0u || !wanted(t))
+                    continue;
+                const Mesh& M = meshes[tmpl_mesh[t]];
+                const u32 last = M.levels - 1;
+                const MeshLevel& L = M.lv[last];
+                const IndexRun run = kind ? M.leaf_run(last, 0, false) : IndexRun{L.ifirst, L.icount};
+                if (!run.count)
+                    continue;
+                if (!std::exchange(begun, true))
+                {
+                    mesh_begin(cmd, shader, kRainPass, latch().sun, 0.f);
+                    cmd.set_Resource(gvk::Stage::VS, 2, stamp_rec_b.srv);
+                    cmd.set_Resource(gvk::Stage::VS, 7, kind ? mesh_lv_b.srv : mesh_v_b.srv);
+                    cmd.set_Resource(gvk::Stage::VS, 8, mesh_leaf_b.srv);
+                    cmd.set_Resource(gvk::Stage::VS, 9, stamp_word_b.srv);
+                    cmd.set_CullMode(CULL_NONE);
+                    cmd.set_Geometry(mesh_geom);
+                    HW.get_context(cmd.context_id)->IASetIndexBuffer(mesh_ib, gvk::FORMAT_R32_UINT, 0);
+                }
+                M.constants(cmd, last, kind, stamps[t].tile);
+                cmd.set_c("da_tree_mesh_card", L.leaf_first[0] == M.tri_first ? M.card_tri : M.card_quad, 0.f, 0.f, 0.f);
+                cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, L.vcount[kind], run.first, run.count / 3, DA_STAMP_VIEWS);
+            }
+        };
+        draw(s_mesh.wood_shadow, 0, [](u32) { return true; });
+        draw(s_mesh.leaf_far_depth, 1, [&](u32 t) { return leaves(t) && depth_only(t); });
+        draw(s_mesh.leaf_far_shadow, 1, [&](u32 t) { return leaves(t) && !depth_only(t); });
+    }
+
+    void stamps_draw(CBackend& cmd, u32 pass, const Fvector& sun, float texel)
+    {
+        const u32 n = stamp_n[pass - 1];
+        if (!n || (ps_r__dbg_trees & 512))
+            return;
+        mesh_begin(cmd, s_mesh.stamp, pass, sun, texel);
+        cmd.set_c("da_tree_stamp", float(n), float(stamp_first[pass - 1]), 0.f, 0.f);
+        cmd.set_Resource(gvk::Stage::VS, 7, stamp_item_b.srv);
+        cmd.set_Resource(gvk::Stage::VS, 8, stamp_table_b.srv);
+        cmd.set_Resource(gvk::Stage::PS, 5, stamp_srv);
+        cmd.set_CullMode(CULL_NONE);
+        cmd.set_Geometry(bb_geom);
+        cards_render(cmd, n);
+        cmd.set_CullMode(CULL_CCW);
     }
 
     // A map's foliage depth-only (kListDepth) where a leaf spans fewer than kDepthTexels of the map's texels (`texel`, m):
@@ -3907,6 +4243,9 @@ void da_trees_stats()
         }
     Msg("* [trees]   the lights' maps: %s; the cascades' cut by their side planes %s", lamps[0] ? lamps : "none",
         Device.dwFrame - P.cut_frame[1] <= 1 || Device.dwFrame - P.cut_frame[2] <= 1 || Device.dwFrame - P.cut_frame[3] <= 1 ? "on" : "off");
+    Msg("* [trees]   shadows as cards: cascades %u / %u / %u; %u templates' pictures, %ux%u atlas, baked %u times, "
+        "the sun at %.1f degrees",
+        P.stamp_n[0], P.stamp_n[1], P.stamp_n[2], P.stamp_sets, P.stamp_w, P.stamp_h, P.stamp_bakes, rad2deg(P.stamp_sun));
     Msg("* [trees]   %u shadowed local lights cast the plants this frame (%u offered, %u within %.0f m), %u sun cascades asked before "
         "their frame was built",
         lights_cast(), lights_offered(), lights_near(), kLightReach, stale_passes());
@@ -4173,6 +4512,27 @@ bool da_trees_bb_mesh_draw(CBackend& cmd, const DaTreeBbTemplate& tb, u32 row, u
     cmd.RenderInstanced(gvk::PT_TRIANGLELIST, 0, 0, lv.vcount[kind], ir.first, ir.count / 3, 1);
     return true;
 }
+
+void da_trees_rest_record(const DaTreeBbTemplate& tb, const float (&rows)[12], xr_vector<u32>& recs)
+{
+    u32 rec[kInstRec / 4]{};
+    memcpy(rec, rows, sizeof(rows));
+    const u32 flags = (tb.dead ? kInstDead : 0u) | (tb.bush ? 0u : kInstTree) | (tb.red ? kInstRed : 0u);
+    // (A young tree's spring lead is 0.6 .. 1 of its youth's share, da_trees.cpp build: their mean.)
+    rec[12] = (tb.species & 0xFFu) | (flags << 8) | (u8f(tb.youth * 0.8f) << 24);
+    rec[14] = u8f(1.f) | (u8f(1.f) << 8);
+    rec[15] = f16(1.f) | (0x5bd1u << 16);
+    rec[16] = rec[18] = h2(1.f, 0.f);
+    rec[22] = h2(trees().templates[tb.tmpl].height, 0.f);
+    rec[23] = u8f(tb.youth) << 24;
+    // (No bends: a baked plant stands at rest.)
+    rec[24] = ~0u;
+    recs.insert(recs.end(), std::begin(rec), std::end(rec));
+}
+
+bool da_trees_stamps_due() { return trees().stamps_due && !trees().stamp_frame.empty(); }
+void da_trees_stamps_bake(CBackend& cmd) { trees().stamps_bake(cmd); }
+void da_trees_stamps_stale() { trees().stamps_made = false; }
 
 void da_trees_bb_mark(u32 tmpl, bool dirty)
 {

@@ -29,6 +29,7 @@
 #include "object/visual_memory_manager.h"
 #include "creature/agent_enemy_manager.h"
 #include "creature/da_ai_comms.h"
+#include "creature/da_ai_social.h"
 #include "creature/da_ai_tactics.h"
 #include "creature/CustomMonster.h"
 #include "creature/danger_object.h"
@@ -106,6 +107,9 @@ bool CAI_Stalker::useful(const CEnemyManager* manager, const CEntityAlive* objec
 
 ALife::ERelationType CAI_Stalker::tfGetRelationType(const CEntityAlive* tpEntityAlive) const
 {
+    if (tpEntityAlive && DaAi::Social::fights(*this, *tpEntityAlive))
+        return ALife::eRelationTypeEnemy;
+
     const CInventoryOwner* pOtherIO = smart_cast<const CInventoryOwner*>(tpEntityAlive);
 
     ALife::ERelationType relation = ALife::eRelationTypeDummy;

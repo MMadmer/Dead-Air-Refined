@@ -34,7 +34,9 @@ public:
     // Of this tick: they make room for nobody, and all of a crowd make room for them.
     std::vector<Body>& bodies() { return m_bodies; }
     // Somebody asked for them in the last one.
-    bool wants_bodies() const { return m_wants_bodies.load(std::memory_order_relaxed); }
+    // Whoever asked for them is told them for a while: a crowd far away goes on every few ticks only.
+    void want_bodies() const { m_bodies_wanted.store(120, std::memory_order_relaxed); }
+    bool wants_bodies() const { return m_bodies_wanted.load(std::memory_order_relaxed) != 0; }
     Places& places() { return m_places; }
     Lanes& lanes() { return m_lanes; }
     const Ways& ways() const { return m_ways; }
@@ -49,6 +51,7 @@ public:
     float exposure(const Fvector& point) const override { return m_around.exposure(point); }
     void feel_stir(const effects::Question& question) const override { m_around.feel_stir(question); }
     void ask_stirred(const effects::Question& question) const override { m_around.ask_stirred(question); }
+    void feel_rain(const effects::Question& question) const override { m_around.feel_rain(question); }
     void find_solid(const Fmatrix& place, const std::array<u32, 3>& cells, const std::span<u32> bits) const override { m_around.find_solid(place, cells, bits); }
 
     void find_node(const effects::Question& question) const override;
@@ -67,6 +70,6 @@ private:
     Places m_places;
     Lanes m_lanes;
     std::vector<Body> m_bodies;
-    mutable std::atomic<bool> m_wants_bodies{false};
+    mutable std::atomic<u32> m_bodies_wanted{0}; // for so many ticks
 };
 } // namespace crowd

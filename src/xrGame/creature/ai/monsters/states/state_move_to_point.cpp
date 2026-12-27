@@ -6,6 +6,7 @@
 #include "creature/ai/monsters/control_manager.h"
 #include "creature/ai/monsters/control_path_builder.h"
 #include "creature/ai/monsters/control_path_builder_base.h"
+#include "creature/detail_path_manager.h"
 #include "base/ai_space.h"
 #include "object/GameObject.h"
 
@@ -58,6 +59,7 @@ bool CStateMonsterMoveToPoint::check_completion()
 void CStateMonsterMoveToPointEx::initialize()
 {
     inherited::initialize();
+    m_path_awaited_since = time_state_started;
     object->path().prepare_builder();
 }
 
@@ -106,7 +108,14 @@ bool CStateMonsterMoveToPointEx::check_completion()
     float const dist_to_target = data.point.distance_to_xz(self_pos);
     float const completion_dist = _max(data.completion_dist, ai().level_graph().header().cell_size());
 
-    if (Device.dwTimeGlobal < time_state_started + 200)
+    // Until a path of this walk is built, the end seen below is that of the former one. Whoever is far from the player
+    // thinks so seldom that the path comes only at the second or the third thought, and nothing is built before whoever
+    // lies has stood up.
+    CControl_Manager& control = object->control();
+    const bool has_path = control.path_builder().detail().time_path_built() >= time_state_started;
+    if (!has_path && control.get_capturer(ControlCom::eControlPath) != &object->path())
+        m_path_awaited_since = Device.dwTimeGlobal;
+    if (Device.dwTimeGlobal < (has_path ? time_state_started + 200 : m_path_awaited_since + 3000))
     {
         if (dist_to_target > completion_dist)
             return false;

@@ -1,0 +1,1535 @@
+-- People and the player's weapon, the Lua side. The engine tells how the player holds what is in his hands and climbs
+-- the ladder of every person by itself (docs\dead-air\NPC_AI.md); this script says who may climb it and how far, moves
+-- the body, chooses the words and gives everybody back to his work:
+--   * the generic scheme "da_social" stands between danger and the meeting in the planner of a stalker and runs one
+--     play of the body at a time; a step without a play leaves the person in his scheme, his seat or his walk;
+--   * words come from the recordings of his own voice, outside the sound themes: themes are written into the save;
+--   * traders do no business with a weapon on them, and with Sidorovich, who has no planner, the trader's own script
+--     speaks and moves;
+--   * a story at a fire that was broken off goes on from its phrase in the same voice, and never in another one;
+--   * after a danger everybody stands ready for a time of his own before he returns to what he did.
+-- Base Dead Air scripts are wrapped and keep their originals, which run alone while the "social" AI feature is off
+-- (console `ai_feature social 0`). Numbers live in configs\dead_air_x64_ai.ltx, [ai_social_script], [ai_social_voice].
+-- Nothing of this is saved here.
+--
+-- Mods: leave_alone(npc) leaves a person alone, leave_alone(npc, false) ends it; so does a scheme named in alone_schemes.
+
+-- The values of the engine: creature\da_ai_social_rules.h and player\WeaponPosture.h.
+POSTURE = {away = 0, drawn = 1, muzzle = 2, sights = 3, glass = 4}
+TOOL = {none = 0, firearm = 1, blade = 2, grenade = 3, glass = 4}
+PERSON = {none = 0, ordinary = 1, guard = 2, trader = 3, companion = 4}
+ROLE = {none = 0, threatened = 1, mate = 2, bystander = 3, guard = 4, followed = 5}
+STEP = {calm = 0, notice = 1, word = 2, stand = 3, unwatched = 4, fight = 5}
+FOLLOW = {calm = 0, glance = 1, look = 2, word = 3, demand = 4, turn_away = 5, answer = 6}
+TEMPER = {bold = 0, careful = 1, frightened = 2}
+CAUSE = {
+	none = 0, muzzle = 1, sights = 2, grenade = 3, shot = 4, blade = 5, following = 6, crowding = 7, staring = 8,
+	mate = 9, called = 10,
+}
+
+local SECTION, VOICE_SECTION = "ai_social_script", "ai_social_voice"
+local NOBODY = 65535
+local VOICE_ID = 0x00DA0300 -- first id of the phrases in a stalker's sound player, above those of the engine's comms
+local DIRECTOR = 2 -- npc_role.director of sr_camp
+local SHOVE = 5.5 -- xr_abuse strikes above 5 and caps the value here; it lowers the value before it compares
+
+local TICK_S = 0.1
+local RETRY_S = 0.5 -- a phrase that could not start is tried again
+local LOOK_ROUND_S = 6 -- while the weapon is in the hands: who is near enough for a remark
+local CIRCLE_LOOK_S = 0.5 -- while a story waits: is the circle quiet
+local GLANCE_S = 2
+local WALK_S = 8
+local START_S = 1.2
+local DEMAND_S = 2
+local ASIDE_M, RETREAT_M, LEAVE_M, WALK_OFF_M = 2, 6, 20, 15
+local GUARD_NEAR_M = 10
+local SHOVE_M = 2
+local HOSTILE = -1000 -- DA's goodwill of a sworn enemy
+local RETURN_M = 60 -- farther from the player nobody is seen to come back after a danger
+
+local AT_PLAYER = {look_object = 0}
+local BACKWARDS = {0, 40, -40, 80, -80}
+local SIDEWARDS = {90, -90, 60, -60, 120, -120}
+
+-- The words that press go before every pause; the first two are the warnings the engine counts.
+local WARNINGS = {first = true, second = true}
+local PRESSING = {first = true, second = true, leave = true, fear = true}
+
+local cfg = {}
+local left_alone = {} -- id -> true, by the scripts of mods
+local shut = {} -- id -> whether a talk was cut off, of those whose talk a refusal has closed
+local people = {} -- id -> what he plays and says: while he has a role, settles or comes back from a danger
+local told = {} -- id -> what the engine was told of him, while he is online
+local fresh = {} -- ids to be told at the next tick, when their state and their logic are complete
+local vertices = {} -- id -> the level vertex he holds in db.used_level_vertex_ids
+local voices = {} -- id -> group -> his recordings, false = none
+local silent_until = {} -- id -> end of his own pause
+local all_silent_until = 0
+local weapon = {kind = POSTURE.away, tool = TOOL.none, target = NOBODY}
+local remark_at = 0
+local traders = {} -- id -> mob_trader of those who stand on motions of their own (Sidorovich)
+local angry -- the id of the one of them who is aimed at
+local angry_wonders = false
+local trader_word_at = 0
+local held = {} -- id of a camp's zone -> its story that was broken off
+local resumed = {} -- id of a sound manager -> the story it takes up next
+local ready = false -- the settings are read and the base scripts are wrapped
+local busy = false
+local next_tick = 0
+
+local function on()
+	return ai_feature_enabled("social")
+end
+
+local function now()
+	return time_global() / 1000
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Settings
+------------------------------------------------------------------------------------------------------------------------
+local function split_list(value)
+	local list = {}
+	if type(value) == "string" then
+		for token in string.gmatch(value, "[^,%s]+") do
+			list[#list + 1] = token
+		end
+	end
+	return list
+end
+
+local function read_numbers(ini, key)
+	local list = {}
+	for _, token in ipairs(split_list(ini:r_string_ex(SECTION, key))) do
+		list[#list + 1] = tonumber(token)
+	end
+	return list
+end
+
+local function read_set(ini, key)
+	local set = {}
+	for _, name in ipairs(split_list(ini:r_string_ex(SECTION, key))) do
+		set[name] = true
+	end
+	return set
+end
+
+local SETS = {"never", "alone_schemes", "seated_schemes", "halt_schemes", "guard_words"}
+local RANGES = {"settle_s", "ready_s", "remark_s"}
+local NUMBERS = {
+	"warning_gap_s", "quiet_s", "story_keep_s", "guard_stop_m", "remark_m", "grenade_m", "trader_word_s", "pause_own_s",
+	"pause_all_s", "after_chance",
+}
+
+local function read_settings()
+	local ini = system_ini()
+	if not (ini:section_exist(SECTION) and ini:section_exist(VOICE_SECTION)) then
+		return false
+	end
+	for _, key in ipairs(SETS) do
+		cfg[key] = read_set(ini, key)
+	end
+	for _, key in ipairs(RANGES) do
+		local range = read_numbers(ini, key)
+		cfg[key] = range[1] and {range[1], range[2] or range[1]}
+	end
+	for _, key in ipairs(NUMBERS) do
+		cfg[key] = read_numbers(ini, key)[1]
+	end
+	for _, keys in ipairs({RANGES, NUMBERS}) do
+		for _, key in ipairs(keys) do
+			if not cfg[key] then
+				printf("dead_air_x64_ai_social: [%s] %s has no number, people do not react", SECTION, key)
+				return false
+			end
+		end
+	end
+
+	cfg.voice = {}
+	for i = 0, ini:line_count(VOICE_SECTION) - 1 do
+		local _, group, value = ini:r_line(VOICE_SECTION, i, "", "")
+		cfg.voice[group] = {id = VOICE_ID + i, paths = split_list(value)}
+	end
+	return true
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Helpers
+------------------------------------------------------------------------------------------------------------------------
+local function storage_object(id)
+	local st = id and db.storage[id]
+	return st and st.object
+end
+
+-- Luabind class members raise on unknown names; a missing member is simply absent here.
+local function member_of(holder, name)
+	if not holder then
+		return nil
+	end
+	local ok, value = pcall(function() return holder[name] end)
+	return ok and value or nil
+end
+
+local function replace(holder, name, make)
+	local current = member_of(holder, name)
+	if type(current) == "function" then
+		local replacement = make(current)
+		pcall(function() holder[name] = replacement end)
+	end
+end
+
+-- A place in a range that is his own: neighbours do not move in one moment.
+local function own_share(range, id)
+	return range[1] + (range[2] - range[1]) * (id * 7919 % 101) / 100
+end
+
+local function metres_to_player(npc)
+	return npc:position():distance_to(db.actor:position())
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Who takes part
+------------------------------------------------------------------------------------------------------------------------
+local function gives_task(id)
+	for _, task in pairs(task_manager.get_task_manager().task_info) do
+		if task.task_giver_id == id then
+			return true
+		end
+	end
+	return false
+end
+
+-- A job of a smart terrain with a file of its own, or a file of logic outside of any terrain.
+local function hand_written(npc, id, st)
+	local smart = xr_gulag.get_npc_smart(npc)
+	if smart then
+		local info = smart.npc_info and smart.npc_info[id]
+		return info ~= nil and info.job ~= nil and info.job.ini_path ~= nil
+	end
+	return st.ini_filename ~= nil and st.ini_filename ~= "<customdata>" and st.active_scheme ~= "beh"
+end
+
+local function names_guard(text)
+	if type(text) == "string" then
+		text = string.lower(text)
+		for word in pairs(cfg.guard_words) do
+			if string.find(text, word, 1, true) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- kind, last step, may he be followed, does he keep his place whatever happens
+local function who_is(npc, id, st)
+	if left_alone[id] then
+		return PERSON.none, STEP.calm, false, true
+	end
+	if cfg.never[npc:character_community()] or cfg.alone_schemes[st.active_scheme or "nil"]
+		or xr_conditions.bar_arena_actor_fight(db.actor, npc) then
+		return PERSON.none, STEP.calm, false, true
+	end
+	if npc:has_info("npcx_is_companion") then
+		return PERSON.companion, STEP.word, false, false
+	end
+	if st.ini and st.section_logic and st.ini:line_exist(st.section_logic, "trade") then
+		return PERSON.trader, STEP.unwatched, false, true
+	end
+
+	local anchored = get_object_story_id(id) ~= nil or hand_written(npc, id, st)
+	local bound = anchored or gives_task(id)
+	-- a logic that keeps him out of combat with the player, as in the zone of a base, would leave him idle at the last step
+	local peaceful = bound or xr_combat_ignore.ignore_enemy_by_overrides(npc, db.actor)
+	local last = peaceful and STEP.unwatched or STEP.fight
+	if names_guard(st.section_logic) or names_guard(st.ini_filename) then
+		return PERSON.guard, last, false, anchored
+	end
+	return PERSON.ordinary, last, not (bound or cfg.seated_schemes[st.active_scheme or "nil"]), anchored
+end
+
+local function tell(npc)
+	local id = npc:id()
+	local st = db.storage[id]
+	if not (st and npc:alive()) then
+		return
+	end
+	local kind, last, follow, anchored = who_is(npc, id, st)
+	local who = told[id] or {}
+	told[id] = who
+	who.kind, who.anchored = kind, anchored
+	npc:ai_social_person(kind, last, follow)
+end
+
+-- For the scripts of mods. Kept while the person is online.
+function leave_alone(npc, alone)
+	left_alone[npc:id()] = alone ~= false or nil
+	tell(npc)
+end
+
+-- The binder of a stalker is spawned before the engine gives him his state, and a logic is reset before its scheme is
+-- set: he is told of at the next tick.
+local function tell_later(npc)
+	fresh[npc:id()] = true
+	busy = true
+end
+
+-- A meeting whose own section answers to a weapon goes before the common answer. The defaults of xr_meet name the
+-- condition as well, so only the text of the section counts.
+local function answers_himself(st)
+	local section = st.meet and st.meet.meet_section
+	if not (section and st.ini and st.ini:section_exist(section)) then
+		return false
+	end
+	for i = 0, st.ini:line_count(section) - 1 do
+		local _, _, value = st.ini:r_line(section, i, "", "")
+		if value and string.find(value, "actor_has_weapon", 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Places to walk to
+------------------------------------------------------------------------------------------------------------------------
+local function release_vertex(id)
+	local vertex = vertices[id]
+	if vertex and db.used_level_vertex_ids[vertex] == id then
+		db.used_level_vertex_ids[vertex] = nil
+	end
+	vertices[id] = nil
+end
+
+local function reach(npc, direction, distance)
+	local vertex = level.vertex_in_direction(npc:level_vertex_id(), direction, distance)
+	local holder = db.used_level_vertex_ids[vertex]
+	if (holder and holder ~= npc:id()) or not npc:accessible(vertex) then
+		return nil, 0
+	end
+	return vertex, level.vertex_position(vertex):distance_to(npc:position())
+end
+
+-- The first of the turns off the straight way from the player that has most of the room, else the one with the most.
+local function vertex_away(npc, distance, turns)
+	local away = vector():set(npc:position()):sub(db.actor:position())
+	away.y = 0
+	local best, farthest = nil, 1
+	for i = 1, #turns do
+		local vertex, metres = reach(npc, vector_rotate_y(away, turns[i]), distance)
+		if metres >= distance * 0.7 then
+			return vertex
+		end
+		if metres > farthest then
+			best, farthest = vertex, metres
+		end
+	end
+	return best
+end
+
+local function vertex_back(npc)
+	return vertex_away(npc, RETREAT_M, BACKWARDS)
+end
+
+local function vertex_off(npc)
+	return vertex_away(npc, WALK_OFF_M, SIDEWARDS)
+end
+
+-- Across the line of the weapon, first to the side he already stands on.
+local function vertex_aside(npc)
+	local line = vector():set(device().cam_dir)
+	line.y = 0
+	local across = vector_rotate_y(line, 90)
+	local offset = vector():set(npc:position()):sub(device().cam_pos)
+	local side = offset:dotproduct(across) >= 0 and 1 or -1
+	local vertex, metres = reach(npc, vector_rotate_y(line, 90 * side), ASIDE_M)
+	if metres < 1 then
+		vertex, metres = reach(npc, vector_rotate_y(line, -90 * side), ASIDE_M)
+	end
+	return metres >= 1 and vertex or nil
+end
+
+-- To the commander of his squad, unless that way leads to the player.
+local function vertex_of_people(npc)
+	local squad = get_object_squad(npc)
+	local chief_id = squad and squad:commander_id()
+	local chief = chief_id ~= npc:id() and storage_object(chief_id)
+	if chief and chief:alive() and metres_to_player(chief) > metres_to_player(npc) + ASIDE_M then
+		local side = vector():set(npc:position()):sub(chief:position())
+		side.y = 0
+		return level.vertex_in_direction(chief:level_vertex_id(), side, ASIDE_M)
+	end
+	return vertex_away(npc, LEAVE_M, BACKWARDS)
+end
+
+local function vertex_of_caller(npc, person)
+	local caller = storage_object(person.about)
+	if not caller then
+		return nil
+	end
+	local side = vector():set(npc:position()):sub(caller:position())
+	side.y = 0
+	return level.vertex_in_direction(caller:level_vertex_id(), side, cfg.guard_stop_m)
+end
+
+local function send(npc, person, vertex)
+	local id = npc:id()
+	release_vertex(id)
+	npc:set_path_type(game_object.level_path)
+	npc:set_detail_path_type(move.line)
+	vertex = utils.send_to_nearest_accessible_vertex(npc, vertex)
+	if not db.used_level_vertex_ids[vertex] then
+		db.used_level_vertex_ids[vertex] = id
+		vertices[id] = vertex
+	end
+	person.goal = level.vertex_position(vertex)
+	person.stage_ends = now() + WALK_S
+end
+
+-- One walk to a place that is found once; true while he is on his way.
+local function walks(npc, person, find, state, target)
+	if not person.stage then
+		local vertex = find(npc, person)
+		person.stage = vertex and "walk" or "there"
+		if vertex then
+			send(npc, person, vertex)
+		end
+	end
+	if person.stage ~= "walk" then
+		return false
+	end
+	if now() >= person.stage_ends or npc:position():distance_to_sqr(person.goal) < 0.5 then
+		person.stage = "there"
+		return false
+	end
+	state_mgr.set_state(npc, state, nil, nil, target)
+	return true
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Plays of the body
+------------------------------------------------------------------------------------------------------------------------
+local function show(npc, state)
+	state_mgr.set_state(npc, state, nil, nil, AT_PLAYER)
+end
+
+local PLAYS = {}
+
+function PLAYS.halt(npc)
+	show(npc, "da_social_look")
+end
+
+PLAYS.settle = PLAYS.halt
+
+function PLAYS.aside(npc, person)
+	if not walks(npc, person, vertex_aside, "da_social_walk", AT_PLAYER) then
+		person.stepped_aside = true
+		person.play = "halt"
+		show(npc, "da_social_look")
+	end
+end
+
+function PLAYS.aim(npc, person)
+	if person.cause == CAUSE.shot and not person.started_up then
+		person.started_up = true
+		person.stage, person.stage_ends = "start", now() + START_S
+	end
+	local starts = person.stage == "start" and now() < person.stage_ends
+	show(npc, starts and "da_social_start" or "threat_na")
+end
+
+function PLAYS.warn(npc)
+	show(npc, "threat")
+end
+
+function PLAYS.yield(npc)
+	show(npc, "hands_up")
+end
+
+function PLAYS.duck(npc)
+	show(npc, npc:best_weapon() and "hide_na" or "hide_no_wpn")
+end
+
+function PLAYS.retreat(npc, person)
+	if not walks(npc, person, vertex_back, "da_social_back", AT_PLAYER) then
+		show(npc, "da_social_look")
+	end
+end
+
+function PLAYS.leave(npc, person)
+	if not walks(npc, person, vertex_of_people, "run") then
+		show(npc, "da_social_look")
+	end
+end
+
+function PLAYS.stroll(npc, person)
+	if not walks(npc, person, vertex_of_people, "da_social_walk") then
+		show(npc, "da_social_look")
+	end
+end
+
+function PLAYS.walk_off(npc, person)
+	if not walks(npc, person, vertex_off, "run") then
+		show(npc, "da_social_look")
+	end
+end
+
+-- Runs to the one who called and stops before him, on his own side: mostly the door.
+function PLAYS.go(npc, person)
+	local caller = storage_object(person.about)
+	local near = caller and npc:position():distance_to(caller:position()) <= GUARD_NEAR_M
+	local target = near and npc:see(db.actor) and AT_PLAYER or nil
+	if walks(npc, person, vertex_of_caller, near and "raid" or "rush", target) then
+		return
+	end
+	state_mgr.set_state(npc, "da_social_look", nil, nil, target)
+	if caller and not near then
+		person.stage = nil
+	end
+end
+
+-- "claim" has no motion for empty hands.
+function PLAYS.demand(npc, person)
+	if not person.stage then
+		local item = npc:active_item()
+		person.stage = item and IsWeapon(item) and npc:weapon_unstrapped() and "claim" or "backoff"
+		person.stage_ends = now() + DEMAND_S
+	end
+	show(npc, now() < person.stage_ends and person.stage or "da_social_look")
+end
+
+function PLAYS.recover(npc, person)
+	state_mgr.set_state(npc, now() < person.ready_until and "guard" or "da_social_look")
+end
+
+-- What stands for a play that walks when he keeps his place; false = the body goes on with the job.
+local IN_PLACE = {
+	aside = "halt", retreat = "halt", leave = "halt", walk_off = "demand", stroll = false, go = false,
+}
+
+local function play_of_threatened(person)
+	local step, temper = person.step, person.temper
+	if step <= STEP.word then
+		if not person.on_foot then
+			return nil
+		end
+		local in_the_line = step == STEP.word and person.cause == CAUSE.muzzle and not person.stepped_aside
+		return in_the_line and "aside" or "halt"
+	end
+	if step == STEP.fight then
+		return nil
+	end
+	if person.trader and person.cause == CAUSE.shot then
+		return "duck"
+	end
+	if temper == TEMPER.bold then
+		return "aim"
+	end
+	if person.trader or temper == TEMPER.frightened then
+		return "yield"
+	end
+	return step == STEP.stand and "retreat" or "leave"
+end
+
+local function play_of_guard(person)
+	if person.step == STEP.notice then
+		return "go"
+	end
+	if person.cause == CAUSE.following then
+		return "halt"
+	end
+	if person.step == STEP.word then
+		return "warn"
+	end
+	return person.step ~= STEP.fight and "aim" or nil
+end
+
+local function play_of_followed(person)
+	if person.step < FOLLOW.demand then
+		return nil
+	end
+	if person.step == FOLLOW.turn_away and person.cause == CAUSE.following then
+		return "walk_off"
+	end
+	if person.step == FOLLOW.answer and person.temper ~= TEMPER.bold then
+		return "leave"
+	end
+	return "demand"
+end
+
+local function play_of(person)
+	local role, step = person.role, person.step
+	local play
+	if role == ROLE.threatened then
+		play = play_of_threatened(person)
+	elseif role == ROLE.guard then
+		play = play_of_guard(person)
+	elseif role == ROLE.followed then
+		play = play_of_followed(person)
+	elseif role == ROLE.mate and step > STEP.word and step ~= STEP.fight then
+		play = person.temper == TEMPER.bold and "aim" or "leave"
+	elseif role == ROLE.bystander and step == STEP.word then
+		play = "stroll"
+	end
+	if person.anchored and IN_PLACE[play] ~= nil then
+		return IN_PLACE[play] or nil
+	end
+	return play
+end
+
+local function own_states()
+	return {
+		da_social_look = {
+			movement = move.stand, mental = anim.free, bodystate = move.standing,
+		},
+		da_social_walk = {
+			movement = move.walk, mental = anim.free, bodystate = move.standing,
+		},
+		-- a body walks backwards in the stance of danger only, and that stance raises a weapon in the hands
+		da_social_back = {
+			weapon = "strapped", movement = move.walk, mental = anim.danger, special_danger_move = true,
+			bodystate = move.standing,
+		},
+		da_social_start = {
+			movement = move.stand, mental = anim.free, bodystate = move.standing, animation = "da_social_start",
+		},
+	}
+end
+
+local function add_states()
+	for name, state in pairs(own_states()) do
+		if not state_lib.states[name] then
+			state_lib.states[name] = state
+		end
+	end
+	local animations = state_mgr_animation_list.animations
+	if not animations.da_social_start then
+		animations.da_social_start = {
+			prop = {maxidle = 1, sumidle = 0, rnd = 100},
+			into = {[0] = {"ispug_0"}},
+		}
+	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- The scheme: one evaluator and one operator between danger and the meeting
+------------------------------------------------------------------------------------------------------------------------
+-- Wounds, a blow, a talk and a meeting with an answer of its own go first.
+local function gives_way(person, npc, st)
+	if xr_wounded.is_wounded(npc) or npc:is_talking() then
+		return true
+	end
+	if st.abuse and st.abuse.abuse_manager:abused() then
+		return true
+	end
+	return person.own_answer and st.meet.meet_manager.current_distance ~= nil
+end
+
+class "evaluator_social" (property_evaluator)
+function evaluator_social:__init(name) super (nil, name)
+end
+function evaluator_social:evaluate()
+	local id = self.object:id()
+	local person = people[id]
+	if not (person and person.play and db.actor and on()) then
+		return false
+	end
+	return not gives_way(person, self.object, db.storage[id])
+end
+
+class "action_social" (action_base)
+function action_social:__init(name) super (nil, name)
+end
+function action_social:initialize()
+	action_base.initialize(self)
+	self.object:set_desired_position()
+	self.object:set_desired_direction()
+	local person = people[self.object:id()]
+	if person then
+		person.stage = nil
+	end
+end
+function action_social:execute()
+	action_base.execute(self)
+	local person = people[self.object:id()]
+	if person and person.play and db.actor then
+		PLAYS[person.play](self.object, person)
+	end
+end
+function action_social:finalize()
+	action_base.finalize(self)
+	release_vertex(self.object:id())
+end
+
+function setup_generic_scheme(npc, ini, scheme, section, stype, temp)
+	xr_logic.assign_storage_and_bind(npc, ini, "da_social", section, temp)
+end
+
+function add_to_binder(npc, ini, scheme, section, st, temp)
+	local manager = npc:motivation_action_manager()
+	manager:add_evaluator(stalker_ids.da_property_social, evaluator_social("da_social"))
+
+	local action = action_social("da_social")
+	action:add_precondition(world_property(stalker_ids.property_alive, true))
+	action:add_precondition(world_property(stalker_ids.property_enemy, false))
+	action:add_precondition(world_property(stalker_ids.property_danger, false))
+	action:add_precondition(world_property(stalker_ids.property_anomaly, false))
+	action:add_precondition(world_property(stalker_ids.da_property_social, true))
+	action:add_effect(world_property(stalker_ids.da_property_social, false))
+	manager:add_action(stalker_ids.da_action_social, action)
+end
+
+-- Called by modules.script for the actions of the job schemes too.
+function npc_add_precondition(action)
+	action:add_precondition(world_property(stalker_ids.da_property_social, false))
+end
+
+function configure_actions(npc)
+	local manager = npc:motivation_action_manager()
+	local later = {
+		xr_actions_id.alife, xr_actions_id.stohe_meet_base + 1, xr_actions_id.state_mgr + 2,
+		xr_actions_id.corpse_exist, xr_actions_id.wounded_exist,
+	}
+	for _, id in ipairs(later) do
+		local action = manager:action(id)
+		if action then
+			npc_add_precondition(action)
+		end
+	end
+end
+
+function reset_generic_scheme(npc)
+	tell_later(npc)
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Voice
+------------------------------------------------------------------------------------------------------------------------
+-- A voice with recordings of its own (human_01_custom) borrows what it lacks from the common ones (human_01).
+local function load_voice(npc, group)
+	local row = cfg.voice[group]
+	if not row then
+		return false
+	end
+	local own = npc:sound_prefix()
+	local common = string.gsub(own, "_custom\\", "\\")
+	local files = getFS()
+	for _, path in ipairs(row.paths) do
+		for _, folder in ipairs({own, common}) do
+			if files:exist("$game_sounds$", folder .. path .. "1.ogg") then
+				npc:sound_prefix(folder)
+				local count = npc:add_sound(path, 64, snd_type.talk, 2, 1, row.id)
+				npc:sound_prefix(own)
+				return count > 0 and {id = row.id, count = count, path = folder .. path}
+			end
+		end
+	end
+	return false
+end
+
+local function voice_of(npc, group)
+	local id = npc:id()
+	voices[id] = voices[id] or {}
+	if voices[id][group] == nil then
+		voices[id][group] = load_voice(npc, group)
+	end
+	return voices[id][group]
+end
+
+-- True when the phrase has started. The sound player drops a phrase without a word while another one of the same weight
+-- sounds, so a phrase of the ladder ends what he was saying.
+local function say(npc, group, interrupts)
+	local voice = voice_of(npc, group)
+	if not voice then
+		return false
+	end
+	local id, time = npc:id(), now()
+	if not PRESSING[group] and time < math.max(silent_until[id] or 0, all_silent_until) then
+		return false
+	end
+	if npc:active_sound_count() > 0 then
+		if not interrupts then
+			return false
+		end
+		local theme = xr_sound.sound_table[id]
+		if theme then
+			theme:stop(id)
+		end
+		npc:set_sound_mask(-1)
+		npc:set_sound_mask(0)
+	end
+
+	local index = math.random(0, voice.count - 1)
+	npc:play_sound(voice.id, 0, 0, 1, 0, index)
+	if npc:active_sound_count() == 0 then
+		return false
+	end
+	silent_until[id] = time + cfg.pause_own_s
+	all_silent_until = time + cfg.pause_all_s
+	if closecaption and closecaption.sound then
+		local sound = voice.path .. (index + 1)
+		closecaption.sound(sound, sound_object(sound):length(), npc, nil, nil, 0)
+	end
+	return true
+end
+
+-- The next of the two warnings, and in how many seconds: the second one belongs to a drawn weapon.
+local function next_warning(person)
+	if person.warnings == 0 then
+		return "first", 0
+	end
+	if person.warnings == 1 and person.step == STEP.stand then
+		return "second", person.warned_at + cfg.warning_gap_s - now()
+	end
+end
+
+local function words_of(person)
+	local role, step, temper = person.role, person.step, person.temper
+	if role == ROLE.threatened then
+		if step == STEP.word then
+			if person.cause == CAUSE.muzzle or person.mild then
+				return "turn_away", 0
+			end
+			return next_warning(person)
+		end
+		if step == STEP.stand then
+			if temper == TEMPER.bold then
+				return next_warning(person)
+			end
+			return temper == TEMPER.careful and "leave" or "fear", 0
+		end
+	elseif role == ROLE.guard then
+		if person.cause == CAUSE.following then
+			return step == STEP.word and "demand" or nil, 0
+		end
+		if step == STEP.word or step == STEP.stand then
+			return next_warning(person)
+		end
+	elseif role == ROLE.followed then
+		if step == FOLLOW.word then
+			return "wait", 0
+		end
+		if step == FOLLOW.demand or step == FOLLOW.turn_away then
+			return "demand", 0
+		end
+		if step == FOLLOW.answer and temper == TEMPER.bold then
+			return "insult", 0
+		end
+	end
+end
+
+local function plan_words(person)
+	local group, delay = words_of(person)
+	person.phrase = nil
+	if group and (group == "demand" or not person.said[group]) then
+		person.phrase, person.phrase_at = group, now() + delay
+	end
+end
+
+-- A guard who has come speaks for the one who called him.
+local function spoken_for(id)
+	for _, person in pairs(people) do
+		if person.role == ROLE.guard and person.about == id and person.step >= STEP.word then
+			return true
+		end
+	end
+	return false
+end
+
+local function speak(npc, id, person)
+	local group = person.phrase
+	if (person.role == ROLE.threatened and spoken_for(id)) or not voice_of(npc, group) then
+		person.phrase = nil
+		return
+	end
+	if not say(npc, group, person.role ~= ROLE.none) then
+		person.phrase_at = now() + RETRY_S
+		return
+	end
+	person.phrase = nil
+	person.said[group] = true
+	if not (person.play or person.glances) then
+		npc:ai_glance(db.actor, GLANCE_S)
+	end
+	if WARNINGS[group] then
+		person.warnings, person.warned_at = person.warnings + 1, now()
+		npc:ai_social_warned()
+		plan_words(person)
+	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Stories and music at a fire
+------------------------------------------------------------------------------------------------------------------------
+local function camp_of(id)
+	local st = db.storage[id]
+	local zone = st and st.registred_camp
+	local bound = zone and bind_camp.camps[zone]
+	return bound and bound.camp
+end
+
+local function set_circle(camp, state, director, leaving)
+	camp.active_state, camp.director = state, director
+	for id, member in pairs(camp.npc) do
+		member.state = state
+		local st = id ~= leaving and db.storage[id]
+		if st then
+			xr_logic.issue_event(st.object, st[st.active_scheme], "update")
+			if st.meet and st.meet.meet_manager then
+				st.meet.meet_manager.npc_is_camp_director = director == id
+			end
+		end
+	end
+end
+
+-- The phrase that sounds at this moment will be said again; a story behind its last phrase is over.
+local function remember_story(camp)
+	local manager, story = camp.sound_manager, camp.sound_manager.story
+	local at = 0
+	if story then
+		at = story.next_phrase
+		if manager.last_playing_npc and xr_sound.sound_table[manager.last_playing_npc] then
+			at = at - 1
+		end
+		if at > story.max_phrase_count then
+			return
+		end
+	elseif camp.active_state == "story" then
+		return
+	end
+	local time = now()
+	held[camp.object:id()] = {
+		teller = camp.director, state = camp.active_state, story = story, at = at,
+		since = time, quiet_from = time, look_at = time,
+	}
+end
+
+local function break_story(camp, leaving)
+	local teller, manager = camp.director, camp.sound_manager
+	if not teller or camp.active_state == "idle" then
+		return
+	end
+	remember_story(camp)
+	manager.story, manager.storyteller = nil, nil
+	local theme = xr_sound.sound_table[teller]
+	if theme then
+		theme:stop(teller)
+	end
+	set_circle(camp, "idle", nil, leaving)
+	camp.active_state_time, camp.timeout = 0, 0
+	camp.sound_manager_started = true
+end
+
+local function circle_is_quiet(camp)
+	for id in pairs(camp.npc) do
+		local st = db.storage[id]
+		local person = people[id]
+		if not st or st.danger_flag or (person and person.role ~= ROLE.none) or st.object:best_enemy() then
+			return false
+		end
+	end
+	return true
+end
+
+local function may_go_on(camp, story)
+	if camp.active_state ~= "idle" or (camp.idle_talker and xr_sound.sound_table[camp.idle_talker]) then
+		return false
+	end
+	local member = camp.npc[story.teller]
+	if not (member and member[story.state] == DIRECTOR) or next(camp.npc, next(camp.npc)) == nil then
+		return false
+	end
+	local st = db.storage[story.teller]
+	local scheme = st[st.active_scheme]
+	return scheme ~= nil and scheme.base_action == scheme.description and not xr_meet.is_meet(st.object)
+end
+
+local function go_on(camp, story)
+	local manager = camp.sound_manager
+	set_circle(camp, story.state, story.teller)
+	camp.active_state_time, camp.timeout = time_global() + 10000, 0
+	manager.last_playing_npc = nil
+	if story.story then
+		story.story.next_phrase = story.at
+		resumed[manager.id] = story.story
+	end
+	-- the motion of an instrument starts its sound itself (sr_camp.start_guitar)
+	camp.sound_manager_started = false
+	if story.state == "story" then
+		camp:set_story()
+	end
+end
+
+-- The circle talks on, no other story begins.
+local function hold_stories(camp)
+	camp.active_state_time = math.max(camp.active_state_time, time_global() + 2000 * CIRCLE_LOOK_S)
+end
+
+local function keep_story(camp)
+	local zone = camp.object:id()
+	local story = held[zone]
+	if not story then
+		if camp.active_state == "idle" then
+			resumed[camp.sound_manager.id] = nil
+			if next(people) and not circle_is_quiet(camp) then
+				hold_stories(camp)
+			end
+		end
+		return
+	end
+	local time = now()
+	if time >= story.look_at then
+		story.look_at = time + CIRCLE_LOOK_S
+		local teller = storage_object(story.teller)
+		if time - story.since > cfg.story_keep_s or not (teller and teller:alive()) then
+			held[zone] = nil
+			return
+		end
+		if not circle_is_quiet(camp) then
+			story.quiet_from = time
+		end
+		hold_stories(camp)
+	end
+	if time - story.quiet_from >= cfg.quiet_s and may_go_on(camp, story) then
+		held[zone] = nil
+		go_on(camp, story)
+	end
+end
+
+local function make_camp_update(original)
+	return function(self)
+		if on() then
+			keep_story(self)
+		end
+		return original(self)
+	end
+end
+
+local function make_camp_unregister(original)
+	return function(self, npc_id)
+		if not on() then
+			return original(self, npc_id)
+		end
+		if self.director == npc_id then
+			break_story(self, npc_id)
+			-- the base script leaves this off when a director goes, and the circle is dumb from then on
+			self.director, self.sound_manager_started = nil, true
+		end
+		local manager, story = self.sound_manager, self.sound_manager.story
+		original(self, npc_id)
+		-- a story is dropped by the base script when a listener leaves in the middle of his exclamation
+		manager.story = story
+		-- an animation point registers a person twice and takes him out once
+		for i = #manager.npc, 1, -1 do
+			if manager.npc[i].npc_id == npc_id then
+				table.remove(manager.npc, i)
+			end
+		end
+	end
+end
+
+local function make_set_story(original)
+	return function(self, story_id)
+		local story = resumed[self.id]
+		if not story then
+			return original(self, story_id)
+		end
+		resumed[self.id] = nil
+		self.story = story
+	end
+end
+
+-- A player who comes near does not end a story: its teller greets nobody and cannot be spoken to.
+local function make_contact(original)
+	return function(self)
+		local id = self.object:id()
+		local camp = camp_of(id)
+		if not camp or camp.director ~= id or camp.active_state == "idle" or not on() then
+			return original(self)
+		end
+		if db.actor and db.storage[id].victim_surrender == db.actor:id() then
+			return original(self)
+		end
+		local manager = self.a.meet_manager
+		if manager then
+			manager.use, manager.current_distance = "false", nil
+		end
+		return false
+	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Traders
+------------------------------------------------------------------------------------------------------------------------
+local function refuses(id)
+	local person = people[id]
+	if not person then
+		return false
+	end
+	if person.friend and person.refused then
+		return true
+	end
+	return person.role == ROLE.threatened and person.step >= STEP.stand
+end
+
+local function make_usability(original)
+	return function(npc, ...)
+		original(npc, ...)
+		local id = npc:id()
+		if on() and refuses(id) then
+			shut[id] = shut[id] or npc:is_talking() == true
+			npc:disable_talk()
+			if npc:is_talking() then
+				npc:stop_talk()
+			end
+			return
+		end
+		local was_cut = shut[id]
+		if was_cut == nil then
+			return
+		end
+		-- A meeting with `use = self` opens the talk only when the value changes.
+		shut[id] = nil
+		local meet = db.storage[id].meet
+		local manager = meet and meet.meet_manager
+		if manager and manager.use == "self" then
+			npc:enable_talk()
+			if was_cut then
+				manager.use = nil
+			end
+		end
+	end
+end
+
+local function aimed_trader()
+	if weapon.kind ~= POSTURE.sights then
+		return nil
+	end
+	if traders[weapon.target] then
+		return level.object_by_id(weapon.target) and weapon.target
+	end
+	if weapon.tool ~= TOOL.grenade then
+		return nil
+	end
+	for id in pairs(traders) do
+		local npc = level.object_by_id(id)
+		if npc and metres_to_player(npc) <= cfg.grenade_m and db.actor:see(npc) then
+			return id
+		end
+	end
+end
+
+-- These motions and words are Sidorovich's. Another trader of his scheme, as the Forester, has a model of his own: he
+-- only closes the talk.
+local function shows_anger(npc)
+	return npc:has_trader_anim("talk_angry_0") and npc:has_trader_anim("wonder") and npc:has_trader_anim("talk_1")
+end
+
+local function turn_angry(trader)
+	local npc = trader.object
+	if npc:is_talking() then
+		npc:stop_talk()
+	end
+	npc:disable_talk()
+	if shows_anger(npc) then
+		npc:set_trader_global_anim("talk_angry_0")
+	end
+end
+
+local function serve_again(trader)
+	local npc = trader.object
+	if trader.st.can_talk ~= false then
+		npc:enable_talk()
+	end
+	if shows_anger(npc) then
+		npc:set_trader_global_anim(trader:select_global_animation())
+	end
+end
+
+local function watch_traders()
+	local id = on() and aimed_trader() or nil
+	if id ~= angry then
+		local before = angry
+		angry = id
+		if before and level.object_by_id(before) then
+			serve_again(traders[before])
+		end
+		if id then
+			turn_angry(traders[id])
+		end
+	end
+	if angry and now() >= trader_word_at and shows_anger(traders[angry].object) then
+		trader_word_at = now() + cfg.trader_word_s
+		local phrase = mob_sound.pick_sound_from_set("trader_wait")
+		traders[angry].object:set_trader_sound(phrase, "talk_" .. math.random(1, 3))
+	end
+end
+
+local function make_trader_reset(original)
+	return function(self, ...)
+		traders[self.object:id()] = self
+		return original(self, ...)
+	end
+end
+
+local function make_trader_body(original)
+	return function(self, ...)
+		if self.object:id() ~= angry or not shows_anger(self.object) then
+			return original(self, ...)
+		end
+		angry_wonders = not angry_wonders
+		self.object:set_trader_global_anim(angry_wonders and "wonder" or "talk_angry_0")
+	end
+end
+
+local function make_trader_head(original)
+	return function(self, ...)
+		if self.object:id() ~= angry or not shows_anger(self.object) then
+			return original(self, ...)
+		end
+		self.object:set_trader_head_anim("talk_" .. math.random(1, 3))
+	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Danger and the way back from it
+------------------------------------------------------------------------------------------------------------------------
+local function fights(person)
+	return person.role ~= ROLE.followed and person.step == STEP.fight
+end
+
+local function recover(npc, id)
+	local who = told[id]
+	if people[id] or not who or who.kind == PERSON.none or who.kind == PERSON.companion then
+		return
+	end
+	if not npc:alive() or npc:best_enemy() or metres_to_player(npc) > RETURN_M then
+		return
+	end
+	local ready_until = now() + own_share(cfg.ready_s, id)
+	people[id] = {
+		role = ROLE.none, step = STEP.calm, play = "recover", ready_until = ready_until,
+		ends_at = ready_until + own_share({1, 2}, id),
+	}
+	busy = true
+end
+
+-- While he is on a ladder the player is no danger to him but the one he speaks to. A grenade in the air is one to anybody.
+local function make_danger(original)
+	return function(self)
+		if not (db.actor and on()) then
+			return original(self)
+		end
+		local npc = self.object
+		local id = npc:id()
+		local st, person = db.storage[id], people[id]
+		if person and person.role ~= ROLE.none and not fights(person) then
+			local danger = npc:best_danger()
+			local source = danger and danger:type() ~= danger_object.grenade and danger:object()
+			if source and source:id() == db.actor:id() then
+				st.danger_flag = false
+				return false
+			end
+		end
+		local before = st.danger_flag
+		local danger = original(self)
+		if before and not danger then
+			recover(npc, id)
+		end
+		return danger
+	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- The ladder
+------------------------------------------------------------------------------------------------------------------------
+local function end_glance(npc, person)
+	if person.glances then
+		person.glances = nil
+		npc:ai_glance(nil, 0)
+	end
+end
+
+local function begin(npc, id, role)
+	-- the engine keeps what it was told at the first step for the rest of the ladder: a task may have come since
+	tell(npc)
+	local st, who = db.storage[id], told[id]
+	local friend = npc:relation(db.actor) == game_object.friend
+	return {
+		role = role, warnings = 0, said = {}, friend = friend, mild = friend or who.kind == PERSON.companion,
+		trader = who.kind == PERSON.trader, anchored = who.anchored, own_answer = answers_himself(st),
+		on_foot = cfg.halt_schemes[st.active_scheme or "nil"],
+	}
+end
+
+local function end_fight(id)
+	xr_combat_ignore.fighting_with_actor_npcs[id] = nil
+	db.storage[id].enemy_id = nil
+end
+
+local function finish(npc, id, person, previous)
+	local settles = previous >= STEP.stand and not (person.role == ROLE.followed and previous < FOLLOW.demand)
+	end_glance(npc, person)
+	if not settles then
+		people[id] = nil
+		return
+	end
+	local was_threatened = person.role == ROLE.threatened
+	person.role, person.step, person.phrase = ROLE.none, STEP.calm, nil
+	person.play, person.stage = "settle", nil
+	person.ends_at = now() + own_share(cfg.settle_s, id)
+	if was_threatened and math.random() < cfg.after_chance then
+		person.phrase, person.phrase_at = "after", now() + 1
+	end
+end
+
+local function shoves(npc, person)
+	if person.role ~= ROLE.followed or person.step ~= FOLLOW.answer or person.temper ~= TEMPER.bold then
+		return false
+	end
+	if person.shoved or metres_to_player(npc) > SHOVE_M then
+		return false
+	end
+	person.shoved = true
+	xr_abuse.set_abuse(npc, SHOVE)
+	return true
+end
+
+-- Called by the engine for every step of a ladder, once a frame at most.
+function on_social_step(npc, role, step, previous, temper, cause, about)
+	if not (ready and db.actor and npc and npc:alive()) then
+		return
+	end
+	local id = npc:id()
+	if not db.storage[id] then
+		return
+	end
+	local person = people[id]
+	if previous == STEP.fight and not (person and person.role == ROLE.followed) then
+		end_fight(id)
+	end
+	if role == ROLE.none then
+		if person and person.role ~= ROLE.none then
+			finish(npc, id, person, previous)
+		end
+		return
+	end
+
+	if not person or person.role ~= role then
+		if person then
+			end_glance(npc, person)
+		end
+		person = begin(npc, id, role)
+		people[id] = person
+		busy = true
+	end
+	local steady = person.step == step and person.cause == cause and person.temper == temper
+	person.step, person.temper, person.cause, person.about = step, temper, cause, about
+	person.refused = person.refused or role == ROLE.threatened and step >= STEP.word
+	if steady then
+		return
+	end
+
+	local camp = role == ROLE.threatened and step >= STEP.word and camp_of(id)
+	if camp and (cause ~= CAUSE.muzzle or camp.director == id) then
+		break_story(camp)
+	end
+
+	local play = not shoves(npc, person) and play_of(person) or nil
+	if play ~= person.play or play == "demand" then
+		person.play, person.stage = play, nil
+	end
+	local glances = role == ROLE.threatened and step <= STEP.word and not play
+	if glances and not person.glances then
+		person.glances = true
+		npc:ai_glance(db.actor, 0)
+	elseif not glances then
+		end_glance(npc, person)
+	end
+	plan_words(person)
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- The posture and the remark on it
+------------------------------------------------------------------------------------------------------------------------
+-- Called by the engine when the player's weapon changes what it says to people, once a frame at most.
+function on_player_posture(kind, tool, target_id, previous_kind)
+	weapon.kind, weapon.tool, weapon.target = kind, tool, target_id
+	if not (ready and db.actor) then
+		return
+	end
+	busy = true
+	if kind == POSTURE.drawn and previous_kind == POSTURE.away then
+		remark_at = math.max(remark_at, now() + LOOK_ROUND_S)
+	end
+	local npc = target_id ~= NOBODY and storage_object(target_id)
+	if npc and IsStalker(npc) then
+		tell(npc)
+	end
+	watch_traders()
+end
+
+local function eldest_of_camp(npc, id)
+	if not camp_of(id) then
+		return false
+	end
+	local squad = get_object_squad(npc)
+	return squad ~= nil and squad:commander_id() == id
+end
+
+-- The nearest guard, trader or eldest of a fire who sees the weapon. In the open there is none of them.
+local function find_remarker()
+	local best, nearest = nil, cfg.remark_m
+	for _, id in ipairs(db.OnlineStalkers) do
+		local who, npc = told[id], storage_object(id)
+		if who and who.kind ~= PERSON.none and who.kind ~= PERSON.companion and npc and not people[id] then
+			local metres = metres_to_player(npc)
+			local speaks = metres < nearest
+				and (who.kind == PERSON.guard or who.kind == PERSON.trader or eldest_of_camp(npc, id))
+			if speaks and npc:alive() and npc:relation(db.actor) ~= game_object.enemy and not npc:is_talking()
+				and npc:see(db.actor) then
+				best, nearest = npc, metres
+			end
+		end
+	end
+	return best
+end
+
+local function remark()
+	local npc = find_remarker()
+	if npc and say(npc, "turn_away") then
+		npc:ai_glance(db.actor, GLANCE_S)
+		remark_at = now() + math.random(cfg.remark_s[1], cfg.remark_s[2])
+	else
+		remark_at = now() + LOOK_ROUND_S
+	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- The clock of it all, and who comes and goes
+------------------------------------------------------------------------------------------------------------------------
+local function tell_fresh()
+	for id in pairs(fresh) do
+		fresh[id] = nil
+		local npc = storage_object(id)
+		if npc then
+			tell(npc)
+		end
+	end
+end
+
+local function tick_person(id, person, time)
+	local npc = storage_object(id)
+	if not npc or (person.ends_at and time >= person.ends_at) then
+		people[id] = nil
+	elseif person.phrase and time >= person.phrase_at then
+		speak(npc, id, person)
+	end
+end
+
+local function leave_everybody()
+	for id, person in pairs(people) do
+		local npc = storage_object(id)
+		if npc then
+			end_glance(npc, person)
+		end
+		people[id] = nil
+	end
+end
+
+local function tick()
+	if not (busy and db.actor) then
+		return
+	end
+	local time = now()
+	if time < next_tick then
+		return
+	end
+	next_tick = time + TICK_S
+
+	tell_fresh()
+	if on() then
+		for id, person in pairs(people) do
+			tick_person(id, person, time)
+		end
+		if weapon.kind == POSTURE.drawn and weapon.tool ~= TOOL.none and time >= remark_at then
+			remark()
+		end
+	else
+		leave_everybody()
+	end
+	if angry or weapon.tool == TOOL.grenade then
+		watch_traders()
+	end
+	busy = next(people) ~= nil or weapon.kind ~= POSTURE.away or angry ~= nil
+end
+
+local function forget(id)
+	people[id], fresh[id] = nil, nil
+	release_vertex(id)
+end
+
+local function on_destroy(npc)
+	local id = npc:id()
+	forget(id)
+	told[id], voices[id], silent_until[id], left_alone[id], shut[id] = nil, nil, nil, nil, nil
+end
+
+-- The hit that kills at once tells nobody (dead_air_x64_ai): who stands by him and sees the player takes it as his own.
+local function on_death(npc, who)
+	local dead = npc:id()
+	forget(dead)
+	if not (db.actor and who and who:id() == db.actor:id()) then
+		return
+	end
+	for id, person in pairs(people) do
+		local mate = person.role == ROLE.mate and person.about == dead and storage_object(id)
+		if mate and mate:alive() and mate:see(db.actor) then
+			mate:force_set_goodwill(HOSTILE, db.actor)
+		end
+	end
+end
+
+local function wrap_stock()
+	replace(xr_meet, "process_npc_usability", make_usability)
+	replace(member_of(xr_meet, "evaluator_contact"), "evaluate", make_contact)
+	replace(member_of(xr_danger, "evaluator_danger"), "evaluate", make_danger)
+
+	local camps = member_of(sr_camp, "CCampManager")
+	replace(camps, "update", make_camp_update)
+	replace(camps, "unregister_npc", make_camp_unregister)
+	replace(member_of(sound_manager, "sound_manager"), "set_story", make_set_story)
+
+	local trader = member_of(mob_trader, "mob_trader")
+	replace(trader, "reset_scheme", make_trader_reset)
+	replace(trader, "on_global_anim_request", make_trader_body)
+	replace(trader, "on_head_anim_request", make_trader_head)
+
+	-- the idle motions of a job stay out of the plays, as out of a meeting
+	local ids = member_of(state_mgr, "no_idle_alife_ids")
+	if ids then
+		ids[stalker_ids.da_action_social] = true
+	end
+end
+
+local started
+
+-- modules.script calls this once more for every file that holds a scheme.
+function on_game_start()
+	if started or not rawget(_G, "ai_feature_enabled") then
+		return
+	end
+	started = true
+	if not read_settings() then
+		return
+	end
+	add_states()
+	wrap_stock()
+	LoadScheme("dead_air_x64_ai_social", "da_social", modules.stype_stalker)
+
+	RegisterScriptCallback("npc_on_net_spawn", tell_later)
+	RegisterScriptCallback("npc_on_net_destroy", on_destroy)
+	RegisterScriptCallback("npc_on_death_callback", on_death)
+	RegisterScriptCallback("actor_on_update", tick)
+	ready = true
+end

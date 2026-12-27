@@ -11,8 +11,6 @@ class CStateChoice : public CState, protected Skills::Chooser
 {
     using inherited = CState;
 
-    Skills::Choice m_choice;
-
 public:
     using inherited::inherited;
 
@@ -35,4 +33,6 @@ protected:
     bool holds(const Skills::Condition& condition) override;
     bool can_begin(u32 state) final;
     bool done() final;
+
+    Skills::Choice m_choice;
 };

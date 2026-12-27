@@ -178,6 +178,7 @@ struct Emitter
     Kept state;         // whole: 0 while it goes on, 1 when nothing more is born
     bool ends = false;  // by itself
     std::array<Kept, 3> place;  // of a particle
+    bool has_place = false; // without one its particles are where the effect is
     std::array<Kept, 3> velocity;
     // What the player writes and not the emitter's own programs, slots of a particle.
     struct Told

@@ -17,5 +17,6 @@ public:
     void feel_wind(const effects::Question& question) const override;
     void feel_stir(const effects::Question& question) const override;
     void ask_stirred(const effects::Question& question) const override;
+    void feel_rain(const effects::Question& question) const override;
 };
 } // namespace env

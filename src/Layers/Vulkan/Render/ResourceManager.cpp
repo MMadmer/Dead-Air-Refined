@@ -10,6 +10,8 @@
 #include "Blender.h"
 #include "Blender_Recorder.h"
 
+#include "da_impostors.h"
+#include "da_retro.h"
 #include "da_texload.h"
 #include "Layers/Vulkan/Render/FrameAPI.h"
 #include "da_temporal.h"
@@ -252,6 +254,7 @@ Shader* CResourceManager::_cpp_Create(
 
     // Parse names
     _ParseList(C.L_textures, s_textures);
+    S.retro = da_retro_sheet_of(C.L_textures[0].c_str());
 
     // Compile element	(LOD0 - HQ)
     {
@@ -598,6 +601,8 @@ void CResourceManager::SyncTextureSeason()
     // meanwhile comes first.
     for (CTexture* texture : streamed)
         da_texture_stream_file(texture, Assets::Priority::Visible);
+    if (!streamed.empty() || !textures.empty())
+        da_impostors_season();
 
     // What is no picture - a sequence, a video - is opened here. The views it drops stay alive until the new ones exist: a new
     // view never takes the address of the one it replaces, which is how the ray tracing tables tell a reloaded texture. They

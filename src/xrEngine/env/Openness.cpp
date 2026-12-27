@@ -31,6 +31,11 @@ constexpr float lee_wind = 0.35f;
 constexpr float leaves_wind = 0.45f;
 // A slit under what stands on the ground that lets no wind through, m.
 constexpr float slit = 0.3f;
+// The sun is looked for from this far above a place, at so many distances from the first to a hundred metres, m.
+constexpr float sun_above = 1.f;
+constexpr int sun_looks = 12;
+constexpr float sun_nearest = 2.f, sun_farther = 1.43f;
+constexpr float leaves_sun = 0.4f;
 
 // Texel centres stand at whole numbers of a grid.
 struct RasterGrid
@@ -266,6 +271,53 @@ float OpennessFrame::Wind(const Fvector& pos, float heading, float sky) const
     const OpennessMap::Block* over = map->BlockAt(here);
     const bool leaves = over && over->crown && map->Unpack(over->crown) > y + 1.f;
     return sky * (1.f + (lee_wind - 1.f) * shelter) * (leaves ? leaves_wind : 1.f);
+}
+
+Fvector OpennessFrame::OpenGround(float x, float z, float size) const
+{
+    constexpr int looks = 4;
+    float lowest = flt_max;
+    for (int row = 0; row < looks; ++row)
+        for (int column = 0; column < looks; ++column)
+        {
+            const float at_x = x + ((float(column) + 0.5f) / float(looks) - 0.5f) * size;
+            const float at_z = z + ((float(row) + 0.5f) / float(looks) - 0.5f) * size;
+            const int cx = whole((at_x - map->corner.x) / map->texel + 0.5f), cz = whole((at_z - map->corner.y) / map->texel + 0.5f);
+            const bool inside = cx >= 0 && cz >= 0 && cx < map->width && cz < map->depth;
+            const float solid = inside ? map->Unpack(map->roof[size_t(cz) * size_t(map->width) + size_t(cx)]) : -flt_max;
+            if (const float height = std::max(solid, terrain_height(*this, at_x, at_z)); height > -flt_max)
+                lowest = std::min(lowest, height);
+        }
+    return {x, lowest < flt_max ? lowest : map->base, z};
+}
+
+float OpennessFrame::Sun(const Fvector& pos, const Fvector& to_sun) const
+{
+    if (to_sun.y <= 0.f)
+        return 0.f;
+    const float flat = std::sqrt(to_sun.x * to_sun.x + to_sun.z * to_sun.z);
+    if (flat < 1e-3f)
+        return 1.f;
+
+    const float dx = to_sun.x / flat, dz = to_sun.z / flat, rise = to_sun.y / flat;
+    const Fvector2 here = map->BlockPlace(pos.x, pos.z);
+    const float blocks = 0.5f / map->texel; // of a metre
+    float light = 1.f, distance = sun_nearest;
+    for (int i = 0; i < sun_looks; ++i, distance *= sun_farther)
+    {
+        const float ray = pos.y + sun_above + rise * distance;
+        if (const OpennessMap::Block* block = map->BlockAt({here.x + dx * distance * blocks, here.y + dz * distance * blocks}))
+        {
+            const float level = map->Pack(ray);
+            if (float(block->ground) > level || (float(block->high) > level && float(block->low) < level))
+                return 0.f;
+            if (float(block->crown) > level)
+                light = leaves_sun;
+        }
+        if (terrain && terrain_height(*this, pos.x + dx * distance, pos.z + dz * distance) > ray)
+            return 0.f;
+    }
+    return light;
 }
 
 void Openness::Load(const CDB::MODEL& model, const Fbox& bounds)

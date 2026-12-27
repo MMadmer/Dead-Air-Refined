@@ -12,6 +12,7 @@
 #include "da_ice.h"
 #include "da_season.h"
 #include "da_snow_field.h"
+#include "env/GroundPrints.h"
 #include "xr_ioc_cmd.h"
 
 namespace
@@ -100,14 +101,15 @@ public:
 
 using namespace xray::frame;
 
-// One season's day, one snow state and one list of its marks for everything of the frame. The weather and what it left
-// come before the snow that reads them (docs/dead-air/WEATHER.md).
+// One season's day, one snow state, one list of its marks and one of the soft ground's for everything of the frame. The
+// weather and what it left come before the snow that reads them (docs/dead-air/WEATHER.md).
 void run_seasons()
 {
     da_season_frame();
     da_climate_frame();
     da_ice_frame();
     da_snow_stamps_publish();
+    env::ground::publish();
     da_snow_frame_update();
 }
 

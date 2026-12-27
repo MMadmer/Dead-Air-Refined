@@ -10,6 +10,7 @@
 #include "item/Weapon.h"
 #include "creature/ai/stalker/ai_stalker.h"
 #include "level/da_ai.h"
+#include "level/small_animals.h"
 #include "object/da_snow_deformers.h"
 #include "xrEngine/Environment.h"
 
@@ -42,6 +43,7 @@ CBulletManager::CBulletManager()
 {
     m_Bullets.reserve(128);
     m_Impacts.reserve(128);
+    m_pieces.reserve(128);
     m_tracer_pieces.reserve(128);
     m_next_tracer_pieces.reserve(128);
     m_seed = Random.next();
@@ -101,6 +103,7 @@ void CBulletManager::Clear()
     m_Bullets.clear();
     m_Impacts.clear();
     m_Whines.clear();
+    m_pieces.clear();
     m_tracer_pieces.clear();
     m_next_tracer_pieces.clear();
     m_tracers_ready = false;
@@ -215,6 +218,8 @@ bool CBulletManager::Fly(SLane& lane, SBullet& bullet, float dt) const
         if (FirstContact(lane, bullet, chord, contact))
         {
             ++contacts;
+            if (m_keep_pieces)
+                lane.pieces.push_back({ chord.from, Fvector().mad(chord.from, chord.direction, contact.distance) });
             const float moment = chord.time_at(contact.distance);
             left -= moment - chord.begin;
             bullet.fly_dist += contact.distance;
@@ -234,6 +239,8 @@ bool CBulletManager::Fly(SLane& lane, SBullet& bullet, float dt) const
         bullet.time = chord.end;
         bullet.fly_dist += chord.length;
         bullet.position.mad(chord.from, chord.direction, chord.length);
+        if (m_keep_pieces)
+            lane.pieces.push_back({ chord.from, bullet.position });
         bullet.speed = velocity.magnitude();
         bullet.direction.normalize_safe(velocity);
 
@@ -277,6 +284,7 @@ void CBulletManager::UpdateWorkload()
     {
         SLane& lane = m_lanes[index];
         take(m_Impacts, lane.impacts);
+        take(m_pieces, lane.pieces);
         take(m_next_tracer_pieces, lane.tracers);
         for (const SMiss& miss : lane.misses)
         {
@@ -373,11 +381,19 @@ void CBulletManager::CommitRenderSet() // @ the end of frame
         m_tracer_pieces.swap(m_next_tracer_pieces);
     }
 
+    m_keep_pieces = Level().m_SmallAnimals && Level().m_SmallAnimals->HasFlocks();
     GameFrame::bullets.add<&CBulletManager::UpdateWorkload>(this);
 }
 
 void CBulletManager::CommitEvents() // @ the start of frame
 {
+    if (!m_pieces.empty())
+    {
+        if (Level().m_SmallAnimals)
+            Level().m_SmallAnimals->Strike(m_pieces);
+        m_pieces.clear();
+    }
+
     if (m_Impacts.size() > 1000)
         Msg("! too many bullets during single frame: %u", u32(m_Impacts.size()));
 

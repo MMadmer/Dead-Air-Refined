@@ -122,7 +122,8 @@ BOOL R_constant_table::parseResources(const gs::Reflection& reflection, u32 dest
         switch (resource.kind)
         {
         case gs::ResourceKind::Texture:
-        case gs::ResourceKind::TypedBuffer: type = RC_dx11texture; break;
+        case gs::ResourceKind::TypedBuffer:
+        case gs::ResourceKind::StructuredBuffer: type = RC_dx11texture; break;
         case gs::ResourceKind::Sampler: type = RC_sampler; break;
         case gs::ResourceKind::RWTexture:
         case gs::ResourceKind::RWTypedBuffer: type = RC_dx11UAV; break;

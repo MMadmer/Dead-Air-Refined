@@ -31,6 +31,7 @@ struct Kernels // of an emitter
     std::vector<Sorting> sortings; // of each stage
     std::vector<Listener> listeners;
 };
+// Nothing when there is no room for its constants.
 std::shared_ptr<const Kernels> make_kernels(const Effect& effect, u32 emitter);
 
 // Everything the card has to know before it goes over a round.

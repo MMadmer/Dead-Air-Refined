@@ -1,0 +1,23 @@
+; It blows from the left to the right: the sound on the left comes with the wind, the one on the right against it.
+[scene]
+seconds = 11.5
+wind    = 6, 0, 0
+
+[wall.ground]
+from = -260, -2, -60
+to   = 260, -1.7, 60
+
+[sound.with]
+file     = tone
+looped   = on
+position = -200, 0, 0
+range    = 50, 1000
+[sound.against]
+file     = tone
+looped   = on
+position = 200, 0, 0
+range    = 50, 1000
+
+[expect]
+balance = 10, 11, all, 4, 11
+level   = 10, 11, all, -50, -20

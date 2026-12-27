@@ -364,10 +364,10 @@ class Shader:
         self.set = ctypes.c_uint64()
         gpu.call("vkAllocateDescriptorSets", gpu.device, made("VkDescriptorSetAllocateInfo", descriptorPool=pool.value,
             descriptorSetCount=1, pSetLayouts=listed([self.set_layout])), self.set)
-        self.constants = gpu.buffer(np.zeros(max(self.constants_size, 16), np.uint8)) if self.constants_size else None
+        self.constants = {block: gpu.buffer(np.zeros(size, np.uint8)) for block, size in self.blocks.items()}
 
     def _reflect(self, code):
-        """The resources by name - (binding, kind) - and the constants' places in their buffer."""
+        """The resources by name - (binding, kind) -, the sizes of the blocks of constants and the constants' places in them."""
         names, members, bindings, offsets, types, variables = {}, {}, {}, {}, {}, []
         words = struct.unpack(f"<{len(code) // 4}I", code)
         i = 5
@@ -388,7 +388,7 @@ class Shader:
             elif op == 59:
                 variables.append(ins)
             i += count
-        self.resources, self.places, self.constants_size = {}, {}, 0
+        self.resources, self.places, self.blocks = {}, {}, {}
         for ins in variables:
             if ins[2] not in bindings:
                 continue
@@ -396,10 +396,9 @@ class Shader:
             storage, block = ins[3], types[ins[1]][2]
             if storage == 2:
                 kind = vk.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER
-                for (owner, index), name in members.items():
-                    if owner == block:
-                        self.places[name] = offsets[owner, index]
-                self.constants_size = 65536 if not self.places else max(self.places.values()) + 4096
+                inside = {name: offsets[owner, index] for (owner, index), name in members.items() if owner == block}
+                self.places.update({name: (names[ins[2]], at) for name, at in inside.items()})
+                self.blocks[names[ins[2]]] = max(inside.values(), default=61440) + 4096
             elif storage == 12:
                 kind = vk.VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
             elif target[0] == 26:
@@ -413,11 +412,12 @@ class Shader:
         gpu, given, writes = self.gpu, dict(resources or {}), []
         for name, value in (constants or {}).items():
             if name in self.places:
+                block, at = self.places[name]
                 raw = np.asarray(value, np.float32).tobytes()
-                self.constants.array[self.places[name]:self.places[name] + len(raw)] = np.frombuffer(raw, np.uint8)
+                self.constants[block].array[at:at + len(raw)] = np.frombuffer(raw, np.uint8)
         for name, (binding, kind) in self.resources.items():
             about = dict(dstSet=self.set.value, dstBinding=binding, descriptorCount=1, descriptorType=kind)
-            what = self.constants if kind == vk.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER else given.get(name)
+            what = self.constants[name] if kind == vk.VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER else given.get(name)
             if what is None:
                 raise RuntimeError(f"the shader reads {name}, and nothing was given for it")
             if isinstance(what, Buffer):

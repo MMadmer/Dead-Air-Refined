@@ -7,6 +7,7 @@
 
 #include "xrEffects/Card/Kernels.h"
 #include "xrEffects/Program/Functions.h"
+#include "xrEffects/Program/Tables.h"
 #include "xrEffects/Program/World.h"
 
 #include <algorithm>
@@ -306,7 +307,7 @@ class Compiler
             const bool whole = property.value->kind == Expression::Kind::Call && property.value->text == "int";
             user.type = {truth ? Kind::Truth : whole ? Kind::Int : Kind::Float, made->width};
             for (u32 i = 0; i < made->width; ++i)
-                user.value[i] = truth ? std::bit_cast<float>(made->number[i] != 0 ? ~0u : 0u) : whole ? std::bit_cast<float>(s32(made->number[i])) : made->number[i];
+                user.value[i] = truth ? std::bit_cast<float>(made->number[i] != 0 ? ~0u : 0u) : whole ? std::bit_cast<float>(s32(std::clamp(made->number[i], -2147483648.f, 2147483520.f))) : made->number[i];
         }
         if (warm)
         {
@@ -1233,7 +1234,7 @@ class Compiler
         const auto wanted = e.told.find(event);
         if (wanted == e.told.end())
             return;
-        std::vector<std::pair<std::string, Value>> fields;
+        std::vector<NamedValue> fields;
         for (const std::string& field : wanted->second)
             if (auto value = s.read("particle." + field))
                 fields.emplace_back(field, *value);
@@ -1259,7 +1260,7 @@ class Compiler
         s.around().stage = "particle.update";
         const Node called = s.read("particle.signals")->parts[0];
         for (u32 i = 0; i < e.signals.size(); ++i)
-            s.branch(g.int_less(g.shift_left(called, 31 - i), g.whole(0)), e.signals[i]->statements, {}, e.signals[i]->place);
+            s.run_for(g.int_less(g.shift_left(called, 31 - i), g.whole(0)), e.signals[i]->statements, e.signals[i]->place);
         s.write("particle.signals", s.whole(0));
     }
 
@@ -1606,7 +1607,7 @@ class Compiler
                 far = g.add(far, g.multiply(way.parts[i], way.parts[i]));
             met = g.both(met, g.less(far, g.number(stage.within * stage.within)));
         }
-        s.branch(met, text.statements, {}, text.place);
+        s.run_for(met, text.statements, text.place);
         if (or_none(g, s.alive()) != no_node)
             problem(text.place, "a stage that meets others kills nothing; the next stage does");
     }
@@ -1920,7 +1921,7 @@ class Compiler
         made.copy(from, places, known);
         for (size_t i = 0; i < outputs.size(); ++i)
             outputs[i].value = copied[i + 1];
-        return assemble(made, outputs, made.is_constant(copied[0]) ? no_node : copied[0]);
+        return assemble(made, outputs, or_none(made, copied[0]));
     }
 
     static void add_outputs(std::vector<Output>& outputs, const Graph& g, const Store::Entry& entry, const Value& value)
@@ -2066,6 +2067,8 @@ class Compiler
             made.place[i] = of_particle("particle.position", i);
             made.velocity[i] = of_particle("particle.velocity", i);
         }
+        const Store::Entry* const place = e.particle.find("particle.position");
+        made.has_place = place && (place->fixed || place->slot < Store::behind);
         const auto slot_of = [&](const std::string_view name) { return of_particle(name, 0).slot; };
         made.told = {slot_of("particle.id"), slot_of("particle.behind"), slot_of("particle.level"), slot_of("particle.signals"),
             slot_of("particle.signal_place"), slot_of("particle.signal_power")};
@@ -2312,8 +2315,11 @@ public:
                 m_made->body_points = std::max(m_made->body_points, std::clamp(std::bit_ceil(emitter.most), 64u, 1024u));
         }
         for (u32 i = 0; i < m_made->emitters.size(); ++i)
-            if (m_made->emitters[i].target == Target::Card)
-                m_made->emitters[i].card = card::make_kernels(*m_made, i);
+            if (m_made->emitters[i].target == Target::Card && !(m_made->emitters[i].card = card::make_kernels(*m_made, i)))
+            {
+                problem(m_text.place, std::string(tables::no_room));
+                return nullptr;
+            }
         return std::move(m_made);
     }
 };

@@ -1,5 +1,5 @@
 #pragma hlsl 2021
-// [DA] The upgraded trees' far billboards (da_trees.cpp render_extra, docs/dead-air/TREES.md "The billboards"): lod.ps
+// [DA] The upgraded trees' far billboards (da_tree_lod.vs, docs/dead-air/TREES.md "The billboards"): lod.ps
 // as it is, its one change the material - the foliage's codes the trees' near tiers write (da_shrub_cluster.ps), where
 // the bake found leaves (da_trees_bake.cpp: the foliage atlas, the share of a texel that is leaves and their
 // translucency), so the light through a forest's leaves against the sun goes on past the billboards' distance. The
@@ -17,112 +17,64 @@ uniform float4	da_tree_lod;
 // codes' least, of their span (da_material_codes.h).
 Texture2D	s_tree_mtl;
 
-struct 	vf
+struct vf
 {
 	float3	position	: TEXCOORD0;
- 	float2	tc0			: TEXCOORD1;	// base0
- 	float2	tc1			: TEXCOORD2;	// base1
-	float4	af			: COLOR1;		// alpha&factor
+	float2	tc0			: TEXCOORD1;	// base0
+	float2	tc1			: TEXCOORD2;	// base1
+	float4	af			: COLOR1;		// hemisphere light, the same, alpha, factor
 	float4	hpos_cur	: TEXCOORD7;	// motion vector (da_velocity.h)
 	float4	hpos_prev	: TEXCOORD8;
 	float4	hpos		: SV_Position;
 };
 
-void sample_Textures( inout float4 D, inout float4 H, float2 tc1, float2 tc0, float4 af, float2 pixeloffset )
+// The pixel's material: a foliage code with the share of the texel that is leaves (M.x: each pixel's choice by
+// da_dither.h, the codes' own on top), the leaves' translucency (M.y) as the near tiers turn it - the least away from the
+// sun, the leaves' own looking into it (da_shrub_common.h shrub_translucency); else lod.ps's.
+float	tree_lod_mtl	(float2 M, float3 Pe, float2 pix)
 {
-  float2 ddx_tc0 = ddx( tc0 );
-  float2 ddy_tc0 = ddy( tc0 );
-  float2 ddx_tc1 = ddx( tc1 );
-  float2 ddy_tc1 = ddy( tc1 );
-
-  float4 D1 	= s_base.Sample( smp_base, tc1 + pixeloffset.x * ddx_tc1 + pixeloffset.y * ddy_tc1 );
-  float4 D0 	= s_base.Sample( smp_base, tc0 + pixeloffset.x * ddx_tc0 + pixeloffset.y * ddy_tc0 );
-  float4 H0 	= s_hemi.Sample( smp_linear, tc0 + pixeloffset.x * ddx_tc0 + pixeloffset.y * ddy_tc0 );	H0.xyz 	=  H0.rgb*2-1;	// expand
-  float4 H1 	= s_hemi.Sample( smp_linear, tc1 + pixeloffset.x * ddx_tc1 + pixeloffset.y * ddy_tc1 );	H1.xyz 	=  H1.rgb*2-1;	// expand
-
-  D 	= lerp		(D0,D1,af.w);		D.w	*= af.z;	// multiply alpha
-  H 	= lerp		(H0,H1,af.w);		H.w	*= af.x;	// multiply hemi
+	const uint frame = uint(da_tree_lod.x + 0.5f);
+	const float cut = da_dither_cut(pix + float2(29.0f, 11.0f) + 5.588238f * float(frame & 63u));
+	[branch] if (cut >= M.x)
+		return 0;
+	const float into_sun = smoothstep(-0.15f, 0.55f, dot(normalize(Pe), -L_sun_dir_e));
+	return da_pack_foliage_mtl(DA_FOLIAGE_TR_MIN + into_sun * M.y * (3.0f * DA_FOLIAGE_TR_STEP), pix, frame);
 }
 
-// The pixel's material: a foliage code with the share of the texel that is leaves (each pixel's choice by
-// da_dither.h, the codes' own on top), the leaves' translucency as the near tiers turn
-// it - the least away from the sun, the leaves' own looking into it (da_shrub_common.h shrub_translucency); else lod.ps's.
-float	tree_lod_mtl	( float2 tc1, float2 tc0, float4 af, float3 Pe, float2 pix )
+f_deffer	main	(vf I)
 {
-  const float2 M = lerp( s_tree_mtl.Sample( smp_base, tc0 ).rg, s_tree_mtl.Sample( smp_base, tc1 ).rg, af.w );
-  const uint frame = uint( da_tree_lod.x + 0.5f );
-  const float cut = da_dither_cut( pix + float2( 29.0f, 11.0f ) + 5.588238f * float( frame & 63u ) );
-  [branch] if ( cut >= M.x )
-	return 0;
-  const float into_sun = smoothstep( -0.15f, 0.55f, dot( normalize( Pe ), -L_sun_dir_e ) );
-  return da_pack_foliage_mtl( DA_FOLIAGE_TR_MIN + into_sun * M.y * ( 3.0f * DA_FOLIAGE_TR_STEP ), pix, frame );
-}
+	f_deffer O;
 
-#ifdef	ATOC
+	// The alpha first: a pixel the test refuses reads nothing else.
+	const float4 D = lerp(s_base.Sample(smp_base, I.tc0), s_base.Sample(smp_base, I.tc1), I.af.w);
+	clip(D.w * I.af.z - def_aref);
 
-float4 	main	( vf I ) : SV_Target
-{
-	float4 D;
-	float4 H;
-	sample_Textures(D, H, I.tc1, I.tc0, I.af, float2(0,0) );
-	D.w = (D.w-def_aref*0.5)/(1-def_aref*0.5);
-	return D.w;
-}
+	const float4 H = lerp(s_hemi.Sample(smp_linear, I.tc0), s_hemi.Sample(smp_linear, I.tc1), I.af.w);
+	const float2 M = lerp(s_tree_mtl.Sample(smp_base, I.tc0).rg, s_tree_mtl.Sample(smp_base, I.tc1).rg, I.af.w);
+	float3 N = normalize(H.xyz * 2.0f - 1.0f);
+	// (A mirrored tree's picture runs the other way across the view, its normals with it.)
+	if (ddx(I.tc0.x) * ddx(I.position.x) + ddy(I.tc0.x) * ddy(I.position.x) < 0.0f)
+		N.x = -N.x;
 
-#else	//	ATOC
+	// Match distant-vegetation billboards to the look of live near trees. H.w is the baked
+	// sky-light share captured under an open sky; a real crown shades itself, so untouched
+	// billboards read washed-out and pop at the swap line. Saturation/brightness recover what
+	// the small bake texture ate.
+	const float hemi = H.w * I.af.x * da_lod_tune.x;
+	float3 rgb = lerp(dot(D.rgb, float3(0.299f, 0.587f, 0.114f)).xxx, D.rgb, da_lod_tune.y) * da_lod_tune.z;
 
-f_deffer 	main	( vf I )
-{
-  f_deffer	O;
+	// The far tiers take back four fifths of the sun's share their parts' normals gain over their leaves' (a far part's
+	// cells at a fifth of their own facing: 0.48 of the share, da_shrub_cluster.ps); the bake leaves it out, a billboard
+	// standing for trees turned every way - here it is taken under the frame's sun, on the texel's share of leaves.
+	{
+		const float l_sun = dot(L_sun_color.rgb, float3(0.2126f, 0.7152f, 0.0722f)), l_sky = dot(L_hemi_color.rgb, float3(0.2126f, 0.7152f, 0.0722f));
+		const float sunlit = l_sun / max(l_sun + l_sky, 1e-4f) * saturate(dot(N, -L_sun_dir_e.xyz));
+		rgb *= pow(max(1.0f - 0.48f * M.x * sunlit, 0.0f), 1.0f / 2.2f);
+	}
 
-  // 1. Base texture + kill pixels with low alpha
-//  float4 D0 	= tex2D		(s_base, I.tc0);
-//  float4 D1 	= tex2D		(s_base, I.tc1);
-//  float4 H0 	= tex2D		(s_hemi, I.tc0);	H0.xyz 	=  H0.rgb*2-1;	// expand
-//  float4 H1 	= tex2D		(s_hemi, I.tc1);	H1.xyz 	=  H1.rgb*2-1;	// expand
-  float4 D;
-  float4 H;
-
-  sample_Textures(D, H, I.tc1, I.tc0, I.af, float2(0,0));
-
-	clip		(D.w-def_aref)  ;
-
-  float3 N 	= normalize	(H.xyz);
-  // (A mirrored tree's picture runs the other way across the view, its normals with it.)
-  if( ddx( I.tc0.x ) * ddx( I.position.x ) + ddy( I.tc0.x ) * ddy( I.position.x ) < 0.0f )
-    N.x = -N.x;
-
-  // Match distant-vegetation billboards to the look of live near trees. H.w is the baked
-  // sky-light share captured under an open sky; a real crown shades itself, so untouched
-  // billboards read washed-out and pop at the swap line. Saturation/brightness recover what
-  // the small bake texture ate - cheaper here than rebuilding levels (xrLC bakes the LODs).
-  H.w *= da_lod_tune.x;
-  {
-    const float lum_l = dot(D.rgb, float3(0.299f, 0.587f, 0.114f));
-    D.rgb = lerp(lum_l.xxx, D.rgb, da_lod_tune.y) * da_lod_tune.z;
-  }
-
-  // The far tiers take back four fifths of the sun's share their parts' normals gain over their leaves' (a far part's
-  // cells at a fifth of their own facing: 0.48 of the share, da_shrub_cluster.ps); the bake leaves it out, a billboard
-  // standing for trees turned every way - here it is taken under the frame's sun, on the texel's share of leaves.
-  {
-    const float leaf = lerp( s_tree_mtl.Sample( smp_base, I.tc0 ).r, s_tree_mtl.Sample( smp_base, I.tc1 ).r, I.af.w );
-    const float l_sun = dot( L_sun_color.rgb, float3( 0.2126f, 0.7152f, 0.0722f ) ), l_sky = dot( L_hemi_color.rgb, float3( 0.2126f, 0.7152f, 0.0722f ) );
-    const float sunlit = l_sun / max( l_sun + l_sky, 1e-4f ) * saturate( dot( N, -L_sun_dir_e.xyz ) );
-    D.rgb *= pow( max( 1.0f - 0.48f * leaf * sunlit, 0.0f ), 1.0f / 2.2f );
-  }
-
-  const float mtl = tree_lod_mtl(I.tc1, I.tc0, I.af, I.position, I.hpos.xy);
-
-  // 2. Standart output
-  O				= pack_gbuffer(
-								float4	(N					, H.w		),
-								float4 	(I.position + N*def_virtualh/2.h	, mtl		),
-								float4	(D.x,	D.y,	D.z			, def_gloss	) );		// OUT: rgb.gloss
+	O = pack_gbuffer(float4(N, hemi), float4(I.position + N * def_virtualh / 2.h, tree_lod_mtl(M, I.position, I.hpos.xy)), float4(rgb, def_gloss));
 
 	// Motion vector (da_velocity.h)
 	O.velocity = da_velocity(I.hpos_cur, I.hpos_prev);
-  return O;
+	return O;
 }
-
-#endif	//	ATOC

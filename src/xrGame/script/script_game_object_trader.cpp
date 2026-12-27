@@ -8,6 +8,12 @@
 #include "creature/ai/trader/ai_trader.h"
 #include "creature/ai/trader/trader_animation.h"
 
+// Whether the model of a trader has such a motion: one it has not is a fatal error to play.
+bool CScriptGameObject::has_trader_anim(LPCSTR anim) const
+{
+    CAI_Trader* const trader = smart_cast<CAI_Trader*>(&object());
+    return trader && trader->animation().has_animation(anim);
+}
 void CScriptGameObject::set_trader_global_anim(LPCSTR anim)
 {
     CAI_Trader* trader = smart_cast<CAI_Trader*>(&object());

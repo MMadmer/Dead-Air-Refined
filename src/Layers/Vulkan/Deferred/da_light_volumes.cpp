@@ -10,6 +10,7 @@
 #include "da_light_volumes.h"
 #include "da_air_lamps.h"
 #include "da_vrs.h"
+#include "da_retro_draw.h"
 #include "da_rt.h"
 #include "Layers/Vulkan/Render/da_temporal.h"
 #include "Layers/Vulkan/Render/du_cone.h"
@@ -512,6 +513,22 @@ DaLvAir da_lv_draw(CBackend& cmd_list, const xr_vector<light*>& shadowed, const 
             }
         }
         GpuTimers.End(CGpuTimers::LightVolumes);
+    }
+
+    // The sheets that return the light of these lamps to the viewer.
+    if (!RImplementation.get_imm_context().retro.sheets.empty())
+    {
+        static xr_vector<retro::Lamp> lamps;
+        lamps.clear();
+        for (u32 i = 0; i < u32(g.records.size()); ++i)
+        {
+            const DaLvLight& r = g.records[i];
+            const u32 type = r.info[0] & 15;
+            // The pyramid of a cube face lies in the cone through its corners.
+            const float cos_half = type == kSpot ? r.dir.w : type == kFace ? .577f : -2.f;
+            lamps.push_back({{r.pos.x, r.pos.y, r.pos.z}, r.pos.w, {r.dir.x, r.dir.y, r.dir.z}, cos_half, first[0][0] + i});
+        }
+        da_retro_draw_sheets(cmd_list, lamps);
     }
     return air;
 }

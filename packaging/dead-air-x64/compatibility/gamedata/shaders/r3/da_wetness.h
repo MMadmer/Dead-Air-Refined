@@ -14,28 +14,51 @@
 // to agree bit for bit, and the last time a piece of this model was transcribed twice the two
 // halves of one puddle stopped agreeing about where the water was.
 //
-// Nothing here samples a texture. The deferred geometry blender is built-in C++ and not
-// scriptable, so a puddle cannot acquire a sampler without a C++ change - every pattern below
-// is arithmetic for that reason (the same reason recorded at the top of da_puddles.h).
+// The one texture here is the ground's own wetness (da_wet_at), which every pass has bound
+// (CBlender_Compile::SetMapping). The patterns below are arithmetic: the deferred geometry blender
+// is built-in C++ and takes no sampler of a pattern's own.
 
 // Wetness, split by WHERE the water is. The three live on completely different clocks and
 // one accumulator for all of them is why the world went from bone dry to soaked and back on a
-// single ninety-second ramp. Integrated once per frame in r2.cpp (cl_da_wetness).
+// single ninety-second ramp. Worked by the engine over the level (env/GroundWater.h).
 //   x - surface film, the sheet lying on top      (rises in ~5 s,  gone in ~60 s)
 //   y - porous saturation, water taken up INSIDE  (rises in ~90 s, gone in ~6 min)
 //   z - standing water, filled at the rain rate   (drains over ~10 min)
 //   w - rain falling right now, 0..1
+// Here at the eye; da_wet_at has it at any place, da_wet_most the most of each in the level.
 static const float4 da_wetness = da_frame.da_wetness;
+static const float4 da_wet_most = da_frame.da_wet_most;
+// xy - the corner of the level's cells in the world, zw - 1 / their extent, metres; 0 while the ground is alike everywhere.
+static const float4 da_wet_grid = da_frame.da_wet_grid;
+Texture2D<float4> s_da_ground_wet;
+sampler smp_da_ground_wet;
+
+// The same four at a place of the world. Nothing is fetched where the level is dry or wet all over.
+float4 da_wet_at(float2 xz)
+{
+	[branch] if (da_wet_grid.z == 0.0f)
+		return da_wetness;
+	return s_da_ground_wet.SampleLevel(smp_da_ground_wet, (xz - da_wet_grid.xy) * da_wet_grid.zw, 0.0f);
+}
+
+// At a place in view space.
+float4 da_wet_at_view(float3 pos_v)
+{
+	[branch] if (da_wet_grid.z == 0.0f)
+		return da_wetness;
+	return da_wet_at(mul(da_view.m_v2w, float4(pos_v, 1.0f)).xz);
+}
 
 // Under the grass lies the stand's litter, matted leaves and straw: it drinks the water and holds no film. The ground's
 // passes write no gloss there while it is wet (da_wet_litter: what is left of the ground's own), and a surface without
 // any takes none from the film (da_film_holds: the wet pass, the glint of the lights). Otherwise the bare earth's shine
 // came through the blades, which neither the sheen nor the glint knows of. cover: the stand's; grain: the light and dark
-// of the soil, whose hollows the litter fills first.
-float da_wet_litter(float cover, float grain)
+// of the soil, whose hollows the litter fills first; film: of the place.
+float da_wet_litter(float cover, float grain, float film)
 {
-	return cover > lerp(0.05f, 0.3f, grain) ? saturate(1.0f - 20.0f * da_wetness.x) : 1.0f;
+	return cover > lerp(0.05f, 0.3f, grain) ? saturate(1.0f - 20.0f * film) : 1.0f;
 }
+float da_wet_litter(float cover, float grain) { return da_wet_litter(cover, grain, da_wetness.x); }
 float da_film_holds(float gloss) { return gloss * 255.0f > 0.5f ? 1.0f : 0.0f; }
 
 // x - fill-map placement on/off (r__puddle_fill), y - rain ring layers (r__rain_quality),
@@ -90,11 +113,12 @@ float da_porosity(float mtl)
 }
 
 // How wet this pixel reads, given what its material can actually hold. The film sits on
-// anything; the porous term only exists where there are pores to fill.
-float da_wet_level(float porosity)
+// anything; the porous term only exists where there are pores to fill. here: da_wet_at of the place.
+float da_wet_level(float porosity, float4 here)
 {
-	return saturate(da_wetness.x * (0.35f + 0.65f * porosity) + da_wetness.y * porosity);
+	return saturate(here.x * (0.35f + 0.65f * porosity) + here.y * porosity);
 }
+float da_wet_level(float porosity) { return da_wet_level(porosity, da_wetness); }
 
 // ---- Darkening -----------------------------------------------------------------------------
 //

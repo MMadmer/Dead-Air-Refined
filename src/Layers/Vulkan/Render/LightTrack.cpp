@@ -303,7 +303,7 @@ void CROS_impl::update_wetness()
         open_rays += result[ray];
     const float open = float(open_rays) / float(std::size(wet_rays));
 
-    const SRainOnObjects rain = da_rain_on_objects();
+    const SRainOnObjects rain = da_rain_on_objects(last_position);
     // An object that was not drawn for a while catches up on the time it missed.
     const float now = Device.fTimeGlobal;
     const float dt = _max(0.f, now - wet_time);

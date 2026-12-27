@@ -279,26 +279,27 @@ bool CSkeletonX::has_visible_bones() const
 
 const Fmatrix& CSkeletonX::rigid_place() const { return Parent->LL_GetTransform_R(m_rigid_bone); }
 
-void CSkeletonX::_Render(CBackend& cmd_list, const VisualDraw& draw)
+// Motion vectors (shaders/r3/da_velocity.h): a model moves and deforms on its own, so while the main scene draws them it
+// reports the world and the pose of its previous frame.
+void CSkeletonX::set_rigid_world(CBackend& cmd_list) const
 {
-    // Motion vectors (shaders/r3/da_velocity.h): a model moves and deforms on its own, so while the main scene draws them
-    // it reports the world and the pose of its previous frame.
     const bool motion = cmd_list.xforms.m_motion_pass;
     if (motion)
-    {
         Parent->motion_advance(cmd_list.xforms.m_w);
-        cmd_list.xforms.set_W_prev(Parent->motion_world_prev());
+    cmd_list.xforms.set_W_part(rigid_place());
+    if (motion)
+    {
+        Fmatrix W_prev;
+        W_prev.mul_43(Parent->motion_world_prev(), skinning_previous_bones(*Parent)[m_rigid_bone]);
+        cmd_list.xforms.set_W_prev(W_prev);
     }
+}
 
+void CSkeletonX::_Render(CBackend& cmd_list, const VisualDraw& draw)
+{
     if (rigid())
     {
-        cmd_list.xforms.set_W_part(rigid_place());
-        if (motion)
-        {
-            Fmatrix W_prev;
-            W_prev.mul_43(Parent->motion_world_prev(), skinning_previous_bones(*Parent)[m_rigid_bone]);
-            cmd_list.xforms.set_W_prev(W_prev);
-        }
+        set_rigid_world(cmd_list);
         cmd_list.set_Geometry(draw.geometry);
         cmd_list.Render(
             gvk::PT_TRIANGLELIST, draw.base_vertex, 0, draw.vertex_count, draw.start_index, draw.primitive_count);
@@ -306,6 +307,11 @@ void CSkeletonX::_Render(CBackend& cmd_list, const VisualDraw& draw)
     }
     else
     {
+        if (cmd_list.xforms.m_motion_pass)
+        {
+            Parent->motion_advance(cmd_list.xforms.m_w);
+            cmd_list.xforms.set_W_prev(Parent->motion_world_prev());
+        }
         SkinPlace place;
         if (!skinned_place(place))
             return;

@@ -103,6 +103,8 @@ bool CParticlesObject::Begin()
     const bool local = m_orders.move ? m_orders.local : m_local;
     if (player.is_playing(m_effect) && local == m_local)
     {
+        if (m_orders.move)
+            player.place(m_effect, effects::Placement::of(m_frame), m_velocity);
         player.restart(m_effect);
         return true;
     }

@@ -13,6 +13,7 @@
 #include "level/da_ice_game.h"
 #include "object/da_snow_deformers.h"
 #include "object/da_water_actor.h"
+#include "object/soft_ground.h"
 #include "level/da_water_impact.h"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCommon/xr_hash_map.h"
@@ -278,6 +279,7 @@ constexpr Service services[]{
     {&stir_water, nullptr},
     {&da_ice_bear, &da_ice_forget},
     {&da_snow_deform_body, nullptr},
+    {&soft_ground::walk, &soft_ground::forget},
 };
 
 void forget_the_gone()
@@ -355,6 +357,7 @@ void answer()
     forget_the_gone();
 
     da_snow_deform_frame();
+    soft_ground::frame();
     wet_visor();
 }
 

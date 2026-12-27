@@ -371,6 +371,7 @@ public:
 
     void da_exposure_create();
     static void da_exposure_forget(); // the renderer goes: the adapted exposure with it
+    void begin_exposure(); // the exposure this frame is drawn at, from its first pass on
     void phase_exposure(bool blurred); // blurred: the final pass reads the meter's picture
     void da_save_picture_create();
     // The finished frame reduced to the picture of a save; the target keeps the texture.

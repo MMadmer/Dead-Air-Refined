@@ -1,0 +1,95 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// A level of an impostor's pictures (da_impostors.cpp) from the sheet its model's own shaders were drawn on: the mean of
+// what covers a texel, the material of the first of it. An empty texel takes the nearest that is not, so that no sample
+// blends with nothing.
+
+#include "common.h"
+
+Texture2D			s_sheet_position;
+Texture2D			s_sheet_colour;
+Texture2D<float>	s_sheet_depth;
+
+// xy the place's corner in the level, z the sheet's texels along one of the level's, w along a picture.
+uniform float4	da_impostor_sheet;
+
+struct pictures
+{
+	float4	base	: SV_Target0;
+	float4	form	: SV_Target1;
+	float	word	: SV_Target2;
+};
+
+struct surface
+{
+	float3	colour;
+	float3	normal;
+	float	height, gloss, count;
+	uint	word;
+};
+
+void	surface_add	(inout surface S, int2 at)
+{
+	const float z = s_sheet_depth.Load(int3(at, 0));
+	[branch] if (z >= 1.0f)
+		return;
+	const float4 position = s_sheet_position.Load(int3(at, 0)), colour = s_sheet_colour.Load(int3(at, 0));
+	const float3 N = gbuf_unpack_normal(position.xy);
+	if (S.count < 0.5f)
+	{
+		const uint packed = asuint(position.w);
+		const bool material_set = gbuf_unpack_set(position.w) > 0.5f;
+		S.word = ((packed >> 21) & 15u) + (packed & USABLE_BIT_15 ? 16u : 0u) +
+			(material_set ? 32u + (gbuf_unpack_metal(position.w) > 0.5f ? 64u : 0u) : 0u);
+	}
+	// (The sheet's view looks along z; the picture's third axis runs back to the eye.)
+	S.normal += float3(N.xy, max(-N.z, 0.05f));
+	S.colour += colour.xyz;
+	S.gloss += colour.w;
+	S.height += 1.0f - 2.0f * z;
+	S.count += 1.0f;
+}
+
+pictures	main	(float4 pixel : SV_Position)
+{
+	const int2 texel = int2(pixel.xy - da_impostor_sheet.xy);
+	const int span = int(da_impostor_sheet.z + 0.5f), side = int(da_impostor_sheet.w + 0.5f);
+	const int2 first = texel * span;
+	surface S;
+	S.colour = S.normal = float3(0.0f, 0.0f, 0.0f);
+	S.height = S.gloss = S.count = 0.0f;
+	S.word = 0u;
+	[loop] for (int k = 0; k < span * span; ++k)
+		surface_add(S, first + int2(k % span, k / span));
+	const float cover = S.count / float(span * span);
+
+	[branch] if (S.count < 0.5f)
+	{
+		const int2 low = first / side * side, high = low + side - 1;
+		const int pace = max(span / 2, 1);
+		int2 nearest = first;
+		int closest = 1 << 20;
+		[loop] for (int n = 0; n < 15 * 15; ++n)
+		{
+			const int2 off = (int2(n % 15, n / 15) - 7) * pace, at = first + span / 2 + off;
+			if (any(at < low) || any(at > high) || dot(off, off) >= closest)
+				continue;
+			[branch] if (s_sheet_depth.Load(int3(at, 0)) < 1.0f)
+			{
+				closest = dot(off, off);
+				nearest = at;
+			}
+		}
+		surface_add(S, nearest);
+	}
+
+	const float share = 1.0f / max(S.count, 1.0f);
+	const float3 N = S.count > 0.5f ? S.normal / (abs(S.normal.x) + abs(S.normal.y) + S.normal.z) : float3(0.0f, 0.0f, 1.0f);
+	pictures o;
+	o.base = float4(S.colour * share, cover);
+	o.form = float4(float2(N.x + N.y, N.x - N.y) * 0.5f + 0.5f, S.height * share * 0.5f + 0.5f, S.gloss * share);
+	o.word = float(S.word) / 255.0f;
+	return o;
+}

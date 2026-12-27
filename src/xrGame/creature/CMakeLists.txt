@@ -96,6 +96,10 @@ xray_game_module(xrGameCreature
     da_ai_search_planner.cpp
     da_ai_senses.cpp
     da_ai_senses.h
+    da_ai_social.cpp
+    da_ai_social.h
+    da_ai_social_rules.h
+    da_ai_social_save.cpp
     da_ai_tactics.cpp
     da_ai_tactics.h
     da_ai_tactics_planner.cpp
@@ -783,12 +787,16 @@ xray_game_module(xrGameCreature
     ai/monsters/states/monster_state_panic.h
     ai/monsters/states/monster_state_panic_run.cpp
     ai/monsters/states/monster_state_panic_run.h
+    ai/monsters/states/monster_state_raise_head.cpp
+    ai/monsters/states/monster_state_raise_head.h
     ai/monsters/states/monster_state_rest.cpp
     ai/monsters/states/monster_state_rest.h
     ai/monsters/states/monster_state_rest_fun.cpp
     ai/monsters/states/monster_state_rest_fun.h
     ai/monsters/states/monster_state_rest_idle.cpp
     ai/monsters/states/monster_state_rest_idle.h
+    ai/monsters/states/monster_state_rest_round.cpp
+    ai/monsters/states/monster_state_rest_round.h
     ai/monsters/states/monster_state_rest_sleep.cpp
     ai/monsters/states/monster_state_rest_sleep.h
     ai/monsters/states/monster_state_rest_walk_graph.cpp

@@ -33,6 +33,8 @@ public:
     GameGraph::_GRAPH_ID game_vertex_id() const;
     u32 level_vertex_id() const;
     Fvector position() const;
+    // There is one unless its path is missing.
+    bool has_place() const { return m_level_vertex_id != u32(-1) || m_patrol_point; }
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();

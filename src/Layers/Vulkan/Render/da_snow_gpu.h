@@ -1,10 +1,13 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// Private GPU helpers of da_ground.cpp, da_snow.cpp (docs/dead-air/SNOW.md) and EffectPainter.cpp: named textures
-// written through UAVs, upload buffers, single-element compute shaders and their dispatch. Not a public header.
+// Private GPU helpers of da_ground.cpp, da_snow.cpp, da_prints.cpp (docs/dead-air/SNOW.md) and EffectPainter.cpp: named
+// textures written through UAVs, upload buffers, single-element compute shaders and their dispatch, the windows of the
+// trail maps. Not a public header.
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <functional>
 #include <initializer_list>
 #include <utility>
@@ -289,5 +292,74 @@ inline u32 window_strips(int ox, int oz, int nx, int nz, int n, bool valid, Rect
         out[count++] = {nx, nz, nx + n, oz};
     return count;
 }
+
+// The trail maps, the snow's (da_snow.cpp) and the soft ground's (da_prints.cpp).
+namespace trails
+{
+constexpr int k_tile = 64; // L0 texels per composite / pool tile
+
+// A toroidal trail map: the world texel (x, z) lives at (x mod n, z mod n).
+struct Map
+{
+    Texture tex;
+    u32 n = 0;
+    float texel = 0.f;
+    int org_x = 0, org_z = 0;
+    int next_x = 0, next_z = 0; // where the frame's publish placed it; the prepare scrolls it there
+    bool valid = false;
+
+    Fvector4 xf() const { return {1.f / texel, float(n), float(org_x), float(org_z)}; }
+    Rect window() const { return {org_x, org_z, org_x + int(n), org_z + int(n)}; }
+};
+
+// Where a window goes this frame: centred on the camera, in whole steps.
+inline void place_window(Map& m, int step)
+{
+    const Fvector& cam = Device.vCameraPosition;
+    const int half = int(m.n) / 2;
+    m.next_x = floor_div(int(std::floor(cam.x / m.texel)) - half, step) * step;
+    m.next_z = floor_div(int(std::floor(cam.z / m.texel)) - half, step) * step;
+}
+
+// Moves a window where the publish placed it; the rectangles it newly covers.
+inline u32 move_window(Map& m, Rect out[2])
+{
+    const u32 count = window_strips(m.org_x, m.org_z, m.next_x, m.next_z, int(m.n), m.valid, out);
+    m.org_x = m.next_x;
+    m.org_z = m.next_z;
+    m.valid = true;
+    return count;
+}
+
+inline u32 pack_tile(int x, int z) { return u32(x + 32768) | (u32(z + 32768) << 16); }
+
+// The tiles of a map a world rectangle (metres) touches, inside its window.
+inline void add_tiles(const Map& m, const Fvector2& lo, const Fvector2& hi, xr_vector<u32>& out)
+{
+    const Rect w = m.window();
+    const int x0 = std::max(int(std::floor(lo.x / m.texel)), w.x0), x1 = std::min(int(std::floor(hi.x / m.texel)), w.x1 - 1);
+    const int z0 = std::max(int(std::floor(lo.y / m.texel)), w.z0), z1 = std::min(int(std::floor(hi.y / m.texel)), w.z1 - 1);
+    if (x0 > x1 || z0 > z1)
+        return;
+    for (int tz = floor_div(z0, k_tile); tz <= floor_div(z1, k_tile); ++tz)
+        for (int tx = floor_div(x0, k_tile); tx <= floor_div(x1, k_tile); ++tx)
+            out.push_back(pack_tile(tx, tz));
+}
+
+inline void add_rect_tiles(const Rect& r, xr_vector<u32>& out)
+{
+    if (r.empty())
+        return;
+    for (int tz = floor_div(r.z0, k_tile); tz <= floor_div(r.z1 - 1, k_tile); ++tz)
+        for (int tx = floor_div(r.x0, k_tile); tx <= floor_div(r.x1 - 1, k_tile); ++tx)
+            out.push_back(pack_tile(tx, tz));
+}
+
+inline void unique(xr_vector<u32>& v)
+{
+    std::sort(v.begin(), v.end());
+    v.erase(std::unique(v.begin(), v.end()), v.end());
+}
+} // namespace trails
 } // namespace da_snow_gpu
 } // namespace xray::render

@@ -14,6 +14,7 @@ class CSE_ALifeOnlineOfflineGroup;
 class CALifeMonsterMovementManager;
 class CSE_ALifeSmartZone;
 class NET_Packet;
+struct OfflineLeg;
 
 class CALifeOnlineOfflineGroupBrain
 {
@@ -39,6 +40,7 @@ public:
 public:
     IC object_type& object() const;
     IC movement_manager_type& movement() const;
+    OfflineLeg leg() const;
 };
 
 #include "alife/alife_online_offline_group_brain_inline.h"

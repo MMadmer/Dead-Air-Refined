@@ -20,6 +20,8 @@ class CStateMonsterMoveToPointEx : public CState
 {
     using inherited = CState;
 
+    u32 m_path_awaited_since{};
+
 protected:
     SStateDataMoveToPointEx data;
 

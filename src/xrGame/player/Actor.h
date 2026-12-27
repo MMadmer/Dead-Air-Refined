@@ -29,6 +29,7 @@
 #include "player/HitRumble.h"
 #include "player/LandingRoll.h"
 #include "player/InteractionFocus.h"
+#include "player/WeaponPosture.h"
 #include "player/PdaInHands.h"
 #include "player/PlayerMovement.h"
 #include "object/Entity.h"
@@ -415,9 +416,12 @@ public:
 
     // What he looks at and what his hands would take.
     [[nodiscard]] const InteractionFocus& focus() const { return m_focus; }
+    // What his hands say to the people about him.
+    [[nodiscard]] const WeaponPosture& posture() const { return m_posture; }
 
 protected:
     InteractionFocus m_focus{*this};
+    WeaponPosture m_posture;
     //режим подбирания предметов
     bool m_bPickupMode;
     //расстояние (в метрах) на котором актер чувствует гранату (любую)

@@ -15,6 +15,7 @@
 // `none` lets whatever plays go on. The page for authors is docs/dead-air/MODDING.md, "The brain of a mutant".
 #pragma once
 
+#include "base/hour_range.h"
 #include "creature/ai/monsters/row_text.h"
 
 namespace Skills
@@ -32,6 +33,7 @@ enum class Word : u8
     hit_within, // the last so many ms
     hears_interesting,
     hears_dangerous,
+    sound_nearer, // than so many metres: the place of the sound it minds most
     corpse, // it knows a corpse to eat
     despondent, // its morale is gone
     health_below, // a share of the full health
@@ -46,6 +48,8 @@ enum class Word : u8
     role, // the leader gave it the role of that name in the attack
     strolls, // it has lain long enough
     chance, // so often
+    hour, // the hour of the game is among these, over midnight too: hour:21-5
+    social, // the feature switch of that name (da_ai.h) is on
 
     opening, // nothing of this choice has run yet
     after, // the state that ran last
@@ -59,6 +63,7 @@ struct Condition
     float value{};
     u32 state{u32(-1)}; // of `after`
     shared_str name{}; // of `role`
+    HourRange hours{};
 };
 
 struct Skill

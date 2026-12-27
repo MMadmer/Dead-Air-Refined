@@ -57,6 +57,7 @@ void CSE_ALifeMonsterAbstract::update()
 }
 
 void CSE_ALifeMonsterAbstract::on_location_change() const { brain().on_location_change(); }
+OfflineLeg CSE_ALifeMonsterAbstract::outline() const { return std::as_const(*m_brain).leg(); }
 bool CSE_ALifeMonsterAbstract::bfActive()
 {
     CSE_ALifeGroupAbstract* l_tpALifeGroupAbstract = smart_cast<CSE_ALifeGroupAbstract*>(this);

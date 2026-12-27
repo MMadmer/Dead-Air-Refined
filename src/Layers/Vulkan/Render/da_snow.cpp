@@ -28,6 +28,7 @@
 #include "xrCommon/xr_hash_map.h"
 #include "da_snow.h"
 #include "da_ground.h"
+#include "da_prints.h"
 #include "da_snow_gpu.h"
 
 #include "xrCDB/Frustum.h"
@@ -43,12 +44,12 @@ namespace xray::render
 namespace
 {
 using namespace da_snow_gpu;
+using namespace da_snow_gpu::trails;
 
 constexpr float k_fine_texel = 96.f / 2048.f;    // L0 texel at every preset (4.7 cm)
 constexpr float k_coarse_texel = 384.f / 1024.f; // L1 texel: 8 L0 texels (37.5 cm)
 constexpr int k_fine_step = 8;                   // L0 texels per window move
 constexpr int k_coarse_step = 8;                 // L1 texels per window move
-constexpr int k_tile = 64;                       // L0 texels per composite / pool tile
 constexpr u32 k_max_stamps = 8192;
 constexpr float k_carve_rate = 10.f;   // m/s a print sinks at (partial carving): a leg plunges, nothing cuts at once
 constexpr float k_rim_reach = 0.12f;   // m around a print its rim reaches (2 L0 texels and change)
@@ -115,20 +116,6 @@ constexpr pcstr k_name_ground_shore = "$user$da_ground_shore"; // da_ground.cpp
 constexpr pcstr k_name_water_class = "$user$water_class";    // r4_water_field.cpp
 // Metres to the road's edge the road texture holds at most (unorm 1).
 constexpr float k_road_edge_max = 12.75f;
-
-// A toroidal trail map: the world texel (x, z) lives at (x mod n, z mod n).
-struct Map
-{
-    Texture tex;
-    u32 n = 0;
-    float texel = 0.f;
-    int org_x = 0, org_z = 0;
-    int next_x = 0, next_z = 0; // where the frame's publish placed it; the prepare scrolls it there
-    bool valid = false;
-
-    Fvector4 xf() const { return {1.f / texel, float(n), float(org_x), float(org_z)}; }
-    Rect window() const { return {org_x, org_z, org_x + int(n), org_z + int(n)}; }
-};
 
 // What the composites read of the season, quantised to what the stored depth can show: S and Mc to one
 // u16 depth step at the largest class factor (A_c up to 2.7, M_c up to 2), the residual shares to 1/256,
@@ -1066,36 +1053,6 @@ void quad(CBackend& cmd)
     cmd.Render(gvk::PT_TRIANGLELIST, offset, 0, 4, 0, 2);
 }
 
-u32 pack_tile(int x, int z) { return u32(x + 32768) | (u32(z + 32768) << 16); }
-
-// L0 tiles a world rectangle (metres) touches, inside the L0 window.
-void add_tiles(const Fvector2& lo, const Fvector2& hi, xr_vector<u32>& out)
-{
-    const Rect w = g.l0.window();
-    const int x0 = std::max(int(std::floor(lo.x / k_fine_texel)), w.x0), x1 = std::min(int(std::floor(hi.x / k_fine_texel)), w.x1 - 1);
-    const int z0 = std::max(int(std::floor(lo.y / k_fine_texel)), w.z0), z1 = std::min(int(std::floor(hi.y / k_fine_texel)), w.z1 - 1);
-    if (x0 > x1 || z0 > z1)
-        return;
-    for (int tz = floor_div(z0, k_tile); tz <= floor_div(z1, k_tile); ++tz)
-        for (int tx = floor_div(x0, k_tile); tx <= floor_div(x1, k_tile); ++tx)
-            out.push_back(pack_tile(tx, tz));
-}
-
-void add_rect_tiles(const Rect& r, xr_vector<u32>& out)
-{
-    if (r.empty())
-        return;
-    for (int tz = floor_div(r.z0, k_tile); tz <= floor_div(r.z1 - 1, k_tile); ++tz)
-        for (int tx = floor_div(r.x0, k_tile); tx <= floor_div(r.x1 - 1, k_tile); ++tx)
-            out.push_back(pack_tile(tx, tz));
-}
-
-void unique(xr_vector<u32>& v)
-{
-    std::sort(v.begin(), v.end());
-    v.erase(std::unique(v.begin(), v.end()), v.end());
-}
-
 // The frame's constants every snow pass reads (r3\da_snow_sample.h, da_snow_common.h).
 void set_common(CBackend& cmd)
 {
@@ -1123,25 +1080,6 @@ void clear_map(CBackend& cmd, const Map& m, const Rect& r, bool untouched)
         cmd.set_c("da_sn_rect", float(r.x0), float(r.z0), float(r.width()), float(r.height()));
         cmd.set_c("da_sn_clear", float(m.n), untouched ? 1.f : 0.f, 0.f, 0.f);
     });
-}
-
-// Where a window goes this frame: centred on the camera, in whole steps.
-void place_window(Map& m, int step)
-{
-    const Fvector& cam = Device.vCameraPosition;
-    const int half = int(m.n) / 2;
-    m.next_x = floor_div(int(std::floor(cam.x / m.texel)) - half, step) * step;
-    m.next_z = floor_div(int(std::floor(cam.z / m.texel)) - half, step) * step;
-}
-
-// Moves a window where the publish placed it; the rectangles it newly covers.
-u32 move_window(Map& m, Rect out[2])
-{
-    const u32 count = window_strips(m.org_x, m.org_z, m.next_x, m.next_z, int(m.n), m.valid, out);
-    m.org_x = m.next_x;
-    m.org_z = m.next_z;
-    m.valid = true;
-    return count;
 }
 
 SeasonKey season_key(const SSnowFrame& fr)
@@ -1216,7 +1154,7 @@ void update_trails(CBackend& cmd, Rect fresh[2], u32& fresh_count, bool& l1_chan
         push(s);
         ++near_count;
         const float reach = s.radius + k_rim_reach;
-        add_tiles({std::min(s.xz.x, s.xz0.x) - reach, std::min(s.xz.y, s.xz0.y) - reach},
+        add_tiles(g.l0, {std::min(s.xz.x, s.xz0.x) - reach, std::min(s.xz.y, s.xz0.y) - reach},
             {std::max(s.xz.x, s.xz0.x) + reach, std::max(s.xz.y, s.xz0.y) + reach}, g.dirty);
     }
     u32 far_count = 0;
@@ -1840,5 +1778,6 @@ void da_snow_stats()
             Msg("* [snow]   stain %u: %.2f %.2f r %.2f, %.0f m", u32(k), near_st[k].second.x, near_st[k].second.y,
                 near_st[k].second.z, std::sqrt(near_st[k].first));
     }
+    da_prints_stats();
 }
 } // namespace xray::render

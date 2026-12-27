@@ -72,6 +72,7 @@
 #include "item/HandsDirector.h"
 #include "object/Screen.h"
 #include "object/seats/SeatOccupant.h"
+#include "level/da_ai.h"
 #include "level/vision_client.h"
 #include "object/visual_memory_manager.h"
 #include "item/Weapon.h"
@@ -256,6 +257,7 @@ void CActor::Load(LPCSTR section)
     material().Load(section);
     CInventoryOwner::Load(section);
     m_location_manager->Load(section);
+    m_posture.Load();
 
     OnDifficultyChanged();
     //////////////////////////////////////////////////////////////////////////
@@ -887,6 +889,9 @@ void CActor::UpdateCL()
 
     m_focus.Update(m_bPickupMode ? m_fPickupInfoRadius : 0.f);
     TakeFocusedItem();
+    if (Level().CurrentViewEntity() == this)
+        m_posture.Update(*this);
+    da_ai_update_actor();
 
     if (Level().CurrentViewEntity() == this)
         m_hazards->Update(*this);

@@ -36,6 +36,7 @@ public:
 
     bool soc_style{};
 
+    float own_rain{}; // rain_density without the rain of the timeline that plays
     env::FrontFrame front; // of the timeline that plays
 
     // How far through the pair the ambient of its second key takes over: drawn once, so a mix of two ambients is one

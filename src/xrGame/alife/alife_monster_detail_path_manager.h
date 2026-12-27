@@ -10,6 +10,7 @@
 
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "base/alife_space.h"
+#include "alife/offline_leg.h"
 
 class CMovementManagerHolder;
 class CALifeSmartTerrainTask;
@@ -77,6 +78,7 @@ public:
     IC const PATH& path() const;
     IC const float& walked_distance() const;
     Fvector draw_level_position() const;
+    OfflineLeg leg() const;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();

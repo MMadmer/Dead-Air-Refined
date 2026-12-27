@@ -4,6 +4,7 @@
 #include "creature/ai/monsters/states/state_move_to_restrictor.h"
 #include "creature/ai/monsters/anomaly_detector.h"
 #include "creature/ai/monsters/states/monster_state_home_point_rest.h"
+#include "creature/ai/monsters/states/monster_state_rest_round.h"
 #include "creature/ai/monsters/states/monster_state_smart_terrain_task.h"
 #include "creature/ai/monsters/group_states/group_state_rest_idle.h"
 #include "creature/ai/monsters/group_states/group_state_custom.h"
@@ -14,6 +15,7 @@
 #include "creature/ai/monsters/state.h"
 #include "creature/ai/monsters/state_defs.h"
 #include "creature/ai/monsters/state_tree.h"
+#include "level/da_ai.h"
 #include "object/GameObject.h"
 
 std::span<const StateNode> CStateGroupRest::tree()
@@ -25,6 +27,7 @@ std::span<const StateNode> CStateGroupRest::tree()
         state_node<CStateMonsterSmartTerrainTask>(eStateSmartTerrainTask),
         state_node<CStateGroupRestIdle>(eStateRest_Idle),
         state_node<CStateCustomGroup>(eStateCustom),
+        state_node<CStateMonsterRestRound>(eStateRest_Round),
     };
     return nodes;
 }
@@ -49,6 +52,22 @@ void CStateGroupRest::critical_finalize()
     inherited::critical_finalize();
 
     object->anomaly_detector().deactivate();
+}
+
+bool CStateGroupRest::goes_round()
+{
+    if (!DaAi::feature(DaAi::Feature::social))
+        return false;
+    CState* const round = get_state(eStateRest_Round);
+    if (prev_substate == eStateRest_Round)
+        return !round->check_completion();
+    // One that lies down to sleep sleeps itself out first.
+    if (prev_substate == eStateRest_Sleep || scenes.state_to_resume == eStateRest_Sleep ||
+        !round->check_start_conditions())
+        return false;
+    if (scenes.playing())
+        scenes.stop();
+    return true;
 }
 
 void CStateGroupRest::execute()
@@ -97,6 +116,8 @@ void CStateGroupRest::execute()
 
             if (move_to_home_point)
                 select_state(eStateRest_MoveToHomePoint);
+            else if (goes_round())
+                select_state(eStateRest_Round);
             else
             {
                 // check squad behaviour

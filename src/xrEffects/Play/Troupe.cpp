@@ -184,9 +184,12 @@ Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effec
         for (const Renderer& renderer : emitter.renderers)
         {
             const float far_end = renderer.settings.number("far", 0);
+            // Liquids cast nothing.
+            const bool shades = renderer.shown == Shown::Volume && renderer.settings.number("surface", 0) <= 0;
             part.shows.push_back({emitter.card ? Act() : Act(renderer.program, part.lanes), renderer.settings.text("sort", "depth") != "none",
-                renderer.settings.number("near", 0), far_end > 0 ? far_end : flt_max, renderer.settings.truth("unseen", false)});
+                renderer.settings.number("near", 0), far_end > 0 ? far_end : flt_max, renderer.settings.truth("unseen", false), shades});
             part.draws_unseen |= part.shows.back().unseen;
+            casts |= shades;
         }
         for (const Handler& handler : emitter.handlers)
         {
@@ -216,6 +219,7 @@ Troupe::Troupe(std::shared_ptr<const Effect> effect_, const u32 quality) : effec
             }));
         }
     }
+    find_order();
     const auto names = standard_names();
     for (const Effect::Told& told : effect->told)
     {
@@ -298,6 +302,38 @@ void Troupe::leave(const u32 instance)
     --playing;
 }
 
+void Troupe::find_order()
+{
+    std::vector<bool> stands(parts.size());
+    const auto waits = [&](const u32 number) {
+        return std::ranges::any_of(parts[number].emitter->handlers, [&](const Handler& handler) {
+            return handler.emitter != no_slot && handler.emitter != number && !stands[handler.emitter];
+        });
+    };
+    while (order.size() < parts.size())
+    {
+        u32 first = no_slot, next = no_slot;
+        for (u32 number = 0; number < parts.size() && next == no_slot; ++number)
+            if (!stands[number])
+            {
+                first = std::min(first, number);
+                if (!waits(number))
+                    next = number;
+            }
+        // Of those who hear one another the first one written begins.
+        if (next == no_slot)
+            next = first;
+        Part& part = parts[next];
+        for (u32 i = 0; i < part.heard.size(); ++i)
+            if (const u32 source = part.emitter->handlers[i].emitter; source != no_slot && source != next)
+                part.heard[i].is_late = !stands[source];
+        stands[next] = true;
+        order.push_back(next);
+    }
+    for (Part& part : parts)
+        part.first_handler = std::exchange(handlers, handlers + u32(part.heard.size()));
+}
+
 bool Troupe::is_over(const u32 instance) const
 {
     const Instance& it = instances[instance];
@@ -315,7 +351,7 @@ bool Troupe::is_over(const u32 instance) const
 bool Troupe::is_empty(const u32 instance) const
 {
     const Instance& it = instances[instance];
-    return effect->has_grids ? it.empty > limits.lasts : !it.living;
+    return !it.awaits && (effect->has_grids ? it.empty > limits.lasts : !it.living);
 }
 
 std::vector<Cells> Troupe::grids(const u32 instance) const

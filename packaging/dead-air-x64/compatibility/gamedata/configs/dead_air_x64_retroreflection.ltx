@@ -1,0 +1,174 @@
+; What returns the light of a lamp to the one who bears it (docs/dead-air/MODDING.md, "Eyes and signs in the light of a
+; lamp"): the eyes of animals and road signs. A module adds its own by a change of this file: a line of a list below and,
+; for another kind of eyes or of sheets, a section of its own.
+
+; A model without its extension = the section of its eyes, how much larger it is than the one they were measured on.
+; The names take * and ?; of the masks a name fits, the one with the most letters holds; none: the model has no such eyes.
+; The carcasses hold still and have their eyes closed.
+[eyes_of_models]
+; The blind dogs have scars for eyes, all but the red ones.
+monsters\dog\dog_red*                = eyes_dog
+monsters\dog\dog_red*_big            = eyes_dog, 1.05
+monsters\dog\dog_red*_small          = eyes_dog, 0.85
+monsters\dog\dog_red*_dead           = none
+monsters\pseudodog\*                 = eyes_pseudodog
+monsters\pseudodog\*_big             = eyes_pseudodog, 1.2
+monsters\pseudodog\*_small           = eyes_pseudodog, 0.75
+monsters\pseudodog\*_dead            = none
+monsters\up_monsters\pseudodog_noah  = eyes_pseudodog
+monsters\cat\*                       = eyes_cat
+monsters\cat\cat_strong*             = eyes_cat, 1.1
+monsters\cat\cat_weak*               = eyes_cat, 0.75
+monsters\chimera\*                   = eyes_chimera
+monsters\chimera\*_big               = eyes_chimera, 1.22
+monsters\chimera\*_small             = eyes_chimera, 0.75
+monsters\chimera\*_dead              = none
+monsters\mutant_boar\*               = eyes_boar
+monsters\mutant_boar\*_big           = eyes_boar, 1.25
+monsters\mutant_boar\*_small         = eyes_boar, 0.85
+monsters\mutant_boar\*_dead          = none
+monsters\flesh\*                     = eyes_flesh
+monsters\flesh\*_big                 = eyes_flesh, 1.2
+monsters\flesh\*_small               = eyes_flesh, 0.85
+monsters\flesh\*_dead                = none
+monsters\flesh\flesh_marsh           = none
+monsters\tushkano\*                  = eyes_tushkano
+monsters\tushkano\tushkano_big       = eyes_tushkano, 1.15
+monsters\tushkano\tushkano_big?      = eyes_tushkano, 1.15
+monsters\tushkano\tushkano_small     = eyes_tushkano, 0.8
+monsters\tushkano\tushkano_small?    = eyes_tushkano, 0.8
+monsters\tushkano\*_dead             = none
+monsters\rat\rat_?                   = eyes_rat
+monsters\rat\rat_weak1               = eyes_rat_weak
+monsters\rat\rat_normal1             = eyes_rat_normal
+monsters\rat\rat_strong1             = eyes_rat_normal, 1.333
+
+; eye_*    = a bone, x, y, z of the eye, x, y, z of the way it looks: metres of the pose the model rests in. A bone alone
+;            is an eye at the bone that looks along z.
+; radius   of the pupil, metres
+; color    of the light it returns, red, green, blue
+; strength how many times brighter it is than a white sheet of paper beside it
+; spread   degrees between the lamp and the viewer at which half of the light is left
+
+[eyes_dog]
+eye_right = bip01_head,  0.0658, 0.9466, 0.5110,  0.375, 0, 0.927
+eye_left  = bip01_head, -0.0658, 0.9466, 0.5110, -0.375, 0, 0.927
+radius    = 0.007
+color     = 0.55, 1.0, 0.35
+strength  = 300
+spread    = 2.5
+
+[eyes_pseudodog]
+eye_right = bip01_head,  0.0475, 0.7028, 0.7622,  0.087, 0, 0.996
+eye_left  = bip01_head, -0.0475, 0.7028, 0.7622, -0.087, 0, 0.996
+radius    = 0.010
+color     = 0.95, 1.0, 0.35
+strength  = 300
+spread    = 2.5
+
+[eyes_cat]
+eye_right = bip01_head,  0.0568, 0.8300, 0.7090,  0.208, 0, 0.978
+eye_left  = bip01_head, -0.0568, 0.8300, 0.7090, -0.208, 0, 0.978
+radius    = 0.008
+color     = 0.70, 1.0, 0.30
+strength  = 350
+spread    = 2.5
+
+; Of its two heads the one it bites with, turned aside in the pose it rests in.
+[eyes_chimera]
+eye_right = head_boss, 0.2124, 0.7607, 0.6387, 0.707, 0, 0.707
+eye_left  = head_boss, 0.0712, 0.7717, 0.7112, 0.259, 0, 0.966
+radius    = 0.012
+color     = 1.0, 0.80, 0.28
+strength  = 300
+spread    = 2.5
+
+; The eyes of swine have no mirror behind the retina: a dull red.
+[eyes_boar]
+eye_right = bip01_head,  0.1074, 0.6951, 1.5844,  0.743, 0, 0.669
+eye_left  = bip01_head, -0.1074, 0.6951, 1.5844, -0.743, 0, 0.669
+radius    = 0.007
+color     = 1.0, 0.38, 0.16
+strength  = 110
+spread    = 2.5
+
+[eyes_flesh]
+eye_right = bip01_head,  0.0943, 1.2283, 0.5519,  0.208, 0, 0.978
+eye_left  = bip01_head, -0.1387, 1.2135, 0.5610, -0.342, 0, 0.940
+radius    = 0.011
+color     = 1.0, 0.42, 0.20
+strength  = 110
+spread    = 2.5
+
+[eyes_tushkano]
+eye_right = bip01_head,  0.0473, 0.5508, 0.2752,  0.707, 0, 0.707
+eye_left  = bip01_head, -0.0473, 0.5508, 0.2752, -0.707, 0, 0.707
+radius    = 0.007
+color     = 1.0, 0.45, 0.18
+strength  = 160
+spread    = 2.5
+
+; The rats look along -z.
+[eyes_rat]
+eye_right = bip01_head, -0.0357, 0.1617, -0.3398, -0.819, 0, -0.574
+eye_left  = bip01_head,  0.0332, 0.1608, -0.3422,  0.819, 0, -0.574
+radius    = 0.004
+color     = 1.0, 0.34, 0.16
+strength  = 130
+spread    = 2.5
+
+[eyes_rat_weak]:eyes_rat
+eye_right = bip01_head, -0.0368, 0.1602, -0.3425, -0.819, 0, -0.574
+eye_left  = bip01_head,  0.0342, 0.1639, -0.3405,  0.819, 0, -0.574
+
+[eyes_rat_normal]:eyes_rat
+eye_right = bip01_head, -0.0335, 0.2574, -0.5739, -0.819, 0, -0.574
+eye_left  = bip01_head,  0.0317, 0.2592, -0.5684,  0.819, 0, -0.574
+radius    = 0.005
+
+; A texture, the first of its shader, without its extension = the section of what it returns. The masks are those of the
+; models. A mark over another surface and a blended picture are not taken.
+[sheets_of_textures]
+prop\prop_signs           = signs_atlas
+prop\prop_signs_04        = signs_atlas_04
+prop\prop_signs_05        = signs_atlas_05
+sign\sign_stop            = signs_stop
+sign\sign_stop1           = signs
+sign\sign_stop1_rotten    = signs_rotten
+sign\sign_height?         = signs
+sign\sign_railcross1a     = signs
+sign\sign_ziggyroad1      = signs
+sign\sign_znaki           = signs_znaki
+
+; color, strength, spread: as of the eyes, the picture's own colour over them
+; part_*   the left, the upper, the right and the lower edge of a part of the picture that returns light, 0 to 1, eight of
+;          them at most; without them all of the picture does
+[signs]
+color     = 1.0, 1.0, 1.0
+strength  = 18
+spread    = 1.5
+
+[signs_rotten]:signs
+strength  = 7
+
+[signs_stop]:signs
+part_sign = 0, 0, 0.5, 1
+
+[signs_znaki]:signs
+part_sign = 0.5, 0, 1, 0.57
+
+[signs_atlas]:signs
+part_1    = 0.004, 0.318, 0.192, 0.505
+part_2    = 0.198, 0.347, 0.335, 0.483
+part_3    = 0, 0.514, 0.175, 0.748
+part_4    = 0.178, 0.488, 0.336, 0.720
+part_5    = 0.292, 0.724, 0.495, 0.997
+part_6    = 0.497, 0.786, 0.630, 0.966
+part_7    = 0.653, 0.893, 1.0, 0.995
+
+[signs_atlas_04]:signs
+part_sign = 0, 0.85, 1, 1
+
+[signs_atlas_05]:signs
+part_1    = 0.163, 0.341, 0.566, 0.457
+part_2    = 0.527, 0.342, 0.755, 0.553

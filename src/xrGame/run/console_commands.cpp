@@ -2505,6 +2505,12 @@ public:
         }
         Msg("* [qa] rain: %.1f mm/h, extinction %.2f 1/km", env::frame().precipitation.rain_mmh,
             env::frame().precipitation.extinction);
+        const env::EnvironmentFrame& now = env::frame();
+        const env::GroundWet ground = now.wet.At(Device.vCameraPosition);
+        Msg("* [qa] rain of the place: asked %.2f, here %.2f, %s; ground: film %.2f, soak %.2f, pool %.2f, the most of the level "
+            "%.2f %.2f %.2f",
+            now.rain.asked, now.rain.here, now.rain.HasGaps() ? "in showers" : "everywhere", ground.film, ground.soak, ground.pool,
+            now.wet.most.film, now.wet.most.soak, now.wet.most.pool);
         Msg("* [qa] sea: Hs %.3f m, peak %.2f m, mss %.4f, wind %.2f m/s (raw %.2f)", water.sea.x,
             water.sea.y, water.sea.z, water.sea.w, env::frame().wind.SpeedMs());
         Msg("* [qa] here: depth %.2f m, fetch %.0f m, %d wave row(s)", water.body.x, water.body.y,

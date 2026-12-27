@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <map>
 #include <mutex>
+#include <utility>
 
 namespace effects
 {
@@ -100,8 +101,11 @@ void Runner::plan(const Program& program)
             call.function = step.c;
             call.first_argument = u32(m_call_columns.size());
             call.arguments = step.b;
+            // The function writes answers while it still reads arguments: the columns of these are free after it only.
+            auto held = std::exchange(free, {});
             for (u32 k = 0; k < step.b; ++k)
                 m_call_columns.push_back(read(program->arguments[step.a + k]));
+            std::swap(free, held);
             // All the function has, also those nobody reads.
             u32 answers = 0;
             for (const FunctionValue& answer : world_function(step.c).answers)
@@ -116,6 +120,7 @@ void Runner::plan(const Program& program)
                         take(k);
                     m_call_columns[first + steps[k].by] = column[k];
                 }
+            free.insert(free.end(), held.begin(), held.end());
             continue;
         }
         if (m_native || step.op == Op::Answer)

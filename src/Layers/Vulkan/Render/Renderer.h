@@ -146,7 +146,6 @@ struct render_rain : public i_render_phase
 
     light RainLight;
     u32 context_id{ R_dsgraph_structure::INVALID_CONTEXT_ID };
-    float rain_factor{ 0.0f };
     // The world's square the map covers: its middle at the height the eye had, half its side, metres.
     struct
     {
@@ -555,6 +554,8 @@ public:
     size_t models_GetMemoryUsage() override { return Models ? Models->memory_usage() : 0; }
 
     // Occlusion culling
+    bool BoxMayBeSeen(const Fbox& box) const override;
+    void ShowFarLights(std::span<const FarLight> lights) override;
 
     // Main
     void OnCameraUpdated() override;

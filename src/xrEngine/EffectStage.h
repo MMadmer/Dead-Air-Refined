@@ -8,6 +8,7 @@
 #include "xrCrowd/Service.h"
 #include "xrEffects/Play/Bank.h"
 #include "EffectSounds.h"
+#include "FarStage.h"
 
 #include "xrEffects/Play/Player.h"
 #include "xrEffects/Play/Show.h"
@@ -26,6 +27,7 @@ class EffectStage : private Noncopyable
     effects::Player m_player;
     effects::Show m_show;
     EffectSounds m_sounds;
+    FarStage m_far;
     const IEnvironment& m_environment;
     int m_quality = -1;
     float m_pace = 1;
@@ -40,6 +42,8 @@ public:
     const effects::Show& show() const { return m_show; }
     // What the crowds among them know of the level.
     crowd::Service& crowds() { return m_crowds; }
+    // Those of the simulation who are too far away to be objects.
+    FarStage& far_life() { return m_far; }
 
     // Time passes for all of them, and what is in sight is written down for the picture. Answers how much has passed.
     float Tick(float dt);

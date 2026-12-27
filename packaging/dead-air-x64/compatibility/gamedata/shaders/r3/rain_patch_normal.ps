@@ -7,6 +7,7 @@
 // The terrain's standing water, the same mask its G-buffer pass and the reflection pass draw. It
 // also brings da_puddle_wind (w = accumulated rain travel, which slides the run-off downhill).
 #include "da_puddles.h"
+#include "da_prints.h"
 #include "da_wet_walls.h"
 
 Texture2D s_waterFall;
@@ -199,17 +200,22 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 Color : COLOR,
     if (rainCoverage <= 0.0)
         return float4(normal * 0.5, 1.0);
 
-    const float4 shadowPosition = mul(m_shadow, position);
     const float3 worldPosition = mul(m_sunmask, position);
+    const float4 here = da_wet_at(worldPosition.xz);
+    [branch]
+    if (max(max(here.x, here.y), here.z) < 0.004)
+        return float4(normal * 0.5, 1.0);
+
+    const float4 shadowPosition = mul(m_shadow, position);
     const float3 worldNormal = mul((float3x3)m_sunmask, normal);
     float wetness = shadow_rain(shadowPosition, worldPosition.xz - worldNormal.xz) * rainCoverage;
     // The foot of a wall drinks from the ground, whether the rain reaches the wall itself or not.
     const float upright = saturate((0.65 - abs(upwardFacing)) * 4.0);
     float damp = 0.0;
     [branch]
-    if (da_wet_look.x > 0.5 && !viewmodel && da_wetness.y > 0.01 && upright > 0.0 && !da_is_foliage(gbd.mtl))
+    if (da_wet_look.x > 0.5 && !viewmodel && here.y > 0.01 && upright > 0.0 && !da_is_foliage(gbd.mtl))
         damp = da_wall_damp(shadowPosition, normal, -Ldynamic_dir.xyz, worldPosition) * upright * distanceFade
-            * da_wetness.y * saturate(RainDensity.x * 4.0);
+            * here.y * saturate(RainDensity.x * 4.0);
     [branch]
     if (max(wetness, damp) <= 0.0)
         return float4(normal * 0.5, 1.0);
@@ -219,7 +225,9 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 Color : COLOR,
     // only the film and is dry a minute after the shower while soil beside it stays dark for
     // six. Before this, one global scalar darkened painted metal exactly like earth.
     const float porosity = da_porosity(gbd.mtl);
-    const float wet_level = da_wet_level(porosity);
+    const float wet_level = da_wet_level(porosity, here);
+    // The drops strike while it rains there, the water runs while the film is there.
+    const float strikes = saturate(here.w * 4.0);
 
     // Surface continuity, from the depth Laplacian of the G-buffer two pixels out. A film of
     // water is a mirror only on a continuous surface: leaf cards, grass blades and crown
@@ -274,13 +282,13 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 Color : COLOR,
         // just three times finer, because a drop on a barrel is the same drop.
         // The x4 turns the water-surface gradient the ring field returns into the much stronger
         // normal perturbation this pass has always used; a gun is not a mirror pond.
-        const float2 rings = da_rain_rings(vp.xy * 3.0, da_wetness.w, da_wet_params.y) * 4.0;
+        const float2 rings = da_rain_rings(vp.xy * 3.0, here.w, da_wet_params.y) * 4.0;
         // Thin run-off streaks crawling down the view - view-Y is "down the screen", which is
         // where water runs on whatever you hold, at any camera pitch.
         // (view-space Y points UP, so the pattern must march toward negative Y to run down)
-        const float2 run = SampleFlowNormal(float2(vp.x * 4.0, vp.y * 2.0 + da_wet_params.w * 0.25));
+        const float2 run = SampleFlowNormal(float2(vp.x * 4.0, vp.y * 2.0 + da_wet_params.w * 0.25)) * here.x;
         // Frequent tiny pops: droplets striking the weapon. Small cells, short life.
-        const float3 pop = SplashPops(vp.xy, t, 0.14, 0.45);
+        const float3 pop = SplashPops(vp.xy, t, 0.14, 0.45) * strikes;
 
         // Perturbation is built directly in view axes (no m_V rotation) and kept SMALL - the
         // old full-strength world perturbation is what deformed the whole model.
@@ -303,7 +311,7 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 Color : COLOR,
         [branch]
         // Not on foliage: a far blade shades with a canopy normal close to straight up, which passes the
         // slope gate, and a puddle must never stand on a grass blade.
-        if (da_wet_params.x > 0.5 && da_wetness.z > 0.01 && slope_gate * sky_gate > 0.0 && gbd.ground < 0.5
+        if (da_wet_params.x > 0.5 && here.z > 0.01 && slope_gate * sky_gate > 0.0 && gbd.ground < 0.5
             && !da_is_foliage(gbd.mtl))
         {
             // The occlusion transform maps VIEW space, so world offsets travel through it as
@@ -321,7 +329,7 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 Color : COLOR,
             const float fill = FillDepth(shadowPosition.xy, duv_x, duv_z, inv_dz);
             // Three centimetres of standing water is a puddle you can see; below that it is a
             // wet patch and the film already draws it.
-            puddle = saturate(fill / 0.03) * slope_gate * sky_gate * saturate(da_wetness.z);
+            puddle = saturate(fill / 0.03) * slope_gate * sky_gate * saturate(here.z);
             puddle_shine = puddle;
         }
         // Terrain carries its own standing water, placed by the terrain's G-buffer pass; the same
@@ -329,26 +337,26 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 Color : COLOR,
         // and rivulets like the mud round it, so a puddle near the camera read as more wet ground
         // and water showed only past the distance this pass fades over - a ring round the player.
         [branch]
-        if (gbd.ground > 0.5 && da_wetness.z > 0.01)
+        if (gbd.ground > 0.5 && here.z > 0.01)
         {
-            const da_puddle_result pdl = da_puddles(position.xyz, gbd.hemi, normal);
+            const da_puddle_result pdl = da_puddles(position.xyz, gbd.hemi, normal, da_print_water(worldPosition), here);
             puddle = max(puddle, saturate(pdl.mask));
         }
 
         // Same scaling reason as the viewmodel: the ring field returns a water-surface slope,
         // this pass wants a normal perturbation.
-        float2 splash = da_rain_rings(worldPosition.xz, da_wetness.w, da_wet_params.y) * 8.0;
+        float2 splash = da_rain_rings(worldPosition.xz, here.w, da_wet_params.y) * 8.0;
         [branch]
-        if (da_wet_look.x > 0.5 && upwardFacing > 0.7 && da_wetness.x > 0.01 && !da_is_foliage(gbd.mtl))
+        if (da_wet_look.x > 0.5 && upwardFacing > 0.7 && here.x > 0.01 && !da_is_foliage(gbd.mtl))
         {
-            drip = da_roof_drip(shadowPosition, vX, vZ, vUp) * da_wetness.x;
+            drip = da_roof_drip(shadowPosition, vX, vZ, vUp) * here.x;
             [branch]
-            if (drip > 0.0 && da_wetness.w > 0.02)
+            if (drip > 0.0 && here.w > 0.02)
                 splash += da_rain_ring_layer(worldPosition.xz, da_wet_params.w * 1.5, 0.52, 97.0) * (drip * 0.45);
         }
 
         // Ground pops where rings are born - a fleck of water kicked up by the drop.
-        const float3 pop = SplashPops(worldPosition.xz, da_wet_params.w * 2.0, 0.5, 0.35);
+        const float3 pop = SplashPops(worldPosition.xz, da_wet_params.w * 2.0, 0.5, 0.35) * strikes;
 
         // Rivulets on anything steep enough for water to run rather than stand. Below that the
         // stock cross-axis flow keeps the gentle slopes moving.
@@ -364,7 +372,7 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 Color : COLOR,
         if (steep > 0.0)
         {
             riv = Rivulets(dot(worldPosition.xz, da_wall_axis(mul((float3x3)m_sunmask, geometric))), -worldPosition.y,
-                da_wet_params.w, da_wetness.w) * (steep * 0.9);
+                da_wet_params.w, here.w) * (steep * 0.9 * here.x);
             [branch]
             if (da_wet_look.x > 0.5)
                 streaks = lerp(1.0, da_wall_streaks(worldPosition, wet_level), upright);
@@ -372,8 +380,8 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 Color : COLOR,
 
         const float angleFactor = 0.05 * ceil(10.0 * (1.0 - upwardWeight));
         const float flowTime = worldPosition.y * 0.5 + timers.x * angleFactor;
-        const float2 flowX = SampleFlowNormal(float2(worldPosition.z * 0.5, flowTime));
-        const float2 flowZ = SampleFlowNormal(float2(worldPosition.x * 0.5, flowTime));
+        const float2 flowX = SampleFlowNormal(float2(worldPosition.z * 0.5, flowTime)) * here.x;
+        const float2 flowZ = SampleFlowNormal(float2(worldPosition.x * 0.5, flowTime)) * here.x;
         const float xWeight = abs(worldNormal.x);
         const float zWeight = abs(worldNormal.z);
 
@@ -384,7 +392,7 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 Color : COLOR,
         const float slope_k = saturate(length(downhill) * 4.0) * upwardWeight * (1.0 - steep);
         const float2 flow_uv = worldPosition.xz * 0.7
             - normalize(downhill + float2(1e-4, 0.0)) * (da_puddle_wind.w * 0.020);
-        const float2 slope_flow = SampleFlowNormal(flow_uv) * (slope_k * 1.4);
+        const float2 slope_flow = SampleFlowNormal(flow_uv) * (slope_k * 1.4 * here.x);
 
         float3 water;
         water.x = splash.x * upwardWeight + flowZ.y * zWeight + pop.x * upwardWeight + slope_flow.x;
@@ -435,7 +443,7 @@ float4 main(float2 tc : TEXCOORD0, float2 tcJ : TEXCOORD1, float4 Color : COLOR,
     // sixth of a bright overcast in every puddle seen from above - a wet meadow read as snow.
     const float not_viewmodel = viewmodel ? 0.0 : 1.0;
     // Neither shows on the litter under the grass (da_wetness.h): the hollows of the rain map lie there as well.
-    const float film = da_wetness.x * wetness * streaks * (0.20 + 0.08 * drip);
+    const float film = here.x * wetness * streaks * (0.20 + 0.08 * drip);
     const float gloss_add = max(film, puddle_shine * 0.50) * da_film_holds(gbd.gloss) * cont * not_viewmodel;
 
     // The normal's length carries the finished gloss (0.5 none, 1 full); alpha carries the

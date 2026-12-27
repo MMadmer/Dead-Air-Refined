@@ -57,6 +57,7 @@ enum class Kind : u8
     search_assign,
     all_clear,
     surrender,
+    threatened, // the player threatens the sender, who is at peace with him: a call for the guards, no news of an enemy
     count
 };
 
@@ -89,7 +90,7 @@ constexpr bool enemy_kind(Kind kind)
 
 // Meaning of Message::extra by kind: flanking - side (0 left, 1 right); search_assign and all_clear - the search
 // lane's packed addressee, generation and spot; grenade - 1 for a friendly grenade; man_down - 1 when the man is
-// wounded, not dead. Other kinds: 0.
+// wounded, not dead; threatened - what he is threatened with (Social::Cause). Other kinds: 0.
 struct Message
 {
     Kind kind{};

@@ -36,6 +36,9 @@ struct Start
 };
 
 // Whose eyes the effects are played for.
+// How far behind a volume its shadow is looked for in sight, metres.
+constexpr float shadow_reach = 100.f;
+
 struct Viewer
 {
     Fvector position{}, forward{0, 0, 1}, up{0, 1, 0}, right{1, 0, 0};
@@ -43,10 +46,16 @@ struct Viewer
     u32 sides_count = 0;
     float size_at_one = 1; // how much of the picture's height a metre takes from a metre away
     float farthest = 0;    // nothing is drawn beyond; 0 for no such limit
+    Fvector shadows{};     // the way the sun's light goes, as long as the shadows that are looked for in sight; 0 for none
 
     bool sees(const Box& box) const;
+    // Whether the shadow of what fills the box may be in sight, the box itself being there or not.
+    bool sees_shadow(const Box& box) const;
     // How much is left of what stands so far away: 1 is whole. It goes over the last of its way.
     float share_at(float distance) const;
+
+private:
+    bool in_sight(const Box& box, const Fvector& way) const;
 };
 
 struct Moment
@@ -203,6 +212,7 @@ private:
 
     Troupe& troupe_of(const std::shared_ptr<const Effect>& effect);
     u32 channel_named(std::string_view name, const Layout& record);
+    u32 last_channel(std::string_view name) const; // none has the name: no_slot
     const Slot* find(Handle handle) const;
     Instance* instance_of(Handle handle);
     std::optional<Spot> spot_of(const Agent& agent) const;
@@ -255,7 +265,6 @@ public:
     // Nothing more is born; what lives lives out.
     void stop(Handle handle);
     void remove(Handle handle);
-    void remove_all();
     bool is_playing(Handle handle) const { return find(handle) != nullptr; }
     // What its particles have to be heard with since the last tick, in their order. Until the next one.
     std::span<const Sounding> sounds() const { return m_sounds; }
@@ -290,6 +299,9 @@ public:
     // Those within a radius of a place, all when it is 0, answer the signal in their next tick. How many there are.
     u32 call(Handle handle, u32 emitter, std::string_view signal, const Fvector& place, float radius, float power);
     bool call(const Agent& agent, std::string_view signal, const Fvector& place, float power);
+    // The first of them within a radius of the way from one place to another, as a bullet flies: it answers the signal, whose
+    // place is where the way begins. Its number, no_slot when nobody stands there.
+    u32 call_along(Handle handle, u32 emitter, std::string_view signal, const Fvector& from, const Fvector& to, float radius, float power);
     std::vector<u32> agents_near(Handle handle, u32 emitter, const Fvector& place, float radius) const;
     // What is kept of one under a name such as "position"; none when it is gone or nothing of the name is kept.
     std::optional<std::array<float, 4>> get(const Agent& agent, std::string_view name) const;

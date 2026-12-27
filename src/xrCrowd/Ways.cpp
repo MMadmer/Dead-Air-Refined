@@ -112,6 +112,56 @@ u32 Ways::step(const u32 node, const u32 side) const
     return half == Nav::Floor::None ? half : m_floor->neighbours(half)[(side - sides + 1) % sides];
 }
 
+Ways::Next Ways::ahead(const Field& field, const Fvector& goal, const u32 goal_node, const Fvector& place, const u32 node) const
+{
+    std::array<u32, look_ahead> on;
+    u32 count = 0;
+    for (u32 at = node; count < look_ahead && at != field.goal; ++count)
+    {
+        const Block* const block = field.find(at);
+        at = step(at, block->to[at % Block::nodes]);
+        on[count] = at;
+    }
+    Next next{node, place};
+    for (u32 i = count; i--;)
+    {
+        next = {on[i], on[i] == goal_node ? goal : m_floor->place_of(on[i])};
+        if (!i || is_straight(*m_floor, node, place, on[i], next.place))
+            break;
+    }
+    return next;
+}
+
+Ways::Traced Ways::trace(const Fvector& goal, const u32 goal_node, const Fvector& from, u32 node, std::vector<Fvector>& way) const
+{
+    way.clear();
+    if (!m_floor || node == Nav::Floor::None || goal_node == Nav::Floor::None)
+        return Traced::NoWay;
+    const auto known = m_fields.find(goal_node);
+    const Field* const field = known != m_fields.end() ? known->second.get() : nullptr;
+    if (field)
+        field->asked.store(m_turn, std::memory_order_relaxed);
+    if (!field || field->far(node) == unknown)
+    {
+        if (field && field->is_whole())
+            return Traced::NoWay;
+        const Wish wanted{goal_node, node};
+        wish({&wanted, 1});
+        return Traced::Growing;
+    }
+    Fvector at = from;
+    way.push_back(at);
+    while (node != goal_node)
+    {
+        const Next next = ahead(*field, goal, goal_node, at, node);
+        node = next.node;
+        way.push_back(at = next.place);
+    }
+    if (way.size() == 1)
+        way.push_back(goal);
+    return Traced::Found;
+}
+
 Lead Ways::lead(const Fvector& goal, const u32 goal_node, const Fvector& place, const u32 node, std::vector<Wish>& wishes) const
 {
     if (!m_floor || node == Nav::Floor::None || goal_node == Nav::Floor::None)
@@ -148,23 +198,7 @@ Lead Ways::lead(const Fvector& goal, const u32 goal_node, const Fvector& place, 
             return {};
     }
 
-    // As far on as one gets in a straight line: the ways of the nodes themselves have eight directions only.
-    std::array<u32, look_ahead> on;
-    u32 count = 0;
-    for (u32 at = node; count < look_ahead && at != field->goal; ++count)
-    {
-        const Block* const block = field->find(at);
-        at = step(at, block->to[at % Block::nodes]);
-        on[count] = at;
-    }
-    Fvector to = place;
-    for (u32 i = count; i--;)
-    {
-        to = on[i] == goal_node ? goal : m_floor->place_of(on[i]);
-        if (!i || is_straight(*m_floor, node, place, on[i], to))
-            break;
-    }
-    return {level_way(to), std::max(float(far) * m_floor->cell() * 0.1f, straight_on)};
+    return {level_way(ahead(*field, goal, goal_node, place, node).place), std::max(float(far) * m_floor->cell() * 0.1f, straight_on)};
 }
 
 void Ways::wish(const std::span<const Wish> wishes) const

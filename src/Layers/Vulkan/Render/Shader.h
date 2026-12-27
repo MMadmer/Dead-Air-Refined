@@ -139,6 +139,8 @@ struct Shader : public xr_resource_flagged
     ref_selement E[6]; // 0=deffer, 1=norm_lod1(normal), 2=psm, 3=ssm, 4=dsm
     // How many textures had been unloaded when all of its own were last found loaded (da_texture_stream_there).
     mutable u32 whole_at{};
+    // How its first texture returns the light of a lamp to the one who bears it (da_retro_sheet_of), 0: it does not.
+    u16 retro{};
     Shader() = default;
     ~Shader();
     BOOL equal(Shader* S);

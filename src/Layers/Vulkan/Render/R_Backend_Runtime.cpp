@@ -176,23 +176,25 @@ void CBackend::set_Resources(gvk::Stage stage, u32 first, u32 count, gvk::Shader
         set_Resource(stage, first + i, views[i]);
 }
 
+void CBackend::set_Sampler(gvk::Stage stage, u32 slot, gvk::SamplerState* sampler)
+{
+    if (samplers.holds(stage, slot, sampler))
+        return;
+    draws.flush();
+    samplers.set(stage, slot, sampler);
+}
+
 void CBackend::set_Samplers(gvk::Stage stage, const CSamplerStateCache::HArray& handles)
 {
     VERIFY(handles.size() <= samplers.kSlots);
-    const auto set = [&](u32 slot, gvk::SamplerState* sampler) {
-        if (samplers.holds(stage, slot, sampler))
-            return;
-        draws.flush();
-        samplers.set(stage, slot, sampler);
-    };
     u32 rest = samplers.bound(stage);
     for (u32 slot = 0; slot < handles.size(); ++slot)
     {
-        set(slot, SSManager.state(context_id, handles[slot]));
+        set_Sampler(stage, slot, SSManager.state(context_id, handles[slot]));
         rest &= ~(1u << slot);
     }
     for (; rest; rest &= rest - 1)
-        set(u32(std::countr_zero(rest)), nullptr);
+        set_Sampler(stage, u32(std::countr_zero(rest)), nullptr);
 }
 
 void CBackend::set_Textures(STextureList* list)

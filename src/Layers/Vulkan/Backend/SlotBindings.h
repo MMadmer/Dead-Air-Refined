@@ -42,6 +42,13 @@ public:
         return (s.known >> slot & 1) && s.objects[slot] == object;
     }
 
+    // Null for a slot that is not known.
+    Object* at(gvk::Stage stage, u32 slot) const
+    {
+        const Stage& s = m_stages[u32(stage)];
+        return slot < Slots && s.known >> slot & 1 ? s.objects[slot] : nullptr;
+    }
+
     // The slots that hold an object.
     u32 bound(gvk::Stage stage) const { return m_stages[u32(stage)].bound; }
 

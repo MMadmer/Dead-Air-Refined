@@ -23,6 +23,14 @@ explosions\effects\campfire_06_flame            = campfire
 explosions\effects\campfire_06_glow             = off
 explosions\effects\campfire_flame_bed_fireplace = fireplace
 
+; [hot_air]: a particle effect that bends the picture behind it = how strongly, from 0 to 1. The
+; sprites of a fire ask for a fifth, which their shader does not read.
+[hot_air]
+explosions\effects\campfire_distort          = 0.2
+explosions\effects\campfire_distort_short    = 0.2
+explosions\effects\fire_distort              = 0.2
+explosions\effects\fire_distort_big          = 0.2
+
 ; radius       fuel bed radius, m
 ;
 ; The flame is a combusting fluid on a 64x96x64 grid whose fuel comes off the surfaces the fire

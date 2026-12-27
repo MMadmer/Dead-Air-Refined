@@ -164,7 +164,10 @@ public:
         if (message == LuaMessageType::Error || message == LuaMessageType::Message || g_LuaDebug.test(1))
         {
             string4096 log; // a longer text is cut
-            result = std::snprintf(log, sizeof(log), format, args...);
+            if constexpr (sizeof...(Args) > 0)
+                result = std::snprintf(log, sizeof(log), format, args...);
+            else
+                result = std::snprintf(log, sizeof(log), "%s", format);
 
             auto [logHeader, luaLogHeader] = get_message_headers(message);
             Log(logHeader, log);

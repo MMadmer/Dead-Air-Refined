@@ -11,6 +11,7 @@
 #include "level/da_snow_bake.h"
 #include "alife/saved_game_wrapper.h"
 #include "alife/saved_group.h"
+#include "level/ground_water_game.h"
 #include "level/voxel_terrain_game.h"
 #include "xrAssets/Lane.h"
 #include "xrServices/ContentService.h"
@@ -48,6 +49,7 @@ bool CLevel::net_Start(const char* op_server, const char* op_client)
     load.add_after(IRender::LEVEL_SHADERS, {.name = "the models around the player", .work = [this] { AnnounceModels(); }});
     // The level's collision is whole then; the renderer's ground and the fields below read what was dug.
     load.add_after(IRender::LEVEL_STANDS, {.name = "the terrain's edits", .needs = {IRender::LEVEL_STANDS}, .work = &VoxelGame::OnLevelLoaded});
+    load.add_after(IRender::LEVEL_STANDS, {.name = "the wetness of the ground", .needs = {IRender::LEVEL_STANDS}, .work = &GroundGame::OnLevelLoaded});
     load.add({.name = "the world's fields", .needs = {IRender::LEVEL_STANDS, "the terrain's edits"}, .lane = Lane::Beside,
         .work = [this] { da_bake_world_fields(ObjectSpace); }});
     load.add({.name = "the paths", .work = [this] { LoadObjects(); }, .title = "st_loading_ai_objects", .rest = true});

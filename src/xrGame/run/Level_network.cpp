@@ -8,6 +8,7 @@
 #include "level/da_ai.h"
 #include "level/da_shells.h"
 #include "object/da_snow_deformers.h"
+#include "object/soft_ground.h"
 #include "object/debris.h"
 #include "object/frame_systems.h"
 #include "object/presence.h"
@@ -58,6 +59,7 @@ void forget_game()
     da_shells::forget();
     da_ice_reset();
     da_snow_deform_reset();
+    soft_ground::reset();
 }
 } // namespace
 

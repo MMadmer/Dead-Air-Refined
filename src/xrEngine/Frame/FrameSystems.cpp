@@ -110,8 +110,8 @@ constexpr System systems[]{
     {"loading screen", Phase::Interface, &run_loading_screen, Data::Clock, Data::Windows},
     {"editor", Phase::Interface, &run_editor, Data::Clock | Data::Devices, thinking | Data::Weather},
     {"view", Phase::Interface, [] { Device.FixView(); }, Data::Clock, Data::View | Data::Windows | Data::Picture},
-    {"particles", Phase::Interface, [] { g_pGamePersistent->UpdateParticles(); }, Data::Clock | Data::Weather | Data::Objects,
-        Data::Picture},
+    {"particles", Phase::Interface, [] { g_pGamePersistent->UpdateParticles(); },
+        Data::Clock | Data::Weather | Data::Objects | Data::View | Data::Offline, Data::Picture | Data::Scripts},
 
     // The motions advance and tell the ends they come to, which the game answers at once.
     {"poses", Phase::Pose, [] { poses::phase().publish(); }, Data::Clock | Data::Objects | Data::Bodies, thinking},

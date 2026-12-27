@@ -283,6 +283,12 @@ void CEntity::set_death_time()
     m_game_death_time = ai().get_alife() ? ai().alife().time_manager().game_time() : Level().GetGameTime();
 }
 
+bool CEntity::eyes_shut() const
+{
+    constexpr u32 kGlazed = 5000; // ms after death
+    return !g_Alive() && Device.dwTimeGlobal > m_level_death_time + kGlazed;
+}
+
 bool CEntity::IsFocused() const { return (smart_cast<const CEntity*>(g_pGameLevel->CurrentEntity()) == this); }
 IFactoryObject* CEntity::_construct()
 {

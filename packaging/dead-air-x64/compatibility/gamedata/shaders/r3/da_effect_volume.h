@@ -28,6 +28,12 @@ float3 da_volume_to_cells(float3 P)
 	return float3(dot(da_volume_in_x.xyz, P) + da_volume_in_x.w, dot(da_volume_in_y.xyz, P) + da_volume_in_y.w, dot(da_volume_in_z.xyz, P) + da_volume_in_z.w);
 }
 float3 da_volume_way_to_cells(float3 V) { return float3(dot(da_volume_in_x.xyz, V), dot(da_volume_in_y.xyz, V), dot(da_volume_in_z.xyz, V)); }
+// How many times `along` it is from a place in cells to each of the faces it goes to.
+float3 da_volume_ends(float3 cell, float3 along)
+{
+	const float3 safe = select(abs(along) < 1e-5f, 1e-5f, along);
+	return (step(0.0f, safe) * da_volume_cells - cell) / safe;
+}
 float3 da_volume_to_world(float3 cell)
 {
 	const float3 k = cell / da_volume_cells;
@@ -36,5 +42,12 @@ float3 da_volume_to_world(float3 cell)
 
 // Where a cell's own middle, or a place between them, is in a texture that has a texel for each `of` cells a side.
 float3 da_volume_uvw(float3 cell, float of) { return clamp(cell / of, 0.5f, ceil(da_volume_cells / of) - 0.5f) * of * da_volume_texel.xyz; }
+
+// Nothing is cut off square where the grid ends: the faces are soft and the corners between them round.
+float da_volume_face(float3 cell)
+{
+	const float3 past = saturate(1.0f - min(cell, da_volume_cells - cell) / max(da_volume_media.z, 0.01f));
+	return smoothstep(0.0f, 1.0f, 1.0f - length(past));
+}
 
 #endif

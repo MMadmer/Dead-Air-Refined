@@ -10,6 +10,7 @@
 
 #include "FLOD.h"
 #include "LightTrack.h"
+#include "da_impostors.h"
 #include "StaticScene.h"
 #include "da_texture_stream.h"
 #include "FTreeVisual.h"
@@ -42,37 +43,33 @@ bool R_dsgraph_structure::fade_view() const
     return o.is_main_pass && o.phase == CRender::PHASE_NORMAL && ps_r__fade_time > 0.f;
 }
 
-float R_dsgraph_structure::fade_gate(dxRender_Visual* visual, bool in_range)
+float R_dsgraph_structure::fade_gate(VisFade& fade, bool in_range)
 {
-    vis_data& vis = visual->vis;
     const float now = Device.fTimeGlobal;
     const float span = ps_r__fade_time;
     const auto share = [&] {
-        const float t = clampr((now - vis.fade_since) / span, 0.f, 1.f);
-        return vis.fade_in ? t : 1.f - t;
+        const float t = clampr((now - fade.since) / span, 0.f, 1.f);
+        return fade.in ? t : 1.f - t;
     };
     // Judged without a gap, a flip starts a fade from where the last one stands. After a gap - out of the frustum,
     // behind an occluder, first sight - the verdict holds at once: the visual entered the view, it did not cross
     // its distance in it.
-    if (Device.dwFrame - vis.fade_frame <= 2)
+    if (Device.dwFrame - fade.frame <= 2)
     {
-        if (in_range != vis.fade_in)
+        if (in_range != fade.in)
         {
             const float was = share();
-            vis.fade_in = in_range;
-            vis.fade_since = now - (in_range ? was : 1.f - was) * span;
+            fade.in = in_range;
+            fade.since = now - (in_range ? was : 1.f - was) * span;
         }
     }
     else
     {
-        vis.fade_in = in_range;
-        vis.fade_since = now - span;
+        fade.in = in_range;
+        fade.since = now - span;
     }
-    vis.fade_frame = Device.dwFrame;
-    const float cover = share();
-    if (cover > 0.f)
-        ++fade_counts[cover < 1.f];
-    return cover;
+    fade.frame = Device.dwFrame;
+    return share();
 }
 
 ICF float CalcSSA(float& distSQ, Fvector& C, dxRender_Visual* V)
@@ -87,7 +84,8 @@ ICF float CalcSSA(float& distSQ, Fvector& C, float R)
     return R / distSQ;
 }
 
-void R_dsgraph_structure::insert_dynamic(const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual, Fvector& Center)
+void R_dsgraph_structure::insert_dynamic(
+    const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual, Fvector& Center, float share)
 {
     const Fmatrix& xform = part.xform;
 
@@ -100,11 +98,12 @@ void R_dsgraph_structure::insert_dynamic(const ScenePart& part, IRenderable* roo
     if (fade_view() && !(part.flags & ScenePart::Hands))
     {
         // One kept last time stays until it is smaller by the dead band of the level's own (LeafGroup.h).
-        const float limit = pVisual->vis.fade_in ? r_ssaDISCARD / _sqr(LeafGroup::Sticky) : r_ssaDISCARD;
-        const float cover = fade_gate(pVisual, SSA > limit);
+        const float limit = pVisual->vis.fade.in ? r_ssaDISCARD / _sqr(LeafGroup::Sticky) : r_ssaDISCARD;
+        const float cover = fade_gate(pVisual->vis.fade, SSA > limit);
         if (cover <= 0.f)
             return;
-        pVisual->vis.fade_draw = ps_r__fade_qa > 0.f ? ps_r__fade_qa : _min(cover, pVisual->vis.share);
+        ++fade_counts[cover < 1.f];
+        pVisual->vis.fade_draw = ps_r__fade_qa > 0.f ? ps_r__fade_qa : std::min({cover, pVisual->vis.share, share});
     }
     else if (SSA <= r_ssaDISCARD)
         return;
@@ -180,6 +179,8 @@ void R_dsgraph_structure::insert_dynamic(const ScenePart& part, IRenderable* roo
         mapWmark.insert_anyway(distSQ, _MatrixItemS({ SSA, root, pVisual, xform, sh }));
         return;
     }
+    if (vis_sh->retro && o.is_main_pass && o.phase == CRender::PHASE_NORMAL && sh->flags.iPriority / 2 == 0)
+        da_retro_add_sheet(retro, *pVisual, xform, SSA);
 
     for (u32 iPass = 0; iPass < sh->passes.size(); ++iPass)
     {
@@ -207,7 +208,7 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
     if (cover < 1.f)
     {
         pVisual->vis.fade_draw = cover;
-        pVisual->vis.fade_frame = Device.dwFrame;
+        pVisual->vis.fade.frame = Device.dwFrame;
     }
 
     // Distortive geometry should be marked and the renderer special-cases it
@@ -268,6 +269,8 @@ void R_dsgraph_structure::insert_static(dxRender_Visual* pVisual, float cover)
         mapWmark.insert_anyway(distSQ, _MatrixItemS({ SSA, nullptr, pVisual, Fidentity, sh }));
         return;
     }
+    if (vis_sh->retro && o.is_main_pass && o.phase == CRender::PHASE_NORMAL && sh->flags.iPriority / 2 == 0)
+        da_retro_add_sheet(retro, *pVisual, Fidentity, SSA);
 
     if (val_feedback && counter_S == val_feedback_breakp)
         val_feedback->rfeedback_static(pVisual);
@@ -307,7 +310,28 @@ void R_dsgraph_structure::add_viewer_parts(std::span<const ScenePart> parts)
     }
 }
 
-void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual)
+float R_dsgraph_structure::add_impostor(const ScenePart& part, IRenderable* root, CKinematics& model)
+{
+    if (part.flags & ScenePart::Hands)
+        return 0.f;
+    const bool main_view = o.is_main_pass && o.phase == CRender::PHASE_NORMAL;
+    Fvector centre;
+    part.xform.transform_tiny(centre, model.vis.sphere.P);
+    ImpostorCard* card = da_impostor_card(model, part.xform, centre, main_view);
+    if (!card)
+        return 0.f;
+    float share = 1.f;
+    if (main_view)
+        share = fade_view() ? fade_gate(card->fade, card->stands) : float(card->stands);
+    // A lamp beside the model would throw the texels of its pictures on the walls.
+    else if (o.view_pos.distance_to_sqr(centre) < _sqr(8.f * card->vis.sphere.R))
+        return 0.f;
+    if (share > 0.f)
+        insert_dynamic(part, root, card, centre, share);
+    return share;
+}
+
+void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* root, dxRender_Visual* pVisual, float share)
 {
     if (!pVisual)
         return;
@@ -323,7 +347,7 @@ void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* 
         {
                                                          // [use shader data from parent model, rather than it childrens]
 
-            add_leafs_dynamic(part, root, i);
+            add_leafs_dynamic(part, root, i, share);
         }
     }
         return;
@@ -350,11 +374,18 @@ void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* 
         {
             pV->CalculateBones(TRUE);
             if (o.phase == CRender::PHASE_NORMAL && !(part.flags & ScenePart::Hands))
+            {
                 pV->shown_frame = Device.dwFrame;
+                if (o.is_main_pass && !(part.flags & (ScenePart::Ghost | ScenePart::EyesShut)))
+                    da_retro_add_eyes(retro, *pV, part.xform);
+            }
+            share -= add_impostor(part, root, *pV);
+            if (share <= 0.f)
+                return;
             for (auto& i : pV->children)
             {
                                                              // [use shader data from parent model, rather than it childrens]
-                add_leafs_dynamic(part, root, i);
+                add_leafs_dynamic(part, root, i, share);
             }
         }
     }
@@ -365,7 +396,7 @@ void R_dsgraph_structure::add_leafs_dynamic(const ScenePart& part, IRenderable* 
         // Calculate distance to it's center
         Fvector Tpos;
         part.xform.transform_tiny(Tpos, pVisual->vis.sphere.P);
-        insert_dynamic(part, root, pVisual, Tpos);
+        insert_dynamic(part, root, pVisual, Tpos, share);
     }
         return;
     }

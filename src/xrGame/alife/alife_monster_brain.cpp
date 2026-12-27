@@ -24,6 +24,8 @@
 #include "alife/xrServer_Object_Base.h"
 #include "alife/xrServer_Objects_ALife.h"
 
+OfflineLeg CALifeMonsterBrain::leg() const { return std::as_const(*m_movement_manager).leg(); }
+
 CALifeMonsterBrain::CALifeMonsterBrain(object_type* object)
 {
     VERIFY(object);

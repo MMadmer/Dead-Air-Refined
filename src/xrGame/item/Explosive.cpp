@@ -28,7 +28,9 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "level/da_water_impact.h"
 #include "level/da_ice_game.h"
+#include "level/small_animals.h"
 #include "object/da_snow_deformers.h"
+#include "object/soft_ground.h"
 #include "object/debris.h"
 #include "xrEngine/da_particle_suppress.h"
 
@@ -185,8 +187,11 @@ void CExplosive::Explode()
     // cube-root scaling: bigger charge = same kick at proportionally larger distance).
     env::services().wind.Impulse(pos, m_fBlastRadius, 1.15f);
     debris::blast(pos, m_fBlastRadius, m_fBlastHitImpulse);
-    // ...and through the snow: a blast near the ground blows a ragged hole down to the ground.
+    // ...and through the snow: a blast near the ground blows a ragged hole down to the ground, or a bowl into soft one.
     da_snow_deform_crater(pos, m_fBlastRadius);
+    soft_ground::blast(pos, m_fBlastRadius);
+    if (Level().m_SmallAnimals)
+        Level().m_SmallAnimals->Blast(pos);
 
     // Water response: an epicentre in a puddle throws the water out. The fountain size
     // follows how much water is actually THERE (mask x wetness - a shallow film cannot
@@ -248,7 +253,7 @@ void CExplosive::Explode()
                 const float mask = open_water ? 1.f : env::frame().PuddleAt(gp, n.y);
                 if (mask > wcfg.mid_threshold)
                 {
-                    const float depth = open_water ? 1.f : mask * water.puddle_wet;
+                    const float depth = open_water ? 1.f : mask * env::frame().wet.At(gp).pool;
                     service.Ring(gp, std::max(m_fBlastRadius * wcfg.ring_radius_scale, 2.f));
                     if (!open_water)
                         service.Drain(gp,

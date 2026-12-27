@@ -118,6 +118,11 @@ void CBaseMonster::squad_notify()
             goal.type = MG_WalkGraph;
         else if (state == eStateRest_LookOpenPlace)
             goal.type = MG_Rest;
+        else if (state == eStateRest_Place_Go)
+            goal.type = MG_WalkGraph;
+        // A round between two of its states goes by its own name.
+        else if (state >= eStateRest_Round && state <= eStateRest_Place_Stay)
+            goal.type = MG_Rest;
         else
             goal.entity = nullptr;
     }

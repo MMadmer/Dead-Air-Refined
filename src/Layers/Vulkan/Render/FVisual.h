@@ -17,6 +17,7 @@ public:
     void Load(LPCSTR N, IReader* data, u32 dwFlags) override;
     void Copy(dxRender_Visual* pFrom) override;
     void Release() override;
+    bool has_own_vertices() const override { return vStride != 0; }
 
     Fvisual();
     ~Fvisual() override;

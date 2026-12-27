@@ -73,6 +73,8 @@ public:
 };
 
 // What the engine tells before every tick is not kept.
+// The particles on the video card are not known here: they are born anew. So are the cells of grids, which are many.
+bool is_known(const Emitter& emitter) { return !emitter.card && !emitter.grid; }
 bool is_kept(const Layout::Entry& entry) { return !std::string_view(entry.name).starts_with("engine."); }
 
 void put_names(Writer& out, const Layout& layout)
@@ -173,8 +175,6 @@ std::vector<u8> Player::keep(const Handle handle, const u32 depth) const
         for (u32 i = 0; is_kept(entry) && i < entry.type.width; ++i)
             out.put(numbers[(entry.slot + i) * instance_lanes]);
 
-    // Those on the video card are not known here: they are born anew. So are the cells of grids, which are many.
-    const auto is_known = [](const Emitter& emitter) { return !emitter.card && !emitter.grid; };
     out.put(u32(std::ranges::count_if(troupe.effect->emitters, is_known)));
     for (u32 part = 0; part < troupe.parts.size(); ++part)
     {
@@ -278,11 +278,17 @@ Handle Player::restore(const std::span<const u8> bytes, const u32 depth)
     }
 
     float* const numbers = troupe.numbers(instance);
+    // An emitter whose particles were not kept begins anew as a whole.
+    const auto begins_anew = [&](const std::string_view its_name) {
+        return std::ranges::any_of(troupe.effect->emitters, [&](const Emitter& emitter) {
+            return !is_known(emitter) && its_name.size() > emitter.name.size() && its_name.starts_with(emitter.name) && its_name[emitter.name.size()] == '.';
+        });
+    };
     for (const Column& column : read_names(in, troupe.effect->instance))
         for (u32 i = 0; i < column.width; ++i)
         {
             const float number = in.get<float>();
-            if (column.entry && in.is_whole())
+            if (column.entry && in.is_whole() && !begins_anew(column.entry->name))
                 numbers[(column.entry->slot + i) * instance_lanes] = renewed(tickets, column, number);
         }
 
@@ -291,14 +297,16 @@ Handle Player::restore(const std::span<const u8> bytes, const u32 depth)
     {
         const std::string_view its_name = in.text();
         const auto part = std::ranges::find_if(troupe.parts, [&](const Troupe::Part& known) { return known.emitter->name == its_name; });
-        const bool is_known = part != troupe.parts.end() && !part->emitter->card && !part->emitter->grid;
+        const bool fits = part != troupe.parts.end() && is_known(*part->emitter);
         const u32 next = in.get<u32>(), living = in.get<u32>();
-        const std::vector<Column> columns = read_names(in, is_known ? part->emitter->particle : Layout{});
+        // The columns point into the layout.
+        static const Layout nothing;
+        const std::vector<Column> columns = read_names(in, fits ? part->emitter->particle : nothing);
         u32 width = 0;
         for (const Column& column : columns)
             width += column.width;
         const auto rows = in.take(size_t(living) * width * sizeof(float));
-        if (!is_known || !in.is_whole() || !width)
+        if (!fits || !in.is_whole() || !width)
             continue;
         Crowd& crowd = troupe.crowd(instance, u32(part - troupe.parts.begin()));
         crowd.next = next;

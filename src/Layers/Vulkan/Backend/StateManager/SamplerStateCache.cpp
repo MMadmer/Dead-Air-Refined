@@ -99,6 +99,24 @@ gvk::SamplerState* CSamplerStateCache::state(u32 contextId, SHandle handle) cons
     return m_bSceneBias[contextId] && rec.m_pSceneState ? rec.m_pSceneState : rec.m_pState;
 }
 
+void CSamplerStateCache::MakeRepeating(const SHandle handle)
+{
+    if (handle >= m_StateArray.size() || m_StateArray[handle].m_repeating != hInvalidHandle)
+        return;
+    gvk::SamplerDesc desc = m_StateArray[handle].m_desc;
+    desc.AddressU = gvk::TEXTURE_ADDRESS_WRAP;
+    const SHandle twin = GetState(desc);
+    m_StateArray[handle].m_repeating = twin;
+}
+
+gvk::SamplerState* CSamplerStateCache::repeating(const u32 contextId, const gvk::SamplerState* const of) const
+{
+    for (const StateRecord& rec : m_StateArray)
+        if (of && (rec.m_pState == of || rec.m_pSceneState == of) && rec.m_repeating != hInvalidHandle)
+            return state(contextId, rec.m_repeating);
+    return nullptr;
+}
+
 void CSamplerStateCache::SetMaxAnisotropy(u32 uiMaxAniso)
 {
     clamp(uiMaxAniso, (u32)1, (u32)16);

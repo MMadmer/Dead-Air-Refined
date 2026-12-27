@@ -41,7 +41,11 @@ void CAI_Stalker::renderable_Parts(SceneParts& parts)
     CInventoryOwner::renderable_Parts(parts);
 }
 
-void CAI_Stalker::Exec_Look(float dt) { sight().Exec_Look(dt); }
+void CAI_Stalker::Exec_Look(float dt)
+{
+    sight().Exec_Look(dt);
+    sight().update_glance(dt);
+}
 
 bool CAI_Stalker::feel_touch_contact(IGameObject* O)
 {

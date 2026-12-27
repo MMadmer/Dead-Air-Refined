@@ -53,6 +53,7 @@ xray_game_module(xrGamePlace
     SimpleDetector.cpp
     SimpleDetector.h
     smart_zone.h
+    soft_ground.cpp
     sound_obstacles.cpp
     space_restriction_manager.cpp
     space_restriction_shape.cpp

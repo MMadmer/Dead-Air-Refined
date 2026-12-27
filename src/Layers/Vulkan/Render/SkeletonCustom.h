@@ -1,6 +1,7 @@
 #pragma once
 
 #include "FHierrarhyVisual.h"
+#include "RetroLight.h"
 #include "da_decal_marks.h"
 #include "SkinVertex.h"
 #include "Skinning.h"
@@ -22,6 +23,7 @@ namespace xray::render
 // refs
 class CKinematics;
 class CSkeletonX;
+class ImpostorCard;
 
 //////////////////////////////////////////////////////////////////
 
@@ -138,6 +140,10 @@ public:
     u32 shown_frame{u32(-1)};
     // It has carried marks since it was spawned (da_decals.cpp).
     bool marked{};
+    // Its eyes that return the light of a lamp, in the pose it rests in (da_retro.h).
+    xr_vector<retro::Eye> eyes;
+    // What stands for it far away (da_impostors.h), none before it was nearly there.
+    std::atomic<ImpostorCard*> impostor_card{};
 
     // Where a ray of the world meets the skin, in the pose it stands in: the place and the way of the ray in the space of
     // the model, and what the place holds on to.
@@ -291,6 +297,8 @@ public:
     const Fmatrix& motion_world_prev() const { return m_motion.world_prev; }
 
 private:
+    void delete_impostor_card();
+
     bool m_is_original_lod;
 
     struct motion_history

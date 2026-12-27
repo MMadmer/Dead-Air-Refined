@@ -19,9 +19,13 @@
 namespace xray::render
 {
 class dxRender_Visual;
+struct Impostor;
 
 struct ModelBase
 {
+    ModelBase();
+    ~ModelBase();
+
     dxRender_Visual* visual{}; // none when it has no file
     ModelRest rest;
     // The instances in the game, and whoever keeps the model besides them.
@@ -32,6 +36,7 @@ struct ModelBase
     std::atomic<bool> cold{};
     bool of_level{};
     size_t system{}, video{};
+    std::unique_ptr<Impostor> impostor; // of one that may have a card far away (da_impostors.h)
     // The game thread's: instances nobody has now.
     xr_vector<dxRender_Visual*> idle;
 };

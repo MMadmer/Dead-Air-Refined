@@ -12,6 +12,13 @@
 #include "IGame_Level.h"
 #include "VoxelTerrain.h"
 #include "xrCore/Prof.h"
+#include "xrSound/SoundAcoustics.h"
+
+namespace
+{
+// The game's milliseconds between two frames that are no more the run of its clock but a jump: a sleep, a load.
+constexpr s64 jump_ms = 60000;
+} // namespace
 
 CEnvironment::CEnvironment()
 {
@@ -117,11 +124,13 @@ env::WindDrive CEnvironment::wind_drive() const
     return drive;
 }
 
-env::WeatherFrame CEnvironment::weather_frame() const
+env::WeatherFrame CEnvironment::weather_frame(const SPrecipState& precip) const
 {
-    // The weather says how much falls and the phase how much of it is water: snow wets nothing.
-    const SPrecipState& precip = da_precip();
+    // The weather says how much falls, its clouds how much of it at the eye and the phase how much of that is water: snow
+    // wets nothing.
     const CEnvDescriptorMixer& e = weather.now;
+    const float rain = rain_field.State().here;
+    const float share = e.rain_density > EPS_L ? rain / e.rain_density : 1.f;
     env::WeatherFrame w;
     w.clock = weather.Clock();
     w.weight = sky.Weight();
@@ -143,9 +152,10 @@ env::WeatherFrame CEnvironment::weather_frame() const
     w.sun_dir = e.sun_dir;
     w.sun_shafts = e.m_fSunShaftsIntensity;
     w.sun_reflection = e.sun_reflection;
-    w.rain_density = e.rain_density;
+    w.rain_density = rain;
+    w.asked_rain = e.rain_density;
     w.rain_color = e.rain_color;
-    w.wetness = e.wetness * clampr(precip.liquid, 0.f, 1.f);
+    w.wetness = clampr(e.wetness * share, 0.f, 1.f) * clampr(precip.liquid, 0.f, 1.f);
     w.snow = std::max(e.snow_factor, precip.snow_rate);
     w.season = season;
     w.water_intensity = e.m_fWaterIntensity;
@@ -160,14 +170,22 @@ IEnvironment::OpenWind CEnvironment::TellOpenWind() const
     return {air.SteadyBreeze(1.5f), {air.field_ofs.x, air.field_ofs.y, air.Swing()}};
 }
 
+Fvector CEnvironment::SunlightWay() const
+{
+    const auto [way, color] = env::frame().KeyLight();
+    return color.square_magnitude() > 0.f ? way : Fvector{};
+}
+
 void CEnvironment::Publish()
 {
     env::EnvironmentFrame& next = env::next_frame();
-    next.weather = weather_frame();
+    next.rain = rain_field.State();
+    next.wet = ground.State();
+    next.precipitation = da_precip_of(next.rain.here);
+    next.weather = weather_frame(next.precipitation);
     next.lightning = eff_Thunderbolt ? eff_Thunderbolt->Light(next.weather) : env::LightningFrame{};
     next.wind = wind.State();
     next.water = water.State();
-    next.precipitation = da_precip();
     if (g_pWorld)
         openness.Follow(voxel_terrain(*g_pWorld));
     next.openness = openness.State();
@@ -188,6 +206,10 @@ shared_str CEnvironment::SwitchCycle(const shared_str& cycle)
 
 void CEnvironment::ForgetWorld()
 {
+    // (First of all: its work may be reading the openness.)
+    ground.Reset();
+    rain_field.Reset();
+    m_game_ms = 0;
     water.Reset();
     openness.Reset();
     da_snow_field_reset();
@@ -210,9 +232,21 @@ void CEnvironment::OnFrame()
     if (delta < 0.f || delta > 1.f)
         delta = 0.03f;
     wind.Update(wind_drive(), delta);
-    water.Update(wind.State(), weather.now.rain_density, delta);
+
+    // (Before a level stands the eye is nowhere yet and the map of its openness is not whole.)
+    const bool stands = !g_pGamePersistent->Loading().active();
+    const u64 game_ms = g_pWorld->GetEnvironmentGameTime();
+    if (stands)
+    {
+        const bool jumped = Device.dwPrecacheFrame || std::abs(s64(game_ms - m_game_ms)) > jump_ms;
+        m_game_ms = game_ms;
+        rain_field.Update(weather.now, wind.State().cloud_ofs, Device.vCameraPosition, openness.State().map, delta, jumped);
+    }
+    water.Update(wind.State(), rain_field.State().here, delta);
     eff_LensFlare->OnFrame(weather.now, weather.Factor());
     eff_Thunderbolt->OnFrame(weather.now, weather.Clock(), wind);
+    if (stands)
+        ground.Update(rain_field.State(), openness.State(), wind.State(), weather, game_ms, delta);
     Publish();
 
     eff_Rain->OnFrame();
@@ -220,7 +254,9 @@ void CEnvironment::OnFrame()
 
     // A clear day is dry, a cloudy one less so, and what falls or stands in the air has all the water it can hold.
     const SDaClimateSample& air = da_climate_now();
-    GEnv.Sound->set_air(air.t_air, .5f + .3f * air.cloud + .3f * std::min(weather.now.rain_density + air.fog, 1.f));
+    const float humidity = .5f + .3f * air.cloud + .3f * std::min(weather.now.rain_density + air.fog, 1.f);
+    // The way of a sound that is far goes through many tongues of the field of gusts: it has the wind of them all.
+    GEnv.Sound->set_air(air.t_air, humidity, wind.State().SteadyBreeze(SoundWind::HEIGHT));
 }
 
 void CEnvironment::RenderSky()

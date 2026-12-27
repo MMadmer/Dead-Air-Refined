@@ -91,6 +91,7 @@ void ComposeGameConfig()
     // What the engine brings goes in before the modules, whose overlays inherit it and whose patches find it as they do
     // any other section of the game.
     lay_over(settings, "dead_air_x64_ai.ltx");
+    lay_over(settings, "dead_air_x64_animals.ltx");
     lay_over(settings, "dead_air_x64_pda3d_items.ltx");
     lay_over(settings, "dead_air_x64_animations.ltx");
     set_keys(settings, "dead_air_x64_aim_zoom.ltx");

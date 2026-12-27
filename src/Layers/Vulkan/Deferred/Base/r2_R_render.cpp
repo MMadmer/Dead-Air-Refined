@@ -11,15 +11,20 @@
 #include "Layers/Vulkan/Render/da_decals.h"
 #include "Layers/Vulkan/Render/da_ground.h"
 #include "Layers/Vulkan/Render/da_snow.h"
+#include "Layers/Vulkan/Render/da_prints.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_rain_sheet.h"
+#include "Layers/Vulkan/Render/da_far_lights.h"
+#include "Layers/Vulkan/Render/da_ground_wet.h"
+#include "Layers/Vulkan/Render/da_haze.h"
 #include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/Skinning.h"
+#include "Layers/Vulkan/Render/da_impostors.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
 #include "Layers/Vulkan/Render/dxUIRender.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
@@ -289,12 +294,17 @@ void CRender::Render()
 
     GpuTimers.FrameBegin();
     enter_frame_pass(FramePass::GBuffer);
-    // What the blasts, anomalies and rotors do to the plants, ahead of everything that bends one, and the sky of the
-    // moment, ahead of everything that reflects it.
+    frame_target()->begin_exposure();
+    // The wetness of the ground, ahead of every pass whose constants tell of it, what the blasts, anomalies and rotors do
+    // to the plants, ahead of everything that bends one, the sky of the moment, ahead of everything that reflects it, and
+    // the haze, which takes its colour from the sky.
     {
         CGpuTimerScope gpu_prep(CGpuTimers::Prep);
+        da_ground_wet_run(RCache);
         da_wind_local_run(RCache);
         da_sky_run(RCache);
+        CGpuTimerScope gpu_haze(CGpuTimers::Haze);
+        da_haze_run(RCache);
     }
     // The effects' particles of this frame, before any view draws them and while the last frame's geometry is still there.
     {
@@ -304,11 +314,13 @@ void CRender::Render()
 
     // The season's ground window, snow depth and the blades' tiles and push field, in this order: the snow sits on
     // the window, the blades read both (da_grass_frame_prepare waits for the detail calc task). The blades
-    // themselves grow in the G-buffer stage, against its depth (render_details).
+    // themselves grow in the G-buffer stage, against its depth (render_details). The prints in ground without snow
+    // stand on their own.
     {
         CGpuTimerScope gpu_snow(CGpuTimers::SnowPrep);
         da_ground_frame_prepare(RCache);
         da_snow_frame_prepare(RCache);
+        da_prints_frame_prepare(RCache);
     }
     {
         CGpuTimerScope gpu_grass_gen(CGpuTimers::GrassGen);
@@ -321,6 +333,7 @@ void CRender::Render()
     da_trees_bake_frame(RCache);
 
     r_main.sync();
+    da_impostors_frame(RCache);
 
     da_rt_frame_scene(RCache);
     // What the main view listed, in one go before its first pass opens.
@@ -669,6 +682,7 @@ void CRender::render_forward()
         }
         CGpuTimerScope gpu_rain(CGpuTimers::FwdRain);
         da_rain_sheet_draw(RCache);
+        da_far_lights_draw(RCache);
         env::services().RenderLast(); // thunder-bolts
     }
 }

@@ -10,6 +10,7 @@
 #include "xrGame/base/save_extension_chunk_ids.h"
 #include "xrGame/base/save_extension_container.h"
 #include "xrGame/alife/saved_world.h"
+#include "xrGame/level/ground_water_game.h"
 
 #include "../../made_world.h"
 
@@ -78,6 +79,35 @@ SEEDS(save_components)
     writer.write<u32>(sizeof(float));
     writer.write(12.5f);
     seeds.add(fuzz::Bytes(records));
+}
+
+FUZZ(ground_of_a_level)
+{
+    env::SavedGround ground;
+    if (!GroundGame::Read(bytes, ground))
+        return;
+    if (!ground.cells.empty() && ground.cells.size() != ground.plan.Count() * 3)
+        std::abort();
+    env::GroundGrid grid;
+    env::GroundPlan plan;
+    plan.corner = {-20.f, 10.f};
+    plan.cell = 8.f;
+    plan.width = plan.depth = 9;
+    grid.Lay(plan);
+    grid.Put(ground);
+}
+SEEDS(ground_of_a_level)
+{
+    env::SavedGround ground;
+    ground.game_ms = 1000;
+    ground.plan.cell = 12.f;
+    ground.plan.width = 7;
+    ground.plan.depth = 5;
+    for (u32 i = 0; i < 105; ++i)
+        ground.cells.push_back(u8(i * 2));
+    xr_vector<u8> payload;
+    GroundGame::Write(ground, payload);
+    seeds.add(fuzz::Bytes(payload));
 }
 
 FUZZ(save)

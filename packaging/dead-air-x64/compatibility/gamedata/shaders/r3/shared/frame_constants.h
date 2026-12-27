@@ -107,6 +107,10 @@ struct da_frame_constants
 	// da_pbr.h
 	float4 da_pbr;
 
+	// da_prints.h
+	float4 da_prints_xf;
+	float4 da_prints_look;
+
 	// da_puddles.h, water.ps
 	float4 rain_params;
 	float4 da_puddle_look;
@@ -181,6 +185,11 @@ struct da_frame_constants
 	// da_wetness.h
 	float4 da_wetness;
 	float4 da_wet_params;
+	float4 da_wet_most;
+	float4 da_wet_grid;
+
+	// da_clouds.ps
+	float4 da_rain_gaps;
 
 	// da_wind_field.h
 	float4 da_wind_field;

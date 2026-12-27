@@ -35,6 +35,8 @@ public:
     //  The snow round the fire (da_snow_deformers.cpp): every campfire on the level, and how far a lit one has
     //  thawed it, 0 .. 1.
     static const xr_vector<CZoneCampfire*>& all();
+    // Whether what falls there now is enough to put out a fire under the open sky.
+    static bool rain_puts_out(const Fvector& place);
     float snow_melt() const { return m_snow_melt < 0.f ? (m_lit ? 1.f : 0.f) : m_snow_melt; }
     void set_snow_melt(float melt) { m_snow_melt = clampr(melt, 0.f, 1.f); } // QA (qa_snow_fire_melt)
 

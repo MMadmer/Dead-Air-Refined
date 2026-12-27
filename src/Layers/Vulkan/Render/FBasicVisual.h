@@ -84,6 +84,8 @@ public:
     virtual void Copy(dxRender_Visual* from);
     virtual void Spawn(){};
     virtual void Depart(){};
+    // In a buffer of its own, in the layout of a model; the vertices of a level lie in the level's.
+    virtual bool has_own_vertices() const { return false; }
 
     vis_data& getVisData() override { return vis; }
     u32 getType() const override { return Type; }

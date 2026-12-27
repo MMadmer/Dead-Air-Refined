@@ -22,16 +22,9 @@ uniform float4 da_volume_frame;	// x: a number of the frame
 
 float4 mix_at(float3 cell) { return s_mix.SampleLevel(smp_rtlinear, da_volume_uvw(cell, 1.0f), 0); }
 
-// Nothing is cut off square where the grid ends.
-float face(float3 cell)
-{
-	const float3 left = min(cell, da_volume_cells - cell);
-	return smoothstep(0.0f, max(da_volume_media.z, 0.01f), min(left.x, min(left.y, left.z)));
-}
-
 float4 folded(float3 cell)
 {
-	const float shown = face(cell);
+	const float shown = da_volume_face(cell);
 	// A cell is some centimetres and the edge of a flame is finer: a noise that rises with it moves the place it is read at.
 	[branch] if (da_volume_detail.x > 0.0f)
 	{
@@ -53,7 +46,8 @@ float4 folded(float3 cell)
 float leap(float3 cell, float3 along)
 {
 	const float3 corner = floor(cell / 4.0f - 0.5f) * 4.0f + 2.0f;
-	const float3 ends = (corner + step(0.0f, along) * 4.0f - cell) / select(abs(along) < 1e-6f, 1e-6f, along);
+	const float3 safe = select(abs(along) < 1e-6f, 1e-6f, along);
+	const float3 ends = (corner + step(0.0f, safe) * 4.0f - cell) / safe;
 	return max(min(ends.x, min(ends.y, ends.z)), 0.0f) + 1.0f / max(length(along), 1e-6f);
 }
 

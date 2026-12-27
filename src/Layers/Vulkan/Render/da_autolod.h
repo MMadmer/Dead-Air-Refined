@@ -56,5 +56,7 @@ struct DaAutoLodDraw
 // The draw for the instance with the world transform set (cmd.xforms): false while the chain is not on the GPU. The main
 // scene's G-buffer pass moves the choice and its crossfade; every other pass takes the current level.
 bool da_autolod_choose(DaAutoLod* lod, CBackend& cmd, const Fsphere& sphere, DaAutoLodState& state, DaAutoLodDraw& out);
+// The coarsest level, none (count 0) of a chain that came to nothing: its mesh stays whole. False while it is being made.
+bool da_autolod_coarsest(const DaAutoLod& lod, DaAutoLodDraw& out);
 void da_autolod_stats();
 } // namespace xray::render

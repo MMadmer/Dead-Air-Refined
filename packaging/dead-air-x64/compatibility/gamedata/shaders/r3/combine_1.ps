@@ -5,11 +5,7 @@
 #include "lmodel.h"
 #include "hmodel.h"
 
-// Haze constants and maths (ported from the sibling engine, d56f2a2). Zeros reproduce the
-// stock fog line bit for bit - deliberately runtime branches, not defines, so the shader cache
-// does not double its permutations. The forward passes include the same header, so the scene
-// and the water cannot converge to different densities or different colours again.
-#include "da_fog_common.h"
+#include "da_fog_common.h"	// the haze, one for the scene and the forward passes
 #include "da_rt_consumer.h"	// the ray traced buffers (RTX)
 
 // The screen-space glossy reflections (da_ssr.h) where the traced ones do not run: linear rgb premultiplied by a.
@@ -227,34 +223,11 @@ _out main ( _input I )
 #endif
 ////////////////////////////////////////////////////////////////////////////////
 
-        // here should be distance fog
-        float3        	pos        		= P.xyz;
-        float         	distance		= length		(pos);
-        float         	fog				= saturate		(distance*fog_params.w + fog_params.x); //
-
-	// Haze: height fog + colour from the sky. m_v2w, sky_s0/sky_s1 and env_color all come
-	// from hmodel.h, which this shader already includes - no new textures, no new matrices.
-	float3 fog_rgb = fog_color;
-	[branch] if ( da_fog_extras_on() )
-	{
-		const float3 wp  = mul( m_v2w, float4(pos, 1.0h) );   // world point
-		const float3 cam = mul( m_v2w, float4(0,0,0,1.0h) );  // world camera
-
-		fog = da_fog_height( fog, wp, cam, distance );
-
-		[branch] if ( da_fog.x > 0.001h )
-		{
-			const float3 vd = da_fog_sky_dir( wp, cam );
-			const float3 s0 = sky_s0.SampleLevel( smp_rtlinear, vd, da_fog.y );
-			const float3 s1 = sky_s1.SampleLevel( smp_rtlinear, vd, da_fog.y );
-			fog_rgb = da_fog_mix_sky( fog_rgb, lerp( s0, s1, env_color.w ), vd );
-		}
-	}
-
-	fog = da_fog_ceiling( fog );
-
-                      	color			= lerp     		(color,fog_rgb,fog);        			//
-        float        	skyblend		= saturate		(fog*fog);
+	// The haze between the eye and the surface: at the frame's exposure, which the colour here gets below.
+	float4 haze = da_haze_at( I.tc0.xy, length( P.xyz ) );
+	haze.rgb /= max( I.tc0.w, 1e-4f );
+	color = da_haze_over( color, haze );
+	const float skyblend = haze.a * haze.a;
 
 #ifdef         DBG_TMAPPING
         color                        	= D.xyz;

@@ -25,6 +25,7 @@ local SURRENDERED = 5 -- ai_morale() while the NPC gives up (the engine's Morale
 local KIND_NAMES = {
 	"contact", "update", "lost", "man_down", "leader_down", "taking_fire", "grenade", "reloading", "flanking",
 	"cover_me", "fall_back", "attack", "help", "search_assign", "all_clear", "surrender",
+	"threatened",
 }
 
 local cfg = {}
@@ -216,7 +217,7 @@ local function community_fights_actor(community)
 	end
 	for id in pairs(fighting) do
 		local npc = storage_object(id)
-		if npc and npc:alive() and npc:character_community() == community then
+		if npc and npc:alive() and npc:character_community() == community and not npc:ai_social_fights() then
 			return true
 		end
 	end
@@ -246,6 +247,10 @@ local function told_about(receiver, target, kind, sender)
 		return
 	end
 	if not cfg.hostile_kinds[KIND_NAMES[kind + 1] or ""] then
+		return
+	end
+	-- the answer to a weapon stays with those who gave the warnings (dead_air_x64_ai_social)
+	if sender and sender:ai_social_fights() then
 		return
 	end
 	local community = receiver:character_community()
@@ -298,7 +303,7 @@ local function on_npc_hit(victim, amount, local_direction, who, bone_index)
 		end
 		return
 	end
-	if not (who and victim and db.actor) or who:id() ~= 0 or not victim:alive() then
+	if not (who and victim and db.actor) or who:id() ~= 0 or not victim:alive() or victim:ai_social_fights() then
 		return
 	end
 	-- The victim knows who hit him, and so does every NPC of his community that sees the actor right now. Nobody is

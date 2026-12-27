@@ -5,6 +5,7 @@
 #include "creature/da_ai_senses.h"
 #include "creature/da_ai_npc.h"
 #include "creature/da_ai_profile.h"
+#include "creature/da_ai_social.h"
 #include "creature/da_ai_tactics.h"
 
 #include "creature/ai/perception/sight.h"
@@ -18,6 +19,7 @@
 #include "creature/stalker_movement_manager_smart_cover.h"
 #include "object/visual_memory_manager.h"
 #include "item/Weapon.h"
+#include "player/Actor.h"
 #include "xrEngine/Environment.h"
 
 #include <atomic>
@@ -230,8 +232,10 @@ void drain_near_misses()
             continue;
 
         CAI_Stalker& victim = *state->owner;
-        // A mate's line of fire is expected; fire from anyone else frightens.
         const CEntityAlive* shooter = smart_cast<const CEntityAlive*>(Level().Objects.net_Find(miss.shooter));
+        if (shooter && shooter == Actor())
+            Social::on_near_miss(victim);
+        // A mate's line of fire is expected; fire from anyone else frightens.
         if (!shooter || victim.tfGetRelationType(shooter) == ALife::eRelationTypeFriend)
             continue;
 

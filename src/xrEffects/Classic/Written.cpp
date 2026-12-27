@@ -532,7 +532,7 @@ class Writer
         tells("burns", by.number("fluid_burn", 6) * 1.5f);
         tells("kindles", by.number("fluid_ignition", 0.08f));
         tells("burning_heat", by.number("fluid_t_per_burn", 1.5f));
-        tells("burning_smoke", by.number("fluid_smoke_per_burn", 0.6f) * 8);
+        tells("burning_smoke", by.number("fluid_smoke_per_burn", 0.6f) * 5);
         tells("burning_swells", by.number("fluid_expansion", 0.5f) * 2);
         line("    }}");
         const float absorbs = by.number("fluid_absorb", 2), detail = std::clamp(by.number("fluid_detail", 0), 0.f, 4.f);
@@ -548,7 +548,7 @@ class Writer
         line("grid plume like fire_plume {{");
         line("    cells = {} extent = {} at = {}", size(48, 32), say(Fvector{wide, high, wide}), say(Fvector{0, high * 0.5f - 0.6f, 0}));
         line("    volume {{ by = show_plume edges = {} detail = {} detail_size = 1.6 detail_rise = 0.6 lobe = 0.45 absorbs = {} albedo = {} flame = {} }}", int(8 / less),
-            say(0.9f / less), say(absorbs * 4), say(by.number("fluid_albedo", 0.6f)), say(Fvector{0, base + 0.4f, 0}));
+            say(0.9f / less), say(absorbs * 2), say(by.number("fluid_albedo", 0.6f)), say(Fvector{0, base + 0.4f, 0}));
         line("}}");
         m_text += "}\n";
         return std::move(m_text);
@@ -693,6 +693,8 @@ class Writer
         if (framed)
             line("    frames = ({}, {}, {}, {}) blended = {} count = {} blends = {}", columns, count, say(sprite.frame_size.x), say(sprite.frame_size.y), say(blends),
                 count, say(blends));
+        if (sprite.bends < 1)
+            line("    bends = {}", say(sprite.bends));
         if (sprite.has(Sprite::culled))
             line("    cull = {}", sprite.has(Sprite::culled_from_front) ? "front" : "back");
         if (sprite.has(Sprite::velocity_scale))

@@ -99,6 +99,13 @@ struct SVolley
 
 class CLevel;
 
+// A straight part of the way a bullet flew within a frame.
+struct BulletPiece
+{
+    Fvector from;
+    Fvector to;
+};
+
 class CBulletManager
 {
     friend CLevel;
@@ -193,6 +200,7 @@ class CBulletManager
         xr_vector<SImpact> impacts;
         xr_vector<SMiss> misses;
         xr_vector<STracerPiece> tracers;
+        xr_vector<BulletPiece> pieces;
     };
 
 protected:
@@ -205,6 +213,9 @@ protected:
     xr_vector<SBullet> m_Bullets;
     xr_vector<SImpact> m_Impacts;
     xr_vector<SWhine> m_Whines;
+    // The ways of the bullets, written down for the small animals and only while there are any.
+    xr_vector<BulletPiece> m_pieces;
+    bool m_keep_pieces{};
 
     // How a volley's impacts and whines are shown together.
     xr_vector<combat::VolleyImpact> m_shown;

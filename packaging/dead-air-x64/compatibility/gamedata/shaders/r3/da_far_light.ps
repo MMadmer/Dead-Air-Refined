@@ -1,0 +1,22 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The disc of a far light, tc from -1 to 1 across it, behind the haze of the frame.
+
+#include "common.h"
+#include "da_fog_common.h"
+
+struct v2p
+{
+	float3 c	: COLOR0;
+	float2 tc	: TEXCOORD0;
+	float4 hpos	: SV_Position;
+};
+
+float4 main (v2p I) : SV_Target
+{
+	const float left = saturate(1.0f - dot(I.tc, I.tc));
+	// As bright as a display shows it, whatever the exposure makes of the night around it.
+	return float4(da_scene_from_display(I.c * (left * left)) * (1.0f - da_haze_at_pixel(I.hpos).a), 0.0f);
+}

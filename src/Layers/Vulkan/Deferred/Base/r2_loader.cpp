@@ -28,6 +28,7 @@
 #include "Layers/Vulkan/Render/da_smap_cache.h"
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
+#include "Layers/Vulkan/Deferred/da_retro_draw.h"
 #include "Layers/Vulkan/Render/r__sector.h"
 #include "Layers/Vulkan/Render/VisualCheck.h"
 
@@ -35,10 +36,14 @@
 #include "Layers/Vulkan/Render/da_decals.h"
 #include "Layers/Vulkan/Render/da_ground.h"
 #include "Layers/Vulkan/Render/da_snow.h"
+#include "Layers/Vulkan/Render/da_prints.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_rain_sheet.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
+#include "Layers/Vulkan/Render/da_ground_wet.h"
+#include "Layers/Vulkan/Render/da_far_lights.h"
+#include "Layers/Vulkan/Render/da_haze.h"
 #include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
@@ -50,9 +55,6 @@
 
 namespace xray::render
 {
-// r2.cpp: the rain_params binder's ground wetness starts over with the level.
-extern void da_rain_wetness_on_level_load();
-
 void CRender::level_Load(xray::load::Graph& load)
 {
     using xray::load::Lane;
@@ -108,12 +110,17 @@ void CRender::level_Load(xray::load::Graph& load)
         da_rain_sheet_create();
         da_wind_local_level_load();
         da_sky_level_load();
+        da_ground_wet_level_load();
+        da_haze_level_load();
+        da_far_lights_level_load();
+        da_retro_level_load();
         // The collision mesh on the GPU, then the snow fields on it, then the blades over both.
         da_ground_level_load();
     }});
     load.add({.name = "the snow and the grass", .work = []
     {
         da_snow_level_load();
+        da_prints_level_load();
         da_grass_level_load();
         // The stock reeds the blades' reed beds stand in for (the plants' census).
         da_reeds_level_load();
@@ -143,10 +150,10 @@ void CRender::level_Load(xray::load::Graph& load)
 // Nothing of the level before belongs to this one.
 void CRender::ForgetLevel()
 {
-    da_rain_wetness_on_level_load();
     r_rain.forget();
     da_lv_reset();
     da_light_grid_reset();
+    da_retro_reset();
     da_history_request_reset("level load");
     // A level load is a safe point: the season latches its texture folders (the calendar may have moved
     // on) and snaps its day; the change applies before the level's textures.
@@ -315,6 +322,7 @@ void CRender::level_Unload()
     da_veg_level_unload();
     da_voxel_level_unload();
     da_grass_level_unload();
+    da_prints_level_unload();
     da_snow_level_unload();
     da_ground_level_unload();
 

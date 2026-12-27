@@ -72,7 +72,6 @@ constexpr u32 world_cells = 17;
 constexpr u32 world_sample = 18;
 constexpr u32 world_pour = 19;
 constexpr u32 world_beside = 20;
-constexpr u32 world_ground = 9; // the first of those crowds ask
 
 const WorldFunction& world_function(u32 number);
 // What a kind of places or lanes is known by, whose names are text; 0 for "any".

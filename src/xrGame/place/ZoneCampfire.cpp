@@ -23,15 +23,18 @@ xr_vector<CZoneCampfire*> s_campfires;
 //  The least that puts a fire out: below it the sky is merely damp and a fire shrugs it off.
 constexpr float drizzle = 0.20f;
 
-//  What falls on a fire: the rain at full weight, snow at a third (it melts on the embers, but slowly).
-float falling_on_fires()
+//  What a fall is to a fire: the rain at full weight, snow at a third (it melts on the embers, but slowly).
+float falling_on_fires(float falls)
 {
     const float liquid = clampr(env::frame().precipitation.liquid, 0.f, 1.f);
-    return env::frame().weather.rain_density * (liquid + 0.3f * (1.f - liquid));
+    return falls * (liquid + 0.3f * (1.f - liquid));
 }
+float falling_at(const Fvector& place) { return falling_on_fires(env::frame().rain.At(place)); }
 } // namespace
 
 const xr_vector<CZoneCampfire*>& CZoneCampfire::all() { return s_campfires; }
+
+bool CZoneCampfire::rain_puts_out(const Fvector& place) { return g_dar_rain_douses_fires && falling_at(place) >= drizzle; }
 
 CZoneCampfire::CZoneCampfire() : CCustomZone(anomaly::Force::burst)
 {
@@ -137,7 +140,7 @@ bool CZoneCampfire::under_sky() const { return g_pGameLevel && env::frame().Unde
 
 bool CZoneCampfire::can_turn_on() const
 {
-    return !g_dar_rain_douses_fires || falling_on_fires() < drizzle || !under_sky();
+    return !rain_puts_out(Position()) || !under_sky();
 }
 
 void CZoneCampfire::douse(float seconds)
@@ -145,7 +148,7 @@ void CZoneCampfire::douse(float seconds)
     if (!m_lit || !g_dar_rain_douses_fires)
         return;
 
-    const float density = falling_on_fires();
+    const float density = falling_at(Position());
     if (density < drizzle)
     {
         m_rain_soak = 0.f;

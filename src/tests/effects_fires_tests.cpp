@@ -145,6 +145,9 @@ effect blast {
 // The camp fires the game's own presets make: each of them burns, on the ground and in the air.
 TEST(effects_fires, the_presets_burn)
 {
+#ifdef __SANITIZE_ADDRESS__
+    return tests::skip("the camp fire has gone through the same code, and this takes minutes there");
+#else
     std::string configs = library_file("../configs/dead_air_x64_fire.ltx").value_or("");
     IReader reader(configs.data(), configs.size());
     const CInifile rules(&reader);
@@ -186,6 +189,7 @@ TEST(effects_fires, the_presets_burn)
             stage.player.remove(fire);
         }
     }
+#endif
 }
 
 // What a level's fog volume says is poured where it says: this one falls from the middle of the ceiling round a solid box.

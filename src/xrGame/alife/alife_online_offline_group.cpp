@@ -15,6 +15,7 @@
 #include "alife/alife_schedule_registry.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "alife/alife_online_offline_group_brain.h"
+#include "alife/offline_leg.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrCore/Memory/Scratch.h"
 #include "alife/alife_level_registry.h"
@@ -361,6 +362,7 @@ ALife::_OBJECT_ID CSE_ALifeOnlineOfflineGroup::commander_id()
 
 CSE_ALifeOnlineOfflineGroup::MEMBERS const& CSE_ALifeOnlineOfflineGroup::squad_members() const { return m_members; }
 u32 CSE_ALifeOnlineOfflineGroup::npc_count() const { return u32(m_members.size()); }
+OfflineLeg CSE_ALifeOnlineOfflineGroup::outline() const { return std::as_const(*m_brain).leg(); }
 void CSE_ALifeOnlineOfflineGroup::clear_location_types()
 {
     m_tpaTerrain.clear();

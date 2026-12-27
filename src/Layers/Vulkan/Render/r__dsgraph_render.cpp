@@ -58,7 +58,7 @@ struct TreeBatchSegment
 // The share of its pixels a visual draws this frame: what the main view's walk gave it (r__dsgraph_build.cpp).
 float fade_cover(const dxRender_Visual* visual)
 {
-    return visual->vis.fade_frame == Device.dwFrame ? visual->vis.fade_draw : 1.f;
+    return visual->vis.fade.frame == Device.dwFrame ? visual->vis.fade_draw : 1.f;
 }
 
 FTreeVisual* get_tree_visual(dxRender_Visual* visual)
@@ -374,7 +374,7 @@ void draw_matrix_item(CBackend& cmd, const _MatrixItem& item, bool fade, bool mi
     cmd.LOD.set_LOD(LOD);
     const float cover = fade ? fade_cover(item.pVisual) : 1.f;
     if (cover < 1.f)
-        cmd.LOD.set_fade(cover);
+        cmd.LOD.set_fade(cover, item.pVisual->vis.rest);
     item.pVisual->Render(cmd, LOD, use_fast_geo);
     // What draws from the dynamic vertex stream does not wait: the next lock of the stream may start it over.
     if (!matrix_item_deferrable(item))

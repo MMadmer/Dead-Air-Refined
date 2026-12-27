@@ -108,7 +108,8 @@ Graph::Graph(const Target target) : m_target(target)
 
 void Graph::grow_table()
 {
-    m_table.assign(m_table.size() * 2, 0);
+    // Calls stand among the codes without having gone through the table.
+    m_table.assign(std::bit_ceil(m_codes.size() * 2 + 1), 0);
     const size_t mask = m_table.size() - 1;
     for (u32 i = 0; i < m_codes.size(); ++i)
     {
@@ -244,6 +245,21 @@ Node Graph::int_multiply(const Node a, const Node b)
 }
 Node Graph::int_smaller(const Node a, const Node b) { return a == b ? a : op(Op::IntSmaller, Kind::Int, a, b); }
 Node Graph::int_larger(const Node a, const Node b) { return a == b ? a : op(Op::IntLarger, Kind::Int, a, b); }
+Node Graph::int_remainder(const Node a, const Node b)
+{
+    if (is_constant(b) && whole_of(b) > 0 && std::has_single_bit(u32(whole_of(b))))
+        return both(a, whole(whole_of(b) - 1));
+    // A float holds 24 bits of a quotient: the first turn leaves what the second one can tell exactly but for one more turn.
+    Node rest = a;
+    const Node by = to_float(b), most_float = number(2147483520.f);
+    for (u32 i = 0; i < 2; ++i)
+        rest = int_subtract(rest, int_multiply(b, to_int(smaller(floor(divide(to_float(rest), by)), most_float))));
+    const Node none = whole(0), is_up = int_less(none, b), is_down = int_less(b, none);
+    const Node before = either(both(is_up, int_less(rest, none)), both(is_down, int_less(none, rest)));
+    const Node behind = either(both(is_up, opposite(int_less(rest, b))), both(is_down, opposite(int_less(b, rest))));
+    return choose(before, int_add(rest, b), choose(behind, int_subtract(rest, b), rest));
+}
+
 Node Graph::int_less(const Node a, const Node b) { return a == b ? truth(false) : op(Op::IntLess, Kind::Truth, a, b); }
 Node Graph::int_equal(const Node a, const Node b) { return a == b ? truth(true) : op(Op::IntEqual, Kind::Truth, a, b); }
 

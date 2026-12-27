@@ -13,6 +13,7 @@
 //   2/3 - the volumetric march (da_clouds_march.ps) upsampled from half resolution.
 Texture2D s_cloud_map;
 Texture2D s_clouds;
+Texture2D s_da_curtain; // the showers before the sky (da_haze.cs): their light, and how much of the sky they hide
 static const float4 da_cloud_debug = da_frame.da_cloud_debug; // x: 0 off, 1 transmittance, 2 raw colour
 
 struct v2p
@@ -23,6 +24,16 @@ struct v2p
 float da_cl_lit_flat(float tau)
 {
 	return (exp(-tau) + 0.5f * exp(-tau * 0.2f) + 0.3f * exp(-tau * 0.05f)) * (1.0f / 1.8f);
+}
+
+// The sky and its deck behind the rain that falls in one place and not in another.
+float4 da_behind_showers(float4 deck, float2 uv)
+{
+	[branch] if (da_frame.da_rain_gaps.x == 0.0f)
+		return deck;
+	const float2 size = DA_HAZE_SIZE.xy;
+	const float4 curtain = s_da_curtain.SampleLevel(smp_rtlinear, (uv * (size - 1.0f) + 0.5f) / size, 0.0f);
+	return float4(deck.rgb * (1.0f - curtain.a) + curtain.rgb, deck.a * (1.0f - curtain.a));
 }
 
 float4 main(v2p I, float4 pos2d : SV_Position) : SV_Target
@@ -38,7 +49,7 @@ float4 main(v2p I, float4 pos2d : SV_Position) : SV_Target
 	// It is a share of the displayed sky, and in the scene's linear light the same darkening is steeper.
 	const float overcast = 1.0f - pow(1.0f - saturate(da_sky_tint.w), 1.25f);
 	[branch] if (horizon <= 0.0f || da_cloud_params.x <= 0.001f)
-		return float4(0, 0, 0, 1.0f - overcast);
+		return da_behind_showers(float4(0, 0, 0, 1.0f - overcast), I.tc0);
 
 	const int tier = int(da_cloud_params2.x + 0.5f);
 	float3 col = 0;
@@ -114,5 +125,5 @@ float4 main(v2p I, float4 pos2d : SV_Position) : SV_Target
 	const float over = max(max(own.r, max(own.g, own.b)) / lerp(0.75f, 1.0f, cover), 1.0f);
 	col = da_scene_from_display(own / over) * (over * cover * horizon);
 	T = lerp(1.0f - overcast, T, horizon);
-	return float4(col, saturate(T));
+	return da_behind_showers(float4(col, saturate(T)), I.tc0);
 }

@@ -101,6 +101,7 @@ public:
     Node int_add(Node a, Node b);
     Node int_subtract(Node a, Node b);
     Node int_multiply(Node a, Node b);
+    Node int_remainder(Node a, Node b); // with the sign of b
     Node int_smaller(Node a, Node b);
     Node int_larger(Node a, Node b);
     Node int_less(Node a, Node b);

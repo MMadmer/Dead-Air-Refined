@@ -468,8 +468,9 @@ void mesh_begin(CBackend& cmd, const ref_shader& shader, u32 pass, const Fvector
 // without its flutter) and the view's cut (r3\da_tree_mesh_cut.cs, none without it); false: a draw's is missing.
 struct MeshShaders
 {
-    // leaf_depth, leaf_far_depth: a map's foliage depth-only (no pixel shader), each card shrunk to its coverage.
-    ref_shader wood, wood_far, wood_shadow, leaf, leaf_shadow, leaf_far, leaf_far_shadow, leaf_depth, leaf_far_depth, bloom, cut;
+    // leaf_depth, leaf_far_depth: a map's foliage depth-only (no pixel shader), each card shrunk to its coverage. stamp: a
+    // plant's shadow in a sun cascade as a card (r3\da_tree_stamp.vs).
+    ref_shader wood, wood_far, wood_shadow, leaf, leaf_shadow, leaf_far, leaf_far_shadow, leaf_depth, leaf_far_depth, bloom, stamp, cut;
 };
 bool create_mesh_shaders(MeshShaders& s);
 // The view's cut of the SpeedTree models runs (r__trees_cut, its shader there).

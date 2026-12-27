@@ -3,6 +3,7 @@
 #include "sload.h"
 #include "da_fade.h"	// the dithered fade across the draw distance
 #include "da_puddles.h"	// rain puddles
+#include "da_prints.h"	// prints in soft ground
 
 #define	USE_4_DETAIL
 
@@ -48,6 +49,14 @@ f_deffer 	main	( p_flat I 		)
 	f_deffer	O;
 
 	da_fade_clip( I.hpos_cur );	// a visual crossing its draw distance (da_fade.h)
+
+#ifdef USE_4_BUMP
+	// Prints in soft ground: the layers below are read where the eye sees the print's floor.
+	const float3 print_ground = normalize(float3(I.M1.z, I.M2.z, I.M3.z));
+	const float3 print_pos = mul(m_v2w, float4(I.position.xyz, 1.0f));
+	const da_print PR = da_print_at(print_pos, mul((float3x3)m_v2w, print_ground), 1.0f);
+	I.tcdbump += da_print_shift_uv(PR, I.position.xyz, I.tcdbump, (float3x3)m_v2w);
+#endif
 
  	// diffuse
 	float4 D		= tbase		(I.tcdh);			// IN:  rgb.a
@@ -195,6 +204,7 @@ f_deffer 	main	( p_flat I 		)
 	// still applies on top. Only the hue moves: the canopy colour is scaled to the ground's brightness,
 	// times how much brighter the canopy is now than on the day the terrain textures show.
 	float sky_open = 1.0f, litter_dry = 1.0f;
+	const float4 wet_here = da_wet_at_view(I.position.xyz);
 	[branch] if (da_gtint.y > 0.001f)
 	{
 		const float3 Pw = mul(m_v2w, float4(I.position.xyz, 1.0f));
@@ -260,7 +270,7 @@ f_deffer 	main	( p_flat I 		)
 		// a far meadow has the stand's matte look instead of the bare ground's (a slope against the sun shone like wet
 		// earth where no blade is drawn).
 		G *= lerp(1.0f, saturate(1.0f - gdist / max(da_gtint2.z, 1.0f)), cover);
-		litter_dry = da_wet_litter(cover, grain);
+		litter_dry = da_wet_litter(cover, grain, wet_here.x);
 	}
 
 	// Puddles and wet ground. Placed here, after everything else: by this point the normal
@@ -277,7 +287,15 @@ f_deffer 	main	( p_flat I 		)
 #else
 	const float da_sky_src = D.w;
 #endif
-	da_puddle_result PDL = da_puddles(I.position.xyz, da_sky_src, N);
+	float print_water = 0.0f;
+#ifdef USE_4_BUMP
+	[branch] if (PR.there)
+	{
+		N = da_print_normal(PR, N, print_ground, mul((float3x3)m_V, float3(PR.slope.x, 0.0f, PR.slope.y)));
+		print_water = PR.water;
+	}
+#endif
+	da_puddle_result PDL = da_puddles(I.position.xyz, da_sky_src, N, print_water, wet_here);
 	D.w = PDL.hemi * sky_open;
 
 	// G-buffer half switch (r__puddles_gbuf): flat water normal in the G-buffer is what
@@ -333,6 +351,15 @@ f_deffer 	main	( p_flat I 		)
 			G = max(G, PDL.damp * da_puddle_look.z);
 		}
 	}
+
+#ifdef USE_4_BUMP
+	[branch] if (PR.there)
+	{
+		D.rgb = da_print_albedo(PR, D.rgb, PDL.damp);
+		G = da_print_gloss(PR, G, PDL.damp * da_puddle_look.z);
+		D.w *= da_print_sky(PR);
+	}
+#endif
 
 	// hemi, sun, material
 	float 	ms	= xmaterial	;

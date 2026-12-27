@@ -73,6 +73,8 @@ public:
     bool rigid() const { return m_rigid_bone != BI_NONE; }
     u16 rigid_bone() const { return m_rigid_bone; }
     const Fmatrix& rigid_place() const; // of its one bone in the model
+    // From the model's world to the bone's, this frame's and the one before.
+    void set_rigid_world(CBackend& cmd_list) const;
     const SkinPart& skin() const { return m_skin; }
     // The frame's vertices of a part that is not rigid (skinning_place).
     bool skinned_place(SkinPlace& place) { return skinning_place(*Parent, m_skin, place); }

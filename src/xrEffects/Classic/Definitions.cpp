@@ -202,6 +202,13 @@ void Definitions::add(Sprite sprite)
     m_sprites.insert_or_assign(std::move(name), std::move(sprite));
 }
 
+// A key that nothing follows, as the editor of particles writes a child that is not there, is an empty text.
+static std::string text_of(const CInifile& file, const pcstr section, const pcstr key)
+{
+    const pcstr text = file.r_string(section, key);
+    return text ? text : "";
+}
+
 bool Definitions::load_sprite(std::string name, const CInifile& file, std::string& why)
 {
     Sprite made;
@@ -210,8 +217,8 @@ bool Definitions::load_sprite(std::string name, const CInifile& file, std::strin
     made.flags = file.r_u32("_effect", "flags");
     if (made.has(Sprite::drawn))
     {
-        made.shader = file.r_string("sprite", "shader");
-        made.texture = file.r_string("sprite", "texture");
+        made.shader = text_of(file, "sprite", "shader");
+        made.texture = text_of(file, "sprite", "texture");
     }
     if (made.has(Sprite::framed))
     {
@@ -246,8 +253,8 @@ bool Definitions::load_group(std::string name, const CInifile& file, std::string
     {
         const std::string section = std::format("effect_{:04}", i);
         const pcstr s = section.c_str();
-        made.items.push_back({file.r_string(s, "effect_name"), file.r_string(s, "on_play_child"), file.r_string(s, "on_birth_child"),
-            file.r_string(s, "on_death_child"), file.r_float(s, "time0"), file.r_float(s, "time1"), file.r_u32(s, "flags")});
+        made.items.push_back({text_of(file, s, "effect_name"), text_of(file, s, "on_play_child"), text_of(file, s, "on_birth_child"),
+            text_of(file, s, "on_death_child"), file.r_float(s, "time0"), file.r_float(s, "time1"), file.r_u32(s, "flags")});
     }
     made.limit = file.r_float("_group", "timelimit");
     m_groups.insert_or_assign(std::move(name), std::move(made));
@@ -315,6 +322,12 @@ void Definitions::resolve_fluids(const CInifile& rules)
             ++mapped;
         }
     }
+    if (rules.section_exist("hot_air"))
+        for (const auto& item : rules.r_section("hot_air").Data)
+            if (const auto found = m_sprites.find(std::string_view(item.first.c_str())); found != m_sprites.end())
+                found->second.bends = std::clamp(rules.r_float("hot_air", item.first.c_str()), 0.f, 1.f);
+            else
+                Msg("! [fire] hot_air names an effect that is not in particles.xr: [%s]", item.first.c_str());
     // An explosion is a group, not one of the sprites in it: the same sprite is played on its own elsewhere in the world. The
     // group gets one more effect, and the sprites it makes needless are silent inside of that group alone.
     if (rules.section_exist("shader_blast_group"))

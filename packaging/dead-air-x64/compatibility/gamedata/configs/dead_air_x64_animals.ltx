@@ -1,0 +1,78 @@
+; Small animals: crowds of the effects, no creatures (docs/dead-air/MODDING.md, "Small animals"). Merged into system.ltx
+; before the modules, so a module adds a line to [animals] and a section of its own, or patches a key here. The distances,
+; chances and speeds are numbers of our own. Metres, seconds, minutes of the game's clock.
+
+; The kinds: a name and its section.
+[animals]
+crows       = animals_crows
+dump_rats   = animals_rats_dump
+cellar_rats = animals_rats_cellar
+
+; Over the bodies that have lain under the open sky for a while.
+[animals_crows]
+behaviour        = animals.effect/in_air
+models           = monsters\crow\crow
+motions          = fly_idle, fly_fwd, death_idle, death_drop
+lengths          = 1, 1, 1, 0.07
+count            = 3, 7
+where            = carrion
+sky              = open
+hours            = 6-20
+carrion_age      = 40
+most_rain        = 1
+distance         = 25, 110
+most             = 2
+chance           = 0.7
+again            = 120
+shot_radius      = 120
+blast_radius     = 4
+hit_radius       = 0.35
+voice            = monsters\crow\idle_
+voice_every      = 6, 22
+voice_frightened = monsters\crow\idle_
+user.size        = 1
+user.speed       = 7
+user.ring        = 10
+user.height      = 14
+user.scatter     = 45
+user.calm        = 20
+
+; At night in what is closed in: what the two kinds below have in common.
+[animals_rats]
+behaviour        = animals.effect/on_ground
+models           = monsters\rat\rat_weak1
+motions          = stand_idle_0, stand_eat_0, stand_walk_fwd_0, stand_run_0, death_init, stand_look_around_0
+lengths          = 0.56, 0.36, 0.56, 0.7, 1.5, 0.56
+count            = 4, 9
+where            = nook
+hours            = 21-5
+distance         = 14, 45
+most             = 3
+again            = 180
+wary_radius      = 7
+rush_radius      = 9
+rush_speed       = 3
+shot_radius      = 60
+blast_radius     = 4
+hit_radius       = 0.15
+voice            = monsters\rat\idle_
+voice_every      = 10, 40
+voice_frightened = monsters\rat\rats_panic_
+voice_shot       = monsters\rat\death_
+user.size        = 0.5
+user.spread      = 4
+user.walk_speed  = 0.5
+user.run_speed   = 2.6
+user.walk_pace   = 0.55
+user.run_pace    = 2.2
+user.gone        = 16
+user.calm        = 12
+
+[animals_rats_dump]:animals_rats
+levels = l02_garbage
+sky    = any
+chance = 0.35
+
+[animals_rats_cellar]:animals_rats
+sky    = closed
+chance = 0.25

@@ -97,6 +97,8 @@ xray_game_module(xrGameAlife
     ef_storage.h
     ef_storage_inline.h
     encyclopedia_article_defs.h
+    far_reader.cpp
+    far_reader.h
     game_location_selector.h
     game_location_selector_inline.h
     game_news.cpp
@@ -111,6 +113,7 @@ xray_game_module(xrGameAlife
     map_location.h
     map_location_list.h
     PhraseScript.h
+    offline_leg.h
     save_catalog.cpp
     save_catalog.h
     save_components.cpp

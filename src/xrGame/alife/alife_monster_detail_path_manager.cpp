@@ -212,6 +212,24 @@ void CALifeMonsterDetailPathManager::follow_path(const ALife::_TIME_ID& time_del
     }
 }
 
+OfflineLeg CALifeMonsterDetailPathManager::leg() const
+{
+    OfflineLeg leg;
+    if (m_path.empty() || m_path.back() != std::as_const(*m_object).get_object().m_tGraphID || completed())
+        return leg;
+    leg.walks = m_path.size() > 1;
+    leg.ends = m_path.size() <= 2 && actual();
+    leg.end_node = m_destination.m_level_vertex_id;
+    leg.end = m_destination.m_position;
+    if (leg.walks)
+    {
+        leg.next = GameGraph::_GRAPH_ID(m_path[m_path.size() - 2]);
+        leg.walked = m_walked_distance;
+        leg.speed = m_object->m_fCurrentLevelGoingSpeed;
+    }
+    return leg;
+}
+
 void CALifeMonsterDetailPathManager::on_switch_online() { m_path.clear(); }
 void CALifeMonsterDetailPathManager::on_switch_offline() { m_path.clear(); }
 Fvector CALifeMonsterDetailPathManager::draw_level_position() const

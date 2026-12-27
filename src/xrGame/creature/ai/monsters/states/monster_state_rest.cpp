@@ -5,6 +5,7 @@
 #include "creature/ai/monsters/states/monster_state_home_point_rest.h"
 #include "creature/ai/monsters/states/monster_state_rest_fun.h"
 #include "creature/ai/monsters/states/monster_state_rest_idle.h"
+#include "creature/ai/monsters/states/monster_state_rest_round.h"
 #include "creature/ai/monsters/states/monster_state_rest_sleep.h"
 #include "creature/ai/monsters/states/monster_state_rest_walk_graph.h"
 #include "creature/ai/monsters/states/monster_state_smart_terrain_task.h"
@@ -32,6 +33,7 @@ std::span<const StateNode> CStateMonsterRest::tree()
         state_node<CStateMonsterMoveToRestrictor>(eStateCustomMoveToRestrictor),
         state_node<CStateMonsterRestMoveToHomePoint>(eStateRest_MoveToHomePoint),
         state_node<CStateMonsterSmartTerrainTask>(eStateSmartTerrainTask),
+        state_node<CStateMonsterRestRound>(eStateRest_Round),
     };
     return nodes;
 }

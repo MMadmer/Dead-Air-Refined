@@ -138,6 +138,7 @@ MeshCloud* EffectMeshes::next(dxRender_Visual& part, const float detail, const x
     cloud.count = 0;
     cloud.args = nullptr;
     cloud.place = nullptr;
+    cloud.vis.fade = {}; // it was another's in the last frame
     cloud.vis.box = box;
     cloud.vis.box.getsphere(cloud.vis.sphere.P, cloud.vis.sphere.R);
     return &cloud;

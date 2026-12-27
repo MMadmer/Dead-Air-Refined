@@ -131,13 +131,30 @@ class CCC_EffectsList : public IConsole_Command
 public:
     CCC_EffectsList(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
 
-    void Execute(pcstr) override
+    void Info(TInfo& I) override { xr_strcpy(I, "nothing, or the beginning of an effect's name"); }
+
+    void Execute(pcstr name) override
     {
         if (!g_pGamePersistent)
             return;
-        for (const effects::Standing& one : effects::Inspector(g_pGamePersistent->Effects().player()).standings())
+        const effects::Inspector inspector(g_pGamePersistent->Effects().player());
+        const std::string_view begins = name ? name : "";
+        for (const effects::Standing& one : inspector.standings())
+        {
+            if (!one.name.starts_with(begins))
+                continue;
             Msg("* [effects] %.4f ms, %u instances, %u in sight, %u at rest, %u particles, %u of them on the card: %.*s", one.milliseconds,
                 one.instances, one.visible, one.asleep, one.particles, one.on_card, int(one.name.size()), one.name.data());
+            if (begins.empty())
+                continue;
+            for (const effects::InstanceView& it : inspector.instances(one.name))
+            {
+                Fvector middle;
+                middle.lerp(it.bounds.least, it.bounds.greatest, 0.5f);
+                Msg("*     %.1f %.1f %.1f, %.0f m off%s%s%s", middle.x, middle.y, middle.z, it.distance, it.is_visible ? ", in sight" : "",
+                    it.asleep ? ", at rest" : "", it.stopping ? ", ends" : "");
+            }
+        }
     }
 };
 

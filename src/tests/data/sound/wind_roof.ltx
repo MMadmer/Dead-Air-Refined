@@ -1,0 +1,26 @@
+; The same wind over a roof that covers the way from the one sound to the other: it changes nothing under it.
+[scene]
+seconds = 11.5
+wind    = 6, 0, 0
+
+[wall.ground]
+from = -260, -2, -60
+to   = 260, -1.7, 60
+[wall.roof]
+from = -260, 3, -60
+to   = 260, 3.3, 60
+
+[sound.with]
+file     = tone
+looped   = on
+position = -200, 0, 0
+range    = 50, 1000
+[sound.against]
+file     = tone
+looped   = on
+position = 200, 0, 0
+range    = 50, 1000
+
+[expect]
+balance = 10, 11, all, -0.3, 0.3
+level   = 10, 11, all, -50, -20

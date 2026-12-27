@@ -26,6 +26,8 @@ inline constexpr u32 XmsNqState = 0x584DFF01;
 inline constexpr u32 AiKnowledge = 0x314B4941;
 // AIT1: per-NPC traits rolled once per lifetime (the radio), bound by object id and section CRC.
 inline constexpr u32 AiTraits = 0x31544941;
+// AIS1: what each NPC remembers of the player's manner with a weapon, for some hours of the game.
+inline constexpr u32 AiSocial = 0x31534941;
 // XMK1: the modules absent from the game that this save keeps content of (id, version, ns, spawn
 // range). The module chunk families it names are ranges of their own, by the high word, never
 // handed to a fixed id: 0x584D|ns per-module data, 0x584C|ns spawn ledger, 0x584F|ns the module's
@@ -36,11 +38,14 @@ inline constexpr u32 GivenBackIds = 0x31534449;
 // The edits of the voxel terrains the player has been to: one chunk a level, 0x56580000|n, the level's name in front of
 // what xrVoxel writes (docs/dead-air/VOXEL_TERRAIN.md, "Saves").
 inline constexpr u32 TerrainEditsFamily = 0x56580000;
+// The wetness of the ground of the levels the player has been to: one chunk a level, 0x57470000|n, the level's name in
+// front of what level/ground_water_game.h writes (docs/dead-air/WEATHER.md, "The ground").
+inline constexpr u32 GroundWetFamily = 0x57470000;
 // The state of the game's objects beside the base game's records: one chunk a component, 0x4F430000|id (save_components.h).
 inline constexpr u32 ComponentFamily = 0x4F430000;
 
 inline constexpr std::array registered{ActorAdrenaline, HelmetFilters, ArtefactOverrides, WeaponExtended,
-    WeaponFouling, EnvironmentSeason, XmsNqState, AiKnowledge, AiTraits, XmsKeptModules, GivenBackIds};
+    WeaponFouling, EnvironmentSeason, XmsNqState, AiKnowledge, AiTraits, AiSocial, XmsKeptModules, GivenBackIds};
 
 // No fixed id may fall into a module family.
 consteval bool registered_ids_outside_families()
@@ -49,7 +54,7 @@ consteval bool registered_ids_outside_families()
     {
         const u32 family = id & 0xFFFF0000;
         if (id != XmsNqState && (family == 0x584D0000 || family == 0x584C0000 || family == 0x584F0000 ||
-            family == 0x58450000 || family == TerrainEditsFamily || family == ComponentFamily))
+            family == 0x58450000 || family == TerrainEditsFamily || family == GroundWetFamily || family == ComponentFamily))
             return false;
     }
     return true;

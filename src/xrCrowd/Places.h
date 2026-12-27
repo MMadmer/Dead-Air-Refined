@@ -56,7 +56,8 @@ private:
     float m_rest = 0;
     size_t m_count = 0;
     // Another one every time: a ticket out of a save is nobody's.
-    u32 m_first_turn = u32(std::chrono::steady_clock::now().time_since_epoch().count() >> 8);
+    static u32 new_turn() { return u32(std::chrono::steady_clock::now().time_since_epoch().count() >> 8); }
+    u32 m_first_turn = new_turn();
 
     const Spot* find(u32 number) const;
     const Spot* held_by(u32 ticket) const;

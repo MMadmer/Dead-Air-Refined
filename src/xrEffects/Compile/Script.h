@@ -24,7 +24,7 @@ public:
     struct Emission
     {
         std::string event;
-        std::vector<std::pair<std::string, Value>> fields;
+        std::vector<NamedValue> fields;
     };
     // What is asked of the cells of a grid, or poured into them.
     struct CellsAsk
@@ -75,13 +75,20 @@ public:
 private:
     struct Lost
     {};
+    // The stage is given up as a whole, however deep the end of its means was met.
+    struct Endless
+    {};
     struct Frame
     {
         Values locals;
         std::string file;
         std::optional<Value> returned;
         bool returns = false; // whether `return` may stand here
+        // Of each brace that is open, the names begun in it and what they were outside.
+        std::vector<std::map<std::string, std::optional<Value>, std::less<>>> begun;
     };
+    class Open;
+    class Braces;
 
     Graph& g;
     const Library& m_library;
@@ -94,11 +101,16 @@ private:
     Node m_alive;
     u32 m_draws = 0;
     u32 m_depth = 0;
+    u32 m_done = 0; // statements
+    bool m_is_endless = false;
     std::set<std::string, std::less<>> m_called;
 
     friend struct Builtins;
 
+    void report(Place place, std::string text);
     [[noreturn]] void wrong(Place place, std::string text);
+    [[noreturn]] void endless(Place place, std::string text);
+    void begin_value(const std::string& name, Value value);
     Value name(const Expression& expression);
     Value literal(const Expression& expression);
     Value call(const Expression& expression);
@@ -114,6 +126,7 @@ private:
     void under(Node condition, Place place, Body&& body);
     void call_module(const Expression& call_of, Place place);
     void branch(const Statement& statement);
+    void branch(Node condition, const Statements& yes_side, const Statements& no_side, Place place);
     void loop(const Statement& statement);
     void emit(const Expression& expression);
     Value play(const Expression& expression);
@@ -122,6 +135,7 @@ private:
     static std::vector<Given> given_of(const std::vector<Argument>& arguments);
     void one(const Statement& statement);
     void merge(Node condition, const Values& yes, const Values& no, Values& into, Place place);
+    Value merged(Node condition, const std::string& name, Value yes, Value no, Place place);
     Node asked() const { return g.both(m_asked, m_alive); }
 
 public:
@@ -132,7 +146,7 @@ public:
 
     void run(const Statements& statements);
     // Only for whom the condition holds.
-    void branch(Node condition, const Statements& yes_side, const Statements& no_side, Place place);
+    void run_for(Node condition, const Statements& statements, Place place);
     // A module of the library that is called without anybody having written it.
     void run_module(std::string_view name, std::span<const Given> given = {});
     bool has_called(std::string_view module) const { return m_called.contains(module); }
@@ -148,7 +162,7 @@ public:
     std::vector<std::string> written() const;
     const Values& all() const { return m_now; }
     // Tells an event to those of the particles the condition holds for.
-    void tell(const std::string& event, Node whom, std::vector<std::pair<std::string, Value>> fields);
+    void tell(const std::string& event, Node whom, std::vector<NamedValue> fields);
 
     Node alive() const { return m_alive; }
     void kill(Node whom) { m_alive = g.without(m_alive, whom); }
@@ -160,6 +174,8 @@ public:
     Value of(Node node, Kind kind) const;
     bool is_whole(Node node) const;
     std::optional<Value> converted(const Value& value, Type type) const;
+    // The type both numbers can have.
+    Type common(const Value& a, const Value& b) const;
     Value need(const Value& value, Type type, Place place, std::string_view what);
     Value binary(std::string_view sign, Value a, Value b, Place place);
     Value choose(Node condition, const Value& yes, const Value& no) const;

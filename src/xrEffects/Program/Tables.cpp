@@ -32,7 +32,7 @@ Store& store()
 }
 } // namespace
 
-u32 put(const std::span<const float> table)
+std::optional<u32> put(const std::span<const float> table)
 {
     Store& all = store();
     const std::scoped_lock hold(all.lock);
@@ -40,10 +40,12 @@ u32 put(const std::span<const float> table)
     if (const auto known = all.places.find(contents); known != all.places.end())
         return known->second;
     const u32 at = all.used;
-    R_ASSERT2(at + table.size() <= room, "The curves of the effects take more than their room");
+    if (table.size() > room - at)
+        return {};
     while (all.ready < (at + table.size()) * sizeof(float))
     {
-        R_ASSERT2(Platform::commit_pages(reinterpret_cast<char*>(all.numbers) + all.ready, step), "No memory for the curves of the effects");
+        if (!Platform::commit_pages(reinterpret_cast<char*>(all.numbers) + all.ready, step))
+            return {};
         all.ready += step;
     }
     std::memcpy(all.numbers + at, table.data(), table.size_bytes());

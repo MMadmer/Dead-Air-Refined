@@ -13,6 +13,17 @@
 #include "creature/ai/monsters/control_path_builder.h"
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
+#include "alife/alife_object_registry.h"
+#include "alife/alife_simulator.h"
+#include "alife/xrServer_Objects_ALife_Monsters.h"
+#include "level/restricted_object.h"
+#include "object/carrion.h"
+#include "object/entity_alive.h"
+#include "object/Level.h"
+#include "xrEngine/env/EnvironmentFrame.h"
+
+#include <algorithm>
+#include <cmath>
 
 #define check_path(a, b)
 
@@ -25,6 +36,8 @@ void CMonsterHome::load(LPCSTR line)
     m_radius_max = 40.f;
     min_move_dist = u32(7);
     max_move_dist = u32(10);
+    m_may_have_round = false;
+    forget_places();
 
     if (m_object->spawn_ini() && m_object->spawn_ini()->section_exist(line))
     {
@@ -86,6 +99,8 @@ void CMonsterHome::setup(LPCSTR path_name, float min_radius, float max_radius, b
     }
 
     m_aggressive = aggressive;
+    m_may_have_round = false;
+    forget_places();
 }
 void CMonsterHome::setup(u32 lv_ID, float min_radius, float max_radius, bool aggressive, float middle_radius)
 {
@@ -103,6 +118,8 @@ void CMonsterHome::setup(u32 lv_ID, float min_radius, float max_radius, bool agg
     }
 
     m_aggressive = aggressive;
+    m_may_have_round = ai().level_graph().valid_vertex_id(lv_ID) && belongs_to_a_free_squad();
+    forget_places();
 }
 
 u32 CMonsterHome::get_place_in_min_home()
@@ -474,6 +491,8 @@ void CMonsterHome::remove_home()
     m_path = nullptr;
     m_level_vertex_id = u32(-1);
     m_aggressive = false;
+    m_may_have_round = false;
+    forget_places();
 }
 
 void CMonsterHome::set_move_dists(u32 min_dist, u32 max_dist)
@@ -499,4 +518,160 @@ Fvector CMonsterHome::get_home_point()
         return (ai().level_graph().vertex_position(m_path->vertex(0)->data().level_vertex_id()));
 
     return (m_object->Position());
+}
+
+void CMonsterHome::forget_places()
+{
+    m_places = {};
+    m_struck_off.clear();
+}
+
+bool CMonsterHome::belongs_to_a_free_squad() const
+{
+    if (!ai().get_alife())
+        return false;
+    const CALifeObjectRegistry& objects = ai().alife().objects();
+    const auto* const self = smart_cast<const CSE_ALifeMonsterAbstract*>(objects.object(m_object->ID(), true));
+    if (!self || self->m_story_id != INVALID_STORY_ID)
+        return false;
+    // The two ways a config names somebody of a story.
+    if (m_object->spawn_ini() && m_object->spawn_ini()->section_exist("story_object"))
+        return false;
+    const CSE_ALifeDynamicObject* const squad = objects.object(self->m_group_id, true);
+    return !squad || !pSettings->line_exist(squad->s_name.c_str(), "story_id");
+}
+
+bool CMonsterHome::may_go_to(const u32 node) const
+{
+    const CLevelGraph& graph = ai().level_graph();
+    return graph.valid_vertex_id(node) &&
+        graph.vertex_position(node).distance_to(graph.vertex_position(m_level_vertex_id)) <= place_radius() &&
+        m_object->control().path_builder().restrictions().accessible(node);
+}
+
+void CMonsterHome::strike_off(const u32 node)
+{
+    for (std::optional<Spots>& known : m_places)
+        if (known)
+            std::erase_if(*known, [node](const Spot& spot) { return spot.node == node; });
+    if (!std::ranges::contains(m_struck_off, node))
+        m_struck_off.push_back(node);
+}
+
+std::optional<CMonsterHome::Spot> CMonsterHome::find_place(const HomePlace kind)
+{
+    if (!m_may_have_round)
+        return {};
+    if (kind == HomePlace::Carrion)
+        return find_carrion();
+
+    std::optional<Spots>& known = m_places[size_t(kind)];
+    if (!known)
+        known = kind == HomePlace::Water ? find_banks() : kind == HomePlace::Den ? find_dens() : find_shelters();
+    if (known->empty())
+        return {};
+    const Spot& spot = Random.pick(*known);
+    // Under ice there is nothing to drink; it may have thawed by the next trip.
+    if (kind == HomePlace::Water && env::frame().water.map->IceAt(spot.face) > 0.5f)
+        return {};
+    return spot;
+}
+
+// The most closed in of some places near the middle of the home, a roof before all.
+CMonsterHome::Spots CMonsterHome::find_dens() const
+{
+    constexpr u32 tries = 24;
+    constexpr float roof_is_worth = 0.3f;
+
+    const CLevelGraph& graph = ai().level_graph();
+    Spot best;
+    float least = flt_max;
+    for (u32 i = 0; i < tries; ++i)
+    {
+        u32 node = u32(-1);
+        if (!m_object->control().path_builder().get_node_in_radius(m_level_vertex_id, 0.f, m_radius_min, 5, node) ||
+            !may_go_to(node))
+            continue;
+        const Fvector place = graph.vertex_position(node);
+        const bool roofed = !env::frame().UnderSky(Fvector{place.x, place.y + 1.f, place.z});
+        const float openness = graph.vertex_high_cover(node) - (roofed ? roof_is_worth : 0.f);
+        if (openness < least)
+        {
+            least = openness;
+            best.node = node;
+        }
+    }
+    return best.node == u32(-1) ? Spots{} : Spots{best};
+}
+
+// Of each side of the home the nearest bank.
+CMonsterHome::Spots CMonsterHome::find_banks() const
+{
+    const env::WaterMap& water = *env::frame().water.map;
+    if (!water.HasWater())
+        return {};
+
+    constexpr float step = 3.f; // m
+    constexpr float above_water = 1.2f; // m, the greatest height of a bank to drink from
+    constexpr u32 sides = 6;
+    constexpr s32 ways[][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
+    const CLevelGraph& graph = ai().level_graph();
+    const Fvector home = graph.vertex_position(m_level_vertex_id);
+    std::array<Spot, sides> found;
+    std::array<float, sides> nearest;
+    nearest.fill(place_radius());
+
+    const s32 steps = s32(place_radius() / step);
+    for (s32 row = -steps; row <= steps; ++row)
+        for (s32 column = -steps; column <= steps; ++column)
+        {
+            const float x = float(column) * step, z = float(row) * step;
+            const float distance = std::hypot(x, z);
+            const u32 side = std::min(u32((std::atan2(z, x) + PI) / PI_MUL_2 * float(sides)), sides - 1);
+            const Fvector dry{home.x + x, home.y, home.z + z};
+            if (distance >= nearest[side] || water.SurfaceAt(dry) > -flt_max)
+                continue;
+            for (const auto& [across, along] : ways)
+            {
+                const Fvector wet{dry.x + float(across) * step, home.y, dry.z + float(along) * step};
+                const float surface = water.SurfaceAt(wet);
+                const Fvector above{dry.x, surface + above_water, dry.z};
+                if (surface == -flt_max || !graph.valid_vertex_position(above))
+                    continue;
+                const u32 node = graph.vertex_id(above);
+                if (!may_go_to(node) || std::abs(graph.vertex_position(node).y - surface) > above_water)
+                    continue;
+                found[side] = {node, Fvector{wet.x, surface, wet.z}};
+                nearest[side] = distance;
+                break;
+            }
+        }
+
+    Spots banks;
+    std::ranges::copy_if(found, std::back_inserter(banks), [](const Spot& spot) { return spot.node != u32(-1); });
+    return banks;
+}
+
+CMonsterHome::Spots CMonsterHome::find_shelters() const
+{
+    const Fvector home = ai().level_graph().vertex_position(m_level_vertex_id);
+    const CCoverPoint* const cover = m_object->CoverMan->find_cover(home, home, 0.f, place_radius());
+    return cover && may_go_to(cover->level_vertex_id()) ? Spots{Spot{cover->level_vertex_id(), {}}} : Spots{};
+}
+
+std::optional<CMonsterHome::Spot> CMonsterHome::find_carrion() const
+{
+    std::optional<Spot> best;
+    float nearest = flt_max;
+    Level().m_Carrion.each([&](CEntityAlive& body) {
+        const float distance = body.Position().distance_to(m_object->Position());
+        const u32 node = body.ai_location().level_vertex_id();
+        if (distance >= nearest || body.m_fFood < 1.f || body.is_locked_corpse() || !may_go_to(node) ||
+            std::ranges::contains(m_struck_off, node))
+            return;
+        nearest = distance;
+        best = Spot{node, body.Position()};
+    });
+    return best;
 }

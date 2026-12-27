@@ -25,6 +25,16 @@ void CSkeletonX_ST::Copy(dxRender_Visual* P)
     autolod_state = {};
 }
 CSkeletonX_ST::~CSkeletonX_ST() { da_autolod_release(autolod); }
+
+bool CSkeletonX_ST::coarsest(VisualDraw& draw) const
+{
+    draw = {rm_geom._get(), vBase, vCount, iBase, dwPrimitives};
+    DaAutoLodDraw level;
+    const bool settled = !autolod || da_autolod_coarsest(*autolod, level);
+    if (level.count)
+        draw = {level.geom->_get(), vBase, vCount, level.first[0], level.tris[0]};
+    return settled;
+}
 //////////////////////////////////////////////////////////////////////
 void CSkeletonX_PM::Render(CBackend& cmd_list, float LOD, bool use_fast_geo)
 {
@@ -46,7 +56,8 @@ void CSkeletonX_ST::Render(CBackend& cmd_list, float /*LOD*/, bool use_fast_geo)
     if (da_autolod_choose(autolod, cmd_list, vis.sphere, autolod_state, draw))
     {
         SGeometry* geom = &**draw.geom;
-        if (draw.count == 1)
+        // (One that fades for its owner has the dither to itself: of two levels it shows one.)
+        if (draw.count == 1 || vis.share < 1.f)
         {
             _Render(cmd_list, {geom, vBase, vCount, draw.first[0], draw.tris[0]});
             return;
@@ -109,6 +120,8 @@ void CSkeletonX_ST::request_autolod(const SkeletonFileVertices& file, IReader* d
         attr[i] = {{v.frame[0], v.frame[1], v.frame[2]}, v.tc};
         bones[i] = v.bone[std::max_element(v.weight, v.weight + kSkinLinks) - v.weight];
     }
+    if (rigid() && file.count)
+        m_hull = impostor_hull(&pos.data()->x, file.count, indices, count);
     DaAutoLodSource s;
     s.positions = file.count ? &pos.data()->x : nullptr;
     s.attributes = file.count ? &attr.data()->frame[0].x : nullptr;

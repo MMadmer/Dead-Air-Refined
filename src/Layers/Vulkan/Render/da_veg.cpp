@@ -1416,7 +1416,8 @@ constexpr pcstr kShaderFiles[] = {"da_shrub_wood.ps", "da_shrub_wood_solid.ps", 
     "da_shrub_leaf_shadow.ps", "da_shrub_bloom.ps", "da_tree_mesh_wood.vs", "da_tree_mesh_wood_far.vs", "da_tree_mesh_wood_shadow.vs",
     "da_tree_mesh_leaf.vs", "da_tree_mesh_leaf_shadow.vs", "da_tree_mesh_leaf_far.vs", "da_tree_mesh_leaf_far_shadow.vs",
     "da_tree_mesh_leaf_depth.vs", "da_tree_mesh_leaf_far_depth.vs",
-    "da_tree_mesh_bloom.vs", "da_tree_mesh_cut.cs", "da_tree_mesh_bend.cs", "da_tree_lod.ps"};
+    "da_tree_mesh_bloom.vs", "da_tree_mesh_cut.cs", "da_tree_mesh_bend.cs", "da_tree_lod.vs", "da_tree_lod.ps",
+    "da_tree_stamp.h", "da_tree_stamp.vs", "da_tree_stamp.ps"};
 
 // the texture arrays, by name: either container (texture_file)
 constexpr pcstr kTextureFiles[] = {"da\\shrub_leaf_d", "da\\shrub_leaf_n", "da\\shrub_bark_d", "da\\shrub_bark_n"};
@@ -1918,7 +1919,7 @@ bool create_mesh_shaders(MeshShaders& s)
         b_leaf("da_tree_mesh_leaf", "da_shrub_leaf", false), b_leaf_shadow("da_tree_mesh_leaf_shadow", "da_shrub_leaf_shadow", true),
         b_leaf_far("da_tree_mesh_leaf_far", "da_shrub_leaf", false), b_leaf_far_shadow("da_tree_mesh_leaf_far_shadow", "da_shrub_leaf_shadow", true),
         b_leaf_depth("da_tree_mesh_leaf_depth", "null", true), b_leaf_far_depth("da_tree_mesh_leaf_far_depth", "null", true),
-        b_bloom("da_tree_mesh_bloom", "da_shrub_bloom", false);
+        b_bloom("da_tree_mesh_bloom", "da_shrub_bloom", false), b_stamp("da_tree_stamp", "da_tree_stamp", true);
     s.wood.create(&b_wood, "r2" DELIMITER "da_tree_mesh_wood");
     s.wood_far.create(&b_far, "r2" DELIMITER "da_tree_mesh_wood_far");
     s.wood_shadow.create(&b_shadow, "r2" DELIMITER "da_tree_mesh_wood_shadow");
@@ -1929,10 +1930,11 @@ bool create_mesh_shaders(MeshShaders& s)
     s.leaf_depth.create(&b_leaf_depth, "r2" DELIMITER "da_tree_mesh_leaf_depth");
     s.leaf_far_depth.create(&b_leaf_far_depth, "r2" DELIMITER "da_tree_mesh_leaf_far_depth");
     s.bloom.create(&b_bloom, "r2" DELIMITER "da_tree_mesh_bloom");
+    s.stamp.create(&b_stamp, "r2" DELIMITER "da_tree_stamp");
     static CBlender_da_shrub_compute b_cut("da_tree_mesh_cut");
     s.cut.create(&b_cut, "r2" DELIMITER "da_tree_mesh_cut");
     return ready(s.wood) && ready(s.wood_far) && ready(s.wood_shadow) && ready(s.leaf) && ready(s.leaf_shadow) && ready(s.leaf_far) &&
-           ready(s.leaf_far_shadow) && ready(s.leaf_depth) && ready(s.leaf_far_depth) && ready(s.bloom) && ready_cs(s.cut);
+           ready(s.leaf_far_shadow) && ready(s.leaf_depth) && ready(s.leaf_far_depth) && ready(s.bloom) && ready(s.stamp) && ready_cs(s.cut);
 }
 
 bool mesh_cut_ready(const MeshShaders& s) { return ps_r__trees_cut && ready_cs(s.cut) && g.inst_b.srv; }

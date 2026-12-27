@@ -458,6 +458,28 @@ effect steps { tick = 0.05 emitter one { emitter.update { spawn_rate(per_second 
     CHECK_NEAR(float(player.particles_of(steps)), 30.f, 3.f);
 }
 
+// Particles that nothing asks for their place are where the effect is, and not in the middle of the level.
+TEST(effects, a_box_without_places)
+{
+    Stage_of stage(std::string(uses) + R"(
+effect keeper {
+    emitter holds {
+        most = 1 ages = false motion = none
+        emitter.update { spawn(count = system.age <= engine.dt * 1.5 ? int(1) : int(0)) }
+        particle.update { if engine.stopping { kill() } }
+    }
+}
+)");
+    Start start;
+    start.place.position = {200, 10, -300};
+    const Handle keeper = stage.player.play("keeper", start);
+    stage.run(0.5f);
+    CHECK(stage.player.particles_of(keeper) == 1);
+    const Box box = stage.player.bounds_of(keeper);
+    CHECK_NEAR(box.least.x, 200.f, 0.01f);
+    CHECK_NEAR(box.greatest.z, -300.f, 0.01f);
+}
+
 TEST(effects, one_that_has_been_there_for_long)
 {
     Stage_of stage(std::string(uses) + R"(
@@ -775,6 +797,16 @@ effect trail {
     viewer.sides_count = 1;
     viewer.sides[0].n = {0, 0, 1};
     viewer.sides[0].d = 0;
+    // A shadow that falls into sight from behind the side, one that ends short of it and one that goes away from it.
+    const Box behind{{-1, -1, -12}, {1, 1, -10}};
+    CHECK(!viewer.sees(behind) && !viewer.sees_shadow(behind), "no light, no shadow");
+    viewer.shadows = {0, -5, 20};
+    CHECK(!viewer.sees(behind) && viewer.sees_shadow(behind));
+    viewer.shadows = {0, -5, 9};
+    CHECK(!viewer.sees_shadow(behind));
+    viewer.shadows = {0, -5, -20};
+    CHECK(!viewer.sees_shadow(behind));
+    viewer.shadows = {};
     stage.player.play("dots", {});
     stage.player.play("trail", {});
     stage.player.play("dots", {.place = {.position = {0, 0, -500}}});

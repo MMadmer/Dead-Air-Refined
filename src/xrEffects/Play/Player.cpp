@@ -111,11 +111,11 @@ void fill(float* const column, const u32 lanes, const u32 bits)
     std::fill_n(reinterpret_cast<u32*>(column), lanes, bits);
 }
 
-// Who is born of the rows of an event, `room` of them at most: the row, which of its births it is and how many it has.
+// Who is born of the rows of an event from the first asked for, `room` of them at most: the row, which of its births it is and how many it has.
 template <typename Bear>
-void answer(const Instance& it, const Handler& handler, const u32 emitter, const u32 number, const u32 rows, u32 room, Bear&& bear)
+void answer(const Instance& it, const Handler& handler, const u32 emitter, const u32 number, const u32 first, const u32 rows, u32 room, Bear&& bear)
 {
-    for (u32 row = 0; row < rows; ++row)
+    for (u32 row = first; row < rows; ++row)
     {
         u32 dice = scatter(it.seed ^ scatter(it.ticks * 0x9e3779b9u + row * 0x85ebca6bu + number * 0xc2b2ae35u + emitter));
         if (handler.chance < 1 && unit(dice) >= handler.chance)
@@ -126,6 +126,8 @@ void answer(const Instance& it, const Handler& handler, const u32 emitter, const
             bear(row, index, count);
     }
 }
+
+} // namespace
 
 void move_box(Box& box, const Placement& place)
 {
@@ -143,9 +145,12 @@ void move_box(Box& box, const Placement& place)
     box.least.sub(center, reach);
     box.greatest.add(center, reach);
 }
-} // namespace
 
-bool Viewer::sees(const Box& box) const
+bool Viewer::sees(const Box& box) const { return in_sight(box, {}); }
+bool Viewer::sees_shadow(const Box& box) const { return shadows.square_magnitude() > 0 && in_sight(box, shadows); }
+
+// Of a box drawn out along a way.
+bool Viewer::in_sight(const Box& box, const Fvector& way) const
 {
     if (box.is_empty())
         return false;
@@ -154,7 +159,7 @@ bool Viewer::sees(const Box& box) const
         const Fplane& side = sides[i];
         const Fvector inner{side.n.x > 0 ? box.greatest.x : box.least.x, side.n.y > 0 ? box.greatest.y : box.least.y,
             side.n.z > 0 ? box.greatest.z : box.least.z};
-        if (side.n.dotproduct(inner) + side.d < 0)
+        if (side.n.dotproduct(inner) + side.d + std::max(side.n.dotproduct(way), 0.f) < 0)
             return false;
     }
     return true;
@@ -171,11 +176,24 @@ Player::~Player() = default;
 
 // ----------------------------------------------------------------------------------------------- What the game asks for
 
+static bool same_record(const Layout& a, const Layout& b)
+{
+    return std::ranges::equal(a.entries, b.entries, [](const Layout::Entry& x, const Layout::Entry& y) { return x.name == y.name && x.type == y.type && x.slot == y.slot; });
+}
+
 u32 Player::channel_named(const std::string_view name, const Layout& record)
 {
-    const auto known = std::ranges::find(m_channels, name, &Channel::name);
-    if (known != m_channels.end())
-        return u32(known - m_channels.begin());
+    bool is_known = false;
+    for (u32 number = 0; number < m_channels.size(); ++number)
+        if (m_channels[number].name == name)
+        {
+            is_known = true;
+            if (same_record(m_channels[number].record, record))
+                return number;
+        }
+    // Whoever declares it otherwise speaks of another channel. Scripts are given the last one.
+    if (is_known)
+        Msg("! [effects] the channel '%.*s' is declared with other numbers than before: those who use one do not hear the other", int(name.size()), name.data());
     m_channels.push_back({std::string(name), record, {}, {}});
     m_channels.back().now.width = m_channels.back().next.width = record.slots;
     return u32(m_channels.size() - 1);
@@ -335,6 +353,7 @@ void Player::restart(const Handle handle)
     {
         it->fresh = true;
         it->stopping = false;
+        it->rest();
     }
 }
 
@@ -342,16 +361,6 @@ void Player::remove(const Handle handle)
 {
     if (const Slot* const slot = find(handle))
         leave(*slot->troupe, slot->instance);
-}
-
-void Player::remove_all()
-{
-    for (const auto& troupe : m_troupes)
-        for (u32 i = 0; i < troupe->instances.size(); ++i)
-            if (troupe->folds[i / instance_lanes].living >> i % instance_lanes & 1)
-                leave(*troupe, i);
-    for (Channel& channel : m_channels)
-        channel.now.clear(), channel.next.clear();
 }
 
 bool Player::is_stopping(const Handle handle) const
@@ -438,31 +447,39 @@ u32 Player::particles_of(const Handle handle) const
 
 const Layout* Player::record_of(const std::string_view channel) const
 {
-    const auto known = std::ranges::find(m_channels, channel, &Channel::name);
-    return known == m_channels.end() ? nullptr : &known->record;
+    const u32 number = last_channel(channel);
+    return number == no_slot ? nullptr : &m_channels[number].record;
+}
+
+u32 Player::last_channel(const std::string_view name) const
+{
+    for (u32 number = u32(m_channels.size()); number--;)
+        if (m_channels[number].name == name)
+            return number;
+    return no_slot;
 }
 
 bool Player::tell(const std::string_view channel, const std::span<const float> numbers)
 {
-    const auto known = std::ranges::find(m_channels, channel, &Channel::name);
-    if (known == m_channels.end() || numbers.size() != known->record.slots)
+    const u32 number = last_channel(channel);
+    if (number == no_slot || numbers.size() != m_channels[number].record.slots)
         return false;
-    known->next.append({known->record.slots, 1, {numbers.begin(), numbers.end()}});
-    known->next_from.push_back({{}, no_slot, known->next.count});
+    Channel& known = m_channels[number];
+    known.next.append({known.record.slots, 1, {numbers.begin(), numbers.end()}});
+    known.next_from.push_back({{}, no_slot, known.next.count});
     return true;
 }
 
 bool Player::tell(const Handle handle, const std::string_view channel, const std::span<const float> numbers)
 {
     Instance* const it = instance_of(handle);
-    const auto known = std::ranges::find(m_channels, channel, &Channel::name);
-    if (!it || known == m_channels.end() || numbers.size() != known->record.slots)
+    const u32 number = last_channel(channel);
+    if (!it || number == no_slot || numbers.size() != m_channels[number].record.slots)
         return false;
-    const u32 number = u32(known - m_channels.begin());
     auto told = std::ranges::find(it->told, number, [](const auto& one) { return one.first; });
     if (told == it->told.end())
         told = it->told.insert(told, {number, {}});
-    told->second.append({known->record.slots, 1, {numbers.begin(), numbers.end()}});
+    told->second.append({m_channels[number].record.slots, 1, {numbers.begin(), numbers.end()}});
     return true;
 }
 
@@ -636,13 +653,16 @@ void Player::tick(const Moment& moment)
         if (whole)
             m_keeper.add_round(*whole);
     }
+    // What is over leaves first: an effect that begins may make room for itself by sending another one away.
+    for (const Outcome& outcome : outcomes)
+        for (const auto& [troupe, instance] : outcome.over)
+            leave(*troupe, instance);
     for (Outcome& outcome : outcomes)
         settle(outcome);
 
     const float spent = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - began).count();
     m_count.milliseconds = spent;
-    if (m_budget > 0)
-        m_pressure = std::clamp(m_pressure + (spent / m_budget - 1) * 0.05f, 0.f, 1.f);
+    m_pressure = m_budget > 0 ? std::clamp(m_pressure + (spent / m_budget - 1) * 0.05f, 0.f, 1.f) : 0.f;
 }
 
 void Player::settle(Outcome& outcome)
@@ -657,8 +677,6 @@ void Player::settle(Outcome& outcome)
         channel.next.append(told.rows);
         channel.next_from.push_back({told.by, told.emitter, channel.next.count});
     }
-    for (const auto& [troupe, instance] : outcome.over)
-        leave(*troupe, instance);
     for (const Calling& calling : outcome.played)
     {
         const bool begins = calling.deed == Played::Deed::Begins;
@@ -724,10 +742,13 @@ bool Player::weigh(const Troupe& troupe, Instance& it, const u32 instance, Outco
     if (it.fresh)
         it.bounds = {it.place.position, it.place.position};
     it.distance = viewer.position.distance_to(it.place.position);
-    it.is_visible = !it.hidden && viewer.sees(it.bounds);
+    it.is_visible = !it.hidden && (viewer.sees(it.bounds) || (troupe.casts && viewer.sees_shadow(it.bounds)));
     it.unseen = it.is_visible ? 0 : it.unseen + m_moment.dt;
     if (it.paused)
+    {
+        it.rest();
         return false;
+    }
     // One that a particle carries goes on without it when the particle's own effect is gone.
     if (it.ticket && !find({it.carrier, it.carrier_generation}))
         it.stopping = true;
@@ -741,6 +762,7 @@ bool Player::weigh(const Troupe& troupe, Instance& it, const u32 instance, Outco
     it.asleep = (too_far || out_of_sight) && reaction == Reaction::Rest && !it.stopping;
     if (it.asleep)
     {
+        it.rest();
         ++outcome.asleep;
         return false;
     }
@@ -757,6 +779,7 @@ bool Player::weigh(const Troupe& troupe, Instance& it, const u32 instance, Outco
     if (limits.distance > 0 && it.distance > limits.fade * relief)
         it.spawn_scale *= std::clamp((distance - it.distance) / std::max(distance - limits.fade * relief, 0.01f), 0.f, 1.f);
     it.waiting += dt;
+    it.since += dt;
     ++it.skipped;
     if (limits.tick > 0)
         return it.fresh || it.waiting >= limits.tick;
@@ -877,8 +900,9 @@ void Player::tell(Troupe& troupe, const u32 fold, u32 who, const std::span<const
         const u32 lane = u32(std::countr_zero(who)), instance = fold * instance_lanes + lane;
         Instance& it = troupe.instances[instance];
         const float step = dt[lane];
-        if (it.follows && step > 0)
-            it.velocity.sub(it.place.position, it.before).div(step);
+        // The way of the whole frame in the time of the whole frame, for each of the ticks it is lived through in.
+        if (const float since = std::exchange(it.since, 0.f); it.follows && since > 0)
+            it.velocity.sub(it.place.position, it.before).div(since);
         const InstanceNumbers own{step, it.ticks, it.place.position, it.before, it.velocity, it.place.rotation, it.place.scale, it.distance,
             it.unseen, it.seed, it.between, it.stopping ? ~0u : 0u,
             Fvector().add(it.bounds.least, it.bounds.greatest).mul(0.5f), it.bounds.least.distance_to(it.bounds.greatest) * 0.5f};
@@ -1048,7 +1072,8 @@ void Player::begin_cells(Troupe& troupe, const u32 instance, const u32 number) c
 }
 
 // The particles of one instance live through a tick: the older ones first, then who is born in it. An emitter follows the
-// other, but where there are grids all emitters have done this before any stage begins, as it is on the video card.
+// other, who tells events before who hears them. Where there are grids all emitters have done this before any stage begins,
+// as it is on the video card, and what the stages have told is answered after them.
 void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 time, Outcome& outcome) const
 {
     Instance& it = troupe.instances[instance];
@@ -1062,10 +1087,12 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
             begin_cells(troupe, instance, number);
     const std::vector<Cells> grids = troupe.grids(instance);
     bool is_empty = true;
-    for (u32 turn = 0; turn < (has_grids ? parts * 2 : parts); ++turn)
+    const ScratchScope for_all;
+    u32* const answered = has_grids ? static_cast<u32*>(for_all.take((troupe.handlers + 1) * sizeof(u32), alignof(u32))) : nullptr;
+    for (u32 turn = 0; turn < (has_grids ? parts * 3 : parts); ++turn)
     {
-        const u32 number = turn % parts;
-        const bool are_born = turn < parts, go_on = turn >= parts || !has_grids;
+        const u32 number = troupe.order[turn % parts], round = turn / parts;
+        const bool are_born = !round, go_on = !has_grids || round == 1, is_last = !has_grids || round == 2;
         const Troupe::Part& part = troupe.parts[number];
         if (!part.spawn || !part.active)
             continue;
@@ -1190,15 +1217,15 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
         {
             const Troupe::Part::Heard& heard = part.heard[i];
             const Handler& handler = emitter.handlers[i];
-            if (it.stopping || !are_born)
+            if (it.stopping || round == 1 || (round == 2 && (heard.channel != no_slot || heard.is_late)))
                 continue;
-            const auto answer_rows = [&](const EventRows& rows) {
+            const auto answer_rows = [&](const EventRows& rows, const u32 first = 0) {
                 // Its own births may tell more of the same while they are answered: that is not answered in this tick.
                 const u32 rows_count = rows.count;
                 const Births& births = heard.births;
                 u32 lanes = 0;
                 const u32 room = emitter.most - std::min(crowd.living, emitter.most);
-                answer(it, handler, number, i, rows_count, room, [&](const u32 row, const u32 index, const u32 count) {
+                answer(it, handler, number, i, first, rows_count, room, [&](const u32 row, const u32 index, const u32 count) {
                     room_for(births);
                     for (const auto& [from, to] : handler.taken)
                         column(part.emitter->particle.slots + to)[lanes] = rows.numbers[row * rows.width + from];
@@ -1221,14 +1248,17 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
             if (heard.channel != no_slot)
                 each_heard(it, heard.channel, time, answer_rows);
             else if (const Teller* const teller = troupe.crowd(instance, handler.emitter).told.get())
-                answer_rows(teller->events[heard.event]);
+            {
+                const EventRows& rows = teller->events[heard.event];
+                answer_rows(rows, are_born ? 0 : answered[part.first_handler + i]);
+                if (answered)
+                    answered[part.first_handler + i] = rows.count;
+            }
         }
 
-        if (part.is_herd && are_born)
+        if (part.is_herd && (are_born || crowd.next != next))
             gather(part, crowd, it, crowd.next - next);
-        if (!go_on)
-            continue;
-        for (u32 i = 0; i < part.stages.size(); ++i)
+        for (u32 i = 0; i < part.stages.size() && go_on; ++i)
         {
             const Stage& stage = emitter.stages[i];
             if (stage.once && crowd.cells && crowd.cells->has_ticked)
@@ -1265,6 +1295,8 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
                     crowd.cells->columns[emitter.grid->doubled[place]] = emitter.grid->doubled[place];
             }
         }
+        if (!is_last)
+            continue;
         if (crowd.cells)
             crowd.cells->has_ticked = true;
         it.living += crowd.living;
@@ -1291,6 +1323,13 @@ void Player::live(Troupe& troupe, const u32 instance, const float dt, const u32 
                 {.place = place, .velocity = velocity, .in_hand = it.in_hand, .repeats = n[11] != 0}, n[10], n[12], {n[13], n[14], n[15], n[16]}});
         }
     }
+    // Two emitters may hear one another: what the second one told is answered by the first in the next tick.
+    it.awaits = false;
+    for (const Troupe::Part& part : troupe.parts)
+        for (u32 i = 0; i < part.heard.size() && part.active && !it.stopping; ++i)
+            if (part.heard[i].is_late)
+                if (const Teller* const teller = troupe.crowd(instance, part.emitter->handlers[i].emitter).told.get())
+                    it.awaits |= teller->events[part.heard[i].event].count != 0;
     if (std::ranges::any_of(troupe.effect->emitters, [](const Emitter& emitter) { return emitter.card != nullptr; }))
     {
         if (outcome.card.size() <= time)
@@ -1373,7 +1412,7 @@ void Player::live_on_card(Troupe& troupe, const u32 instance, const float dt, co
                 continue;
             each_heard(it, part.heard[i].channel, time, [&](const EventRows& rows) {
                 card::Hearing hearing{u32(work.wants.size()), i, u32(work.words.size()), 0, 0};
-                answer(it, emitter.handlers[i], number, i, rows.count, emitter.most, [&](const u32 row, const u32 index, const u32 count) {
+                answer(it, emitter.handlers[i], number, i, 0, rows.count, emitter.most, [&](const u32 row, const u32 index, const u32 count) {
                     put(row);
                     put(index | count << 16);
                     ++hearing.count;
@@ -1750,7 +1789,7 @@ void Player::measure(Troupe& troupe, const u32 instance) const
             whole.greatest.max(crowd.bounds.greatest);
             continue;
         }
-        if (crowd.card)
+        if (crowd.card && emitter.has_place)
         {
             // What the card has told is some frames old, and at first it has told nothing.
             constexpr float unknown = 5, late = 0.1f;
@@ -1790,7 +1829,8 @@ void Player::measure(Troupe& troupe, const u32 instance) const
         const bool still = emitter.place[0].slot == no_slot;
         if (still)
         {
-            box.least = {constant(emitter.place[0]), constant(emitter.place[1]), constant(emitter.place[2])};
+            const bool is_here = !emitter.has_place && !emitter.local;
+            box.least = is_here ? it.place.position : Fvector{constant(emitter.place[0]), constant(emitter.place[1]), constant(emitter.place[2])};
             box.greatest = box.least;
         }
         for (u32 i = 0; i < crowd.pages.size(); ++i)

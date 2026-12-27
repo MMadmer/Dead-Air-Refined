@@ -612,6 +612,13 @@ bool da_texture_stream_there(const Shader& shader, float radius, const Fvector& 
     return there;
 }
 
+bool da_texture_stream_comes(const Shader& shader)
+{
+    bool comes = false;
+    each_texture(shader, [&](const CTexture& texture) { comes |= texture.m_filePending.load(std::memory_order_relaxed); });
+    return comes;
+}
+
 void da_texture_stream_unloaded() { g.unloaded.fetch_add(1, std::memory_order_relaxed); }
 
 void da_texture_stream_ask(CTexture* t, Assets::Priority priority)

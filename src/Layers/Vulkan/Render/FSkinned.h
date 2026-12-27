@@ -7,6 +7,7 @@
 #include "FProgressive.h"
 #include "SkeletonX.h"
 #include "da_autolod.h"
+#include "da_impostor_shape.h"
 
 namespace xray::render
 {
@@ -21,6 +22,11 @@ public:
     void Load(const char* N, IReader* data, u32 dwFlags) override;
     void Copy(dxRender_Visual* pFrom) override;
 
+    // What it draws at its coarsest; the whole mesh, and false, while its chain is being made.
+    bool coarsest(VisualDraw& draw) const;
+    // Of a rigid part, in its bind pose, as it was loaded: its copies have none.
+    const ImpostorHull& hull() const { return m_hull; }
+
 protected:
     Faces _Faces() override { return {*this, iBase - p_rm_Indices->First(), iCount}; }
 
@@ -28,6 +34,7 @@ private:
     // The automatic levels of detail (da_autolod.h): the chain its copies share, this instance's choice.
     DaAutoLod* autolod{};
     DaAutoLodState autolod_state;
+    ImpostorHull m_hull;
 
     void request_autolod(const SkeletonFileVertices& file, IReader* data);
 

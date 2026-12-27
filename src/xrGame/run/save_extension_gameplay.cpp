@@ -16,7 +16,9 @@
 #include "xrEngine/IGame_Persistent.h"
 #include "creature/da_ai_knowledge.h"
 #include "creature/da_ai_profile.h"
+#include "creature/da_ai_social.h"
 #include "player/Adrenaline.h"
+#include "level/ground_water_game.h"
 #include "level/voxel_terrain_game.h"
 
 #include <cmath>
@@ -345,14 +347,17 @@ bool capture(const CALifeObjectRegistry& world, ChunkMutationList& mutations)
     if (!XmsSaves::CollectMutations(mutations))
         return false;
 
-    xr_vector<u8> knowledge, traits;
+    xr_vector<u8> knowledge, traits, manners;
     if (!DaAi::Know::save(knowledge) || !DaAi::Traits::save(traits))
         return false;
-    const bool knowledgePresent = !knowledge.empty(), traitsPresent = !traits.empty();
+    DaAi::Social::save(manners);
+    const bool knowledgePresent = !knowledge.empty(), traitsPresent = !traits.empty(), mannersPresent = !manners.empty();
     add_mutation(mutations, SaveExtensionChunkIds::AiKnowledge, std::move(knowledge), knowledgePresent);
     add_mutation(mutations, SaveExtensionChunkIds::AiTraits, std::move(traits), traitsPresent);
+    add_mutation(mutations, SaveExtensionChunkIds::AiSocial, std::move(manners), mannersPresent);
 
     VoxelGame::CaptureSaved(mutations);
+    GroundGame::CaptureSaved(mutations);
     SaveComponents::capture(world, mutations);
     return true;
 }
@@ -466,7 +471,14 @@ void stage_chunks(const SaveExtensionContainer::ChunkList& chunks)
             report_invalid_chunk("AIT1");
     }
 
+    if (const auto* chunk = supported_chunk(chunks, SaveExtensionChunkIds::AiSocial))
+    {
+        if (!DaAi::Social::stage(chunk->payload))
+            report_invalid_chunk("AIS1");
+    }
+
     VoxelGame::StageSaved(chunks);
+    GroundGame::StageSaved(chunks);
     SaveComponents::stage(chunks);
 }
 
@@ -483,7 +495,9 @@ void clear_state()
     DaAi::Know::clear_staged();
     // [ai:know] end clear_state
     DaAi::Traits::clear();
+    DaAi::Social::clear();
     VoxelGame::ClearSaved();
+    GroundGame::ClearSaved();
     SaveComponents::clear();
 }
 
@@ -497,6 +511,7 @@ void forget_object(const CSE_Abstract& serverObject)
     DaAi::Know::forget_saved(serverObject.ID);
     // [ai:know] end forget_object
     DaAi::Traits::forget(serverObject.ID);
+    DaAi::Social::forget(serverObject.ID);
     XmsSaves::ForgetObject(serverObject.ID);
     SaveComponents::forget(serverObject.ID);
 }

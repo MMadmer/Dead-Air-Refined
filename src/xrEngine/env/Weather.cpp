@@ -870,6 +870,7 @@ void Weather::Mix(const Fvector& eye)
         power += added.sum(modifier, eye);
 
     now.lerp(*this, *pair[0], *pair[1], time_weight(m_clock, pair[0]->exec_time, pair[1]->exec_time), added, power);
+    now.own_rain = now.rain_density;
     now.front = {};
     if (const Timeline* storm = Storm())
         Blow(*storm, eye);
@@ -888,12 +889,18 @@ void Weather::Blow(const Timeline& storm, const Fvector& eye)
 
     now.front.way = storm.Way();
     now.front.wind_ms = std::max(share * storm.Value(Timeline::wind, time), 0.f);
-    for (size_t i = 0; i < now.front.clouds.size(); ++i)
+    const auto along = [&](auto& places, Timeline::Track track)
     {
-        const float ahead = FrontFrame::reach * (float(i) / 1.5f - 1.f);
-        const float there = StormTime(Fvector().set(eye.x + now.front.way.x * ahead, eye.y, eye.z + now.front.way.y * ahead));
-        now.front.clouds[i] = clampr(share * storm.Value(Timeline::clouds, there), 0.f, 1.f);
-    }
+        const float middle = 0.5f * float(places.size() - 1);
+        for (size_t i = 0; i < places.size(); ++i)
+        {
+            const float ahead = FrontFrame::reach * (float(i) / middle - 1.f);
+            const float there = StormTime(Fvector().set(eye.x + now.front.way.x * ahead, eye.y, eye.z + now.front.way.y * ahead));
+            places[i] = clampr(share * storm.Value(track, there), 0.f, 1.f);
+        }
+    };
+    along(now.front.clouds, Timeline::clouds);
+    along(now.front.rain, Timeline::rain);
 
     if (const float rain = part(Timeline::rain); rain > now.rain_density)
     {

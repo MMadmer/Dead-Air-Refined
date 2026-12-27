@@ -1,0 +1,33 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// A plant's shadow in a sun cascade as a card (da_tree_stamp.vs): its depth from the picture, nothing where the picture is
+// empty. Between two pictures a texel takes the one or the other by its own chance, a share of them that moves with the
+// sun: no shadow changes at once.
+
+#include "common.h"
+#include "da_tree_stamp.h"
+
+Texture2D<float>	da_tree_stamps	: register(t5);
+
+struct v2p_stamp
+{
+	float2	at							: TEXCOORD0;
+	float	depth						: TEXCOORD1;
+	nointerpolation float	span		: TEXCOORD2;
+	nointerpolation float	share		: TEXCOORD3;
+	nointerpolation uint2	tile		: TEXCOORD4;
+	float4	hpos						: SV_Position;
+};
+
+float	main	(v2p_stamp I) : SV_DepthGreaterEqual
+{
+	const uint2 p = uint2(clamp(I.at, 0.0f, float2(DA_STAMP_W, DA_STAMP_H) - 0.5f));
+	const float chance = frac(52.9829189f * frac(dot(float2(p), float2(0.06711056f, 0.00583715f))));
+	const uint tile = chance < I.share ? I.tile.y : I.tile.x;
+	const uint2 corner = uint2(tile % uint(DA_STAMP_ROW), tile / uint(DA_STAMP_ROW)) * uint2(DA_STAMP_W, DA_STAMP_H);
+	const float d = da_tree_stamps.Load(int3(corner + p, 0));
+	clip(0.9999f - d);
+	return saturate(I.depth + (d * 2.0f - 1.0f) * I.span);
+}

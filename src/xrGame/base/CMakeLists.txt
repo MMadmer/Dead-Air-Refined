@@ -48,6 +48,7 @@ xray_game_module(xrGameBase
     hit_immunity.cpp
     hit_immunity.h
     hit_immunity_space.h
+    hour_range.h
     inventory_space.h
     item_def.cpp
     item_def.h

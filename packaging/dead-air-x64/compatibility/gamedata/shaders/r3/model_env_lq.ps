@@ -1,6 +1,7 @@
 #pragma hlsl 2021
 #include "common.h"
 #include "da_particle_light.h"
+#include "da_smoke_shadow.h"
 #include "da_fog_common.h"
 
 // Glass and the other blended env-mapped models (model_env_lq.vs), after DOOM Eternal's glass: the weather's own sky in
@@ -15,6 +16,7 @@ struct 	v2p
 	float3	nrm	: TEXCOORD2;	// world normal
 	float3	c0	: COLOR0;		// the light, exposed
 	float  fog	: FOG;
+	float4 hpos	: SV_Position;
 };
 
 TextureCube	s_env;		// the stock cube, while the lit particles are off
@@ -24,15 +26,19 @@ TextureCube	sky_s1;
 float4 	main	( v2p I )	: SV_Target
 {
 	const float4 t_base = s_base.Sample( smp_base, I.tc0 );
-	const float3 V = normalize( I.pos - eye_position );
+	const float3 to_glass = I.pos - eye_position;
+	const float dist = length( to_glass );
+	const float3 V = to_glass / dist;
 	const float3 R = reflect( V, normalize( I.nrm ) );
+	const float4 haze = da_haze_at( I.hpos.xy * pos_decompression_params2.zw, dist );
+	const float clear = 1.0f - haze.a;
 
 	[branch] if ( da_particle_light.x < 0.5f )
 	{
 		// The stock look (r__particle_light 0).
 		const float3 t_env = s_env.Sample( smp_rtlinear, R ).rgb;
-		const float3 stock = lerp( fog_color.rgb, I.c0 * lerp( t_env, t_base.rgb, t_base.a ) * 2.0f, I.fog );
-		return float4( da_scene_from_display( stock ), saturate( t_base.a * I.fog * I.fog ) );
+		const float3 stock = I.c0 * lerp( t_env, t_base.rgb, t_base.a ) * 2.0f;
+		return float4( da_haze_over( da_scene_from_display( stock ), haze ), saturate( t_base.a * clear * clear ) );
 	}
 
 	// The sky as the dome shows it (hmodel.h); Schlick with a glass's f0 of 4 %.
@@ -41,7 +47,8 @@ float4 	main	( v2p I )	: SV_Target
 	const float nv = saturate( dot( -V, normalize( I.nrm ) ) );
 	const float F = 0.04f + 0.96f * pow( 1.0f - nv, 5.0f );
 	// The sun's glint: the mirror image of its disc, where its light reaches the glass.
-	const float glint = pow( saturate( dot( R, -L_sun_dir_w.xyz ) ), 1500.0f ) * 40.0f * da_particle_sun_vis( I.pos );
+	const float glint = pow( saturate( dot( R, -L_sun_dir_w.xyz ) ), 1500.0f ) * 40.0f * da_particle_sun_vis( I.pos ) *
+		da_smoke_transmittance( I.pos );
 	const float exposure = da_particle_exposure();
 	const float3 mirror = min( da_scene_from_display( sky * exposure ) + da_particle_sun.rgb * ( glint * exposure ), DA_SCENE_PEAK );
 
@@ -50,8 +57,7 @@ float4 	main	( v2p I )	: SV_Target
 	const float a_d = t_base.a;
 	const float a = a_d + ( 1.0f - a_d ) * F;
 	const float3 dirt = da_scene_from_display( t_base.rgb ) * I.c0;
-	float3 colour = ( dirt * a_d + mirror * F * ( 1.0f - a_d ) ) / max( a, 1e-4f );
+	const float3 colour = ( dirt * a_d + mirror * F * ( 1.0f - a_d ) ) / max( a, 1e-4f );
 
-	colour = lerp( da_scene_from_display( fog_color.rgb ), colour, I.fog );
-	return float4( colour, saturate( a * I.fog * I.fog ) );
+	return float4( da_haze_over( colour, haze ), saturate( a * clear * clear ) );
 }

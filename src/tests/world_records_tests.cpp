@@ -78,7 +78,8 @@ struct Installation
             return xr_new<CInifile>(path, true, true, false);
         };
         CInifile* system = settings("system.ltx");
-        for (pcstr overlay : {"dead_air_x64_ai.ltx", "dead_air_x64_pda3d_items.ltx", "dead_air_x64_animations.ltx"})
+        for (pcstr overlay : {"dead_air_x64_ai.ltx", "dead_air_x64_animals.ltx", "dead_air_x64_pda3d_items.ltx",
+                 "dead_air_x64_animations.ltx"})
         {
             if (IReader* source = FS.exist("$game_config$", overlay) ? FS.r_open("$game_config$", overlay) : nullptr)
             {

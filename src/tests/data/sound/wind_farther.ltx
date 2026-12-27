@@ -1,0 +1,23 @@
+; Both sounds are heard no farther than 180 metres, and the wind brings the one on the left to the listener at 200.
+[scene]
+seconds = 11.5
+wind    = 6, 0, 0
+
+[wall.ground]
+from = -260, -2, -60
+to   = 260, -1.7, 60
+
+[sound.with]
+file     = tone
+looped   = on
+position = -200, 0, 0
+range    = 20, 180
+[sound.against]
+file     = tone
+looped   = on
+position = 200, 0, 0
+range    = 20, 180
+
+[expect]
+balance = 10, 11, all, 10, 200
+level   = 10, 11, all, -60, -28

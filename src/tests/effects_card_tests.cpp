@@ -239,6 +239,8 @@ struct OnBoth
         const auto ribbons = plain.drawn(Shown::Ribbon);
         const auto points = plain.records(Shown::Ribbon);
         CHECK(!ribbons.empty() && made.drawn(Shown::Ribbon).size() == ribbons.size() && sight.drawings.size() == ribbons.size());
+        if (sight.drawings.size() != ribbons.size() || made.drawn(Shown::Ribbon).size() != ribbons.size())
+            return;
         std::vector<u32> draw_words;
         std::vector<EffectCard::RibbonDrawing> drawings;
         constexpr u32 behind = 7, words = 36;

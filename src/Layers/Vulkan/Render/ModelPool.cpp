@@ -13,6 +13,8 @@
 #include "FVisual.h"
 #include "MotionSets.h"
 #include "SkeletonAnimated.h"
+#include "da_impostors.h"
+#include "da_retro.h"
 
 #include "xrAssets/Lane.h"
 #include "xrCore/FMesh.hpp"
@@ -77,7 +79,10 @@ dxRender_Visual* load_file(pcstr name, pcstr file, std::span<const shared_str> m
     dxRender_Visual* const visual = load_visual(name, *data, motions);
     FS.r_close(data);
     if (CKinematics* skeleton = PCKinematics(visual))
+    {
         find_bone_materials(name, *skeleton);
+        skeleton->eyes = da_retro_eyes_of(name, *skeleton);
+    }
     return visual;
 }
 
@@ -157,10 +162,15 @@ class SkinsGo final : public Assets::Work
 };
 } // namespace
 
+ModelBase::ModelBase() = default;
+ModelBase::~ModelBase() = default;
+
 void ModelTraits::destroy(ModelBase* base)
 {
     for (dxRender_Visual* instance : base->idle)
         xr_delete(instance);
+    if (base->impostor)
+        da_impostors_forget(*base->impostor);
     if (base->visual)
     {
         base->visual->Release();
@@ -339,6 +349,7 @@ ModelBase* CModelPool::read(const Named& model)
     {
         base->visual = load_file(model.name.c_str(), model.file.c_str(), model.motions);
         each_visual(base->visual, [base](dxRender_Visual* visual) { weigh(visual, *base); });
+        base->impostor = da_impostor_begin(base->visual);
     }
     return base;
 }
@@ -399,6 +410,14 @@ void CModelPool::let_go(dxRender_Visual* V, bool discard)
 {
     VERIFY(!g_bRendering);
     V->Depart();
+    // Whoever takes it next is whole, whatever it was fading for.
+    const auto make_whole = [](IRenderVisual& part) {
+        part.getVisData().share = 1.f;
+        part.getVisData().rest = false;
+    };
+    make_whole(*V);
+    for (u8 i = 0; IRenderVisual* const part = V->getSubModel(i); ++i)
+        make_whole(*part);
     ModelBase* const base = V->base;
     if (base && !discard && base->idle.size() < IDLE_MOST)
         base->idle.push_back(V);

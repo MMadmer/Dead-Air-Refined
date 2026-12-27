@@ -1196,7 +1196,7 @@ void da_clusters_cull(R_dsgraph_structure& g_, const DaClusterView& desc)
     u32 candidates = 0;
     const auto eligible = [&](dxRender_Visual* v) {
         return v->da_cluster < g.visuals.size() && g.visuals[v->da_cluster].count &&
-            !(fade && v->vis.fade_frame == Device.dwFrame && v->vis.fade_draw < 1.f);
+            !(fade && v->vis.fade.frame == Device.dwFrame && v->vis.fade_draw < 1.f);
     };
     // A shadow map's pass that reads the position alone takes the fast geometry, as the stock draws do.
     const auto fast_pass = [&](SPass* pass) {

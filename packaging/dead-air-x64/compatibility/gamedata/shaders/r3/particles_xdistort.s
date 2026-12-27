@@ -1,5 +1,5 @@
 function l_special	(shader, t_base, t_second, t_detail)
-	shader:begin	("particle_unlit",	"particle_distort")
+	shader:begin	("particle_distort",	"particle_distort")
 			: sorting	(3, false)
 			: blend		(true,blend.srcalpha,blend.invsrcalpha)
 			: zb 		(true,false)

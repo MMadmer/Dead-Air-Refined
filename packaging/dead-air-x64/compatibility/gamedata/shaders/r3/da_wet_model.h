@@ -26,15 +26,15 @@ float3 da_bead_hash(float3 p)
 // The drop of the cell round the point: xyz the slope of its height along the bind pose's axes, w its cover. wet
 // decides how many cells hold one. In the rain a drop grows for some ten seconds and runs off, the next takes its
 // place; afterwards they stand, and fewer are left as the object dries. A whole number of lives per wrap of the
-// clock (da_wet_params.w).
-float4 da_bead(float3 bind, float wet)
+// clock (da_wet_params.w). rain: what falls there now.
+float4 da_bead(float3 bind, float wet, float rain)
 {
 	const float3 g = floor(bind / DA_BEAD_CELL);
 	const float3 h = da_bead_hash(g);
 	[branch] if (h.x > wet)
 		return 0.0f;
 	const float life = frac(da_wet_params.w * 0.0625f + h.y);
-	const float size = lerp(1.0f, saturate(life * 1.6f + 0.2f) * saturate((1.0f - life) * 16.0f), saturate(da_wetness.w * 4.0f));
+	const float size = lerp(1.0f, saturate(life * 1.6f + 0.2f) * saturate((1.0f - life) * 16.0f), saturate(rain * 4.0f));
 	const float r = (0.0015f + 0.0020f * h.z) * size;
 	const float3 c = (g + 0.5f + (h.yzx - 0.5f) * 0.45f) * DA_BEAD_CELL;
 	const float3 d = bind - c;
@@ -69,7 +69,7 @@ void da_wet_model(float4 model, float3 P, float depth, float porosity, inout flo
 	const float near_k = saturate(1.5f - sqrt(foot) / 0.0022f);
 	[branch] if (near_k > 0.0f)
 	{
-		const float4 bead = da_bead(bind, wet * (1.0f - 0.45f * porosity));
+		const float4 bead = da_bead(bind, wet * (1.0f - 0.45f * porosity), da_wet_at_view(P).w);
 		cover = bead.w * near_k;
 		// The slope carried from the bind pose to the view by the pixel's own derivatives (Mikkelsen 2010).
 		const float3 rx = cross(py, N);

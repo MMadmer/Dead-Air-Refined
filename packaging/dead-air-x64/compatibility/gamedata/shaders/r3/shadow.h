@@ -433,17 +433,24 @@ float shadow_dx10_1_sunshafts( float4 tc, float2 pos2d )	{ return shadow_pcf5( t
 #ifdef  USE_SUNMASK
 float3x4 m_sunmask;	// view space -> world space
 #include "da_clouds.h"
+#include "da_smoke_shadow.h"
 
 float sunmask( float4 P )
 {
 	// The receiver's world position, up the sun ray to the deck plane, into the same
 	// coverage field the visible deck is drawn from (da_clouds.h): the shadow on the ground
 	// is the shadow of the cloud overhead. m_sunmask is bound as view->world by every sun
-	// pass (da_cloud_shadow_xform).
-	[branch] if ( da_cloud_params2.w < 0.003f )
+	// pass (da_cloud_shadow_xform). The smoke of the effects takes its part below the clouds.
+	const bool clouds = da_cloud_params2.w >= 0.003f, smoke = da_smoke_casts();
+	[branch] if ( !clouds && !smoke )
 		return 1.0f;
 	const float3 Pw = mul( m_sunmask, P ).xyz;
-	return da_cloud_transmittance( s_lmap, Pw );
+	float left = 1.0f;
+	[branch] if ( clouds )
+		left = da_cloud_transmittance( s_lmap, Pw );
+	[branch] if ( smoke )
+		left *= da_smoke_transmittance( Pw );
+	return left;
 }
 #else
 float sunmask( float4 P ) { return 1.h; }

@@ -29,7 +29,7 @@ def cell(text):
 
 def sentence(path):
     """The first sentence of a script's head."""
-    text = (ROOT / path).read_text("utf-8-sig")
+    text = re.sub(r"\A#![^\n]*\n", "", (ROOT / path).read_text("utf-8-sig"))
     if path.endswith(".py"):
         found = re.search(r'^(?:#[^\n]*\n)*\s*[ru]?"""(.*?)"""', text, re.S)
     else:

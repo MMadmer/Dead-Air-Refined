@@ -6,10 +6,12 @@
 #include "xrCore/xrDebug.h"
 #include "alife/xrServer.h"
 #include "base/message_queue.h"
+#include "object/carrion.h"
 #include "object/game_cl_base.h"
 #include "object/GlobalFeelTouch.hpp"
 #include "alife/IPlayedLevel.h"
 
+class SmallAnimals;
 class XmsLevelDress;
 struct GameEvent;
 
@@ -130,6 +132,9 @@ public:
     POVec m_StaticParticles;
     // What the modules dress the level with (levels\<level>\overlay.things): effects, lights, models.
     class XmsLevelDress* m_ModuleDress{};
+    Carrion m_Carrion;
+    // Flocks of crows, rats and what the modules add; none before the level is loaded.
+    xr_unique_ptr<SmallAnimals> m_SmallAnimals;
     game_cl_GameState* game = nullptr;
     xrServer* Server = nullptr;
     GlobalFeelTouch m_feel_deny;
@@ -183,6 +188,7 @@ public:
     void OnFrame() override;
     void OnViewed() override;
     void OnTerrainChanged(const Fbox& box) override;
+    void OnSoundMade(u32 type, const Fvector& place, float range) override;
     void OnRender() override;
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
     void cl_Process_Event(const GameEvent& event);

@@ -437,12 +437,14 @@ void CScriptGameObject::SetNpcPosition(Fvector pos)
             "ScriptGameObject : attempt to call SetActorPosition method for non-CCustomMonster object");
 }
 
-void CScriptGameObject::SetActorDirection(float dir)
+void CScriptGameObject::SetActorDirection(float dir) { SetActorDirection(dir, 0.f); }
+
+void CScriptGameObject::SetActorDirection(float dir, float pitch)
 {
     CActor* actor = smart_cast<CActor*>(&object());
     if (actor)
     {
-        actor->cam_Active()->Set(dir, 0, 0);
+        actor->cam_Active()->Set(dir, pitch, 0);
     }
     else
         GEnv.ScriptEngine->script_log(

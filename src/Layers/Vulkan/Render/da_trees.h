@@ -12,6 +12,10 @@
 namespace xray::render
 {
 class CBackend;
+namespace da_veg
+{
+struct GpuBuffer;
+}
 
 // r__trees_stats (QA): the preset, the trees, bushes and templates, this frame's meshes per level and pass, the
 // billboards, the plants per species.
@@ -73,4 +77,12 @@ void da_trees_bb_mark(u32 tmpl, bool dirty);
 // the item of the same row in vertex slot 9 (the bake's); the mesh's buffers in vertex slots 7 and 8. False: nothing
 // drawn (a bare look's foliage, a level without it).
 bool da_trees_bb_mesh_draw(CBackend& cmd, const DaTreeBbTemplate& tb, u32 row, u32 part);
+// An instance record (r3\da_shrub_common.h shrub_inst) of a template at rest in its billboard's look, after the records in
+// `recs`: the three rows of its transform, no wind and no bend, its hemisphere light and sun 1.
+void da_trees_rest_record(const DaTreeBbTemplate& tb, const float (&rows)[12], xr_vector<u32>& recs);
+// The pictures of the plants' shadows (docs/dead-air/TREES.md "Shadows as cards"): whether this frame's cascades wait for
+// them, their bake on the immediate context before the cascades' lists run, and all of them out of date.
+bool da_trees_stamps_due();
+void da_trees_stamps_bake(CBackend& cmd);
+void da_trees_stamps_stale();
 } // namespace xray::render

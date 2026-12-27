@@ -36,7 +36,9 @@
 #include "creature/moving_object.h"
 
 // Lain: added
+#include "xrEngine/EffectStage.h"
 #include "xrEngine/IGame_Level.h"
+#include "xrEngine/IGame_Persistent.h"
 #include "xrCore/_vector3d_ext.h"
 #include "xrPhysics/IPHWorld.h"
 #include "creature/ai/stalker/ai_stalker.h"
@@ -525,6 +527,8 @@ void CCustomMonster::Hit(SHit* pHDS)
 
 void CCustomMonster::net_Destroy()
 {
+    if (g_pGamePersistent && g_pGamePersistent->HasEffects())
+        g_pGamePersistent->Effects().far_life().object_goes(*this);
     drive().gone();
     inherited::net_Destroy();
     CScriptEntity::net_Destroy();

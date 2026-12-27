@@ -6,7 +6,9 @@
 // wind, moves water or wets the glass tells the services (CEnvironment::wind, water, visor).
 #pragma once
 
+#include "GroundWater.h"
 #include "Openness.h"
+#include "RainField.h"
 #include "Visor.h"
 #include "Water.h"
 #include "WeatherFrame.h"
@@ -26,7 +28,9 @@ struct EnvironmentFrame
     LightningFrame lightning;
     WindFrame wind;
     WaterFrame water;
-    SPrecipState precipitation; // what falls, and the air
+    SPrecipState precipitation; // what falls at the eye, and the air
+    RainFrame rain; // of any place
+    GroundWetFrame wet; // the ground of any place
     OpennessFrame openness;
     Visor visor;
 
@@ -52,7 +56,10 @@ struct EnvironmentFrame
     // The local sources' part of it: each moves the air on its own side of a roof.
     Fvector StirAt(const Fvector& pos) const;
     // How much of a puddle there is at a point, 0..1: the mask of r3\da_puddles.h. ground_ny is the y of the ground's normal.
-    float PuddleAt(const Fvector& pos, float ground_ny) const { return UnderSky(pos) ? water.PuddleAt(pos, ground_ny) : 0.f; }
+    float PuddleAt(const Fvector& pos, float ground_ny) const
+    {
+        return UnderSky(pos) ? water.PuddleAt(pos, ground_ny, wet.At(pos).pool) : 0.f;
+    }
 };
 
 // The frame published last. Any thread.
@@ -75,8 +82,7 @@ struct Feedback
     std::atomic<float> green{};
     // Whether there is grass under a walker, by WindFrame::presses: 1 or 0.
     std::atomic<float> press_grass[WindFrame::max_motors]{};
-    // The puddles as they are drawn: how wet the ground is and the share of it they take, 0..1.
-    std::atomic<float> puddle_wet{};
+    // The share of the ground the puddles take as they are drawn, 0..1; 0 where they are not.
     std::atomic<float> puddle_size{};
 };
 Feedback& feedback();

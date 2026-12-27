@@ -29,6 +29,7 @@ const DaLightGridFrame g_no_light_grid = {
 struct LightGrid
 {
     DaLightGridFrame frame;
+    light_grid::Light records[light_grid::kMaxLights];
     u32 built = u32(-1); // the frame it is of
     da_snow_gpu::Compute bin;
     gvk::Buffer* lights{};
@@ -175,6 +176,11 @@ const DaLightGridFrame& da_light_grid_frame()
     return g_light_grid.built == Device.dwFrame ? g_light_grid.frame : g_no_light_grid;
 }
 
+std::span<const light_grid::Light> da_light_grid_records()
+{
+    return {g_light_grid.records, da_light_grid_frame().count};
+}
+
 gvk::ShaderResourceView* da_light_grid_lights()
 {
     return g_light_grid.lights_named ? g_light_grid.lights_named->get_SRView() : nullptr;
@@ -236,7 +242,6 @@ void da_light_grid_build(CBackend& cmd_list, const light_Package& seen)
         return a.weight != b.weight ? a.weight > b.weight : a.L != b.L ? std::less<>()(a.L, b.L) : std::less<>()(a.of_effect, b.of_effect);
     });
 
-    static light_grid::Light records[light_grid::kMaxLights];
     DaLightGridFrame& f = g.frame;
     g.built = Device.dwFrame;
     f.changed = false;
@@ -247,7 +252,7 @@ void da_light_grid_build(CBackend& cmd_list, const light_Package& seen)
     for (u32 i = 0; i < f.count; ++i)
     {
         const light* L = candidates[i].L;
-        light_grid::Light& r = records[i];
+        light_grid::Light& r = g.records[i];
         if (candidates[i].of_effect)
         {
             r = make_grid_light(*candidates[i].of_effect);
@@ -274,7 +279,7 @@ void da_light_grid_build(CBackend& cmd_list, const light_Package& seen)
     std::sort(now.begin(), now.end(), [](const LampWas& a, const LampWas& b) { return std::less<>()(a.L, b.L); });
 
     const gvk::Box box{0, 0, 0, u32(f.count * sizeof(light_grid::Light)), 1, 1};
-    HW.get_context(cmd_list.context_id)->UpdateSubresource(g.lights, 0, &box, records, 0, 0);
+    HW.get_context(cmd_list.context_id)->UpdateSubresource(g.lights, 0, &box, g.records, 0, 0);
     da_snow_gpu::dispatch(cmd_list, g.bin, light_grid::kCellsX / 8, light_grid::kCellsY / 4,
         light_grid::kLevels * light_grid::kCellsZ / 8, {}, {g.cells_uav}, [] {});
 }

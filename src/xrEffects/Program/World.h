@@ -36,6 +36,8 @@ struct World
     virtual void feel_stir(const Question& question) const = 0;
     // is_stirred(position, radius)
     virtual void ask_stirred(const Question& question) const = 0;
+    // rain_at(position): what falls there now, 0..1, as much of it as the roofs let through.
+    virtual void feel_rain(const Question& question) const { leave_unanswered(question); }
 
     // cell.in_level: which cells of a box something of the level itself goes through. The box is told by what takes a place in
     // cells into the world. The bits, clear beforehand, lie in rows along x of whole words, those along y behind one another.

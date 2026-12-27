@@ -5,8 +5,9 @@
 
 #include <chrono>
 
-// Human NPC AI: feature switches, counters, timers, the ray budget and every hook the engine calls. Mutants never
-// reach this code: each hook is placed on a CAI_Stalker path, and state exists only for alive online stalkers.
+// Human NPC AI: feature switches, counters, timers, the ray budget and every hook the engine calls. Each hook is placed
+// on a CAI_Stalker path, and state exists only for alive online stalkers: mutants and small animals ask no more than the
+// switch `social`.
 
 class CAI_Stalker;
 class CWeapon;
@@ -14,6 +15,11 @@ class IGameObject;
 class CTorch;
 struct SHit;
 struct SGameMtlPair;
+
+namespace posture
+{
+struct Value;
+}
 
 namespace DaAi
 {
@@ -37,6 +43,7 @@ enum class Feature : u8
     morale,
     search,
     scripts,
+    social,
     count
 };
 
@@ -66,7 +73,7 @@ enum class StatKind : u8
 #define DA_AI_STATS_CORE(X) \
     X(npcs, Gauge) X(squads, Gauge) X(profile_default, Count) X(rays, Rate) X(rays_deferred, Rate) \
     X(p_total_us, Rate) X(p_max_us, Max) X(p_max_pre_us, Max) X(p_max_know_us, Max) X(p_max_comms_us, Max) \
-    X(p_max_morale_us, Max) X(p_max_tactics_us, Max) X(p_max_search_us, Max) X(p_max_squad_us, Max) \
+    X(p_max_morale_us, Max) X(p_max_tactics_us, Max) X(p_max_search_us, Max) X(p_max_social_us, Max) X(p_max_squad_us, Max) \
     X(p_max_comms_tx_us, Max) X(p_max_comms_rx_us, Max) X(p_max_flank_us, Max) X(p_max_comms_snd_us, Max) \
     X(p_max_comms_desc_us, Max) X(p_max_comms_msg_us, Max) X(p_max_sq_comms_us, Max) X(p_max_sq_tactics_us, Max) \
     X(p_max_sq_morale_us, Max) X(p_max_sq_search_us, Max)
@@ -118,9 +125,15 @@ enum class StatKind : u8
     X(r_drop, Count) X(r_plan_deferred, Count) X(p_search_us, Rate)
 // [ai:search] end stats
 
+// [ai:social] begin stats
+#define DA_AI_STATS_SOCIAL(X) \
+    X(x_notice, Count) X(x_word, Count) X(x_stand, Count) X(x_call, Count) X(x_guard, Count) X(x_fight, Count) \
+    X(x_follow, Count) X(x_calm, Count) X(p_social_us, Rate)
+// [ai:social] end stats
+
 #define DA_AI_STATS(X) \
     DA_AI_STATS_CORE(X) DA_AI_STATS_KNOW(X) DA_AI_STATS_SENSE(X) DA_AI_STATS_COMMS(X) DA_AI_STATS_TACTICS(X) \
-    DA_AI_STATS_MORALE(X) DA_AI_STATS_SEARCH(X)
+    DA_AI_STATS_MORALE(X) DA_AI_STATS_SEARCH(X) DA_AI_STATS_SOCIAL(X)
 // clang-format on
 
 #define DA_AI_STAT_ENUM(name, kind) name,
@@ -188,6 +201,8 @@ void da_ai_destroy(CAI_Stalker& npc);
 void da_ai_reload(CAI_Stalker& npc, pcstr section);
 void da_ai_pre_memory(CAI_Stalker& npc, float dt);
 void da_ai_post_memory(CAI_Stalker& npc, float dt);
+// Every frame on the main thread, from the player's own update: the scripts hear of him where no stalker is online too.
+void da_ai_update_actor();
 // Every frame on the main thread (UpdateCL), before the object handler is queued for a worker thread.
 void da_ai_update_cl(CAI_Stalker& npc);
 // Asked by a firing weapon each update (main thread): false stops the queue.
@@ -195,6 +210,10 @@ bool da_ai_may_fire(const CAI_Stalker& npc);
 
 void da_ai_on_hit(CAI_Stalker& npc, const SHit& hit);
 void da_ai_on_death(CAI_Stalker& npc, IGameObject* who);
+// The player's hands say something else to the people about him (WeaponPosture).
+void da_ai_on_posture(const posture::Value& now, const posture::Value& before);
+// A scene takes the player's hands and gives them back: nobody minds his weapon in between.
+void da_ai_scene(bool on);
 // What the creatures of a game knew and did goes with them (CLevel::remove_objects).
 void da_ai_forget();
 void da_ai_register_console();

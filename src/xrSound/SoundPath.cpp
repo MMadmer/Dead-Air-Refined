@@ -34,6 +34,11 @@ constexpr float EASY = 12.f;
 // The least energy that counts: -90 dB.
 constexpr float SILENCE = 1e-9f;
 
+// The open air along the way.
+constexpr float ABOVE = 60.f; // metres over a place that has nothing over it
+constexpr float HIGHEST = 60.f; // metres over the ground: the wind has no say in so high a way for more than a kilometre
+constexpr float COVERED = -1.f;
+
 // Of the whole way at least what its whole detour takes, however short the piece between its two bends is.
 SoundBands bends_loss(const Fvector& from, const Fvector& near_corner, const Fvector& far_corner, const Fvector& to)
 {
@@ -77,6 +82,7 @@ void SoundPath::glance(const SoundGeometry& geometry, const Ends& ends)
 void SoundPath::look(const SoundGeometry& geometry, const SoundRoutes* routes, const Ends& ends, u32 tries)
 {
     const bool first = !std::exchange(m_looked, true);
+    look_into_the_wind(geometry, ends, first);
     Ends to = ends;
     Fvector line;
     line.sub(ends.source, ends.listener);
@@ -163,6 +169,37 @@ void SoundPath::look(const SoundGeometry& geometry, const SoundRoutes* routes, c
         // It is heard to be where most of it really comes from: that walls are kept from silencing it moves nothing.
         m_turn_aim.sub(from, line).mul(comes / (comes + m_straight));
     }
+}
+
+// A way round is no other way for the wind: where it has a say, corners are near against the whole.
+void SoundPath::look_into_the_wind(const SoundGeometry& geometry, const Ends& ends, bool first)
+{
+    const bool known = std::exchange(m_wind_known, ends.wind);
+    if (!ends.wind || !geometry.has_sky())
+    {
+        m_wind_aim = {};
+        return;
+    }
+    for (u32 asked = known && !first ? 1 : PLACES; asked; --asked)
+    {
+        const u32 place = m_next_place++ % PLACES;
+        const Fvector at =
+            Fvector().lerp(ends.listener, ends.source, (float(place) + .5f) / float(PLACES));
+        float& height = m_heights[place];
+        height = COVERED;
+        if (!geometry.clear(at, Fvector(at).add(Fvector{ 0.f, ABOVE, 0.f })))
+            continue;
+        SoundGeometry::Hit ground;
+        height = geometry.nearest(at, { 0.f, -1.f, 0.f }, HIGHEST, ground) ? ground.range : HIGHEST;
+    }
+    float open = 0.f, heights = 0.f;
+    for (const float height : m_heights)
+        if (height >= 0.f)
+        {
+            open += 1.f;
+            heights += height;
+        }
+    m_wind_aim = { open / float(PLACES), heights / std::max(open, 1.f) };
 }
 
 void SoundPath::look_round(const SoundGeometry& geometry, const Ends& ends, float first, float last, u32 tries)
@@ -274,6 +311,8 @@ void SoundPath::follow(float dt)
     const float share = std::exchange(m_followed, true) ? 1.f - std::exp(-dt / SETTLING) : 1.f;
     m_loss += (m_aim + m_loss * -1.f) * share;
     m_turn.lerp(Fvector(m_turn), m_turn_aim, share);
+    m_wind.share += (m_wind_aim.share - m_wind.share) * share;
+    m_wind.height += (m_wind_aim.height - m_wind.height) * share;
 }
 
 Fvector SoundPath::direction(const Fvector& straight) const

@@ -19,14 +19,19 @@
 #include "Layers/Vulkan/Render/da_temporal.h"
 
 #include "Layers/Vulkan/Render/da_snow.h"
+#include "Layers/Vulkan/Render/da_prints.h"
 #include "Layers/Vulkan/Render/da_grass_blades.h"
 #include "Layers/Vulkan/Render/da_hzb.h"
 #include "Layers/Vulkan/Render/da_veg.h"
 #include "Layers/Vulkan/Render/da_voxel.h"
 #include "Layers/Vulkan/Render/da_rain_sheet.h"
+#include "Layers/Vulkan/Render/da_far_lights.h"
+#include "Layers/Vulkan/Render/da_ground_wet.h"
+#include "Layers/Vulkan/Render/da_haze.h"
 #include "Layers/Vulkan/Render/da_sky.h"
 #include "Layers/Vulkan/Render/da_wind_local.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
+#include "Layers/Vulkan/Render/da_impostors.h"
 #include "Layers/Vulkan/Render/da_item_pictures.h"
 #include "Layers/Vulkan/Render/da_menu_frame.h"
 #include "Layers/Vulkan/Render/da_ui_picture.h"
@@ -38,6 +43,7 @@
 #include "Layers/Vulkan/Deferred/da_particle_light.h"
 #include "Layers/Vulkan/Deferred/da_light_grid.h"
 #include "Layers/Vulkan/Deferred/da_light_volumes.h"
+#include "Layers/Vulkan/Deferred/da_retro_draw.h"
 
 // Declared BEFORE the render namespace opens: a block-scope extern inside it binds to the
 // enclosing namespace and dies at link. These live in the engine (xr_ioc_cmd.cpp).
@@ -158,169 +164,72 @@ static class cl_da_sss : public R_frame_setup
     }
 } binder_da_sss;
 
-// Standing water for this frame. The puddle reflection pass reads it to skip itself entirely
-// while there are no puddles - the fullscreen pass otherwise pays a G-buffer load plus the mask
-// math per pixel just to output zeros. Deliberately the PUDDLE clock and not the film's: the
-// overlay only ever paints inside the puddle mask, so damp ground is no reason to run it.
-float g_da_rain_wetness = 0.f;
-
-// Where the water is, split three ways (da_wetness in the shaders). One accumulator for all of
-// it is why the world went from bone dry to soaked and back on a single ninety-second ramp,
-// with the puddles, the darkening and the sheen all rising and falling in lockstep.
-//
-//   film    - the sheet lying on top. Appears in seconds, gone about a minute after the rain.
-//   porous  - what the material took up. Slow both ways; the old accumulator's own constants.
-//   puddle  - standing water. Fills at the RAIN RATE (a drizzle barely puddles at all, which
-//             is the point of separating it) and drains over about ten minutes.
-//
-// Every constant is a ratio of the two shipped knobs, so r__puddles_buildup 90 with
-// r__puddles_dry 4 lands exactly on 5 s / 60 s, 90 s / 6 min and 180 s / 10 min, and moving
-// either knob still moves all three together the way a player would expect.
-//
-// rain_params keeps its old shape for the shaders that already read it - x = raw rain right
-// now, y = the accumulator, z = puddle share, w = debug mode - and y is now specifically the
-// standing water, which is the only one of the three the puddle mask ever meant.
-struct da_wet_state
-{
-    float film{};
-    float porous{};
-    float puddle{};
-    float rain{};             // raw rain density this frame
-    Fvector4 rain_params{};   // the legacy constant, assembled once and handed out
-    u32 marker{};
-};
-static da_wet_state g_da_wet;
-
-// A level load (a save, a level change) starts the ground over: the accumulator otherwise
-// carried a storm's puddles into a save made in clear weather. Resolved on the first frame the
-// binder runs after the load, when the restored weather is current - raining: the ground has
-// been under it for a while (1); dry: dry (0).
-static bool g_da_rain_wetness_reset = false;
-void da_rain_wetness_on_level_load() { g_da_rain_wetness_reset = true; }
-
-// The three clocks, in seconds, expressed as ratios of the two shipped knobs so that neither
-// stops meaning what its name says.
-static constexpr float da_wet_film_rise = 1.f / 18.f;   //   5 s at buildup 90
-static constexpr float da_wet_film_fall = 1.f / 6.f;    //  60 s at buildup 90 * dry 4
-static constexpr float da_wet_pool_fill = 2.f;          // 180 s of FULL rain fills a puddle
-static constexpr float da_wet_pool_drain = 5.f / 3.f;   // 600 s at buildup 90 * dry 4
-
-// ONE integration per frame, from whichever binder happens to run first. Both of the binders
-// below call this before reading the state: they are called per pass AND per object, and the
-// frame marker is the only thing between that and wetness growing at a rate proportional to
-// how much geometry is on screen. Splitting the state across two binders without a shared
-// tick would have published one of them a frame stale, which is the same class of bug.
-static void da_wet_tick()
-{
-    if (g_da_wet.marker == Device.dwFrame)
-        return;
-    g_da_wet.marker = Device.dwFrame;
-
-    // The raw rain density stays raw regardless of the puddle master: the water shader scales
-    // its own rain ripples by it, and the Minimum preset turning puddles off must not also
-    // becalm the lakes. Only the liquid share of what falls wets anything (snow neither wets
-    // the ground nor rings the lakes).
-    const SPrecipState& precip = env::frame().precipitation;
-    g_da_wet.rain = env::frame().weather.rain_density * precip.liquid;
-    const float rain_for_wetness = ps_r__puddles ? g_da_wet.rain : 0.f;
-
-    if (g_da_rain_wetness_reset)
-    {
-        g_da_rain_wetness_reset = false;
-        const float soaked = rain_for_wetness > 0.02f ? 1.f : 0.f;
-        g_da_wet.film = soaked;
-        g_da_wet.porous = soaked;
-        g_da_wet.puddle = soaked;
-    }
-
-    if (ps_r__puddles && ps_r__puddles_force > 0.f)
-    {
-        // Hand-set wetness for checking looks - no minutes of waiting for buildup.
-        g_da_wet.film = ps_r__puddles_force;
-        g_da_wet.porous = ps_r__puddles_force;
-        g_da_wet.puddle = ps_r__puddles_force;
-    }
-    else
-    {
-        const float dt = Device.fTimeDelta;
-        const float buildup = _max(ps_r__puddles_buildup, EPS_S);
-        const float dry = buildup * _max(ps_r__puddles_dry, EPS_S);
-        if (rain_for_wetness > 0.02f)
-        {
-            // The 0.25 floor belongs to the film and to the soaking, not to the pool: a
-            // drizzle wets the ground slower but it still wets it, while a drizzle genuinely
-            // does not fill a puddle. That distinction is the whole reason the pool is its
-            // own number.
-            const float speed = 0.25f + 0.75f * rain_for_wetness;
-            g_da_wet.film += dt * speed / (buildup * da_wet_film_rise);
-            g_da_wet.porous += dt * speed / buildup;
-            g_da_wet.puddle += dt * rain_for_wetness / (buildup * da_wet_pool_fill);
-        }
-        else if (precip.air_temp >= 0.f)
-        {
-            // Each dries on its own clock. The film goes first and the pool last, which is why
-            // the ground stops shining long before the puddles are gone. Below freezing nothing
-            // dries: the film, the soak and the pools freeze where they stand.
-            g_da_wet.film -= dt / (dry * da_wet_film_fall);
-            g_da_wet.porous -= dt / dry;
-            g_da_wet.puddle -= dt / (dry * da_wet_pool_drain);
-        }
-        clamp(g_da_wet.film, 0.f, 1.f);
-        clamp(g_da_wet.porous, 0.f, 1.f);
-        clamp(g_da_wet.puddle, 0.f, 1.f);
-    }
-
-    g_da_rain_wetness = g_da_wet.puddle;
-    g_da_wet.rain_params.set(g_da_wet.rain, g_da_wet.puddle, ps_r__puddles_size,
-        float(ps_r__puddles_debug));
-
-    // Published for gameplay: bullet/blast hits evaluate the same puddle mask the shader draws
-    // (env::WaterFrame::PuddleAt): the standing water, as rain_params.y.
-    env::feedback().puddle_wet.store(g_da_wet.puddle, std::memory_order_relaxed);
-    env::feedback().puddle_size.store(ps_r__puddles_size, std::memory_order_relaxed);
-}
-
+// The ground at the eye (da_ground_wet.h): x = rain falling now, y = standing water, z = the share of the ground that
+// stands under it at the most, w = the debug mode of the puddles.
 static class cl_rain_params : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        da_wet_tick();
-        cmd_list.set_c(C, g_da_wet.rain_params);
+        const env::GroundWet& eye = da_ground_shown().eye;
+        cmd_list.set_c(C, eye.rain, eye.pool, ps_r__puddles_size, float(ps_r__puddles_debug));
     }
 } binder_rain_params;
 
-// The split wetness itself: x = film, y = porous saturation, z = standing water, w = rain
-// falling right now.
+static void set_ground(CBackend& cmd_list, R_constant* C, const env::GroundWet& wet)
+{
+    cmd_list.set_c(C, wet.film, wet.soak, wet.pool, wet.rain);
+}
+
+// x = film, y = porous saturation, z = standing water, w = rain falling now: at the eye, and the most of the level.
 static class cl_da_wetness : public R_frame_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { set_ground(cmd_list, C, da_ground_shown().eye); }
+} binder_da_wetness;
+
+static class cl_da_wet_most : public R_frame_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { set_ground(cmd_list, C, da_ground_shown().most); }
+} binder_da_wet_most;
+
+static class cl_da_wet_grid : public R_frame_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override { cmd_list.set_c(C, da_ground_shown().grid); }
+} binder_da_wet_grid;
+
+// x = the rain falls in one place and not in another (da_clouds.ps).
+static class cl_da_rain_gaps : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        da_wet_tick();
-        cmd_list.set_c(C, g_da_wet.film, g_da_wet.porous, g_da_wet.puddle, g_da_wet.rain);
+        cmd_list.set_c(C, da_ground_shown().gaps ? 1.f : 0.f, 0.f, 0.f, 0.f);
     }
-} binder_da_wetness;
+} binder_da_rain_gaps;
 
 // r__wet_detail while the wet surfaces are on at all.
 int da_wet_detail() { return ps_r2_ls_flags.test(R3FLAG_DYN_WET_SURF) ? ps_r__wet_detail : 0; }
 
-SRainOnObjects da_rain_on_objects()
+SRainOnObjects da_rain_on_objects(const Fvector& place)
 {
     if (!da_wet_detail())
         return { 0.f, 0.f, true };
-    da_wet_tick();
-    return { ps_r__puddles ? g_da_wet.rain : 0.f, _max(g_da_wet.film, g_da_wet.porous),
-        ps_r__puddles && ps_r__puddles_force > 0.f };
+    const env::GroundWet wet = da_ground_wet_at(place);
+    return { ps_r__puddles ? wet.rain : 0.f, _max(wet.film, wet.soak), ps_r__puddles && env::ground_settings.force > 0.f };
 }
 
-// x = the film the lights glint in (da_wet_glint.h), yzw = the world's up in view space.
+GroundRain da_rain_in_ground(const Fvector& place)
+{
+    const env::GroundWet wet = da_ground_wet_at(place);
+    return { wet.soak, wet.pool };
+}
+
+// x = the most of the film the lights glint in (da_wet_glint.h), yzw = the world's up in view space.
 static class cl_da_wet_film : public R_frame_setup
 {
     void setup(CBackend& cmd_list, R_constant* C) override
     {
-        da_wet_tick();
         Fvector up;
         Device.mView.transform_dir(up, Fvector{ 0.f, 1.f, 0.f });
-        cmd_list.set_c(C, da_wet_detail() > 1 ? g_da_wet.film : 0.f, up.x, up.y, up.z);
+        cmd_list.set_c(C, da_wet_detail() > 1 ? da_ground_shown().most.film : 0.f, up.x, up.y, up.z);
     }
 } binder_da_wet_film;
 
@@ -706,6 +615,7 @@ void CRender::create()
     Resources->RegisterConstantSetup("da_wmark", &binder_da_wmark);
     da_particle_light_register(*Resources);
     da_light_grid_register(*Resources);
+    EffectPainter::Register(*Resources);
     Resources->RegisterConstantSetup("da_ssr", &binder_da_ssr);
     Resources->RegisterConstantSetup("da_grade_params", &binder_da_grade_params);
     scene_output::register_constants(*Resources);
@@ -722,6 +632,9 @@ void CRender::create()
     Resources->RegisterConstantSetup("da_puddle_look2", &binder_da_puddle_look2);
     Resources->RegisterConstantSetup("da_puddle_look3", &binder_da_puddle_look3);
     Resources->RegisterConstantSetup("da_wetness", &binder_da_wetness);
+    Resources->RegisterConstantSetup("da_wet_most", &binder_da_wet_most);
+    Resources->RegisterConstantSetup("da_wet_grid", &binder_da_wet_grid);
+    Resources->RegisterConstantSetup("da_rain_gaps", &binder_da_rain_gaps);
     Resources->RegisterConstantSetup("da_wet_params", &binder_da_wet_params);
     Resources->RegisterConstantSetup("da_wet_film", &binder_da_wet_film);
     Resources->RegisterConstantSetup("da_wet_look", &binder_da_wet_look);
@@ -771,18 +684,24 @@ void CRender::destroy()
     da_veg_destroy();
     da_voxel_destroy();
     da_wind_local_destroy();
+    da_haze_destroy();
+    da_ground_wet_destroy();
     da_sky_destroy();
     da_rain_sheet_destroy();
+    da_far_lights_destroy();
     // The light volumes' shader and default projector (a file-scope state: left to the DLL's unload, they reached
     // the resource manager after it was gone).
     da_lv_reset();
     da_light_grid_reset();
+    da_retro_reset();
     da_decals_reset();
+    da_impostors_destroy();
     da_grass_destroy();
     da_hzb_destroy();
     da_clusters_destroy();
     skinning_destroy();
     da_snow_destroy();
+    da_prints_destroy();
     da_menu_frame_destroy();
     da_ui_picture_destroy();
     xr_delete(Target);
@@ -844,8 +763,9 @@ void CRender::OnCameraUpdated()
     ViewBase.CreateFromMatrix(Device.mFullTransform, FRUSTUM_P_LRTB + FRUSTUM_P_FAR);
 
     // The snow's passes, windows and constants of this frame, before Calculate starts the sun cascades
-    // that read them.
+    // that read them, and those of the prints in soft ground.
     da_snow_frame_publish();
+    da_prints_frame_publish();
 
     if (g_pGamePersistent->MainMenuActiveOrLevelNotExist())
         return;
@@ -863,6 +783,14 @@ void CRender::OnCameraUpdated()
 }
 
 float CRender::ParticlesReach() const { return float(ps_r__particle_dist); }
+
+bool CRender::BoxMayBeSeen(const Fbox& box) const
+{
+    TaskScheduler->Wait(ProcessHOMTask);
+    return HOM.visible(box);
+}
+
+void CRender::ShowFarLights(const std::span<const FarLight> lights) { da_far_lights_show(lights); }
 
 void CRender::OnFrame()
 {
@@ -985,6 +913,7 @@ void CRender::clear_static_wallmarks()
 {
     da_decals_clear();
     da_snow_forget_trails();
+    da_prints_forget();
 }
 void CRender::remove_static_wallmarks(const Fbox& changed) { da_decals_remove(changed); }
 

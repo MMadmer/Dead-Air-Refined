@@ -56,6 +56,7 @@ void Places::clear()
     m_spots.clear();
     m_free.clear();
     m_count = 0;
+    m_first_turn = new_turn();
 }
 
 void Places::pass(const float seconds)

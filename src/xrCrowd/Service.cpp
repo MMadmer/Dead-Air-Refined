@@ -68,7 +68,8 @@ void Service::leave()
 
 void Service::begin_tick(const float seconds)
 {
-    m_wants_bodies.store(false, std::memory_order_relaxed);
+    if (const u32 left = m_bodies_wanted.load(std::memory_order_relaxed))
+        m_bodies_wanted.store(left - 1, std::memory_order_relaxed);
     m_ways.finish_growing();
     m_places.pass(seconds);
 }
@@ -126,7 +127,7 @@ void Service::lead(const effects::Question& question) const
 void Service::feel_crowding(const effects::Question& question) const
 {
     leave_unanswered(question);
-    m_wants_bodies.store(true, std::memory_order_relaxed);
+    want_bodies();
     constexpr float storey = 2, ahead = 0.5f; // metres up or down, and seconds
     const Reader ask(question);
     if (m_bodies.empty())

@@ -48,6 +48,7 @@
 #include "xrCDB/xr_collide_defs.h"
 #include "base/actor_defs.h"
 #include "level/Actor_Flags.h"
+#include "level/da_ai.h"
 #include "alife/alife_simulator_base.h"
 #include "base/date_text.h"
 #include "base/factions.h"
@@ -247,6 +248,15 @@ float get_rain_volume() { return env::services().GetRainVolume(); }
 // radiation and campfire dousing, and it dies at night on purpose; a thing the rain physically
 // wets wants this one.
 float get_rain_exposure() { return env::services().GetRainExposure(); }
+// The rain at a place under the open sky, 0..1: there what rain_factor is where the player stands. A roof is not asked for.
+float rain_at(const Fvector& place) { return env::frame().rain.At(place); }
+// How wet the ground is at a place, 0..1: what lies on it or what it has taken up. None under a roof.
+float wetness_at(const Fvector& place)
+{
+    const env::EnvironmentFrame& now = env::frame();
+    const env::GroundWet wet = now.wet.At(place);
+    return std::max(wet.film, wet.soak) * now.openness.Sky(place);
+}
 float get_season_k() { return env::services().season; }
 void set_season_k(float value) { env::services().SetSeason(value); }
 // The time of year the world shows (r__season, docs/dead-air/SEASONS.md): the day of a 365-day year,
@@ -531,6 +541,7 @@ void disable_input()
         return;
 
     g_bDisableAllInput = true;
+    da_ai_scene(true);
 }
 void disable_actions()
 {
@@ -540,6 +551,7 @@ void enable_input()
 {
     g_bDisableAllInput = false;
     g_bDisableAllActions = false;
+    da_ai_scene(false);
 }
 
 void spawn_phantom(const Fvector& position) { Level().spawn_item("m_phantom", position, u32(-1), u16(-1), false); }
@@ -1246,6 +1258,8 @@ void CLevel::script_register(lua_State* luaState)
         def("rain_factor", rain_factor),
         def("get_rain_volume", get_rain_volume),
         def("get_rain_exposure", get_rain_exposure),
+        def("rain_at", rain_at),
+        def("wetness_at", wetness_at),
         def("snow_factor", snow_factor),
         def("patrol_path_exists", patrol_path_exists),
         def("vertex_position", vertex_position),

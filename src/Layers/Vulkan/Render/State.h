@@ -20,6 +20,7 @@ public:
     // What a dispatch reads of it: the samplers of the compute stage.
     void ApplyCompute(CBackend& cmd_list);
     void Release();
+    const CSamplerStateCache::HArray& samplers(gvk::Stage stage) const { return m_samplers[u32(stage)]; }
 
     void UpdateStencilRef(u32 Ref) { m_uiStencilRef = Ref; }
     void UpdateAlphaRef(u32 Ref) { m_uiAlphaRef = Ref; }

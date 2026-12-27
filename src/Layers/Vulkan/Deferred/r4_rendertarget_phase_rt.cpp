@@ -8,13 +8,12 @@
 
 #include "da_rt.h"
 #include "da_rt_device.h"
+#include "Layers/Vulkan/Render/da_ground_wet.h"
 #include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/r__dsgraph_types.h"
 
 namespace xray::render
 {
-// Accumulated ground wetness, published by the rain_params binder (r2.cpp).
-extern float g_da_rain_wetness;
 // The forward water surfaces of this frame (r4_rendertarget_phase_sky_water_velocity.cpp).
 bool da_water_forward_items_empty();
 void da_water_forward_draw(CBackend& cmd_list, ShaderElement* element, ShaderElement* element_b);
@@ -72,8 +71,8 @@ bool da_rt_targets_ready(RtEffect effect)
 
 bool da_rt_reflection_requests(CBackend& cmd_list, CRenderTarget& target, DaRtTargets& rt)
 {
-    const bool puddles = ps_r__puddles && ps_r__puddles_refl && ps_r__puddles_refl_power > 0.f && g_da_rain_wetness >= 0.01f &&
-        DaRtAccess::puddle_pass(target);
+    const bool puddles = ps_r__puddles && ps_r__puddles_refl && ps_r__puddles_refl_power > 0.f &&
+        da_ground_shown().most.pool >= 0.01f && DaRtAccess::puddle_pass(target);
     const bool water = !da_water_forward_items_empty();
     if (!puddles && !water)
         return false;

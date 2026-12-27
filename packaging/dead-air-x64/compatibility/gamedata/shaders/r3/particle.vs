@@ -42,6 +42,10 @@ v2p main (vv v)
 	o.tc		= v.tc;				// copy tc
 	o.tc2		= v.tc2;
 	o.c			= unpack_D3DCOLOR(v.c);				// copy color
+#ifdef DA_PARTICLE_DISTORT
+	// The bend is a share of the screen, and what it bends is smaller there the farther away it is.
+	o.c.rgb		*= saturate(6.0f / max(o.hpos.w, 0.01f));
+#endif
 
 //	Igor: for additional depth dest
 #ifdef	USE_SOFT_PARTICLES

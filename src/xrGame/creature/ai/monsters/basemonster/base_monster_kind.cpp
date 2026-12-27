@@ -143,6 +143,8 @@ void CBaseMonster::renderable_Parts(SceneParts& parts)
         inherited::renderable_Parts(parts);
 }
 
+bool CBaseMonster::eyes_shut() const { return m_bSleep || inherited::eyes_shut(); }
+
 void CBaseMonster::event_on_step()
 {
     for (const auto& part : m_parts)

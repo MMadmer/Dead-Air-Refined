@@ -12,6 +12,7 @@
 #include "creature/da_ai_tactics.h"
 #include "creature/da_ai_morale.h"
 #include "creature/da_ai_search.h"
+#include "creature/da_ai_social.h"
 
 #include "creature/ai/stalker/ai_stalker.h"
 #include "base/factions.h"
@@ -36,7 +37,7 @@ Config g_config;
 namespace
 {
 constexpr pcstr feature_names[]{"knowledge", "hearing", "light", "near_miss", "comms", "radio", "doctrine", "cover_score",
-    "roles", "suppression", "grenades", "reaction", "settle", "morale", "search", "scripts"};
+    "roles", "suppression", "grenades", "reaction", "settle", "morale", "search", "scripts", "social"};
 static_assert(std::size(feature_names) == size_t(Feature::count));
 
 struct StatInfo
@@ -426,6 +427,8 @@ void da_ai_post_memory(CAI_Stalker& npc, float dt)
         lap(Stat::p_max_tactics_us);
         Search::update(npc, dt);
         lap(Stat::p_max_search_us);
+        Social::update(npc, dt);
+        lap(Stat::p_max_social_us);
         squad_tick(npc);
         lap(Stat::p_max_squad_us);
         stat_add(Stat::p_max_us, state->pre_us + timer.elapsed_us(), state->community);
@@ -475,6 +478,7 @@ void da_ai_on_hit(CAI_Stalker& npc, const SHit& hit)
     // The script judges an attacker again at once, whatever answer about him was cached.
     if (const IGameObject* who = hit.initiator())
         Know::forget_enemy_callback(npc, who->ID());
+    Social::on_hit(npc, hit);
     Morale::on_hit(npc, hit);
     Comms::on_hit(npc, hit);
     Tactics::on_hit(npc, hit);
@@ -494,6 +498,7 @@ void da_ai_on_death(CAI_Stalker& npc, IGameObject* who)
     Tactics::on_death(npc, who);
     Morale::on_death(npc, who);
     Search::on_death(npc, who);
+    Social::on_death(npc, who);
     Registry::died(npc);
 }
 
@@ -503,6 +508,7 @@ void da_ai_forget()
     // session registry and stays.
     Registry::clear();
     profile_level_unload();
+    Social::level_unload();
     Search::level_unload();
     Morale::level_unload();
     Tactics::level_unload();

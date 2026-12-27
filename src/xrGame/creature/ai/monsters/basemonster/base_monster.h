@@ -99,6 +99,7 @@ public:
 
 public:
     void renderable_Parts(SceneParts& parts) override;
+    bool eyes_shut() const override;
     bool renderable_ShadowReceive() override { return TRUE; }
     void Die(IGameObject* who) override;
     void HitSignal(float amount, Fvector& vLocalDir, IGameObject* who, s16 element) override;

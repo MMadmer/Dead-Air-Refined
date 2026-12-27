@@ -519,6 +519,7 @@ void CGamePersistent::UpdateAmbience()
 #include "interface/GameUI.h"
 #include "interface/ui/UIMainIngameWnd.h"
 #include "interface/ui/UIPdaWnd.h"
+#include "level/ground_water_game.h"
 #include "level/voxel_terrain_game.h"
 
 void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
@@ -548,6 +549,7 @@ void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
         Level().remove_objects();
         Level().Server->GetGameState()->restart_simulator(saved_name);
         VoxelGame::OnLevelLoaded();
+        GroundGame::OnLevelLoaded();
         xr_free(saved_name);
         return;
     }

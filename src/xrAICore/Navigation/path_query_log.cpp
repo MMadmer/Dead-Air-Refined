@@ -129,6 +129,22 @@ void stop()
                 "%u given up; the slowest took %u us in %u slice(s)",
                 g_count, g_queries.size(), path, with(Answer::Found), with(Answer::Apart), with(Answer::NoWay), with(Answer::NoPlan),
                 with(Answer::GivenUp), slowest.microseconds, u32(slowest.slices));
+
+            u64 spent = 0, seen = 0;
+            u32 sliced = 0;
+            xr_vector<u32> goals;
+            goals.reserve(g_queries.size());
+            for (const Query& query : g_queries)
+            {
+                spent += query.microseconds;
+                seen += query.visited;
+                sliced += query.slices > 1 ? 1 : 0;
+                goals.push_back(query.goal);
+            }
+            std::ranges::sort(goals);
+            const size_t repeated = std::ranges::unique(goals).size();
+            Msg("* [path log] the saved ones took %.1f ms of all threads, saw %llu nodes and went to %zu goals; %u took more than one slice",
+                double(spent) / 1000.0, seen, goals.size() - repeated, sliced);
         }
         else
             Msg("! [path log] cannot write %s", path);

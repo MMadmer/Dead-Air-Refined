@@ -68,17 +68,17 @@ public:
     // General
     CEntity();
     virtual ~CEntity();
-    virtual IFactoryObject* _construct();
-    virtual CEntity* cast_entity() { return this; }
+    IFactoryObject* _construct() override;
+    CEntity* cast_entity() override { return this; }
 public:
     // Core events
-    virtual void Load(LPCSTR section);
-    virtual void reinit();
-    virtual void reload(LPCSTR section);
-    virtual bool net_Spawn(CSE_Abstract* DC);
-    virtual void net_Destroy();
+    void Load(LPCSTR section) override;
+    void reinit() override;
+    void reload(LPCSTR section) override;
+    bool net_Spawn(CSE_Abstract* DC) override;
+    void net_Destroy() override;
 
-    virtual void shedule_Update(u32 dt);
+    void shedule_Update(u32 dt) override;
 
     bool IsFocused() const;
 
@@ -90,6 +90,7 @@ public:
     bool AlreadyDie() const { return 0 != GetLevelDeathTime(); }
     ALife::_TIME_ID GetGameDeathTime() const { return m_game_death_time; }
     u32 GetLevelDeathTime() const { return m_level_death_time; }
+    bool eyes_shut() const override;
     virtual float CalcCondition(float hit);
 
     // if false - hits go through and dont hit
@@ -98,7 +99,7 @@ public:
     int g_Squad() const { return id_Squad; }
     int g_Group() const { return id_Group; }
     // Health calculations
-    virtual void Hit(SHit* pHDS);
+    void Hit(SHit* pHDS) override;
     virtual void HitSignal(float P, Fvector& local_dir, IGameObject* who, s16 element) = 0;
     virtual void HitImpulse(float P, Fvector& vWorldDir, Fvector& vLocalDir) = 0;
 
@@ -106,7 +107,7 @@ public:
     void KillEntity(u16 whoID, bool bypass_actor_check = false);
 
     // Events
-    virtual void OnEvent(const GameEvent& event);
+    void OnEvent(const GameEvent& event) override;
 
     virtual bool IsVisibleForHUD() { return !!g_Alive(); }
     // The hands that aim and fire a weapon it carries; none: the weapon fires along its own barrel.

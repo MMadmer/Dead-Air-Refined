@@ -18,6 +18,8 @@
 #include "xrCommon/xr_vector.h"
 #include "WindSources.h"
 
+#include <array>
+
 class CPerlinNoise1D;
 
 namespace env
@@ -45,8 +47,8 @@ struct WindFrame
     Fvector2 field_ofs{};
     // The trees' phase, seconds: a tree swings at its own frequency whatever the wind, which only bends it further.
     float tree_phase{};
-    // The cloud deck: how far it has drifted along dir_aloft, its base above the ground and its thickness, metres.
-    float cloud_run{};
+    // The cloud deck, metres: how far it has drifted, step by step along dir_aloft, its base above the ground, its thickness.
+    Fvector2 cloud_ofs{};
     float cloud_altitude{1500.f};
     float cloud_thickness{600.f};
     // How far the puddles' ripple has travelled downhill (the rain drives it) and downwind, in its noise's units.
@@ -142,6 +144,12 @@ public:
     void Step(const WindDrive& drive, float gust, float delta);
 
     const WindFrame& State() const { return m_now; }
+    // The clouds of a save stand where they stood.
+    void SetDeck(const Fvector2& drift)
+    {
+        m_now.cloud_ofs = drift;
+        m_deck = {drift.x, drift.y};
+    }
 
     // Everything restarts from the seed (a negative one is drawn): the same seed replays the same wind.
     void Reseed(float seed);
@@ -209,6 +217,7 @@ private:
     float m_gust_rate{};
     xr_unique_ptr<CPerlinNoise1D> m_gust_noise;
     float m_tick{}; // time the ticks have not taken yet
+    std::array<double, 2> m_deck{}; // cloud_ofs: a step of a frame is lost in a float of its size
     u32 m_random{0x9E3779B9u}; // of its own: a pinned seed replays its gusts, and the game's random numbers are not touched
     Gust m_gusts[3];
     LiveSurge m_surges[8];

@@ -89,6 +89,9 @@ struct Box
     }
 };
 
+// Out of the space of an effect into the world.
+void move_box(Box& box, const Placement& place);
+
 // What is known of the pages of a crowd that goes on at several levels or whose particles meet those near them: who is in a
 // page are near one another in the world.
 struct Herd
@@ -172,6 +175,7 @@ struct Instance
     u32 ticks = 0;
     u32 living = 0;
     float waiting = 0;   // seconds it has not lived through yet
+    float since = 0;     // seconds from the time it was at `before`
     float speed = 1;
     float unseen = 0;    // seconds out of sight
     float distance = 0;  // from the camera
@@ -186,6 +190,14 @@ struct Instance
     bool asleep = false;
     bool hidden = false;
     bool in_hand = false; // it is drawn with what the player holds
+    bool awaits = false;  // something it told is answered in its next tick only
+
+    // The way it is taken while it stands still is no speed of it.
+    void rest()
+    {
+        before = place.position;
+        since = 0;
+    }
     bool repeats = false; // it begins anew when it is over
     bool carries = false; // its particles have played what they carry
     bool is_visible = true;
@@ -230,6 +242,7 @@ struct Troupe : private Noncopyable
             Births births;
             u32 event = no_slot;   // of the emitter it listens to
             u32 channel = no_slot; // of the world's
+            bool is_late = false;  // it listens to one that comes after it
         };
 
         const Emitter* emitter;
@@ -241,12 +254,14 @@ struct Troupe : private Noncopyable
         std::vector<Act> stages;
         std::vector<bool> stages_change_others; // a stage writes what it reads of the others
         std::vector<Heard> heard;
+        u32 first_handler = 0; // among those of all emitters
         struct Showing
         {
             Act act; // none on the video card
             bool by_depth; // the farthest is drawn first
             float near_end, far_end; // from the camera, within which it is drawn
             bool unseen;             // out of sight too
+            bool casts;              // so long as its shadow is in sight
         };
         std::vector<Showing> shows;
         bool active = true; // at this quality
@@ -276,8 +291,11 @@ struct Troupe : private Noncopyable
     Act start, update;
     std::vector<Part> parts;
     std::vector<Telling> tellings;
+    std::vector<u32> order; // of the emitters: who tells events, then who hears them, otherwise as they are written
+    u32 handlers = 0;
     Limits limits;
     u32 kind = no_slot;
+    bool casts = false; // some of it shades the world
 
     std::vector<Fold> folds;
     std::vector<Instance> instances; // eight for a fold
@@ -290,6 +308,7 @@ struct Troupe : private Noncopyable
 
     Troupe(std::shared_ptr<const Effect> effect, u32 quality);
     void set_quality(u32 quality);
+    void find_order();
 
     u32 enter(); // a free place, its numbers at rest
     void leave(u32 instance);

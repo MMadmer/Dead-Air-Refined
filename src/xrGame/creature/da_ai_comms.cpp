@@ -8,6 +8,7 @@
 #include "creature/da_ai_tactics.h"
 #include "creature/da_ai_morale.h"
 #include "creature/da_ai_search.h"
+#include "creature/da_ai_social.h"
 
 #include "creature/ai/stalker/ai_stalker.h"
 #include "base/ai/stalker/ai_stalker_space.h"
@@ -91,7 +92,8 @@ constexpr size_t witnessed_cap = 4;
 constexpr size_t stamp_cap = 8;
 
 constexpr pcstr kind_names[]{"contact", "update", "lost", "man_down", "leader_down", "taking_fire", "grenade",
-    "reloading", "flanking", "cover_me", "fall_back", "attack", "help", "search_assign", "all_clear", "surrender"};
+    "reloading", "flanking", "cover_me", "fall_back", "attack", "help", "search_assign", "all_clear", "surrender",
+    "threatened"};
 static_assert(std::size(kind_names) == size_t(Kind::count));
 
 constexpr pcstr channel_names[]{"voice", "hushed", "radio", "gesture", "pda", "hq"};
@@ -993,6 +995,7 @@ void deliver(CAI_Stalker& npc, CommsState& state, const Message& message)
     Tactics::on_message(npc, message);
     Morale::on_message(npc, message);
     Search::on_message(npc, message);
+    Social::on_message(npc, message);
     report_to_script(npc, state, message);
 
     // A carrier with the HQ link passes the squad net's news up.

@@ -16,6 +16,8 @@ xray_game_module(xrGameObject
     CaptureBoneCallback.h
     carried_sounds.cpp
     carried_sounds.h
+    carrion.cpp
+    carrion.h
     character_hit_animations.cpp
     character_hit_animations.h
     character_hit_animations_params.h
@@ -152,6 +154,7 @@ xray_game_module(xrGameObject
     space_restrictor_inline.h
     squad_hierarchy_holder.h
     squad_hierarchy_holder_inline.h
+    soft_ground.h
     surface_fx.h
     surface_trace.h
     team_hierarchy_holder.cpp

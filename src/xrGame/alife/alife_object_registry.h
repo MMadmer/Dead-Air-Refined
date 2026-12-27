@@ -63,6 +63,8 @@ public:
     IC void add(CSE_ALifeDynamicObject* object);
     IC void remove(const ALife::_OBJECT_ID& id, bool no_assert = false);
     IC CSE_ALifeDynamicObject* object(const ALife::_OBJECT_ID& id, bool no_assert = false) const;
+    // The same for whoever looks and changes nothing.
+    const CSE_ALifeDynamicObject* peek(const ALife::_OBJECT_ID id) const { return m_objectIndex[id]; }
     IC const OBJECT_REGISTRY& objects() const;
     IC OBJECT_REGISTRY& objects();
 };

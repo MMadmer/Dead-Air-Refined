@@ -30,6 +30,11 @@ CALifeOnlineOfflineGroupBrain::~CALifeOnlineOfflineGroupBrain()
     xr_delete(m_movement_manager);
 }
 
+OfflineLeg CALifeOnlineOfflineGroupBrain::leg() const
+{
+    return m_idle ? OfflineLeg{} : std::as_const(*m_movement_manager).leg();
+}
+
 void CALifeOnlineOfflineGroupBrain::on_location_change() {}
 void CALifeOnlineOfflineGroupBrain::update()
 {

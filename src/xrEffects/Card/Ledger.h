@@ -19,7 +19,7 @@ constexpr u32 page_words(const u32 slots) { return page_head + slots * page_lane
 // Of an entry of the list of pages: the order it is of and the number of the page in its piece.
 constexpr u32 entry_page_bits = 18;
 constexpr u32 entry_of(const u32 order, const u32 page) { return order << entry_page_bits | page; }
-constexpr u32 most_orders = 1u << (32 - entry_page_bits), most_pages = 1u << entry_page_bits;
+constexpr u32 most_pages = 1u << entry_page_bits;
 
 // The buffers every kernel knows, by their registers.
 enum Read : u32
@@ -161,6 +161,5 @@ struct View
 // Of a key: the upper bits are the look's `order`, the others the depth, the farthest first. All of them: nothing is there.
 constexpr u32 depth_bits = 20;
 
-u32 constexpr sortable(const u32 bits) { return bits & 0x80000000u ? ~bits : bits | 0x80000000u; }
 u32 constexpr unsorted(const u32 bits) { return bits & 0x80000000u ? bits & 0x7fffffffu : ~bits; }
 } // namespace effects::card

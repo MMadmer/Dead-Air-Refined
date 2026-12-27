@@ -4,6 +4,7 @@
 #include "Layers/Vulkan/Render/xrRender_console.h"
 #include "xrCore/xr_token.h"
 
+#include "xrEngine/env/GroundWater.h"
 #include "xrEngine/XR_IOConsole.h"
 #include "xrEngine/xr_ioc_cmd.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
@@ -23,8 +24,10 @@
 #include "Layers/Vulkan/Render/da_ground.h"
 #include "Layers/Vulkan/Render/da_trees_bake.h"
 #include "Layers/Vulkan/Render/da_snow.h"
+#include "Layers/Vulkan/Render/da_prints.h"
 #include "Layers/Vulkan/Render/da_clusters.h"
 #include "Layers/Vulkan/Render/da_autolod.h"
+#include "Layers/Vulkan/Render/da_impostors.h"
 #include "Layers/Vulkan/Render/FrameMemory.h"
 #include "Layers/Vulkan/Render/MotionSets.h"
 #include "xrAssets/Cooked.h"
@@ -591,18 +594,14 @@ float ps_r__grass_tint_scale = 12.f;
 // soil properties at the roots and stays itself at the tip - kills the grass/ground seam.
 float ps_r__grass_tint_base = 1.f;
 // Rain puddles (G-buffer half in deffer_impl_flat.ps, reflections in da_puddle_refl.ps).
-// The wetness accumulator lives in the rain_params binder (r2.cpp): any rain drives
-// wetness towards one, strength only sets the SPEED - DA weather rains at 0.1-0.3 most of
-// the time and an intensity-capped accumulator would never form a puddle.
+// The wetness itself is worked over the level by the engine (env/GroundWater.h), and its settings
+// (r__puddles_buildup, _dry, _force) are kept there.
 int ps_r__puddles = 1;
-float ps_r__puddles_buildup = 90.f; // seconds of rain to full wetness
-float ps_r__puddles_dry = 4.f; // drying takes this many times longer
 // Puddle look. These are look constants, not quality tiers: the preset sync re-applies them
 // on every start, so a user.ltx line from an earlier build (size 0.8, dark 1.0, reflection
 // 1.5, fresnel floor 0.1, sky 0.15 - a bright overcast noon turned every puddle into a sheet
 // of white) cannot pin them; the console changes them for the session.
 float ps_r__puddles_size = 0.60f; // surface share under water at full wetness
-float ps_r__puddles_force = 0.f; // debug: hand-set wetness, accumulator bypassed
 float ps_r__puddles_gloss = 1.00f;
 float ps_r__puddles_dark = 0.65f; // soil under water is darker than dry soil; the gloss alone read as snow under a bright sky
 float ps_r__puddles_damp = 0.10f; // wet-ground gloss, wider and weaker than puddles
@@ -1465,6 +1464,7 @@ void xrRender_sync_preset_derived()
     da_grass_apply_preset(ps_Preset);
     da_grass_apply_distance(ps_r__grass_distance);
     da_snow_apply_preset(ps_Preset);
+    da_prints_apply_preset(ps_Preset);
     da_veg_apply_preset(ps_Preset);
 
     // The distances the preset just decided, in the log. Every report about something ending
@@ -2154,6 +2154,7 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeFloat, "r__autolod_px", &ps_r__autolod_px, 0.25f, 32.f);
     CMD4(CCC_RuntimeFloat, "r__autolod_scale", &ps_r__autolod_scale, 0.05f, 20.f);
     CMD2(CCC_DaCall, "r__autolod_stats", &da_autolod_stats);
+    CMD2(CCC_DaCall, "r__impostors_stats", &da_impostors_stats);
     CMD2(CCC_DaCall, "dar_cooked", &report_cooked);
     {
         // QA: the vegetation's frame walked by the workers or by its task alone
@@ -2197,10 +2198,10 @@ void xrRender_initconsole()
     CMD4(CCC_RuntimeInteger, "r__puddle_fill", &ps_r__puddle_fill, 0, 1);
     CMD4(CCC_RuntimeInteger, "r__rain_quality", &ps_r__rain_quality, 1, 4);
     CMD4(CCC_RuntimeInteger, "r__puddles", &ps_r__puddles, 0, 1);
-    CMD4(CCC_RuntimeFloat, "r__puddles_buildup", &ps_r__puddles_buildup, 5.f, 600.f);
-    CMD4(CCC_RuntimeFloat, "r__puddles_dry", &ps_r__puddles_dry, 0.5f, 20.f);
+    CMD4(CCC_RuntimeFloat, "r__puddles_buildup", &env::ground_settings.buildup, 5.f, 600.f);
+    CMD4(CCC_RuntimeFloat, "r__puddles_dry", &env::ground_settings.dry, 0.5f, 20.f);
     CMD4(CCC_RuntimeFloat, "r__puddles_size", &ps_r__puddles_size, 0.f, 1.f);
-    CMD4(CCC_RuntimeFloat, "r__puddles_force", &ps_r__puddles_force, 0.f, 1.f);
+    CMD4(CCC_RuntimeFloat, "r__puddles_force", &env::ground_settings.force, 0.f, 1.f);
     CMD4(CCC_RuntimeFloat, "r__puddles_gloss", &ps_r__puddles_gloss, 0.f, 1.f);
     CMD4(CCC_RuntimeFloat, "r__puddles_dark", &ps_r__puddles_dark, 0.2f, 1.f);
     CMD4(CCC_RuntimeFloat, "r__puddles_damp", &ps_r__puddles_damp, 0.f, 1.f);

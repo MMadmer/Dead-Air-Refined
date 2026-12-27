@@ -21,6 +21,7 @@ struct ScenePart
         Ghost = 1 << 0, // casts its shadow and is not seen
         Unshadowed = 1 << 1, // is seen and casts none
         Hands = 1 << 2, // of the first person's hands: seen through their own projection and depth
+        EyesShut = 1 << 3, // its eyes return no light of a lamp
     };
     IRenderVisual* visual;
     IRenderable* owner; // hears that it was drawn

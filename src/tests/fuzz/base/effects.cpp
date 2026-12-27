@@ -176,7 +176,7 @@ effect effect {
         particle.update { particle.mood += engine.dt }
         sprites { size = (particle.mood, 1) }
     }
-    grid heat { cells = (8, 8, 8) extent = (1, 1, 1) target = processor cell.update { cell.warm += engine.dt } volume { density = cell.warm } }
+    grid heat { cells = (8, 8, 8) extent = (1, 1, 1) target = processor cell.spawn { cell.warm = 0 } cell.update { cell.warm += engine.dt } volume { density = cell.warm } }
 })";
 }
 
@@ -201,7 +201,7 @@ FUZZ(effect_save)
 SEEDS(effect_save)
 {
     const auto read = [&](const std::string_view file) -> std::optional<std::string> { return file == "effect.effect" ? std::string(kept_effect) : library(file); };
-    effects::Bank bank(read, {}, [](const std::string&) {});
+    effects::Bank bank(read, {}, [](const std::string& problem) { R_ASSERT2(false, problem.c_str()); });
     const Surroundings world;
     effects::Player player([&](const std::string_view other) { return bank.find(other); }, &world);
     const effects::Handle handle = player.play(bank.find("effect"), {});

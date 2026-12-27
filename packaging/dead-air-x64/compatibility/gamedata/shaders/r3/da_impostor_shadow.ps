@@ -1,0 +1,26 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// A far model's impostor in a shadow map (da_impostor_card.h). The depth a shader writes takes no bias of the map's: it
+// stands off by a texel and a half of the picture.
+
+#include "common.h"
+#include "da_dither.h"
+#include "da_impostor_card.h"
+
+struct vf
+{
+	impostor_card	card;
+	float4	hpos	: SV_Position;
+};
+
+float	main	(vf I) : SV_DepthGreaterEqual
+{
+	// (A map is not filtered over the frames: its grain stands still.)
+	const impostor_met met = impostor_meet(I.card, float2(da_ign(I.hpos.xy), da_ign(I.hpos.xy + float2(47.0f, 17.0f))));
+	clip(met.base.w - 0.5f);
+	const float3 ahead = I.card.eye.w < 0.5f ? I.card.eye.xyz : normalize(met.at - I.card.eye.xyz);
+	const float texel = 2.0f * I.card.reach.w / float(int(I.card.middle.w + 0.5f) >= DA_IMPOSTOR_PLACES ? DA_IMPOSTOR_WALL : DA_IMPOSTOR_VIEW);
+	return max(impostor_depth(I.card, met.at + ahead * (1.5f * texel)), I.hpos.z);
+}

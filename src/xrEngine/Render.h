@@ -39,6 +39,15 @@ struct Order;
 struct Ticket;
 } // namespace Assets
 
+// A light seen from so far away that nothing it lights is.
+struct FarLight
+{
+    Fvector place;
+    float radius; // metres
+    Fvector color; // as bright as a display shows it, 0..1
+    Fvector across{}, along{}; // of a patch that lies on the ground; else it faces the eye
+};
+
 extern const float fLightSmoothFactor;
 //////////////////////////////////////////////////////////////////////////
 // definition (Dynamic Light)
@@ -273,6 +282,12 @@ public:
     virtual size_t models_GetMemoryUsage() = 0;
 
     // Occlusion culling
+    // False when the hills and houses of this frame's occlusion picture hide all of the box: a level without one hides
+    // nothing by it. The picture is waited for. The game's thread, once the camera of the frame stands.
+    virtual bool BoxMayBeSeen(const Fbox& box) const = 0;
+
+    // The far lights of the frame, instead of those of the last one.
+    virtual void ShowFarLights(std::span<const FarLight> lights) = 0;
 
     // Main
     virtual void Calculate() = 0;

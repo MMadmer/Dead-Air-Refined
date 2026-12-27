@@ -342,6 +342,7 @@ struct SPrecipRuntime
     int phase = phase_rain;
     bool glaze = false;
     bool precipitating = false;
+    float drift = 0.f; // of the snow the wind lifts off the ground, 0..1
     float t_day = 10.f;
     float hour = 12.f;
     float qa_hour = -1.f;
@@ -929,6 +930,15 @@ void da_precip_rate(float density, float liquid, float drift, float& rain_mmh, f
         (snow_mmh > 0.f ? 2.5f * powf(snow_mmh, 0.7f) : 0.f) + 10.f * drift * drift;
 }
 
+SPrecipState da_precip_of(float density)
+{
+    SPrecipState state = s_precip;
+    const float liquid = clampr(state.liquid, 0.f, 1.f);
+    state.snow_rate = density >= EPS_L ? clampr(density * std::sqrt(density) * (1.f - liquid), 0.f, 1.f) : 0.f;
+    da_precip_rate(density, liquid, s_rt.drift, state.rain_mmh, state.extinction);
+    return state;
+}
+
 void da_precip_tick(CEnvironment& env)
 {
     const SSnowKeys& k = keys();
@@ -1034,10 +1044,8 @@ void da_precip_tick(CEnvironment& env)
     if (std::abs(s_precip.liquid - liquid_target) < 1e-3f)
         s_precip.liquid = liquid_target;
 
-    const float d15 = density * std::sqrt(density);
-    s_precip.snow_rate = precipitating ? clampr(d15 * (1.f - s_precip.liquid), 0.f, 1.f) : 0.f;
-    const float drift = da_climate_outdoors() && !env.weather.EffectRules() ? clampr(da_climate_state().drift, 0.f, 1.f) : 0.f;
-    da_precip_rate(density, clampr(s_precip.liquid, 0.f, 1.f), drift, s_precip.rain_mmh, s_precip.extinction);
+    s_rt.drift = da_climate_outdoors() && !env.weather.EffectRules() ? clampr(da_climate_state().drift, 0.f, 1.f) : 0.f;
+    s_precip = da_precip_of(density);
     s_precip.air_temp = t_air;
     // The climate's lightning comes with its thunder sky; with the climate off a cycle's own bolts strike while it
     // rains, as the stock weathers do (a draw by the month's thunder share left an autumn storm picked by hand silent).

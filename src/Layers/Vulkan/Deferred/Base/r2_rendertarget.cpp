@@ -17,6 +17,7 @@
 #    include "Layers/Vulkan/Render/da_smap_cache.h"
 #    include "Layers/Vulkan/Deferred/da_light_grid.h"
 #    include "Layers/Vulkan/Deferred/da_light_volumes.h"
+#    include "Layers/Vulkan/Deferred/da_retro_draw.h"
 #    include "Layers/Vulkan/Deferred/da_upscaler.h"
 #    include "Layers/Vulkan/Deferred/da_vrs.h"
 #    include "Layers/Vulkan/Deferred/da_rt.h"
@@ -94,6 +95,7 @@ public:
             C.r_dx11Texture("s_material", r2_material);
             C.r_dx11Texture("s_accumulator", r2_RT_accum);
             C.r_dx11Texture("s_lmap", r2_RT_cloud_map);
+            C.r_dx11Texture("s_da_smoke", "$user$da_smoke");
             C.r_dx11Texture("s_smap", r2_RT_smap_depth);
             // Ray traced sun shadow (raytracing.md 3.5); a name without a surface where RT is off.
             C.r_dx11Texture("s_rt_sun", r2_RT_rt_sun);
@@ -311,6 +313,7 @@ CRenderTarget::CRenderTarget()
         // The light volumes' buffer and shader are made again at the next draw.
         da_lv_reset();
         da_light_grid_reset();
+        da_retro_reset();
         // The maps of the rain and of a discharge are made by the weather that needs them (render_rain, render_flash).
         {
             CBlender_da_flash b_flash;

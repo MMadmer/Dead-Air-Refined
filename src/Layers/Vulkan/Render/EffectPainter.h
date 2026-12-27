@@ -14,6 +14,7 @@
 namespace xray::render
 {
 struct R_dsgraph_structure;
+class CResourceManager;
 class EffectMeshes;
 class EffectVolumes;
 
@@ -88,6 +89,8 @@ public:
     EffectPainter& operator=(const EffectPainter&) = delete;
     ~EffectPainter();
 
+    // The constants of what the effects cast on the world, before any shader is made.
+    static void Register(CResourceManager& resources);
     void Create();
     void Destroy();
     // The shaders of the effects the game had before are made, and their textures asked for.

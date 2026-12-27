@@ -1,5 +1,6 @@
 #pragma hlsl 2021
 #include "common.h"
+#include "da_fog_common.h"
 
 struct v2p
 {
@@ -100,18 +101,18 @@ float4 main( v2p I ) : SV_Target
 	//result.rgb /= 2;
 	//result.rgb = Vibrance(result.rgb,2.0);
 
-	// The scene's fog, in-scattered by how the particle blends (DOOM Eternal's way) instead of fading it
-	// out: a blended particle takes the fog's colour with distance and stays a shape in the murk, an additive
+	// The scene's haze, in-scattered by how the particle blends (DOOM Eternal's way) instead of fading it
+	// out: a blended particle takes the haze's colour with distance and stays a shape in the murk, an additive
 	// one loses its light (nothing glows through fog), a multiplying one turns neutral.
-	const float fog = 1.0f - saturate( I.fog );
+	const float4 haze = da_haze_at_pixel( I.hpos );
 #if defined(DA_PARTICLE_ADD)
-	result.rgb *= 1.0f - fog;
+	result.rgb *= 1.0f - haze.a;
 #elif defined(DA_PARTICLE_MUL)
-	result.rgb = lerp( result.rgb, 1.0f, fog );
+	result.rgb = lerp( result.rgb, 1.0f, haze.a );
 #elif defined(DA_PARTICLE_MUL2)
-	result.rgb = lerp( result.rgb, 0.5f, fog );
+	result.rgb = lerp( result.rgb, 0.5f, haze.a );
 #else
-	result.rgb = lerp( result.rgb, da_scene_from_display( fog_color.rgb ), fog );
+	result.rgb = da_haze_over( result.rgb, haze );
 #endif
 	
 	// QA (r__particle_light 3): the flipbook's blend toward its next frame, red (none: blue).

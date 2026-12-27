@@ -8,6 +8,7 @@
 #include "Layers/Vulkan/Render/xms_glows.h"
 #include "Layers/Vulkan/Backend/GpuTimers.h"
 #include "da_vrs.h"
+#include "da_retro_draw.h"
 #include "da_rt.h"
 
 #include <optional>
@@ -290,6 +291,14 @@ void CRenderTarget::pass_combine(FrameEnd& end)
         RCache.set_c("ssao_noise_tile_factor", 2.f * ssao_scale);
 
         RCache.Render(gvk::PT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+    }
+
+    // The eyes that return the light of a lamp, a part of the scene for the water and the bloom.
+    if (const u32 eyes = da_retro_light_eyes(RCache))
+    {
+        CGpuTimerScope gpu_eyes(CGpuTimers::RetroEyes);
+        u_setrt(RCache, rt_Generic_0, nullptr, nullptr, rt_Render_Depth);
+        da_retro_draw_eyes(RCache, eyes);
     }
 }
 
@@ -622,9 +631,6 @@ void CRenderTarget::phase_combine()
         }
         return u32(Occlusion) + std::size(steps) == u32(Menu);
     }());
-
-    t_LUM_src->surface_set(rt_LUM_pool[0]->pSurface);
-    t_LUM_dest->surface_set(rt_LUM_pool[1]->pSurface);
 
     FrameEnd end;
     CGpuTimers::Slot timer = none;

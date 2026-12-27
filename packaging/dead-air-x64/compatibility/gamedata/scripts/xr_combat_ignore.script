@@ -7,7 +7,8 @@
 -- Dead Air: Refined overlay copy of the base script. The only changes: the range caps of is_enemy measure where the
 -- NPC believes its enemy is (for a danger reaction without a belief, where its danger puts him), not where the enemy
 -- really is, and an attack by the actor drops combat_ignore only for the squad mates that know of the attacker. With
--- the "scripts" AI feature off both run as in base Dead Air.
+-- the "scripts" AI feature off both run as in base Dead Air. Who answers the actor's weapon after his warnings
+-- (dead_air_x64_ai_social) raises no alarm of his smart terrain.
 
 fighting_with_actor_npcs = {}
 safe_zone_npcs = {}
@@ -260,7 +261,7 @@ function is_enemy(obj,enemy,no_memory)
 			if (dist > 22500) then -- limit combat ignore to 150m unless of course actor attacks
 				return false
 			elseif (dist > 10000) then
-				if (level.get_time_hours() < 4 or level.get_time_hours() > 19 or level.rain_factor() >= 0.4) then
+				if (level.get_time_hours() < 4 or level.get_time_hours() > 19 or level.rain_at(pos1) >= 0.4) then
 					-- limit combat range to 100m during night hours or heavy rain for stalker v actor
 					return false
 				end
@@ -280,13 +281,13 @@ function is_enemy(obj,enemy,no_memory)
 		if (dist > 10000) then -- 100m max combat range for stalker v stalker
 			return false
 		end
-		if (dist > 5625) and (level.rain_factor() > 0 or level.get_time_hours() < 4 or level.get_time_hours() > 19) then
+		if (dist > 5625) and (level.rain_at(pos1) > 0 or level.get_time_hours() < 4 or level.get_time_hours() > 19) then
 			-- limit combat range to 75m during night hours for stalker v stalker or rain
 			return false
 		end
 		if (dist > 3600) then
 			-- limit combat range to 60m during heavy rain, surges or if they are story related
-			if (xr_conditions.surge_started() or level.rain_factor() >= 0.5) then
+			if (xr_conditions.surge_started() or level.rain_at(pos1) >= 0.5) then
 				return false
 			end
 
@@ -396,7 +397,8 @@ function action_process_enemy:enemy_callback(npc, enemy)
 		---[[
 		local sim = alife()
 		local se_obj = sim:object(id)
-		if (se_obj and se_obj.m_smart_terrain_id ~= 65535) then
+		local answers_weapon = ene_id == 0 and npc:ai_social_fights()
+		if (se_obj and se_obj.m_smart_terrain_id ~= 65535 and not answers_weapon) then
 			local smart = sim:object(se_obj.m_smart_terrain_id)
 			if (smart) then
 				smart:set_alarm()

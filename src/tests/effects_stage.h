@@ -104,6 +104,13 @@ struct EmptyWorld final : World
             if (question.answers[axis])
                 std::fill_n(question.answers[axis], question.lanes, axis == 0 ? 1.f : 0.f);
     }
+    // A shower to one side.
+    void feel_rain(const Question& question) const override
+    {
+        if (question.answers[0])
+            std::transform(question.arguments[0], question.arguments[0] + question.lanes, question.answers[0],
+                [](const float x) { return x > 0 ? 0.5f : 0.f; });
+    }
 };
 
 // Effects of a text, by their names.

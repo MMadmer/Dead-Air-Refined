@@ -665,6 +665,7 @@ module classic_sprites {
     input vec3 still_right = (1, 0, 0)
     input float count = 1
     input bool blends = false
+    input float bends = 1           // the share of what its shader does to the picture behind it, which goes by the color
     code {
         let t = engine.between
         let velocity = lerp(particle.was_velocity, particle.velocity, t)
@@ -692,7 +693,7 @@ module classic_sprites {
         record.position = to_world(lerp(particle.was_position, particle.position, t))
         record.along = (up * s + right * c) * half.x
         record.across = (up * c - right * s) * half.y
-        record.color = lerp(particle.was_color, particle.color, t)
+        record.color = lerp(particle.was_color, particle.color, t) * vec4(bends, bends, bends, 1)
         let frame = classic_between(particle.was_frame, particle.frame, count)
         // Backward the end of a frame comes first, and the frame before it is the next.
         record.frame = blends && particle.backward ? frame - 1 : frame

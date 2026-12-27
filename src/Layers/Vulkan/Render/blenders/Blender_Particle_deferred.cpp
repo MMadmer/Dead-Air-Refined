@@ -108,6 +108,7 @@ void CBlender_Particle::Compile(CBlender_Compile& C)
             C.r_dx11Sampler("smp_nofilter");
             // The lit particles' vertex shader (shaders/r3/da_particle_light.h): the sun's visibility, the exposure.
             C.r_dx11Texture("s_froxel_cur", "$user$da_froxel_cur");
+            C.r_dx11Texture("s_da_smoke", "$user$da_smoke");
             C.r_dx11Texture("s_tonemap", r2_RT_luminance_cur);
             C.r_dx11Texture("env_s0", r2_T_envs0);
             C.r_dx11Texture("env_s1", r2_T_envs1);

@@ -28,6 +28,7 @@ public:
     CTraderAnimation(CAI_Trader* trader) : m_trader(trader) {}
     void reinit();
 
+    bool has_animation(LPCSTR anim) const;
     void set_animation(LPCSTR anim);
     void set_head_animation(LPCSTR anim);
     void set_sound(LPCSTR sound, LPCSTR head_anim);

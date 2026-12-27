@@ -11,9 +11,11 @@
 #include "creature/da_ai_tactics.h"
 #include "creature/da_ai_morale.h"
 #include "creature/da_ai_search.h"
+#include "creature/da_ai_social.h"
 
 #include "creature/ai/stalker/ai_stalker.h"
 #include "creature/danger_manager.h"
+#include "creature/sight_manager.h"
 #include "item/inventory_item.h"
 #include "creature/memory_manager.h"
 #include "object/script_game_object.h"
@@ -213,6 +215,64 @@ float ai_stat(pcstr key)
     return stat_by_name(key, stat) ? stat_value(stat) : 0.f;
 }
 
+// kind - Social::Person, last_step - Social::Step. Kept while he is online; a kind there is none of leaves him alone.
+void ai_social_person(CScriptGameObject* self, int kind, int last_step, bool follow)
+{
+    CAI_Stalker* npc = stalker_of(self);
+    if (!npc)
+        return;
+    const bool known = kind >= 0 && kind <= int(Social::Person::companion);
+    Social::person(*npc, known ? Social::Person(kind) : Social::Person::none,
+        u8(clampr(last_step, 0, int(Social::Step::fight))), follow);
+}
+
+void ai_social_warned(CScriptGameObject* self)
+{
+    if (CAI_Stalker* npc = stalker_of(self))
+        Social::warned(*npc);
+}
+
+const SocialState* social_of(CScriptGameObject* self)
+{
+    const CAI_Stalker* npc = stalker_of(self);
+    const NpcState* state = npc ? npc->da_ai() : nullptr;
+    return state ? state->social : nullptr;
+}
+
+int ai_social_role(CScriptGameObject* self)
+{
+    const SocialState* state = social_of(self);
+    return state ? int(state->role) : 0;
+}
+
+int ai_social_step(CScriptGameObject* self)
+{
+    const SocialState* state = social_of(self);
+    return state ? int(state->ladder.step) : 0;
+}
+
+int ai_social_temper(CScriptGameObject* self)
+{
+    const CAI_Stalker* npc = stalker_of(self);
+    return int(npc ? Social::temper_of(*npc) : Social::Temper::careful);
+}
+
+bool ai_social_fights(CScriptGameObject* self)
+{
+    const SocialState* state = social_of(self);
+    return state && state->fights;
+}
+
+// Turns his head to an object, whatever his body does: for so many seconds, until it is ended with 0; nil ends it.
+void ai_glance(CScriptGameObject* self, CScriptGameObject* object, float seconds)
+{
+    CAI_Stalker* npc = stalker_of(self);
+    if (!npc)
+        return;
+    const CGameObject* target = object_of(object);
+    npc->sight().glance(target ? target->ID() : u16(-1), u32(std::max(seconds, 0.f) * 1000.f));
+}
+
 bool ai_feature_enabled(pcstr name)
 {
     if (name && !xr_strcmp(name, "all"))
@@ -242,7 +302,14 @@ luabind::class_<CScriptGameObject>& script_register_game_object_da_ai(luabind::c
         .def("ai_searching", &ai_searching)
         .def("ai_profile", &ai_profile)
         .def("ai_weapon_class", &ai_weapon_class)
-        .def("ai_danger_near", &ai_danger_near);
+        .def("ai_danger_near", &ai_danger_near)
+        .def("ai_social_person", &ai_social_person)
+        .def("ai_social_warned", &ai_social_warned)
+        .def("ai_social_role", &ai_social_role)
+        .def("ai_social_step", &ai_social_step)
+        .def("ai_social_temper", &ai_social_temper)
+        .def("ai_social_fights", &ai_social_fights)
+        .def("ai_glance", &ai_glance);
     return instance;
 }
 

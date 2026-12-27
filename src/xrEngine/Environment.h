@@ -5,6 +5,8 @@
 #include "editor_base.h"
 #include "env/EffectsWorld.h"
 #include "env/EnvironmentFrame.h"
+#include "env/GroundWater.h"
+#include "env/RainField.h"
 #include "env/Sky.h"
 #include "env/Weather.h"
 
@@ -27,6 +29,8 @@ public:
     env::Wind wind;
     env::Water water;
     env::Openness openness;
+    env::RainField rain_field;
+    env::GroundWater ground;
     env::Visor visor;
     env::EffectsWorld effects_world;
     float season{}; // the factor the scripts set, for the shaders
@@ -53,8 +57,8 @@ public:
     void Mix();
     // What the weather says to the wind now.
     env::WindDrive wind_drive() const;
-    // The weather of now for this frame's state, without the flash.
-    env::WeatherFrame weather_frame() const;
+    // The weather of now for this frame's state, without the flash. precip: what falls at the eye.
+    env::WeatherFrame weather_frame(const SPrecipState& precip) const;
     // This frame's state for everybody else (env::frame()).
     void Publish();
     void ForgetWorld() override;
@@ -62,6 +66,7 @@ public:
     const effects::World& EffectsWorld() const override { return effects_world; }
     Fvector BreezeAt(const Fvector& point) const override { return env::frame().wind.BreezeAt(point, 1.5f); }
     OpenWind TellOpenWind() const override;
+    Fvector SunlightWay() const override;
 
     void RenderSky();
     void RenderFlares();
@@ -80,6 +85,8 @@ public:
 
 private:
     pcstr tool_name() const override { return "Weather Editor"; }
+
+    u64 m_game_ms{}; // the game's clock of the last frame with a level
 };
 
 namespace env

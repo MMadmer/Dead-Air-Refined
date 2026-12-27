@@ -12,7 +12,7 @@ namespace effects
 namespace
 {
 constexpr FunctionValue place[]{{Kind::Float, 3}}, way[]{{Kind::Float, 3}}, ball[]{{Kind::Float, 3}, {Kind::Float, 1}};
-constexpr FunctionValue yes_or_no[]{{Kind::Truth, 1}}, ticket[]{{Kind::Int, 1}};
+constexpr FunctionValue yes_or_no[]{{Kind::Truth, 1}}, ticket[]{{Kind::Int, 1}}, share[]{{Kind::Float, 1}};
 
 // From one point to another: whether something stands between them, how far on the way, where, how it is turned and what
 // it is made of. Things that move are asked only when `objects` says so.
@@ -96,6 +96,7 @@ void cast_ray(const Question& question) { question.world->cast(question); }
 void feel_wind(const Question& question) { question.world->feel_wind(question); }
 void feel_stir(const Question& question) { question.world->feel_stir(question); }
 void ask_stirred(const Question& question) { question.world->ask_stirred(question); }
+void feel_rain(const Question& question) { question.world->feel_rain(question); }
 void find_node(const Question& question) { question.world->find_node(question); }
 void lead(const Question& question) { question.world->lead(question); }
 void feel_crowding(const Question& question) { question.world->feel_crowding(question); }
@@ -127,6 +128,7 @@ constexpr WorldFunction functions[]{
     {"", {}, 0, of_cells, {}, false, sample_cells, true},
     {"", {}, 0, {}, {}, true, pour_cells, true},
     {"", {}, 0, of_cells, {}, false, read_cells_beside, true},
+    {"rain_at", place, 1, share, {}, false, feel_rain, false},
 };
 } // namespace
 

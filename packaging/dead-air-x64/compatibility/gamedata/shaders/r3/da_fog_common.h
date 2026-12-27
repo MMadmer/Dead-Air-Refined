@@ -11,16 +11,38 @@
 // distance at that. In thick weather that left a lake sitting bright and sharp inside murk
 // that had already swallowed the shore around it.
 //
-// The maths lives here so the two cannot drift again. The sampling does not: the combine reads
-// the sky cubes as sky_s0/sky_s1 through smp_rtlinear, water reads the same two cubes as
-// s_env0/s_env1 through smp_base, and a shader cannot rename another shader's bindings. So the
-// caller takes its own two samples and hands the blended result to da_fog_mix_sky.
+// So the haze is made once a frame, as a volume over the view (da_haze.cs), and every pass takes
+// it from there with one fetch, da_haze_at below.
 //
-// The distance ramp itself is NOT here - it arrives already computed, from fog_params in the
-// deferred pass and from the fog plane in the forward ones. Both binders derive it from the
-// same bounds (Blender_Recorder_StandartBinding.cpp, fog_bounds).
+// The maths of the volume lives here too, for the shaders of mods that fog themselves: such a
+// pass brings the distance ramp, from fog_params or the fog plane (both of the same bounds,
+// Blender_Recorder_StandartBinding.cpp, fog_bounds), and its own sample of the sky.
 
 #include "da_flash.h"
+
+// The volume of the frame's haze (da_haze.cpp): across the screen, down it, and by the square root of the distance to
+// where the fog of the weather is full, past which nothing changes. Its outer cells lie on the bounds of all three.
+#define DA_HAZE_SIZE	float3(48.0f, 32.0f, 32.0f)
+Texture3D s_da_haze;
+sampler smp_da_haze;
+
+// The haze between the eye and a point seen at uv of the screen, this many metres away. rgb: the light it sends to the
+// eye, linear and at the frame's exposure as the scene's targets keep it; a: how much of what lies behind it hides.
+float4 da_haze_at(float2 uv, float dist)
+{
+	const float3 at = float3(uv, sqrt(saturate(dist / da_frame.fog_params.z)));
+	return s_da_haze.SampleLevel(smp_da_haze, (at * (DA_HAZE_SIZE - 1.0f) + 0.5f) / DA_HAZE_SIZE, 0);
+}
+
+// The same for the pixel being drawn, from its SV_Position; w is its view depth.
+float4 da_haze_at_pixel(float4 pixel)
+{
+	const float2 ray = pixel.xy * da_frame.pos_decompression_params.zw - da_frame.pos_decompression_params.xy;
+	return da_haze_at(pixel.xy * da_frame.pos_decompression_params2.zw, pixel.w * length(float3(ray, 1.0f)));
+}
+
+// The scene's light behind the haze.
+float3 da_haze_over(float3 light, float4 haze) { return light * (1.0f - haze.a) + haze.rgb; }
 
 static const float4 da_fog = da_frame.da_fog;      // x sky share, y sky mip, z height density, w height falloff
 static const float4 da_fog2 = da_frame.da_fog2;     // x density ceiling, y layer base altitude, z horizon flattening
@@ -39,27 +61,27 @@ static const float4 da_rain2 = da_frame.da_rain2;
 //
 // Added as a SECOND independent opacity over the linear ramp, exactly the way the height layer
 // is, so fog_near/fog_far keep meaning what they say and dry weather is bit-identical.
+float da_fog_rain_depth(float linear_fog, float depth)
+{
+	const float rainf = 1.0h - exp(-depth);
+	return saturate(linear_fog + rainf * (1.0h - linear_fog));
+}
+
 float da_fog_rain(float linear_fog, float dist)
 {
 	[branch] if (da_rain2.y <= 0.001h)
 		return linear_fog;
 
 	// The published sigma is per kilometre; the path is in metres.
-	const float rainf = 1.0h - exp(-da_rain2.y * 0.001h * max(dist, 0.0h));
-	return saturate(linear_fog + rainf * (1.0h - linear_fog));
+	return da_fog_rain_depth(linear_fog, da_rain2.y * 0.001h * max(dist, 0.0h));
 }
 
 // Height fog, added to a linear factor as a SECOND independent opacity rather than replacing
 // it - fog_near/fog_far keep working. Density falls off exponentially with altitude and the
 // integral along the view ray is taken analytically; a near-horizontal ray is the degenerate
 // case, where the division by the vertical component is unstable, so its limit is a branch.
-float da_fog_height(float linear_fog, float3 wp, float3 cam, float dist)
+float da_fog_layer(float linear_fog, float3 wp, float3 cam, float dist)
 {
-	// Folded in here and not at each call site: every fogged pass in the tree already runs
-	// through this one function, so the water, the scene, the sky and the streaks cannot end up
-	// disagreeing about how far you can see in a storm.
-	linear_fog = da_fog_rain(linear_fog, dist);
-
 	[branch] if (da_fog.z <= 0.001h)
 		return linear_fog;
 
@@ -76,6 +98,13 @@ float da_fog_height(float linear_fog, float3 wp, float3 cam, float dist)
 	// The integral is optical depth; opacity is 1-exp(-tau).
 	const float fogH = 1.0h - exp(-da_fog.z * 0.001h * max(integ, 0.0h));
 	return saturate(linear_fog + fogH * (1.0h - linear_fog));
+}
+
+// Both of them. The rain is folded in here and not at each call site, so that the passes which fog themselves cannot
+// end up disagreeing about how far you can see in a storm.
+float da_fog_height(float linear_fog, float3 wp, float3 cam, float dist)
+{
+	return da_fog_layer(da_fog_rain(linear_fog, dist), wp, cam, dist);
 }
 
 // Density ceiling: a little contrast at the horizon keeps the hill silhouettes.

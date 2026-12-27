@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "creature/da_ai_profile.h"
+#include "creature/da_ai_social_rules.h"
 #include "creature/da_ai_npc.h"
 
 #include "creature/ai/stalker/ai_stalker.h"
@@ -922,14 +923,6 @@ struct Record
 
 // Session registry (2.11): every NPC rolled this session or restored from AIT1, online or offline.
 xr_flat_hash_map<u16, Record> g_table;
-
-u64 splitmix64(u64 value)
-{
-    value += 0x9E3779B97F4A7C15ull;
-    value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9ull;
-    value = (value ^ (value >> 27)) * 0x94D049BB133111EBull;
-    return value ^ (value >> 31);
-}
 
 // Whether the NPC is the AI leader of its sim squad at this moment (C22): the highest band alive over every member,
 // online or offline, so the answer does not depend on the order in which members come online.

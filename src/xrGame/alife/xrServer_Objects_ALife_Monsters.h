@@ -19,6 +19,7 @@
 
 class CALifeSmartTerrainTask;
 class CSE_Abstract;
+struct OfflineLeg;
 
 #ifndef xrServer_Objects_ALife_MonstersH
 #define xrServer_Objects_ALife_MonstersH
@@ -329,6 +330,8 @@ public:
         return (*m_brain);
     }
     virtual CALifeMonsterBrain* create_brain();
+    // What it is about while it is offline.
+    OfflineLeg outline() const;
     virtual u32 ef_creature_type() const;
     virtual u32 ef_weapon_type() const;
     virtual u32 ef_detector_type() const;
@@ -688,6 +691,8 @@ public:
     ALife::_OBJECT_ID commander_id();
     MEMBERS const& squad_members() const;
     u32 npc_count() const;
+    // What it is about while it is offline.
+    OfflineLeg outline() const;
     // The first member whose server object still exists, or nullptr.
     MEMBER* live_member() const;
     void clear_location_types();

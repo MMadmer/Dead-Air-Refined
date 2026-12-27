@@ -93,7 +93,7 @@ demo_set_cam_position	(0.000000, 0.000000, 0.000000)	vector3 in range [-3.402823
 disable_lens_flare	0	integer value in range [0,1]
 disconnect		(no arguments)
 dump_resources		(no arguments)
-effects_list		(no arguments)
+effects_list		nothing, or the beginning of an effect's name
 effects_reread		(no arguments)
 env_time_pin		env_time_pin [h:m[:s]|-1] - hold or release the weather clock
 fall_roll_test		(no arguments)
@@ -388,7 +388,6 @@ r3_dynamic_wet_surfaces	on	'on/off' or '1/0'
 r3_dynamic_wet_surfaces_far	20.	float value in range [20.000,100.000]
 r3_dynamic_wet_surfaces_near	5.	float value in range [5.000,70.000]
 r3_dynamic_wet_surfaces_sm_res	256	integer value in range [64,2048]
-r3_fog_reload		(no arguments)
 r3_gbuffer_opt		has no effect
 r3_msaa	st_opt_off	has no effect
 r3_msaa_alphatest	st_opt_off	has no effect
@@ -452,8 +451,6 @@ r__effects_quality	3	integer value in range [0,3]
 r__fade_qa	0.	float value in range [0.000,1.000]
 r__fade_stats	0	integer value in range [0,600]
 r__fade_time	0.35	float value in range [0.000,2.000]
-r__fire_fluid_grids	6	integer value in range [1,6]
-r__fire_fluid_rate	60	integer value in range [20,60]
 r__fog	1.	float value in range [0.000,1.000]
 r__fog_dist	1.	float value in range [0.100,8.000]
 r__fog_follow_vis	1.	float value in range [0.000,2.000]
@@ -500,6 +497,7 @@ r__hdr_peak	0.	float value in range [0.000,4000.000]
 r__hud_shadow	0	integer value in range [0,1]
 r__hud_shadow_normal_offset	0.01	float value in range [0.000,0.300]
 r__hud_shadow_slope_bias	0.003	float value in range [0.000,0.050]
+r__impostors_stats		(no arguments)
 r__light_details	0	integer value in range [0,1]
 r__light_dyn_shared	1	integer value in range [0,1]
 r__light_falloff	1.	float value in range [0.000,1.000]

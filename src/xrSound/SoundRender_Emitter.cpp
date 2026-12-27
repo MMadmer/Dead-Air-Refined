@@ -275,8 +275,32 @@ float CSoundRender_Emitter::carried() const
         return 1.f;
     const float full = std::max(p_source.min_distance, EPS_L);
     const float gain = full / (full + m_rule->falloff * (std::max(m_distance, full) - full));
-    const float farthest = std::max(p_source.max_distance, EPS_L);
-    return gain * std::clamp((farthest - m_distance) / (farthest * EDGE), 0.f, 1.f);
+    const float reach = std::max(farthest(), EPS_L);
+    return gain * std::clamp((reach - m_distance) / (reach * EDGE), 0.f, 1.f);
+}
+
+bool CSoundRender_Emitter::in_the_wind() const
+{
+    return SoundRender->wind().blows() && m_distance > SoundWind::NEAREST &&
+        m_distance < p_source.max_distance * SoundWind::LOUDEST && muffled();
+}
+
+// Until a look has told how much of its way is open the wind may bring it as far as it can and changes nothing else:
+// nobody would look for a sound that the wind alone carries so far.
+void CSoundRender_Emitter::feel_the_wind()
+{
+    m_wind = {};
+    m_brought = 1.f;
+    if (!in_the_wind())
+        return;
+    const Fvector line = Fvector(SoundRender->listener_position()).sub(p_source.position);
+    if (m_path.in_the_wind_known())
+    {
+        m_wind = SoundRender->wind().loss(line, m_path.in_the_wind());
+        m_brought = SoundTone(m_wind).gain;
+    }
+    else
+        m_brought = std::max(SoundTone(SoundRender->wind().loss(line, { .share = 1.f })).gain, 1.f);
 }
 
 SoundBands CSoundRender_Emitter::lost_on_the_way() const
@@ -287,7 +311,7 @@ SoundBands CSoundRender_Emitter::lost_on_the_way() const
     return b2D ? sky.loss() : sky.loss(way());
 }
 
-float CSoundRender_Emitter::loudness() const { return carried() * SoundTone(lost_on_the_way()).gain; }
+float CSoundRender_Emitter::loudness() const { return carried() * SoundTone(lost_on_the_way() + m_wind).gain; }
 
 Fvector CSoundRender_Emitter::way() const
 {
@@ -319,7 +343,7 @@ bool CSoundRender_Emitter::muffled() const
 
 bool CSoundRender_Emitter::beyond() const
 {
-    return !b2D && m_distance > p_source.max_distance * (m_unheard ? BACK_NEARER : 1.f);
+    return !b2D && m_distance > farthest() * (m_unheard ? BACK_NEARER : 1.f);
 }
 
 void CSoundRender_Emitter::update(float real_dt, float stood, const SoundAir& air)
@@ -369,6 +393,7 @@ void CSoundRender_Emitter::update(float real_dt, float stood, const SoundAir& ai
         break;
     }
     m_moving = m_state == stPlaying;
+    feel_the_wind();
 }
 
 void CSoundRender_Emitter::find_level()
@@ -453,7 +478,7 @@ float CSoundRender_Emitter::lateness() const
 
 SoundPath::Ends CSoundRender_Emitter::ends() const
 {
-    return { SoundRender->listener_position(), p_source.position, size() };
+    return { SoundRender->listener_position(), p_source.position, size(), in_the_wind() };
 }
 
 void CSoundRender_Emitter::look(const SoundPath::Ends& from, u32 tries)
@@ -490,6 +515,11 @@ bool CSoundRender_Emitter::listen(float dt)
     // What is too quiet to be worth a voice is told by the sound itself: the player's volume makes everything quieter
     // alike and must not make sounds disappear.
     const bool muted = slider() < EPS_S;
+    if (m_path.looked())
+    {
+        m_path.follow(dt);
+        feel_the_wind();
+    }
     if (beyond())
     {
         smooth_volume = 0.f;
@@ -497,8 +527,6 @@ bool CSoundRender_Emitter::listen(float dt)
         m_unheard = true;
         return false;
     }
-    if (m_path.looked())
-        m_path.follow(dt);
     const float least = psSoundCull * (m_unheard ? BACK_LOUDER : 1.f);
     const bool quiet = muted || loudness() * own_volume() < least;
     const bool fades = (m_stopping && m_to_fade <= 0.f) || m_cut || quiet;
@@ -565,13 +593,14 @@ void CSoundRender_Emitter::tell_voice(SoundRooms& rooms, const SoundAir& air)
     const Fvector straight = way();
     const Fvector from = open_air ? SoundRender->sky().direction(straight) : m_path.direction(straight);
     const float left = carried();
-    const SoundBands swallowed = air.loss() * m_distance;
+    const SoundBands swallowed = air.loss() * m_distance + m_wind;
     voice.position = Fvector(SoundRender->listener_position()).mad(from, m_distance);
     voice.size = std::max(size(), SIZE_LEAST);
     if (m_chain.parts[0]->channels_num() == 2)
         place_channels();
     voice.direct = SoundTone(lost + swallowed);
-    voice.direct.gain *= left;
+    // (No wind brings more of it than there is beside it.)
+    voice.direct.gain = std::min(voice.direct.gain * left, 1.f);
 
     // The room of the listener rings with what gets into it, and the sound's own is heard through the same openings.
     const SoundTone wet(lost * WET_THROUGH + swallowed);

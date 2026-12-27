@@ -131,6 +131,8 @@ float da_snow_surface_y(float x, float z);
 float da_snow_ground_mean(float x, float z, float radius);
 
 const SPrecipState& da_precip();
+// The same where the rain is not the weather's but of that density, 0..1 (env/RainField.h).
+SPrecipState da_precip_of(float density);
 // The rate of what falls at a density of the weather (0..1), and the haze it makes: its liquid share is rain, the rest
 // snow; drift is the snow the wind lifts off the ground, 0..1.
 void da_precip_rate(float density, float liquid, float drift, float& rain_mmh, float& extinction);

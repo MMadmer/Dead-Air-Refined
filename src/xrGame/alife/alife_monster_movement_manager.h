@@ -13,6 +13,7 @@
 class CMovementManagerHolder;
 class CALifeMonsterDetailPathManager;
 class CALifeMonsterPatrolPathManager;
+struct OfflineLeg;
 
 class CALifeMonsterMovementManager
 {
@@ -45,6 +46,7 @@ public:
 public:
     bool completed() const;
     bool actual() const;
+    OfflineLeg leg() const;
 
 private:
     DECLARE_SCRIPT_REGISTER_FUNCTION();

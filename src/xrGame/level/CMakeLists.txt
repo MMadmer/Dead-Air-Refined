@@ -14,6 +14,8 @@ xray_game_module(xrGameLevel
     encyclopedia_article.cpp
     encyclopedia_article.h
     game_sv_base.cpp
+    ground_water_game.cpp
+    ground_water_game.h
     GamePersistent.h
     GameTask.h
     GametaskManager.h
@@ -42,6 +44,10 @@ xray_game_module(xrGameLevel
     restricted_object.h
     restricted_object_inline.h
     restricted_object_obstacle.h
+    small_animals.cpp
+    small_animals.h
+    small_animals_rules.cpp
+    small_animals_rules.h
     sound_obstacles.h
     space_restriction.cpp
     space_restriction.h

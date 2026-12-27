@@ -11,6 +11,15 @@ target_sources_grouped(
     TARGET xrCrowd
     NAME "Crowds"
     FILES
+    "FarReport.h"
+    "FarRoutes.cpp"
+    "FarRoutes.h"
+    "FarRules.cpp"
+    "FarRules.h"
+    "FarSight.cpp"
+    "FarSight.h"
+    "FarSquads.cpp"
+    "FarSquads.h"
     "Ground.cpp"
     "Ground.h"
     "Lanes.cpp"

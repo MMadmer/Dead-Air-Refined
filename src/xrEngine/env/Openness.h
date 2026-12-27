@@ -87,6 +87,13 @@ struct OpennessFrame
     float Wind(const Fvector& pos, float heading) const { return Wind(pos, heading, Sky(pos)); }
     // The same where Sky(pos) is known.
     float Wind(const Fvector& pos, float heading, float sky) const;
+
+    // The lowest of what lies under the open sky over a square of that size about a place: its ground, whatever stands on
+    // a part of it. With a level alone, as the next one.
+    Fvector OpenGround(float x, float z, float size) const;
+    // How much of the sun reaches a point under the open sky: none behind what stands in its way, 0.4 through leaves.
+    // to_sun: the way to it, a unit long.
+    float Sun(const Fvector& pos, const Fvector& to_sun) const;
 };
 
 // The owner of the maps.

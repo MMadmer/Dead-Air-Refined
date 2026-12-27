@@ -237,9 +237,9 @@ bool WaterMap::ColumnAt(const Fvector& p, float& surface, float& bed, WaterProbe
     return open && p.y < surface;
 }
 
-float WaterFrame::PuddleAt(const Fvector& pos, float ground_ny) const
+float WaterFrame::PuddleAt(const Fvector& pos, float ground_ny, float standing) const
 {
-    if (puddle_wet < 0.01f || puddle_size < 0.005f)
+    if (standing < 0.01f || puddle_size < 0.005f)
         return 0.f;
     const float slope = clampr((_abs(ground_ny) - 0.62f) * 2.2f, 0.f, 1.f);
     if (slope < 0.01f)
@@ -250,9 +250,9 @@ float WaterFrame::PuddleAt(const Fvector& pos, float ground_ny) const
     if (ps_r__puddle_fill > 0)
         n = clampr(n + map->FillAt(pos) * puddle_fill_gain, 0.f, 1.f);
 
-    const float threshold = 0.86f + (0.30f - 0.86f) * clampr(puddle_size, 0.f, 1.f) + (1.f - puddle_wet) * 0.15f;
+    const float threshold = 0.86f + (0.30f - 0.86f) * clampr(puddle_size, 0.f, 1.f) + (1.f - standing) * 0.15f;
     const float s = clampr((n - threshold) / 0.10f, 0.f, 1.f);
-    return s * s * (3.f - 2.f * s) * puddle_wet * slope;
+    return s * s * (3.f - 2.f * s) * standing * slope;
 }
 
 //--------------------------------------------------------------------------------------------------------------------
@@ -400,7 +400,6 @@ void Water::Update(const WindFrame& wind, float rain_density, float delta)
     Sea(wind, delta);
     Eye();
     const Feedback& drawn = feedback();
-    m_now.puddle_wet = drawn.puddle_wet.load(std::memory_order_relaxed);
     m_now.puddle_size = drawn.puddle_size.load(std::memory_order_relaxed);
 }
 

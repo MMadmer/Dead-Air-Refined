@@ -3,6 +3,7 @@
 #define DA_CLOUDS_H
 
 #include "da_lattice.h"
+#include "da_rain_field.h"
 #include "da_flash.h"
 
 // The cloud deck: one coverage field, three consumers.
@@ -44,34 +45,9 @@ float da_cl_hash(float2 p)
     return frac((p.x + p.y) * p.x);
 }
 
-float da_cl_noise(float2 p)
-{
-    const float2 i = floor(p);
-    float2 f = p - i;
-    f = f * f * (3.0f - 2.0f * f);
-    // (The corners by the integer lattice hash: the float one stepped at the cell borders under DXC, da_lattice.h.)
-    const float a = da_lattice_hash(i.x, i.y, 5u);
-    const float b = da_lattice_hash(i.x + 1.0f, i.y, 5u);
-    const float c = da_lattice_hash(i.x, i.y + 1.0f, 5u);
-    const float d = da_lattice_hash(i.x + 1.0f, i.y + 1.0f, 5u);
-    return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
-}
-
-// Three octaves, rotated between them so the lattice never shows. Returns ~0..1.
-float da_cl_fbm3(float2 p)
-{
-    const float2x2 rot = float2x2(0.80f, 0.60f, -0.60f, 0.80f);
-    float v = 0.0f;
-    float a = 0.5f;
-    [unroll]
-    for (int i = 0; i < 3; ++i)
-    {
-        v += a * da_cl_noise(p);
-        p = mul(rot, p) * 2.03f + 17.0f;
-        a *= 0.5f;
-    }
-    return v * (1.0f / 0.875f);
-}
+// (The engine reads the same cells to say where it rains: da_rain_field.h.)
+float da_cl_noise(float2 p) { return da_cloud_octave(p.x, p.y); }
+float da_cl_fbm3(float2 p) { return da_cloud_noise(p.x, p.y); }
 
 // ---- The coverage field at the deck plane -----------------------------------------------------
 // The weather's coverage over a place, with what a front has brought there.
@@ -86,7 +62,7 @@ float da_cloud_cover(float2 xz)
 // The edge is narrow on purpose - a cloud has an edge, a haze does not.
 float da_cloud_coverage(float2 xz)
 {
-    const float2 q = (xz - da_cloud_params.zw) * (1.0f / 2200.0f);
+    const float2 q = (xz - da_cloud_params.zw) * (1.0f / DA_CLOUD_CELL);
     const float n = da_cl_fbm3(q);
     const float c = da_cloud_cover(xz);
     // Calibrated to the fbm: the covered fraction of the sky tracks c itself.

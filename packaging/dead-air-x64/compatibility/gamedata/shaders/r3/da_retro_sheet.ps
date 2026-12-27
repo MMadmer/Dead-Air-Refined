@@ -1,0 +1,111 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// The light a road sign, a number plate or a strip of cloth returns to the bearer of a lamp (da_retro.h), added to what
+// the lamps have lit (da_light_volume.ps), so that the picture, the fog and the exposure come to it with the rest. The
+// lamps are those of the batch just drawn, with their maps, projectors and traced masks. The normal is the G-buffer's.
+
+#include "common.h"
+#include "shadow.h"
+#include "da_fade.h"
+#include "da_light_falloff.h"
+#include "da_light_units.h"
+#include "da_torch_beam.h"
+#include "da_lv_lamp.h"
+#include "da_retro.h"
+#include "da_retro_sheet.h"
+
+// The ray traced lamps' visibility, two bits a lamp (da_light_volume.ps).
+Texture2D<uint2> s_rt_lamps : register(t29);
+
+uniform float4 da_retro_look;	// the share of the light it returns, by its colour; the width of the lobe
+uniform float4 da_retro_lamps;	// the records of the lamps
+uniform float4 da_retro_count;	// the lamps, the parts
+uniform float4 da_retro_parts[DA_RETRO_PARTS];	// the corner and the opposite one
+
+// Whether the place of the picture returns light; without parts all of it does.
+bool on_part(float2 uv)
+{
+	const uint count = (uint)da_retro_count.y;
+	const float2 at = frac(uv);
+	bool on = count == 0u;
+	[loop] for (uint i = 0u; i < count; ++i)
+		on = on || (all(at >= da_retro_parts[i].xy) && all(at < da_retro_parts[i].zw));
+	return on;
+}
+
+float4 row_of(uint record, uint row) { return asfloat(DA_LOAD4(da_lv_lights, record + row * 16u)); }
+
+[earlydepthstencil]
+float4 main(v2p_retro_sheet I) : SV_Target
+{
+	// Of two levels of detail that cross over a pixel holds one.
+	da_fade_clip(I.hpos_cur);
+	const float2 tc = I.hpos.xy * pos_decompression_params2.zw;
+	const gbuffer_data gbd = gbuffer_load_geometry(tc, I.hpos.xy);
+	// While the whole quad runs, for the projectors.
+	const float3 dx = ddx(gbd.P), dy = ddy(gbd.P);
+
+	// Where the picture is cut out, or another thing covers it, the G-buffer holds another surface.
+	[branch] if (abs(gbd.P.z - I.at.z) > 0.02f + 0.004f * I.at.z || !on_part(I.at.xy))
+		return 0.0f;
+
+	const float3 V = -normalize(gbd.P);
+	const float3 P = gbd.P + gbd.N * 0.015f;
+	float3 sum = 0.0f;
+	const uint count = (uint)da_retro_count.x;
+	[loop] for (uint i = 0u; i < count; ++i)
+	{
+		const uint record = (uint)da_retro_lamps[i] * DA_LV_STRIDE;
+		const float4 place = row_of(record, 0u);
+		const float3 from_lamp = P - place.xyz;
+		const float d2 = dot(from_lamp, from_lamp);
+		const float x2 = d2 * place.w * L_RANGE;
+		const float3 L = -from_lamp * rsqrt(max(d2, 1e-6f));
+		const float nl = dot(gbd.N, L);
+		[branch] if (x2 >= 1.0f || nl <= 0.0f)
+			continue;
+		// Seen the flatter, the less of it a sheet returns.
+		float light = da_retro_lobe(da_retro_half_angle(gbd.N, L, V), da_retro_look.w) * nl * nl;
+		[branch] if (light <= 0.0f)
+			continue;
+
+		const float4 dir = row_of(record, 2u);
+		const uint4 info = DA_LOAD4(da_lv_lights, record + 48u);
+		const uint type = info.x & 15u;
+		const float axial = dot(from_lamp, dir.xyz);
+		[branch] if (type == DA_LV_SPOT ? axial < dir.w * sqrt(d2) : type == DA_LV_FACE && da_lv_face(from_lamp) != (info.x >> 4))
+			continue;
+
+		const float4 at = float4(P, 1.0f);
+		const float4 r0 = row_of(record, 4u), r1 = row_of(record, 5u), r3 = row_of(record, 7u);
+		[branch] if ((info.y & DA_LV_SHADOW) != 0u)
+			light *= shadow(float4(dot(r0, at), dot(r1, at), dot(row_of(record, 6u), at), dot(r3, at)));
+		else if ((info.y & DA_LV_SHADOW_RT) != 0u)
+		{
+			const uint2 w = s_rt_lamps.Load(int3(I.hpos.xy, 0));
+			light *= float(((info.z < 16u ? w.x : w.y) >> ((info.z & 15u) * 2u)) & 3u) * da_lv_axes[0].w;
+		}
+		[branch] if (light <= 0.0f)
+			continue;
+
+		float3 colour = row_of(record, 1u).rgb * (light * da_light_att(x2));
+		[branch] if ((info.y & DA_LV_BEAM) != 0u)
+			colour *= da_torch_beam((info.y & DA_LV_BEAM_WIDE) != 0u, d2, axial, dir.w);
+		else if ((info.y & (DA_LV_LMAP_XFORM | DA_LV_LMAP_SHADOW)) != 0u)
+		{
+			const bool xform = (info.y & DA_LV_LMAP_XFORM) != 0u;
+			const float4 u0 = xform ? row_of(record, 8u) : r0, u1 = xform ? row_of(record, 9u) : r1;
+			const float4 atx = float4(P + dx, 1.0f), aty = float4(P + dy, 1.0f);
+			const float2 uv = float2(dot(u0, at), dot(u1, at)) / dot(r3, at);
+			const float2 uvx = float2(dot(u0, atx), dot(u1, atx)) / dot(r3, atx);
+			const float2 uvy = float2(dot(u0, aty), dot(u1, aty)) / dot(r3, aty);
+			colour *= da_lv_projector(info.w, uv, uvx - uv, uvy - uv).rgb;
+		}
+		else if ((info.y & DA_LV_FALLOFF) != 0u)
+			colour *= pow(max(1.0f - x2, 1e-4f), dir.x);
+		sum += colour;
+	}
+	return float4(sum * da_retro_look.rgb * (DA_LIGHT_DIFFUSE * L_BRIGHT), 0.0f);
+}

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 
 namespace effects
 {
@@ -16,17 +17,45 @@ Fvector as_seen_by(const Emitter& emitter, const Instance& it, const Fvector& pl
     return emitter.local ? it.place.inner_point(place) : place;
 }
 
+Fvector place_in(const Emitter& emitter, const Page& page, const u32 stride, const u32 lane)
+{
+    const auto number = [&](const u32 axis) {
+        const Kept& kept = emitter.place[axis];
+        return kept.slot == no_slot ? std::bit_cast<float>(kept.bits) : page.numbers[kept.slot * stride + lane];
+    };
+    return {number(0), number(1), number(2)};
+}
+
 // The lanes of a page whose particles are within a radius of a place.
 template <typename Visit>
 void each_near(const Emitter& emitter, const Page& page, const u32 stride, const Fvector& place, const float radius, Visit&& visit)
 {
-    const auto number = [&](const u32 axis, const u32 lane) {
-        const Kept& kept = emitter.place[axis];
-        return kept.slot == no_slot ? std::bit_cast<float>(kept.bits) : page.numbers[kept.slot * stride + lane];
-    };
     for (u32 lane = 0; lane < page.lanes; ++lane)
-        if (Fvector{number(0, lane), number(1, lane), number(2, lane)}.distance_to_sqr(place) <= radius * radius)
+        if (place_in(emitter, page, stride, lane).distance_to_sqr(place) <= radius * radius)
             visit(lane);
+}
+
+// Whether a straight way comes within about a radius of a box. An empty one is not known yet: it does.
+bool comes_near(const Box& box, const Fvector& from, const Fvector& to, const float radius)
+{
+    if (box.is_empty())
+        return true;
+    float enters = 0, leaves = 1;
+    for (u32 axis = 0; axis < 3; ++axis)
+    {
+        const float least = box.least[axis] - radius - from[axis], greatest = box.greatest[axis] + radius - from[axis];
+        const float way = to[axis] - from[axis];
+        if (std::abs(way) < 1e-6f)
+        {
+            if (least > 0 || greatest < 0)
+                return false;
+            continue;
+        }
+        const float one = least / way, other = greatest / way;
+        enters = std::max(enters, std::min(one, other));
+        leaves = std::min(leaves, std::max(one, other));
+    }
+    return enters <= leaves;
 }
 
 bool may_reach(const Crowd& crowd, const u32 page, const Fvector& place, const float radius)
@@ -131,6 +160,47 @@ bool Player::call(const Agent& agent, const std::string_view signal, const Fvect
         return false;
     call(*spot, u32(known - signals.begin()), as_seen_by(*spot->part->emitter, *instance_of(agent.effect), place), power);
     return true;
+}
+
+u32 Player::call_along(const Handle handle, const u32 emitter, const std::string_view signal, const Fvector& from, const Fvector& to,
+    const float radius, const float power)
+{
+    const Slot* const slot = find(handle);
+    if (!slot || emitter >= slot->troupe->parts.size())
+        return no_slot;
+    Troupe& troupe = *slot->troupe;
+    const Instance& it = troupe.instances[slot->instance];
+    const Troupe::Part& part = troupe.parts[emitter];
+    const Emitter& whose = *part.emitter;
+    const auto known = std::ranges::find(whose.signals, signal);
+    const u32 ids = whose.told.id;
+    if (known == whose.signals.end() || whose.told.signals == no_slot || ids == no_slot || !comes_near(it.bounds, from, to, radius))
+        return no_slot;
+
+    Crowd& crowd = troupe.crowd(slot->instance, emitter);
+    const Fvector begin = as_seen_by(whose, it, from), end = as_seen_by(whose, it, to), way = Fvector(end).sub(begin);
+    const float squared = way.square_magnitude();
+    float first = 2; // where on the way, from 0 to 1
+    u32 page = 0, lane = 0;
+    for (u32 i = 0; i < crowd.pages.size(); ++i)
+    {
+        if (crowd.herd && i < crowd.herd->looks.size() && !comes_near(crowd.herd->looks[i].box, begin, end, radius))
+            continue;
+        for (u32 one = 0; one < crowd.pages[i].lanes; ++one)
+        {
+            const Fvector place = place_in(whose, crowd.pages[i], part.lanes, one);
+            const float along = squared > 0 ? std::clamp(Fvector(place).sub(begin).dotproduct(way) / squared, 0.f, 1.f) : 0.f;
+            if (along >= first || Fvector().mad(begin, way, along).distance_to_sqr(place) > radius * radius)
+                continue;
+            first = along;
+            page = i;
+            lane = one;
+        }
+    }
+    if (first > 1)
+        return no_slot;
+    call(Spot{&troupe, &part, &crowd, page, lane}, u32(known - whose.signals.begin()), begin, power);
+    return std::bit_cast<u32>(crowd.pages[page].numbers[ids * part.lanes + lane]);
 }
 
 std::vector<u32> Player::agents_near(const Handle handle, const u32 emitter, const Fvector& place, const float radius) const

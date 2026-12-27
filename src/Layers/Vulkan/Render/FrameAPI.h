@@ -2,8 +2,10 @@
 // Released under the MIT licence, see License.txt
 //
 // What the scene asks of the frame that draws it: declared here, where it is asked, and defined there (Deferred/da_rt.cpp,
-// da_rt_scene.cpp, da_vrs.cpp), as xrEngine/EngineAPI.h has it with the engine and the game.
+// da_rt_scene.cpp, da_vrs.cpp, r4_rendertarget_phase_froxels.cpp), as xrEngine/EngineAPI.h has it with the engine and the game.
 #pragma once
+
+#include <optional>
 
 class IRenderable;
 class IRenderVisual;
@@ -38,4 +40,15 @@ bool da_rt_traces_moving(IRenderable* root);
 // A visual the last top level traced for its object (its own model or what it carries; da_rt_traces_moving's objects).
 bool da_rt_traced_visual(IRenderVisual* visual);
 bool da_rt_traces_actor();
+
+// ---- the light in the air (Deferred/r4_rendertarget_phase_froxels.cpp) ----
+
+// How the froxel volume lies over the view, whatever its cells are: da_froxel_range and da_froxel_ray of
+// shaders/r3/da_froxel.h.
+struct DaAirSpan
+{
+    Fvector4 range, ray;
+};
+// None while the air shows no light: there is nothing the smoke in it would dim.
+std::optional<DaAirSpan> da_air_span();
 } // namespace xray::render
