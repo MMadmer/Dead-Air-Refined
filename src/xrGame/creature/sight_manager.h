@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "creature/person_arms.h"
 #include "creature/setup_manager.h"
 #include "creature/sight_control_action.h"
 
@@ -81,6 +82,11 @@ private:
     bool m_enabled{ true };
     bool m_turning_in_place{};
 
+    PersonArms m_arms;
+    u32 m_face_until{}; // the whole body is turned to what he looks at
+    float m_look{}; // the heading of the look the bones show, from the body
+    barrel::Angles m_lead; // of the head before the turns of the sight
+
     // A look aside on top of the turns of the sight, whatever holds the sight.
     const GlanceRules* m_glance_rules{};
     u32 m_glance_until{}; // 0: until it is ended
@@ -91,6 +97,7 @@ private:
 private:
     bool aim_target(Fvector& my_position, Fvector& aim_target, const CGameObject* object) const;
     void process_action(float const time_delta);
+    void lead_with_head(float time_delta);
     // Of the head against the body, as the sight turns it.
     Fvector head_angles() const;
     // Where the glance would turn it on top of that: yaw and pitch, both 0 when there is none.
@@ -122,9 +129,12 @@ public:
     IC void setup(T1 _1);
     void setup(const CSightAction& sight_action);
     virtual void update();
-    IC bool turning_in_place() const;
     IC bool enabled() const;
     void enable(bool value);
+    // Turns the whole body, not the chest alone, to what he looks at; asked anew as long as it is needed.
+    void face();
+    [[nodiscard]] const PersonArms& arms() const { return m_arms; }
+    void struck(float force) { m_arms.struck(force); }
 
     // Turns the head to an object for so many milliseconds, for good with 0; u16(-1) ends it.
     void glance(u16 object, u32 ms);

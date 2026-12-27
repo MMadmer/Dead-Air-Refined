@@ -41,7 +41,8 @@ void CPHCharacterDamage::TakeStanding(const Blow& blow)
 
 void CPHCharacterDamage::TakeMoving(const Blow& blow)
 {
-    if (!blow.material || blow.own > blow.other || !blow.holder || blow.holder->ObjectGetDestroy())
+    if (!blow.material || blow.own > blow.other || !blow.holder || blow.holder->ObjectGetDestroy() ||
+        blow.holder->ObjectBumpsLightly())
         return;
     // What the two lose if they go on together, each loss by the share that harms.
     const float both = blow.own_mass + blow.other_mass;

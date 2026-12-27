@@ -3,6 +3,7 @@
 #include "creature/ai/monsters/control_direction_base.h"
 #include "creature/ai/monsters/control_movement_base.h"
 #include "creature/ai/monsters/basemonster/base_monster.h"
+#include "creature/ai/monsters/beast_gait.h"
 #include "object/CharacterPhysicsSupport.h"
 #include "object/PHMovementControl.h"
 #include "creature/detail_path_manager.h"
@@ -21,17 +22,21 @@
 #include "base/detail_path_manager_space.h"
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
+#include "object/creature_drive.h"
 #include "xrNav/Path.h"
 
-// DEBUG purpose only
-
-//////////////////////////////////////////////////////////////////////////
-// m_tAction processing
-//////////////////////////////////////////////////////////////////////////
+#include <utility>
 
 void CControlAnimationBase::update_frame()
 {
+    const float seconds = m_object->client_update_fdelta();
+    if (m_visual != m_object->Visual())
+        take_model();
+    measure_body(seconds);
+
     update();
+    keep_round(seconds);
+    bend_body(seconds);
 
     // raise event on velocity bounce
     CheckVelocityBounce();
@@ -43,17 +48,18 @@ void CControlAnimationBase::update()
         return;
 
     // Установка Yaw
-    if (m_object->control().path_builder().is_moving_on_path() && m_object->path().enabled())
+    if (goes_its_way())
         m_object->dir().use_path_direction(((spec_params & ASP_MOVE_BKWD) == ASP_MOVE_BKWD));
 
     SelectAnimation();
     SelectVelocities();
 
     // применить
-    if (prev_motion != cur_anim_info().get_motion())
+    const bool anew = std::exchange(m_strike_over, false);
+    if (anew || prev_motion != cur_anim_info().get_motion())
     {
         prev_motion = cur_anim_info().get_motion();
-        select_animation();
+        select_animation(anew);
     }
 }
 
@@ -108,61 +114,129 @@ void CControlAnimationBase::set_override_animation(pcstr name)
 // Out:	установить анимацию в cur_anim_info().motion
 void CControlAnimationBase::SelectAnimation()
 {
+    m_strikes = every_strike;
+    m_turns_running = false;
+
     // Lain: added
     if (m_override_animation != eAnimUndefined)
     {
         SetCurAnim(m_override_animation);
+        m_asked = m_override_animation;
         return;
     }
 
     EAction action = m_tAction;
 
-    if (m_object->control().path_builder().is_moving_on_path() && m_object->path().enabled())
-    {
-        action = m_object->control().path_builder().waits() ? ACT_STAND_IDLE : GetActionFromPath();
-    }
+    if (goes_its_way())
+        action = m_object->control().path_builder().waits() ? ACT_STAND_IDLE : VelocityIndex2Action(way_gait());
 
     cur_anim_info().set_motion(motion_of(action));
 
     m_object->CheckSpecParams(spec_params);
 
-    if (prev_motion != cur_anim_info().get_motion())
-        if (CheckTransition(prev_motion, cur_anim_info().get_motion()))
-            return;
+    m_asked = cur_anim_info().get_motion();
+    if (!m_held_back && prev_motion != m_asked && CheckTransition(prev_motion, m_asked))
+        return;
 
     CheckReplacedAnim();
+    turn_running();
+
+    m_asked = cur_anim_info().get_motion();
+    if (m_asked == eAnimAttack)
+    {
+        if (may_strike())
+            return;
+        SetCurAnim(eAnimStandIdle);
+        m_asked = eAnimStandIdle;
+    }
+    else if (m_held_back && !IsStandCurAnim())
+        SetCurAnim(eAnimStandIdle);
+
     SetTurnAnimation();
 }
-
-#define MOVE_TURN_ANGLE deg(30)
 
 void CControlAnimationBase::SetTurnAnimation()
 {
     // Those are turns on its feet.
     if (replaces(MotionSet::When::Flies) || replaces(MotionSet::When::Falls))
         return;
+    if (!has(eAnimStandTurnLeft) || !has(eAnimStandTurnRight))
+        return;
 
     float yaw_current, yaw_target;
     m_man->direction().get_heading(yaw_current, yaw_target);
-    float delta_yaw = angle_difference(yaw_target, yaw_current);
+    const float away = angle_difference(yaw_target, yaw_current);
+    const bool turn_left = !from_right(yaw_target, yaw_current);
 
-    bool turn_left = true;
-    if (from_right(yaw_target, yaw_current))
-        turn_left = false;
-
-    EPState anim_state = GetState(cur_anim_info().get_motion());
-    if (IsStandCurAnim() && (anim_state == PS_STAND) && (!fis_zero(delta_yaw)))
+    if (IsStandCurAnim() && GetState(cur_anim_info().get_motion()) == PS_STAND)
     {
-        m_object->SetTurnAnimation(turn_left);
+        // The feet are not moved for a trifle, and a turn is brought to its end.
+        const bool turning = prev_motion == eAnimStandTurnLeft || prev_motion == eAnimStandTurnRight;
+        if (away > (turning ? deg(1) : deg(5)))
+            m_object->SetTurnAnimation(turn_left);
+        if (!goes_its_way())
+        {
+            m_turns_first = false;
+            m_turns_for = 0.f;
+        }
         return;
     }
 
-    if (m_object->control().path_builder().is_moving_on_path() && m_object->path().enabled() &&
-        (delta_yaw > MOVE_TURN_ANGLE))
+    if (turns_first(away))
     {
         m_object->SetTurnAnimation(turn_left);
-        return;
+        m_asked = cur_anim_info().get_motion();
     }
+}
+
+bool CControlAnimationBase::goes_its_way() const
+{
+    return m_man->path_builder().is_moving_on_path() && m_object->path().enabled();
+}
+
+// The speed the way is meant for where the body is. Where the way would have it stand and turn it turns as it goes, and
+// who stands turns first by himself (turns_first).
+u32 CControlAnimationBase::way_gait() const
+{
+    const CDetailPathManager& line = m_man->path_builder().detail();
+    const auto& path = line.path();
+    const u32 point = line.curr_travel_point_index();
+    if (point >= path.size())
+        return MonsterMovement::eVelocityParameterStand;
+    const u32 here = path[point].velocity;
+    return here == MonsterMovement::eVelocityParameterStand && point + 1 < path.size() ? path[point + 1].velocity : here;
+}
+
+// Who stands with his back to his way turns before he goes, but not for ever: something may keep him from it.
+bool CControlAnimationBase::turns_first(const float away)
+{
+    constexpr float standing = 0.5f, going = 1.f, longest = 2.5f;
+    const float speed = m_body.velocity.magnitude();
+    if (!goes_its_way() || m_object->drive().yaw() || away < deg(25) || speed > going)
+    {
+        m_turns_first = false;
+        m_turns_for = 0.f;
+        return false;
+    }
+    if (m_turns_for <= 0.f)
+        m_turns_first = away > deg(45) && speed < standing;
+    if (m_turns_first)
+    {
+        m_turns_for += m_object->client_update_fdelta();
+        m_turns_first = m_turns_for < longest;
+    }
+    return m_turns_first;
+}
+
+// How far it has yet to turn to where it goes.
+float CControlAnimationBase::turn_to_go() const
+{
+    if (!goes_its_way() || has_override_animation() || m_object->drive().yaw() || replaces(MotionSet::When::Flies) ||
+        replaces(MotionSet::When::Falls))
+        return 0.f;
+    float yaw_current, yaw_target;
+    m_man->direction().get_heading(yaw_current, yaw_target);
+    return angle_difference(yaw_target, yaw_current);
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -170,116 +244,79 @@ void CControlAnimationBase::SetTurnAnimation()
 // In:	path, target_yaw, анимация
 // Out:	установить linear и angular velocities,
 //		по скорости движения выбрать финальную анимацию из Velocity_Chain
-//		установить скорость анимации в соответствие с физ скоростью
 void CControlAnimationBase::SelectVelocities()
 {
-    // получить скорости движения по пути
-    bool b_moving = m_object->control().path_builder().is_moving_on_path();
-    SMotionVel path_vel;
-    path_vel.set(0.f, 0.f);
-    SMotionVel anim_vel;
-    anim_vel.set(0.f, 0.f);
+    const float kept = beast::kept_in_turn(turn_to_go());
+    m_cur_anim.speed._set_target(-1.f);
 
-    if (b_moving)
-    {
-        u32 cur_point_velocity_index =
-            m_object->movement().detail().path()[m_object->movement().detail().curr_travel_point_index()].velocity;
-
-        u32 next_point_velocity_index = u32(-1);
-        if (m_object->movement().detail().path().size() > m_object->movement().detail().curr_travel_point_index() + 1)
-            next_point_velocity_index = m_object->movement()
-                                            .detail()
-                                            .path()[m_object->movement().detail().curr_travel_point_index() + 1]
-                                            .velocity;
-
-        // если сейчас стоит на месте и есть след точка (т.е. должен быть в движении),
-        // то реализовать поворот на месте, а дальше форсировать скорость со следующей точки
-        if ((cur_point_velocity_index == MonsterMovement::eVelocityParameterStand) &&
-            (next_point_velocity_index != u32(-1)))
-        {
-            if (!m_object->control().direction().is_turning())
-                cur_point_velocity_index = next_point_velocity_index;
-        }
-
-        const CDetailPathManager::STravelParams& current_velocity =
-            m_object->movement().detail().velocity(cur_point_velocity_index);
-        path_vel.set(_abs(current_velocity.linear_velocity), current_velocity.real_angular_velocity);
-    }
-
-    SAnimItem* item_it = m_anim_storage[cur_anim_info().get_motion()];
-    VERIFY(item_it);
-
-    // получить скорости движения по анимации
-    anim_vel.set(item_it->velocity.velocity.linear, item_it->velocity.velocity.angular_real);
-
-    // установка линейной скорости
     if (m_object->state_invisible)
     {
         // если невидимый, то установить скорость из пути
-        m_object->move().set_velocity(_abs(path_vel.linear));
+        m_held = 0.f;
+        m_held_back = false;
+        SMotionVel path_vel{};
+        if (m_man->path_builder().is_moving_on_path())
+        {
+            const CDetailPathManager::STravelParams& params = m_object->movement().detail().velocity(way_gait());
+            path_vel.set(_abs(params.linear_velocity), params.real_angular_velocity);
+        }
+        m_object->move().set_velocity(path_vel.linear * kept);
+        m_object->dir().set_heading_speed(path_vel.angular);
+        m_object->dir().set_full_speed(0.f);
+        return;
     }
+
+    const float linear = _abs(m_anim_storage[m_asked]->velocity.velocity.linear), goal = linear * kept;
+    if (fis_zero(linear))
+        stop_now();
+    else if (accel_check_braking(-2.f, linear)) // - проверить на возможность торможения
+        m_object->move().stop_accel();
     else
     {
-        if (fis_zero(_abs(anim_vel.linear)))
-            stop_now();
-        else
-        {
-            // - проверить на возможность торможения
-            if (!accel_check_braking(-2.f, _abs(anim_vel.linear)))
-            {
-                m_object->move().set_velocity(_abs(anim_vel.linear));
-                // no braking mode
-            }
-            else
-            {
-                m_object->move().stop_accel();
-                // braking mode
-            }
-        }
+        CControlMovementBase& move = m_object->move();
+        move.set_velocity(goal);
+        // Before a sharp turn it slows down as hard as it can.
+        if (kept < 1.f && m_man->movement().velocity_current() > move.velocity())
+            move.set_accel(_max(move.accel(), hard_braking));
     }
 
-    // финальная корректировка скорости анимации по физической скорости
+    // Nobody runs on the spot: who is held stands until he gets on, and begins from a stand when he has nowhere to go yet.
+    constexpr float still = 0.12f, moves = 0.3f, patience = 0.3f;
+    const gait::Gait* const asked = fis_zero(linear) ? nullptr : gait_of(first_motion(m_asked));
+    const bool held = asked && asked->goes() && !has_override_animation() &&
+        m_body.velocity.magnitude() < (m_held_back ? _min(moves, goal / 2.f) : _min(still, goal / 4.f));
+    m_held = held ? m_held + m_object->client_update_fdelta() : 0.f;
+    m_held_back = m_held > patience;
+    if (m_held_back && !goes_its_way())
+        m_object->move().stop();
 
-    if (!m_object->state_invisible && !fis_zero(anim_vel.linear))
+    if (!fis_zero(linear) && cur_anim_info().get_motion() == m_asked)
     {
-        EMotionAnim new_anim;
-        float a_speed;
+        constexpr float ahead = 0.2f; // seconds: by then a motion that begins now is what is seen
+        const float speed = m_man->movement().real_velocity();
+        float soon = speed;
+        def_lerp(soon, m_object->move().velocity(), m_object->move().accel(), ahead);
 
-        if (accel_chain_get(m_man->movement().real_velocity(), cur_anim_info().get_motion(), new_anim, a_speed))
+        EMotionAnim fit{};
+        float rate{};
+        if (gait_of_pair(speed, soon, m_asked, fit, rate))
         {
-            cur_anim_info().set_motion(new_anim);
-
-            if (a_speed < 0.5f)
-                a_speed += 0.5f;
-
-            cur_anim_info().speed._set_target(a_speed);
+            cur_anim_info().set_motion(fit);
+            m_cur_anim.speed._set_target(rate);
         }
-        else
-            cur_anim_info().speed._set_target(-1.f);
     }
-    else
-        cur_anim_info().speed._set_target(-1.f);
-
-    set_animation_speed();
 
     // установка угловой скорости
-    if (m_object->state_invisible)
-        m_object->dir().set_heading_speed(path_vel.angular);
-    else
-    {
-        item_it = m_anim_storage[cur_anim_info().get_motion()];
-        VERIFY(item_it);
-
-        // Melee?
-        if (m_tAction == ACT_ATTACK)
-        {
-            float vel = item_it->velocity.velocity.angular_real;
-            m_object->dir().set_heading_speed(
-                vel * m_object->m_melee_rotation_factor); // todo: make as an external factor
-        }
-        else
-            m_object->dir().set_heading_speed(item_it->velocity.velocity.angular_real);
-    }
+    const EMotionAnim motion = cur_anim_info().get_motion();
+    const bool on_spot = motion == eAnimStandTurnLeft || motion == eAnimStandTurnRight;
+    const bool scripted = m_object->GetScriptControl();
+    float turn = m_anim_storage[motion]->velocity.velocity.angular_real;
+    if (m_tAction == ACT_ATTACK)
+        turn *= m_object->m_melee_rotation_factor; // todo: make as an external factor
+    if (on_spot && !scripted)
+        turn = turn_by_clip(turn);
+    m_object->dir().set_heading_speed(turn);
+    m_object->dir().set_full_speed(on_spot || scripted || !goes_its_way() ? 0.f : linear);
 }
 
 #define VELOCITY_BOUNCE_THRESHOLD 1.5f

@@ -6,31 +6,31 @@
 #include "Include/xrRender/Kinematics.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 
-// Whether a cycle that takes over from another one starts where it meets the pose: 0 no, 1 yes, 2 and the log says where.
-extern int g_hud_cycle_match;
-
-// Where the bones of a hud model were the last two frames, each in the space its motions are made in: what a cycle taking
-// over from another cycle is matched against.
-struct hud_pose_trail
+// How a cycle that is mixed in takes over from the one before it.
+enum class hud_takeover : u8
 {
-    xr_vector<Fvector> now, before;
-    float dt{};
-    u32 frame{u32(-1)};
-
-    // The bones of the set stand elsewhere than their motions have them, and back takes them there.
-    void capture(IKinematics& model, const BoneSet& moved = {}, const Fmatrix& back = Fidentity);
+    snaps, // as its file says: a shot is there at once
+    by_kind, // one that goes round is carried, one that comes to an end goes by its file
+    carried, // the pose of this moment goes over into it: every change of an idle, and whatever cuts another clip short
 };
 
-// The time a cycle taking over from another cycle starts at: the frame whose pose and motion come nearest the bones as they
-// are now, so the crossfade runs between matching phases instead of pulling the hands back to the new cycle's first frame.
-// 0 when no other cycle leads now. The motions are those of the model's parts but one; the bones that count are the set's.
-[[nodiscard]]
-float match_cycle_start(IKinematicsAnimated& model, const MotionID& motion, float speed, const hud_pose_trail& trail,
-    const BoneSet& counted, u16 but = BI_NONE);
+// Seconds in which the pose the hands were in goes over into a cycle that is carried.
+constexpr float hud_carry_time = 0.2f;
 
-// Lays a cycle on a part of a hud model with the blend times its file gives. The name is for the log.
+// Whether a cycle of that model is carried on from the one before it.
+[[nodiscard]]
+bool hud_cycle_carried(IKinematicsAnimated& model, const MotionID& motion, hud_takeover how);
+
+// The time a carried cycle starts at: the moment of it that is nearest to what the part shows now, so an idle goes on from
+// where the hands are. 0 for a clip that comes to an end, and after one that has come to its own: that is where the next
+// begins. The bones that count are the set's. BI_NONE: all the parts of a model that play one motion together.
+[[nodiscard]]
+float hud_cycle_start(IKinematicsAnimated& model, u16 part, const MotionID& motion, const BoneSet& counted);
+
+// Lays a cycle on a part of a hud model: with the blend times its file gives, or within so many seconds from the pose that
+// is shown. The name is for the log.
 BlendRef play_hud_cycle(pcstr name, IKinematicsAnimated& model, u16 part, const MotionID& motion, bool mix, float speed,
-    float start = 0.f);
+    float start = 0.f, float within = -1.f);
 
 // The files of motions the game adds to a model of hands, beside those the model names.
 class hands_motion_files
@@ -80,13 +80,13 @@ public:
     [[nodiscard]]
     Fmatrix bone_place(u8 hand, u16 bone) const;
 
-    // On a hand, or on both.
-    void play(u8 hand, const MotionID& motion, bool mix, float speed, float start);
+    // On a hand, or on both; see play_hud_cycle.
+    void play(u8 hand, const MotionID& motion, bool mix, float speed, float start, float within = -1.f);
     // The left hand goes along with what the right one plays, from the moment it is at.
     void follow_right();
-    // Where a cycle that takes over on a hand, or on both, is to start.
+    // Where a carried cycle is to start on a hand, or on both.
     [[nodiscard]]
-    float cycle_start(u8 hand, const MotionID& motion, float speed) const;
+    float cycle_start(u8 hand, const MotionID& motion) const;
 
     // The motions come to this moment.
     void advance();
@@ -114,6 +114,4 @@ private:
     Fmatrix m_places[2]{Fidentity, Fidentity};
     bool m_one_space{true};
     Fmatrix m_left_to_right{Fidentity};
-    Fmatrix m_right_to_left{Fidentity};
-    hud_pose_trail m_trail;
 };

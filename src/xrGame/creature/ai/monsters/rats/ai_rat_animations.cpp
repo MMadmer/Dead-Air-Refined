@@ -9,6 +9,7 @@
 #include "StdAfx.h"
 #include "creature/ai/monsters/rats/ai_rat.h"
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "Include/xrRender/animation_blend.h"
 #include "creature/movement_manager.h"
 #include "base/ai_monster_space.h"
 #include "creature/CustomMonster.h"
@@ -94,6 +95,9 @@ void CAI_Rat::SelectAnimation(const Fvector& /**_view**/, const Fvector& /**_mov
         }
     }
 
-    if (tpGlobalAnimation != m_tpCurrentGlobalAnimation)
-        tpVisualObject->PlayCycle(m_tpCurrentGlobalAnimation = tpGlobalAnimation);
+    // A bite is made anew as long as it attacks, or it would hurt out of a pose that stands still.
+    const bool again = tpGlobalAnimation == m_tRatAnimations.tNormal.tGlobal.tpaAttack[2] && m_played &&
+        m_played->stop_at_end && m_played->timeCurrent >= m_played->last();
+    if (tpGlobalAnimation != m_tpCurrentGlobalAnimation || again)
+        m_played = tpVisualObject->PlayCycle(m_tpCurrentGlobalAnimation = tpGlobalAnimation);
 }

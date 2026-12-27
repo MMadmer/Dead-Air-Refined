@@ -141,7 +141,7 @@ bool CGrenade::DropGrenade()
     if (((grenade_state == eThrowStart) || (grenade_state == eReady) || (grenade_state == eThrow)) && (!m_thrown))
     {
         Throw();
-        return true;
+        return m_thrown;
     }
     return false;
 }
@@ -173,15 +173,12 @@ void CGrenade::OnStateSwitch(u32 state, u32 old_state)
 
 void CGrenade::SendHiddenItem()
 {
-    if (GetState() == eThrow)
-    {
-        Throw();
-    }
+    // The player does not put it away in the middle of a throw: it leaves his hand when the hand lets it go.
     if (m_pInventory->OwnerActor() && (GetState() == eReady || GetState() == eThrow))
-    {
         return;
-    }
 
+    if (GetState() == eThrow)
+        Throw();
     inherited::SendHiddenItem();
 }
 

@@ -71,6 +71,15 @@ class CStalkerActionKillWounded : public CStalkerActionCombatBase
 protected:
     using inherited = CStalkerActionCombatBase;
 
+private:
+    u32 m_started{};
+    int m_rounds{}; // of the weapon, when it was seen last
+    u16 m_weapon{u16(-1)};
+    bool m_fired{};
+
+    // The round meant for the victim has left, or no round is going to.
+    bool blow_is_due();
+
 public:
     CStalkerActionKillWounded(CAI_Stalker* object, LPCSTR action_name = "");
     void initialize() override;

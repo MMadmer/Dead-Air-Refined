@@ -163,7 +163,7 @@ bool CStateBloodsuckerVampireExecute::check_start_conditions()
     if (!ai().level_graph().valid_vertex_id(vertex_id))
         return false;
 
-    if (!object->MeleeChecker.can_start_melee(enemy))
+    if (!object->MeleeChecker.is_near(enemy))
         return false;
 
     if (!object->control().direction().is_face_target(enemy, PI_DIV_2))
@@ -198,7 +198,7 @@ void CStateBloodsuckerVampireExecute::execute_vampire_continue()
     const CEntityAlive* enemy = object->EnemyMan.get_enemy();
 
     // if (object->Position().distance_to(Actor()->Position()) > 2.f) {
-    if (!object->MeleeChecker.can_start_melee(enemy))
+    if (!object->MeleeChecker.is_near(enemy))
     {
         object->com_man().ta_deactivate();
         m_action = eActionCompleted;

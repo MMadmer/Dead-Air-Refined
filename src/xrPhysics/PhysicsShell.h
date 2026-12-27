@@ -257,6 +257,14 @@ class CPhysicsShellAnimator;
 class CPHVehicle;
 struct SPHWheelDesc;
 
+// How a joint of a body is held in a pose.
+struct SPHMuscle
+{
+    float frequency{}; // Hz it would swing with, all that hangs on it included
+    float most{}; // N m
+    float strength{}; // 0 to 1: how much there is of both; none: the joint hangs as if it had no muscle
+};
+
 class CPhysicsShell : public CPhysicsBase, public IPhysicsShell
 {
 protected:
@@ -280,6 +288,13 @@ public:
     virtual CPHVehicle* vehicle() const = 0;
     void set_Kinematics(IKinematics* p) { m_pKinematics = p; }
     virtual void set_JointResistance(float force) = 0;
+    // The joints pull the bodies into a pose of the model, each by the muscle of its bone, from now until they are let
+    // go; both lists have an item for every bone. A resistance set meanwhile is felt after that.
+    virtual void hold_pose(std::span<const Fmatrix> pose, std::span<const SPHMuscle> muscles) = 0;
+    virtual void let_go() = 0;
+    // Every body moves as its bone does between two poses of the model `seconds` apart, `way` metres a second beside that.
+    virtual void start_moving(
+        std::span<const Fmatrix> now, std::span<const Fmatrix> next, const Fvector& way, float seconds) = 0;
     virtual void add_Element(CPhysicsElement* E) = 0;
     virtual void add_Joint(CPhysicsJoint* E) = 0;
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

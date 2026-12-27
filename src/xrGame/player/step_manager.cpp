@@ -1,8 +1,12 @@
 #include "StdAfx.h"
 #include "player/step_manager.h"
 #include "Include/xrRender/Kinematics.h"
+#include "Include/xrRender/KinematicsAnimated.h"
+#include "Include/xrRender/animation_blend.h"
+#include "Include/xrRender/RenderVisual.h"
+#include "xrCore/Animation/Gait.h"
+#include "xrCore/Memory/Scratch.h"
 #include "object/material_manager.h"
-#include "object/IKLimbsController.h"
 #include "object/surface_fx.h"
 #include "object/surface_trace.h"
 #include "xrPhysics/ph_ice.h"
@@ -14,9 +18,13 @@ namespace
 {
 // How far above and under the bone of a foot its surface is looked for: water stands over the sole.
 constexpr float foot_reach = 0.5f;
+
+// How hard a foot comes down whose clip step_params do not name: as fast as the clip goes.
+constexpr float hardest_from = 4.f; // metres a second
+constexpr float softest = 0.2f;
 } // namespace
 
-CStepManager::CStepManager() {}
+CStepManager::CStepManager() { std::ranges::fill(m_foot_bones, BI_NONE); }
 CStepManager::~CStepManager() {}
 IFactoryObject* CStepManager::_construct()
 {
@@ -29,6 +37,12 @@ void CStepManager::reload(LPCSTR section)
 {
     m_legs_count = pSettings->r_u8(section, "LegsCount");
     LPCSTR anim_section = pSettings->r_string(section, "step_params");
+
+    // The motions of another model have other numbers.
+    m_steps_map.clear();
+    m_clock.clear();
+    m_waits_for_gait = false;
+    std::ranges::fill(m_foot_bones, BI_NONE);
 
     if (!pSettings->section_exist(anim_section))
     {
@@ -70,102 +84,126 @@ void CStepManager::reload(LPCSTR section)
         m_steps_map.insert_or_assign(motion_id, param);
     }
 
-    // reload foot bones
-    for (u32 i = 0; i < MAX_LEGS_COUNT; i++)
-        m_foot_bones[i] = BI_NONE;
     reload_foot_bones();
 
-    m_time_anim_started = 0;
     m_blend = {};
 }
 
-void CStepManager::on_animation_start(MotionID motion_id, const BlendRef& blend)
+void CStepManager::on_animation_start(MotionID motion_id, const BlendRef& blend, const bool by_feet)
 {
+    // What the old motion has come to since it was looked at last.
+    if (m_blend)
+        m_clock.pass(m_blend->timeCurrent, m_blend->speed, Device.dwTimeGlobal);
+
     m_blend = blend;
+    m_waits_for_gait = false;
     if (!m_blend)
-        return;
-
-    if (m_object->character_ik_controller())
-        m_object->character_ik_controller()->PlayLegs(blend);
-
-    m_time_anim_started = Device.dwTimeGlobal;
-
-    // искать текущую анимацию в STEPS_MAP
-    STEPS_MAP_IT it = m_steps_map.find(motion_id);
-    if (it == m_steps_map.end())
     {
-        m_step_info.disable = true;
+        m_clock.clear();
         return;
     }
 
-    m_step_info.disable = false;
-    m_step_info.params = it->second;
-    m_step_info.cur_cycle = 1; // all cycles are 1-based
-
-    for (u32 i = 0; i < m_legs_count; i++)
+    if (const auto params = m_steps_map.find(motion_id); params != m_steps_map.end())
     {
-        m_step_info.activity[i].handled = false;
-        m_step_info.activity[i].cycle = m_step_info.cur_cycle;
+        begin_by(params->second);
+        return;
     }
 
-    VERIFY(m_blend);
+    m_clock.begin({}, 0.f, 0.f, m_blend->timeCurrent, m_blend->speed, Device.dwTimeGlobal);
+    m_waits_for_gait = by_feet;
+    ask_gait();
+}
+
+void CStepManager::begin_by(const SStepParam& params)
+{
+    const float cycle = m_blend->timeTotal / float(params.cycles);
+    // The time of a clip comes to its last key and no further.
+    const float last = _max(m_blend->last() - EPS_L, 0.f);
+
+    const ScratchScope scratch;
+    ScratchVector<StepClock::Moment> moments(scratch);
+    for (u32 in_cycle = 0; in_cycle < params.cycles; ++in_cycle)
+    {
+        for (u32 leg = 0; leg < m_legs_count; ++leg)
+        {
+            const auto& step = params.step[leg];
+            moments.push_back({_min((float(in_cycle) + step.time) * cycle, last), step.power, leg});
+        }
+    }
+    m_clock.begin({moments.data(), moments.size()}, m_blend->stop_at_end ? 0.f : m_blend->last(), cycle, m_blend->timeCurrent,
+        m_blend->speed, Device.dwTimeGlobal);
+}
+
+void CStepManager::ask_gait()
+{
+    if (!m_waits_for_gait || !m_blend)
+        return;
+    IRenderVisual* const visual = m_object->Visual();
+    IKinematicsAnimated* const model = visual ? visual->dcast_PKinematicsAnimated() : nullptr;
+    if (!model || !model->LL_Legs())
+        return;
+    const gait::Gait* const gait = model->LL_Gait(m_blend->motionID);
+    if (!gait)
+        return;
+    m_waits_for_gait = false;
+    if (gait->known())
+        begin_by(*gait);
+}
+
+void CStepManager::begin_by(const gait::Gait& gait)
+{
+    const gait::Legs& legs = *m_object->Visual()->dcast_PKinematicsAnimated()->LL_Legs();
+    const float power = clampr(gait.speed() * m_blend->speed / hardest_from, softest, 1.f);
+    const float last = _max(m_blend->last() - EPS_L, 0.f);
+
+    const ScratchScope scratch;
+    ScratchVector<StepClock::Moment> moments(scratch);
+    size_t steps = 1;
+    for (u32 foot = 0; foot < gait.feet.size() && foot < legs.legs.size(); ++foot)
+    {
+        const std::optional<u32> leg = leg_of(legs.legs[foot]);
+        if (!leg)
+            continue;
+        const xr_vector<float>& strikes = gait.feet[foot].strikes;
+        steps = _max(steps, strikes.size());
+        for (const float strike : strikes)
+            moments.push_back({_min(strike, last), power, *leg});
+    }
+    m_clock.begin({moments.data(), moments.size()}, m_blend->stop_at_end ? 0.f : m_blend->last(),
+        gait.seconds / float(steps), m_blend->timeCurrent, m_blend->speed, Device.dwTimeGlobal);
+}
+
+// The foot of the configuration that belongs to the leg: a bone of its sole or one that hangs on it.
+std::optional<u32> CStepManager::leg_of(const gait::Leg& leg) const
+{
+    IKinematics* const model = m_object->Visual()->dcast_PKinematics();
+    for (u32 i = 0; i < m_legs_count; ++i)
+    {
+        constexpr u32 farthest = 3;
+        u16 bone = m_foot_bones[i];
+        for (u32 up = 0; up < farthest && bone != BI_NONE; ++up)
+        {
+            if (bone == leg.foot || bone == leg.toe || bone == leg.calf)
+                return i;
+            bone = model->LL_GetData(bone).GetParentID();
+        }
+    }
+    return {};
 }
 
 void CStepManager::update(bool b_hud_view)
 {
-    if (m_step_info.disable)
-        return;
-    if (!m_blend)
-        return;
+    ask_gait();
+    if (m_blend)
+        m_clock.pass(m_blend->timeCurrent, m_blend->speed, Device.dwTimeGlobal);
 
-    // получить параметры шага
-    SStepParam& step = m_step_info.params;
-    u32 cur_time = Device.dwTimeGlobal;
+    m_clock.tell(Device.dwTimeGlobal, [&](const u32 leg, const float power) {
+        if (is_on_ground())
+            surface_fx::submit(foot_contact(ELegType(leg), power, b_hud_view));
 
-    // время одного цикла анимации
-    float cycle_anim_time = get_blend_time() / step.cycles;
-
-    // пройти по всем ногам и проверить время
-    for (u32 i = 0; i < m_legs_count; i++)
-    {
-        // если событие уже обработано для этой ноги, то skip
-        if (m_step_info.activity[i].handled && (m_step_info.activity[i].cycle == m_step_info.cur_cycle))
-            continue;
-
-        // вычислить смещённое время шага в соответствии с параметрами анимации ходьбы
-        u32 offset_time = m_time_anim_started +
-            u32(1000 * (cycle_anim_time * (m_step_info.cur_cycle - 1) + cycle_anim_time * step.step[i].time));
-        if (offset_time <= cur_time)
-        {
-            if (is_on_ground())
-                surface_fx::submit(foot_contact(ELegType(i), step.step[i].power, b_hud_view));
-
-            // Play Camera FXs
-            event_on_step();
-
-            // обновить поле handle
-            m_step_info.activity[i].handled = true;
-            m_step_info.activity[i].cycle = m_step_info.cur_cycle;
-        }
-    }
-
-    // определить текущий цикл
-    if (m_step_info.cur_cycle < step.cycles)
-        m_step_info.cur_cycle = 1 + u8(float(cur_time - m_time_anim_started) / (1000.f * cycle_anim_time));
-
-    // если анимация циклическая...
-    u32 time_anim_end = m_time_anim_started + u32(get_blend_time() * 1000); // время завершения работы анимации
-    if (!m_blend->stop_at_end && (time_anim_end < cur_time))
-    {
-        m_time_anim_started = time_anim_end;
-        m_step_info.cur_cycle = 1;
-
-        for (u32 i = 0; i < m_legs_count; i++)
-        {
-            m_step_info.activity[i].handled = false;
-            m_step_info.activity[i].cycle = m_step_info.cur_cycle;
-        }
-    }
+        // Play Camera FXs
+        event_on_step();
+    });
 }
 
 //////////////////////////////////////////////////////////////////////////
@@ -221,7 +259,6 @@ void CStepManager::reload_foot_bones()
     VERIFY(std::ranges::count_if(m_foot_bones, [](const auto bone) { return bone != BI_NONE; }) == m_legs_count);
 }
 
-float CStepManager::get_blend_time() { return (m_blend->timeTotal / m_blend->speed); }
 SurfaceContact CStepManager::foot_contact(ELegType leg, float power, bool own)
 {
     CMaterialManager& material = m_object->material();

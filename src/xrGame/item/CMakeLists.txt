@@ -25,10 +25,10 @@ xray_game_module(xrGameItem
     da_gamepad_feedback.h
     da_hud_hands.cpp
     da_hud_hands.h
-    da_hud_lag.cpp
-    da_hud_lag.h
     da_hud_obstacle.cpp
     da_hud_obstacle.h
+    da_hud_sway.cpp
+    da_hud_sway.h
     da_shells.cpp
     DelayedActionFuse.cpp
     DelayedActionFuse.h

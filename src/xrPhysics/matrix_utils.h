@@ -54,24 +54,21 @@ IC bool clamp_change(Fmatrix& m, const Fmatrix& start, float ml, float ma, float
     return ret;
 }
 
-IC void angular_diff(Fvector& aw, const Fmatrix& diff, float dt)
+// The angular velocity that turns one frame into the other in so many seconds, along the axes both are seen in.
+IC Fvector turning_between(const Fmatrix& from, const Fmatrix& to, float seconds)
 {
-    aw.set((diff.k.y - diff.j.z) / 2.f / dt, (diff.i.z - diff.k.x) / 2.f / dt, (diff.j.x - diff.i.y) / 2.f / dt);
-}
-
-IC void linear_diff(Fvector& lv, const Fvector& diff, float dt) { lv.mul(diff, (1.f / dt)); }
-IC void linear_diff(Fvector& lv, const Fvector& mc1, const Fvector& mc0, float dt)
-{
-    linear_diff(lv, Fvector().sub(mc1, mc0), dt);
-}
-
-IC void matrix_diff(Fvector& lv, Fvector& aw, const Fmatrix& diff, float dt)
-{
-    angular_diff(aw, diff, dt);
-    linear_diff(lv, diff.c, dt);
+    const Fvector axis = Fvector()
+                             .crossproduct(from.i, to.i)
+                             .add(Fvector().crossproduct(from.j, to.j))
+                             .add(Fvector().crossproduct(from.k, to.k))
+                             .mul(0.5f);
+    const float sine = axis.magnitude();
+    const float cosine = 0.5f * (from.i.dotproduct(to.i) + from.j.dotproduct(to.j) + from.k.dotproduct(to.k) - 1.f);
+    return Fvector().mul(axis, (sine > EPS_S ? std::atan2(sine, cosine) / sine : 1.f) / seconds);
 }
 
 IC void matrix_diff(Fvector& lv, Fvector& aw, const Fmatrix& m0, const Fmatrix& m1, float dt)
 {
-    matrix_diff(lv, aw, Fmatrix().mul_43(Fmatrix().invert(m0), m1), dt);
+    lv.sub(m1.c, m0.c).div(dt);
+    aw = turning_between(m0, m1, dt);
 }

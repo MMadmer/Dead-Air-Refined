@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "creature/ai/monsters/control_animation_base.h"
-#include "creature/detail_path_manager.h"
+#include "creature/ai/monsters/control_movement_base.h"
+#include "creature/ai/monsters/basemonster/base_monster.h"
 #include "base/ai/monsters/monster_velocity_space.h"
 #include "creature/ai/monsters/ai_monster_defs.h"
 #include "creature/ai/monsters/control_combase.h"
@@ -9,9 +10,13 @@
 #include "creature/ai/monsters/control_path_builder.h"
 #include "creature/ai/monsters/motion_set.h"
 #include "creature/movement_manager.h"
-#include "xrNav/Path.h"
 
-void CControlAnimationBase::accel_init() { m_accel.active = false; }
+void CControlAnimationBase::accel_init()
+{
+    accel_deactivate();
+    m_accel.type = eAT_Calm;
+}
+
 void CControlAnimationBase::accel_load(pcstr section)
 {
     m_accel.calm = pSettings->r_float(section, "Accel_Calm");
@@ -28,50 +33,50 @@ void CControlAnimationBase::accel_activate(EAccelType type)
 
 float CControlAnimationBase::accel_get(EAccelValue val) const
 {
-    if (!accel_active(val))
+    // A script has the speeds it asks for at once.
+    if (!accel_active(val) && m_object->GetScriptControl())
         return flt_max;
 
-    switch (m_accel.type)
+    // Whose state does not plan his stops slows down as hard as he can.
+    if (val == eAV_Braking && !accel_active(val))
+        return _max(m_accel.aggressive, hard_braking);
+
+    // Who is told nothing of it walks off calmly and runs off with all he has.
+    EAccelType type = m_accel.type;
+    if (!accel_active(val))
     {
-    default:
-    case eAT_Calm: return m_accel.calm;
-    case eAT_Aggressive: return m_accel.aggressive;
+        const float walk =
+            _abs(m_object->move().get_velocity(MonsterMovement::eVelocityParameterWalkNormal).velocity.linear);
+        const float goes = has(m_asked) ? _abs(m_anim_storage[m_asked]->velocity.velocity.linear) : 0.f;
+        type = goes > 1.5f * walk ? eAT_Aggressive : eAT_Calm;
     }
+    const float accel = type == eAT_Aggressive ? m_accel.aggressive : m_accel.calm;
+    return accel > 0.f ? accel : flt_max;
 }
 
 // -----------------------------------------------------------------------------------------
 
-// The motion of the pair that fits the speed, and how fast it plays at it.
-bool CControlAnimationBase::accel_chain_get(
-    float cur_speed, EMotionAnim target_anim, EMotionAnim& new_anim, float& a_speed)
+// Which gait of a pair goes at a speed: by what it will be when the motion has come in. The motion of a gait nobody has
+// measured is played as fast as the body goes.
+bool CControlAnimationBase::gait_of_pair(
+    const float speed, const float soon, const EMotionAnim asked, EMotionAnim& fit, float& rate)
 {
-    VERIFY2(_abs(cur_speed) < 1000, "CControlAnimationBase cur_speed too big");
-
     for (const MotionSet::SpeedUp& pair : m_set->speed_ups())
     {
-        if ((target_anim != pair.from && target_anim != pair.to) || !has(pair.from) || !has(pair.to))
+        if ((asked != pair.from && asked != pair.to) || !has(pair.from) || !has(pair.to))
             continue;
 
-        const auto range = [this](EMotionAnim motion) {
-            const SVelocityParam& gait = m_anim_storage[motion]->velocity;
-            return std::pair{gait.velocity.linear * gait.min_factor, gait.velocity.linear * gait.max_factor};
-        };
-        const auto within = [cur_speed](const std::pair<float, float>& speeds) {
-            return speeds.first <= cur_speed + EPS_L && cur_speed <= speeds.second + EPS_L;
-        };
+        std::optional<bool> shows_fast;
+        if (prev_motion == pair.from)
+            shows_fast = false;
+        else if (prev_motion == pair.to || (prev_motion == eAnimRun && m_turns_running))
+            shows_fast = true;
+        const bool fast = beast::goes_fast(speeds_of(pair.from), speeds_of(pair.to), soon, asked == pair.to, shows_fast);
+        fit = fast ? pair.to : pair.from;
 
-        const auto slow = range(pair.from);
-        const auto fast = range(pair.to);
-        const bool goes_slow = within(slow) || cur_speed < slow.first;
-        const bool goes_fast = within(fast) || cur_speed + EPS_L >= fast.second;
-        R_ASSERT2(goes_slow || goes_fast, "probably incompatible speed ranges");
-
-        // Of two motions that both fit, the one asked for is played.
-        new_anim = goes_fast && (!goes_slow || target_anim == pair.to) ? pair.to : pair.from;
-        const float anim_speed = GetAnimSpeed(new_anim);
-        VERIFY2(_abs(anim_speed) < 1000, "CControlAnimationBase GetAnimSpeed returns too big speed");
-        a_speed = anim_speed * cur_speed / m_anim_storage[new_anim]->velocity.velocity.linear;
-        VERIFY2(_abs(a_speed) < 1000, "CControlAnimationBase a_speed too big");
+        constexpr float slowest = 0.5f;
+        const float full = _abs(m_anim_storage[fit]->velocity.velocity.linear);
+        rate = full > EPS_L ? _max(GetAnimSpeed(fit) * speed / full, slowest) : -1.f;
         return true;
     }
     return false;
@@ -84,34 +89,11 @@ bool CControlAnimationBase::accel_check_braking(float before_interval, float nom
     if (!accel_active(eAV_Braking))
         return (braking_mode = false);
 
-    const auto& detail = m_man->path_builder().detail();
-    const auto& path = detail.path();
-    const u32 current_index = detail.curr_travel_point_index();
-    if (current_index >= path.size() || path[current_index].velocity == MonsterMovement::eVelocityParameterStand)
-        return (braking_mode = false);
-
     const float acceleration = accel_get(eAV_Braking);
     float braking_dist =
         (nominal_speed * ((braking_mode) ? nominal_speed : m_man->movement().velocity_current())) / (2 * acceleration);
 
     braking_dist += before_interval;
-    if (m_man->path_builder().is_path_end(braking_dist))
-        return (braking_mode = true);
-
-    // проверить точки пути, где необходимо остановиться
-    float dist = 0.f; // дистанция до найденной точки
-    for (u32 i = current_index + 1; i < path.size(); ++i)
-    {
-        dist += path[i].position.distance_to(path[i - 1].position);
-
-        if (path[i].velocity == MonsterMovement::eVelocityParameterStand)
-        {
-            if (dist < braking_dist)
-                return (braking_mode = true);
-            else
-                break;
-        }
-    }
-
-    return (braking_mode = false);
+    // It stops at the end alone: where its way turns it turns as it goes.
+    return (braking_mode = m_man->path_builder().is_path_end(braking_dist));
 }

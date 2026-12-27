@@ -73,7 +73,7 @@ IC void play_cycle(IKinematicsAnimated* CA, const MotionID& m, u8 channel, Blend
 }
 
 void character_hit_animation_controller::PlayHitMotion(
-    const Fvector& dir, const Fvector& bone_pos, u16 bi, CEntityAlive& ea) const
+    const Fvector& dir, const Fvector& bone_pos, u16 bi, CEntityAlive& ea, const float share) const
 {
     IRenderVisual* pV = ea.Visual();
     IKinematicsAnimated* CA = smart_cast<IKinematicsAnimated*>(pV);
@@ -98,12 +98,12 @@ void character_hit_animation_controller::PlayHitMotion(
     hit_point.x = 0;
 
     float rotational_ammount =
-        hit_point.magnitude() * g_params.power_factor * g_params.rotational_power_factor; //_abs(torqu.x)
+        share * hit_point.magnitude() * g_params.power_factor * g_params.rotational_power_factor; //_abs(torqu.x)
 
     if (torqu.x < 0)
-        play_cycle(CA, hit_downr, 3, block_blends[7], 1);
+        play_cycle(CA, hit_downr, 3, block_blends[7], share);
     else
-        play_cycle(CA, hit_downl, 3, block_blends[6], 1);
+        play_cycle(CA, hit_downl, 3, block_blends[6], share);
 
     if (!IsEffected(bi, *K))
         return;
@@ -117,14 +117,14 @@ void character_hit_animation_controller::PlayHitMotion(
 
     dr.mul(g_params.power_factor);
     if (dr.y > g_params.side_sensitivity_threshold)
-        play_cycle(CA, rthit_motion, 2, block_blends[0], _abs(dr.y));
+        play_cycle(CA, rthit_motion, 2, block_blends[0], share * _abs(dr.y));
     else if (dr.y < -g_params.side_sensitivity_threshold)
-        play_cycle(CA, lthit_motion, 2, block_blends[1], _abs(dr.y));
+        play_cycle(CA, lthit_motion, 2, block_blends[1], share * _abs(dr.y));
 
     if (dr.z < 0.f)
-        play_cycle(CA, fvhit_motion, 2, block_blends[2], _abs(dr.z));
+        play_cycle(CA, fvhit_motion, 2, block_blends[2], share * _abs(dr.z));
     else
-        play_cycle(CA, bkhit_motion, 2, block_blends[3], _abs(dr.z));
+        play_cycle(CA, bkhit_motion, 2, block_blends[3], share * _abs(dr.z));
 
     CA->LL_SetChannelFactor(2, g_params.anim_channel_factor);
 }

@@ -4,12 +4,14 @@
 
 #include "StdAfx.h"
 #include "item/Weapon.h"
+#include "alife/ai_trace.h"
 #include "object/ParticlesObject.h"
 #include "base/Cartridge.h"
 #include "base/combat/WeaponCore.h"
 #include "base/combat/WeaponMount.h"
 #include "base/combat/WeaponStats.h"
 #include "object/GameObject.h"
+#include "object/entity_alive.h"
 #include "item/inventory_item.h"
 #include "object/ShootingObject.h"
 #include "base/weapon_def.h"
@@ -47,6 +49,16 @@ void CWeapon::FireTrace(const combat::Line& line)
     ChangeCondition(-GetWeaponDeterioration() * l_cartridge.param_s.impair * fault_wear_multiplier);
 
     const float fire_disp = GetFireDispersion(true);
+
+    if (AiTrace::tracing() && H_Parent() && !ParentIsActor())
+    {
+        const auto hundredths = [](const float angle) { return u32(angle * 18000.f / PI); };
+        const auto* const holder = smart_cast<const CEntityAlive*>(H_Parent());
+        const float aside = acosf(clampr(line.direction.dotproduct(get_LastFD()), -1.f, 1.f));
+        AiTrace::put(AiTrace::Event::Shot, H_Parent()->ID(), hundredths(aside),
+            hundredths(angle_difference(line.direction.getH(), H_Parent()->XFORM().k.getH())),
+            u32(line.position.distance_to(get_LastFP()) * 1000.f), holder && !holder->g_Alive());
+    }
 
     //выстерлить пулю (с учетом возможной стрельбы дробью)
     FireBullets(line, fire_disp, l_cartridge,

@@ -15,15 +15,19 @@
 #include "check.h"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iomanip>
 #include <map>
 #include <memory>
 #include <span>
 #include <sstream>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -441,6 +445,99 @@ TEST(animation, poses_of_the_game)
         }
     }
     near_golden("animation_poses.txt", out.str(), 2e-4);
+}
+
+namespace
+{
+// The legs of a creature as the controller of its feet tells them: golden/creature/legs.txt.
+struct Walker
+{
+    std::string model;
+    std::string root, pelvis;
+    float length{};
+    struct Leg
+    {
+        std::array<std::string, 4> bones; // the thigh, the calf, the foot, the toe
+        Fvector tip, heel, side;
+    };
+    std::vector<Leg> legs;
+};
+
+std::vector<Walker> walkers()
+{
+    std::vector<Walker> all;
+    std::ifstream lines(tests::golden_folder() + "/creature/legs.txt");
+    for (std::string line; std::getline(lines, line);)
+    {
+        std::istringstream words(line);
+        Walker walker;
+        if (!(words >> walker.model >> walker.root >> walker.pelvis >> walker.length))
+            continue;
+        for (Walker::Leg leg; words >> leg.bones[0] >> leg.bones[1] >> leg.bones[2] >> leg.bones[3];)
+        {
+            for (Fvector* const point : {&leg.tip, &leg.heel, &leg.side})
+                words >> point->x >> point->y >> point->z;
+            walker.legs.push_back(leg);
+        }
+        all.push_back(std::move(walker));
+    }
+    return all;
+}
+
+void tell_legs(Skeleton& model, const Walker& walker)
+{
+    const auto bone = [&](const std::string& name) { return name == "-" ? u16(BI_NONE) : model.LL_BoneID(name.c_str()); };
+    gait::Legs told{.root = bone(walker.root), .pelvis = bone(walker.pelvis), .length = walker.length};
+    for (const Walker::Leg& leg : walker.legs)
+    {
+        told.legs.push_back({.thigh = bone(leg.bones[0]), .calf = bone(leg.bones[1]), .foot = bone(leg.bones[2]),
+            .toe = bone(leg.bones[3]), .tip = leg.tip, .heel = leg.heel, .side = leg.side});
+    }
+    model.LL_TellLegs(std::move(told));
+}
+} // namespace
+
+// What the feet of the game's walks, runs and turns tell: the kind of each, how fast it goes and turns, how much of the time
+// each foot stands.
+TEST(animation, gaits_of_the_game)
+{
+    if (!mount())
+        return;
+    static constexpr const char* kinds[] = {"unknown", "idle", "turn", "loop", "start", "stop", "pivot", "other"};
+    std::ostringstream out;
+    out << std::fixed << std::setprecision(2);
+    for (const Walker& walker : walkers())
+    {
+        Model model(walker.model.c_str());
+        CHECK(model, "%s", walker.model.c_str());
+        if (!model)
+            continue;
+        tell_legs(*model.instance, walker);
+        out << walker.model << '\n';
+        for (const auto& [name, id] : model.motions(false))
+        {
+            const bool goes = name.find("walk") != std::string::npos || name.find("run") != std::string::npos ||
+                name.find("turn") != std::string::npos;
+            if (!goes || name.find("attack") != std::string::npos || name.size() > 24)
+                continue;
+            const gait::Gait* gait = model->LL_Gait(id);
+            for (u32 tries = 0; !gait && tries < 2000; ++tries, gait = model->LL_Gait(id))
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            CHECK(gait, "%s %s", walker.model.c_str(), name.c_str());
+            if (!gait)
+                continue;
+            out << "  " << name << ' ' << kinds[size_t(gait->kind)] << ' ' << gait->speed() << ' ' << gait->spin << " stands";
+            for (const gait::Foot& foot : gait->feet)
+            {
+                float stands = 0.f;
+                for (const gait::Contact& contact : foot.stands)
+                    stands += contact.ends - contact.begins;
+                out << ' ' << (gait->seconds > 0.f ? stands / gait->seconds : 1.f);
+            }
+            out << '\n';
+        }
+    }
+    near_golden("creature/gaits.txt", out.str(), 0.02);
 }
 
 // The lengths of the game's motions and the frame each of them ends on.
@@ -888,9 +985,6 @@ TEST(animation, a_body_moves_its_bone)
     CHECK(apart(places(model)[posed.head], body.stands) < 1e-4f);
     CHECK(apart(body.told, posed.bare[posed.head]) < 1e-4f);
     CHECK(head.body_link() == BodyLink::Driving && head.body_hides_motions());
-
-    head.link_body(&body, BodyLink::Driving, 0.25f);
-    CHECK_NEAR(places(model)[posed.head].c.y, posed.bare[posed.head].c.y - 0.25f, 1e-4f);
 
     head.link_body(&body, BodyLink::Carried);
     CHECK(head.body() == &body && !head.body_moves_it());
@@ -1564,10 +1658,10 @@ TEST(animation, a_hand_begins_a_cycle_where_it_is)
     for (size_t next = 2; next < cycles.size(); ++next)
     {
         const MotionID motion = cycles[next].second;
-        const float as_right = right.hands.cycle_start(hud_hands::right, motion, 1.f);
-        const float as_left = left.hands.cycle_start(hud_hands::left, motion, 1.f);
-        CHECK_NEAR(split.hands.cycle_start(hud_hands::right, motion, 1.f), as_right, 1e-6f);
-        elsewhere += std::fabs(split.hands.cycle_start(hud_hands::left, motion, 1.f) - as_left) > 0.034f;
+        const float as_right = right.hands.cycle_start(hud_hands::right, motion);
+        const float as_left = left.hands.cycle_start(hud_hands::left, motion);
+        CHECK_NEAR(split.hands.cycle_start(hud_hands::right, motion), as_right, 1e-6f);
+        elsewhere += std::fabs(split.hands.cycle_start(hud_hands::left, motion) - as_left) > 0.034f;
         latest = std::max({latest, as_right, as_left});
     }
     CHECK(latest > 0.f, "every cycle began at its first frame");

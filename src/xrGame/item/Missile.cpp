@@ -189,6 +189,13 @@ void CMissile::UpdateCL()
             }
         }
     }
+    // Everybody but the player is seen from aside: his own hand lets go.
+    else if (GetState() == eThrow && m_in_hand && H_Parent() && !player_of(H_Parent()))
+    {
+        CEntity* const holder = smart_cast<CEntity*>(H_Parent());
+        if (combat::IWeaponMount* const hands = holder ? holder->weapon_mount() : nullptr; hands && hands->may_fire())
+            Throw();
+    }
 }
 void CMissile::shedule_Update(u32 dt)
 {
@@ -262,6 +269,7 @@ void CMissile::State(u32 state, u32 oldState)
     {
         SetPending(TRUE);
         m_throw = false;
+        m_in_hand = true;
         PlayHUDMotion("anm_throw", "anim_throw_act", TRUE, this, GetState());
     }
     break;
@@ -308,7 +316,12 @@ void CMissile::OnAnimationEnd(u32 state)
             SwitchState(eReady);
     }
     break;
-    case eThrow: { SwitchState(eThrowEnd);
+    case eThrow:
+    {
+        // The swing was not seen, for a clip of its own: it goes now at the latest.
+        if (m_in_hand && H_Parent() && !player_of(H_Parent()))
+            Throw();
+        SwitchState(eThrowEnd);
     }
     break;
     case eThrowEnd: { SwitchState(eShowing);
@@ -321,7 +334,7 @@ void CMissile::OnAnimationEnd(u32 state)
 void CMissile::OnStateAct(u32 state)
 {
     inherited::OnStateAct(state);
-    if (state == eThrow && !m_throw && H_Parent() && m_timeline.given(combat::Moment::Act) == 1)
+    if (state == eThrow && !m_throw && player_of(H_Parent()) && m_timeline.given(combat::Moment::Act) == 1)
         Throw();
 }
 
@@ -413,6 +426,7 @@ void CMissile::Throw()
         m_fake_missile->m_fThrowForce = inventory_owner->missile_throw_force();
 
     m_fThrowForce = m_fMinForce;
+    m_in_hand = false;
 
     if (H_Parent())
     {

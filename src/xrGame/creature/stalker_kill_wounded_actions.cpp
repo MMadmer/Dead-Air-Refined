@@ -284,7 +284,7 @@ void CStalkerActionPrepareWounded::execute()
     //	not a bug since killer do not look at enemy and can be too close
     //	to see him straight forward
     //	VERIFY						(object().memory().visual().visible_now(enemy));
-    object().sight().setup(CSightAction(enemy, true));
+    object().sight().setup(CSightAction(enemy, true, true));
 
     if (!object().sound().active_sound_count(true))
         m_storage->set_property(eWorldPropertyWoundedEnemyPrepared, true);
@@ -310,6 +310,25 @@ void CStalkerActionKillWounded::initialize()
     object().movement().set_mental_state(eMentalStateDanger);
     object().movement().set_body_state(eBodyStateStand);
     object().movement().set_movement_type(eMovementTypeStand);
+    m_started = Device.dwTimeGlobal;
+    m_weapon = u16(-1);
+    m_fired = false;
+}
+
+bool CStalkerActionKillWounded::blow_is_due()
+{
+    const CInventoryItem* const item = object().inventory().ActiveItem();
+    const auto* const weapon = smart_cast<const CWeapon*>(item);
+    if (!weapon)
+        return true;
+    if (const u16 id = item->object().ID(); id != m_weapon)
+        m_weapon = id;
+    else if (weapon->GetAmmoElapsed() < m_rounds)
+        m_fired = true;
+    m_rounds = weapon->GetAmmoElapsed();
+
+    constexpr u32 tries = 3000;
+    return m_fired || Device.dwTimeGlobal >= m_started + tries;
 }
 
 void CStalkerActionKillWounded::finalize() { inherited::finalize(); }
@@ -321,13 +340,17 @@ void CStalkerActionKillWounded::execute()
         return;
 
     const CEntityAlive* enemy = object().memory().enemy().selected();
-    object().sight().setup(CSightAction(enemy, true));
+    object().sight().setup(CSightAction(enemy, true, true));
+    object().sight().face();
     object().set_goal(eObjectActionFire1, weapon_to_kill(&object()), MIN_QUEUE, MAX_QUEUE, MIN_INTERVAL, MAX_INTERVAL);
 
     if (!object().inventory().ActiveItem())
         return;
 
-    if (object().memory().visual().visible_now(enemy) && object().can_kill_enemy() && !object().can_kill_member())
+    const bool due = blow_is_due();
+
+    if (!due ||
+        (object().memory().visual().visible_now(enemy) && object().can_kill_enemy() && !object().can_kill_member()))
         return;
 
     // The finishing hit below goes through anything: only for a victim within reach of what the NPC saw lately.

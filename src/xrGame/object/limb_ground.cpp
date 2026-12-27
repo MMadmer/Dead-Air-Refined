@@ -19,6 +19,21 @@ namespace
 constexpr float foot_step_up = 0.5f, foot_step_down = 0.5f;
 // A ray gives up after so many things a foot goes through.
 constexpr int foot_passes_most = 16;
+// The ground is told again for a foot that has gone so far aside, or up or down, and after so many seconds in any case: a
+// lift may have come under it, a door may have closed.
+constexpr float foot_same_height = 0.2f;
+constexpr float foot_same_lean = 0.9995f;
+constexpr float foot_asks_level = 0.4f, foot_asks_level_more = 0.2f, foot_asks_object = 0.15f;
+
+float same_place(const limb_ground::Asks asks, const limbs::Footing& foot)
+{
+    switch (asks)
+    {
+    case limb_ground::Asks::Passes: return 0.15f;
+    case limb_ground::Asks::Foresees: return 0.12f;
+    default: return std::max(0.02f, 0.2f * foot.toe.distance_to(foot.heel));
+    }
+}
 
 // A foot steps on no living body, and on none that was: they are left out before their collision is asked, which would
 // pose them, and two that stand close would each wait for the pose of the other.
@@ -86,19 +101,62 @@ limbs::Contact ground_below(Fvector from, const Fvector& up, IGameObject* body)
 }
 } // namespace
 
-const limbs::Contact& limb_ground::under(const limbs::Footing& foot, const Fvector& up, CGameObject& body)
+bool limb_ground::serves(const limbs::Footing& foot, const Fvector& up, const Asks asks) const
 {
+    if (!m_told || (m_rays == Asks::Passes && asks != Asks::Passes) || Device.fTimeGlobal > m_until ||
+        m_terrain != Level().ObjectSpace.GetStaticModel()->terrain_serial() || m_up.dotproduct(up) < foot_same_lean)
+        return false;
+    const float same = same_place(asks, foot);
     const Fvector points[] = {foot.toe, foot.heel, foot.side};
-    // Unless it is dug, the level does not move under a foot that stands still.
-    const u32 terrain = Level().ObjectSpace.GetStaticModel()->terrain_serial();
-    const auto same = [](const Fvector& a, const Fvector& b) { return a.similar(b); };
-    if (!m_contact.ground && m_terrain == terrain && m_up.similar(up) &&
-        std::equal(std::begin(points), std::end(points), m_asked, same))
+    for (size_t i = 0; i < (m_rays == Asks::Passes ? 1 : std::size(points)); ++i)
+    {
+        const Fvector moved = Fvector().sub(points[i], m_asked[i]);
+        const float height = moved.dotproduct(up);
+        if (_abs(height) > foot_same_height || moved.square_magnitude() - height * height > same * same)
+            return false;
+    }
+    return true;
+}
+
+// False when the object the answer is about is gone.
+bool limb_ground::follow_object()
+{
+    if (!m_contact.ground)
+        return true;
+    const IGameObject* const object = Level().Objects.net_Find(u16(m_contact.ground - 1));
+    if (!object)
+        return false;
+    m_contact.carry(object->XFORM());
+    return true;
+}
+
+const limbs::Contact& limb_ground::under(const limbs::Footing& foot, const Fvector& up, CGameObject& body, const Asks asks,
+    const limb_ground* const foreseen)
+{
+    if (serves(foot, up, asks) && follow_object())
         return m_contact;
-    std::copy(std::begin(points), std::end(points), m_asked);
+    if (foreseen && foreseen->serves(foot, up, asks))
+    {
+        *this = *foreseen;
+        if (follow_object())
+            return m_contact;
+    }
+
+    m_told = true;
+    m_rays = asks;
+    m_asked[0] = foot.toe;
+    m_asked[1] = foot.heel;
+    m_asked[2] = foot.side;
     m_up = up;
-    m_terrain = terrain;
-    m_contact = limbs::under_sole(ground_below(foot.toe, up, &body), ground_below(foot.heel, up, &body),
-        ground_below(foot.side, up, &body), up);
+    m_terrain = Level().ObjectSpace.GetStaticModel()->terrain_serial();
+    m_contact = ground_below(foot.toe, up, &body);
+    if (asks != Asks::Passes)
+    {
+        m_contact = limbs::under_sole(
+            m_contact, ground_below(foot.heel, up, &body), ground_below(foot.side, up, &body), up);
+    }
+    // Those who stand in one place do not all ask in the same frame.
+    const float share = _abs(foot.toe.x * 7.f - floorf(foot.toe.x * 7.f));
+    m_until = Device.fTimeGlobal + (m_contact.ground ? foot_asks_object : foot_asks_level + foot_asks_level_more * share);
     return m_contact;
 }

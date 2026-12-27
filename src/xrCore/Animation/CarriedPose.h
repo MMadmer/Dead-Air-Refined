@@ -5,16 +5,27 @@
 #include "xrCore/BoneSet.h"
 #include "xrCore/Animation/ClipSet.h"
 
+#include <algorithm>
+
 // What a part of a skeleton is shown in when another motion takes the part over. Every joint goes on the way it went, slower
-// and slower, while the pose gives way to the motion. So nothing that played before is read any more, and motions that
+// and slower, while the pose gives way to the motion: longer the one that goes to where the motion has it, and no longer
+// than it takes to stop the one that goes elsewhere. So nothing that played before is read any more, and motions that
 // interrupt one another leave no trail of others behind them.
 namespace poses
 {
+struct CarriedJoint
+{
+    BoneKey from; // where it was
+    BoneKey rest; // where it comes to
+    Fquaternion comes; // how the motion that takes the part over begins: the side the joint turns to it by
+    float turn_pace, place_pace; // the share of the speed it loses, a second
+    float unused[2];
+};
+
 struct CarriedPose
 {
-    const BoneKey* from{}; // of every bone of the skeleton, null where there is no such pose
-    const BoneKey* rest{}; // where the joints come to
-    float way{}; // the share of the way between them that is behind
+    const CarriedJoint* joints{}; // of every bone of the skeleton, null where there is no such pose
+    float age{}; // seconds
     float weight{}; // among the motions
 };
 
@@ -29,8 +40,13 @@ public:
     explicit operator bool() const { return m_amount > 0.f; }
     float amount() const { return m_amount; }
     float weight() const;
-    float way() const;
+    float age() const { return m_age; }
+    // Seconds until nothing is left of it.
+    float left() const { return m_amount / m_falloff; }
+    // Less than zero: before, as far as it is that old. One that is gone is gone at any time.
     GivingWay after(float seconds) const;
+    // Another motion comes in: it falls as fast as one that gives way to it.
+    void hasten(const float falloff) { m_falloff = std::max(m_falloff, falloff); }
 
 private:
     float m_amount{};
@@ -39,7 +55,27 @@ private:
     float m_age{};
 };
 
-// Where the joints come to rest that stand at `now` and would stand at `soon` so many seconds later. A part keeps its
-// shape: when one of its joints is too fast to be let go so far, all of them go less far alike.
-void come_to_rest(const BoneSet& bones, const BoneKey* now, const BoneKey* soon, float seconds, BoneKey* rest);
+// A joint that bends to one side alone, as a knee and an elbow do, is not carried past where it is straight.
+struct Hinge
+{
+    u8 axis{}; // of the bone, it turns about it
+    float side{}; // 1 or -1, the way it turns to be straight. Zero: the joint is none of these
+    float straight{}; // radians from where it is bound
+};
+
+struct Taken
+{
+    const BoneKey* now{};
+    // Two poses so many seconds apart: they tell how the joints go.
+    const BoneKey* before{};
+    const BoneKey* after{};
+    float seconds{};
+    const BoneKey* comes{}; // the motion that takes the part over, as it begins
+    float gives_way{}; // seconds
+    const BoneKey* bound{};
+    const Hinge* hinges{};
+};
+
+// The part is taken over: what its joints are carried by from now on. The keys and the joints are those of all the bones.
+void carry_on(const BoneSet& bones, const Taken& taken, CarriedJoint* joints);
 } // namespace poses

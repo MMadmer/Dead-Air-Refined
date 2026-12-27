@@ -333,6 +333,11 @@ void CBaseMonster::UpdateCL()
         EatedCorpse = nullptr;
     }
 
+    if (g_Alive() && !sitting())
+        control().animation().judge_strikes();
+    else
+        control().animation().drop_strikes();
+
     inherited::UpdateCL();
 
     if (g_Alive() && !sitting())
@@ -349,6 +354,8 @@ void CBaseMonster::UpdateCL()
 
     for (const auto& part : m_parts)
         part->update_frame();
+
+    m_dangling.update(*this);
 }
 
 void CBaseMonster::shedule_Update(u32 dt)
@@ -386,6 +393,21 @@ void CBaseMonster::got_up(Seat& seat, const Fvector& feet, const Fvector& veloci
     inherited::got_up(seat, feet, velocity);
     // The motion it had before it sat down plays again.
     control().animation().restart(0.f);
+}
+
+// The legs, the steps, the springs of a blow and the body of the physics are those of one model. The motion goes on where it
+// was; who sits has the one of the seat, and its own begins anew as it gets up.
+void CBaseMonster::OnChangeVisual()
+{
+    inherited::OnChangeVisual();
+    if (!getReady() || !Visual())
+        return;
+    m_pPhysics_support->in_ChangeVisual();
+    CStepManager::reload(cNameSect().c_str());
+    if (sitting())
+        return;
+    CControlAnimation& animation = control().animation();
+    animation.restart(animation.moment());
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -437,6 +459,25 @@ void CBaseMonster::Hit(SHit* pHDS)
     take_hit(pHDS);
     for (const auto& part : m_parts)
         part->on_hit(*pHDS);
+}
+
+void CBaseMonster::set_ignore_collision_hit(const bool value)
+{
+    // It lands at the feet of the one it has missed and slides into him.
+    if (ignore_collision_hit && !value)
+        bump_lightly();
+    ignore_collision_hit = value;
+}
+
+void CBaseMonster::bump_lightly()
+{
+    constexpr u32 moment = 300; // ms
+    m_bumps_lightly_until = Device.dwTimeGlobal + moment;
+}
+
+bool CBaseMonster::ObjectBumpsLightly() const
+{
+    return g_Alive() && (ignore_collision_hit || Device.dwTimeGlobal < m_bumps_lightly_until);
 }
 
 void CBaseMonster::take_hit(SHit* pHDS)

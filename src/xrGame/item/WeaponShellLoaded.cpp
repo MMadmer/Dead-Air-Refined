@@ -68,10 +68,11 @@ bool CWeaponShellLoaded<Base>::Action(u16 cmd, u32 flags)
     if (cmd != kWPN_FIRE || !(flags & CMD_START) || !m_by_shell || this->m_sub_state != CWeapon::eSubstateReloadInProcess)
         return false;
 
-    // Fire ends the loading; the shell in the hand still goes in.
+    // Fire ends the loading; the shell in the hand still goes in, when the hand puts it there.
     if (this->m_timeline.running() && !this->m_timeline.given(combat::Moment::Act))
-        AddCartridge(1);
-    this->m_sub_state = CWeapon::eSubstateReloadEnd;
+        m_last_shell = true;
+    else
+        this->m_sub_state = CWeapon::eSubstateReloadEnd;
     return true;
 }
 
@@ -79,9 +80,14 @@ template <typename Base>
 void CWeaponShellLoaded<Base>::OnStateAct(u32 state)
 {
     if (state != CWeapon::eReload || !m_by_shell)
-        inherited::OnStateAct(state);
-    else if (this->m_sub_state == CWeapon::eSubstateReloadInProcess && TakesShell())
+        return inherited::OnStateAct(state);
+    if (this->m_sub_state != CWeapon::eSubstateReloadInProcess)
+        return;
+
+    if (TakesShell())
         m_shell_left |= AddCartridge(1) != 0;
+    if (std::exchange(m_last_shell, false))
+        this->m_sub_state = CWeapon::eSubstateReloadEnd;
 }
 
 template <typename Base>
@@ -129,6 +135,7 @@ void CWeaponShellLoaded<Base>::Reload()
 template <typename Base>
 void CWeaponShellLoaded<Base>::OnStateSwitch(u32 S, u32 oldState)
 {
+    m_last_shell = false;
     m_by_shell = S == CWeapon::eReload && this->IsTriStateReload() && !this->IsMisfire();
     if (!m_by_shell)
         return inherited::OnStateSwitch(S, oldState);

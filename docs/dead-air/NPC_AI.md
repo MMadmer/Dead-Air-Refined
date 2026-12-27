@@ -25,6 +25,9 @@ senses parts. The mercenaries' coordination, the cover share over layouts and th
   Duty, Clear Sky, ecologists) relay contacts to their other squads on the level after 30-120 s.
 - **No shooting through walls.** An NPC fires only at what it sees. Trained ones may suppress the spot where they last
   saw you for a few seconds; they never aim at where you really are.
+- **What you see is what hits you.** A bullet leaves the barrel you see, along it: whoever has not brought his weapon onto
+  you turns first, and whoever is hit loses his aim for a moment. A grenade leaves the hand that throws it. The claws and the jaws of a beast hurt when they reach you, a
+  leap only while it flies: one that lands beside you has missed.
 - **The weapon decides the fight.** Shotgun and pistol holders do not cross open ground to reach you: they hold cover
   and wait for you to come close, and after they lost you they search by covered bounds or watch from cover. Snipers
   keep their distance and draw a sidearm up close. Everyone closes the distance cover to cover.
@@ -55,6 +58,7 @@ Every part of the AI is bound by these rules; a failed fairness check is fixed a
 | F3 | Estimates, not truth: every non-visual observation and every message carries a position estimate with an error; the real position is read only while the target is in the NPC's own vision this update. |
 | F4 | No aim without sight: aim point and lead come from the belief when the target is not visible. |
 | F5 | No fire without line of sight, except honest suppression: a profile with `supp_window_s > 0` may fire bursts at its own last-seen point (never refreshed from truth, never at a reported-only spot) within that window, with an automatic weapon or a rifle, counted as suppression. |
+| F5a | Acts come from the shown pose: a round starts at the shown muzzle and goes along the shown barrel, a strike is judged by the way of the limb that strikes ("Acts and the pose"). |
 | F6 | Reaction time: the first aimed shot waits `react_ms`; aim settles over `settle_s`. |
 | F7 | Physical communication: radio only between carriers on their own net; voice and hushed voice through the real sound system; gestures need line of sight and short range; PDA text is slow. Involuntary cries carry no estimate of the attacker. A report's target id only binds it to its entity; the object's position is never read. |
 | F8 | Latency: nothing is learned on the frame it happens; at least 250 ms from observation to delivery. |
@@ -301,6 +305,40 @@ pooling of combat members is off.
 Kinds (the Lua value, 0-based): contact, update, lost, man_down, leader_down, taking_fire, grenade, reloading,
 flanking, cover_me, fall_back, attack, help, search_assign, all_clear, surrender, threatened. Channels (0-based): voice, hushed,
 radio, gesture, pda, hq.
+
+## Acts and the pose
+
+**A person's weapon** (`creature/person_arms.{h,cpp}`, `creature/barrel.{h,cpp}`). The spine and the shoulders bring the
+barrel of the last shown pose onto the point he looks at. He fires when the barrel points there within a cone of a few
+degrees, his chest is within 70 degrees of his legs and the barrel within 85, nothing stands between the chest and the
+muzzle, and he neither reloads nor draws. The round starts at the muzzle and is brought to the point by 3 degrees at the
+most, 5 on the move, 10 after a long aim in vain; one that is nearer than the muzzle is met from farther back along the
+barrel. Who cannot bring the barrel there turns his body;
+who has something before the muzzle rises or steps aside. The scenes and the smart covers of the scripts keep their own
+line, and so does the last burst of a dying man: it goes wherever his barrel points.
+
+**A hit spoils the aim** (`object/hit_springs.{h,cpp}`, `barrel::Shake`, `CAI_Stalker::feel_blow`). The body gives way where
+it is struck, and the weapon goes with it: a blow to the trunk throws the barrel some 15 degrees aside, one to the arm that
+holds the weapon twice as far. By the force of the blow (the impulse or the wound the vest has let through, whichever says
+more) and by the part of the body he loses his hold for up to 1.2 seconds: a round is no longer brought to the point, the
+spread is up to three times wider, and who is not firing yet waits until the barrel is back. Who is struck in the middle of
+a burst fires on for that moment, along the barrel, unless one of his own stands there. A blow also takes up to a third of
+his speed, up to 70 percent if it meets a leg, and he gathers it again. The clips of heavy wounds of the original game stay
+as they were.
+
+**The strike of a beast** (`ai/monsters/strike.{h,cpp}`, `strike_judge.{h,cpp}`). The bones that strike and the moment they
+do are found in the clip once for a model: paws, jaws, a tail. The strike is judged by the way these bones make on the
+screen, from a little before that moment to a little after it, against the trunk and the legs of the victim, within the
+distance of the table, never through a wall, once. A clip in which nothing plainly strikes, such as a scream,
+keeps the moment, the distance and the angles of the table. An attack begins only from where its strike arrives. To a victim that lies lower than the
+strike goes the beast stoops, by up to 45 degrees.
+
+**A leap** hurts by what goes ahead of the body, once, and only while the beast is off the ground: neither the crouch before
+it nor the landing does.
+
+`ai_trace` holds a record of every shot and every blow, and `python tools/qa/ai/Read-AiTrace.py poses <trace>` tells how far
+off the barrel the rounds went, how far from the victim a strike was judged, how far a blow threw a barrel off the point and
+how far standing feet slid.
 
 ## Tactics
 

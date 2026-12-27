@@ -304,7 +304,7 @@ void FarStage::Figure::place_at(const Fmatrix& place)
 void FarStage::Figure::stand(const Walker& walker, const float dt, const float pixels)
 {
     const bool is_new = !is_shown();
-    m_gait = gait(look, walker.speed, m_gait.kind);
+    m_gait = crowd::far_life::gait(look, walker.speed, m_gait.kind);
     m_still = m_gait.kind != Gait::Stands ? 0.f : is_new ? flt_max : m_still + dt;
     if (const Deed deed = deed_of(walker.member.pastime); deed != m_deed)
         play(deed);

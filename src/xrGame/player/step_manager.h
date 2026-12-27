@@ -5,19 +5,25 @@
 
 class CEntityAlive;
 struct SurfaceContact;
+namespace gait
+{
+struct Gait;
+struct Leg;
+}
+
 class CStepManager
 {
-    u8 m_legs_count;
+    u8 m_legs_count{};
 
     STEPS_MAP m_steps_map;
-    SStepInfo m_step_info;
 
     CEntityAlive* m_object;
 
     u16 m_foot_bones[MAX_LEGS_COUNT];
     BlendRef m_blend;
 
-    u32 m_time_anim_started;
+    StepClock m_clock;
+    bool m_waits_for_gait{}; // the feet of the clip are being measured yet
 
 public:
     CStepManager();
@@ -28,7 +34,8 @@ public:
     virtual void reload(LPCSTR section);
 
     // call on set animation
-    void on_animation_start(MotionID motion_id, const BlendRef& blend);
+    // A motion that step_params do not name is told by its own feet, unless it is asked not to be.
+    void on_animation_start(MotionID motion_id, const BlendRef& blend, bool by_feet = true);
     // call on updateCL
     void update(bool b_hud_view);
 
@@ -43,5 +50,8 @@ private:
     void reload_foot_bones();
     void load_foot_bones(CInifile::Sect& data);
 
-    float get_blend_time();
+    void begin_by(const SStepParam& params);
+    void begin_by(const gait::Gait& gait);
+    void ask_gait();
+    std::optional<u32> leg_of(const gait::Leg& leg) const;
 };

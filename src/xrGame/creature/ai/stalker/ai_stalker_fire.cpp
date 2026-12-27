@@ -24,6 +24,7 @@
 #include "creature/enemy_manager.h"
 #include "item/item_manager.h"
 #include "creature/stalker_movement_manager_smart_cover.h"
+#include "creature/sight_manager.h"
 #include "creature/sound_player.h"
 #include "creature/cover_point.h"
 #include "creature/agent_member_manager.h"
@@ -109,6 +110,9 @@ float CAI_Stalker::GetWeaponAccuracy() const
     base *= DaAi::Tactics::accuracy_mult(*this);
     // [ai:tactics] end accuracy
 
+    constexpr float unsteady = 2.f; // times more right after the hardest blow
+    base *= 1.f + unsteady * sight().arms().shaken();
+
     if (!movement().path_completed())
     {
         if (movement().movement_type() == eMovementTypeWalk)
@@ -140,110 +144,119 @@ float CAI_Stalker::GetWeaponAccuracy() const
         return (base * m_disp_stand_crouch_zoom);
 }
 
-combat::Line CAI_Stalker::line_of_fire(const Fvector&)
+namespace
 {
+// Of the look, as it is without a barrel to follow.
+combat::Line line_of_eyes(const CAI_Stalker& npc)
+{
+    const stalker_movement_manager_smart_cover& movement = npc.movement();
+    if (movement.body_state() != MonsterSpace::eBodyStateStand ||
+        movement.movement_type() == MonsterSpace::eMovementTypeStand)
+        return {npc.eye_matrix.c, npc.eye_matrix.k};
+
+    const SRotation& look = movement.m_head.current;
     combat::Line line;
-    Fvector& P = line.position;
-    Fvector& D = line.direction;
-    if (!inventory().ActiveItem())
-    {
-        P = Position();
-        return line;
-    }
-
-    CWeapon* weapon = smart_cast<CWeapon*>(inventory().ActiveItem());
-    if (!weapon)
-    {
-        CMissile* missile = smart_cast<CMissile*>(inventory().ActiveItem());
-        if (missile)
-        {
-            update_throw_params();
-            P = m_throw_position;
-            D = Fvector().set(m_throw_velocity).normalize();
-            VERIFY(!fis_zero(D.square_magnitude()));
-            return line;
-        }
-
-        P = eye_matrix.c;
-        D = eye_matrix.k;
-
-        if (weapon_shot_effector().IsActive())
-            D = weapon_shot_effector_direction(D);
-
-        VERIFY(!fis_zero(D.square_magnitude()));
-        return line;
-    }
-
-    if (!g_Alive())
-    {
-        P = weapon->get_LastFP();
-        D = weapon->get_LastFD();
-        VERIFY(!fis_zero(D.square_magnitude()));
-        return line;
-    }
-
-    if (!animation().script_animations().empty() || animation().global_selector())
-    {
-        P = weapon->get_LastFP();
-
-        if (sniper_fire_mode())
-            D.setHP(-movement().m_head.target.yaw, -movement().m_head.target.pitch);
-        else
-            D = weapon->get_LastFD();
-        VERIFY(!fis_zero(D.square_magnitude()));
-
-        return line;
-    }
-
-    switch (movement().body_state())
-    {
-    case eBodyStateStand:
-    {
-        if (movement().movement_type() == eMovementTypeStand)
-        {
-            P = eye_matrix.c;
-            D = eye_matrix.k;
-            if (weapon_shot_effector().IsActive())
-                D = weapon_shot_effector_direction(D);
-            VERIFY(!fis_zero(D.square_magnitude()));
-        }
-        else
-        {
-            D.setHP(-movement().m_head.current.yaw, -movement().m_head.current.pitch);
-            if (weapon_shot_effector().IsActive())
-                D = weapon_shot_effector_direction(D);
-            Center(P);
-            P.mad(D, .5f);
-            P.y += .50f;
-            VERIFY(!fis_zero(D.square_magnitude()));
-        }
-
-        if (sniper_fire_mode())
-            D.setHP(-movement().m_head.target.yaw, -movement().m_head.target.pitch);
-
-        return line;
-    }
-    case eBodyStateCrouch:
-    {
-        P = eye_matrix.c;
-        D = eye_matrix.k;
-        if (weapon_shot_effector().IsActive())
-            D = weapon_shot_effector_direction(D);
-
-        VERIFY(!fis_zero(D.square_magnitude()));
-
-        if (sniper_fire_mode())
-            D.setHP(-movement().m_head.target.yaw, -movement().m_head.target.pitch);
-
-        return line;
-    }
-    default: NODEFAULT;
-    }
+    line.direction.setHP(-look.yaw, -look.pitch);
+    npc.Center(line.position);
+    line.position.mad(line.direction, .5f);
+    line.position.y += .5f;
     return line;
 }
 
-// A round leaves only at a target in sight or as suppression.
-bool CAI_Stalker::may_fire() { return inventory().ActiveItem() && da_ai_may_fire(*this); }
+bool primed(const CMissile& missile)
+{
+    const u32 state = missile.GetState();
+    return state == CMissile::eThrowStart || state == CMissile::eReady || state == CMissile::eThrow;
+}
+
+// To the target from where the hand lets go. The place the throw was planned from is another one, and the target may have gone
+// further than anybody throws since.
+Fvector thrown_at(const Fvector& target, const Fvector& hand, const Fvector& forward)
+{
+    constexpr float nearest = .5f, farthest = 60.f; // metres
+    Fvector way = Fvector().sub(target, hand);
+    const float distance = way.magnitude();
+    if (!_valid(distance) || distance < nearest || distance > 10.f * farthest)
+        way.mul(forward, 10.f);
+    else if (distance > farthest)
+        way.mul(farthest / distance);
+
+    const float gravity = physics_world()->Gravity();
+    const float time = ThrowMinVelTime(way, gravity);
+    TransferenceToThrowVel(way, time, gravity);
+    return way;
+}
+} // namespace
+
+combat::Line CAI_Stalker::line_of_fire(const Fvector&)
+{
+    combat::Line line;
+    CInventoryItem* const item = inventory().ActiveItem();
+    if (!item)
+    {
+        line.position = Position();
+        return line;
+    }
+
+    const bool dead = !g_Alive() || AlreadyDie();
+    if (CMissile* const missile = smart_cast<CMissile*>(item))
+    {
+        if (dead || primed(*missile))
+        {
+            // It leaves the hand that throws it; out of a dead one it falls.
+            m_throw_position = sight().arms().hand();
+            if (dead)
+                m_throw_velocity.mad(Fvector().set(0.f, -1.f, 0.f), XFORM().k, .5f);
+            else
+                m_throw_velocity = thrown_at(m_throw_target_position, m_throw_position, XFORM().k);
+            m_throw_actual = false;
+        }
+        else
+            update_throw_params();
+        line.position = m_throw_position;
+        line.direction.normalize(m_throw_velocity);
+        VERIFY(!fis_zero(line.direction.square_magnitude()));
+        return line;
+    }
+
+    CWeapon* const weapon = smart_cast<CWeapon*>(item);
+    if (weapon && (dead || sight().arms().staged()))
+    {
+        line = {weapon->get_LastFP(), weapon->get_LastFD()};
+        // The sniper of a cover is on the target already; his clip follows him.
+        if (!dead && sniper_fire_mode())
+        {
+            const SRotation& look = movement().m_head.target;
+            line.direction =
+                barrel::brought(line.direction, Fvector().setHP(-look.yaw, -look.pitch), barrel::last_reach);
+        }
+        VERIFY(!fis_zero(line.direction.square_magnitude()));
+        return line;
+    }
+
+    if (!sight().arms().line(line))
+    {
+        line = line_of_eyes(*this);
+        if (weapon && sniper_fire_mode())
+            line.direction.setHP(-movement().m_head.target.yaw, -movement().m_head.target.pitch);
+    }
+    if (weapon_shot_effector().IsActive() && !(weapon && sniper_fire_mode()))
+        line.direction = weapon_shot_effector_direction(line.direction);
+    VERIFY(!fis_zero(line.direction.square_magnitude()));
+    return line;
+}
+
+// A round leaves only at a target in sight or as suppression, and only out of a barrel that is seen to point there. What is
+// thrown leaves with the swing of the hand.
+bool CAI_Stalker::may_fire()
+{
+    const CInventoryItem* const item = inventory().ActiveItem();
+    if (!item)
+        return false;
+    if (smart_cast<const CMissile*>(item))
+        return sight().arms().lets_go();
+    return da_ai_may_fire(*this) && (!g_Alive() || sight().arms().ready());
+}
 
 void CAI_Stalker::g_WeaponBones(int& L, int& R1, int& R2)
 {
@@ -340,6 +353,36 @@ void CAI_Stalker::Hit(SHit* pHDS)
     }
 
     inherited::Hit(&HDS);
+    if (g_Alive() && !wounded() && !sitting())
+        feel_blow(HDS);
+}
+
+// Besides the wound: the barrel is thrown aside, and who goes stumbles.
+void CAI_Stalker::feel_blow(const SHit& hit)
+{
+    constexpr float hard_push = 100.f, hard_wound = .6f; // N s; a share of the health, by what the vest has let through
+    if (hit.phys_impulse() <= 0.f)
+        return;
+
+    float to_aim = .8f, to_step = .35f;
+    if (const auto part = m_bones_body_parts.find(hit.bone()); part != m_bones_body_parts.end())
+    {
+        switch (part->second)
+        {
+        case critical_wound_type_head:
+        case critical_wound_type_hand_left:
+        case critical_wound_type_hand_right: to_aim = 1.f; break;
+        case critical_wound_type_leg_left:
+        case critical_wound_type_leg_right:
+            to_aim = .6f;
+            to_step = .7f;
+            break;
+        default: break;
+        }
+    }
+    const float force = _min(_max(hit.phys_impulse() / hard_push, hit.damage() / hard_wound), 1.f);
+    sight().struck(force * to_aim);
+    movement().lose_speed(force * to_step);
 }
 
 void CAI_Stalker::HitSignal(float amount, Fvector& vLocalDir, IGameObject* who, s16 element) {}
@@ -921,7 +964,10 @@ bool CAI_Stalker::use_default_throw_force() { return (false); }
 bool CAI_Stalker::use_throw_randomness() { return (false); }
 float CAI_Stalker::missile_throw_force()
 {
-    update_throw_params();
+    // What leaves the hand now has its speed from the line it has just been given.
+    const CMissile* const missile = smart_cast<const CMissile*>(inventory().ActiveItem());
+    if (g_Alive() && !AlreadyDie() && !(missile && primed(*missile)))
+        update_throw_params();
     return (m_throw_velocity.magnitude());
 }
 

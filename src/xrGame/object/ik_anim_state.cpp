@@ -1,101 +1,118 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
 #include "StdAfx.h"
 
 #include "object/ik_anim_state.h"
 
 #include "Include/xrRender/KinematicsAnimated.h"
+#include "xrCore/Animation/Gait.h"
 #include "xrCore/Animation/Motion.hpp"
 #include "xrCore/MotionFlags.h"
 
-IC bool is_in(const motion_marks::interval& i, float v)
+#include <algorithm>
+
+namespace
 {
-    if (i.first < i.second)
-        return i.first < v && i.second > v;
-    else
-        return i.first < v || i.second > v;
+const gait::Gait* known_gait(IKinematicsAnimated& model, const CBlend& blend)
+{
+    const gait::Gait* const gait = model.LL_Gait(blend.motionID);
+    return gait && gait->known() ? gait : nullptr;
 }
 
-float blend_time(const CBlend& b)
+bool has_marks(const CMotionDef& motion)
 {
-    VERIFY(b.timeTotal > 0.f);
-    VERIFY(b.timeCurrent >= 0.f);
-    VERIFY(!fis_zero(b.timeTotal));
-
-    float t = (b.timeCurrent / b.timeTotal);
-    t -= floor(t);
-
-    VERIFY(t <= 1.f);
-    VERIFY(t >= 0.f);
-
-    return t * b.timeTotal;
+    return std::ranges::any_of(motion.marks, [](const motion_marks& marks) { return !marks.is_empty(); });
 }
 
-float time_to_next_mark(const CBlend& b, const motion_marks& marks)
-{
-    VERIFY(!marks.is_empty());
-    const float l_blend_time = blend_time(b);
-    float time = marks.time_to_next_mark(l_blend_time);
-    if (time < FLT_MAX)
-        return time;
-    time = marks.time_to_next_mark(EPS_S);
-    if (time < FLT_MAX)
-        return time + b.timeTotal - l_blend_time;
-    return b.timeTotal - l_blend_time;
-}
+float rate_of(const CBlend& blend) { return blend.playing ? blend.speed : 0.f; }
 
-bool blend_in(const CBlend& b, const motion_marks& marks) { return nullptr != marks.pick_mark(blend_time(b)); }
-IC bool b_is_blending(const BlendRef& current_blend, const BlendRef& b)
+// The moment of the motion so many real seconds ahead.
+float moment_of(const CBlend& blend, const float ahead)
 {
-    return current_blend && !(current_blend == b) && b->blendAmount < b->blendPower - EPS_L;
+    if (blend.timeTotal <= 0.f)
+        return 0.f;
+    const float moment = blend.timeCurrent + ahead * rate_of(blend);
+    if (blend.stop_at_end)
+        return clampr(moment, 0.f, blend.last());
+    const float turns = moment / blend.timeTotal;
+    return (turns - floorf(turns)) * blend.timeTotal;
 }
+} // namespace
 
-void ik_anim_state::update(IKinematicsAnimated* K, const BlendRef& b, u16 i)
+void ik_anim_state::follow(IKinematicsAnimated& model, const u16 part)
 {
-    VERIFY(K);
-    is_step = false;
-    do_glue = false;
-    if (!b)
-    {
-        current_blend = {};
+    *this = {};
+    if (part >= MAX_PARTS)
         return;
-    }
-    CMotionDef& m_def_new = *K->LL_GetMotionDef(b->motionID);
-
-    if (m_def_new.marks.size() <= i)
-        return;
-
-    if (b_is_blending(current_blend, b))
+    float most = -1.f;
+    for (u32 n = 0, count = model.LL_PartBlendsCount(part); n < count; ++n)
     {
-        CMotionDef& m_def_cur = *K->LL_GetMotionDef(current_blend->motionID);
-        bool is_cur_step = (m_def_cur.marks.size() > i) && blend_in(*current_blend, m_def_cur.marks[i]);
-        bool any_idle = (m_def_cur.flags & esmIdle) || (m_def_new.flags & esmIdle);
-        bool is_new_step = blend_in(*b, m_def_new.marks[i]);
-        bool any_step = is_cur_step || is_new_step;
-        bool step_all = is_cur_step && is_new_step;
-
-        do_glue = step_all || (any_idle && is_new_step);
-        is_step = (!any_idle && any_step) || (any_idle && do_glue);
-    }
-    else
-    {
-        is_step = blend_in(*b, m_def_new.marks[i]);
-        current_blend = b;
-        do_glue = true;
+        const BlendRef blend = model.LL_PartBlend(part, n);
+        if (!blend)
+            continue;
+        const CMotionDef* const def = model.LL_GetMotionDef(blend->motionID);
+        if (!def)
+            continue;
+        const gait::Gait* const gait = known_gait(model, *blend);
+        const bool by_marks = has_marks(*def);
+        // One that goes out counts for less than any that stays. Of the rest the one that is seen the most leads, and one whose
+        // feet are not known has to be seen twice as much.
+        constexpr float unknown = 0.5f, stays = 2.f;
+        const float weight = clampr(blend->blendAmount, 0.f, 1.f) * (by_marks || gait ? 1.f : unknown) +
+            (blend->blend_state() == CBlend::eFalloff ? 0.f : stays);
+        if (weight <= most)
+            continue;
+        most = weight;
+        m_blend = blend;
+        m_motion = def;
+        m_gait = gait;
+        m_marked = by_marks;
     }
 }
 
-bool ik_anim_state::time_step_begin(IKinematicsAnimated* K, const CBlend& B, u16 limb_id, float& time)
+bool ik_anim_state::stands(const u16 number, const u32 foot, const float ahead) const
 {
-    time = 0;
-    if (!B.playing || B.speed <= EPS_S)
+    const CBlend* const blend = m_blend.get();
+    if (!blend)
         return false;
-    CMotionDef& m_def_cur = *K->LL_GetMotionDef(B.motionID);
-    if (m_def_cur.marks.size() <= limb_id || !!(m_def_cur.flags & esmIdle))
-        return false;
-    motion_marks& marks = m_def_cur.marks[limb_id];
-    if (marks.is_empty())
-        return false;
-    // Real seconds: whoever predicts the pose applies the speed of the blend itself.
-    time = time_to_next_mark(B, marks) / B.speed;
-    VERIFY(time < FLT_MAX);
-    return true;
+    const float moment = moment_of(*blend, ahead);
+    if (m_marked)
+        return number < m_motion->marks.size() && m_motion->marks[number].pick_mark(moment);
+    return m_gait && m_gait->stands(foot, moment);
+}
+
+float ik_anim_state::lands_in(const u16 number, const u32 foot) const
+{
+    const CBlend* const blend = m_blend.get();
+    if (!blend || rate_of(*blend) <= EPS_S || (m_motion->flags & esmIdle))
+        return -1.f;
+    const float moment = moment_of(*blend, 0.f);
+    float time = -1.f;
+    if (m_marked)
+    {
+        if (number >= m_motion->marks.size() || m_motion->marks[number].is_empty())
+            return -1.f;
+        const motion_marks& marks = m_motion->marks[number];
+        time = marks.time_to_next_mark(moment);
+        if (time == FLT_MAX)
+        {
+            if (blend->stop_at_end)
+                return -1.f;
+            time = blend->timeTotal - moment + marks.all().front().first;
+        }
+    }
+    else if (m_gait && m_gait->kind != gait::Kind::Idle)
+        time = m_gait->lands_in(foot, moment);
+    // Real seconds: who foresees a pose applies the rate of the motion itself.
+    return time < 0.f ? -1.f : time / blend->speed;
+}
+
+Fvector ik_anim_state::goes() const
+{
+    const CBlend* const blend = m_blend.get();
+    if (!blend || !m_gait || !m_gait->goes() || (m_gait->travels && !blend->in_place))
+        return {};
+    const Fvector way = m_gait->kind == gait::Kind::Loop ? m_gait->velocity : m_gait->velocity_at(blend->timeCurrent);
+    return Fvector().mul(way, rate_of(*blend));
 }

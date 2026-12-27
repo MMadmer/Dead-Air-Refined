@@ -46,9 +46,16 @@ struct JointLimits
 
 // Brings the second body to a speed and holds it there with no more than a torque in N m, a force in N along an axis.
 // At a speed of zero it is what a joint resists with.
+// With a frequency it is a spring as well: it pulls the body to `goal`, all of it with no more than `most`.
 struct JointDrive
 {
     float speed{}, most{};
+    float goal{}; // by the axes and units of JointLimits, and never beyond the limits
+    float frequency{}; // Hz the spring would swing with
+    float damping{1.f}; // 1: it comes to the goal and stays, less: it swings about it
+    // What the spring has to turn, with all that hangs on it: kg m2 about an axis, kg along one. Without it the two
+    // bodies are taken for all there is.
+    float weight{};
 
     bool operator==(const JointDrive&) const = default;
 };

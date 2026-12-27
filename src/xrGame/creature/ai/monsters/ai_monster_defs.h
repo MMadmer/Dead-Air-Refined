@@ -272,6 +272,8 @@ struct SAnimItem
 
     SVelocityParam velocity;
 
+    xr_vector<MotionID> motions; // of the model it has now, by their numbers
+
     struct Effects
     {
         anim_string front;

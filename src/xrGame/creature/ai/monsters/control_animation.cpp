@@ -1,15 +1,20 @@
 #include "StdAfx.h"
 #include "creature/ai/monsters/control_animation.h"
 #include "creature/ai/monsters/basemonster/base_monster.h"
+#include "creature/ai/monsters/control_animation_base.h"
 #include "creature/ai/monsters/control_manager.h"
 #include "alife/ai_trace.h"
 #include "object/GameObject.h"
 #include "player/step_manager.h"
 
+#include <algorithm>
+#include <utility>
+
 void SAnimationPart::set_motion(MotionID const& m)
 {
     VERIFY(m.valid());
     motion = m;
+    start.reset();
 }
 
 void CControlAnimation::reinit()
@@ -19,6 +24,7 @@ void CControlAnimation::reinit()
     m_skeleton_animated = smart_cast<IKinematicsAnimated*>(m_object->Visual());
 
     m_anim_events.clear();
+    m_strikes.drop();
 
     m_global_animation_end = false;
 }
@@ -34,11 +40,12 @@ void CControlAnimation::update_frame()
     // move to schedule update
     m_skeleton_animated->UpdateTracks();
 
+    // The events of the motion come before its end is told and another one takes its place.
+    check_events(m_data.global);
+
     check_callbacks();
 
     play();
-
-    check_events(m_data.global);
 }
 
 static void global_animation_end_callback(CBlend* B)
@@ -78,20 +85,24 @@ void CControlAnimation::play_part(SAnimationPart& part, PlayCallback callback)
     if (bone_or_part == u16(-1))
         bone_or_part = m_skeleton_animated->LL_PartID("default");
 
-    // initialize synchronization of prev and current animation
+    // initialize synchronization of prev and current animation: of those that repeat by themselves, not of a gait that is
+    // kept going round
     float pos = -1.f;
-    if (part.blend && !part.blend->stop_at_end)
+    CMotionDef* const before = part.blend ? m_skeleton_animated->LL_GetMotionDef(part.blend->motionID) : nullptr;
+    if (before && !part.blend->stop_at_end && !before->StopAtEnd())
         pos = fmod(part.blend->timeCurrent, part.blend->timeTotal) / part.blend->timeTotal;
 
-    part.blend = m_skeleton_animated->LL_PlayCycle(bone_or_part, part.get_motion(), TRUE, callback, this);
+    const std::optional<CycleStart> start = std::exchange(part.start, std::nullopt);
+    part.blend = start ? m_skeleton_animated->PlayCycle(bone_or_part, part.get_motion(), *start, callback, this) :
+                         m_skeleton_animated->LL_PlayCycle(bone_or_part, part.get_motion(), TRUE, callback, this);
 
     // synchronize prev and current animations
-    if ((pos > 0) && part.blend && !part.blend->stop_at_end)
+    if (!start && (pos > 0) && part.blend && !part.blend->stop_at_end)
     {
         part.blend->timeCurrent = part.blend->timeTotal * pos;
     }
 
-    part.time_started = Device.dwTimeGlobal;
+    part.passed = part.blend ? part.blend->timeCurrent / part.blend->timeTotal : 0.f;
     part.actual = true;
     AiTrace::put(AiTrace::Event::Motion, m_object->ID(), part.get_motion().val(), bone_or_part);
 
@@ -99,15 +110,6 @@ void CControlAnimation::play_part(SAnimationPart& part, PlayCallback callback)
 
     if (part.blend)
         m_object->CStepManager::on_animation_start(part.get_motion(), part.blend);
-
-    auto it = m_anim_events.find(part.get_motion());
-    if (it != m_anim_events.end())
-    {
-        for (auto event_it = it->second.begin(); event_it != it->second.end(); ++event_it)
-        {
-            event_it->handled = false;
-        }
-    }
 }
 
 void CControlAnimation::add_anim_event(MotionID motion, float time_perc, u32 id)
@@ -132,30 +134,75 @@ void CControlAnimation::add_anim_event(MotionID motion, float time_perc, u32 id)
     m_anim_events[motion].push_back(event);
 }
 
-void CControlAnimation::check_events(SAnimationPart& part)
+void CControlAnimation::learn_strikes()
 {
-    if (part.get_motion().valid() && part.actual && part.blend)
+    xr_vector<strike::Row> rows;
+    for (const auto& [motion, events] : m_anim_events)
     {
-        auto it = m_anim_events.find(part.get_motion());
-        if (it != m_anim_events.end())
+        for (const SAnimationEvent& event : events)
         {
-            float cur_perc =
-                float(Device.dwTimeGlobal - part.time_started) / ((part.blend->timeTotal / part.blend->speed) * 1000);
-
-            for (auto event_it = it->second.begin(); event_it != it->second.end(); ++event_it)
-            {
-                SAnimationEvent& event = *event_it;
-                if (!event.handled && (event.time_perc < cur_perc))
-                {
-                    event.handled = true;
-
-                    // gen event
-                    SAnimationSignalEventData anim_event(part.get_motion(), event.time_perc, event.event_id);
-                    m_man->notify(ControlCom::eventAnimationSignal, &anim_event);
-                }
-            }
+            if (event.event_id != eAnimationHit)
+                continue;
+            float until = 1.f;
+            for (const SAnimationEvent& next : events)
+                if (next.event_id == eAnimationHit && next.time_perc > event.time_perc)
+                    until = std::min(until, next.time_perc);
+            const SAAParam& blow = m_object->anim().AA_GetParams(motion, event.time_perc);
+            rows.push_back({.motion = motion,
+                .time = event.time_perc,
+                .until = until,
+                .yaw = (blow.foh.from_yaw + blow.foh.to_yaw) / 2.f,
+                .distance = blow.dist});
         }
     }
+    m_strikes.learn(*m_object, rows);
+}
+
+// By the time of the motion itself, whatever its speed and however long the frame was.
+void CControlAnimation::check_events(SAnimationPart& part)
+{
+    constexpr float all = flt_max;
+    if (!part.blend)
+        return;
+
+    const CBlend& blend = *part.blend;
+    const bool ended = blend.stop_at_end && blend.timeCurrent >= blend.last();
+    // What another motion takes the place of shows its own no more.
+    if (!ended && (!part.actual || blend.blend_state() == CBlend::eFalloff))
+    {
+        part.passed = all;
+        return;
+    }
+
+    const float now = ended ? all : blend.timeCurrent / blend.timeTotal;
+    const bool turned = !blend.stop_at_end && now < part.passed && part.passed < all;
+    const float before = std::exchange(part.passed, now);
+    const MotionID motion = blend.motionID;
+    const auto events = m_anim_events.find(motion);
+    if (events == m_anim_events.end())
+        return;
+
+    const auto come = [&](const float from, const float to) {
+        for (size_t n = 0; n < events->second.size(); ++n)
+        {
+            const SAnimationEvent event = events->second[n];
+            if (event.time_perc < from || event.time_perc >= to)
+                continue;
+            SAnimationSignalEventData signal(motion, event.time_perc, event.event_id);
+            m_man->notify(ControlCom::eventAnimationSignal, &signal);
+        }
+    };
+    if (!turned)
+    {
+        come(before, now);
+        return;
+    }
+    come(before, all);
+    come(0.f, now);
+    // An attack whose clip repeats is over when it has turned, or the beast would never come out of it. A flight ends with
+    // the leap.
+    if (!m_strikes.leaps() && std::ranges::contains(events->second, u32(eAnimationHit), &SAnimationEvent::event_id))
+        m_global_animation_end = true;
 }
 
 void CControlAnimation::check_callbacks()
@@ -178,8 +225,11 @@ void CControlAnimation::restart(SAnimationPart& part, const float from, PlayCall
         bone_or_part = m_skeleton_animated->LL_PartID("default");
 
     part.blend = m_skeleton_animated->LL_PlayCycle(bone_or_part, part.get_motion(), TRUE, callback, this);
-    if (part.blend)
-        part.blend->timeCurrent = from;
+    if (!part.blend)
+        return;
+    part.blend->timeCurrent = from;
+    part.passed = from / part.blend->timeTotal;
+    m_object->CStepManager::on_animation_start(part.get_motion(), part.blend);
 }
 
 float CControlAnimation::moment() const { return m_data.global.blend ? m_data.global.blend->timeCurrent : 0.f; }
@@ -187,8 +237,12 @@ float CControlAnimation::moment() const { return m_data.global.blend ? m_data.gl
 void CControlAnimation::restart(const float from)
 {
     m_skeleton_animated = smart_cast<IKinematicsAnimated*>(m_object->Visual());
+    learn_strikes();
 
     restart(m_data.global, from, global_animation_end_callback);
+    // On another model a strike that lasts goes on; from its beginning it is another one.
+    if (from > 0.f)
+        m_strikes.go_on(m_data.global.blend);
 }
 
 // get motion time, when just MotionID available

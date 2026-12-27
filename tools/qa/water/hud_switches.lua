@@ -1,9 +1,9 @@
--- Many hand-cycle switches at many phases, for an A/B of hud_cycle_match: a rifle drawn, the player
+-- Many hand-cycle switches at many phases: a rifle drawn, the player
 -- walks and toggles the sprint eight times, then stops and goes six times; the hands' lead_gun
 -- bone is logged every frame and every switch is marked (tools: trace_trans-style peak per switch).
 --
 --   tools\qa\Run-WaterQa.ps1 -Name hud-sw-on -Scenario hud_switches -Save qa_meadow -KeepShaderCache
---        -PreCommands 'rs_always_active on','hud_cycle_match 2'
+--        -PreCommands 'rs_always_active on'
 local stage, t0, frames = 0, 0, 0
 local held = {}
 local function cmd(s) get_console():execute(s) end

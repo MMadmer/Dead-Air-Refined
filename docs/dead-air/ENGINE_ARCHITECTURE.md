@@ -193,7 +193,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 | Objects | the frame update of all objects but the player and what he carries, on the places the steps of this frame left: weapons, timers, animation state; then the destroyed ones go, and no later phase meets them |
 | Camera | a last look at the devices; the update of the player and what he carries: the camera stack, the view the first-person hands hang on, the weapon; what follows all of them: contacts with surfaces, the bodies in the world, the listener |
 | Interface | the HUD and what of the level follows the eye or the shots: its scripts, the tracers, the shells; the menu, the windows of the game and the loading screen; the view is fixed; the effects and the crowds take their steps (`EFFECTS.md`, "How it works") |
-| Pose | who came or went among the restrictors is put into the lists of the creatures; the first-person hands and all they hold are placed and posed, once; the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others and the light fixtures at the bones that hold them; from here to End a pose stands still |
+| Pose | who came or went among the restrictors is put into the lists of the creatures; the first-person hands and all they hold are placed and posed, once; the legs of people who walk get the clip and the moment of it that fit their way and their feet ("matches": jobs search, the clips are started on the thread of the game); the motions advance and tell the ends they come to; the skeletons the last frame read are posed by jobs: layers, limbs, bounds, palettes; the weapons settle in the hands of others and the light fixtures at the bones that hold them; from here to End a pose stands still |
 | Render | the picture is recorded from what was published |
 | Beside | jobs that run beside Render over data it does not read: perception, paths, bullets, what the entities hear of their objects |
 | End | queues are swapped; what is due but in no hurry takes the time the frame has to spare |
@@ -750,7 +750,8 @@ The joints go on the way they went and come to rest within a few tenths of a sec
 in the time the files and `[animation_blend]` give. When that is interrupted, the pose shown then is taken down again: a
 part is one pose and one cycle, however often it changes its mind. The old cycles are kept with their clocks until they
 would have faded away, for those who wait for it. The hands of the player are the exception (`LL_KeepAuthoredBlends`):
-their cycles are made to go on together.
+their cycles are made to go on together, and only a cycle that is asked for with a time to come in within
+(`CycleStart::within`) takes the shown pose with it.
 
 **The player's hands have one owner at a time** (`hands::Director`, `src/xrGame/item/HandsDirector.h`; the hands hold
 it). Whoever needs them - a script, a load, a ladder, a seat, a scene, the PDA, a creature, a roll, a death - asks with a
@@ -794,7 +795,16 @@ floor, a slope or a wall. What lies under the feet is asked with the first pose 
 frame that is drawn a job of the phase Pose -, and becomes a contact, a point and a normal; the solver knows contacts
 alone. So a creature nobody poses asks for no ground, and a foot meets the ground of this very frame. Its rays leave
 every creature out before the collision is asked for: a pose never waits for the pose of another creature. A new
-creature brings bones and contacts, not a solver.
+creature brings bones and contacts, not a solver. The steps are turned and stretched to the way the body really goes
+(`limbs::Stride`), and a foot stands where it came down until its motion lifts it; one that is dragged too far takes a step
+of its own (`limbs::Foot`), through the air and never along the ground. Of a body that turns on the spot one foot steps at a
+time while the other one waits; a foot that is faster than any body drags it swings, however low its motion has it.
+
+**What a motion does with the feet is measured, not written down** (`gait::Book`, `src/xrCore/Animation/Gait.h`). The bones
+of the legs are told to the skeleton once (`LL_TellLegs`); a job then reads the keys of a motion the first time somebody asks
+for its gait: when each foot stands, how fast and where the feet take the body, whether it is a loop, a start, a stop or a
+turn. All that are drawn by one model share the answers. Until there is one, and for a motion whose feet cannot be
+believed, everybody does without it: the clip plays as its file says.
 
 **A ray among the things of a level** (`CObjectSpace`, `src/xrCDB/xr_area.h`) finds the bounds it passes in the spatial index
 and asks the form of each. When it wants the nearest hit it goes to them in the order it comes to them, no farther than
@@ -866,6 +876,9 @@ body is always an `SPHContactOwner`: the rules, the listeners and the object of 
 - A joint of the game (`CPHJoint`) keeps the bones' own axes and signs and makes one joint of the solver of them; its limits
   and its friction are that joint's. What scripts and cars ask of it - angles, speeds, motors - is answered in the
   game's axes.
+- A joint may be a muscle (`CPhysicsShell::hold_pose`, `let_go`): it pulls its element into a pose of the model by a spring,
+  given as a frequency for all that hangs on the joint and a greatest torque. What is set as its friction meanwhile is felt
+  after it is let go.
 - A shell goes on wheels when it is told which bones they are (`CPhysicsShell::go_on_wheels`, `CPHVehicle`): the joint of a
   wheel says where it hangs, what it spins about, how it is sprung and how far it is steered, its form how large it is. The
   first element carries them: it has their mass, takes what pushes them, and keeps off walls by a guard over each wheel,

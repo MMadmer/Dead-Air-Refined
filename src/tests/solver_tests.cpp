@@ -10,6 +10,7 @@
 #include "xrCDB/xrCDB.h"
 #include "xrPhysics/Solver/SolverVehicle.h"
 #include "xrPhysics/Solver/SolverWorld.h"
+#include "xrPhysics/matrix_utils.h"
 
 #include <algorithm>
 #include <array>
@@ -1149,6 +1150,186 @@ TEST(solver, limbs_bend_as_far_as_their_joints)
     arena.world->remove(limbs[1]);
     arena.run(1.f);
     CHECK(arena.world->point(joints[1]).distance_to(arena.at(other)) < 0.3f);
+}
+
+// An arm of 4 kg, half a metre long and held by its end, along x from where it hangs.
+struct Arm
+{
+    static constexpr float mass = 4.f;
+    static inline const float weight = mass * default_world_gravity;
+    static constexpr float inertia = mass * (0.25f + 0.0064f) / 12.f + mass * 0.0625f; // about the end
+
+    const Arena& arena;
+    BodyId body;
+    Solver::JointId joint;
+
+    Arm(const Arena& over, Solver::JointKind kind, const Fvector& along, bool falls, BodyId first = BodyId::none)
+        : arena(over)
+    {
+        body = arena.add(box_part(vec(0.25f, 0.04f, 0.04f), mWoodBox, vec(0.25f, 0.f, 0.f)), mass, vec(0.f, 3.f, 0.f),
+            [&](BodyDesc& desc) { desc.falls = falls; });
+        Solver::JointDesc desc;
+        desc.kind = kind;
+        desc.first = first;
+        desc.second = body;
+        desc.at = vec(0.f, 3.f, 0.f);
+        desc.along = along;
+        desc.across = vec(along.y, along.z, along.x);
+        for (Solver::JointAxis& axis : desc.axes)
+            axis.limits = Solver::JointLimits::none();
+        joint = arena.world->join(desc);
+    }
+
+    void pull(u32 axis, float goal, float frequency, float most) const
+    {
+        arena.world->set_drive(
+            joint, axis, {.most = most, .goal = goal, .frequency = frequency, .weight = inertia});
+    }
+    float angle() const { return arena.world->position(joint, 0); }
+};
+
+TEST(solver, a_muscle_comes_to_its_angle_and_stays)
+{
+    const Arena arena(wide_floor());
+    const Arm arm(arena, Solver::JointKind::hinge, vec(0.f, 1.f, 0.f), false);
+    arm.pull(0, 0.8f, 3.f, 1000.f);
+    arena.run(0.1f);
+    CHECK_NEAR(arm.angle(), 0.45f, 0.1f);
+    arena.run(1.f, [&] { CHECK(arm.angle() < 0.82f); });
+    CHECK_NEAR(arm.angle(), 0.8f, 0.005f);
+    CHECK_NEAR(arena.world->speed(arm.joint, 0), 0.f, 0.01f);
+
+    // No farther than the joint goes.
+    arena.world->set_limits(arm.joint, 0, {-0.5f, 0.9f});
+    arm.pull(0, 1.5f, 3.f, 1000.f);
+    arena.run(1.f);
+    CHECK_NEAR(arm.angle(), 0.9f, 0.02f);
+
+    // Let go it is what it was: it goes on as it is pushed.
+    arena.world->set_limits(arm.joint, 0, Solver::JointLimits::none());
+    arena.world->set_drive(arm.joint, 0, {});
+    arena.world->set_velocity(arm.body, vec(0.f, 0.f, 0.f), vec(0.f, 0.f, 0.f));
+    const float rests = arm.angle();
+    arena.run(0.5f);
+    CHECK_NEAR(arm.angle(), rests, 0.01f);
+}
+
+TEST(solver, a_muscle_bears_a_load_as_far_as_it_can)
+{
+    const Arena arena(wide_floor());
+    const Arm arm(arena, Solver::JointKind::hinge, vec(0.f, 0.f, 1.f), true);
+    // It sinks until the spring bears the weight at the middle of the arm.
+    const float stiffness = Arm::inertia * _sqr(PI_MUL_2 * 3.f);
+    const float load = Arm::weight * 0.25f;
+    arm.pull(0, 0.f, 3.f, 1000.f);
+    arena.run(2.f);
+    const float sinks = arm.angle();
+    CHECK_NEAR(sinks, -load * std::cos(sinks) / stiffness, 0.01f);
+
+    // Weaker than the load it gives way ...
+    float lowest = 0.f;
+    arm.pull(0, 0.f, 3.f, 0.75f * load);
+    arena.run(1.f, [&] { lowest = std::min(lowest, arm.angle()); });
+    CHECK(lowest < -0.6f);
+    // ... and takes it up again as soon as it is as strong as before.
+    arm.pull(0, 0.f, 3.f, 1000.f);
+    arena.run(2.f);
+    CHECK_NEAR(arm.angle(), sinks, 0.01f);
+}
+
+TEST(solver, a_ball_comes_to_a_turn)
+{
+    const Arena arena(wide_floor());
+    const Arm arm(arena, Solver::JointKind::ball, vec(1.f, 0.f, 0.f), false);
+    Fmatrix goal;
+    goal.setHPB(0.5f, -0.4f, 0.3f).c = vec(0.f, 3.f, 0.f);
+    const auto angles = arena.world->angles(arm.joint, goal);
+    for (u32 axis = 0; axis < angles.size(); ++axis)
+        arm.pull(axis, angles[axis], 4.f, 1000.f);
+    arena.run(1.5f);
+    const Fmatrix stands = arena.world->place(arm.body);
+    CHECK(stands.i.distance_to(goal.i) < 0.01f);
+    CHECK(stands.j.distance_to(goal.j) < 0.01f);
+    CHECK(stands.c.distance_to(goal.c) < 0.01f);
+    for (u32 axis = 0; axis < angles.size(); ++axis)
+        CHECK_NEAR(arena.world->position(arm.joint, axis), angles[axis], 0.01f);
+}
+
+TEST(solver, muscles_of_a_slow_game_do_not_shake)
+{
+    const Arena arena(wide_floor());
+    const Arm upper(arena, Solver::JointKind::hinge, vec(0.f, 0.f, 1.f), true);
+    const BodyId lower =
+        arena.add(box_part(vec(0.25f, 0.03f, 0.03f), mWoodBox, vec(0.25f, 0.f, 0.f)), 2.f, vec(0.5f, 3.f, 0.f));
+    Solver::JointDesc desc;
+    desc.first = upper.body;
+    desc.second = lower;
+    desc.at = vec(0.5f, 3.f, 0.f);
+    for (Solver::JointAxis& axis : desc.axes)
+        axis.limits = {-1.f, 1.f};
+    const Solver::JointId elbow = arena.world->join(desc);
+
+    // Told where to be fifteen times a second, far away each time and by a spring that is stiff.
+    const auto pull = [&](float goal) {
+        upper.pull(0, goal, 8.f, 200.f);
+        for (u32 axis = 0; axis < Solver::JointDesc::most_axes; ++axis)
+            arena.world->set_drive(elbow, axis, {.most = 60.f, .goal = goal, .frequency = 8.f, .weight = 0.17f});
+    };
+    for (int frame = 0; frame < 45; ++frame)
+    {
+        pull(frame % 2 ? 0.6f : -0.6f);
+        arena.run(1.f / 15.f, [&] {
+            CHECK(_abs(upper.angle()) < 1.5f);
+            const Fmatrix before = arena.world->place(upper.body);
+            Fvector end;
+            before.transform_tiny(end, vec(0.5f, 0.f, 0.f));
+            CHECK(end.distance_to(arena.at(lower)) < 0.05f);
+        });
+    }
+    pull(0.f);
+    arena.run(2.f);
+    arena.run(0.5f, [&] {
+        CHECK(arena.world->turning(upper.body).magnitude() < 0.02f);
+        CHECK(arena.world->turning(lower).magnitude() < 0.02f);
+    });
+}
+
+TEST(solver, a_muscle_goes_over_with_its_joint)
+{
+    const Arena arena(wide_floor());
+    const auto stand = [&] {
+        return arena.add(box_part(vec(0.05f, 0.05f, 0.05f), mBricks), 1.f, vec(-0.1f, 3.f, 0.f),
+            [](BodyDesc& desc) { desc.motion = Motion::still; });
+    };
+    const Arm arm(arena, Solver::JointKind::hinge, vec(0.f, 1.f, 0.f), false, stand());
+    arm.pull(0, 0.6f, 3.f, 1000.f);
+    arena.world->rejoin(arm.joint, stand());
+    arena.run(1.f);
+    CHECK_NEAR(arm.angle(), 0.6f, 0.01f);
+}
+
+TEST(solver, two_poses_tell_how_a_body_turns)
+{
+    const Arena arena(wide_floor());
+    const BodyId body = arena.add(ball_part(0.2f, mWoodBox), 5.f, vec(0.f, 3.f, 0.f), [](BodyDesc& desc) {
+        desc.falls = false;
+        desc.place.setHPB(0.7f, 0.4f, -0.3f).c = vec(0.f, 3.f, 0.f);
+    });
+    for (const Fvector& turning : {vec(4.f, 0.f, 0.f), vec(0.f, -3.f, 0.f), vec(1.f, 2.f, -4.f)})
+    {
+        arena.world->set_velocity(body, vec(0.f, 0.f, 0.f), turning);
+        const Fmatrix before = arena.world->place(body);
+        arena.run(5.f * fixed_step);
+        const Fvector told = turning_between(before, arena.world->place(body), 5.f * fixed_step);
+        // The air takes a little of it.
+        CHECK(told.distance_to(turning) < 0.1f * turning.magnitude());
+    }
+    // A large turn is told whole, and none is none.
+    Fmatrix turned = Fidentity;
+    turned.i = vec(std::cos(2.5f), std::sin(2.5f), 0.f);
+    turned.j = vec(-std::sin(2.5f), std::cos(2.5f), 0.f);
+    CHECK_NEAR(turning_between(Fidentity, turned, 1.f).z, 2.5f, 1e-3f);
+    CHECK(turning_between(turned, turned, 0.1f).magnitude() < 1e-4f);
 }
 
 TEST(solver, a_body_tells_what_it_bears)

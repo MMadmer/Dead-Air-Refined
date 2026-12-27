@@ -16,6 +16,8 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "creature/detail_path_manager.h"
 #include "xrAICore/Navigation/ai_object_location.h"
+#include "creature/enemy_manager.h"
+#include "creature/memory_manager.h"
 #include "creature/movement_manager.h"
 #include "alife/location_manager.h"
 #include "xrSound/SoundTypes.h"
@@ -59,7 +61,8 @@ void CAI_Rat::init()
     m_hit_direction.set(0, 0, 1);
     m_hit_time = 0;
     m_tpCurrentGlobalAnimation.invalidate();
-    m_bActionStarted = false;
+    m_played = {};
+    m_bite.drop();
     m_bFiring = false;
     m_previous_query_time = 0;
     m_tGoalDir.set(10.0f * (Random.randF() - Random.randF()), 10.0f * (Random.randF() - Random.randF()),
@@ -291,6 +294,7 @@ bool CAI_Rat::net_Spawn(CSE_Abstract* DC)
     movement().enable_movement(false);
 
     load_animations();
+    m_bite.learn(m_tRatAnimations.tNormal.tGlobal.tpaAttack[2], m_fAttackDistance);
 
     if (g_Alive())
         Level().seniority_holder().team(g_Team()).squad(g_Squad()).group(g_Group()).m_dwLastActionTime = 0;
@@ -395,6 +399,11 @@ void CAI_Rat::UpdateCL()
     if (!Useful())
     {
         const AiTrace::Update update(ID(), AiTrace::Work::Frame);
+        // It eats with the same clip: only an attack hurts.
+        if (g_Alive() && m_tAction == eRatActionAttackBegin)
+            m_bite.look(m_played, memory().enemy().selected());
+        else
+            m_bite.drop();
         inherited::UpdateCL();
         Exec_Look(Device.fTimeDelta);
 

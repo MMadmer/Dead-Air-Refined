@@ -1,0 +1,592 @@
+actors\stalker_bandit\stalker_bandit_1
+  barricade_1_run_0 unknown 0.00 0.00 stands 0.00 0.00
+  cl_run_back_0 unknown 0.00 0.00 stands 0.00 0.00
+  cl_run_fwd_0 unknown 0.00 0.00 stands 0.00 0.00
+  cl_run_ls_0 unknown 0.00 0.00 stands 0.00 0.00
+  cl_run_rs_0 unknown 0.00 0.00 stands 0.00 0.00
+  cr_run_back_0 loop 2.51 0.00 stands 0.52 0.49
+  cr_run_fwd_0 loop 2.43 0.00 stands 0.58 0.53
+  cr_run_ls_0 loop 2.43 0.00 stands 0.48 0.38
+  cr_run_rs_0 loop 2.45 0.00 stands 0.47 0.51
+  cr_turn unknown 0.00 0.00 stands 0.00 0.00
+  cr_turn_left_0 loop 0.43 -0.99 stands 0.53 0.71
+  cr_turn_left_1 unknown 0.00 0.00 stands 0.00 0.00
+  cr_turn_right_0 loop 0.42 1.00 stands 0.53 0.78
+  cr_turn_right_1 unknown 0.00 0.00 stands 0.00 0.00
+  cr_walk_back_0 loop 1.05 0.00 stands 0.75 0.70
+  cr_walk_back_0_ loop 1.05 0.00 stands 0.75 0.70
+  cr_walk_f loop 1.05 0.00 stands 0.73 0.70
+  cr_walk_fwd_0 loop 1.05 0.00 stands 0.74 0.69
+  cr_walk_fwd_0_ loop 1.05 0.00 stands 0.76 0.70
+  cr_walk_ls_0 loop 1.05 0.00 stands 0.77 0.74
+  cr_walk_ls_0_ loop 1.06 0.00 stands 0.77 0.71
+  cr_walk_rs_0 loop 1.05 0.00 stands 0.77 0.74
+  cr_walk_rs_0_ unknown 0.00 0.00 stands 0.00 0.00
+  cut_scene_walk_0 other 0.35 -0.31 stands 0.77 0.79
+  cut_scene_walk_cykl_0 pivot 0.67 -0.62 stands 0.66 0.58
+  cut_scene_walk_in_cykl_0 other 0.58 -0.69 stands 0.68 0.56
+  cut_scene_walk_out_0 other 0.76 0.13 stands 0.69 0.68
+  dmg_norm_run_back_0 unknown 0.00 0.00 stands 0.00 0.00
+  dmg_norm_run_fwd_0 loop 1.79 0.00 stands 0.68 0.48
+  dmg_norm_run_fwd_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_run_ls_0 loop 1.82 -0.79 stands 0.67 0.48
+  dmg_norm_run_rs_0 loop 2.03 0.00 stands 0.65 0.47
+  dmg_norm_torso_0_run_0 loop 1.79 0.00 stands 0.68 0.48
+  dmg_norm_torso_0_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_0_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_0_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_10_run_0 loop 1.80 0.00 stands 0.68 0.47
+  dmg_norm_torso_10_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_10_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_10_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_1_run_0 loop 1.79 0.00 stands 0.68 0.48
+  dmg_norm_torso_1_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_1_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_1_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_2_run_0 loop 1.80 0.00 stands 0.68 0.47
+  dmg_norm_torso_2_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_2_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_2_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_3_run_0 loop 1.79 0.00 stands 0.68 0.48
+  dmg_norm_torso_3_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_3_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_3_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_4_run_0 loop 1.79 0.00 stands 0.68 0.48
+  dmg_norm_torso_4_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_4_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_4_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_6_run_0 loop 1.79 0.00 stands 0.68 0.48
+  dmg_norm_torso_6_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_8_run_0 loop 1.80 0.00 stands 0.68 0.47
+  dmg_norm_torso_8_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_8_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_8_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_9_run_0 loop 1.80 0.00 stands 0.68 0.47
+  dmg_norm_torso_9_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_9_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_9_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_turn idle 0.00 0.00 stands 1.00 1.00
+  dmg_norm_turn_left_0 turn 0.00 -1.89 stands 0.74 0.60
+  dmg_norm_turn_left_1 turn 0.00 -1.89 stands 0.74 0.60
+  dmg_norm_turn_right_0 turn 0.00 1.88 stands 0.71 0.56
+  dmg_norm_turn_right_1 turn 0.00 1.88 stands 0.71 0.56
+  dmg_norm_walk_back_0 loop 0.78 0.07 stands 0.69 0.63
+  dmg_norm_walk_fwd_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_walk_fwd_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_walk_ls_0 loop 0.81 0.00 stands 0.65 0.64
+  dmg_norm_walk_rs_0 loop 0.95 0.00 stands 0.74 0.69
+  drunk other 0.82 0.00 stands 0.54 0.59
+  drunk_idle_0 idle 0.00 0.00 stands 1.00 1.00
+  drunk_walk_0 other 0.73 0.00 stands 0.67 0.67
+  norm_run_back_0 loop 3.02 0.00 stands 0.41 0.43
+  norm_run_back_0_ loop 3.02 0.00 stands 0.41 0.43
+  norm_run_back_ls_0 loop 2.51 0.00 stands 0.41 0.45
+  norm_run_back_rs_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_fwd_0 loop 3.85 0.00 stands 0.33 0.41
+  norm_run_fwd_00 unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_fwd_0_ loop 3.85 0.00 stands 0.33 0.41
+  norm_run_fwd_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_run_fwd_ls_0 loop 2.69 0.00 stands 0.42 0.45
+  norm_run_fwd_rs_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_ls_0 loop 2.03 0.00 stands 0.50 0.46
+  norm_run_ls_0= unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_ls_0_ unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_rs_0 loop 1.98 0.00 stands 0.57 0.54
+  norm_run_rs_0= unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_rs_0_ unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_rs_0__ loop 2.72 0.00 stands 0.45 0.48
+  norm_torso_0_run_0 loop 3.95 0.00 stands 0.37 0.29
+  norm_torso_0_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_0_walk_0 loop 1.57 0.00 stands 0.60 0.65
+  norm_torso_0_walk_1 loop 1.07 0.00 stands 0.75 0.62
+  norm_torso_10_run_0 loop 3.95 0.00 stands 0.37 0.29
+  norm_torso_10_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_10_walk_0 loop 1.57 0.00 stands 0.68 0.65
+  norm_torso_10_walk_1 loop 1.11 0.00 stands 0.75 0.71
+  norm_torso_1_run_0 loop 3.95 0.00 stands 0.37 0.29
+  norm_torso_1_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_1_walk_0 loop 1.57 0.00 stands 0.60 0.65
+  norm_torso_1_walk_1 loop 1.15 0.00 stands 0.74 0.67
+  norm_torso_2_run_0 loop 3.85 0.00 stands 0.37 0.34
+  norm_torso_2_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_2_walk_0 loop 1.57 0.00 stands 0.68 0.65
+  norm_torso_2_walk_1 loop 1.07 0.00 stands 0.75 0.62
+  norm_torso_3_run_0 loop 3.85 0.00 stands 0.37 0.34
+  norm_torso_3_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_3_walk_0 loop 1.57 0.00 stands 0.68 0.65
+  norm_torso_3_walk_1 loop 1.11 0.00 stands 0.75 0.71
+  norm_torso_4_run_0 loop 3.95 0.00 stands 0.37 0.29
+  norm_torso_4_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_4_walk_0 loop 1.57 0.00 stands 0.60 0.65
+  norm_torso_4_walk_1 loop 1.15 0.00 stands 0.74 0.67
+  norm_torso_5_run_0 loop 3.95 0.00 stands 0.37 0.29
+  norm_torso_5_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_5_walk_0 loop 1.56 0.00 stands 0.68 0.65
+  norm_torso_5_walk_1 loop 1.07 0.00 stands 0.75 0.62
+  norm_torso_6_run_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_torso_6_run_1 loop 3.99 0.00 stands 0.41 0.41
+  norm_torso_7_run_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_torso_7_run_1 loop 3.99 0.00 stands 0.41 0.41
+  norm_torso_8_run_0 loop 3.85 0.00 stands 0.37 0.34
+  norm_torso_8_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_8_walk_0 loop 1.57 0.00 stands 0.68 0.65
+  norm_torso_8_walk_1 loop 1.11 0.00 stands 0.75 0.71
+  norm_torso_9_run_0 loop 3.85 0.00 stands 0.37 0.34
+  norm_torso_9_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_9_walk_0 loop 1.57 0.00 stands 0.68 0.65
+  norm_torso_9_walk_1 loop 1.07 0.00 stands 0.75 0.62
+  norm_turn unknown 0.00 0.00 stands 0.00 0.00
+  norm_turn_left_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_turn_left_1 turn 0.01 -1.87 stands 0.69 0.64
+  norm_turn_right_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_turn_right_1 unknown 0.00 0.00 stands 0.00 0.00
+  norm_walk_back_0 loop 1.73 0.00 stands 0.67 0.62
+  norm_walk_back_0_ loop 2.00 0.00 stands 0.51 0.52
+  norm_walk_fwd_0 loop 1.73 0.00 stands 0.66 0.62
+  norm_walk_fwd_0_ loop 2.00 0.00 stands 0.54 0.64
+  norm_walk_fwd_1 loop 1.15 0.00 stands 0.74 0.67
+  norm_walk_ls_0 loop 1.97 0.00 stands 0.57 0.57
+  norm_walk_ls_0_ loop 2.00 0.00 stands 0.51 0.54
+  norm_walk_rs_0 loop 2.00 0.00 stands 0.56 0.54
+  norm_walk_rs_0_ loop 2.00 0.00 stands 0.56 0.54
+  stn_coverture_3_run other 0.86 0.86 stands 0.64 0.74
+  stn_run other 2.37 -0.08 stands 0.58 0.57
+  stn_stairway_run unknown 0.00 0.00 stands 0.00 0.00
+  stn_stairway_run_1 unknown 0.00 0.00 stands 0.00 0.00
+  turnik_idle unknown 0.00 0.00 stands 0.00 0.00
+  turnik_in unknown 0.00 0.00 stands 0.00 0.00
+  turnik_out other 0.17 0.00 stands 0.58 0.58
+  zat_b22_medic_turn_idle idle 0.00 0.00 stands 1.00 1.00
+  zat_b22_medic_turn_out unknown 0.00 0.00 stands 0.00 0.00
+  zat_b3_tech_drunk_idle idle 0.00 0.00 stands 1.00 1.00
+  zat_b3_tech_drunk_in idle 0.00 0.00 stands 1.00 1.00
+  zat_b3_tech_drunk_out idle 0.00 0.00 stands 1.00 1.00
+actors\stalker_neutral\stalker_neutral1c
+  barricade_1_run_0 unknown 0.00 0.00 stands 0.00 0.00
+  cl_run_back_0 unknown 0.00 0.00 stands 0.00 0.00
+  cl_run_fwd_0 unknown 0.00 0.00 stands 0.00 0.00
+  cl_run_ls_0 unknown 0.00 0.00 stands 0.00 0.00
+  cl_run_rs_0 unknown 0.00 0.00 stands 0.00 0.00
+  cr_run_back_0 loop 2.51 0.00 stands 0.52 0.49
+  cr_run_fwd_0 loop 2.43 0.00 stands 0.58 0.54
+  cr_run_ls_0 loop 2.43 0.00 stands 0.48 0.38
+  cr_run_rs_0 loop 2.45 0.00 stands 0.47 0.51
+  cr_turn unknown 0.00 0.00 stands 0.00 0.00
+  cr_turn_left_0 loop 0.43 -0.99 stands 0.53 0.71
+  cr_turn_left_1 unknown 0.00 0.00 stands 0.00 0.00
+  cr_turn_right_0 loop 0.42 1.00 stands 0.53 0.78
+  cr_turn_right_1 unknown 0.00 0.00 stands 0.00 0.00
+  cr_walk_back_0 loop 1.05 0.00 stands 0.75 0.70
+  cr_walk_back_0_ loop 1.05 0.00 stands 0.75 0.70
+  cr_walk_f loop 1.05 0.00 stands 0.73 0.70
+  cr_walk_fwd_0 loop 1.05 0.00 stands 0.74 0.69
+  cr_walk_fwd_0_ loop 1.05 0.00 stands 0.76 0.70
+  cr_walk_ls_0 loop 1.05 0.00 stands 0.77 0.74
+  cr_walk_ls_0_ loop 1.05 0.00 stands 0.77 0.71
+  cr_walk_rs_0 loop 1.05 0.00 stands 0.77 0.74
+  cr_walk_rs_0_ unknown 0.00 0.00 stands 0.00 0.00
+  cut_scene_walk_0 other 0.35 -0.31 stands 0.77 0.79
+  cut_scene_walk_cykl_0 pivot 0.67 -0.62 stands 0.66 0.58
+  cut_scene_walk_in_cykl_0 other 0.58 -0.69 stands 0.68 0.56
+  cut_scene_walk_out_0 other 0.76 0.13 stands 0.69 0.68
+  dmg_norm_run_back_0 unknown 0.00 0.00 stands 0.00 0.00
+  dmg_norm_run_fwd_0 loop 1.79 0.00 stands 0.68 0.48
+  dmg_norm_run_fwd_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_run_ls_0 loop 1.82 -0.79 stands 0.67 0.48
+  dmg_norm_run_rs_0 loop 2.03 0.00 stands 0.65 0.47
+  dmg_norm_torso_0_run_0 loop 1.79 0.00 stands 0.68 0.48
+  dmg_norm_torso_0_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_0_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_0_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_10_run_0 loop 1.80 0.00 stands 0.68 0.47
+  dmg_norm_torso_10_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_10_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_10_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_1_run_0 loop 1.79 0.00 stands 0.68 0.48
+  dmg_norm_torso_1_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_1_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_1_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_2_run_0 loop 1.80 0.00 stands 0.68 0.47
+  dmg_norm_torso_2_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_2_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_2_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_3_run_0 loop 1.79 0.00 stands 0.68 0.48
+  dmg_norm_torso_3_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_3_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_3_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_4_run_0 loop 1.79 0.00 stands 0.68 0.48
+  dmg_norm_torso_4_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_4_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_4_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_6_run_0 loop 1.79 0.00 stands 0.68 0.48
+  dmg_norm_torso_6_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_8_run_0 loop 1.80 0.00 stands 0.68 0.47
+  dmg_norm_torso_8_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_8_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_8_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_9_run_0 loop 1.80 0.00 stands 0.68 0.47
+  dmg_norm_torso_9_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_9_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_9_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_turn idle 0.00 0.00 stands 1.00 1.00
+  dmg_norm_turn_left_0 turn 0.00 -1.89 stands 0.74 0.60
+  dmg_norm_turn_left_1 turn 0.00 -1.89 stands 0.74 0.60
+  dmg_norm_turn_right_0 turn 0.00 1.88 stands 0.71 0.56
+  dmg_norm_turn_right_1 turn 0.00 1.88 stands 0.71 0.56
+  dmg_norm_walk_back_0 loop 0.78 0.07 stands 0.69 0.63
+  dmg_norm_walk_fwd_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_walk_fwd_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_walk_ls_0 loop 0.81 0.00 stands 0.65 0.64
+  dmg_norm_walk_rs_0 loop 0.95 0.00 stands 0.74 0.69
+  drunk other 0.82 0.00 stands 0.54 0.59
+  drunk_idle_0 idle 0.00 0.00 stands 1.00 1.00
+  drunk_walk_0 other 0.73 0.00 stands 0.67 0.67
+  norm_run_back_0 loop 3.02 0.00 stands 0.41 0.43
+  norm_run_back_0_ loop 3.02 0.00 stands 0.41 0.43
+  norm_run_back_ls_0 loop 2.52 0.00 stands 0.41 0.45
+  norm_run_back_rs_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_fwd_0 loop 3.85 0.00 stands 0.33 0.41
+  norm_run_fwd_00 unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_fwd_0_ loop 3.85 0.00 stands 0.33 0.41
+  norm_run_fwd_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_run_fwd_ls_0 loop 2.69 0.00 stands 0.42 0.45
+  norm_run_fwd_rs_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_ls_0 loop 2.03 0.00 stands 0.50 0.46
+  norm_run_ls_0= unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_ls_0_ unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_rs_0 loop 1.98 0.00 stands 0.57 0.54
+  norm_run_rs_0= unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_rs_0_ unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_rs_0__ loop 2.72 0.00 stands 0.45 0.48
+  norm_torso_0_run_0 loop 3.95 0.00 stands 0.37 0.29
+  norm_torso_0_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_0_walk_0 loop 1.57 0.00 stands 0.60 0.65
+  norm_torso_0_walk_1 loop 1.07 0.00 stands 0.75 0.65
+  norm_torso_10_run_0 loop 3.95 0.00 stands 0.37 0.29
+  norm_torso_10_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_10_walk_0 loop 1.57 0.00 stands 0.68 0.65
+  norm_torso_10_walk_1 loop 1.11 0.00 stands 0.75 0.73
+  norm_torso_1_run_0 loop 3.95 0.00 stands 0.37 0.29
+  norm_torso_1_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_1_walk_0 loop 1.57 0.00 stands 0.60 0.65
+  norm_torso_1_walk_1 loop 1.15 0.00 stands 0.74 0.67
+  norm_torso_2_run_0 loop 3.85 0.00 stands 0.37 0.34
+  norm_torso_2_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_2_walk_0 loop 1.57 0.00 stands 0.68 0.65
+  norm_torso_2_walk_1 loop 1.07 0.00 stands 0.75 0.65
+  norm_torso_3_run_0 loop 3.85 0.00 stands 0.37 0.34
+  norm_torso_3_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_3_walk_0 loop 1.57 0.00 stands 0.68 0.65
+  norm_torso_3_walk_1 loop 1.11 0.00 stands 0.75 0.73
+  norm_torso_4_run_0 loop 3.95 0.00 stands 0.37 0.29
+  norm_torso_4_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_4_walk_0 loop 1.57 0.00 stands 0.60 0.65
+  norm_torso_4_walk_1 loop 1.15 0.00 stands 0.74 0.67
+  norm_torso_5_run_0 loop 3.95 0.00 stands 0.37 0.29
+  norm_torso_5_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_5_walk_0 loop 1.56 0.00 stands 0.68 0.65
+  norm_torso_5_walk_1 loop 1.07 0.00 stands 0.75 0.65
+  norm_torso_6_run_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_torso_6_run_1 loop 3.99 0.00 stands 0.41 0.41
+  norm_torso_7_run_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_torso_7_run_1 loop 3.99 0.00 stands 0.41 0.41
+  norm_torso_8_run_0 loop 3.85 0.00 stands 0.37 0.34
+  norm_torso_8_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_8_walk_0 loop 1.57 0.00 stands 0.68 0.65
+  norm_torso_8_walk_1 loop 1.11 0.00 stands 0.75 0.73
+  norm_torso_9_run_0 loop 3.85 0.00 stands 0.37 0.34
+  norm_torso_9_run_1 loop 3.12 0.00 stands 0.35 0.41
+  norm_torso_9_walk_0 loop 1.57 0.00 stands 0.68 0.65
+  norm_torso_9_walk_1 loop 1.07 0.00 stands 0.75 0.65
+  norm_turn unknown 0.00 0.00 stands 0.00 0.00
+  norm_turn_left_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_turn_left_1 turn 0.01 -1.87 stands 0.69 0.64
+  norm_turn_right_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_turn_right_1 unknown 0.00 0.00 stands 0.00 0.00
+  norm_walk_back_0 loop 1.73 0.00 stands 0.67 0.62
+  norm_walk_back_0_ loop 2.00 0.00 stands 0.51 0.52
+  norm_walk_fwd_0 loop 1.73 0.00 stands 0.66 0.62
+  norm_walk_fwd_0_ loop 2.00 0.00 stands 0.54 0.64
+  norm_walk_fwd_1 loop 1.15 0.00 stands 0.74 0.67
+  norm_walk_ls_0 loop 1.97 0.00 stands 0.57 0.57
+  norm_walk_ls_0_ loop 2.00 0.00 stands 0.51 0.54
+  norm_walk_rs_0 loop 2.00 0.00 stands 0.56 0.54
+  norm_walk_rs_0_ loop 2.00 0.00 stands 0.56 0.54
+  stn_coverture_3_run other 0.86 0.86 stands 0.64 0.74
+  stn_run other 2.37 -0.08 stands 0.58 0.57
+  stn_stairway_run unknown 0.00 0.00 stands 0.00 0.00
+  stn_stairway_run_1 unknown 0.00 0.00 stands 0.00 0.00
+  turnik_idle unknown 0.00 0.00 stands 0.00 0.00
+  turnik_in unknown 0.00 0.00 stands 0.00 0.00
+  turnik_out other 0.17 0.00 stands 0.58 0.58
+  zat_b22_medic_turn_idle idle 0.00 0.00 stands 1.00 1.00
+  zat_b22_medic_turn_out unknown 0.00 0.00 stands 0.00 0.00
+  zat_b3_tech_drunk_idle idle 0.00 0.00 stands 1.00 1.00
+  zat_b3_tech_drunk_in idle 0.00 0.00 stands 1.00 1.00
+  zat_b3_tech_drunk_out idle 0.00 0.00 stands 1.00 1.00
+actors\stalker_soldier\stalker_soldier_1
+  barricade_1_run_0 unknown 0.00 0.00 stands 0.00 0.00
+  cl_run_back_0 unknown 0.00 0.00 stands 0.00 0.00
+  cl_run_fwd_0 unknown 0.00 0.00 stands 0.00 0.00
+  cl_run_ls_0 unknown 0.00 0.00 stands 0.00 0.00
+  cl_run_rs_0 unknown 0.00 0.00 stands 0.00 0.00
+  cr_run_back_0 loop 2.48 0.00 stands 0.52 0.49
+  cr_run_fwd_0 loop 2.43 0.00 stands 0.58 0.54
+  cr_run_ls_0 loop 2.43 0.00 stands 0.48 0.35
+  cr_run_rs_0 loop 2.45 0.00 stands 0.47 0.51
+  cr_turn unknown 0.00 0.00 stands 0.00 0.00
+  cr_turn_left_0 loop 0.40 -1.05 stands 0.53 1.00
+  cr_turn_left_1 unknown 0.00 0.00 stands 0.00 0.00
+  cr_turn_right_0 loop 0.40 1.04 stands 0.53 1.00
+  cr_turn_right_1 unknown 0.00 0.00 stands 0.00 0.00
+  cr_walk_back_0 loop 1.05 0.00 stands 0.75 0.70
+  cr_walk_back_0_ loop 1.05 0.00 stands 0.75 0.70
+  cr_walk_f loop 1.05 0.00 stands 0.74 0.70
+  cr_walk_fwd_0 loop 1.05 0.00 stands 0.74 0.69
+  cr_walk_fwd_0_ loop 1.05 0.00 stands 0.76 0.70
+  cr_walk_ls_0 loop 1.05 0.00 stands 0.77 0.74
+  cr_walk_ls_0_ loop 1.05 0.00 stands 0.72 0.71
+  cr_walk_rs_0 loop 1.05 0.00 stands 0.77 0.74
+  cr_walk_rs_0_ unknown 0.00 0.00 stands 0.00 0.00
+  cut_scene_walk_0 other 0.35 -0.31 stands 0.77 0.79
+  cut_scene_walk_cykl_0 pivot 0.67 -0.62 stands 0.66 0.59
+  cut_scene_walk_in_cykl_0 other 0.58 -0.69 stands 0.68 0.56
+  cut_scene_walk_out_0 other 0.76 0.13 stands 0.69 0.68
+  dmg_norm_run_back_0 unknown 0.00 0.00 stands 0.00 0.00
+  dmg_norm_run_fwd_0 loop 1.78 0.00 stands 0.68 0.48
+  dmg_norm_run_fwd_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_run_ls_0 unknown 0.00 0.00 stands 0.00 0.00
+  dmg_norm_run_rs_0 loop 2.02 0.00 stands 0.65 0.47
+  dmg_norm_torso_0_run_0 loop 1.78 0.00 stands 0.68 0.48
+  dmg_norm_torso_0_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_0_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_0_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_10_run_0 loop 1.61 0.00 stands 0.57 0.48
+  dmg_norm_torso_10_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_10_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_10_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_1_run_0 loop 1.78 0.00 stands 0.68 0.48
+  dmg_norm_torso_1_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_1_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_1_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_2_run_0 loop 1.61 0.00 stands 0.57 0.48
+  dmg_norm_torso_2_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_2_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_2_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_3_run_0 loop 1.78 0.00 stands 0.68 0.48
+  dmg_norm_torso_3_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_3_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_3_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_4_run_0 loop 1.78 0.00 stands 0.68 0.48
+  dmg_norm_torso_4_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_4_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_4_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_6_run_0 loop 1.78 0.00 stands 0.68 0.48
+  dmg_norm_torso_6_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_8_run_0 loop 1.61 0.00 stands 0.57 0.48
+  dmg_norm_torso_8_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_8_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_8_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_9_run_0 loop 1.61 0.00 stands 0.57 0.48
+  dmg_norm_torso_9_run_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_9_walk_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_torso_9_walk_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_turn idle 0.00 0.00 stands 1.00 1.00
+  dmg_norm_turn_left_0 turn 0.00 -1.89 stands 0.71 0.60
+  dmg_norm_turn_left_1 turn 0.00 -1.89 stands 0.71 0.60
+  dmg_norm_turn_right_0 turn 0.00 1.88 stands 0.74 0.56
+  dmg_norm_turn_right_1 turn 0.00 1.88 stands 0.74 0.56
+  dmg_norm_walk_back_0 loop 0.78 0.07 stands 0.69 0.63
+  dmg_norm_walk_fwd_0 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_walk_fwd_1 loop 0.77 0.00 stands 0.74 0.65
+  dmg_norm_walk_ls_0 loop 0.81 0.00 stands 0.74 0.64
+  dmg_norm_walk_rs_0 loop 0.95 0.00 stands 0.74 0.69
+  drunk other 0.82 0.00 stands 0.54 0.57
+  drunk_idle_0 idle 0.00 0.00 stands 1.00 1.00
+  drunk_walk_0 other 0.73 0.00 stands 0.67 0.67
+  norm_run_back_0 loop 3.02 0.00 stands 0.41 0.43
+  norm_run_back_0_ loop 3.02 0.00 stands 0.41 0.43
+  norm_run_back_ls_0 loop 2.51 0.00 stands 0.41 0.45
+  norm_run_back_rs_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_fwd_0 loop 3.84 0.00 stands 0.33 0.41
+  norm_run_fwd_00 unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_fwd_0_ loop 3.84 0.00 stands 0.33 0.41
+  norm_run_fwd_1 loop 3.11 0.00 stands 0.35 0.41
+  norm_run_fwd_ls_0 loop 2.67 0.00 stands 0.42 0.45
+  norm_run_fwd_rs_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_ls_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_ls_0= unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_ls_0_ unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_rs_0 loop 1.98 0.00 stands 0.57 0.54
+  norm_run_rs_0= unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_rs_0_ unknown 0.00 0.00 stands 0.00 0.00
+  norm_run_rs_0__ loop 2.74 0.00 stands 0.43 0.48
+  norm_torso_0_run_0 loop 3.94 0.00 stands 0.37 0.29
+  norm_torso_0_run_1 loop 3.11 0.00 stands 0.35 0.41
+  norm_torso_0_walk_0 loop 1.57 0.00 stands 0.60 0.65
+  norm_torso_0_walk_1 loop 1.07 0.00 stands 0.75 0.65
+  norm_torso_10_run_0 loop 3.94 0.00 stands 0.37 0.29
+  norm_torso_10_run_1 loop 3.11 0.00 stands 0.35 0.41
+  norm_torso_10_walk_0 loop 1.56 0.00 stands 0.68 0.65
+  norm_torso_10_walk_1 loop 1.11 0.00 stands 0.75 0.73
+  norm_torso_1_run_0 loop 3.94 0.00 stands 0.37 0.29
+  norm_torso_1_run_1 loop 3.11 0.00 stands 0.35 0.41
+  norm_torso_1_walk_0 loop 1.57 0.00 stands 0.60 0.65
+  norm_torso_1_walk_1 loop 1.15 0.00 stands 0.74 0.70
+  norm_torso_2_run_0 loop 3.85 0.00 stands 0.37 0.33
+  norm_torso_2_run_1 loop 3.11 0.00 stands 0.35 0.41
+  norm_torso_2_walk_0 loop 1.56 0.00 stands 0.68 0.65
+  norm_torso_2_walk_1 loop 1.07 0.00 stands 0.75 0.65
+  norm_torso_3_run_0 loop 3.85 0.00 stands 0.37 0.33
+  norm_torso_3_run_1 loop 3.11 0.00 stands 0.35 0.41
+  norm_torso_3_walk_0 loop 1.56 0.00 stands 0.68 0.65
+  norm_torso_3_walk_1 loop 1.11 0.00 stands 0.75 0.73
+  norm_torso_4_run_0 loop 3.94 0.00 stands 0.37 0.29
+  norm_torso_4_run_1 loop 3.11 0.00 stands 0.35 0.41
+  norm_torso_4_walk_0 loop 1.57 0.00 stands 0.60 0.65
+  norm_torso_4_walk_1 loop 1.15 0.00 stands 0.74 0.70
+  norm_torso_5_run_0 loop 3.94 0.00 stands 0.37 0.29
+  norm_torso_5_run_1 loop 3.11 0.00 stands 0.35 0.41
+  norm_torso_5_walk_0 loop 1.56 0.00 stands 0.68 0.61
+  norm_torso_5_walk_1 loop 1.07 0.00 stands 0.75 0.65
+  norm_torso_6_run_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_torso_6_run_1 loop 3.97 0.00 stands 0.42 0.42
+  norm_torso_7_run_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_torso_7_run_1 loop 3.97 0.00 stands 0.42 0.42
+  norm_torso_8_run_0 loop 3.85 0.00 stands 0.37 0.33
+  norm_torso_8_run_1 loop 3.11 0.00 stands 0.35 0.41
+  norm_torso_8_walk_0 loop 1.56 0.00 stands 0.68 0.65
+  norm_torso_8_walk_1 loop 1.11 0.00 stands 0.75 0.73
+  norm_torso_9_run_0 loop 3.85 0.00 stands 0.37 0.33
+  norm_torso_9_run_1 loop 3.11 0.00 stands 0.35 0.41
+  norm_torso_9_walk_0 loop 1.56 0.00 stands 0.68 0.65
+  norm_torso_9_walk_1 loop 1.07 0.00 stands 0.75 0.65
+  norm_turn unknown 0.00 0.00 stands 0.00 0.00
+  norm_turn_left_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_turn_left_1 turn 0.01 -1.86 stands 0.69 0.64
+  norm_turn_right_0 unknown 0.00 0.00 stands 0.00 0.00
+  norm_turn_right_1 unknown 0.00 0.00 stands 0.00 0.00
+  norm_walk_back_0 loop 1.73 0.00 stands 0.67 0.62
+  norm_walk_back_0_ loop 2.00 0.00 stands 0.51 0.52
+  norm_walk_fwd_0 loop 1.73 0.00 stands 0.66 0.62
+  norm_walk_fwd_0_ loop 2.00 0.00 stands 0.54 0.64
+  norm_walk_fwd_1 loop 1.15 0.00 stands 0.74 0.70
+  norm_walk_ls_0 loop 1.98 0.00 stands 0.57 0.57
+  norm_walk_ls_0_ loop 2.00 0.00 stands 0.51 0.54
+  norm_walk_rs_0 loop 2.00 0.00 stands 0.56 0.54
+  norm_walk_rs_0_ loop 2.00 0.00 stands 0.46 0.54
+  stn_coverture_3_run other 0.86 0.86 stands 0.64 0.74
+  stn_run other 2.37 -0.08 stands 0.61 0.59
+  stn_stairway_run unknown 0.00 0.00 stands 0.00 0.00
+  stn_stairway_run_1 unknown 0.00 0.00 stands 0.00 0.00
+  turnik_idle unknown 0.00 0.00 stands 0.00 0.00
+  turnik_in unknown 0.00 0.00 stands 0.00 0.00
+  turnik_out other 0.17 0.00 stands 0.58 0.58
+  zat_b22_medic_turn_idle idle 0.00 0.00 stands 1.00 1.00
+  zat_b22_medic_turn_out unknown 0.00 0.00 stands 0.00 0.00
+  zat_b3_tech_drunk_idle idle 0.00 0.00 stands 1.00 1.00
+  zat_b3_tech_drunk_in idle 0.00 0.00 stands 1.00 1.00
+  zat_b3_tech_drunk_out idle 0.00 0.00 stands 1.00 1.00
+monsters\cat\cat_normal2
+  run_jamp loop 2.96 0.00 stands 0.15 0.22 0.24 0.32
+  run_jamp_0 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  run_jamp_1 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  run_jamp_2 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  run_turn_180_r unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  run_turn_180_r_0 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  run_turn_180_r_1 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_run_dmg_0 other 2.44 -0.54 stands 0.57 0.47 0.28 0.00
+  stand_run_fwd_0 other 2.61 -0.40 stands 0.40 0.41 0.41 0.40
+  stand_run_look_left other 3.11 0.00 stands 0.41 0.32 0.00 0.41
+  stand_run_look_right other 3.32 0.16 stands 0.41 0.29 0.37 0.25
+  stand_turn_ls_0 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_turn_rs_0 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_walk_dmg_0 other 1.19 0.00 stands 0.64 0.68 0.71 0.46
+  stand_walk_fwd_0 other 1.18 0.00 stands 0.57 0.66 0.60 0.60
+monsters\dog\dog_brown
+  stand_growl_walk_0 other 0.57 0.00 stands 0.52 0.58 0.67 0.69
+  stand_run_0 other 3.75 0.00 stands 0.33 0.32 0.33 0.26
+  stand_run_dmg_0 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_run_turn_left_0 other 3.71 0.00 stands 0.33 0.26 0.38 0.32
+  stand_run_turn_right_0 other 3.59 0.00 stands 0.27 0.26 0.32 0.16
+  stand_turn_ls_0 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_turn_ls_0_ unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_turn_rs_0 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_turn_rs_0_ unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_walk_dmg_0 other 1.25 0.00 stands 0.68 0.48 0.56 0.59
+  stand_walk_fwd_0 other 1.25 0.00 stands 0.48 0.47 0.00 0.00
+  stand_walk_smelling_0 other 1.11 0.00 stands 0.46 0.47 0.00 0.00
+monsters\krovosos\krovosos_green_big
+  run(8) loop 9.58 0.00 stands 0.30 0.26
+  run_turn_l_0 unknown 0.00 0.00 stands 0.00 0.00
+  run_turn_l_1 unknown 0.00 0.00 stands 0.00 0.00
+  run_turn_r_0 unknown 0.00 0.00 stands 0.00 0.00
+  run_turn_r_1 unknown 0.00 0.00 stands 0.00 0.00
+  stand_run_0 loop 7.62 0.00 stands 0.25 0.20
+  stand_run_0ld loop 4.27 -0.65 stands 0.26 0.36
+  stand_run_dmg_0 loop 6.35 0.00 stands 0.29 0.35
+  stand_run_dmg_0ld loop 2.14 0.00 stands 0.54 0.54
+  stand_run_turn_left_0 loop 7.62 0.00 stands 0.25 0.20
+  stand_run_turn_left_0ld loop 4.85 0.00 stands 0.32 0.23
+  stand_run_turn_right_0 unknown 0.00 0.00 stands 0.00 0.00
+  stand_run_turn_right_0ld loop 5.02 0.00 stands 0.26 0.28
+  stand_turn_ls_0 unknown 0.00 0.00 stands 0.00 0.00
+  stand_turn_rs_0 unknown 0.00 0.00 stands 0.00 0.00
+  stand_walk_bkwd_0 other 1.62 0.00 stands 0.58 0.64
+  stand_walk_fwd_0 loop 2.18 0.00 stands 0.66 0.59
+  stand_walk_fwd_dmg_0 loop 1.59 0.00 stands 0.72 0.73
+  z_damaged walk_bkwd_0 loop 1.66 0.11 stands 0.65 0.57
+monsters\mutant_boar\mutant_boar_strong
+  stand_run_dmg_0 loop 3.56 0.00 stands 0.51 0.00 0.38 0.37
+  stand_run_fwd_0 loop 5.65 0.00 stands 0.33 0.23 0.35 0.35
+  stand_run_fwd_test loop 3.70 0.00 stands 0.43 0.46 0.36 0.36
+  stand_run_fwd_test_2 loop 7.07 0.00 stands 0.23 0.23 0.17 0.18
+  stand_run_look_left_0 loop 3.74 0.00 stands 0.00 0.16 0.33 0.00
+  stand_run_look_left_test unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_run_look_right_0 loop 3.65 0.79 stands 0.23 0.42 0.36 0.36
+  stand_turn_ls_0 other 0.68 -1.17 stands 0.50 0.50 0.51 0.51
+  stand_turn_rs_0 other 0.68 1.17 stands 0.50 0.50 0.51 0.51
+  stand_walk_fwd_0 other 1.17 0.00 stands 0.58 0.60 0.55 0.56
+  stand_walk_fwd_dmg_0 loop 1.21 0.00 stands 0.70 0.00 0.50 0.54
+monsters\pseudodog\pseudodog
+  !stand_walk_fwd_0 other 0.57 0.00 stands 0.47 0.51 0.55 0.52
+  run_jamp loop 5.35 0.00 stands 0.27 0.24 0.19 0.08
+  run_jamp_0 other 3.01 1.41 stands 0.16 0.00 0.16 0.21
+  run_jamp_1 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  run_jamp_2 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_run_0 loop 5.00 0.00 stands 0.22 0.16 0.00 0.21
+  stand_run_dmg_0 other 2.47 0.26 stands 0.33 0.46 0.00 0.00
+  stand_run_turn_left_0 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_run_turn_right_0 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_turn_ls_0 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_turn_ls_0_ unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_turn_rs_0 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_turn_rs_0_ unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_walk_bkwd_0 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  stand_walk_dmg_0 other 1.37 0.00 stands 0.00 0.38 0.47 0.00
+  stand_walk_fwd_0 unknown 0.00 0.00 stands 0.00 0.00 0.00 0.00
+  walk other 1.89 0.06 stands 0.41 0.35 0.49 0.49
+  walk_ 0 loop 1.89 0.06 stands 0.41 0.35 0.49 0.48
+monsters\snork\snork
+  run_look_left_0 loop 1.59 0.00 stands 0.58 0.43
+  run_look_right_0 loop 1.56 0.00 stands 0.39 0.42
+  run_turn unknown 0.00 0.00 stands 0.00 0.00
+  run_turn_0 unknown 0.00 0.00 stands 0.00 0.00
+  run_turn_1 unknown 0.00 0.00 stands 0.00 0.00
+  stand_run_0 loop 1.55 0.00 stands 0.48 0.42
+  stand_run_damaged_0 unknown 0.00 0.00 stands 0.00 0.00
+  stand_turn_ls_0 unknown 0.00 0.00 stands 0.00 0.00
+  stand_turn_rs_0 unknown 0.00 0.00 stands 0.00 0.00
+  stand_walk_damaged_0 unknown 0.00 0.00 stands 0.00 0.00
+  stand_walk_fwd! loop 1.20 0.00 stands 0.44 0.39
+  stand_walk_fwd_0 loop 1.09 0.00 stands 0.65 0.67
+monsters\tushkano\tushkano4
+  stand_jump_turn_left_0 unknown 0.00 0.00 stands 0.00 0.00
+  stand_jump_turn_right_0 other 0.23 0.00 stands 0.32 0.32
+  stand_run_0 unknown 0.00 0.00 stands 0.00 0.00
+  stand_run_1 unknown 0.00 0.00 stands 0.00 0.00
+  stand_turn_left_0 other 0.32 -1.92 stands 0.54 0.54
+  stand_turn_right_0 unknown 0.00 0.00 stands 0.00 0.00
+  stand_walk_fwd_0 other 0.92 0.00 stands 0.38 0.38
+  stand_walk_fwd_1 loop 1.69 1.41 stands 0.50 0.47
+  stand_walk_fwd_dmg_0 loop 0.53 -0.35 stands 0.59 0.50

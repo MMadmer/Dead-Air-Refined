@@ -8,9 +8,6 @@
 
 #include <optional>
 #include <string_view>
-#include "xrCore/MotionFlags.h"
-
-int g_hud_cycle_match = 1;
 
 namespace
 {
@@ -64,93 +61,51 @@ void play_along(IKinematicsAnimated& model, u16 part, const BlendRef& motion)
 }
 } // namespace
 
-void hud_pose_trail::capture(IKinematics& model, const BoneSet& moved, const Fmatrix& back)
+bool hud_cycle_carried(IKinematicsAnimated& model, const MotionID& motion, const hud_takeover how)
 {
-    const u16 n = model.LL_BoneCount();
-    // twice in a frame only refreshes the frame's pose
-    if (frame != Device.dwFrame)
-    {
-        now.swap(before);
-        dt = Device.fTimeDelta;
-        frame = Device.dwFrame;
-    }
-    now.resize(n);
-    for (u16 i = 0; i < n; ++i)
-    {
-        now[i] = model.LL_GetTransform(i).c;
-        if (moved.test(i))
-            back.transform_tiny(now[i]);
-    }
+    if (how != hud_takeover::by_kind)
+        return how == hud_takeover::carried;
+    CMotionDef* const def = model.LL_GetMotionDef(motion);
+    return def && !def->StopAtEnd();
 }
 
-float match_cycle_start(IKinematicsAnimated& model, const MotionID& motion, float speed, const hud_pose_trail& trail,
-    const BoneSet& counted, u16 but)
+float hud_cycle_start(IKinematicsAnimated& model, const u16 part, const MotionID& motion, const BoneSet& counted)
 {
-    const CMotionDef* def = model.LL_GetMotionDef(motion);
-    if (!g_hud_cycle_match || !def || (def->flags & esmStopAtEnd))
+    CMotionDef* const def = model.LL_GetMotionDef(motion);
+    if (!def || def->StopAtEnd() || counted.empty())
         return 0.f;
-    const CBlend* leading = nullptr;
-    for (u32 part = 0; part < MAX_PARTS; ++part)
+
+    BlendRef leading;
+    const u32 asked = part == BI_NONE ? 0 : part;
+    for (u32 i = 0, count = model.LL_PartBlendsCount(asked); i < count; ++i)
     {
-        for (u32 i = 0; part != but && i < model.LL_PartBlendsCount(part); ++i)
-        {
-            const CBlend* const blend = model.LL_PartBlend(part, i).get();
-            if (blend && blend->playing && (!leading || blend->blendAmount > leading->blendAmount))
-                leading = blend;
-        }
+        const BlendRef blend = model.LL_PartBlend(asked, i);
+        if (blend && (!leading || blend->blendAmount > leading->blendAmount))
+            leading = blend;
     }
-    if (!leading || leading->stop_at_end || leading->motionID == motion)
+    if (!leading || (leading->stop_at_end && leading->timeCurrent >= leading->timeTotal - 2.f * SAMPLE_SPF))
         return 0.f;
 
-    const u16 n = model.dcast_PKinematics()->LL_BoneCount();
-    const u32 count = model.LL_MotionFrames(motion);
-    if (count < 4 || trail.now.size() != n || counted.empty())
+    const u32 frames = model.LL_MotionFrames(motion);
+    if (frames < 4)
         return 0.f;
-
-    // how far the pose is, and the motion over a tenth of a second
-    const float rate = SAMPLE_FPS * def->Speed() * speed;
-    constexpr float tau = 0.1f;
-    const bool moving = trail.before.size() == n && trail.dt > EPS_S;
-    xr_vector<Fmatrix> cur(n), next(n);
-    model.LL_MotionPose(motion, 0.f, cur);
-    float best = flt_max, first = 0.f;
-    u32 best_frame = 0;
-    for (u32 f = 0; f + 1 < count; ++f)
-    {
-        model.LL_MotionPose(motion, float(f + 1) / SAMPLE_FPS, next);
-        float cost = 0.f;
-        counted.for_each([&](const u16 b)
-        {
-            if (b >= n)
-                return;
-            cost += cur[b].c.distance_to_sqr(trail.now[b]);
-            if (moving)
-            {
-                Fvector v_new, v_now;
-                v_new.sub(next[b].c, cur[b].c).mul(rate);
-                v_now.sub(trail.now[b], trail.before[b]).div(trail.dt);
-                cost += tau * tau * v_new.distance_to_sqr(v_now);
-            }
-        });
-        if (cost < best)
-            best = cost, best_frame = f;
-        if (!f)
-            first = cost;
-        cur.swap(next);
-    }
-
-    if (g_hud_cycle_match > 1)
-        Msg("* [hud-cycle] frame %u of %u, cost %.6f (frame 0: %.6f)", best_frame, count, best, first);
-    return float(best_frame) / SAMPLE_FPS;
+    return model.LL_NearestMoment(motion, part, counted, 0.f, float(frames - 1) * SAMPLE_SPF);
 }
 
 BlendRef play_hud_cycle(pcstr name, IKinematicsAnimated& model, u16 part, const MotionID& motion, bool mix, float speed,
-    float start)
+    float start, float within)
 {
     CMotionDef* const def = model.LL_GetMotionDef(motion);
     if (!def)
         Msg("! [hud] [%s] has no motion of slot %u, number %u", name, u32(motion.slot), u32(motion.idx));
     R_ASSERT(def);
+    if (mix && within >= 0.f)
+    {
+        const BlendRef carried = model.PlayCycle(part, motion, CycleStart{.seconds = start, .within = within});
+        if (carried)
+            carried->speed = def->Speed() * speed;
+        return carried;
+    }
     const BlendRef cycle = model.LL_PlayCycle(part, motion, mix, def->Accrue(), def->Falloff(), def->Speed() * speed,
         def->StopAtEnd(), nullptr, nullptr);
     // Start part way in. A scene that was interrupted half way through picks its opposite up
@@ -286,7 +241,6 @@ void hud_hands::stand(const Fmatrix& right_place, const Fmatrix& left_place)
     from.c.sub(right_place.c);
     to.c.set(0.f, 0.f, 0.f);
     m_left_to_right.mul_43(Fmatrix().invert(to), from);
-    m_right_to_left.invert(m_left_to_right);
 }
 
 Fmatrix hud_hands::bone_place(u8 hand, u16 bone) const
@@ -296,20 +250,20 @@ Fmatrix hud_hands::bone_place(u8 hand, u16 bone) const
     return in_world;
 }
 
-void hud_hands::play(u8 hand, const MotionID& motion, bool mix, float speed, float start)
+void hud_hands::play(u8 hand, const MotionID& motion, bool mix, float speed, float start, float within)
 {
     if (hand != right)
     {
         for (u16 part = 0; part < m_left_motions->partitions().count(); ++part)
-            play_hud_cycle(m_name.c_str(), *m_left_motions, part, motion, mix, speed, start);
+            play_hud_cycle(m_name.c_str(), *m_left_motions, part, motion, mix, speed, start, within);
         if (m_left_part != BI_NONE)
-            play_hud_cycle(m_name.c_str(), *m_model, m_left_part, motion, mix, speed, start);
+            play_hud_cycle(m_name.c_str(), *m_model, m_left_part, motion, mix, speed, start, within);
     }
     if (hand != left)
     {
         for (u16 part = 0; part < m_model->partitions().count(); ++part)
             if (part != m_left_part)
-                play_hud_cycle(m_name.c_str(), *m_model, part, motion, mix, speed, start);
+                play_hud_cycle(m_name.c_str(), *m_model, part, motion, mix, speed, start, within);
     }
 }
 
@@ -331,12 +285,12 @@ void hud_hands::follow_right()
     m_left_motions->dcast_PKinematics()->CalculateBones_Invalidate();
 }
 
-float hud_hands::cycle_start(u8 hand, const MotionID& motion, float speed) const
+float hud_hands::cycle_start(u8 hand, const MotionID& motion) const
 {
     if (hand == left)
-        return match_cycle_start(*m_left_motions, motion, speed, m_trail, m_left_arm);
+        return hud_cycle_start(*m_left_motions, m_left_part != BI_NONE ? m_left_part : m_right_part, motion, m_left_arm);
     const BoneSet shown = m_model->dcast_PKinematics()->LL_GetBonesVisible();
-    return match_cycle_start(*m_model, motion, speed, m_trail, hand == both ? shown : shown - m_left_arm, m_left_part);
+    return hud_cycle_start(*m_model, m_right_part, motion, shown - m_left_arm);
 }
 
 void hud_hands::advance()
@@ -367,8 +321,4 @@ void hud_hands::pose()
     if (moved)
         model.CalculateBones_Invalidate();
     model.CalculateBones(TRUE);
-    if (m_one_space)
-        m_trail.capture(model);
-    else
-        m_trail.capture(model, m_left_arm, m_right_to_left);
 }

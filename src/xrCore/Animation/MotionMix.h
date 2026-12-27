@@ -17,6 +17,15 @@ namespace poses
 {
 constexpr bool channel_adds(const u32 channel) { return channel >= 2; }
 
+// Where a motion that is played in place would have brought the model by now: over the ground from where the model stood at
+// the first key, and its heading, as CObject has them. Height and lean are the motion's still.
+struct GroundWay
+{
+    u16 bone{u16(-1)}; // the one all that the motion moves hangs on, none: nothing is taken out
+    Fvector place{};
+    float heading{};
+};
+
 struct PlayedMotion
 {
     BlendRef blend; // the one that plays it, for the layers that turn a motion
@@ -25,8 +34,10 @@ struct PlayedMotion
     u16 clip{};
     u8 channel{};
     bool whole{}; // the file has a track for every bone of the model
+    bool takes_over{}; // it is the one the carried pose gives way to
     float seconds{};
     float weight{};
+    GroundWay taken_out;
 };
 
 struct MotionMix

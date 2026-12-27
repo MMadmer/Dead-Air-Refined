@@ -4,10 +4,12 @@
     Read-AiTrace.py show <trace> [--object <id or part of a name>] [--event <name>] [--limit <n>]
     Read-AiTrace.py compare <trace> <trace> [--time] [--limit <n>]
     Read-AiTrace.py cost <trace> [<trace>]
+    Read-AiTrace.py poses <trace> [<trace>]
 
 compare aligns two traces by the object and the order of its own records, because jobs interleave the objects anew in
 every run. It names the first record that differs of every object that differs, the earliest first, and ends with 1 when
-there is one. --time also compares the time of each record.
+there is one. --time also compares the time of each record. poses tells by the kind of creature how far standing feet
+slide, how far bullets leave from where the barrel and the body point, and how far off a strike is when it is judged.
 """
 import argparse
 import collections
@@ -17,9 +19,10 @@ import sys
 MAGIC, VERSION = 0x54494147, 1
 RECORD = struct.Struct("<IIHBBIII")
 EVENTS = ("state", "enemy", "danger", "capture", "release", "squad", "motion", "path_asked", "path_built", "action",
-          "switch", "alife_release", "alife_update", "cost")
+          "switch", "alife_release", "alife_update", "cost", "footfall", "shot", "blow", "shaken")
 WORK = ("schedule", "frame", "vision", "object_handler", "offline")
 COST = EVENTS.index("cost")
+SEEN = tuple(EVENTS.index(name) for name in ("footfall", "shot", "blow", "shaken"))
 NO_OBJECT = 0xFFFF
 
 Record = collections.namedtuple("Record", "frame time object event aux a b c")
@@ -77,7 +80,7 @@ def show(options):
 def by_object(trace):
     result = collections.defaultdict(list)
     for r in trace.records:
-        if r.event != COST:
+        if r.event != COST and r.event not in SEEN:
             result[r.object].append(r)
     return result
 
@@ -111,6 +114,33 @@ def cost_table(trace):
         if r.event == COST:
             table[trace.kind(r.object), WORK[r.aux] if r.aux < len(WORK) else str(r.aux)].append(r.a)
     return table
+
+
+def poses(options):
+    for path in options.traces:
+        trace = Trace(path)
+        rows = collections.defaultdict(list)
+        for r in trace.records:
+            if r.event in SEEN:
+                rows[trace.kind(r.object), r.event, EVENTS[r.event] == "shot" and r.aux == 1].append(r)
+        print(path)
+        for (kind, event, dying), records in sorted(rows.items()):
+            def spread(values):
+                values = sorted(values)
+                return " / ".join(f"{values[int((len(values) - 1) * share)]:7.1f}" for share in (0.5, 0.9, 1.0))
+            print(f"  {kind:24} {'last shot' if dying else EVENTS[event]:9} {len(records):6}", end="  ")
+            if EVENTS[event] == "footfall":
+                print(f"slid, mm: {spread([r.a for r in records])}   stood, ms: {spread([r.b for r in records])}")
+            elif EVENTS[event] == "shot":
+                print(f"off the barrel, deg: {spread([r.a / 100 for r in records])}   off the body: "
+                      f"{spread([r.b / 100 for r in records])}   from the muzzle, mm: {spread([r.c for r in records])}")
+            elif EVENTS[event] == "shaken":
+                print(f"off the point, deg: {spread([r.a / 100 for r in records])}   "
+                      f"for, ms: {spread([r.b for r in records])}")
+            else:
+                hits = [r.c for r in records if r.aux == 1]
+                print(f"hit {len(hits)}", end="")
+                print(f", away then, mm: {spread(hits)}" if hits else "")
 
 
 def cost(options):
@@ -153,6 +183,10 @@ def main():
     command.add_argument("trace")
     command.add_argument("other", nargs="?")
     command.set_defaults(run=cost)
+
+    command = commands.add_parser("poses")
+    command.add_argument("traces", nargs="+")
+    command.set_defaults(run=poses)
     options = parser.parse_args()
     return options.run(options)
 

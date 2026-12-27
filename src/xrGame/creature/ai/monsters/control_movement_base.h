@@ -26,6 +26,9 @@ public:
     void stop_accel();
     void set_velocity(float val, bool max_acc = false);
     void set_accel(float val) { m_accel = val; }
+    // What the body is asked to go by, and how quickly it comes to it.
+    float velocity() const { return m_velocity; }
+    float accel() const { return m_accel; }
     // services
     float get_velocity_from_path();
 };

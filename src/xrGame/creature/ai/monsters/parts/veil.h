@@ -73,5 +73,5 @@ private:
     void show();
     void put_on();
     void take_off();
-    void changed(float moment);
+    void changed();
 };

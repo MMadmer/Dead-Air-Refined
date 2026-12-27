@@ -16,6 +16,7 @@
 #include "level/level_surfaces.h"
 #include "object/light_fixture.h"
 #include "creature/movers.h"
+#include "creature/stalker_matcher.h"
 #include "base/mt_config.h"
 #include "item/player_hud.h"
 #include "object/presence.h"
@@ -154,6 +155,8 @@ constexpr System game_systems[]{
 
     {"restrictors", Phase::Pose, &run_restrictors, Data::Clock | Data::Objects, Data::Minds},
     {"hands", Phase::Pose, &run_hands, Data::Clock | Data::Objects | Data::View, Data::Carried | Data::Poses},
+    // The end of the clip that gives way is told to whoever waits for it, a script too.
+    {"matches", Phase::Pose, &run_matches, Data::Clock | Data::Objects | Data::Poses, rules},
     {"carried", Phase::Pose, [] { carried.run(); }, Data::Clock | Data::Objects | Data::Poses, Data::Carried | Data::Sounds, "poses"},
     {"light fixtures", Phase::Pose, &LightFixture::update_all, Data::Clock | Data::Objects | Data::Carried | Data::View,
         Data::Poses | Data::Picture, "carried"},

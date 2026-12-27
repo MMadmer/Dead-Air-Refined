@@ -48,17 +48,14 @@ public:
     Fmatrix mTransform; // final x-form matrix (local to model)
 private:
     IBoneBody* m_body;
-    float m_body_share;
     BodyLink m_body_link;
 
 public:
     IBoneBody* body() const { return m_body; }
     BodyLink body_link() const { return m_body_link; }
     bool body_moves_it() const { return m_body_link >= BodyLink::Settling; }
-    // How far from the motions to the body the bone stands.
-    float body_share() const { return m_body_share; }
     // The place of the bone comes from the body alone.
-    bool body_hides_motions() const { return m_body_link == BodyLink::Driving && m_body_share >= 1.f; }
+    bool body_hides_motions() const { return m_body_link == BodyLink::Driving; }
 
     void construct()
     {
@@ -66,11 +63,10 @@ public:
         unlink_body();
     }
 
-    void link_body(IBoneBody* body, BodyLink link, float share = 1.f)
+    void link_body(IBoneBody* body, BodyLink link)
     {
         m_body = body;
         m_body_link = body ? link : BodyLink::None;
-        m_body_share = share;
     }
     void unlink_body() { link_body(nullptr, BodyLink::None); }
     u32 mem_usage() { return sizeof(*this); }

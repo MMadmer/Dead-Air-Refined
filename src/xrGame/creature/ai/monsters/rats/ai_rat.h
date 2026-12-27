@@ -8,6 +8,7 @@
 
 #pragma once
 #include "creature/CustomMonster.h"
+#include "creature/ai/monsters/rats/rat_bite.h"
 #include "item/eatable_item.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "object/ai/perception/eye.h"
@@ -92,6 +93,8 @@ public:
     void set_goal_time(float f_val = 0.f);
     void set_movement_type(bool bCanAdjustSpeed = true, bool bStraightForward = false);
     void set_firing(bool b_val = false);
+    // Not sooner after the last time than the interval between its hits.
+    void bite(const CEntityAlive& victim);
 
     void activate_state_free_active();
     void activate_state_free_passive();
@@ -199,9 +202,10 @@ protected:
     // ANIMATIONS
     SRatAnimations m_tRatAnimations;
     MotionID m_tpCurrentGlobalAnimation;
+    BlendRef m_played;
 
     // ATTACK
-    bool m_bActionStarted;
+    RatBite m_bite{*this};
     bool m_bFiring;
     u32 m_dwStartAttackTime;
     float m_fAttackSpeed;

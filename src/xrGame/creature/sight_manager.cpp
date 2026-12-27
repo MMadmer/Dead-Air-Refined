@@ -33,6 +33,7 @@
 #include "player/Actor.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
+#include "xrCore/Animation/Springs.h"
 
 using MonsterSpace::SBoneRotation;
 
@@ -40,6 +41,7 @@ using MonsterSpace::SBoneRotation;
 static Fvector const s_danger_factors = {.0f, .50f, .50f};
 static Fvector const s_free_factors = {.25f, .25f, .50f};
 static float const s_factor_lerp_speed = 1.f;
+static float constexpr far_away = 1000.f; // metres: a look in a direction
 
 // How far, how fast and with which bones a person looks aside ([ai_social_glance] of dead_air_x64_ai.ltx).
 struct GlanceRules
@@ -67,7 +69,7 @@ struct GlanceRules
     float far_m{30.f};
 };
 
-CSightManager::CSightManager(CAI_Stalker* object) : inherited(object)
+CSightManager::CSightManager(CAI_Stalker* object) : inherited(object), m_arms(*object)
 {
 }
 
@@ -79,6 +81,10 @@ void CSightManager::reinit()
     m_turning_in_place = false;
     m_glance_object = u16(-1);
     m_glance_yaw = m_glance_pitch = 0.f;
+    m_arms.reset();
+    m_face_until = 0;
+    m_look = 0.f;
+    m_lead = {};
 
     VERIFY(_valid(s_free_factors));
     m_current.m_head.m_factor = s_free_factors.x;
@@ -134,6 +140,16 @@ void CSightManager::Exec_Look(float time_delta)
 {
     SBoneRotation& body = object().movement().m_body;
     SBoneRotation& head = object().movement().m_head;
+
+    switch (current_action().sight_type())
+    {
+    case SightManager::eSightTypePosition:
+    case SightManager::eSightTypeFirePosition:
+    case SightManager::eSightTypeObject:
+    case SightManager::eSightTypeFireObject: break;
+    default: m_arms.looks_at(far_away);
+    }
+    m_arms.follow(time_delta, m_enabled && m_aiming_type == aiming_none);
 
     if (object().body_carried())
         body.target = body.current;
@@ -226,10 +242,20 @@ void CSightManager::update()
 
     if (!m_turning_in_place)
     {
-        if (angle_difference(object().movement().m_body.current.yaw, object().movement().m_head.current.yaw) >
-            (left_angle(-object().movement().m_head.current.yaw, -object().movement().m_body.current.yaw) ?
-                    m_max_left_angle :
-                    m_max_right_angle))
+        float most = left_angle(-object().movement().m_head.current.yaw, -object().movement().m_body.current.yaw) ?
+            m_max_left_angle :
+            m_max_right_angle;
+        if (!m_arms.staged())
+        {
+            // Who aims turns his feet before his chest is at its end; who has to face it whole, long before that.
+            constexpr float aims_from = barrel::most_chest - 5.f * barrel::degree;
+            constexpr float faces_from = 10.f * barrel::degree;
+            if (m_arms.aims_in_vain() || Device.dwTimeGlobal < m_face_until)
+                most = _min(most, faces_from);
+            else if (use_torso_look())
+                most = _min(most, aims_from);
+        }
+        if (angle_difference(object().movement().m_body.current.yaw, object().movement().m_head.current.yaw) > most)
         {
             m_turning_in_place = true;
             //			Msg				("%6d started turning in place",Device.dwTimeGlobal);
@@ -254,6 +280,12 @@ void CSightManager::update()
     }
 
     inherited::update();
+}
+
+void CSightManager::face()
+{
+    constexpr u32 lasts = 500; // longer than two updates of whoever asks
+    m_face_until = Device.dwTimeGlobal + lasts;
 }
 
 void CSightManager::forget_lost()
@@ -499,9 +531,45 @@ void CSightManager::process_action(float const time_delta)
     VERIFY(_valid(m_current.m_spine.m_factor));
 
     Fvector const angles = head_angles();
-    m_current.m_head.m_rotation.setXYZ(Fvector(angles).mul(m_current.m_head.m_factor));
-    m_current.m_shoulder.m_rotation.setXYZ(Fvector(angles).mul(m_current.m_shoulder.m_factor));
-    m_current.m_spine.m_rotation.setXYZ(Fvector(angles).mul(m_current.m_spine.m_factor));
+    lead_with_head(time_delta);
+
+    // What he looks at may pass behind his back: the shown look goes round by the front.
+    constexpr float swings_at = PI_MUL_4; // radians a second
+    const float look = barrel::over_shoulder(angles.y, m_look);
+    const float step = swings_at * time_delta;
+    m_look = time_delta > 0.f ? m_look + clampr(look - m_look, -step, step) : look;
+
+    const float chest = m_current.m_spine.m_factor + m_current.m_shoulder.m_factor;
+    const float in_spine = chest > EPS_L ? m_current.m_spine.m_factor / chest : .5f;
+    const barrel::Bend bend =
+        barrel::bend({m_look, angles.x}, chest, m_current.m_head.m_factor, m_arms.turn(), m_lead);
+    m_current.m_head.m_rotation.setXYZ(bend.neck.pitch, bend.neck.heading, angles.z * m_current.m_head.m_factor);
+    m_current.m_shoulder.m_rotation.setXYZ(bend.chest.pitch * (1.f - in_spine), bend.chest.heading * (1.f - in_spine),
+        angles.z * m_current.m_shoulder.m_factor);
+    m_current.m_spine.m_rotation.setXYZ(
+        bend.chest.pitch * in_spine, bend.chest.heading * in_spine, angles.z * m_current.m_spine.m_factor);
+}
+
+// The eyes are at the target before the chest: the head goes ahead of a turn by what the turn is slow by, and rests on the
+// weapon when only a little of it is left.
+void CSightManager::lead_with_head(float const time_delta)
+{
+    static constexpr float most = 40.f * barrel::degree;
+    constexpr float rate = 10.f;
+
+    barrel::Angles wanted;
+    if (!m_arms.staged())
+    {
+        SBoneRotation const& head = object().movement().m_head;
+        const auto past = [](float angle) {
+            return clampr(angle, -most, most) - clampr(angle, -g_ai_aim_min_angle, g_ai_aim_min_angle);
+        };
+        wanted.heading = past(-angle_normalize_signed(head.target.yaw - head.current.yaw));
+        wanted.pitch = past(-angle_normalize_signed(head.target.pitch - head.current.pitch));
+    }
+    const float share = springs::share(rate, time_delta);
+    m_lead.heading += (wanted.heading - m_lead.heading) * share;
+    m_lead.pitch += (wanted.pitch - m_lead.pitch) * share;
 }
 
 void CSightManager::compute_aiming(float const time_delta, float const angular_speed)
@@ -687,6 +755,10 @@ void CSightManager::adjust_orientation()
     SBoneRotation& head = object().movement().m_head;
     head.current = body.current;
     head.target = head.current;
+
+    m_arms.reset();
+    m_look = 0.f;
+    m_lead = {};
 }
 
 void CSightManager::enable(bool const value)

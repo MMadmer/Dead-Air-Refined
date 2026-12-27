@@ -39,8 +39,14 @@ private:
         CPartition parts;
         BoneSet part_bones[MAX_PARTS];
         xr_vector<BoneKey> bound; // every bone as the model is bound
+        xr_vector<poses::Hinge> hinges; // of every bone
+        // The last of all this: its jobs read the rest, and it waits for them before it goes.
+        gait::Book gaits;
 
         void add(pcstr model, shared_motions&& motions, const vecBones& bones);
+        poses::PlayedMotion played(MotionID id, float seconds) const;
+        // These bones about their parents while nothing but the motion plays. From any thread.
+        void motion_alone(MotionID id, float seconds, const BoneSet& bones, Fmatrix* places) const;
     };
     Rig* m_rig{};
     bool m_authored_blends{};
@@ -71,7 +77,7 @@ private:
     // What a part was shown in when the cycle that plays on it now took it over, see CarriedPose.h. The cycles from before
     // are kept until they would have faded away, for whoever waits for that, and are read no more.
     poses::GivingWay m_giving_way[MAX_PARTS];
-    xr_vector<BoneKey> m_carried, m_rests; // of every bone, from the first such pose on
+    xr_vector<poses::CarriedJoint> m_carried; // of every bone, from the first such pose on
 
 protected:
     // internal functions
@@ -81,11 +87,38 @@ protected:
     void IBlend_Startup();
 
 private:
+    // A cycle that is to begin: what its file or the caller says of it.
+    struct CycleOrder
+    {
+        MotionID motion;
+        bool mixed{};
+        float accrue{}, falloff{}, speed{};
+        bool stops{};
+        PlayCallback callback{};
+        void* parameter{};
+        u8 channel{};
+        CycleStart start;
+    };
+    // Two moments a frame apart, in seconds from now.
+    struct Going
+    {
+        float before{}, after{};
+    };
+
+    BlendRef play(u16 part, const CycleOrder& order);
     void begin_on(const BoneSet& bones, const BlendRef& motion);
     void leave(const BlendRef& motion);
     void end(const BlendRef& motion);
     void join_areas();
-    void carry(u16 part, float falloff);
+    void carry(u16 part, const poses::PlayedMotion& comes, float falloff);
+    // The cycle a part is shown in, which gives way to none. Null without one.
+    const BlendRef* shown_cycle(u16 part) const;
+    // Whether the motion is a part of the pose still, and was not carried on from.
+    bool is_read(const BlendRef& motion) const;
+    // What the first channel shows of these bones of a part, the effects left out. The keys stay when nothing plays there.
+    void show(u16 part, const BoneSet& bones, float ahead, BoneKey* keys) const;
+    // The moments the speed of the joints of a part is told by.
+    Going going(u16 part, float seconds) const;
     void fade(u16 part, float falloff);
     void close(u16 part, u8 channels);
     void catch_up();
@@ -95,13 +128,14 @@ private:
     // The end of every call that may end a motion. The game hears of it on its own thread: while poses are read that
     // waits for the end of the reading.
     void tell();
-    poses::PlayedMotion played(MotionID id, float seconds) const;
     poses::PlayedMotion played(const BlendRef& motion, float ahead) const;
     poses::CarriedPose carried(u16 part, float ahead) const;
-    void motion_alone(MotionID id, float seconds, const BoneSet& bones, Fmatrix* places) const;
+    gait::Book::Source gait_source(MotionID id) const;
+    const gait::Gait* gait_of(MotionID id) const;
+    // What is taken out of a motion that travels and is played in place on this part.
+    poses::GroundWay way_over_ground(MotionID id, float seconds, u16 part) const;
 
-    void IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID motion_ID, BOOL bMixing, float blendAccrue,
-        float blendFalloff, float Speed, BOOL noloop, PlayCallback Callback, void* CallbackParam);
+    void IBlendSetup(CBlend& B, u16 part, const CycleOrder& order, float begins, float accrue);
     void IFXBlendSetup(
         CBlend& B, MotionID motion_ID, float blendAccrue, float blendFalloff, float Power, float Speed, u16 bone);
     void check_described_motions(pcstr model_name) const;
@@ -126,6 +160,11 @@ public:
     void LL_MotionPose(MotionID id, float seconds, std::span<Fmatrix> places, u16 partition = BI_NONE,
         std::span<const poses::Layer> over = {}) override;
     void LL_MotionPlace(MotionID id, float seconds, u16 bone, Fmatrix& place) override;
+    void LL_TellLegs(gait::Legs legs) override;
+    const gait::Legs* LL_Legs() const override { return m_rig ? m_rig->gaits.legs() : nullptr; }
+    const gait::Gait* LL_Gait(MotionID id) override;
+    float LL_NearestMoment(
+        MotionID id, u16 partition, const BoneSet& counted, float from, float to, float* cost = nullptr) override;
     void SetBlendDestroyCallback(IBlendDestroyCallback* cb) override;
     // Low level interface
     MotionID LL_MotionID(LPCSTR B) override;
@@ -155,6 +194,8 @@ public:
         MotionID M, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr, void* CallbackParam = nullptr, u8 channel = 0) override;
     BlendRef PlayCycle(u16 partition, MotionID M, BOOL bMixIn = TRUE, PlayCallback Callback = nullptr,
         void* CallbackParam = nullptr, u8 channel = 0) override;
+    BlendRef PlayCycle(u16 partition, MotionID M, const CycleStart& start, PlayCallback Callback = nullptr,
+        void* CallbackParam = nullptr, u8 channel = 0) override;
     // fx'es
     MotionID ID_FX(LPCSTR N) override;
     MotionID ID_FX_Safe(LPCSTR N) override;
@@ -182,7 +223,7 @@ public:
             motions += cycles.capacity();
         return CKinematics::mem_usage(bInstance) + sizeof(*this) +
             u32(m_areas.capacity() * sizeof(Area) + motions * sizeof(BlendRef) +
-                (m_carried.capacity() + m_rests.capacity()) * sizeof(BoneKey));
+                m_carried.capacity() * sizeof(poses::CarriedJoint));
     }
 
     float get_animation_length(MotionID motion_ID) override;

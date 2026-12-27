@@ -2,9 +2,15 @@
 
 #include "creature/ai/monsters/control_combase.h"
 #include "creature/ai/monsters/ai_monster_defs.h"
+#include "creature/ai/monsters/beast_gait.h"
+#include "creature/ai/monsters/body_bend.h"
 #include "creature/ai/monsters/motion_set.h"
-#include "xrCDB/xr_collide_defs.h"
+#include "xrCommon/xr_deque.h"
 #include "creature/ai/monsters/control_com_defs.h"
+
+#include <optional>
+
+class IRenderVisual;
 
 struct SEventVelocityBounce : public ControlCom::IEventData
 {
@@ -59,6 +65,47 @@ protected:
     // ---------------------------------------------------------------------------------------
 
     xr_vector<SAAParam> m_attack_anims; // работа с анимациями атаки
+
+    // The body as it really goes and turns.
+    struct Body
+    {
+        Fvector place{};
+        float yaw{};
+        bool known{}; // there was a frame before this one
+        bool on_ground{};
+        Fvector velocity{}; // over what bears it, metres a second
+        float spin{}; // radians a second, to the right
+    } m_body;
+
+    // What the body goes by. What is shown may be another: who is held on his way stands, who turns back turns first.
+    EMotionAnim m_asked{eAnimStandIdle};
+    float m_held{}; // seconds a gait has been asked for and the body has not moved
+    bool m_held_back{};
+    bool m_turns_first{};
+    float m_turns_for{}; // seconds, until it goes
+    bool m_turns_running{}; // the motion of a turn at a run turns indeed, and does not only look aside
+
+    static constexpr float hard_braking = 8.f; // metres a second squared: of any beast
+    static constexpr u32 every_strike = u32(-1);
+    u32 m_strikes{every_strike}; // the variants of the attack that reach the enemy where he is
+    float m_strike_waits{}; // seconds it has stood without a turn to where a strike reaches him
+    bool m_strike_over{};
+
+    // The model whose motions are known, and which of those that stop at their end can go round.
+    IRenderVisual* m_visual{};
+    IKinematicsAnimated* m_model{};
+    bool m_gaits_asked{};
+    struct Round
+    {
+        MotionID motion;
+        bool goes{};
+        gait::Gait loop; // its gait as that of one
+    };
+    xr_deque<Round> m_rounds; // they stay where they are
+    BlendRef m_round; // the motion that goes round now
+    float m_round_moment{}; // of it in the last frame
+
+    BodyBend m_bend;
 
 protected:
     void init_anim_storage();
@@ -128,6 +175,8 @@ protected:
 public:
     float GetAnimSpeed(EMotionAnim anim);
     bool IsStandCurAnim();
+    // The true velocity of the body over the ground, metres a second in the world.
+    Fvector body_velocity() const { return m_body.velocity; }
     //////////////////////////////////////////////////////////////////////////
 protected:
     void update();
@@ -136,10 +185,34 @@ protected:
     void SelectAnimation();
     void SelectVelocities();
 
-    EAction GetActionFromPath();
+    [[nodiscard]] bool goes_its_way() const;
+    [[nodiscard]] u32 way_gait() const;
     EAction VelocityIndex2Action(u32 velocity_index);
 
     void stop_now();
+
+    // The gaits (control_animation_base_gait.cpp).
+    void take_model();
+    void measure_body(float seconds);
+    [[nodiscard]] MotionID first_motion(EMotionAnim place) const;
+    [[nodiscard]] const gait::Gait* gait_of(MotionID motion) const;
+    [[nodiscard]] const gait::Gait* round_of(MotionID motion);
+    [[nodiscard]] bool strikes(MotionID motion) const;
+    [[nodiscard]] std::optional<CycleStart> start_of(const BlendRef& shown, MotionID next);
+    [[nodiscard]] float speed_of_clip(EMotionAnim place) const;
+    [[nodiscard]] beast::Speeds speeds_of(EMotionAnim place) const;
+    [[nodiscard]] bool gait_of_pair(float speed, float soon, EMotionAnim asked, EMotionAnim& fit, float& rate);
+    void turn_running();
+    [[nodiscard]] bool turns_first(float away);
+    [[nodiscard]] float turn_to_go() const;
+    [[nodiscard]] float turn_by_clip(float asked) const;
+    void keep_round(float seconds);
+    void bend_body(float seconds);
+    [[nodiscard]] float way_aside() const;
+
+    // The attack begins where one of its strikes reaches.
+    [[nodiscard]] u32 strikes_at(float angle) const;
+    [[nodiscard]] bool may_strike();
 
 public:
     //-------------------------------------------------------------------------------
@@ -165,8 +238,6 @@ public:
         return (val == eAV_Accel) ? m_accel.active : m_accel.enable_braking;
     }
 
-    bool accel_chain_get(float cur_speed, EMotionAnim target_anim, EMotionAnim& new_anim, float& a_speed);
-
     bool accel_check_braking(float before_interval, float nominal_speed);
 
     // --------------------------------------------------------------------------------
@@ -184,7 +255,6 @@ public:
     const SCurrentAnimationInfo& cur_anim_info() const { return m_cur_anim; }
 
     void select_animation(bool anim_end = false);
-    void set_animation_speed();
 
     void check_hit(MotionID motion, float time_perc);
 
@@ -199,7 +269,4 @@ public:
     void clear_override_animation();
     EMotionAnim get_override_animation() const { return m_override_animation; }
     bool has_override_animation() const { return get_override_animation() != eAnimUndefined; }
-
-private:
-    collide::rq_results m_hit_query_results;
 };

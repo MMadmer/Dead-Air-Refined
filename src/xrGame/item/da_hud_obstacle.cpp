@@ -95,7 +95,8 @@ void hud_obstacle::load(const shared_str& hud_sect, IKinematics& model)
 void hud_obstacle::reset()
 {
     m_known = m_moved = m_contact = false;
-    m_shot_hold = m_depth = m_speed = 0.f;
+    m_shot_hold = 0.f;
+    m_depth = {};
 }
 
 bool hud_obstacle::serves(const InHands& item) const
@@ -135,12 +136,12 @@ void hud_obstacle::apply(const attachable_hud_item& item, const Fmatrix& view, f
     else
         m_contact = false;
 
-    if (fis_zero(target) && fis_zero(m_depth))
+    if (fis_zero(target) && fis_zero(m_depth.value))
         return;
-    step(target, target > m_depth || m_shot_hold > 0.f ? rate_in : rate_out);
+    step(target, target > m_depth.value || m_shot_hold > 0.f ? rate_in : rate_out);
 
     Fmatrix moved;
-    if (!offset(m_depth * share, moved))
+    if (!offset(m_depth.value * share, moved))
         return;
     trans.mulB_43(moved);
     m_placed = trans;
@@ -268,17 +269,11 @@ float hud_obstacle::overhang(const Fmatrix& view, IGameObject* holder)
     return sum / (probe_middle_weight + float(probe_corners));
 }
 
-// A critically damped spring, solved exactly: the same motion at any frame rate.
 void hud_obstacle::step(float target, float rate)
 {
-    const float dt = Device.fTimeDelta;
-    const float away = m_depth - target;
-    const float pull = m_speed + away * rate;
-    const float fade = std::exp(-rate * dt);
-    m_depth = target + (away + pull * dt) * fade;
-    m_speed = (m_speed - pull * rate * dt) * fade;
-    if (m_depth < 0.f || (fis_zero(target) && m_depth < 0.0005f))
-        m_depth = m_speed = 0.f;
+    springs::swing(m_depth, target, rate / PI_MUL_2, 1.f, Device.fTimeDelta);
+    if (m_depth.value < 0.f || (fis_zero(target) && m_depth.value < 0.0005f))
+        m_depth = {};
 }
 
 // The offset that takes the muzzle back by depth. The push comes first and gives out softly; the turn takes the rest.

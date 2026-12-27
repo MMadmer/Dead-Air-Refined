@@ -4,6 +4,7 @@
 #pragma once
 
 #include "xrCore/Animation/Bone.hpp"
+#include "xrCore/Animation/Springs.h"
 
 class InHands;
 class IGameObject;
@@ -27,7 +28,7 @@ public:
     [[nodiscard]]
     bool serves(const InHands& item) const;
 
-    // view is the hud matrix before the additions of the item, trans the one after them: the offset goes into trans.
+    // view is what the hands hang on, trans the hands after all other additions: the offset goes into trans.
     // aim is 0 at the hip and 1 in the sights, where the offset is gone.
     void apply(const attachable_hud_item& item, const Fmatrix& view, float aim, Fmatrix& trans);
 
@@ -64,7 +65,6 @@ private:
     u32 m_corner{};
     float m_shot_hold{};
 
-    // The spring: how far the muzzle would be inside the obstacle, and how fast that changes.
-    float m_depth{};
-    float m_speed{};
+    // How far the muzzle would be inside the obstacle, and how fast that changes.
+    springs::State<float> m_depth;
 };

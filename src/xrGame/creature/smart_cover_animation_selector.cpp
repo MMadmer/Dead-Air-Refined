@@ -99,6 +99,9 @@ MotionID animation_selector::select_animation(bool& animation_movement_controlle
         {
             // An action without an animation ends as it begins.
             m_callback_called = true;
+            // The motions before it brought him away from where he entered: the next one begins where he is.
+            if (m_object->animation_movement_controlled())
+                m_object->animation().global().target_matrix(m_object->XFORM());
             animation_movement_controller = false;
             return (MotionID());
         }

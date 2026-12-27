@@ -28,6 +28,8 @@ public:
     virtual LPCSTR ObjectNameVisual() const = 0;
     virtual LPCSTR ObjectNameSect() const = 0;
     virtual bool ObjectGetDestroy() const = 0;
+    // What it runs into loses nothing by it.
+    virtual bool ObjectBumpsLightly() const { return false; }
     virtual ICollisionHitCallback* ObjectGetCollisionHitCallback() = 0;
     virtual u16 ObjectID() const = 0;
     virtual IGameObject* IObject() = 0; //--#SM+#--

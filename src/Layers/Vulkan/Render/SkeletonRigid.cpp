@@ -316,11 +316,9 @@ void CKinematics::place_bone(
     }
     if (moved_by_body)
     {
-        Fmatrix stand = bone.mTransform;
-        bone.body()->pose_bone(stand);
+        bone.body()->pose_bone(bone.mTransform);
         if (bone.body_link() == BodyLink::Settling)
-            bone.link_body(bone.body(), BodyLink::Driving, bone.body_share());
-        poses::blend(bone.mTransform, stand, bone.body_share());
+            bone.link_body(bone.body(), BodyLink::Driving);
     }
     R_ASSERT2(_valid(bone.mTransform), make_string("the pose breaks at the bone: %s ", (*bones)[id]->name.c_str()));
 }

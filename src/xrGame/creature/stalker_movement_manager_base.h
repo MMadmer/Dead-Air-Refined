@@ -14,6 +14,7 @@
 #include "base/detail_path_manager_space.h"
 #include "creature/movement_manager.h"
 #include "creature/stalker_movement_params.h"
+#include "creature/way_ahead.h"
 
 #ifndef STALKER_MOVEMENT_MANAGER_BASE_H_INCLUDED
 #define STALKER_MOVEMENT_MANAGER_BASE_H_INCLUDED
@@ -72,6 +73,17 @@ public:
     float speed(const EMovementDirection& movement_direction);
     void setup_speed_from_animation(const float& speed);
 
+    // The way he goes now and how fast. The table's speed is where his own comes to, by the pull of his legs.
+    const way::Ahead& way_ahead() const { return m_ahead; }
+    const way::State& way_state() const { return m_way; }
+    // A blow makes him stumble: he goes on slower and gathers his speed again.
+    void lose_speed(float share) { m_way.speed *= 1.f - share; }
+    const way::Pull& way_pull() const { return m_pull; }
+    // How he goes: who was told to stand walks on for the few steps it takes.
+    EMovementType gait_type() const;
+    // Seconds until he stands, once he is on his last steps.
+    std::optional<float> seconds_to_stop() const;
+
 public:
     IC SBoneRotation const& head_orientation() const;
     IC Fvector const* desired_position() const;
@@ -109,8 +121,18 @@ private:
     void parse_velocity_mask(stalker_movement_params& movement_params);
     void check_for_bad_path(stalker_movement_params& movement_params);
 
+    float speed_from(u32 point) const;
+    float bend_at(u32 point) const;
+    bool turns_first();
+    way::Pull pull(float speed) const;
+    void look_ahead(float wanted);
+
 protected:
     void update(stalker_movement_params& movement_params);
+    // One frame of the way by the drive.
+    Fvector go(GroundDrive& drive, float seconds);
+    // The next step is made from a stand.
+    void forget_way();
 
 private:
     using velocities_type = CStalkerVelocityCollection;
@@ -131,6 +153,18 @@ public:
 private:
     bool m_object_on_the_way{};
     bool m_force_update{};
+
+private:
+    way::Ahead m_ahead; // from where the last frame began
+    way::State m_way;
+    way::Pull m_pull;
+    Fvector m_heading{}; // of the last step, on the ground
+    Fvector m_left_at{}; // where the last step has led him, and when
+    u32 m_left_when{};
+    float m_direction_share{1.f}; // of the speed forward: he goes slower sideways and back
+    EMovementType m_went_by{MonsterSpace::eMovementTypeWalk};
+    bool m_runs_out{}; // he is told to stand, and his legs are not there yet
+    bool m_script_leads{}; // the speed is a script's
 }; // class stalker_movement_manager_base
 
 #include "creature/stalker_movement_manager_base_inline.h"

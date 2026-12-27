@@ -2,6 +2,7 @@
 #define KinematicsAnimated_included
 #pragma once
 
+#include "xrCore/Animation/Gait.h"
 #include "xrCore/Animation/SkeletonMotions.hpp"
 #include "animation_blend.h"
 #include "Include/xrRender/KinematicAnimatedDefs.h"
@@ -14,6 +15,13 @@ class CKinematicsAnimated;
 class CInifile;
 class IKinematicsAnimated;
 class IRenderVisual;
+
+struct CycleStart
+{
+    float seconds{}; // of the motion, where it begins
+    float within{-1.f}; // seconds until nothing is left of what was shown: negative, as its file and the settings say
+    bool in_place{}; // see CBlend
+};
 
 class XR_NOVTABLE IKinematicsAnimated
 {
@@ -40,6 +48,18 @@ public:
         std::span<const poses::Layer> over = {}) = 0;
     // Where it has the bone about its parent: the way of the root of the model is the way of the body.
     virtual void LL_MotionPlace(MotionID id, float seconds, u16 bone, Fmatrix& place) = 0;
+
+    // The legs of the model, told once by whoever sets its feet on the ground; the models that are copies of it share them.
+    virtual void LL_TellLegs(gait::Legs legs) = 0;
+    virtual const gait::Legs* LL_Legs() const = 0;
+    // What the feet of a motion say of it. Null without legs and until a job has measured it, which the first question
+    // starts: ask for the motions of a set when the model is taken. The answer stays for as long as the model does.
+    virtual const gait::Gait* LL_Gait(MotionID id) = 0;
+
+    // The moment of a motion, between two of its own, that is nearest to what the part shows now, of all parts with BI_NONE: by the places of these
+    // bones and by the way they go. The motion need not play. `cost` tells how far off it is, metres squared of a bone.
+    virtual float LL_NearestMoment(
+        MotionID id, u16 partition, const BoneSet& counted, float from, float to, float* cost = nullptr) = 0;
 
     virtual void SetBlendDestroyCallback(IBlendDestroyCallback* cb) = 0;
 
@@ -76,6 +96,9 @@ public:
     virtual BlendRef PlayCycle(
         MotionID M, BOOL bMixIn = true, PlayCallback Callback = nullptr, void* CallbackParam = nullptr, u8 channel = 0) = 0;
     virtual BlendRef PlayCycle(u16 partition, MotionID M, BOOL bMixIn = true, PlayCallback Callback = nullptr,
+        void* CallbackParam = nullptr, u8 channel = 0) = 0;
+    // Mixed in otherwise than from its first key and for as long as its file says. BI_NONE: on the part its file names.
+    virtual BlendRef PlayCycle(u16 partition, MotionID M, const CycleStart& start, PlayCallback Callback = nullptr,
         void* CallbackParam = nullptr, u8 channel = 0) = 0;
 
     // fx'es

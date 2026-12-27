@@ -10,6 +10,7 @@
 #include "creature/CustomMonster.h"
 #include "creature/object_handler.h"
 #include "item/HandsMount.h"
+#include "object/dangling_parts.h"
 #include "creature/AI_PhraseDialogManager.h"
 #include "player/step_manager.h"
 #include "xrEngine/ObjectRef.h"
@@ -179,6 +180,7 @@ public:
     // physics support
 public:
     CCharacterPhysicsSupport* m_pPhysics_support;
+    DanglingParts m_dangling;
 
 public:
     bool m_wounded;
@@ -212,6 +214,7 @@ public:
     virtual bool net_Spawn(CSE_Abstract* DC) override;
     virtual void net_Export(NET_Packet& P) override;
     virtual void net_Destroy() override;
+    void OnChangeVisual() override;
     virtual void net_Save(NET_Packet& P) override;
     virtual bool net_SaveRelevant() override;
 
@@ -240,6 +243,7 @@ public:
     void renderable_Parts(SceneParts& parts) override;
     virtual void Exec_Look(float dt) override;
     virtual void Hit(SHit* pHDS) override;
+    void feel_blow(const SHit& hit);
     virtual void PHHit(SHit& H) override;
     Perception::Notice eye_notices(IGameObject& object) override;
     const Perception::Belief* belief(u16 id) const override;

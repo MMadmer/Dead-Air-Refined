@@ -30,15 +30,16 @@
 //    * script
 
 CStalkerAnimationManager::CStalkerAnimationManager(CAI_Stalker* object)
-    : m_global(object), m_head(object), m_torso(object), m_legs(object), m_script(object), m_object(object)
+    : m_global(object), m_head(object), m_torso(object), m_legs(object), m_script(object), m_object(object),
+      m_matcher(*object)
 {
 }
 
 void CStalkerAnimationManager::reinit()
 {
-    m_direction_start = 0;
+    m_direction_since = 0;
     m_current_direction = eMovementDirectionForward;
-    m_target_direction = eMovementDirectionForward;
+    m_previous_speed_direction = eMovementDirectionForward;
 
     m_change_direction_time = 0;
     m_looking_back = 0;
@@ -50,7 +51,7 @@ void CStalkerAnimationManager::reinit()
     m_global.reset();
     m_head.reset();
     m_torso.reset();
-    m_legs.reset();
+    leave_legs();
     m_script.reset();
 
     m_legs.step_dependence(true);
@@ -63,7 +64,7 @@ void CStalkerAnimationManager::reinit()
     m_call_script_callback = false;
     m_call_global_callback = false;
 
-    m_previous_speed = 0.f;
+    m_limps = false;
     m_target_speed = 0.f;
     m_last_non_zero_speed = m_target_speed;
 
@@ -84,6 +85,10 @@ void CStalkerAnimationManager::reload()
     m_data_storage = stalker_animation_data_storage().object(m_skeleton_animated);
     VERIFY(m_data_storage);
 
+    m_gaits_known = false;
+    m_torso_steps.invalidate();
+    m_matcher.model(m_skeleton_animated);
+
     if (!object().g_Alive())
         return;
 
@@ -94,3 +99,19 @@ void CStalkerAnimationManager::reload()
 
     declare_bone_turns();
 };
+
+void CStalkerAnimationManager::leave_model()
+{
+    m_global.reset();
+    m_head.reset();
+    m_torso.reset();
+    leave_legs();
+    m_script.reset();
+
+    m_matcher.model(nullptr);
+    m_visual = nullptr;
+    m_skeleton_animated = nullptr;
+    m_data_storage = nullptr;
+    m_torso_steps.invalidate();
+    std::ranges::fill(m_bone_turns, poses::LayerId{});
+}

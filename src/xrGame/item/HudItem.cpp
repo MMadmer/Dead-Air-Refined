@@ -114,6 +114,7 @@ CHudItem::CHudItem()
     EnableHudInertion(TRUE);
     AllowHudInertion(TRUE);
     m_current_motion_def = nullptr;
+    m_startedMotionState = u32(-1);
     m_started_rnd_anim_idx = u8(-1);
 }
 
@@ -339,8 +340,11 @@ void CHudItem::EndMotion()
 
 void CHudItem::FinishState()
 {
-    m_timeline.finish();
-    Act();
+    if (!ActTakesWholeMotion(m_startedMotionState))
+    {
+        m_timeline.finish();
+        Act();
+    }
     if (m_timeline.running())
         EndMotion();
     else
@@ -428,7 +432,7 @@ void CHudItem::on_a_hud_attach()
 {
     if (m_current_motion_def)
     {
-        PlayHUDMotion_noCB(m_current_motion, FALSE);
+        PlayHUDMotion_noCB(m_current_motion, FALSE, hud_takeover::snaps);
     }
     else
     {
@@ -443,6 +447,9 @@ u32 CHudItem::PlayHUDMotion(const shared_str& M, BOOL bMixIn, CHudItem* W, u32 s
         !m_timeline.running())
         return 0;
 
+    // The hands go on from the pose they are in into every idle, and out of a clip cut short by putting the item away.
+    const hud_takeover takeover = StateSnapsIn(state) ? hud_takeover::snaps :
+        state == eIdle || (state == eHiding && m_timeline.running()) ? hud_takeover::carried : hud_takeover::by_kind;
     const shared_str transition = state == eIdle && HudItemData() ? SprintTransition(M) : shared_str{};
     const shared_str& motion = transition.size() ? transition : M;
     u32 anim_time = SaidLength(motion);
@@ -453,7 +460,7 @@ u32 CHudItem::PlayHUDMotion(const shared_str& M, BOOL bMixIn, CHudItem* W, u32 s
         m_started_rnd_anim_idx = 0;
     }
     else
-        anim_time = PlayHUDMotion_noCB(motion, bMixIn);
+        anim_time = PlayHUDMotion_noCB(motion, bMixIn, takeover);
     m_transition_running = transition.size() && anim_time;
     // A cycle the section names but the hands do not carry plays nothing (a mod's hud section, a rig
     // swapped under the item). A draw, a holster or a reload left without its end kept the item pending
@@ -492,7 +499,13 @@ void CHudItem::MarkTimeline()
             named |= 1u << u32(moment);
         }
     }
-    if (!m_current_motion_def)
+    if (!m_current_motion_def || m_current_motion_def->marks.empty())
+        return;
+    // A mark lies in the time of the file, and the state goes by as fast as the motion is played.
+    const attachable_hud_item* const shown = HudItemData();
+    const float rate =
+        m_current_motion_def->Speed() * (shown ? shown->cycle_speed(m_current_motion.c_str()) : 1.f);
+    if (rate < EPS_L)
         return;
     for (const motion_marks& mark : m_current_motion_def->marks)
     {
@@ -506,7 +519,7 @@ void CHudItem::MarkTimeline()
         for (const auto& [from, to] : mark.all())
         {
             if (from > till)
-                m_timeline.add(*moment, u32(iCeil(std::max(from, 0.f) * 1000.f)));
+                m_timeline.add(*moment, u32(iCeil(std::max(from, 0.f) * 1000.f / rate)));
             till = std::max(till, to);
         }
     }
@@ -540,7 +553,7 @@ bool CHudItem::HudCycleMissing(const shared_str& anim_name) const
     return pooled && pooled->cycle_missing(anim_name);
 }
 
-u32 CHudItem::PlayHUDMotion_noCB(const shared_str& motion_name, BOOL bMixIn)
+u32 CHudItem::PlayHUDMotion_noCB(const shared_str& motion_name, BOOL bMixIn, hud_takeover takeover)
 {
     m_current_motion = motion_name;
 
@@ -551,7 +564,7 @@ u32 CHudItem::PlayHUDMotion_noCB(const shared_str& motion_name, BOOL bMixIn)
     }
     if (HudItemData())
     {
-        return HudItemData()->anim_play(motion_name, bMixIn, m_current_motion_def, m_started_rnd_anim_idx);
+        return HudItemData()->anim_play(motion_name, bMixIn, m_current_motion_def, m_started_rnd_anim_idx, takeover);
     }
     else
     {

@@ -524,6 +524,9 @@ void prepare_fire(CAI_Stalker& npc);
 bool fire_continues(CAI_Stalker& npc);
 // Own last-seen point of the selected enemy, the only suppression target (F5).
 bool suppress_point(const CAI_Stalker& npc, Fvector& point);
+// Whether he looks at the target of his fire, a seen enemy or the suppression point: a burst ends when he turns away. The clip
+// of a cover or of a script aims by itself.
+bool looks_to_fire(const CAI_Stalker& npc, const CEntityAlive& enemy, bool sees);
 
 // Cover search.
 bool cover_distances(const CAI_Stalker& npc, float& min_distance, float& max_distance);

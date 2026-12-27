@@ -6,6 +6,7 @@
 #include "creature/ai/monsters/ai_monster_utils.h"
 #include "creature/ai/monsters/basemonster/base_monster.h"
 #include "creature/drives/fly_drive.h"
+#include "creature/ai/monsters/control_animation.h"
 #include "creature/ai/monsters/control_manager.h"
 #include "creature/ai/monsters/monster_enemy_manager.h"
 #include "creature/CustomMonster.h"
@@ -37,6 +38,7 @@ void Swoop::reinit()
         m_plan.speed = m_fly->flyer().body.model.dive_speed;
     m_next = 0;
     m_prey_id = u16(-1);
+    m_strikes = false;
 }
 
 const CEntityAlive* Swoop::prey_in_sight() const
@@ -71,7 +73,11 @@ void Swoop::update()
 void Swoop::update_frame()
 {
     if (!m_fly || !body.g_Alive() || !m_fly->flyer().attacks())
+    {
+        m_strikes = false;
         return;
+    }
+    body.bump_lightly();
     CFlight& flight = m_fly->flyer();
     const CEntityAlive* const enemy = prey_in_sight();
     const bool same = enemy && enemy->ID() == m_prey_id;
@@ -86,13 +92,37 @@ void Swoop::update_frame()
         flight.follow(m_prey);
     }
     if (flight.take_strike() && same)
-        strike(*enemy);
+    {
+        m_strikes = true;
+        m_nearest = flt_max;
+        m_front.drop();
+    }
+    if (m_strikes)
+        strike_at(same ? enemy : nullptr);
 }
 
-void Swoop::strike(const CEntityAlive& prey)
+// By what of it meets him on its way past; out of reach of him it has missed.
+void Swoop::strike_at(const CEntityAlive* const prey)
 {
-    if (middle_of(prey).distance_to(body.Position()) > m_plan.reach + prey.Radius())
+    if (!prey || middle_of(*prey).distance_to(body.Position()) > m_plan.reach + prey->Radius())
+    {
+        judged(false);
         return;
+    }
+    StrikeJudge& strikes = body.control().animation().strikes();
+    const float gap = m_front.comes(body, strikes.ends(), *prey);
+    m_nearest = std::min(m_nearest, gap);
+    if (gap > strike::tolerance || !strikes.reaches(*prey))
+        return;
+    judged(true);
     Fvector ahead{0.f, 0.f, 1.f};
-    body.HitEntity(&prey, m_damage, m_impulse, ahead);
+    body.HitEntity(prey, m_damage, m_impulse, ahead);
+}
+
+void Swoop::judged(const bool hits)
+{
+    m_strikes = false;
+    const BlendRef blend = body.control().animation().current_blend();
+    strike::put_down(body, blend ? blend->motionID : MotionID(), blend ? blend->timeCurrent / blend->timeTotal : 1.f,
+        m_nearest, hits);
 }

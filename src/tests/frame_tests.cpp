@@ -208,7 +208,7 @@ TEST(frame, the_frame_of_the_game_is_in_order)
         "Camera: listener",
         "Interface: level", "Interface: main menu", "Interface: game interface", "Interface: windows", "Interface: loading screen",
         "Interface: editor", "Interface: view", "Interface: particles",
-        "Pose: restrictors", "Pose: hands", "Pose: poses", "Pose: carried", "Pose: light fixtures",
+        "Pose: restrictors", "Pose: hands", "Pose: matches", "Pose: poses", "Pose: carried", "Pose: light fixtures",
         "Render: picture",
         "Beside: sight", "Beside: creatures", "Beside: bullets", "Beside: level sounds",
         "Beside: network", "Beside: sound",

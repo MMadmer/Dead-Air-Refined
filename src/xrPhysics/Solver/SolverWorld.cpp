@@ -683,6 +683,10 @@ void World::set_spring(JointId id, const JointSpring& spring)
 
 float World::position(JointId id, u32 axis) const { return m_inside->joints.position(id, axis); }
 float World::speed(JointId id, u32 axis) const { return m_inside->joints.speed(id, axis); }
+std::array<float, JointDesc::most_axes> World::angles(JointId id, const Fmatrix& second) const
+{
+    return m_inside->joints.angles(id, second);
+}
 Fvector World::point(JointId id) const { return m_inside->joints.point(id); }
 Fvector World::direction(JointId id, u32 axis) const { return m_inside->joints.direction(id, axis); }
 Fvector World::hold(JointId id) const { return m_inside->joints.hold(id); }

@@ -26,51 +26,35 @@ using namespace RatSpace;
 
 void CAI_Rat::Exec_Action(float /**dt**/)
 {
-    switch (m_tAction)
-    {
-    case eRatActionAttackBegin:
-    {
-        u32 dwTime = Device.dwTimeGlobal;
-        sound().play(eRatSoundAttack); //,0,0,m_dwHitInterval+1,m_dwHitInterval);
-        if (memory().enemy().selected() && memory().enemy().selected()->g_Alive() &&
-            (dwTime - m_dwStartAttackTime > m_dwHitInterval))
-        {
-            m_bActionStarted = true;
-            m_dwStartAttackTime = dwTime;
-            Fvector tDirection;
-            Fvector position_in_bone_space;
-            position_in_bone_space.set(0.f, 0.f, 0.f);
-            tDirection.sub(memory().enemy().selected()->Position(), this->Position());
-            vfNormalizeSafe(tDirection);
+    if (m_tAction != eRatActionAttackBegin)
+        return;
 
-            if (memory().enemy().selected())
-            {
-                CEntityAlive* entity_alive = const_cast<CEntityAlive*>(memory().enemy().selected());
-                VERIFY(entity_alive);
+    sound().play(eRatSoundAttack); //,0,0,m_dwHitInterval+1,m_dwHitInterval);
+    const CEntityAlive* const enemy = memory().enemy().selected();
+    if (enemy && !m_bite.plain())
+        bite(*enemy);
+}
 
-                SHit HS;
-                HS.whoID = ID();
-                HS.weaponID = ID();
-                HS.dir = tDirection;
-                HS.power = m_fHitPower;
-                HS.boneID = 0;
-                HS.p_in_bone_space = position_in_bone_space;
-                HS.impulse = 0.f;
-                HS.hit_type = ALife::eHitTypeWound;
-                Level().Post(GameEvent::Hit(entity_alive->ID(), HS));
-            }
-        }
-        else
-            m_bActionStarted = false;
-        break;
-    }
-    case eRatActionAttackEnd:
-    {
-        m_bActionStarted = false;
-        break;
-    }
-    default: break;
-    }
+void CAI_Rat::bite(const CEntityAlive& victim)
+{
+    if (!victim.g_Alive() || Device.dwTimeGlobal - m_dwStartAttackTime <= m_dwHitInterval)
+        return;
+    m_dwStartAttackTime = Device.dwTimeGlobal;
+
+    Fvector tDirection;
+    tDirection.sub(victim.Position(), Position());
+    vfNormalizeSafe(tDirection);
+
+    SHit HS;
+    HS.whoID = ID();
+    HS.weaponID = ID();
+    HS.dir = tDirection;
+    HS.power = m_fHitPower;
+    HS.boneID = 0;
+    HS.p_in_bone_space.set(0.f, 0.f, 0.f);
+    HS.impulse = 0.f;
+    HS.hit_type = ALife::eHitTypeWound;
+    Level().Post(GameEvent::Hit(victim.ID(), HS));
 }
 
 void CAI_Rat::HitSignal(float amount, Fvector& vLocalDir, IGameObject* who, s16 /**element**/)

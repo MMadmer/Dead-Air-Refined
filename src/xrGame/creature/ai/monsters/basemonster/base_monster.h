@@ -21,6 +21,7 @@
 #include "creature/ai/monsters/control_com_defs.h"
 #include "object/ai/perception/eye.h"
 #include "item/InventoryOwner.h"
+#include "object/dangling_parts.h"
 #include "xrEngine/ObjectRef.h"
 #include "object/entity_alive.h"
 
@@ -125,6 +126,7 @@ public:
     void UpdateCL() override;
     void shedule_Update(u32 dt) override;
     void got_up(Seat& seat, const Fvector& feet, const Fvector& velocity) override;
+    void OnChangeVisual() override;
 
     void Think() override;
     void reinit() override;
@@ -277,6 +279,7 @@ public:
     // --------------------------------------------------------------------------------------
 
     CCharacterPhysicsSupport* m_pPhysics_support;
+    DanglingParts m_dangling;
 
     CCoverEvaluatorFarFromEnemy* m_enemy_cover_evaluator;
     CCoverEvaluatorCloseToEnemy* m_cover_evaluator_close_point;
@@ -406,10 +409,15 @@ public:
 
 private:
     bool ignore_collision_hit;
+    u32 m_bumps_lightly_until{};
     bool has_protections_sect{};
 
 public:
-    IC void set_ignore_collision_hit(bool value) { ignore_collision_hit = value; }
+    // For a leap, from its beginning to its end.
+    void set_ignore_collision_hit(bool value);
+    // For a moment from now what it runs into loses nothing by it: who attacks with his whole body hurts by the blow alone.
+    void bump_lightly();
+    bool ObjectBumpsLightly() const override;
     // -----------------------------------------------------------------------------
     //////////////////////////////////////////////////////////////////////////
 

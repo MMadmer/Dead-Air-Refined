@@ -14,11 +14,13 @@ public:
         float target;
         float acceleration;
         float speed_target;
+        float full_speed; // of the gait it turns at, see SControlDirectionData
 
         void init()
         {
             target = 0;
             speed_target = 0;
+            full_speed = 0;
             acceleration = flt_max;
         }
     } m_heading, m_pitch;
@@ -34,6 +36,7 @@ public:
     IC void set_delay(u32 delay) { m_delay = delay; }
     void set_heading_speed(float value, bool force = false);
     void set_heading(float value, bool force = false);
+    void set_full_speed(float value) { m_heading.full_speed = value; }
 
     IC const SAxis& heading() { return m_heading; }
 };

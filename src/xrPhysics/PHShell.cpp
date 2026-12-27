@@ -18,6 +18,10 @@
 #include "Common/Noncopyable.hpp"
 #include "Include/xrRender/Kinematics.h"
 #include "xrCore/Animation/Bone.hpp"
+#include "xrCore/Memory/Scratch.h"
+
+#include <algorithm>
+#include <ranges>
 
 CPHShell::~CPHShell()
 {
@@ -1136,6 +1140,58 @@ bool CPHShell::AnimToVelocityState(float dt, float l_limit, float a_limit)
     for (; i != e; ++i)
         ret = (*i)->AnimToVel(dt, l_limit, a_limit) && ret;
     return ret;
+}
+
+void CPHShell::hold_pose(std::span<const Fmatrix> pose, std::span<const SPHMuscle> muscles)
+{
+    if (!isActive())
+        return;
+    // A joint comes after the one its first element hangs on: from the last one on, all that hangs on an element is
+    // there before the element itself is added to what holds it.
+    const ScratchScope scope;
+    ScratchVector<Solver::Mass> masses(scope, elements.size());
+    for (const CPHElement* const element : elements)
+        masses.push_back(element->Mass().seen_from(element->stands_at()));
+    const auto mass_of = [&](CPHElement* element) -> Solver::Mass& {
+        return masses[std::ranges::find(elements, element) - elements.begin()];
+    };
+    for (CPHJoint* const joint : joints | std::views::reverse)
+        mass_of(joint->PFirstElement()).add(mass_of(joint->PSecondElement()));
+
+    for (CPHJoint* const joint : joints)
+    {
+        const u16 first = joint->PFirstElement()->m_SelfID, second = joint->PSecondElement()->m_SelfID;
+        const SPHMuscle& muscle = muscles[second];
+        const float strength = std::min(muscle.strength, 1.f);
+        if (strength <= 0.f || muscle.frequency <= 0.f)
+        {
+            joint->let_go();
+            continue;
+        }
+        const Solver::Mass& beyond = mass_of(joint->PSecondElement());
+        Solver::Mass rest = masses[0];
+        rest.take(beyond);
+        const Fmatrix place = Fmatrix().mul_43(Fmatrix().invert(pose[first]), pose[second]);
+        joint->hold(place, beyond, rest, muscle.frequency * strength, muscle.most * strength);
+    }
+}
+
+void CPHShell::let_go()
+{
+    for (CPHJoint* const joint : joints)
+        joint->let_go();
+}
+
+void CPHShell::start_moving(
+    std::span<const Fmatrix> now, std::span<const Fmatrix> soon, const Fvector& way, float seconds)
+{
+    const Fmatrix& object = PhysicsRefObject()->ObjectXFORM();
+    for (CPHElement* const element : elements)
+    {
+        const u16 bone = element->m_SelfID;
+        element->start_moving(
+            Fmatrix().mul_43(object, now[bone]), Fmatrix().mul_43(object, soon[bone]), way, seconds);
+    }
 }
 
 void CPHShell::SetAnimated(bool v)

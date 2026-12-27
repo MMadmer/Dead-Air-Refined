@@ -36,6 +36,7 @@ void CSightManager::SetPointLookAngles(
     }
 
     target.sub(my_position);
+    m_arms.looks_at(target.magnitude());
     target.getHP(yaw, pitch);
 
     VERIFY(_valid(yaw));
@@ -102,6 +103,7 @@ void CSightManager::SetFirePointLookAngles(
     }
 
     target.sub(my_position);
+    m_arms.looks_at(target.magnitude());
     if (fis_zero(target.square_magnitude()))
         target.set(0.f, 0.f, 1.f);
 

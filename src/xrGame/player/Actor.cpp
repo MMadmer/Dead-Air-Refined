@@ -961,7 +961,7 @@ void CActor::UpdateCL()
         pInput->Feedback(CInput::FeedbackController, shake->heavy, shake->light, shake->seconds);
 
     if (IsFocused())
-        g_player_hud->update(Cameras().hands().matrix());
+        g_player_hud->update(Cameras().hands().matrix(), MovesOfHands());
     else
         g_hud_mirror = 1.f; // no first-person hud while the view is elsewhere
 
@@ -969,6 +969,7 @@ void CActor::UpdateCL()
         m_bPickupMode = false;
 
     m_adrenaline.step(Device.fTimeDelta);
+    m_dangling.update(*this);
 }
 
 void CActor::StartAimSway(const shared_str& section)
@@ -1015,6 +1016,22 @@ void CActor::SteadyAim()
 
     if (auto* const sway = smart_cast<CEffectorZoomInertion*>(Cameras().GetCamEffector(eCEZoom)))
         sway->SetParams(m_fZoomInertion * share);
+}
+
+hud_body CActor::MovesOfHands()
+{
+    hud_body moves;
+    moves.landed = std::exchange(m_landing_speed, 0.f);
+    if (sitting())
+        return moves;
+
+    moves.velocity = WalkFrame().flat(character_physics_support()->movement()->GetVelocity());
+    if (const auto* const bobbing = smart_cast<CEffectorBobbing*>(Cameras().GetCamEffector(eCEBobbing)))
+    {
+        moves.step = bobbing->StepPhase();
+        moves.stride = bobbing->StepAmplitude();
+    }
+    return moves;
 }
 
 bool CActor::AreHandsBusy() const

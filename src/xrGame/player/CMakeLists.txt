@@ -76,6 +76,8 @@ xray_game_module(xrGamePlayer
     PostprocessAnimator.h
     pp_effector_custom.cpp
     pp_effector_custom.h
+    step_clock.cpp
+    step_clock.h
     step_manager.cpp
     step_manager.h
     step_manager_defs.h

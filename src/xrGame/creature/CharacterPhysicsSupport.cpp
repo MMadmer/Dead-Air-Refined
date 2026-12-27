@@ -93,6 +93,7 @@ CCharacterPhysicsSupport::CCharacterPhysicsSupport(EType atype, CEntityAlive* ae
 void CCharacterPhysicsSupport::SetRemoved()
 {
     m_eState = esRemoved;
+    m_dying.stop();
     if (m_flags.test(fl_skeleton_in_shell))
     {
         if (!m_pPhysicsShell)
@@ -221,9 +222,7 @@ void CCharacterPhysicsSupport::SpawnInitPhysics(CSE_Abstract* /*e*/)
 {
     if (m_EntityAlife.g_Alive())
     {
-        if (etStalker == m_eType || etActor == m_eType ||
-            (m_EntityAlife.Visual()->dcast_PKinematics()->LL_UserData() &&
-                m_EntityAlife.Visual()->dcast_PKinematics()->LL_UserData()->section_exist("ik")))
+        if (m_EntityAlife.Visual() && m_EntityAlife.Visual()->dcast_PKinematicsAnimated())
             CreateIKController();
         VERIFY(pSettings);
 
@@ -253,9 +252,27 @@ bool CCharacterPhysicsSupport::off_ground() const
     return creature && creature->drive().finds_own_way() && creature->drive().frame().support != SupportKind::Ground;
 }
 
+bool CCharacterPhysicsSupport::gives_way() const
+{
+    if (m_eType == etActor || m_pPhysicsShell || !m_flags.test(fl_use_hit_anims) || !m_EntityAlife.g_Alive() ||
+        m_EntityAlife.animation_movement_controlled() || m_EntityAlife.sitting())
+        return false;
+    CAI_Stalker* const holder = m_EntityAlife.cast_stalker();
+    return !holder || !holder->wounded();
+}
+
+void CCharacterPhysicsSupport::look_at_death(const SHit* hit)
+{
+    if (IKinematicsAnimated* const model = smart_cast<IKinematicsAnimated*>(m_EntityAlife.Visual()))
+        m_dying.look(*model, hit);
+}
+
 void CCharacterPhysicsSupport::destroy_imotion() { destroy(m_interactive_motion); }
 void CCharacterPhysicsSupport::in_NetDestroy()
 {
+    m_dying.stop();
+    if (IKinematics* const model = smart_cast<IKinematics*>(m_EntityAlife.Visual()))
+        m_hit_springs.stop(*model);
     destroy(m_interactive_motion);
     m_PhysicMovementControl->DestroyCharacter();
 
@@ -322,6 +339,7 @@ void CCharacterPhysicsSupport::KillHit(SHit& H)
     Fvector velocity;
     Fvector death_position;
 
+    look_at_death(&H);
     CreateShell(H.who, death_position, velocity);
 
     //	if(Type() == etStalker && xr_strcmp(dbg_stalker_death_anim, "none") != 0)
@@ -382,10 +400,19 @@ void CCharacterPhysicsSupport::in_Hit(SHit& H, bool is_killing)
     if (!m_pPhysicsShell && is_killing)
         KillHit(H);
 
+    const bool leans = !is_killing && gives_way();
+    if (leans)
+    {
+        CInventoryOwner* const owner = m_EntityAlife.cast_inventory_owner();
+        m_hit_springs.strike(m_EntityAlife, H, owner && owner->inventory().ActiveItem());
+    }
     if (m_flags.test(fl_use_hit_anims) && Type() != etBitting &&
         !m_flags.test(fl_death_anim_on)) //&& Type() == etStalker
     {
-        m_hit_animations.PlayHitMotion(H.direction(), H.bone_space_position(), H.bone(), m_EntityAlife);
+        // Where the springs move the body the clips of a light blow are but a hint beside them.
+        constexpr float heavy_blow = 50.f, hint = 0.3f; // N s
+        const float share = leans ? std::clamp(H.phys_impulse() / heavy_blow, hint, 1.f) : 1.f;
+        m_hit_animations.PlayHitMotion(H.direction(), H.bone_space_position(), H.bone(), m_EntityAlife, share);
     }
 
     if (!(m_pPhysicsShell && m_pPhysicsShell->isActive()))
@@ -428,13 +455,25 @@ void CCharacterPhysicsSupport::in_UpdateCL()
         if (!is_imotion(m_interactive_motion)) //! m_flags.test(fl_use_death_motion)
             m_pPhysicsShell->InterpolateGlobalTransform(&mXFORM);
         else
+        {
             m_interactive_motion->update();
+            // The motion of death is over or ran into something: the body falls on out of it.
+            if (!is_imotion(m_interactive_motion))
+            {
+                look_at_death(&m_sv_hit);
+                m_dying.hold(*m_pPhysicsShell);
+            }
+        }
 
         UpdateDeathAnims();
 
+        m_dying.update(*m_pPhysicsShell);
         m_character_shell_control.Stiffen(*m_pPhysicsShell);
+        return;
     }
-    else if (ik_controller())
+    if (IKinematics* const model = smart_cast<IKinematics*>(m_EntityAlife.Visual()))
+        m_hit_springs.update(*model, Device.fTimeDelta);
+    if (ik_controller())
     {
         update_interactive_anims();
 
@@ -570,7 +609,8 @@ void CCharacterPhysicsSupport::ActivateShell(IGameObject* who)
     EndActivateFreeShell(who, start, death_position, velocity);
     VERIFY(m_pPhysicsShell);
     m_pPhysicsShell->Enable();
-    m_pPhysicsShell->set_LinearVel(Fvector().set(0, -1, 0));
+    if (!m_dying.looked())
+        m_pPhysicsShell->set_LinearVel(Fvector().set(0, -1, 0));
 }
 bool CCharacterPhysicsSupport::has_shell_collision_place(const CPhysicsShellHolder* obj) const
 {
@@ -738,11 +778,8 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     if (m_eType != etBitting)
         K->LL_SetBoneRoot(anim_root);
 
-    K->ClearLayers();
     for (u16 I = 0; I < K->LL_BoneCount(); ++I)
         K->LL_GetBoneInstance(I).unlink_body();
-    if (anim_mov_ctrl)
-        held_root = K->AddLayer(still_root);
     K->CalculateBones_Invalidate();
     K->CalculateBones(TRUE);
     if (m_eType != etBitting)
@@ -751,11 +788,15 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
 
     if (m_pPhysicsShell)
     {
-        K->RemoveLayer(held_root);
+        K->ClearLayers();
         return;
     }
 
-    m_PhysicMovementControl->GetCharacterVelocity(velocity);
+    // One that a motion carries goes by it, which the poses of the motion tell.
+    if (anim_mov_ctrl)
+        velocity.set(0.f, 0.f, 0.f);
+    else
+        m_PhysicMovementControl->GetCharacterVelocity(velocity);
 
     if (!m_PhysicMovementControl->CharacterExist())
         dp.set(m_EntityAlife.Position());
@@ -789,6 +830,12 @@ void CCharacterPhysicsSupport::CreateShell(IGameObject* who, Fvector& dp, Fvecto
     m_eState = esDead;
     m_flags.set(fl_skeleton_in_shell, TRUE);
 
+    // The bodies stand in the pose the creature was seen in; what turned its bones has no say any more.
+    m_hit_springs.stop(*K);
+    K->ClearLayers();
+    if (anim_mov_ctrl)
+        held_root = K->AddLayer(still_root);
+
     m_pPhysicsShell->SetIgnoreSmall();
     AddActiveWeaponCollision();
     K->RemoveLayer(held_root);
@@ -809,7 +856,8 @@ void CCharacterPhysicsSupport::EndActivateFreeShell(
     Fvector v = velocity;
     m_character_shell_control.apply_start_velocity_factor(who, v);
 
-    m_pPhysicsShell->set_LinearVel(v);
+    if (!m_dying.looked())
+        m_pPhysicsShell->set_LinearVel(v);
     // actualize
     m_pPhysicsShell->GetGlobalTransformDynamic(&mXFORM);
     m_pPhysicsShell->mXFORM.set(mXFORM);
@@ -818,10 +866,14 @@ void CCharacterPhysicsSupport::EndActivateFreeShell(
 
     K->CalculateBones_Invalidate();
     K->CalculateBones(TRUE);
+    m_dying.fall(*m_pPhysicsShell, v);
 }
 
 void CCharacterPhysicsSupport::in_ChangeVisual()
 {
+    m_dying.stop();
+    if (IKinematics* const model = smart_cast<IKinematics*>(m_EntityAlife.Visual()))
+        m_hit_springs.stop(*model);
     IKinematicsAnimated* KA = smart_cast<IKinematicsAnimated*>(m_EntityAlife.Visual());
     if (m_ik_controller)
     {
@@ -935,6 +987,8 @@ void CCharacterPhysicsSupport::in_Die()
 {
     if (m_hit_valide_time < Device.dwTimeGlobal || !m_sv_hit.is_valide() || m_sv_hit_by != m_sv_hit.who)
     {
+        if (!m_pPhysicsShell)
+            look_at_death(nullptr);
         ActivateShell(nullptr);
         m_PhysicMovementControl->DestroyCharacter();
         return;

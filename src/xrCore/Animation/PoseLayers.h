@@ -11,9 +11,9 @@
 
 // What stands over the motions of a skeleton, declared bone by bone: the place a bone is put, the turn the game gives
 // it. The skeleton applies it whenever it makes a pose, from the root down, so the bones below follow; who declared a
-// layer only renews its value. On one bone every place comes before every turn and the turns about the model's axes
-// before those about the bone's own; among equals the lesser order comes first, then the one declared earlier. The body
-// the physics moves the bone by comes after them all (CBoneInstance::link_body).
+// layer only renews its value. On one bone every place comes before every shift, every shift before every turn and the
+// turns about the model's axes before those about the bone's own; among equals the lesser order comes first, then the one
+// declared earlier. The body the physics moves the bone by comes after them all (CBoneInstance::link_body).
 namespace poses
 {
 enum class LayerKind : u8
@@ -21,6 +21,7 @@ enum class LayerKind : u8
     MotionTurn, // one motion turns the bone by this value and not by its keys
     ModelPlace, // the bone stands at this place of the model
     ParentPlace, // the bone stands at this place of its parent
+    ModelShift, // the bone moves by the way of this value, along the axes of the model
     ModelTurn, // the bone turns where it stands, about the axes of the model
     BoneTurn, // the bone turns where it stands, about its own axes
 };

@@ -20,7 +20,6 @@ IC bool CSightManager::use_torso_look() const
         return (true);
 }
 
-IC bool CSightManager::turning_in_place() const { return (m_turning_in_place); }
 IC bool CSightManager::enabled() const { return (m_enabled); }
 template <typename T1, typename T2, typename T3>
 IC void CSightManager::setup(T1 _1, T2 _2, T3 _3)

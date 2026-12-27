@@ -31,10 +31,59 @@
 #include "object/entity_alive.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "creature/stalker_movement_params.h"
+#include "creature/sight_manager.h"
+#include "base/ai_space.h"
+#include "base/detail_path_manager_space.h"
+#include "base/movement_manager_space.h"
+#include "creature/movement_manager.h"
+#include "xrAICore/Navigation/ai_object_location.h"
+#include "xrAICore/Navigation/level_graph.h"
 
 using namespace StalkerSpace;
 
 const float start_fire_angle_difference = PI_DIV_8;
+
+namespace
+{
+// A step from here, on ground he may stand on, from where a round gets past what is right before him.
+bool place_to_fire_from(const CAI_Stalker& npc, const Fvector& target, Fvector& place, u32& vertex)
+{
+    const CLevelGraph& graph = ai().level_graph();
+    const Fvector& here = npc.Position();
+    const u32 from = npc.ai_location().level_vertex_id();
+    if (!graph.valid_vertex_id(from) || !graph.inside(from, here))
+        return false;
+    Fvector ahead = Fvector().sub(target, here);
+    ahead.y = 0.f;
+    const float distance = ahead.magnitude();
+    constexpr float past = 2.5f, least = 1.f; // metres
+    if (distance < least)
+        return false;
+    ahead.div(distance);
+
+    struct Step
+    {
+        float aside, back;
+    };
+    static constexpr Step steps[]{{.8f, 0.f}, {-.8f, 0.f}, {1.4f, 0.f}, {-1.4f, 0.f}, {.8f, .8f}, {-.8f, .8f}, {0.f, 1.f}};
+    const float muzzle = npc.eye_matrix.c.y - here.y - .2f;
+    for (const Step& step : steps)
+    {
+        place.mad(here, Fvector().set(ahead.z, 0.f, -ahead.x), step.aside).mad(ahead, -step.back);
+        vertex = graph.check_position_in_direction(from, here, place);
+        if (!graph.valid_vertex_id(vertex) || !npc.movement().accessible(vertex))
+            continue;
+        place.y = graph.vertex_plane_y(vertex, place.x, place.z);
+        if (!npc.movement().accessible(place))
+            continue;
+        const Fvector chest = Fvector().set(place).add(Fvector().set(0.f, muzzle, 0.f));
+        const Fvector way = Fvector().sub(target, chest);
+        if (npc.sight().arms().free_way(chest, Fvector().mad(chest, way, past / _max(way.magnitude(), past))))
+            return true;
+    }
+    return false;
+}
+} // namespace
 
 CStalkerActionCombatBase::CStalkerActionCombatBase(CAI_Stalker* object, LPCSTR action_name)
     : inherited(object, action_name)
@@ -44,6 +93,8 @@ CStalkerActionCombatBase::CStalkerActionCombatBase(CAI_Stalker* object, LPCSTR a
 void CStalkerActionCombatBase::initialize()
 {
     inherited::initialize();
+    m_rises = m_steps = false;
+    m_next_way = 0;
     object().sound().remove_active_sounds(u32(eStalkerSoundMaskNoHumming));
 }
 
@@ -87,6 +138,9 @@ void CStalkerActionCombatBase::fire()
     Fvector enemy_position = DaAi::Know::known_position(object(), *enemy);
     if (mode == DaAi::Tactics::FireMode::suppress)
         DaAi::Tactics::suppress_point(object(), enemy_position);
+    constexpr float chest = 1.2f; // metres over the ground
+    free_muzzle(Fvector().set(enemy_position).add(Fvector().set(0.f, chest, 0.f)));
+
     Fvector object_position = object().Position();
     Fvector direction = Fvector().sub(enemy_position, object_position);
     float yaw, pitch;
@@ -107,6 +161,40 @@ void CStalkerActionCombatBase::fire()
     select_queue_params(distance, min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
     object().CObjectHandler::set_goal(eObjectActionFire1, object().best_weapon(), min_queue_size, max_queue_size,
         min_queue_interval, max_queue_interval);
+}
+
+void CStalkerActionCombatBase::free_muzzle(const Fvector& target)
+{
+    stalker_movement_manager_smart_cover& movement = object().movement();
+    if (m_rises)
+        movement.set_body_state(eBodyStateStand);
+    if (m_steps && movement.path_completed())
+    {
+        movement.set_movement_type(eMovementTypeStand);
+        m_steps = false;
+    }
+
+    constexpr u32 takes = 1500; // to rise or to step, before it shows whether that was enough
+    if (!object().sight().arms().hindered() || Device.dwTimeGlobal < m_next_way)
+        return;
+    m_next_way = Device.dwTimeGlobal + takes;
+    if (movement.target_body_state() != eBodyStateStand)
+    {
+        movement.set_body_state(eBodyStateStand);
+        m_rises = true;
+        return;
+    }
+
+    Fvector place;
+    u32 vertex;
+    if (movement.target_movement_type() != eMovementTypeStand || !place_to_fire_from(object(), target, place, vertex))
+        return;
+    movement.set_path_type(MovementManager::ePathTypeLevelPath);
+    movement.set_detail_path_type(DetailPathManager::eDetailPathTypeSmooth);
+    movement.set_level_dest_vertex(vertex);
+    movement.set_desired_position(&place);
+    movement.set_movement_type(eMovementTypeWalk);
+    m_steps = true;
 }
 
 void CStalkerActionCombatBase::aim_ready()

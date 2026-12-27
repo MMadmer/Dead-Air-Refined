@@ -49,6 +49,7 @@
 #include "base/memory_space.h"
 #include "creature/movement_manager.h"
 #include "creature/object_handler.h"
+#include "creature/sight_manager.h"
 #include "creature/sound_player.h"
 #include "creature/stalker_movement_manager_base.h"
 #include "creature/stalker_movement_manager_smart_cover.h"
@@ -1856,14 +1857,29 @@ void prepare_fire(CAI_Stalker& npc)
     }
     ScopedTimer timer(Stat::p_tactics_us, community_of(npc));
     const FireMode mode = fire_mode(npc, enemy);
-    state->fire_ok = mode != FireMode::none;
+    state->fire_ok = mode != FireMode::none && looks_to_fire(npc, *enemy, mode != FireMode::suppress);
     give_deferred_fire(npc, *state, *enemy, mode);
 }
 
 bool fire_continues(CAI_Stalker& npc)
 {
     const TacticsState* state = state_of(npc);
-    return !state || state->fire_ok;
+    return (!state || state->fire_ok) && npc.sight().arms().ready();
+}
+
+bool looks_to_fire(const CAI_Stalker& npc, const CEntityAlive& enemy, const bool sees)
+{
+    if (npc.sight().arms().staged())
+        return true;
+    Fvector point;
+    if (sees || !suppress_point(npc, point))
+        point = Know::known_position(npc, enemy);
+
+    constexpr float nearest = 1.f; // metres: he stands on it, any way leads to it
+    const Fvector way = Fvector().sub(point, npc.Position());
+    if (way.x * way.x + way.z * way.z < nearest * nearest)
+        return true;
+    return angle_difference(-way.getH(), npc.movement().head_orientation().current.yaw) <= PI_DIV_6;
 }
 
 bool suppress_point(const CAI_Stalker& npc, Fvector& point)

@@ -27,6 +27,7 @@
 #include "object/creature_drive.h"
 #include "creature/CustomMonster.h"
 #include "object/Entity.h"
+#include "object/entity_alive.h"
 #include "object/GameObject.h"
 #include "creature/movement_manager.h"
 #include "level/restricted_object.h"
@@ -35,6 +36,8 @@
 #include "xrEngine/IGame_Level.h"
 #include "xrNav/Leap.h"
 #include "xrNav/Path.h"
+
+#include <algorithm>
 
 void CControlJump::reinit()
 {
@@ -115,6 +118,7 @@ void CControlJump::on_release()
 
     m_data.flags.set(SControlJumpData::eUseAutoAim, false);
 
+    end_flight();
     m_object->path().prepare_builder();
     m_object->set_ignore_collision_hit(false);
 }
@@ -128,6 +132,8 @@ void CControlJump::start_jump(const Fvector& point)
     m_last_time_added_impulse = 0;
     m_velocity_bounced = false;
     m_object_hitted = false;
+    m_front.drop();
+    m_nearest = flt_max;
 
     m_target_position = point;
     m_blend_speed = -1.f;
@@ -330,7 +336,6 @@ void CControlJump::update_frame()
         // m_man->animation().current_blend()->speed / m_jump_time);
     }
 
-    // trace enemy for hit
     hit_test();
 
     // set velocity from path if we are on it
@@ -408,6 +413,7 @@ void CControlJump::grounding()
         // lock dir
         m_man->dir_stop(this);
 
+        end_flight();
         m_time_started = 0;
         m_jump_time = 0;
         m_anim_state_current = eStateGround;
@@ -447,6 +453,8 @@ void CControlJump::on_event(ControlCom::EEventType type, ControlCom::IEventData*
         // !TEMP!
         if ((event_data->m_ratio < 0) && !m_velocity_bounced && (m_jump_time != 0))
         {
+            // It may be the victim it has run into: the way to him is looked at before the leap ends.
+            hit_test();
             if (is_on_the_ground())
             {
                 m_velocity_bounced = true;
@@ -510,58 +518,47 @@ void CControlJump::on_event(ControlCom::EEventType type, ControlCom::IEventData*
 
 void CControlJump::hit_test()
 {
-    if (m_object_hitted)
-        return;
-    if (!m_data.target_object)
+    if (m_object_hitted || !m_data.target_object)
         return;
 
-    // Проверить на нанесение хита во время прыжка
-    Fvector trace_from;
-    m_object->Center(trace_from);
-
-    collide::rq_result l_rq;
-
-    if (Level().ObjectSpace.RayPick(
-            trace_from, m_object->Direction(), m_hit_trace_range, collide::rqtObject, l_rq, m_object))
+    // Neither what it does before the leap nor what it does after it hurts, whatever the clips show.
+    const CEntityAlive* const victim = smart_cast<CEntityAlive*>(m_data.target_object.get());
+    const SupportKind bears = m_object->drive().frame().support;
+    const bool in_air = bears == SupportKind::None || bears == SupportKind::Air;
+    // The frame it comes down in still holds the end of its flight.
+    if (!victim || !flies() || !m_time_started || (!in_air && !m_front.follows()))
     {
-        if ((l_rq.O == m_data.target_object) && (l_rq.range < m_hit_trace_range))
-        {
-            m_object_hitted = true;
-        }
+        m_front.drop();
+        return;
     }
 
-    if (!m_object_hitted && m_data.target_object)
-    {
-        m_object_hitted = true;
-        // определить дистанцию до врага
-        Fvector d;
-        d.sub(m_data.target_object->Position(), m_object->Position());
-        if (d.magnitude() > m_hit_trace_range)
-            m_object_hitted = false;
+    StrikeJudge& strikes = m_man->animation().strikes();
+    const float gap = m_front.comes(*m_object, strikes.ends(), *victim);
+    m_nearest = std::min(m_nearest, gap);
+    if (!in_air)
+        m_front.drop();
+    if (gap > strike::tolerance || victim->Position().distance_to(m_object->Position()) > m_hit_trace_range ||
+        !strikes.reaches(*victim))
+        return;
 
-        // проверка на  Field-Of-Hit
-        float my_h, my_p;
-        float h, p;
+    m_object_hitted = true;
+    judged(true);
+    m_object->HitEntityInJump(victim);
+}
 
-        const CreatureDrive& drive = m_object->drive();
-        drive.to_level(m_object->Direction()).getHP(my_h, my_p);
-        drive.to_level(d).getHP(h, p);
+void CControlJump::end_flight()
+{
+    if (!m_object_hitted && m_nearest < flt_max)
+        judged(false);
+    m_nearest = flt_max;
+}
 
-        float from = angle_normalize(my_h - PI_DIV_6);
-        float to = angle_normalize(my_h + PI_DIV_6);
-
-        if (!is_angle_between(h, from, to))
-            m_object_hitted = false;
-
-        from = angle_normalize(my_p - PI_DIV_6);
-        to = angle_normalize(my_p + PI_DIV_6);
-
-        if (!is_angle_between(p, from, to))
-            m_object_hitted = false;
-    }
-
-    if (m_object_hitted)
-        m_object->HitEntityInJump(smart_cast<CEntity*>(m_data.target_object.get()));
+void CControlJump::judged(const bool hits)
+{
+    const BlendRef blend = m_man->animation().current_blend();
+    strike::put_down(*m_object, m_data.state_glide.motion,
+        blend && blend->motionID == m_data.state_glide.motion ? blend->timeCurrent / blend->timeTotal : 1.f, m_nearest,
+        hits);
 }
 
 bool CControlJump::can_jump(IGameObject* target)

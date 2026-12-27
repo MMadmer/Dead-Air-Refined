@@ -114,6 +114,10 @@ public:
             //it->SetForceAndVelocity(force);
         }
     }
+    void hold_pose(std::span<const Fmatrix> pose, std::span<const SPHMuscle> muscles) override;
+    void let_go() override;
+    void start_moving(
+        std::span<const Fmatrix> now, std::span<const Fmatrix> next, const Fvector& way, float seconds) override;
     void set_DynamicLimits(float l_limit = default_l_limit, float w_limit = default_w_limit) override;
     void set_DynamicScales(float l_scale = default_l_scale, float w_scale = default_w_scale) override;
     void set_ContactCallback(ContactCallbackFun* callback) override;

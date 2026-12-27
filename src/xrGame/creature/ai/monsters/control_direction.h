@@ -11,7 +11,8 @@ struct SControlDirectionData : public ControlCom::IComData
         float target_speed;
     } heading, pitch;
 
-    bool linear_dependency;
+    bool linear_dependency; // the slower it goes than its gait does, the tighter it turns
+    float full_speed; // of the gait, metres a second; none: it turns as it is told
 };
 
 struct SRotationEventData : public ControlCom::IEventData
@@ -44,6 +45,7 @@ class CControlDirection : public CControl_ComPure<SControlDirectionData>
 
 public:
     virtual void reinit();
+    virtual void reset_data() { m_data.full_speed = 0.f; }
     virtual void update_frame();
 
     // services

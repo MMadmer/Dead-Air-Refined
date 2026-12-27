@@ -212,7 +212,8 @@ void CActor::AnswerMovement(u32 news)
         m_roll_hands.give_back();
     if (news & (PlayerMovement::LandedSoft | PlayerMovement::LandedHard))
     {
-        GamepadFeel::Landing(character_physics_support()->movement()->GetContactSpeed());
+        m_landing_speed = character_physics_support()->movement()->GetContactSpeed();
+        GamepadFeel::Landing(m_landing_speed);
         if (const auto& listener =
                 callback(news & PlayerMovement::LandedSoft ? GameObject::eActorLand1 : GameObject::eActorLand2))
             listener(lua_game_object());

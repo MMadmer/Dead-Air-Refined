@@ -1,7 +1,9 @@
 # Movement of characters: what the present clips allow
 
 A study of 27.12.2026: whether the characters can move much better with the clips the game has, whether full motion
-matching is possible, and in which order the work would go. Nothing of it is built. The technology it rests on is that of
+matching is possible, and in which order the work would go. All ten steps were built on it at once: how the game does it
+now is told in [`ENGINE_ARCHITECTURE.md`](ENGINE_ARCHITECTURE.md), [`ANIMATIONS.md`](ANIMATIONS.md) and
+[`NPC_AI.md`](NPC_AI.md), and where they differ from this study, they hold. The technology it rests on is that of
 Unreal Engine 5.9 (motion matching, warping, foot placement, dead blending, physical animation), read in its sources and
 described anew; no code of it is taken.
 
@@ -117,7 +119,7 @@ jumps below half the speed, and a turn over 30 degrees stops the beast on the sp
 | Foot placement | in part | The game's lock and landing are better. To be taken: the ground asked under the held foot, when a foot may stand again, the lifted heel, the pelvis' formula and springs, a step of the body kept out of the picture |
 | Offset of the root, steering, slope warping | leave | The picture would trail the body by 0.4 to 0.7 m, and bullets and sight read the same pose |
 | Physical animation | take for dying | The library of the physics has the motor, the game's joints know a drive to a speed only: one to an angle is to be added. Gravity here is twice the real one, so the springs are 1.4 times quicker than Unreal's for the same sag. A dying body keeps its velocities and its muscles for about a second, legs giving way first; today it falls limp at once |
-| Hits on the living | simplified | Damped springs on some eight bones added to the present clips, by the force and the place of the hit; no simulation |
+| Hits on the living | simplified | Damped springs on some eight bones added to the present clips, by the force and the place of the hit, the weapon with them; no simulation |
 | Straps, tails, ears | simplified | One spring a bone, in the space of its parent |
 | Motion warping | take for the body only | A clip which ends at a seat, a bed, an entry into cover, a paired attack is bent so that the body ends there. Hands that reach for what they touch are ruled out |
 | Budget of animation | as a safety valve | Sleeps while 50 characters fit into 1.5 ms; then the least visible are posed more seldom, never frozen |

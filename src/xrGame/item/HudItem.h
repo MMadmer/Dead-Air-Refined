@@ -11,6 +11,7 @@ class CPhysicItem;
 class NET_Packet;
 class CInventoryItem;
 class CMotionDef;
+enum class hud_takeover : u8;
 
 #include "item/InHands.h"
 #include "base/inventory_space.h"
@@ -132,6 +133,7 @@ public:
     virtual void SendHiddenItem(); // same as OnHiddenItem but for client... (sends message to a server)...
     virtual void OnMoveToRuck(const SInvItemPlace& prev);
 
+    u32 StateLeft() const { return m_timeline.left(); } // ms until the state is over
     bool IsHidden() const { return GetState() == eHidden; } // Does weapon is in hidden state
     bool IsHiding() const { return GetState() == eHiding; }
     bool IsShowing() const { return GetState() == eShowing; }
@@ -144,8 +146,12 @@ public:
     virtual void OnStateAct(u32 state) {}
     // Every mark of a motion of this state is its act, whatever the name of the mark.
     virtual bool EveryMarkActs(u32 state) const { return false; }
-    // The state is over now; what was to happen in it happens.
+    // The state is over now; what was to happen in it happens, but for an act that takes the whole motion.
     void FinishState();
+    // Cut short, the state does not do what it is for: a magazine that is still in the hand loads no gun.
+    virtual bool ActTakesWholeMotion(u32 /*state*/) const { return false; }
+    // The motion of the state is there at once, whatever the hands were in.
+    virtual bool StateSnapsIn(u32 /*state*/) const { return false; }
     // A state that goes on until something else ends it (idle, a gun's fire held by the trigger).
     // Every other one ends with its cycle, or after a moment when its cycle is not in the hands.
     virtual bool StateOutlivesMotion(u32 state) const { return state == eIdle; }
@@ -168,7 +174,7 @@ public:
 
     u32 PlayHUDMotion(const shared_str& M, BOOL bMixIn, CHudItem* W, u32 state);
     u32 PlayHUDMotion(const shared_str& M, const shared_str& M2, BOOL bMixIn, CHudItem* W, u32 state);
-    u32 PlayHUDMotion_noCB(const shared_str& M, BOOL bMixIn);
+    u32 PlayHUDMotion_noCB(const shared_str& M, BOOL bMixIn, hud_takeover takeover);
     void StopCurrentAnimWithoutCallback();
 
 protected:

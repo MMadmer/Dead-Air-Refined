@@ -36,11 +36,15 @@ xray_game_module(xrGameObject
     damage_manager.h
     death_anims.cpp
     death_anims.h
+    dangling_parts.cpp
+    dangling_parts.h
     debris.cpp
     debris.h
     debris_body.cpp
     debris_body.h
     dialog_definitions.h
+    dying_muscles.cpp
+    dying_muscles.h
     Entity.cpp
     Entity.h
     entity_alive.cpp
@@ -56,6 +60,8 @@ xray_game_module(xrGameObject
     GlobalFeelTouch.hpp
     group_hierarchy_holder.h
     group_hierarchy_holder_inline.h
+    hit_springs.cpp
+    hit_springs.h
     HudSound.cpp
     HudSound.h
     ik_anim_state.cpp

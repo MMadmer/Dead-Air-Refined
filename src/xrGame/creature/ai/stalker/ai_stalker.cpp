@@ -604,6 +604,8 @@ bool CAI_Stalker::net_Spawn(CSE_Abstract* DC)
     Exec_Look(.001f);
 
     m_pPhysics_support->in_NetSpawn(e);
+    // Its feet are known by now, and their steps have to be before the first one.
+    animation().learn_gaits();
 
     da_ai_spawn(*this);
     return true;
@@ -754,7 +756,11 @@ void CAI_Stalker::UpdateCL()
             sight().update();
         }
 
+        // Who stands turns as his legs do it, and the sight turns the rest of him.
+        const std::optional<float> turns_to = animation().turn_on_the_spot(client_update_fdelta());
         Exec_Look(client_update_fdelta());
+        if (turns_to)
+            movement().m_body.target.yaw = *turns_to;
 
         if (!sitting())
             CStepManager::update(false);
@@ -764,6 +770,7 @@ void CAI_Stalker::UpdateCL()
 
         animation().renew_bone_turns();
     }
+    m_dangling.update(*this);
 }
 
 void CAI_Stalker::PHHit(SHit& H) { m_pPhysics_support->in_Hit(H, false); }
@@ -868,6 +875,25 @@ void CAI_Stalker::Think()
     //	try {
     movement().update(update_delta);
 //	}
+}
+
+// Nothing of the old model is good for the new one: its legs, its motions and the layers of its pose have other numbers.
+void CAI_Stalker::OnChangeVisual()
+{
+    if (animation().has_model())
+    {
+        animation().leave_model();
+        CStepManager::on_animation_start(MotionID(), {});
+        if (Visual())
+        {
+            if (g_Alive() && !PPhysicsShell())
+                m_pPhysics_support->in_ChangeVisual();
+            CStepManager::reload(cNameSect().c_str());
+            animation().reload();
+            animation().learn_gaits();
+        }
+    }
+    inherited::OnChangeVisual();
 }
 
 void CAI_Stalker::SelectAnimation(const Fvector& view, const Fvector& move, float speed)

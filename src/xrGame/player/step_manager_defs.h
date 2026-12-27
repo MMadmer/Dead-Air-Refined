@@ -1,17 +1,20 @@
 #pragma once
 
 #include "xrCommon/xr_flat_map.h"
+#include "player/step_clock.h"
 
 #define MIN_LEGS_COUNT 1
 #define MAX_LEGS_COUNT 4
 
 #include "Include/xrRender/animation_motion.h"
 
+static_assert(StepClock::most_legs == MAX_LEGS_COUNT);
+
 struct SStepParam
 {
     struct
     {
-        float time;
+        float time; // the share of a cycle
         float power;
     } step[MAX_LEGS_COUNT];
 
@@ -19,23 +22,6 @@ struct SStepParam
 };
 
 using STEPS_MAP = xr_flat_map<MotionID, SStepParam>;
-using STEPS_MAP_IT = STEPS_MAP::iterator;
-
-struct SStepInfo
-{
-    struct
-    {
-        bool handled; // обработан
-        u8 cycle; // цикл в котором отработан
-    } activity[MAX_LEGS_COUNT];
-
-    SStepParam params;
-    bool disable;
-
-    u8 cur_cycle;
-
-    SStepInfo() { disable = true; }
-};
 
 enum ELegType
 {

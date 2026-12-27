@@ -7,7 +7,7 @@ the process described here.
 ## 1. Project scope
 
 - Target game: Dead Air 0.98b and Dead Air Revolution II.
-- Target platform: Windows x64.
+- Target platforms: Windows x64 and Linux x64, equally (section 6).
 - The sources of truth for behavior are the original x86 build of Dead Air and
   the meaningful changes of the unfinished Dead Air 1.0 port relative to its
   CoC base. On disputed behavior, investigate the original x86 binary,
@@ -258,6 +258,16 @@ The full binary contract and evolution rules are described in
   types `xr_flat_hash_map` or `xr_node_hash_map` when safe. Keep `xr_map` when
   sorted order, address or iterator stability, a compatible public type,
   key-ordered serialization, or other `std::map` behavior is required.
+- All code is cross-platform: every feature works on Windows and on Linux. What
+  the operating system does is asked of the platform layer, whose header is one
+  for both systems and is implemented for both in the same change; no Windows or
+  Linux header, type, call or path stands outside it
+  (`docs/dead-air/ENGINE_ARCHITECTURE.md`, section 8). A library is one that
+  exists on both. A feature that works on one system only is not finished, and a
+  change is not finished until the preset `linux-x64` builds it and the suites it
+  touches pass there. The only exception is what a vendor does not make for one
+  of the systems: `docs/dead-air/LINUX.md` names it and says what the game does
+  instead.
 - Follow the local style of the file; the base format is 4 spaces, UTF-8, a
   final empty line, and up to 120 characters per line.
 - Check plain pointers with the implicit boolean conversion: `if (pointer)`

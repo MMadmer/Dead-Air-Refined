@@ -181,6 +181,8 @@ void CWeapon::follow_hands()
         m_sounds.SetPosition(get_LastFP());
         return;
     }
+    if (std::exchange(m_followed_frame, Device.dwFrame) == Device.dwFrame)
+        return;
     if (!GetHUDmode() && Device.dwFrame != dwXF_Frame)
         put_in_hands(false);
     GameFrame::carried.add<&CWeapon::settle_in_hands>(this);
@@ -190,7 +192,11 @@ void CWeapon::settle_in_hands()
 {
     // In the first-person hands its muzzle is on their model.
     if (!GetHUDmode())
+    {
+        // Whoever asked for the muzzle earlier in the frame had it in the pose of that moment.
+        dwXF_Frame = dwFP_Frame = u32(-1);
         UpdateXForm();
+    }
     m_sounds.SetPosition(get_LastFP());
 }
 
@@ -1736,7 +1742,9 @@ void CWeapon::UpdateHudAdditonal(Fmatrix& trans)
     {
         const attachable_hud_item* const held = HudItemData();
         R_ASSERT(held);
-        held->offset_hands(GetCurrentHudOffsetIdx(), m_zoom_params.m_fZoomRotationFactor, trans);
+        // The weapon starts its way to the eye and ends it without a jerk.
+        const float way = m_zoom_params.m_fZoomRotationFactor;
+        held->offset_hands(GetCurrentHudOffsetIdx(), way * way * (3.f - 2.f * way), trans);
 
         // Aiming runs at the weapon's configured rotate time. Scaling it by the item's control
         // inertion is part of the Dead Air 1.0 weapon slowdown, which is not applied here.

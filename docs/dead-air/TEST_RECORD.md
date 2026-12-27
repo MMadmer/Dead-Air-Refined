@@ -660,3 +660,36 @@ cells over the rim up to 0.8 m, by the distance from the middle.
 
 The rule that finds the bed was run over the places of all 395 fires as well: it puts none of them out, and keeps 0.96 of
 the bed near and 0.88 of it far (medians).
+
+## The animations (1.7.0)
+
+The stand, 27.12.2026, an open meadow, `Invoke-Stand.ps1 -Scenario poses -Save qa_meadow`: squads of soldiers, bandits and
+stalkers at war with one another and with snorks, dogs, a boar and a bloodsucker; the player stands among them and cannot die.
+`python tools/qa/ai/Read-AiTrace.py poses <trace>` over runs of 18 to 22 seconds. "Before" is the worst of the
+earlier runs of that day, with the new code not yet set right; "Now" is the finished Release.
+
+| What | Before | Now |
+|---|---|---|
+| Rounds against the barrel that is seen: median, 90 %, most | 0.7, 2.6, 20.2 degrees | 1.3, 3.0, 5.4 degrees |
+| The barrel against the pelvis, most | 109.6 degrees | 56.3 degrees |
+| Where a round starts, from the muzzle, most | 210 mm | 60 mm |
+| A foot of a person on the ground slides, 90 % of the steps | 278 mm | 85 mm |
+| The same of a dog, a snork, a boar | 224, 532, 272 mm | 118, 297, 402 mm |
+
+What a beast's feet slide by depends on what it does. A boar charges at 7 m/s and its clip goes as fast: a hind
+foot slides some 250 mm of the 1.7 m the body goes over it. The slides of a metre, 1.5 m at the most, are of a boar that slows to 4 or
+5 m/s in the clip of the run. In an earlier run 90 % of the steps of the boar were within 107 mm. The dogs were at 81, 78 and 118 mm in three runs, the snorks at 163, 175 and 297.
+
+Three snorks at a standing player for 22 seconds: 45 blows, 41 of them hit, with the paw or the body at most 243 mm away from him
+at that moment; those that missed did no harm. A soldier shot dead by a round of the game's own
+impulse sits down against a log and falls over it; a turn on the spot by 110 degrees is made by steps, one foot at a time.
+
+Three soldiers of the Monolith in a fight, hit every two seconds by an impulse of 35 (`qa_ps_hits`): a blow to the chest takes
+the barrel 14.6 degrees off the point (median), a blow to the forearm 32 degrees, and it is back on it after 0.3 and 0.5 seconds. The
+rounds of that time go along the barrel that is seen: 1.4 degrees for 90 % of them, 5 at the most, from the muzzle 42 mm at the most.
+
+The preset `linux-x64` (Clang 21, Dev) builds the game with all of it, and the suites of the animations pass there as on Windows:
+148 tests, none failed.
+
+The cost, Release, a fight of eleven people, three snorks and five dogs, one run each: a frame took 17.5 ms before and 17.6 after, the
+thread of the game was busy for 9.5 ms of it before and 9.0 after.

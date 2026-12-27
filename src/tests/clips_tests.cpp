@@ -324,43 +324,38 @@ TEST(clips, motions_are_mixed_by_their_weights)
 // A pose that gives way goes on the way it went, slower and slower, while a motion comes in over it.
 TEST(clips, a_pose_goes_on_and_gives_way)
 {
-    constexpr u16 count = 6, fast = 4;
+    const poses::GivingWay pose(0.5f, 2.f);
+    CHECK(pose && pose.weight() == 1.f && pose.age() == 0.f && std::fabs(pose.left() - 0.25f) < 1e-6f);
+    CHECK(std::fabs(pose.after(0.1f).amount() - 0.3f) < 1e-6f && std::fabs(pose.after(0.1f).age() - 0.1f) < 1e-6f);
+    CHECK(pose.after(0.1f).weight() < 1.f && std::fabs(pose.after(0.1f).after(0.1f).weight() - pose.after(0.2f).weight()) < 1e-5f);
+    CHECK(std::fabs(pose.after(0.2f).after(-0.1f).amount() - 0.3f) < 1e-6f, "back as far as it went");
+    CHECK(pose.after(0.1f).after(-1.f).amount() == 0.5f && pose.after(0.1f).after(-1.f).age() == 0.f, "and no further");
+    CHECK(!pose.after(0.26f) && pose.after(0.26f).weight() == 0.f && !poses::GivingWay());
+
+    constexpr u16 count = 6;
     constexpr float frame = 1.f / 60.f;
     BoneSet bones;
-    std::vector<BoneKey> now(count), soon(count), rest(count);
-    const auto turn = [&](const u16 bone, const float angle) {
+    std::vector<BoneKey> now(count), soon(count);
+    std::vector<poses::CarriedJoint> joints(count);
+    const std::vector<poses::Hinge> hinges(count);
+    // Every joint turns by a quarter of a radian a second and goes up by a third of a metre.
+    const auto gone = [&](const u16 bone, const float seconds) {
         Fvector axis{1.f, 0.f, 0.f};
-        soon[bone].Q.mul(Fquaternion().rotation(axis, angle), now[bone].Q);
+        BoneKey key;
+        key.Q.mul(Fquaternion().rotation(axis, 0.24f * seconds), now[bone].Q);
+        key.T.add(now[bone].T, Fvector{0.f, 0.3f * seconds, 0.f});
+        return key;
     };
     for (u16 i = 0; i < count; ++i)
     {
         bones.set(i);
         now[i].Q = any_turn();
         now[i].T.set(between(-1.f, 1.f), between(-1.f, 1.f), between(-1.f, 1.f));
-        turn(i, 0.004f);
-        soon[i].T.add(now[i].T, Fvector{0.f, 0.005f, 0.f});
+        soon[i] = gone(i, frame);
     }
-    const auto check_rest = [&](const float share, const char* what) {
-        for (u16 i = 0; i < count; ++i)
-        {
-            Fvector axis{1.f, 0.f, 0.f};
-            Fquaternion must;
-            must.mul(Fquaternion().rotation(axis, (i == fast && share < 1.f ? 0.7f / share : 0.024f) * share), now[i].Q);
-            CHECK(apart(rest[i].Q, must) < 1e-3f, "%s: bone %u", what, i);
-            CHECK(rest[i].T.similar(Fvector().add(now[i].T, Fvector{0.f, 0.03f, 0.f}), 1e-4f), "%s: bone %u", what, i);
-        }
-    };
-    poses::come_to_rest(bones, now.data(), soon.data(), frame, rest.data());
-    check_rest(1.f, "six frames of its speed");
-    turn(fast, 0.2f);
-    poses::come_to_rest(bones, now.data(), soon.data(), frame, rest.data());
-    check_rest(0.7f / 1.2f, "one joint too fast for all");
-
-    const poses::GivingWay pose(0.5f, 2.f);
-    CHECK(pose && pose.weight() == 1.f && pose.way() == 0.f);
-    CHECK(std::fabs(pose.after(0.1f).amount() - 0.3f) < 1e-6f && std::fabs(pose.after(0.1f).way() - 0.63212f) < 1e-4f);
-    CHECK(pose.after(0.1f).weight() < 1.f && std::fabs(pose.after(0.1f).after(0.1f).weight() - pose.after(0.2f).weight()) < 1e-5f);
-    CHECK(!pose.after(0.26f) && pose.after(0.26f).weight() == 0.f && !poses::GivingWay());
+    // What comes is where the joints are already, so they stop as soon as any do.
+    poses::carry_on(bones, {.now = now.data(), .before = now.data(), .after = soon.data(), .seconds = frame,
+        .comes = now.data(), .gives_way = pose.left(), .bound = now.data(), .hinges = hinges.data()}, joints.data());
 
     const MadeClip clip(8, count);
     ClipSet set;
@@ -368,19 +363,23 @@ TEST(clips, a_pose_goes_on_and_gives_way)
     set.finish();
     const std::vector<u16> tracks = straight(count);
     const float shares[MAX_CHANNELS]{1.f, 1.f, 1.f, 1.f};
-    for (const float weight : {0.f, 1.f})
+    for (const float age : {0.f, 0.036f, 0.072f, 0.5f})
     {
-        const poses::PlayedMotion motion{.clips = &set, .bones = tracks.data(), .whole = true, .weight = weight};
-        Fmatrix places[BoneSet::capacity];
-        poses::mix({.motions = {&motion, 1}, .channel_shares = shares, .bound = now.data(),
-            .carried = {now.data(), rest.data(), 0.f, 1.f}}, bones, places);
-        for (u16 i = 0; i < count; ++i)
+        for (const float weight : {0.f, 1.f})
         {
-            Fmatrix must;
-            must.mk_xform(turned(now[i].Q, clip.tracks[i].turn(0), weight / 2.f),
-                Fvector().lerp(now[i].T, clip.tracks[i].place(0), weight / 2.f));
-            CHECK(places[i].i.similar(must.i, 1e-3f) && places[i].j.similar(must.j, 1e-3f) && places[i].c.similar(must.c, 1e-3f),
-                "a motion of weight %g over the pose: bone %u", weight, i);
+            const poses::PlayedMotion motion{.clips = &set, .bones = tracks.data(), .whole = true, .weight = weight};
+            Fmatrix places[BoneSet::capacity];
+            poses::mix({.motions = {&motion, 1}, .channel_shares = shares, .bound = now.data(),
+                .carried = {joints.data(), age, 1.f}}, bones, places);
+            for (u16 i = 0; i < count; ++i)
+            {
+                const BoneKey stands = gone(i, 0.072f * (1.f - std::exp(-age / 0.072f)));
+                Fmatrix must;
+                must.mk_xform(turned(stands.Q, clip.tracks[i].turn(0), weight / 2.f),
+                    Fvector().lerp(stands.T, clip.tracks[i].place(0), weight / 2.f));
+                CHECK(places[i].i.similar(must.i, 1e-3f) && places[i].j.similar(must.j, 1e-3f) && places[i].c.similar(must.c, 1e-3f),
+                    "a motion of weight %g over the pose %g s later: bone %u", weight, age, i);
+            }
         }
     }
 }

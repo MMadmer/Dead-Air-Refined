@@ -14,10 +14,42 @@
 #include "xrCore/xr_token.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace xray::render
 {
+namespace
+{
+constexpr float full_shares[MAX_CHANNELS]{1.f, 1.f, 1.f, 1.f};
+
+// The speed of a joint is told by two poses so far apart, seconds.
+constexpr float speed_span = 1.f / 60.f;
+// A motion that stops is still seen to go for so long after its end.
+constexpr float end_is_fresh = 0.05f;
+
+// A knee and an elbow as the limits of their joints tell them: they turn about an axis by more than some eighty degrees,
+// nearly all of it to one side of where the model is bound.
+poses::Hinge hinge_of(const CBoneData& bone)
+{
+    constexpr float nearly_bound = 0.19f;
+    float widest = 1.3f;
+    poses::Hinge hinge;
+    if (bone.IK_data.type != jtJoint)
+        return hinge;
+    for (u8 axis = 0; axis < 3; ++axis)
+    {
+        const Fvector2& limit = bone.IK_data.limits[axis].limit;
+        const bool up = _abs(limit.y) < nearly_bound, down = _abs(limit.x) < nearly_bound;
+        if (up == down || !(limit.y - limit.x > widest))
+            continue;
+        widest = limit.y - limit.x;
+        hinge = {axis, up ? 1.f : -1.f, up ? limit.y : limit.x};
+    }
+    return hinge;
+}
+} // namespace
+
 // Motion control
 void CKinematicsAnimated::begin_on(const BoneSet& bones, const BlendRef& motion)
 {
@@ -170,46 +202,100 @@ MotionID CKinematicsAnimated::ID_Cycle(LPCSTR N)
     return motion_ID;
 }
 
-// The part is carried on from what its cycles show, and the one that comes finds that pose in its way instead of them.
-// The effects go on over either.
-void CKinematicsAnimated::carry(const u16 part, const float falloff)
+const BlendRef* CKinematicsAnimated::shown_cycle(const u16 part) const
 {
     const auto shown = std::ranges::find_if(m_cycles[part], [](const BlendRef& cycle) {
         return cycle->channel == 0 && cycle->blend_state() == CBlend::eAccrue;
     });
-    const bool plays = shown != m_cycles[part].end();
-    const poses::GivingWay before = m_giving_way[part];
-    // Nobody saw a cycle yet that began at this very moment.
-    const bool seen = plays && (*shown)->blendAmount > EPS_S;
-    if (seen || before)
-    {
-        const BoneSet& bones = m_rig->part_bones[part];
-        const auto pose = [&](const float ahead, BoneKey* keys) {
-            const poses::PlayedMotion motion = plays ? played(*shown, ahead) : poses::PlayedMotion{};
-            poses::mix_first({.motions = {&motion, size_t(plays)}, .channel_shares = m_channel_shares,
-                .bound = m_rig->bound.data(), .layers = m_layers.all(), .carried = carried(part, ahead)}, bones, keys);
-        };
-        constexpr float soon = 1.f / 60.f;
-        BoneKey now[BoneSet::capacity], then[BoneSet::capacity];
-        pose(0.f, now);
-        pose(soon, then);
-        m_carried.resize(LL_BoneCount());
-        m_rests.resize(LL_BoneCount());
-        bones.for_each([&](const u16 bone) { m_carried[bone] = now[bone]; });
-        poses::come_to_rest(bones, now, then, soon, m_rests.data());
+    return shown != m_cycles[part].end() ? &*shown : nullptr;
+}
 
-        // Interrupted half way in, a cycle gives way in half the time. One that is alone on the part is all of the pose.
-        const float weight = seen ? AnimationBlend::ApplyCurve((*shown)->blendAmount, (*shown)->blendPower) : 0.f;
-        const float whole = weight + before.weight();
-        m_giving_way[part] = {std::max(before.amount(), fis_zero(whole) ? 1.f : weight / whole), falloff};
+bool CKinematicsAnimated::is_read(const BlendRef& motion) const
+{
+    return std::ranges::any_of(
+        m_areas, [&motion](const Area& area) { return std::ranges::find(area.motions, motion) != area.motions.end(); });
+}
+
+void CKinematicsAnimated::show(const u16 part, const BoneSet& bones, const float ahead, BoneKey* keys) const
+{
+    poses::PlayedMotion motions[MAX_BLENDED];
+    size_t count = 0;
+    for (const BlendRef& cycle : m_cycles[part])
+        if (cycle->channel == 0 && count < MAX_BLENDED && is_read(cycle))
+            motions[count++] = played(cycle, ahead);
+    poses::mix_first({.motions = {motions, count}, .channel_shares = m_channel_shares,
+        .bound = m_rig->bound.data(), .layers = m_layers.all(), .carried = carried(part, ahead)}, bones, keys);
+}
+
+// One that stops and is at its end, or nearly so, tells it by the way it came there.
+CKinematicsAnimated::Going CKinematicsAnimated::going(const u16 part, const float seconds) const
+{
+    if (const BlendRef* const shown = shown_cycle(part))
+    {
+        const CBlend& cycle = **shown;
+        const float pace = _abs(cycle.speed);
+        if (cycle.playing && cycle.stop_at_end && pace > EPS_S && cycle.rests < end_is_fresh)
+        {
+            const float left = (cycle.speed > 0.f ? cycle.last() - cycle.timeCurrent : cycle.timeCurrent) / pace;
+            if (left < seconds)
+                return {-cycle.rests - seconds, -cycle.rests};
+        }
     }
-    if (plays)
-        leave(*shown);
+    return {0.f, seconds};
+}
+
+// The part is carried on from what its cycles show, and the one that comes finds that pose in its way instead of them.
+// The effects go on over either.
+void CKinematicsAnimated::carry(const u16 part, const poses::PlayedMotion& comes, const float falloff)
+{
+    const poses::GivingWay before = m_giving_way[part];
+    // How much is seen of the cycle that gives way to none, and of all. Where the files tell the blends there are others.
+    float weight = 0.f, whole = before.weight();
+    for (const BlendRef& cycle : m_cycles[part])
+    {
+        // Nobody saw a cycle yet that began at this very moment.
+        if (cycle->channel != 0 || cycle->blendAmount <= EPS_S || !is_read(cycle))
+            continue;
+        const float amount = AnimationBlend::ApplyCurve(cycle->blendAmount, cycle->blendPower);
+        whole += amount;
+        if (cycle->blend_state() == CBlend::eAccrue)
+            weight += amount;
+    }
+    if (whole > 0.f)
+    {
+        // Interrupted half way in, a cycle gives way in half the time. One that is alone on the part is all of the pose.
+        // Those that interrupt one another before any of them is seen leave no less than that for the last one to come in.
+        constexpr float least_amount = 0.5f;
+        const poses::GivingWay gives_way{
+            std::max({before.amount(), fis_zero(whole) ? 1.f : weight / whole, least_amount}), falloff};
+
+        const BoneSet& bones = m_rig->part_bones[part];
+        BoneKey now[BoneSet::capacity], was[BoneSet::capacity], will[BoneSet::capacity], begins[BoneSet::capacity];
+        show(part, bones, 0.f, now);
+        const auto at = [&](const float ahead, BoneKey* keys) -> const BoneKey* {
+            if (ahead == 0.f)
+                return now;
+            show(part, bones, ahead, keys);
+            return keys;
+        };
+        const Going moments = going(part, speed_span);
+        poses::mix_first({.motions = {&comes, 1}, .channel_shares = full_shares, .bound = m_rig->bound.data()}, bones, begins);
+        const poses::Taken taken{.now = now, .before = at(moments.before, was), .after = at(moments.after, will),
+            .seconds = speed_span, .comes = begins, .gives_way = gives_way.left(), .bound = m_rig->bound.data(),
+            .hinges = m_rig->hinges.data()};
+        m_carried.resize(LL_BoneCount());
+        poses::carry_on(bones, taken, m_carried.data());
+        m_giving_way[part] = gives_way;
+    }
+    for (const BlendRef& cycle : m_cycles[part])
+        if (cycle->channel == 0)
+            leave(cycle);
 }
 
 // What gives way to another motion comes to no end of its own.
 void CKinematicsAnimated::fade(const u16 part, const float falloff)
 {
+    m_giving_way[part].hasten(falloff);
     for (const BlendRef& motion : m_cycles[part])
     {
         if (motion->channel != 0)
@@ -272,38 +358,29 @@ u32 CKinematicsAnimated::LL_MotionFrames(MotionID id)
     return motion_id_usable(id, "LL_MotionFrames") ? m_rig->slots[id.slot].motions.clips().frames(id.idx) : 0;
 }
 
-void CKinematicsAnimated::IBlendSetup(CBlend& B, u16 part, u8 channel, MotionID motion_ID, BOOL bMixing,
-    float blendAccrue, float /*blendFalloff*/, float Speed, BOOL noloop, PlayCallback Callback, void* CallbackParam)
+void CKinematicsAnimated::IBlendSetup(CBlend& B, const u16 part, const CycleOrder& order, const float begins, const float accrue)
 {
-    VERIFY(channel < MAX_CHANNELS);
-    // Setup blend params
-    if (bMixing)
-    {
-        B.set_accrue_state();
-        B.blendAmount = EPS_S;
-    }
-    else
-    {
-        B.set_accrue_state();
-        B.blendAmount = 1;
-    }
+    VERIFY(order.channel < MAX_CHANNELS);
+    B.set_accrue_state();
+    B.blendAmount = order.mixed ? EPS_S : 1.f;
     B.blendPower = 1;
-    B.speed = Speed;
-    B.motionID = motion_ID;
-    B.timeCurrent = 0;
-    B.timeTotal = float(LL_MotionFrames(motion_ID)) * SAMPLE_SPF;
-    B.blendAccrue = blendAccrue;
+    B.speed = order.speed;
+    B.motionID = order.motion;
+    B.timeCurrent = begins;
+    B.timeTotal = float(LL_MotionFrames(order.motion)) * SAMPLE_SPF;
+    B.blendAccrue = accrue;
     // Previous cycles consume falloff; the new cycle only accrues.
     B.blendFalloff = 0;
     B.bone_or_part = part;
-    B.stop_at_end = noloop;
+    B.stop_at_end = order.stops;
     B.playing = true;
     B.stop_at_end_callback = true;
-    B.Callback = Callback;
-    B.CallbackParam = CallbackParam;
+    B.in_place = order.start.in_place;
+    B.Callback = order.callback;
+    B.CallbackParam = order.parameter;
 
-    B.channel = channel;
-    B.fall_at_end = B.stop_at_end && (channel > 1);
+    B.channel = order.channel;
+    B.fall_at_end = B.stop_at_end && (order.channel > 1);
 }
 void CKinematicsAnimated::IFXBlendSetup(
     CBlend& B, MotionID motion_ID, float blendAccrue, float blendFalloff, float Power, float Speed, u16 bone)
@@ -322,70 +399,99 @@ void CKinematicsAnimated::IFXBlendSetup(
 
     B.playing = true;
 }
-BlendRef CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bMixing, float blendAccrue,
-    float blendFalloff, float Speed, BOOL noloop, PlayCallback Callback, void* CallbackParam, u8 channel /*=0*/)
+BlendRef CKinematicsAnimated::play(const u16 part, const CycleOrder& order)
 {
     // validate and unroll
-    if (!motion_ID.valid())
+    const MotionID id = order.motion;
+    if (!id.valid())
         return {};
     if (BI_NONE == part)
     {
         for (u16 i = 0; i < MAX_PARTS; i++)
-            LL_PlayCycle(
-                i, motion_ID, bMixing, blendAccrue, blendFalloff, Speed, noloop, Callback, CallbackParam, channel);
+            play(i, order);
         return {};
     }
     if (part >= MAX_PARTS)
         return {};
     if (!m_rig->parts.part(part).Name)
         return {};
-    if (!motion_id_usable(motion_ID, "LL_PlayCycle"))
+    if (!motion_id_usable(id, "LL_PlayCycle"))
         return {};
     // Before the player's eyes a model keeps the motion it has rather than let a limb fall back to where it is bound.
-    const BoneSet& untold = m_rig->slots[motion_ID.slot].untold;
+    const BoneSet& untold = m_rig->slots[id.slot].untold;
     if (m_authored_blends && (untold.test(LL_GetBoneRoot()) || !(untold & m_rig->part_bones[part]).empty()))
         return {};
 
-    float effective_minimum_time = m_authored_blends ? 0.f : AnimationBlend::g_min_time;
-    const float absolute_speed = _abs(Speed);
-    if (effective_minimum_time > 0.f && noloop && absolute_speed > EPS_S)
+    // The moment it begins at: a loop goes round, one that stops has nothing past its ends.
+    const float last = _max(float(LL_MotionFrames(id)) * SAMPLE_SPF - (SAMPLE_SPF + EPS), 0.f);
+    float begins = 0.f;
+    if (const float asked = order.start.seconds; last > 0.f && _valid(asked))
+        begins = clampr(order.stops ? asked : asked - std::floor(asked / last) * last, 0.f, last);
+
+    CycleOrder begun = order;
+    float falloff;
+    if (const float within = order.start.within; within >= 0.f)
     {
-        const float time_total = float(LL_MotionFrames(motion_ID)) * SAMPLE_SPF;
-        const float playable_time = _max(time_total - (SAMPLE_SPF + EPS), 0.f) / absolute_speed;
-        if (playable_time > EPS_S)
-            effective_minimum_time = _min(effective_minimum_time, playable_time);
+        begun.mixed = order.mixed && within > EPS_L;
+        begun.accrue = falloff = begun.mixed ? AnimationBlend::RateFromTime(within) : AnimationBlend::CutRate;
+    }
+    else
+    {
+        float effective_minimum_time = m_authored_blends ? 0.f : AnimationBlend::g_min_time;
+        const float absolute_speed = _abs(order.speed);
+        if (effective_minimum_time > 0.f && order.stops && absolute_speed > EPS_S)
+        {
+            const float playable_time = (order.speed > 0.f ? last - begins : last) / absolute_speed;
+            if (playable_time > EPS_S)
+                effective_minimum_time = _min(effective_minimum_time, playable_time);
+        }
+
+        // A cut also drops the cycles it replaces at once, whatever falloff the file gives.
+        const bool cut = order.accrue <= 0.f && effective_minimum_time <= 0.f;
+        begun.accrue = AnimationBlend::ApplyMinimumTime(order.accrue, effective_minimum_time);
+        falloff = cut ? AnimationBlend::CutRate : AnimationBlend::ApplyMinimumTime(order.falloff, effective_minimum_time);
     }
 
-    // A cut also drops the cycles it replaces at once, whatever falloff the file gives.
-    const bool cut = blendAccrue <= 0.f && effective_minimum_time <= 0.f;
-    blendAccrue = AnimationBlend::ApplyMinimumTime(blendAccrue, effective_minimum_time);
-    blendFalloff = cut ? AnimationBlend::CutRate : AnimationBlend::ApplyMinimumTime(blendFalloff, effective_minimum_time);
+    // Its way is known before it is shown, or the body would leap to its place once a job has measured it.
+    if (order.start.in_place && LL_Legs())
+        m_rig->gaits.now(id.val(), [&] { return gait_source(id); });
 
     ScopeLock lock(&m_pose_lock);
     // Nothing on the part hides the first moment of it.
-    if (!bMixing || std::ranges::none_of(m_cycles[part], [channel](const BlendRef& other) { return other->channel == channel; }))
+    if (!begun.mixed ||
+        std::ranges::none_of(m_cycles[part], [&](const BlendRef& other) { return other->channel == order.channel; }))
         CalculateBones_Invalidate();
     // Process old cycles and create _new_
-    if (channel == 0)
+    if (order.channel == 0)
     {
-        if (!bMixing)
+        if (!begun.mixed)
             close(part, 1 << 0);
         else
         {
-            if (!m_authored_blends)
-                carry(part, blendFalloff);
-            fade(part, blendFalloff);
+            if (!m_authored_blends || order.start.within >= 0.f)
+            {
+                poses::PlayedMotion comes = m_rig->played(id, begins);
+                if (order.start.in_place)
+                    comes.taken_out = way_over_ground(id, begins, part);
+                carry(part, comes, falloff);
+            }
+            fade(part, falloff);
         }
     }
     catch_up();
     const BlendRef motion = BlendRef::take();
 
-    IBlendSetup(
-        *motion, part, channel, motion_ID, bMixing, blendAccrue, blendFalloff, Speed, noloop, Callback, CallbackParam);
+    IBlendSetup(*motion, part, begun, begins, begun.accrue);
     begin_on(m_rig->part_bones[part], motion);
     m_cycles[part].push_back(motion);
     tell();
     return motion;
+}
+BlendRef CKinematicsAnimated::LL_PlayCycle(u16 part, MotionID motion_ID, BOOL bMixing, float blendAccrue,
+    float blendFalloff, float Speed, BOOL noloop, PlayCallback Callback, void* CallbackParam, u8 channel /*=0*/)
+{
+    return play(part, {.motion = motion_ID, .mixed = !!bMixing, .accrue = blendAccrue, .falloff = blendFalloff,
+        .speed = Speed, .stops = !!noloop, .callback = Callback, .parameter = CallbackParam, .channel = channel});
 }
 BlendRef CKinematicsAnimated::LL_PlayCycle(
     u16 part, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback, void* CallbackParam, u8 channel /*=0*/)
@@ -424,6 +530,17 @@ BlendRef CKinematicsAnimated::PlayCycle(
     VERIFY(m_def);
     return LL_PlayCycle(partition, motion_ID, bMixIn, m_def->Accrue(), m_def->Falloff(), m_def->Speed(),
         m_def->StopAtEnd(), Callback, CallbackParam, channel);
+}
+
+BlendRef CKinematicsAnimated::PlayCycle(u16 partition, MotionID motion_ID, const CycleStart& start, PlayCallback Callback,
+    void* CallbackParam, u8 channel /*= 0*/)
+{
+    if (!motion_id_usable(motion_ID, "PlayCycle(start)"))
+        return {};
+    CMotionDef* const def = m_rig->slots[motion_ID.slot].motions.motion_def(motion_ID.idx);
+    return play(partition == BI_NONE ? def->bone_or_part : partition, {.motion = motion_ID, .mixed = true,
+        .accrue = def->Accrue(), .falloff = def->Falloff(), .speed = def->Speed(), .stops = def->StopAtEnd(),
+        .callback = Callback, .parameter = CallbackParam, .channel = channel, .start = start});
 }
 
 // fx'es
@@ -709,6 +826,7 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags, std::s
         BoneKey& key = m_rig->bound.emplace_back();
         key.Q.set(bone->bind_transform);
         key.T = bone->bind_transform.c;
+        m_rig->hinges.push_back(hinge_of(*bone));
     }
     Update_LastTime = 0;
 
@@ -769,9 +887,9 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags, std::s
     IBlend_Startup();
 }
 
-poses::PlayedMotion CKinematicsAnimated::played(const MotionID id, const float seconds) const
+poses::PlayedMotion CKinematicsAnimated::Rig::played(const MotionID id, const float seconds) const
 {
-    const MotionSlot& slot = m_rig->slots[id.slot];
+    const MotionSlot& slot = slots[id.slot];
     return {.clips = &slot.motions.clips(), .bones = slot.bones.data(), .clip = id.idx, .whole = slot.untold.empty(),
         .seconds = seconds};
 }
@@ -781,10 +899,15 @@ poses::PlayedMotion CKinematicsAnimated::played(const BlendRef& motion, const fl
     CBlend then = *motion;
     if (ahead > 0.f)
         then.advance(ahead);
-    poses::PlayedMotion plays = played(then.motionID, then.timeCurrent);
+    else if (ahead < 0.f)
+        then.go_back(-ahead);
+    poses::PlayedMotion plays = m_rig->played(then.motionID, then.timeCurrent);
     plays.blend = motion;
     plays.channel = then.channel;
+    plays.takes_over = then.channel == 0 && !then.effect;
     plays.weight = AnimationBlend::ApplyCurve(then.blendAmount, then.blendPower);
+    if (then.in_place && !then.effect)
+        plays.taken_out = way_over_ground(then.motionID, then.timeCurrent, then.bone_or_part);
     return plays;
 }
 
@@ -793,7 +916,62 @@ poses::CarriedPose CKinematicsAnimated::carried(const u16 part, const float ahea
     const poses::GivingWay pose = m_giving_way[part].after(ahead);
     if (!pose)
         return {};
-    return {m_carried.data(), m_rests.data(), pose.way(), pose.weight()};
+    return {m_carried.data(), pose.age(), pose.weight()};
+}
+
+gait::Book::Source CKinematicsAnimated::gait_source(const MotionID id) const
+{
+    BoneSet all;
+    for (const BoneTree::Joint& joint : m_tree->from(m_tree->root()))
+        all.set(joint.bone);
+    CMotionDef* const def = m_rig->slots[id.slot].motions.motion_def(id.idx);
+    return {.clip = {.frames = m_rig->slots[id.slot].motions.clips().frames(id.idx), .stops_at_end = def->StopAtEnd()},
+        // What never changes once a model is loaded, and nothing of this one: it may be gone before the job is done.
+        .pose = [rig = m_rig, tree = m_tree, all, id](const float seconds, const std::span<Fmatrix> places) {
+            Fmatrix about_parents[BoneSet::capacity];
+            rig->motion_alone(id, seconds, all, about_parents);
+            for (const BoneTree::Joint& joint : tree->from(tree->root()))
+            {
+                if (joint.parent == BI_NONE)
+                    places[joint.bone] = about_parents[joint.bone];
+                else
+                    places[joint.bone].mul_43(places[joint.parent], about_parents[joint.bone]);
+            }
+        }};
+}
+
+const gait::Gait* CKinematicsAnimated::gait_of(const MotionID id) const
+{
+    return m_rig->gaits.find(id.val(), [&] { return gait_source(id); });
+}
+
+void CKinematicsAnimated::LL_TellLegs(gait::Legs legs)
+{
+    if (m_rig && !LL_Legs())
+        m_rig->gaits.legs(std::move(legs), LL_BoneCount());
+}
+
+const gait::Gait* CKinematicsAnimated::LL_Gait(const MotionID id)
+{
+    if (!LL_Legs() || !id.valid() || !motion_id_usable(id, "LL_Gait"))
+        return nullptr;
+    return gait_of(id);
+}
+
+poses::GroundWay CKinematicsAnimated::way_over_ground(const MotionID id, const float seconds, const u16 part) const
+{
+    const gait::Legs* const legs = LL_Legs();
+    if (!legs || part >= MAX_PARTS || !m_rig->part_bones[part].test(legs->root))
+        return {};
+    const gait::Gait* const known = gait_of(id);
+    if (!known || !known->known() || !known->travels)
+        return {};
+    // All that the motion moves hangs on the topmost bone of the part, and that one on nothing that moves.
+    u16 top = legs->root;
+    for (u16 bone = m_tree->parent(top); bone != BI_NONE && m_rig->part_bones[part].test(bone); bone = m_tree->parent(bone))
+        top = bone;
+    const gait::Way way = known->way_at(seconds);
+    return {.bone = top, .place = way.place, .heading = way.heading};
 }
 
 void CKinematicsAnimated::motion_places(const BoneSet& moved, const BoneSources& sources, Fmatrix* places)
@@ -815,7 +993,7 @@ void CKinematicsAnimated::motion_places(const BoneSet& moved, const BoneSources&
         for (u16 part = 0; part < MAX_PARTS && sources.channels & 1 << 0; ++part)
         {
             mix.carried = carried(part, sources.ahead);
-            if (!mix.carried.from)
+            if (!mix.carried.joints)
                 continue;
             if (const BoneSet of_part = asked & m_rig->part_bones[part]; !of_part.empty())
                 poses::mix(mix, of_part, places);
@@ -836,7 +1014,7 @@ void CKinematicsAnimated::tell_motions(poses::PoseStamp& stamp) const
         if (const poses::GivingWay& pose = m_giving_way[part])
         {
             stamp.add(part);
-            stamp.add(pose.way());
+            stamp.add(pose.age());
             stamp.add(pose.weight());
         }
     }
@@ -849,6 +1027,7 @@ void CKinematicsAnimated::tell_motions(poses::PoseStamp& stamp) const
             const ClipSet::Moment moment = plays.clips->at(plays.clip, plays.seconds);
             stamp.add(motion);
             stamp.add(plays.weight);
+            stamp.add(plays.taken_out.bone);
             stamp.add(moment.frame);
             // A motion of one frame is the same at any moment.
             if (moment.next != moment.frame)
@@ -857,11 +1036,11 @@ void CKinematicsAnimated::tell_motions(poses::PoseStamp& stamp) const
     }
 }
 
-void CKinematicsAnimated::motion_alone(
+void CKinematicsAnimated::Rig::motion_alone(
     const MotionID id, const float seconds, const BoneSet& bones, Fmatrix* places) const
 {
     const poses::PlayedMotion alone = played(id, seconds);
-    poses::mix({.motions = {&alone, 1}, .channel_shares = m_channel_shares, .bound = m_rig->bound.data()}, bones, places);
+    poses::mix({.motions = {&alone, 1}, .channel_shares = full_shares, .bound = bound.data()}, bones, places);
 }
 
 void CKinematicsAnimated::LL_MotionPose(const MotionID id, const float seconds, const std::span<Fmatrix> places,
@@ -877,7 +1056,7 @@ void CKinematicsAnimated::LL_MotionPose(const MotionID id, const float seconds, 
     if (partition < MAX_PARTS)
         moved = moved & m_rig->part_bones[partition];
     Fmatrix about_parents[BoneSet::capacity];
-    motion_alone(id, seconds, moved, about_parents);
+    m_rig->motion_alone(id, seconds, moved, about_parents);
     for (const auto& [bone, parent] : m_tree->from(m_tree->root()))
     {
         const Fmatrix& stands_on = parent == BI_NONE ? Fidentity : places[parent];
@@ -894,8 +1073,202 @@ void CKinematicsAnimated::LL_MotionPlace(const MotionID id, const float seconds,
     BoneSet one;
     one.set(bone);
     Fmatrix places[BoneSet::capacity];
-    motion_alone(id, seconds, one, places);
+    m_rig->motion_alone(id, seconds, one, places);
     place = places[bone];
+}
+
+float CKinematicsAnimated::LL_NearestMoment(
+    const MotionID id, const u16 partition, const BoneSet& counted, const float from, const float to, float* const cost)
+{
+    if (cost)
+        *cost = flt_max;
+    if (!motion_id_usable(id, "LL_NearestMoment"))
+        return 0.f;
+    CMotionDef* const def = m_rig->slots[id.slot].motions.motion_def(id.idx);
+    const ClipSet& clips = m_rig->slots[id.slot].motions.clips();
+    const bool stops = def->StopAtEnd();
+    const float pace = def->Speed();
+
+    // What is looked through: a loop goes round, of one that stops the last moments are left out.
+    constexpr float least_left = 0.3f;
+    const float length = float(std::max(clips.frames(id.idx), 1u) - 1) * SAMPLE_SPF;
+    float first = from, latest = std::max(to, from);
+    if (stops)
+    {
+        first = clampr(from, 0.f, length);
+        latest = std::max(std::min(to, length - least_left * pace), first);
+    }
+    const bool whole = !stops && latest - first >= length;
+    const u32 steps = whole ? std::max(u32(iFloor(length * SAMPLE_FPS + 0.5f)), 1u) - 1 :
+                              u32(iFloor((latest - first) * SAMPLE_FPS + 0.01f));
+    const auto within = [&](const float seconds) {
+        if (stops)
+            return std::min(seconds, length);
+        return length > 0.f ? clampr(seconds - std::floor(seconds / length) * length, 0.f, length) : 0.f;
+    };
+
+    // The bones that count with those they hang on, every parent before its children.
+    struct Link
+    {
+        u16 bone{}, parent{}; // the parent among these
+        bool counts{};
+    } links[BoneSet::capacity];
+    u32 count = 0, root = 0;
+    const gait::Legs* const legs = LL_Legs();
+    const u16 root_bone = legs && legs->root < LL_BoneCount() ? legs->root : m_tree->root();
+    BoneSet chain;
+    const auto hangs_on = [&](u16 bone) {
+        for (; bone != BI_NONE && !chain.test(bone); bone = m_tree->parent(bone))
+            chain.set(bone);
+    };
+    hangs_on(root_bone);
+    counted.for_each([&](const u16 bone) {
+        if (bone < LL_BoneCount())
+            hangs_on(bone);
+    });
+    u16 number[BoneSet::capacity];
+    u32 many = 0;
+    for (const auto& [bone, parent] : m_tree->from(m_tree->root()))
+    {
+        if (!chain.test(bone))
+            continue;
+        if (bone == root_bone)
+            root = count;
+        links[count] = {bone, parent == BI_NONE ? BI_NONE : number[parent], counted.test(bone)};
+        if (links[count].counts)
+            ++many;
+        number[bone] = u16(count++);
+    }
+    if (!many)
+        return within(first);
+
+    Fmatrix places[BoneSet::capacity];
+    const auto place = [&](const BoneKey* keys) {
+        for (u32 i = 0; i < count; ++i)
+        {
+            const BoneKey& key = keys[links[i].bone];
+            if (links[i].parent == BI_NONE)
+                places[i].mk_xform(key.Q, key.T);
+            else
+                places[i].mul_43(places[links[i].parent], Fmatrix().mk_xform(key.Q, key.T));
+        }
+    };
+    place(m_rig->bound.data());
+    const Fmatrix from_bound = Fmatrix().invert(places[root]);
+    // The counted ones over the ground under the root, seen along the way it looks.
+    const auto stand = [&](const BoneKey* keys, Fvector* stands) {
+        place(keys);
+        const Fmatrix turned = Fmatrix().mul_43(places[root], from_bound);
+        float sine = turned.k.x - turned.i.z, cosine = turned.i.x + turned.k.z;
+        const float size = std::sqrt(sine * sine + cosine * cosine);
+        sine = size > EPS_L ? sine / size : 0.f;
+        cosine = size > EPS_L ? cosine / size : 1.f;
+        for (u32 i = 0; i < count; ++i)
+        {
+            if (!links[i].counts)
+                continue;
+            const float x = places[i].c.x - places[root].c.x, z = places[i].c.z - places[root].c.z;
+            (stands++)->set(x * cosine - z * sine, places[i].c.y, x * sine + z * cosine);
+        }
+    };
+
+    BoneKey now[BoneSet::capacity], keys[ClipSet::key_count];
+    Fvector shown[BoneSet::capacity], shown_speeds[BoneSet::capacity];
+    {
+        BoneKey was[BoneSet::capacity], will[BoneSet::capacity];
+        chain.for_each([&](const u16 bone) { now[bone] = was[bone] = will[bone] = m_rig->bound[bone]; });
+        // Of the same motion at the same moment the two speeds are told by the same two keys.
+        const float span = clampr(pace > EPS_L ? SAMPLE_SPF / pace : 0.f, 1.f / 120.f, 1.f / 15.f);
+        {
+            ScopeLock lock(&m_pose_lock);
+            for (u16 part = 0; part < MAX_PARTS; ++part)
+            {
+                const BoneSet inside = chain & m_rig->part_bones[part];
+                if (inside.empty())
+                    continue;
+                const Going moments = going(part, span);
+                show(part, inside, 0.f, now);
+                show(part, inside, moments.before, was);
+                show(part, inside, moments.after, will);
+            }
+        }
+        Fvector before[BoneSet::capacity], after[BoneSet::capacity];
+        stand(now, shown);
+        stand(was, before);
+        stand(will, after);
+        for (u32 i = 0; i < many; ++i)
+            shown_speeds[i].sub(after[i], before[i]).div(span);
+    }
+
+    // The other parts stay in what they are shown in.
+    const BoneSet plays = partition < MAX_PARTS ? chain & m_rig->part_bones[partition] : chain;
+    const BoneSet stays = chain - plays;
+    u8 wanted[ClipSet::key_count]{};
+    plays.for_each([&](const u16 bone) {
+        wanted[bone] = 1;
+        keys[bone] = m_rig->bound[bone];
+    });
+    const auto look = [&](const u32 step, Fvector* stands) {
+        clips.sample(id.idx, clips.at(id.idx, within(first + float(step) * SAMPLE_SPF)),
+            m_rig->slots[id.slot].bones.data(), wanted, keys);
+        stays.for_each([&](const u16 bone) { keys[bone] = now[bone]; });
+        stand(keys, stands);
+    };
+
+    // A tenth of a second of the speeds counts as much as the places.
+    constexpr float speeds_count = 0.1f * 0.1f;
+    const float rate = SAMPLE_FPS * pace;
+    struct
+    {
+        float cost{flt_max}, before{flt_max}, after{flt_max};
+        u32 step{};
+    } best;
+    Fvector rows[2][BoneSet::capacity];
+    look(0, rows[0]);
+    float previous = flt_max, first_cost = flt_max;
+    for (u32 step = 0; step <= steps; ++step)
+    {
+        const Fvector* const here = rows[step % 2];
+        Fvector* const next = rows[(step + 1) % 2];
+        look(step + 1, next);
+        float sum = 0.f;
+        for (u32 i = 0; i < many; ++i)
+        {
+            const Fvector speed = Fvector().sub(next[i], here[i]).mul(rate);
+            sum += here[i].distance_to_sqr(shown[i]) + speeds_count * speed.distance_to_sqr(shown_speeds[i]);
+        }
+        sum /= float(many);
+        if (step && step == best.step + 1)
+            best.after = sum;
+        if (sum < best.cost)
+            best = {sum, previous, flt_max, step};
+        if (!step)
+            first_cost = sum;
+        previous = sum;
+    }
+    if (whole && steps > 1)
+    {
+        if (best.step == 0)
+            best.before = previous;
+        if (best.step == steps)
+            best.after = first_cost;
+    }
+
+    // Between the keys the cost goes as a parabola does.
+    float seconds = first + float(best.step) * SAMPLE_SPF;
+    if (best.before < flt_max && best.after < flt_max)
+    {
+        const float falls = best.before - best.after, bend = best.before - 2.f * best.cost + best.after;
+        if (bend > 0.f)
+        {
+            const float share = clampr(0.5f * falls / bend, -0.5f, 0.5f);
+            seconds += share * SAMPLE_SPF;
+            best.cost = std::max(best.cost - 0.25f * falls * share, 0.f);
+        }
+    }
+    if (cost)
+        *cost = best.cost;
+    return within(stops ? std::min(seconds, latest) : seconds);
 }
 
 void CKinematicsAnimated::OnCalculateBones() { UpdateTracks(); }

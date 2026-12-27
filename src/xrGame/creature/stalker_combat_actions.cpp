@@ -270,8 +270,8 @@ void CStalkerActionRetreatFromEnemy::execute()
         if (object().memory().visual().visible_now(object().memory().enemy().selected()))
         {
             object().movement().set_mental_state(eMentalStateDanger);
-            fire();
             object().sight().setup(CSightAction(object().memory().enemy().selected(), true, true));
+            fire();
         }
         else
         {
@@ -1368,7 +1368,11 @@ void CStalkerCombatActionThrowGrenade::execute()
         Fvector().setHP(-object().movement().m_head.current.yaw, -object().movement().m_head.current.pitch);
     float const cos_alpha = head_direction.dotproduct(enemy_direction);
 
-    if (_abs(acosf(cos_alpha)) >= PI_DIV_8)
+    // The arm throws to where the body is turned, not the eyes.
+    object().sight().face();
+    if (_abs(acosf(cos_alpha)) >= PI_DIV_8 ||
+        (!object().sight().arms().staged() &&
+            angle_difference(object().XFORM().k.getH(), enemy_direction.getH()) > PI_DIV_6))
         return;
 
     object().throw_target(enemy_position, enemy_vertex_id, const_cast<CEntityAlive*>(enemy));

@@ -24,6 +24,14 @@ public:
 protected:
     using inherited = CStalkerActionBase;
 
+private:
+    bool m_rises{}; // for the rest of the action
+    bool m_steps{};
+    u32 m_next_way{}; // the time another way out may be tried
+
+    // Behind a parapet he rises, at a wall he steps to where his muzzle is free.
+    void free_muzzle(const Fvector& target);
+
 protected:
     void setup_cover(CCoverPoint const& cover);
     void select_queue_params(const float& distance, u32& min_queue_size, u32& max_queue_size, u32& min_queue_interval,

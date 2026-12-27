@@ -68,6 +68,7 @@ protected:
     //время нахождения в текущем состоянии
     u32 m_dwStateTime;
     bool m_throw;
+    bool m_in_hand{}; // what the throw that goes on is made with has not left yet
 
     //время уничтожения
     u32 m_dwDestroyTime;

@@ -17,6 +17,10 @@ target_sources_grouped(
     Animation/interp.cpp
     Animation/CarriedPose.cpp
     Animation/CarriedPose.h
+    Animation/Dangling.cpp
+    Animation/Dangling.h
+    Animation/Gait.cpp
+    Animation/Gait.h
     Animation/KeyLanes.h
     Animation/Motion.cpp
     Animation/Motion.hpp
@@ -30,6 +34,8 @@ target_sources_grouped(
     Animation/MotionMix.h
     Animation/PoseLayers.cpp
     Animation/PoseLayers.h
+    Animation/PoseSearch.cpp
+    Animation/PoseSearch.h
     Animation/PosePhase.cpp
     Animation/PosePhase.h
     Animation/PoseStamp.h
@@ -37,6 +43,9 @@ target_sources_grouped(
     Animation/PostProcess.hpp
     Animation/SkeletonMotions.cpp
     Animation/SkeletonMotions.hpp
+    Animation/Springs.h
+    Animation/WayBend.cpp
+    Animation/WayBend.h
 )
 
 target_sources_grouped(

@@ -23,6 +23,9 @@
 #include "level/restricted_object.h"
 #include "object/script_entity.h"
 #include "creature/script_movement_action.h"
+#include "creature/drives/ground_drive.h"
+#include "creature/stalker_animation_gait.h"
+#include "creature/stalker_animation_manager.h"
 #include "xrNav/Path.h"
 #include "creature/ai/stalker/ai_stalker.h"
 
@@ -32,6 +35,21 @@ extern bool show_restrictions(CRestrictedObject* object);
 
 const float BAD_PATH_ANGLE = PI_DIV_2 - PI_DIV_8;
 const float BAD_PATH_DISTANCE_CHECK = 2.f;
+
+namespace
+{
+constexpr float look_seconds = 1.5f;
+constexpr float slowest_step = 0.2f; // of who goes, metres a second
+constexpr float stop_seconds = 1.2f; // before a stop, where its last steps are chosen
+constexpr float left_alone = 0.5f; // seconds without a step after which the next one is made from a stand
+constexpr float carried_off = 1.f; // metres between two steps: something else has moved the body
+constexpr float bends = PI / 6.f; // a point of the way that is kept, however near the last one is
+constexpr float turns_from = 0.05f; // radians he turns by before he goes on
+
+// Metres a second in a second. In danger half a second of the pull makes the whole speed: nobody is a slower target by more
+// than a quarter of a second for it. A panic is a jerk.
+constexpr float rises_in_calm = 6.f, falls_in_calm = 8.f, pull_of_panic = 30.f;
+} // namespace
 
 class sight_manager_enable_guard : private Noncopyable
 {
@@ -133,6 +151,10 @@ void stalker_movement_manager_base::reinit()
     VERIFY(m_current.equal_to_target(m_target));
 
     m_last_turn_index = u32(-1);
+
+    forget_way();
+    m_direction_share = 1.f;
+    m_script_leads = false;
 }
 
 IC void stalker_movement_manager_base::setup_head_speed(stalker_movement_params& movement_params)
@@ -191,6 +213,7 @@ IC void stalker_movement_manager_base::setup_body_orientation()
 
 bool stalker_movement_manager_base::script_control()
 {
+    m_script_leads = false;
     if (!object().GetScriptControl())
         return (false);
 
@@ -202,6 +225,7 @@ bool stalker_movement_manager_base::script_control()
 
     object().m_fCurSpeed = object().GetCurrentAction()->m_tMovementAction.m_fSpeed;
     set_desirable_speed(object().m_fCurSpeed);
+    m_script_leads = true;
     return (true);
 }
 
@@ -365,6 +389,7 @@ void stalker_movement_manager_base::parse_velocity_mask(stalker_movement_params&
         (path().size() <= detail().curr_travel_point_index()) || path_completed() || !actual())
     {
         object().m_fCurSpeed = 0;
+        m_direction_share = 1.f;
         if (movement_params.m_mental_state != eMentalStateDanger)
             m_body.speed = 1 * PI_DIV_2;
         else
@@ -435,7 +460,7 @@ void stalker_movement_manager_base::parse_velocity_mask(stalker_movement_params&
         }
     }
 
-    object().m_fCurSpeed = current_velocity.linear_velocity;
+    object().m_fCurSpeed = current_velocity.linear_velocity * m_direction_share;
     m_body.speed = current_velocity.real_angular_velocity;
     set_desirable_speed(object().m_fCurSpeed);
 
@@ -581,14 +606,198 @@ void stalker_movement_manager_base::on_restrictions_change()
 
 float stalker_movement_manager_base::speed(const EMovementDirection& movement_direction)
 {
-    VERIFY(movement_type() != eMovementTypeStand);
+    VERIFY(gait_type() != eMovementTypeStand);
 
-    return (m_velocities->velocity(mental_state(), body_state(), movement_type(), movement_direction));
+    return (m_velocities->velocity(mental_state(), body_state(), gait_type(), movement_direction));
 }
 
 void stalker_movement_manager_base::setup_speed_from_animation(const float& speed)
 {
+    if (m_runs_out)
+        return;
+
+    const float forward = this->speed(eMovementDirectionForward);
+    m_direction_share = forward > EPS_L ? speed / forward : 1.f;
     set_desirable_speed(object().m_fCurSpeed = speed);
+}
+
+MonsterSpace::EMovementType stalker_movement_manager_base::gait_type() const
+{
+    return m_runs_out && movement_type() == eMovementTypeStand ? m_went_by : movement_type();
+}
+
+std::optional<float> stalker_movement_manager_base::seconds_to_stop() const
+{
+    if (!m_runs_out && (!m_ahead.ends || m_way.speed < slowest_step))
+        return {};
+    const float seconds = m_runs_out ?
+        m_way.speed / m_pull.falls :
+        footwork::seconds_to_stop(m_ahead.length() - m_way.along, m_way.speed, m_pull.falls);
+    return seconds < stop_seconds ? std::optional<float>(seconds) : std::nullopt;
+}
+
+// Of the stretch that begins at the point. Where it says zero he turns first, and goes at the speed of the next one.
+float stalker_movement_manager_base::speed_from(const u32 point) const
+{
+    const xr_vector<CTravelPathPoint>& line = path();
+    for (u32 i = point; i < std::min(point + 2, u32(line.size())); ++i)
+    {
+        if (line[i].velocity == u32(-1))
+            continue;
+        if (const float speed = _abs(detail().velocity(line[i].velocity).linear_velocity); !fis_zero(speed))
+            return speed;
+    }
+    return 0.f;
+}
+
+// Between the stretch that leads to the point and the one from there.
+float stalker_movement_manager_base::bend_at(const u32 point) const
+{
+    const xr_vector<CTravelPathPoint>& line = path();
+    if (!point || point + 1 >= line.size())
+        return 0.f;
+    Fvector to = Fvector().sub(line[point].position, line[point - 1].position);
+    Fvector from = Fvector().sub(line[point + 1].position, line[point].position);
+    to.y = from.y = 0.f;
+    if (to.square_magnitude() < EPS_L || from.square_magnitude() < EPS_L)
+        return 0.f;
+    return angle_difference(to.getH(), from.getH());
+}
+
+// In calm he turns on the spot to a stretch whose point has no speed (parse_velocity_mask), and only then goes along it.
+bool stalker_movement_manager_base::turns_first()
+{
+    const u32 point = detail().curr_travel_point_index();
+    if (mental_state() != eMentalStateFree || point == m_last_turn_index || path()[point].velocity == u32(-1))
+        return false;
+    return fis_zero(detail().velocity(path()[point].velocity).linear_velocity) && !fis_zero(path_direction_angle(), EPS_L);
+}
+
+way::Pull stalker_movement_manager_base::pull(const float speed) const
+{
+    switch (mental_state())
+    {
+    case eMentalStateFree: return {rises_in_calm, falls_in_calm};
+    case eMentalStatePanic: return {pull_of_panic, pull_of_panic};
+    default: return {std::max(rises_in_calm, 2.f * speed), std::max(falls_in_calm, 2.f * speed)};
+    }
+}
+
+void stalker_movement_manager_base::look_ahead(const float wanted)
+{
+    m_ahead = {};
+    const xr_vector<CTravelPathPoint>& line = path();
+    const Fvector& here = object().Position();
+    u32 point = detail().curr_travel_point_index();
+    Nav::advance(line, here, point, 0.f); // over what the body stands beyond
+
+    const float fastest = std::max(wanted, m_way.speed);
+    const float horizon = fastest * look_seconds + fastest * fastest / (2.f * m_pull.falls) + 0.5f;
+    const float apart = horizon / float(way::Ahead::most_points - 2);
+    // He goes otherwise than the path says: sideways, or slower before a sharp corner.
+    const float by_path = speed_from(point), share = by_path > EPS_L ? wanted / by_path : 1.f;
+    const u32 last = u32(line.size()) - 1;
+
+    float along = 0.f, speed = wanted;
+    const auto add = [&](const Fvector& place) { m_ahead.points[m_ahead.count++] = {place, along, speed}; };
+    add(here);
+    const Fvector* before = &here;
+    for (u32 i = std::min(point + 1, last); i <= last; ++i)
+    {
+        const Fvector& place = line[i].position;
+        along += before->distance_to(place);
+        before = &place;
+
+        const float bend = bend_at(i);
+        const bool stops = bend > turns_from && mental_state() == eMentalStateFree && line[i].velocity != u32(-1) &&
+            fis_zero(detail().velocity(line[i].velocity).linear_velocity);
+        const bool ends = stops || i == last;
+        const bool enough = along > horizon || m_ahead.count + 1 == way::Ahead::most_points;
+        float next = speed;
+        if (wanted > 0.f && !ends)
+        {
+            if (const float there = speed_from(i) * share; there > 0.f)
+                next = there;
+        }
+        if (!ends && !enough && fsimilar(next, speed, 0.01f) && bend < bends && along - m_ahead.length() < apart)
+            continue;
+
+        speed = next;
+        add(place);
+        if (ends)
+            m_ahead.ends = wanted > 0.f && (stops || !(detail().state_patrol_path() || link_ahead()));
+        if (ends || enough)
+            return;
+    }
+}
+
+void stalker_movement_manager_base::forget_way()
+{
+    m_ahead = {};
+    m_way = {};
+    m_heading = {};
+    m_runs_out = false;
+}
+
+Fvector stalker_movement_manager_base::go(GroundDrive& drive, const float seconds)
+{
+    // A script that sets the speed, a scene and a smart cover have it at once, as they say it.
+    const bool led = m_script_leads || m_current.cover() || object().animation_movement_controlled() ||
+        object().animation().global_selector();
+    const bool has_way = enabled() && !path().empty() && detail().curr_travel_point_index() + 1 < path().size();
+    if (led || crosses() || !has_way)
+    {
+        forget_way();
+        // Who comes down from a link goes on as fast as it has led him, and so does who a script lets go.
+        if (crosses() || m_script_leads)
+            m_way.speed = old_desirable_speed();
+        m_left_at = object().Position();
+        m_left_when = Device.dwTimeGlobal;
+        return drive.follow(seconds);
+    }
+    if (seconds < EPS)
+        return object().Position();
+
+    if (Device.dwTimeGlobal > m_left_when + u32(1000.f * left_alone) ||
+        object().Position().distance_to_sqr(m_left_at) > _sqr(carried_off))
+        forget_way();
+
+    const float wanted = old_desirable_speed();
+    const bool goes = actual() && !fis_zero(wanted) && !turns_first();
+    m_left_when = Device.dwTimeGlobal;
+    if (goes || m_way.speed >= slowest_step)
+    {
+        m_pull = pull(std::max(wanted, m_way.speed));
+        look_ahead(goes ? wanted : 0.f);
+
+        // Who turns back stops first.
+        const Fvector heading = way::direction_at(m_ahead, 0.f);
+        if (const float same = heading.dotproduct(m_heading); same < 0.f)
+            m_way.speed *= std::max(1.f + same, 0.f);
+        m_heading = heading;
+
+        m_way = way::advance(m_ahead, {0.f, m_way.speed}, m_pull, seconds);
+    }
+    if (!goes && m_way.speed < slowest_step)
+    {
+        forget_way();
+        return m_left_at = stand_on_path(drive, seconds);
+    }
+    m_runs_out = !goes;
+    if (goes && movement_type() != eMovementTypeStand)
+        m_went_by = movement_type();
+
+    // A point is passed only by who goes beyond it.
+    float metres = std::max(m_way.along, slowest_step * seconds);
+    if (const float whole = m_ahead.length(); metres > whole - EPS_L)
+        metres = whole + EPS_L;
+
+    const bool was_actual = std::exchange(m_path_actuality, true);
+    set_desirable_speed(metres / seconds);
+    m_left_at = drive.follow(seconds);
+    set_desirable_speed(wanted);
+    m_path_actuality = m_path_actuality && was_actual;
+    return m_left_at;
 }
 
 void stalker_movement_manager_base::on_build_path()

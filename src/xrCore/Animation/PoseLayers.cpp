@@ -137,6 +137,11 @@ void apply(const std::span<const Layer> layers, const u16 bone, const Fmatrix& p
             blend(place, stand, share);
             continue;
         }
+        if (layer.kind == LayerKind::ModelShift)
+        {
+            place.c.mad(layer.value.c, share);
+            continue;
+        }
 
         Fmatrix turn = layer.value;
         if (share < 1.f)

@@ -1,8 +1,7 @@
 -- Transitions between the hands' movement cycles: a rifle drawn, the player walks, strafes (the
 -- same cycle must run on), crouches and stands while walking (moving <-> moving crouch), sprints
 -- and stops. The hands' lead_gun bone is logged every frame with the cycle's time, and every
--- change is marked, so the jolt after each one can be read off the trace. Run once as it is and
--- once with -PreCommands 'hud_cycle_match 0' (cycles start at their first frame, as before).
+-- change is marked, so the jolt after each one can be read off the trace.
 --
 --   tools\qa\Run-WaterQa.ps1 -Name hud-trans -Scenario hud_transitions -Save qa_meadow -KeepShaderCache
 --        -PreCommands 'rs_always_active on'

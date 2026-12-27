@@ -43,4 +43,6 @@ private:
     bool m_by_shell{};
     // The last shell did not go in.
     bool m_shell_left{};
+    // The shell in the hand is the last one: somebody wants to fire.
+    bool m_last_shell{};
 };

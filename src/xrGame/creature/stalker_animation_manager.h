@@ -10,7 +10,9 @@
 
 #include "creature/stalker_animation_pair.h"
 #include "xrCore/Animation/PoseLayers.h"
+#include "creature/stalker_animation_gait.h"
 #include "creature/stalker_animation_script.h"
+#include "creature/stalker_matcher.h"
 #include "base/ai_monster_space.h"
 #include "xrAICore/Navigation/graph_engine_space.h"
 #include "xrCommon/xr_deque.h"
@@ -24,6 +26,7 @@ class CWeapon;
 class CMissile;
 class CPropertyStorage;
 class CStalkerAnimationData;
+struct CycleStart;
 
 class CStalkerAnimationManager final
 {
@@ -37,7 +40,7 @@ public:
     using ANIMATION_ID = BLEND_ID;
 
 private:
-    const CStalkerAnimationData* m_data_storage;
+    const CStalkerAnimationData* m_data_storage{};
     SCRIPT_ANIMATIONS m_script_animations;
 
 private:
@@ -48,11 +51,9 @@ private:
     CStalkerAnimationPair m_script;
 
 private:
-    u32 m_direction_start;
+    // Where his body is turned against his way, and which way he goes by as it is turned now.
+    u32 m_direction_since{};
     EMovementDirection m_current_direction;
-    EMovementDirection m_target_direction;
-
-private:
     EMovementDirection m_previous_speed_direction{};
     u32 m_change_direction_time;
     mutable int m_looking_back;
@@ -64,8 +65,8 @@ private:
 
 private:
     CAI_Stalker* m_object;
-    IRenderVisual* m_visual;
-    IKinematicsAnimated* m_skeleton_animated;
+    IRenderVisual* m_visual{};
+    IKinematicsAnimated* m_skeleton_animated{};
 
 private:
     bool m_call_script_callback{ false };
@@ -76,7 +77,6 @@ private:
     u32 m_script_bone_part_mask;
 
 private:
-    float m_previous_speed;
     float m_target_speed;
     float m_last_non_zero_speed;
     bool m_special_danger_move;
@@ -90,6 +90,27 @@ private:
     AnimationSelector m_global_selector;
     AnimationCallback m_global_callback;
     AnimationModifier m_global_modifier;
+
+private:
+    // The legs.
+    StalkerMatcher m_matcher;
+    StalkerMatcher::Set m_asks{}; // what clips are looked for in this frame
+    StalkerMatcher::Set m_matched{}; // what the clip that plays was found for: none when the table has chosen it
+    u32 m_question{}; // changes when what is asked does
+    float m_asked_speed{};
+    Fvector m_asked_way{};
+    float m_asked_heading{};
+
+    MotionID m_torso_steps; // the clip of the legs the clip of the torso was made with
+    std::optional<u32> m_stands_on; // the foot that has come down last
+    bool m_gaits_known{}; // they are asked for
+    bool m_limps{};
+
+    // How he turns on the spot.
+    u32 m_stood_at{u32(-1)}; // the last frame he stood in
+    footwork::Side m_turn{};
+    float m_turn_speed{};
+    bool m_follows_aim{};
 
 private:
     // How the sight turns the spine, the shoulders and the head.
@@ -107,6 +128,8 @@ private:
 
 private:
     bool need_look_back() const;
+    // In the hands and pointed: the chest is turned by the aim.
+    bool weapon_at_shoulder() const;
 
 private:
     MotionID aim_animation(const u32& slot, const xr_vector<CAniVector>& animation, const u32& index) const;
@@ -116,11 +139,28 @@ private:
     MotionID missile_animation(CMissile& missile, const EBodyState& body_state);
 
 private:
-    IC float legs_switch_factor() const;
-    void legs_assign_direction(float switch_factor, const EMovementDirection& direction);
-    void legs_process_direction(float yaw);
+    void choose_direction(float yaw);
+    void choose_speed_direction(float yaw);
     MotionID legs_move_animation();
     MotionID legs_no_move_animation();
+
+    bool stands() const;
+    float left_to_turn() const;
+    void remember_foot();
+    float nearest_moment(MotionID motion, const footwork::Span& span) const;
+    CycleStart legs_start(MotionID motion);
+    // Badly hurt and calm he walks by the clips made for it.
+    MotionID hurt_animation() const;
+    void feel_wounds();
+
+    StalkerMatcher::Set wanted_set() const;
+    void ask_match(StalkerMatcher::Set set);
+    void keep_pace(float seconds);
+    void lead_torso();
+    void pace_reload();
+    // Something else has the whole body.
+    void leave_legs();
+    void follow_aim();
 
 private:
     MotionID global_critical_hit();
@@ -169,6 +209,18 @@ public:
     virtual void reload();
     virtual void update();
     void play_delayed_callbacks();
+
+    // The model is another one, or gone.
+    bool has_model() const { return m_visual; }
+    void leave_model();
+    // Asks what the feet do in the clips of the table, once a model whose legs are known.
+    void learn_gaits();
+
+    // A clip was found for what was asked in this frame.
+    void take_match(const StalkerMatcher::Choice& choice);
+    // Turns the body of who stands as his legs do it, after the sight has said where to and before it looks there. The angle
+    // it still has to come to, or nothing when he does not stand: then the sight turns him.
+    std::optional<float> turn_on_the_spot(float seconds);
 
 public:
     void add_script_animation(LPCSTR animation, bool hand_usage = false, bool use_movement_controller = false);

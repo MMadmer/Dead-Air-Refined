@@ -1039,9 +1039,12 @@ return {
   transitions go.
 - **Cycle changes**: when the movement picks the cycle already playing (another direction, the walk
   key) it runs on instead of starting over; crouching or walking while on the move picks the
-  cycle again. A cycle that takes over from another one starts at the frame whose pose and motion
-  are nearest the hands as they are, for every section, nothing to add (`hud_cycle_match 0` turns
-  it off, `2` logs each choice).
+  cycle again. A looping cycle that takes over from another one starts at the moment whose pose and
+  motion are nearest the hands as they are, and the pose the hands were in passes into it within
+  0.2 s, for every section, nothing to add. A shot, a reload and a draw start as their files say.
+- **The sway of the hands**: the inertia keys of a HUD section hold as they did.
+  `inertion_origin_aim_offset` and `inertion_tendto_aim_speed` hold in the sights; the pitch offsets
+  fade out there. In the sights the hands sway about the eye, so the sights stay in line with it.
 - **The moments of a motion**: when, within a motion of an item in the hands, the thing it is for
   happens, and from when on the player may cut the rest of it short. `marks_<motion>` of the HUD
   section speaks of the motion `anm_<motion>`; the numbers are parts of its length, 0 to 1:
@@ -1062,6 +1065,9 @@ return {
   A motion that names no act has it at its end, and one that names no window runs to its end, so a
   section without these keys plays as it always did; the length of a motion never changes. The same
   words may name marks of the motion itself in its `.omf`, for a motion the section says nothing of.
+  A mark in the `.omf` lies in the time of the file: a motion played faster, by its own speed or by
+  the section, acts sooner. Fire pressed while a shell is on its way in ends the loading once that
+  shell is in.
   In the swing of a knife and the throw of a grenade a mark by any other name is an act too.
 - **A key pressed a moment early**: fire, aim or reload pressed within 150 ms before the item is free
   is acted on as soon as it is. Nothing to add.
@@ -3422,7 +3428,7 @@ movement_blend_fraction     = 0.2
 | `fall_at_end_time` | `0.5` | Automatic falloff duration for stop-at-end hit channels, kept separate from the normal-cycle floor. | Invalid because the engine stores its reciprocal. |
 | `default_motion_accrue_time` | `0.5` | Constructor accrue duration for a motion without an authored value. | Invalid because the engine stores its reciprocal. |
 | `default_motion_falloff_time` | `0.5` | Constructor falloff duration for a motion without an authored value. | Invalid because the engine stores its reciprocal. |
-| `movement_blend_fraction` | `0.2` | Fraction (`0..1`) of a root-motion clip used to interpolate its starting pose. | Disables that starting-pose interval. |
+| `movement_blend_fraction` | `0.2` | A body that does not stand where a root-motion clip begins goes by the clip from where it stands and closes the difference by the steps of the clip, so that it ends on the mark. When the clip ends over 0.75 m or 60 degrees from the mark, or the body hardly moves in it, the body is drawn onto the way over this fraction (`0..1`) of the clip instead. | Disables both: the body stands on the way of the clip at once. |
 
 The curve changes only the pose weight at read time. The stored linear amount remains the
 source for blend state, callbacks, eviction, and hit-channel logic.
@@ -3442,7 +3448,8 @@ First-person rigs - the hands, the attached weapon and the scene items of the an
 module - are exempt from this and from `min_time`: their cycles go on together, authored with
 their own timing (a shot cycle snaps in at once, as in the original), and the floor turned
 every shot into a crossfade shorter than itself, with the bolt barely moving. The curve still
-applies to them.
+applies to them. Only a looping cycle of an item in the hands, and what cuts another one short,
+goes on from the pose that is shown, within 0.2 s.
 
 `animation_blend_min_time` and `animation_blend_curve` are persistent console commands.
 The minimum applies when the next cycle starts or begins fading; the curve changes current
@@ -4541,9 +4548,10 @@ never starts one, and asserts that everything comes back.
 
 ## Legs on the ground
 
-A creature whose model says `[ik]` in its user data (`userdata` of its description, above) puts its feet on what is
-under them: any number of limbs, along whatever the creature calls up. A stalker and the actor do it with their two legs
-and need no section.
+A creature puts its feet on what is under them, along whatever it calls up. A stalker, the actor and every creature with
+the same names of the leg bones need nothing for it; the legs of a beast are found up from the bones its `[foot_bones]`
+names. A model whose legs are others describes them, any number of limbs, in the section `[ik]` of its user data
+(`userdata` of its description, above):
 
 ```ini
 [ik]
@@ -4567,7 +4575,33 @@ When a foot stands is the motion's to say: a motion with step marks has one list
 the sections. While an interval runs, the foot stays where it came down and lies on the ground's slope (30 degrees at
 most); between them it goes to where the next one begins, and the body sinks or rises by up to half a metre for the
 feet to reach. In a motion without marks a foot stands while its sole is no higher than `step_height` (metres) over the
-floor of the model; without the key such a motion is played as it is.
+floor of the model. Without the key the engine measures by the keys of the motion when each foot rests; a motion whose
+feet cannot be told that way is played as it is.
+
+The steps fit the way the body really goes: the clip is played 0.85 to 1.2 times as fast, the steps are stretched and
+turned. A motion keeps its keys, its length and its marks.
+
+## Parts that swing
+
+The tail and the ears of a beast, a hose, a cloak and a pouch on the belt swing on springs over the motions, by the
+movement of the body and by their weight. They are found by the structure of the skeleton, and a model needs nothing for
+it. The user data of the model may say otherwise in an optional section:
+
+```ini
+[dangling]
+find = false
+bip01_tail = false
+bag_l =
+bag_r = 2.5, 0.3, 20
+```
+
+- `find = false` - nothing is looked for, only the bones below swing.
+- `<bone> = false` - the bone does not swing, nor does what hangs on it.
+- `<bone> =` - the bone swings as one that was found.
+- `<bone> = 2.5, 0.3, 20` - the bone swings by these numbers: swings a second, the damping from 0.05 to 1, the greatest angle
+  in degrees, up to 90.
+
+A bone the model has not and a value that cannot be read are told in the log and change nothing else.
 
 ## A motion id belongs to a rig
 

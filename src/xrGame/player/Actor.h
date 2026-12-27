@@ -16,6 +16,7 @@
 #include "xrPhysics/PhysicsShell.h"
 #include "item/InventoryOwner.h"
 #include "object/IPlayer.h"
+#include "object/dangling_parts.h"
 #include "item/HandsMount.h"
 #include "xrEngine/StatGraph.h"
 #include "player/PhraseDialogManager.h"
@@ -90,6 +91,7 @@ class SndShockEffector;
 class CActorFollowerMngr;
 
 struct CameraRecoil;
+struct hud_body;
 struct LedgeSearch;
 class CCameraShotEffector;
 class CActorInputHandler;
@@ -193,6 +195,7 @@ public:
     CEncyclopediaRegistryWrapper* encyclopedia_registry;
     CGameNewsRegistryWrapper* game_news_registry;
     CCharacterPhysicsSupport* m_pPhysics_support;
+    DanglingParts m_dangling;
 
     virtual LPCSTR Name() const override { return CInventoryOwner::Name(); }
 public:
@@ -358,6 +361,22 @@ public:
     float m_legs_cycle_phase;
     u32 m_legs_cycle_phase_time;
 
+private:
+    // The clip the legs are to change to, and the time of the game when it comes at the latest.
+    struct LegsWait
+    {
+        MotionID wish;
+        float until{};
+    };
+    LegsWait m_legs_wait;
+    u32 m_legs_state{}; // the movement their clip began with
+    bool m_torso_in_step{};
+    bool m_gaits_asked{};
+
+    void AskGaits(IKinematicsAnimated& model);
+    MotionID LegsInStep(IKinematicsAnimated& model, MotionID wish, u32 state);
+
+public:
     void DeclareLookTurns(LookTurns turns);
     void RenewLookTurns(); // after whatever changes where the actor looks
 
@@ -504,6 +523,7 @@ public:
 
     GaitSpeeds m_gait;
     float m_fBreath{0.2f};
+    float m_landing_speed{}; // metres a second he came down with, until his hands have heard of it
     float m_fRecoilCoeff{1.0f};
     float m_fZoomInertion{};
 
@@ -528,6 +548,8 @@ public:
     virtual float GetLookFactor();
     // A frame with something held to the eye. The breath held for it takes strength.
     void SteadyAim();
+    // What he does in this frame, for the hands of the first person.
+    hud_body MovesOfHands();
     // Nothing else can be taken into them.
     [[nodiscard]] bool AreHandsBusy() const override;
 

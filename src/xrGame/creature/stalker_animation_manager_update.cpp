@@ -8,7 +8,6 @@
 
 #include "pch_script.h"
 #include "creature/stalker_animation_manager.h"
-#include "xrCore/Animation/AnimationBlendSettings.hpp"
 #include "creature/ai/stalker/ai_stalker.h"
 #include "xrEngine/game_object_space.h"
 #include "xrScriptEngine/script_callback_ex.h"
@@ -66,7 +65,7 @@ IC void CStalkerAnimationManager::play_script_impl()
     settle_bone_turns();
     global().reset();
     torso().reset();
-    legs().reset();
+    leave_legs();
 
     const CStalkerAnimationScript& selected = assign_script_animation();
     script().animation(selected.animation());
@@ -82,7 +81,7 @@ IC void CStalkerAnimationManager::play_script_impl()
     }
 
     script().play(m_skeleton_animated, script_play_callback, selected.use_movement_controller(),
-        selected.local_animation(), false, m_script_bone_part_mask);
+        selected.local_animation(), m_script_bone_part_mask);
 
     head().animation(assign_head_animation());
     head().play(m_skeleton_animated, head_play_callback, false, false);
@@ -105,11 +104,11 @@ bool CStalkerAnimationManager::play_script()
 IC void CStalkerAnimationManager::play_global_impl(const MotionID& animation, bool const& animation_movement_controller)
 {
     torso().reset();
-    legs().reset();
+    leave_legs();
 
     global().animation(animation);
-    global().play(m_skeleton_animated, global_play_callback, animation_movement_controller, true, false,
-        m_script_bone_part_mask, true);
+    global().play(
+        m_skeleton_animated, global_play_callback, animation_movement_controller, true, m_script_bone_part_mask, true);
 
     if (m_global_modifier)
         m_global_modifier(global().blend().get());
@@ -148,37 +147,6 @@ IC void CStalkerAnimationManager::play_torso()
     torso().play(m_skeleton_animated, torso_play_callback, false, false);
 }
 
-void CStalkerAnimationManager::play_legs()
-{
-    float speed = 0.f;
-    bool first_time = !legs().animation();
-    bool result = legs().animation(assign_legs_animation());
-
-    if (!first_time && !result && legs().blend())
-    {
-        const CBlend& blend = *legs().blend();
-        const float amount = AnimationBlend::ApplyCurve(blend.blendAmount, blend.blendPower);
-        m_previous_speed = (m_target_speed - m_previous_speed) * amount + m_previous_speed;
-    }
-
-    legs().play(m_skeleton_animated, legs_play_callback, false, false, !fis_zero(m_target_speed));
-
-    if (result && legs().blend())
-    {
-        const CBlend& blend = *legs().blend();
-        const float amount = AnimationBlend::ApplyCurve(blend.blendAmount, blend.blendPower);
-        speed = (m_target_speed - m_previous_speed) * amount + m_previous_speed;
-    }
-
-    if (fis_zero(speed))
-        return;
-
-    if (!legs().blend())
-        return;
-
-    object().movement().setup_speed_from_animation(speed);
-}
-
 void CStalkerAnimationManager::update_impl()
 {
     if (!object().g_Alive())
@@ -197,7 +165,8 @@ void CStalkerAnimationManager::update_impl()
     play_torso();
     play_legs();
 
-    torso().synchronize(m_skeleton_animated, m_legs);
+    lead_torso();
+    pace_reload();
 }
 
 void CStalkerAnimationManager::update()
@@ -212,7 +181,7 @@ void CStalkerAnimationManager::update()
         /* avo: prevent game from crashing */
         head().reset();
         torso().reset();
-        legs().reset();
+        leave_legs();
         global().reset();
         return;
         // throw;

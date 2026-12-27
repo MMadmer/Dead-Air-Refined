@@ -1,42 +1,77 @@
 #include "StdAfx.h"
 #include "creature/ai/monsters/melee_checker.h"
 #include "creature/ai/monsters/basemonster/base_monster.h"
-#include "Include/xrRender/KinematicsAnimated.h"
-#include "xrEngine/xr_collide_form.h"
-#include "creature/ai/monsters/ai_monster_utils.h"
+#include "creature/ai/monsters/control_animation.h"
+#include "creature/ai/monsters/control_animation_base.h"
+#include "creature/ai/monsters/control_manager.h"
 #include "creature/ai/monsters/monster_enemy_manager.h"
+#include "object/CharacterPhysicsSupport.h"
+#include "object/PHMovementControl.h"
+#include "object/creature_drive.h"
 #include "object/entity_alive.h"
-#include "object/GameObject.h"
-#include "xrCDB/ICollisionForm.h"
 
-#define MAX_TRACE_ENEMY_RANGE 6.f
+#include <algorithm>
+
+void CMeleeChecker::learn_reach()
+{
+    // Two bodies stand no nearer than this, and need not.
+    constexpr float face_to_face = 1.f, person = .35f, spare = .1f; // m
+    constexpr float in_reserve = .15f; // m between where a strike is sure to land and where it still does
+    const Fbox& box = m_object->character_physics_support()->movement()->Box();
+    const float own = std::min(box.vMax.x - box.vMin.x, box.vMax.z - box.vMin.z) / 2.f;
+
+    const CControlAnimationBase& anim = m_object->anim();
+    const StrikeJudge& strikes = m_object->control().animation().strikes();
+    m_reach = flt_max;
+    for (u32 index = 0; anim.has(eAnimAttack) && index < anim.get_animation_variants_count(eAnimAttack); ++index)
+    {
+        MotionID motion;
+        float length{};
+        if (anim.get_animation_info(eAnimAttack, index, motion, length))
+            m_reach = std::min(m_reach, strikes.lands_within(motion));
+    }
+    m_touches = m_reach + in_reserve;
+    m_reach = std::max({m_reach, face_to_face, own + person + spare});
+}
+
+// Whether it still comes nearer to one who is within the distance of the parameters and out of its reach.
+void CMeleeChecker::follow(const CEntityAlive& enemy, const float distance)
+{
+    constexpr float nearer = .05f, away = .3f; // m
+    constexpr u32 patience = 700; // ms
+    const u32 now = Device.dwTimeGlobal;
+    const bool begins = enemy.ID() != m_enemy || now - m_asked_time > patience || distance > m_nearest + away;
+    m_asked_time = now;
+    // While it strikes it does not try to come nearer.
+    const bool strikes = !m_kept_off && m_object->anim().m_tAction == ACT_ATTACK;
+    if (begins || strikes || distance < m_nearest - nearer || distance <= m_reach || distance >= m_current_min_distance)
+    {
+        m_enemy = enemy.ID();
+        m_nearest = distance;
+        m_nearer_time = now;
+    }
+    m_kept_off = now - m_nearer_time > patience;
+}
 
 float CMeleeChecker::distance_to_enemy(const CEntityAlive* enemy)
 {
-    float dist = enemy->Position().distance_to(m_object->Position());
-    if (dist > MAX_TRACE_ENEMY_RANGE)
-        return dist;
+    const Fvector way = Fvector().sub(enemy->Position(), m_object->Position());
+    const float straight = way.magnitude();
+    follow(*enemy, straight);
+    // One who stands higher or lower is as near as the parameters have it, if only he is within its reach across.
+    return std::max(m_object->drive().frame().flat(way).magnitude(),
+        straight - (m_current_min_distance - get_min_distance()));
+}
 
-    Fvector enemy_center;
-    enemy->Center(enemy_center);
+float CMeleeChecker::get_min_distance() const
+{
+    return m_kept_off ? m_current_min_distance : std::min(m_current_min_distance, m_reach);
+}
 
-    Fvector my_head_pos = get_head_position(m_object);
-
-    Fvector dir;
-    dir.sub(enemy_center, my_head_pos);
-    dir.normalize_safe();
-
-    collide::ray_defs r_query(
-        my_head_pos, dir, MAX_TRACE_ENEMY_RANGE, CDB::OPT_CULL | CDB::OPT_ONLYNEAREST, collide::rqtObject);
-    r_res.r_clear();
-
-    if (m_object->GetCForm()->_RayQuery(r_query, r_res))
-    {
-        if (r_res.r_begin()->O == enemy)
-            dist = r_res.r_begin()->range;
-    }
-
-    return (dist);
+float CMeleeChecker::get_max_distance() const
+{
+    const float authored = m_max_attack_distance - (m_min_attack_distance - m_current_min_distance);
+    return m_kept_off ? authored : std::min(authored, std::max(m_touches, get_min_distance()));
 }
 
 void CMeleeChecker::on_hit_attempt(bool hit_success)
@@ -88,4 +123,10 @@ bool CMeleeChecker::can_start_melee(const CEntityAlive* enemy)
 bool CMeleeChecker::should_stop_melee(const CEntityAlive* enemy)
 {
     return distance_to_enemy(enemy) > get_max_distance();
+}
+
+bool CMeleeChecker::is_near(const CEntityAlive* enemy) const
+{
+    return m_object->EnemyMan.see_enemy_now(enemy) &&
+        enemy->Position().distance_to(m_object->Position()) < m_current_min_distance;
 }

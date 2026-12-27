@@ -324,10 +324,12 @@ void Definitions::resolve_fluids(const CInifile& rules)
     }
     if (rules.section_exist("hot_air"))
         for (const auto& item : rules.r_section("hot_air").Data)
+        {
             if (const auto found = m_sprites.find(std::string_view(item.first.c_str())); found != m_sprites.end())
                 found->second.bends = std::clamp(rules.r_float("hot_air", item.first.c_str()), 0.f, 1.f);
             else
                 Msg("! [fire] hot_air names an effect that is not in particles.xr: [%s]", item.first.c_str());
+        }
     // An explosion is a group, not one of the sprites in it: the same sprite is played on its own elsewhere in the world. The
     // group gets one more effect, and the sprites it makes needless are silent inside of that group alone.
     if (rules.section_exist("shader_blast_group"))

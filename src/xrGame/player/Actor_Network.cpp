@@ -315,6 +315,9 @@ void CActor::OnChangeVisual()
         m_current_torso.invalidate();
         m_current_legs_blend = {};
         m_current_torso_blend = {};
+        m_legs_wait = {};
+        m_torso_in_step = false;
+        m_gaits_asked = false;
 
         if (Seat* const seat = sitting().seat())
         {

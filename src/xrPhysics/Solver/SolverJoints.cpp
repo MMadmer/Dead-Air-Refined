@@ -48,9 +48,55 @@ JointLimits limits_for(const JointLimits& limits)
     return fis_zero(limits.low) ? JointLimits{} : JointLimits{limits.low - hair, limits.low + hair};
 }
 
+// How far a turn goes about the axes of a joint: the twist about the first one, then the ways that one leans.
+float angle_about(JPH::QuatArg turn, u32 axis)
+{
+    JPH::Quat swing, twist;
+    turn.GetSwingTwist(swing, twist);
+    const JPH::Quat part = (axis == 0 ? twist : swing).EnsureWPositive();
+    return 2.f * std::atan2(part.GetXYZ()[axis], part.GetW());
+}
+
+JPH::Quat turn_by(const std::array<float, JointDesc::most_axes>& angles)
+{
+    constexpr float most = PI - 0.05f; // half a turn has no tangent
+    const auto lean = [&](u32 axis) { return std::tan(0.5f * std::clamp(angles[axis], -most, most)); };
+    return JPH::Quat(0.f, lean(1), lean(2), 1.f).Normalized() * JPH::Quat::sRotation(JPH::Vec3::sAxisX(), angles[0]);
+}
+
+JPH::SpringSettings spring_of(const JointDrive& drive)
+{
+    if (drive.weight <= 0.f)
+        return {JPH::ESpringMode::FrequencyAndDamping, drive.frequency, drive.damping};
+    const float swing = PI_MUL_2 * drive.frequency;
+    return {JPH::ESpringMode::StiffnessAndDamping, drive.weight * swing * swing,
+        2.f * drive.damping * drive.weight * swing};
+}
+
+void set_goal(Constraint& joint, Axis axis, float goal)
+{
+    if (!turns(axis))
+    {
+        JPH::Vec3 place = joint.GetTargetPositionCS();
+        place.SetComponent(axis, goal);
+        return joint.SetTargetPositionCS(place);
+    }
+    const JPH::Quat kept = joint.GetTargetOrientationCS();
+    std::array<float, JointDesc::most_axes> angles;
+    for (u32 one = 0; one < angles.size(); ++one)
+        angles[one] = one == u32(axis - Axis::RotationX) ? goal : angle_about(kept, one);
+    joint.SetTargetOrientationCS(turn_by(angles));
+}
+
 void drive_axis(Constraint& joint, Axis axis, const JointDrive& drive)
 {
     JPH::MotorSettings& motor = joint.GetMotorSettings(axis);
+    const bool springs = drive.frequency > 0.f;
+    if (springs)
+    {
+        motor.mSpringSettings = spring_of(drive);
+        set_goal(joint, axis, drive.goal);
+    }
     JPH::Vec3 speeds = turns(axis) ? joint.GetTargetAngularVelocityCS() : joint.GetTargetVelocityCS();
     speeds.SetComponent(turns(axis) ? axis - Axis::RotationX : axis, drive.speed);
     if (turns(axis))
@@ -63,7 +109,8 @@ void drive_axis(Constraint& joint, Axis axis, const JointDrive& drive)
         motor.SetForceLimit(drive.most);
         joint.SetTargetVelocityCS(speeds);
     }
-    joint.SetMotorState(axis, drive.most > 0.f ? JPH::EMotorState::Velocity : JPH::EMotorState::Off);
+    const JPH::EMotorState on = springs ? JPH::EMotorState::PositionAndVelocity : JPH::EMotorState::Velocity;
+    joint.SetMotorState(axis, drive.most > 0.f ? on : JPH::EMotorState::Off);
 }
 
 // The frame of a joint on one of its bodies, in the world.
@@ -110,6 +157,8 @@ JPH::TwoBodyConstraint* moved_six(JointKind kind, const Constraint& joint, JPH::
     auto* const moved = static_cast<Constraint*>(settings.Create(first, *joint.GetBody2()));
     moved->SetTargetVelocityCS(joint.GetTargetVelocityCS());
     moved->SetTargetAngularVelocityCS(joint.GetTargetAngularVelocityCS());
+    moved->SetTargetPositionCS(joint.GetTargetPositionCS());
+    moved->SetTargetOrientationCS(joint.GetTargetOrientationCS());
     for (u32 axis = 0; axis < axes_of(kind); ++axis)
         moved->SetMotorState(axis_of(kind, axis), joint.GetMotorState(axis_of(kind, axis)));
     return moved;
@@ -213,10 +262,22 @@ float Joints::position(JointId id, u32 axis) const
         const JPH::Mat44 second = frame_of(*joint.GetBody2(), joint.GetConstraintToBody2Matrix());
         return (second.GetTranslation() - first.GetTranslation()).Dot(first.GetAxisX());
     }
-    JPH::Quat swing, twist;
-    joint.GetRotationInConstraintSpace().GetSwingTwist(swing, twist);
-    const JPH::Quat turn = (one == Axis::RotationX ? twist : swing).EnsureWPositive();
-    return 2.f * std::atan2(turn.GetXYZ()[one - Axis::RotationX], turn.GetW());
+    return angle_about(joint.GetRotationInConstraintSpace(), one - Axis::RotationX);
+}
+
+std::array<float, JointDesc::most_axes> Joints::angles(JointId id, const Fmatrix& second) const
+{
+    const Entry& asked = entry(id);
+    std::array<float, JointDesc::most_axes> angles{};
+    if (asked.kind == JointKind::wheel)
+        return angles;
+    const JPH::TwoBodyConstraint& joint = *asked.constraint;
+    const JPH::Quat turn = joint.GetConstraintToBody1Matrix().GetQuaternion().Conjugated() *
+        turn_of(second.i, second.j, second.k) * joint.GetConstraintToBody2Matrix().GetQuaternion();
+    for (u32 axis = 0; axis < axes_of(asked.kind); ++axis)
+        if (const Axis one = axis_of(asked.kind, axis); turns(one))
+            angles[axis] = angle_about(turn, one - Axis::RotationX);
+    return angles;
 }
 
 Fvector Joints::point(JointId id) const

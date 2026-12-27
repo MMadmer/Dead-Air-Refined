@@ -89,11 +89,14 @@ bool CBlend::run(const float seconds)
     const bool past_begin = way <= 0.f && timeCurrent < 0.f;
     if (stop_at_end)
     {
-        if (past_end)
-            timeCurrent = _max(last, 0.f);
-        if (past_begin)
-            timeCurrent = 0.f;
-        return past_end || past_begin;
+        const bool at_end = past_end || past_begin;
+        const float stands = past_end ? _max(last, 0.f) : past_begin ? 0.f : timeCurrent;
+        if (at_end)
+            rests += _min(_abs((timeCurrent - stands) / speed), seconds);
+        else if (seconds > 0.f)
+            rests = 0.f;
+        timeCurrent = stands;
+        return at_end;
     }
     if (past_begin)
         timeCurrent += timeTotal;
@@ -101,6 +104,17 @@ bool CBlend::run(const float seconds)
         timeCurrent -= last;
     VERIFY(timeCurrent >= 0.f);
     return false;
+}
+
+float CBlend::last() const { return _max(timeTotal - (SAMPLE_SPF + EPS), 0.f); }
+
+void CBlend::go_back(const float seconds)
+{
+    if (playing)
+        timeCurrent = clampr(timeCurrent - _max(seconds - rests, 0.f) * speed, 0.f, last());
+    rests = _max(rests - seconds, 0.f);
+    if (blend == eAccrue)
+        blendAmount = _max(blendAmount - seconds * blendPower * blendAccrue, 0.f);
 }
 
 CBlend::Step CBlend::advance(const float seconds)

@@ -112,12 +112,15 @@ Fvector stalker_movement_manager_obstacles::move_past_obstacles(GroundDrive& dri
     {
         m_dynamic_obstacles.update();
         if (!m_dynamic_obstacles.movement_enabled())
+        {
+            forget_way();
             return stand_on_path(drive, time_delta);
+        }
     }
 
     // A search that takes several frames keeps to what it knows of the obstacles.
     if (route().is_under_way())
-        return drive.follow(time_delta);
+        return go(drive, time_delta);
 
     m_static_obstacles.update();
 
@@ -126,17 +129,21 @@ Fvector stalker_movement_manager_obstacles::move_past_obstacles(GroundDrive& dri
         m_static_obstacles.need_path_to_rebuild())
         rebuild_path();
 
-    return drive.follow(time_delta);
+    return go(drive, time_delta);
 }
 
 Fvector stalker_movement_manager_obstacles::move_along_path(GroundDrive& drive, float time_delta)
 {
+    // Before a door and an elevator he stops at once: his next step is where the leaf goes.
     if (has_to_stand(drive, time_delta))
+    {
+        forget_way();
         return stand_on_path(drive, time_delta);
+    }
 
     const bool minds_obstacles = psAI_Flags.test(aiObstaclesAvoiding) &&
         Device.dwTimeGlobal >= m_last_fail_time + fail_check_time && goes_along_path();
-    return minds_obstacles ? move_past_obstacles(drive, time_delta) : drive.follow(time_delta);
+    return minds_obstacles ? move_past_obstacles(drive, time_delta) : go(drive, time_delta);
 }
 
 const float& stalker_movement_manager_obstacles::prediction_speed() const

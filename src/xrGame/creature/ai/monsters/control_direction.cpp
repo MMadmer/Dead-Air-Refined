@@ -1,6 +1,7 @@
 #include "StdAfx.h"
 #include "creature/ai/monsters/control_direction.h"
 #include "creature/ai/monsters/basemonster/base_monster.h"
+#include "creature/ai/monsters/beast_gait.h"
 #include "creature/ai/monsters/control_manager.h"
 #include "creature/ai/monsters/creature_kind.h"
 #include "creature/detail_path_manager.h"
@@ -58,15 +59,10 @@ void CControlDirection::update_frame()
 
     m_data.pitch.target_speed = m_pitch.current_speed = diff;
 
-    // поправка угловой скорости в соответствии с текущей и таргетовой линейной скоростями
-    // heading speed correction
-    if (!fis_zero(m_man->movement().velocity_current()) && !fis_zero(m_man->movement().velocity_target()) &&
-        m_data.linear_dependency)
-        m_heading.current_speed = m_data.heading.target_speed * m_man->movement().velocity_current() /
-            (m_man->movement().velocity_target() + EPS_L);
-    else
-        velocity_lerp(m_heading.current_speed, m_data.heading.target_speed, m_heading.current_acc,
-            m_object->client_update_fdelta());
+    const float tighter =
+        m_data.linear_dependency ? beast::tighter(m_man->movement().real_velocity(), m_data.full_speed) : 1.f;
+    def_lerp(m_heading.current_speed, m_data.heading.target_speed * tighter, m_heading.current_acc,
+        m_object->client_update_fdelta());
 
     m_heading.current_angle = angle_normalize(m_heading.current_angle);
     m_data.heading.target_angle = angle_normalize(m_data.heading.target_angle);
@@ -83,7 +79,7 @@ void CControlDirection::update_frame()
         m_heading.current_angle = angle_normalize(*yaw);
 
     // update pitch
-    velocity_lerp(
+    def_lerp(
         m_pitch.current_speed, m_data.pitch.target_speed, m_pitch.current_acc, m_object->client_update_fdelta());
 
     m_pitch.current_angle = angle_normalize_signed(m_pitch.current_angle);

@@ -27,6 +27,11 @@
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
 #include "creature/memory_manager.h"
+#include "base/game_event.h"
+#include "base/xrMessages.h"
+#include "item/Grenade.h"
+#include "item/Inventory.h"
+#include "object/Level.h"
 
 namespace DaAi
 {
@@ -463,9 +468,10 @@ bool da_ai_may_fire(const CAI_Stalker& npc)
     const CEntityAlive* enemy = npc.memory().enemy().selected();
     if (!enemy)
         return !Tactics::engine_combat(npc);
-    if (Know::sees_now(npc, enemy))
-        return !Tactics::beyond_band(npc, *enemy);
-    return Tactics::fire_mode(npc, enemy) == Tactics::FireMode::suppress;
+    const bool sees = Know::sees_now(npc, enemy);
+    if (sees ? Tactics::beyond_band(npc, *enemy) : Tactics::fire_mode(npc, enemy) != Tactics::FireMode::suppress)
+        return false;
+    return !Tactics::engine_combat(npc) || Tactics::looks_to_fire(npc, *enemy, sees);
 }
 
 void da_ai_on_hit(CAI_Stalker& npc, const SHit& hit)
@@ -486,6 +492,10 @@ void da_ai_on_hit(CAI_Stalker& npc, const SHit& hit)
 
 void da_ai_on_death(CAI_Stalker& npc, IGameObject* who)
 {
+    // A primed grenade falls out of the hand; what stays there is no grenade any more.
+    if (auto* const grenade = smart_cast<CGrenade*>(npc.inventory().ActiveItem()); grenade && grenade->DropGrenade())
+        Level().Post({ GE_DESTROY, grenade->ID() });
+
     NpcState* state = npc.da_ai();
     if (!state || state->dead)
         return;

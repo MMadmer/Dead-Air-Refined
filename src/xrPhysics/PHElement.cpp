@@ -483,19 +483,32 @@ bool CPHElement::AnimToVel(float dt, float l_limit, float a_limit)
     Fmatrix bone;
     GetAnimBonePos(bone);
     const Fmatrix goal = Fmatrix().mul_43(PhysicsRefObject()->ObjectXFORM(), bone);
-    const Fmatrix diff = Fmatrix().mul_43(Fmatrix().invert(stands_at()), goal);
     dt = std::max(dt, EPS_S);
 
     Fvector goal_center;
     goal.transform_tiny(goal_center, m_whole_mass.center);
-    Fvector velocity, turning;
-    linear_diff(velocity, goal_center, mass_Center(), dt);
-    angular_diff(turning, diff, dt);
+    Fvector velocity = Fvector().sub(goal_center, mass_Center()).div(dt);
+    Fvector turning = turning_between(stands_at(), goal, dt);
     const bool too_fast = put_in_range(velocity, l_limit);
     const bool turns_too_fast = put_in_range(turning, a_limit);
     VERIFY(_valid(velocity) && _valid(turning));
     set_velocities(velocity, turning);
     return !too_fast && !turns_too_fast;
+}
+
+void CPHElement::start_moving(const Fmatrix& now, const Fmatrix& next, const Fvector& way, float seconds)
+{
+    if (!isActive() || isFixed())
+        return;
+    Fvector from, to;
+    now.transform_tiny(from, m_whole_mass.center);
+    next.transform_tiny(to, m_whole_mass.center);
+    Fvector velocity = to.sub(from).div(seconds).add(way);
+    Fvector turning = turning_between(now, next, seconds);
+    put_in_range(velocity, m_air.linear_limit);
+    put_in_range(turning, m_air.angular_limit);
+    VERIFY(_valid(velocity) && _valid(turning));
+    set_velocities(velocity, turning);
 }
 
 void CPHElement::ToBonePos(const Fmatrix& BoneTransform)

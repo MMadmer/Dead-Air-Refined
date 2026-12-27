@@ -21,6 +21,8 @@
 #include "base/object_manager.h"
 #include "xrEngine/ObjectRef.h"
 
+#include <algorithm>
+
 const CEntityAlive* CAI_Rat::get_enemy() { return memory().enemy().selected(); }
 bool CAI_Rat::switch_if_home()
 {
@@ -33,7 +35,8 @@ bool CAI_Rat::switch_if_home()
 
 bool CAI_Rat::switch_if_position()
 {
-    if (memory().enemy().selected()->Position().distance_to(Position()) > m_fAttackDistance)
+    if (memory().enemy().selected()->Position().distance_to(Position()) >
+        std::min(m_fAttackDistance, m_bite.lands_within()))
     {
         return true;
     }

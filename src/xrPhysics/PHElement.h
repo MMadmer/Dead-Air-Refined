@@ -144,6 +144,8 @@ public:
 
     // Updates
     bool AnimToVel(float dt, float l_limit, float a_limit);
+    // Moves as its bone does from one place of the world to the next one, `way` metres a second beside that.
+    void start_moving(const Fmatrix& now, const Fmatrix& next, const Fvector& way, float seconds);
     void BoneGlPos(Fmatrix& m, const Fmatrix& BoneTransform) const;
     void ToBonePos(const Fmatrix& BoneTransform);
     // The bone's place becomes the body's: an active shell takes the pose its model is in.

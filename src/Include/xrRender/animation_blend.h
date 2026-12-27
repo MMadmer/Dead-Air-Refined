@@ -47,11 +47,17 @@ public:
     bool stop_at_end{};
     bool fall_at_end{};
     bool end_untold{}; // it came to its end, and its callback is yet to hear of it
+    bool in_place{}; // the way its root goes over the ground is taken out of it: the body goes by itself
+    float rests{}; // seconds a motion that stops has stood at its end
 
     PlayCallback Callback{};
     void* CallbackParam{};
 
     Step advance(float seconds);
+    // Where it was so many seconds ago, as far back as it has played since its first key.
+    void go_back(float seconds);
+    // The last moment of its own time it comes to: there one that stops stands, and a loop turns over.
+    float last() const;
 
     ECurvature blend_state() const { return blend; }
     void set_accrue_state() { blend = eAccrue; }

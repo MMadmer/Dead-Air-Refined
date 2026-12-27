@@ -149,7 +149,7 @@ hud_crosshair_dot	off	'on/off' or '1/0'
 hud_crosshair_item	off	'on/off' or '1/0'
 hud_crosshair_nearest		has no effect
 hud_crosshair_weapon		has no effect
-hud_cycle_match	1	integer value in range [0,2]
+hud_cycle_match		has no effect
 hud_draw	on	'on/off' or '1/0'
 hud_draw_info	on	'on/off' or '1/0'
 hud_draw_map	on	'on/off' or '1/0'

@@ -548,6 +548,12 @@ void CWeaponMagazined::state_Fire(float dt)
         {
             m_bFireSingleShot = false;
             StopShooting();
+            // Nothing was fired, so there is no motion whose end would end the state.
+            if (m_iShotNum == 0)
+            {
+                SwitchState(eIdle);
+                return;
+            }
         }
 
         VERIFY(!m_magazine.empty());
@@ -572,7 +578,9 @@ void CWeaponMagazined::state_Fire(float dt)
             TryAddConditionFailure();
 
             OnShot();
-            FireTrace(m_iShotNum > m_stats.steady_rounds ? line : m_first_line);
+            // The steady rounds keep the first one's direction and leave the muzzle where it is now.
+            FireTrace(combat::Line{
+                line.position, m_iShotNum > m_stats.steady_rounds ? line.direction : m_first_line.direction});
             return interval;
         });
         if (jammed)

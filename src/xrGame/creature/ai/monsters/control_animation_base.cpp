@@ -6,59 +6,24 @@
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "creature/detail_path_manager.h"
 #include "base/ai/monsters/monster_velocity_space.h"
-#include "creature/sound_player.h"
 #include "creature/flight.h"
-#include "player/Actor.h"
 #include "creature/ai/monsters/ai_monster_utils.h"
 #include "creature/ai/monsters/control_animation.h"
 #include "creature/ai/monsters/control_direction.h"
 #include "creature/ai/monsters/control_manager.h"
 #include "creature/ai/monsters/control_manager_custom.h"
 #include "creature/ai/monsters/control_path_builder.h"
-#include "creature/ai/monsters/melee_checker.h"
 #include "creature/ai/monsters/monster_enemy_manager.h"
-#include "creature/ai/monsters/monster_sound_defs.h"
 #include "Common/world/BodyFrame.h"
 #include "object/creature_drive.h"
 #include "creature/CustomMonster.h"
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
-#include "object/Level.h"
 #include "creature/movement_manager.h"
-#include "xrCDB/xr_area.h"
-#include "xrEngine/IGame_Level.h"
-#include "xrMaterialSystem/GameMtlLib.h"
 #include "xrNav/Path.h"
 
-namespace
-{
-struct SMonsterMeleeTrace
-{
-    const CBaseMonster* holder;
-    const CEntityAlive* enemy;
-    bool can_hit_enemy = false;
-};
-
-// Continue through the attacker and passable static materials, then stop at the target or first blocker.
-bool monster_melee_trace_callback(collide::rq_result& result, void* data)
-{
-    auto& trace = *static_cast<SMonsterMeleeTrace*>(data);
-    if (result.O)
-    {
-        if (result.O == trace.holder)
-            return true;
-
-        if (result.O == trace.enemy)
-            trace.can_hit_enemy = true;
-
-        return false;
-    }
-
-    const CDB::TRI* triangle = Level().ObjectSpace.GetStaticTris() + result.element;
-    const SGameMtl* mtl = GMLib.GetMaterialByIdx(triangle->face.material);
-    return mtl && mtl->Flags.is(SGameMtl::flPassable);
-}
-}
+#include <bit>
+#include <utility>
 
 CControlAnimationBase::CControlAnimationBase()
 {
@@ -66,7 +31,6 @@ CControlAnimationBase::CControlAnimationBase()
     m_override_animation_index = (u32)-1;
 
     init_anim_storage();
-    m_hit_query_results.r_results().reserve(8);
 }
 
 CControlAnimationBase::~CControlAnimationBase() { free_anim_storage(); }
@@ -83,6 +47,20 @@ void CControlAnimationBase::reinit()
 
     // обновить количество анимаций
     UpdateAnimCount();
+    take_model();
+
+    m_body = {};
+    m_asked = eAnimStandIdle;
+    m_held = 0.f;
+    m_held_back = false;
+    m_turns_first = false;
+    m_turns_for = 0.f;
+    m_turns_running = false;
+    m_strikes = every_strike;
+    m_strike_waits = 0.f;
+    m_strike_over = false;
+    m_round = {};
+    m_round_moment = 0.f;
 
     // инициализация информации о текущей анимации
     m_cur_anim.set_motion(eAnimStandIdle);
@@ -117,6 +95,7 @@ void CControlAnimationBase::on_start_control(ControlCom::EControlType type)
     {
         m_man->subscribe(this, ControlCom::eventAnimationEnd);
         m_state_attack = false;
+        m_strike_over = false;
         select_animation();
     }
 }
@@ -134,8 +113,11 @@ void CControlAnimationBase::on_event(ControlCom::EEventType type, ControlCom::IE
 {
     if (type == ControlCom::eventAnimationEnd)
     {
-        select_animation(true);
-        m_state_attack = false;
+        // What follows a strike is chosen anew, in this frame: the enemy may stand elsewhere, or the mind has changed.
+        if (std::exchange(m_state_attack, false))
+            m_strike_over = true;
+        else
+            select_animation(true);
     }
     else if (type == ControlCom::eventAnimationSignal)
     {
@@ -189,13 +171,9 @@ float CControlAnimationBase::get_animation_hit_time(EMotionAnim anim, u32 index)
         return error_default_return_value;
     }
 
-    for (AA_VECTOR::const_iterator it = m_attack_anims.begin(); it != m_attack_anims.end(); ++it)
-    {
-        if (it->motion == motion)
-        {
-            return it->time * animation_time;
-        }
-    }
+    // When the clip shows the strike, which is not always when the table tells it.
+    if (const std::optional<float> share = m_man->animation().strikes().strikes_at(motion))
+        return *share * animation_time;
 
     VERIFY(false);
     return error_default_return_value;
@@ -210,6 +188,9 @@ u32 CControlAnimationBase::get_animation_variants_count(EMotionAnim anim) const
 
 void CControlAnimationBase::select_animation(bool anim_end)
 {
+    if (m_visual != m_object->Visual())
+        take_model();
+
     // start new animation
     SControlAnimationData* ctrl_data = (SControlAnimationData*)m_man->data(this, ControlCom::eControlAnimation);
     if (!ctrl_data)
@@ -218,19 +199,15 @@ void CControlAnimationBase::select_animation(bool anim_end)
     if (m_state_attack && !anim_end)
         return;
 
-    if (cur_anim_info().get_motion() == eAnimAttack)
-        m_state_attack = true;
-    else
-        m_state_attack = false;
-
     // получить элемент SAnimItem, соответствующий текущей анимации
-    SAnimItem* anim_it = m_anim_storage[cur_anim_info().get_motion()];
+    const EMotionAnim place = cur_anim_info().get_motion();
+    SAnimItem* anim_it = m_anim_storage[place];
     VERIFY(anim_it);
 
     // определить необходимый индекс
     int index;
 
-    if (m_override_animation == cur_anim_info().get_motion() && m_override_animation_index != (u32)-1)
+    if (m_override_animation == place && m_override_animation_index != (u32)-1)
     {
         VERIFY(anim_it->count != 0);
         VERIFY(m_override_animation_index < anim_it->count);
@@ -243,20 +220,49 @@ void CControlAnimationBase::select_animation(bool anim_end)
     else
     {
         VERIFY(anim_it->count != 0);
-        index = ::Random.randI(anim_it->count);
+        const u32 there = anim_it->count < 32 ? (u32(1) << anim_it->count) - 1 : every_strike;
+        if (u32 fit = place == eAnimAttack && m_strikes != every_strike ? m_strikes & there : 0)
+        {
+            // One of those that reach.
+            for (int skipped = ::Random.randI(std::popcount(fit)); skipped > 0; --skipped)
+                fit &= fit - 1;
+            index = std::countr_zero(fit);
+        }
+        else
+            index = ::Random.randI(anim_it->count);
     }
 
     // установить анимацию
     string128 s1, s2;
-    MotionID cur_anim = smart_cast<IKinematicsAnimated*>(
-        m_object->Visual())->ID_Cycle_Safe(strconcat(sizeof(s2), s2, anim_it->target_name.c_str(), xr_itoa(index, s1, 10)));
+    MotionID cur_anim =
+        m_model->ID_Cycle_Safe(strconcat(sizeof(s2), s2, anim_it->target_name.c_str(), xr_itoa(index, s1, 10)));
     if (!cur_anim.valid())
         FATAL(s2);
 
+    CMotionDef* const def = m_model->LL_GetMotionDef(cur_anim);
+    m_state_attack = place == eAnimAttack && ((def && def->StopAtEnd()) || strikes(cur_anim));
+
     // Setup Com
+    const BlendRef shown = ctrl_data->global.blend;
+    const CBlend* const plays = shown.get();
+    const gait::Gait* const measured = has_override_animation() ? nullptr : gait_of(cur_anim);
+    // What goes round already is not begun anew.
+    const bool goes_on = measured && plays && plays->motionID == cur_anim && plays->playing && !plays->stop_at_end &&
+        plays->blend_state() == CBlend::eAccrue && !strikes(cur_anim);
     ctrl_data->global.set_motion(cur_anim);
-    ctrl_data->global.actual = false;
-    ctrl_data->set_speed(m_cur_anim.speed._get_target());
+    ctrl_data->global.actual = goes_on;
+    if (!goes_on)
+    {
+        if (measured)
+            ctrl_data->global.start = start_of(shown, cur_anim);
+        if (measured && measured->goes() && !IsStandCurAnim())
+        {
+            const float authored = def->Speed();
+            ctrl_data->set_speed(authored * gait::pace(m_body.velocity.magnitude(), measured->speed() * authored).rate);
+        }
+        else
+            ctrl_data->set_speed(m_cur_anim.speed._get_target());
+    }
 
     // Заполнить текущую анимацию
     string64 st, tmp;
@@ -464,29 +470,6 @@ EAction CControlAnimationBase::VelocityIndex2Action(u32 velocity_index)
     return m_object->CustomVelocityIndex2Action(velocity_index);
 }
 
-EAction CControlAnimationBase::GetActionFromPath()
-{
-    EAction action;
-
-    u32 cur_point_velocity_index =
-        m_object->movement().detail().path()[m_object->movement().detail().curr_travel_point_index()].velocity;
-    action = VelocityIndex2Action(cur_point_velocity_index);
-
-    u32 next_point_velocity_index = u32(-1);
-    if (m_object->movement().detail().path().size() > m_object->movement().detail().curr_travel_point_index() + 1)
-        next_point_velocity_index =
-            m_object->movement().detail().path()[m_object->movement().detail().curr_travel_point_index() + 1].velocity;
-
-    if ((cur_point_velocity_index == MonsterMovement::eVelocityParameterStand) &&
-        (next_point_velocity_index != u32(-1)))
-    {
-        if (!m_object->control().direction().is_turning(deg(1)))
-            action = VelocityIndex2Action(next_point_velocity_index);
-    }
-
-    return action;
-}
-
 ///////////////////////////////////////////////////////////////////////////////////////
 void CControlAnimationBase::UpdateAnimCount()
 {
@@ -568,82 +551,13 @@ MotionID CControlAnimationBase::get_motion_id(EMotionAnim a, u32 index) const
                 ->ID_Cycle_Safe(strconcat(sizeof(s2), s2, anim_it->target_name.c_str(), xr_itoa(index, s1, 10))));
 }
 
+// Along its way it slows down as it can; off it there is nowhere to go on to.
 void CControlAnimationBase::stop_now()
 {
-    m_object->move().stop();
-}
-
-void CControlAnimationBase::set_animation_speed()
-{
-    // Setup Com
-    SControlAnimationData* ctrl_data = (SControlAnimationData*)m_man->data(this, ControlCom::eControlAnimation);
-    if (!ctrl_data)
-        return;
-    ctrl_data->set_speed(m_cur_anim.speed._get_target());
-}
-
-void CControlAnimationBase::check_hit(MotionID motion, float time_perc)
-{
-    if (!m_object->EnemyMan.get_enemy())
-        return;
-    const CEntityAlive* enemy = m_object->EnemyMan.get_enemy();
-
-    SAAParam& params = AA_GetParams(motion, time_perc);
-
-    m_object->sound().play(MonsterSound::eMonsterSoundAttackHit);
-
-    bool should_hit = true;
-    // определить дистанцию до врага
-    Fvector d;
-    d.sub(enemy->Position(), m_object->Position());
-    if (m_object->Position().distance_to_sqr(enemy->Position()) > _sqr(params.dist))
-        should_hit = false;
-
-    // проверка на  Field-Of-Hit
-    float my_h, my_p;
-    float h, p;
-
-    const CreatureDrive& drive = m_object->drive();
-    drive.to_level(m_object->Direction()).getHP(my_h, my_p);
-    drive.to_level(d).getHP(h, p);
-
-    float from = angle_normalize(my_h + params.foh.from_yaw);
-    float to = angle_normalize(my_h + params.foh.to_yaw);
-
-    if (!is_angle_between(h, from, to))
-        should_hit = false;
-
-    from = angle_normalize(my_p + params.foh.from_pitch);
-    to = angle_normalize(my_p + params.foh.to_pitch);
-
-    if (!is_angle_between(p, from, to))
-        should_hit = false;
-
-    if (should_hit && smart_cast<const CActor*>(enemy))
-    {
-        Fvector center;
-        Fvector enemy_center;
-        m_object->Center(center);
-        enemy->Center(enemy_center);
-
-        Fvector direction;
-        direction.sub(enemy_center, center);
-        const float range = direction.magnitude();
-        if (range > EPS)
-        {
-            direction.mul(1.f / range);
-            const collide::ray_defs ray(center, direction, range, CDB::OPT_CULL, collide::rqtBoth);
-            SMonsterMeleeTrace trace{m_object, enemy};
-            Level().ObjectSpace.RayQuery(
-                m_hit_query_results, ray, monster_melee_trace_callback, &trace, nullptr, m_object);
-            should_hit = trace.can_hit_enemy;
-        }
-    }
-
-    if (should_hit)
-        m_object->HitEntity(enemy, params.hit_power, params.impulse, params.impulse_dir);
-
-    m_object->MeleeChecker.on_hit_attempt(should_hit);
+    if (goes_its_way() && !m_man->path_builder().waits())
+        m_object->move().stop_accel();
+    else
+        m_object->move().stop();
 }
 
 void parse_anim_params(LPCSTR val, SAAParam& anim)

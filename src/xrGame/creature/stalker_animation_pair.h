@@ -12,7 +12,7 @@
 #include "creature/ai/ai_monsters_anims.h"
 
 class CAI_Stalker;
-
+struct CycleStart;
 
 class CStalkerAnimationPair
 {
@@ -44,18 +44,16 @@ private:
     bool m_callback_on_collision;
     CAI_Stalker* m_object;
 
-public:
-    bool m_just_started;
-
 private:
     void select_animation(const ANIM_VECTOR& array, const ANIMATION_WEIGHTS* weights);
+    void leave_array();
+    void on_play(const u32& bone_part);
     void play_global_animation(IKinematicsAnimated* skeleton_animated, PlayCallback callback, const u32& bone_part,
         const bool& use_animation_movement_control, const bool& local_animation, bool mix_animations);
 
 public:
     IC CStalkerAnimationPair(CAI_Stalker* object);
     void reset();
-    void synchronize(IKinematicsAnimated* skeleton_animated, const CStalkerAnimationPair& stalker_animation_pair) const;
     MotionID select(const ANIM_VECTOR& array, const ANIMATION_WEIGHTS* weights = 0);
     IC bool actual() const;
     IC bool animation(const MotionID& animation);
@@ -69,8 +67,9 @@ public:
 
 public:
     void play(IKinematicsAnimated* skeleton_animated, PlayCallback callback, const bool& use_animation_movement_control,
-        const bool& local_animation, bool continue_interrupted_animation = true, const u32& bone_part = all_bone_parts,
-        bool mix_animations = true);
+        const bool& local_animation, const u32& bone_part = all_bone_parts, bool mix_animations = true);
+    // On one part of the model, from a moment of the motion. BI_NONE: on the part its file names.
+    void play(IKinematicsAnimated* skeleton_animated, PlayCallback callback, u16 partition, const CycleStart& start);
 
 public:
     IC const CALLBACK_ID* callback(const CALLBACK_ID& callback) const;

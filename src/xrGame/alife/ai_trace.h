@@ -26,6 +26,11 @@ enum class Event : u8
     ALifeRelease, // the offline world lets an object go
     ALifeUpdate, // a scheduled object of the offline world is updated: its graph vertex, its level vertex
     Cost, // aux: what was updated (Work), a: nanoseconds. Not a decision: never compared
+    // What a creature is seen doing. Not decisions either.
+    Footfall, // a foot leaves the ground: aux: the foot, a: how far it slid while it stood, mm, b: how long it stood, ms
+    Shot, // a bullet leaves: the angles in hundredths of a degree, a: from the barrel, b: from the body's heading; c: mm from the muzzle; aux: 1 a dying hand
+    Blow, // a strike is judged: a: the motion, b: thousandths of it that are behind, c: mm from what strikes to the victim; aux: 1 it hits
+    Shaken, // one who aims has been struck and has his weapon again: a: how far the barrel went from the point, hundredths of a degree, b: how long it was off it, ms
 };
 
 enum class Work : u8

@@ -11,8 +11,10 @@
 #include "item/Artefact.h"
 #include "item/player_hud.h"
 #include "base/actor_defs.h"
+#include "object/CharacterPhysicsSupport.h"
 #include "object/Entity.h"
 #include "object/GameObject.h"
+#include "object/PHMovementControl.h"
 #include "item/HudItem.h"
 #include "item/inventory_item.h"
 #include "item/InventoryOwner.h"
@@ -22,6 +24,8 @@
 #include "xrCore/MotionFlags.h"
 #include "xrEngine/IGame_Level.h"
 #include "base/inventory_space.h"
+
+#include <optional>
 
 namespace
 {
@@ -39,6 +43,61 @@ constexpr LookTurn look_turns[] = {
 };
 constexpr LookTurn driver_head_turn{"bip01_head", 0.75f, 0.75f, 0.2f};
 constexpr size_t head_turn = std::size(look_turns) - 1;
+
+// Seconds in which the legs pass from one gait to another.
+constexpr float gait_fade = 0.25f;
+// A stop waits for a foot to come down, and the clip of another direction for the body to go there, no longer than this.
+constexpr float longest_last_step = 0.25f, longest_turn_aside = 0.15f;
+
+// Null for all but the clips by which a body goes.
+const gait::Gait* stride_of(IKinematicsAnimated& model, const MotionID motion)
+{
+    const gait::Gait* const known = motion ? model.LL_Gait(motion) : nullptr;
+    return known && known->kind == gait::Kind::Loop ? known : nullptr;
+}
+
+Fvector way_of(const gait::Gait& stride)
+{
+    Fvector way = stride.velocity;
+    way.normalize_safe();
+    return way;
+}
+
+// Seconds of the clip until a foot comes down; none if none does.
+std::optional<float> next_step(const gait::Gait& stride, const float now)
+{
+    std::optional<float> next;
+    for (u32 foot = 0; foot < stride.feet.size(); ++foot)
+    {
+        const float lands = stride.lands_in(foot, now);
+        if (lands >= 0.f && (!next || lands < *next))
+            next = lands;
+    }
+    return next;
+}
+
+// A gait begins at the step the one before it is in, and after anything else in the pose nearest to what is shown.
+CycleStart stride_start(IKinematicsAnimated& model, const MotionID motion, const u16 part, const gait::Gait& stride,
+    const CBlend* shown)
+{
+    if (const gait::Gait* const before = shown ? stride_of(model, shown->motionID) : nullptr)
+    {
+        const float phase = before->phase_at(shown->timeCurrent);
+        if (phase >= 0.f && stride.phase_at(0.f) >= 0.f)
+            return {.seconds = stride.moment_of(phase), .within = gait_fade};
+    }
+
+    BoneSet counted;
+    if (const gait::Legs* const known = model.LL_Legs())
+    {
+        for (const gait::Leg& leg : known->legs)
+        {
+            for (const u16 bone : {leg.thigh, leg.calf, leg.foot, leg.toe})
+                counted.set(bone);
+        }
+    }
+    return {.seconds = model.LL_NearestMoment(motion, part, counted, 0.f, stride.seconds), .within = gait_fade};
+}
 } // namespace
 
 BlendRef PlayMotionByParts(
@@ -247,6 +306,75 @@ void CActor::g_SetSprintAnimation(u32 mstate_rl, MotionID& head, MotionID& torso
         legs = (jump && sprint.legs_jump_ls.valid()) ? sprint.legs_jump_ls : sprint.legs_ls;
     else if (mstate_rl & mcRStrafe)
         legs = (jump && sprint.legs_jump_rs.valid()) ? sprint.legs_jump_rs : sprint.legs_rs;
+}
+
+// Every gait is measured before the first step is made with it.
+void CActor::AskGaits(IKinematicsAnimated& model)
+{
+    if (m_gaits_asked || !model.LL_Legs())
+        return;
+
+    m_gaits_asked = true;
+    const auto ask = [&](const std::initializer_list<MotionID> motions) {
+        for (const MotionID& motion : motions)
+        {
+            if (motion)
+                model.LL_Gait(motion);
+        }
+    };
+    for (const SActorState* const state : {&m_anims->m_normal, &m_anims->m_crouch})
+    {
+        ask({state->legs_idle, state->legs_turn});
+        for (const SAnimState* const gaits : {&state->m_walk, &state->m_run})
+            ask({gaits->legs_fwd, gaits->legs_back, gaits->legs_ls, gaits->legs_rs});
+    }
+    ask({model.ID_Cycle_Safe("cr_idle_1"), m_anims->m_sprint.legs_fwd, m_anims->m_sprint.legs_ls,
+        m_anims->m_sprint.legs_rs});
+}
+
+// The clip the legs are to show now: a wish to stop waits for the step that is being made, a wish to go another way for the
+// body to go there. The body itself waits for nothing.
+MotionID CActor::LegsInStep(IKinematicsAnimated& model, const MotionID wish, const u32 state)
+{
+    const auto at_once = [&] {
+        m_legs_wait = {};
+        return wish;
+    };
+    if (wish == m_current_legs || !m_current_legs || !m_current_legs_blend ||
+        m_current_legs_blend->motionID != m_current_legs || (state ^ m_legs_state) & (mcCrouch | mcClimb))
+        return at_once();
+
+    const gait::Gait* const goes = stride_of(model, m_current_legs);
+    if (!goes)
+        return at_once();
+
+    const gait::Gait* const turned = state & mcAnyMove ? stride_of(model, wish) : nullptr;
+    if (m_legs_wait.wish != wish)
+    {
+        float wait = 0.f;
+        if (!(state & mcAnyMove))
+        {
+            const float rate = m_current_legs_blend->speed;
+            const auto lands = next_step(*goes, m_current_legs_blend->timeCurrent);
+            if (lands && rate > EPS_L && *lands <= longest_last_step * rate)
+                wait = *lands / rate;
+        }
+        else if (turned && way_of(*goes).dotproduct(way_of(*turned)) < 0.7f)
+            wait = longest_turn_aside;
+        m_legs_wait = {wish, Device.fTimeGlobal + wait};
+    }
+    if (Device.fTimeGlobal >= m_legs_wait.until)
+        return at_once();
+
+    if (turned)
+    {
+        const Fvector& velocity = character_physics_support()->movement()->GetVelocity();
+        const Fmatrix& stands = XFORM();
+        const Fvector body{velocity.dotproduct(stands.i), velocity.dotproduct(stands.j), velocity.dotproduct(stands.k)};
+        if (body.dotproduct(way_of(*turned)) > body.dotproduct(way_of(*goes)))
+            return at_once();
+    }
+    return m_current_legs;
 }
 
 void CActor::g_SetAnimation(u32 mstate_rl)
@@ -527,14 +655,51 @@ void CActor::g_SetAnimation(u32 mstate_rl)
             M_torso = ST->m_torso_idle;
     }
 
-    // есть анимация для всего - запустим / иначе запустим анимацию по частям
-    if (m_current_torso != M_torso)
+    IKinematicsAnimated* const model = smart_cast<IKinematicsAnimated*>(Visual());
+    AskGaits(*model);
+
+    // An attack of the whole body is one clip for the legs and the torso, and so is a ladder.
+    constexpr u32 off_the_ground = mcLanding | mcLanding2 | mcFall | mcJump | mcClimb;
+    const bool on_feet = !(mstate_rl & off_the_ground) && !playKick && M_legs != M_torso;
+    const MotionID wished_legs = M_legs;
+    if (on_feet)
+        M_legs = LegsInStep(*model, M_legs, mstate_rl);
+    else
+        m_legs_wait = {};
+
+    CMotionDef* const legs_def = model->LL_GetMotionDef(M_legs);
+    const gait::Gait* const stride =
+        on_feet && legs_def && legs_def->bone_or_part != BI_NONE ? model->LL_Gait(M_legs) : nullptr;
+    const CBlend* const shown_legs =
+        m_current_legs && m_current_legs_blend && m_current_legs_blend->motionID == m_current_legs ?
+        m_current_legs_blend.get() : nullptr;
+    std::optional<CycleStart> legs_start;
+    if (m_current_legs != M_legs && stride && (stride->kind == gait::Kind::Loop || stride->kind == gait::Kind::Idle))
+        legs_start = stride_start(*model, M_legs, legs_def->bone_or_part, *stride, shown_legs);
+
+    // The torso keeps to the legs where both files say so, from the very moment either of them changes. Only when the legs
+    // still make the last step of a walk the torso stands already.
+    CMotionDef* const torso_def = M_torso ? model->LL_GetMotionDef(M_torso) : nullptr;
+    const bool last_step = M_legs != wished_legs && !(mstate_rl & mcAnyMove);
+    const bool in_step = !last_step && torso_def && legs_def && torso_def->flags & legs_def->flags & esmSyncPart;
+    std::optional<CycleStart> torso_start;
+    if (in_step && torso_def->bone_or_part != BI_NONE && !torso_def->StopAtEnd())
     {
-        if (m_bAnimTorsoPlayed)
-            m_current_torso_blend =
-                smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(M_torso, TRUE, AnimTorsoPlayCallBack, this);
+        const float turn = float(model->LL_MotionFrames(M_torso)) * SAMPLE_SPF;
+        if (const float legs_turn = float(model->LL_MotionFrames(M_legs)) * SAMPLE_SPF; legs_start && !fis_zero(legs_turn))
+            torso_start = CycleStart{.seconds = legs_start->seconds / legs_turn * turn, .within = legs_start->within};
+        else if (m_current_legs == M_legs && shown_legs && !fis_zero(shown_legs->timeTotal))
+            torso_start = CycleStart{.seconds = shown_legs->timeCurrent / shown_legs->timeTotal * turn};
+    }
+
+    // есть анимация для всего - запустим / иначе запустим анимацию по частям
+    if (m_current_torso != M_torso || (torso_start && legs_start))
+    {
+        const PlayCallback ended = m_bAnimTorsoPlayed ? AnimTorsoPlayCallBack : nullptr;
+        if (torso_start)
+            m_current_torso_blend = model->PlayCycle(torso_def->bone_or_part, M_torso, *torso_start, ended, this);
         else
-            m_current_torso_blend = smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(M_torso);
+            m_current_torso_blend = model->PlayCycle(M_torso, TRUE, ended, this);
 
         m_current_torso = M_torso;
     }
@@ -542,7 +707,7 @@ void CActor::g_SetAnimation(u32 mstate_rl)
     if (m_current_head != M_head)
     {
         if (M_head)
-            smart_cast<IKinematicsAnimated*>(Visual())->PlayCycle(M_head);
+            model->PlayCycle(M_head);
 
         m_current_head = M_head;
     }
@@ -551,7 +716,7 @@ void CActor::g_SetAnimation(u32 mstate_rl)
     // takes the actual velocity through zero, and g_cl_CheckControls drops mcAnyMove for the frame
     // or two it stays under 0.2 m/s, so without this the legs come back on the stock "just started
     // moving" path and restart from the middle of a stride - which reads as the legs teleporting
-    // into the new animation.
+    // into the new animation. Only for clips whose steps are not known.
     if ((mstate_rl & mcAnyMove) && (mstate_old & mcAnyMove) && m_current_legs_blend && m_current_legs.valid() &&
         m_current_legs_blend->motionID == m_current_legs && !fis_zero(m_current_legs_blend->timeTotal))
     {
@@ -568,8 +733,11 @@ void CActor::g_SetAnimation(u32 mstate_rl)
             pos = fmod(m_current_legs_blend->timeCurrent, m_current_legs_blend->timeTotal) /
                 m_current_legs_blend->timeTotal;
 
-        IKinematicsAnimated* ka = smart_cast<IKinematicsAnimated*>(Visual());
-        m_current_legs_blend = PlayMotionByParts(ka, M_legs, TRUE, legs_play_callback, this);
+        if (legs_start)
+            m_current_legs_blend =
+                model->PlayCycle(legs_def->bone_or_part, M_legs, *legs_start, legs_play_callback, this);
+        else
+            m_current_legs_blend = PlayMotionByParts(model, M_legs, TRUE, legs_play_callback, this);
 
         if ((!(mstate_old & mcAnyMove)) && (mstate_rl & mcAnyMove))
         {
@@ -581,30 +749,32 @@ void CActor::g_SetAnimation(u32 mstate_rl)
             const bool stride_still_warm = m_legs_cycle_phase_time && gap <= u32(resync_time * 1000.f);
             pos = stride_still_warm ? m_legs_cycle_phase : 0.5f; // 0.5f*Random.randI(2);
         }
-        if (m_current_legs_blend)
+        if (m_current_legs_blend && !legs_start)
             m_current_legs_blend->timeCurrent = m_current_legs_blend->timeTotal * pos;
 
         m_current_legs = M_legs;
+        m_legs_state = mstate_rl;
 
         CStepManager::on_animation_start(M_legs, m_current_legs_blend);
     }
 
-    if (!m_current_torso_blend)
+    if (m_current_legs_blend && stride && stride->kind == gait::Kind::Loop)
+        gait::keep_pace(*m_current_legs_blend, *stride, legs_def->Speed(),
+            character_physics_support()->movement()->GetFlatVelocityActual(), Device.fTimeDelta);
+
+    if (!m_current_torso_blend || !torso_def)
         return;
 
-    IKinematicsAnimated* skeleton_animated = smart_cast<IKinematicsAnimated*>(Visual());
-
-    CMotionDef* motion0 = skeleton_animated->LL_GetMotionDef(m_current_torso);
-    if (!motion0 || !(motion0->flags & esmSyncPart))
-        return;
-
-    if (!m_current_legs_blend)
-        return;
-
-    CMotionDef* motion1 = skeleton_animated->LL_GetMotionDef(m_current_legs);
-    if (!motion1 || !(motion1->flags & esmSyncPart))
-        return;
-
-    m_current_torso_blend->timeCurrent =
-        m_current_legs_blend->timeCurrent / m_current_legs_blend->timeTotal * m_current_torso_blend->timeTotal;
+    if (in_step && m_current_legs_blend && !fis_zero(m_current_legs_blend->timeTotal))
+    {
+        const float longer = m_current_torso_blend->timeTotal / m_current_legs_blend->timeTotal;
+        m_current_torso_blend->timeCurrent = m_current_legs_blend->timeCurrent * longer;
+        m_current_torso_blend->speed = m_current_legs_blend->speed * longer;
+        m_torso_in_step = true;
+    }
+    else if (m_torso_in_step)
+    {
+        m_current_torso_blend->speed = torso_def->Speed();
+        m_torso_in_step = false;
+    }
 }

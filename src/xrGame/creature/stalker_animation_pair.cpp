@@ -20,28 +20,6 @@
 #include "player/step_manager.h"
 #include "xrCore/MotionFlags.h"
 
-void CStalkerAnimationPair::synchronize(
-    IKinematicsAnimated* skeleton_animated, const CStalkerAnimationPair& stalker_animation) const
-{
-    if (!blend())
-        return;
-
-    CMotionDef* motion0 = skeleton_animated->LL_GetMotionDef(animation());
-    VERIFY(motion0);
-    if (!(motion0->flags & esmSyncPart))
-        return;
-
-    if (!stalker_animation.blend())
-        return;
-
-    CMotionDef* motion1 = skeleton_animated->LL_GetMotionDef(stalker_animation.animation());
-    VERIFY(motion1);
-    if (!(motion1->flags & esmSyncPart))
-        return;
-
-    blend()->timeCurrent = stalker_animation.blend()->timeCurrent;
-}
-
 void CStalkerAnimationPair::play_global_animation(IKinematicsAnimated* skeleton_animated, PlayCallback callback,
     const u32& bone_part, const bool& use_animation_movement_control, const bool& local_animation, bool mix_animations)
 {
@@ -75,57 +53,54 @@ void CStalkerAnimationPair::play_global_animation(IKinematicsAnimated* skeleton_
     }
 }
 
-void CStalkerAnimationPair::play(IKinematicsAnimated* skeleton_animated, PlayCallback callback,
-    const bool& use_animation_movement_control, const bool& local_animation, bool continue_interrupted_animation,
-    const u32& bone_part, bool mix_animations)
+void CStalkerAnimationPair::leave_array()
 {
-    VERIFY(animation());
-    if (actual())
-    {
-
+    if (animation() == m_array_animation)
         return;
-    }
+    m_array_animation.invalidate();
+    m_array = nullptr;
+}
 
-    if (animation() != m_array_animation)
-    {
-        m_array_animation.invalidate();
-        m_array = nullptr;
-    }
-
-    if (!global_animation())
-    {
-        // here we should know if it is a head
-        // ugly way to find this out :-(
-        // fix it in the future
-        if (m_step_dependence && m_object->animation_movement())
-            m_object->animation_movement()->stop();
-
-        float pos = 0.f;
-        if (m_step_dependence && continue_interrupted_animation)
-        {
-            VERIFY(!m_blend || !fis_zero(m_blend->timeTotal));
-            if (m_step_dependence && m_blend)
-                pos = fmod(m_blend->timeCurrent, m_blend->timeTotal) / m_blend->timeTotal;
-        }
-        m_blend = skeleton_animated->PlayCycle(animation(), TRUE, callback, m_object);
-
-        if (m_step_dependence && continue_interrupted_animation)
-        {
-            if (m_object->animation().standing())
-                pos = 0.5f;
-
-            if (m_blend)
-                m_blend->timeCurrent = m_blend->timeTotal * pos;
-        }
-    }
-    else
-        play_global_animation(
-            skeleton_animated, callback, bone_part, use_animation_movement_control, local_animation, mix_animations);
+void CStalkerAnimationPair::on_play(const u32& bone_part)
+{
     m_actual = true;
     AiTrace::put(AiTrace::Event::Motion, m_object->ID(), animation().val(), bone_part, global_animation());
 
+    // A clip of the whole body is heard only where step_params name it.
     if (m_step_dependence)
-        m_object->CStepManager::on_animation_start(animation(), blend());
+        m_object->CStepManager::on_animation_start(animation(), blend(), !global_animation());
+}
+
+void CStalkerAnimationPair::play(IKinematicsAnimated* skeleton_animated, PlayCallback callback,
+    const bool& use_animation_movement_control, const bool& local_animation, const u32& bone_part, bool mix_animations)
+{
+    VERIFY(animation());
+    if (actual())
+        return;
+
+    leave_array();
+    if (global_animation())
+        play_global_animation(
+            skeleton_animated, callback, bone_part, use_animation_movement_control, local_animation, mix_animations);
+    else
+        m_blend = skeleton_animated->PlayCycle(animation(), TRUE, callback, m_object);
+    on_play(bone_part);
+}
+
+void CStalkerAnimationPair::play(
+    IKinematicsAnimated* skeleton_animated, PlayCallback callback, const u16 partition, const CycleStart& start)
+{
+    VERIFY(animation());
+    VERIFY(!global_animation());
+    if (actual())
+        return;
+
+    leave_array();
+    // The legs carry the body again.
+    if (m_step_dependence && m_object->animation_movement())
+        m_object->animation_movement()->stop();
+    m_blend = skeleton_animated->PlayCycle(partition, animation(), start, callback, m_object);
+    on_play(all_bone_parts);
 }
 
 void CStalkerAnimationPair::select_animation(const ANIM_VECTOR& array, const ANIMATION_WEIGHTS* weights)

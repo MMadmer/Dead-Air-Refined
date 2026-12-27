@@ -226,7 +226,8 @@ Solver::JointLimits CPHJoint::limits_for_solver(u32 axis) const
 
 Solver::JointDrive CPHJoint::drive_for_solver(u32 axis) const
 {
-    return {axes[axis].velocity * solver_axis(axis).sense, std::max(axes[axis].force, 0.f)};
+    const SPHAxis& own = axes[axis];
+    return m_muscle ? own.muscle : Solver::JointDrive{own.velocity * solver_axis(axis).sense, std::max(own.force, 0.f)};
 }
 
 Solver::JointSpring CPHJoint::spring_for_solver() const { return {wheel_spring * m_spring, wheel_damping * m_damping}; }
@@ -304,6 +305,7 @@ void CPHJoint::Deactivate()
     if (joined())
         ph_world->Bodies().unjoin(m_joint);
     m_joint = Solver::JointId::none;
+    m_muscle = false;
     bActive = false;
 }
 
@@ -380,14 +382,20 @@ void CPHJoint::SetForceAndVelocity(const float force, const float velocity, cons
     SetVelocity(velocity, axis_num);
 }
 
+void CPHJoint::drive_changed(u32 axis)
+{
+    if (joined())
+        change_joint([&](Solver::World& world) {
+            world.set_drive(m_joint, solver_axis(axis).number, drive_for_solver(axis));
+        });
+}
+
 void CPHJoint::SetForce(const float force, const int axis_num)
 {
     change_axes(axis_num, [&](u32 axis) {
         axes[axis].force = force;
-        if (joined())
-            change_joint([&](Solver::World& world) {
-                world.set_drive(m_joint, solver_axis(axis).number, drive_for_solver(axis));
-            });
+        if (!m_muscle)
+            drive_changed(axis);
     });
 }
 
@@ -395,11 +403,41 @@ void CPHJoint::SetVelocity(const float velocity, const int axis_num)
 {
     change_axes(axis_num, [&](u32 axis) {
         axes[axis].velocity = velocity;
-        if (joined())
-            change_joint([&](Solver::World& world) {
-                world.set_drive(m_joint, solver_axis(axis).number, drive_for_solver(axis));
-            });
+        if (!m_muscle)
+            drive_changed(axis);
     });
+}
+
+void CPHJoint::hold(const Fmatrix& second, const Solver::Mass& beyond, const Solver::Mass& rest, const float frequency,
+    const float most)
+{
+    if (!joined() || !can_hold())
+        return;
+    const Solver::World& world = ph_world->Bodies();
+    const std::array goals = world.angles(m_joint, second);
+    const Fvector at = world.point(m_joint);
+    const Solver::Mass hanging = beyond.about(at), holding = rest.about(at);
+    m_muscle = true;
+    for (u32 axis = 0; axis < used_axes(); ++axis)
+    {
+        const u32 number = solver_axis(axis).number;
+        // Both sides turn about the axis, each the easier the less of it there is.
+        const Fvector about = world.direction(m_joint, number);
+        const float one = about.dotproduct(hanging.torque_for(about));
+        const float other = about.dotproduct(holding.torque_for(about));
+        const float weight = one > 0.f && other > 0.f ? one * other / (one + other) : 0.f;
+        axes[axis].muscle = {.most = most, .goal = goals[number], .frequency = frequency, .weight = weight};
+        drive_changed(axis);
+    }
+}
+
+void CPHJoint::let_go()
+{
+    if (!m_muscle)
+        return;
+    m_muscle = false;
+    for (u32 axis = 0; axis < used_axes(); ++axis)
+        drive_changed(axis);
 }
 
 void CPHJoint::GetMaxForceAndVelocity(float& force, float& velocity, int axis_num)

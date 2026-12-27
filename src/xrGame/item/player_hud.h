@@ -3,8 +3,8 @@
 
 #include "base/actor_defs.h"
 #include "item/da_hud_hands.h"
-#include "item/da_hud_lag.h"
 #include "item/da_hud_obstacle.h"
+#include "item/da_hud_sway.h"
 #include "item/HandsDirector.h"
 
 #include "xrEngine/device.h"
@@ -121,7 +121,6 @@ struct attachable_hud_item
     u16 m_attach_place_idx{};
     bool m_monolithic{};
     hud_item_measures m_measures;
-    hud_pose_trail m_trail; // a monolithic item's own, its hands are in it
     hud_obstacle m_obstacle;
 
     // runtime positioning
@@ -146,11 +145,18 @@ struct attachable_hud_item
     // The section names this cycle, but the hands model does not carry it.
     [[nodiscard]]
     bool cycle_missing(const shared_str& anm_name_b) const;
+    // How many times faster than its file the section plays this cycle.
+    [[nodiscard]]
+    float cycle_speed(pcstr alias) const;
 
     void advance();
     // The place and the bones of the item on the hands as they stand now. Part of player_hud::pose.
     void pose();
-    void update_hud_additional(Fmatrix& trans);
+    // Leaning out moves the hands to that side, in step with the roll of the head.
+    [[nodiscard]]
+    hud_offset lean() const;
+    // What the item adds to the hands: `view` is what they hang on, `aim` is 0 at the hip and 1 in the sights.
+    void update_hud_additional(const Fmatrix& view, float aim, Fmatrix& hands);
 
     void setup_firedeps(firedeps& fd);
 
@@ -160,8 +166,10 @@ struct attachable_hud_item
     void set_bone_visible(const shared_str& bone_name, BOOL bVisibility, BOOL bSilent = FALSE);
 
 private:
-    void lean_offset(float aim, Fmatrix& trans) const;
     void alias_here(string256& alias, pcstr name) const;
+    // The model starts a cycle where the hands have started theirs, or, with the hands in it, where it is itself.
+    [[nodiscard]]
+    float own_cycle_start(IKinematicsAnimated& model, const MotionID& motion, bool carried) const;
 
 public:
     // hands bind position
@@ -174,7 +182,8 @@ public:
     // The hands on the way to an offset of the item: `share` of the way, 1 is all of it.
     void offset_hands(u8 idx, float share, Fmatrix& hands) const;
 
-    u32 anim_play(const shared_str& anim_name, BOOL bMixIn, const CMotionDef*& md, u8& rnd);
+    u32 anim_play(const shared_str& anim_name, BOOL bMixIn, const CMotionDef*& md, u8& rnd,
+        hud_takeover takeover = hud_takeover::by_kind);
 };
 
 class player_hud final : public CUIResetNotifier, private hands::Guest
@@ -192,8 +201,8 @@ public:
     // is told.
     void settle();
 
-    // The view of this frame. Nothing is posed by it.
-    void update(const Fmatrix& trans);
+    // The view of this frame and what the body that has the hands does in it. Nothing is posed by it.
+    void update(const Fmatrix& trans, const hud_body& body);
     // Brings the hands and all they hold to where they are now. Once a frame, after everything that moves them; whoever
     // needs a place earlier asks here, and it is worked out again only when something has changed after that.
     void pose();
@@ -201,7 +210,8 @@ public:
     void scene_parts(IRenderable& owner, SceneParts& hands) const;
     void render_item_ui() const;
     bool render_item_ui_query() const;
-    u32 anim_play(u16 part, const MotionID& M, BOOL bMixIn, const CMotionDef*& md, float speed, IKinematicsAnimated* itemModel);
+    u32 anim_play(u16 part, const MotionID& M, BOOL bMixIn, const CMotionDef*& md, float speed,
+        IKinematicsAnimated* itemModel, hud_takeover takeover);
     // Where the cycle anim_play just laid on the hands started (seconds of the motion): the item
     // model starts its own there too.
     float cycle_start() const { return m_cycle_start; }
@@ -275,8 +285,9 @@ private:
     void release_hands();
     [[nodiscard]]
     Fmatrix hand_place(u8 hand) const;
-    void play_on_hands(u8 hand, const MotionID& motion, bool mix, float speed, float start);
-    void update_inertion(Fmatrix& trans);
+    void play_on_hands(u8 hand, const MotionID& motion, bool mix, float speed, float start, float within);
+    // Takes what moves the hands in this frame, and tells where they stand at the hip.
+    hud_offset feel(const Fmatrix& view, const hud_body& body, float aim);
     void read_scene_seat();
     bool inertion_allowed() const;
     void scene_item_release();
@@ -293,7 +304,7 @@ private:
     shared_str m_sect_name;
 
     hud_hands m_hands;
-    // The view of the last update, and the same with what the item of each hand adds to it.
+    // What hands without an item hang on since the last update, and the same with what the item of each hand adds to it.
     Fmatrix m_view{ Fidentity };
     Fmatrix m_hand_view[2]{ Fidentity, Fidentity };
     // Something has changed since the hands were posed.
@@ -339,7 +350,9 @@ private:
     bool m_scene_item_lead_gun{};
     Fmatrix m_scene_item_transform{};
 
-    hud_lag m_lag;
+    hud_sources m_sources;
+    hud_sway m_sway[2]; // of each hand with its item
+    hud_sway m_free_sway; // of hands without one
     u32 m_updated{}; // the time of the last update
 
     xr_vector<u16> m_ancors;

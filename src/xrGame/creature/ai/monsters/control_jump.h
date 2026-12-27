@@ -1,5 +1,6 @@
 #pragma once
 #include "creature/ai/monsters/control_combase.h"
+#include "creature/ai/monsters/strike_judge.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "xrEngine/ObjectRef.h"
 #include "xrNav/Leap.h"
@@ -86,6 +87,8 @@ class CControlJump : public CControl_ComCustom<SControlJumpData>
 
     // state flags
     bool m_object_hitted;
+    FlyingFront m_front;
+    float m_nearest{flt_max}; // m, how near its front has come to the target of this leap
     bool m_velocity_bounced;
 
     // animation
@@ -121,6 +124,8 @@ public:
     float get_max_distance() const { return m_max_distance; }
     float get_min_distance() const { return m_min_distance; }
     SControlJumpData& setup_data() { return m_data; }
+    // The motion of its flight is the one that plays.
+    [[nodiscard]] bool flies() const { return is_active() && m_anim_state_prev == eStateGlide; }
 
 private:
     // In its own time; nothing when the body cannot leap there.
@@ -130,8 +135,11 @@ private:
     void grounding();
     // get target position according to object center point
     Fvector get_target(IGameObject* obj);
-    // check for hit object
+    // It hurts whom its front meets while the body is in the air, once.
     void hit_test();
+    // The flight is over: a leap that has met nobody is a miss, and hurts nobody any more.
+    void end_flight();
+    void judged(bool hits);
 
     // check current jump state
     bool is_on_the_ground();

@@ -178,6 +178,7 @@ public:
     void renderable_Drawn() override;
     float GetHudFov();
     float GetHudAimFactor() const override { return m_zoom_params.m_fZoomRotationFactor; }
+    float GetInertionFactor() override { return 1.f - m_zoom_params.m_fZoomRotationFactor; }
     bool HudMeetsObstacles() const override { return true; }
     bool HudShoots() const override { return GetState() == eFire || GetState() == eFire2; }
     bool need_renderable() override;
@@ -449,14 +450,17 @@ private:
 
     void put_in_hands(bool pose_now);
     void settle_in_hands();
+    u32 m_followed_frame{u32(-1)};
+
+public:
+    // In its turn it goes along with the hands of the last pose, which scripts and AI may read; it settles in them, with its
+    // sounds, once the jobs have made the next one. Whoever needs that in every frame asks for it: once a frame is enough.
+    void follow_hands();
 
 protected:
     virtual void UpdateFireDependencies_internal();
     virtual void UpdatePosition(const Fmatrix& transform); //.
     virtual void UpdateXForm() override;
-    // In its turn it goes along with the hands of the last pose, which scripts and AI may read; it settles in them, with its
-    // sounds, once the jobs have made the next one.
-    void follow_hands();
     virtual void UpdateHudAdditonal(Fmatrix&) override;
     IC void UpdateFireDependencies()
     {
@@ -466,6 +470,8 @@ protected:
     };
 
 public:
+    // The muzzle and the barrel in the pose the holder is in, whoever he is: at any time on the thread of the game, worked
+    // out when somebody asks and once a frame. On his back it points where it hangs.
     IC const Fvector& get_LastFP()
     {
         UpdateFireDependencies();
@@ -508,6 +514,8 @@ protected:
     {
         return state == eFire || state == eFire2 || CHudItem::StateOutlivesMotion(state);
     }
+    bool ActTakesWholeMotion(u32 state) const override { return state == eReload; }
+    bool StateSnapsIn(u32 state) const override { return state == eFire || state == eFire2; }
 
     //трассирование полета пули
     virtual void FireTrace(const combat::Line& line);

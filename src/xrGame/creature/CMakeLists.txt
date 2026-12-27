@@ -52,6 +52,8 @@ xray_game_module(xrGameCreature
     aimers_weapon.cpp
     aimers_weapon.h
     aimers_weapon_inline.h
+    barrel.cpp
+    barrel.h
     CharacterPhysicsSupport.cpp
     control_action.h
     control_action_inline.h
@@ -205,6 +207,8 @@ xray_game_module(xrGameCreature
     patrol_path_manager.cpp
     patrol_path_manager.h
     patrol_path_manager_inline.h
+    person_arms.cpp
+    person_arms.h
     presence.cpp
     property_evaluator.h
     property_evaluator_const.h
@@ -348,6 +352,8 @@ xray_game_module(xrGameCreature
     stalker_animation_data_storage.cpp
     stalker_animation_data_storage.h
     stalker_animation_data_storage_inline.h
+    stalker_animation_gait.cpp
+    stalker_animation_gait.h
     stalker_animation_global.cpp
     stalker_animation_head.cpp
     stalker_animation_legs.cpp
@@ -416,6 +422,8 @@ xray_game_module(xrGameCreature
     stalker_low_cover_actions.h
     stalker_low_cover_planner.cpp
     stalker_low_cover_planner.h
+    stalker_matcher.cpp
+    stalker_matcher.h
     stalker_movement_manager_base.cpp
     stalker_movement_manager_base.h
     stalker_movement_manager_base_inline.h
@@ -467,6 +475,8 @@ xray_game_module(xrGameCreature
     visual_memory_manager.cpp
     visual_memory_params.cpp
     voxel_terrain_ai.cpp
+    way_ahead.cpp
+    way_ahead.h
     wrapper_abstract.h
     wrapper_abstract_inline.h
     ai/ai_monsters_anims.h
@@ -502,12 +512,15 @@ xray_game_module(xrGameCreature
     ai/monsters/basemonster/base_monster_path.cpp
     ai/monsters/basemonster/base_monster_startup.cpp
     ai/monsters/basemonster/base_monster_think.cpp
+    ai/monsters/beast_gait.h
     ai/monsters/bloodsucker/bloodsucker_brain.cpp
     ai/monsters/bloodsucker/bloodsucker_brain.h
     ai/monsters/bloodsucker/bloodsucker_state_capture_jump.cpp
     ai/monsters/bloodsucker/bloodsucker_state_capture_jump.h
     ai/monsters/bloodsucker/bloodsucker_vampire_execute.cpp
     ai/monsters/bloodsucker/bloodsucker_vampire_execute.h
+    ai/monsters/body_bend.cpp
+    ai/monsters/body_bend.h
     ai/monsters/brain_plan.h
     ai/monsters/brain_rows.cpp
     ai/monsters/brain_rows.h
@@ -535,6 +548,8 @@ xray_game_module(xrGameCreature
     ai/monsters/control_animation_base.cpp
     ai/monsters/control_animation_base.h
     ai/monsters/control_animation_base_accel.cpp
+    ai/monsters/control_animation_base_blow.cpp
+    ai/monsters/control_animation_base_gait.cpp
     ai/monsters/control_animation_base_load.cpp
     ai/monsters/control_animation_base_update.cpp
     ai/monsters/control_com_defs.h
@@ -720,6 +735,8 @@ xray_game_module(xrGameCreature
     ai/monsters/rats/ai_rat_impl.h
     ai/monsters/rats/ai_rat_inline.h
     ai/monsters/rats/ai_rat_templates.cpp
+    ai/monsters/rats/rat_bite.cpp
+    ai/monsters/rats/rat_bite.h
     ai/monsters/rats/rat_state_activation.cpp
     ai/monsters/rats/rat_state_initialize.cpp
     ai/monsters/rats/rat_state_switch.cpp
@@ -826,6 +843,10 @@ xray_game_module(xrGameCreature
     ai/monsters/states/state_move_to_point.h
     ai/monsters/states/state_move_to_restrictor.cpp
     ai/monsters/states/state_move_to_restrictor.h
+    ai/monsters/strike.cpp
+    ai/monsters/strike.h
+    ai/monsters/strike_judge.cpp
+    ai/monsters/strike_judge.h
     ai/monsters/telekinesis.cpp
     ai/monsters/telekinesis.h
     ai/monsters/telekinetic_object.cpp

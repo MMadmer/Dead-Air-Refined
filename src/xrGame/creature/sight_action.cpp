@@ -120,7 +120,7 @@ void CSightAction::forget_lost()
     m_object_to_look = nullptr;
 
     m_sight_type = SightManager::eSightTypeDirection;
-    m_vector3d.setHP(-object().movement().m_head.target.yaw, object().movement().m_head.target.pitch);
+    m_vector3d.setHP(-object().movement().m_head.target.yaw, -object().movement().m_head.target.pitch);
 }
 
 bool CSightAction::target_reached()

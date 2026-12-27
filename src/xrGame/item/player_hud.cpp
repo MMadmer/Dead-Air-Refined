@@ -130,15 +130,7 @@ void attachable_hud_item::offset_hands(u8 idx, float share, Fmatrix& hands) cons
     Fvector turn = m_measures.m_hands_offset[1][idx];
     place.mul(share);
     turn.mul(share);
-
-    Fmatrix offset, axis;
-    offset.rotateX(turn.x);
-    axis.rotateY(turn.y);
-    offset.mulA_43(axis);
-    axis.rotateZ(turn.z);
-    offset.mulA_43(axis);
-    offset.translate_over(place);
-    hands.mulB_43(offset);
+    hud_move(hands, {place, turn});
 }
 
 void attachable_hud_item::set_bone_visible(const shared_str& bone_name, BOOL bVisibility, BOOL bSilent)
@@ -167,55 +159,33 @@ void attachable_hud_item::pose()
         m_measures.update(m_attach_offset);
     m_parent->calc_transform(m_attach_place_idx, m_attach_offset, m_item_transform);
     m_model->CalculateBones(TRUE);
-    if (m_monolithic)
-        m_trail.capture(*m_model);
 }
 
-void attachable_hud_item::update_hud_additional(Fmatrix& trans)
+void attachable_hud_item::update_hud_additional(const Fmatrix& view, float aim, Fmatrix& hands)
 {
     if (!m_parent_hud_item)
         return;
-    const Fmatrix view = trans;
-    m_parent_hud_item->UpdateHudAdditonal(trans);
-
-    // aiming with either hand raises the whole view: an item in the other hand straightens too
-    float aim = m_parent_hud_item->GetHudAimFactor();
-    if (g_player_hud)
-        for (u16 i = 0; i < 2; ++i)
-            if (const attachable_hud_item* held = g_player_hud->attached_item(i); held && held->m_parent_hud_item)
-                aim = _max(aim, held->m_parent_hud_item->GetHudAimFactor());
-
-    lean_offset(aim, trans);
+    m_parent_hud_item->UpdateHudAdditonal(hands);
     // Last of all: it moves the item as every other addition left it.
-    m_obstacle.apply(*this, view, aim, trans);
+    m_obstacle.apply(*this, view, aim, hands);
 }
 
-// Leaning out (lookout): the item's lean offset, in step with the head roll and gone while it
-// is raised to aim, so the sights stay where the aim offset put them.
-void attachable_hud_item::lean_offset(float aim, Fmatrix& trans) const
+hud_offset attachable_hud_item::lean() const
 {
     const Fvector& lean_pos = m_measures.m_lean_offset[0];
     const Fvector& lean_rot = m_measures.m_lean_offset[1];
     if (lean_pos.square_magnitude() < EPS_S && lean_rot.square_magnitude() < EPS_S)
-        return;
-    const IPlayer* const actor = m_parent_hud_item->HoldingActor();
+        return {};
+    const IPlayer* const actor = m_parent_hud_item ? m_parent_hud_item->HoldingActor() : nullptr;
     if (!actor)
-        return;
-    const float lean = actor->LookoutFactor() * (1.f - clampr(aim, 0.f, 1.f));
-    if (fis_zero(lean))
-        return;
+        return {};
+    const float out = actor->LookoutFactor();
     // the left-handed hud comes in mirrored on x, which turns the side offsets over
-    const float side = (lean < 0.f ? -1.f : 1.f) * g_hud_mirror;
-    const float k = _abs(lean);
-
-    Fmatrix offset, step;
-    offset.rotateX(lean_rot.x * k);
-    step.rotateY(lean_rot.y * side * k);
-    offset.mulA_43(step);
-    step.rotateZ(lean_rot.z * side * k);
-    offset.mulA_43(step);
-    offset.translate_over(lean_pos.x * side * k, lean_pos.y * k, lean_pos.z * k);
-    trans.mulB_43(offset);
+    const float side = out * g_hud_mirror, k = _abs(out);
+    return {
+        .place{lean_pos.x * side, lean_pos.y * k, lean_pos.z * k},
+        .turn{lean_rot.x * k, lean_rot.y * side, lean_rot.z * side},
+    };
 }
 
 void attachable_hud_item::setup_firedeps(firedeps& fd)
@@ -531,6 +501,27 @@ bool attachable_hud_item::cycle_missing(const shared_str& anm_name_b) const
     return m_hand_motions.m_missing.find(alias) != m_hand_motions.m_missing.end();
 }
 
+float attachable_hud_item::cycle_speed(pcstr alias) const
+{
+    string256 here;
+    alias_here(here, alias);
+    const player_hud_motion* const motion = m_hand_motions.find_motion(here);
+    return motion ? CalcMotionSpeed(motion->m_base_name, motion->m_anim_speed) : 1.f;
+}
+
+float attachable_hud_item::own_cycle_start(IKinematicsAnimated& model, const MotionID& motion, bool carried) const
+{
+    if (m_monolithic)
+        return carried ? hud_cycle_start(model, BI_NONE, motion, m_model->LL_GetBonesVisible()) : 0.f;
+    CMotionDef* const def = model.LL_GetMotionDef(motion);
+    if (!def || def->StopAtEnd())
+        return 0.f;
+    // A cycle of its own length may come round while that of the hands does not.
+    const u32 frames = model.LL_MotionFrames(motion);
+    const float period = frames > 1 ? float(frames - 1) / SAMPLE_FPS : 0.f;
+    return period > EPS_S ? std::fmod(m_parent->cycle_start(), period) : 0.f;
+}
+
 void attachable_hud_item::reload_measures()
 {
     if (m_monolithic)
@@ -540,7 +531,8 @@ void attachable_hud_item::reload_measures()
     m_obstacle.load(m_sect_name, *m_model);
 }
 
-u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, const CMotionDef*& md, u8& rnd_idx)
+u32 attachable_hud_item::anim_play(
+    const shared_str& anm_name_b, BOOL bMixIn, const CMotionDef*& md, u8& rnd_idx, hud_takeover takeover)
 {
     string256 anim_name_r;
     alias_here(anim_name_r, anm_name_b.c_str());
@@ -571,7 +563,8 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
         Msg("~ [hud-scene] item [%s] plays [%s] (place %u, mix %d, scene %s)", m_sect_name.c_str(), anim_name_r,
             u32(m_attach_place_idx), int(bMixIn), m_parent->scene_active() ? "ON" : "off");
 
-    const u32 ret = m_parent->anim_play(m_attach_place_idx, M.mid, bMixIn, md, speed, m_monolithic ? ka : nullptr);
+    const u32 ret =
+        m_parent->anim_play(m_attach_place_idx, M.mid, bMixIn, md, speed, m_monolithic ? ka : nullptr, takeover);
 
     if (ka)
     {
@@ -592,21 +585,15 @@ u32 attachable_hud_item::anim_play(const shared_str& anm_name_b, BOOL bMixIn, co
         if (!m_monolithic && !m_still_root)
             m_still_root = m_model->AddLayer({.bone = m_model->LL_GetBoneRoot(), .kind = poses::LayerKind::ModelPlace});
 
-        // the item model keeps in step with the hands, a cycle of its own only, wrapped over its own
-        // length; a monolithic one is its own hands
-        float start = 0.f;
-        if (m_monolithic)
-            start = bMixIn ? match_cycle_start(*ka, M2, speed, m_trail, m_model->LL_GetBonesVisible()) : 0.f;
-        else if (const CMotionDef* def2 = ka->LL_GetMotionDef(M2); def2 && !(def2->flags & esmStopAtEnd))
-        {
-            const u32 frames = ka->LL_MotionFrames(M2);
-            const float period = frames > 1 ? float(frames - 1) / SAMPLE_FPS : 0.f;
-            start = period > EPS_S ? std::fmod(m_parent->cycle_start(), period) : 0.f;
-        }
+        // Hands and item pass into it together: which way is told by the motion of the hands.
+        IKinematicsAnimated* const hands = m_monolithic ? ka : m_parent->hands_model();
+        const bool carried = bMixIn && hands && hud_cycle_carried(*hands, M.mid, takeover);
+        const float start = own_cycle_start(*ka, M2, carried);
+        const float within = carried ? hud_carry_time : -1.f;
         const u16 pc = ka->partitions().count();
         for (u16 pid = 0; pid < pc; ++pid)
         {
-            const BlendRef B = play_hud_cycle(m_sect_name.c_str(), *ka, pid, M2, bMixIn, speed, start);
+            const BlendRef B = play_hud_cycle(m_sect_name.c_str(), *ka, pid, M2, bMixIn, speed, start, within);
             R_ASSERT(B);
         }
     }
@@ -846,7 +833,7 @@ u32 player_hud::motion_length(const MotionID& M, const CMotionDef*& md, float sp
     return 0;
 }
 
-void player_hud::update(const Fmatrix& cam_trans)
+void player_hud::update(const Fmatrix& cam_trans, const hud_body& body)
 {
     const Prof::Zone zone("hands");
 
@@ -871,16 +858,37 @@ void player_hud::update(const Fmatrix& cam_trans)
         trans._14_ = -trans._14_;
     }
 
-    update_inertion(trans);
+    // Aiming with either hand raises the whole view: an item in the other hand straightens too.
+    float aim = 0.f;
+    for (const attachable_hud_item* item : m_attached_items)
+    {
+        if (item && item->m_parent_hud_item)
+            aim = _max(aim, item->m_parent_hud_item->GetHudAimFactor());
+    }
+    const hud_offset rest = feel(trans, body, aim);
+    m_free_sway.step(m_sources, rest);
+    m_view = trans;
+    hud_move(m_view, m_free_sway.offset(aim));
 
-    // Each item's additions (sway, recoil) go to its own hand; one item is held with both.
-    m_view = m_hand_view[hud_hands::right] = m_hand_view[hud_hands::left] = trans;
+    // Each item's additions go to its own hand; one item is held with both.
+    for (const u8 hand : { hud_hands::right, hud_hands::left })
+    {
+        attachable_hud_item* const item = m_attached_items[hand];
+        m_hand_view[hand] = m_view;
+        if (!item)
+        {
+            m_sway[hand] = m_free_sway;
+            continue;
+        }
+        hud_offset stands = item->lean();
+        stands.place.add(rest.place);
+        m_sway[hand].step(m_sources, stands);
+        m_hand_view[hand] = trans;
+        hud_move(m_hand_view[hand], m_sway[hand].offset(aim));
+        item->update_hud_additional(trans, aim, m_hand_view[hand]);
+    }
     attachable_hud_item* const item0 = m_attached_items[0];
     attachable_hud_item* const item1 = m_attached_items[1];
-    if (item0)
-        item0->update_hud_additional(m_hand_view[hud_hands::right]);
-    if (item1)
-        item1->update_hud_additional(m_hand_view[hud_hands::left]);
     if (item0 && !item1)
         m_hand_view[hud_hands::left] = m_hand_view[hud_hands::right];
     else if (item1 && !item0)
@@ -969,13 +977,13 @@ Fmatrix player_hud::hand_place(u8 hand) const
 }
 
 // A hand a scene plays on is not the items' to take.
-void player_hud::play_on_hands(u8 hand, const MotionID& motion, bool mix, float speed, float start)
+void player_hud::play_on_hands(u8 hand, const MotionID& motion, bool mix, float speed, float start, float within)
 {
     if (m_scene_hand == hud_hands::both || m_scene_hand == hand)
         return;
     if (hand == hud_hands::both && m_scene_hand != hud_hands::none)
         hand = m_scene_hand == hud_hands::left ? hud_hands::right : hud_hands::left;
-    m_hands.play(hand, motion, mix, speed, start);
+    m_hands.play(hand, motion, mix, speed, start, within);
 }
 
 player_hud_motion_container& player_hud::scene_motions(const shared_str& sect)
@@ -1350,66 +1358,60 @@ bool player_hud::scene_active() const
     return true;
 }
 
-u32 player_hud::anim_play(u16 part, const MotionID& M, BOOL bMixIn, const CMotionDef*& md, float speed, IKinematicsAnimated* itemModel)
+u32 player_hud::anim_play(u16 part, const MotionID& M, BOOL bMixIn, const CMotionDef*& md, float speed,
+    IKinematicsAnimated* itemModel, hud_takeover takeover)
 {
     m_cycle_start = 0.f;
-    // A cycle after a cycle starts where its pose meets the hands of this moment.
-    if (bMixIn)
-        pose();
     if (!itemModel && m_hands)
     {
         // One item drives BOTH hands (it is held with two). Two items - each its own hand.
         const bool two_items = attached_item(0) && attached_item(1);
         const u8 hand = !two_items ? hud_hands::both : part == 0 ? hud_hands::right : hud_hands::left;
-        if (bMixIn)
-            m_cycle_start = m_hands.cycle_start(hand, M, speed);
-        play_on_hands(hand, M, bMixIn, speed, m_cycle_start);
+        const bool carried = bMixIn && hud_cycle_carried(*m_hands.model(), M, takeover);
+        if (carried)
+            m_cycle_start = m_hands.cycle_start(hand, M);
+        play_on_hands(hand, M, bMixIn, speed, m_cycle_start, carried ? hud_carry_time : -1.f);
     }
     m_pose_due = true;
 
     return motion_length(M, md, speed, itemModel);
 }
 
-void player_hud::update_inertion(Fmatrix& trans)
+hud_offset player_hud::feel(const Fmatrix& view, const hud_body& body, float aim)
 {
     // Time went by that the hands were not seen in.
-    if (Device.dwTimeGlobal - m_updated > Device.dwTimeDelta)
-        m_lag.forget();
+    const bool missed = Device.dwTimeGlobal - m_updated > Device.dwTimeDelta;
     m_updated = Device.dwTimeGlobal;
-    if (!inertion_allowed())
-    {
-        m_lag.forget();
-        return;
-    }
+    const bool allowed = inertion_allowed();
+    if (missed || !allowed)
+        m_sources.forget();
 
-    static const hud_item_measures::inertion_params empty_hands{};
-    const attachable_hud_item* main = m_attached_items[0];
-    const hud_item_measures::inertion_params& params = main ? main->m_measures.m_inertion_params : empty_hands;
-    const Fmatrix view = trans;
-    float speed = params.m_tendto_speed;
-    float offset = params.m_origin_offset;
-    float pitch = angle_normalize_signed(view.k.getP());
-    if (main)
+    const attachable_hud_item* const main = m_attached_items[0];
+    const hud_item_measures::inertion_params params = main ? main->m_measures.m_inertion_params :
+                                                             hud_item_measures::inertion_params{};
+    hud_follow follow{params.m_tendto_speed, params.m_origin_offset};
+    if (main && main->m_parent_hud_item)
     {
         InHands& held = *main->m_parent_hud_item;
-        const float hip = held.GetInertionFactor();
+        const float hip = held.GetInertionFactor(), power = held.GetInertionPowerFactor();
         if (held.GetCurrentHudOffsetIdx() > 0)
         {
-            speed = params.m_tendto_speed_aim - (params.m_tendto_speed_aim - speed) * hip;
-            offset = params.m_origin_offset_aim - (params.m_origin_offset_aim - offset) * hip;
+            follow.speed = params.m_tendto_speed_aim - (params.m_tendto_speed_aim - follow.speed) * hip;
+            follow.reach = params.m_origin_offset_aim - (params.m_origin_offset_aim - follow.reach) * hip;
         }
-        const float power = held.GetInertionPowerFactor();
-        speed *= power;
-        offset *= power;
-        pitch *= hip;
+        follow.speed *= power;
+        follow.reach *= power;
     }
-    trans.c.mad(m_lag.follow(view.k, speed, Device.fTimeDelta), offset);
+    m_sources.take(view, body, follow, aim, Device.fTimeDelta);
 
+    hud_offset rest;
+    if (!allowed)
+        return rest;
     // Looking up and down brings the hands nearer, aside and higher.
-    trans.c.mad(view.k, -pitch * params.m_pitch_offset_d);
-    trans.c.mad(view.i, -pitch * params.m_pitch_offset_r);
-    clamp(pitch, params.m_pitch_low_limit, PI);
-    trans.c.mad(view.j, -pitch * params.m_pitch_offset_n);
+    const float pitch = angle_normalize_signed(view.k.getP());
+    const float low = clampr(pitch, params.m_pitch_low_limit, PI);
+    rest.place.set(-pitch * params.m_pitch_offset_r, -low * params.m_pitch_offset_n, -pitch * params.m_pitch_offset_d);
+    return rest;
 }
 
 attachable_hud_item* player_hud::create_hud_item(const shared_str& sect)

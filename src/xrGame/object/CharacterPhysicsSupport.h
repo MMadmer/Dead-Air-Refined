@@ -25,6 +25,8 @@ class CSE_Abstract;
 #include "object/death_anims.h"
 #include "object/character_shell_control.h"
 #include "object/animation_utils.h"
+#include "object/dying_muscles.h"
+#include "object/hit_springs.h"
 class CPhysicsShell;
 class CPHMovementControl;
 class CIKLimbsController;
@@ -89,6 +91,8 @@ private:
     float m_BonceDamageFactor{1.0f};
     interactive_motion* m_interactive_motion{};
     character_shell_control m_character_shell_control;
+    dying_muscles m_dying;
+    hit_springs m_hit_springs;
     interactive_animation* m_interactive_animation{};
     physics_shell_animated* m_physics_shell_animated{};
     xr_vector<IPhysicsGeometry*> m_weapon_geometry;
@@ -189,6 +193,11 @@ private:
     void CreateIKController();
     void DestroyIKController();
     bool CollisionCorrectObjPos(const Fvector& start_from, bool character_create = false);
+
+    // Its body leans under a blow: nothing but its own will moves it, and it stands.
+    [[nodiscard]] bool gives_way() const;
+    // The pose and the motions its body will fall out of. Without a hit it dies of no wound.
+    void look_at_death(const SHit* hit);
 
     // It holds on to a wall or is in the air by itself: no floor bears it, and dead it falls.
     [[nodiscard]] bool off_ground() const;

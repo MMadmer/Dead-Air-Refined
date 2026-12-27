@@ -508,10 +508,12 @@ class Compiler
                 problem(renderer.text->place, "a volume fills the cells of a grid that is not flat");
         if (made.target == Target::Card)
             for (const RendererDraft& renderer : draft.renderers)
+            {
                 if (renderer.made.shown == Shown::Light || renderer.made.shown == Shown::Decal)
                     problem(renderer.text->place, "the video card draws sprites, ribbons and meshes of its own particles; lights and decals are made by the processor only");
                 else if (!renderer.made.settings.text("motions").empty())
                     problem(renderer.text->place, "the models of the video card's particles stand still; motions are for an emitter of the processor");
+            }
     }
 
     // stage apart (pairs = 2, of = stones, repeat = 4) { ... }
@@ -1016,7 +1018,7 @@ class Compiler
                 : begins(name, "signal.")   ? std::format("particle.signal_{}", after_point(name))
                                             : std::string(name);
         };
-        const auto of_birth = [this, &e, &g, born](const std::string& name, const Type type) {
+        const auto of_birth = [&e, &g, born](const std::string& name, const Type type) {
             Value made;
             made.type = type;
             const u32 slot = e.particle.slots() + born_slot(*born, name, type);
@@ -1027,7 +1029,7 @@ class Compiler
         const std::function<Value()> moment = birth && e.interpolated
             ? std::function<Value()>([of_birth] { return of_birth("spawn.fraction", types::number); })
             : std::function<Value()>();
-        around.first = [this, &e, &g, birth, born, handler, of_birth, moment](const std::string& name) -> std::optional<Value> {
+        around.first = [this, &e, &g, birth, handler, of_birth, moment](const std::string& name) -> std::optional<Value> {
             if (begins(name, "particle."))
             {
                 if (name == "particle.normalized_age")
@@ -1453,7 +1455,7 @@ class Compiler
             grow(e.made.name + ".age");
             grow(e.made.name + ".loop_age");
             e.spawners = 0;
-            s.around().spawn = [this, &s, &e](const Value& count, const Value& first, const Value& every, const Value& group) {
+            s.around().spawn = [&s, &e](const Value& count, const Value& first, const Value& every, const Value& group) {
                 const std::string name = std::format("{}.spawner{}", e.made.name, e.spawners++);
                 Graph& g = s.graph();
                 // Nothing is born of one that has ended or of an effect that is about to.

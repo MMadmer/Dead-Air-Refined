@@ -7,6 +7,7 @@
 #include "xrCore/Animation/MotionMix.h"
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 
 namespace poses
@@ -55,6 +56,54 @@ KeyLanes load(const BoneKey* keys, const u16* bones)
     return load(keys[bones[0]], keys[bones[1]], keys[bones[2]], keys[bones[3]]);
 }
 
+// Where the joints of a pose that gives way are by now.
+KeyLanes carried_to(const CarriedPose& pose, const u16* bones)
+{
+    const CarriedJoint& a = pose.joints[bones[0]];
+    const CarriedJoint& b = pose.joints[bones[1]];
+    const CarriedJoint& c = pose.joints[bones[2]];
+    const CarriedJoint& d = pose.joints[bones[3]];
+    const __m128 one = _mm_set1_ps(1.f), age = _mm_set1_ps(pose.age);
+    // The share of the way that is behind: what an exponent leaves of it, by its series for a sixteenth part.
+    const auto behind = [&](const __m128 pace) {
+        const __m128 part = _mm_min_ps(_mm_mul_ps(_mm_mul_ps(pace, age), _mm_set1_ps(1.f / 16.f)), _mm_set1_ps(4.f));
+        const __m128 cubic = _mm_add_ps(_mm_set1_ps(0.5f), _mm_mul_ps(part, _mm_set1_ps(1.f / 6.f)));
+        __m128 grown = _mm_add_ps(one, _mm_mul_ps(part, _mm_add_ps(one, _mm_mul_ps(part, cubic))));
+        for (int i = 0; i < 4; ++i)
+            grown = _mm_mul_ps(grown, grown);
+        return _mm_sub_ps(one, _mm_div_ps(one, grown));
+    };
+    const KeyLanes from = load(a.from, b.from, c.from, d.from), rest = load(a.rest, b.rest, c.rest, d.rest);
+    const Between turn(behind(_mm_setr_ps(a.turn_pace, b.turn_pace, c.turn_pace, d.turn_pace)));
+    const __m128 way = behind(_mm_setr_ps(a.place_pace, b.place_pace, c.place_pace, d.place_pace));
+    const auto on = [&](const __m128 p, const __m128 q) { return _mm_add_ps(p, _mm_mul_ps(_mm_sub_ps(q, p), way)); };
+    return {turn.along(from.turn, rest.turn),
+        {on(from.place.x, rest.place.x), on(from.place.y, rest.place.y), on(from.place.z, rest.place.z)}};
+}
+
+// The turns of a motion by those of their two signs that lie on the side it began on.
+TurnLanes on_its_side(const TurnLanes& turn, const CarriedJoint* joints, const u16* bones)
+{
+    const auto begins = [&](const u32 lane) { return _mm_loadu_ps(&joints[bones[lane]].comes.x); };
+    TurnLanes began{begins(0), begins(1), begins(2), begins(3)};
+    _MM_TRANSPOSE4_PS(began.x, began.y, began.z, began.w);
+    const __m128 sign = _mm_and_ps(Between::cosine_of(turn, began), _mm_set1_ps(-0.f));
+    return {_mm_xor_ps(turn.x, sign), _mm_xor_ps(turn.y, sign), _mm_xor_ps(turn.z, sign), _mm_xor_ps(turn.w, sign)};
+}
+
+void take_out(const GroundWay& way, BoneKey& key)
+{
+    const float sine = std::sin(way.heading), cosine = std::cos(way.heading);
+    const float x = key.T.x - way.place.x, z = key.T.z - way.place.z;
+    key.T.x = x * cosine - z * sine;
+    key.T.z = x * sine + z * cosine;
+    // The turn back comes after the bone's own, which is the first of the two in a product of the engine's quaternions, and
+    // by a positive angle about the upright such a turn takes from a heading.
+    Fvector up{0.f, 1.f, 0.f};
+    const Fquaternion turn = key.Q;
+    key.Q.mul(turn, Fquaternion().rotation(up, way.heading));
+}
+
 void store(KeyLanes key, BoneKey (&to)[lanes])
 {
     TurnLanes& turn = key.turn;
@@ -83,6 +132,8 @@ void sample(const MotionMix& mix, const PlayedMotion& motion, const ClipSet::Mom
 void sample(const MotionMix& mix, const PlayedMotion& motion, const BoneSet& bones, const Mixed& mixed, BoneKey* keys)
 {
     sample(mix, motion, motion.clips->at(motion.clip, motion.seconds), mixed, keys);
+    if (bones.test(motion.taken_out.bone))
+        take_out(motion.taken_out, keys[motion.taken_out.bone]);
     if (channel_adds(motion.channel))
     {
         BoneKey first[ClipSet::key_count];
@@ -114,17 +165,13 @@ bool mix_channel(const MotionMix& mix, const u32 channel, const BoneSet& bones, 
     if (count > 2)
         std::sort(playing, playing + count, [](const auto* a, const auto* b) { return a->weight > b->weight; });
 
-    const bool carried = channel == 0 && mix.carried.from;
+    const bool carried = channel == 0 && mix.carried.joints;
     float total = 0.f;
     if (carried)
     {
         total = mix.carried.weight;
-        const Between between(mix.carried.way);
         for (u32 four = 0; four < mixed.fours; ++four)
-        {
-            const u16* const of = mixed.bones + four * lanes;
-            pose[four] = between(load(mix.carried.from, of), load(mix.carried.rest, of));
-        }
+            pose[four] = carried_to(mix.carried, mixed.bones + four * lanes);
     }
     for (u32 i = 0; i < count; ++i)
     {
@@ -133,10 +180,16 @@ bool mix_channel(const MotionMix& mix, const u32 channel, const BoneSet& bones, 
         total += playing[i]->weight;
         const bool over = carried || i;
         const Between between(over && !fis_zero(total) ? clampr(playing[i]->weight / total, 0.f, 1.f) : 0.f);
+        const bool takes_over = carried && playing[i]->takes_over;
         for (u32 four = 0; four < mixed.fours; ++four)
         {
-            const KeyLanes key = load(keys, mixed.bones + four * lanes);
-            pose[four] = over ? between(pose[four], key) : key;
+            const u16* const of = mixed.bones + four * lanes;
+            const KeyLanes key = load(keys, of);
+            if (takes_over)
+                pose[four] = {between.along(pose[four].turn, on_its_side(key.turn, mix.carried.joints, of)),
+                    between(pose[four].place, key.place)};
+            else
+                pose[four] = over ? between(pose[four], key) : key;
         }
     }
     return carried || count;

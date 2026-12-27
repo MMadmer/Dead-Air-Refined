@@ -321,15 +321,18 @@ void CBaseMonster::reinit()
         m_controlled->on_reinit();
 
     ignore_collision_hit = false;
+    m_bumps_lightly_until = 0;
 
     control().reinit();
     com_man().load_moves(cNameSect());
+    control().animation().learn_strikes();
 
     m_anomaly_detector->reinit();
 
     m_skip_transfer_enemy = false;
 
     MeleeChecker.init_attack();
+    MeleeChecker.learn_reach();
 
     time_berserk_start = 0;
 

@@ -1,23 +1,29 @@
 #pragma once
 
 #include "creature/ai/monsters/control_combase.h"
+#include "creature/ai/monsters/strike_judge.h"
 
 #include "Include/xrRender/RenderVisual.h"
 #include "Include/xrRender/KinematicsAnimated.h"
 #include "creature/ai/monsters/control_com_defs.h"
 
+#include <optional>
+
 struct SAnimationPart
 {
     BlendRef blend;
     bool actual;
-    u32 time_started;
+    float passed; // the share of the motion whose events have come
+    // Where the motion begins and how fast it comes in. Nothing: from its first key, or at the share of a loop before it.
+    std::optional<CycleStart> start;
 
     void init()
     {
         motion.invalidate();
         blend = {};
         actual = true;
-        time_started = 0;
+        passed = 0.f;
+        start.reset();
     }
 
     void set_motion(MotionID const& m);
@@ -57,7 +63,6 @@ class CControlAnimation : public CControl_ComPure<SControlAnimationData>
     {
         float time_perc;
         u32 event_id;
-        bool handled;
     };
 
     using ANIMATION_EVENT_VEC = xr_vector<SAnimationEvent>;
@@ -65,6 +70,7 @@ class CControlAnimation : public CControl_ComPure<SControlAnimationData>
     ANIMATION_EVENT_MAP m_anim_events;
 
     float m_saved_global_speed;
+    StrikeJudge m_strikes;
 
 public:
     bool m_global_animation_end;
@@ -75,6 +81,13 @@ public:
     virtual void reset_data();
 
     void add_anim_event(MotionID, float, u32);
+
+    // Finds the blows of the table in the clips of the model it has.
+    void learn_strikes();
+    // Before the body moves in a frame: whether what was shown in the last one has struck anybody.
+    void judge_strikes() { m_strikes.look(m_data.global.blend); }
+    void drop_strikes() { m_strikes.drop(); }
+    StrikeJudge& strikes() { return m_strikes; }
 
     BlendRef current_blend() const { return m_data.global.blend; }
 

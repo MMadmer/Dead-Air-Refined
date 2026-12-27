@@ -21,6 +21,7 @@ class CPHJoint : public CPhysicsJoint
         float force{}; // max force of the motor
         float velocity{}; // the velocity it achieves
         float spring{1.f}, damping{1.f}; // by those of the world
+        Solver::JointDrive muscle; // felt in the place of the two above while the joint is one
     };
 
     // An axis as the solver has it. The game counts angles and speeds of the first element against the second one, the
@@ -45,6 +46,7 @@ class CPHJoint : public CPhysicsJoint
     Fvector anchor{};
     eVs vs_anchor{vs_first};
     float m_spring{1.f}, m_damping{1.f};
+    bool m_muscle{};
 
 public:
     CPHJoint(enumType type, CPhysicsElement* first, CPhysicsElement* second);
@@ -120,6 +122,15 @@ public:
     float GetAxisAngle(int axis_num) override;
     float GetAxisAngleRate(int axis_num) override;
 
+    // Whether something holds it in a pose; what is set with the calls below lasts all the same and is felt after that.
+    bool is_muscle() const { return m_muscle; }
+    // Whether it can be one: it turns about axes that are told of.
+    bool can_hold() const { return eType == hinge || eType == full_control; }
+    // It pulls its second element to where that would stand so in the frame of the first one. `beyond` is all that hangs
+    // on it and `rest` what that hangs from, both in the world.
+    void hold(const Fmatrix& second, const Solver::Mass& beyond, const Solver::Mass& rest, float frequency, float most);
+    void let_go();
+
     void SetForceAndVelocity(const float force, const float velocity = 0.f, const int axis_num = -1) override;
     void SetForce(const float force, const int axis_num = -1) override;
     void SetVelocity(const float velocity = 0.f, const int axis_num = -1) override;
@@ -162,6 +173,7 @@ private:
     Solver::JointLimits limits_for_solver(u32 axis) const;
     Solver::JointDrive drive_for_solver(u32 axis) const;
     void limits_changed(u32 axis, const Solver::JointLimits& limits);
+    void drive_changed(u32 axis);
     // An axis, or all of them for -1.
     template <typename Change>
     void change_axes(int axis_num, Change change);

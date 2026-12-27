@@ -129,6 +129,8 @@ public:
     // Of the second body against the first one, in the units of JointLimits.
     float position(JointId id, u32 axis) const;
     float speed(JointId id, u32 axis) const;
+    // What position() would tell of the axes the second body turns about if it stood so in the frame of the first one.
+    std::array<float, JointDesc::most_axes> angles(JointId id, const Fmatrix& second) const;
     // In the world: where the first body is held, and an axis of the joint.
     Fvector point(JointId id) const;
     Fvector direction(JointId id, u32 axis) const;
