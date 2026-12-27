@@ -24,6 +24,8 @@ class PaperShader final : public IUIShader
     bool m_made{};
 
 public:
+    inline static bool bare{}; // the shaders sample no texture
+
     void Copy(IUIShader& other) override { m_made = other.inited(); }
     void create(pcstr, pcstr) override { m_made = true; }
     bool inited() override { return m_made; }
@@ -31,8 +33,8 @@ public:
     bool operator==(const IUIShader& other) const override { return this == &other; }
     bool GetBaseTextureResolution(Fvector2& size) override
     {
-        size.set(1024.f, 1024.f);
-        return m_made;
+        size = bare ? Fvector2{} : Fvector2{1024.f, 1024.f};
+        return m_made && !bare;
     }
     xrImTextureData GetImGuiTextureId() override { return {}; }
 };

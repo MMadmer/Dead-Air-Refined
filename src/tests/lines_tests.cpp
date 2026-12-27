@@ -9,6 +9,7 @@
 #include "xrUICore/ui_base.h"
 #include "xrUICore/FontManager/FontManager.h"
 #include "xrUICore/Lines/UILines.h"
+#include "xrUICore/Static/UIStaticItem.h"
 
 #include <format>
 
@@ -236,4 +237,31 @@ TEST(ui, a_word_stands_in_the_same_place_on_every_screen)
                 CHECK_NEAR(middle.x, first[letter].x, 1.5f, "letter %zu", letter);
         }
     }
+}
+
+// A cursor drawn from its form alone is such a shader.
+TEST(ui, a_shader_without_a_texture_has_the_whole_item)
+{
+    Screen screen(1440);
+    for (const bool bare : {false, true})
+        for (const bool turned : {false, true})
+        {
+            tests::PaperShader::bare = bare;
+            CUIStaticItem item;
+            item.CreateShader("ui\\lines_16", "font");
+            item.SetPos(100.f, 100.f);
+            item.SetSize({64.f, 64.f});
+            screen.paper.corners.clear();
+            turned ? item.Render(0.f) : item.Render();
+            tests::PaperShader::bare = false;
+
+            CHECK(screen.paper.corners.size() == 4, "%zu corners", screen.paper.corners.size());
+            Fvector2 low{2.f, 2.f}, high{-2.f, -2.f};
+            for (const UIVertex& corner : screen.paper.corners)
+            {
+                low.min({corner.u, corner.v});
+                high.max({corner.u, corner.v});
+            }
+            CHECK(low.similar({0.f, 0.f}, 0.001f) && high.similar({1.f, 1.f}, 0.001f), "%f %f .. %f %f", low.x, low.y, high.x, high.y);
+        }
 }

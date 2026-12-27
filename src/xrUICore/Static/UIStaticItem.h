@@ -73,6 +73,8 @@ public:
     IC EUIMirroring GetMirrorMode() const { return eMirrorMode; }
 
 private:
+    // The part of the texture shown, 0..1, and the size of its texel.
+    Frect TextureCoords(Fvector2& texel);
     void RenderInternal(const Fvector2& pos, UIQuads& quads);
     void RenderInternal(float angle, UIQuads& quads);
 

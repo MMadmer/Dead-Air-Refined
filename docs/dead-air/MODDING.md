@@ -5275,7 +5275,7 @@ constants, each to any shader that declares it:
 | --- | --- |
 | `xms_ui_time` | seconds of a clock that never pauses (wrapped each hour), seconds since the menu or the loading screen opened, seconds of the frame |
 | `xms_ui_rect` | the static being drawn, screen pixels: left, top, right, bottom |
-| `xms_ui_uv` | the part of its texture it shows: u0, v0, u1, v1 |
+| `xms_ui_uv` | the part of its texture it shows: u0, v0, u1, v1; of a shader that samples no texture, 0, 0, 1, 1 (and so is `I.Tex0`) |
 | `xms_ui_cursor` | the cursor in pixels, then over the screen 0..1 |
 | `xms_ui_progress` | the loading's progress 0..1, eased, then as it is |
 | `xms_ui_letters` | the size of the letters in pixels, for the shader of `loading_level` |

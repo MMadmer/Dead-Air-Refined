@@ -31,15 +31,15 @@ void CUIStaticItem::SetHeadingPivot(const Fvector2& p, const Fvector2& offset, b
         uFlags.set(flFixedLTWhileHeading, FALSE);
 }
 
-void CUIStaticItem::RenderInternal(const Fvector2& in_pos, UIQuads& quads)
+Frect CUIStaticItem::TextureCoords(Fvector2& texel)
 {
-    Fvector2 pos;
-    UI().ClientToScreenScaled(pos, in_pos.x, in_pos.y);
-    UI().AlignPixel(pos.x);
-    UI().AlignPixel(pos.y);
-
+    // A shader that samples no texture has the whole item from 0 to 1.
     Fvector2 ts{};
-    hShader->GetBaseTextureResolution(ts);
+    if (!hShader->GetBaseTextureResolution(ts) || ts.x <= 0.f || ts.y <= 0.f)
+    {
+        texel = {};
+        return Frect().set(0.f, 0.f, 1.f, 1.f);
+    }
 
     if (!uFlags.test(flValidSize))
         SetSize(ts);
@@ -47,8 +47,21 @@ void CUIStaticItem::RenderInternal(const Fvector2& in_pos, UIQuads& quads)
     if (!uFlags.test(flValidTextureRect))
         SetTextureRect(Frect().set(0, 0, ts.x, ts.y));
 
+    texel.set(1.f / ts.x, 1.f / ts.y);
+    return Frect().set(TextureRect.lt.x / ts.x, TextureRect.lt.y / ts.y, TextureRect.rb.x / ts.x, TextureRect.rb.y / ts.y);
+}
+
+void CUIStaticItem::RenderInternal(const Fvector2& in_pos, UIQuads& quads)
+{
+    Fvector2 pos;
+    UI().ClientToScreenScaled(pos, in_pos.x, in_pos.y);
+    UI().AlignPixel(pos.x);
+    UI().AlignPixel(pos.y);
+
+    Fvector2 texel;
+    const Frect coords = TextureCoords(texel);
+
     Fvector2 LTp, RBp;
-    Fvector2 LTt, RBt;
     //координаты на экране в пикселях
     LTp.set(pos);
 
@@ -56,8 +69,7 @@ void CUIStaticItem::RenderInternal(const Fvector2& in_pos, UIQuads& quads)
     RBp.add(pos);
 
     //текстурные координаты
-    LTt.set(TextureRect.lt.x / ts.x, TextureRect.lt.y / ts.y);
-    RBt.set(TextureRect.rb.x / ts.x, TextureRect.rb.y / ts.y);
+    Fvector2 LTt = coords.lt, RBt = coords.rb;
 
     // Check mirror mode
     if (EUIMirroring::Horisontal == eMirrorMode || EUIMirroring::Both == eMirrorMode)
@@ -103,16 +115,9 @@ void CUIStaticItem::RenderInternal(const Fvector2& in_pos, UIQuads& quads)
 
 void CUIStaticItem::RenderInternal(float angle, UIQuads& quads)
 {
-    Fvector2 ts{};
-    hShader->GetBaseTextureResolution(ts);
-
-    const Fvector2 hp{ 0.5f / ts.x, 0.5f / ts.y };
-
-    if (!uFlags.test(flValidSize))
-        SetSize(ts);
-
-    if (!uFlags.test(flValidTextureRect))
-        SetTextureRect(Frect().set(0, 0, ts.x, ts.y));
+    Fvector2 texel;
+    const Frect coords = TextureCoords(texel);
+    const Fvector2 hp{ 0.5f * texel.x, 0.5f * texel.y };
 
     Fvector2 pivot, offset, SZ;
     SZ.set(vSize);
@@ -130,8 +135,8 @@ void CUIStaticItem::RenderInternal(float angle, UIQuads& quads)
     offset.add(vHeadingOffset);
 
     Fvector2 LTt, RBt;
-    LTt.set(TextureRect.lt.x / ts.x + hp.x, TextureRect.lt.y / ts.y + hp.y);
-    RBt.set(TextureRect.rb.x / ts.x + hp.x, TextureRect.rb.y / ts.y + hp.y);
+    LTt.add(coords.lt, hp);
+    RBt.add(coords.rb, hp);
 
     // Check mirror mode
     if (EUIMirroring::Horisontal == eMirrorMode || EUIMirroring::Both == eMirrorMode)
