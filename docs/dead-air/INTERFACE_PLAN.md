@@ -20,8 +20,8 @@ Read in the sources and counted over the layouts and scripts the game mounts tod
 | What is too dear to read every frame is read every tenth, twentieth or fiftieth | `CUIMainIngameWnd::Update` (`dwFrame % 10`), `UIZoneMap.cpp` (`% 20`), `UICharacterInfo.cpp` (`% 50`) | the indicators answer three times a second at 30 frames and fourteen times at 144 |
 | The screen of the PDA in the hands is drawn every fourth frame whether or not it changed | `CHUDManager::RenderPdaScreenUIQuery` | work without a result, and a picture late by up to four frames |
 | A script may override `Update` of its window and nothing else of its life: every `Draw` is the engine's | `UIScriptWnd_script.cpp` | what is drawn can be kept without asking any mod |
-| 756 scripts hold 207 classes of windows and rows; they call `SetText` in 2652 places, `InitTexture` in 187 | the game, Revolution II and this project | windows are changed through setters, and a setter knows whether anything changed |
-| The layouts name textures 2758 times, but only 493 different ones: 15 names make half of the uses, 112 make four fifths | all layouts of `configs\ui` | the look of old windows is a short table, not 200 windows to rewrite |
+| 433 scripts hold 61 classes of windows and rows; they call `SetText` in 399 places, `InitTexture` in 42 | the game and this project | windows are changed through setters, and a setter knows whether anything changed |
+| The layouts name textures 2030 times, but only 431 different ones: 29 names make half of the uses, 161 make four fifths | all layouts of `configs\ui` | the look of old windows is a short table, not 200 windows to rewrite |
 | The interface has two palettes, the warm one and `sys_*` | `ui_theme.xml` | one theme cannot recolour the game |
 | `CUIActorMenu` is the inventory, the trade, the search and the upgrade in one class over nine files | `src/xrGame/interface/ui/UIActorMenu*.cpp` | a change of one mode is a change of all |
 
@@ -242,8 +242,8 @@ A look may be given to the *name of a texture*:
 <texture name="ui_ingame2_message_box"   shape="glass_window"/>
 ```
 
-`CUITextureMaster` answers with the look wherever a layout or a script asks for that name: windows of Dead Air, of
-Revolution II and of mods written years ago change together. The rules:
+`CUITextureMaster` answers with the look wherever a layout or a script asks for that name: windows of Dead Air
+and of mods written years ago change together. Nothing in the engine or in the table knows a mod by name. The rules:
 
 - it holds only while the picture is the game's own. If a mod ships its own file for the sheet, or gives the name
   another place, the mod's picture is drawn: a mod replaces an element, nothing is laid over it. The game's own file is
@@ -251,7 +251,7 @@ Revolution II and of mods written years ago change together. The rules:
 - a texture used for something else than its usual part (a frame as a line) is told apart by the node's kind and
   proportions, or named in the layout;
 - `InitTexture` from a script goes the same way, so a button that changes its picture changes its look;
-- what is not in the table is drawn as it is. The first table has the 112 names that make four fifths of all uses.
+- what is not in the table is drawn as it is. The first table has the 161 names that make four fifths of all uses.
 
 The windows of the design that need another arrangement get new layouts on top of this; the table is what makes the rest
 consistent from the first day.
@@ -345,8 +345,8 @@ common build.
 | 4 | Facts and acts; the HUD on them, with its rules | the 82 places that ask for the actor, as each window moves |
 | 5 | Materials, one palette, looks for names of textures: the whole game is ash | `sys_*` as a palette of its own, the old sheets where nobody draws them |
 | 6 | The table of screens, layers, input rows, hint strip | the flags of `CDialogHolder`, hand-written hints |
-| 7 | Screens by groups: things (inventory, trade, search, hints of items); upgrade and workshop; talk, sleep, camp; PDA and devices; menu, saves, options; mods and system windows; windows of Revolution II | the class and the layouts of each |
-| 8 | Lessons, presets of colour, pages of the options | the window of the weather, the window of F10 |
+| 7 | Screens by groups: things (inventory, trade, search, hints of items); upgrade and workshop; talk, sleep, camp; PDA; menu, saves, options; mods and system windows | the class and the layouts of each |
+| 8 | Lessons, presets of colour, pages of the options | the window of the weather |
 | 9 | The document of the interface in place of this plan, chapters of `MODDING.md`, `ui_audit` over everything | this file |
 
 Steps 2 and 3 change nothing the player sees and can go into the game alone. Step 5 can go before 4. From step 7 on the
