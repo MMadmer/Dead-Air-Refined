@@ -609,4 +609,9 @@ RTX 3070 Laptop), each a scenario of `Invoke-Stand.ps1 -Scenario steps`. The par
 | A volume in place of a rifle's muzzle flash, from the hip and aimed | It stands at the muzzle, behind the weapon and before the world |
 | Two thousand dense models as October becomes January | The pictures in use are taken anew into their places, snow lies on the cards |
 
-Not run in the game: the Forester, whose model lacks the motions of anger (the suite `social_script` plays him).
+Outside the game: every suite on Dev and Release of Windows and on Dev of Linux; under AddressSanitizer every suite, the
+ones that had failed there once more after the repair (a layout of a saved effect read after it was freed: the input lies in
+`src/tests/corpus/effect_save`), and every reader under the fuzzers. The base run on Release: 63 frames a second, 59 and 52
+with one and two explosions.
+
+Not run in the game: the Forester, whose model lacks the motions of anger (the suite `social_script` plays him), and the game itself on Linux.
