@@ -218,11 +218,11 @@ private:
     // Sequence data
     xr_vector<gvk::Resource*> seqDATA;
 
-    // Description
-    u32 m_width;
-    u32 m_height;
+    // Description. Nought before the first load: that is how the interface knows to bind the texture for its size.
+    u32 m_width{};
+    u32 m_height{};
     gvk::Resource* desc_cache;
-    gvk::Texture2DDesc desc;
+    gvk::Texture2DDesc desc{};
 
     void release_surface_views();
     void release_alt_surface();

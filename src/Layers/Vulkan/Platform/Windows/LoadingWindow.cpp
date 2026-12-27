@@ -54,6 +54,9 @@ bool LoadingWindow::make()
     m_state->window = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, type.lpszClassName, L"", WS_POPUP, 0, 0, 16, 16, nullptr,
         nullptr, type.hInstance, nullptr);
     m_state->cloak(true);
+    // The cursor belongs to the thread and starts as the arrow, which shows as soon as the mouse is over the window and
+    // stays until the thread takes its first message.
+    SetCursor(nullptr);
     return m_state->window;
 }
 
