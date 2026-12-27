@@ -26,6 +26,22 @@ It stands over the whole design and decides what a screen may hold:
 - An exception is made only where the player asked for it: an option which is off by default, or a lesson, which has an
   option of its own.
 
+### What keeps its form
+
+The look is new, the places are not. A player of today finds every part where it was:
+
+- **The menus keep their ground**: the gradient shade under the lines (`screens\menu_shade.dds` of the module, black at
+  80 % which falls to nothing in the middle of the screen), the blur and the shade of the scene behind a window of the
+  menu (`da_menu_blur.h`, `sys_shade`), and the same blur in the pause (`game_frame_blur`). No solid strip lies under
+  the lines. The windows themselves have the steel frame and the plates of the kit.
+- **The PDA keeps its layout**: the same six pages in the same order, the chosen task over the map, the button of the
+  list and the four choices under it, the map to the edges, the nine buttons in its corner, the list of tasks as a sheet
+  at the left. The marks of the map are the pictures of `map_spots(_16).xml` in their colours, without a plate under
+  them; the map has its own colours. The hour and the date stand in the upper line of every page.
+- **A task shows its steps** (`SGameTaskObjective`) wherever the task itself is listed: done, failed, going on, ahead,
+  and whether the step has a place on the map. A hidden step and a step without a title are not shown.
+- **The loading screens are finished and the credits wait**: neither is a part of this work.
+
 ## 1. What there is
 
 Read in the sources and counted over the layouts and scripts the game mounts today.
@@ -254,11 +270,11 @@ off.
   that set them still work, and then the system windows follow the seeds as all others do. "Rust", the look of today, is
   a theme the player can choose.
 - **Materials are kinds of `xms_ui_shape`**: worn slab, glass with soot and scratches, punched net, rail, ticks, stencil
-  frame, torn edge, scan lines. They are computed from the pixel's place, so they are sharp at every resolution and take
-  the theme's colours. The noise is read from one small tile, not computed in octaves for each pixel, because a window
-  covers the whole screen.
-- **No texture is needed for the interface itself.** Pictures are items, faces, patches of factions, maps, screenshots
-  of saves and backgrounds.
+  frame, torn edge (the cards of the lessons only), scan lines. They are computed from the pixel's place, so they are
+  sharp at every resolution and take the theme's colours. The noise is read from one small tile, not computed in octaves
+  for each pixel, because a window covers the whole screen.
+- **No texture is needed for the interface itself.** Pictures are items, faces, patches of factions, maps and their
+  marks, screenshots of saves and backgrounds.
 
 ### Old windows get the look without being rewritten
 
@@ -292,8 +308,40 @@ consistent from the first day.
   are listed by a tool, and a layout that loses one fails the check. By reading, the window of a new game lacks such
   nodes in 4:3: the check will tell.
 - **A layout a mod replaced whole still works**: a part whose node is missing is not shown, and the log names it once.
+- **No window counts its parts.** Rows, check boxes, buttons, tabs, lines of a menu and pages are as many as the layout,
+  the script and the modules give: a column scrolls, a line of tabs shares its width. A node the new look does not know
+  is drawn where the file puts it, in the look of its texture's name.
+- **The window of a new game** (`ui_mm_faction_select(_16).xml`) is the measure of this. Scripts of the game, our
+  `dead_air_x64_mode_select.script` and `dead_air_x64_world_choices(_16).xml`, the patch
+  `dead_air_x64_newgame_band.xmlp`, check boxes of modules (`xms_checks`) and whole replaced files all work on its nodes
+  by name. It keeps the name, the two lists with their points, the full words of a set, the line of modes and world
+  rules of modules, the column of modes and the column of options. The difficulty stays a page of the main menu
+  (`menu_new_game`), with the lines its file holds.
 - Sizes are in the units of 768 lines, strings are ids. A text that does not fit is cut with dots and shown whole by the
   hint; `ui_audit` lists every such place.
+
+### Where today's windows grow
+
+Read from the layouts, the scripts and the sources on 27.12.2026. Each of these stays open in the new window:
+
+| Window | What a mod or a script adds, in any number |
+|---|---|
+| Things | actions in `actor_menu_tools.xml`; lines of the item's menu by `use1_functor` to `use4_functor` and `default_use_text`; keys by `inventory_hotkeys_<name>.xml`; rows and profiles of the comparison by `item_compare_<name>.ltx`; cells of the belt by `artefact_count` of the suit, for everything with `belt = true` |
+| Upgrades | templates of a tree in `inventory_upgrade.xml`: columns and cells (up to 5, 9 and 8 cells today); properties of `upgrades_properties.ltx`; the words of a refusal in `inventory_upgrades.cur_hint`; the text of the repair question |
+| Workshop, stove, carcass | recipes and materials of their tables; any number of parts of a mutant |
+| Talk | replies, turns, turns with a picture (`iconed_answer_item`), lines of trade (`iconed_trade_info`) |
+| Options | rows by `[rows]` of `dead_air_x64_<page>_options.ltx` and its `.ltxp`; rows of the game by `menu.gameplay_options` in `opt_menu_on_init`, with a group of their own; keys by `ui_keybinding.xml`; levels and weathers of the climate |
+| Debug menu, developer's window | tabs by `add_tab(id, caption, provider)` and by a class `debug_ui_<id>` |
+| Questions | templates of `message_box.xml` or a file of their own, with a text of any length and fields `edit_*` |
+| HUD | custom statics of `ui_custom_msgs.xml`; quick slots `quick_slot<N>`; marks of `map_spots*.xml` on both maps |
+| PDA | pages by `.pdaasset` and by the script of `xms_pda`; marks, contacts and articles |
+
+- The new pages of the options keep the ids of today's groups. A table says on which page each group stands; a group
+  nobody knows gets a section on the page of the mods.
+- **A node that is not seen today stays a node.** The quick slots of the HUD lie below the screen, the signs of hunger,
+  wear and hazards have empty pictures. A mod which gives them a place or a picture shows them again.
+- The PDA gets one new node, `clock_date_wnd`, for the date in numbers. `UIPdaWnd.cpp` writes only the hour today; a
+  layout without the node shows the hour alone, as before.
 
 ## 9. What is promised to mods
 
@@ -373,7 +421,7 @@ common build.
 | 5 | Materials, one palette, looks for names of textures: the whole game is ash | `sys_*` as a palette of its own, the old sheets where nobody draws them |
 | 6 | The table of screens, layers, input rows, hint strip | the flags of `CDialogHolder`, hand-written hints |
 | 7 | Screens by groups: things (inventory, trade, search, hints of items); upgrade and workshop; talk, sleep, camp; PDA; menu, saves, options; mods and system windows | the class and the layouts of each |
-| 8 | Lessons, presets of colour, pages of the options | the window of the weather |
+| 8 | Lessons, presets of colour, pages of the options | the window of the weather; a module which replaces its script or its layout still opens it |
 | 9 | The document of the interface in place of this plan, chapters of `MODDING.md`, `ui_audit` over everything | this file |
 
 Steps 2 and 3 change nothing the player sees and can go into the game alone. Step 5 can go before 4. From step 7 on the
