@@ -54,7 +54,7 @@ constexpr Cell decal_cells[cells_in_record]{
     halves(7, 8), halves(9, 14),    // the size, the frame
     halves(10, 11), halves(12, 13), // the colour
     halves(15, 16), halves(17, 18)};
-constexpr Cell volume_cells[]{halves(0, 1), halves(2, 3), halves(4, 5), halves(6, 7)}; // the glow, the density, the colour
+constexpr Cell volume_cells[]{halves(0, 1), halves(2, 3), halves(4, 5), halves(6, 8)}; // the glow, the density, the colour, whether it is solid
 constexpr Cell sheet_cells[]{
     whole(0), whole(1), whole(2), halves(7, 8), // the place, the texture's
     halves(3, 4), halves(5, 6), halves(9, 10), {}}; // the colour, the material's two

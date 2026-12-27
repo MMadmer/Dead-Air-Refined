@@ -59,6 +59,7 @@ module show_fire {
         record.density = thick * share * (blast ? 1 - smoothstep(0.55, 0.98, ragged) : 1)
         // The smoke of wood is so fine that it scatters blue the most.
         record.color = blast ? color(grey, grey, grey, 1) : color(grey * 0.92, grey * 0.97, grey * 1.04, 1)
+        record.solid = cell.solid
         let own = blast ? fireball_color(t) : flame_color(t)
         let near = (1, 0.42, 0.13) * (lights * system.alight * saturate(t * 2 + (blast ? 0 : 0.15) * cell.smoke) * thick * albedo)
         record.glow = (own * (hot * sooty * glows) + near) * share
@@ -79,6 +80,7 @@ module show_plume {
         let grey = pow(lerp(albedo, 0.9, system.steams), 0.4545)
         record.density = thick * share
         record.color = color(grey * 0.92, grey * 0.97, grey * 1.04, 1)
+        record.solid = cell.solid
         let away = own - flame
         record.glow = (1, 0.42, 0.13) * (lights * system.alight * thick * albedo * share / (1 + 2.5 * dot(away, away)))
     }
@@ -92,16 +94,57 @@ function in_flame(vec3 own) {
     return smoothstep(0, system.flame_edge, min(left.x, min(left.y, left.z)))
 }
 
+// Whether a wall goes through the upright line of a place, near the height of the bed: something solid 0.14 metres higher than
+// a floor looks in cells of this size.
+function by_wall(vec3 own) {
+    let lowest = emitter.base - emitter.deep
+    let step = max(emitter.deep / 7, 0.05)
+    let run = 0
+    let walled = 0
+    for i in 0..15 {
+        let height = lowest + step * i
+        run = height < emitter.base + emitter.deep && sample(solid, from_own((own.x, height, own.z))) > 0.35 ? run + step : 0
+        walled = max(walled, run)
+    }
+    return walled > 0.14 + 1.3 * emitter.cell_size.y + step
+}
 // The bed: the air right above what is solid near the height of the fire, and a little of that at this very height, so that a
-// fire in the air burns as well.
+// fire in the air burns as well. Iron and stone do not burn: in a barrel or a hearth the bed keeps `clear` of the walls round
+// it, and there is none on them or behind them.
 module fire_bed {
     stages cell.update
+    input float clear = 0.12
     code {
         let own = as_own(cell.position) - (0, emitter.base, 0)
         let flat = length((own.x, 0, own.z)) / emitter.radius
         let rests = beside(solid, 0, -1, 0) > 0.5 ? 1 : beside(solid, 0, -2, 0) > 0.5 ? 0.6 : 0
         let hangs = 0.5 * saturate(1.5 - abs(own.y) / emitter.cell_size.y)
-        cell.bed = cell.solid > 0.5 || abs(own.y) > emitter.deep ? 0 : max(rests, hangs) * saturate(1 - flat * flat)
+        let bed = cell.solid > 0.5 || abs(own.y) > emitter.deep ? 0 : max(rests, hangs) * saturate(1 - flat * flat)
+        if bed > 0 {
+            // From the middle outwards: a wall is what is met after some air, a heap in the middle is the wood itself.
+            let air = 0
+            let behind = 0
+            for k in 0..12 {
+                let wall = by_wall(own * (0.08334 * (k + 1)))
+                behind = wall && air > 0 ? 1 : behind
+                air = wall ? air : 1
+            }
+            let out = direction_or((own.x, 0, own.z), (1, 0, 0))
+            let aside = vec3(-out.z, 0, out.x)
+            let nearest = clear
+            for i in 0..5 {
+                let way = i < 1 ? out : i < 2 ? out * 0.8 + aside * 0.6 : i < 3 ? out * 0.8 - aside * 0.6 : i < 4 ? out * 0.3 + aside * 0.954 : out * 0.3 - aside * 0.954
+                let open = air
+                for k in 0..5 {
+                    let away = clear * k * 0.25
+                    let wall = by_wall(own + way * away)
+                    nearest = wall && open > 0 ? min(nearest, away) : nearest
+                    open = wall ? open : 1
+                }
+            }
+            bed *= behind > 0 ? 0 : smoothstep(0.1, 1, nearest / clear)
+        }
+        cell.bed = bed
     }
 }
 // What the bed gives off. It breathes as a fire of its size does, and never everywhere alike.

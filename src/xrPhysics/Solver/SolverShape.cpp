@@ -4,6 +4,8 @@
 
 #include "SolverShape.h"
 
+// All shapes the solver makes are seen here, by the linker too: a virtual function of JPH::Shape no override of which it
+// sees is called directly, and Jolt itself is compiled without whole-program optimisation.
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/CylinderShape.h>
 #include <Jolt/Physics/Collision/Shape/EmptyShape.h>

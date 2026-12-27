@@ -295,6 +295,16 @@ Kept here so the next person does not spend the same day on them.
   within what the layout of the code moves; the test placed in the branch that only the first node
   takes, and the search called from one place instead of two, measured no better.
 
+- **A Release program with the cold modules compiled apart.** By the profile the game, the scripts' bindings and the
+  interface are half of the program's code and a fiftieth of its work. Without link-time code generation for them the link
+  took 91 s instead of 251, the program was as small (`/Os`), and it was wrong: the linker took
+  `XMLDocument::correct_file_name` for a function nobody overrides, because the override, `CUIXml`, lay in a module it could
+  not look into, and called it directly. Every layout of the interface came without its wide version, with no error and no
+  line in the log. Any virtual function of the engine that the game overrides can go the same way. The switches of the
+  compiler over this are undocumented, and a program must not depend on them.
+- **`/LTCG:INCREMENTAL` with the profile.** The first link, which writes what the later ones reuse, had not ended after 13
+  minutes.
+
 ## What is left
 
 Honestly stated, because the alternative is pretending 286k lines were all reviewed.

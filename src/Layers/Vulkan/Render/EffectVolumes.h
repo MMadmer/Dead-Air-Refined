@@ -49,7 +49,7 @@ private:
     ref_geom m_quad;
     // One set for all volumes: each fills the corner it needs right before it casts or is drawn.
     std::array<u32, 3> m_size{}, m_glows_size{};
-    Cells m_dense, m_filled, m_lit, m_mixed, m_glows;
+    Cells m_dense, m_filled, m_lit, m_mixed, m_walls, m_glows;
     const Volume* m_held = nullptr; // whose cells m_dense and m_filled have
     u32 m_width = 0, m_height = 0;
     Picture m_rays, m_depths;

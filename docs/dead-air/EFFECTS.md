@@ -646,7 +646,7 @@ A volume out of sight casts as well, so long as its shadow may fall into the pic
 | Setting | Default | |
 |---|---|---|
 | `edges` | 3 | cells over which the sides of the box are softened and its corners rounded |
-| `detail`, `detail_size`, `detail_rise` | 0, 0.3, 1 | a fine noise folds what is seen by so many cells; its size in metres, and how fast it rises, metres a second |
+| `detail`, `detail_size`, `detail_rise` | 0, 0.3, 1 | a fine noise folds what is seen by so many cells; its size in metres, and how fast it rises, metres a second. It carries nothing through a wall: where a module of the author's writes `record.solid`, 1 is a wall and 0, the default, open air |
 | `lobe` | 0.5 | how much the sun shines through towards the eye, -0.95 to 0.95 |
 | `brightest` | 0 | the glow is scaled down to no more than this by its strongest channel; 0 is no limit |
 | `crisp` | 1 | 1 to 8: the power the glow is kept under, for flames with sharp edges |
@@ -797,7 +797,11 @@ effect hearth {
 
 **A fire.** The cells the level goes through are solid (`solid_world`). Its bed is found once: the cells right over a
 solid one, within `emitter.radius` of the middle and `emitter.deep` of the height `emitter.base` over the effect, so
-the flame stands on whatever is there, logs or ground, and one that hangs in the air burns from a disc. The bed gives
+the flame stands on whatever is there, logs or ground, and one that hangs in the air burns from a disc. It keeps clear
+of walls: nothing burns on the rim of a barrel, behind it or within `clear` metres of its sides, so the flame stands in
+the middle and rises out of it instead of licking over the iron. A wall is what is solid 0.14 m higher than a floor looks
+in cells of that size (0.24 m in the near fire's) and is met after some air on the way from the middle: a heap of wood in
+the middle is fuel, not a wall. The bed gives
 off fuel in spots that come and go; fuel that is hot enough burns to heat and smoke, the heat lifts it, the wind bends
 it the more the higher it is over the bed, and cooling ends the flame. What leaves the box of the flame goes on in
 `plume`, large cells in a box of its own. Hot soot glows, soot that has cooled absorbs and scatters the light.
@@ -1206,7 +1210,7 @@ the emitters `drops` and `grains` ("Grids and fluids").
 |---|---|---|---|
 | `show_fire` | anywhere | `bool blast = false`; `float glows = 160`; `float power = 3.5`; `float hottest = 1.8`; `float absorbs = 2`; `float absorbs_hot = 0`; `float albedo = 0.6`; `float lights = 0.7`; `float share = system.share` | The record of a `volume` for flames: hot soot glows by a power of its heat, cooled soot absorbs and scatters. `glows` is the light of a metre, `hottest` the heat of the core, `absorbs_hot` the share of the absorption that soot keeps while it glows, `lights` how much of the fire's light its own smoke receives |
 | `show_plume` | anywhere | `float absorbs = 6`; `float albedo = 0.6`; `float lights = 0.7`; `vec3 flame = (0, 1, 0)`; `float share = system.share` | The record of a `volume` for the smoke far from the flame, lit by the fire at `flame` as well |
-| `fire_bed` | `cell.update` | - | Finds the bed: the air directly over solid cells near the height of the fire, and a little of that at the height itself, so that a fire in the air burns as well |
+| `fire_bed` | `cell.update` | `float clear = 0.12` | Finds the bed: the air directly over solid cells near the height of the fire, and a little of that at the height itself, so that a fire in the air burns as well. `clear` is how far from a wall it burns in full |
 | `fire_feeds` | `cell.update` | - | What the bed gives off: fuel and heat, unevenly and with the rhythm of a fire of its size, and steam and smoke once it has gone out |
 | `fire_wind` | `cell.update` | `float share = 2`; `float sheltered = 0.5`; `float at_ground = 0` | The wind takes the gas along, the more the higher it is above what shelters it; `sheltered` is that height in metres, `at_ground` the share at the very bottom |
 | `fire_flickers` | `cell.update` | `float strength = 7`; `float size = 0.22` | Small eddies that are finer than the cells and tear a flame into tongues |

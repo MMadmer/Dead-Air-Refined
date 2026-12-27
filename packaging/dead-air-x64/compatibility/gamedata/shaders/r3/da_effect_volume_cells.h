@@ -15,6 +15,7 @@ struct VolumeCell
 	float3 glow;
 	float density;
 	float3 color;
+	float wall;		// 1: solid, nothing of the gas is in it
 };
 
 VolumeCell da_volume_cell(uint3 brick, uint3 at)
@@ -25,6 +26,7 @@ VolumeCell da_volume_cell(uint3 brick, uint3 at)
 	made.glow = float3(f16tof32(words.x), f16tof32(words.x >> 16), f16tof32(words.y));
 	made.density = max(f16tof32(words.y >> 16), 0.0f);
 	made.color = float3(f16tof32(words.z), f16tof32(words.z >> 16), f16tof32(words.w));
+	made.wall = saturate(f16tof32(words.w >> 16));
 	return made;
 }
 

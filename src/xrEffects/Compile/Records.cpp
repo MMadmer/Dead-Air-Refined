@@ -59,6 +59,7 @@ constexpr Standard volume[]{
     {"record.glow", types::vec3, {}},      // of a metre
     {"record.density", types::number, {}}, // the share of the light that is lost in a metre, as an exponent
     {"record.color", types::vec4, {1, 1, 1, 1}},
+    {"record.solid", types::number, {}}, // 1: a wall, the noise of `detail` shows no gas through it
 };
 constexpr Standard sheet[]{
     {"record.position", types::vec3, {}},

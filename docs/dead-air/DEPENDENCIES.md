@@ -250,8 +250,15 @@ A rebuild from a chunk map is an optimisation on top of the bundle format, never
 - A build folder is configured and built in a console of the UTF-8 code page (`chcp 65001`), as the build scripts do. The
   compiler names the headers it includes in the console's code page, and Ninja recognises those lines by their bytes: under
   another code page nothing is rebuilt when a header changes.
-- Debug, Dev and Release builds use the same source graph. Release is linked with whole-program optimisation; Dev is
-  the same code without it, for the turnaround of an edit.
+- Debug, Dev and Release builds use the same source graph. Release is linked with whole-program optimisation and the
+  profile of the game at work; Dev is the same code without them, for the turnaround of an edit on the stand and in the
+  tests: 22 s from an edit of one file of the game to the program, where the link alone of a Release one takes 200 s. It
+  is no program to play: a frame costs the game thread 11.6 ms where Release takes 8.6 (`l01_escape`, 1440p, Extreme).
+- Whole-program optimisation is for every module of the engine or for none. The linker resolves a virtual call by the
+  overrides it sees, and does not see those of a module compiled apart: see "Tried, measured, rejected" in
+  `OPTIMIZATION_PLAN.md`. A library may stay out of it when no virtual function of its own that has a body is called by
+  the engine through a base while the override is seen only inside the library. Jolt's `Shape` is such a base: that its
+  calls stay virtual rests on `SolverShape.cpp`, which includes the shapes that override them.
 - The engine, the renderer and the game are one program: every module of `src` is a library of objects linked into
   `xrEngine.exe`, and so are LuaJIT, luabind, SDL3, mimalloc and Jolt. What stays a DLL is what a vendor ships as one
   (the upscalers, the shader compiler) and `xrVoxel.dll`, which the authoring tool loads as well.

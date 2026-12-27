@@ -56,7 +56,7 @@ inline void tell(const std::vector<Problem>& problems)
         CHECK(problem.warning, "%s", to_text(problem).c_str());
 }
 
-struct EmptyWorld final : World
+struct EmptyWorld : World
 {
     // A floor at the height of nothing.
     void cast(const Question& question) const override

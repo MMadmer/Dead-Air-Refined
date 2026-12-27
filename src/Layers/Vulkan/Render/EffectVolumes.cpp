@@ -62,6 +62,8 @@ class SmokeInAir final : public R_draw_setup
 
 class EffectVolumes::Pass final : public IBlender
 {
+    static constexpr size_t most_writes = 4; // of one pass
+
     const pcstr m_name;
     const std::vector<std::pair<pcstr, pcstr>> m_textures;
     ref_shader m_shader;
@@ -101,14 +103,16 @@ public:
         u32 slot = 0;
         for (gvk::ShaderResourceView* const read : reads)
             cmd_list.set_Resource(gvk::Stage::CS, slot++, read);
-        std::array<gvk::UnorderedAccessView*, 2> bound{};
+        VERIFY(writes.size() <= most_writes);
+        std::array<gvk::UnorderedAccessView*, most_writes> bound{};
         std::ranges::copy(writes, bound.begin());
-        constexpr u32 kept[]{~0u, ~0u};
+        std::array<u32, most_writes> kept;
+        kept.fill(~0u);
         gvk::Context* const context = HW.get_context(cmd_list.context_id);
-        context->CSSetUnorderedAccessViews(0, u32(writes.size()), bound.data(), kept);
+        context->CSSetUnorderedAccessViews(0, u32(writes.size()), bound.data(), kept.data());
         cmd_list.Compute(groups[0], groups[1], groups[2]);
         bound.fill(nullptr);
-        context->CSSetUnorderedAccessViews(0, u32(writes.size()), bound.data(), kept);
+        context->CSSetUnorderedAccessViews(0, u32(writes.size()), bound.data(), kept.data());
         for (slot = 0; slot < reads.size(); ++slot)
             cmd_list.set_Resource(gvk::Stage::CS, slot, nullptr);
     }
@@ -242,7 +246,7 @@ void EffectVolumes::Destroy()
     m_volumes_count = m_sheets_count = 0;
     m_show = nullptr;
     m_has_card = m_is_ready = false;
-    for (Cells* const cells : {&m_dense, &m_filled, &m_lit, &m_mixed, &m_glows})
+    for (Cells* const cells : {&m_dense, &m_filled, &m_lit, &m_mixed, &m_walls, &m_glows})
         cells->drop();
     m_rays.drop();
     m_depths.drop();
@@ -309,7 +313,7 @@ bool EffectVolumes::reserve_cells(const std::array<u32, 3>& size)
     if (wanted == m_size)
         return true;
     const auto part = [&](const u32 of) { return std::array{(wanted[0] + of - 1) / of, (wanted[1] + of - 1) / of, (wanted[2] + of - 1) / of}; };
-    const bool made = create(m_mixed, wanted, gvk::FORMAT_R16G16B16A16_FLOAT) && create(m_dense, part(2), gvk::FORMAT_R16_FLOAT) &&
+    const bool made = create(m_mixed, wanted, gvk::FORMAT_R16G16B16A16_FLOAT) && create(m_walls, wanted, gvk::FORMAT_R8_UNORM) && create(m_dense, part(2), gvk::FORMAT_R16_FLOAT) &&
         create(m_lit, part(2), gvk::FORMAT_R16G16B16A16_FLOAT) && create(m_filled, part(4), gvk::FORMAT_R16_FLOAT);
     m_size = made ? wanted : std::array<u32, 3>{};
     return made;
@@ -705,12 +709,12 @@ void EffectVolumes::draw(CBackend& cmd_list, const Volume& volume)
     const auto& bricks = volume.bricks;
     fill(cmd_list, volume);
     m_light->run(cmd_list, {(bricks[0] + 1) / 2, (bricks[1] + 1) / 2, (bricks[2] + 1) / 2}, {m_dense.read, m_filled.read}, {m_lit.write}, constants);
-    m_mix->run(cmd_list, bricks, {records, m_lit.read}, {m_mixed.write, m_glows.write}, constants);
+    m_mix->run(cmd_list, bricks, {records, m_lit.read}, {m_mixed.write, m_glows.write, m_walls.write}, constants);
 
     // A pixel more on each side for those the picture mixes.
     const auto small_of = [&](const int at, const int size, const int more) { return std::clamp(at / int(side) + more, 0, (size + int(side) - 1) / int(side)); };
     const Irect rays = Irect{}.set(small_of(rect.lt.x, int(width), -2), small_of(rect.lt.y, int(height), -2), small_of(rect.rb.x, int(width), 3), small_of(rect.rb.y, int(height), 3));
-    m_march->run(cmd_list, {u32(rays.width() + 7) / 8, u32(rays.height() + 7) / 8, 1}, {m_mixed.read, m_filled.read, m_dense.read, m_glows.read}, {m_rays.write, m_depths.write}, [&] {
+    m_march->run(cmd_list, {u32(rays.width() + 7) / 8, u32(rays.height() + 7) / 8, 1}, {m_mixed.read, m_filled.read, m_dense.read, m_glows.read, m_walls.read}, {m_rays.write, m_depths.write}, [&] {
         constants();
         cmd_list.set_c("da_volume_rect", float(rays.lt.x), float(rays.lt.y), float(rays.width()), float(rays.height()));
     });

@@ -24,6 +24,8 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "The engine is one program" FORCE)
 
 add_compile_definitions($<IF:$<CONFIG:Debug>,_DEBUG,NDEBUG>)
 
+# (For every module or for none: MSVC's linker calls a virtual function directly when it sees no override of it, and it does
+# not see one in a module compiled apart. docs/dead-air/DEPENDENCIES.md, "Build policy".)
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
 
 include(XRay.Compiler.${_compiler})

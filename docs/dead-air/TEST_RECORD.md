@@ -643,3 +643,20 @@ at 26.6 degrees unless named.
 | The end at 260 .. 140 m by twenty from one place (the plants' cards), the sun at 51.7 degrees | A shadow within the band is paler, past it there is none |
 | Plants in the maps, three views | Near 17-19 before, 22-34 now; middle 64-89 before, 108-129 now; far the same (318, 362, 434): the distance is as it was |
 | The sun's GPU time, three views | 2.02, 2.48, 2.21 ms before; 2.10, 2.71, 2.37 ms now: the shadows that were missing |
+
+## A camp fire in a barrel (1.7.0)
+
+The levels' camp fires, 27.12.2026: 258 of 395 stand in a barrel whose wall is 0.39 to 0.43 m from the middle, with the rim
+0.05 to 0.1 m over the fire. The suite `effects_fires`, `a_fire_in_a_barrel_stays_in_it` builds that barrel; the light of the
+cells over the rim up to 0.8 m, by the distance from the middle.
+
+| What | Before | Now |
+|---|---|---|
+| The near fire (cells of 4 cm): light behind the wall | 0 | 0 |
+| The near fire: the share of the light over the rim that is 0.3 m and further out | 11.8 % | 2.3 % |
+| The far fire (cells of 8 cm): the same share | 6.0 % | 1.6 % |
+| On open ground, `the_presets_burn`: the least light of the camp fire, the big one and the hearth | 6314, 10041, 67 | the same |
+| The same three sunk 0.12 m into the ground | not measured | 6746, 11710, 103 |
+
+The rule that finds the bed was run over the places of all 395 fires as well: it puts none of them out, and keeps 0.96 of
+the bed near and 0.88 of it far (medians).

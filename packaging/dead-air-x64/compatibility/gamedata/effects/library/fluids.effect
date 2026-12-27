@@ -226,6 +226,7 @@ module show_fog {
     code {
         record.density = cell.smoke * absorbs
         record.color = color(pow(albedo, 0.4545), pow(albedo, 0.4545), pow(albedo, 0.4545), 1)
+        record.solid = cell.solid
     }
 }
 

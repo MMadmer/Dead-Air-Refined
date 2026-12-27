@@ -14,6 +14,7 @@ endforeach()
 add_compile_options(
     /EHsc
     /Zi # debug information in every configuration
+    /Zc:inline # no copy of an inline function in an object nothing of which calls it
     # CMake (CMP0092) names no level, and the compiler's default hides the uninitialised variables (C4700). The modules that
     # keep to the higher one are listed in XRay.Warnings.cmake.
     $<IF:$<BOOL:$<TARGET_PROPERTY:XRAY_STRICT>>,/W4,/W3>

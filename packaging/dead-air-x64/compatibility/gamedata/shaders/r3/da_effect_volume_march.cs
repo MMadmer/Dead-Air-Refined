@@ -12,6 +12,7 @@ Texture3D<float4> s_mix : register(t0);
 Texture3D<float> s_filled : register(t1);
 Texture3D<float> s_dense : register(t2);
 Texture3D<float3> s_glows : register(t3);
+Texture3D<float> s_walls : register(t4);
 Texture3D s_cloud_detail;	// three octaves of cells
 
 RWTexture2D<float4> u_ray : register(u0);
@@ -22,6 +23,8 @@ uniform float4 da_volume_frame;	// x: a number of the frame
 
 float4 mix_at(float3 cell) { return s_mix.SampleLevel(smp_rtlinear, da_volume_uvw(cell, 1.0f), 0); }
 
+float wall_at(float3 cell) { return s_walls.SampleLevel(smp_rtlinear, da_volume_uvw(cell, 1.0f), 0); }
+
 float4 folded(float3 cell)
 {
 	const float shown = da_volume_face(cell);
@@ -31,7 +34,9 @@ float4 folded(float3 cell)
 		float3 q = cell * (da_volume_texel.w * da_volume_detail.y);
 		q.y = (q.y - da_volume_detail.z) * 0.5f;
 		const float3 n = s_cloud_detail.SampleLevel(smp_linear, q, 0).rgb - 0.6f;
-		cell += float3(n.r + 0.6f * n.b, 0.35f * n.b, n.g - 0.6f * n.b) * da_volume_detail.x;
+		const float3 aside = float3(n.r + 0.6f * n.b, 0.35f * n.b, n.g - 0.6f * n.b) * da_volume_detail.x;
+		// Not through a wall: what burns in a barrel does not show on the outside of it.
+		cell += aside * saturate(1.0f - 2.5f * max(wall_at(cell + aside * 0.5f), wall_at(cell + aside)));
 	}
 	float4 it = mix_at(cell);
 	[branch] if (da_volume_glows.w > 1.0f)

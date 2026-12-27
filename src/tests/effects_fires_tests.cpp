@@ -7,6 +7,7 @@
 #include "xrCore/xr_ini.h"
 #include "xrEffects/Classic/Definitions.h"
 #include "xrEffects/Classic/Fog.h"
+#include "xrEffects/Program/Solid.h"
 
 #include <algorithm>
 #include <cmath>
@@ -170,7 +171,8 @@ TEST(effects_fires, the_presets_burn)
             text.insert(at + grid.size(), " target = processor");
         }
         Stage_of stage(text);
-        for (const float height : {0.f, 3.f})
+        // On the ground, a little under it, where its surface is one layer of large cells, and in the air.
+        for (const float height : {0.f, -0.12f, 3.f})
         {
             const Handle fire = stage.player.play("fire", {.place = {.position = {0, height, 0}}});
             // A flame flickers: the least of several looks.
@@ -183,11 +185,103 @@ TEST(effects_fires, the_presets_burn)
                 least = std::min(least, seen.light);
                 light += seen.light / 8;
             }
-            printf("    %s at %.0f m: light %.0f, %.0f at the least\n", preset.c_str(), height, light, least);
+            printf("    %s at %.2f m: light %.0f, %.0f at the least\n", preset.c_str(), height, light, least);
             // One of a fireplace is a small one; nothing burns in the air but on a little of its fuel.
             CHECK(least > (height > 0 ? 0 : preset == "fireplace" ? 40 : 4000), "%s does not burn", preset.c_str());
             stage.player.remove(fire);
         }
+    }
+#endif
+}
+
+// The barrels the levels' camp fires burn in: a wall of two sheets 0.39 and 0.43 metres from the middle, whose rim is 0.08 over
+// the effect, with earth in it and the ground round it lower.
+struct BarrelWorld final : EmptyWorld
+{
+    static constexpr float inner = 0.39f, outer = 0.43f, rim = 0.08f, earth = -0.1f, ground = -0.35f;
+
+    void find_solid(const Fmatrix& place, const std::array<u32, 3>& cells, const std::span<u32> bits) const override
+    {
+        Fmatrix to_cells;
+        to_cells.invert_44(place);
+        Solid solid(cells, bits);
+        const auto face = [&](std::array<Fvector, 3> corners) {
+            for (Fvector& corner : corners)
+                to_cells.transform_tiny(corner);
+            solid.add(corners);
+        };
+        constexpr u32 sides = 14;
+        const auto at = [](const u32 side, const float away, const float height) {
+            const float turn = float(side % sides) * PI_MUL_2 / sides;
+            return Fvector{std::cos(turn) * away, height, std::sin(turn) * away};
+        };
+        const auto band = [&](const float away, const float height, const float other_away, const float other_height) {
+            for (u32 side = 0; side < sides; ++side)
+            {
+                face({at(side, away, height), at(side + 1, away, height), at(side, other_away, other_height)});
+                face({at(side + 1, away, height), at(side + 1, other_away, other_height), at(side, other_away, other_height)});
+            }
+        };
+        band(inner, ground, inner, rim);
+        band(outer, ground, outer, rim);
+        band(inner, rim, outer, rim);
+        band(0, earth, inner, earth);
+        band(outer, ground, 8, ground);
+    }
+};
+
+// A fire in a barrel burns in it: nothing glows outside of the wall, and what comes out over the rim goes up.
+TEST(effects_fires, a_fire_in_a_barrel_stays_in_it)
+{
+#ifdef __SANITIZE_ADDRESS__
+    return tests::skip("the camp fire has gone through the same code, and this takes minutes there");
+#else
+    std::string configs = library_file("../configs/dead_air_x64_fire.ltx").value_or("");
+    IReader reader(configs.data(), configs.size());
+    const CInifile rules(&reader);
+    classic::Definitions all;
+    classic::Sprite sprite;
+    sprite.name = "explosions\\effects\\campfire_flame";
+    sprite.most = 1;
+    all.add(std::move(sprite));
+    all.resolve_fluids(rules);
+    const BarrelWorld barrel;
+    for (const std::string name : {"da_fire\\campfire", "da_fire\\campfire\\far"})
+    {
+        std::string why, text = classic::written(all, name, false, why);
+        for (const std::string_view grid : {"like fire_far {", "like fire {", "like fire_plume {"})
+            text.insert(text.find(grid) + grid.size(), " target = processor");
+        Stage_of stage(text, {}, &barrel);
+        stage.player.play("fire", {});
+        stage.run(3);
+        double inside = 0, behind = 0; // in the barrel and over it, outside of its wall
+        double over_it = 0, at_the_rim = 0; // over the rim, and what of it is as far out as the rim
+        for (u32 i = 0; i < 4; ++i)
+        {
+            stage.run(0.25f);
+            Show show;
+            show.make(stage.player, {});
+            Volume cells(show, 0);
+            const float wide = 2.24f / float(cells.size[0]), high = 3.36f / float(cells.size[1]);
+            for (u32 z = 0; z < cells.size[2]; ++z)
+                for (u32 y = 0; y < cells.size[1]; ++y)
+                    for (u32 x = 0; x < cells.size[0]; ++x)
+                    {
+                        const float away = std::hypot((float(x) + 0.5f) * wide - 1.12f, (float(z) + 0.5f) * wide - 1.12f);
+                        const float over = (float(y) + 0.5f) * high - 0.48f;
+                        const double light = cells.at(x, y, z)[0];
+                        (over < barrel.rim && away > barrel.outer + wide * 0.5f ? behind : inside) += light;
+                        if (over < barrel.rim || over > 0.8f)
+                            continue;
+                        over_it += light;
+                        at_the_rim += away > 0.3f ? light : 0;
+                    }
+        }
+        printf("    %s: light %.0f, behind the wall %.1f; over the rim %.0f, %.1f %% of it at the rim\n", name.c_str(), inside, behind, over_it,
+            100 * at_the_rim / over_it);
+        CHECK(inside > 20000, "it does not burn");
+        CHECK(behind < 1, "it burns through the wall");
+        CHECK(over_it > 10000 && at_the_rim < 0.03 * over_it, "it comes out over the rim beside the barrel");
     }
 #endif
 }
