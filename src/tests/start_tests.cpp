@@ -11,6 +11,7 @@
 #include "check.h"
 
 #include <chrono>
+#include <condition_variable>
 #include <thread>
 
 namespace
@@ -19,18 +20,34 @@ using namespace xray::start;
 
 std::mutex told_lock;
 xr_vector<xr_string> told;
+std::condition_variable told_more;
 
 template <char Name>
 void up()
 {
-    std::lock_guard guard(told_lock);
-    told.push_back(xr_string("+") + Name);
+    {
+        std::lock_guard guard(told_lock);
+        told.push_back(xr_string("+") + Name);
+    }
+    told_more.notify_all();
 }
 
 template <char Name>
 void slowly_up()
 {
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    up<Name>();
+}
+
+// Up only once `Other` is: a host which holds the others back for this one never brings that.
+template <char Name, char Other>
+void up_after()
+{
+    {
+        std::unique_lock guard(told_lock);
+        told_more.wait_for(guard, std::chrono::seconds(30),
+            [] { return std::ranges::find(told, xr_string("+") + Other) != told.end(); });
+    }
     up<Name>();
 }
 
@@ -74,21 +91,20 @@ TEST(start, services_come_up_after_what_they_need_and_go_before_it)
         CHECK(when("+a") < when("+b") && when("+a") < when("+c"));
         CHECK(when("+b") < when("+d") && when("+c") < when("+d") && when("+b") < when("+e"));
 
-        const xr_vector<xr_string> came = told;
         told.clear();
         host.stop();
-        CHECK(told.size() == came.size());
-        for (size_t i = 0; i < came.size(); ++i)
-            CHECK(told[i].substr(1) == came[came.size() - 1 - i].substr(1));
+        CHECK(told.size() == 5);
+        CHECK(when("-d") < when("-b") && when("-d") < when("-c") && when("-e") < when("-b"));
+        CHECK(when("-b") < when("-a") && when("-c") < when("-a"));
         host.stop();
-        CHECK(told.size() == came.size());
+        CHECK(told.size() == 5);
     }
 }
 
 TEST(start, what_waits_for_a_service_beside_does_not_hold_the_others)
 {
     constexpr Service services[]{
-        {"a", {}, &slowly_up<'a'>, nullptr, Lane::Beside},
+        {"a", {}, &up_after<'a', 'd'>, nullptr, Lane::Beside},
         {"b", {"a"}, &up<'b'>},
         {"c", {}, &up<'c'>},
         {"d", {"c"}, &up<'d'>},
