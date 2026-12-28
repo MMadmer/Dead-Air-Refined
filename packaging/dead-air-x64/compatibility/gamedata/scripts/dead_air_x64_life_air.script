@@ -124,7 +124,7 @@ local INSTEAD = {
 	GossipBounty = function()
 		for _, id in pairs(axr_task_manager.bounties_by_id) do
 			local wanted = alife():object(id)
-			if (wanted and wanted:alive()) then return happened("bounty", nil, wanted) end
+			if (wanted and IsStalker(wanted, wanted:clsid()) and wanted:alive()) then return happened("bounty", nil, wanted) end
 		end
 	end,
 	GossipTaskRepeatTimeout = function(task)
