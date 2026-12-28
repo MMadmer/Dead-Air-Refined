@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\hud_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <!-- CUIMainIngameWnd. boosters_right, boosters_step of main: the signs of medicines that work stand together at this edge; without them each has its own place -->
     <main x="0" y="0" width="1024" height="768" boosters_right="1000.53" boosters_step="18.13"/>
     <!-- what can be done with the thing under the crosshair: its picture, the button and the sign of the act. quick_action: its middle and the size of a sign; key: of a key, gap: between them, apart: between two acts. quick_info: the words of a script there is no sign for -->
     <pick_up_item x="480" y="578.84" width="64" height="64"/>
     <quick_info x="23.47" y="652.8" width="977.07" height="21.33" light_anim="ui_btn_hint" la_cyclic="0" la_texture="0" la_text="1" la_alpha="1">
-        <text font="graffiti19" align="c" vert_align="c" color="$text" complex_mode="1"></text>
+        <text font="graffiti19" font_size="17.07" align="c" vert_align="c" color="$text" complex_mode="1" line_height="22.04"></text>
     </quick_info>
     <quick_action x="504" y="652.8" width="16" height="21.33" key="18.49" gap="7.47" apart="17.07"/>
     <!-- service signs -->
@@ -15,10 +15,6 @@
         <shape style="hud_sign" kind="shield" fill="#FFFFFFFF"/>
         <texture color="$text"/>
     </invincible_static>
-    <disk_io x="963.2" y="29.16" width="14.93" height="19.91">
-        <shape style="hud_sign" kind="disk" fill="#FFFFFFFF"/>
-        <texture color="$text"/>
-    </disk_io>
     <!-- blood at the edges of sight; clean: how much of the way from the middle is free of it -->
     <indicator_bleeding x="0" y="0" width="1024" height="768" stretch="1" clean="0.42"/>
     <!-- of these the body and the thing itself tell: not shown -->
@@ -73,60 +69,60 @@
     <!-- the quick slots: not shown -->
     <quick_slot0 x="23.47" y="853.33" width="26.67" height="35.56" stretch="1">
         <counter x="0" y="19.91" width="26.67" height="15.64">
-            <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="12.8" align="r" vert_align="c" color="$text"></text>
         </counter>
     </quick_slot0>
     <quick_slot0_text x="23.47" y="893.16" width="26.67" height="15.64">
-        <text font="letterica16" align="c" vert_align="c" color="$text">quick_use_str_1</text>
+        <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text">quick_use_str_1</text>
     </quick_slot0_text>
     <quick_slot1 x="55.47" y="853.33" width="26.67" height="35.56" stretch="1">
         <counter x="0" y="19.91" width="26.67" height="15.64">
-            <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="12.8" align="r" vert_align="c" color="$text"></text>
         </counter>
     </quick_slot1>
     <quick_slot1_text x="55.47" y="893.16" width="26.67" height="15.64">
-        <text font="letterica16" align="c" vert_align="c" color="$text">quick_use_str_2</text>
+        <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text">quick_use_str_2</text>
     </quick_slot1_text>
     <quick_slot2 x="87.47" y="853.33" width="26.67" height="35.56" stretch="1">
         <counter x="0" y="19.91" width="26.67" height="15.64">
-            <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="12.8" align="r" vert_align="c" color="$text"></text>
         </counter>
     </quick_slot2>
     <quick_slot2_text x="87.47" y="893.16" width="26.67" height="15.64">
-        <text font="letterica16" align="c" vert_align="c" color="$text">quick_use_str_3</text>
+        <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text">quick_use_str_3</text>
     </quick_slot2_text>
     <quick_slot3 x="119.47" y="853.33" width="26.67" height="35.56" stretch="1">
         <counter x="0" y="19.91" width="26.67" height="15.64">
-            <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="12.8" align="r" vert_align="c" color="$text"></text>
         </counter>
     </quick_slot3>
     <quick_slot3_text x="119.47" y="893.16" width="26.67" height="15.64">
-        <text font="letterica16" align="c" vert_align="c" color="$text">quick_use_str_4</text>
+        <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text">quick_use_str_4</text>
     </quick_slot3_text>
     <!-- The tasks while the key is held, each under its mark; they are moved to the middle as they are wide. step: the first row under the name, as high as a row; about: the words of a task without steps -->
     <tasks_main x="144" y="28.44" width="693.33" height="25.6">
-        <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+        <text font="graffiti22" font_size="22.76" align="l" vert_align="c" color="$text"></text>
         <sign x="115.2" y="0" width="23.47" height="31.29" stretch="1">
             <texture>ui_inGame2_PDA_icon_Primary_mission</texture>
         </sign>
         <about x="144" y="0" width="405.33" height="21.33">
-            <text font="letterica18" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="t" color="$text" complex_mode="1" line_height="20.62"></text>
         </about>
         <step x="161.07" y="38.4" width="640" height="24.18">
-            <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text"></text>
             <sign x="-17.07" y="4.98" width="10.67" height="14.22"/>
         </step>
     </tasks_main>
     <tasks_side x="144" y="28.44" width="693.33" height="22.76">
-        <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+        <text font="graffiti22" font_size="19.91" align="l" vert_align="c" color="$text"></text>
         <sign x="115.2" y="0" width="21.33" height="28.44" stretch="1">
             <texture>ui_inGame2_PDA_icon_Secondary_mission</texture>
         </sign>
         <about x="144" y="0" width="405.33" height="21.33">
-            <text font="letterica18" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="t" color="$text" complex_mode="1" line_height="20.62"></text>
         </about>
         <step x="161.07" y="38.4" width="640" height="24.18">
-            <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text"></text>
             <sign x="-17.07" y="4.98" width="10.67" height="14.22"/>
         </step>
     </tasks_side>
@@ -156,28 +152,28 @@
         </progress_bar_stamina>
         <static_weapon x="829.87" y="712.53" width="170.67" height="31.29" whole="1"/>
         <static_cur_ammo x="133.33" y="0" width="37.33" height="21.33">
-            <text font="letterica25" align="r" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="21.33" align="r" vert_align="c" color="$text"></text>
         </static_cur_ammo>
         <static_jammed x="120.53" y="4.27" width="13.87" height="18.49">
             <shape style="hud_sign" kind="pistol" fill="#FFFFFFFF"/>
             <texture color="$bad"/>
         </static_jammed>
         <static_fire_mode x="103.47" y="9.96" width="32" height="9.96" signs="1">
-            <text font="letterica16" align="l" vert_align="c" color="$text_dim"></text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text_dim"></text>
         </static_fire_mode>
         <static_wpn_icon x="153.6" y="3.56" width="17.07" height="22.76" cell="22.76" gap="6.4"/>
         <!-- how many there are of each kind and in the launcher: not shown -->
         <static_fmj_ammo x="0" y="853.33" width="32" height="17.07">
-            <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
         </static_fmj_ammo>
         <static_ap_ammo x="0" y="853.33" width="32" height="17.07">
-            <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
         </static_ap_ammo>
         <static_third_ammo x="0" y="853.33" width="32" height="17.07">
-            <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
         </static_third_ammo>
         <static_grenade x="0" y="853.33" width="32" height="17.07">
-            <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
         </static_grenade>
         <!-- what an anomaly does: told by the picture of the world, not shown -->
         <indik_rad x="23.47" y="853.33" width="21.33" height="28.44" stretch="1"/>

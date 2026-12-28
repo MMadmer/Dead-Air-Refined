@@ -8,6 +8,7 @@
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "xrUICore/EditBox/UIEditBox.h"
+#include "xrUICore/Static/UIPadGlyph.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 
 CUIMarkName::CUIMarkName() : CUIWindow("mark_name")
@@ -60,7 +61,8 @@ void CUIMarkName::Accept()
 
 bool CUIMarkName::OnKeyboardAction(const int dik, const EUIMessages keyboard_action)
 {
-    if (keyboard_action == WINDOW_KEY_PRESSED && dik == SDL_SCANCODE_ESCAPE)
+    if (keyboard_action == WINDOW_KEY_PRESSED &&
+        (dik == SDL_SCANCODE_ESCAPE || (UIPadGlyph::InUse() && IsBinded(kUI_BACK, dik, EKeyContext::UI))))
     {
         Close();
         return true;

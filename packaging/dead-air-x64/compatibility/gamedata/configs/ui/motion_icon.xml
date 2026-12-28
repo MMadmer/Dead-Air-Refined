@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\hud_layout.py: change it there. -->
-<window>
+<window under_mods="whole">
     <!-- CUIMotionIcon. With the node window the map is round; rel_size: of the rings luminosity_progress and noise_progress round it. Neither is here: how well he is seen and heard the world tells -->
     <window rel_size="1" width="10" height="10" alignment="c"/>
 </window>

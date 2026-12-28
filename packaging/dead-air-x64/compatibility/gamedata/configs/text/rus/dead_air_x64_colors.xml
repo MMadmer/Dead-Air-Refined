@@ -58,7 +58,7 @@
 		<text>Сидорович</text>
 	</string>
 	<string id="st_da_colors_tpl_money">
-		<text>15000 RU</text>
+		<text>15 000 RU</text>
 	</string>
 	<string id="st_da_colors_tpl_weight">
 		<text>23,4 кг</text>
@@ -85,10 +85,10 @@
 		<text>Надёжный автомат под патрон 5,45x39. Прощает грязь и небрежный уход.</text>
 	</string>
 	<string id="st_da_colors_tpl_sum0">
-		<text>1200 RU</text>
+		<text>1 200 RU</text>
 	</string>
 	<string id="st_da_colors_tpl_sum1">
-		<text>3400 RU</text>
+		<text>3 400 RU</text>
 	</string>
 	<string id="st_da_colors_tpl_sell">
 		<text>Продать</text>

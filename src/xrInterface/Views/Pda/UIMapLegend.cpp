@@ -57,16 +57,6 @@ void UIMapLegend::init_from_xml(CUIXml& xml, const pcstr path)
     xml.SetLocalRoot(root);
 }
 
-void UIMapLegend::Show(const bool status)
-{
-    if (status == IsShown())
-        return;
-    inherited::Show(status);
-    // The way back closes the sheet before it closes the PDA.
-    if (GetParent())
-        GetParent()->SetKeyboardCapture(this, status);
-}
-
 void UIMapLegend::SendMessage(CUIWindow* pWnd, const s16 msg, void* pData)
 {
     if (pWnd == m_close && msg == BUTTON_CLICKED)

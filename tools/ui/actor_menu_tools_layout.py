@@ -54,7 +54,7 @@ def tools(p):
         with p.node('sort_mode', width=side(22), hint='st_da_inv_order_hint', shape='tool_button'):
             p.leaf('list', shape='menu')
             with p.node('row', shape='menu_row'):
-                p.leaf('text', font=p.font(20, False), align='l', vert_align='c')
+                p.leaf('text', **p.font(20, False), align='l', vert_align='c')
         for name, glyph in FILTERS:
             p.leaf('filter_' + name, glyph=glyph, hint='st_da_inv_filter_' + name)
         p.leaf('action', action='toggle_panel', glyph='keyboard', hint='st_da_hk_button_hint')

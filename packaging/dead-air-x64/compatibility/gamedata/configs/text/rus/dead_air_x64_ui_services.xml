@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="windows-1251"?>
 <string_table>
 	<string id="st_services_fail_space">
-		<text>Недостаточно места на диске: требуется %.1f ГБ, свободно %.1f ГБ</text>
+		<text>Недостаточно места на диске: требуется %s ГБ, свободно %s ГБ</text>
 	</string>
 	<string id="st_services_mod_requires">
 		<text>Требуется мод «%s»</text>

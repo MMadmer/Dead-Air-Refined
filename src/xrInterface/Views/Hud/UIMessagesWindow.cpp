@@ -49,7 +49,8 @@ void news_money(char (&text)[32], int sum)
 } // namespace
 
 // One piece of news. With the attribute "one_line" of its words it is a picture, a sign on it that tells what has become
-// of the thing, and one line; otherwise the time, the caption and the text, as long as it is.
+// of the thing, and one line; words without a number stand whole in full_static. Without the attribute it has the time, the
+// caption and the text, as long as it is.
 class CUIMessagesWindow::Row final : public CUIColorAnimConrollerContainer
 {
 public:
@@ -73,9 +74,15 @@ public:
         m_words = UIHelper::CreateStatic(xml, words, this, false);
         m_one_line = m_words && xml.ReadAttribInt(words, 0, "one_line", 0) == 1;
         if (m_one_line)
+        {
             m_words->SetEllipsis(true);
+            m_full = UIHelper::CreateStatic(xml, "full_static", this, false);
+        }
         if (m_back)
+        {
             m_beyond = m_back->GetWidth();
+            m_back_height = m_back->GetHeight();
+        }
         UIHelper::CreateStatic(xml, "name_static", this, false);
     }
 
@@ -115,8 +122,12 @@ public:
         SetColorAnimation("ui_main_msgs_short", LA_ONLYALPHA | LA_TEXTCOLOR | LA_TEXTURECOLOR, news.seconds * 1000.f);
         ResetColorAnimation();
 
-        const float words = m_words ? m_words->GetWndPos().y + m_words->GetHeight() : 0.f;
-        SetHeight(std::max(m_icon->GetHeight(), words) + 3.f);
+        const CUIStatic* const told = m_full && m_full->IsShown() ? m_full : m_words;
+        const float words = told ? told->GetWndPos().y + told->GetHeight() : 0.f;
+        const float height = std::max(m_icon->GetHeight(), words);
+        SetHeight(height + 3.f);
+        if (m_back)
+            m_back->SetHeight(m_back_height + height - m_icon->GetHeight());
     }
 
     pcstr GetDebugType() override { return "CUIMessagesWindow::Row"; }
@@ -165,18 +176,32 @@ private:
             news_money(text, news.count);
             m_words->SetText(text);
         }
-        else
+        else if (!m_full)
             m_words->SetText((news.text.size() ? news.text : news.caption).c_str());
+
+        const bool full = m_full && !news.count;
+        m_words->Show(!full);
+        if (m_full)
+            m_full->Show(full);
+        const float width = full ? TellInFull(news) : std::min(ui::hud_look::WidthOf(*m_words), m_words->GetWidth());
         // The shade ends as far behind the words as it is wide in the layout.
         if (m_back)
-            m_back->SetWidth(m_words->GetWndPos().x - m_back->GetWndPos().x +
-                std::min(ui::hud_look::WidthOf(*m_words), m_words->GetWidth()) + m_beyond);
+            m_back->SetWidth(m_words->GetWndPos().x - m_back->GetWndPos().x + width + m_beyond);
+    }
+
+    // As many lines as the words need, in the middle of the picture while they are lower than it.
+    float TellInFull(const ui::HudNews& news)
+    {
+        m_full->SetText((news.text.size() ? news.text : news.caption).c_str());
+        m_full->AdjustHeightToText();
+        m_full->SetWndPos({m_full->GetWndPos().x, std::max(0.f, (m_icon->GetHeight() - m_full->GetHeight()) * 0.5f)});
+        return m_full->TextItemControl()->GetVisibleWidth();
     }
 
     const u32 m_number;
     u32 m_told{};
     CUIStatic* m_back{};
-    float m_beyond{};
+    float m_beyond{}, m_back_height{};
     CUIStatic* m_icon{};
     CUIItemIcon* m_thing{};
     CUIStatic* m_sign{};
@@ -184,6 +209,7 @@ private:
     CUIStatic* m_time{};
     CUIStatic* m_caption{};
     CUIStatic* m_words{};
+    CUIStatic* m_full{};
     bool m_one_line{};
 };
 

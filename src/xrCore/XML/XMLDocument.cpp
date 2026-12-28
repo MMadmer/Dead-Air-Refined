@@ -1,6 +1,8 @@
 #include "stdafx.h"
 
 #include "XMLDocument.hpp"
+#include "ModScript.h"
+#include "XmlLayers.h"
 #include "xrCore/XMS/xms_xml.h"
 
 pcstr UI_PATH = UI_PATH_DEFAULT;
@@ -136,6 +138,19 @@ private:
     bool m_fatal;
     xr_string m_text;
 };
+
+std::shared_ptr<XmlTree> read_version(XMLDocument& document, pcstr path, const CLocatorAPI::file& version)
+{
+    auto tree = std::make_shared<XmlTree>();
+    if (IReader* file = FS.r_open(version))
+    {
+        Composer text{ document, path, false };
+        text.Add(*file);
+        FS.r_close(file);
+        tree->Parse(text.Text());
+    }
+    return tree;
+}
 } // namespace
 
 bool XMLDocument::Load(pcstr path_alias, pcstr path, pcstr xml_filename, bool fatal)
@@ -181,9 +196,130 @@ bool XMLDocument::Load(pcstr path, pcstr xml_filename, bool fatal)
     if (!Set(text.Text(), fatal))
         return false;
 
+    LayMods(path, xml_filename);
     // XMS module DOM patches ride on the parsed document
     XMS::ApplyXmlPatches(*this, xml_filename);
     return true;
+}
+
+void XMLDocument::LayMods(pcstr path, pcstr xml_filename)
+{
+    using Source = CLocatorAPI::Source;
+    using XmlLayers::Kind;
+    const auto versions_of = [path](pcstr name)
+    {
+        string_path full;
+        if (!path || !path[0])
+            return FS.versions(name);
+        FS.update_path(full, path, name);
+        return FS.versions(full);
+    };
+    const auto of_game = [](const CLocatorAPI::file& version) { return FS.source_of(version) == Source::Game; };
+    const auto of_mod = [](const CLocatorAPI::file& version)
+    {
+        const Source source = FS.source_of(version);
+        return source == Source::Mod || source == Source::Disk;
+    };
+
+    xr_vector<CLocatorAPI::file> versions = versions_of(xml_filename);
+    if (versions.empty() || of_game(versions.back()))
+        return;
+
+    // Ours is on the top, or a mod's file covers it.
+    std::shared_ptr<XmlTree> ours;
+    size_t port = CLocatorAPI::ON_DISK;
+    if (XmlLayers::kind_of(*m_tree) != Kind::Plain)
+        ours = m_tree;
+    for (auto version = versions.rbegin(); version != versions.rend(); ++version)
+    {
+        if (FS.source_of(*version) != Source::Port)
+            continue;
+        port = version->vfs;
+        if (!ours)
+            ours = read_version(*this, path, *version);
+        break;
+    }
+    if (!ours || XmlLayers::kind_of(*ours) == Kind::Plain)
+        return;
+    if (ours == m_tree)
+        versions.pop_back();
+
+    // The game had one layout for both formats, and that is the one a mod has changed.
+    constexpr std::string_view wide = "_16.xml";
+    if (xr_string plain = xml_filename; plain.ends_with(wide) && std::ranges::none_of(versions, of_game))
+    {
+        plain.replace(plain.size() - wide.size(), wide.size(), ".xml");
+        // Who has made both means the wide one here.
+        const auto has_wide = [&, made = versions.size()](const CLocatorAPI::file& version)
+        {
+            return of_mod(version) && std::ranges::any_of(std::span(versions).first(made),
+                [&](const CLocatorAPI::file& own) { return of_mod(own) && own.vfs == version.vfs; });
+        };
+        for (const CLocatorAPI::file& version : versions_of(plain.c_str()))
+            if (!has_wide(version))
+                versions.push_back(version);
+        std::ranges::stable_sort(versions, {}, [](const CLocatorAPI::file& version) { return version.vfs; });
+    }
+
+    // Places a mod gave to what it added to a form are places in the game's form, which is not ours.
+    bool with_script = false;
+    if (const pcstr script = XmlLayers::script_of(*ours))
+    {
+        string_path full;
+        FS.update_path(full, "$game_scripts$", (xr_string(script) + ".script").c_str());
+        with_script = ModScript::is_read(full);
+    }
+
+    // A mod that made its form for the wide screen alone has that one for any.
+    if (xr_string name = xml_filename; with_script && name.ends_with(".xml") && !name.ends_with(wide) && std::ranges::none_of(versions, of_mod))
+    {
+        name.replace(name.size() - xr_strlen(".xml"), xr_strlen(".xml"), wide);
+        std::ranges::copy_if(versions_of(name.c_str()), std::back_inserter(versions), of_mod);
+    }
+
+    const auto game = std::ranges::find_last_if(versions, of_game);
+    if (game.empty())
+        return;
+    if (std::ranges::none_of(versions, of_mod))
+    {
+        // The script of a mod over our layout may ask for what only the game's has.
+        if (with_script)
+            m_tree->beneath = read_version(*this, path, game.front());
+        return;
+    }
+
+    const std::shared_ptr<const XmlTree> own = ours;
+    std::shared_ptr<XmlTree> was;
+    bool replaced = false;
+    for (const CLocatorAPI::file& version : versions)
+    {
+        const Source source = FS.source_of(version);
+        const bool untouched = source == Source::Mod && version.crc == game.front().crc;
+        if (!of_mod(version) || untouched)
+            continue;
+        const std::shared_ptr<XmlTree> theirs = read_version(*this, path, version);
+        if (!theirs->Root() || XmlLayers::kind_of(*theirs) != Kind::Plain)
+            continue;
+        if (!was)
+            was = read_version(*this, path, game.front());
+
+        auto laid = std::make_shared<XmlTree>();
+        laid->CopyFrom(*ours);
+        const bool later = source == Source::Disk || (port != CLocatorAPI::ON_DISK && version.vfs > port);
+        replaced = replaced || with_script || !XmlLayers::lay(*laid, *was, *theirs, later);
+        ours = replaced ? theirs : std::move(laid);
+        Msg("* [%s]: a mod's layout %s", xml_filename, replaced ? "is in its place" : "lies over it");
+    }
+    m_tree = std::move(ours);
+    if (m_tree != own)
+        m_tree->beneath = own;
+    m_root = m_tree->Root();
+}
+
+bool XMLDocument::Demand(pcstr path, const size_t index)
+{
+    return NavigateToNode(path, index) ||
+        (!index && !GetLocalRoot() && XmlLayers::take(*m_tree, path) && NavigateToNode(path));
 }
 
 bool XMLDocument::Set(pcstr text, bool fatal)

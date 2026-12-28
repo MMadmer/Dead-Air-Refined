@@ -139,6 +139,7 @@ public:
     {
         cellPicked = 1 << 0,
         cellDimmed = 1 << 1,
+        cellRefused = 1 << 2, // whoever deals with the player does not take it
     };
 
     DRAG_CELL_EVENT m_f_item_drop;

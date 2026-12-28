@@ -1,3 +1,4 @@
+-- Gives way to the script of a mod.
 local sleep_control = nil
 
 -- the day in the picture of the sky, midnight to midnight

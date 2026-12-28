@@ -33,12 +33,12 @@ def written(p, name, x, y, w, words):
 
 def combo(p, tag, x, y, w, h=44, length=14):
     with p.node(tag, x, y, w, h, list_length=length):
-        p.leaf('list_font', font=p.font(20, False), color='$text')
+        p.leaf('list_font', **p.font(20, False), color='$text')
 
 
 def rows(p, tag, x, y, w, h, step):
     with p.node(tag, x, y, w, h, item_height=num(step * U), always_show_scroll=0, scroll_profile='thin'):
-        p.leaf('font', font=p.font(20, False), color='$text')
+        p.leaf('font', **p.font(20, False), color='$text')
         p.leaf('item', shape='row')
 
 
@@ -209,7 +209,7 @@ def developer(p):
 
 
 FORM = ('x', 'y', 'z', 'rot_x', 'rot_y', 'rot_z', 'size_x', 'size_y')
-layout.write('ui_debug_main.xml', developer, keeps=[
+layout.write('ui_debug_main.xml', developer, script='ui_debug_main', keeps=[
     'background', 'background:hint_strip', 'main_dialog:dialog', 'main_dialog:btn_quit', 'main_dialog:btn_tp', 'main_dialog:btn_anim_onHud',
     'console', 'console:input', 'console:ln', 'main_dialog:form', 'main_dialog:cap_focus_id', 'main_dialog:form:txt_focus',
     'main_dialog:cap_near_id', 'main_dialog:form:txt_near', 'main_dialog:tab', 'msg_wnd:background', 'msg_wnd:text', 'tab_size',

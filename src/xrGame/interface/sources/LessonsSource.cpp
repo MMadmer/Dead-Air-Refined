@@ -176,11 +176,9 @@ ui::LessonFact is_wounded(CActor& actor)
     return {action >= 0, action};
 }
 
-// In radiation, with a dosimeter in a quick slot.
-ui::LessonFact is_irradiated(CActor& actor)
+// With a dosimeter in a quick slot; that there is radiation is told by a measurement only.
+ui::LessonFact has_dosimeter(CActor& actor)
 {
-    if (actor.conditions().GetRadiation() < 0.01f)
-        return {};
     const int action =
         quick_slot_with(actor, [](const shared_str& section) { return !xr_strcmp(section.c_str(), dosimeter); });
     return {action >= 0, action};
@@ -230,7 +228,7 @@ constexpr SLessonFact lesson_facts[] = {
     {"slow_walk", [](CActor& actor)
         { return ui::LessonFact{(actor.MovingState() & mcAccel) && (actor.MovingState() & mcAnyMove)}; }},
     {"wounded", is_wounded},
-    {"radiation", is_irradiated},
+    {"dosimeter", has_dosimeter},
     {"dark", is_in_the_dark},
     {"torch", [](CActor& actor)
         {
@@ -285,7 +283,7 @@ CLessonsWatch s_lessons_watch;
 bool is_calm()
 {
     CGameUI* const game = CurrentGameUI();
-    if (!game || !s_lessons_watch.Calm() || g_tutorial || g_tutorial2 || g_bDisableAllInput)
+    if (!game || !psHUD_Flags.test(HUD_DRAW) || !s_lessons_watch.Calm() || g_tutorial || g_tutorial2 || g_bDisableAllInput)
         return false;
     return game->GameIndicatorsShown() && !game->TopInputReceiver() && !game->TalkMenu->IsShown() && !is_wheel_open() &&
         !game->GetCustomStatic("hud_timer");

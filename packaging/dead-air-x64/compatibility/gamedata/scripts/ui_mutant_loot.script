@@ -48,21 +48,14 @@ local function x_scale()
 	return (utils and utils.is_widescreen and utils.is_widescreen()) and 0.75 or 1
 end
 
--- The installed scripts may play a harvest animation of their own when its option is on; otherwise the cut is the
--- stock effect and its sound.
+-- The cut is the effect and the sound of the game; an animation of the harvest has been played before the window opened.
 local function play_cut()
 	knife_manager.degradate()
 	if not actor_effects then
 		return
 	end
-	local animated = dar2_animations_enhanced and axr_main and axr_main.config
-		and axr_main.config:r_value("mm_options", "enable_consumable_animation", 1, false) == true
-	if animated then
-		dar2_animations_enhanced.monster_on_actor_use_2()
-	else
-		actor_effects.use_item(db.actor:has_info("perk_butcher") and "mutant_looting_fast" or "mutant_looting")
-		xr_sound.set_sound_play(db.actor:id(), "inv_mutant_loot_animal")
-	end
+	actor_effects.use_item(db.actor:has_info("perk_butcher") and "mutant_looting_fast" or "mutant_looting")
+	xr_sound.set_sound_play(db.actor:id(), "inv_mutant_loot_animal")
 end
 
 -------------------------------------------------------------------------------------------------
@@ -70,7 +63,7 @@ class "loot_item" (CUIListBoxItem)
 
 function loot_item:__init(height) super(height)
 	self.fn = self:GetTextItem()
-	self.fn:SetFont(GetFontLetterica18Russian())
+	self.fn:SetFont(GetFontOfSize("letterica18", 14.93))
 	self.fn:SetEllipsis(true)
 end
 
@@ -144,7 +137,7 @@ function loot_ui:InitControls()
 	button("btn_ok", "button_ok")
 	button("btn_ok_all", "button_ok_all")
 	if self.cells then
-		if xml:NodeExist(form .. ":hint_strip") then xml:InitHintStrip(form .. ":hint_strip", self) end
+		if xml:NodeExist(form .. ":hint_strip") then xml:InitHintStrip(form .. ":hint_strip", self, self.form) end
 	else
 		button("btn_cancel", "button_cancel")
 	end
@@ -194,6 +187,8 @@ end
 function loot_ui:InitCallBacks()
 	self:AddCallback("button_ok", ui_events.BUTTON_CLICKED, self.OnButton_ok, self)
 	self:AddCallback("button_ok_all", ui_events.BUTTON_CLICKED, self.OnButton_ok_all, self)
+	-- the sprint key takes everything, as it does in a search of a body or a box
+	self:AddInput(-1, -1, bind_to_dik(key_bindings.kSPRINT_TOGGLE), "ui_st_take_all", self.OnButton_ok_all, self)
 	self:AddCallback("button_cancel", ui_events.BUTTON_CLICKED, self.OnButton_cancel, self)
 	self:AddCallback("list_window", ui_events.LIST_ITEM_CLICKED, self.OnListItemClicked, self)
 	self:AddCallback("list_window", ui_events.WINDOW_LBUTTON_DB_CLICK, self.OnListItemDbClicked, self)
@@ -264,7 +259,7 @@ function loot_ui:AddItemToList(sec, count)
 	item.fn:SetWndSize(self.name_size)
 	item.fn:SetText(game.translate_string(ini:r_string_ex(sec, "inv_name") or sec))
 	item.count = item:AddTextField("x" .. count, self.count_size.x)
-	item.count:SetFont(GetFontLetterica16Russian())
+	item.count:SetFont(GetFontOfSize("letterica18", 14.22))
 	item.count:SetWndPos(vector2():set(self.name_size.x + 4, 0))
 	item.count:SetWndSize(self.count_size)
 
@@ -441,15 +436,9 @@ function loot_ui:OnKeyboard(dik, keyboard_action)
 	if CUIScriptWnd.OnKeyboard(self, dik, keyboard_action) then
 		return true
 	end
-	if pressed and not gamepad_in_use() then
-		if dik == DIK_keys.DIK_RETURN then
-			self:OnButton_ok()
-			return true
-		-- the sprint key takes everything, as it does in a search of a body or a box
-		elseif dik_to_bind(dik) == key_bindings.kSPRINT_TOGGLE then
-			self:OnButton_ok_all()
-			return true
-		end
+	if pressed and not gamepad_in_use() and dik == DIK_keys.DIK_RETURN then
+		self:OnButton_ok()
+		return true
 	end
 	return false
 end

@@ -85,6 +85,9 @@ void UITaskListWndItem::Init(CUIXml& xml, const pcstr path)
 void UITaskListWndItem::Show(const ui::TaskView& task, const ui::StepView* const step)
 {
     const bool is_task = !step;
+    // The card of what stood here before goes, that of the new one comes in its time.
+    if (const std::pair now(task.id, step ? step->id : u16(-1)); std::exchange(m_of, now) != now)
+        ForgetHint();
     const auto show = [](CUIWindow* const part, const bool shown) {
         if (part)
             part->Show(shown);
@@ -112,7 +115,7 @@ void UITaskListWndItem::ShowTask(const ui::TaskView& task)
     m_name->SetText(task.name.c_str());
     m_name->SetTextColor(task.followed ? m_color_active : task.read ? m_color_read : m_color_unread);
     if (m_btn_view)
-        m_btn_view->SetCheck(task.marked);
+        m_btn_view->SetCheck(!task.marked);
 }
 
 void UITaskListWndItem::ShowStep(const ui::TaskView& task, const ui::StepView& step)
@@ -142,7 +145,7 @@ void UITaskListWndItem::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
     if (msg == BUTTON_CLICKED && pWnd == m_btn_focus && to_map)
         to_map();
     else if (msg == BUTTON_CLICKED && pWnd == m_btn_view && mark)
-        mark(m_btn_view->GetCheck());
+        mark(!m_btn_view->GetCheck());
     else
         inherited::SendMessage(pWnd, msg, pData);
 }
@@ -156,6 +159,12 @@ void UITaskListWndItem::OnFocusReceive()
 void UITaskListWndItem::OnFocusLost()
 {
     inherited::OnFocusLost();
+    ForgetHint();
+}
+
+void UITaskListWndItem::ForgetHint()
+{
+    m_over = Device.dwTimeContinual;
     if (std::exchange(m_hinted, false) && hint)
         hint(false);
 }
@@ -249,28 +258,37 @@ void UITaskListWnd::Show(const bool status)
     if (status == IsShown())
         return;
     inherited::Show(status);
-
-    auto& focus = UI().Focus();
-    CUIWindow* const page = GetMessageTarget();
     if (status)
     {
-        page->SetKeyboardCapture(this, true);
-        focus.LockToWindow(this);
         m_binder.Forget();
         m_binder.Show(ui::tasks());
-        if (UIPadGlyph::InUse())
-        {
-            if (const CUIWindow* const first = m_rows->Row(0))
-                focus.SetFocused(first);
-            else
-                GetUICursor().WarpToWindow(m_rows, true);
-        }
+    }
+    TakeKeys(status);
+}
+
+void UITaskListWnd::TakeKeys(const bool take)
+{
+    auto& focus = UI().Focus();
+    CUIWindow* const page = GetMessageTarget();
+    if (!take)
+    {
+        if (page->GetKeyboardCapturer() == this)
+            page->SetKeyboardCapture(this, false);
+        if (focus.GetLocker() != this)
+            return;
+        focus.Unlock();
+        if (page->IsShown())
+            page->SendMessage(page, WINDOW_KEYBOARD_CAPTURE_LOST, this);
         return;
     }
-    if (page->GetKeyboardCapturer() == this)
-        page->SetKeyboardCapture(this, false);
-    if (focus.GetLocker() == this)
-        focus.Unlock();
+    page->SetKeyboardCapture(this, true);
+    focus.LockToWindow(this);
+    if (!UIPadGlyph::InUse())
+        return;
+    if (const CUIWindow* const first = m_rows->Row(0))
+        focus.SetFocused(first);
+    else
+        GetUICursor().WarpToWindow(m_rows, true);
 }
 
 void UITaskListWnd::Update()

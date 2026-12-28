@@ -78,6 +78,7 @@ void CUIActorMenu::Construct()
     {
         AttachChild(m_pUpgradeWnd);
         m_pUpgradeWnd->SetAutoDelete(true);
+        m_pUpgradeWnd->Show(false);
     }
     else
     {
@@ -111,6 +112,7 @@ void CUIActorMenu::Construct()
     m_ItemInfo = xr_new<CUIItemInfo>();
     m_ItemInfo->InitItemInfo(ACTOR_MENU_ITEM_XML);
     m_ItemInfo->Hide();
+    InitInfoPlaces(xml);
 
     InitInventoryTools();
     if (m_bench_frame)
@@ -143,6 +145,35 @@ void CUIActorMenu::InitTrashSign(CUIXml& xml)
     m_trash_sign->SetWndSize({29.0f * UI().get_current_kx(), 36.0f});
     m_trash_sign->SetStretchTexture(true);
     m_trash_sign->InitTexture("ui_inGame2_inv_trash");
+}
+
+void CUIActorMenu::InitInfoPlaces(CUIXml& xml)
+{
+    m_info_back = UIHelper::CreateStatic(xml, "info_back", this, false);
+    if (m_info_back)
+        m_info_back->Show(false);
+
+    const XML_NODE root = xml.GetLocalRoot();
+    xml.SetLocalRoot(xml.NavigateToNode("info_places", 0));
+    const XML_NODE places = xml.GetLocalRoot();
+    constexpr std::pair<EMenuMode, pcstr> nodes[] = {
+        {mmInventory, "inventory"}, {mmTrade, "trade"}, {mmUpgrade, "upgrade"}, {mmDeadBodySearch, "search"}};
+    for (const auto& [mode, node] : nodes)
+    {
+        if (!places || !xml.NavigateToNode(node, 0))
+            continue;
+        SInfoPlace& place = m_info_places[mode];
+        const auto number = [&](pcstr attribute) { return xml.ReadAttribFlt(node, 0, attribute); };
+        place.room.set(number("x"), number("y"), number("x") + number("width"), number("y") + number("height"));
+        xml.SetLocalRoot(xml.NavigateToNode(node, 0));
+        for (size_t i = 0, count = size_t(xml.GetNodesNum(xml.GetLocalRoot(), "top")); i != count; ++i)
+            place.tops.push_back(xml.ReadAttribFlt("top", i, "y"));
+        xml.SetLocalRoot(places);
+        if (place.tops.empty())
+            place.tops.push_back(place.room.lt.y);
+        std::ranges::sort(place.tops);
+    }
+    xml.SetLocalRoot(root);
 }
 
 void CUIActorMenu::InitSounds(CUIXml& xml)

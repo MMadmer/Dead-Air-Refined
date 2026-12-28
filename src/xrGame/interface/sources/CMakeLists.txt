@@ -26,4 +26,5 @@ target_sources(xrGameInterface PRIVATE
     TutorialsSource.cpp
     WheelSource.cpp
     WorkshopSource.cpp
+    Words.h
 )

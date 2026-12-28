@@ -13,6 +13,7 @@
 #include "object/Entity.h"
 #include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrEngine/IGame_Level.h"
+#include "xrScriptEngine/script_function.hpp"
 #include "xrUICore/Windows/UIWindow.h"
 
 extern Fvector4 g_pda_screen_affects;
@@ -59,23 +60,14 @@ bool glass_seen{}; // on the device in the hands, or as a window of the interfac
 // What the scripts know of the screen: the charge and the interference, 0 to 1. They are asked while the glass is seen.
 struct ScriptSource
 {
-    luabind::functor<float> ask;
-    float value{};
+    CScriptFunction<float> ask;
+    float otherwise;
+    float value{otherwise};
 
-    void find(pcstr name, float otherwise)
-    {
-        if (!GEnv.ScriptEngine->functor(name, ask))
-            ask = {};
-        value = otherwise;
-    }
-    void refresh()
-    {
-        if (ask)
-            value = clampr(ask(), 0.f, 1.f);
-    }
+    void refresh() { value = ask.find() ? clampr(ask(), 0.f, 1.f) : otherwise; }
 };
-ScriptSource power;
-ScriptSource interference;
+ScriptSource power{CScriptFunction<float>("dead_air_x64_pda3d.get_power"), 1.f};
+ScriptSource interference{CScriptFunction<float>("dead_air_x64_pda3d.get_interference"), 0.f};
 constexpr float script_period = 0.25f;
 constexpr float dark_from = 0.41f; // the blackout of model_pda_screen.ps
 float script_at{};
@@ -165,16 +157,8 @@ void look_at_glass(const bool seen)
     if (std::exchange(glass_seen, seen) == seen)
         return;
     if (seen)
-    {
-        power.find("dead_air_x64_pda3d.get_power", 1.f);
-        interference.find("dead_air_x64_pda3d.get_interference", 0.f);
         refresh_scripts();
-        x_smooth = wanted_interference();
-        return;
-    }
-    power = {};
-    interference = {};
-    x_smooth = 0.f;
+    x_smooth = seen ? wanted_interference() : 0.f;
 }
 
 enum class EDir : u8

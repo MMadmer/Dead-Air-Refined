@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\pda_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <frame1 x="0" y="49.78" width="961.42" height="630.04" shape="screen"/>
 </w>

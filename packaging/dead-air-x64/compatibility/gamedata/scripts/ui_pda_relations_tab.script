@@ -1,3 +1,4 @@
+-- Gives way to the script of a mod.
 -- The page of the relations. The engine draws it (pda_relations.xml) and asks the functions below for what only the
 -- scripts know: the factions of the table, the companions and their orders.
 

@@ -154,8 +154,8 @@ void CUIMainIngameWnd::Init()
 
     m_icons = UIHelper::CreateScrollView(xml, "icons_scroll_view", this);
     m_invincible = UIHelper::CreateStatic(xml, "invincible_static", nullptr);
-    m_disk = UIHelper::CreateStatic(xml, "disk_io", this);
-    m_disk->Show(false);
+    // Only the layout of a mod has it.
+    m_disk = UIHelper::CreateStatic(xml, "disk_io", this, false);
 
     InitBoosts(xml);
     InitFlashingIcons(xml);
@@ -279,8 +279,12 @@ void CUIMainIngameWnd::ShowSigns(const std::array<ui::HudDegree, size_t(ui::HudS
         const SSign& sign = m_signs[i];
         if (!sign.icon)
             continue;
-        sign.icon->Show(degree != 0);
-        if (!degree)
+        // A sign may stand off the screen: the layout keeps its node for the modules and shows nothing of it.
+        Frect place;
+        sign.icon->GetAbsoluteRect(place);
+        const bool seen = degree != 0 && place.lt.x < UI_BASE_WIDTH && place.lt.y < UI_BASE_HEIGHT;
+        sign.icon->Show(seen);
+        if (!seen)
             continue;
         string128 texture;
         strconcat(texture, maingame_signs[i].texture, colors[degree]);
@@ -348,6 +352,8 @@ void CUIMainIngameWnd::ShowInvincible(bool invincible)
 
 void CUIMainIngameWnd::ShowDisk()
 {
+    if (!m_disk)
+        return;
     constexpr float fades = 1.f; // seconds
     if (FS.dwOpenCounter.exchange(0) > 0)
         m_disk_at = Device.fTimeGlobal;

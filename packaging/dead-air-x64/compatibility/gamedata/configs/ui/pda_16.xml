@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\pda_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <main x="0" y="0" width="1024" height="768"/>
     <auto_static x="0" y="0" width="1024" height="27.02" shape="pda_body"/>
     <auto_static x="0" y="740.98" width="1024" height="27.02" shape="pda_body"/>
@@ -34,10 +34,10 @@
     <!-- module_page: of a layout of a module that has a tab, from the corner of the glass -->
     <module_page x="0" y="49.78" width="977.07" height="630.04"/>
     <clock_wnd x="900.27" y="29.16" width="64" height="22.76">
-        <text font="graffiti22" align="r" vert_align="c" color="$screen_ink"></text>
+        <text font="graffiti22" font_size="19.91" align="r" vert_align="c" color="$screen_ink"></text>
     </clock_wnd>
-    <clock_date_wnd x="900.27" y="51.2" width="64" height="17.07">
-        <text font="letterica16" align="r" vert_align="c" color="$screen_ink"></text>
+    <clock_date_wnd x="894.93" y="50.49" width="69.33" height="18.49">
+        <text font="letterica18" font_size="16.36" align="r" vert_align="c" color="$screen_ink"></text>
     </clock_date_wnd>
     <close_button x="971.73" y="33.42" width="23.47" height="31.29" hint="pda_btn_close">
         <shape style="tool_button"/>
@@ -49,33 +49,33 @@
     <tab x="56.53" y="31.29" width="816" height="39.82">
         <button x="0" y="0" width="135.11" height="39.82" hint="pda_btn_quests_hint" id="eptTasks">
             <shape style="tab"/>
-            <text font="graffiti19" align="c" vert_align="c">pda_btn_quests</text>
+            <text font="graffiti19" font_size="18.49" align="c" vert_align="c">pda_btn_quests</text>
         </button>
         <button x="136.18" y="0" width="135.11" height="39.82" hint="pda_btn_ranking_hint" id="eptRanking">
             <shape style="tab"/>
-            <text font="graffiti19" align="c" vert_align="c">pda_btn_ranking</text>
+            <text font="graffiti19" font_size="18.49" align="c" vert_align="c">pda_btn_ranking</text>
         </button>
         <button x="272.36" y="0" width="135.11" height="39.82" hint="pda_btn_relations_hint" id="eptRelations">
             <shape style="tab"/>
-            <text font="graffiti19" align="c" vert_align="c">pda_btn_relations</text>
+            <text font="graffiti19" font_size="18.49" align="c" vert_align="c">pda_btn_relations</text>
         </button>
         <button x="408.53" y="0" width="135.11" height="39.82" hint="pda_btn_contacts_hint" id="eptContacts">
             <shape style="tab"/>
-            <text font="graffiti19" align="c" vert_align="c">pda_btn_contacts</text>
+            <text font="graffiti19" font_size="18.49" align="c" vert_align="c">pda_btn_contacts</text>
         </button>
         <button x="544.71" y="0" width="135.11" height="39.82" hint="pda_btn_encyclopedia_hint" id="eptEncyclopedia">
             <shape style="tab"/>
-            <text font="graffiti19" align="c" vert_align="c">pda_btn_encyclopedia</text>
+            <text font="graffiti19" font_size="18.49" align="c" vert_align="c">pda_btn_encyclopedia</text>
         </button>
         <button x="680.89" y="0" width="135.11" height="39.82" hint="pda_btn_logs_hint" id="eptLogs">
             <shape style="tab"/>
-            <text font="graffiti19" align="c" vert_align="c">pda_btn_logs</text>
+            <text font="graffiti19" font_size="18.49" align="c" vert_align="c">pda_btn_logs</text>
         </button>
     </tab>
     <hint_wnd x="0" y="0" width="176" height="71.11">
         <background x="0" y="0" width="176" height="71.11" border="8" shape="tooltip"/>
         <text x="9.6" y="12.09" width="156.8" height="46.93">
-            <text font="letterica16" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="t" color="$text" complex_mode="1" line_height="19.2"></text>
         </text>
     </hint_wnd>
 </w>

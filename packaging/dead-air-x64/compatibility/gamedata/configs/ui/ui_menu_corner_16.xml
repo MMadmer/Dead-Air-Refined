@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\menu_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <title x="122.13" y="52.62" width="136.53" height="102.4" stretch="1">
         <texture x="0" y="0" width="1502" height="845">ui\ui_start_title</texture>
     </title>
     <version x="848" y="735.29" width="162.13" height="18.49">
-        <text font="letterica16" align="r" vert_align="c" color="$text_muted"></text>
+        <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text_muted"></text>
     </version>
     <notice x="186.67" y="718.22" width="650.67" height="21.33">
-        <text font="letterica18" align="c" vert_align="c" color="$text_dim"></text>
+        <text font="letterica18" font_size="14.93" align="c" vert_align="c" color="$text_dim"></text>
     </notice>
     <alarm x="186.67" y="718.22" width="650.67" height="21.33">
-        <text font="letterica18" align="c" vert_align="c" color="$bad"></text>
+        <text font="letterica18" font_size="14.93" align="c" vert_align="c" color="$bad"></text>
     </alarm>
 </w>

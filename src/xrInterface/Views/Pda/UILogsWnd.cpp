@@ -58,10 +58,10 @@ void CUILogsItem::Show(const ui::NewsView& news)
         }
         m_caption->SetWidth(width);
         m_caption->AdjustWidthToText();
-        m_caption->SetWidth(std::min(m_caption->GetWidth(), width));
+        const float written = std::min(m_caption->GetWidth(), width);
+        m_caption->SetWidth(width);
         if (m_faction)
-            m_faction->SetWndPos(
-                {m_caption->GetWndPos().x + m_caption->GetWidth() + gap * 2.f, m_faction->GetWndPos().y});
+            m_faction->SetWndPos({m_caption->GetWndPos().x + written + gap * 2.f, m_faction->GetWndPos().y});
     }
     pda::show_picture(m_faction, news.sign);
 

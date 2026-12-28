@@ -19,6 +19,7 @@ from xml.sax.saxutils import escape, quoteattr
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'packaging', 'dead-air-x64',
                                      'compatibility', 'gamedata', 'configs', 'ui'))
 U = 768 / 1080
+PITCH = 1.28   # from a line of a text to the next, in heights of its letters
 
 POST = 14    # the steel round a window and between its panes
 BAR = 8      # the thin steel inside a pane
@@ -34,9 +35,9 @@ SLIDER = 28
 ROW = 40
 SCROLL = 10  # a scroll bar beside its list
 
-# The size of the letters in the design and the font that has it.
-SANS = {18: 'letterica16', 19: 'letterica16', 20: 'letterica16', 21: 'letterica18', 22: 'letterica18', 24: 'letterica18', 30: 'letterica25'}
-STENCIL = {22: 'graffiti19', 24: 'graffiti19', 26: 'graffiti19', 28: 'graffiti22', 30: 'graffiti22', 40: 'graffiti32', 70: 'graffiti50'}
+# The fonts that have the letters, by the size of their own pictures: a picture a module replaces is stretched the least.
+SANS = 'letterica18'
+STENCIL = {24: 'graffiti19', 31: 'graffiti22', 45: 'graffiti32', 78: 'graffiti50'}
 
 
 def num(v):
@@ -86,6 +87,8 @@ class Page:
 
     def leaf(self, tag, x=None, y=None, w=None, h=None, text=None, **attrs):
         place = '' if x is None else ' ' + self.rect(x, y, w, h)
+        if attrs.get('complex_mode') and 'font_size' in attrs:
+            attrs.setdefault('line_height', num(float(attrs['font_size']) * PITCH))
         if text is None:
             self.raw('<%s%s%s/>' % (tag, place, self.attrs(attrs)))
         else:
@@ -97,16 +100,24 @@ class Page:
 
     # ---- words
     def font(self, size, stencil):
-        table = STENCIL if stencil else SANS
-        return table[min(table, key=lambda s: abs(s - size))]
+        """The letters of a text: `size` is of the em, in pixels of the design."""
+        return {'font': STENCIL[min(STENCIL, key=lambda s: abs(s - size))] if stencil else SANS, 'font_size': num(size * U)}
 
-    def words(self, text='', size=20, color='text', align='l', valign='c', stencil=False, **attrs):
-        self.leaf('text', text=text, font=self.font(size, stencil), align=align, vert_align=valign,
+    def raw_font(self, size, stencil):
+        """The same for a line written by hand."""
+        return ' '.join('%s="%s"' % one for one in self.font(size, stencil).items())
+
+    def words(self, text='', size=20, color='text', align='l', valign='c', stencil=False, line=None, **attrs):
+        """line: from a line of it to the next, for a text of many."""
+        if attrs.get('complex_mode'):
+            attrs['line_height'] = num((line or round(size * PITCH)) * U)
+        self.leaf('text', text=text, **self.font(size, stencil), align=align, vert_align=valign,
                   color=None if color is None else '$' + color, **attrs)
 
-    def text(self, tag, x, y, w, h, text='', size=20, color='text', align='l', valign='c', stencil=False, wrap=False, **attrs):
+    def text(self, tag, x, y, w, h, text='', size=20, color='text', align='l', valign='c', stencil=False, wrap=False, line=None, **attrs):
+        many = attrs.pop('complex_mode', None) or wrap
         with self.node(tag, x, y, w, h, **attrs):
-            self.words(text, size, color, align, 't' if wrap and valign == 'c' else valign, stencil, complex_mode=1 if wrap else None)
+            self.words(text, size, color, align, 't' if wrap and valign == 'c' else valign, stencil, line, complex_mode=1 if many else None)
 
     def head(self, tag, x, y, w, h, text='', size=28, **attrs):
         """A name, a sum: the stencil letters."""
@@ -167,7 +178,7 @@ class Page:
     def button(self, tag, x, y, w, words='', h=BUTTON, style='button', size=24, hint=None, **attrs):
         with self.node(tag, x, y, w, h, hint=hint, **attrs):
             self.leaf('shape', style=style)
-            self.leaf('text', text=words, font=self.font(size, True), align='c', vert_align='c')
+            self.leaf('text', text=words, **self.font(size, True), align='c', vert_align='c')
 
     def tool(self, tag, x, y, glyph, size=TOOL, style='tool_button', hint=None, **attrs):
         """A square button with a sign: a kind of xms_ui_shape."""
@@ -183,7 +194,7 @@ class Page:
     def check(self, tag, x, y, w, words='', size=20, **attrs):
         with self.node(tag, x, y, w, CHECK, **attrs):
             self.leaf('shape', style='check')
-            self.leaf('text', text=words, font=self.font(size, False), align='l', vert_align='c', color='$text')
+            self.leaf('text', text=words, **self.font(size, False), align='l', vert_align='c', color='$text')
 
     def well(self, x, y, w, h):
         """The dark hollow a list or a page of text lies in."""
@@ -198,18 +209,20 @@ def paths(root, at=''):
             yield from paths(child, here + ':')
 
 
-def build(describe, wide, root='w', **given):
+def build(describe, wide, root='w', under_mods='whole', script=None, **given):
     page = Page(wide, root)
     describe(page, **given)
-    return '<?xml version="1.0" encoding="utf-8"?>\n<!-- Written by tools\\ui\\%s: change it there. -->\n<%s>\n%s\n</%s>\n' % (
-        os.path.basename(describe.__globals__.get('__file__', 'layout.py')), root, '\n'.join(page.out), root)
+    return '<?xml version="1.0" encoding="utf-8"?>\n<!-- Written by tools\\ui\\%s: change it there. -->\n<%s under_mods="%s"%s>\n%s\n</%s>\n' % (
+        os.path.basename(describe.__globals__.get('__file__', 'layout.py')), root, under_mods,
+        ' script="%s"' % script if script else '', '\n'.join(page.out), root)
 
 
-def write(name, describe, keeps=(), root='w', **given):
+def write(name, describe, keeps=(), root='w', under_mods='whole', script=None, **given):
     """Both files of a layout. keeps: the paths of nodes sources, scripts and patches of modules ask for ('main:btn_ok');
-    a layout that lost one is not written."""
+    a layout that lost one is not written. under_mods: how it lies under a mod's version of the file, as one window or by
+    its nodes; script: whose window it is, when a mod's script brings its own layout (src/xrCore/XML/XmlLayers.h)."""
     for wide in (False, True):
-        text = build(describe, wide, root, **given)
+        text = build(describe, wide, root, under_mods, script, **given)
         have = set(paths(ET.fromstring(text.split('\n', 1)[1])))
         lost = [k for k in keeps if k not in have]
         if lost:

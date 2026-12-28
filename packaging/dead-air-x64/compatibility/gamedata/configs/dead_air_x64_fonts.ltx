@@ -1,7 +1,7 @@
 ; Written by tools/ui/trace_fonts.py.
 ;
-; The bitmap fonts whose letters the engine has as outlines (gamedata\fonts\<face>.ttf). On a screen of more lines than
-; the atlases were drawn for, their text is drawn from the outlines, as large as the screen asks.
+; The bitmap fonts whose letters the engine has as outlines (gamedata\fonts\<face>.ttf). A texel of an atlas is a pixel of a
+; screen of 1080 lines; on any other the text is drawn from the outlines, as large as the screen asks.
 ;
 ; atlas = face, the size of its em and the line its letters stand on (pixels of the atlas), the checksum of its picture:
 ; an atlas whose picture a mod replaces is drawn as the mod made it.
@@ -9,6 +9,7 @@
 ui_font_arial_14_1600           = arial_capitals, 13.66, 11.91, 584e6de7
 ui_font_arial_14_1600_cent      = arial, 15.60, 12.98, 4f64c64c
 ui_font_arial_14_1600_west      = arial, 14.11, 11.99, cef6b8d6
+ui_font_console_02              = console, 18.92, 15.03, 889c9ff4
 ui_font_graff_19_1600           = graffiti, 29.90, 21.25, ba80497b
 ui_font_graff_19_1600_cent      = graffiti, 29.90, 22.18, 0b17147e
 ui_font_graff_19_1600_west      = graffiti, 29.90, 22.18, 7f2edd65
@@ -21,6 +22,7 @@ ui_font_graff_32_1600_west      = graffiti, 45.00, 33.21, 84e51c21
 ui_font_graff_50_1600           = graffiti, 77.86, 57.37, 729d70dc
 ui_font_graff_50_1600_cent      = graffiti, 76.31, 57.68, 13b0f37b
 ui_font_graff_50_1600_west      = graffiti, 76.31, 57.68, 0e4b298e
+ui_font_hud_02                  = arial, 17.95, 13.23, c02ff634
 ui_font_letter_16_1600          = letterica, 21.53, 16.01, fd12b3ff
 ui_font_letter_16_1600_cent     = arial, 19.15, 16.03, 5174ef41
 ui_font_letter_16_1600_west     = arial, 19.15, 16.03, d203b315

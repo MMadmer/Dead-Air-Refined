@@ -84,7 +84,11 @@ CGameUI::CGameUI()
 
     public:
         CScriptResetCb(CID cid, CGameUI* game_ui) : CEventNotifierCallbackWithCid(cid), m_game_ui(game_ui) {}
-        void ProcessEvent() override { m_game_ui->StopScriptDialogs(); }
+        void ProcessEvent() override
+        {
+            m_game_ui->StopScriptDialogs();
+            sources::forget_scripts();
+        }
     };
 
     TalkMenu = xr_new<CUITalkWnd>();
@@ -224,10 +228,11 @@ void CGameUI::Render()
         {
             if (GameIndicatorsShown())
                 m_hud_surface.Show(*UIMainIngameWnd);
-            m_aim_surface.Show(*Aim);
+            if (psHUD_Flags.is(HUD_CROSSHAIR | HUD_CROSSHAIR_RT | HUD_CROSSHAIR_RT2))
+                m_aim_surface.Show(*Aim);
         }
     }
-    if (m_pMessagesWnd->IsShown() && psHUD_Flags.test(HUD_DRAW))
+    if (m_pMessagesWnd->IsShown())
         m_messages_surface.Show(*m_pMessagesWnd);
     // The quick slots and what the medicines do stay in sight during a talk and under a window of a script.
     const CUIDialogWnd* over = TopInputReceiver();
@@ -235,7 +240,7 @@ void CGameUI::Render()
         UIMainIngameWnd->DrawMainIndicatorsForInventory();
     if (Wheel && Wheel->IsShown())
         m_wheel_surface.Show(*Wheel);
-    if (LessonCard && LessonCard->IsShown())
+    if (LessonCard && LessonCard->IsShown() && psHUD_Flags.test(HUD_DRAW))
         m_lesson_surface.Show(*LessonCard);
     DoRenderDialogs();
     // What hits him is told over an open window as well.

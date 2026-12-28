@@ -478,8 +478,9 @@ bool CUIModsWnd::OnKeyboardAction(int dik, EUIMessages keyboardAction)
                 HideDialog();
             return true;
         }
-        // the gamepad steps by its focus
-        if (dik < XR_CONTROLLER_BUTTON_INVALID && !m_tags->IsShown())
+        // the gamepad steps by its focus, and the field of the search needs the letters and the arrows itself
+        const bool typing = m_search && m_search->IsInputFocused();
+        if (dik < XR_CONTROLLER_BUTTON_INVALID && !m_tags->IsShown() && (!typing || dik == SDL_SCANCODE_UP || dik == SDL_SCANCODE_DOWN))
             switch (GetBindedAction(dik, EKeyContext::UI))
             {
             case kUI_MOVE_LEFT: m_grid.Step(-1, 0); return true;

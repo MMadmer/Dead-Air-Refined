@@ -54,7 +54,8 @@ class CGameFont final : public IGameFont
     float fHeight;
     float fXStep;
 
-    xr_vector<Fvector> m_characters; // where each lies in the texture, and its width, in texels
+    xr_vector<Fvector> m_characters; // where each lies in the texture, in texels, and its width in pixels of the screen
+    float m_scale{1.f};              // pixels of the screen to a texel
     FactoryPtr<IUIShader> m_shader;
     Fvector2 m_atlas{}; // the size of the texture; 0: not known yet
     // The outlines the letters are drawn from; without a face the texture is drawn. The faces outlive it.
@@ -93,10 +94,12 @@ class CGameFont final : public IGameFont
 
 public:
     CGameFont(pcstr section, u8 flags = 0);
-    CGameFont(pcstr shader, pcstr texture, u8 flags = 0);
+    CGameFont(pcstr shader, pcstr texture, u8 flags = 0, float em = 0.f);
     ~CGameFont() override { Clear(); }
 
-    void Initialize(pcstr shader, pcstr texture) override;
+    void Initialize(pcstr shader, pcstr texture) override { Initialize(shader, texture, 0.f); }
+    // `em`: the size of the letters in pixels; nought: the share of the screen the texture has on one of 1080 lines.
+    void Initialize(pcstr shader, pcstr texture, float em);
     // Draws with gamedata\fonts\<face>.ttf until the next Initialize, an em of so many pixels; nought: lines as high as
     // the texture's. The texture stays where the font cannot be read.
     void UseFace(pcstr face, float size);

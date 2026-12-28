@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\system_windows_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <main x="92.44" y="118.04" width="839.11" height="531.91">
         <auto_static x="-92.44" y="-118.04" width="1024" height="768" shape="sys_shade"/>
         <auto_static x="-7.82" y="-5.69" width="854.76" height="547.56" shape="shadow"/>
         <auto_static x="0" y="0" width="839.11" height="531.91" shape="case"/>
         <auto_static x="9.96" y="9.96" width="819.2" height="41.24" shape="net"/>
         <caption x="25.6" y="9.96" width="787.91" height="41.24">
-            <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
         </caption>
         <auto_static x="9.96" y="51.2" width="819.2" height="5.69" shape="bar"/>
         <auto_static x="274.49" y="56.89" width="9.96" height="465.07" shape="post"/>
@@ -26,42 +26,42 @@
         </auto_static>
         <auto_static x="9.96" y="56.89" width="264.53" height="298.67" shape="portrait_frame"/>
         <installed x="27.02" y="362.67" width="230.4" height="19.91">
-            <text font="letterica18" align="l" vert_align="c" color="$text_muted"></text>
+            <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text_muted"></text>
         </installed>
         <version x="25.6" y="379.73" width="233.24" height="54.04">
-            <text font="graffiti50" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti50" font_size="49.78" align="l" vert_align="c" color="$text"></text>
         </version>
         <size x="25.6" y="405.33" width="233.24" height="24.18">
-            <text font="graffiti19" align="r" vert_align="c" color="$text_dim"></text>
+            <text font="graffiti19" font_size="18.49" align="r" vert_align="c" color="$text_dim"></text>
         </size>
         <progress x="18.49" y="452.27" width="247.47" height="17.07" horz="1" min="0" max="100" pos="0">
-            <progress shape="sys_bar_fill"/>
+            <progress shape="sys_bar_tall"/>
             <background shape="sys_bar_track"/>
         </progress>
         <action x="18.49" y="479.29" width="247.47" height="34.13">
             <shape style="button_primary"/>
-            <text font="graffiti19" align="c" vert_align="c">st_update_download</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_update_download</text>
         </action>
         <cancel x="18.49" y="479.29" width="247.47" height="34.13">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c">st_mods_cancel</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_mods_cancel</text>
         </cancel>
         <error x="332.8" y="56.89" width="479.29" height="61.16">
             <auto_static x="-31.29" y="18.84" width="17.78" height="17.78">
                 <shape kind="cross" fill="$negative" border="2"/>
             </auto_static>
             <auto_static x="-48.36" y="55.47" width="544.71" height="5.69" shape="bar"/>
-            <text font="letterica18" align="l" vert_align="c" y="-2.84" complex_mode="1" color="$text"></text>
+            <text font="letterica18" font_size="15.64" align="l" vert_align="c" y="-2.84" complex_mode="1" color="$text" line_height="20.02"></text>
         </error>
         <theme x="301.51" y="66.84" width="510.58" height="25.6">
-            <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti19" font_size="18.49" align="l" vert_align="t" color="$text" complex_mode="1" line_height="23.47"></text>
         </theme>
-        <changes x="301.51" y="99.56" width="520.53" height="412.44" always_show_scroll="0" scroll_profile="thin" vert_interval="7.82"/>
+        <changes x="301.51" y="99.56" width="520.53" height="412.44" always_show_scroll="0" scroll_profile="thin" vert_interval="11.38"/>
         <changes_text x="15.64" y="0" width="497.78" height="14.22">
-            <text font="letterica16" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="t" color="$text" complex_mode="1" line_height="18.49"></text>
         </changes_text>
-        <changes_mark x="0" y="4.27" width="5.69" height="10.67">
-            <shape kind="ticks" fill="$accent_dim" segment="3.56" gap="1.42" fraction="1"/>
+        <changes_mark x="0" y="2.13" width="11.38" height="9.96">
+            <shape kind="ticks" fill="$accent_dim" segment="3.56" gap="1.42" fraction="0.6"/>
         </changes_mark>
     </main>
 </w>

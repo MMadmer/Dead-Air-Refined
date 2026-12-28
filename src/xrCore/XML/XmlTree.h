@@ -5,6 +5,7 @@
 
 #include "xrCommon/xr_string.h"
 
+#include <memory>
 #include <memory_resource>
 #include <string_view>
 
@@ -47,6 +48,7 @@ public:
 
     // Null when there is none of this name.
     pcstr Attribute(pcstr name) const;
+    const XmlAttribute* Attributes() const { return m_attributes; }
 
 private:
     friend class XmlTree;
@@ -103,7 +105,11 @@ public:
     XmlNode* Append(XmlNode& parent, const XmlNode& source);
     XmlNode* InsertBefore(XmlNode& next, const XmlNode& source);
     void SetAttribute(XmlNode& element, pcstr name, pcstr value);
+    void RemoveAttribute(XmlNode& element, pcstr name);
     void Remove(XmlNode& node);
+
+    // The version of the same file this one stands over, for what is asked of it and is not here (XmlLayers.h).
+    std::shared_ptr<const XmlTree> beneath;
 
 private:
     class Reader;

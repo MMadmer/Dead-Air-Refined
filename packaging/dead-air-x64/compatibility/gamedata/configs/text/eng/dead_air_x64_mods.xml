@@ -472,9 +472,9 @@
         <text>Your review has been sent. It appears in the Mod Browser after a while, usually within a few hours.</text>
     </string>
     <string id="st_mods_size_mb">
-        <text>%.1f MB</text>
+        <text>%s MB</text>
     </string>
     <string id="st_mods_size_kb">
-        <text>%.1f KB</text>
+        <text>%s KB</text>
     </string>
 </string_table>

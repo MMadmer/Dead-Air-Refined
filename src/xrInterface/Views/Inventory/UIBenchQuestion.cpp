@@ -3,6 +3,8 @@
 
 #include "pch.hpp"
 #include "xrInterface/Views/Inventory/UIBenchQuestion.h"
+#include "xrEngine/xr_level_controller.h"
+#include "xrInterface/Stage/PadStage.h"
 
 #include "xrInterface/Views/Inventory/UIBenchPicture.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
@@ -166,6 +168,6 @@ bool CUIBenchQuestion::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         if (agree || dik == SDL_SCANCODE_ESCAPE)
             m_model.answer(agree);
     }
-    // Nothing under the question hears a key.
-    return true;
+    // The gamepad's buttons go on to its own part of the stage; nothing under the question hears a key.
+    return !CPadStage::IsButton(dik);
 }

@@ -35,9 +35,9 @@ void CUIRankingsCoC::Show(const ui::RankView& rank)
     m_person.Show(person ? &*person : nullptr);
     pda::write(m_place, rank.place);
     pda::write(m_points, person ? pda::with_spaces(person->rank_points) : shared_str());
-    // A row without a place of its own for the number has it in the name, as the scripts give it.
+    // A row without a place of its own for the number has it in the name.
     if (!person || !m_place)
-        pda::write(m_person.name, rank.name);
+        pda::write(m_person.name, m_place ? rank.name : rank.numbered);
     pda::show_picture(m_icon, rank.icon);
     m_hint = rank.hint;
     if (!m_words)

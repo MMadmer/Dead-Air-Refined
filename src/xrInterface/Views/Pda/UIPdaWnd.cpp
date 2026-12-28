@@ -8,12 +8,14 @@
 #include "xrInterface/Views/Pda/UIFactionWarWnd.h"
 #include "xrInterface/Views/Pda/UILogsWnd.h"
 #include "xrInterface/Views/Pda/UIMapWnd.h"
+#include "xrInterface/Views/Pda/UIMarkName.h"
 #include "xrInterface/Views/Pda/UIPdaLayout.h"
 #include "xrInterface/Views/Pda/UIPdaNoise.h"
 #include "xrInterface/Views/Pda/UIRankingWnd.h"
 #include "xrInterface/Views/Pda/UITaskWnd.h"
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "xrUICore/Buttons/UIBtnHint.h"
+#include "xrUICore/EditBox/UICustomEdit.h"
 #include "xrUICore/Hint/UIHint.h"
 #include "xrUICore/Lines/UILines.h"
 #include "xrUICore/Static/UIAnimatedStatic.h"
@@ -146,7 +148,7 @@ void CUIPdaWnd::Build()
         UI().Focus().UnregisterFocusable(m_close);
     }
     InitHintStrip(xml);
-    AddInput({.action = kPDA_MAP_ZOOM_OUT, .with = kPDA_MAP_ZOOM_IN, .words = "st_pda_zoom", .can = [this] { return ShowsBareMap(); }});
+    AddInput({.action = kPDA_MAP_ZOOM_OUT, .with = kPDA_MAP_ZOOM_IN, .words = "st_pda_zoom", .can = [this] { return !ui::pda().dark && ShowsBareMap(); }});
 
     m_hint = UIHelper::CreateHint(xml, "hint_wnd", false);
     if (m_hint)
@@ -391,6 +393,9 @@ void CUIPdaWnd::ShowStockSection(const shared_str& section)
         if (m_page == m_module_page)
             m_layout->OnShow();
         ShowCaption();
+        // A script opens a page without its tab.
+        if (m_tabs->GetButtonById(section))
+            m_tabs->SetActiveTab(section);
     }
     ShowGlass();
 }
@@ -581,6 +586,8 @@ void CUIPdaWnd::Update()
         m_page->Update();
     if (m_layout && (!m_module_page || m_page == m_module_page))
         m_layout->Update();
+    if (CUIPdaPage::Closed())
+        CUIPdaPage::TakeBackRows(*this);
 }
 
 void CUIPdaWnd::Draw()
@@ -659,12 +666,23 @@ bool CUIPdaWnd::OnMouseAction(const float x, const float y, const EUIMessages mo
     return true; // the player goes on walking and looks at the PDA alone: StopAnyMove
 }
 
+// Words are being written in it: every key is a letter of theirs or their own.
+bool CUIPdaWnd::IsTyping() const
+{
+    for (const CUIWindow* window = GetKeyboardCapturer(); window; window = window->GetKeyboardCapturer())
+    {
+        if (smart_cast<const CUICustomEdit*>(window) || smart_cast<const CUIMarkName*>(window))
+            return true;
+    }
+    return false;
+}
+
 bool CUIPdaWnd::OnKeyboardAction(const int dik, const EUIMessages keyboard_action)
 {
     const ui::Pda& pda = ui::pda();
     // Escape and the keys of the PDA only lower the device from the face: whoever holds it hears of it in his frame, and
     // the window stays. It has the input here, so nobody else gets these keys.
-    if (keyboard_action == WINDOW_KEY_PRESSED && pda.at_face() &&
+    if (keyboard_action == WINDOW_KEY_PRESSED && pda.at_face() && (pda.dark || !IsTyping()) &&
         (IsBinded(kQUIT, dik) || IsBinded(kACTIVE_JOBS, dik) || IsBinded(kMAP, dik) || IsBinded(kCONTACTS, dik)))
     {
         pda.lower();

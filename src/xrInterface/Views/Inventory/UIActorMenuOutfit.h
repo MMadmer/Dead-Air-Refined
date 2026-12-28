@@ -6,6 +6,7 @@
 
 class CUIActorMenu;
 class CUIDragDropListEx;
+class CUIStatic;
 class CUIXml;
 class ui_actor_state_wnd;
 
@@ -33,6 +34,7 @@ class CActorMenuOutfit
     std::optional<Frect> m_bench_tools; // the narrow place of the row of tools
     bool m_at_bench{};
 
+    void MoveAlong(CUIStatic* piece, const SPlace& from, const SPlace& to);
     void PlaceGrids(bool bench);
     void ShowSlots();
     void ShowBelt();

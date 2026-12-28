@@ -45,7 +45,7 @@ def shape(p, tag, x, y, w, h, kind, **attrs):
 
 
 def scale(p, x, y, w, h):
-    p.leaf('scale', x, y, w, h, kind='ticks', fill='$good', line='$tick_off', every=5, **units(segment=4, gap=3))
+    p.leaf('scale', x, y, w, h, kind='ticks', fill='$good', line='$tick_off', every=5, **units(segment=7, gap=3))
 
 
 def wrench(p, x, y):
@@ -95,7 +95,7 @@ def card(p):
             p.leaf('icon', 0, 0, 64, 64, stretch=1)
             shape(p, 'more', 88, 14, 40, 40, 'upgrade', fill='$text')
             shape(p, 'less', 88, 14, 40, 40, 'upgrade', fill='$text', turn=2)
-            p.leaf('comb', 156, 3, w - 156, 58, kind='ticks', line='$tick_off', most=50, every=5, **units(segment=6, gap=8))
+            p.leaf('comb', 156, 3, w - 156, 58, kind='ticks', line='$tick_off', most=50, every=5, **units(segment=14, gap=6))
             p.head('value', 156, 0, w - 156, 64, size=40)
             p.text('words', 88, 0, w - 88, 64, size=22, wrap=False, complex_mode=1)
         with p.node('signs'):

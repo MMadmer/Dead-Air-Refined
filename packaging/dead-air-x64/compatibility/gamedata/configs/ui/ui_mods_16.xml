@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\system_windows_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <main x="0" y="0" width="1024" height="768">
         <auto_static x="-5.87" y="-5.69" width="1035.73" height="783.64" shape="shadow"/>
         <auto_static x="0" y="0" width="1024" height="768" shape="case"/>
@@ -15,23 +15,23 @@
         <auto_static x="7.47" y="54.04" width="1009.07" height="9.96" shape="rail"/>
         <tab_installed x="32" y="14.93" width="117.33" height="34.13">
             <shape style="tab"/>
-            <text font="graffiti19" align="c" vert_align="c">st_mods_tab_installed</text>
+            <text font="graffiti19" font_size="15.64" align="c" vert_align="c">st_mods_tab_installed</text>
         </tab_installed>
         <tab_browser x="150.4" y="14.93" width="117.33" height="34.13">
             <shape style="tab"/>
-            <text font="graffiti19" align="c" vert_align="c">st_mods_tab_browser</text>
+            <text font="graffiti19" font_size="15.64" align="c" vert_align="c">st_mods_tab_browser</text>
         </tab_browser>
         <update_all x="493.87" y="17.07" width="128" height="29.87">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c">st_mods_update_all</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_mods_update_all</text>
         </update_all>
         <protect x="647.47" y="22.04" width="133.33" height="19.91">
             <shape style="check"/>
-            <text font="letterica16" align="l" vert_align="c" color="$text">st_mods_protect_caption</text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text">st_mods_protect_caption</text>
         </protect>
         <versions x="791.47" y="22.04" width="144" height="19.91">
             <shape style="check"/>
-            <text font="letterica16" align="l" vert_align="c" color="$text">st_services_any_version</text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text">st_services_any_version</text>
         </versions>
         <back x="988.8" y="17.07" width="22.4" height="29.87">
             <shape style="tool_button"/>
@@ -45,10 +45,10 @@
                 <shape kind="search" fill="$text_dim" border="2"/>
             </search_icon>
             <search_hint x="30.93" y="8.53" width="304" height="29.87">
-                <text font="letterica16" align="l" vert_align="c" color="$text_muted">st_services_search</text>
+                <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text_muted">st_services_search</text>
             </search_hint>
             <search x="29.87" y="8.53" width="274.13" height="29.87" max_symb_count="64">
-                <text x="1.07" y="0" font="letterica16" align="l" vert_align="c" color="$text"></text>
+                <text x="1.07" y="0" font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
             </search>
             <search_clear x="324.27" y="14.93" width="12.8" height="17.07">
                 <normal kind="cross" fill="$text_dim" border="1.5"/>
@@ -59,23 +59,23 @@
                 <shape kind="globe" fill="$bad"/>
             </stored>
             <sort x="347.73" y="8.53" width="144" height="29.87" list_length="5">
-                <list_font font="letterica16" color="$text"/>
+                <list_font font="letterica18" font_size="14.22" color="$text"/>
             </sort>
             <tags_button x="497.07" y="8.53" width="117.33" height="29.87">
                 <shape style="field"/>
-                <text x="7.47" font="letterica16" align="l" vert_align="c">st_services_tags</text>
+                <text x="7.47" font="letterica18" font_size="14.22" align="l" vert_align="c">st_services_tags</text>
                 <auto_static x="100.27" y="9.24" width="8.53" height="11.38" shape="arrow_down"/>
             </tags_button>
         </toolbar>
         <list x="11.73" y="108.09" width="614.4" height="611.56" always_show_scroll="0" scroll_profile="thin" left_ident="3.2" top_indent="4.27" bottom_indent="4.27" right_ident="7.47"/>
         <list_status x="50.13" y="113.78" width="535.47" height="560.36">
-            <text font="letterica18" align="c" vert_align="c" complex_mode="1" color="$text_dim"></text>
+            <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text_dim" line_height="20.02"></text>
         </list_status>
         <row x="0" y="0" width="114.35" height="194.84" gap="8.53">
             <thumb_frame x="0" y="0" width="114.35" height="152.18" shape="slot"/>
             <thumb x="0" y="0" width="114.35" height="152.18" stretch="1"/>
             <initial x="0" y="0" width="114.35" height="152.18">
-                <text font="graffiti50" align="c" vert_align="c" color="$text_dim"></text>
+                <text font="graffiti50" font_size="49.78" align="c" vert_align="c" color="$text_dim"></text>
             </initial>
             <scan x="0" y="0" width="114.35" height="152.18" shape="portrait_frame"/>
             <off x="0" y="0" width="114.35" height="152.18">
@@ -83,16 +83,16 @@
             </off>
             <auto_static x="0" y="152.18" width="114.35" height="42.67" shape="slot"/>
             <name x="5.33" y="155.73" width="104.75" height="18.49">
-                <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+                <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text"></text>
             </name>
             <meta x="5.33" y="173.51" width="84.48" height="17.07">
-                <text font="letterica16" align="l" vert_align="c" color="$text_muted"></text>
+                <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted"></text>
             </meta>
             <star x="83.41" y="176.36" width="8" height="10.67">
                 <shape kind="star" fill="$text_dim"/>
             </star>
             <rating x="90.88" y="172.8" width="18.13" height="18.49">
-                <text font="letterica16" align="r" vert_align="c" color="$text_dim"></text>
+                <text font="letterica18" font_size="13.51" align="r" vert_align="c" color="$text_dim"></text>
             </rating>
             <sign x="93.01" y="7.11" width="16" height="21.33">
                 <shape kind="shield" fill="$good"/>
@@ -103,7 +103,7 @@
             </progress>
             <check x="94.08" y="171.38" width="14.93" height="19.91">
                 <shape style="check"/>
-                <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+                <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
             </check>
             <chosen x="0" y="0" width="114.35" height="194.84">
                 <shape kind="box" fill="#00000000" line="$accent" border="1.4"/>
@@ -117,65 +117,65 @@
             <thumb_frame x="0" y="0" width="160" height="213.33" shape="slot"/>
             <thumb x="0" y="0" width="160" height="213.33" stretch="1"/>
             <initial x="0" y="0" width="160" height="213.33">
-                <text font="graffiti50" align="c" vert_align="c" color="$text_dim"></text>
+                <text font="graffiti50" font_size="49.78" align="c" vert_align="c" color="$text_dim"></text>
             </initial>
             <scan x="0" y="0" width="160" height="213.33" shape="portrait_frame"/>
             <name x="172.8" y="8.53" width="197.33" height="31.29">
-                <text font="graffiti22" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+                <text font="graffiti22" font_size="21.33" align="l" vert_align="t" color="$text" complex_mode="1" line_height="27.02"></text>
             </name>
             <author x="172.8" y="0" width="197.33" height="18.49">
-                <text font="letterica16" align="l" vert_align="c" color="$text_dim"></text>
+                <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text_dim"></text>
             </author>
             <version x="172.8" y="0" width="197.33" height="18.49">
-                <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+                <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
             </version>
             <news_sign x="172.8" y="0" width="9.6" height="12.8">
                 <shape kind="upgrade" fill="$accent"/>
             </news_sign>
             <news x="172.8" y="0" width="85.33" height="18.49">
-                <text font="letterica16" align="l" vert_align="c" color="$accent"></text>
+                <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$accent"></text>
             </news>
             <status x="172.8" y="0" width="197.33" height="18.49">
-                <text font="letterica16" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+                <text font="letterica18" font_size="14.22" align="l" vert_align="t" color="$text" complex_mode="1" line_height="18.49"></text>
             </status>
             <vt x="172.8" y="0" width="197.33" height="18.49">
-                <text font="letterica16" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+                <text font="letterica18" font_size="12.8" align="l" vert_align="t" color="$text" complex_mode="1" line_height="16.36"></text>
             </vt>
             <mode x="172.8" y="0" width="197.33" height="18.49">
-                <text font="letterica16" align="l" vert_align="t" color="$text_dim" complex_mode="1"></text>
+                <text font="letterica18" font_size="13.51" align="l" vert_align="t" color="$text_dim" complex_mode="1" line_height="17.07"></text>
             </mode>
             <tags x="172.8" y="0" width="197.33" height="17.07">
-                <text font="letterica16" align="l" vert_align="t" color="$text_muted" complex_mode="1"></text>
+                <text font="letterica18" font_size="12.8" align="l" vert_align="t" color="$text_muted" complex_mode="1" line_height="16.36"></text>
             </tags>
             <network x="172.8" y="0" width="197.33" height="18.49">
                 <auto_static x="0" y="1.42" width="11.73" height="15.64">
                     <shape kind="globe" fill="$warn"/>
                 </auto_static>
-                <text x="17.07" font="letterica16" align="l" vert_align="c" color="$warn">st_mods_network</text>
+                <text x="17.07" font="letterica18" font_size="14.22" align="l" vert_align="c" color="$warn">st_mods_network</text>
             </network>
             <star x="172.8" y="0" width="11.73" height="15.64" step="13.87">
                 <shape kind="star" fill="$text" line="$tick_off"/>
             </star>
             <rating x="247.47" y="0" width="32" height="19.91">
-                <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+                <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text"></text>
             </rating>
             <votes x="172.8" y="0" width="197.33" height="18.49">
-                <text font="letterica16" align="r" vert_align="c" color="$text_muted"></text>
+                <text font="letterica18" font_size="12.8" align="r" vert_align="c" color="$text_muted"></text>
             </votes>
             <primary x="12.8" y="0" width="114.84" height="34.13">
                 <shape style="button_primary"/>
-                <text font="graffiti19" align="c" vert_align="c"></text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c"></text>
             </primary>
             <toggle x="132.98" y="0" width="114.84" height="34.13">
                 <shape style="button"/>
-                <text font="graffiti19" align="c" vert_align="c"></text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c"></text>
             </toggle>
             <remove x="253.16" y="0" width="114.84" height="34.13">
                 <shape style="button"/>
-                <text font="graffiti19" align="c" vert_align="c">st_mods_remove</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_mods_remove</text>
             </remove>
             <progress x="12.8" y="0" width="327.47" height="18.49" horz="1" min="0" max="100" pos="0">
-                <progress shape="sys_bar_fill"/>
+                <progress shape="sys_bar_tall"/>
                 <background shape="sys_bar_track"/>
             </progress>
             <stop x="345.6" y="0" width="22.4" height="29.87" hint="st_mods_cancel">
@@ -186,7 +186,7 @@
             </stop>
             <vt_report x="12.8" y="0" width="70.4" height="22.76" hint="st_mods_vt_report">
                 <shape style="tool_button"/>
-                <text x="18.13" font="letterica16" align="l" vert_align="c">st_services_virustotal</text>
+                <text x="18.13" font="letterica18" font_size="14.22" align="l" vert_align="c">st_services_virustotal</text>
                 <shield x="4.8" y="4.98" width="9.6" height="12.8">
                     <shape kind="shield" fill="$text_dim"/>
                 </shield>
@@ -199,23 +199,23 @@
             </vt_check>
             <link x="12.8" y="0" width="42.67" height="22.76" gap="4.27" padding="6.4">
                 <shape style="tool_button"/>
-                <text font="letterica16" align="c" vert_align="c"></text>
+                <text font="letterica18" font_size="14.22" align="c" vert_align="c"></text>
             </link>
             <body_rule x="0" y="0" width="380.8" height="5.69" shape="bar"/>
             <body x="12.8" y="0" width="360.53" height="71.11" always_show_scroll="0" scroll_profile="thin" vert_interval="9.96" top_indent="9.96" bottom_indent="9.96"/>
             <body_text x="0" y="0" width="355.2" height="19.91">
-                <text font="letterica16" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+                <text font="letterica18" font_size="14.22" align="l" vert_align="t" color="$text" complex_mode="1" line_height="18.49"></text>
             </body_text>
             <body_note x="0" y="0" width="355.2" height="18.49">
-                <text font="letterica16" align="l" vert_align="t" color="$text_muted" complex_mode="1"></text>
+                <text font="letterica18" font_size="13.51" align="l" vert_align="t" color="$text_muted" complex_mode="1" line_height="17.07"></text>
             </body_note>
             <reviews_head x="0" y="0" width="355.2" height="28.44">
                 <title x="0" y="0" width="128" height="28.44">
-                    <text font="letterica18" align="l" vert_align="c" color="$text">st_mods_reviews</text>
+                    <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">st_mods_reviews</text>
                 </title>
                 <write x="-122.67" y="0.71" width="120.53" height="27.02">
                     <shape style="button"/>
-                    <text font="graffiti19" align="c" vert_align="c">st_mods_write_review</text>
+                    <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_mods_write_review</text>
                 </write>
             </reviews_head>
             <review x="0" y="0" width="355.2" height="42.67">
@@ -223,10 +223,10 @@
                     <shape kind="star" fill="$text" line="$tick_off"/>
                 </star>
                 <head x="53.33" y="0" width="301.87" height="17.07">
-                    <text font="letterica16" align="l" vert_align="c" color="$text_muted"></text>
+                    <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted"></text>
                 </head>
                 <text x="0" y="18.49" width="355.2" height="18.49">
-                    <text font="letterica16" align="l" vert_align="t" color="$text_dim" complex_mode="1"></text>
+                    <text font="letterica18" font_size="13.51" align="l" vert_align="t" color="$text_dim" complex_mode="1" line_height="17.07"></text>
                 </text>
             </review>
         </details>
@@ -241,22 +241,22 @@
                 <shape kind="cross" fill="$negative" border="2"/>
             </cross>
             <text x="0" y="317.16" width="1009.07" height="35.56">
-                <text font="graffiti32" align="c" vert_align="c" color="$text">st_services_no_net</text>
+                <text font="graffiti32" font_size="28.44" align="c" vert_align="c" color="$text">st_services_no_net</text>
             </text>
             <progress x="365.87" y="327.11" width="277.33" height="28.44" horz="1" min="0" max="100" pos="0">
-                <progress shape="sys_bar_fill"/>
+                <progress shape="sys_bar_tall"/>
                 <background shape="sys_bar_track"/>
             </progress>
             <retry x="413.87" y="376.89" width="181.33" height="39.82">
                 <shape style="button_primary"/>
-                <text font="graffiti19" align="c" vert_align="c">st_mods_retry</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_mods_retry</text>
             </retry>
         </catalog>
         <tag_list x="504.53" y="105.24" width="117.33" height="352.71" shape="menu">
             <list x="6.4" y="5.69" width="108.8" height="341.33" always_show_scroll="0" scroll_profile="thin" vert_interval="0"/>
             <row x="0" y="0" width="103.47" height="28.44">
                 <shape style="check"/>
-                <text font="letterica16" align="l" vert_align="c" color="$text_dim"></text>
+                <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text_dim"></text>
             </row>
         </tag_list>
     </main>
@@ -266,7 +266,7 @@
         <auto_static x="0" y="0" width="373.33" height="413.16" shape="case"/>
         <auto_static x="7.47" y="9.96" width="358.4" height="41.24" shape="net"/>
         <caption x="19.2" y="9.96" width="334.93" height="41.24">
-            <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
         </caption>
         <auto_static x="7.47" y="51.2" width="358.4" height="5.69" shape="bar"/>
         <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
@@ -275,51 +275,51 @@
         <auto_static x="365.87" y="0" width="7.47" height="413.16" shape="post"/>
         <picture x="19.2" y="72.53" width="101.33" height="135.11" stretch="1" step="106.67" most="2"/>
         <picture_initial x="19.2" y="72.53" width="101.33" height="135.11">
-            <text font="graffiti50" align="c" vert_align="c" color="$text_dim"></text>
+            <text font="graffiti50" font_size="49.78" align="c" vert_align="c" color="$text_dim"></text>
         </picture_initial>
         <picture_scan x="19.2" y="72.53" width="101.33" height="135.11" shape="portrait_frame"/>
         <picture_sign x="96" y="79.64" width="19.2" height="25.6">
             <shape kind="shield" fill="$good"/>
         </picture_sign>
         <note x="132.27" y="75.38" width="221.87" height="19.91" gap="8.53">
-            <text font="letterica18" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+            <text font="letterica18" font_size="15.64" align="l" vert_align="t" color="$text" complex_mode="1" line_height="19.91"></text>
         </note>
         <size x="132.27" y="75.38" width="221.87" height="27.02">
-            <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
         </size>
         <network x="151.47" y="75.38" width="202.67" height="21.33">
             <auto_static x="-19.2" y="0" width="12.8" height="17.07">
                 <shape kind="globe" fill="$warn"/>
             </auto_static>
-            <text font="letterica16" align="l" vert_align="t" complex_mode="1" color="$warn">st_mods_network</text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="t" complex_mode="1" color="$warn" line_height="18.2">st_mods_network</text>
         </network>
         <doubt x="151.47" y="75.38" width="202.67" height="21.33">
             <auto_static x="-19.2" y="0" width="12.8" height="17.07">
                 <shape kind="shield" fill="$warn"/>
             </auto_static>
-            <text font="letterica16" align="l" vert_align="t" complex_mode="1" color="$warn"></text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="t" complex_mode="1" color="$warn" line_height="18.2"></text>
         </doubt>
         <text x="19.2" y="219.02" width="334.93" height="54.04">
-            <text font="letterica16" align="l" vert_align="t" color="$text_dim" complex_mode="1"></text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="t" color="$text_dim" complex_mode="1" line_height="18.49"></text>
         </text>
         <input x="19.2" y="284.44" width="334.93" height="29.87" max_symb_count="128" password="1">
             <shape style="field"/>
-            <text x="7.47" y="0" font="letterica16" align="l" vert_align="c" color="$text"></text>
+            <text x="7.47" y="0" font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
         </input>
         <input_scale x="19.2" y="320" width="334.93" height="5.69" horz="1" min="0" max="100" pos="0">
             <progress shape="sys_bar_fill"/>
             <background shape="sys_bar_track"/>
         </input_scale>
         <error x="19.2" y="328.53" width="334.93" height="18.49">
-            <text font="letterica16" align="l" vert_align="c" color="$bad"></text>
+            <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$bad"></text>
         </error>
         <accept x="18.13" y="354.84" width="165.87" height="34.13">
             <shape style="button_primary"/>
-            <text font="graffiti19" align="c" vert_align="c"></text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c"></text>
         </accept>
         <cancel x="189.33" y="354.84" width="165.87" height="34.13">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c">st_mods_cancel</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_mods_cancel</text>
         </cancel>
     </prompt>
     <review x="325.33" y="201.24" width="373.33" height="365.51">
@@ -328,7 +328,7 @@
         <auto_static x="0" y="0" width="373.33" height="365.51" shape="case"/>
         <auto_static x="7.47" y="9.96" width="358.4" height="41.24" shape="net"/>
         <caption x="19.2" y="9.96" width="334.93" height="41.24">
-            <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
         </caption>
         <auto_static x="7.47" y="51.2" width="358.4" height="5.69" shape="bar"/>
         <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
@@ -343,15 +343,15 @@
             <disabled kind="star" fill="$tick_off" line="$tick_off"/>
         </star>
         <name_label x="19.2" y="115.2" width="334.93" height="19.91">
-            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_services_name</text>
+            <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_services_name</text>
         </name_label>
         <name x="19.2" y="136.53" width="334.93" height="29.87" max_symb_count="32">
             <shape style="field"/>
-            <text x="7.47" y="0" font="letterica16" align="l" vert_align="c" color="$text"></text>
+            <text x="7.47" y="0" font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
         </name>
         <text x="19.2" y="177.78" width="334.93" height="106.67" max_symb_count="2000" multiline="1">
             <shape style="field"/>
-            <text x="7.47" y="6.4" font="letterica16" align="l" vert_align="t" complex_mode="1" color="$text"></text>
+            <text x="7.47" y="6.4" font="letterica18" font_size="14.22" align="l" vert_align="t" complex_mode="1" color="$text" line_height="18.2"></text>
         </text>
         <scale x="19.2" y="288.71" width="334.93" height="5.69" horz="1" min="0" max="100" pos="0">
             <progress shape="sys_bar_fill"/>
@@ -361,15 +361,15 @@
             <auto_static x="-21.33" y="1.07" width="11.2" height="14.93">
                 <shape kind="cross" fill="$negative" border="2"/>
             </auto_static>
-            <text font="letterica16" align="l" vert_align="c" complex_mode="1" color="$text"></text>
+            <text font="letterica18" font_size="12.8" align="l" vert_align="c" complex_mode="1" color="$text" line_height="16.38"></text>
         </status>
         <send x="18.13" y="307.2" width="165.87" height="34.13">
             <shape style="button_primary"/>
-            <text font="graffiti19" align="c" vert_align="c">st_mods_review_send</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_mods_review_send</text>
         </send>
         <cancel x="189.33" y="307.2" width="165.87" height="34.13">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c">st_mods_cancel</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_mods_cancel</text>
         </cancel>
     </review>
 </w>

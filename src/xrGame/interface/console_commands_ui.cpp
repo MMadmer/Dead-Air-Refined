@@ -26,6 +26,7 @@
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/da_media.h"
 #include <SDL3/SDL.h>
+#include <ranges>
 #include "interface/MainMenu.h"
 #include "xrInterface/Stage/Audit.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
@@ -688,6 +689,15 @@ public:
         const float frames = float(_max(Device.dwFrame - std::exchange(m_frame, Device.dwFrame), 1u));
         Msg("* interface, a frame of %.0f: surfaces drawn %.2f, commands %.1f, taken %.1f, joined %.1f, calls %.1f, bytes %.0f", frames,
             s.opened / frames, s.commands / frames, s.taken / frames, s.joined / frames, s.calls / frames, float(double(s.bytes) / frames));
+        string1024 drawn = "";
+        for (const UICanvas::Drawn& window : UICanvas::TakeDrawn() | std::views::take(12))
+        {
+            string128 one;
+            xr_sprintf(one, " %s[%s] %u", window.type, window.name.c_str() ? window.name.c_str() : "", window.times);
+            xr_strcat(drawn, one);
+        }
+        if (drawn[0])
+            Msg("* drawn anew:%s", drawn);
     }
     void Save(IWriter*) override {}
 };

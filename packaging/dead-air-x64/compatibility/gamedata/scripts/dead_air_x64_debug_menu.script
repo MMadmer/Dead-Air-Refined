@@ -441,6 +441,7 @@ local player = {
 	{ key = "noclip", cat = 1, name = "st_dbg_p_noclip", sec = "g_no_clip", sw = {
 		get = function() return console:get_bool("g_no_clip") end,
 		set = function(on) console:execute("g_no_clip " .. (on and "1" or "0")) end } },
+	{ key = "weapon", cat = 1, name = "st_dbg_p_weapon", sec = "hud_weapon", sw = toggle("hud_weapon") },
 	{ key = "heal", cat = 2, name = "st_dbg_p_heal", sec = "heal" },
 	{ key = "money", cat = 3, name = "st_dbg_p_money", sec = "money", count = { min = 1, max = 1000000, default = 10000 } },
 	{ key = "weight", cat = 4, name = "st_dbg_p_weight", sec = "max_weight", count = { min = 10, max = 10000, default = 200 } },

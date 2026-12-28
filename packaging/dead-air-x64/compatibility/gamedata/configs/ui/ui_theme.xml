@@ -80,10 +80,10 @@
     <color name="tick_off" value="#3A3833FF" follow="main"/>
 
     <!-- the glass of a device -->
-    <color name="screen" value="#0D1011FF" follow="main"/>
-    <color name="screen_edge" value="#2B3133FF" follow="main"/>
-    <color name="screen_ink" value="#CDD3D2FF" follow="main" mode="tint"/>
-    <color name="screen_dim" value="#8B9493FF" follow="main" mode="tint"/>
+    <color name="screen" value="#0F0F0EFF" follow="main"/>
+    <color name="screen_edge" value="#302F2CFF" follow="main"/>
+    <color name="screen_ink" value="#D4D2CBFF" follow="main" mode="tint"/>
+    <color name="screen_dim" value="#969389FF" follow="main" mode="tint"/>
 
     <!-- what a value means does not follow a seed -->
     <color name="good" value="#8FAE74FF"/>
@@ -128,6 +128,7 @@
     <style name="rail" kind="rail" fill="$panel_edge" ends="21.3"/>
     <style name="bar" kind="rail" fill="$panel_edge" ends="12.8"/>
     <style name="inset" kind="well" fill="$inset" line="$inset_edge" border="0.7" depth="8.5"/>
+    <style name="outline" fill="#00000000" line="$panel_edge" border="0.7"/>
     <style name="slot" kind="plate" fill="$plate"/>
     <style name="rule" fill="$rule"/>
     <style name="shadow" fill="#000000D9" soft="30" radius="4"/>
@@ -310,7 +311,8 @@
     <style name="sys_check" base="check"/>
     <style name="sys_check_mark" base="check_mark"/>
     <style name="sys_bar_track" fill="#00000000"/>
-    <style name="sys_bar_fill" kind="ticks" fill="$accent" line="$tick_off" segment="3.55" gap="1.42"/>
+    <style name="sys_bar_fill" kind="ticks" fill="$accent" line="$tick_off" segment="3.56" gap="1.42"/>
+    <style name="sys_bar_tall" base="sys_bar_fill" segment="4.27" gap="2.13" every="5"/>
     <style name="sys_scroll_track" fill="$panel_edge#66"/>
     <style name="sys_scroll_thumb" kind="slab" fill="$accent_dim" grain="0.8">
         <highlight fill="$accent"/>

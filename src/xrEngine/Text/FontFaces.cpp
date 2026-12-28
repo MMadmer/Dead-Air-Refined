@@ -180,24 +180,35 @@ FontFace* FontFaces::Open(pcstr name)
     return it->second.get();
 }
 
-SizedFace FontFaces::OfAtlas(pcstr texture)
+const FontFaces::Traced* FontFaces::TracedOf(pcstr texture) const
 {
     pcstr name = texture;
     for (pcstr c = texture; *c; ++c)
         if (*c == '\\' || *c == '/')
             name = c + 1;
     const auto it = m_traced.find(name);
-    if (it == m_traced.end())
+    return it == m_traced.end() ? nullptr : &it->second;
+}
+
+float FontFaces::EmOfAtlas(pcstr texture) const
+{
+    const Traced* const traced = TracedOf(texture);
+    return traced ? traced->size : 0.f;
+}
+
+SizedFace FontFaces::OfAtlas(pcstr texture)
+{
+    const Traced* const traced = TracedOf(texture);
+    if (!traced)
         return {};
 
     string_path picture;
     if (!FS.exist_newest(picture, "$game_textures$", texture, {".dds", ".ktx2"}))
         return {};
     const xr_vector<u8> bytes = file_of_font(picture);
-    const Traced& traced = it->second;
-    if (crc32(bytes.data(), u32(bytes.size())) != traced.checksum)
+    if (crc32(bytes.data(), u32(bytes.size())) != traced->checksum)
         return {};
-    return {Open(traced.face.c_str()), traced.size, traced.baseline};
+    return {Open(traced->face.c_str()), traced->size, traced->baseline};
 }
 
 void FontFaces::Want(FontFace& face, char16_t character)

@@ -130,6 +130,17 @@ protected:
     Frect m_strip_narrow{}, m_strip_wide{};
     std::unique_ptr<CUIStatic> m_trash_sign; // by a thing in the hand that would be thrown away
     CUIItemInfo* m_ItemInfo{};
+    // Where the card of a thing chosen with a gamepad stands, by the mode of the window: the lowest of the `tops` it fits
+    // under.
+    struct SInfoPlace
+    {
+        Frect room{};
+        xr_vector<float> tops;
+    };
+    std::array<SInfoPlace, mmDeadBodySearch + 1> m_info_places;
+    CUIStatic* m_info_back{}; // under a card that stands over other panes, down to the bottom of its room
+    void InitInfoPlaces(CUIXml& xml);
+    bool PlaceInfo();
     CUI3tButton* m_exit_button{};
     UIHint* m_hint_wnd{};
 

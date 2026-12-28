@@ -95,6 +95,23 @@ UICanvas::Turn::~Turn()
         m_window->Stale();
     if (s_names)
         s_names->push_back({m_start.command, end.command, m_window->WindowName(), m_window->GetDebugType()});
+    if (s_counting)
+    {
+        const shared_str name = m_window->WindowName();
+        const pcstr type = m_window->GetDebugType();
+        const auto known = std::ranges::find_if(s_drawn, [&](const Drawn& drawn) { return drawn.type == type && drawn.name == name; });
+        if (known != s_drawn.end())
+            ++known->times;
+        else
+            s_drawn.push_back({name, type, 1});
+    }
+}
+
+xr_vector<UICanvas::Drawn> UICanvas::TakeDrawn()
+{
+    s_counting = true;
+    std::ranges::stable_sort(s_drawn, std::greater{}, &Drawn::times);
+    return std::exchange(s_drawn, {});
 }
 
 UISurface& UISurface::operator=(UISurface&& other) noexcept

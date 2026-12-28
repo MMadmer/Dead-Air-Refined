@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\pda_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <main_wnd x="0" y="49.78" width="961.42" height="630.04">
         <auto_static x="0" y="0" width="961.42" height="73.96" shape="net"/>
         <auto_static x="0" y="73.96" width="961.42" height="5.69" shape="bar"/>
@@ -9,10 +9,10 @@
     <storyline_task_item x="0" y="0" width="921.6" height="39.82" hint_wt="500">
         <t_icon x="14.93" y="4.98" width="29.87" height="29.87" stretch="1"/>
         <t_caption x="55.47" y="0" width="851.91" height="39.82">
-            <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
         </t_caption>
         <t_step x="55.47" y="0" width="284.44" height="39.82" gap="12.8">
-            <text font="letterica18" align="l" vert_align="c" color="$screen_dim"></text>
+            <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$screen_dim"></text>
         </t_step>
         <t_sign x="0" y="17.07" width="5.69" height="5.69" kind="box" fill="$accent"/>
     </storyline_task_item>
@@ -24,47 +24,47 @@
     </btn_task_focus>
     <btn_second_task x="8.53" y="43.38" width="201.96" height="27.02" hint="ui_show_second_task_wnd">
         <shape style="button"/>
-        <text font="graffiti19" align="c" vert_align="c">missions_list</text>
+        <text font="graffiti19" font_size="15.64" align="c" vert_align="c">missions_list</text>
     </btn_second_task>
     <filter_treasures x="221.87" y="46.93" width="174.22" height="19.91">
         <shape style="check"/>
-        <text font="letterica18" align="l" vert_align="c" color="$text">filter_treasures_text</text>
+        <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">filter_treasures_text</text>
     </filter_treasures>
     <filter_primary_objects x="404.62" y="46.93" width="174.22" height="19.91">
         <shape style="check"/>
-        <text font="letterica18" align="l" vert_align="c" color="$text">filter_primary_objects_text</text>
+        <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">filter_primary_objects_text</text>
     </filter_primary_objects>
     <filter_secondary_tasks x="587.38" y="46.93" width="174.22" height="19.91">
         <shape style="check"/>
-        <text font="letterica18" align="l" vert_align="c" color="$text">filter_secondary_tasks_text</text>
+        <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">filter_secondary_tasks_text</text>
     </filter_secondary_tasks>
     <filter_quest_npcs x="770.13" y="46.93" width="174.22" height="19.91">
         <shape style="check"/>
-        <text font="letterica18" align="l" vert_align="c" color="$text">filter_quest_npcs_text</text>
+        <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">filter_quest_npcs_text</text>
     </filter_quest_npcs>
     <map_wnd scroll_enable="0" map_move_step="11">
         <main_wnd x="0" y="79.64" width="961.42" height="550.4"/>
         <level_frame x="0" y="0" width="961.42" height="550.4"/>
         <!-- level_name: the width is the room the shade has beside the words -->
         <level_name x="0" y="0" width="17.07" height="21.33" shape="pda_level_name">
-            <text font="graffiti19" align="c" vert_align="c" color="$screen_ink"></text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c" color="$screen_ink"></text>
         </level_name>
         <map_hint_item x="0" y="0" width="398.22" height="142.22" margin="11.38" shape="tooltip">
             <simple_text x="12.8" y="11.38" width="372.62" height="28.44">
-                <text font="letterica18" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+                <text font="letterica18" font_size="14.93" align="l" vert_align="t" color="$text" complex_mode="1" line_height="19.2"></text>
             </simple_text>
             <t_icon x="11.38" y="11.38" width="88.18" height="62.58" stretch="1"/>
             <t_caption x="112.36" y="11.38" width="273.07" height="19.91">
-                <text font="letterica18" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+                <text font="letterica18" font_size="15.64" align="l" vert_align="t" color="$text" complex_mode="1" line_height="19.91"></text>
             </t_caption>
             <t_time x="112.36" y="34.13" width="273.07" height="17.07">
-                <text font="letterica16" align="l" vert_align="c" color="$text_dim"></text>
+                <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text_dim"></text>
             </t_time>
             <t_time_rem x="112.36" y="52.62" width="273.07" height="17.07">
-                <text font="letterica16" align="l" vert_align="c" color="$text_dim"></text>
+                <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text_dim"></text>
             </t_time_rem>
             <t_hint_text x="12.8" y="82.49" width="372.62" height="42.67">
-                <text font="letterica18" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+                <text font="letterica18" font_size="14.93" align="l" vert_align="t" color="$text" complex_mode="1" line_height="19.2"></text>
             </t_hint_text>
         </map_hint_item>
     </map_wnd>
@@ -171,7 +171,7 @@
             <auto_static x="9.96" y="41.24" width="240.36" height="1.07" shape="rule"/>
         </background_frame>
         <t_caption x="14.22" y="0" width="207.64" height="41.24">
-            <text font="graffiti19" align="l" vert_align="c" color="$text">pda_legend_caption</text>
+            <text font="graffiti19" font_size="15.64" align="l" vert_align="c" color="$text">pda_legend_caption</text>
         </t_caption>
         <btn_close x="224.71" y="6.4" width="28.44" height="28.44">
             <shape style="tool_button"/>
@@ -185,7 +185,7 @@
                     <texture>ui_inGame2_PDA_icon_Primary_mission</texture>
                 </image>
                 <text_static x="46.93" y="0" width="200.53" height="28.44">
-                    <text font="letterica18" align="l" vert_align="c" color="$text">st_ui_pda_legend_main_task</text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_ui_pda_legend_main_task</text>
                 </text_static>
             </item>
             <item x="0" y="0" width="251.73" height="28.44">
@@ -193,7 +193,7 @@
                     <texture>ui_inGame2_PDA_icon_Secondary_mission</texture>
                 </image>
                 <text_static x="46.93" y="0" width="200.53" height="28.44">
-                    <text font="letterica18" align="l" vert_align="c" color="$text">st_ui_pda_legend_additional_task</text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_ui_pda_legend_additional_task</text>
                 </text_static>
             </item>
             <item x="0" y="0" width="251.73" height="28.44">
@@ -201,7 +201,7 @@
                     <texture>ui_inGame2_PDA_icon_secret</texture>
                 </image>
                 <text_static x="46.93" y="0" width="200.53" height="28.44">
-                    <text font="letterica18" align="l" vert_align="c" color="$text">st_ui_pda_legend_secrets</text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_ui_pda_legend_secrets</text>
                 </text_static>
             </item>
             <item x="0" y="0" width="251.73" height="28.44">
@@ -209,7 +209,7 @@
                     <texture>ui_inGame2_PDA_icon_location_legend</texture>
                 </image>
                 <text_static x="46.93" y="0" width="200.53" height="28.44">
-                    <text font="letterica18" align="l" vert_align="c" color="$text">st_pda_legend_anomaly</text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_pda_legend_anomaly</text>
                 </text_static>
             </item>
             <item x="0" y="0" width="251.73" height="28.44">
@@ -217,7 +217,7 @@
                     <texture color="pda_blue">ui_inGame2_PDA_icon_Stalker_Trader</texture>
                 </image>
                 <text_static x="46.93" y="0" width="200.53" height="28.44">
-                    <text font="letterica18" align="l" vert_align="c" color="$text">st_ui_pda_legend_trader</text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_ui_pda_legend_trader</text>
                 </text_static>
             </item>
             <item x="0" y="0" width="251.73" height="28.44">
@@ -225,7 +225,7 @@
                     <texture color="pda_blue">ui_inGame2_PDA_icon_Stalker_guide</texture>
                 </image>
                 <text_static x="46.93" y="0" width="200.53" height="28.44">
-                    <text font="letterica18" align="l" vert_align="c" color="$text">st_ui_pda_legend_scout</text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_ui_pda_legend_scout</text>
                 </text_static>
             </item>
             <item x="0" y="0" width="251.73" height="28.44">
@@ -233,7 +233,7 @@
                     <texture color="pda_blue">ui_inGame2_PDA_icon_Stalker_machanik</texture>
                 </image>
                 <text_static x="46.93" y="0" width="200.53" height="28.44">
-                    <text font="letterica18" align="l" vert_align="c" color="$text">st_ui_pda_legend_mechanic</text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_ui_pda_legend_mechanic</text>
                 </text_static>
             </item>
             <item x="0" y="0" width="251.73" height="28.44">
@@ -241,7 +241,7 @@
                     <texture color="pda_blue">ui_inGame2_PDA_icon_Stalker_Medic</texture>
                 </image>
                 <text_static x="46.93" y="0" width="200.53" height="28.44">
-                    <text font="letterica18" align="l" vert_align="c" color="$text">st_ui_pda_legend_medic</text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_ui_pda_legend_medic</text>
                 </text_static>
             </item>
             <item x="0" y="0" width="251.73" height="28.44">
@@ -249,7 +249,7 @@
                     <texture>ui_pda2_squad_leader</texture>
                 </image>
                 <text_static x="46.93" y="0" width="200.53" height="28.44">
-                    <text font="letterica18" align="l" vert_align="c" color="$text">st_ui_pda_legend_squad</text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_ui_pda_legend_squad</text>
                 </text_static>
             </item>
             <item x="0" y="0" width="251.73" height="28.44">
@@ -257,7 +257,7 @@
                     <texture color="pda_blue">ui_inGame2_PDA_icon_Actor_Box</texture>
                 </image>
                 <text_static x="46.93" y="0" width="200.53" height="28.44">
-                    <text font="letterica18" align="l" vert_align="c" color="$text">st_ui_pda_actor_box</text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_ui_pda_actor_box</text>
                 </text_static>
             </item>
             <item x="0" y="0" width="251.73" height="28.44">
@@ -265,7 +265,7 @@
                     <texture color="pda_blue">ui_inGame2_PDA_icon_Place_to_rest</texture>
                 </image>
                 <text_static x="46.93" y="0" width="200.53" height="28.44">
-                    <text font="letterica18" align="l" vert_align="c" color="$text">st_ui_pda_sleep_place</text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_ui_pda_sleep_place</text>
                 </text_static>
             </item>
             <item x="0" y="0" width="251.73" height="28.44">
@@ -273,7 +273,7 @@
                     <texture r="10" g="250" b="250">ui_pda2_exit_point</texture>
                 </image>
                 <text_static x="46.93" y="0" width="200.53" height="28.44">
-                    <text font="letterica18" align="l" vert_align="c" color="$text">st_pda_legend_way</text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_pda_legend_way</text>
                 </text_static>
             </item>
         </legend_list>
@@ -283,10 +283,10 @@
             <auto_static x="9.96" y="41.24" width="420.98" height="1.07" shape="rule"/>
         </background_frame>
         <t_caption x="14.22" y="0" width="312.89" height="41.24">
-            <text font="graffiti19" align="l" vert_align="c" color="$text">ui_pda_secondary_task</text>
+            <text font="graffiti19" font_size="17.07" align="l" vert_align="c" color="$text">ui_pda_secondary_task</text>
         </t_caption>
         <t_counter x="337.07" y="0" width="56.89" height="41.24">
-            <text font="letterica18" align="r" vert_align="c" color="$screen_dim"></text>
+            <text font="letterica18" font_size="15.64" align="r" vert_align="c" color="$screen_dim"></text>
         </t_counter>
         <btn_close x="405.33" y="6.4" width="28.44" height="28.44">
             <shape style="tool_button"/>
@@ -307,7 +307,7 @@
             <read color="$text_dim"/>
             <st_story x="9.24" y="4.27" width="25.6" height="25.6" stretch="1"/>
             <name x="45.51" y="0" width="324.27" height="34.13">
-                <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+                <text font="graffiti19" font_size="17.07" align="l" vert_align="c" color="$text"></text>
             </name>
             <new x="381.16" y="13.51" width="7.11" height="7.11" kind="box" fill="$accent"/>
             <btn_focus x="398.22" y="7.11" width="19.91" height="19.91" hint="ui_task_btn_focus_center2">
@@ -319,10 +319,10 @@
         <step_item x="0" y="0" width="420.98" height="27.02">
             <sign x="48.36" y="7.11" width="12.8" height="12.8" kind="check" fill="$good" border="2"/>
             <words x="69.69" y="0" width="320" height="27.02">
-                <text font="letterica18" align="l" vert_align="c" color="$screen_dim"></text>
+                <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$screen_dim"></text>
             </words>
             <words_now x="69.69" y="0" width="320" height="27.02">
-                <text font="graffiti19" align="l" vert_align="c" color="$screen_ink"></text>
+                <text font="graffiti19" font_size="15.64" align="l" vert_align="c" color="$screen_ink"></text>
             </words_now>
             <place x="399.64" y="4.98" width="17.07" height="17.07" stretch="1"/>
         </step_item>

@@ -68,19 +68,22 @@ xr_string model_name(pcstr visual)
     return name;
 }
 
-// The atlas from anywhere but the game's own archives is a mod's, and its pictures are what the mod wants to be seen.
+// An atlas over the settings of somebody else is a mod's redrawing, and what it drew is to be seen. One that came with
+// settings of its own is a game of its own, whose pictures and models are of the same things.
 bool atlas_replaced()
 {
+    using Source = CLocatorAPI::Source;
     string_path path;
     if (!FS.exist_newest(path, "$game_textures$", ATLAS, {".dds", ".ktx2"}))
         return false;
-    const CLocatorAPI::file* file = FS.GetFileDesc(path);
-    if (!file || file->vfs >= FS.m_archives.size())
-        return true;
-    const std::string_view archive = FS.m_archives[file->vfs].path.c_str();
-    const std::string_view name = archive.substr(archive.find_last_of("\\/") + 1);
-    constexpr std::string_view own[] = {"textures.", "xtra.", "xtra_dar2.", "xtra_dead_air_x64"};
-    return std::ranges::none_of(own, [name](std::string_view start) { return name.starts_with(start); });
+    const CLocatorAPI::file* atlas = FS.GetFileDesc(path);
+    const Source source = atlas ? FS.source_of(*atlas) : Source::Disk;
+    if (source != Source::Mod)
+        return source == Source::Disk;
+
+    FS.update_path(path, "$game_config$", "system.ltx");
+    return std::ranges::none_of(FS.versions(path),
+        [set = FS.set_of(*atlas)](const CLocatorAPI::file& settings) { return FS.set_of(settings) == set; });
 }
 
 // Many sections wear a stand-in for their model - one box for a dozen foods -, and only their icons tell them apart.
@@ -106,7 +109,7 @@ ui::ItemIcon to_view(const ::ItemIcon& icon)
     return {icon.texture, {iFloor(icon.x), iFloor(icon.y)}, {iFloor(icon.width), iFloor(icon.height)}};
 }
 
-// Dead Air uses zero-based layers, while Revolution starts them at one.
+// The layers are counted from zero or from one.
 void read_layers(const CInifile& ini, const shared_str& section, xr_vector<ui::ItemView::Layer>& layers)
 {
     const auto key = [](string32& name, u32 layer, pcstr suffix) -> pcstr

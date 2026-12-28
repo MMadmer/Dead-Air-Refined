@@ -23,7 +23,7 @@
 
 bool CUIXmlInit::InitDragDropListEx(CUIXml& xml_doc, LPCSTR path, int index, CUIDragDropListEx* pWnd)
 {
-    R_ASSERT4(xml_doc.NavigateToNode(path, index), "XML node not found", path, xml_doc.m_xml_file_name);
+    R_ASSERT4(xml_doc.Demand(path, index), "XML node not found", path, xml_doc.m_xml_file_name);
 
     Fvector2 pos, size;
     pos.x = xml_doc.ReadAttribFlt(path, index, "x");
@@ -118,7 +118,7 @@ bool CUIXmlInit::InitDragDropListEx(CUIXml& xml_doc, LPCSTR path, int index, CUI
 
 bool CUIXmlInit::InitSleepStatic(CUIXml& xml_doc, LPCSTR path, int index, CUISleepStatic* pWnd)
 {
-    R_ASSERT4(xml_doc.NavigateToNode(path, index), "XML node not found", path, xml_doc.m_xml_file_name);
+    R_ASSERT4(xml_doc.Demand(path, index), "XML node not found", path, xml_doc.m_xml_file_name);
 
     InitStatic(xml_doc, path, index, pWnd);
 

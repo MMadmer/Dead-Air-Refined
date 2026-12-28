@@ -25,7 +25,7 @@ def things(p, tag, x, y, wide, high, cols, rows, by_press=False):
     """Cells side by side, any number of them. What the focus chooses is lit; what a press chooses keeps a mark besides."""
     with p.node(tag, x, y, wide * cols + 4 / (U * p.kx), high * rows, **lengths(item_height=high), columns=cols, can_select=1,
                 always_show_scroll=0, scroll_profile='thin', choose='press' if by_press else None):
-        p.leaf('font', font='letterica18', color='$text')
+        p.leaf('font', **p.font(21, False), color='$text')
         with p.node('item'):
             with p.node('shape', style='cell'):
                 p.leaf('highlight', fill='$accent#21', frame='$text')
@@ -47,8 +47,8 @@ def thing(p, tag, x, y, w, h, most, margin=0, count=None, gain=False, wear=None)
                 p.leaf('shape', style='badge')
                 p.words('', 20, 'text', 'c')
         if gain:
-            with p.node('gain', 16, h - 32, w - 32, 22):
-                p.leaf('shape', kind='ticks', fill='$good', every=5, **lengths(segment=9, gap=4))
+            with p.node('gain', 16, 10, w - 32, 22):
+                p.leaf('shape', kind='ticks', fill='$good', every=-5, **lengths(segment=9, gap=4))
 
 
 def name(p, tag, x, y, w, h, size, align='c', **attrs):
@@ -96,7 +96,7 @@ def repair(p):
             pass
         with p.node('list_condition', room.x + 4, room.y + 178, LEFT - 8, 144, **lengths(item_height=48), can_select=1,
                     always_show_scroll=0, scroll_profile='thin', choose='press'):
-            p.leaf('font', font='letterica18', color='$text')
+            p.leaf('font', **p.font(21, False), color='$text')
             p.leaf('item', shape='row')
         p.bar(room.x, room.y + 324, LEFT)
         marks(p, room.x + 8, room.y + 348, 156, 4, 2)
@@ -168,7 +168,7 @@ def stash(p):
         thing(p, 'thing', POST + 8, POST + 4, 204, high - 8, 102)
         with p.node('input', 246, POST + 34, w - 246 - POST - 24, 56, max_symb_count=64):
             p.leaf('shape', style='field')
-            p.raw('<text font="%s" x="%s" align="l" vert_align="c" color="$text"/>' % (p.font(24, False), layout.num(14 * U * p.kx)))
+            p.raw('<text %s x="%s" align="l" vert_align="c" color="$text"/>' % (p.raw_font(24, False), layout.num(14 * U * p.kx)))
         p.button('btn_ok', 246, POST + high - 90, w - 246 - POST - 24, 'st_workshop_done', h=56, style='button_primary', accel='gpSTART')
 
 

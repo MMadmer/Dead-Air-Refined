@@ -335,8 +335,8 @@ bool CUIMessageBox::InitMessageBox(LPCSTR box_template)
     }
     if (CUI3tButton* refusal = Refusal())
     {
-        refusal->SetAccelerator(kQUIT, false, 2);
-        refusal->SetAccelerator(kUI_BACK, false, 3);
+        refusal->SetAccelerator(kUI_BACK, false, 2); // the sign on the button is the first one's
+        refusal->SetAccelerator(kQUIT, false, 3);
     }
     if (m_UIButtonCopy)
     {
@@ -451,7 +451,7 @@ void CUIMessageBox::SetText(LPCSTR str)
 void CUIMessageBox::Grow()
 {
     const float room = m_UIStaticText->GetHeight() - m_grown;
-    const float more = _max(m_UIStaticText->TextItemControl()->GetVisibleHeight() - room, 0.f) - m_grown;
+    const float more = _max(m_UIStaticText->HeightOfText() - room, 0.f) - m_grown;
     if (fis_zero(more, 0.5f))
         return;
     const float height = GetHeight(), under = m_UIStaticText->GetWndPos().y + m_UIStaticText->GetHeight() - 1.f;

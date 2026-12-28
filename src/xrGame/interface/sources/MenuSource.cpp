@@ -144,7 +144,7 @@ pcstr play_menu_music(const SoundMusicList& own)
 void sources::attach_menu()
 {
     ui::Menu& menu = ui::menu();
-    menu.SetSource([&menu, counted = 0u, mods = size_t(-1)]() mutable {
+    menu.SetSource([&menu, counted = 0u, mods = size_t(-1), words = 0u]() mutable {
         if (!counted || Device.dwTimeContinual - counted > SavesAreCounted)
         {
             counted = _max(1u, Device.dwTimeContinual);
@@ -153,7 +153,9 @@ void sources::attach_menu()
         menu.blocked = ContentService::PlayBlocked();
         menu.alarm = menu_alarm();
         // The list only grows: a mod declares itself.
-        if (const size_t now = ModOptOut::DisablingMods().size(); std::exchange(mods, now) != now)
+        const size_t now = ModOptOut::DisablingMods().size();
+        const u32 spoken = CStringTable::Revision();
+        if (std::exchange(mods, now) != now || std::exchange(words, spoken) != spoken)
             menu.notice = menu_notice();
     });
     menu.page.Set(menu_page);

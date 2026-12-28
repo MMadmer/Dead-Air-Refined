@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\system_windows_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <main x="282.67" y="156.44" width="458.67" height="455.11">
         <auto_static x="-282.67" y="-156.44" width="1024" height="768" shape="sys_shade"/>
         <auto_static x="-5.87" y="-5.69" width="470.4" height="470.76" shape="shadow"/>
         <auto_static x="0" y="0" width="458.67" height="455.11" shape="case"/>
         <auto_static x="7.47" y="9.96" width="443.73" height="41.24" shape="net"/>
         <caption x="19.2" y="9.96" width="420.27" height="41.24">
-            <text font="graffiti22" align="l" vert_align="c" color="$text">st_bug_report_caption</text>
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text">st_bug_report_caption</text>
         </caption>
         <auto_static x="7.47" y="51.2" width="443.73" height="5.69" shape="bar"/>
         <auto_static x="0" y="0" width="458.67" height="9.96" shape="post"/>
@@ -15,22 +15,22 @@
         <auto_static x="0" y="0" width="7.47" height="455.11" shape="post"/>
         <auto_static x="451.2" y="0" width="7.47" height="455.11" shape="post"/>
         <title_label x="19.2" y="69.69" width="420.27" height="19.91">
-            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_services_report_title</text>
+            <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_services_report_title</text>
         </title_label>
         <title x="19.2" y="91.02" width="420.27" height="29.87" max_symb_count="200">
             <shape style="field"/>
-            <text x="7.47" y="0" font="letterica16" align="l" vert_align="c" color="$text"></text>
+            <text x="7.47" y="0" font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
         </title>
         <title_scale x="19.2" y="124.44" width="420.27" height="5.69" horz="1" min="0" max="100" pos="0">
             <progress shape="sys_bar_fill"/>
             <background shape="sys_bar_track"/>
         </title_scale>
         <description_label x="19.2" y="135.11" width="420.27" height="19.91">
-            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_services_report_text</text>
+            <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_services_report_text</text>
         </description_label>
         <description x="19.2" y="156.44" width="420.27" height="184.89" max_symb_count="10000" multiline="1">
             <shape style="field"/>
-            <text x="7.47" y="6.4" font="letterica16" align="l" vert_align="t" complex_mode="1" color="$text"></text>
+            <text x="7.47" y="6.4" font="letterica18" font_size="14.22" align="l" vert_align="t" complex_mode="1" color="$text" line_height="18.2"></text>
         </description>
         <description_scale x="19.2" y="344.89" width="420.27" height="5.69" horz="1" min="0" max="100" pos="0">
             <progress shape="sys_bar_fill"/>
@@ -40,28 +40,28 @@
             <shape style="check"/>
         </attach_dump>
         <attach_label x="41.6" y="359.82" width="372.27" height="19.91">
-            <text font="letterica16" align="l" vert_align="c" color="$text">st_bug_report_attach_dump</text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text">st_bug_report_attach_dump</text>
         </attach_label>
         <status x="41.6" y="352" width="374.4" height="35.56">
             <auto_static x="-22.4" y="9.6" width="12.27" height="16.36">
                 <shape kind="cross" fill="$negative" border="2"/>
             </auto_static>
-            <text font="letterica16" align="l" vert_align="c" complex_mode="1" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="c" complex_mode="1" color="$text" line_height="18.2"></text>
         </status>
         <server_sign x="423.47" y="359.82" width="14.93" height="19.91">
             <shape kind="globe" fill="$text_muted"/>
         </server_sign>
         <progress x="19.2" y="359.82" width="420.27" height="19.91" horz="1" min="0" max="100" pos="0">
-            <progress shape="sys_bar_fill"/>
+            <progress shape="sys_bar_tall"/>
             <background shape="sys_bar_track"/>
         </progress>
         <submit x="18.13" y="396.8" width="208.53" height="34.13">
             <shape style="button_primary"/>
-            <text font="graffiti19" align="c" vert_align="c">st_bug_report_submit</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_bug_report_submit</text>
         </submit>
         <cancel x="232" y="396.8" width="208.53" height="34.13">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c">ui_mm_cancel</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_cancel</text>
         </cancel>
     </main>
 </w>

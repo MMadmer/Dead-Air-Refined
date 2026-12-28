@@ -3,6 +3,7 @@
 
 #include "pch.hpp"
 #include "xrInterface/Views/Services/UIModsPage.h"
+#include "xrInterface/Model/ItemDetails.h"
 
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
@@ -208,11 +209,7 @@ void CUIModsPage::ShowPage(const ui::ModPage& page)
     {
         m_rating->Show(page.listed && page.votes);
         if (page.votes)
-        {
-            string32 text;
-            xr_sprintf(text, "%.1f", static_cast<float>(page.rating) / 100.f);
-            m_rating->SetText(text);
-        }
+            m_rating->SetText(ui::decimal(static_cast<float>(page.rating) / 100.f, 1).c_str());
     }
     say(m_votes, page.votes ? StringTable().Format("st_services_votes", page.votes) :
                               xr_string(StringTable().translate("st_mods_rating_none").c_str()), page.listed);

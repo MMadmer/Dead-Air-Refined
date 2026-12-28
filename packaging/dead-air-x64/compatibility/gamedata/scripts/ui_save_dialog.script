@@ -1,3 +1,4 @@
+-- Gives way to the script of a mod.
 -- File:        UI_SAVE_DIALOG.SCRIPT
 -- Description: Save Dialog for STALKER
 -- Created:     27.9.2004
@@ -15,7 +16,7 @@ class "save_item" (CUIListBoxItem)
 function save_item:__init(height) super(height)
 	self:SetTextColor	(GetARGB(255, 170, 170, 170))
 	self.fn				= self:GetTextItem()
-	self.fn:SetFont		(GetFontLetterica18Russian())
+	self.fn:SetFont		(GetFontOfSize("letterica18", 14.93))
 	self.fn:SetEllipsis	(true)
 end
 
@@ -136,6 +137,7 @@ function save_dialog:InitControls()
 
 	ctrl = xml:Init3tButton			("form:btn_cancel",	self.form)
 	self:Register					(ctrl, "button_cancel")
+	self:SetPadHint					(key_bindings.kUI_BACK, "") -- the button carries the sign
 
 	self.message_box				= CUIMessageBoxEx()
 	self:Register					(self.message_box,"message_box")
@@ -216,7 +218,7 @@ function save_dialog:OnButton_del_clicked()
 
 	self.mbox_mode = 2
 	self:Mark(self.taken)
-	ui_load_dialog.ask_beside(self.form, self.message_box, "message_box_delete_file_name")
+	dead_air_x64_saves.ask_beside(self.form, self.message_box, "message_box_delete_file_name")
 end
 
 function save_dialog:delete_selected_file()
@@ -242,7 +244,7 @@ function save_dialog:OnButton_ok_clicked()
 	for i=1,#illegal do
 		if (string.find(self.new_save,illegal[i])) then
 			self.mbox_mode = 0
-			ui_load_dialog.ask_beside(self.form, self.message_box, "message_box_illegal_file_name")
+			dead_air_x64_saves.ask_beside(self.form, self.message_box, "message_box_illegal_file_name")
 			return
 		end
 	end
@@ -250,7 +252,7 @@ function save_dialog:OnButton_ok_clicked()
 	-- check for empty name
 	if string.len(self.new_save) == 0 then
 		self.mbox_mode = 0
-		ui_load_dialog.ask_beside(self.form, self.message_box, "message_box_empty_file_name")
+		dead_air_x64_saves.ask_beside(self.form, self.message_box, "message_box_empty_file_name")
 		return
 	end
 
@@ -258,7 +260,7 @@ function save_dialog:OnButton_ok_clicked()
 	if getFS():exist("$game_saves$", self.new_save .. saved_game_extension ) ~= nil then
 		self.mbox_mode = 1
 		self:Mark(self.new_save)
-		ui_load_dialog.ask_beside(self.form, self.message_box, "message_box_file_already_exist")
+		dead_air_x64_saves.ask_beside(self.form, self.message_box, "message_box_file_already_exist")
 		return
 	end
 
@@ -291,7 +293,7 @@ function save_dialog:OnKeyboard(dik, keyboard_action)  --virtual function
 			self:OnButton_ok_clicked()
 			return true
 		elseif (dik == DIK_keys.DIK_UP) or (dik == DIK_keys.DIK_DOWN) then
-			if ui_load_dialog.step_list(self.list_box, dik == DIK_keys.DIK_UP and -1 or 1) then
+			if dead_air_x64_saves.step_list(self.list_box, dik == DIK_keys.DIK_UP and -1 or 1) then
 				self:OnListItemClicked()
 			end
 			return true
@@ -324,7 +326,7 @@ function save_dialog:AddItemToList(file_name, date_time)
 	_itm.fn:SetText		(file_name)
 
 	_itm.fage			= _itm:AddTextField(date_time, self.file_item_fd_sz.x)
-	_itm.fage:SetFont	(GetFontLetterica16Russian())
+	_itm.fage:SetFont	(GetFontOfSize("letterica18", 14.22))
 	_itm.fage:SetWndPos	(vector2():set(self.file_item_fn_sz.x+4, 0))
 
 	-- The words stay the row's name for the scripts.

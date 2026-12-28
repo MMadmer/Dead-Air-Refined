@@ -23,16 +23,16 @@ R"(<w>
         </background>
     </loading_progress>
     <loading_stage x="260" y="530" width="506" height="20">
-        <text align="c" r="170" g="170" b="170" font="letterica18"/>
+        <text align="c" r="170" g="170" b="170" font="letterica18" font_size="12.9"/>
     </loading_stage>
     <loading_header x="260" y="622" width="506" height="20">
-        <text align="c" r="103" g="103" b="103" font="letterica18"/>
+        <text align="c" r="103" g="103" b="103" font="letterica18" font_size="12.9"/>
     </loading_header>
     <loading_tip_number x="260" y="658" width="506" height="20">
-        <text align="c" r="103" g="103" b="103" font="letterica18"/>
+        <text align="c" r="103" g="103" b="103" font="letterica18" font_size="12.9"/>
     </loading_tip_number>
     <loading_tip x="163" y="676" width="700" height="80" complex_mode="1">
-        <text alignment="c" align="c" r="103" g="103" b="103" font="letterica18"/>
+        <text alignment="c" align="c" r="103" g="103" b="103" font="letterica18" font_size="12.9"/>
     </loading_tip>
 </w>)";
 
@@ -59,16 +59,16 @@ R"(<w>
         </background>
     </loading_progress>
     <loading_stage x="310" y="530" width="405" height="20" stretch="1">
-        <text align="c" r="170" g="170" b="170" font="letterica18"/>
+        <text align="c" r="170" g="170" b="170" font="letterica18" font_size="12.9"/>
     </loading_stage>
     <loading_header x="310" y="622" width="405" height="20" stretch="1">
-        <text align="c" r="103" g="103" b="103" font="letterica18"/>
+        <text align="c" r="103" g="103" b="103" font="letterica18" font_size="12.9"/>
     </loading_header>
     <loading_tip_number x="310" y="658" width="405" height="20" stretch="1">
-        <text align="c" r="103" g="103" b="103" font="letterica18"/>
+        <text align="c" r="103" g="103" b="103" font="letterica18" font_size="12.9"/>
     </loading_tip_number>
     <loading_tip x="273" y="676" width="480" height="80" complex_mode="1" stretch="1">
-        <text alignment="c" align="c" r="103" g="103" b="103" font="letterica18"/>
+        <text alignment="c" align="c" r="103" g="103" b="103" font="letterica18" font_size="12.9"/>
     </loading_tip>
 </w>)";
 

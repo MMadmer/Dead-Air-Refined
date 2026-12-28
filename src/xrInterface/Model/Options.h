@@ -31,8 +31,8 @@ struct Options final : Model
     Query<std::optional<ItemView>, const shared_str&> sample;
 
     // Said by the window: a pane of it is a hole, and what lies behind is the level itself, still, drawn with what the
-    // player is setting.
-    bool sees_level{};
+    // player is setting. The last frame it was so.
+    u32 level_seen{};
 };
 
 Options& options();

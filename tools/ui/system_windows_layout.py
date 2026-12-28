@@ -30,7 +30,7 @@ def picture(p, x, y, w, h, texture):
 
 def scale(p, tag, x, y, w, h, **attrs):
     with p.node(tag, x, y, w, h, horz=1, min=0, max=100, pos=0, **attrs):
-        p.leaf('progress', shape='sys_bar_fill')
+        p.leaf('progress', shape='sys_bar_tall' if h >= 24 else 'sys_bar_fill')
         p.leaf('background', shape='sys_bar_track')
 
 
@@ -43,10 +43,10 @@ def field(p, tag, x, y, w, h, most, lines=False, frame=True, **attrs):
         if frame:
             p.leaf('shape', style='field')
         if lines:
-            p.leaf('text', text='', x_=across(p, 14), y_=down(9), font='letterica16', align='l', vert_align='t', complex_mode=1,
+            p.leaf('text', text='', x_=across(p, 14), y_=down(9), **p.font(20, False), align='l', vert_align='t', complex_mode=1,
                    color='$text')
         else:
-            p.leaf('text', text='', x_=across(p, 14 if frame else 2), y_=0, font='letterica16', align='l', vert_align='c', color='$text')
+            p.leaf('text', text='', x_=across(p, 14 if frame else 2), y_=0, **p.font(20, False), align='l', vert_align='c', color='$text')
 
 
 def said(p, tag, x, y, w, h, kind, colour, size=21, words='', edge=False):
@@ -58,22 +58,23 @@ def said(p, tag, x, y, w, h, kind, colour, size=21, words='', edge=False):
         p.sign('auto_static', -back, (room - size - 3) / 2, size + 3, kind, colour)
         if edge:
             p.bar(-back - 24, room, w + 48)
-        p.leaf('text', text=words, font=p.font(size, False), align='l', vert_align='c', y_=down(-BAR / 2) if edge else None,
-               complex_mode=1, color='$' + ('text' if colour == 'negative' else colour))
+        p.leaf('text', text=words, **p.font(size, False), align='l', vert_align='c', y_=down(-BAR / 2) if edge else None,
+               complex_mode=1, color='$' + ('text' if colour in ('negative', 'warn') else colour))
 
 
 def middle(p, tag, x, y, w, h, size, colour='text', words=''):
     """Words that wrap, in the middle of their place."""
     with p.node(tag, x, y, w, h):
-        p.leaf('text', text=words, font=p.font(size, False), align='c', vert_align='c', complex_mode=1, color='$' + colour)
+        p.leaf('text', text=words, **p.font(size, False), align='c', vert_align='c', complex_mode=1, color='$' + colour)
 
 
 def changes(p, x, y, w, h):
     """The list of what is new: the scroll, the look of its words, the mark before each."""
-    scroll(p, 'changes', x, y, w, h, 11)
+    scroll(p, 'changes', x, y, w, h, 16)
     p.text('changes_text', 22, 0, w - 22 - SCROLL, 20, '', 20, wrap=True)
-    with p.node('changes_mark', 0, 6, 8, 15):
-        p.leaf('shape', kind='ticks', fill='$accent_dim', segment=down(5), gap=down(2), fraction=1)
+    # Two ticks: they stand upright in a place that is wider than high.
+    with p.node('changes_mark', 0, 3, 16, 14):
+        p.leaf('shape', kind='ticks', fill='$accent_dim', segment=down(5), gap=down(2), fraction=.6)
 
 
 # ---- the update and a major release
@@ -102,7 +103,7 @@ def release(p, h, texture, warning):
              22, edge=True)
         at = top + (line if warning else 0)
         end = top + deep - (62 if warning else 14)
-        p.head('theme', x, at + 14, wide, 36, '', 26)
+        p.head('theme', x, at + 14, wide, 36, '', 26, wrap=True)
         changes(p, x, at + 60, wide + 14, end - at - 60)
         if warning:
             p.check('disable_checks', x, top + deep - 46, wide, 'st_update_major_disable')
@@ -176,7 +177,7 @@ def message(p, kind):
             with p.node(tag, x, y, wide, BIG, check_mode=0):
                 p.leaf('window_name', text=tag)
                 p.leaf('shape', style=style)
-                p.leaf('text', text=words, font=p.font(24, True), align='c', vert_align='c')
+                p.leaf('text', text=words, **p.font(24, True), align='c', vert_align='c')
 
 
 # ---- the mods
@@ -185,7 +186,7 @@ def chip(p, tag, x, y, w, words='', kind=None, h=32, look='tool_button', name=No
     with p.node(tag, x, y, w, h, **attrs):
         p.leaf('shape', style=look)
         if words is not None:
-            p.leaf('text', text=words, x_=across(p, 34) if kind else None, font='letterica16', align='l' if kind else 'c', vert_align='c')
+            p.leaf('text', text=words, x_=across(p, 34) if kind else None, **p.font(20, False), align='l' if kind else 'c', vert_align='c')
         if kind:
             p.sign(name or 'auto_static', at, (h - size) / 2, size, kind, 'text_dim')
 
@@ -243,7 +244,7 @@ def page(p, x, y, w, h):
         p.text('tags', tx, 0, tw, 24, '', 18, 'text_muted', wrap=True)
         with p.node('network', tx, 0, tw, 26):
             p.sign('auto_static', 0, 2, 22, 'globe', 'warn')
-            p.leaf('text', text='st_mods_network', x_=across(p, 32), font='letterica16', align='l', vert_align='c', color='$warn')
+            p.leaf('text', text='st_mods_network', x_=across(p, 32), **p.font(20, False), align='l', vert_align='c', color='$warn')
         star(p, tx, 0, 22, 4, 'text')
         p.text('rating', tx + 140, 0, 60, 28, '', 22)
         p.text('votes', tx, 0, tw, 26, '', 18, 'text_muted', align='r')
@@ -293,7 +294,7 @@ def question(p):
         for tag, kind in (('network', 'globe'), ('doubt', 'shield')):
             with p.node(tag, lx + 36, top + 4, lw - 36, 30):
                 p.sign('auto_static', -36, 0, 24, kind, 'warn')
-                p.leaf('text', text='st_mods_network' if tag == 'network' else '', font='letterica16', align='l', vert_align='t',
+                p.leaf('text', text='st_mods_network' if tag == 'network' else '', **p.font(20, False), align='l', vert_align='t',
                        complex_mode=1, color='$warn')
         p.text('text', x, text, wide, 76, '', 20, 'text_dim', wrap=True)
         field(p, 'input', x, entry, wide, FIELD, 128, password=1)
@@ -364,10 +365,10 @@ def mods(p):
             with p.node('stored', 12 + wide - 64, y + 10, 22, 22, hint='st_services_no_net'):
                 p.leaf('shape', kind='globe', fill='$bad')
             with p.node('sort', list_w - 12 - tags_w - 10 - sort_w, y, sort_w, FIELD, list_length=5):
-                p.leaf('list_font', font='letterica16', color='$text')
+                p.leaf('list_font', **p.font(20, False), color='$text')
             with p.node('tags_button', list_w - 12 - tags_w, y, tags_w, FIELD):
                 p.leaf('shape', style='field')
-                p.leaf('text', text='st_services_tags', x_=across(p, 14), font='letterica16', align='l', vert_align='c')
+                p.leaf('text', text='st_services_tags', x_=across(p, 14), **p.font(20, False), align='l', vert_align='c')
                 p.plain(tags_w - 32, 13, 16, 16, 'arrow_down')
         # the grid
         gap, side = 12, 14
@@ -398,7 +399,7 @@ def mods(p):
             scroll(p, 'list', 12, 8, tags_w - 16, tags_h - 16, 0)
             with p.node('row', 0, 0, tags_w - 16 - SCROLL, 40):
                 p.leaf('shape', style='check')
-                p.leaf('text', text='', font='letterica16', align='l', vert_align='c', color='$text_dim')
+                p.leaf('text', text='', **p.font(20, False), align='l', vert_align='c', color='$text_dim')
 
 
 def windows(p):

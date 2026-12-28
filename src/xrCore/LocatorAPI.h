@@ -2,10 +2,12 @@
 
 #include <atomic>
 #include <initializer_list>
+#include <mutex>
 
 #include "Common/Util.hpp"
 #include "LocatorAPI_defs.h"
 #include "xrCommon/xr_map.h"
+#include "xrCommon/xr_unordered_map.h"
 #include "xrCommon/xr_smart_pointers.h"
 #include "xrCommon/predicates.h"
 #include "Common/Noncopyable.hpp"
@@ -52,6 +54,8 @@ public:
         // When the entry was registered last: of two names, the later one comes from the source mounted later
         u32 order{};
     };
+
+    static constexpr size_t ON_DISK = size_t(-1); // file::vfs of what lies in no archive
 
     struct archive
     {
@@ -114,6 +118,11 @@ private:
 
     file* find_file(pcstr name);
 
+    // What the layouts and the scripts of a later source stand over, by their full names, the lowest first.
+    void cover(const file& replaced, const file& by);
+    mutable std::mutex m_covered_lock;
+    xr_unordered_map<xr_string, xr_vector<file>> m_covered;
+
 public:
     enum : u32
     {
@@ -169,6 +178,22 @@ public:
 
     IReader* r_open(pcstr initial, pcstr N);
     IReader* r_open(pcstr N) { return r_open(nullptr, N); }
+
+    // Whose a file is: the archives tell it by their names, of a file on the disk nothing does.
+    enum class Source : u8
+    {
+        Game,
+        Port,
+        Mod,
+        Disk,
+    };
+    Source source_of(const file& version) const;
+    // The archives of one name before the dot are one set, "textures" of textures.xdb0 and .xdb1; a loose file is of none.
+    std::string_view set_of(const file& version) const;
+
+    // Every version of a layout, a script or system.ltx the sources hold, the one the game reads last. None of any other file.
+    xr_vector<file> versions(pcstr full_name) const;
+    IReader* r_open(const file& version);
     void r_close(IReader*& S);
 
     IWriter* w_open(pcstr initial, pcstr N);

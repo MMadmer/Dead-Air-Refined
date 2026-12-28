@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\system_windows_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <!-- CUISaveIndicator: a gas mask in a ring of ticks, the style hud_save of the theme. right, y, size and slide: the gap to the edge of the screen, the middle of the sign (384 when it is not given), its size and how far it slides in, of 768 lines. mask, badge: the mask and the tick as shares of the sign; arc: the running part of the ring, radians; the rest are seconds -->
     <save_indicator right="24.18" size="39.82" slide="24" mask="0.56" badge="0.4" arc="2.2" enter="0.25" spin="1.1" close="0.25" badge_in="0.3" shake="0.45" hold="1.6" hold_failed="3" exit="0.4"/>
 </w>

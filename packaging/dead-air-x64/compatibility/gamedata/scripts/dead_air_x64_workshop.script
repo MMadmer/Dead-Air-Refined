@@ -75,7 +75,7 @@ local function open(self, file)
 	self.xml = CScriptXmlInit()
 	self.xml:ParseFile("ui_workshop_" .. file .. ".xml")
 	self.form = self.xml:InitStatic("form", self)
-	if self.xml:NodeExist("form:hint_strip") then self.xml:InitHintStrip("form:hint_strip", self) end
+	if self.xml:NodeExist("form:hint_strip") then self.xml:InitHintStrip("form:hint_strip", self, self.form) end
 	if self.section then say(still(self, "caption"), name_of(self.section)) end
 end
 
@@ -307,7 +307,7 @@ local function repair(cls)
 	end
 
 	function cls:AddItemToList(object, to, amount)
-		if to ~= self.list_box_parts then
+		if not rawequal(to, self.list_box_parts) then
 			add(self, to, self.thing_cell, object:section(), object:id())
 			return
 		end
@@ -426,7 +426,7 @@ local function cooking(cls)
 	end
 
 	function cls:AddItemToList(object, to)
-		add_alike(self, to, to == self.list_box_parts and self.part_cell or "cell", object, self.alike)
+		add_alike(self, to, rawequal(to, self.list_box_parts) and self.part_cell or "cell", object, self.alike)
 	end
 
 	local fill, fill_parts = cls.FillList, cls.FillPartsList

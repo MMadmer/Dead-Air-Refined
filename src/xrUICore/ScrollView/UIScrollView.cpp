@@ -138,25 +138,6 @@ void CUIScrollView::Update()
     if (m_flags.test(eNeedRecalc))
         RecalcSize();
 
-    CUIWindow* focused{};
-    if (m_pad->CursorOverWindow() && !m_flags.test(eItemsSelectabe))
-        focused = UI().Focus().GetFocused();
-
-    if (focused)
-    {
-        const auto scrollItem = focused->GetWindowBeforeParent(m_pad);
-
-        if (scrollItem && GetSelected() != scrollItem)
-        {
-            const auto prevPos = GetCurrentScrollPos();
-
-            ScrollToWindow(scrollItem);
-
-            if (prevPos != GetCurrentScrollPos())
-                UI().GetUICursor().WarpToWindow(focused);
-        }
-    }
-
     inherited::Update();
 }
 

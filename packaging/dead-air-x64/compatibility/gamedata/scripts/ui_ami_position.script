@@ -1,3 +1,4 @@
+-- Gives way to the script of a mod.
 ----------------------------------------------------------------------
 -- Inferno: В тени Чернобыля
 -- Считывание координат
@@ -361,8 +362,7 @@ function pos_inf_ami:InitControls()
 	xml:ParseFile("ui_ami_position.xml")
 	self.xml = xml
 
-	xml:InitStatic("background", self)
-	xml:InitHintStrip("background:hint_strip", self)
+	xml:InitHintStrip("background:hint_strip", self, xml:InitStatic("background", self))
 	for _, name in ipairs({ "btn_q", "btn_s", "btn_read_visual" }) do
 		self[name] = xml:Init3tButton(name, self)
 		self:Register(self[name], name)
@@ -391,7 +391,7 @@ function pos_inf_ami:InitControls()
 			heading = name
 		elseif ini:section_exist(name) then
 			if heading then
-				add_row(self.help_sect, game.translate_string(heading)):SetFont(GetFontGraffiti19Russian())
+				add_row(self.help_sect, game.translate_string(heading)):SetFont(GetFontOfSize("graffiti19", 17.07))
 				table.insert(self.sections, false)
 				heading = nil
 			end

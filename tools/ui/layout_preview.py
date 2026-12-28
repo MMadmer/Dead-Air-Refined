@@ -12,8 +12,8 @@ import xml.etree.ElementTree as ET
 import layout
 
 CONFIGS = os.path.dirname(layout.ROOT)
-EM = {'letterica16': ('letterica', 19.4), 'letterica18': ('letterica', 21.8), 'letterica25': ('letterica', 30), 'graffiti19': ('graffiti', 27),
-      'graffiti22': ('graffiti', 28), 'graffiti32': ('graffiti', 40.5), 'graffiti50': ('graffiti', 70)}
+EM = {'letterica16': ('letterica_bold', 18.4), 'letterica18': ('letterica', 24.2), 'letterica25': ('letterica', 21.5), 'graffiti19': ('graffiti', 29.9),
+      'graffiti22': ('graffiti', 31.1), 'graffiti32': ('graffiti', 45), 'graffiti50': ('graffiti', 77.9)}
 
 
 def theme():
@@ -91,7 +91,8 @@ def draw(path, out):
             im.alpha_composite(over)
             text = child.find('text')
             if text is not None and (text.text or '').strip():
-                face, em = EM.get(text.get('font', 'letterica16'), ('letterica', 19.4))
+                face, em = EM.get(text.get('font', 'letterica16'), EM['letterica16'])
+                em = float(text.get('font_size', em * layout.U)) / layout.U
                 font = ImageFont.truetype(os.path.join(fonts, face + '.ttf'), round(em))
                 said = re.sub(r'%c\[[^\]]*\]', '', words.get(text.text.strip(), text.text.strip())).replace('\\n', '\n')
                 pen = ImageDraw.Draw(im)
@@ -107,10 +108,14 @@ def draw(path, out):
                         else:
                             now = (now + ' ' + word).strip()
                     said = '\n'.join(lines + [now])
-                box = pen.multiline_textbbox((0, 0), said, font=font, spacing=4)
-                tx = {'c': x + (w - tw) / 2, 'r': x + w - tw}.get(text.get('align', 'l'), x)
-                ty = {'c': y + (h - box[3] - box[1]) / 2, 'b': y + h - box[3]}.get(text.get('vert_align', 't'), y)
-                pen.multiline_text((tx, ty), said, font=font, fill=colour(text.get('color'), colours, (225, 222, 214, 255)), spacing=4)
+                said = said.split('\n')
+                step = float(text.get('line_height', 0)) / layout.U or sum(font.getmetrics())
+                high = step * len(said)
+                ty = {'c': y + (h - high) / 2, 'b': y + h - high}.get(text.get('vert_align', 't'), y)
+                for i, line in enumerate(said):
+                    lw = pen.textlength(line, font=font)
+                    tx = {'c': x + (w - lw) / 2, 'r': x + w - lw}.get(text.get('align', 'l'), x)
+                    pen.text((tx, ty + step * (i + 0.5)), line, font=font, anchor='lm', fill=colour(text.get('color'), colours, (225, 222, 214, 255)))
             walk(child, x, y)
 
     walk(ET.parse(path).getroot(), 0, 0)

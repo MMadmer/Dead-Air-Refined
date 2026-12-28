@@ -94,4 +94,5 @@ private:
     bool m_sort_shown{true};
     bool m_turned{};
     EInventorySort m_synced_mode{EInventorySort::Count};
+    shared_str m_mode_hint;
 };

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\system_windows_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <main x="197.33" y="206.22" width="629.33" height="355.56">
         <auto_static x="-197.33" y="-206.22" width="1024" height="768" shape="sys_shade"/>
         <auto_static x="-5.87" y="-5.69" width="641.07" height="371.2" shape="shadow"/>
         <auto_static x="0" y="0" width="629.33" height="355.56" shape="case"/>
         <auto_static x="7.47" y="9.96" width="614.4" height="41.24" shape="net"/>
         <caption x="19.2" y="9.96" width="590.93" height="41.24">
-            <text font="graffiti22" align="l" vert_align="c" color="$text">st_update_major_caption</text>
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text">st_update_major_caption</text>
         </caption>
         <auto_static x="7.47" y="51.2" width="614.4" height="5.69" shape="bar"/>
         <auto_static x="205.87" y="56.89" width="7.47" height="288.71" shape="post"/>
@@ -26,35 +26,35 @@
         </auto_static>
         <auto_static x="7.47" y="56.89" width="198.4" height="155.02" shape="portrait_frame"/>
         <installed x="20.27" y="219.02" width="172.8" height="19.91">
-            <text font="letterica18" align="l" vert_align="c" color="$text_muted"></text>
+            <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text_muted"></text>
         </installed>
         <version x="19.2" y="236.09" width="174.93" height="54.04">
-            <text font="graffiti50" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti50" font_size="49.78" align="l" vert_align="c" color="$text"></text>
         </version>
         <action x="13.87" y="302.93" width="185.6" height="34.13">
             <shape style="button_primary"/>
-            <text font="graffiti19" align="c" vert_align="c">st_update_major_open</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_update_major_open</text>
         </action>
         <warning x="249.6" y="56.89" width="359.47" height="61.16">
             <auto_static x="-23.47" y="18.84" width="13.33" height="17.78">
                 <shape kind="warning" fill="$warn"/>
             </auto_static>
             <auto_static x="-36.27" y="55.47" width="408.53" height="5.69" shape="bar"/>
-            <text font="letterica18" align="l" vert_align="c" y="-2.84" complex_mode="1" color="$warn"></text>
+            <text font="letterica18" font_size="15.64" align="l" vert_align="c" y="-2.84" complex_mode="1" color="$text" line_height="20.02"></text>
         </warning>
         <theme x="226.13" y="128" width="382.93" height="25.6">
-            <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti19" font_size="18.49" align="l" vert_align="t" color="$text" complex_mode="1" line_height="23.47"></text>
         </theme>
-        <changes x="226.13" y="160.71" width="390.4" height="140.8" always_show_scroll="0" scroll_profile="thin" vert_interval="7.82"/>
+        <changes x="226.13" y="160.71" width="390.4" height="140.8" always_show_scroll="0" scroll_profile="thin" vert_interval="11.38"/>
         <changes_text x="11.73" y="0" width="373.33" height="14.22">
-            <text font="letterica16" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="t" color="$text" complex_mode="1" line_height="18.49"></text>
         </changes_text>
-        <changes_mark x="0" y="4.27" width="4.27" height="10.67">
-            <shape kind="ticks" fill="$accent_dim" segment="3.56" gap="1.42" fraction="1"/>
+        <changes_mark x="0" y="2.13" width="8.53" height="9.96">
+            <shape kind="ticks" fill="$accent_dim" segment="3.56" gap="1.42" fraction="0.6"/>
         </changes_mark>
         <disable_checks x="226.13" y="312.89" width="382.93" height="19.91">
             <shape style="check"/>
-            <text font="letterica16" align="l" vert_align="c" color="$text">st_update_major_disable</text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text">st_update_major_disable</text>
         </disable_checks>
     </main>
 </w>

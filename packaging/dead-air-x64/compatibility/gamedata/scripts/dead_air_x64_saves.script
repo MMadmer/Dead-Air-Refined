@@ -1,0 +1,29 @@
+-- What the lists of saves have in common, for loading and for saving.
+
+-- Asks beside the list: what the question is about stays in view.
+function ask_beside(form, box, template)
+	box:InitMessageBox(template)
+	local left = form:GetWndPos().x + form:GetWidth()
+	if left + box:GetWidth() <= 1024 then
+		box:SetWndPos(vector2():set((left + 1024 - box:GetWidth()) / 2, box:GetWndPos().y))
+	end
+	box:ShowDialog(true)
+end
+
+-- One row up or down, kept in view.
+function step_list(list, way)
+	local index = list:GetSelectedIndex() + way
+	if index < 0 or index >= list:GetSize() then
+		return false
+	end
+	list:SetSelectedIndex(index)
+
+	local high = list:GetItemHeight()
+	local top, at = index * high, list:GetCurrentScrollPos()
+	if top < at then
+		list:SetScrollPos(top)
+	elseif top + high > at + list:GetHeight() then
+		list:SetScrollPos(top + high - list:GetHeight())
+	end
+	return true
+end

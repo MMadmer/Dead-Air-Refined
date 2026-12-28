@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\item_cards_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <!-- It is as high as what it tells; what the screen does not hold scrolls. delay: how long the cursor stands on a cell first, in milliseconds. bottom: what is left under the last line. -->
     <main_frame x="7.11" y="300.09" width="307.2" height="170.67" delay="810" bottom="5.69" least="39.82"/>
     <background_frame x="0" y="0" width="307.2" height="170.67">
@@ -8,23 +8,23 @@
     </background_frame>
     <!-- in_row: the weight and the price stand in the line of the name, part_gap apart, and under it when the line is short. -->
     <static_name x="15.64" y="9.96" width="275.91" height="28.44" in_row="1" part_gap="17.07">
-        <text font="graffiti22" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+        <text font="graffiti22" font_size="21.33" align="l" vert_align="t" color="$text" complex_mode="1" line_height="27.02"></text>
     </static_name>
-    <static_weight_sign x="227.56" y="15.64" width="14.93" height="14.93">
+    <static_weight_sign x="227.56" y="15.64" width="14.93" height="14.93" gap="5.69">
         <shape kind="weight" fill="$text_dim"/>
     </static_weight_sign>
     <static_weight x="247.47" y="14.22" width="44.09" height="18.49">
-        <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+        <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text"></text>
     </static_weight>
     <static_cost x="177.78" y="14.22" width="49.78" height="18.49">
-        <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+        <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text"></text>
     </static_cost>
     <static_no_trade x="15.64" y="42.67" width="275.91" height="17.07">
-        <text font="letterica16" align="l" vert_align="t" color="$negative" complex_mode="1"></text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="t" color="$negative" complex_mode="1" line_height="17.07"></text>
     </static_no_trade>
     <!-- The parts below stand in it one under another; its bar lies beside them, in the margin of the card. -->
     <descr_list x="15.64" y="42.67" width="285.87" height="113.78" always_show_scroll="0" fit_to_height="1" scroll_profile="thin" left_ident="9.96">
-        <font font="letterica16" color="$text_dim"/>
+        <font font="letterica18" font_size="13.51" color="$text_dim"/>
     </descr_list>
     <!-- A weapon. The rows flow in the order the weapon gives them; one without a node here is not shown. pale: how much is seen of the rounds that are not loaded, of 255. -->
     <wpn_params x="0" y="0" width="275.91" height="142.22" columns="2" column_gap="15.64" row_step="25.6" rows_top="14.22">
@@ -116,7 +116,7 @@
                 <shape kind="wrench" fill="$negative"/>
             </sign>
             <words x="24.18" y="2.84" width="251.73" height="17.07">
-                <text font="letterica16" align="l" vert_align="t" color="$negative" complex_mode="1"></text>
+                <text font="letterica18" font_size="13.51" align="l" vert_align="t" color="$negative" complex_mode="1" line_height="17.07"></text>
             </words>
         </faults>
     </wpn_params>
@@ -279,7 +279,7 @@
             <upgr_line x="0" y="2.84" width="275.91" height="1.07" shape="tooltip_rule"/>
             <icon x="0" y="0.71" width="17.07" height="17.07"/>
             <text x="21.33" y="0" width="85.33" height="19.91">
-                <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+                <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text"></text>
             </text>
             <!-- The sign of a property (upgrades_properties.ltx); one that is not here keeps its texture. -->
             <signs>
@@ -325,12 +325,12 @@
     <story x="0" y="0" width="275.91" height="42.67" rows_top="12.8" words_gap="7.11" note_gap="5.69">
         <prop_line x="0" y="1.42" width="275.91" height="1.07" shape="tooltip_rule"/>
         <words x="0" y="0" width="275.91" height="17.07">
-            <text font="letterica16" align="l" vert_align="t" color="$text_dim" complex_mode="1"></text>
+            <text font="letterica18" font_size="13.51" align="l" vert_align="t" color="$text_dim" complex_mode="1" line_height="17.07"></text>
         </words>
         <note x="0" y="0" width="275.91" height="17.07">
             <sign x="0" y="0.71" width="15.64" height="15.64" kind="shield" fill="$text_muted"/>
             <words x="24.18" y="0" width="251.73" height="17.07">
-                <text font="letterica16" align="l" vert_align="t" color="$text_dim" complex_mode="1"></text>
+                <text font="letterica18" font_size="13.51" align="l" vert_align="t" color="$text_dim" complex_mode="1" line_height="17.07"></text>
             </words>
         </note>
     </story>

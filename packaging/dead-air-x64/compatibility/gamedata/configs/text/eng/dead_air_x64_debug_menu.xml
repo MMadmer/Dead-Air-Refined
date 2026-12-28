@@ -163,6 +163,12 @@
 	<string id="st_dbg_p_noclip_hint">
 		<text>Free movement without collisions.</text>
 	</string>
+	<string id="st_dbg_p_weapon">
+		<text>Weapon in the hands</text>
+	</string>
+	<string id="st_dbg_p_weapon_hint">
+		<text>Shows the hands and what they hold in the first person view.</text>
+	</string>
 	<string id="st_dbg_p_heal">
 		<text>Full recovery</text>
 	</string>

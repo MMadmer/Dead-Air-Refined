@@ -901,6 +901,22 @@ function normalize(asset, opts)
 			add_problem(st, "E309", "start", "there is no page '%s'", tostring(start))
 			out.start = st.pages[1].id
 		end
+		-- beside the game's own pages the tab begins with a page of the layout, not with one of the game's
+		if (out.tab) then
+			local own
+			for _, page in ipairs(st.pages) do
+				if (page.id == out.start and not page.raw.stock) then own = page.id end
+			end
+			if not (own) then
+				if (start ~= nil) then
+					add_problem(st, "E309", "start", "with tab the first page is one of the layout, '%s' is a stock one", tostring(start))
+				end
+				for _, page in ipairs(st.pages) do
+					if not (own or page.raw.stock) then own = page.id end
+				end
+				out.start = own or out.start
+			end
+		end
 	end
 
 	local keys = type(asset.keys) == "table" and asset.keys or {}

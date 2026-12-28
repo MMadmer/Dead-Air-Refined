@@ -9,6 +9,8 @@
 #include "xrCore/Platform/System.h"
 #include "xrCore/ReadAhead.h"
 #include "xrCore/SettingsFile.h"
+#include "xrCore/XML/ModScript.h"
+#include "xrCore/XML/XMLDocument.hpp"
 #include "xrCore/Compression/rt_compressor.h"
 
 #include "check.h"
@@ -38,7 +40,9 @@ struct Disk
         const std::string config = root + "\\fsgame.ltx";
         std::ofstream(on_disk(config), std::ios::binary) << "$app_data_root$ = false| false| $fs_root$| appdata\\\r\n"
                                                    "$logs$ = false| false| $app_data_root$| logs\\\r\n"
-                                                   "$game_data$ = true| false| $fs_root$| gamedata\\\r\n";
+                                                   "$game_data$ = true| false| $fs_root$| gamedata\\\r\n"
+                                                   "$game_config$ = true| false| $game_data$| configs\\\r\n"
+                                                   "$game_scripts$ = true| false| $game_data$| scripts\\\r\n";
         FS._initialize(config.c_str());
     }
     ~Disk()
@@ -129,6 +133,99 @@ TEST(files, archives_and_loose_files_are_found_as_released)
     for (const FS_File& file : found)
         text += std::format("{}\n", file.name);
     tests::golden("files/list.txt", text);
+}
+
+// The archives of a game are mounted in the order of their names: a mod may come before the port, or after it.
+TEST(files, a_mods_window_is_seen_under_ours)
+{
+    const Disk disk;
+    const std::string root = disk.root + "\\packs\\", base = disk.root + "\\gamedata\\";
+    const std::string ask = "configs\\ui\\ask.xml", wide = "configs\\ui\\ask_16.xml", script = "scripts\\ask.script";
+    const std::string settings = "configs\\system.ltx";
+    const std::string game = "<w><a x=\"1\"/><b x=\"1\"/></w>";
+    const std::string mod = "<w><a x=\"1\"/><b x=\"1\"/><c x=\"3\"/></w>";
+    const std::string ours = "<w under_mods=\"whole\"><a x=\"2\"/><b x=\"1\"/></w>";
+    write_archive(root + "configs.xdb0", "gamedata\\", {{ask, game, false}, {script, "game", false}, {settings, "g", false}});
+    write_archive(root + "mod.xdb0", "gamedata\\", {{ask, mod, true}, {script, "mod", false}, {settings, "m", false}});
+    write_archive(root + "xtra_dead_air_x64.xdb0", "gamedata\\",
+        {{ask, ours, false}, {wide, ours, false}, {script, "ours", false}});
+    FS.append_path("$packs$", root.c_str(), nullptr, true);
+
+    using Source = CLocatorAPI::Source;
+    const auto told = [](const std::string& name)
+    {
+        std::string text;
+        for (const CLocatorAPI::file& version : FS.versions(name.c_str()))
+        {
+            constexpr pcstr names[] = {"game", "port", "mod", "disk"};
+            IReader* reader = FS.r_open(version);
+            text += std::format("{} {};", names[size_t(FS.source_of(version))], reader ? reader->length() : -1);
+            FS.r_close(reader);
+        }
+        return text;
+    };
+    CHECK(told(base + script) == "game 4;mod 3;port 4;", "%s", told(base + script).c_str());
+    CHECK(told(base + "configs\\ui\\absent.xml").empty());
+    const xr_vector<CLocatorAPI::file> versions = FS.versions((base + ask).c_str());
+    CHECK(versions.size() == 3 && FS.source_of(versions.back()) == Source::Port);
+    CHECK(FS.set_of(versions.front()) == "configs" && FS.set_of(versions[1]) == "mod");
+    // The settings of the game tell which mod is a game of its own.
+    CHECK(told(base + settings) == "game 1;mod 1;", "%s", told(base + settings).c_str());
+
+    const auto shown = [](pcstr name)
+    {
+        XMLDocument window;
+        window.Load("$game_config$", "ui", name);
+        const auto x = [&](pcstr node) { return window.ReadAttrib(node, 0, "x", "-"); };
+        return std::format("{} {} {}", x("a"), x("b"), x("c"));
+    };
+    CHECK(shown("ask.xml") == "2 1 3", "%s", shown("ask.xml").c_str());
+    CHECK(shown("ask_16.xml") == "2 1 3", "a mod knows one file for both formats: %s", shown("ask_16.xml").c_str());
+
+    // A loose file is the last word: what it changed of ours stands, with all it says.
+    write_file(base + ask, "<w><a x=\"7\"/><b x=\"1\"/></w>", 30);
+    FS.rescan_path((base + "configs\\ui\\").c_str(), true);
+    CHECK(shown("ask.xml") == "7 1 -", "%s", shown("ask.xml").c_str());
+    write_file(base + ask, "<w><a x=\"1\"/><b x=\"5\"/></w>", 30);
+    FS.rescan_path((base + "configs\\ui\\").c_str(), true);
+    CHECK(shown("ask.xml") == "2 5 3", "%s", shown("ask.xml").c_str());
+}
+
+// A form goes with its script: the places of what a mod added are places in the game's form.
+TEST(files, a_form_goes_with_the_script_of_a_mod)
+{
+    const Disk disk;
+    const std::string root = disk.root + "\\packs\\", scripts = disk.root + "\\gamedata\\scripts\\";
+    const std::string form = "configs\\ui\\form.xml", script = "scripts\\form.script", same = "scripts\\same.script";
+    const std::string game = "<w><a x=\"1\"/></w>", mod = "<w><a x=\"1\"/><b x=\"9\"/></w>";
+    const std::string ours = "<w under_mods=\"whole\" script=\"form\"><a x=\"2\"/></w>";
+    const std::string our_script = "-- Gives way to the script of a mod.\nours";
+    const std::string any = "configs\\ui\\any.xml", wide = "configs\\ui\\any_16.xml";
+    write_archive(root + "configs.xdb0", "gamedata\\",
+        {{form, game, false}, {any, game, false}, {script, "game", false}, {same, "game", false}});
+    write_archive(root + "mod.xdb0", "gamedata\\",
+        {{form, mod, false}, {wide, mod, false}, {script, "mod", false}, {same, "game", false}});
+    write_archive(root + "xtra_dead_air_x64.xdb0", "gamedata\\",
+        {{form, ours, false}, {any, ours, false}, {script, our_script, false}, {same, our_script, false}});
+    FS.append_path("$packs$", root.c_str(), nullptr, true);
+
+    const auto read = [&](pcstr name)
+    {
+        IReader* reader = ModScript::open((scripts + name).c_str());
+        std::string text(static_cast<const char*>(reader->pointer()), reader->length());
+        FS.r_close(reader);
+        return text;
+    };
+    CHECK(read("form.script") == "mod");
+    CHECK(read("same.script") == our_script, "a mod that packed the game's script has none of its own");
+    CHECK(ModScript::is_read((scripts + "form.script").c_str()));
+    CHECK(!ModScript::is_read((scripts + "same.script").c_str()));
+
+    XMLDocument window;
+    window.Load("$game_config$", "ui", "form.xml");
+    CHECK(window.ReadAttribInt("a", 0, "x") == 1 && window.ReadAttribInt("b", 0, "x") == 9);
+    window.Load("$game_config$", "ui", "any.xml");
+    CHECK(window.ReadAttribInt("b", 0, "x") == 9, "a mod's form for the wide screen alone serves the others");
 }
 
 TEST(files, a_file_is_there_whatever_it_lies_in)

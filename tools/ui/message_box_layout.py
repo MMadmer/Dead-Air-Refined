@@ -81,11 +81,11 @@ def box(p, name):
             p.text('cap_' + tag, SIDE, line, 230, FIELD, caption, 20, 'text_muted')
             with p.node('edit_' + tag, SIDE + 240, line, w - 2 * SIDE - 240, FIELD, max_symb_count=letters, password=1 if secret else None):
                 p.leaf('shape', style='field')
-                p.leaf('text', x_=6, font=p.font(20, False), vert_align='c', color='$text')
+                p.leaf('text', x_=6, **p.font(20, False), vert_align='c', color='$text')
         if kind == 'yes_no_copy':
             with p.node('edit_url', SIDE, y - FIELD - 16, w - 2 * SIDE, FIELD, read_only=1, max_symb_count=110):
                 p.leaf('shape', style='field')
-                p.leaf('text', x_=6, font=p.font(20, False), vert_align='c', color='$text')
+                p.leaf('text', x_=6, **p.font(20, False), vert_align='c', color='$text')
         room = w - 2 * POST - 40
         each = (room - GAP * (max(len(buttons), 2) - 1)) / max(len(buttons), 2)
         left = (w - each) / 2 if len(buttons) == 1 else POST + 20
@@ -93,7 +93,7 @@ def box(p, name):
             with p.node(tag, left + i * (each + GAP), y, each, BIG, check_mode=0):
                 p.leaf('window_name', text=tag)
                 p.leaf('shape', style='button_primary' if tag in ('button_yes', 'button_ok') else 'button')
-                p.leaf('text', text=caption, font=p.font(24, True), align='c', vert_align='c')
+                p.leaf('text', text=caption, **p.font(24, True), align='c', vert_align='c')
 
 
 def boxes(p):
@@ -106,4 +106,4 @@ if __name__ == '__main__':
     for name, (kind, words, buttons) in BOXES.items():
         keeps += [name] + ([] if words is None else [name + ':message_text']) + ['%s:%s' % (name, tag) for tag, _ in buttons]
         keeps += ['%s:%s_%s' % (name, part, tag) for tag, *_ in FIELDS.get(name, ()) for part in ('cap', 'edit')]
-    layout.write('message_box.xml', boxes, keeps=keeps)
+    layout.write('message_box.xml', boxes, keeps=keeps, under_mods='nodes')

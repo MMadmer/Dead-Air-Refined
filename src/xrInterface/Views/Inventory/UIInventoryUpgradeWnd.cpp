@@ -175,6 +175,11 @@ bool CUIInventoryUpgradeWnd::Init()
         m_portrait = text("bench:technician:portrait", m_technician);
         text("bench:technician:glass", m_technician);
         m_technician_name = text("bench:technician:name", m_technician);
+        if (m_technician_name)
+        {
+            m_technician_name->SetEllipsis(true);
+            m_name_room = m_technician_name->GetWidth();
+        }
         m_faction = text("bench:technician:faction", m_technician);
         if (xml.NavigateToNode("bench:technician:attitude", 0))
         {
@@ -256,6 +261,7 @@ void CUIInventoryUpgradeWnd::ShowTechnician(const ui::PersonView& technician)
     {
         m_technician_name->SetTextST(technician.name.c_str());
         m_technician_name->AdjustWidthToText();
+        m_technician_name->SetWidth(std::min(m_technician_name->GetWidth(), m_name_room));
     }
     if (m_attitude)
     {

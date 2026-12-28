@@ -11,9 +11,9 @@
 
 namespace
 {
-// The game's bitmap fonts are drawn for screens up to this high. On a higher one a texel would be less than a pixel of
-// the layout, so the letters come from their outlines and the text keeps its share of the screen.
-constexpr u32 kAtlasLines = 1440;
+// How many lines the screen has that a texel of a font is a pixel of. On any other a text takes the same share of the
+// screen, and its letters come from their outlines, as sharp as the screen can show them.
+constexpr u32 kTextureLines = 1080;
 
 // The letters 0x20 to 0xff of a page are what texts of the language are made of.
 void want_page(FontFaces& faces, FontFace& face, CodePage page)
@@ -42,12 +42,12 @@ CGameFont::CGameFont(pcstr section, u8 flags)
         SetInterval(pSettings->r_fvector2(section, "interval"));
 }
 
-CGameFont::CGameFont(pcstr shader, pcstr texture, u8 flags)
+CGameFont::CGameFont(pcstr shader, pcstr texture, u8 flags, float em)
 {
     fCurrentHeight = 0.0f;
     fXStep = 0.0f;
     uFlags = flags;
-    Initialize(shader, texture);
+    Initialize(shader, texture, em);
 }
 
 void CGameFont::Restamp()
@@ -56,7 +56,7 @@ void CGameFont::Restamp()
     m_stamp = ++last;
 }
 
-void CGameFont::Initialize(pcstr cShader, pcstr cTextureName)
+void CGameFont::Initialize(pcstr cShader, pcstr cTextureName, float em)
 {
     string_path cTexture;
 
@@ -178,20 +178,32 @@ void CGameFont::Initialize(pcstr cShader, pcstr cTextureName)
 
     CInifile::Destroy(ini);
 
-    if (Device.dwHeight > kAtlasLines && !is_di && !IsMultibyte() && !xr_strcmp(cShader, "font"))
+    m_scale = float(Device.dwHeight) / float(kTextureLines);
+    if (em > 0.f || Device.dwHeight != kTextureLines)
     {
         if (!m_faces)
             m_faces = FontFaces::Shared();
-        m_face = m_faces->OfAtlas(cTexture);
+        if (em > 0.f)
+        {
+            // The letters of every language are as large beside each other as in the textures of the game. A line of a
+            // texture nobody measured is about as high as its em.
+            const float own = m_faces->EmOfAtlas(cTextureName);
+            m_scale = em / (own > 0.f ? own : fHeight);
+        }
+        if (!IsMultibyte() && (!xr_strcmp(cShader, "font") || !xr_strcmp(cShader, "hud\\font")))
+            m_face = m_faces->OfAtlas(cTexture);
     }
+    // Letters of whole pixels stay so.
+    if (strstr(cTextureName, "ui_font_hud_01"))
+        m_scale = std::max(float(iFloor(m_scale + 0.5f)), 1.f);
+    fHeight *= m_scale;
+    fXStep *= m_scale;
+    for (Fvector& character : m_characters)
+        character.z *= m_scale;
     if (m_face)
     {
-        const float scale = float(Device.dwHeight) / float(kAtlasLines);
-        fHeight *= scale;
-        for (Fvector& character : m_characters)
-            character.z *= scale;
-        m_face.size *= scale;
-        m_face.baseline = float(iFloor(m_face.baseline * scale + 0.5f));
+        m_face.size *= m_scale;
+        m_face.baseline = float(iFloor(m_face.baseline * m_scale + 0.5f));
         want_page(*m_faces, *m_face.face, m_page);
     }
 
@@ -249,7 +261,7 @@ float CGameFont::Advance(u16 code) const
     const float width = Cell(code) * vInterval.x;
     if (!IsMultibyte())
         return width;
-    return width - 2.f + (IsNeedSpaceCharacter(code) ? fXStep : 0.f);
+    return width - 2.f * m_scale + (IsNeedSpaceCharacter(code) ? fXStep : 0.f);
 }
 
 float CGameFont::Width(const TextSign& sign) const
@@ -324,8 +336,8 @@ void CGameFont::Imprint(std::span<const CTextRun::Glyph> glyphs, const Line& lin
     {
         const Fvector& at = m_characters[glyph.code];
         const float x1 = left + glyph.x, x2 = x1 + at.z;
-        const float u1 = at.x / m_atlas.x, u2 = u1 + at.z / m_atlas.x;
-        const float v1 = at.y / m_atlas.y, v2 = v1 + fHeight / m_atlas.y;
+        const float u1 = at.x / m_atlas.x, u2 = u1 + at.z / (m_scale * m_atlas.x);
+        const float v1 = at.y / m_atlas.y, v2 = v1 + fHeight / (m_scale * m_atlas.y);
         corners.push_back({x1, bottom, 0.f, low, u1, v2});
         corners.push_back({x1, top, 0.f, line.color, u1, v1});
         corners.push_back({x2, bottom, 0.f, low, u2, v2});

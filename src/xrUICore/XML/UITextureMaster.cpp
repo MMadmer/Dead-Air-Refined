@@ -110,10 +110,12 @@ bool CUITextureMaster::InitTexture(const shared_str& texture_name, CUIStaticItem
         tc->SetShader(shader->second);
         tc->SetTextureRect((*it).second.rect);
         tc->SetSize(Fvector2().set(it->second.rect.width(), it->second.rect.height()));
+        tc->Give(texture_name, shader_name, true);
         return true;
     }
 
     tc->CreateShader(texture_name.c_str(), shader_name.c_str());
+    tc->Give(texture_name, shader_name, false);
     return false;
 }
 

@@ -23,6 +23,7 @@ public:
     // True when the button was the keyboard's.
     bool Press(CUIDialogWnd& window, int key);
     void Hold(CUIDialogWnd& window, int key);
+    void Release(int key) { m_held = key == m_held ? 0 : m_held; }
     void Move(const Fvector2& way);
     void Draw();
 
@@ -39,6 +40,7 @@ private:
     int m_row{ 1 };
     int m_column{};
     float m_next_repeat{};
+    int m_held{}; // the button that was pressed here, not the one that opened the keyboard
     bool m_capital{};
     bool m_other_alphabet{};
 

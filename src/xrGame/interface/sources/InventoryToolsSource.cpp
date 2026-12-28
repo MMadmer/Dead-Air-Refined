@@ -478,8 +478,9 @@ pcstr repack_pane(EInventoryPane pane)
         if (!owner)
             owner = tools_owner(*item);
     }
+    // Nothing to merge: the pane is only laid out in order.
     if (!owner)
-        return "";
+        return nullptr;
 
     // A trader keeps his sections: his trade lists decide what of his stock he shows at all. A living NPC keeps his
     // ammo as it is: with infinite ammo (CObjectHandler) every emptied box that leaves him is replaced by a full one,

@@ -379,6 +379,12 @@ bool CUIMMShniaga::OnMouseAction(float x, float y, EUIMessages mouse_action)
         CUIMenuLine* line = LineAt(cursor);
         Frect mark;
         m_magnifier->GetAbsoluteRect(mark);
+        // Of a line that has nothing to do the script says why.
+        if (line && line->held)
+        {
+            GetMessageTarget()->SendMessage(line, BUTTON_CLICKED);
+            return true;
+        }
         if (line ? line->IsEnabled() : mark.in(cursor.x, cursor.y))
         {
             if (line && line != m_selected)

@@ -36,9 +36,9 @@ LOOKS = {
             ' ui_repair_window ui_arty_window ui_cooking_window ui_craft_window ui_loot_window '
             ' ui_ingame2_repair_panel ui_ingame2_demo_player_main_window',
     'panel': ' ui_ingame2_hint_wnd_main_window_back ',
-    'inset': 'ui_ingame2_servers_list_frame_back ui_tablist_textbox_back '
-             'ui_ingame2_pda_favorite_weapon_background ui_ingame2_opt_buttons_frame '
-             'ui_ingame2_picture_window ui_ingame2_patroni_hud_main_window',
+    'inset': 'ui_tablist_textbox_back ui_ingame2_pda_favorite_weapon_background ui_ingame2_picture_window',
+    # Frames that show what lies under them: windows of the game draw these over their contents.
+    'outline': 'ui_ingame2_servers_list_frame_back ui_ingame2_opt_buttons_frame ui_ingame2_patroni_hud_main_window',
     'card': 'ui_ingame2_pda_buttons_background_back ui_ingame2_pda_ranking_center_caption_back '
             'ui_ingame2_pda_missionlist_button_rightside_back',
     'tooltip': 'ui_icons_pda_tooltips_back ui_icons_pda_dialog_back',

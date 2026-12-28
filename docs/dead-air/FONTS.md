@@ -3,17 +3,34 @@
 A font is a section of `fonts.ltx`; the interface has eleven of them (`src/xrUICore/FontManager`). What draws its letters is
 one of two things:
 
-- **a bitmap**, `texture`, `texture800` and `texture1600` of the section: a `.dds` with an `.ini` of the letters' places. A
-  texel of it is a pixel of the screen, always. Fonts of the game and of mods work as they did, those of one byte a
-  character (`symbol_coords`, `char widths`, `font_size`) and those of Unicode (`mb_symbol_coords`);
-- **outlines**, `gamedata\fonts\<name>.ttf`: the game's own letters on a screen of more than 1440 lines, and a font of a
+- **a bitmap**, `texture1600` of the section, else `texture`: a `.dds` with an `.ini` of the letters' places. Fonts of the
+  game and of mods are read as they were, those of one byte a character (`symbol_coords`, `char widths`, `font_size`) and
+  those of Unicode (`mb_symbol_coords`);
+- **outlines**, `gamedata\fonts\<name>.ttf`: the game's own letters at every size but the bitmap's own, and a font of a
   module at any size.
 
-## Screens of more than 1440 lines
+## The size of a text
 
-The largest bitmaps of the game are drawn for 1440 lines. Up to there nothing but the bitmaps is used. Above, the text is
-the one of 1440 lines drawn finer: a letter takes the room its bitmap gives it times `lines / 1440`, so lines break
-where they break at 1440 and the text keeps its share of the window, and its picture comes from the outline.
+**A text takes the same share of every screen.** A texel of a bitmap is a pixel on a screen of 1080 lines; on any other a
+letter takes the room its bitmap gives it times `lines / 1080`, so lines break in the same places on every screen, and its
+picture comes from the outline, as sharp as the screen can show it. A bitmap that has no outlines (one a mod replaced, one
+of ideographs) is stretched by the same measure. The pixel letters of the statistics (`ui_font_hud_01`) grow by whole times
+alone.
+
+A layout may ask for letters of a size of their own beside the name of the font:
+
+```xml
+<text font="letterica18" font_size="14.22" align="l">...</text>
+```
+
+`font_size` is the size of the em in units of the 768-line interface (14.22 is 20 pixels of a screen of 1080 lines). It is
+measured by the letters of the game's own alphabet: the other languages keep to it as large as their bitmaps are beside
+those. In a script the same font is `GetFontOfSize("letterica18", 14.22)`. Without a size nothing changes: the font is as
+large as its bitmap on 1080 lines. All layouts of the interface name a size, written by `tools\ui\layout.py` from the
+pixels of the design.
+
+`line_height`, in the same units, is the way from a line to the next of a text of many (`complex_mode="1"`), and the letters
+stand in the middle of it. Without it a line is as high as the font says. The generator gives 1.28 of the size.
 
 `configs\dead_air_x64_fonts.ltx` says which bitmap has outlines:
 

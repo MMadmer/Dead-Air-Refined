@@ -463,11 +463,26 @@ static bool attach(CInventoryItem& addon, CInventoryItem& onto)
     return true;
 }
 
+static bool slot_fits(const CInventoryItem& item, const u16 slot)
+{
+    const u16 base = item.BaseSlot();
+    const bool long_one = base == INV_SLOT_2 || base == INV_SLOT_3;
+    return base != NO_ACTIVE_SLOT && (slot == base || (long_one && (slot == INV_SLOT_2 || slot == INV_SLOT_3)));
+}
+
 // The commands: each answers with nothing when it is done.
 static pcstr answer(const bool is_done)
 {
     expire();
     return is_done ? nullptr : refused;
+}
+
+static pcstr wear(const u16 id, const u16 slot, const bool instead)
+{
+    CInventoryItem* item = s.actor ? item_of(id) : nullptr;
+    if (!item || (slot != NO_ACTIVE_SLOT && !slot_fits(*item, slot)))
+        return refused;
+    return answer(to_slot(*item, slot == NO_ACTIVE_SLOT ? item->BaseSlot() : slot, instead));
 }
 
 static pcstr move(const u16 id, const EDDListType to, const u16 slot)
@@ -477,7 +492,7 @@ static pcstr move(const u16 id, const EDDListType to, const u16 slot)
         return refused;
     switch (to)
     {
-    case iActorSlot: return answer(to_slot(*item, slot == NO_ACTIVE_SLOT ? item->BaseSlot() : slot, true));
+    case iActorSlot: return wear(id, slot, true);
     case iActorBag: return answer(to_bag(*item));
     case iActorBelt: return answer(to_belt(*item));
     case iActorTrade: return answer(to_table(*item));
@@ -494,12 +509,6 @@ static pcstr move(const u16 id, const EDDListType to, const u16 slot)
         return answer(true);
     default: return refused;
     }
-}
-
-static pcstr wear(const u16 id, const u16 slot, const bool instead)
-{
-    CInventoryItem* item = s.actor ? item_of(id) : nullptr;
-    return item ? answer(to_slot(*item, slot == NO_ACTIVE_SLOT ? item->BaseSlot() : slot, instead)) : refused;
 }
 
 static EDDListType way(const u16 id, const EDDListType from)
@@ -855,8 +864,10 @@ static pcstr make_deal(const int which)
     const u32 got = price_of(*trade, s.sells, true), given = price_of(*trade, s.buys, false);
     if (!which)
     {
-        if (s.buys.empty() || got < given)
+        if (s.buys.empty())
             return refused;
+        if (got < given)
+            return "trade_dont_make";
         transfer(*trade, s.sells, true, true);
         transfer(*trade, s.buys, false, true);
         return answer(true);
@@ -873,13 +884,6 @@ static pcstr make_deal(const int which)
     transfer(*trade, buys ? s.buys : s.sells, !buys, false);
     trade->close_deal();
     return answer(true);
-}
-
-static bool slot_fits(const CInventoryItem& item, const u16 slot)
-{
-    const u16 base = item.BaseSlot();
-    const bool long_one = base == INV_SLOT_2 || base == INV_SLOT_3;
-    return base != NO_ACTIVE_SLOT && (slot == base || (long_one && (slot == INV_SLOT_2 || slot == INV_SLOT_3)));
 }
 
 static bool may(const u16 id, const EDDListType to, const u16 asked)
@@ -1065,7 +1069,14 @@ static pcstr with_partner(const u16 id)
     s.partner = owner;
     s.lost = false;
     if (owner)
+    {
+        // The box of the search before.
+        if (s.box)
+            s.box->set_in_use(false);
+        s.box = nullptr;
+        s.box_watch.clear();
         s.partner_watch.set(owner->cast_game_object(), MakeDelegate<&Session::PartnerGone>(&s));
+    }
     else
         s.partner_watch.clear();
     expire();
@@ -1400,7 +1411,8 @@ static void write_load(ui::Inventory& model)
         load.over = actor->MaxWalkWeight();
     const ui::LoadView& was = model.load.Get();
     load.hint = was.hint;
-    if (load == was)
+    static u32 spoken = 0;
+    if (std::exchange(spoken, CStringTable::Revision()) == spoken && load == was)
         return;
     load.hint = StringTable().Format("st_da_weight_hint", load.weight, load.walk, load.over).c_str();
     model.load.Set(load);

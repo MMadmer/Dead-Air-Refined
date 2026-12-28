@@ -98,6 +98,8 @@ public:
     // In the pixels of the picture, the outlines of the letters of a bitmap font (dead_air_x64_fonts.ltx); none where its picture is not the one they
     // were traced from. `texture`: under gamedata\textures, without an extension.
     SizedFace OfAtlas(pcstr texture);
+    // The size of its em in texels, whatever the picture is now; nought for one that was not traced.
+    float EmOfAtlas(pcstr texture) const;
 
     // Null for a letter that has nothing to draw or is not drawn yet, `coming` then; one that is not drawn goes before all
     // asked ahead.
@@ -153,6 +155,7 @@ private:
 
     static inline u32 s_refilled{};
 
+    const Traced* TracedOf(pcstr texture) const;
     void Miss(FontFace& face, char16_t character);
     bool Place(const DrawnLetter& drawn);
     // Room for the letter on the page being filled, else on the next one. False when every page holds letters of this frame.

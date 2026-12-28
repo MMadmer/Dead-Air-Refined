@@ -372,6 +372,8 @@ void CScriptXmlInit::script_register(lua_State* luaState)
             })
             // The strip a window says in what its buttons do (CUIScriptWnd::AddInput).
             .def("InitHintStrip", +[](CScriptXmlInit* self, pcstr path, CUIDialogWnd* window) { window->InitHintStrip(self->m_xml, path); })
+            .def("InitHintStrip", +[](CScriptXmlInit* self, pcstr path, CUIDialogWnd* window, CUIWindow* form)
+                { window->InitHintStrip(self->m_xml, path, form); })
             .def("InitScrollView", &CScriptXmlInit::InitScrollView)
             .def("InitList", &CScriptXmlInit::InitListWnd)
             .def("InitListBox", &CScriptXmlInit::InitListBox)

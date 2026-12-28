@@ -258,7 +258,7 @@ def companion_card(p):
         p.text('place', at + 36, feet, w - at - 56, 24, size=20, color=INK)
         mark(p, 'heart', at, heart, 24, 'heart', INK)
         p.leaf('health', at + 36, heart + 1, w - at - 56, 20,
-               kind='ticks', fill='$' + INK, line='$tick_off', segment=2.8, gap=2.1)
+               kind='ticks', fill='$' + INK, line='$tick_off', segment=layout.num(7 * U), gap=layout.num(3 * U))
 
 
 def companion_sheet(p, w):
@@ -324,8 +324,8 @@ def contacts(p):
         fw = face(fh)
         at, low = fw + 28, high - 16 - sign
         photo(p, 'portrait', 12, 12, fw, fh)
-        p.text('name', at, 10, wide - at - 8, 28, size=21, color=INK)
-        p.text('rank', at, 40, wide - at - 8, 26, size=18, color=DIM)
+        p.text('name', at, 8, wide - at - 8, 30, size=23, color=INK)
+        p.text('rank', at, 38, wide - at - 8, 28, size=21, color=DIM)
         patch(p, at, low, sign)
         mark(p, 'trader', at + sign * .1, low + sign * .1, sign * .8, 'scales')
         mark(p, 'hand', at + sign + 18, low + sign / 2 - 17, 34, 'hand')
@@ -357,7 +357,7 @@ def encyclopedia(p):
     wide = rows(p, 'article_list', a + BAR + 6, 6, b - 10, h - 12, 48)
     with p.node('article_item', 0, 0, wide, 48):
         chosen_row(p)
-        p.text('name', 14, 0, wide - 20, 48, size=20, color=INK)
+        p.text('name', 14, 0, wide - 20, 48, size=23, color=INK)
         mark(p, 'lock', 14, 15, 18, 'lock', 'text_muted')
 
     line = 34
@@ -365,7 +365,7 @@ def encyclopedia(p):
     with p.node('description'):
         # The bar stands apart from the words.
         rows(p, 'scrollbar', x + margin, 26, words + 28, (h - 52) // line * line, 2 * line)
-        p.text('information', 0, 0, words, line, size=22, color=INK, valign='t', wrap=True)
+        p.text('information', 0, 0, words, line, size=22, color=INK, valign='t', wrap=True, line=line)
     with p.node('pictures'):
         for i in range(3):
             photo(p, 'picture', w - pw - 12, 12 + i * (ph + 12), pw, ph)
@@ -401,7 +401,7 @@ def logs(p):
         photo(p, 'image', 12, 8, pw, high)
         p.text('caption_static', at, row / 2 - 38, wide - at - 200, 32, size=22, color=INK)
         picture(p, 'faction', 0, row / 2 - 38, 32, 32)
-        p.text('date_static', wide - 128, row / 2 - 36, 100, 28, size=20, align='r', color=DIM)
+        p.text('date_static', wide - 128, row / 2 - 36, 100, 28, size=22, align='r', color=DIM)
         p.text('text_static', at, row / 2 + 2, wide - at - 60, 28, size=21, color=DIM, wrap=True)
         p.leaf('rule', 12, row - 2, wide - 36, 1.5, shape='rule')
 
@@ -413,13 +413,13 @@ if __name__ == '__main__':
         'main_wnd', *stats, *feat, 'player:portrait', 'player:name', 'achievements_background', 'achievements_wnd',
         'coc_ranking_background', 'coc_ranking_wnd', 'coc_ranking_itm:name', 'coc_ranking_wnd_actor',
         'coc_ranking_itm_actor:name'])
-    layout.write('pda_relations.xml', relations, keeps=[
+    layout.write('pda_relations.xml', relations, script='ui_pda_relations_tab', keeps=[
         'main_wnd', 'frame', 'center_background', 'btn_to_text', 'tab:caption', 'tab:faction', 'tab:cell', 'btn_all',
         'auto_check', 'companion_frame', 'companion_background', 'companion_wnd', 'hint_wnd:background',
         'hint_wnd:text'])
-    layout.write('pda_contacts.xml', contacts, keeps=[
+    layout.write('pda_contacts.xml', contacts, script='ui_pda_contacts_tab', keeps=[
         'main_wnd', 'frame1', 'frame2', 'listbox', 'auto_check', 'show_all', 'hint_wnd:background', 'hint_wnd:text'])
-    layout.write('pda_encyclopedia.xml', encyclopedia, keeps=[
+    layout.write('pda_encyclopedia.xml', encyclopedia, script='ui_pda_encyclopedia_tab', keeps=[
         'frame1:caption', 'frame2', 'border', 'article_list', 'category_list', 'description:scrollbar',
         'description:information'])
     layout.write('pda_logs.xml', logs, keeps=[

@@ -47,8 +47,8 @@ xr_vector<SHint> hints_of(const CUIDialogWnd& window, bool pad)
         const auto at = std::ranges::find(order, row.action);
         hints.push_back({ key, pad && row.with != kNOTBINDED ? GetActionDik(row.with, 2) : 0, row.words, page || row.left, u8(at - order) });
     }
-    // With a mouse the window's cross is seen; the key is written beside the others.
-    if (const pcstr back = window.BackWords(); back && (pad || !hints.empty()))
+    // With a mouse the way out is a cross or a button of the window; one that has neither has its strip for it.
+    if (const pcstr back = window.BackWords(); back && (pad || !hints.empty() || (window.HintStrip() && !window.HasCross())))
         hints.push_back({ pad ? GetActionDik(kUI_BACK, 2) : SDL_SCANCODE_ESCAPE, 0, back, false, u8(-1) });
     return hints;
 }
@@ -536,6 +536,8 @@ bool CDialogHolder::IR_UIOnKeyboardPress(int dik)
             return true;
     }
 
+    if (CPadStage::IsButton(dik))
+        m_pad.Begin(dik);
     if (m_pad.Type(*TIR, dik))
         return true;
 

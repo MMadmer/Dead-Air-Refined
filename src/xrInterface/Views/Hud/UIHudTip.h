@@ -24,11 +24,13 @@ private:
     class Action;
 
     void ShowTip(const ui::HudTip& tip);
+    void PlaceWords();
     void ShowThing();
 
     CUIStatic* m_words{};
     Action* m_action{};
     CUIItemIcon* m_thing{};
     u16 m_object{ui::ItemView::NoObject};
+    float m_key_room{};
     ui::Binder m_binder;
 };

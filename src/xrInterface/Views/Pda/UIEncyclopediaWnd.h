@@ -35,6 +35,7 @@ public:
     CUIEncyclopediaWnd() : CUIPdaPage("CUIEncyclopediaWnd") {}
 
     bool Init();
+    void Opened() override;
     void Update() override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     pcstr GetDebugType() override { return "CUIEncyclopediaWnd"; }

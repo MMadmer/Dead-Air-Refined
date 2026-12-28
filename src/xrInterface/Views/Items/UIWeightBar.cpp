@@ -1,5 +1,6 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Items/UIWeightBar.h"
+#include "xrInterface/Model/ItemDetails.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 
@@ -165,12 +166,10 @@ void CUIWeightBar::Show(const ui::LoadView& load)
             m_load->SetLoad(load);
     }
 
-    const shared_str kg = StringTable().translate("st_kg");
-    string64 text;
+    const xr_string kg = xr_string(" ") + StringTable().translate("st_kg").c_str();
     if (m_weight)
     {
-        xr_sprintf(text, "%.1f %s", load.weight, kg.c_str());
-        m_weight->SetText(text);
+        m_weight->SetText((ui::decimal(load.weight, 1) + kg).c_str());
         m_weight->AdjustWidthToText();
 
         u32 color = m_weight_color;
@@ -181,8 +180,7 @@ void CUIWeightBar::Show(const ui::LoadView& load)
     if (m_most)
     {
         m_most->SetVisible(load.most > 0.f);
-        xr_sprintf(text, "/ %.1f %s", load.most, kg.c_str());
-        m_most->SetText(text);
+        m_most->SetText(("/ " + ui::decimal(load.most, 1) + kg).c_str());
         m_most->AdjustWidthToText();
     }
 

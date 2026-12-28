@@ -610,7 +610,10 @@ void CUIDragDropListEx::ShowThings(const xr_vector<const ui::ItemView*>& things)
         if (expected || now.stack != was.stack || !now.size.similar(was.size))
             moved.push_back(id);
         else
+        {
             cell->Show(now);
+            cell->m_state = CellState(cell);
+        }
     }
     std::ranges::sort(gone);
     std::ranges::sort(moved);
@@ -1365,7 +1368,7 @@ bool CUICellContainer::Focused(const CUICellItem& item) const
 SUIGridLooks::Look CUICellContainer::LookOf(CUICellItem& item) const
 {
     const bool focused = Focused(item);
-    if (focused && item.view().refused)
+    if ((item.m_state & CUIDragDropListEx::cellRefused) || (focused && item.view().refused))
         return SUIGridLooks::Blocked;
     if (item.m_cur_mark)
         return SUIGridLooks::Marked;

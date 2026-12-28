@@ -56,7 +56,10 @@ Frect CUIStaticItem::TextureCoords(Fvector2& texel)
         SetSize(ts);
 
     if (!uFlags.test(flValidTextureRect))
-        SetTextureRect(Frect().set(0, 0, ts.x, ts.y));
+    {
+        Change(TextureRect, Frect{{0.f, 0.f}, ts});
+        uFlags.set(flValidTextureRect, TRUE);
+    }
 
     texel.set(1.f / ts.x, 1.f / ts.y);
     return Frect().set(TextureRect.lt.x / ts.x, TextureRect.lt.y / ts.y, TextureRect.rb.x / ts.x, TextureRect.rb.y / ts.y);
@@ -213,6 +216,7 @@ void CUIStaticItem::CreateShader(LPCSTR tex, LPCSTR sh)
 {
     m_texture = tex;
     m_shader = sh;
+    m_given = {};
     hShader->create(sh, tex);
     uFlags.set(flValidSize, FALSE);
     uFlags.set(flValidTextureRect, FALSE);

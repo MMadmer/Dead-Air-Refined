@@ -178,6 +178,13 @@ void CUI3tButton::Restate()
     const IBState state = !m_bIsEnabled ? S_Disabled :
         GetButtonState() == BUTTON_PUSHED ? S_Touched : m_bCursorOverWindow ? S_Highlighted : S_Enabled;
 
+    // The pictures of the states are children, and would be painted over a look that stands for them all.
+    const bool look = GetShapeSkin() != nullptr;
+    if (m_background)
+        m_background->SetCustomDraw(look);
+    if (m_back_frameline)
+        m_back_frameline->SetCustomDraw(look);
+
     if (m_bTextureEnable)
     {
         if (m_background)

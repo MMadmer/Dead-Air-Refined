@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\hud_layout.py: change it there. -->
-<window>
+<window under_mods="whole">
     <!-- CUIMessagesWindow: the newest is the lowest, the last there is room for stands at the middle of the screen -->
     <sp_log_list x="0" y="384" width="465.07" height="323" always_show_scroll="0" vert_interval="2.69" inverse_dir="1"/>
 </window>

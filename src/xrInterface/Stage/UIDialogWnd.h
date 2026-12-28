@@ -17,6 +17,7 @@ private:
     xr_vector<SInputRow> m_input;
     xr_vector<SHint> m_said;
     CUIHintStrip* m_strip{};
+    shared_str m_back_words{"st_pad_back"};
     // Where the gamepad's focus stood when the window was last on top; asked of the focus system before it is used.
     const CUIWindow* m_pad_stood{};
     friend class CDialogHolder;
@@ -60,10 +61,13 @@ public:
     void SayInstead(xr_vector<SHint>&& hints) { m_said = std::move(hints); }
     const xr_vector<SHint>& SaidInstead() const { return m_said; }
     // Puts the strip of hints where the layout has the node. A window without one has its hints at the edge of the screen.
-    void InitHintStrip(CUIXml& xml, pcstr path = "hint_strip");
+    // `form`: the window the strip stands in when that is not the dialog itself.
+    void InitHintStrip(CUIXml& xml, pcstr path = "hint_strip", CUIWindow* form = nullptr);
     CUIHintStrip* HintStrip() const { return m_strip; }
     // The words beside the button that leads back; none: it does not.
-    virtual pcstr BackWords() const { return "st_pad_back"; }
+    // A mouse closes the window by a sign of its own.
+    virtual bool HasCross() const { return false; }
+    virtual pcstr BackWords() const { return m_back_words.size() ? m_back_words.c_str() : nullptr; }
 
     // Where the gamepad begins in the window; none: at the topmost of what can be chosen.
     virtual CUIWindow* PadEntry() { return nullptr; }

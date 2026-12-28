@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Pda/UIPdaPage.h"
 
+#include "xrInterface/Model/Pda.h"
 #include "xrInterface/Model/Person.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
@@ -14,8 +15,11 @@
 
 namespace
 {
-// Whose rows the window of the PDA has now. Compared only.
+// Whose rows the window of the PDA has now, compared only; which they are, and when that page was last updated, in real
+// time.
 const CUIPdaPage* offered{};
+xr_vector<EGameActions> offered_rows;
+u32 offered_seen{};
 
 // Longer than any frame of a page that is seen.
 constexpr u32 page_away = 500;
@@ -30,12 +34,19 @@ CUIDialogWnd* window_of(const CUIWindow& page)
 }
 } // namespace
 
-bool CUIPdaPage::IsOpen() const { return offered == this && Device.dwTimeContinual - m_seen < page_away; }
+bool CUIPdaPage::IsOpen() const { return offered == this && !Closed(); }
+bool CUIPdaPage::Closed() { return Device.dwTimeContinual - offered_seen >= page_away; }
+
+void CUIPdaPage::TakeBackRows(CUIDialogWnd& window)
+{
+    for (const EGameActions action : std::exchange(offered_rows, {}))
+        window.RemoveInput(action);
+}
 
 void CUIPdaPage::Update()
 {
     const bool stays = IsOpen();
-    m_seen = Device.dwTimeContinual;
+    offered_seen = Device.dwTimeContinual;
     if (!stays)
     {
         offered = this;
@@ -50,10 +61,12 @@ void CUIPdaPage::OfferInputs()
     CUIDialogWnd* const window = window_of(*this);
     if (!window || !IsOpen())
         return;
+    TakeBackRows(*window);
     for (SInputRow& row : Inputs())
     {
+        offered_rows.push_back(row.action);
         row.can = [alive = std::weak_ptr(m_alive), this, can = std::move(row.can)] {
-            return !alive.expired() && IsOpen() && (!can || can());
+            return !ui::pda().dark && !alive.expired() && IsOpen() && (!can || can());
         };
         window->AddInput(std::move(row));
     }

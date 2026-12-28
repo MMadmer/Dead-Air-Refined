@@ -177,9 +177,10 @@ void Conversation::Frame()
         return;
 
     TurnToPartner();
-    talk.door = talk.voice || !m_partner->IsTradeEnabled() ? ui::TalkDoor::None :
-        m_partner->Character().mechanic                    ? ui::TalkDoor::Repair :
-                                                             ui::TalkDoor::Trade;
+    talk.door = talk.voice                  ? ui::TalkDoor::None :
+        m_partner->Character().mechanic     ? ui::TalkDoor::Repair :
+        m_partner->IsTradeEnabled()         ? ui::TalkDoor::Trade :
+                                              ui::TalkDoor::None;
     if (m_voice._feedback())
         m_voice.set_position(Mouth());
 }

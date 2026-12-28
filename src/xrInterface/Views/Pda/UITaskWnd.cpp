@@ -47,7 +47,8 @@ void CUITaskItem::Init(CUIXml& xml, const pcstr path)
 
 void CUITaskItem::ShowTask(const ui::TaskView* const task)
 {
-    m_task = task ? task->id : shared_str();
+    if (const shared_str now = task ? task->id : shared_str(); std::exchange(m_task, now) != now)
+        ForgetHint();
     Show(task != nullptr);
     if (!task)
         return;
@@ -90,6 +91,12 @@ void CUITaskItem::OnFocusReceive()
 void CUITaskItem::OnFocusLost()
 {
     inherited::OnFocusLost();
+    ForgetHint();
+}
+
+void CUITaskItem::ForgetHint()
+{
+    m_over = Device.dwTimeContinual;
     if (std::exchange(m_hinted, false) && hint)
         hint(false);
 }
@@ -168,14 +175,15 @@ bool CUITaskWnd::Init()
     m_list->ShowOnlySecondaryTasks(m_side != nullptr);
     m_list->SetMessageTarget(this);
     m_list->choose = [this](const shared_str& task, const u16 step) {
+        // A step is shown at once; a task by a second click, which a gamepad has not.
+        const ui::TaskView* const chosen = ui::tasks().tasks.Find(task);
+        const bool shown = step || (UIPadGlyph::InUse() && chosen && chosen->followed);
         ui::tasks().follow(task, step);
         ui::tasks().Expire();
-        GoTo(task, step);
+        if (shown)
+            GoTo(task, step);
     };
-    m_list->to_map = [this](const shared_str& task, const u16 step) {
-        GoTo(task, step);
-        m_list->Show(false);
-    };
+    m_list->to_map = [this](const shared_str& task, const u16 step) { GoTo(task, step); };
     m_list->mark = [this](const shared_str& task, const u16 step, const bool shown) {
         if (IsSecondaryTasksEnabled())
             ui::tasks().mark(task, step, shown);
@@ -206,15 +214,21 @@ void CUITaskWnd::InitItem(CUITaskItem*& item, const pcstr node)
     AttachChild(item);
     item->Init(m_xml, node);
     CUITaskItem* const made = item;
-    made->act = [this, made] { GoTo(made->Task(), 0); };
+    made->act = [this, made] {
+        if (UIPadGlyph::InUse())
+            GoTo(made->Task(), 0);
+    };
+    made->act_twice = [this, made] { GoTo(made->Task(), 0); };
     made->hint = [this, made](const bool shown) { TellOf(made->Task(), 0, shown ? made : nullptr); };
 }
 
 xr_vector<SInputRow> CUITaskWnd::Inputs()
 {
-    const auto on_map = [this] { return !m_list->IsShown(); };
+    const auto no_filters = [this] { return !m_filters || !m_filters->IsActivated(); };
+    const auto on_map = [this, no_filters] { return !m_list->IsShown() && no_filters(); };
     return {
-        {.action = kUI_ACTION_1, .words = "missions_list", .act = [this](int) { OnList(nullptr, nullptr); }},
+        {.action = kUI_ACTION_1, .words = "missions_list", .act = [this](int) { OnList(nullptr, nullptr); },
+            .can = no_filters},
         {.action = kUI_ACTION_2,
             .words = "pda_legend_caption",
             .act = [this](int) { Switch_ShowMapLegend(); },
@@ -237,8 +251,14 @@ void CUITaskWnd::ReloadTaskInfo()
 void CUITaskWnd::ShowTasks()
 {
     const auto& tasks = ui::tasks().tasks;
-    // A new task brings marks of its own.
-    if (std::exchange(m_ordered, tasks.Ordered()) != tasks.Ordered())
+    // A new task brings marks of its own, and so does its next step.
+    xr_vector<std::pair<shared_str, u16>> steps;
+    for (const auto& row : tasks.Rows())
+    {
+        const auto now = std::ranges::find(row.value.steps, ui::StepState::Current, &ui::StepView::state);
+        steps.emplace_back(row.value.id, now != row.value.steps.end() ? now->id : u16(0));
+    }
+    if (std::exchange(m_steps, steps) != steps)
         ReloadTaskInfo();
 
     const ui::TaskView* story = nullptr;
@@ -306,17 +326,12 @@ void CUITaskWnd::OnList(CUIWindow*, void*)
 void CUITaskWnd::Show_TaskListWnd(const bool status) const
 {
     m_map->HideCurHint();
-    if (status)
-        m_legend->Show(false);
     m_list->Show(status);
 }
 
 void CUITaskWnd::Switch_ShowMapLegend() const
 {
-    const bool shown = !m_legend->IsShown();
-    if (shown)
-        m_list->Show(false);
-    m_legend->Show(shown);
+    m_legend->Show(!m_legend->IsShown());
 }
 
 void CUITaskWnd::DrawHint() { m_map->DrawHint(); }
@@ -329,10 +344,10 @@ void CUITaskWnd::Show(const bool status)
     m_map->Show(status);
     m_map->HideCurHint();
     m_legend->Show(false);
+    // The list stays as the player left it, only its keys go with the page.
+    m_list->TakeKeys(status && m_list->IsShown());
     if (status)
         ReloadTaskInfo();
-    else
-        m_list->Show(false);
 }
 
 void CUITaskWnd::Update()
@@ -343,7 +358,8 @@ void CUITaskWnd::Update()
 
 bool CUITaskWnd::OnKeyboardAction(const int dik, const EUIMessages keyboard_action)
 {
-    if (m_legend->IsShown() && IsBinded(kUI_BACK, dik, EKeyContext::UI))
+    // With a keyboard the way back closes the PDA at once.
+    if (m_legend->IsShown() && UIPadGlyph::InUse() && IsBinded(kUI_BACK, dik, EKeyContext::UI))
     {
         if (keyboard_action == WINDOW_KEY_PRESSED)
             m_legend->Show(false);

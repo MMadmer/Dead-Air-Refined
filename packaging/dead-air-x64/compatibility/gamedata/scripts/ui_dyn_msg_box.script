@@ -1,3 +1,4 @@
+-- Gives way to the script of a mod.
 -- The windows made on the spot: a question whose answers are functions, a choice of one line of several, a menu at the
 -- cursor. The lines are string ids; the function of a line stands in action_list under the same number.
 class "msg_box_ui" (CUIScriptWnd)
@@ -100,7 +101,7 @@ function load_item:__init(height) super(height)
 	self:SetTextColor(ui_notices.color("text_dim"))
 
 	self.fn = self:GetTextItem()
-	self.fn:SetFont(GetFontLetterica18Russian())
+	self.fn:SetFont(GetFontOfSize("letterica18", 14.93))
 	self.fn:SetEllipsis(true)
 end
 
@@ -333,7 +334,7 @@ class "context_item" (CUIListBoxItem)
 function context_item:__init(height) super(height or 20)
 	self:SetTextColor(ui_notices.color("text_dim"))
 	self.textControl = self:GetTextItem()
-	self.textControl:SetFont(GetFontLetterica16Russian())
+	self.textControl:SetFont(GetFontOfSize("letterica18", 14.22))
 	self.textControl:SetEllipsis(true)
 end
 

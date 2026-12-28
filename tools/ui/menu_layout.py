@@ -68,7 +68,7 @@ def main_menu(p):
                 p.raw('<y_offset>%s</y_offset>' % layout.num((top + (STEP - LINE_H) / 2) * U))
     p.raw('<button h="%s"/>' % layout.num(STEP * U))
     for name, centred, lines in pages(p.wide):
-        with p.node(name, btn_height=layout.num(STEP * U), centered=1 if centred else None, font=p.font(28, True), color='$accent',
+        with p.node(name, btn_height=layout.num(STEP * U), centered=1 if centred else None, **p.font(28, True), color='$accent',
                     chosen_color='$button_text', dim_color='$text_muted'):
             for line, caption in lines:
                 p.leaf('btn', name=line, caption=caption)
@@ -122,6 +122,8 @@ def saves(p, buttons, new):
         if new:
             p.comment('what is written now: its picture and its name')
             p.leaf('new_shot', room.x + 6 + 4, first + 4, SHOT_W, SHOT_H)
+            p.comment('picture: for the scripts that show the chosen save there')
+            p.leaf('picture', room.x + 6 + 4, first + 4, SHOT_W, SHOT_H, stretch=1)
             with p.node('edit', room.x + 6 + SX, first + RH / 2 - 28, RW - SX - 10, 56, shape='field', file_name_mode=1, max_symb_count=48):
                 p.words(size=24, x_=layout.num(16 * U * p.kx))
             first += RH
@@ -133,9 +135,11 @@ def saves(p, buttons, new):
             p.leaf('picture', at, (1080 - high) / 2, side, high, stretch=1)
             p.text('file_caption', at, (1080 + high) / 2 + 12, side, 34, size=24, align='c')
             p.text('file_data', at, (1080 + high) / 2 + 50, side, 100, color='text_dim', align='c', wrap=True)
+        p.comment('list_frame: for the scripts that have it under the list')
+        p.leaf('list_frame', room.x + 6, first, PANE - 10, (ROWS - new) * RH)
         with p.node('list', room.x + 6, first, PANE - 10, (ROWS - new) * RH, item_height=layout.num(RH * U), can_select=1, always_show_scroll=0,
                     scroll_profile='thin'):
-            p.leaf('font', font=p.font(24, False), color='$text')
+            p.leaf('font', **p.font(24, False), color='$text')
             p.leaf('item', shape='list_row_chosen')
         p.bar(room.x, room.y + PH - 84, PANE)
         w = (PANE - 20 - 10 * (len(buttons) - 1)) / len(buttons)
@@ -183,10 +187,10 @@ def loadouts(p, x, y, w, high, band):
                 p.bar(0, TELL, w)
         p.leaf('sign', x + 26, y + TELL / 2 - 34, 68, 68)
         p.head('name', x + 122, y + 10, w - 440, 40, size=26)
-        p.text('points', x + w - 314, y + 14, 300, 32, color='text_dim', align='r')
+        p.text('points', x + w - 340, y + 14, 300, 32, color='text_dim', align='r')
         p.leaf('scroll_v', x + 122, y + 58, w - 122 - 8, TELL - 66, right_ident=0, left_ident=0, top_indent=0, bottom_indent=0, vert_interval=0,
                always_show_scroll=0, scroll_profile='thin')
-        p.text('desc_win', 0, 0, w - 122 - 40, 14, color='text_dim', wrap=True)
+        p.text('desc_win', 0, 0, w - 122 - 40, 29, size=21, wrap=True, line=29)
 
 
 def listing(p, x, y, w, high, caption):
@@ -195,7 +199,7 @@ def listing(p, x, y, w, high, caption):
     p.head('sum', x + 30, y, 100, HEAD, size=26)
     with p.node('list', x + 4, y + HEAD + 6, w - 8, (high - HEAD - 10) // SET * SET, item_height=layout.num(SET * U), can_select=1,
                 always_show_scroll=0, scroll_profile='thin'):
-        p.leaf('font', font=p.font(21, False), color='$text_dim')
+        p.leaf('font', **p.font(21, False), color='$text_dim')
         p.leaf('item', shape='list_row_chosen')
 
 
@@ -234,7 +238,7 @@ def new_game(p):
         speed = 284 if p.wide else 262
         p.text('cap_zone_speed', x + iw - 22 - speed - 12 - 190, y, 190, NAME, 'ui_mm_zone_speed', 21, 'text_dim', 'r')
         with p.node('list_zone_speed', x + iw - 22 - speed, y + 10, speed, 42, list_length=6):
-            p.leaf('list_font', font=p.font(21, False), color='$text')
+            p.leaf('list_font', **p.font(21, False), color='$text')
         p.comment('over the field while there is no name in it')
         with p.node('name_refused', *field):
             p.leaf('shape', kind='box', fill='#00000000', line='$bad', border=2)
@@ -250,7 +254,7 @@ def new_game(p):
         with p.node('module_band', x, bottom - BAR - band, iw, band):
             p.text('cap_mode', 22, 0, 130, 60, 'st_dax64_module_mode', 21, 'text_dim')
             with p.node('list_mode', 156, 9, 290, 42, list_length=6):
-                p.leaf('list_font', font=p.font(21, False), color='$text')
+                p.leaf('list_font', **p.font(21, False), color='$text')
             at, row = (462, 0) if p.wide else (22, 48)
             for i in range(3):
                 p.check('check_world_%d' % (i + 1), at + i * (iw - at) / 3, row + (60 - CHECK) / 2, (iw - at) / 3 - 10, '', 20)
@@ -281,20 +285,20 @@ def new_game(p):
 
         p.comment('list_starts: where the game begins, for the developer')
         with p.node('list_starts', MENU_X - LINE_W / 2, FIRST + 2 * STEP, LINE_W, 42):
-            p.leaf('list_font', font=p.font(21, False), color='$text')
+            p.leaf('list_font', **p.font(21, False), color='$text')
         for i, (tag, words, accel) in enumerate((('btn_submit', 'st_mm_faction_submit', 'gpSTART'), ('btn_back', 'ui_mm_cancel', 'ui_back'))):
             p.button(tag, MENU_X - LINE_W / 2, FIRST + i * STEP - LINE_H / 2, LINE_W, words, LINE_H, 'menu_line', 28, accel=accel)
     p.comment('hint_wnd: what a mode or an option means, at the edge of the window beside its row')
     with p.node('hint_wnd', fx - 340, 0, 330, 100):
         p.leaf('background', 0, 0, 330, 100, shape='tooltip')
-        p.text('text', 18, 17, 294, 66, wrap=True)
+        p.text('text', 18, 17, 294, 66, wrap=True, line=27)
 
 
 def under(path, *names):
     return [path + ':' + n for n in names]
 
 
-KEEPS_SAVES = ['background', *under('file_item', 'main', 'fn', 'fd'), *under('form', 'caption', 'list', 'btn_delete', 'btn_cancel')]
+KEEPS_SAVES = ['background', *under('file_item', 'main', 'fn', 'fd'), *under('form', 'caption', 'list_frame', 'list', 'btn_delete', 'btn_cancel')]
 LISTS = [*under('loadout1', 'frame', 'caption', 'list'), *under('loadout2', 'frame', 'caption', 'list'),
          *under('loadout_description', 'list_frame', 'scroll_v', 'desc_win')]
 KEEPS_GAME = ['background', *under('main_dialog', 'dialog', 'btn_back', 'btn_submit', 'cap_character_name', 'input_character_name', 'list_starts',
@@ -308,6 +312,6 @@ if __name__ == '__main__':
         'menu_main_logout:btn', 'menu_main_last_save:btn', 'menu_new_game:btn', 'menu_main_single:btn', 'menu_main_single_dead:btn',
         'menu_main_mm:btn', 'menu_sound:menu_music', 'static_version', 'msg_wnd:background', 'msg_wnd:text'])
     layout.write('ui_menu_corner.xml', corner, ['title', 'version', 'notice', 'alarm'])
-    layout.write('ui_mm_load_dlg.xml', load, [*KEEPS_SAVES, *under('form', 'picture', 'file_caption', 'file_data', 'btn_load')])
-    layout.write('ui_mm_save_dlg.xml', save, [*KEEPS_SAVES, *under('form', 'edit', 'new_shot', 'btn_save')])
-    layout.write('ui_mm_faction_select.xml', new_game, KEEPS_GAME)
+    layout.write('ui_mm_load_dlg.xml', load, [*KEEPS_SAVES, *under('form', 'picture', 'file_caption', 'file_data', 'btn_load')], script='ui_load_dialog')
+    layout.write('ui_mm_save_dlg.xml', save, [*KEEPS_SAVES, *under('form', 'edit', 'new_shot', 'picture', 'btn_save')], script='ui_save_dialog')
+    layout.write('ui_mm_faction_select.xml', new_game, KEEPS_GAME, script='ui_mm_faction_select')

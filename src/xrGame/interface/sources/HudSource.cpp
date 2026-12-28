@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "StdAfx.h"
+#include "Words.h"
 #include "interface/sources/HudSource.h"
 #include "interface/sources/Sources.h"
 
@@ -15,6 +16,7 @@
 #include "base/inventory_space.h"
 #include "creature/ai/monsters/basemonster/base_monster.h"
 #include "creature/ai/monsters/parts/unseen.h"
+#include "interface/GameUI.h"
 #include "interface/ui/UIInventoryUtilities.h"
 #include "item/ActorHelmet.h"
 #include "item/CustomOutfit.h"
@@ -310,12 +312,15 @@ const SHudTip* hud_tip(const shared_str& said, const shared_str& text)
     return nullptr;
 }
 
+// A window has the keys: what lies in front of the eyes is not acted upon, and is not named over it.
+bool eyes_on_window() { return CurrentGameUI() && CurrentGameUI()->TopInputReceiver(); }
+
 void fill_hud_tip(CActor& actor)
 {
     ui::Hud& hud = ui::hud();
     const InteractionFocus& focus = actor.focus();
     CGameObject* const object = focus.Object();
-    const shared_str said = focus.Tip();
+    const shared_str said = eyes_on_window() ? shared_str() : focus.Tip();
     const u16 id = object ? object->ID() : ui::ItemView::NoObject;
     if (s_hud_seen.tip_object != id || s_hud_seen.tip != said || s_hud_seen.texts != CStringTable::Revision())
     {
@@ -351,6 +356,11 @@ void fill_hud_tip(CActor& actor)
 
 void fill_hud_aim(CActor& actor)
 {
+    if (eyes_on_window())
+    {
+        ui::hud().aim = ui::HudAim{};
+        return;
+    }
     const collide::rq_result seen = actor.focus().Ray();
     ui::HudAim aim;
     if (psHUD_Flags.test(HUD_CROSSHAIR_DIST))
@@ -404,7 +414,6 @@ void fill_hud_tasks()
         hud.tasks.Clear();
         return;
     }
-    const auto words = [](const shared_str& text) { return text.size() ? StringTable().translate(text) : shared_str{}; };
     xr_vector<ui::HudTask> tasks;
     for (const ETaskType type : {eTaskTypeStoryline, eTaskTypeAdditional})
     {
@@ -413,14 +422,14 @@ void fill_hud_tasks()
             continue;
         ui::HudTask& shown = tasks.emplace_back();
         shown.story = type == eTaskTypeStoryline;
-        shown.title = words(task->m_Title);
-        shown.text = words(task->m_Description);
+        shown.title = ui::plain_words(task->m_Title);
+        shown.text = ui::plain_words(task->m_Description);
         const TASK_OBJECTIVE_ID active = task->ActiveObjectiveIdx();
         for (TASK_OBJECTIVE_ID i = 1; i < task->GetObjectivesCount(); ++i)
         {
             const SGameTaskObjective& step = task->Objective(i);
             if (!step.m_hidden)
-                shown.steps.push_back({words(step.m_Title), hud_step_state(step, i == active)});
+                shown.steps.push_back({ui::plain_words(step.m_Title), hud_step_state(step, i == active)});
         }
     }
     hud.tasks.Set(std::move(tasks));

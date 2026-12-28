@@ -472,9 +472,9 @@
         <text>Отзыв отправлен. Он появится в браузере модов не сразу, обычно в течение нескольких часов.</text>
     </string>
     <string id="st_mods_size_mb">
-        <text>%.1f МБ</text>
+        <text>%s МБ</text>
     </string>
     <string id="st_mods_size_kb">
-        <text>%.1f КБ</text>
+        <text>%s КБ</text>
     </string>
 </string_table>

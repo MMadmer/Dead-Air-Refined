@@ -73,6 +73,7 @@ bool CUIThingCell::ShowObject(u16 id)
     }
     if (m_picture)
         m_picture->Show(*view, false, m_cell);
+    m_stat_hint_text = view->name;
     if (m_wear)
     {
         const bool shown = view->condition >= 0.f || (!view->rounds && view->uses >= 0 && view->uses_most > 1);
@@ -93,6 +94,7 @@ bool CUIThingCell::ShowSection(pcstr section)
     }
     if (m_picture)
         m_picture->Show(*view, false, m_cell);
+    m_stat_hint_text = view->name;
     // what is not made yet is not worn
     if (m_wear)
         m_wear->Show(false);
@@ -105,6 +107,7 @@ void CUIThingCell::Clear()
         m_picture->Show(ui::ItemView{});
     if (m_wear)
         m_wear->Show(false);
+    m_stat_hint_text = nullptr;
     SetCount(0);
     SetGain(0);
 }
@@ -144,7 +147,8 @@ void CUIThingCell::SetGain(int percent)
         std::floor(std::min(m_gain_step * unit, (m_gain_width * across + gap) / float(percent))));
     ticks.gap = gap / unit;
     ticks.segment = step / unit;
-    m_gain->SetWidth(std::min(m_gain_width, (float(percent) * step - gap + 1.f) / across));
+    // As a share of the whole place: a scale cut to one tick would be higher than it is wide, and so an upright one.
+    ticks.fraction = std::min(float(percent) / std::floor((m_gain_width * across + gap) / step), 1.f);
     m_gain->Stale();
 }
 

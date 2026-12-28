@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\workshop_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <form x="165.33" y="86.76" width="693.33" height="594.49">
         <auto_static x="-165.33" y="-86.76" width="1024" height="768" shape="sys_shade"/>
         <auto_static x="-5.87" y="-5.69" width="705.07" height="610.13" shape="shadow"/>
         <auto_static x="0" y="0" width="693.33" height="594.49" shape="case"/>
         <auto_static x="7.47" y="9.96" width="678.4" height="41.24" shape="net"/>
         <caption x="19.2" y="9.96" width="654.93" height="41.24">
-            <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
         </caption>
         <auto_static x="7.47" y="51.2" width="678.4" height="5.69" shape="bar"/>
         <auto_static x="7.47" y="556.09" width="678.4" height="28.44" shape="strip"/>
@@ -22,7 +22,7 @@
             <shape style="cell_grid" fraction="6" every="6"/>
         </auto_static>
         <list x="10.67" y="86.04" width="330.4" height="435.2" item_height="72.53" columns="6" can_select="1" always_show_scroll="0" scroll_profile="thin">
-            <font font="letterica18" color="$text"/>
+            <font font="letterica18" font_size="14.93" color="$text"/>
             <item>
                 <shape style="cell">
                     <highlight fill="$accent#21" frame="$text"/>
@@ -34,12 +34,12 @@
             <picture x="7.47" y="9.96" width="295.47" height="184.89" cell="88.18"/>
         </thing>
         <name x="365.87" y="277.33" width="310.4" height="51.2">
-            <text font="graffiti22" align="c" vert_align="c" color="$text" complex_mode="1"></text>
+            <text font="graffiti22" font_size="22.76" align="c" vert_align="c" color="$text" complex_mode="1" line_height="29.16"></text>
         </name>
         <auto_static x="356.27" y="332.8" width="329.6" height="5.69" shape="bar"/>
         <btn_ok x="365.87" y="494.93" width="310.4" height="42.67" accel="ui_accept">
             <shape style="button_primary"/>
-            <text font="graffiti19" align="c" vert_align="c">ui_st_inv_craft</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_inv_craft</text>
         </btn_ok>
         <parts x="365.87" y="349.87" width="310.4" height="135.11">
         </parts>
@@ -49,17 +49,17 @@
             <picture x="3.2" y="4.27" width="71.2" height="65.42" cell="65.42"/>
         </thing>
         <there x="3.2" y="78.22" width="71.2" height="55.47">
-            <text font="letterica16" align="c" vert_align="t" color="$good" complex_mode="1"></text>
+            <text font="letterica18" font_size="13.51" align="c" vert_align="t" color="$good" complex_mode="1" line_height="17.07"></text>
         </there>
         <missing x="3.2" y="78.22" width="71.2" height="55.47">
-            <text font="letterica16" align="c" vert_align="t" color="$bad" complex_mode="1"></text>
+            <text font="letterica18" font_size="13.51" align="c" vert_align="t" color="$bad" complex_mode="1" line_height="17.07"></text>
         </missing>
     </part>
     <cell x="0" y="0" width="54.4" height="72.53">
         <picture x="4.8" y="6.4" width="44.8" height="59.73" cell="61.16"/>
         <count x="37.33" y="51.2" width="12.8" height="15.64">
             <shape style="badge"/>
-            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"></text>
         </count>
     </cell>
 </w>

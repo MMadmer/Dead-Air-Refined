@@ -247,10 +247,20 @@ void CUIMapWnd::DrawHint()
 
 void CUIMapWnd::MoveMap(const Fvector2& by)
 {
-    m_flight = {};
+    const Fvector2 before = m_zone->GetWndPos();
     m_zone->MoveMap(by);
+    ShiftFlight(before);
     UpdateScroll();
     HideCurHint();
+}
+
+// The map was moved from there by hand: what flies goes on, as far aside as it was moved.
+void CUIMapWnd::ShiftFlight(const Fvector2& before)
+{
+    if (m_flight.leg == Flight::Leg::None)
+        return;
+    m_target.mad(Fvector2(before).sub(m_zone->GetWndPos()), 1.f / m_zone->GetCurrentZoom().x);
+    m_zone->CalcOpenRect(m_target, m_flight.leg == Flight::Leg::Away ? m_zone->GetMinZoom() : m_zoom, m_flight.rect);
 }
 
 void CUIMapWnd::FlyTo(const Fvector2& centre, const float zoom)
@@ -367,14 +377,16 @@ void CUIMapWnd::UpdateScroll()
 
 void CUIMapWnd::OnScrollV(CUIWindow*, void*)
 {
-    m_flight = {};
-    m_zone->SetWndPos({m_zone->GetWndPos().x, -float(m_scroll_v->GetScrollPos())});
+    const Fvector2 before = m_zone->GetWndPos();
+    m_zone->SetWndPos({before.x, -float(m_scroll_v->GetScrollPos())});
+    ShiftFlight(before);
 }
 
 void CUIMapWnd::OnScrollH(CUIWindow*, void*)
 {
-    m_flight = {};
-    m_zone->SetWndPos({-float(m_scroll_h->GetScrollPos()), m_zone->GetWndPos().y});
+    const Fvector2 before = m_zone->GetWndPos();
+    m_zone->SetWndPos({-float(m_scroll_h->GetScrollPos()), before.y});
+    ShiftFlight(before);
 }
 
 void CUIMapWnd::OnLegend(CUIWindow*, void*)

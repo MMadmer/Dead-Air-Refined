@@ -20,7 +20,7 @@ def parts(p, tag, room, y, cols, rows):
     wide = INNER / cols
     with p.node(tag, room.x, y, INNER + 4 / (U * p.kx), CELL * rows, **lengths(item_height=CELL), columns=cols, can_select=1,
                 always_show_scroll=0, scroll_profile='thin'):
-        p.leaf('font', font='letterica18', color='$text')
+        p.leaf('font', **p.font(21, False), color='$text')
         with p.node('item'):
             with p.node('shape', style='cell'):
                 p.leaf('highlight', fill='$accent#21', frame='$text')

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\actor_menu_hotkeys_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <!-- The panel of the hotkeys (the keyboard button of the row over the bag); its lines are inventory_hotkeys.xml. The engine
          reads this file only when the actor_menu layout has no node of this name.
 
@@ -24,13 +24,13 @@
         </place_inventory>
         <list x="11.73" y="7.82" width="247.47" height="698.31" always_show_scroll="0" scroll_profile="thin" right_ident="0" left_ident="0" top_indent="0" bottom_indent="0" vert_interval="0"/>
         <chip shape="key_chip">
-            <text font="letterica16" color="$text"></text>
+            <text font="letterica18" font_size="14.22" color="$text"></text>
         </chip>
         <plus>
-            <text font="letterica16" color="$text_muted"></text>
+            <text font="letterica18" font_size="13.51" color="$text_muted"></text>
         </plus>
         <caption>
-            <text font="letterica18" color="$text"></text>
+            <text font="letterica18" font_size="14.93" color="$text"></text>
         </caption>
     </hotkeys_panel>
 </w>

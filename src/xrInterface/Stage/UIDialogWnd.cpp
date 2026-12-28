@@ -94,6 +94,11 @@ void CUIDialogWnd::RemoveInput(EGameActions action)
 
 void CUIDialogWnd::SetPadHint(EGameActions action, pcstr words)
 {
+    if (action == kUI_BACK)
+    {
+        m_back_words = words;
+        return;
+    }
     const auto it = std::ranges::find(m_input, action, &SInputRow::action);
     if (!words || !words[0])
     {
@@ -108,14 +113,14 @@ void CUIDialogWnd::SetPadHint(EGameActions action, pcstr words)
         m_input.push_back({.action = action, .words = words});
 }
 
-void CUIDialogWnd::InitHintStrip(CUIXml& xml, pcstr path)
+void CUIDialogWnd::InitHintStrip(CUIXml& xml, pcstr path, CUIWindow* form)
 {
     m_strip = nullptr;
     if (!xml.NavigateToNode(path, 0))
         return;
     m_strip = xr_new<CUIHintStrip>();
     m_strip->SetAutoDelete(true);
-    AttachChild(m_strip);
+    (form ? form : this)->AttachChild(m_strip);
     CUIXmlInitBase::InitWindow(xml, path, 0, m_strip);
 }
 

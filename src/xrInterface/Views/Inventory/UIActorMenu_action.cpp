@@ -1,5 +1,6 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Inventory/UIActorMenu.h"
+#include "xrInterface/Stage/PadStage.h"
 
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
@@ -56,7 +57,7 @@ bool CUIActorMenu::AllowItemDrops(EDDListType from, EDDListType to)
 bool CUIActorMenu::MayTake(CUICellItem* cell, CUIDragDropListEx* list)
 {
     const EDDListType from = GetListType(cell->OwnerList()), to = GetListType(list);
-    if (m_currMenuMode == mmUpgrade || !AllowItemDrops(from, to))
+    if (!AllowItemDrops(from, to))
         return false;
     // Another place of the same list, or a quick slot that is emptied.
     if (cell->OwnerList() == list || from == iQuickSlot)
@@ -76,7 +77,8 @@ void CUIActorMenu::OnDragItemOnTrash(CUIDragItem* item, bool b_receive)
 
 u16 CUIActorMenu::DroppedOnto(CUIDragDropListEx* old_owner, CUIDragDropListEx* new_owner)
 {
-    if (new_owner->ItemsCount() == 1)
+    // A place of one thing is all of it.
+    if (new_owner->ItemsCount() == 1 && (old_owner == new_owner || GetListType(new_owner) == iActorSlot))
         return new_owner->GetItemIdx(0)->id();
 
     // The thing under the cursor; the corner of the picture in the hand counts when the cursor is over an empty cell.
@@ -105,7 +107,7 @@ bool CUIActorMenu::OnItemDrop(CUICellItem* itm)
 
     const ui::Inventory& inventory = ui::inventory();
     const EDDListType to = GetListType(new_owner), from = GetListType(old_owner);
-    if (m_currMenuMode == mmUpgrade || !AllowItemDrops(from, to))
+    if (!AllowItemDrops(from, to))
         return true;
     // the quick slots empty and swap themselves
     if (from == iQuickSlot)
@@ -162,16 +164,14 @@ bool CUIActorMenu::OnItemDrop(CUICellItem* itm)
 bool CUIActorMenu::OnItemStartDrag(CUICellItem*)
 {
     InfoCurItem(nullptr);
-    // The things of a technician's guest stay where they lie.
-    return m_currMenuMode == mmUpgrade;
+    return false;
 }
 
 bool CUIActorMenu::OnItemDbClick(CUICellItem* itm)
 {
     SetCurrentItem(itm);
     InfoCurItem(nullptr);
-    if (m_currMenuMode != mmUpgrade)
-        Refused(ui::inventory().send(itm->id(), GetListType(itm->OwnerList())));
+    Refused(ui::inventory().send(itm->id(), GetListType(itm->OwnerList())));
     return true;
 }
 
@@ -300,21 +300,25 @@ bool CUIActorMenu::OnKeyboardAction(int dik, EUIMessages keyboard_action)
     if (pressed && TryHotkey(EHotkeyTrigger::Key, dik))
         return true;
 
-    if (IsBinded(kDROP, dik))
+    // A button of the gamepad that means something in a window does not also mean what it does in the game.
+    const auto of_game = [dik, own = CPadStage::IsButton(dik) && GetBindedAction(dik, EKeyContext::UI) != kNOTBINDED](EGameActions action)
+    { return !own && IsBinded(action, dik); };
+
+    if (of_game(kDROP))
     {
         if (CUICellItem* const cell = m_pCurrentCellItem; pressed && cell)
             DropCell(cell, false);
         return true;
     }
 
-    if (IsBinded(kSPRINT_TOGGLE, dik))
+    if (of_game(kSPRINT_TOGGLE))
     {
         if (pressed)
             OnPressUserKey(!pInput->iGetAsyncKeyState(SDL_SCANCODE_LCTRL));
         return true;
     }
 
-    if (back || IsBinded(kINVENTORY, dik) || IsBinded(kUSE, dik))
+    if (back || of_game(kINVENTORY) || of_game(kUSE))
     {
         // Escape closes an open drop-down of orders first, the menu on the next press.
         if (pressed && !(back && CloseSortModes()))
@@ -343,7 +347,7 @@ void CUIActorMenu::SyncInput()
 
     const auto under_cursor = [this]() -> CUICellItem*
     {
-        CUICellItem* const cell = GridsCovered() ? nullptr : CellUnderCursor();
+        CUICellItem* const cell = GridsCovered() || CUIDragDropListEx::m_drag_item ? nullptr : CellUnderCursor();
         const EDDListType list = cell ? GetListType(cell->OwnerList()) : iInvalid;
         const bool own = list == iActorBag || list == iActorSlot || list == iActorBelt;
         return own && !cell->view().quest ? cell : nullptr;
@@ -354,7 +358,7 @@ void CUIActorMenu::SyncInput()
     else
     {
         AddInput({.action = kUI_ACTION_1, .words = "st_pad_actions",
-            .can = [this] { return !GridsCovered() && HasActs(); }});
+            .can = [this] { return !CUIDragDropListEx::m_drag_item && !GridsCovered() && HasActs(); }});
     }
     if (m_currMenuMode == mmInventory)
     {
@@ -370,7 +374,8 @@ void CUIActorMenu::SyncInput()
     else if (m_currMenuMode == mmDeadBodySearch && !m_other_side)
     {
         AddInput({.action = kUI_ACTION_2, .words = "st_pad_store_all", .act = [this](int) { StoreAllToPartner(); },
-            .can = [] { return ui::inventory().storing && !ui::inventory().bag.Empty(); }});
+            .can =
+                [] { return !CUIDragDropListEx::m_drag_item && ui::inventory().storing && !ui::inventory().bag.Empty(); }});
     }
     // The sign stands on the button of the deal and of the search.
     else

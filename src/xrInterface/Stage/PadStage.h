@@ -18,6 +18,8 @@ public:
     static bool IsButton(int key);
     static bool IsAxis(int key);
 
+    // A button is down, whoever takes it: its repeats are counted from now.
+    void Begin(int key);
     // True when the gamepad's part of the window took it.
     bool Press(CUIDialogWnd& window, int key);
     bool Release(CUIDialogWnd& window, int key);
@@ -57,7 +59,7 @@ private:
     int m_click{}, m_click_right{};
     bool m_scroll_taken{};
     const CUIDialogWnd* m_top{}; // compared, never used
-    bool m_was_stepping{};
+    bool m_was_stepping{}, m_was_free{};
 };
 
 // The console: the left stick steps (0) or moves the cursor (1).

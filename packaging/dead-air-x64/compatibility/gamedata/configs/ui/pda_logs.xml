@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\pda_pages_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <main_wnd x="0" y="49.78" width="961.42" height="630.04"/>
     <background x="0" y="0" width="961.42" height="36.98" shape="net"/>
     <center_background x="0" y="36.98" width="961.42" height="593.07">
@@ -8,11 +8,11 @@
     </center_background>
     <filter_news x="17.07" y="8.53" width="206.22" height="19.91">
         <shape style="check"/>
-        <text font="letterica18" align="l" vert_align="c" color="$text">pda_filter_news</text>
+        <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">pda_filter_news</text>
     </filter_news>
     <filter_talk x="234.67" y="8.53" width="206.22" height="19.91">
         <shape style="check"/>
-        <text font="letterica18" align="l" vert_align="c" color="$text">pda_filter_talk</text>
+        <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$text">pda_filter_talk</text>
     </filter_talk>
     <btn_prev_period x="769.42" y="3.56" width="29.87" height="29.87">
         <shape style="tool_button"/>
@@ -27,7 +27,7 @@
         </auto_static>
     </btn_next_period>
     <period x="802.13" y="0" width="113.78" height="36.98">
-        <text font="graffiti19" align="c" vert_align="c" color="$screen_ink"></text>
+        <text font="graffiti19" font_size="18.49" align="c" vert_align="c" color="$screen_ink"></text>
     </period>
     <logs_list x="4.27" y="45.51" width="954.31" height="581.69" columns="1" row_height="83.1" gap="0" margin="9.96" bar_width="7.11">
         <track shape="scroll_track"/>
@@ -38,15 +38,15 @@
             <auto_static x="0" y="0" width="126.58" height="71.72" shape="portrait_frame"/>
         </image>
         <caption_static x="152.18" y="14.53" width="649.96" height="22.76">
-            <text font="letterica18" align="l" vert_align="c" color="$screen_ink"></text>
+            <text font="letterica18" font_size="15.64" align="l" vert_align="c" color="$screen_ink"></text>
         </caption_static>
         <faction x="0" y="14.53" width="22.76" height="22.76" stretch="1">
         </faction>
         <date_static x="853.33" y="15.95" width="71.11" height="19.91">
-            <text font="letterica16" align="r" vert_align="c" color="$screen_dim"></text>
+            <text font="letterica18" font_size="15.64" align="r" vert_align="c" color="$screen_dim"></text>
         </date_static>
         <text_static x="152.18" y="42.97" width="749.51" height="19.91">
-            <text font="letterica18" align="l" vert_align="t" color="$screen_dim" complex_mode="1"></text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="t" color="$screen_dim" complex_mode="1" line_height="19.2"></text>
         </text_static>
         <rule x="8.53" y="81.68" width="918.76" height="1.07" shape="rule"/>
     </logs_item>

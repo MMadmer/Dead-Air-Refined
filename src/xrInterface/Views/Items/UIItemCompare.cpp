@@ -3,6 +3,8 @@
 
 #include "pch.hpp"
 #include "xrInterface/Views/Items/UIItemCompare.h"
+#include "xrEngine/xr_level_controller.h"
+#include "xrInterface/Stage/PadStage.h"
 
 #include "xrInterface/Stage/UIHintStrip.h"
 #include "xrInterface/Views/Items/UIItemPicture.h"
@@ -397,7 +399,9 @@ bool CUIItemCompare::OnKeyboardAction(const int dik, const EUIMessages keyboard_
 {
     if (inherited::OnKeyboardAction(dik, keyboard_action))
         return true;
-    if (keyboard_action != WINDOW_KEY_PRESSED || !(IsBinded(kQUIT, dik) || IsBinded(kUI_BACK, dik, EKeyContext::UI)))
+    const bool inventory = !CPadStage::IsButton(dik) && IsBinded(kINVENTORY, dik);
+    if (keyboard_action != WINDOW_KEY_PRESSED ||
+        !(inventory || IsBinded(kQUIT, dik) || IsBinded(kUI_BACK, dik, EKeyContext::UI)))
         return false;
     Close();
     return true;

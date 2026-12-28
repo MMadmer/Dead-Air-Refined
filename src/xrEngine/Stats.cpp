@@ -117,7 +117,8 @@ void CStats::Show()
     if (psDeviceFlags.test(rsShowFPS))
     {
         const auto fps = u32(Device.GetStats().fFPS);
-        fpsFont->Out(static_cast<float>(Device.dwWidth - 40), 5, "%3d", fps);
+        const float edge = Device.dwHeight * 0.005f;
+        fpsFont->Out(Device.dwWidth - edge, edge, "%u", fps);
         fpsFont->OnRender();
     }
     if (psDeviceFlags.test(rsShowFPSGraph))
@@ -139,12 +140,14 @@ void CStats::OnDeviceCreate()
 
     statsFont = xr_new<CGameFont>("stat_font", CGameFont::fsDeviceIndependent);
     fpsFont = xr_new<CGameFont>("hud_font_di", CGameFont::fsDeviceIndependent);
-    fpsFont->SetHeightI(0.025f);
+    fpsFont->SetAligment(CGameFont::alRight);
     fpsFont->SetColor(color_rgba(250, 250, 15, 180));
 
     fpsGraph = xr_make_unique<CStatGraph>(false);
     fpsGraph->SetStyle(CStatGraph::EStyle::stBarLine);
-    fpsGraph->SetRect(Device.dwWidth - 390, 10 - Device.dwHeight, 300, 68, color_xrgb(255, 255, 255), color_xrgb(50, 50, 50));
+    const int width = int(Device.dwWidth), height = int(Device.dwHeight);
+    fpsGraph->SetRect(width - height * 390 / 1080, height * 10 / 1080 - height, height * 300 / 1080, height * 68 / 1080,
+        color_xrgb(255, 255, 255), color_xrgb(50, 50, 50));
     fpsGraph->AddMarker(CStatGraph::EStyle::stHor, 60, color_xrgb(128, 128, 128)); // Max
     fpsGraph->AddMarker(CStatGraph::EStyle::stHor, 30, color_xrgb(70, 70, 70)); // Mid
     fpsGraph->SetMinMax(0.0f, 100.0f, 500);

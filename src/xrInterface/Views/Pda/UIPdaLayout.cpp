@@ -25,20 +25,10 @@ namespace
 {
 constexpr u32 kFormatPeriodMs = 250;
 
-CGameFont* font_by_name(const xr_string& name)
+CGameFont* font_of(const xr_string& name)
 {
-    const auto& f = UI().Font();
-    if (name == "letterica16") return f.pFontLetterica16Russian;
-    if (name == "letterica25") return f.pFontLetterica25;
-    if (name == "graffiti19") return f.pFontGraffiti19Russian;
-    if (name == "graffiti22") return f.pFontGraffiti22Russian;
-    if (name == "graffiti32") return f.pFontGraffiti32Russian;
-    if (name == "graffiti50") return f.pFontGraffiti50Russian;
-    if (name == "arial_14") return f.pFontArial14;
-    if (name == "medium") return f.pFontMedium;
-    if (name == "small") return f.pFontStat;
-    if (name == "di") return f.pFontDI;
-    return f.pFontLetterica18Russian;
+    CGameFont* const font = UI().Font().Find(name);
+    return font ? font : UI().Font().pFontLetterica18Russian;
 }
 
 ETextAlignment h_align(char a)
@@ -171,7 +161,7 @@ void CUIPdaItem::InitParts()
         AttachChild(m_label);
         m_label->SetWndRect(part(parts.caption));
         m_label->TextureOff();
-        m_label->SetFont(font_by_name(m_item.font));
+        m_label->SetFont(font_of(m_item.font));
         m_label->SetTextColor(m_item.text_color);
         m_label->SetTextAlignment(h_align(m_item.align));
         m_label->SetVTextAlignment(parts.stacked ? valTop : v_align(m_item.valign));
@@ -193,7 +183,7 @@ void CUIPdaItem::InitParts()
             AttachChild(m_empty);
             m_empty->SetWndRect(rect(0.f, 0.f, W, _min(H, 60.f)));
             m_empty->TextureOff();
-            m_empty->SetFont(font_by_name(m_item.font));
+            m_empty->SetFont(font_of(m_item.font));
             m_empty->SetTextColor(m_item.text_color);
             m_empty->SetTextAlignment(CGameFont::alCenter);
             m_empty->SetVTextAlignment(valCenter);
@@ -539,6 +529,17 @@ bool CUIPdaLayout::Read(const ui::PdaPageFile& file)
             break;
         m_pages.push_back({.id = get_str(p, "id"), .title = get_str(p, "title"), .stock = get_str(p, "stock")});
     }
+    // Beside the game's own pages it begins with a page of its own: one of the game's would lead back to its tab.
+    if (m_tab.size())
+    {
+        const auto own = [](const SPage& page) { return page.stock.empty(); };
+        const auto start = std::ranges::find(m_pages, m_start, &SPage::id);
+        if (start == m_pages.end() || !own(*start))
+        {
+            const auto first = std::ranges::find_if(m_pages, own);
+            m_start = first != m_pages.end() ? first->id : xr_string();
+        }
+    }
     return true;
 }
 
@@ -672,14 +673,14 @@ CUIMapWnd* CUIPdaLayout::CreateMap(CUIWindow* parent)
         "<main_wnd x=\"0\" y=\"0\" width=\"%.1f\" height=\"%.1f\"/>"
         "<level_frame x=\"0\" y=\"0\" width=\"%.1f\" height=\"%.1f\"/>"
         "<level_name x=\"0\" y=\"0\" width=\"%.1f\" height=\"21\" shape=\"pda_level_name\">"
-        "<text font=\"graffiti19\" align=\"c\" vert_align=\"c\" color=\"$screen_ink\"/></level_name>"
+        "<text font=\"graffiti19\" font_size=\"17.07\" align=\"c\" vert_align=\"c\" color=\"$screen_ink\"/></level_name>"
         "<map_hint_item x=\"0\" y=\"0\" width=\"%.1f\" height=\"142\" margin=\"11.4\" shape=\"tooltip\">"
-        "<simple_text x=\"%.1f\" y=\"11.4\" width=\"%.1f\" height=\"28\"><text font=\"letterica18\" complex_mode=\"1\" color=\"$text\"/></simple_text>"
+        "<simple_text x=\"%.1f\" y=\"11.4\" width=\"%.1f\" height=\"28\"><text font=\"letterica18\" font_size=\"14.93\" complex_mode=\"1\" color=\"$text\"/></simple_text>"
         "<t_icon x=\"%.1f\" y=\"11.4\" width=\"%.1f\" height=\"62.6\" stretch=\"1\"/>"
-        "<t_caption x=\"%.1f\" y=\"11.4\" width=\"%.1f\" height=\"20\"><text font=\"letterica18\" complex_mode=\"1\" color=\"$text\"/></t_caption>"
-        "<t_time x=\"%.1f\" y=\"34\" width=\"%.1f\" height=\"17\"><text font=\"letterica16\" vert_align=\"c\" color=\"$text_dim\"/></t_time>"
-        "<t_time_rem x=\"%.1f\" y=\"53\" width=\"%.1f\" height=\"17\"><text font=\"letterica16\" vert_align=\"c\" color=\"$text_dim\"/></t_time_rem>"
-        "<t_hint_text x=\"%.1f\" y=\"82\" width=\"%.1f\" height=\"43\"><text font=\"letterica18\" complex_mode=\"1\" color=\"$text\"/></t_hint_text>"
+        "<t_caption x=\"%.1f\" y=\"11.4\" width=\"%.1f\" height=\"20\"><text font=\"letterica18\" font_size=\"15.64\" complex_mode=\"1\" color=\"$text\"/></t_caption>"
+        "<t_time x=\"%.1f\" y=\"34\" width=\"%.1f\" height=\"17\"><text font=\"letterica18\" font_size=\"14.22\" vert_align=\"c\" color=\"$text_dim\"/></t_time>"
+        "<t_time_rem x=\"%.1f\" y=\"53\" width=\"%.1f\" height=\"17\"><text font=\"letterica18\" font_size=\"14.22\" vert_align=\"c\" color=\"$text_dim\"/></t_time_rem>"
+        "<t_hint_text x=\"%.1f\" y=\"82\" width=\"%.1f\" height=\"43\"><text font=\"letterica18\" font_size=\"14.93\" complex_mode=\"1\" color=\"$text\"/></t_hint_text>"
         "</map_hint_item></map_wnd></w>",
         size.x, size.y, size.x, size.y, 17.f * kx, 398.f * kx, 12.8f * kx, 372.f * kx, 11.4f * kx, 88.f * kx, 112.f * kx,
         273.f * kx, 112.f * kx, 273.f * kx, 112.f * kx, 273.f * kx, 12.8f * kx, 372.f * kx);

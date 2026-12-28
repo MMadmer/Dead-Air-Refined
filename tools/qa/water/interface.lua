@@ -6,8 +6,9 @@
 --
 -- qa_pad = "xbox" plays the same with a gamepad in the hands: the frame of the choice, the hints of its buttons.
 -- qa_theme = "rust" takes another palette.
+-- qa_compare = true draws every window anew now and then and names the one that changed without a word.
 local frames, shots = 0, 0
-local dlg
+local dlg, pause
 
 local function cmd(s) get_console():execute(s) end
 
@@ -66,8 +67,15 @@ end
 step(0, function()
 	cmd("g_god on")
 	level.set_time_factor(0.0001)
-	if qa_theme then cmd("ui_theme " .. qa_theme) end
+	if qa_theme then
+		cmd("ui_theme " .. qa_theme)
+		get_console():execute_deferred("ui_restart")
+	end
 	if qa_pad then cmd("dar_pad connect " .. qa_pad) end
+	if qa_compare then
+		cmd("dar_ui_compare 1")
+		printf("[qa] cached pictures are compared with fresh ones: %s", get_console():get_string("dar_ui_compare"))
+	end
 end)
 if qa_pad then
 	step(500, function() cmd("dar_pad b 1") end)
@@ -77,21 +85,29 @@ end
 if part("hud") then
 	shot("hud", 1500)
 	step(0, function()
-		give_game_news(game.translate_string("st_tip"), game.translate_string("st_itm_stash"), "ui_inGame2_Radiation", 0, 8000)
-		db.actor:set_actor_position(db.actor:position())
+		news_manager.send_tip(db.actor, game.translate_string("st_itm_stash"), nil, "default")
 		cmd("g_god off")
+		-- A hit the player deals himself has no side to show.
+		local foe
+		for id, state in pairs(db.storage) do
+			if id ~= 0 and state.object and IsStalker(state.object) then foe = state.object end
+		end
 		for _, from in ipairs({ { 1, 0 }, { -0.6, 0.8 } }) do
 			local h = hit()
-			h.power, h.impulse, h.type, h.draftsman = 0.12, 1, hit.wound, db.actor
+			h.power, h.impulse, h.type, h.draftsman = 0.12, 1, hit.wound, foe or db.actor
 			h.direction = vector():set(from[1], 0, from[2])
 			h:bone("bip01_spine")
 			db.actor:hit(h)
 		end
+		printf("[qa] hit by %s", foe and foe:name() or "himself: no arcs")
 	end)
 	shot("hud_hit", 150)
-	step(0, function() level.press_action(level.action_id("scores")) end)
-	shot("hud_asked", 300)
-	step(0, function() level.release_action(level.action_id("scores")) end)
+	-- The tasks are shown while the key is held: a pad alone can hold it here.
+	if qa_pad then
+		step(0, function() cmd("dar_pad misc1 1") end)
+		shot("hud_tasks", 400)
+		step(0, function() cmd("dar_pad misc1 0") end)
+	end
 	step(0, function() cmd("g_god on") end)
 	step(1500, function() cmd("dar_ui_stats") end)
 	step(5000, function() printf("[qa] a still HUD, five seconds:") cmd("dar_ui_stats") end)
@@ -110,10 +126,25 @@ if part("items") then
 	hide()
 	window("stash")
 	hide()
+	-- A carcass of its own: whom the player finds here is alive.
+	local beast
+	step(0, function()
+		beast = alife():create("dog_weak_brown", db.actor:position(), db.actor:level_vertex_id(), db.actor:game_vertex_id())
+	end)
+	step(1500, function()
+		local object = level.object_by_id(beast.id)
+		if not object then return end
+		object:kill(db.actor)
+		utils.save_var(object, "loot", { meat_dog = { count = 2 }, mutant_part_dog_tail = { count = 1 } })
+	end)
+	step(3000, function() end)
 	window("mutant")
 	step(0, function() cmd("dar_ui_key kESCAPE") end)
 	hide()
-	window("talk")
+	-- Who has just been come to may not be ready to talk yet: he is asked once more.
+	step(0, function() cmd("dar_ui_open talk") end)
+	step(3000, function() if not db.actor:is_talking() then cmd("dar_ui_open talk") end end)
+	shot("talk", 1500)
 	step(0, function() cmd("dar_ui_key kESCAPE") end)
 	hide()
 end
@@ -123,7 +154,7 @@ if part("workshop") then
 		give("itm_repairkit_tier_1", "itm_repairkit_tier_3", "itm_drugkit", "sewing_kit_b", "repairkit_p", "lead_box",
 			"af_medusa", "af_night_star", "meat_dog", "kolbasa", "matches", "rope", "duct_tape", "glue_a", "wpn_pm", "wpn_ak74")
 	end)
-	step(1500, function() end)
+	step(3000, function() end)
 	local function kit(name, script, class, section, fill)
 		dialog(name, function()
 			local item = section and db.actor:object(section)
@@ -139,7 +170,7 @@ if part("workshop") then
 	kit("drugs", "ui_itm_craft", "craft_ui", "itm_drugkit", "FillCraftList")
 	kit("repair", "ui_itm_repair", "repair_ui", "repairkit_p", "FillList")
 	kit("cooking", "ui_itm_cooking", "cooking_ui", "wood_stove", "FillList")
-	kit("container", "ui_itm_container", "arty_ui", "lead_box", "FillList")
+	kit("container", "ui_itm_container", "arty_ui", "lead_box", "FillPartsList")
 	kit("stash_name", "ui_itm_backpack", "backpack_ui")
 end
 
@@ -149,8 +180,7 @@ if part("pda") then
 		ActorMenu.get_pda_menu():ShowDialog(true)
 	end)
 	shot("pda", 3000)
-	for _, page in ipairs({ "eptTasks", "eptMap", "eptContacts", "eptRelations", "eptStalkersRanking", "eptStatistics",
-		"eptEncyclopedia", "eptLogs" }) do
+	for _, page in ipairs({ "eptTasks", "eptRanking", "eptRelations", "eptContacts", "eptEncyclopedia", "eptLogs" }) do
 		step(0, function() ActorMenu.get_pda_menu():SetActiveSubdialog(page) end)
 		shot("pda_" .. page)
 	end
@@ -168,7 +198,7 @@ if part("services") then
 	hide()
 	dialog("load", function() return ui_load_dialog.load_dialog() end, function(d) d:FillList() end)
 	hide()
-	dialog("debug", function() return ui_debug_main.debug_ui(get_hud()) end)
+	dialog("debug", function() return ui_debug_main.debug_ui(get_hud()) end, function(d) d:Reinit(true) end)
 	hide()
 	dialog("new_game", function() return ui_mm_faction_select.faction_ui() end)
 	hide()
@@ -186,11 +216,12 @@ if part("services") then
 	step(0, function() cmd("dar_ui_key kESCAPE") end)
 end
 
-if part("menu") then
+-- The pause over the game and the window of saves over it, with the picture of the moment.
+if qa_part == "menu" then
 	step(0, function() cmd("main_menu on") end)
-	shot("pause", 2500)
-	step(0, function() cmd("main_menu off") end)
-	step(1000, function() end)
+	shot("pause", 2000)
+	step(0, function() pause:OnButton_save_clicked() end)
+	shot("pause_save", 1500)
 end
 
 -- The last one: its steps are known once it is open.
@@ -220,7 +251,7 @@ local function on_update()
 	if not db.actor then return end
 	frames = frames + 1
 	if frames < 90 then return end
-	local now = time_global()
+	local now = time_global_async() -- goes on in the pause
 	if steps[current] then
 		if current > 1 and now - last < steps[current][1] then return end
 		last, current = now, current + 1
@@ -239,6 +270,7 @@ function on_game_start()
 	local update = ui_main_menu.main_menu.Update
 	function ui_main_menu.main_menu:Update()
 		if update then update(self) else CUIScriptWnd.Update(self) end
+		pause = self
 		on_update()
 	end
 end

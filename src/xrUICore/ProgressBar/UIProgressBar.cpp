@@ -127,7 +127,10 @@ void CUIProgressBar::Draw()
     Frect rect;
     GetAbsoluteRect(rect);
 
-    if (IsShownBackground())
+    // A picture of a track is cut by the bar; the brackets of a scale of ticks stand outside it.
+    if (IsShownBackground() && m_ticks)
+        m_UIBackgroundItem.Paint();
+    else if (IsShownBackground())
     {
         UI().PushScissor(rect);
         m_UIBackgroundItem.Paint();

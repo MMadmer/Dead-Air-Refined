@@ -46,5 +46,5 @@ def lock(p):
     p.tool('btn_cancel', POST + 10 + INNER - 20 - 56, END + POST + 10, 'cross', size=56, hint='st_pad_back')
 
 
-layout.write('ui_numpad_wnd.xml', lock, keeps=['main', 'background', 'background:hint_strip', 'edit_box', 'refusal', 'btn_enter', 'btn_cancel'] +
+layout.write('ui_numpad_wnd.xml', lock, script='ui_numpad', keeps=['main', 'background', 'background:hint_strip', 'edit_box', 'refusal', 'btn_enter', 'btn_cancel'] +
              ['btn_' + key for line in ROWS for key in line])

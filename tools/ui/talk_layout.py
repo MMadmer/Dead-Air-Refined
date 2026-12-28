@@ -56,7 +56,7 @@ def talk(p):
     with p.node('question_item', 0, 0, row, REPLY, min_height=num(REPLY * U)):
         with p.node('content_text', 0, 0, row, REPLY, shape='talk_answer', text_air=num(12 * U),
                     text_right=num(20 * U * p.kx), text_keys=num(46 * U * p.kx)):
-            p.words('', 23, None, valign='c', complex_mode=1, x_=num(20 * U * p.kx))
+            p.words('', 23, None, valign='c', line=30, complex_mode=1, x_=num(20 * U * p.kx))
         with p.node('num_text', 14, 12, 30, 30, shape='key_chip'):
             p.words('', 20, 'text', 'c')
 
@@ -64,7 +64,7 @@ def talk(p):
     for node, left, color in (('other_answer_item', 0, 'text'), ('actor_answer_item', MINE, 'text_dim')):
         with p.node(node, 0, 0, line, 30, min_height=num(30 * U)):
             with p.node('content_text', left, 0, line - left, 30):
-                p.words('', 24, color, valign='t', complex_mode=1)
+                p.words('', 24, color, valign='t', line=34, complex_mode=1)
     # A thing says by its picture whether it was given or received.
     for node in ('iconed_answer_item', 'iconed_trade_info'):
         with p.node(node, 0, 0, line, 72, min_height=num(72 * U), only_text=1):
@@ -73,7 +73,7 @@ def talk(p):
                 p.words('', 26, 'text', stencil=True, complex_mode=1)
     with p.node('simple_answer_item', 0, 0, line, 30, min_height=num(30 * U)):
         with p.node('content_text', MINE, 0, line - MINE, 30):
-            p.words('', 24, 'text', valign='t', complex_mode=1)
+            p.words('', 24, 'text', valign='t', line=34, complex_mode=1)
 
 
 def character(p):
@@ -160,7 +160,7 @@ def lines(p, w, most, row, air, size, frame, look, **words):
         p.leaf('list_frame', 11, 8, w, h, shape=frame)
         with p.node('list', 11 + air, 8 + air, inside, most * row, item_height=num(row * U), can_select=1,
                     always_show_scroll=0, scroll_profile='thin'):
-            p.leaf('font', font=p.font(size, words.get('stencil', False)), color='$text_dim')
+            p.leaf('font', **p.font(size, words.get('stencil', False)), color='$text_dim')
             p.leaf('item', shape=look)
 
 
@@ -182,10 +182,10 @@ if __name__ == '__main__':
         'simple_answer_item:content_text'])
     layout.write('talk_character.xml', character, keeps=[
         'icon', 'icon_over', 'icon_none', 'commumity_icon', 'name_static', 'attitude_sign', 'faction_name'])
-    layout.write('ui_sleep_dialog.xml', sleep, keeps=[
+    layout.write('ui_sleep_dialog.xml', sleep, script='ui_sleep_dialog', keeps=[
         'background:hint_strip', 'sleep_static', 'static_cover:night_static', 'st_marker', 'sleep_hour',
         'sleep_minutes', 'time_track:options_item', 'hours_static', 'btn_sleep', 'btn_cancel',
         *('sleep_st_%d' % i for i in range(1, 25))])
-    layout.write('ui_dyn_msg_box.xml', choice, keeps=[
+    layout.write('ui_dyn_msg_box.xml', choice, script='ui_dyn_msg_box', keeps=[
         kind + ':' + node for kind in ('multi_choice', 'context_menu')
         for node in ('file_item:main', 'file_item:fn', 'file_item:fd', 'form:list_frame', 'form:list')])

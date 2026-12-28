@@ -1,3 +1,4 @@
+-- Gives way to the script of a mod.
 saved_game_extension	= ".scop"
 
 class "load_item" (CUIListBoxItem)
@@ -7,7 +8,7 @@ function load_item:__init(height) super(height)
 	self:SetTextColor(GetARGB(255, 170, 170, 170))
 
 	self.fn = self:GetTextItem()
-	self.fn:SetFont(GetFontLetterica18Russian())
+	self.fn:SetFont(GetFontOfSize("letterica18", 14.93))
 	self.fn:SetEllipsis(true)
 end
 
@@ -103,6 +104,7 @@ function load_dialog:InitControls()
 
 	self.btn_back			= xml:Init3tButton("form:btn_cancel",	self.form)
 	self:Register			(self.btn_back, "button_back")
+	self:SetPadHint			(key_bindings.kUI_BACK, "") -- the button carries the sign
 
 	self.message_box		= CUIMessageBoxEx()
 	self:Register			(self.message_box,"message_box")
@@ -333,16 +335,6 @@ function load_dialog:Mark(marked)
 	end
 end
 
--- Asks beside the list: what the question is about stays in view.
-function ask_beside(form, box, template)
-	box:InitMessageBox(template)
-	local left = form:GetWndPos().x + form:GetWidth()
-	if left + box:GetWidth() <= 1024 then
-		box:SetWndPos(vector2():set((left + 1024 - box:GetWidth()) / 2, box:GetWndPos().y))
-	end
-	box:ShowDialog(true)
-end
-
 function load_dialog:load_game_internal()
 	local console = get_console()
 
@@ -372,7 +364,7 @@ function load_dialog:OnButton_load_clicked()
 
 	if ( not valid_saved_game(item.fn:GetText()) ) then
 		self.msgbox_id						= 0
-		ask_beside							(self.form, self.message_box, "message_box_invalid_saved_game")
+		dead_air_x64_saves.ask_beside(self.form, self.message_box, "message_box_invalid_saved_game")
 		return
 	end
 
@@ -387,7 +379,7 @@ function load_dialog:OnButton_load_clicked()
 	end
 
 	self.msgbox_id							= 2
-	ask_beside								(self.form, self.message_box, "message_box_confirm_load_save")
+	dead_air_x64_saves.ask_beside(self.form, self.message_box, "message_box_confirm_load_save")
 end
 
 function load_dialog:OnButton_back_clicked()
@@ -404,25 +396,7 @@ function load_dialog:OnButton_del_clicked()
 
 	self.msgbox_id = 1
 	self:Mark(true)
-	ask_beside(self.form, self.message_box, "message_box_delete_file_name")
-end
-
--- One row up or down, kept in view.
-function step_list(list, way)
-	local index = list:GetSelectedIndex() + way
-	if index < 0 or index >= list:GetSize() then
-		return false
-	end
-	list:SetSelectedIndex(index)
-
-	local high = list:GetItemHeight()
-	local top, at = index * high, list:GetCurrentScrollPos()
-	if top < at then
-		list:SetScrollPos(top)
-	elseif top + high > at + list:GetHeight() then
-		list:SetScrollPos(top + high - list:GetHeight())
-	end
-	return true
+	dead_air_x64_saves.ask_beside(self.form, self.message_box, "message_box_delete_file_name")
 end
 
 function load_dialog:OnKeyboard(dik, keyboard_action)  --virtual function
@@ -454,7 +428,7 @@ function load_dialog:OnKeyboard(dik, keyboard_action)  --virtual function
 	elseif (dik == DIK_keys.DIK_DELETE) then
 		self:OnButton_del_clicked()
 	elseif (dik == DIK_keys.DIK_UP) or (dik == DIK_keys.DIK_DOWN) then
-		if step_list(self.list_box, dik == DIK_keys.DIK_UP and -1 or 1) then
+		if dead_air_x64_saves.step_list(self.list_box, dik == DIK_keys.DIK_UP and -1 or 1) then
 			self:OnListItemSelected()
 		end
 	else
@@ -474,7 +448,7 @@ function load_dialog:AddItemToList(file_name, date_time)
 	_itm.fn:SetText		(file_name)
 
 	_itm.fage			= _itm:AddTextField(date_time, self.file_item_fd_sz.x)
-	_itm.fage:SetFont	(GetFontLetterica16Russian())
+	_itm.fage:SetFont	(GetFontOfSize("letterica18", 14.22))
 	_itm.fage:SetWndPos	(vector2():set(self.file_item_fn_sz.x+4, 0))
 	_itm.fage:SetWndSize(self.file_item_fd_sz)
 

@@ -240,15 +240,19 @@ void CUILines::BreakByWords(CUILine& line)
         m_lines.emplace_back(std::move(broken));
 }
 
+float CUILines::FontLineHeight() const
+{
+    float height = m_pFont->CurrentHeight_();
+    UI().ClientToScreenScaledHeight(height);
+    return height;
+}
+
 float CUILines::GetVisibleHeight()
 {
     if (uFlags.test(flComplexMode))
     {
         ParseText();
-
-        float _curr_h = m_pFont->CurrentHeight_();
-        UI().ClientToScreenScaledHeight(_curr_h);
-        return _curr_h * m_lines.size();
+        return LineHeight() * float(m_lines.size());
     }
     else
     {
@@ -310,7 +314,7 @@ const CTextRun& CUILines::SimpleRun()
     else
     {
         m_pFont->Layout(m_run, text);
-        if (ellipsis && m_run.Width() >= room)
+        if (ellipsis && m_run.Width() > room + 1.f)
         {
             xr_string cut{ text.substr(0, m_pFont->CutToWidth(room - m_pFont->SizeOf_(".."), text)) };
             cut += "..";
@@ -346,9 +350,8 @@ void CUILines::Draw(float x, float y)
 
         Fvector2 pos;
         // get vertical indent
-        pos.y = y + GetVIndentByAlign();
-        float height = m_pFont->CurrentHeight_();
-        UI().ClientToScreenScaledHeight(height);
+        const float height = LineHeight();
+        pos.y = y + GetVIndentByAlign() + (height - FontLineHeight()) * 0.5f;
 
         for (const auto& line : m_lines)
         {

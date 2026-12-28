@@ -64,7 +64,7 @@ void CUIEditKeyBind::InitKeyBind(Fvector2 pos, Fvector2 size)
         }
     }
     if (!TextItemControl()->GetFont())
-        TextItemControl()->SetFont(UI().Font().pFontLetterica16Russian);
+        TextItemControl()->SetFont(UI().Font().Find("letterica18", 14.93f));
     SetStretchTexture(true);
     SetEditMode(false);
 }

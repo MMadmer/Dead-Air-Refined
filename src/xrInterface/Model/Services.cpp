@@ -3,6 +3,7 @@
 
 #include "pch.hpp"
 #include "xrInterface/Model/Services.h"
+#include "xrInterface/Model/ItemDetails.h"
 
 #include "xrCore/Debug/CrashReport.h"
 #include "xrEngine/XR_IOConsole.h"
@@ -18,8 +19,8 @@ xr_string services_words(pcstr id) { return StringTable().translate(id).c_str();
 
 xr_string services_space_words(u64 required, u64 free)
 {
-    return StringTable().Format("st_services_fail_space", static_cast<float>(required) / (1024.f * services_mebibyte),
-        static_cast<float>(free) / (1024.f * services_mebibyte));
+    const auto gibibytes = [](u64 bytes) { return ui::decimal(static_cast<float>(bytes) / (1024.f * services_mebibyte), 1); };
+    return StringTable().Format("st_services_fail_space", gibibytes(required).c_str(), gibibytes(free).c_str());
 }
 
 const xr_string& services_of_language(const xr_string& english, const xr_string& russian)
@@ -36,8 +37,9 @@ ui::DownloadView::DownloadView(u64 got, u64 whole)
 xr_string ui::SizeText(u64 bytes)
 {
     const float size = static_cast<float>(bytes);
-    return size < services_mebibyte ? StringTable().Format("st_mods_size_kb", size / 1024.f) :
-                                      StringTable().Format("st_mods_size_mb", size / services_mebibyte);
+    const bool small = size < services_mebibyte;
+    return StringTable().Format(small ? "st_mods_size_kb" : "st_mods_size_mb",
+        ui::decimal(size / (small ? 1024.f : services_mebibyte), 1).c_str());
 }
 
 // ---- the update -------------------------------------------------------------------------------------
@@ -75,8 +77,11 @@ ui::Release& ui::release()
     static const bool ready = []
     {
         model.SetSource([] { model.Fill(UpdateService::GetSnapshot()); });
+        // What is loaded already and only failed to start is started once more.
         model.download.Set([]() -> pcstr
         {
+            if (UpdateService::GetSnapshot().state == UpdateService::State::ApplyFailed)
+                return model.apply(), nullptr;
             UpdateService::StartDownload();
             model.Expire();
             return nullptr;

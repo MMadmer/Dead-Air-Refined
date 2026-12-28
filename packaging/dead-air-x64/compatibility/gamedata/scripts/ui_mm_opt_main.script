@@ -6,7 +6,7 @@
 -- while and taken back without an answer.
 
 -- What sets the mode of the screen; the monitor first, whose modes the others are.
-local SCREEN = { "vid_monitor", "vid_window_mode", "vid_mode" }
+local SCREEN = { "vid_monitor", "vid_window_mode", "vid_mode", "r__hdr_output" }
 local SECONDS_TO_KEEP = 15
 
 -- What outlives this window: applying may restart the picture or the interface, and the menu then makes the window anew.
@@ -307,7 +307,7 @@ local ANSWERS = {
 	end,
 	restart = function(self, yes)
 		if (yes) then
-			ui_options.restart_game()
+			interface_settings.restart_game()
 		end
 		self.proceed = true
 	end,

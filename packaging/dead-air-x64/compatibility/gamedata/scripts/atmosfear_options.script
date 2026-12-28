@@ -289,6 +289,7 @@ function af_options_dialog:InitControls()
 	self:Register				(btn, "btn_accept")
 	btn = xml:Init3tButton		("main_dialog:btn_cancel", self.dialog)
 	self:Register				(btn, "btn_cancel")
+	self:SetPadHint				(key_bindings.kUI_BACK, "") -- the button carries the sign
 	btn = xml:Init3tButton		("main_dialog:btn_weather_options", self.dialog)
 	self:Register				(btn, "btn_weather_options")
 	btn = xml:Init3tButton		("main_dialog:btn_event_options", self.dialog)

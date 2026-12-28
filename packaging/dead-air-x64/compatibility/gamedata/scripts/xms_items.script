@@ -1,9 +1,9 @@
 -- A module's items in the game's own windows: craft recipes, start kits of the new-game screen and
 -- the costs of a module's upgrades, all from data in the system config.
 --
--- None of the three windows is replaced. The stock scripts differ between Dead Air and Revolution II
--- (their recipe tables, their kits, their perks), so one copy shipped here would take one game's
--- content away from the other; their classes and functions are wrapped instead, and every wrapper
+-- None of the three windows is replaced. Mods carry versions of the scripts of their own
+-- (their recipe tables, their kits, their perks), so a copy shipped here would take a mod's
+-- content away from it; their classes and functions are wrapped instead, and every wrapper
 -- hands everything the data does not name to the stock code untouched. With no [xms_craft] recipe,
 -- no [xms_start_kits] kit and no module enabled nothing is wrapped at all.
 --

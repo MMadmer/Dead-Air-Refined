@@ -917,7 +917,7 @@ bool CUIActorMenu::SplitCell(CUICellItem* cell)
     const u16 id = cell->id();
     SetCurrentItem(nullptr);
     InfoCurItem(nullptr);
-    if (ui::inventory_tools().halve(id, across))
+    if (ui::inventory_tools().halve(id, m_currMenuMode == mmDeadBodySearch))
         return false;
     // laid out now, and again once the new items have arrived
     ui::inventory().Refresh();
@@ -952,8 +952,13 @@ bool CUIActorMenu::IsPicked(CUICellItem* cell) const
 
 u8 CUIActorMenu::CellPickState(CUICellItem* cell)
 {
-    if (m_picks.empty() || !cell || cell->id() == ui::ItemView::NoObject)
+    if (!cell || cell->id() == ui::ItemView::NoObject)
         return 0;
+    if (m_picks.empty())
+    {
+        // What a trader does not buy.
+        return m_currMenuMode == mmTrade && cell->view().refused ? CUIDragDropListEx::cellRefused : 0;
+    }
     if (IsPicked(cell))
         return CUIDragDropListEx::cellPicked;
     return ui::inventory_tools().kind(cell->id()) != m_pick_kind ? CUIDragDropListEx::cellDimmed : 0;

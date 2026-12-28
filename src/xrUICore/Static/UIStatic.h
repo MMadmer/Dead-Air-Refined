@@ -97,6 +97,7 @@ public:
     virtual void DrawTexture();
     virtual void DrawText();
 
+    float HeightOfText();
     void AdjustHeightToText();
     void AdjustWidthToText();
 

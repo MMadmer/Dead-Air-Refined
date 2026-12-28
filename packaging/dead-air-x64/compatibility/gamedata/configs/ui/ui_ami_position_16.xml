@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\points_layout.py: change it there. -->
-<w>
+<w under_mods="whole" script="ui_ami_position">
     <background x="138.67" y="108.8" width="746.67" height="550.4">
         <auto_static x="-5.87" y="-5.69" width="758.4" height="566.04" shape="shadow"/>
         <auto_static x="0" y="0" width="746.67" height="550.4" shape="case"/>
         <auto_static x="7.47" y="9.96" width="731.73" height="41.24" shape="net"/>
         <auto_static x="19.2" y="9.96" width="708.27" height="41.24">
-            <text font="graffiti22" align="l" vert_align="c" color="$text">st_points</text>
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text">st_points</text>
         </auto_static>
         <auto_static x="7.47" y="51.2" width="731.73" height="5.69" shape="bar"/>
         <auto_static x="7.47" y="512" width="731.73" height="28.44" shape="strip"/>
@@ -28,153 +28,153 @@
         </auto_static>
     </btn_q>
     <edit_box x="146.13" y="165.69" width="152.53" height="449.42" item_height="34.57" always_show_scroll="0" scroll_profile="thin">
-        <font font="letterica16" color="$text"/>
+        <font font="letterica18" font_size="13.51" color="$text"/>
         <item shape="row"/>
     </edit_box>
     <sect_cap x="315.73" y="181.33" width="69.33" height="29.87">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_section</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_section</text>
     </sect_cap>
     <sect_box x="387.2" y="181.33" width="188.8" height="29.87" shape="field" max_symb_count="128">
-        <text font="letterica16" align="l" vert_align="c" color="$text" x="6.4"></text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text" x="6.4"></text>
     </sect_box>
     <name_cap x="315.73" y="218.31" width="69.33" height="29.87">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_name</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_name</text>
     </name_cap>
     <name_box x="387.2" y="218.31" width="188.8" height="29.87" shape="field" max_symb_count="128">
-        <text font="letterica16" align="l" vert_align="c" color="$text" x="6.4"></text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text" x="6.4"></text>
     </name_box>
     <visual_cap x="315.73" y="255.29" width="69.33" height="29.87">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_model</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_model</text>
     </visual_cap>
     <visual_box x="387.2" y="255.29" width="188.8" height="29.87" shape="field" max_symb_count="128">
-        <text font="letterica16" align="l" vert_align="c" color="$text" x="6.4"></text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text" x="6.4"></text>
     </visual_box>
     <script_cap x="315.73" y="255.29" width="69.33" height="29.87">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_logic</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_logic</text>
     </script_cap>
     <script_box x="387.2" y="255.29" width="188.8" height="29.87" shape="field" max_symb_count="128">
-        <text font="letterica16" align="l" vert_align="c" color="$text" x="6.4"></text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text" x="6.4"></text>
     </script_box>
     <profile_cap x="315.73" y="292.27" width="69.33" height="29.87">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_profile</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_profile</text>
     </profile_cap>
     <profile_box x="387.2" y="292.27" width="188.8" height="29.87" shape="field" max_symb_count="128">
-        <text font="letterica16" align="l" vert_align="c" color="$text" x="6.4"></text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text" x="6.4"></text>
     </profile_box>
     <health_cap x="315.73" y="292.27" width="69.33" height="29.87">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_health</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_health</text>
     </health_cap>
     <health_box x="387.2" y="292.27" width="188.8" height="29.87" shape="field" max_symb_count="128">
-        <text font="letterica16" align="l" vert_align="c" color="$text" x="6.4"></text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text" x="6.4"></text>
     </health_box>
     <rad_shape_cap x="315.73" y="292.27" width="69.33" height="29.87">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_radius</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_radius</text>
     </rad_shape_cap>
     <rad_shape_box x="387.2" y="292.27" width="188.8" height="29.87" shape="field" max_symb_count="128">
-        <text font="letterica16" align="l" vert_align="c" color="$text" x="6.4"></text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text" x="6.4"></text>
     </rad_shape_box>
     <mass_cap x="315.73" y="292.27" width="69.33" height="29.87">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_mass</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_mass</text>
     </mass_cap>
     <mass_box x="387.2" y="292.27" width="188.8" height="29.87" shape="field" max_symb_count="128">
-        <text font="letterica16" align="l" vert_align="c" color="$text" x="6.4"></text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text" x="6.4"></text>
     </mass_box>
     <offset_cap x="315.73" y="329.24" width="69.33" height="29.87">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_offset</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_offset</text>
     </offset_cap>
     <dx_cap x="387.2" y="329.24" width="10.67" height="29.87">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">X</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">X</text>
     </dx_cap>
     <dx_box x="398.93" y="329.24" width="43.38" height="29.87" shape="field" max_symb_count="12">
-        <text font="letterica16" align="l" vert_align="c" color="$text" x="6.4"></text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text" x="6.4"></text>
     </dx_box>
     <dy_cap x="454.04" y="329.24" width="10.67" height="29.87">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">Y</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">Y</text>
     </dy_cap>
     <dy_box x="465.78" y="329.24" width="43.38" height="29.87" shape="field" max_symb_count="12">
-        <text font="letterica16" align="l" vert_align="c" color="$text" x="6.4"></text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text" x="6.4"></text>
     </dy_box>
     <dz_cap x="520.89" y="329.24" width="10.67" height="29.87">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">Z</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">Z</text>
     </dz_cap>
     <dz_box x="532.62" y="329.24" width="43.38" height="29.87" shape="field" max_symb_count="12">
-        <text font="letterica16" align="l" vert_align="c" color="$text" x="6.4"></text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text" x="6.4"></text>
     </dz_box>
     <caption_cucle_num x="315.73" y="366.22" width="69.33" height="29.87">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_count</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_count</text>
     </caption_cucle_num>
     <cucle_num x="387.2" y="366.22" width="58.67" height="29.87" shape="field" num_only="1" max_symb_count="3" min="1" max="999">
-        <text font="letterica16" align="l" vert_align="c" color="$text" x="6.4">1</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text" x="6.4">1</text>
     </cucle_num>
     <btn_read_visual x="454.4" y="366.22" width="121.6" height="29.87">
         <shape style="button"/>
-        <text font="graffiti19" align="c" vert_align="c">st_points_read</text>
+        <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_points_read</text>
     </btn_read_visual>
     <pos_cap x="315.73" y="425.96" width="96" height="19.91">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_position</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_position</text>
     </pos_cap>
     <posdb_cap x="411.73" y="425.96" width="164.27" height="19.91">
-        <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+        <text font="letterica18" font_size="13.51" align="r" vert_align="c" color="$text"></text>
     </posdb_cap>
     <dir_cap x="315.73" y="448.71" width="96" height="19.91">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_direction</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_direction</text>
     </dir_cap>
     <dirdb_cap x="411.73" y="448.71" width="164.27" height="19.91">
-        <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+        <text font="letterica18" font_size="13.51" align="r" vert_align="c" color="$text"></text>
     </dirdb_cap>
     <level_cap x="315.73" y="471.47" width="96" height="19.91">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_level</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_level</text>
     </level_cap>
     <leveldb_cap x="411.73" y="471.47" width="164.27" height="19.91">
-        <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+        <text font="letterica18" font_size="13.51" align="r" vert_align="c" color="$text"></text>
     </leveldb_cap>
     <gd_cap x="315.73" y="494.22" width="96" height="19.91">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_game_vertex</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_game_vertex</text>
     </gd_cap>
     <gddb_cap x="411.73" y="494.22" width="164.27" height="19.91">
-        <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+        <text font="letterica18" font_size="13.51" align="r" vert_align="c" color="$text"></text>
     </gddb_cap>
     <ld_cap x="315.73" y="516.98" width="96" height="19.91">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_level_vertex</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_level_vertex</text>
     </ld_cap>
     <lddb_cap x="411.73" y="516.98" width="164.27" height="19.91">
-        <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+        <text font="letterica18" font_size="13.51" align="r" vert_align="c" color="$text"></text>
     </lddb_cap>
     <trouble x="315.73" y="462.93" width="260.27" height="24.18">
         <auto_static x="0" y="2.84" width="13.87" height="18.49">
             <shape kind="cross" fill="$negative" border="2"/>
         </auto_static>
-        <text font="graffiti19" align="l" vert_align="c" color="$text" x="23.47">st_points_no_game</text>
+        <text font="graffiti19" font_size="18.49" align="l" vert_align="c" color="$text" x="23.47">st_points_no_game</text>
     </trouble>
     <btn_s x="315.73" y="568.18" width="260.27" height="35.56">
         <shape style="button_primary"/>
-        <text font="graffiti19" align="c" vert_align="c">st_points_save</text>
+        <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_points_save</text>
     </btn_s>
     <tab x="622.93" y="165.69" width="225.07" height="32.71" accelerators="1">
         <button x="0" y="0" width="112.53" height="32.71" id="sections">
             <shape style="tab"/>
-            <text font="graffiti19" align="c" vert_align="c">st_points_sections</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_points_sections</text>
         </button>
         <button x="112.53" y="0" width="112.53" height="32.71" id="models">
             <shape style="tab"/>
-            <text font="graffiti19" align="c" vert_align="c">st_points_models</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_points_models</text>
         </button>
     </tab>
     <help_sect x="597.33" y="206.93" width="277.33" height="403.91" item_height="29.16" always_show_scroll="0" scroll_profile="thin">
-        <font font="letterica16" color="$text"/>
+        <font font="letterica18" font_size="13.51" color="$text"/>
         <item shape="row"/>
     </help_sect>
     <table_visual x="597.33" y="206.93" width="277.33" height="403.91" item_height="29.16" always_show_scroll="0" scroll_profile="thin">
-        <font font="letterica16" color="$text"/>
+        <font font="letterica18" font_size="13.51" color="$text"/>
         <item shape="row"/>
     </table_visual>
     <preset_rule x="593.07" y="507.02" width="284.8" height="5.69" shape="bar"/>
     <preset x="605.87" y="521.24" width="129.6" height="22.04">
         <key x="0" y="0.71" width="20.27" height="19.91" shape="key_chip">
-            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text"></text>
         </key>
         <words x="26.67" y="0" width="102.93" height="21.33">
-            <text font="letterica16" align="l" vert_align="c" color="$text_dim"></text>
+            <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim"></text>
         </words>
     </preset>
     <!-- The original's -->
@@ -185,21 +185,21 @@
     <caption_vis x="146.13" y="118.76" width="6.4" height="8.53"/>
     <btn_t x="146.13" y="118.76" width="6.4" height="8.53"/>
     <money_cap x="315.73" y="292.27" width="69.33" height="29.87">
-        <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_points_money</text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text_dim">st_points_money</text>
     </money_cap>
     <money_box x="387.2" y="292.27" width="188.8" height="29.87" shape="field" max_symb_count="128">
-        <text font="letterica16" align="l" vert_align="c" color="$text" x="6.4"></text>
+        <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text" x="6.4"></text>
     </money_box>
     <btn_copy_sec x="597.33" y="572.44" width="89.24" height="32.71">
         <shape style="button"/>
-        <text font="graffiti19" align="c" vert_align="c">st_points_section</text>
+        <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_points_section</text>
     </btn_copy_sec>
     <btn_copy_name x="690.84" y="572.44" width="89.24" height="32.71">
         <shape style="button"/>
-        <text font="graffiti19" align="c" vert_align="c">st_points_name</text>
+        <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_points_name</text>
     </btn_copy_name>
     <btn_copy_visual x="784.36" y="572.44" width="89.24" height="32.71">
         <shape style="button"/>
-        <text font="graffiti19" align="c" vert_align="c">st_points_model</text>
+        <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_points_model</text>
     </btn_copy_visual>
 </w>

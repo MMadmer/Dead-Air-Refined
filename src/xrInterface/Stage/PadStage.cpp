@@ -81,6 +81,12 @@ bool CPadStage::Steps(const CUIDialogWnd& window)
     return !g_ui_pad_stick && !window.PointsFreely() && !UI().Focus().Empty();
 }
 
+void CPadStage::Begin(int key)
+{
+    m_step = {};
+    m_step.Step(step_way(GetBindedAction(key, EKeyContext::UI)));
+}
+
 // The window has had the button and did not take it.
 bool CPadStage::Press(CUIDialogWnd& window, int key)
 {
@@ -93,8 +99,6 @@ bool CPadStage::Press(CUIDialogWnd& window, int key)
 
     if (const Fvector2 way = step_way(action); way.x || way.y)
     {
-        m_step = {};
-        m_step.Step(way);
         Step(window, way);
         return true;
     }
@@ -120,6 +124,10 @@ bool CPadStage::Press(CUIDialogWnd& window, int key)
 
 bool CPadStage::Release(CUIDialogWnd& window, int key)
 {
+    m_keyboard.Release(key);
+    if (const Fvector2 way = step_way(GetBindedAction(key, EKeyContext::UI)); way.x || way.y)
+        m_step = {};
+
     const bool left = key == m_click;
     if (!left && key != m_click_right)
         return false;
@@ -300,9 +308,12 @@ void CPadStage::Frame(CUIDialogWnd* top)
         return;
     }
     if (g_ui_pad_stick || top->PointsFreely())
+    {
+        m_was_free = true;
         return;
+    }
 
-    if (entered)
+    if (std::exchange(m_was_free, false) || entered)
     {
         const CUIWindow* to = focus.IsValuable(top->m_pad_stood) ? top->m_pad_stood : top->PadEntry();
         if (!focus.IsValuable(to))

@@ -35,6 +35,8 @@ public:
     pcstr GetDebugType() override { return "CUITaskItem"; }
 
 private:
+    void ForgetHint();
+
     CUIStatic* m_icon{};
     CUIStatic* m_icon_over{};
     CUIStatic* m_caption{};
@@ -97,7 +99,7 @@ private:
 
     CUIXml m_xml;
     ui::Binder m_binder;
-    u32 m_ordered{}; // of the tasks, when the marks were last chosen
+    xr_vector<std::pair<shared_str, u16>> m_steps; // of the tasks, when the marks were last chosen
 
     CUIMapWnd* m_map{};
     CUIMapFilters* m_filters{};

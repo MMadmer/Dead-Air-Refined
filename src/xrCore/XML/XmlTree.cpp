@@ -442,6 +442,7 @@ void XmlTree::CopyFrom(const XmlTree& source)
     for (const XmlNode* child = source.m_document.FirstChild(); child; child = child->NextSibling())
         Append(m_document, *child);
     m_error = source.m_error;
+    beneath = source.beneath;
 }
 
 void XmlTree::Clear()
@@ -449,6 +450,7 @@ void XmlTree::Clear()
     m_document = {};
     m_error = XmlError::None;
     m_arena.release();
+    beneath.reset();
 }
 
 pcstr XmlTree::ErrorText() const
@@ -553,6 +555,12 @@ void XmlTree::SetAttribute(XmlNode& element, pcstr name, pcstr value)
         attribute->name = Keep(name);
     }
     attribute->value = Keep(value);
+}
+
+void XmlTree::RemoveAttribute(XmlNode& element, pcstr name)
+{
+    if (XmlAttribute*& attribute = *FindAttribute(element, name); attribute)
+        attribute = attribute->next;
 }
 
 void XmlTree::Remove(XmlNode& node)

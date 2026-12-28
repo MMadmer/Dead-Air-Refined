@@ -14,6 +14,14 @@ CUIRow::~CUIRow() { UI().Focus().UnregisterFocusable(this); }
 
 bool CUIRow::Hot() const { return CursorOverWindow() || UI().Focus().GetFocused() == this; }
 
+void CUIRow::Show(const bool status)
+{
+    // Nobody looks for the cursor over what is hidden.
+    if (!status && CursorOverWindow())
+        OnFocusLost();
+    inherited::Show(status);
+}
+
 u8 CUIRow::ShapeLook() const
 {
     if (!IsEnabled())

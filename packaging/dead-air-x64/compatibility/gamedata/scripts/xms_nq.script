@@ -1769,7 +1769,7 @@ function on_game_start()
 	-- One update AFTER the first: the legacy-save mode heal (dead_air_x64_mode_restore)
 	-- rides actor_on_first_update too, in whatever order the scripts happened to register.
 	-- Quests judge every module against the active mode set, so they must go second - or a
-	-- mod built for the ordinary game briefly hands its tasks to a Revolution II playthrough
+	-- mod built for the ordinary game briefly hands its tasks to the playthrough of a campaign
 	-- and takes them back a frame later. One tick after first_update the set is final on
 	-- every load path (the heal is a safety net for the other order: it calls reload()).
 	RegisterScriptCallback("actor_on_first_update", function()

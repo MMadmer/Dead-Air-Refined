@@ -1,0 +1,6 @@
+# Names and prefixes of mods of others that the code must not know (tools/check/foreign_mods.py).
+xtra_dar2
+\bdar_?2
+_dar2\b
+revolution\s+ii\b
+dead air:? survival

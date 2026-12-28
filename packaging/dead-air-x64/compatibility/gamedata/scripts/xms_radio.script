@@ -4,10 +4,10 @@
 -- A radio of the world is an object whose logic runs the stock ph_sound scheme on a radio theme of
 -- plugins\xr_sound.ltx: common_radio, or a section that inherits it unchanged (every level radio:
 -- esc_sidorovich_radio, bar_visitors_radio, ...). The scheme asks xr_sound.get_sound_object for its
--- next track. The workbench radio of the craft scripts plays the 3d theme play_radio_dar2 of
--- script_sound.ltx (sound_theme.object_sound, music\radio\music_<n>), one track per press. Both pickers
--- are wrapped here; nothing of either script is replaced, because Dead Air and Revolution II carry
--- their own copies of the stock scripts.
+-- next track. A radio on a workbench plays a 3d theme of script_sound.ltx whose tracks are the game's
+-- radio music (sound_theme.object_sound, music\radio\music_<n>), one track per press. Both pickers
+-- are wrapped here; nothing of either script is replaced, because mods carry their own copies of the
+-- stock scripts.
 --
 -- What a radio plays, first match wins:
 --   1. what a script set on it at run time (set below; kept in the save),

@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\hud_layout.py: change it there. -->
-<w>
-    <!-- A piece of news. one_line of the words: a picture, a sign on it, one line; otherwise time_static, caption_static and all the words. back_static: as wide as it is here behind the end of the words; mark_static: a mark of the map in place of the sign -->
+<w under_mods="whole">
+    <!-- A piece of news. one_line of the words: a picture, a sign on it, one line, of a thing or money; all other words stand whole in full_static. Without one_line it has time_static, caption_static and all the words. back_static: as wide as it is here behind the end of the words; mark_static: a mark of the map in place of the sign -->
     <back_static x="-16" y="-4.27" width="48" height="38.4" shape="hud_news"/>
     <icon_static x="23.47" y="0" width="38.4" height="29.87" stretch="1"/>
     <sign_static x="53.87" y="17.78" width="10.67" height="14.22"/>
     <mark_static x="50.67" y="12.8" width="16" height="21.33" stretch="1"/>
     <msg_static x="71.47" y="0" width="320" height="29.87" one_line="1">
-        <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
     </msg_static>
+    <full_static x="71.47" y="0" width="320" height="29.87">
+        <text font="letterica18" font_size="14.22" align="l" vert_align="t" color="$text" complex_mode="1" line_height="18.49"></text>
+    </full_static>
 </w>

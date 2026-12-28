@@ -92,6 +92,8 @@ bool CUIColorScale::OnMouseAction(float x, float y, EUIMessages mouse_action)
     {
     case WINDOW_LBUTTON_DOWN:
     case WINDOW_LBUTTON_DB_CLICK:
+        if (UI().Focus().Stepping())
+            return true;
         m_held = true;
         if (GetParent())
             GetParent()->SetCapture(this, true);

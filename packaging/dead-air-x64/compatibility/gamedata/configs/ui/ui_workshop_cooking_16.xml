@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\workshop_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <form x="165.33" y="86.76" width="693.33" height="594.49">
         <auto_static x="-165.33" y="-86.76" width="1024" height="768" shape="sys_shade"/>
         <auto_static x="-5.87" y="-5.69" width="705.07" height="610.13" shape="shadow"/>
         <auto_static x="0" y="0" width="693.33" height="594.49" shape="case"/>
         <auto_static x="7.47" y="9.96" width="678.4" height="41.24" shape="net"/>
         <caption x="19.2" y="9.96" width="654.93" height="41.24">
-            <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
         </caption>
         <auto_static x="7.47" y="51.2" width="678.4" height="5.69" shape="bar"/>
         <auto_static x="7.47" y="556.09" width="678.4" height="28.44" shape="strip"/>
@@ -25,7 +25,7 @@
             <shape kind="flame" fill="$text_muted"/>
         </fuel_none>
         <list x="11.73" y="71.11" width="336.8" height="110.93" item_height="110.93" columns="4" can_select="1" always_show_scroll="0" scroll_profile="thin" choose="press">
-            <font font="letterica18" color="$text"/>
+            <font font="letterica18" font_size="14.93" color="$text"/>
             <item>
                 <shape style="cell">
                     <highlight fill="$accent#21" frame="$text"/>
@@ -39,7 +39,7 @@
             <shape style="cell_grid" fraction="4" every="3"/>
         </marks_parts>
         <list_parts x="11.73" y="211.91" width="336.8" height="332.8" item_height="110.93" columns="4" can_select="1" always_show_scroll="0" scroll_profile="thin">
-            <font font="letterica18" color="$text"/>
+            <font font="letterica18" font_size="14.93" color="$text"/>
             <item>
                 <shape style="cell">
                     <highlight fill="$accent#21" frame="$text"/>
@@ -51,7 +51,7 @@
             <shape style="cell_grid" fraction="3" every="3"/>
         </marks_parts_only>
         <list_parts_only x="11.73" y="81.07" width="336.8" height="443.73" item_height="147.91" columns="3" can_select="1" always_show_scroll="0" scroll_profile="thin">
-            <font font="letterica18" color="$text"/>
+            <font font="letterica18" font_size="14.93" color="$text"/>
             <item>
                 <shape style="cell">
                     <highlight fill="$accent#21" frame="$text"/>
@@ -84,40 +84,40 @@
             <picture x="0" y="0" width="267.73" height="355.56" cell="142.22"/>
         </stove_only>
         <name x="365.87" y="419.56" width="310.4" height="51.2">
-            <text font="graffiti22" align="c" vert_align="c" color="$text" complex_mode="1"></text>
+            <text font="graffiti22" font_size="24.18" align="c" vert_align="c" color="$text" complex_mode="1" line_height="31.29"></text>
         </name>
         <btn_cooking x="365.87" y="494.93" width="172.8" height="42.67" accel="ui_action_1">
             <shape style="button_primary"/>
-            <text font="graffiti19" align="c" vert_align="c">ui_mm_apply</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_apply</text>
         </btn_cooking>
         <btn_cooking_only x="365.87" y="494.93" width="310.4" height="42.67" accel="ui_action_1">
             <shape style="button_primary"/>
-            <text font="graffiti19" align="c" vert_align="c">ui_mm_apply</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_apply</text>
         </btn_cooking_only>
         <btn_remove x="544" y="494.93" width="132.27" height="42.67" accel="ui_action_2">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c">ui_mm_remove</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_mm_remove</text>
         </btn_remove>
     </form>
     <cell x="0" y="0" width="83.2" height="110.93">
         <picture x="4.8" y="6.4" width="73.6" height="98.13" cell="51.2"/>
         <count x="66.13" y="89.6" width="12.8" height="15.64">
             <shape style="badge"/>
-            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"></text>
         </count>
     </cell>
     <part x="0" y="0" width="83.2" height="110.93">
         <picture x="4.8" y="6.4" width="73.6" height="98.13" cell="85.33"/>
         <count x="66.13" y="89.6" width="12.8" height="15.64">
             <shape style="badge"/>
-            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"></text>
         </count>
     </part>
     <part_only x="0" y="0" width="110.93" height="147.91">
         <picture x="6.4" y="8.53" width="98.13" height="130.84" cell="113.78"/>
         <count x="93.87" y="126.58" width="12.8" height="15.64">
             <shape style="badge"/>
-            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"></text>
         </count>
     </part_only>
 </w>

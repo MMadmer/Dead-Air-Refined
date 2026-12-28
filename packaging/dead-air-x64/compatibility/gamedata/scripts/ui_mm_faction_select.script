@@ -1,3 +1,4 @@
+-- Gives way to the script of a mod.
 -- Faction Select for Call of Chernobyl
 -- alundaio
 
@@ -420,6 +421,7 @@ function faction_ui:InitControls(f)
 	-- Menu Quit
 	local btn = xml:Init3tButton("main_dialog:btn_back", self.dialog)
 	self:Register(btn,"btn_back")
+	self:SetPadHint(key_bindings.kUI_BACK, "") -- the button carries the sign
 
 	-- Menu Start Game
 	self.btn_submit = xml:Init3tButton("main_dialog:btn_submit", self.dialog)
@@ -850,7 +852,8 @@ function faction_ui:TellOfSet(item)
 
 	local text = game.translate_string("st_"..item.string.."_descr")
 	if self.loadout_name then
-		text = plain_words(text)
+		-- The texts of the game leave two lines for the points above them.
+		text = string.gsub(string.gsub(plain_words(text), "\\n", "\n"), "^%s+", "")
 		self.loadout_name:SetText(item.text:GetText())
 		self.loadout_cost:SetText(game.translate_string("st_dax64_set_points").." "..item.points)
 		self:ShowSign(item.idx)
@@ -1065,7 +1068,7 @@ function set_list_text:__init(idx, points) super(22)
 	local place = place_of(set_xml, node..":name")
 	self.text:SetWndPos			(place:GetWndPos())
 	self.text:SetWndSize		(place:GetWndSize())
-	self.text:SetFont			(GetFontLetterica18Russian())
+	self.text:SetFont			(GetFontOfSize("letterica18", 14.93))
 	self.price					= set_xml:InitStatic(node..":price", self)
 	self.price:SetText			(tostring(points))
 

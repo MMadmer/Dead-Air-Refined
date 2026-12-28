@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "StdAfx.h"
+#include "Words.h"
 #include "interface/sources/Sources.h"
 
 #include "base/date_text.h"
@@ -20,6 +21,7 @@
 #include "xrEngine/StringTable/StringTable.h"
 #include "xrInterface/Model/Pda.h"
 #include "xrInterface/Views/Hud/UIMainIngameWnd.h"
+#include "xrUICore/ui_base.h"
 #include "xrScriptEngine/script_engine.hpp"
 
 namespace
@@ -44,6 +46,8 @@ void write_pda()
 
 pcstr shown(const bool now)
 {
+    // The scripts may open a window of their own: it is laid out for the screen, not for the glass of the device.
+    const UINarrowCanvas screen(false);
     if (CActor* const actor = pda_owner())
     {
         // Of the moment only: the callback of the scripts would make every rating anew.
@@ -108,6 +112,7 @@ pcstr page_act(const xr_string& act, const xr_string& item, const int row)
     luabind::functor<void> run;
     if (!GEnv.ScriptEngine->functor("xms_pda.on_action", run))
         return nullptr;
+    const UINarrowCanvas screen(false);
     try
     {
         run(act.c_str(), item.c_str(), row);
@@ -131,7 +136,7 @@ std::optional<shared_str> word(const xr_string& name)
     if (name == "task")
     {
         const CGameTask* const task = Level().GameTaskManager().ActiveTask();
-        return task ? StringTable().translate(task->m_Title) : shared_str{""};
+        return task ? ui::plain_words(task->m_Title) : shared_str{""};
     }
     if (name == "actor" || name == "money" || name == "rank" || name == "community")
     {

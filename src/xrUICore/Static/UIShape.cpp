@@ -721,6 +721,7 @@ UIShapeQuad shape_quad(const SScreenShape& s, const SUIShapeStyle& style)
     // mode.y and mode.w: a star's fraction, a box's segment period and gap, a gas mask's badge, what a material asks for
     Fvector4 mode;
     float radius = s.radius, border = s.border;
+    auto growth = UIShapeQuad::Growth::Length;
     const float number = 100.f + float(u8(style.kind) - u8(Kind::HueWheel)); // xms_ui_shape.ps counts them from there
     if (style.kind == Kind::Box)
         mode.set(0.f, style.segment > 0.f ? style.segment * unit : 0.f, s.soft, style.gap * unit);
@@ -738,6 +739,7 @@ UIShapeQuad shape_quad(const SScreenShape& s, const SUIShapeStyle& style)
         border = std::max(1.f, std::round(style.gap * unit));
         radius = std::max(1.f, std::round((style.segment - style.gap) * unit));
         mode.set(number, style.from, style.every, style.fraction);
+        growth = UIShapeQuad::Growth::Ticks;
     }
     else if (style.kind == Kind::Wheel)
         mode.set(number, style.fraction, style.gap * unit, 0.f);
@@ -747,6 +749,7 @@ UIShapeQuad shape_quad(const SScreenShape& s, const SUIShapeStyle& style)
     {
         radius = style.segment * unit;
         mode.set(number, style.fraction, style.from, style.gap);
+        growth = UIShapeQuad::Growth::Number;
     }
     else if (style.kind == Kind::GasMask)
         mode.set(float(style.kind), float(style.badge), s.soft, style.badgeScale);
@@ -754,7 +757,8 @@ UIShapeQuad shape_quad(const SScreenShape& s, const SUIShapeStyle& style)
         mode.set(float(style.kind), style.fraction, s.soft, style.turn);
     return {.x = (s.x0 + s.x1) * 0.5f, .y = (s.y0 + s.y1) * 0.5f, .half_x = (s.x1 - s.x0) * 0.5f,
         .half_y = (s.y1 - s.y0) * 0.5f, .margin = s.margin, .radius = radius, .border = border, .fill = style.fill,
-        .line = style.line, .mode = {mode.x, mode.y, mode.z, mode.w}};
+        .line = style.line, .mode = {mode.x, mode.y, mode.z, mode.w},
+        .growth = growth};
 }
 
 void ensure_created(ui_shader& shader)

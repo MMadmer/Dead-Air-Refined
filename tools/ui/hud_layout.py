@@ -65,7 +65,6 @@ def maingame(p):
     p.comment('service signs')
     p.leaf('icons_scroll_view', right - 30, EDGE_Y, 30, 300, right_ident=0, always_show_scroll=0, vert_interval=8)
     mark(p, 'invincible_static', 0, 0, 30, 'shield')
-    mark(p, 'disk_io', right - 70, EDGE_Y + 1, 28, 'disk')
 
     p.comment('blood at the edges of sight; clean: how much of the way from the middle is free of it')
     p.leaf('indicator_bleeding', 0, 0, p.W, p.H, stretch=1, clean=0.42)
@@ -98,7 +97,7 @@ def maingame(p):
             p.words('', size, 'text', stencil=True)
             with p.node('sign', 216 if p.wide else 36, 0, size + 12, size + 12, stretch=1):
                 p.leaf('texture', text='ui_inGame2_PDA_icon_%s_mission' % texture)
-            p.text('about', 270 if p.wide else 90, 0, 760, 30, size=21, wrap=True)
+            p.text('about', 270 if p.wide else 90, 0, 760, 30, size=21, wrap=True, line=29)
             with p.node('step', 302 if p.wide else 122, 54, 1200, 34):
                 p.words('', 22, 'text')
                 p.leaf('sign', -32, 7, 20, 20)
@@ -131,14 +130,14 @@ def zone_map(p):
         for tag, dx, dy, w, h, more in (('clock_wnd', 0, MAP / 2 + 17, 80, 22, ''), ('compass', 0, 0, 24, 24,
                                         ' radius="%s"' % layout.num((MAP / 2 - 9) * U))):
             p.raw('<%s %s %s alignment="c"%s>' % (tag, inside(dx, dy), size(w, h), more))
-            p.raw('    <text font="%s" color="$text" align="c" vert_align="c">%s</text>' % (
-                p.font(19, False), 'st_hud_north' if tag == 'compass' else ''))
+            p.raw('    <text %s color="$text" align="c" vert_align="c">%s</text>' % (
+                p.raw_font(19, False), 'st_hud_north' if tag == 'compass' else ''))
             p.raw('</%s>' % tag)
         p.comment('the player: the middle is where he is')
         p.raw('<center width="4" height="4" alignment="c" stretch="1"><texture a="0">ui_minimap_point</texture></center>')
         p.comment('how many people are near: the map shows them')
         p.raw('<static_counter %s %s alignment="c">' % (inside(0, AWAY), size(24, 22)))
-        p.raw('    <text_static width="24" height="22"><text align="c" font="letterica16" color="$text"/></text_static>')
+        p.raw('    <text_static width="24" height="22"><text align="c" %s color="$text"/></text_static>' % p.raw_font(19, False))
         p.raw('</static_counter>')
 
 
@@ -156,15 +155,17 @@ def messages(p):
 
 
 def news(p):
-    p.comment('A piece of news. one_line of the words: a picture, a sign on it, one line; otherwise time_static, caption_static and all '
-              'the words. back_static: as wide as it is here behind the end of the words; mark_static: a mark of the map in place of '
-              'the sign')
+    p.comment('A piece of news. one_line of the words: a picture, a sign on it, one line, of a thing or money; all other words stand '
+              'whole in full_static. Without one_line it has time_static, caption_static and all the words. back_static: as wide as '
+              'it is here behind the end of the words; mark_static: a mark of the map in place of the sign')
     x = EDGE_X
     p.leaf('back_static', -30, -6, 90, 54, shape='hud_news')
     p.leaf('icon_static', x, 0, 72, 42, stretch=1)
     p.leaf('sign_static', x + 57, 25, 20, 20)
     p.leaf('mark_static', x + 51, 18, 30, 30, stretch=1)
-    p.text('msg_static', x + NEWS_X, 0, 600 if p.wide else 520, 42, size=20, one_line=1)
+    w = 600 if p.wide else 520
+    p.text('msg_static', x + NEWS_X, 0, w, 42, size=20, one_line=1)
+    p.text('full_static', x + NEWS_X, 0, w, 42, size=20, wrap=True)
 
 
 def aim(p):
@@ -189,7 +190,7 @@ if __name__ == '__main__':
         'static_fmj_ammo', 'static_ap_ammo', 'static_third_ammo', 'static_grenade', 'static_fire_mode', 'static_wpn_icon',
         'indik_rad', 'indik_fire', 'indik_psi', 'indik_acid')]
     layout.write('maingame.xml', maingame, keeps=[
-        'main', 'quick_info', 'pick_up_item', 'icons_scroll_view', 'invincible_static', 'disk_io', 'flashing_icons',
+        'main', 'quick_info', 'pick_up_item', 'icons_scroll_view', 'invincible_static', 'flashing_icons',
         'flashing_icons:flashing_icon', 'artefact_panel', 'hud_states', *states,
         *('indicator_' + name for name in ('bleeding', 'radiation', 'starvation', 'weapon_broken', 'helmet_broken', 'outfit_broken',
                                            'overweight')),

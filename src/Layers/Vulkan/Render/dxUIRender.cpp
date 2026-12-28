@@ -70,9 +70,15 @@ UIShapeQuad moved(UIShapeQuad s, const UIMotion& by)
     s.half_x = (right - left) * 0.5f;
     s.half_y = (bottom - top) * 0.5f;
     s.margin = line(s.margin);
+    if (s.growth == UIShapeQuad::Growth::Ticks)
+    {
+        s.radius = std::max(1.f, std::round(s.radius * by.scale));
+        s.border = std::max(1.f, std::round(s.border * by.scale));
+        return s;
+    }
     s.radius *= by.scale;
     s.border = line(s.border);
-    if (s.mode[2] > 1.f)
+    if (s.growth == UIShapeQuad::Growth::Length && s.mode[2] > 1.f)
         s.mode[2] = line(s.mode[2]);
     return s;
 }

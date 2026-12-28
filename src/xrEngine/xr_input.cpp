@@ -669,6 +669,22 @@ void CInput::HoldController(const ControllerState& before)
     }
 }
 
+// A letter as the key has it: SDL raises those of the English layout alone.
+xr_string as_on_key(cpcstr name)
+{
+    pcstr rest = name;
+    Uint32 letter = SDL_StepUTF8(&rest, nullptr);
+    if (*rest)
+        return name;
+    if ((letter >= 0xE0 && letter <= 0xFE && letter != 0xF7) || (letter >= 0x430 && letter <= 0x44F))
+        letter -= 0x20;
+    else if (letter >= 0x450 && letter <= 0x45F)
+        letter -= 0x50;
+    char raised[8]{};
+    SDL_UCS4ToUTF8(letter, raised);
+    return raised;
+}
+
 bool KbdKeyToButtonName(const int dik, xr_string& result)
 {
     if (dik >= 0)
@@ -676,7 +692,7 @@ bool KbdKeyToButtonName(const int dik, xr_string& result)
         cpcstr name = SDL_GetKeyName(SDL_GetKeyFromScancode(static_cast<SDL_Scancode>(dik), SDL_KMOD_NONE, false));
         if (name && name[0])
         {
-            result = Utf8ToPage(name);
+            result = Utf8ToPage(as_on_key(name).c_str());
             return true;
         }
     }

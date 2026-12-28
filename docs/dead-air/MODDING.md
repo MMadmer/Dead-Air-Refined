@@ -1817,7 +1817,7 @@ layout = pda\app.pdaasset     ; a .pdaasset inside the module
   (`ui_xms_icon_star`, `_box`, `_map`, `_pin`, ...) a layout tints; made by
   `tools\graphics\make_xms_pda_sheet.py`. A module brings pictures of its own the usual way
   (its own textures_descr, or a file under `textures\`).
-- Dead Air's fonts: `letterica25` is the 16 px texture, the big ones are `graffiti19/22/
+- Dead Air's fonts: `letterica25` is the texture of 16, the big ones are `graffiti19/22/
   32/50`; `—` and `–` draw blank, `→`, `★`, `×` are not in cp1251.
 
 `map_spots` of a layout restyle the game's own map spots while that layout is on: the game makes
@@ -4432,7 +4432,7 @@ So the fix is a NAME RULE, and it goes where names are resolved:
   else: `iterate_inventory` is untouched, so the rucksack radiation sweep still sees exactly what
   it saw before and a containerised artefact still does not irradiate anybody.
 * **The game side** (`dead_air_x64_af_container.script`) covers the two things a lookup cannot.
-  The counters - `actor_has_item_count`, DAR2's `dar2_have_item`, our own `count_items` - walk the
+  The counters - `actor_has_item_count`, those a mod names in `[counters]` of the list, our own `count_items` - walk the
   inventory and compare sections themselves, so they are wrapped. And the taking: a quest that
   takes the artefact must not walk off with the container, so the removal funnels
   (`dialogs.relocate_item_section_from_actor`, `xr_effects.remove_item`, our `remove_items`) empty
@@ -4726,7 +4726,7 @@ takes rows out of the table altogether, because the handlers walk it and would i
   `tab_gameplay`) stay in the layout.
 
 For scripts: `COptionsManager:Bind`, `Range`, `SetDefault` and `IsChanged` tie a control to a command without a node;
-`get_console():get_default(command)` and `:execute_deferred(command)`; `ui_options` has `palettes`, `palette`, `map_marks`,
+`get_console():get_default(command)` and `:execute_deferred(command)`; `interface_settings` has `palettes`, `palette`, `map_marks`,
 `set_map_marks`, `pad_button`, `pad_has`, `key_waits` and `restart_game`; `CScriptXmlInit` has `InitOptionsView` and
 `InitOptionRow` (`Caption`, `SetClosed`); `dialog.pages:row(id)` is a row of the open window.
 
@@ -4762,7 +4762,9 @@ with a model is drawn the same way.
 
 The icon of the atlas stays, layers and attachments included, where it says more or where a mod has drawn its own:
 
-* the section has `icons_texture` (a texture other than the equipment atlas), or a mod replaced `ui\ui_icon_equipment`;
+* the section has `icons_texture` (a texture other than the equipment atlas), or a mod replaced
+  `ui\ui_icon_equipment` alone. An atlas that comes with a `configs\system.ltx` of the same archive set is a game of its
+  own and keeps the models;
 * the icon is put together from layers (`0icon_layer`, `1icon_layer`...), weapons excepted: their model wears the parts;
 * several items with different icons share one model (a box that stands in for a dozen foods): the picture belongs to the
   section named like the model's file, the others keep their icons;
@@ -4918,6 +4920,11 @@ while the game runs is read after `ui_restart` in the console.
 a line, a scroll bar - gets the look `ui_looks.xml` has for it. A module that ships its own sheet of that name, or
 gives the name another place, keeps its picture: a sheet is known by its checksum.
 
+**A changed layout of the game needs nothing either.** What a mod adds to a file of `configs\ui` joins the port's version of
+the window; where a mod mounted later than the port, or a loose file, has moved or changed what the port changed too, the
+mod's window stands whole. So it does where the mod brings the script of the window along with its layout. In
+`ui_custom_msgs.xml` and `message_box.xml` this is decided for each message and each question by itself. The log names every file a mod's layout was laid over. The rules are in [`INTERFACE.md`](INTERFACE.md), section 8.
+
 **A node takes a skin** with a `shape` attribute naming a look of the theme, a `<shape>` child, or
 both (the child's attributes go over the named look):
 
@@ -4951,6 +4958,10 @@ button's states are children: `<highlight/>`, `<pushed/>`, `<checked/>` (a switc
 filter, a tab, a selected row), `<disabled/>`; a state sets only what changes, everything else follows
 the normal look - exactly like a CSS rule over its parent's.
 
+**A text names its font and its size**: `<text font="letterica18" font_size="14.22"/>`, the em in the same units of 768
+lines. It takes the same share of every screen, and so does a font without a size: that of its own letters on a screen
+of 1080 lines. A script takes such a font by `GetFontOfSize("letterica18", 14.22)`; `FONTS.md` tells the rest.
+
 **The theme** is `configs\ui\ui_theme.xml`: named colours (`<color name value/>`) and named looks
 (`<style name base="..." .../>` with state children). Any colour attribute of a shape - and any
 `color="..."` of a text node - may name a colour of the theme as `$name`. A mod restyles the whole
@@ -4979,7 +4990,8 @@ of a module is read last, whatever theme is chosen.
 button, an empty slot), `slab` and `pressed` (the metal of a button), `rail` (the steel between panes, along its longer side,
 with collars `ends` long), `net` (the punched sheet behind a name), `raster` (the glass of a device), `scan` (lines over a
 portrait), `stencil` (the sprayed frame), `torn` (a strip torn at its `sides`: `l`, `t`, `r`, `b`), `ticks` (the scale of every
-quantity: ticks `segment` apart, those up to `fraction` of the length in the fill, each `every`-th taller).
+quantity: ticks `segment` apart, those up to `fraction` of the length in the fill, each `every`-th
+taller, from the first; a negative `every` makes the last of each group the tall one).
 
 **Pictograms** (`kind=`): `trefoil`, `grid`, `pistol`, `helmet`, `cutlery`, `medkit`, `gem`, `gear`,
 `sort`, `biohazard`, `bolt`, `flame`, `psi`, `claw`, `bullet`, `impact`, `burst`, `heart`, `drop`,
@@ -5018,8 +5030,8 @@ What a cell shows over the picture - the number of a stack (`cell_item_text`), t
 
 **Scroll bars**: `scroll_profile="name"` on a list, a scroll view or a grid looks the profile up in
 `scroll_bar.xml` and, failing that, in `scroll_bar_<name>.xml` - a mod adds a bar without replacing
-the game's whole set. `scroll_bar_thin.xml` is the thin shape bar the actor menu uses; arrows of zero
-size leave the thumb the whole length.
+the game's whole set. Without the attribute a list takes the profile `default`, the thin bar of the interface; arrows
+of zero size leave the thumb the whole length.
 
 **The load bar** of the actor menu (`<actor_weight_bar>`, optional) is the player's weight against the
 limits of Dead Air's movement: the bar ends at the walk limit (`MaxWalkWeight`: `max_walk_weight` and
@@ -5045,6 +5057,7 @@ Nodes of `actor_menu.xml` that were not there before 1.7.0, each of them optiona
 | `partner_ch_info:attitude_sign`, attribute `alone_y` of `partner_ch_info:name_static` | a sign of the attitude; where the name stands without a faction under it |
 | `workshop:frame`, `workshop:dragdrop_bag`, `workshop:inventory_tools` | the bench of a technician: its plate, the bag beside it, the row of tools on a narrow screen |
 | `hint_strip_wide` | the strip of keys while the window takes the whole width |
+| `info_places:inventory`, `:search`, `:trade`, `:upgrade`, `info_back` | with a gamepad, the room of the card of the chosen thing in each mode, its `top`s, and what lies under the card; without them the card stands beside the thing |
 | `<cells><empty kind=.../></cells>` of a list | the pictogram of an empty slot |
 
 The bench itself lies in `inventory_bench.xml`: the picture of the thing, the tree with any number of columns and cells, the
@@ -5349,9 +5362,10 @@ every frame costs a comparison.
 |---|---|
 | `CScriptXmlInit:InitThingCell(path, parent)` | a `CUIThingCell`: a thing with its picture, wear, number and gain by the nodes `picture`, `wear`, `count`, `gain`; `ShowObject(id)`, `ShowSection(section)` (false: there is no such thing), `Clear()`, `SetCount(n)`, `SetGain(percent)`, `SetDim(bool)` |
 | `CScriptXmlInit:InitItemIcon(path, parent)`, `:ShowItem(icon, section)` | the picture of a thing as the inventory shows it, with its layers and at the largest size that fits; false when the thing has none |
-| `CScriptXmlInit:InitHintStrip(path, window)` | the strip of buttons at the bottom of a script's window, by the node of its own layout |
+| `CScriptXmlInit:InitHintStrip(path, window[, form])` | the strip of buttons at the bottom of a script's window, by the node of its own layout; `form` is the window the node stands in when that is not the dialog itself |
 | `CScriptXmlInit:InitSaveRow(path, parent)` | a `CUISaveRow`, a save in a list by the nodes `shot`, `name`, `level`, `date`, `mark`: `SetSave(name)`, `Damaged()`, `SetMarked(bool)`; it reads the file when it is seen |
 | `CScriptXmlInit:InitSaveShot(path, parent)` | a `CUISaveShot`, the picture of a save: `SetSave(name)`; `SetFrame()` shows the frame the game stands at |
+| `CUIScriptWnd:SetPadHint(action, words)` | the words of a button the window takes by itself; `""` takes them away. With `key_bindings.kUI_BACK` they are those of the way back: a window whose own button carries the sign says `""` |
 | `CUIScriptWnd:AddInput(action, with, key, words, function, object)` | a row of the gamepad and of the keyboard: `action` is a button (`key_bindings.kUI_...`, or -1), `with` the other one of a pair or -1, `key` a `DIK_keys` or 0, `words` the string id shown in the strip. The function is called as `function(object, way)`, `way` -1 or 1 of a pair and 0 of one alone. `RemoveInput(action)` takes it back |
 | `CUIScriptWnd:SetPadEntry(control)`, `:SetPadPages(list)` | what the gamepad begins with; the list its triggers turn page by page |
 | `CUIMMShniaga:EnableLine(name, bool)` | a line of the menu with nothing to do now is dim and is passed by |
@@ -5403,7 +5417,7 @@ The update (`ui_update.xml`), the new major version (`ui_update_major.xml`), the
 in the same steel as the others, by names of their own in the theme: the `$sys_*` colours
 (`sys_text`, `sys_muted`, `sys_dim`, `sys_dark`, `sys_accent`, `sys_good`, `sys_warn`, `sys_bad`) and
 `sys_*` looks (`sys_shade`, `sys_shadow`, `sys_panel`, `sys_rule`, `sys_inset`, `sys_button`,
-`sys_button_primary`, `sys_field`, `sys_check`, `sys_check_mark`, `sys_bar_track`, `sys_bar_fill`), the
+`sys_button_primary`, `sys_field`, `sys_check`, `sys_check_mark`, `sys_bar_track`, `sys_bar_fill`, `sys_bar_tall`), the
 lists with the scroll profile `sys` (`scroll_bar_sys.xml`). The layouts, 4:3 and `_16` for 16:9, are
 written by `tools\ui\system_windows_layout.py`; the plates, shades and separators of a window are
 `auto_static` nodes under its `main` node, drawn under everything else.

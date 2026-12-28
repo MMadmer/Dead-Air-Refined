@@ -1,3 +1,4 @@
+-- Gives way to the script of a mod.
 -- axr_debug_tools UI script
 -- Alundaio
 --[[
@@ -184,7 +185,7 @@ class "set_list_text" (CUIListBoxItem)
 function set_list_text:__init(height) super(height)
 	self.sect = self:GetTextItem()
 	self.sect:SetWndRect(Frect():set(9,0,300,height))
-	self.sect:SetFont(GetFontLetterica16Russian())
+	self.sect:SetFont(GetFontOfSize("letterica18", 14.22))
 	self.sect:SetEllipsis(true)
 end
 

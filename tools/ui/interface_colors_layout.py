@@ -177,7 +177,7 @@ class Sample:
             p.rail(x, y, half)
             with p.node('auto_static', x + 6, y + 20, half - 12, 54):
                 p.leaf('shape', style='button_primary')
-                p.leaf('text', text=act, font=p.font(24, True), align='c', vert_align='c')
+                p.leaf('text', text=act, **p.font(24, True), align='c', vert_align='c')
             self.say(x + half / 2, y + 20, half / 2 - 24, 54, total, 24, 'button_text', 'r', True)
             p.rail(x, y + 80, half)
             y += 80 + POST + 12
@@ -199,7 +199,7 @@ class Sample:
             self.say(inside + 36, rows + 34 + i * 54, iw - 72, 34, 'st_da_colors_tpl_ask%d' % (i + 1), 21, 'text_dim')
         with p.node('auto_static', inside + 8, y + h - POST - 60, iw - 16, 52):
             p.leaf('shape', style='button_primary')
-            p.leaf('text', text='st_da_colors_tpl_trade', font=p.font(24, True), align='c', vert_align='c')
+            p.leaf('text', text='st_da_colors_tpl_trade', **p.font(24, True), align='c', vert_align='c')
 
 
 SAMPLES = (('inventory', Sample.inventory), ('trade', Sample.trade), ('dialog', Sample.dialog))
@@ -209,7 +209,7 @@ ROWS = (('h', 518), ('s', 570), ('v', 622), ('r', 690), ('g', 742), ('b', 794))
 def field(p, x, y, w, h):
     with p.node('field', x, y, w, h, max_symb_count=10):
         p.leaf('shape', style='field')
-        p.leaf('text', font=p.font(20, False), align='c', vert_align='c', color='$text')
+        p.leaf('text', **p.font(20, False), align='c', vert_align='c', color='$text')
 
 
 def window(p):
@@ -232,7 +232,7 @@ def window(p):
     p.leaf('palettes', 28, 34, left - 30, 272, always_show_scroll=0, vert_interval=num(6 * U), scroll_profile='thin')
     with p.node('palette', 0, 0, left - 30, 62):
         p.leaf('shape', style='list_row_chosen', mark='left', mark_size=num(4 * U), mark_color='$accent')
-        p.leaf('text', x_=num(194 * U * p.kx), font=p.font(21, False), align='l', vert_align='c')
+        p.leaf('text', x_=num(194 * U * p.kx), **p.font(21, False), align='l', vert_align='c')
         p.leaf('main', 14, 10, 78, 42, line='$panel_edge', border=.7)
         p.leaf('accent', 92, 10, 78, 42, line='$panel_edge', border=.7)
 
@@ -241,7 +241,7 @@ def window(p):
         x = 84 + i * each
         with p.node('target_' + name, x, 350, each, 46):
             p.leaf('shape', style='tab')
-            p.leaf('text', text='st_da_colors_' + name, x_=num(16 * U * p.kx), font=p.font(24, True), align='c', vert_align='c')
+            p.leaf('text', text='st_da_colors_' + name, x_=num(16 * U * p.kx), **p.font(24, True), align='c', vert_align='c')
         p.leaf('target_%s_swatch' % name, x + 12, 363, 20, 20, line='$panel_edge', border=.7)
 
     p.comment('The scales, the numbers and the two hexes set the same colour; the left half of the plate is the colour it was.')
@@ -264,7 +264,7 @@ def window(p):
     x = POST + left + POST + (43 if p.wide else 22)
     w = p.W - x - (60 if p.wide else 36)
     with p.node('template', x, 38, 300, 42, list_length=8, always_show_scroll=0):
-        p.leaf('list_font', font=p.font(20, False), color='$text')
+        p.leaf('list_font', **p.font(20, False), color='$text')
     p.leaf('preview', x, 110, w, 880)
     with p.node('templates'):
         for name, draw in SAMPLES:

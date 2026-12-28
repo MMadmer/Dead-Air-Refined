@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\cells_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <!-- how many lie in the cell: it keeps to the right lower corner, x and y are its margins; it grows with the number -->
     <cell_item_text x="1.6" y="2.13" width="12.27" height="15.64" stretch="1">
         <shape style="badge"/>
-        <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+        <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text"></text>
     </cell_item_text>
     <!-- something is built into it -->
     <cell_item_upgrade x="2.67" y="3.56" width="10.67" height="14.22" stretch="1">

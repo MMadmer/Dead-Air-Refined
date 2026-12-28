@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\mutant_loot_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <loot>
         <shade x="0" y="0" width="1024" height="768" shape="sys_shade">
         </shade>
@@ -17,7 +17,7 @@
             <image x="9.96" y="9.96" width="691.2" height="313.6" stretch="1"/>
             <auto_static x="9.96" y="323.56" width="691.2" height="5.69" shape="bar"/>
             <list x="9.96" y="329.24" width="695.2" height="149.33" item_height="149.33" columns="4" can_select="1" always_show_scroll="0" scroll_profile="thin">
-                <font font="letterica18" color="$text"/>
+                <font font="letterica18" font_size="14.93" color="$text"/>
                 <item>
                     <shape style="cell">
                         <highlight fill="$accent#21" frame="$text"/>
@@ -31,7 +31,7 @@
                 <auto_static x="515.56" y="0" width="5.69" height="149.33" shape="post"/>
             </list_steel>
             <list_five x="9.96" y="329.24" width="695.2" height="149.33" item_height="149.33" columns="5" can_select="1" always_show_scroll="0" scroll_profile="thin">
-                <font font="letterica18" color="$text"/>
+                <font font="letterica18" font_size="14.93" color="$text"/>
                 <item>
                     <shape style="cell">
                         <highlight fill="$accent#21" frame="$text"/>
@@ -48,17 +48,17 @@
             <auto_static x="9.96" y="478.58" width="691.2" height="5.69" shape="bar"/>
             <btn_ok x="19.91" y="494.22" width="482.13" height="42.67" accel="ui_action_1">
                 <shape style="button"/>
-                <text font="graffiti19" align="c" vert_align="c">st_mutant_loot_take</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_mutant_loot_take</text>
             </btn_ok>
             <btn_ok_all x="514.84" y="494.22" width="176.36" height="42.67" accel="ui_action_2">
                 <shape style="button_primary"/>
-                <text font="graffiti19" align="c" vert_align="c">ui_st_take_all</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_take_all</text>
             </btn_ok_all>
             <caption x="25.6" y="19.91" width="355.56" height="28.44">
-                <text font="graffiti22" align="l" vert_align="c" color="$text">st_mutant_loot_caption</text>
+                <text font="graffiti22" font_size="22.76" align="l" vert_align="c" color="$text">st_mutant_loot_caption</text>
             </caption>
             <hint x="25.6" y="54.04" width="355.56" height="85.33">
-                <text font="letterica16" align="l" vert_align="t" color="$text_dim" complex_mode="1">st_mutant_loot_hint</text>
+                <text font="letterica18" font_size="14.22" align="l" vert_align="t" color="$text_dim" complex_mode="1" line_height="18.49">st_mutant_loot_hint</text>
             </hint>
             <image_frame x="9.96" y="9.96" width="0" height="0">
             </image_frame>
@@ -68,11 +68,11 @@
             </preview_frame>
             <icon x="516.27" y="24.18" width="170.67" height="113.78" stretch="1"/>
             <icon_name x="516.27" y="142.22" width="170.67" height="35.56">
-                <text font="letterica16" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+                <text font="letterica18" font_size="14.22" align="c" vert_align="t" color="$text" complex_mode="1" line_height="18.49"></text>
             </icon_name>
             <btn_cancel x="514.84" y="273.78" width="176.36" height="39.82">
                 <shape style="button"/>
-                <text font="graffiti19" align="c" vert_align="c">ui_inv_cancel</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_inv_cancel</text>
             </btn_cancel>
         </form>
         <form_rows x="156.44" y="13.87" width="711.11" height="740.27">
@@ -88,7 +88,7 @@
             <image x="9.96" y="9.96" width="691.2" height="313.6" stretch="1"/>
             <auto_static x="9.96" y="323.56" width="691.2" height="5.69" shape="bar"/>
             <list x="9.96" y="329.24" width="695.2" height="298.67" item_height="149.33" columns="4" can_select="1" always_show_scroll="0" scroll_profile="thin">
-                <font font="letterica18" color="$text"/>
+                <font font="letterica18" font_size="14.93" color="$text"/>
                 <item>
                     <shape style="cell">
                         <highlight fill="$accent#21" frame="$text"/>
@@ -105,11 +105,11 @@
             <auto_static x="9.96" y="627.91" width="691.2" height="5.69" shape="bar"/>
             <btn_ok x="19.91" y="643.56" width="482.13" height="42.67" accel="ui_action_1">
                 <shape style="button"/>
-                <text font="graffiti19" align="c" vert_align="c">st_mutant_loot_take</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_mutant_loot_take</text>
             </btn_ok>
             <btn_ok_all x="514.84" y="643.56" width="176.36" height="42.67" accel="ui_action_2">
                 <shape style="button_primary"/>
-                <text font="graffiti19" align="c" vert_align="c">ui_st_take_all</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_take_all</text>
             </btn_ok_all>
         </form_rows>
         <form_bare x="156.44" y="248.18" width="711.11" height="271.64">
@@ -123,7 +123,7 @@
             <auto_static x="0" y="0" width="9.96" height="271.64" shape="post"/>
             <auto_static x="701.16" y="0" width="9.96" height="271.64" shape="post"/>
             <list x="9.96" y="9.96" width="695.2" height="149.33" item_height="149.33" columns="4" can_select="1" always_show_scroll="0" scroll_profile="thin">
-                <font font="letterica18" color="$text"/>
+                <font font="letterica18" font_size="14.93" color="$text"/>
                 <item>
                     <shape style="cell">
                         <highlight fill="$accent#21" frame="$text"/>
@@ -137,7 +137,7 @@
                 <auto_static x="515.56" y="0" width="5.69" height="149.33" shape="post"/>
             </list_steel>
             <list_five x="9.96" y="9.96" width="695.2" height="149.33" item_height="149.33" columns="5" can_select="1" always_show_scroll="0" scroll_profile="thin">
-                <font font="letterica18" color="$text"/>
+                <font font="letterica18" font_size="14.93" color="$text"/>
                 <item>
                     <shape style="cell">
                         <highlight fill="$accent#21" frame="$text"/>
@@ -154,11 +154,11 @@
             <auto_static x="9.96" y="159.29" width="691.2" height="5.69" shape="bar"/>
             <btn_ok x="19.91" y="174.93" width="482.13" height="42.67" accel="ui_action_1">
                 <shape style="button"/>
-                <text font="graffiti19" align="c" vert_align="c">st_mutant_loot_take</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_mutant_loot_take</text>
             </btn_ok>
             <btn_ok_all x="514.84" y="174.93" width="176.36" height="42.67" accel="ui_action_2">
                 <shape style="button_primary"/>
-                <text font="graffiti19" align="c" vert_align="c">ui_st_take_all</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_take_all</text>
             </btn_ok_all>
         </form_bare>
         <form_bare_rows x="156.44" y="173.51" width="711.11" height="420.98">
@@ -172,7 +172,7 @@
             <auto_static x="0" y="0" width="9.96" height="420.98" shape="post"/>
             <auto_static x="701.16" y="0" width="9.96" height="420.98" shape="post"/>
             <list x="9.96" y="9.96" width="695.2" height="298.67" item_height="149.33" columns="4" can_select="1" always_show_scroll="0" scroll_profile="thin">
-                <font font="letterica18" color="$text"/>
+                <font font="letterica18" font_size="14.93" color="$text"/>
                 <item>
                     <shape style="cell">
                         <highlight fill="$accent#21" frame="$text"/>
@@ -189,18 +189,18 @@
             <auto_static x="9.96" y="308.62" width="691.2" height="5.69" shape="bar"/>
             <btn_ok x="19.91" y="324.27" width="482.13" height="42.67" accel="ui_action_1">
                 <shape style="button"/>
-                <text font="graffiti19" align="c" vert_align="c">st_mutant_loot_take</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_mutant_loot_take</text>
             </btn_ok>
             <btn_ok_all x="514.84" y="324.27" width="176.36" height="42.67" accel="ui_action_2">
                 <shape style="button_primary"/>
-                <text font="graffiti19" align="c" vert_align="c">ui_st_take_all</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_take_all</text>
             </btn_ok_all>
         </form_bare_rows>
         <cell x="0" y="0" width="172.8" height="149.33">
             <picture x="0" y="7.11" width="172.8" height="100.98" cell="98.13"/>
             <count x="144.36" y="86.76" width="18.49" height="17.07">
                 <shape style="badge"/>
-                <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+                <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"></text>
             </count>
             <check x="9.96" y="9.96" width="18.49" height="18.49">
                 <shape style="sys_check"/>
@@ -209,14 +209,14 @@
                 <shape style="sys_check_mark"/>
             </check_mark>
             <name x="5.69" y="108.09" width="161.42" height="35.56">
-                <text font="letterica16" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+                <text font="letterica18" font_size="14.22" align="c" vert_align="t" color="$text" complex_mode="1" line_height="18.49"></text>
             </name>
         </cell>
         <cell_five x="0" y="0" width="138.24" height="149.33">
             <picture x="0" y="7.11" width="138.24" height="100.98" cell="98.13"/>
             <count x="109.8" y="86.76" width="18.49" height="17.07">
                 <shape style="badge"/>
-                <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+                <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"></text>
             </count>
             <check x="9.96" y="9.96" width="18.49" height="18.49">
                 <shape style="sys_check"/>
@@ -225,7 +225,7 @@
                 <shape style="sys_check_mark"/>
             </check_mark>
             <name x="5.69" y="108.09" width="126.86" height="35.56">
-                <text font="letterica16" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+                <text font="letterica18" font_size="14.22" align="c" vert_align="t" color="$text" complex_mode="1" line_height="18.49"></text>
             </name>
         </cell_five>
         <file_item>

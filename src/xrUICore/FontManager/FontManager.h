@@ -1,32 +1,46 @@
 #pragma once
 
+#include <memory>
+#include <string_view>
+
 struct CFontManager : public CUIResetNotifier
 {
     CFontManager();
     ~CFontManager();
 
-    using FONTS_VEC = xr_vector<CGameFont**>;
-    using FONTS_VEC_IT = FONTS_VEC::iterator;
-    FONTS_VEC m_all_fonts;
     void Render();
 
     // hud font
-    CGameFont* pFontMedium;
-    CGameFont* pFontDI;
+    CGameFont* pFontMedium{};
+    CGameFont* pFontDI{};
 
-    CGameFont* pFontArial14;
-    CGameFont* pFontGraffiti19Russian;
-    CGameFont* pFontGraffiti22Russian;
-    CGameFont* pFontLetterica16Russian;
-    CGameFont* pFontLetterica18Russian;
-    CGameFont* pFontGraffiti32Russian;
-    CGameFont* pFontGraffiti50Russian;
-    CGameFont* pFontLetterica25;
-    CGameFont* pFontStat;
+    CGameFont* pFontArial14{};
+    CGameFont* pFontGraffiti19Russian{};
+    CGameFont* pFontGraffiti22Russian{};
+    CGameFont* pFontLetterica16Russian{};
+    CGameFont* pFontLetterica18Russian{};
+    CGameFont* pFontGraffiti32Russian{};
+    CGameFont* pFontGraffiti50Russian{};
+    CGameFont* pFontLetterica25{};
+    CGameFont* pFontStat{};
 
-    void InitializeFonts();
-    void InitializeFont(CGameFont*& F, LPCSTR section, u32 flags = 0);
-    LPCSTR GetFontTexName(LPCSTR section);
+    // The font a layout calls so; null for a name there is no font of. `size`: of its em, in units of the interface of 768
+    // lines; nought: its own. A font lives as long as the manager and is the same for the same name and size.
+    CGameFont* Find(std::string_view name, float size = 0.f);
 
     void OnUIReset() override;
+
+private:
+    struct Known;
+    struct Sized
+    {
+        const Known* known;
+        float size;
+        std::unique_ptr<CGameFont> font;
+    };
+    static const Known s_known[];
+    xr_vector<Sized> m_sized;
+
+    void InitializeFonts();
+    static void InitializeFont(CGameFont*& font, const Known& known, float size);
 };

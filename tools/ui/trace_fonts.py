@@ -40,14 +40,15 @@ FACES = {
     "letterica_bold": ("boxes", ["ui_font_letter_25_1024"], ["ui_font_letter_18_1024"]),
     "graffiti": ("rows", [f"ui_font_graff_50_1600{language}" for language in LANGUAGES],
         [f"ui_font_graff_{size}_1600{language}" for size in (19, 22, 32, 50) for language in LANGUAGES]),
+    "console": ("boxes", ["ui_font_console_02"], ["ui_font_console_02"]),
     "arial": ("rows", ["ui_font_arial_21_1600", "ui_font_arial_21_1600_west", "ui_font_letter_18_1600_cent"],
-        ["ui_font_arial_14_1600"] + [f"ui_font_{name}{language}" for language in LANGUAGES[1:]
+        ["ui_font_arial_14_1600", "ui_font_hud_02"] + [f"ui_font_{name}{language}" for language in LANGUAGES[1:]
             for name in ("arial_14_1600", "letter_16_1600", "letter_18_1600", "letter_18_1024")]),
 }
 CONFIG_HEAD = """; Written by tools/ui/trace_fonts.py.
 ;
-; The bitmap fonts whose letters the engine has as outlines (gamedata\\fonts\\<face>.ttf). On a screen of more lines than
-; the atlases were drawn for, their text is drawn from the outlines, as large as the screen asks.
+; The bitmap fonts whose letters the engine has as outlines (gamedata\\fonts\\<face>.ttf). A texel of an atlas is a pixel of a
+; screen of 1080 lines; on any other the text is drawn from the outlines, as large as the screen asks.
 ;
 ; atlas = face, the size of its em and the line its letters stand on (pixels of the atlas), the checksum of its picture:
 ; an atlas whose picture a mod replaces is drawn as the mod made it.
@@ -70,6 +71,10 @@ class Atlas:
         self.height = int(re.search(r"height\s*=\s*(\d+)", text)[1])
         self.cells = {int(code): tuple(map(int, rest.replace(" ", "").split(",")[:3]))
             for code, rest in re.findall(r"^(\d{3})\s*=\s*([\d, ]+)", text, re.M)}
+        if "char widths" in text.lower():  # sixteen square cells in a row
+            self.cells = {int(code): (int(code) % 16 * self.height, int(code) // 16 * self.height,
+                    int(code) % 16 * self.height + int(width))
+                for code, width in re.findall(r"^(\d+)\s*=\s*(\d+)", text, re.M)}
         height, width = struct.unpack_from("<II", dds, 12)
         if struct.unpack_from("<I", dds, 80)[0] == 2:  # alpha alone
             alpha = np.frombuffer(dds, np.uint8, width * height, 128).reshape(height, width)
@@ -572,11 +577,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("atlases", type=Path)
     parser.add_argument("--jobs", type=int, default=8)
+    parser.add_argument("--only", nargs="+", choices=FACES, default=list(FACES), help="these faces; the others stay as they are")
     args = parser.parse_args()
 
     jobs = []
     with ProcessPoolExecutor(args.jobs) as pool:
-        for name, (kind, sources, stands_for) in FACES.items():
+        for name in args.only:
+            kind, sources, stands_for = FACES[name]
             glyphs, height, baseline = {}, 0, 0
             for source in (Atlas(args.atlases, source) for source in sources):
                 wanted = {character: source.picture(code) for character, code in source.characters()
@@ -605,11 +612,14 @@ def main():
                 print(f"{face}: {len(its)} glyphs, baseline {baseline:.2f} of {height}", flush=True)
         found = sorted(pool.map(measured, jobs), key=lambda item: item[1].name)
 
-    lines = [CONFIG_HEAD]
+    config = GAMEDATA / "configs/dead_air_x64_fonts.ltx"
+    lines = {}
+    if set(args.only) != set(FACES):
+        lines = {line.split()[0]: line + "\n" for line in config.read_text("ascii").splitlines() if " = " in line and line[0] != ";"}
     for face, atlas, (size, base, off) in found:
         print(f"  {atlas.name} ({atlas.height}): {face}, size {size:.2f}, baseline {base:.2f}, off {off:.3f}")
-        lines.append(f"{atlas.name:<31} = {face}, {size:.2f}, {base:.2f}, {atlas.crc:08x}\n")
-    (GAMEDATA / "configs/dead_air_x64_fonts.ltx").write_text("".join(lines), "ascii", newline="\r\n")
+        lines[atlas.name] = f"{atlas.name:<31} = {face}, {size:.2f}, {base:.2f}, {atlas.crc:08x}\n"
+    config.write_text(CONFIG_HEAD + "".join(line for _, line in sorted(lines.items())), "ascii", newline="\r\n")
 
 
 if __name__ == "__main__":

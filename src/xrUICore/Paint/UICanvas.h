@@ -88,6 +88,15 @@ public:
         pcstr type;
     };
 
+    // Windows drawn anew since the last call, those drawn oftenest first. They are counted from the first call on.
+    struct Drawn
+    {
+        shared_str name;
+        pcstr type;
+        u32 times;
+    };
+    static xr_vector<Drawn> TakeDrawn();
+
 private:
     friend class UISurface;
 
@@ -96,6 +105,8 @@ private:
     static inline Turn* s_turn{};
     static inline u32 s_stamp{}, s_look{1}, s_unready{}, s_frame{u32(-1)};
     static inline xr_vector<Named>* s_names{};
+    static inline xr_vector<Drawn> s_drawn;
+    static inline bool s_counting{};
 };
 
 // A window of the topmost level as the video card has it.

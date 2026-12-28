@@ -28,6 +28,7 @@ public:
     std::function<void()> act, act_twice;
 
     [[nodiscard]] bool Hot() const;
+    void Show(bool status) override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     pcstr GetDebugType() override { return "CUIRow"; }
 

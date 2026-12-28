@@ -31,6 +31,7 @@
 
 local CFG = "dead_air_x64_af_container.ltx"
 local SECTION = "artefact_containers"
+local COUNTERS = "counters"
 
 -- ---------------------------------------------------------------------------------------------
 -- which sections are containers
@@ -266,12 +267,20 @@ local function install()
 		end
 	end)
 
-	wrap("dar2_general", "dar2_have_item", function(original)
-		return function(section, needed, ...)
-			if (original(section, needed, ...)) then return true end
-			return count_all(section) >= (tonumber(needed) or 1)
+	-- The counters of other mods that take a section and a number, named in the data.
+	local named = {}
+	read_keys(ini_file(CFG), COUNTERS, named)
+	for _, name in ipairs(named) do
+		local script, func = string.match(name, "^([%w_]+)%.([%w_]+)$")
+		if script then
+			wrap(script, func, function(original)
+				return function(section, needed, ...)
+					if (original(section, needed, ...)) then return true end
+					return count_all(section) >= (tonumber(needed) or 1)
+				end
+			end)
 		end
-	end)
+	end
 
 	wrap("xms_nq_util", "count_items", function(original)
 		return function(section, ...)

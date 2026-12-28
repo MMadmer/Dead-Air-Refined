@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\hud_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <!-- for a slot_hud.script of a mod: the game draws the belt itself (maingame.xml, artefact_panel) -->
     <static_slot_back x="132.27" y="713.96" width="117.33" height="24.18">
         <slot_1 x="0" y="0" width="18.13" height="24.18" stretch="1">

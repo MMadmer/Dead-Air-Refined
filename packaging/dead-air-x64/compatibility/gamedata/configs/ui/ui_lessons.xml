@@ -35,7 +35,7 @@
     <lesson id="medicine" title="st_lesson_medicine" words="st_lesson_medicine_words" sign="medkit"
             when="wounded"/>
     <lesson id="dosimeter" title="st_lesson_dosimeter" words="st_lesson_dosimeter_words" sign="gauge"
-            when="radiation"/>
+            when="dosimeter"/>
     <lesson id="torch" title="st_lesson_torch" words="st_lesson_torch_words" action="torch" sign="lamp"
             when="dark" learnt="torch"/>
 </w>

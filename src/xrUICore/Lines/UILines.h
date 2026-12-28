@@ -62,6 +62,12 @@ public:
     void Reset();
     void ParseText(bool force = false);
     float GetVisibleHeight();
+    // From a line to the next, in units of the interface; 0: as the font has it. The letters stand in the middle of a line.
+    void SetLineHeight(float height)
+    {
+        if (std::exchange(m_line_height, height) != height)
+            Changed();
+    }
     // Of the widest line.
     float GetVisibleWidth();
     // What does not fit is left out in its own way.
@@ -89,6 +95,8 @@ protected:
     // Nothing: the text's own.
     std::optional<u32> GetColorFromText(const xr_string& str) const;
     float GetVIndentByAlign();
+    float FontLineHeight() const;
+    float LineHeight() const { return m_line_height > 0.f ? m_line_height : FontLineHeight(); }
     CUISubLine CutFirstColoredTextEntry(xr_string& text) const;
     CUILine ParseTextToColoredLine(const std::string_view& str) const;
     void BreakByWords(CUILine& line);
@@ -119,6 +127,7 @@ protected:
 
     xr_vector<CUILine> m_lines; // parsed text
     float m_parsed_width{};
+    float m_line_height{};
     CTextRun m_run; // what the simple mode draws
     float m_run_room{};
     shared_str m_text{ "" };

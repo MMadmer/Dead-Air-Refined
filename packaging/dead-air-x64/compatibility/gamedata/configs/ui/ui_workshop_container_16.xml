@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\workshop_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <form x="218.67" y="153.6" width="586.67" height="460.8">
         <auto_static x="-218.67" y="-153.6" width="1024" height="768" shape="sys_shade"/>
         <auto_static x="-5.87" y="-5.69" width="598.4" height="476.44" shape="shadow"/>
         <auto_static x="0" y="0" width="586.67" height="460.8" shape="case"/>
         <auto_static x="7.47" y="9.96" width="571.73" height="41.24" shape="net"/>
         <caption x="19.2" y="9.96" width="548.27" height="41.24">
-            <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
         </caption>
         <auto_static x="7.47" y="51.2" width="571.73" height="5.69" shape="bar"/>
         <auto_static x="7.47" y="422.4" width="571.73" height="28.44" shape="strip"/>
@@ -22,7 +22,7 @@
             <shape style="cell_grid" fraction="3" every="3"/>
         </auto_static>
         <list x="18.67" y="59.73" width="269.6" height="354.13" item_height="118.04" columns="3" can_select="1" always_show_scroll="0" scroll_profile="thin">
-            <font font="letterica18" color="$text"/>
+            <font font="letterica18" font_size="14.93" color="$text"/>
             <item>
                 <shape style="cell">
                     <highlight fill="$accent#21" frame="$text"/>
@@ -37,11 +37,11 @@
             <picture x="0" y="0" width="122.67" height="128" cell="128"/>
         </thing>
         <name x="312.53" y="302.93" width="257.07" height="51.2">
-            <text font="graffiti22" align="c" vert_align="c" color="$text" complex_mode="1"></text>
+            <text font="graffiti22" font_size="24.18" align="c" vert_align="c" color="$text" complex_mode="1" line_height="31.29"></text>
         </name>
         <btn_ok x="312.53" y="361.24" width="257.07" height="42.67" accel="ui_accept">
             <shape style="button_primary"/>
-            <text font="graffiti19" align="c" vert_align="c">st_ui_place_art</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_ui_place_art</text>
         </btn_ok>
     </form>
     <cell x="0" y="0" width="88.53" height="118.04">

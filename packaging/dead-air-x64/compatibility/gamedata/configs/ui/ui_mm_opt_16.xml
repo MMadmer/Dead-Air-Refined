@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\options_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <background x="0" y="0" width="1024" height="768">
         <auto_static x="0" y="0" width="641.07" height="768" shape="case"/>
         <auto_static x="641.07" y="723.91" width="382.93" height="44.09" shape="case"/>
@@ -16,69 +16,69 @@
     <main_dialog>
         <dialog x="0" y="0" width="1024" height="768"/>
         <cap_options x="25.6" y="12.8" width="134.4" height="25.6">
-            <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti19" font_size="17.07" align="l" vert_align="c" color="$text"></text>
         </cap_options>
         <tab x="14.93" y="49.78" width="145.07" height="628.62" accelerators="1">
             <button x="0" y="0" width="145.07" height="56.89" id="video">
                 <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" align="l" vert_align="c">ui_mm_video</text>
+                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_video</text>
             </button>
             <button x="0" y="62.58" width="145.07" height="56.89" id="picture">
                 <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" align="l" vert_align="c">ui_mm_page_picture</text>
+                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_picture</text>
             </button>
             <button x="0" y="125.16" width="145.07" height="56.89" id="sound">
                 <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" align="l" vert_align="c">ui_mm_sound</text>
+                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_sound</text>
             </button>
             <button x="0" y="187.73" width="145.07" height="56.89" id="gameplay">
                 <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" align="l" vert_align="c">ui_mm_gameplay</text>
+                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_gameplay</text>
             </button>
             <button x="0" y="250.31" width="145.07" height="56.89" id="weather">
                 <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" align="l" vert_align="c">ui_mm_page_weather</text>
+                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_weather</text>
             </button>
             <button x="0" y="312.89" width="145.07" height="56.89" id="hud">
                 <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" align="l" vert_align="c">ui_mm_page_hud</text>
+                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_hud</text>
             </button>
             <button x="0" y="375.47" width="145.07" height="56.89" id="interface">
                 <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" align="l" vert_align="c">ui_mm_page_interface</text>
+                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_interface</text>
             </button>
             <button x="0" y="438.04" width="145.07" height="56.89" id="controls">
                 <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" align="l" vert_align="c">ui_mm_controls</text>
+                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_controls</text>
             </button>
             <button x="0" y="500.62" width="145.07" height="56.89" id="gamepad">
                 <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" align="l" vert_align="c">ui_mm_page_gamepad</text>
+                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_gamepad</text>
             </button>
             <button x="0" y="563.2" width="145.07" height="56.89" id="other">
                 <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" align="l" vert_align="c">ui_mm_page_other</text>
+                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_other</text>
             </button>
             <button x="0" y="625.78" width="145.07" height="56.89" id="mods">
                 <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" align="l" vert_align="c">ui_mm_mods</text>
+                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_mods</text>
             </button>
         </tab>
         <view x="641.07" y="9.96" width="375.47" height="713.96"/>
         <view_words x="641.07" y="652.8" width="375.47" height="71.11" shape="case">
             <auto_static x="0" y="0" width="375.47" height="5.69" shape="bar"/>
         </view_words>
-        <view_words_text x="14.93" y="21.33" width="345.6" height="21.33" complex_mode="1">
-            <text font="letterica18" align="l" vert_align="t" color="$text"></text>
+        <view_words_text x="14.93" y="21.33" width="345.6" height="21.33">
+            <text font="letterica18" font_size="14.93" align="l" vert_align="t" color="$text" complex_mode="1" line_height="19.2"></text>
         </view_words_text>
         <hint_strip x="7.47" y="729.6" width="1009.07" height="28.44"/>
         <btn_accept x="11.73" y="731.02" width="106.67" height="25.6">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c">ui_mm_apply</text>
+            <text font="graffiti19" font_size="15.64" align="c" vert_align="c">ui_mm_apply</text>
         </btn_accept>
         <btn_cancel x="122.67" y="731.02" width="106.67" height="25.6">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c">ui_mm_cancel</text>
+            <text font="graffiti19" font_size="15.64" align="c" vert_align="c">ui_mm_cancel</text>
         </btn_cancel>
     </main_dialog>
     <tab_size x="174.93" y="9.96" width="458.67" height="713.96"/>
@@ -86,46 +86,46 @@
         <scroll_v x="7.47" y="7.11" width="443.73" height="704" always_show_scroll="0" vert_interval="0"/>
         <templ_header width="429.87" height="38.4"/>
         <cap_header x="16" y="8.53" width="224" height="24.18">
-            <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti19" font_size="17.07" align="l" vert_align="c" color="$text"></text>
         </cap_header>
         <rule_header x="0" y="21.33" width="429.87" height="1.07" shape="rule"/>
         <templ_item width="429.87" height="31.29" shape="option_row"/>
         <templ_item_many width="429.87" height="31.29" shape="option_row_many"/>
-        <cap_item x="16" y="0" width="211.2" height="31.29" complex_mode="1">
-            <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+        <cap_item x="16" y="0" width="211.2" height="31.29">
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2"></text>
         </cap_item>
         <readout x="172.8" y="0" width="53.33" height="31.29">
-            <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text"></text>
         </readout>
         <list x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list>
         <check x="234.67" y="5.69" width="14.93" height="19.91" shape="option_check">
         </check>
         <track x="234.67" y="4.98" width="187.73" height="21.33"/>
         <button x="234.67" y="2.13" width="187.73" height="27.02">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c"></text>
+            <text font="graffiti19" font_size="15.64" align="c" vert_align="c"></text>
         </button>
         <list_first x="234.67" y="2.84" width="91.73" height="25.6" shape="field" list_length="8" always_show_scroll="0">
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_first>
         <list_second x="330.67" y="2.84" width="91.73" height="25.6" shape="field" list_length="8" always_show_scroll="0">
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_second>
         <cap_first x="242.13" y="9.96" width="84.27" height="19.91">
-            <text font="letterica16" align="l" vert_align="c" color="$text_muted">ui_mm_af_period_good</text>
+            <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">ui_mm_af_period_good</text>
         </cap_first>
         <cap_second x="338.13" y="9.96" width="84.27" height="19.91">
-            <text font="letterica16" align="l" vert_align="c" color="$text_muted">ui_mm_af_period_bad</text>
+            <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">ui_mm_af_period_bad</text>
         </cap_second>
         <list_event x="234.67" y="2.84" width="150.4" height="25.6" shape="field" list_length="8" always_show_scroll="0">
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_event>
         <check_event x="398.4" y="5.69" width="14.93" height="19.91" shape="check">
         </check_event>
         <cap_event x="381.87" y="9.96" width="48" height="19.91">
-            <text font="letterica16" align="c" vert_align="c" color="$text_muted">ui_mm_af_task_short</text>
+            <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text_muted">ui_mm_af_task_short</text>
         </cap_event>
     </option_list>
     <keep_scale x="27.73" y="89.6" width="316.8" height="18.49" horz="1" min="0" max="15" pos="15">
@@ -134,27 +134,27 @@
     <video_page>
         <list_resolution x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="12" always_show_scroll="0">
             <options_item entry="vid_mode" group="mm_opt_video" depend="vid"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_resolution>
         <list_window_mode x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="vid_window_mode" group="mm_opt_video" depend="vid"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_window_mode>
         <list_fps_limit x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="9" always_show_scroll="0">
             <options_item entry="vid_fps_limit" group="mm_opt_video" depend="runtime"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_fps_limit>
         <list_vsync x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="rs_vsync" group="mm_opt_video" depend="runtime"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_vsync>
         <list_low_latency x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="r__low_latency" group="mm_opt_video" depend="runtime"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_low_latency>
         <list_hdr x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="r__hdr_output" group="mm_opt_video" depend="vid"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_hdr>
         <track_hdr_paper_white x="234.67" y="4.98" width="187.73" height="21.33" step="10">
             <options_item entry="r__hdr_paper_white" group="mm_opt_video" depend="runtime"/>
@@ -164,31 +164,31 @@
         </track_hdr_peak>
         <list_preset x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="_preset" group="mm_opt_video_preset" depend="restart"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_preset>
         <list_aa x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="r__aa" group="mm_opt_video" depend="vid"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_aa>
         <list_fsr x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="r__fsr" group="mm_opt_video" depend="vid"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_fsr>
         <list_dlss x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="r__dlss" group="mm_opt_video" depend="vid"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_dlss>
         <list_dlss_model x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="r__dlss_model" group="mm_opt_video" depend="vid"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_dlss_model>
         <list_xess x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="r__xess" group="mm_opt_video" depend="vid"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_xess>
         <list_framegen x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="r__framegen" group="mm_opt_video" depend="vid"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_framegen>
         <track_upscale_sharpness x="234.67" y="4.98" width="187.73" height="21.33" step="0.05">
             <options_item entry="r__upscale_sharpness" group="mm_opt_video" depend="vid"/>
@@ -207,11 +207,11 @@
         </check_rt_gi>
         <list_grass_distance x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="r__grass_distance" group="mm_opt_video"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_grass_distance>
         <list_rt_quality x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="r__rt_quality" group="mm_opt_video" depend="vid"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_rt_quality>
         <track_gamma x="234.67" y="4.98" width="187.73" height="21.33" step="0.05">
             <options_item entry="rs_c_gamma" group="mm_opt_video" depend="runtime"/>
@@ -289,15 +289,15 @@
         </track_music_volume>
         <list_snd_device x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="snd_device" group="mm_opt_sound"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_snd_device>
         <list_snd_headphones x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="snd_headphones" group="mm_opt_sound"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_snd_headphones>
         <list_dynamic_range x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="snd_dynamic_range" group="mm_opt_sound"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_dynamic_range>
         <check_eax x="234.67" y="5.69" width="14.93" height="19.91" shape="option_check">
             <options_item entry="snd_efx" group="mm_opt_sound"/>
@@ -309,7 +309,7 @@
             <options_item entry="snd_streamer_mode" group="mm_opt_sound"/>
         </check_streamer_mode>
         <list_radio_station x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_radio_station>
         <place_radio_station x="234.67" y="2.84" width="187.73" height="31.29"/>
         <place_cc_captioning x="234.67" y="2.84" width="187.73" height="31.29"/>
@@ -348,11 +348,11 @@
         </check_pad_invert_y>
         <list_pad_assist x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="gamepad_aim_assist" group="mm_opt_controls"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_pad_assist>
         <list_pad_gyro x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="gamepad_gyro" group="mm_opt_controls"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_pad_gyro>
         <track_pad_gyro_sens x="234.67" y="4.98" width="187.73" height="21.33" step="0.1">
             <options_item entry="gamepad_gyro_sens" group="mm_opt_controls"/>
@@ -368,32 +368,32 @@
         </check_pad_light>
         <list_pad_glyphs x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
             <options_item entry="gamepad_glyphs" group="mm_opt_controls"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_pad_glyphs>
         <button_keyb_default x="234.67" y="2.13" width="187.73" height="27.02">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c">ui_st_reset</text>
+            <text font="graffiti19" font_size="15.64" align="c" vert_align="c">ui_st_reset</text>
         </button_keyb_default>
         <cap_key_primary x="234.67" y="9.96" width="68.27" height="19.91">
-            <text font="letterica16" align="c" vert_align="c" color="$text_muted">ui_mm_key</text>
+            <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text_muted">ui_mm_key</text>
         </cap_key_primary>
         <key_primary x="234.67" y="1.42" width="68.27" height="28.44" shape="field">
-            <text font="letterica18" align="c" vert_align="c"></text>
+            <text font="letterica18" font_size="14.93" align="c" vert_align="c"></text>
         </key_primary>
         <cap_key_secondary x="307.2" y="9.96" width="68.27" height="19.91">
-            <text font="letterica16" align="c" vert_align="c" color="$text_muted">ui_mm_alternative</text>
+            <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text_muted">ui_mm_alternative</text>
         </cap_key_secondary>
         <key_secondary x="307.2" y="1.42" width="68.27" height="28.44" shape="field">
-            <text font="letterica18" align="c" vert_align="c"></text>
+            <text font="letterica18" font_size="14.93" align="c" vert_align="c"></text>
         </key_secondary>
         <cap_key_pad x="379.73" y="9.96" width="42.67" height="19.91">
-            <text font="letterica16" align="c" vert_align="c" color="$text_muted">ui_mm_gamepad_key</text>
+            <text font="letterica18" font_size="12.8" align="c" vert_align="c" color="$text_muted">ui_mm_gamepad_key</text>
         </cap_key_pad>
         <key_pad x="379.73" y="1.42" width="42.67" height="28.44" shape="field">
-            <text font="letterica18" align="c" vert_align="c"></text>
+            <text font="letterica18" font_size="14.93" align="c" vert_align="c"></text>
         </key_pad>
         <cap_key x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text"></text>
         </cap_key>
     </controls_page>
     <tab_gameplay>
@@ -430,560 +430,560 @@
         <check_show_tracers x="234.67" y="5.69" width="14.93" height="19.91" shape="option_check">
             <options_item entry="g_use_tracers" group="mm_opt_gameplay"/>
         </check_show_tracers>
-        <cap_check_crosshair x="16" y="0" width="211.2" height="31.29" complex_mode="1">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_show_crosshair</text>
+        <cap_check_crosshair x="16" y="0" width="211.2" height="31.29">
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2">ui_mm_show_crosshair</text>
         </cap_check_crosshair>
-        <cap_check_dyn_crosshair x="16" y="0" width="211.2" height="31.29" complex_mode="1">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_dyn_crosshair</text>
+        <cap_check_dyn_crosshair x="16" y="0" width="211.2" height="31.29">
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2">ui_mm_dyn_crosshair</text>
         </cap_check_dyn_crosshair>
-        <cap_check_show_weapon x="16" y="0" width="211.2" height="31.29" complex_mode="1">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_show_weapon</text>
+        <cap_check_show_weapon x="16" y="0" width="211.2" height="31.29">
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2">ui_mm_show_weapon</text>
         </cap_check_show_weapon>
-        <cap_check_dist x="16" y="0" width="211.2" height="31.29" complex_mode="1">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_crosshair_distance</text>
+        <cap_check_dist x="16" y="0" width="211.2" height="31.29">
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2">ui_mm_crosshair_distance</text>
         </cap_check_dist>
-        <cap_check_tips x="16" y="0" width="211.2" height="31.29" complex_mode="1">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_tips</text>
+        <cap_check_tips x="16" y="0" width="211.2" height="31.29">
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2">ui_mm_tips</text>
         </cap_check_tips>
-        <cap_check_crouch_toggle x="16" y="0" width="211.2" height="31.29" complex_mode="1">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_crouch_toggle</text>
+        <cap_check_crouch_toggle x="16" y="0" width="211.2" height="31.29">
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2">ui_mm_crouch_toggle</text>
         </cap_check_crouch_toggle>
-        <cap_check_important_save x="16" y="0" width="211.2" height="31.29" complex_mode="1">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_important_save</text>
+        <cap_check_important_save x="16" y="0" width="211.2" height="31.29">
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2">ui_mm_important_save</text>
         </cap_check_important_save>
-        <cap_check_hud_draw x="16" y="0" width="211.2" height="31.29" complex_mode="1">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_hud_draw_info</text>
+        <cap_check_hud_draw x="16" y="0" width="211.2" height="31.29">
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2">ui_mm_hud_draw_info</text>
         </cap_check_hud_draw>
-        <cap_check_map_draw x="16" y="0" width="211.2" height="31.29" complex_mode="1">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_hud_draw_map</text>
+        <cap_check_map_draw x="16" y="0" width="211.2" height="31.29">
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2">ui_mm_hud_draw_map</text>
         </cap_check_map_draw>
-        <cap_auto_continue_on_load x="16" y="0" width="211.2" height="31.29" complex_mode="1">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_auto_continue_on_load</text>
+        <cap_auto_continue_on_load x="16" y="0" width="211.2" height="31.29">
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2">ui_mm_auto_continue_on_load</text>
         </cap_auto_continue_on_load>
-        <cap_check_axr x="16" y="0" width="211.2" height="31.29" complex_mode="1">
-            <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+        <cap_check_axr x="16" y="0" width="211.2" height="31.29">
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2"></text>
         </cap_check_axr>
         <check_axr x="234.67" y="5.69" width="14.93" height="19.91" shape="option_check">
         </check_axr>
         <btn_axr x="234.67" y="2.13" width="187.73" height="27.02">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c"></text>
+            <text font="graffiti19" font_size="15.64" align="c" vert_align="c"></text>
         </btn_axr>
         <list_axr x="234.67" y="2.84" width="187.73" height="25.6" shape="option_field" list_length="8" always_show_scroll="0">
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_axr>
         <scroll_v x="7.47" y="7.11" width="443.73" height="704" always_show_scroll="0" vert_interval="0"/>
         <templ_header width="429.87" height="38.4"/>
         <cap_header x="16" y="8.53" width="224" height="24.18">
-            <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti19" font_size="17.07" align="l" vert_align="c" color="$text"></text>
         </cap_header>
         <rule_header x="0" y="21.33" width="429.87" height="1.07" shape="rule"/>
         <templ_item width="429.87" height="31.29" shape="option_row"/>
         <templ_item_many width="429.87" height="31.29" shape="option_row_many"/>
-        <cap_item x="16" y="0" width="211.2" height="31.29" complex_mode="1">
-            <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+        <cap_item x="16" y="0" width="211.2" height="31.29">
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2"></text>
         </cap_item>
         <readout x="172.8" y="0" width="53.33" height="31.29">
-            <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text"></text>
         </readout>
     </tab_gameplay>
     <tab_video>
         <cap_renderer x="16" y="9.96" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_renderer</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_renderer</text>
         </cap_renderer>
         <list_renderer x="234.67" y="12.8" width="187.73" height="25.6" shape="field" list_length="8" always_show_scroll="0">
             <options_item entry="renderer" group="mm_opt_video" depend="restart"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_renderer>
         <cap_preset x="16" y="41.24" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_quality_presets</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_quality_presets</text>
         </cap_preset>
         <list_presets x="234.67" y="44.09" width="187.73" height="25.6" shape="field" list_length="8" always_show_scroll="0">
             <options_item entry="_preset" group="mm_opt_video_preset" depend="restart"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_presets>
         <cap_resolution x="16" y="72.53" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_resolution</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_resolution</text>
         </cap_resolution>
         <list_resolution x="234.67" y="75.38" width="187.73" height="25.6" shape="field" list_length="8" always_show_scroll="0">
             <options_item entry="vid_mode" group="mm_opt_video" depend="vid"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_resolution>
         <cap_window_mode x="16" y="103.82" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_window_mode</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_window_mode</text>
         </cap_window_mode>
         <list_window_mode x="234.67" y="106.67" width="187.73" height="25.6" shape="field" list_length="8" always_show_scroll="0">
             <options_item entry="vid_window_mode" group="mm_opt_video" depend="vid"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_window_mode>
         <cap_fps_limit x="16" y="135.11" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_fps_limit</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_fps_limit</text>
         </cap_fps_limit>
         <list_fps_limit x="234.67" y="137.96" width="187.73" height="25.6" shape="field" list_length="8" always_show_scroll="0">
             <options_item entry="vid_fps_limit" group="mm_opt_video" depend="runtime"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_fps_limit>
         <cap_vsync x="16" y="166.4" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_vsync</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_vsync</text>
         </cap_vsync>
         <check_vsync x="234.67" y="172.09" width="14.93" height="19.91" shape="check">
             <options_item entry="rs_v_sync" group="mm_opt_video" depend="runtime"/>
         </check_vsync>
         <cap_gamma x="16" y="197.69" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_gamma</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_gamma</text>
         </cap_gamma>
         <track_gamma x="234.67" y="202.67" width="139.73" height="21.33">
             <options_item entry="rs_c_gamma" group="mm_opt_video" depend="runtime"/>
         </track_gamma>
         <cap_contrast x="16" y="228.98" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_contrast</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_contrast</text>
         </cap_contrast>
         <track_contrast x="234.67" y="233.96" width="139.73" height="21.33">
             <options_item entry="rs_c_contrast" group="mm_opt_video" depend="runtime"/>
         </track_contrast>
         <cap_brightness x="16" y="260.27" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_brightness</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_brightness</text>
         </cap_brightness>
         <track_brightness x="234.67" y="265.24" width="139.73" height="21.33">
             <options_item entry="rs_c_brightness" group="mm_opt_video" depend="runtime"/>
         </track_brightness>
         <cap_fov x="16" y="291.56" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_fov</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_fov</text>
         </cap_fov>
         <track_fov x="234.67" y="296.53" width="139.73" height="21.33" step="1">
             <options_item entry="fov" group="mm_opt_video" depend="runtime"/>
         </track_fov>
         <cap_hud_fov x="16" y="322.84" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_hud_fov</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_hud_fov</text>
         </cap_hud_fov>
         <track_hud_fov x="234.67" y="327.82" width="139.73" height="21.33" step="0.05">
             <options_item entry="hud_fov" group="mm_opt_video" depend="runtime"/>
         </track_hud_fov>
         <cap_fullscreen x="16" y="354.13" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_fullscreen</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_fullscreen</text>
         </cap_fullscreen>
         <check_fullscreen x="234.67" y="359.82" width="14.93" height="19.91" shape="check">
             <options_item entry="rs_fullscreen" group="mm_opt_video" depend="vid"/>
         </check_fullscreen>
         <cap_color_correction x="16" y="385.42" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_color_correction</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_color_correction</text>
         </cap_color_correction>
         <cap_color_r x="16" y="416.71" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_color_r</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_color_r</text>
         </cap_color_r>
         <track_color_r x="234.67" y="421.69" width="139.73" height="21.33" step="0.01">
             <options_item entry="r__color_base_r" group="mm_opt_video" depend="runtime"/>
         </track_color_r>
         <cap_color_g x="16" y="448" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_color_g</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_color_g</text>
         </cap_color_g>
         <track_color_g x="234.67" y="452.98" width="139.73" height="21.33" step="0.01">
             <options_item entry="r__color_base_g" group="mm_opt_video" depend="runtime"/>
         </track_color_g>
         <cap_color_b x="16" y="479.29" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_color_b</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_color_b</text>
         </cap_color_b>
         <track_color_b x="234.67" y="484.27" width="139.73" height="21.33" step="0.01">
             <options_item entry="r__color_base_b" group="mm_opt_video" depend="runtime"/>
         </track_color_b>
         <cap_vibrance x="16" y="510.58" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_vibrance</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_vibrance</text>
         </cap_vibrance>
         <track_vibrance_val x="234.67" y="515.56" width="139.73" height="21.33" step="0.1">
             <options_item entry="r2_vibrance_val" group="mm_opt_video" depend="runtime"/>
         </track_vibrance_val>
         <cap_fov_value x="379.73" y="291.56" width="42.67" height="31.29">
-            <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text"></text>
         </cap_fov_value>
         <cap_hud_fov_value x="379.73" y="322.84" width="42.67" height="31.29">
-            <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text"></text>
         </cap_hud_fov_value>
         <cap_color_r_val x="379.73" y="416.71" width="42.67" height="31.29">
-            <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text"></text>
         </cap_color_r_val>
         <cap_color_g_val x="379.73" y="448" width="42.67" height="31.29">
-            <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text"></text>
         </cap_color_g_val>
         <cap_color_b_val x="379.73" y="479.29" width="42.67" height="31.29">
-            <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text"></text>
         </cap_color_b_val>
         <cap_vibrance_val x="379.73" y="510.58" width="42.67" height="31.29">
-            <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text"></text>
         </cap_vibrance_val>
         <btn_advanced x="234.67" y="546.13" width="187.73" height="27.02">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c">ui_mm_advanced</text>
+            <text font="graffiti19" font_size="15.64" align="c" vert_align="c">ui_mm_advanced</text>
         </btn_advanced>
     </tab_video>
     <video_adv>
         <scroll_v x="7.47" y="7.11" width="443.73" height="657.07" always_show_scroll="0" vert_interval="0"/>
         <templ_item width="429.87" height="31.29"/>
         <cap_vis_dist x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_vis_distance</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_vis_distance</text>
         </cap_vis_dist>
         <track_vis_dist x="234.67" y="4.98" width="139.73" height="21.33" step="0.1">
             <options_item entry="rs_vis_distance" group="mm_opt_video_adv"/>
         </track_vis_dist>
         <cap_geometry_lod x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_geometry_lod</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_geometry_lod</text>
         </cap_geometry_lod>
         <track_geometry_lod x="234.67" y="4.98" width="139.73" height="21.33" step="0.1">
             <options_item entry="r__geometry_lod" group="mm_opt_video_adv"/>
         </track_geometry_lod>
         <cap_detail_density x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_detail_density</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_detail_density</text>
         </cap_detail_density>
         <track_detail_density x="234.67" y="4.98" width="139.73" height="21.33" step="0.1" invert="1">
             <options_item entry="r__detail_density" group="mm_opt_video_adv" depend="restart"/>
         </track_detail_density>
         <cap_detail_radius x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_detail_radius</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_detail_radius</text>
         </cap_detail_radius>
         <track_detail_radius x="234.67" y="4.98" width="139.73" height="21.33" step="10" is_integer="1">
             <options_item entry="r__detail_radius" group="mm_opt_video_adv" depend="restart"/>
         </track_detail_radius>
         <cap_detail_height x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_detail_height</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_detail_height</text>
         </cap_detail_height>
         <track_detail_height x="234.67" y="4.98" width="139.73" height="21.33" step="0.1">
             <options_item entry="r__detail_height" group="mm_opt_video_adv"/>
         </track_detail_height>
         <cap_r__detail_height x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_detail_height</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_detail_height</text>
         </cap_r__detail_height>
         <track_r__detail_height x="234.67" y="4.98" width="139.73" height="21.33" step="0.1">
             <options_item entry="r__detail_height" group="mm_opt_video_adv"/>
         </track_r__detail_height>
         <cap_texture_lod x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_texture_quality</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_texture_quality</text>
         </cap_texture_lod>
         <track_texture_lod x="234.67" y="4.98" width="139.73" height="21.33" invert="1" step="1" is_integer="1">
             <options_item entry="texture_lod" group="mm_opt_video_adv" depend="restart"/>
         </track_texture_lod>
         <cap_aniso x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_anisotropic</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_anisotropic</text>
         </cap_aniso>
         <track_aniso x="234.67" y="4.98" width="139.73" height="21.33" step="4" is_integer="1">
             <options_item entry="r__tf_aniso" group="mm_opt_video_adv"/>
         </track_aniso>
         <cap_ssample x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_supersample</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_supersample</text>
         </cap_ssample>
         <track_ssample x="234.67" y="4.98" width="139.73" height="21.33" step="1" is_integer="1">
             <options_item entry="r__supersample" group="mm_opt_video_adv" depend="vid"/>
         </track_ssample>
         <combo_ssample x="234.67" y="2.84" width="187.73" height="25.6" shape="field" list_length="8" always_show_scroll="0">
             <options_item entry="r3_msaa" group="mm_opt_video_adv"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </combo_ssample>
         <cap_r2_sun_shafts_value x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_r2_shafts_value</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_r2_shafts_value</text>
         </cap_r2_sun_shafts_value>
         <track_r2_sun_shafts_value x="234.67" y="4.98" width="139.73" height="21.33" step="0.1">
             <options_item entry="r2_sss_intensity" group="mm_opt_video_adv"/>
         </track_r2_sun_shafts_value>
         <cap_r2_ss_shafts x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_r2_ss_shafts</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_r2_ss_shafts</text>
         </cap_r2_ss_shafts>
         <check_r2_ss_shafts x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_sss_enable" group="mm_opt_video_adv" depend="vid"/>
         </check_r2_ss_shafts>
         <cap_r2_gloss_factor x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_r2_gloss_factor</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_r2_gloss_factor</text>
         </cap_r2_gloss_factor>
         <track_r2_gloss_factor x="234.67" y="4.98" width="139.73" height="21.33" step="1">
             <options_item entry="r2_gloss_factor" group="mm_opt_video_adv"/>
         </track_r2_gloss_factor>
         <cap_r2_sun x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_r2_sun</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_r2_sun</text>
         </cap_r2_sun>
         <check_r2_sun x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_sun" group="mm_opt_video"/>
         </check_r2_sun>
         <cap_r2_sun_details x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_r2_sun_details</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_r2_sun_details</text>
         </cap_r2_sun_details>
         <check_r2_sun_details x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_sun_details" group="mm_opt_video"/>
         </check_r2_sun_details>
         <cap_r__actor_body x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_r__actor_body</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_r__actor_body</text>
         </cap_r__actor_body>
         <check_r__actor_body x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
         </check_r__actor_body>
         <cap_vsync x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_vsync</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_vsync</text>
         </cap_vsync>
         <check_vsync x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="rs_v_sync" group="mm_opt_video_adv" depend="vid"/>
         </check_vsync>
         <cap_60hz x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_60_hz</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_60_hz</text>
         </cap_60hz>
         <check_60hz x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
         </check_60hz>
         <cap_r1_detail_textures x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_r1_detail_textures</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_r1_detail_textures</text>
         </cap_r1_detail_textures>
         <check_r1_detail_textures x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r1_detail_textures" group="mm_opt_video"/>
         </check_r1_detail_textures>
         <cap_r2_detail_bump x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_r2_detail_bump</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_r2_detail_bump</text>
         </cap_r2_detail_bump>
         <check_r2_detail_bump x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_detail_bump" group="mm_opt_video"/>
         </check_r2_detail_bump>
         <cap_r2_steep_parallax x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_r2_steep_parallax</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_r2_steep_parallax</text>
         </cap_r2_steep_parallax>
         <check_r2_steep_parallax x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_steep_parallax" group="mm_opt_video"/>
         </check_r2_steep_parallax>
         <cap_shadow_map x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_smap_size</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_smap_size</text>
         </cap_shadow_map>
         <combo_shadow_map x="234.67" y="2.84" width="187.73" height="25.6" shape="field" list_length="8" always_show_scroll="0">
             <options_item entry="r2_shadow_map_size" group="mm_opt_video" depend="restart"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </combo_shadow_map>
         <cap_r2_sun_quality x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_r2_sun_quality</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_r2_sun_quality</text>
         </cap_r2_sun_quality>
         <list_r2_sun_quality x="234.67" y="2.84" width="187.73" height="25.6" shape="field" list_length="8" always_show_scroll="0">
             <options_item entry="r2_sun_quality" group="mm_opt_video"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_r2_sun_quality>
         <cap_r3_dynamic_wet_surfaces x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_r3_dynamic_wet_surfaces</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_r3_dynamic_wet_surfaces</text>
         </cap_r3_dynamic_wet_surfaces>
         <check_r3_dynamic_wet_surfaces x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r3_dynamic_wet_surfaces" group="mm_opt_video"/>
         </check_r3_dynamic_wet_surfaces>
         <cap_r3_volumetric_smoke x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_r3_volumetric_smoke</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_r3_volumetric_smoke</text>
         </cap_r3_volumetric_smoke>
         <check_r3_volumetric_smoke x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r3_volumetric_smoke" group="mm_opt_video"/>
         </check_r3_volumetric_smoke>
         <cap_light_distance x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_light_distance</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_light_distance</text>
         </cap_light_distance>
         <track_light_distance x="234.67" y="4.98" width="139.73" height="21.33">
             <options_item entry="r2_slight_fade" group="mm_opt_video_adv"/>
         </track_light_distance>
         <cap_npc_torch x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_npc_torch</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_npc_torch</text>
         </cap_npc_torch>
         <check_npc_torch x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="ai_use_torch_dynamic_lights" group="mm_opt_video_adv"/>
         </check_npc_torch>
         <cap_particles_distance x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_sun_quality</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_sun_quality</text>
         </cap_particles_distance>
         <track_particles_distance x="234.67" y="4.98" width="139.73" height="21.33" step="0.1">
             <options_item entry="r2_ls_squality" group="mm_opt_video_adv"/>
         </track_particles_distance>
         <cap_bloom x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_bloom</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_bloom</text>
         </cap_bloom>
         <track_bloom x="234.67" y="4.98" width="139.73" height="21.33" step="0.1">
             <options_item entry="r2_ls_bloom_kernel_scale" group="mm_opt_video_adv"/>
         </track_bloom>
         <cap_sharp x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_sharp</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_sharp</text>
         </cap_sharp>
         <track_sharp x="234.67" y="4.98" width="139.73" height="21.33" step="0.1">
             <options_item entry="r2_lumasharpen" group="mm_opt_video_adv"/>
         </track_sharp>
         <cap_aberration x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_abberation</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_abberation</text>
         </cap_aberration>
         <track_aberration x="234.67" y="4.98" width="139.73" height="21.33" step="0.1">
             <options_item entry="r2_aberration_val" group="mm_opt_video_adv"/>
         </track_aberration>
         <cap_fxaa x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_fxaa</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_fxaa</text>
         </cap_fxaa>
         <check_fxaa x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_fxaa" group="mm_opt_video_adv"/>
         </check_fxaa>
         <cap_technicolor x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_technicolor</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_technicolor</text>
         </cap_technicolor>
         <check_technicolor x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_technicolor" group="mm_opt_video_adv" depend="vid"/>
         </check_technicolor>
         <cap_vignette x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_vignette</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_vignette</text>
         </cap_vignette>
         <check_vignette x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_vignette" group="mm_opt_video_adv" depend="vid"/>
         </check_vignette>
         <cap_lenswater x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_lenswater</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_lenswater</text>
         </cap_lenswater>
         <check_lenswater x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_lenswater" group="mm_opt_video_adv" depend="vid"/>
         </check_lenswater>
         <cap_lensdirt x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_lensdirt</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_lensdirt</text>
         </cap_lensdirt>
         <check_lensdirt x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_lensdirt" group="mm_opt_video_adv" depend="vid"/>
         </check_lensdirt>
         <cap_reflections x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_reflections</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_reflections</text>
         </cap_reflections>
         <check_reflections x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_reflections" group="mm_opt_video_adv" depend="restart"/>
         </check_reflections>
         <cap_sun_shafts x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_sun_shafts</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_sun_shafts</text>
         </cap_sun_shafts>
         <combo_sun_shafts x="234.67" y="2.84" width="187.73" height="25.6" shape="field" list_length="8" always_show_scroll="0">
             <options_item entry="r2_sun_shafts" group="mm_opt_video" depend="vid"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </combo_sun_shafts>
         <cap_ao x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_ssao_text</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_ssao_text</text>
         </cap_ao>
         <radio_tab_ao_options x="234.67" y="0" width="187.73" height="62.58" radio="1">
             <options_item entry="r2_ssao_mode" group="mm_opt_video"/>
             <button x="0" y="5.69" width="187.73" height="19.91" id="disabled">
                 <shape style="check"/>
-                <text x="22.4" font="letterica18" align="l" vert_align="c" color="$text">st_opt_off</text>
+                <text x="22.4" font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">st_opt_off</text>
             </button>
             <button x="0" y="36.98" width="187.73" height="19.91" id="gtao">
                 <shape style="check"/>
-                <text x="22.4" font="letterica18" align="l" vert_align="c" color="$text">ui_mm_gtao</text>
+                <text x="22.4" font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_gtao</text>
             </button>
         </radio_tab_ao_options>
         <cap_ssao x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_ssao_quality</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_ssao_quality</text>
         </cap_ssao>
         <combo_ssao x="234.67" y="2.84" width="187.73" height="25.6" shape="field" list_length="8" always_show_scroll="0">
             <options_item entry="r2_ssao" group="mm_opt_video"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </combo_ssao>
         <cap_soft_water x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_soft_water</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_soft_water</text>
         </cap_soft_water>
         <check_soft_water x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_soft_water" group="mm_opt_video_adv" depend="vid"/>
         </check_soft_water>
         <cap_soft_particles x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_soft_particles</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_soft_particles</text>
         </cap_soft_particles>
         <check_soft_particles x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_soft_particles" group="mm_opt_video_adv" depend="vid"/>
         </check_soft_particles>
         <cap_dof x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_dof</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_dof</text>
         </cap_dof>
         <check_dof x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_dof_enable" group="mm_opt_video_adv" depend="vid"/>
         </check_dof>
         <cap_volumetric_light x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_volumetric_light</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_volumetric_light</text>
         </cap_volumetric_light>
         <check_volumetric_light x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r2_volumetric_lights" group="mm_opt_video_adv" depend="vid"/>
         </check_volumetric_light>
         <cap_r3_msaa_alphatest x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_msaa_alphatest</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_msaa_alphatest</text>
         </cap_r3_msaa_alphatest>
         <combo_r3_msaa_alphatest x="234.67" y="2.84" width="187.73" height="25.6" shape="field" list_length="8" always_show_scroll="0">
             <options_item entry="r3_msaa_alphatest" group="mm_opt_video"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </combo_r3_msaa_alphatest>
         <cap_r3_msaa_opt x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_r3_DX10_1</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_r3_DX10_1</text>
         </cap_r3_msaa_opt>
         <check_r3_msaa_opt x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r3_msaa_opt" group="mm_opt_video_adv" depend="vid"/>
         </check_r3_msaa_opt>
         <cap_r4_tessellation x="16" y="0" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_r4_enable_tessellation</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_r4_enable_tessellation</text>
         </cap_r4_tessellation>
         <check_r4_tessellation x="234.67" y="5.69" width="14.93" height="19.91" shape="check">
             <options_item entry="r4_enable_tessellation" group="mm_opt_video_adv" depend="vid"/>
         </check_r4_tessellation>
         <btn_to_simply x="234.67" y="671.29" width="187.73" height="27.02">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c">ui_mm_simply</text>
+            <text font="graffiti19" font_size="15.64" align="c" vert_align="c">ui_mm_simply</text>
         </btn_to_simply>
     </video_adv>
     <tab_sound>
         <cap_mastervolume x="16" y="9.96" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_master_volume</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_master_volume</text>
         </cap_mastervolume>
         <track_mastervolume x="234.67" y="14.93" width="139.73" height="21.33">
             <options_item entry="snd_volume_eff" group="mm_opt_sound"/>
         </track_mastervolume>
         <cap_musicvolume x="16" y="41.24" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_music_volume</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_music_volume</text>
         </cap_musicvolume>
         <track_musicvolume x="234.67" y="46.22" width="139.73" height="21.33">
             <options_item entry="snd_volume_music" group="mm_opt_sound"/>
         </track_musicvolume>
         <cap_snd_device x="16" y="72.53" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_snd_device</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_snd_device</text>
         </cap_snd_device>
         <list_snd_device x="234.67" y="75.38" width="187.73" height="25.6" shape="field" list_length="8" always_show_scroll="0">
             <options_item entry="snd_device" group="mm_opt_sound"/>
-            <list_font font="letterica18" color="$text"/>
+            <list_font font="letterica18" font_size="14.93" color="$text"/>
         </list_snd_device>
         <cap_check_eax x="16" y="103.82" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_eax</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_eax</text>
         </cap_check_eax>
         <check_eax x="234.67" y="109.51" width="14.93" height="19.91" shape="check">
             <options_item entry="snd_efx" group="mm_opt_sound"/>
         </check_eax>
         <cap_check_dynamic_music x="16" y="135.11" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_dynamic_music</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_dynamic_music</text>
         </cap_check_dynamic_music>
         <check_dynamic_music x="234.67" y="140.8" width="14.93" height="19.91" shape="check">
             <options_item entry="g_dynamic_music" group="mm_opt_sound"/>
         </check_dynamic_music>
         <cap_captioning x="16" y="166.4" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_cc_captioning</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_cc_captioning</text>
         </cap_captioning>
         <tab_captioning x="234.67" y="166.4" width="187.73" height="93.87" radio="1">
             <button x="0" y="5.69" width="187.73" height="19.91" id="none">
                 <shape style="check"/>
-                <text x="22.4" font="letterica18" align="l" vert_align="c" color="$text">ui_mm_cc_none</text>
+                <text x="22.4" font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_cc_none</text>
             </button>
             <button x="0" y="36.98" width="187.73" height="19.91" id="storyonly">
                 <shape style="check"/>
-                <text x="22.4" font="letterica18" align="l" vert_align="c" color="$text">ui_mm_cc_storyonly</text>
+                <text x="22.4" font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_cc_storyonly</text>
             </button>
             <button x="0" y="68.27" width="187.73" height="19.91" id="all">
                 <shape style="check"/>
-                <text x="22.4" font="letterica18" align="l" vert_align="c" color="$text">ui_mm_cc_all</text>
+                <text x="22.4" font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_cc_all</text>
             </button>
         </tab_captioning>
         <cap_check_closed_captions x="16" y="260.27" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_cc_icc</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_cc_icc</text>
         </cap_check_closed_captions>
         <check_closed_captions x="234.67" y="265.96" width="14.93" height="19.91" shape="check">
         </check_closed_captions>
     </tab_sound>
     <tab_controls>
         <cap_aim_toggle x="16" y="9.96" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_aim_toggle</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_aim_toggle</text>
         </cap_aim_toggle>
         <check_aim_toggle x="234.67" y="15.64" width="14.93" height="19.91" shape="check">
             <options_item entry="wpn_aim_toggle" group="mm_opt_controls"/>
         </check_aim_toggle>
         <cap_check_mouseinvert x="16" y="41.24" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_invert_mouse</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_invert_mouse</text>
         </cap_check_mouseinvert>
         <check_mouseinvert x="234.67" y="46.93" width="14.93" height="19.91" shape="check">
             <options_item entry="mouse_invert" group="mm_opt_controls"/>
         </check_mouseinvert>
         <cap_mousesens x="16" y="72.53" width="213.33" height="31.29">
-            <text font="letterica18" align="l" vert_align="c" color="$text">ui_mm_mouse_sense</text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text">ui_mm_mouse_sense</text>
         </cap_mousesens>
         <track_mousesens x="234.67" y="77.51" width="139.73" height="21.33" step="0.01">
             <options_item entry="mouse_sens" group="mm_opt_controls"/>
@@ -992,41 +992,41 @@
         <key_binding x="7.47" y="110.93" width="429.87" height="546.13">
             <header_1 x="0" y="0" width="202.67" height="22.76">
                 <auto_static x="0" y="0" width="202.67" height="22.76">
-                    <text font="letterica16" align="l" vert_align="c" color="$text_muted">ui_mm_action</text>
+                    <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">ui_mm_action</text>
                 </auto_static>
             </header_1>
             <header_2 x="202.67" y="0" width="106.67" height="22.76">
                 <auto_static x="0" y="0" width="106.67" height="22.76">
-                    <text font="letterica16" align="l" vert_align="c" color="$text_muted">ui_mm_key</text>
+                    <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">ui_mm_key</text>
                 </auto_static>
             </header_2>
             <header_3 x="309.33" y="0" width="120.53" height="22.76">
                 <auto_static x="0" y="0" width="120.53" height="22.76">
-                    <text font="letterica16" align="l" vert_align="c" color="$text_muted">ui_mm_alternative</text>
+                    <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">ui_mm_alternative</text>
                 </auto_static>
             </header_3>
             <frame x="0" y="25.6" width="429.87" height="520.53"/>
             <list x="0" y="25.6" width="429.87" height="520.53" item_height="24.18" always_show_scroll="1">
-                <group_name font="letterica18" color="$accent"/>
-                <item_text font="letterica16" color="$text"/>
+                <group_name font="letterica18" font_size="14.93" color="$accent"/>
+                <item_text font="letterica18" font_size="14.22" color="$text"/>
             </list>
             <scroll_view x="0" y="25.6" width="429.87" height="520.53" always_show_scroll="1" vert_interval="3">
                 <item_group x="0" y="0" width="413.87" height="24.18">
-                    <text font="letterica18" align="l" vert_align="c" color="$accent"></text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$accent"></text>
                 </item_group>
                 <item_key x="0" y="0" width="413.87" height="24.18">
-                    <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+                    <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
                 </item_key>
             </scroll_view>
         </key_binding>
         <btn_default x="234.67" y="671.29" width="187.73" height="27.02">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c">ui_mm_default</text>
+            <text font="graffiti19" font_size="15.64" align="c" vert_align="c">ui_mm_default</text>
         </btn_default>
     </tab_controls>
     <download_static x="650.67" y="682.67" width="362.67" height="71.11" shape="case"/>
     <download_text x="661.33" y="688.36" width="266.67" height="25.6">
-        <text font="letterica16" align="l" vert_align="c" color="$text">mm_mp_progress</text>
+        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text">mm_mp_progress</text>
     </download_text>
     <progress_download x="661.33" y="722.49" width="266.67" height="11.38" horz="1" min="0" max="100" pos="0">
         <progress shape="sys_bar_fill"/>
@@ -1034,6 +1034,6 @@
     </progress_download>
     <btn_cancel_download x="938.67" y="702.58" width="69.33" height="32.71">
         <shape style="button"/>
-        <text font="graffiti19" align="c" vert_align="c">mm_mp_cancel</text>
+        <text font="graffiti19" font_size="15.64" align="c" vert_align="c">mm_mp_cancel</text>
     </btn_cancel_download>
 </w>

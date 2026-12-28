@@ -69,7 +69,7 @@ def pda(p):
     p.leaf('module_page', *page(p))
 
     p.head('clock_wnd', GX + w - 188, GY + 3, 120, 32, size=28, align='r', color='screen_ink')
-    p.text('clock_date_wnd', GX + w - 188, GY + 34, 120, 24, size=20, align='r', color='screen_ink')
+    p.text('clock_date_wnd', GX + w - 198, GY + 33, 130, 26, size=23, align='r', color='screen_ink')
     p.tool('close_button', GX + w - 54, GY + 9, 'cross', size=44, hint='pda_btn_close')
     p.leaf('hint_strip', GX, GY + h - STRIP, w, STRIP)
 
@@ -81,7 +81,7 @@ def pda(p):
 
     with p.node('hint_wnd', 0, 0, 330, 100):
         p.leaf('background', 0, 0, 330, 100, border=8, shape='tooltip')
-        p.text('text', 18, 17, 294, 66, wrap=True)
+        p.text('text', 18, 17, 294, 66, wrap=True, line=27)
 
 
 def disabled(p):

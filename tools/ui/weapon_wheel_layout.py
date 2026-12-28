@@ -18,7 +18,7 @@ def wheel(p):
         p.comment('the name of what is pointed at; one too long for the line is set smaller, in two')
         p.head('title', cx - 170, cy - 46, 340, 56, size=40, align='c')
         p.text('title_long', cx - 170, cy - 74, 340, 80, size=26, align='c', valign='b', stencil=True, wrap=True)
-        p.comment('what is loaded or how many are left; the word of an empty place')
+        p.comment('what is loaded or how many are left; the rounds beside those in the weapon; the word of an empty place')
         p.leaf('rounds', cx - 145, cy + 24, 290, 26)
         p.text('detail', cx - 170, cy + 20, 340, 32, size=22, color='text_dim', align='c')
 

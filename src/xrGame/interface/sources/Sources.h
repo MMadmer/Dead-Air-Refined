@@ -38,6 +38,9 @@ void detach_pda();
 void attach_pda_pages();
 void detach_pda_pages();
 // the talk, the sleep, the questions of the game
+// The scripts begin anew: another game was loaded.
+void forget_scripts();
+
 void attach_talk();
 void detach_talk();
 // the main menu

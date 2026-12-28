@@ -56,8 +56,16 @@ public:
     void SetShader(const ui_shader& sh)
     {
         hShader = sh;
+        m_given = {};
         Changed();
     }
+    // The picture as its name was given, and whether it is a part of a sheet. A script may give the same one every frame.
+    void Give(const shared_str& picture, const shared_str& shader, bool of_sheet) { m_given = {picture, shader, of_sheet}; }
+    bool Holds(const shared_str& picture, const shared_str& shader) const
+    {
+        return m_given.picture.size() && m_given.picture == picture && m_given.shader == shader;
+    }
+    bool OfSheet() const { return m_given.of_sheet; }
     // The window that shows the item: it is stale when the item changes.
     void SetOwner(CUIWindow* owner) { m_owner = owner; }
     void Render();
@@ -81,6 +89,7 @@ public:
     {
         Change(TextureRect, r);
         uFlags.set(flValidTextureRect, true);
+        m_given = {};
     }
     const Frect& GetTextureRect() const { return TextureRect; };
     IC Fvector2 GetSize() const { return vSize; }
@@ -97,6 +106,13 @@ private:
     void RenderInternal(const Fvector2& pos, UIQuads& quads);
     void RenderInternal(float angle, UIQuads& quads);
 
+    struct Given
+    {
+        shared_str picture, shader;
+        bool of_sheet{};
+    };
+
     shared_str m_texture;
     shared_str m_shader;
+    Given m_given;
 };

@@ -26,6 +26,15 @@ public:
     pcstr GetDebugType() override { return "ui_actor_state_wnd"; }
 
 private:
+    // The hint as it was drawn: it goes with the cursor.
+    struct HintSeen
+    {
+        shared_str words;
+        float x{}, y{};
+
+        bool operator==(const HintSeen&) const = default;
+    };
+
     void ShowDose(const ui::BodyDose& dose);
     void ShowShields(const std::array<float, size_t(ui::BodyShield::Count)>& shields);
 
@@ -37,6 +46,6 @@ private:
     ui_actor_state_item* m_main{};
     std::array<ui_actor_state_item*, size_t(ui::BodyShield::Count)> m_shields{};
     UIHint* m_hint_wnd{};
-    bool m_hint_seen{};
+    HintSeen m_hint_seen;
     ui::Binder m_binder;
 };

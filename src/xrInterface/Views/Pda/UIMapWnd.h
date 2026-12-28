@@ -116,6 +116,7 @@ private:
     void UpdateZoom(bool more, float by = 1.2f);
     void UpdateScroll();
     void FlyTo(const Fvector2& centre, float zoom);
+    void ShiftFlight(const Fvector2& before);
     void Take(Flight::Leg leg);
     void UpdateFlight();
     void ShowHint(CUIWindow* owner, const Frect& room);

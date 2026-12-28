@@ -31,10 +31,6 @@ function New-DeadAirCompatibilityArchive {
     $compatibilityStageRoot = Join-Path $WorkRoot "compatibility-stage"
     $compatibilityStageGameRoot = Join-Path $compatibilityStageRoot "gamedata"
     $compatibilityVerifyRoot = Join-Path $WorkRoot "compatibility-verify"
-    $coreCompatibilityOverrides = @(
-        "scripts\ui_load_dialog.script",
-        "scripts\ui_save_dialog.script"
-    )
 
     $converter = [IO.Path]::GetFullPath($ConverterPath)
     if (-not (Test-Path -LiteralPath $converter -PathType Leaf)) {
@@ -75,14 +71,6 @@ function New-DeadAirCompatibilityArchive {
         $packFiles = @(Get-ChildItem -LiteralPath $packTarget -Recurse -File)
         Write-Host ("shader pack: {0} files, {1:N1} MB" -f $packFiles.Count,
             (($packFiles | Measure-Object -Property Length -Sum).Sum / 1MB))
-    }
-
-    # These core scripts must shadow the original packed Dead Air copies.
-    foreach ($relativePath in $coreCompatibilityOverrides) {
-        $sourcePath = Join-Path $RepositoryRoot "res\gamedata\$relativePath"
-        $destinationPath = Join-Path $compatibilityStageGameRoot $relativePath
-        New-Item -ItemType Directory -Path (Split-Path -Parent $destinationPath) -Force | Out-Null
-        Copy-Item -LiteralPath $sourcePath -Destination $destinationPath -Force
     }
 
     # The engine's own strings (loading stages, engine menu rows). The string table folds them in

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\actor_menu_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <properties_box>
         <shape style="menu" mark="left" mark_size="2.84" mark_color="$accent_dim">
         </shape>
         <list x="0" y="0" width="5.33" height="7.11" item_height="29.87" always_show_scroll="0" can_select="1" top_indent="5.69" bottom_indent="5.69" right_ident="12.8" left_ident="12.8" scroll_profile="thin">
-            <font font="letterica16" color="$text"/>
+            <font font="letterica18" font_size="14.22" color="$text"/>
             <item shape="menu_row"/>
         </list>
     </properties_box>
@@ -71,10 +71,10 @@
         <icon_over x="276.27" y="0" width="92.8" height="106.67" shape="portrait_frame"/>
     </actor_ch_info>
     <actor_money_static x="21.33" y="9.96" width="254.93" height="106.67">
-        <text font="graffiti32" align="l" vert_align="c" color="$text"></text>
+        <text font="graffiti32" font_size="28.44" align="l" vert_align="c" color="$text"></text>
     </actor_money_static>
     <actor_weight x="34.13" y="688.36" width="58.67" height="21.33">
-        <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+        <text font="graffiti19" font_size="18.49" align="l" vert_align="c" color="$text"></text>
     </actor_weight>
     <actor_weight_bar x="93.87" y="693.33" width="274.13" height="11.38" hint_delay="500">
         <track shape="load_track"/>
@@ -91,28 +91,28 @@
         <icon_over x="268.8" y="0" width="92.8" height="106.67" shape="portrait_frame"/>
         <!-- alone_y: with neither a patch nor money under it -->
         <name_static x="9.6" y="5.69" width="226.13" height="32.71" alone_y="36.98">
-            <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
         </name_static>
         <!-- x: how far behind the name; which look it has is said by the attitude -->
         <attitude_sign x="11.73" y="0" width="8.53" height="11.38" shape="attitude_neutral"/>
         <commumity_icon x="7.47" y="45.51" width="40.53" height="54.04" stretch="1"/>
     </partner_ch_info>
     <partner_money_static x="712.53" y="65.42" width="202.67" height="34.13">
-        <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+        <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
     </partner_money_static>
     <box_name x="664.53" y="9.96" width="248.53" height="106.67">
-        <text font="graffiti32" align="l" vert_align="c" color="$text" complex_mode="1"></text>
+        <text font="graffiti32" font_size="28.44" align="l" vert_align="c" color="$text" complex_mode="1" line_height="36.27"></text>
     </box_name>
     <box_picture x="923.73" y="9.96" width="92.8" height="106.67"/>
     <takeall_button x="659.2" y="679.82" width="353.07" height="38.4" hint="ui_st_take_all_hint">
         <window_name>takeall_button</window_name>
         <shape style="button_primary"/>
-        <text font="graffiti19" align="c" vert_align="c">ui_st_take_all</text>
+        <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_take_all</text>
         <auto_static x="277.33" y="10.67" width="12.8" height="17.07">
             <shape kind="weight" fill="$button_text"/>
         </auto_static>
         <partner_weight x="294.4" y="0" width="55.47" height="38.4">
-            <text font="graffiti19" align="l" vert_align="c" color="$button_text"></text>
+            <text font="graffiti19" font_size="17.07" align="l" vert_align="c" color="$button_text"></text>
         </partner_weight>
     </takeall_button>
     <dragdrop_bag x="21.5" y="170.67" width="350.6" height="492" cell_width="31" cell_height="41" rows_num="12" cols_num="11" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
@@ -142,17 +142,17 @@
     <trade_barter_button x="11.73" y="324.27" width="360.53" height="38.4" hint="ui_st_barter_hint">
         <window_name>trade_barter_button</window_name>
         <shape style="button_primary"/>
-        <text font="graffiti19" align="c" vert_align="c">ui_st_barter</text>
+        <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_barter</text>
     </trade_barter_button>
     <trade_sell_button x="11.73" y="324.27" width="360.53" height="38.4" hint="ui_st_sell_hint">
         <window_name>trade_sell_button</window_name>
         <shape style="button_primary"/>
-        <text font="graffiti19" align="c" vert_align="c">ui_st_sell</text>
+        <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_sell</text>
     </trade_sell_button>
     <trade_buy_button x="659.2" y="324.27" width="353.07" height="38.4" hint="ui_st_buy_hint">
         <window_name>trade_buy_button</window_name>
         <shape style="button_primary"/>
-        <text font="graffiti19" align="c" vert_align="c">ui_st_buy</text>
+        <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_buy</text>
     </trade_buy_button>
     <right_delimiter x="7.47" y="9.96" width="369.07" height="438.04">
         <auto_static x="4.27" y="119.47" width="360.53" height="173.51" shape="inset"/>
@@ -162,10 +162,10 @@
             <shape kind="weight" fill="$button_text"/>
         </trade_caption>
         <trade_weight_max x="32" y="314.31" width="69.33" height="38.4">
-            <text font="graffiti19" align="l" vert_align="c" color="$button_text"></text>
+            <text font="graffiti19" font_size="15.64" align="l" vert_align="c" color="$button_text"></text>
         </trade_weight_max>
         <trade_price x="184.53" y="314.31" width="169.6" height="38.4">
-            <text font="graffiti19" align="r" vert_align="c" color="$button_text"></text>
+            <text font="graffiti19" font_size="18.49" align="r" vert_align="c" color="$button_text"></text>
         </trade_price>
     </right_delimiter>
     <left_delimiter x="654.93" y="9.96" width="361.6" height="438.04">
@@ -176,10 +176,10 @@
             <shape kind="weight" fill="$button_text"/>
         </trade_caption>
         <trade_weight_max x="32" y="314.31" width="69.33" height="38.4">
-            <text font="graffiti19" align="l" vert_align="c" color="$button_text"></text>
+            <text font="graffiti19" font_size="15.64" align="l" vert_align="c" color="$button_text"></text>
         </trade_weight_max>
         <trade_price x="180.8" y="314.31" width="165.87" height="38.4">
-            <text font="graffiti19" align="r" vert_align="c" color="$button_text"></text>
+            <text font="graffiti19" font_size="18.49" align="r" vert_align="c" color="$button_text"></text>
         </trade_price>
     </left_delimiter>
     <dragdrop_actor_trade x="21.5" y="133.69" width="350.6" height="164" cell_width="31" cell_height="41" rows_num="4" cols_num="11" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
@@ -532,16 +532,16 @@
     </dragdrop_quick_slots>
     <quick_slot_highlight x="384" y="406.76" width="62.73" height="59.73" dx="67" shape="slot_related"/>
     <quick_slot1_text x="388.27" y="448" width="32" height="15.64">
-        <text font="letterica16" align="l" vert_align="c" color="$text_muted">quick_use_str_1</text>
+        <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">quick_use_str_1</text>
     </quick_slot1_text>
     <quick_slot2_text x="455.27" y="448" width="32" height="15.64">
-        <text font="letterica16" align="l" vert_align="c" color="$text_muted">quick_use_str_2</text>
+        <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">quick_use_str_2</text>
     </quick_slot2_text>
     <quick_slot3_text x="522.27" y="448" width="32" height="15.64">
-        <text font="letterica16" align="l" vert_align="c" color="$text_muted">quick_use_str_3</text>
+        <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">quick_use_str_3</text>
     </quick_slot3_text>
     <quick_slot4_text x="589.27" y="448" width="32" height="15.64">
-        <text font="letterica16" align="l" vert_align="c" color="$text_muted">quick_use_str_4</text>
+        <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted">quick_use_str_4</text>
     </quick_slot4_text>
     <dragdrop_belt x="393.23" y="475.73" width="245" height="47" cell_width="35" cell_height="47" rows_num="1" cols_num="7" a="0">
         <cells>
@@ -561,30 +561,30 @@
         <hint_wnd x="0" y="0" width="240" height="120.18">
             <background x="0" y="0" width="240" height="120.18" border="10" shape="tooltip"/>
             <text x="9.07" y="9.96" width="221.87" height="100.27" always_show_scroll="0" fit_to_height="1" complex_mode="1">
-                <font font="letterica16" color="$text_dim" align="l" vert_align="t"/>
+                <font font="letterica18" font_size="14.22" color="$text_dim" align="l" vert_align="t"/>
             </text>
         </hint_wnd>
         <auto_static x="8.53" y="12.8" width="14.93" height="19.91">
-            <shape kind="heart" fill="$health"/>
+            <shape kind="heart" fill="$text"/>
         </auto_static>
         <health_state x="30.93" y="12.8" width="201.6" height="19.91">
             <hint_text delay="800">st_da_state_health</hint_text>
             <state_progress x="0" y="0" width="201.6" height="19.91" horz="1" min="0" max="1" pos="0">
                 <progress>
-                    <shape style="bar_fill" fill="$health" segment="1.6" gap="1.07" every="5"/>
+                    <shape style="bar_fill" fill="$health" segment="3.56" gap="1.42" every="5"/>
                 </progress>
                 <background shape="bar_track"/>
             </state_progress>
         </health_state>
         <auto_static x="8.53" y="44.09" width="14.93" height="19.91">
-            <shape kind="cutlery" fill="$satiety"/>
+            <shape kind="cutlery" fill="$text"/>
         </auto_static>
         <!-- satiety, whatever its name -->
         <stamina_state x="30.93" y="47.64" width="201.6" height="12.8">
             <hint_text delay="800">st_da_state_satiety</hint_text>
             <state_progress x="0" y="0" width="201.6" height="12.8" horz="1" min="0" max="1" pos="0">
                 <progress>
-                    <shape style="bar_fill" fill="$satiety" segment="1.6" gap="1.07" every="5"/>
+                    <shape style="bar_fill" fill="$satiety" segment="3.56" gap="1.42" every="0"/>
                 </progress>
                 <background shape="bar_track"/>
             </state_progress>
@@ -624,7 +624,7 @@
             </icon>
             <state_progress x="18.13" y="2.13" width="98.67" height="12.8" horz="1" min="0" max="1" pos="0">
                 <progress>
-                    <shape style="bar_fill" fill="$protection" segment="1.6" gap="1.07" every="5"/>
+                    <shape style="bar_fill" fill="$protection" segment="3.56" gap="1.42" every="5"/>
                 </progress>
                 <background shape="bar_track"/>
             </state_progress>
@@ -636,7 +636,7 @@
             </icon>
             <state_progress x="18.13" y="2.13" width="98.67" height="12.8" horz="1" min="0" max="1" pos="0">
                 <progress>
-                    <shape style="bar_fill" fill="$protection" segment="1.6" gap="1.07" every="5"/>
+                    <shape style="bar_fill" fill="$protection" segment="3.56" gap="1.42" every="5"/>
                 </progress>
                 <background shape="bar_track"/>
             </state_progress>
@@ -648,7 +648,7 @@
             </icon>
             <state_progress x="18.13" y="2.13" width="98.67" height="12.8" horz="1" min="0" max="1" pos="0">
                 <progress>
-                    <shape style="bar_fill" fill="$protection" segment="1.6" gap="1.07" every="5"/>
+                    <shape style="bar_fill" fill="$protection" segment="3.56" gap="1.42" every="5"/>
                 </progress>
                 <background shape="bar_track"/>
             </state_progress>
@@ -660,7 +660,7 @@
             </icon>
             <state_progress x="18.13" y="2.13" width="98.67" height="12.8" horz="1" min="0" max="1" pos="0">
                 <progress>
-                    <shape style="bar_fill" fill="$protection" segment="1.6" gap="1.07" every="5"/>
+                    <shape style="bar_fill" fill="$protection" segment="3.56" gap="1.42" every="5"/>
                 </progress>
                 <background shape="bar_track"/>
             </state_progress>
@@ -672,7 +672,7 @@
             </icon>
             <state_progress x="18.13" y="2.13" width="98.67" height="12.8" horz="1" min="0" max="1" pos="0">
                 <progress>
-                    <shape style="bar_fill" fill="$protection" segment="1.6" gap="1.07" every="5"/>
+                    <shape style="bar_fill" fill="$protection" segment="3.56" gap="1.42" every="5"/>
                 </progress>
                 <background shape="bar_track"/>
             </state_progress>
@@ -684,7 +684,7 @@
             </icon>
             <state_progress x="18.13" y="2.13" width="98.67" height="12.8" horz="1" min="0" max="1" pos="0">
                 <progress>
-                    <shape style="bar_fill" fill="$protection" segment="1.6" gap="1.07" every="5"/>
+                    <shape style="bar_fill" fill="$protection" segment="3.56" gap="1.42" every="5"/>
                 </progress>
                 <background shape="bar_track"/>
             </state_progress>
@@ -696,7 +696,7 @@
             </icon>
             <state_progress x="18.13" y="2.13" width="98.67" height="12.8" horz="1" min="0" max="1" pos="0">
                 <progress>
-                    <shape style="bar_fill" fill="$protection" segment="1.6" gap="1.07" every="5"/>
+                    <shape style="bar_fill" fill="$protection" segment="3.56" gap="1.42" every="5"/>
                 </progress>
                 <background shape="bar_track"/>
             </state_progress>
@@ -708,7 +708,7 @@
             </icon>
             <state_progress x="18.13" y="2.13" width="98.67" height="12.8" horz="1" min="0" max="1" pos="0">
                 <progress>
-                    <shape style="bar_fill" fill="$protection" segment="1.6" gap="1.07" every="5"/>
+                    <shape style="bar_fill" fill="$protection" segment="3.56" gap="1.42" every="5"/>
                 </progress>
                 <background shape="bar_track"/>
             </state_progress>
@@ -717,9 +717,29 @@
     <hint_wnd x="0" y="0" width="240" height="120.18">
         <background x="0" y="0" width="240" height="120.18" border="10" shape="tooltip"/>
         <text x="9.07" y="9.96" width="221.87" height="100.27" always_show_scroll="0" fit_to_height="1" complex_mode="1">
-            <font font="letterica16" color="$text_dim" align="l" vert_align="t"/>
+            <font font="letterica18" font_size="14.22" color="$text_dim" align="l" vert_align="t"/>
         </text>
     </hint_wnd>
+    <!-- With a gamepad: where the card of the chosen thing stands, so that it does not cover those beside it. Of the tops it takes the lowest one it fits under; info_back lies under it down to the bottom of the room. -->
+    <info_places>
+        <inventory x="661.33" y="9.96" width="230.4" height="713.96"/>
+        <upgrade x="390.4" y="15.64" width="230.4" height="708.27"/>
+        <search x="384" y="9.96" width="263.47" height="713.96">
+            <top y="285.87"/>
+            <top y="406.76"/>
+            <top y="472.18"/>
+            <top y="531.91"/>
+        </search>
+        <trade x="384" y="9.96" width="263.47" height="713.96">
+            <top y="285.87"/>
+            <top y="406.76"/>
+            <top y="472.18"/>
+            <top y="531.91"/>
+        </trade>
+    </info_places>
+    <info_back x="384" y="9.96" width="263.47" height="713.96">
+        <shape kind="glass" fill="$panel"/>
+    </info_back>
     <hint_strip x="7.47" y="729.6" width="640" height="28.44"/>
     <hint_strip_wide x="7.47" y="729.6" width="1009.07" height="28.44"/>
     <!-- Before a technician: the grids that have a place here move to it, the others are not shown. -->
@@ -742,7 +762,7 @@
             <auto_static x="293.33" y="456.53" width="4.27" height="267.38" shape="post"/>
         </frame>
         <actor_weight x="34.13" y="419.56" width="58.67" height="21.33">
-            <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti19" font_size="18.49" align="l" vert_align="c" color="$text"></text>
         </actor_weight>
         <actor_weight_bar x="93.87" y="424.53" width="274.13" height="11.38" hint_delay="500">
             <track shape="load_track"/>

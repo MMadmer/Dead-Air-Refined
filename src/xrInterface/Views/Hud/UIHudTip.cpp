@@ -211,9 +211,16 @@ void CUIHudTip::ShowTip(const ui::HudTip& tip)
         return;
     m_action->Show(any);
     m_action->Tell(tip, words ? ui::hud_look::WidthOf(*m_words) : 0.f);
-    // The words stand in the middle, a half of the key's room to the right.
-    if (words)
-        m_words->SetTextOffset(m_action->KeyRoom() * 0.5f, m_words->TextItemControl()->GetTextOffset().y);
+    PlaceWords();
+}
+
+// The words stand in the middle, a half of the key's room to the right: another device has a wider key or a narrower one.
+void CUIHudTip::PlaceWords()
+{
+    if (!m_action || !m_words->IsShown())
+        return;
+    if (const float room = m_action->KeyRoom(); std::exchange(m_key_room, room) != room)
+        m_words->SetTextOffset(room * 0.5f, m_words->TextItemControl()->GetTextOffset().y);
 }
 
 void CUIHudTip::ShowThing()
@@ -228,5 +235,6 @@ void CUIHudTip::ShowThing()
 void CUIHudTip::Update()
 {
     m_binder.Show(ui::hud());
+    PlaceWords();
     CUIWindow::Update();
 }

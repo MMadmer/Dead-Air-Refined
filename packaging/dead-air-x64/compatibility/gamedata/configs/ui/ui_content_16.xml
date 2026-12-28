@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\system_windows_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <main x="282.67" y="134.4" width="458.67" height="499.2">
         <auto_static x="-282.67" y="-134.4" width="1024" height="768" shape="sys_shade"/>
         <auto_static x="-5.87" y="-5.69" width="470.4" height="514.84" shape="shadow"/>
         <auto_static x="0" y="0" width="458.67" height="499.2" shape="case"/>
         <auto_static x="7.47" y="9.96" width="443.73" height="41.24" shape="net"/>
         <caption x="19.2" y="9.96" width="420.27" height="41.24">
-            <text font="graffiti22" align="l" vert_align="c" color="$text">st_content_caption</text>
+            <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text">st_content_caption</text>
         </caption>
         <auto_static x="7.47" y="51.2" width="443.73" height="5.69" shape="bar"/>
         <auto_static x="0" y="0" width="458.67" height="9.96" shape="post"/>
@@ -21,25 +21,25 @@
             <auto_static x="0" y="0" width="420.27" height="284.44" shape="portrait_frame"/>
         </picture>
         <size x="19.2" y="368.36" width="420.27" height="19.91">
-            <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text"></text>
         </size>
         <error x="41.6" y="368.36" width="397.87" height="19.91">
             <auto_static x="-22.4" y="1.78" width="12.27" height="16.36">
                 <shape kind="cross" fill="$negative" border="2"/>
             </auto_static>
-            <text font="letterica16" align="l" vert_align="c" complex_mode="1" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="c" complex_mode="1" color="$text" line_height="18.2"></text>
         </error>
         <progress x="19.2" y="399.64" width="420.27" height="24.18" horz="1" min="0" max="100" pos="0">
-            <progress shape="sys_bar_fill"/>
+            <progress shape="sys_bar_tall"/>
             <background shape="sys_bar_track"/>
         </progress>
         <action x="18.13" y="440.89" width="208.53" height="34.13">
             <shape style="button_primary"/>
-            <text font="graffiti19" align="c" vert_align="c">st_content_repair</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_content_repair</text>
         </action>
         <exit x="232" y="440.89" width="208.53" height="34.13">
             <shape style="button"/>
-            <text font="graffiti19" align="c" vert_align="c">st_content_exit</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_content_exit</text>
         </exit>
     </main>
 </w>

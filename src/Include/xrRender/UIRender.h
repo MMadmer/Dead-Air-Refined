@@ -26,11 +26,20 @@ struct UIVertex
 // one begins at zero.
 struct UIShapeQuad
 {
+    // What a motion of another size does to the numbers of a shape.
+    enum class Growth : u32
+    {
+        Length, // mode[2] grows with it
+        Number, // mode[2] is a number or an angle
+        Ticks,  // so it is, and a tick and a gap are whole pixels
+    };
+
     float x, y, half_x, half_y; // the centre and half the size
     float margin;               // how far past the rectangle it draws: the fade of an edge, a pictogram's glow
     float radius, border;
     u32 fill, line;
     float mode[4]; // xms_ui_shape.ps names them
+    Growth growth;
 };
 
 // A place in what a surface holds: how many commands, corners and shapes stand before it.

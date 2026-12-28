@@ -2,114 +2,104 @@
 #include "FontManager.h"
 #include "xrEngine/GameFont.h"
 
-CFontManager::CFontManager()
+#include <algorithm>
+
+struct CFontManager::Known
 {
-    m_all_fonts.push_back(&pFontMedium); // used cpp
-    m_all_fonts.push_back(&pFontDI); // used cpp
-    m_all_fonts.push_back(&pFontArial14); // used xml
-    m_all_fonts.push_back(&pFontGraffiti19Russian);
-    m_all_fonts.push_back(&pFontGraffiti22Russian);
-    m_all_fonts.push_back(&pFontLetterica16Russian);
-    m_all_fonts.push_back(&pFontLetterica18Russian);
-    m_all_fonts.push_back(&pFontGraffiti32Russian);
-    m_all_fonts.push_back(&pFontGraffiti50Russian);
-    m_all_fonts.push_back(&pFontLetterica25);
-    m_all_fonts.push_back(&pFontStat);
+    std::string_view name;
+    pcstr section;
+    CGameFont* CFontManager::*font;
+    u8 flags{};
+};
 
-    FONTS_VEC_IT it = m_all_fonts.begin();
-    FONTS_VEC_IT it_e = m_all_fonts.end();
-    for (; it != it_e; ++it)
-        (**it) = nullptr;
+// In the order they are drawn.
+const CFontManager::Known CFontManager::s_known[] =
+{
+    { "medium",      "hud_font_medium",             &CFontManager::pFontMedium },
+    { "di",          "hud_font_di",                 &CFontManager::pFontDI, CGameFont::fsGradient | CGameFont::fsDeviceIndependent },
+    { "arial_14",    "ui_font_arial_14",            &CFontManager::pFontArial14 },
+    { "graffiti19",  "ui_font_graffiti19_russian",  &CFontManager::pFontGraffiti19Russian },
+    { "graffiti22",  "ui_font_graffiti22_russian",  &CFontManager::pFontGraffiti22Russian },
+    { "letterica16", "ui_font_letterica16_russian", &CFontManager::pFontLetterica16Russian },
+    { "letterica18", "ui_font_letterica18_russian", &CFontManager::pFontLetterica18Russian },
+    { "graffiti32",  "ui_font_graff_32",            &CFontManager::pFontGraffiti32Russian },
+    { "graffiti50",  "ui_font_graff_50",            &CFontManager::pFontGraffiti50Russian },
+    { "letterica25", "ui_font_letter_25",           &CFontManager::pFontLetterica25 },
+    { "small",       "stat_font",                   &CFontManager::pFontStat, CGameFont::fsDeviceIndependent },
+};
 
-    InitializeFonts();
+CFontManager::CFontManager() { InitializeFonts(); }
+
+CFontManager::~CFontManager()
+{
+    for (const Known& known : s_known)
+        xr_delete(this->*known.font);
 }
 
 void CFontManager::InitializeFonts()
 {
-    InitializeFont(pFontMedium, "hud_font_medium");
-    InitializeFont(pFontDI, "hud_font_di", CGameFont::fsGradient | CGameFont::fsDeviceIndependent);
-    InitializeFont(pFontArial14, "ui_font_arial_14");
-    InitializeFont(pFontGraffiti19Russian, "ui_font_graffiti19_russian");
-    InitializeFont(pFontGraffiti22Russian, "ui_font_graffiti22_russian");
-    InitializeFont(pFontLetterica16Russian, "ui_font_letterica16_russian");
-    InitializeFont(pFontLetterica18Russian, "ui_font_letterica18_russian");
-    InitializeFont(pFontGraffiti32Russian, "ui_font_graff_32");
-    InitializeFont(pFontGraffiti50Russian, "ui_font_graff_50");
-    InitializeFont(pFontLetterica25, "ui_font_letter_25");
-    InitializeFont(pFontStat, "stat_font", CGameFont::fsDeviceIndependent);
-}
-
-LPCSTR CFontManager::GetFontTexName(LPCSTR section)
-{
-    constexpr pcstr tex_names[] = { "texture800", "texture", "texture1600" };
-    int def_idx = 1; // default 1024x768
-    int idx = def_idx;
-
-    u32 h = Device.dwHeight;
-
-    if (h <= 600)
-        idx = 0;
-    else if (h <= 1024)
-        idx = 1;
-    else
-        idx = 2;
-
-    while (idx >= 0)
+    for (const Known& known : s_known)
+        InitializeFont(this->*known.font, known, 0.f);
+    for (Sized& sized : m_sized)
     {
-        if (pSettings->line_exist(section, tex_names[idx]))
-            return pSettings->r_string(section, tex_names[idx]);
-        --idx;
+        CGameFont* font = sized.font.get();
+        InitializeFont(font, *sized.known, sized.size);
     }
-    return pSettings->r_string(section, tex_names[def_idx]);
 }
 
-void CFontManager::InitializeFont(CGameFont*& F, LPCSTR section, u32 flags)
+void CFontManager::InitializeFont(CGameFont*& font, const Known& known, float size)
 {
-    LPCSTR font_tex_name = GetFontTexName(section);
-    R_ASSERT(font_tex_name);
+    const pcstr section = known.section;
+    // The largest letters there are: CGameFont makes them as large as the screen asks.
+    const pcstr texture = pSettings->r_string(section, pSettings->line_exist(section, "texture1600") ? "texture1600" : "texture");
+    const pcstr shader = pSettings->r_string(section, "shader");
+    const float unit = float(Device.dwHeight) / UI_BASE_HEIGHT;
 
-    LPCSTR sh_name = pSettings->r_string(section, "shader");
-    if (!F)
-        F = xr_new<CGameFont>(sh_name, font_tex_name, flags);
+    if (font)
+        font->Initialize(shader, texture, size * unit);
     else
-        F->Initialize(sh_name, font_tex_name);
+        font = xr_new<CGameFont>(shader, texture, known.flags, size * unit);
 
-    // The size is an em in units of the interface.
     if (pSettings->line_exist(section, "face"))
-    {
-        const float size = pSettings->read_if_exists<float>(section, "face_size", 0.f);
-        F->UseFace(pSettings->r_string(section, "face"), size * float(Device.dwHeight) / UI_BASE_HEIGHT);
-    }
+        font->UseFace(pSettings->r_string(section, "face"),
+            (size > 0.f ? size : pSettings->read_if_exists<float>(section, "face_size", 0.f)) * unit);
 
-    if (pSettings->line_exist(section, "size"))
+    if (size <= 0.f && pSettings->line_exist(section, "size"))
     {
-        const float sz = pSettings->r_float(section, "size");
-        if (flags & CGameFont::fsDeviceIndependent)
-            F->SetHeightI(sz);
+        const float height = pSettings->r_float(section, "size");
+        if (known.flags & CGameFont::fsDeviceIndependent)
+            font->SetHeightI(height);
         else
-            F->SetHeight(sz);
+            font->SetHeight(height);
     }
     if (pSettings->line_exist(section, "interval"))
-        F->SetInterval(pSettings->r_fvector2(section, "interval"));
+        font->SetInterval(pSettings->r_fvector2(section, "interval"));
 }
 
-CFontManager::~CFontManager()
+CGameFont* CFontManager::Find(std::string_view name, float size)
 {
-    FONTS_VEC_IT it = m_all_fonts.begin();
-    FONTS_VEC_IT it_e = m_all_fonts.end();
-    for (; it != it_e; ++it)
-        xr_delete(**it);
+    const auto known = std::ranges::find(s_known, name, &Known::name);
+    if (known == std::end(s_known))
+        return nullptr;
+    if (size <= 0.f)
+        return this->*known->font;
+
+    for (const Sized& sized : m_sized)
+        if (sized.known == known && fsimilar(sized.size, size))
+            return sized.font.get();
+
+    CGameFont* font = nullptr;
+    InitializeFont(font, *known, size);
+    m_sized.push_back({known, size, std::unique_ptr<CGameFont>(font)});
+    return font;
 }
 
 void CFontManager::Render()
 {
-    FONTS_VEC_IT it = m_all_fonts.begin();
-    FONTS_VEC_IT it_e = m_all_fonts.end();
-    for (; it != it_e; ++it)
-        (**it)->OnRender();
+    for (const Known& known : s_known)
+        (this->*known.font)->OnRender();
+    for (const Sized& sized : m_sized)
+        sized.font->OnRender();
 }
 
-void CFontManager::OnUIReset()
-{
-    InitializeFonts();
-}
+void CFontManager::OnUIReset() { InitializeFonts(); }

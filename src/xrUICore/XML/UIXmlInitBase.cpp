@@ -20,20 +20,6 @@
 
 #include "xrEngine/IGame_Level.h"
 
-constexpr pcstr MEDIUM_FONT_NAME      = "medium";
-constexpr pcstr SMALL_FONT_NAME       = "small";
-
-constexpr pcstr GRAFFITI19_FONT_NAME  = "graffiti19";
-constexpr pcstr GRAFFITI22_FONT_NAME  = "graffiti22";
-constexpr pcstr GRAFFITI32_FONT_NAME  = "graffiti32";
-constexpr pcstr GRAFFITI50_FONT_NAME  = "graffiti50";
-
-constexpr pcstr LETTERICA16_FONT_NAME = "letterica16";
-constexpr pcstr LETTERICA18_FONT_NAME = "letterica18";
-constexpr pcstr LETTERICA25_FONT_NAME = "letterica25";
-
-constexpr pcstr DI_FONT_NAME          = "di";
-
 //////////////////////////////////////////////////////////////////////////
 
 constexpr pcstr COLOR_DEFINITIONS = "color_defs.xml";
@@ -43,9 +29,9 @@ CUIXmlInitBase::ColorDefs* CUIXmlInitBase::m_pColorDefs = nullptr;
 
 //////////////////////////////////////////////////////////////////////////
 
-Frect CUIXmlInitBase::GetFRect(const CUIXml& xml_doc, pcstr path, int index)
+Frect CUIXmlInitBase::GetFRect(CUIXml& xml_doc, pcstr path, int index)
 {
-    R_ASSERT4(xml_doc.NavigateToNode(path, index), "XML node not found", path, xml_doc.m_xml_file_name);
+    R_ASSERT4(xml_doc.Demand(path, index), "XML node not found", path, xml_doc.m_xml_file_name);
     Frect rect;
     rect.set(0, 0, 0, 0);
     rect.lt.x = xml_doc.ReadAttribFlt(path, index, "x");
@@ -58,7 +44,7 @@ Frect CUIXmlInitBase::GetFRect(const CUIXml& xml_doc, pcstr path, int index)
 
 bool CUIXmlInitBase::InitWindow(CUIXml& xml_doc, pcstr path, int index, CUIWindow* pWnd, bool fatal /*= true*/)
 {
-    const bool nodeExist = xml_doc.NavigateToNode(path, index);
+    const bool nodeExist = fatal ? xml_doc.Demand(path, index) : bool(xml_doc.NavigateToNode(path, index));
     if (!nodeExist)
     {
         R_ASSERT4(!fatal, "XML node not found", path, xml_doc.m_xml_file_name);
@@ -314,6 +300,7 @@ bool CUIXmlInitBase::InitText(CUIXml& xml_doc, pcstr path, int index, CUILines* 
         pLines->SetVTextAlignment(valTop);
 
     pLines->SetTextComplexMode(xml_doc.ReadAttribInt(path, index, "complex_mode", 0) ? true : false);
+    pLines->SetLineHeight(xml_doc.ReadAttribFlt(path, index, "line_height", 0.f));
 
     // Text coordinates
     // m_TextOffset can be already set during parent element creation (e.g. 3tButton)
@@ -331,7 +318,7 @@ bool CUIXmlInitBase::InitText(CUIXml& xml_doc, pcstr path, int index, CUILines* 
 
 bool CUIXmlInitBase::Init3tButton(CUIXml& xml_doc, pcstr path, int index, CUI3tButton* pWnd, bool fatal /*= true*/)
 {
-    const bool nodeExist = xml_doc.NavigateToNode(path, index);
+    const bool nodeExist = fatal ? xml_doc.Demand(path, index) : bool(xml_doc.NavigateToNode(path, index));
     if (!nodeExist)
     {
         R_ASSERT4(!fatal, "XML node not found", path, xml_doc.m_xml_file_name);
@@ -432,7 +419,7 @@ bool CUIXmlInitBase::InitSound(const CUIXml& xml_doc, pcstr path, int index, CUI
 
 bool CUIXmlInitBase::InitButton(CUIXml& xml_doc, pcstr path, int index, CUIButton* pWnd)
 {
-    R_ASSERT4(xml_doc.NavigateToNode(path, index), "XML node not found", path, xml_doc.m_xml_file_name);
+    R_ASSERT4(xml_doc.Demand(path, index), "XML node not found", path, xml_doc.m_xml_file_name);
 
     InitStatic(xml_doc, path, index, pWnd);
 
@@ -468,7 +455,7 @@ bool CUIXmlInitBase::InitButton(CUIXml& xml_doc, pcstr path, int index, CUIButto
 
 bool CUIXmlInitBase::InitProgressBar(CUIXml& xml_doc, pcstr path, int index, CUIProgressBar* pWnd, bool fatal /*= true*/)
 {
-    const bool nodeExist = xml_doc.NavigateToNode(path, index);
+    const bool nodeExist = fatal ? xml_doc.Demand(path, index) : bool(xml_doc.NavigateToNode(path, index));
     if (!nodeExist)
     {
         R_ASSERT4(!fatal, "XML node not found", path, xml_doc.m_xml_file_name);
@@ -675,70 +662,15 @@ bool CUIXmlInitBase::InitFont(const CUIXml& xml_doc, pcstr path, int index, u32&
     color = GetColor(xml_doc, path, index, 0xFFFFFFFF);
 
     cpcstr font_name = xml_doc.ReadAttrib(path, index, "font", nullptr);
-    if (!font_name)
-    {
-        pFnt = nullptr;
-        return false;
-    }
-    else
-    {
-        if (!xr_strcmp(font_name, GRAFFITI19_FONT_NAME))
-        {
-            pFnt = UI().Font().pFontGraffiti19Russian;
-        }
-        else if (!xr_strcmp(font_name, GRAFFITI22_FONT_NAME))
-        {
-            pFnt = UI().Font().pFontGraffiti22Russian;
-        }
-        else if (!xr_strcmp(font_name, GRAFFITI32_FONT_NAME))
-        {
-            pFnt = UI().Font().pFontGraffiti32Russian;
-        }
-        else if (!xr_strcmp(font_name, GRAFFITI50_FONT_NAME))
-        {
-            pFnt = UI().Font().pFontGraffiti50Russian;
-        }
-        else if (!xr_strcmp(font_name, "arial_14"))
-        {
-            pFnt = UI().Font().pFontArial14;
-        }
-        else if (!xr_strcmp(font_name, MEDIUM_FONT_NAME))
-        {
-            pFnt = UI().Font().pFontMedium;
-        }
-        else if (!xr_strcmp(font_name, SMALL_FONT_NAME))
-        {
-            pFnt = UI().Font().pFontStat;
-        }
-        else if (!xr_strcmp(font_name, LETTERICA16_FONT_NAME))
-        {
-            pFnt = UI().Font().pFontLetterica16Russian;
-        }
-        else if (!xr_strcmp(font_name, LETTERICA18_FONT_NAME))
-        {
-            pFnt = UI().Font().pFontLetterica18Russian;
-        }
-        else if (!xr_strcmp(font_name, LETTERICA25_FONT_NAME))
-        {
-            pFnt = UI().Font().pFontLetterica25;
-        }
-        else if (!xr_strcmp(font_name, DI_FONT_NAME))
-        {
-            pFnt = UI().Font().pFontDI;
-        }
-        else
-        {
-            R_ASSERT3(0, "unknown font", font_name);
-            pFnt = nullptr;
-        }
-    }
-    return true;
+    pFnt = font_name ? UI().Font().Find(font_name, xml_doc.ReadAttribFlt(path, index, "font_size", 0.f)) : nullptr;
+    R_ASSERT3(pFnt || !font_name, "unknown font", font_name);
+    return font_name != nullptr;
 }
 
 bool CUIXmlInitBase::InitTabControl(CUIXml& xml_doc, pcstr path,
     int index, CUITabControl* pWnd, bool fatal /*= true*/, bool defaultIdsAllowed /*= false*/)
 {
-    const bool nodeExist = xml_doc.NavigateToNode(path, index);
+    const bool nodeExist = fatal ? xml_doc.Demand(path, index) : bool(xml_doc.NavigateToNode(path, index));
     if (!nodeExist)
     {
         R_ASSERT4(!fatal, "XML node not found", path, xml_doc.m_xml_file_name);
@@ -785,7 +717,7 @@ bool CUIXmlInitBase::InitTabControl(CUIXml& xml_doc, pcstr path,
 
 bool CUIXmlInitBase::InitFrameLine(CUIXml& xml_doc, pcstr path, int index, CUIFrameLineWnd* pWnd, bool fatal /*= true*/)
 {
-    const bool nodeExist = xml_doc.NavigateToNode(path, index);
+    const bool nodeExist = fatal ? xml_doc.Demand(path, index) : bool(xml_doc.NavigateToNode(path, index));
     if (!nodeExist)
     {
         R_ASSERT4(!fatal, "XML node not found", path, xml_doc.m_xml_file_name);
@@ -1178,9 +1110,9 @@ bool CUIXmlInitBase::InitScrollView(CUIXml& xml_doc, pcstr path, int index, CUIS
     return true;
 }
 
-bool CUIXmlInitBase::InitListWnd(const CUIXml& xml_doc, pcstr path, int index, CUIListWnd* pWnd, bool fatal /*= true*/)
+bool CUIXmlInitBase::InitListWnd(CUIXml& xml_doc, pcstr path, int index, CUIListWnd* pWnd, bool fatal /*= true*/)
 {
-    const bool nodeExist = xml_doc.NavigateToNode(path, index);
+    const bool nodeExist = fatal ? xml_doc.Demand(path, index) : bool(xml_doc.NavigateToNode(path, index));
     if (!nodeExist)
     {
         R_ASSERT4(!fatal, "XML node not found", path, xml_doc.m_xml_file_name);

@@ -296,7 +296,7 @@ void CUIInventoryToolbar::InitSortModes(CUIXml& xml, const Fvector2& size)
     if (button && menu && rows)
         m_mode->SetLooks(*button, menu->looks[SUIShapeSkin::Normal], *rows, arrow);
 
-    m_mode->SetHint(xml.ReadAttrib(node, 0, "hint", ""));
+    m_mode_hint = xml.ReadAttrib(node, 0, "hint", "");
 
     for (int i = 0; i < int(EInventorySort::Count); ++i)
         m_mode->AddItem_(StringTable().translate(inventory_tools::sort_mode_caption(EInventorySort(i))).c_str(), i);
@@ -440,6 +440,12 @@ void CUIInventoryToolbar::SyncSortMode()
         return;
     m_synced_mode = mode;
     m_mode->SetItemToken(int(mode));
+
+    // The plate shows no words: which order it is, its hint says.
+    xr_string hint = StringTable().translate(m_mode_hint).c_str();
+    if (const shared_str order = StringTable().translate(inventory_tools::sort_mode_caption(mode)); order.size())
+        hint.append(hint.empty() ? "" : ": ").append(order.c_str());
+    m_mode->SetHint(hint.c_str());
 }
 
 const shared_str* CUIInventoryToolbar::ActionOf(const CUIWindow* button) const

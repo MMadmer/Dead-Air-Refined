@@ -66,20 +66,10 @@ CUIOptionsView::CUIOptionsView() : CUIWindow("options_view"), m_stick(xr_new<CUI
     m_stick->SetAutoDelete(true);
     m_stick->Show(false);
     AttachChild(m_stick);
+    StayAwake(SeesLevel());
 }
 
-CUIOptionsView::~CUIOptionsView() { ui::options().sees_level = false; }
-
-void CUIOptionsView::SeeLevel()
-{
-    ui::options().sees_level = IsShown() && (m_kind == Kind::World || m_kind == Kind::Crosshair);
-}
-
-void CUIOptionsView::Show(bool status)
-{
-    CUIWindow::Show(status);
-    SeeLevel();
-}
+bool CUIOptionsView::SeesLevel() const { return m_kind == Kind::World || m_kind == Kind::Crosshair; }
 
 void CUIOptionsView::Look(pcstr kind)
 {
@@ -87,8 +77,7 @@ void CUIOptionsView::Look(pcstr kind)
     m_kind = found == std::end(Names) ? Kind::World : Kind(found - std::begin(Names));
     m_stick->Show(m_kind == Kind::Stick);
     m_pad_there = pInput->IsControllerAvailable();
-    StayAwake(m_kind == Kind::Stick || m_kind == Kind::Pad);
-    SeeLevel();
+    StayAwake(m_kind == Kind::Stick || m_kind == Kind::Pad || SeesLevel());
 }
 
 void CUIOptionsView::Set(pcstr name, float value)
@@ -121,6 +110,8 @@ void CUIOptionsView::Update()
 {
     CUIWindow::Update();
 
+    if (SeesLevel())
+        ui::options().level_seen = Device.dwFrame;
     if (m_kind == Kind::Pad)
         Change(m_pad_there, pInput->IsControllerAvailable());
     if (m_kind != Kind::Stick)
@@ -286,7 +277,7 @@ void CUIOptionsView::DrawScale() const
     }
     Fvector2 title = GetAbsoluteCenterPos();
     title.y += -size.y * 0.5f + head * scale * 0.5f;
-    CGameFont* font = UI().Font().pFontLetterica18Russian;
+    CGameFont* font = UI().Font().Find("letterica18", 14.93f);
     write_line(font, title, theme_colour("text"), StringTable().translate("kb_inventory").c_str());
 }
 
@@ -317,7 +308,8 @@ void CUIOptionsView::DrawSafe() const
 // speech, sounds: 0 or 1; large, back.
 void CUIOptionsView::DrawSubtitle() const
 {
-    CGameFont* font = Value("large", 0.f) > 0.f ? UI().Font().pFontGraffiti32Russian : UI().Font().pFontLetterica18Russian;
+    // those of the captions, ui_custom_msgs.xml
+    CGameFont* font = UI().Font().Find("letterica18", Value("large", 0.f) > 0.f ? 21.33f : 15.64f);
     const float line = Value("large", 0.f) > 0.f ? 34.f : 22.f;
     const auto say = [&](float y, pcstr words, pcstr colour)
     {

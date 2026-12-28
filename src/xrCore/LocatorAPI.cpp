@@ -20,7 +20,7 @@
 #include <mutex>
 #include <ranges>
 
-constexpr size_t VFS_STANDARD_FILE = std::numeric_limits<size_t>::max();
+constexpr size_t VFS_STANDARD_FILE = CLocatorAPI::ON_DISK;
 
 #include "xrCore/XMS/xms_core.h"
 #include "xrCore/Content/ContentPin.h"
@@ -235,6 +235,8 @@ const CLocatorAPI::file* CLocatorAPI::Register(
     desc.order = ++m_registered;
     // Msg("registering file %s - %d", name, size_real);
     // if file already exist - update info
+    if (const file* known = m_files->find(temp_file_name))
+        cover(*known, desc);
     bool added = false;
     const file* registered = m_files->add(desc, added);
     if (!added)
@@ -265,6 +267,74 @@ const CLocatorAPI::file* CLocatorAPI::Register(
             temp[xr_strlen(temp) - 1] = 0;
     }
     return registered;
+}
+
+namespace
+{
+// The files a mod's version of which has to be known although another one stands over it: ours may give way to it. The
+// settings of the game tell which mod is a game of its own.
+bool of_interest(std::string_view name)
+{
+    return (name.ends_with(".xml") && name.contains(DELIMITER "configs" DELIMITER "ui" DELIMITER)) ||
+        (name.ends_with(".script") && name.contains(DELIMITER "scripts" DELIMITER)) ||
+        name.ends_with(DELIMITER "configs" DELIMITER "system.ltx");
+}
+} // namespace
+
+void CLocatorAPI::cover(const file& replaced, const file& by)
+{
+    if (!replaced.order || !of_interest(replaced.name))
+        return;
+    // A folder read once more names the same file of the disk.
+    if (replaced.vfs == by.vfs)
+        return;
+    const std::scoped_lock lock(m_covered_lock);
+    m_covered[replaced.name].push_back(replaced);
+}
+
+xr_vector<CLocatorAPI::file> CLocatorAPI::versions(pcstr full_name) const
+{
+    string_path name;
+    xr_strcpy(name, full_name);
+    xr_strlwr(name);
+    xr_vector<file> found;
+    if (!of_interest(name))
+        return found;
+    const file* last = m_files->find(name);
+    if (!last)
+        return found;
+    {
+        const std::scoped_lock lock(m_covered_lock);
+        if (const auto it = m_covered.find(name); it != m_covered.end())
+            found = it->second;
+    }
+    found.push_back(*last);
+    return found;
+}
+
+std::string_view CLocatorAPI::set_of(const file& version) const
+{
+    if (version.vfs == VFS_STANDARD_FILE)
+        return {};
+    std::string_view name = m_archives[version.vfs].path.c_str();
+    name = name.substr(name.find_last_of("\\/") + 1);
+    return name.substr(0, name.find('.'));
+}
+
+CLocatorAPI::Source CLocatorAPI::source_of(const file& version) const
+{
+    const std::string_view set = set_of(version);
+    if (set.empty())
+        return Source::Disk;
+    if (set.starts_with("xtra_dead_air_x64"))
+        return Source::Port;
+    constexpr std::string_view game[] = { "configs", "levels", "meshes", "movie", "sounds", "textures", "xtra" };
+    return std::ranges::contains(game, set) ? Source::Game : Source::Mod;
+}
+
+IReader* CLocatorAPI::r_open(const file& version)
+{
+    return version.vfs == VFS_STANDARD_FILE ? file_from_disk(place_of(version).on_disk, version) : file_from_archive(version.name, version);
 }
 
 void CLocatorAPI::LoadArchive(archive& A, pcstr entrypoint)

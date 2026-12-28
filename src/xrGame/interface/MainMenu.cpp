@@ -598,7 +598,9 @@ void CMainMenu::OnFrame()
     // let go once a world is there and no game is: the world would stand still, its camera where the last one was.
     if (IsActive() && !g_pGameLevel && XmsMenuWorld::Shown() && Device.Paused())
         Device.Pause(FALSE, TRUE, FALSE, "menu world");
-    if (const bool level = IsActive() && g_pGameLevel && ui::options().sees_level; level != m_shows_level)
+    CDialogHolder::OnFrame();
+    const bool sees_level = ui::options().level_seen == Device.dwFrame;
+    if (const bool level = IsActive() && g_pGameLevel && sees_level; level != m_shows_level)
     {
         m_shows_level = level;
         if (g_pGameLevel)
@@ -606,9 +608,8 @@ void CMainMenu::OnFrame()
     }
     // A window over the main menu (the options, a new game, the mods, ...) has the level under it blurred, unless it is
     // looked at.
-    if (IsActive() && XmsMenuWorld::Shown() && !ui::options().sees_level && TopInputReceiver() && TopInputReceiver() != m_startDialog)
+    if (IsActive() && XmsMenuWorld::Shown() && !sees_level && TopInputReceiver() && TopInputReceiver() != m_startDialog)
         g_pGamePersistent->AskBackdropBlur(Device.dwFrame);
-    CDialogHolder::OnFrame();
 
     // screenshot stuff
     if (m_Flags.test(flGameSaveScreenshot) && Device.dwFrame > m_screenshotFrame)

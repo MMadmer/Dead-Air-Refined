@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\actor_menu_tools_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <!-- The row over every grid of things: the order they lie in, the kinds that are shown, the acts at the right end. The
          engine lays it into the free place above the grid, takes whole rows of cells off the top when that is too little,
          and shrinks all of it when it does not fit the width. Lengths are sides of squares; the engine squeezes the widths
@@ -37,7 +37,7 @@
         <sort_mode width="15.64" hint="st_da_inv_order_hint" shape="tool_button">
             <list shape="menu"/>
             <row shape="menu_row">
-                <text font="letterica16" align="l" vert_align="c"/>
+                <text font="letterica18" font_size="14.22" align="l" vert_align="c"/>
             </row>
         </sort_mode>
         <filter_all glyph="grid" hint="st_da_inv_filter_all"/>

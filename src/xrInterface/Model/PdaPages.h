@@ -77,7 +77,8 @@ struct RankView
 {
     int place{};
     u16 id{PersonView::Nobody};
-    shared_str name, words, hint, icon;
+    shared_str name, numbered; // numbered: with the place before it, as the scripts give it
+    shared_str words, hint, icon;
 
     bool operator==(const RankView&) const = default;
 };
@@ -271,6 +272,7 @@ public:
     Field<shared_str> find{*this}; // the section of the thing the article is about
 
     Command<int> open_chapter, open_article;
+    Command<> renew; // the lists of the scripts may be of another game by now
 };
 Encyclopedia& encyclopedia();
 

@@ -711,8 +711,9 @@ bool CUIComboBox::OnControllerAction(int axis, const ControllerAxisState& state,
 {
     if (CUIWindow::OnControllerAction(axis, state, controller_action))
         return true;
+    // What a stick is held for comes back as steps.
     if (!IsBinded(kUI_MOVE, axis, EKeyContext::UI) || controller_action != WINDOW_KEY_PRESSED)
-        return IsOpen();
+        return IsOpen() && controller_action != WINDOW_KEY_HOLD;
 
     if (IsOpen())
     {

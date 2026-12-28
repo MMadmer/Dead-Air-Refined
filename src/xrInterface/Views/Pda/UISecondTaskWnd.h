@@ -37,6 +37,9 @@ public:
 private:
     void ShowTask(const ui::TaskView& task);
     void ShowStep(const ui::TaskView& task, const ui::StepView& step);
+    void ForgetHint();
+
+    std::pair<shared_str, u16> m_of; // the task and its step
 
     CUIStatic* m_story{};
     CUIStatic* m_name{};
@@ -74,6 +77,8 @@ public:
     std::function<void(const shared_str&, u16, CUIWindow*)> hint;
 
     void Show(bool status) override;
+    // The keys and the focus are the sheet's while it is open and its page is seen.
+    void TakeKeys(bool take);
     void Update() override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;

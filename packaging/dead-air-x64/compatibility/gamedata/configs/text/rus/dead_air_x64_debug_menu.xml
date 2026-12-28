@@ -163,6 +163,12 @@
 	<string id="st_dbg_p_noclip_hint">
 		<text>Свободное перемещение без столкновений.</text>
 	</string>
+	<string id="st_dbg_p_weapon">
+		<text>Оружие в руках</text>
+	</string>
+	<string id="st_dbg_p_weapon_hint">
+		<text>Показывает руки и то, что в них, от первого лица.</text>
+	</string>
 	<string id="st_dbg_p_heal">
 		<text>Полное восстановление</text>
 	</string>

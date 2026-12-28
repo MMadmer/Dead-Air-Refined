@@ -167,7 +167,7 @@ class Window:
         with self.p.node(node, x + 8, POST + SLAB, w - 16, SLAB_H, hint=hint):
             self.p.leaf('window_name', text=node)
             self.p.leaf('shape', style='button_primary')
-            self.p.leaf('text', text=words, font=self.p.font(24, True), align='c', vert_align='c')
+            self.p.leaf('text', text=words, **self.p.font(24, True), align='c', vert_align='c')
 
     def deal(self, node, x, w):
         """What a side of a trade has besides its grids: the table, the bars, on the button the weight and the sum."""
@@ -185,7 +185,21 @@ class Window:
         with p.node('hint_wnd', 0, 0, 450, 169):
             p.leaf('background', 0, 0, 450, 169, border=10, shape='tooltip')
             with p.node('text', 17, 14, 416, 141, always_show_scroll=0, fit_to_height=1, complex_mode=1):
-                p.leaf('font', font=p.font(20, False), color='$text_dim', align='l', vert_align='t')
+                p.leaf('font', **p.font(20, False), color='$text_dim', align='l', vert_align='t')
+
+    def info_places(self):
+        p = self.p
+        p.comment('With a gamepad: where the card of the chosen thing stands, so that it does not cover those beside it. Of the tops it takes '
+                  'the lowest one it fits under; info_back lies under it down to the bottom of the room.')
+        with p.node('info_places'):
+            p.leaf('inventory', self.x3 + 12, POST, 432, IH)
+            p.leaf('upgrade', 2 * POST + self.shelf + 12, POST + 8, 432, IH - 8)
+            for mode in ('search', 'trade'):
+                with p.node(mode, self.x2, POST, self.worn, IH):
+                    for top in (388, QUICK, BELT, STATE):
+                        p.raw('<top y="%s"/>' % layout.num((POST + top) * U))
+        with p.node('info_back', self.x2, POST, self.worn, IH):
+            p.leaf('shape', kind='glass', fill='$panel')
 
     # ---- the steel of the panes
     def frame(self):
@@ -299,11 +313,11 @@ class Window:
         p, w = self.p, self.worn
         with p.node('actor_state_info', self.x2, POST + STATE, w, IH - STATE):
             self.hint()
-            p.sign('auto_static', 16, 18, 28, 'heart', 'health')
+            p.sign('auto_static', 16, 18, 28, 'heart', 'text')
             self.scale('health_state', 58, 18, w - 116, 28, 'st_da_state_health', '$health')
-            p.sign('auto_static', 16, 62, 28, 'cutlery', 'satiety')
+            p.sign('auto_static', 16, 62, 28, 'cutlery', 'text')
             p.comment('satiety, whatever its name')
-            self.scale('stamina_state', 58, 67, w - 116, 18, 'st_da_state_satiety', '$satiety')
+            self.scale('stamina_state', 58, 67, w - 116, 18, 'st_da_state_satiety', '$satiety', 0)
             self.degrees('bleeding_state', w - 44, 18, 'drop', 'st_da_state_bleeding', light_anim='ui_slow_blinking', la_cyclic=1,
                          la_texture=1, la_text=0, la_alpha=1)
             p.comment('the dose that was measured last, dim before the first measurement')
@@ -316,16 +330,16 @@ class Window:
                     p.sign('icon', 0, 0, 24, kind)
                     self.bar(34, 3, each - 34, 18, '$protection')
 
-    def scale(self, node, x, y, w, h, hint, color):
+    def scale(self, node, x, y, w, h, hint, color, every=5):
         with self.p.node(node, x, y, w, h):
             self.p.leaf('hint_text', text=hint, delay=800)
-            self.bar(0, 0, w, h, color)
+            self.bar(0, 0, w, h, color, every)
 
-    def bar(self, x, y, w, h, color):
+    def bar(self, x, y, w, h, color, every=5):
         p = self.p
         with p.node('state_progress', x, y, w, h, horz=1, min=0, max=1, pos=0):
             with p.node('progress'):
-                p.leaf('shape', style='bar_fill', fill=color, segment=layout.num(3 * U * p.kx), gap=layout.num(2 * U * p.kx), every=5)
+                p.leaf('shape', style='bar_fill', fill=color, segment=layout.num(5 * U), gap=layout.num(2 * U), every=every)
             p.leaf('background', shape='bar_track')
 
     def degrees(self, node, x, y, kind, hint, **anim):
@@ -344,7 +358,7 @@ class Window:
             with p.node('list', 0, 0, 10, 10, item_height=layout.num(42 * U), always_show_scroll=0, can_select=1,
                         top_indent=layout.num(8 * U), bottom_indent=layout.num(8 * U), right_ident=layout.num(24 * U * p.kx),
                         left_ident=layout.num(24 * U * p.kx), scroll_profile='thin'):
-                p.leaf('font', font=p.font(20, False), color='$text')
+                p.leaf('font', **p.font(20, False), color='$text')
                 p.leaf('item', shape='menu_row')
 
         p.comment('The case with one side in it; the frame of its panes lies over the wider one, too.')
@@ -373,7 +387,7 @@ class Window:
         with p.node('takeall_button', x + 8, POST + IH - 62, w - 16, SLAB_H, hint='ui_st_take_all_hint'):
             p.leaf('window_name', text='takeall_button')
             p.leaf('shape', style='button_primary')
-            p.leaf('text', text='ui_st_take_all', font=p.font(24, True), align='c', vert_align='c')
+            p.leaf('text', text='ui_st_take_all', **p.font(24, True), align='c', vert_align='c')
             p.sign('auto_static', w - 16 - 142, 15, 24, 'weight', 'button_text')
             p.text('partner_weight', w - 16 - 110, 0, 104, SLAB_H, size=24, color='button_text', stencil=True)
 
@@ -400,6 +414,7 @@ class Window:
         self.belt()
         self.state()
         self.hint()
+        self.info_places()
         y = p.H - POST - STRIP
         p.leaf('hint_strip', POST, y, self.x3 - 2 * POST, STRIP)
         p.leaf('hint_strip_wide', POST, y, p.W - 2 * POST, STRIP)
@@ -444,4 +459,4 @@ if __name__ == '__main__':
         'actor_weight', 'actor_weight_bar', 'takeall_button:partner_weight', 'box_name', 'box_picture', 'dragdrop_bag',
         'dragdrop_deadbody_bag', 'dragdrop_actor_trade', 'dragdrop_actor_trade_bag', 'dragdrop_partner_trade', 'dragdrop_partner_bag',
         'dragdrop_trash', 'dragdrop_belt', 'dragdrop_quick_slots', 'trade_barter_button', 'trade_buy_button', 'trade_sell_button',
-        'right_delimiter:trade_price', 'left_delimiter:trade_price', 'actor_state_info:health_state', 'hint_strip', 'action_sounds'])
+        'right_delimiter:trade_price', 'left_delimiter:trade_price', 'actor_state_info:health_state', 'hint_strip', 'action_sounds', 'info_places:trade', 'info_back'])

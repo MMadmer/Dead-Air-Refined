@@ -46,7 +46,7 @@ def item(p, bound):
 def drop(p, tag, x, y, w, h=ROW - 8, shape='option_field', length=8, bound=None, **attrs):
     with p.node(tag, x, y, w, h, shape=shape, list_length=length, always_show_scroll=0, **attrs):
         item(p, bound)
-        p.leaf('list_font', font='letterica18', color='$text')
+        p.leaf('list_font', **p.font(21, False), color='$text')
 
 
 def box(p, tag, x, y, shape='option_check', bound=None, **attrs):
@@ -145,7 +145,7 @@ def controls_extra(p, s):
     for name, words, (x, w) in zip(('key_primary', 'key_secondary', 'key_pad'), ('ui_mm_key', 'ui_mm_alternative', 'ui_mm_gamepad_key'), keys(p, s)):
         column(p, 'cap_' + name, x, w, words)
         with p.node(name, x, 2, w, ROW - 4, shape='field'):
-            p.leaf('text', text='', font='letterica18', align='c', vert_align='c')
+            p.leaf('text', text='', **p.font(21, False), align='c', vert_align='c')
     p.text('cap_key', TEXT, 0, s.at - TEXT - 10, ROW, '', 21)
 
 
@@ -185,7 +185,7 @@ def radio(p, tag, x, y, w, bound, buttons=()):
         for i, (name, words) in enumerate(buttons):
             with p.node('button', 0, i * ROW + 8, w, 28, id=name):
                 p.leaf('shape', style='check')
-                p.leaf('text', text=words, x_=num(42 * U * p.kx), font='letterica18', align='l', vert_align='c', color='$text')
+                p.leaf('text', text=words, x_=num(42 * U * p.kx), **p.font(21, False), align='l', vert_align='c', color='$text')
 
 
 TRACK = {'step': 0.1}
@@ -265,8 +265,8 @@ def controls_after(p, s, y):
                 p.text('auto_static', 0, 0, w, 32, words, 18, 'text_muted')
         p.leaf('frame', 0, 36, wide, tall - 36)
         with p.node('list', 0, 36, wide, tall - 36, item_height=num(34 * U), always_show_scroll=1):
-            p.leaf('group_name', font='letterica18', color='$accent')
-            p.leaf('item_text', font='letterica16', color='$text')
+            p.leaf('group_name', **p.font(21, False), color='$accent')
+            p.leaf('item_text', **p.font(20, False), color='$text')
         with p.node('scroll_view', 0, 36, wide, tall - 36, always_show_scroll=1, vert_interval=3):
             p.text('item_group', 0, 0, wide - 30, 34, '', 21, 'accent')
             p.text('item_key', 0, 0, wide - 30, 34, '', 20)
@@ -331,7 +331,7 @@ def options(p):
             for i, (name, words) in enumerate(PAGES):
                 with p.node('button', 0, i * 88, s.pages[1] - 28, 80, id=name):
                     p.leaf('shape', style='option_page')
-                    p.leaf('text', text=words, x_=num(20 * U * p.kx), font=p.font(26, True), align='l', vert_align='c')
+                    p.leaf('text', text=words, x_=num(20 * U * p.kx), **p.font(26, True), align='l', vert_align='c')
         p.leaf('view', s.view[0], s.top, s.view[1], s.body)
         with p.node('view_words', s.view[0], s.bottom - 100, s.view[1], 100, shape='case'):
             p.bar(0, 0, s.view[1])
@@ -388,9 +388,9 @@ def atmosfear(p):
         for i, (tag, words) in enumerate(WEATHER + [('btn_moon_options', 'st_cap_af_moon_options'), ('btn_default_options', 'ui_mm_default')]):
             with p.node(tag, s.pages[0] + 14, 70 + i * 88, s.pages[1] - 28, 80):
                 p.leaf('shape', style='option_page')
-                p.leaf('text', text=words, x_=num(20 * U * p.kx), font=p.font(26, True), align='l', vert_align='c')
-        p.button('btn_accept', p.W - POST - 428, s.bottom + BAR + 2, 210, 'ui_mm_apply', h=STRIP - 4, size=22)
-        p.button('btn_cancel', p.W - POST - 212, s.bottom + BAR + 2, 204, 'ui_mm_cancel', h=STRIP - 4, size=22)
+                p.leaf('text', text=words, x_=num(20 * U * p.kx), **p.font(26, True), align='l', vert_align='c')
+        p.button('btn_accept', p.W - POST - 428, s.bottom + BAR + 2, 210, 'ui_mm_apply', h=STRIP - 4, size=22, accel='gpSTART')
+        p.button('btn_cancel', p.W - POST - 212, s.bottom + BAR + 2, 204, 'ui_mm_cancel', h=STRIP - 4, size=22, accel='ui_back')
     p.leaf('tab_size', s.rows[0], s.top, s.rows[1], s.body)
     with p.node('option_list'):
         templates(p, s)
@@ -437,7 +437,7 @@ def atmosfear(p):
                 x, line = (0, i) if i < 2 else (s.at - TEXT, i - 2)
                 with p.node('button', x, line * ROW + 8, s.at - TEXT - 14, 28, id=name):
                     p.leaf('shape', style='check')
-                    p.leaf('text', text=words, x_=num(42 * U * p.kx), font='letterica18', align='l', vert_align='c', color='$text')
+                    p.leaf('text', text=words, x_=num(42 * U * p.kx), **p.font(21, False), align='l', vert_align='c', color='$text')
 
 
 # ---- the questions
@@ -467,7 +467,7 @@ def question(p, kind):
             with p.node(tag, POST + 20 + i * (each + 10), y, each, big, check_mode=0):
                 p.leaf('window_name', text=tag)
                 p.leaf('shape', style=style)
-                p.leaf('text', text=said, font=p.font(24, True), align='c', vert_align='c')
+                p.leaf('text', text=said, **p.font(24, True), align='c', vert_align='c')
 
 
 def names(page, rows, *more):

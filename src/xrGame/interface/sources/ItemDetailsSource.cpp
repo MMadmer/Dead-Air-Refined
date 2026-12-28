@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "StdAfx.h"
+#include "Words.h"
 #include "interface/sources/Sources.h"
 
 #include "base/hit_immunity.h"
@@ -266,21 +267,13 @@ xr_vector<ui::ItemFact> effect_of(const shared_str& section)
 
 // ---- words
 
-pcstr skipped_color(pcstr at)
-{
-    if (0 != strncmp(at, "%c[", 3))
-        return at;
-    const pcstr end = strchr(at, ']');
-    return end ? end + 1 : at;
-}
-
 // The lines of a text without its colours and the spaces that stood for a margin. The strings write a new line as \n.
 xr_vector<xr_string> plain_lines(pcstr text)
 {
     xr_vector<xr_string> made(1);
     for (pcstr at = text; *at;)
     {
-        if (const pcstr next = skipped_color(at); next != at)
+        if (const pcstr next = ui::skipped_color(at); next != at)
         {
             at = next;
             continue;
@@ -538,7 +531,9 @@ std::optional<ui::ItemCard> card_of(const ui::ItemAsk& ask)
              other && card_kind(*other) == card.kind)
         measure(card.scales, scales_of(*other, card.kind));
 
-    for (const u16 id : ask.pile)
+    // As the price beside it: that of the pile for cartridges only.
+    const std::span<const u16> pile = ask.pile;
+    for (const u16 id : pile.first(smart_cast<const CWeaponAmmo*>(item) ? pile.size() : 0))
     {
         if (const CInventoryItem* const more = id != ask.id ? thing_of(id) : nullptr)
             card.weight += more->Weight();

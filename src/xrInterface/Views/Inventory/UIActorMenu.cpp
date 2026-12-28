@@ -5,6 +5,7 @@
 #include "xrInterface/Stage/UIHintStrip.h"
 #include "xrInterface/Views/Inventory/UIActorMenuBag.h"
 #include "xrInterface/Views/Inventory/UIActorMenuBargain.h"
+#include "xrInterface/Views/Inventory/UIActorMenuHotkeys.h"
 #include "xrInterface/Views/Inventory/UIActorMenuOutfit.h"
 #include "xrInterface/Views/Inventory/UIActorMenuSearch.h"
 #include "xrInterface/Views/Inventory/UIInventoryUpgradeWnd.h"
@@ -510,6 +511,31 @@ void CUIActorMenu::SetCurrentItem(CUICellItem* itm)
         SetupUpgradeItem();
 }
 
+// False: the card stands beside the thing, as there is no place for it or it would cover what is chosen.
+bool CUIActorMenu::PlaceInfo()
+{
+    const CUIWindow* const chosen = UIPadGlyph::InUse() ? UI().Focus().GetFocused() : nullptr;
+    const SInfoPlace& place = m_info_places[m_currMenuMode];
+    if (!chosen || (m_hotkeys_panel && m_hotkeys_panel->IsShown()) || (m_currMenuMode == mmUpgrade && m_upgrade_selected))
+        return false;
+
+    const float height = m_ItemInfo->GetHeight();
+    const auto fits = [&](float top) { return top + height <= place.room.rb.y; };
+    const auto top = std::ranges::find_if(place.tops.rbegin(), place.tops.rend(), fits);
+    if (top == place.tops.rend())
+        return false;
+
+    Frect at;
+    const Frect taken{{place.room.lt.x, *top}, {place.room.rb.x, place.tops.size() > 1 ? place.room.rb.y : *top + height}};
+    chosen->GetAbsoluteRect(at);
+    if (taken.intersected(at))
+        return false;
+    m_ItemInfo->SetWndPos({(taken.lt.x + taken.rb.x - m_ItemInfo->GetWidth()) * 0.5f, *top});
+    if (m_info_back)
+        m_info_back->SetWndRect(taken);
+    return true;
+}
+
 void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
 {
     if (!m_ItemInfo)
@@ -523,6 +549,8 @@ void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
         if (m_ItemInfo->IsShown())
         {
             m_ItemInfo->Hide();
+            if (m_info_back)
+                m_info_back->Show(false);
             Stale();
         }
         return;
@@ -547,6 +575,11 @@ void CUIActorMenu::InfoCurItem(CUICellItem* cell_item)
         Stale();
     }
 
+    const bool placed = PlaceInfo();
+    if (m_info_back)
+        m_info_back->Show(placed && m_info_places[m_currMenuMode].tops.size() > 1);
+    if (placed)
+        return;
     const float left = GetWndRect().lt.x;
     fit_in_rect(m_ItemInfo, Frect().set(0.0f, 0.0f, UI_BASE_WIDTH - left, UI_BASE_HEIGHT), 10.0f, left);
 }
@@ -596,8 +629,8 @@ void CUIActorMenu::set_highlight_item(CUICellItem* cell_item)
         return;
 
     const ui::RelatedView related = ui::inventory().related(cell_item->id());
-    // While a thing is carried its places are lit by the lists themselves; before a technician nothing is moved.
-    if (!CUIDragDropListEx::m_drag_item && m_currMenuMode != mmUpgrade)
+    // While a thing is carried its places are lit by the lists themselves.
+    if (!CUIDragDropListEx::m_drag_item)
     {
         const EDDListType from = GetListType(cell_item->OwnerList());
         for (const u16 slot : related.slots)

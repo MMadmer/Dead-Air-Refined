@@ -98,7 +98,11 @@ void CActorMenuOutfit::ReadBench(CUIXml& xml)
                 .upright = whole("vertical_placement", 0) != 0});
             if (wear)
             {
-                place.wear = {(place.size.x - wear->GetWidth()) * 0.5f, place.size.y - (usual.size.y - usual.wear.y)};
+                // The scale stands in the list or beside it, in the window both lie in.
+                const bool within = wear->GetParent() == list;
+                const Fvector2 was = within ? Fvector2{0.f, 0.f} : usual.at, now = within ? Fvector2{0.f, 0.f} : place.at;
+                place.wear = {now.x + (place.size.x - wear->GetWidth()) * 0.5f,
+                    now.y + place.size.y - (usual.size.y - (usual.wear.y - was.y))};
             }
         }
         m_grids.push_back({.list = list, .usual = usual, .bench = bench});
@@ -107,6 +111,22 @@ void CActorMenuOutfit::ReadBench(CUIXml& xml)
     {
         const auto real = [&](pcstr name) { return xml.ReadAttribFlt(tools, 0, name); };
         m_bench_tools = Frect().set(real("x"), real("y"), real("x") + real("width"), real("y") + real("height"));
+    }
+}
+
+// The light and the cover of a grid lie beside it in the menu: they keep their margins round it wherever it goes.
+void CActorMenuOutfit::MoveAlong(CUIStatic* piece, const SPlace& from, const SPlace& to)
+{
+    if (!piece || piece->GetParent() != &m_menu)
+        return;
+    const Fvector2 grown{to.size.x - from.size.x, to.size.y - from.size.y};
+    const Fvector2 at = piece->GetWndPos(), size = piece->GetWndSize();
+    piece->SetWndPos({at.x + to.at.x - from.at.x, at.y + to.at.y - from.at.y});
+    piece->SetWndSize({size.x + grown.x, size.y + grown.y});
+    for (CUIWindow* const sign : piece->GetChildWndList())
+    {
+        const Fvector2 was = sign->GetWndPos();
+        sign->SetWndPos({was.x + grown.x * 0.5f, was.y + grown.y * 0.5f});
     }
 }
 
@@ -121,6 +141,9 @@ void CActorMenuOutfit::PlaceGrids(bool bench)
         if (!grid.bench)
             continue;
         const SPlace& place = bench ? *grid.bench : grid.usual;
+        const SPlace& left = bench ? grid.usual : *grid.bench;
+        MoveAlong(grid.list->GetHighlighter(), left, place);
+        MoveAlong(grid.list->GetBlocker(), left, place);
         grid.list->SetVerticalPlacement(place.upright);
         grid.list->SetCellSize(place.cell);
         grid.list->SetStartCellsCapacity(place.cells);

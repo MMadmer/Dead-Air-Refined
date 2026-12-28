@@ -89,6 +89,7 @@ private:
 
     CUIWindow* m_technician{};
     CUIStatic *m_portrait{}, *m_technician_name{}, *m_faction{};
+    float m_name_room{}; // the most the name takes
     CUIShape* m_attitude{};
     u32 m_attitudes[size_t(ui::Attitude::Worst) + 1]{};
 

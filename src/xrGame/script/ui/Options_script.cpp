@@ -103,7 +103,7 @@ void OptionsScriptExport::script_register(lua_State* luaState)
             .def("SetClosed", &CUIOptionRow::SetClosed)
     ];
 
-    module(luaState, "ui_options")
+    module(luaState, "interface_settings")
     [
         def("palettes", &option_palettes),
         def("palette", &option_palette),

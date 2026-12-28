@@ -62,6 +62,9 @@ bool CUITrackBar::OnMouseAction(float x, float y, EUIMessages mouse_action)
     }
     case WINDOW_LBUTTON_DOWN:
     {
+        // The cursor of a stepping gamepad stands anywhere on the bar: its press is no value.
+        if (UI().Focus().Stepping())
+            return true;
         m_b_mouse_capturer = m_bCursorOverWindow;
         StayAwake(m_b_mouse_capturer);
         if (m_b_mouse_capturer)
@@ -100,11 +103,9 @@ bool CUITrackBar::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         {
         case kUI_MOVE_LEFT:
             StepLeft();
-            UI().GetUICursor().WarpToWindow(m_pSlider);
             return true;
         case kUI_MOVE_RIGHT:
             StepRight();
-            UI().GetUICursor().WarpToWindow(m_pSlider);
             return true;
         default: break;
         }
@@ -121,18 +122,8 @@ bool CUITrackBar::OnControllerAction(int axis, const ControllerAxisState& state,
     {
         if (std::abs(state.x) > 0.5f && std::abs(state.y) < 0.2f)
         {
-            if (state.x < 0)
-            {
-                StepLeft();
-                UI().GetUICursor().WarpToWindow(m_pSlider);
-                return true;
-            }
-            else
-            {
-                StepRight();
-                UI().GetUICursor().WarpToWindow(m_pSlider);
-                return true;
-            }
+            state.x < 0 ? StepLeft() : StepRight();
+            return true;
         }
     }
 

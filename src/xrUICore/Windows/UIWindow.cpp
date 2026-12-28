@@ -3,6 +3,7 @@
 #include "UIWindow.h"
 
 #include "Cursor/UICursor.h"
+#include "Static/UIPadGlyph.h"
 #include "Static/UIShape.h"
 #include "ui_base.h"
 #include "xrEngine/editor_helper.h"
@@ -118,7 +119,9 @@ void CUIWindow::Move(u32 tint)
         return;
     if (!m_motion)
     {
+        // What the windows inside had drawn does not move by it.
         m_motion = GEnv.UIRender->MakeMotion();
+        m_record = {};
         Stale();
     }
     m_moved = now;
@@ -685,6 +688,35 @@ static bool is_in(Frect const& a, Frect const& b) // b in a
     return (a.lt.x < b.lt.x) && (a.rb.x > b.rb.x) && (a.lt.y < b.lt.y) && (a.rb.y > b.rb.y);
 }
 
+// With a gamepad the cursor stands in the middle of what is chosen, and a hint at the cursor would cover the thing it
+// tells of: it takes the first side that has room for it.
+static bool stand_beside_chosen(CUIWindow& hint, Frect const& room, float gap, float shift)
+{
+    const CUIWindow* chosen = UIPadGlyph::InUse() ? UI().Focus().GetFocused() : nullptr;
+    if (!chosen)
+        return false;
+    Frect thing;
+    chosen->GetAbsoluteRect(thing);
+    thing.sub(shift, 0.f);
+    const float width = hint.GetWidth(), height = hint.GetHeight();
+    if (width > room.width() || height > room.height())
+        return false;
+
+    const float x = std::clamp(thing.lt.x, room.lt.x, room.rb.x - width);
+    const float y = std::clamp(thing.lt.y, room.lt.y, room.rb.y - height);
+    if (thing.rb.x + gap + width <= room.rb.x)
+        hint.SetWndPos({thing.rb.x + gap, y});
+    else if (thing.lt.x - gap - width >= room.lt.x)
+        hint.SetWndPos({thing.lt.x - gap - width, y});
+    else if (thing.rb.y + gap + height <= room.rb.y)
+        hint.SetWndPos({x, thing.rb.y + gap});
+    else if (thing.lt.y - gap - height >= room.lt.y)
+        hint.SetWndPos({x, thing.lt.y - gap - height});
+    else
+        return false;
+    return true;
+}
+
 bool fit_in_rect(CUIWindow* w, Frect const& vis_rect, float border, float dx16pos) // this = hint wnd
 {
     float const cursor_height = 43.0f;
@@ -698,6 +730,8 @@ bool fit_in_rect(CUIWindow* w, Frect const& vis_rect, float border, float dx16po
     {
         return false;
     }
+    if (stand_beside_chosen(*w, vis_rect, border, UI().is_widescreen() ? dx16pos : 0.f))
+        return true;
 
     Frect rect;
     rect.set(-border, -border, w->GetWidth() - 2.0f * border, w->GetHeight() - 2.0f * border);

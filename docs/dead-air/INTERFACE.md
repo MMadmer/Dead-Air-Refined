@@ -197,6 +197,35 @@ an English one.
 - **No window counts its parts.** Rows, check boxes, buttons, tabs, lines of a menu and pages are as many as the layout, the
   script and the modules give: a column scrolls, a line of tabs shares its width.
 - A text that does not fit is cut with dots and shown whole by the hint.
+- **Nothing is measured in pixels of the screen.** Places, borders, the wear of the steel and the letters take the same share
+  of a screen of 720, 1080 or 2160 lines, and nothing is a stretched picture: shapes are drawn by the shader, letters from
+  their outlines (`FONTS.md`, "The size of a text"). Every text of a layout names its size, `font_size`.
+
+### Two versions of one window
+
+A mod may have a window of the game, and so have we. The files of the port are mounted among the last, so without more ado
+they would hide it. Three versions tell what each side meant: the game's, ours, the mod's (`src/xrCore/XML/XmlLayers.h`).
+
+- What the mod added to the game's file joins ours; what it changed and we left alone is taken as well, and what a later
+  mod took out goes.
+- Where both changed one node of a window, the window of a mod that is mounted after ours or lies loose on the disk is
+  taken whole: a window is right as a whole or not at all. Of a mod mounted before ours only what it added is taken.
+- Files that hold things of their own (`message_box.xml`, `ui_custom_msgs.xml`, `scroll_bar.xml`) are judged thing by thing.
+- A form goes with its script (`src/xrCore/XML/ModScript.h`): where the script of a mod is read in place of ours, a layout
+  the mod has changed is taken whole, wherever its archive stands. What a mod added to a form has its place in the form of
+  the game, not in ours. A mod that made such a form for the wide screen alone (`name_16.xml`) has it on any screen.
+- A mod that has changed `name.xml` of a window the game has no `name_16.xml` for is seen by our `name_16.xml` too.
+
+An element a window cannot be without is never missing: what the layout on the top lacks is taken from the version beneath
+it, ours under a layout of a mod, the game's under ours when a mod's script asks for it (`XMLDocument::Demand`). So an old
+layout of a mod opens under a newer script of ours, and the other way round.
+
+A layout of ours says how it may be laid under by the attribute `under_mods` of its root, `whole` or `nodes`, and whose
+window it is by `script`; the generator writes both. Module patches (`.xmlp`) are applied to what came out.
+
+A script of ours that shows the same as the game's in another way begins with the line `-- Gives way to the script of a
+mod.` and is not read when a mod has a version of its own. What such a script gives to others beyond the game's functions
+lies in a file of its own, or its caller asks whether it is there.
 
 ### Where the windows grow
 
@@ -249,6 +278,6 @@ Nothing of the interface is written into a save, but what the player set is in `
 - `interface_model`, `interface_theme`, `interface_pad`: the binder, the palettes with their contrast, the steps of the focus.
 - `dar_ui_audit` in the console walks through the same table with the game's texts and fonts and names a text that is cut or
   has no string, a part outside the screen, something that can be chosen and has no size. It asks the window on top as well.
-- `dar_ui_compare` finds a change nobody told of, `dar_ui_stats` counts.
+- `dar_ui_compare` finds a change nobody told of, `dar_ui_stats` counts and names the windows that were drawn anew.
 - `tools\qa\water\interface.lua` opens every window in the real game, over real people and things, and leaves a picture and
   an audit of each: by mouse, with a gamepad (`qa_pad`), in another palette (`qa_theme`).

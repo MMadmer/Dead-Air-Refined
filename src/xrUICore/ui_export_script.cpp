@@ -191,6 +191,7 @@ void CUIWindow::script_register(lua_State* luaState)
         def("GetFontGraffiti32Russian",  +[] { return UI().Font().pFontGraffiti32Russian; }),
         def("GetFontGraffiti50Russian",  +[] { return UI().Font().pFontGraffiti50Russian; }),
         def("GetFontLetterica25",        +[] { return UI().Font().pFontLetterica25; }),
+        def("GetFontOfSize",             +[](pcstr name, float size) { return UI().Font().Find(name, size); }),
 
         def("GetCursorPosition", +[] { return GetUICursor().GetCursorPosition(); }),
         def("SetCursorPosition", +[](const Fvector2& pos) { GetUICursor().SetUICursorPosition(pos); }),

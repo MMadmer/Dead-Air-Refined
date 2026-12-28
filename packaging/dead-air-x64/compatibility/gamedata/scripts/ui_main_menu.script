@@ -1,3 +1,4 @@
+-- Gives way to the script of a mod.
 -- File:        UI_MAIN_MENU.SCRIPT
 -- Description: Load Dialog for STALKER
 -- Created:     28.10.2004
@@ -261,6 +262,8 @@ function main_menu:ShowFactionUI()
 	end
 
 	if (faction_ui) then
+		-- the menu may have been made anew since
+		faction_ui.owner = self
 		faction_ui:ShowDialog(true)
 		self:HideDialog()
 		self:Show(false)

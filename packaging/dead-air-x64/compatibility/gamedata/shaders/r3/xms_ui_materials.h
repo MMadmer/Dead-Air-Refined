@@ -234,7 +234,8 @@ float4 ui_ticks(float2 p, float2 size, float tick, float gap, float from, float 
 	float n = floor(p.x / period);
 	if (n < 0.0 || n >= count || p.x - n * period > tick || p.y < 0.0 || p.y > size.y)
 		return 0.0;
-	if (every > 0.5 && fmod(n + 0.5, every) > 1.0 && p.y < size.y * 0.28)
+	// the high ones: the first of every so many, as on a ruler, or the last when the number is negative, to count by
+	if (every != 0.0 && fmod(n + (every > 0.0 ? 0.5 : 1.5), abs(every)) > 1.0 && p.y < size.y * 0.28)
 		return 0.0;
 	// a share that is not nothing shows at least one tick
 	float last = to > 0.0 ? max(round(count * to), 1.0) : 0.0;

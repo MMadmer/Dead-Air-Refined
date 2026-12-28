@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\pda_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <escape x="344.08" y="22.76" width="335.84" height="722.49" stretch="1">
         <texture>map_escape</texture>
     </escape>

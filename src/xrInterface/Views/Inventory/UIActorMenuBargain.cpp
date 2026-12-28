@@ -78,18 +78,17 @@ void CActorMenuBargain::Bind(ui::Binder& shown)
 void CActorMenuBargain::ShowDeal()
 {
     const ui::Inventory& inventory = ui::inventory();
-    const ui::DealView& sell = inventory.sell;
-    const ui::DealView& buy = inventory.buy;
-    m_actor_bar->Show(sell);
-    m_partner_bar->Show(buy);
+    m_actor_bar->Show(inventory.sell);
+    m_partner_bar->Show(inventory.buy);
 
+    // A sum that cannot be paid is red; why the deal is refused is said on the press.
     const bool trade = m_menu.GetMenuMode() == mmTrade;
     if (m_barter)
-        m_barter->Enable(trade && inventory.barter && !inventory.buys.Empty() && buy.affordable);
+        m_barter->Enable(trade && inventory.barter && !inventory.buys.Empty());
     if (m_buy)
-        m_buy->Enable(trade && !inventory.barter && !inventory.buys.Empty() && buy.affordable);
+        m_buy->Enable(trade && !inventory.barter && !inventory.buys.Empty());
     if (m_sell)
-        m_sell->Enable(trade && !inventory.barter && !inventory.sells.Empty() && sell.affordable);
+        m_sell->Enable(trade && !inventory.barter && !inventory.sells.Empty());
 }
 
 void CActorMenuBargain::ShowKind()

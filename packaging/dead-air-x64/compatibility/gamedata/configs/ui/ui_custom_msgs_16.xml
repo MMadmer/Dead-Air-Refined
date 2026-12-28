@@ -1,108 +1,108 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\custom_msgs_layout.py: change it there. -->
-<header>
+<header under_mods="nodes">
     <!-- What is put over the world by its name: AddCustomStatic(name) of a script, a quest, the engine. notice, caption, captions_down and the nodes shade, back, sign and large are told of in src\xrInterface\Views\Hud\UINotice.h. ttl: seconds. -->
     <!-- the lines of the game: SetHudMsg writes into not_enough_money_mine -->
     <not_enough_money_mine x="138.67" y="100.27" width="746.67" height="93.87" notice="1">
-        <text font="graffiti22" align="c" vert_align="t" color="$text" complex_mode="1">st_not_enough_money</text>
+        <text font="graffiti22" font_size="21.33" align="c" vert_align="t" color="$text" complex_mode="1" line_height="27.02">st_not_enough_money</text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </not_enough_money_mine>
     <not_enough_money_other x="138.67" y="100.27" width="746.67" height="93.87" notice="1">
-        <text font="graffiti22" align="c" vert_align="t" color="$text" complex_mode="1">st_not_enough_money_npc</text>
+        <text font="graffiti22" font_size="21.33" align="c" vert_align="t" color="$text" complex_mode="1" line_height="27.02">st_not_enough_money_npc</text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </not_enough_money_other>
     <gun_jammed x="138.67" y="62.58" width="746.67" height="31.29" notice="1" ttl="3">
-        <text font="graffiti22" align="c" vert_align="t" color="$text" complex_mode="1">gun_jammed</text>
+        <text font="graffiti22" font_size="21.33" align="c" vert_align="t" color="$text" complex_mode="1" line_height="27.02">gun_jammed</text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </gun_jammed>
     <can_use_weapon_now x="138.67" y="62.58" width="746.67" height="31.29" notice="1" ttl="3">
-        <text font="graffiti22" align="c" vert_align="t" color="$text" complex_mode="1">can_use_weapon_now</text>
+        <text font="graffiti22" font_size="21.33" align="c" vert_align="t" color="$text" complex_mode="1" line_height="27.02">can_use_weapon_now</text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </can_use_weapon_now>
     <cant_walk x="138.67" y="490.67" width="746.67" height="31.29" notice="1" ttl="3">
-        <text font="graffiti19" align="c" vert_align="t" color="$text" complex_mode="1">cant_walk</text>
+        <text font="graffiti19" font_size="18.49" align="c" vert_align="t" color="$text" complex_mode="1" line_height="23.47">cant_walk</text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </cant_walk>
     <cant_walk_weight x="138.67" y="490.67" width="746.67" height="31.29" notice="1" ttl="3">
-        <text font="graffiti19" align="c" vert_align="t" color="$text" complex_mode="1">cant_walk_weight</text>
+        <text font="graffiti19" font_size="18.49" align="c" vert_align="t" color="$text" complex_mode="1" line_height="23.47">cant_walk_weight</text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </cant_walk_weight>
     <item_used x="138.67" y="699.73" width="746.67" height="25.6" notice="1" ttl="3">
-        <text font="graffiti19" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+        <text font="graffiti19" font_size="18.49" align="c" vert_align="t" color="$text" complex_mode="1" line_height="23.47"></text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </item_used>
     <game_saved x="138.67" y="729.6" width="746.67" height="25.6" notice="1" ttl="3">
-        <text font="graffiti19" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+        <text font="graffiti19" font_size="18.49" align="c" vert_align="t" color="$text" complex_mode="1" line_height="23.47"></text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </game_saved>
     <autosave x="138.67" y="729.6" width="746.67" height="25.6" notice="1" ttl="3">
-        <text font="graffiti19" align="c" vert_align="t" color="$text" complex_mode="1">st_autosave</text>
+        <text font="graffiti19" font_size="18.49" align="c" vert_align="t" color="$text" complex_mode="1" line_height="23.47">st_autosave</text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </autosave>
     <cs_psy_danger x="138.67" y="29.87" width="746.67" height="25.6" notice="1">
-        <text font="graffiti19" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+        <text font="graffiti19" font_size="18.49" align="c" vert_align="t" color="$text" complex_mode="1" line_height="23.47"></text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </cs_psy_danger>
     <cs_radiation_danger x="138.67" y="51.2" width="746.67" height="25.6" notice="1">
-        <text font="graffiti19" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+        <text font="graffiti19" font_size="18.49" align="c" vert_align="t" color="$text" complex_mode="1" line_height="23.47"></text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </cs_radiation_danger>
     <cs_yantar_td x="138.67" y="199.82" width="746.67" height="51.2" notice="1">
-        <text font="graffiti19" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+        <text font="graffiti19" font_size="18.49" align="c" vert_align="t" color="$text" complex_mode="1" line_height="23.47"></text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </cs_yantar_td>
     <text_on_screen_center x="138.67" y="300.09" width="746.67" height="68.27" notice="1">
-        <text font="graffiti32" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+        <text font="graffiti32" font_size="28.44" align="c" vert_align="t" color="$text" complex_mode="1" line_height="36.27"></text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </text_on_screen_center>
     <shooting_get_ready x="138.67" y="300.09" width="746.67" height="68.27" notice="1">
-        <text font="graffiti32" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+        <text font="graffiti32" font_size="28.44" align="c" vert_align="t" color="$text" complex_mode="1" line_height="36.27"></text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </shooting_get_ready>
     <shooting_counter x="138.67" y="21.33" width="746.67" height="42.67" notice="1">
-        <text font="graffiti32" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+        <text font="graffiti32" font_size="28.44" align="c" vert_align="t" color="$text" complex_mode="1" line_height="36.27"></text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </shooting_counter>
     <main_task x="138.67" y="120.18" width="746.67" height="59.73" notice="1">
-        <text font="graffiti32" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+        <text font="graffiti32" font_size="28.44" align="c" vert_align="t" color="$text" complex_mode="1" line_height="36.27"></text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </main_task>
     <secondary_task x="138.67" y="179.91" width="746.67" height="59.73" notice="1">
-        <text font="graffiti19" align="c" vert_align="t" color="$text_dim" complex_mode="1"></text>
+        <text font="graffiti19" font_size="18.49" align="c" vert_align="t" color="$text_dim" complex_mode="1" line_height="23.47"></text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </secondary_task>
     <cs_arena_kills x="23.47" y="300.09" width="426.67" height="42.67" notice="1">
-        <text font="graffiti32" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+        <text font="graffiti32" font_size="28.44" align="l" vert_align="t" color="$text" complex_mode="1" line_height="36.27"></text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </cs_arena_kills>
     <!-- counts; a script with a timer_id of its own gives its own node -->
     <hud_timer x="787.2" y="28.44" width="213.33" height="34.13" notice="1">
-        <text font="graffiti32" align="r" vert_align="t" color="$text"></text>
+        <text font="graffiti32" font_size="28.44" align="r" vert_align="t" color="$text"></text>
         <shade x="-28.8" y="-2.84" width="36.27" height="5.69" shape="hud_news"/>
         <sign x="-21.33" y="5.69" width="16" height="21.33" as_words="1">
             <shape style="hud_sign" kind="clock" fill="#FFFFFFFF"/>
         </sign>
     </hud_timer>
     <crow_timer x="787.2" y="28.44" width="213.33" height="34.13" notice="1">
-        <text font="graffiti32" align="r" vert_align="t" color="$text"></text>
+        <text font="graffiti32" font_size="28.44" align="r" vert_align="t" color="$text"></text>
         <shade x="-28.8" y="-2.84" width="36.27" height="5.69" shape="hud_news"/>
         <sign x="-21.33" y="5.69" width="16" height="21.33" as_words="1">
             <shape style="hud_sign" kind="clock" fill="#FFFFFFFF"/>
         </sign>
     </crow_timer>
     <shooting_timer x="787.2" y="28.44" width="213.33" height="34.13" notice="1">
-        <text font="graffiti32" align="r" vert_align="t" color="$text"></text>
+        <text font="graffiti32" font_size="28.44" align="r" vert_align="t" color="$text"></text>
         <shade x="-28.8" y="-2.84" width="36.27" height="5.69" shape="hud_news"/>
         <sign x="-21.33" y="5.69" width="16" height="21.33" as_words="1">
             <shape style="hud_sign" kind="clock" fill="#FFFFFFFF"/>
         </sign>
     </shooting_timer>
     <hud_timer_text x="680.53" y="66.84" width="320" height="42.67" notice="1">
-        <text font="letterica16" align="r" vert_align="t" color="$text" complex_mode="1"></text>
+        <text font="letterica18" font_size="14.22" align="r" vert_align="t" color="$text" complex_mode="1" line_height="18.49"></text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </hud_timer_text>
     <crow_timer_text x="680.53" y="66.84" width="320" height="42.67" notice="1">
-        <text font="letterica16" align="r" vert_align="t" color="$text" complex_mode="1"></text>
+        <text font="letterica18" font_size="14.22" align="r" vert_align="t" color="$text" complex_mode="1" line_height="18.49"></text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </crow_timer_text>
     <!-- answers in one sign: ui_notices.answer(name) of a script shows answer_name -->
@@ -210,8 +210,8 @@
     </answer_loot_nothing>
     <!-- captions (closecaption.script); a shadow was a second copy of the words, the shade is in the node itself now -->
     <closecaption_1 x="245.33" y="511.29" width="533.33" height="106.67" caption="1">
-        <text font="letterica18" align="c" vert_align="b" color="$text" complex_mode="1"></text>
-        <large font="letterica25"/>
+        <text font="letterica18" font_size="15.64" align="c" vert_align="b" color="$text" complex_mode="1" line_height="19.91"></text>
+        <large font="letterica18" font_size="21.33"/>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
         <back x="-11.73" y="-5.69" width="23.47" height="11.38">
             <shape fill="#000000D1" radius="2"/>
@@ -219,8 +219,8 @@
     </closecaption_1>
     <closecaption_1_shadow x="0" y="0" width="8" height="8"><text font="letterica18" r="0" g="0" b="0" a="0"/></closecaption_1_shadow>
     <closecaption_2 x="245.33" y="511.29" width="533.33" height="106.67" caption="1">
-        <text font="letterica18" align="c" vert_align="b" color="$text" complex_mode="1"></text>
-        <large font="letterica25"/>
+        <text font="letterica18" font_size="15.64" align="c" vert_align="b" color="$text" complex_mode="1" line_height="19.91"></text>
+        <large font="letterica18" font_size="21.33"/>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
         <back x="-11.73" y="-5.69" width="23.47" height="11.38">
             <shape fill="#000000D1" radius="2"/>
@@ -228,8 +228,8 @@
     </closecaption_2>
     <closecaption_2_shadow x="0" y="0" width="8" height="8"><text font="letterica18" r="0" g="0" b="0" a="0"/></closecaption_2_shadow>
     <closecaption_3 x="245.33" y="511.29" width="533.33" height="106.67" caption="1">
-        <text font="letterica18" align="c" vert_align="b" color="$text" complex_mode="1"></text>
-        <large font="letterica25"/>
+        <text font="letterica18" font_size="15.64" align="c" vert_align="b" color="$text" complex_mode="1" line_height="19.91"></text>
+        <large font="letterica18" font_size="21.33"/>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
         <back x="-11.73" y="-5.69" width="23.47" height="11.38">
             <shape fill="#000000D1" radius="2"/>
@@ -237,8 +237,8 @@
     </closecaption_3>
     <closecaption_3_shadow x="0" y="0" width="8" height="8"><text font="letterica18" r="0" g="0" b="0" a="0"/></closecaption_3_shadow>
     <closecaption_4 x="245.33" y="511.29" width="533.33" height="106.67" caption="1">
-        <text font="letterica18" align="c" vert_align="b" color="$text" complex_mode="1"></text>
-        <large font="letterica25"/>
+        <text font="letterica18" font_size="15.64" align="c" vert_align="b" color="$text" complex_mode="1" line_height="19.91"></text>
+        <large font="letterica18" font_size="21.33"/>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
         <back x="-11.73" y="-5.69" width="23.47" height="11.38">
             <shape fill="#000000D1" radius="2"/>
@@ -246,8 +246,8 @@
     </closecaption_4>
     <closecaption_4_shadow x="0" y="0" width="8" height="8"><text font="letterica18" r="0" g="0" b="0" a="0"/></closecaption_4_shadow>
     <cs_subtitles_npc x="245.33" y="511.29" width="533.33" height="106.67" caption="1">
-        <text font="letterica18" align="c" vert_align="b" color="$text" complex_mode="1"></text>
-        <large font="letterica25"/>
+        <text font="letterica18" font_size="15.64" align="c" vert_align="b" color="$text" complex_mode="1" line_height="19.91"></text>
+        <large font="letterica18" font_size="21.33"/>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
         <back x="-11.73" y="-5.69" width="23.47" height="11.38">
             <shape fill="#000000D1" radius="2"/>
@@ -255,8 +255,8 @@
     </cs_subtitles_npc>
     <cs_subtitles_npc_shadow x="0" y="0" width="8" height="8"><text font="letterica18" r="0" g="0" b="0" a="0"/></cs_subtitles_npc_shadow>
     <cs_subtitles_actor x="245.33" y="511.29" width="533.33" height="106.67" caption="1">
-        <text font="letterica18" align="c" vert_align="b" color="$text" complex_mode="1"></text>
-        <large font="letterica25"/>
+        <text font="letterica18" font_size="15.64" align="c" vert_align="b" color="$text" complex_mode="1" line_height="19.91"></text>
+        <large font="letterica18" font_size="21.33"/>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
         <back x="-11.73" y="-5.69" width="23.47" height="11.38">
             <shape fill="#000000D1" radius="2"/>
@@ -264,8 +264,8 @@
     </cs_subtitles_actor>
     <cs_subtitles_actor_shadow x="0" y="0" width="8" height="8"><text font="letterica18" r="0" g="0" b="0" a="0"/></cs_subtitles_actor_shadow>
     <cs_subtitles x="245.33" y="511.29" width="533.33" height="106.67" caption="1">
-        <text font="letterica18" align="c" vert_align="b" color="$text" complex_mode="1"></text>
-        <large font="letterica25"/>
+        <text font="letterica18" font_size="15.64" align="c" vert_align="b" color="$text" complex_mode="1" line_height="19.91"></text>
+        <large font="letterica18" font_size="21.33"/>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
         <back x="-11.73" y="-5.69" width="23.47" height="11.38">
             <shape fill="#000000D1" radius="2"/>
@@ -273,8 +273,8 @@
     </cs_subtitles>
     <cs_subtitles_shadow x="0" y="0" width="8" height="8"><text font="letterica18" r="0" g="0" b="0" a="0"/></cs_subtitles_shadow>
     <closecaption_6 x="245.33" y="511.29" width="533.33" height="106.67" caption="1">
-        <text font="letterica18" align="c" vert_align="b" color="$text" complex_mode="1"></text>
-        <large font="letterica25"/>
+        <text font="letterica18" font_size="15.64" align="c" vert_align="b" color="$text" complex_mode="1" line_height="19.91"></text>
+        <large font="letterica18" font_size="21.33"/>
         <shade x="-21.33" y="-1.42" width="42.67" height="2.84" shape="hud_news"/>
         <back x="-24.53" y="-5.69" width="36.27" height="11.38">
             <shape fill="#000000D1" radius="2"/>
@@ -285,8 +285,8 @@
     </closecaption_6>
     <closecaption_6_shadow x="0" y="0" width="8" height="8"><text font="letterica18" r="0" g="0" b="0" a="0"/></closecaption_6_shadow>
     <closecaption_9 x="245.33" y="511.29" width="533.33" height="106.67" caption="1">
-        <text font="letterica18" align="c" vert_align="b" color="$text" complex_mode="1"></text>
-        <large font="letterica25"/>
+        <text font="letterica18" font_size="15.64" align="c" vert_align="b" color="$text" complex_mode="1" line_height="19.91"></text>
+        <large font="letterica18" font_size="21.33"/>
         <shade x="-21.33" y="-1.42" width="42.67" height="2.84" shape="hud_news"/>
         <back x="-24.53" y="-5.69" width="36.27" height="11.38">
             <shape fill="#000000D1" radius="2"/>
@@ -297,8 +297,8 @@
     </closecaption_9>
     <closecaption_9_shadow x="0" y="0" width="8" height="8"><text font="letterica18" r="0" g="0" b="0" a="0"/></closecaption_9_shadow>
     <cs_subtitles_object x="245.33" y="511.29" width="533.33" height="106.67" caption="1">
-        <text font="letterica18" align="c" vert_align="b" color="$text" complex_mode="1"></text>
-        <large font="letterica25"/>
+        <text font="letterica18" font_size="15.64" align="c" vert_align="b" color="$text" complex_mode="1" line_height="19.91"></text>
+        <large font="letterica18" font_size="21.33"/>
         <shade x="-21.33" y="-1.42" width="42.67" height="2.84" shape="hud_news"/>
         <back x="-24.53" y="-5.69" width="36.27" height="11.38">
             <shape fill="#000000D1" radius="2"/>
@@ -434,36 +434,36 @@
     <atm_indik_psi_red_16 x="96" y="230" width="29" height="33" stretch="1"><texture>ui_inGame2_triangle_Psy_red</texture></atm_indik_psi_red_16>
     <!-- the health of the one aimed at (ui_enemy_health.script puts its bar here) -->
     <cs_enemy_health x="416" y="21.33" width="192" height="31.29" notice="1">
-        <text font="letterica18" align="c" vert_align="t" color="$text"></text>
+        <text font="letterica18" font_size="15.64" align="c" vert_align="t" color="$text"></text>
         <shade x="-7.47" y="-1.42" width="14.93" height="2.84" shape="hud_news"/>
     </cs_enemy_health>
     <!-- a game of many, a demo, tests -->
     <max_ping_warn_1 x="384" y="300.09" width="256" height="64" ttl="10">
-        <text font="graffiti32" align="l" vert_align="t" color="$warn"></text>
+        <text font="graffiti32" font_size="28.44" align="l" vert_align="t" color="$warn"></text>
         <auto_static x="128" y="0" width="128" height="28.44">
             <window_name>cur_num</window_name>
-            <text font="graffiti32" align="l" vert_align="t" color="$warn"></text>
+            <text font="graffiti32" font_size="28.44" align="l" vert_align="t" color="$warn"></text>
         </auto_static>
     </max_ping_warn_1>
     <max_ping_warn_2 x="384" y="300.09" width="256" height="64" ttl="8">
-        <text font="graffiti32" align="l" vert_align="t" color="$warn"></text>
+        <text font="graffiti32" font_size="28.44" align="l" vert_align="t" color="$warn"></text>
         <auto_static x="128" y="0" width="128" height="28.44">
             <window_name>cur_num</window_name>
-            <text font="graffiti32" align="l" vert_align="t" color="$warn"></text>
+            <text font="graffiti32" font_size="28.44" align="l" vert_align="t" color="$warn"></text>
         </auto_static>
     </max_ping_warn_2>
     <max_ping_warn_3 x="384" y="300.09" width="256" height="64" ttl="8">
-        <text font="graffiti32" align="l" vert_align="t" color="$warn"></text>
+        <text font="graffiti32" font_size="28.44" align="l" vert_align="t" color="$warn"></text>
         <auto_static x="128" y="0" width="128" height="28.44">
             <window_name>cur_num</window_name>
-            <text font="graffiti32" align="l" vert_align="t" color="$warn"></text>
+            <text font="graffiti32" font_size="28.44" align="l" vert_align="t" color="$warn"></text>
         </auto_static>
     </max_ping_warn_3>
     <max_ping_warn_4 x="384" y="300.09" width="256" height="64" ttl="8">
-        <text font="graffiti32" align="l" vert_align="t" color="$warn"></text>
+        <text font="graffiti32" font_size="28.44" align="l" vert_align="t" color="$warn"></text>
         <auto_static x="128" y="0" width="128" height="28.44">
             <window_name>cur_num</window_name>
-            <text font="graffiti32" align="l" vert_align="t" color="$warn"></text>
+            <text font="graffiti32" font_size="28.44" align="l" vert_align="t" color="$warn"></text>
         </auto_static>
     </max_ping_warn_4>
     <debug_info x="10" y="160" width="1024" height="768" la_text="1" la_alpha="1" complex_mode="1"><text font="arial_14" color="$text"/></debug_info>

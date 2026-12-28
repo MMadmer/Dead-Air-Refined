@@ -51,14 +51,14 @@ TEST(ui, a_text_breaks_alike_on_every_screen)
         float width; // of the text as one line, in heights of the screen
     };
     xr_vector<Laid> first;
-    for (const u32 screen_lines : {1440u, 2160u, 2880u})
+    for (const u32 screen_lines : {1080u, 720u, 1440u, 2160u})
     {
         const Screen screen(screen_lines);
         const bool reference = first.empty();
         size_t at = 0;
         u32 different = 0, wide = 0;
         xr_string example;
-        for (CGameFont* font : {UI().Font().pFontLetterica16Russian, UI().Font().pFontLetterica18Russian})
+        for (CGameFont* font : {UI().Font().pFontLetterica16Russian, UI().Font().Find("letterica18", 14.22f)})
         {
             CUILines lines;
             lines.SetFont(font);
@@ -120,7 +120,7 @@ TEST(ui, a_word_stands_in_the_same_place_on_every_screen)
 {
     constexpr size_t letters = 7;
     xr_vector<Fvector2> first; // the middles of the letters, in units of the interface
-    for (const u32 screen_lines : {1440u, 2160u})
+    for (const u32 screen_lines : {1080u, 720u, 2160u})
     {
         Screen screen(screen_lines);
         CUILines lines;
@@ -141,7 +141,7 @@ TEST(ui, a_word_stands_in_the_same_place_on_every_screen)
         CHECK(screen.paper.corners.size() == letters * 4, "%zu corners at %u lines", screen.paper.corners.size(), screen_lines);
         if (screen.paper.corners.size() != letters * 4)
             return;
-        CHECK(screen.paper.pages.empty() == (screen_lines <= 1440) && screen.paper.neat);
+        CHECK(screen.paper.pages.empty() == (screen_lines == 1080) && screen.paper.neat);
 
         const float across = float(Device.dwWidth) / UI_BASE_WIDTH, down = float(Device.dwHeight) / UI_BASE_HEIGHT;
         for (size_t letter = 0; letter < letters; ++letter)

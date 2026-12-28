@@ -6,6 +6,7 @@
 
 #include "xrInterface/Stage/Screens.h"
 #include "xrUICore/ListWnd/UIListWnd.h"
+#include "xrUICore/ScrollBar/UIScrollBar.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/ui_focus.h"
@@ -76,7 +77,8 @@ struct SAudit
                 Say("is higher than its place: ", text->GetText());
         }
 
-        scrolled |= smart_cast<CUIScrollView*>(&window) || smart_cast<CUIListWnd*>(&window);
+        scrolled |= smart_cast<CUIScrollView*>(&window) || smart_cast<CUIListWnd*>(&window) ||
+            std::ranges::any_of(window.GetChildWndList(), [](CUIWindow* child) { return smart_cast<CUIScrollBar*>(child); });
         for (CUIWindow* child : window.GetChildWndList())
         {
             if (!child->IsShown())

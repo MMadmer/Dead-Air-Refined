@@ -510,6 +510,10 @@ target_sources_grouped(
     FILES
     XML/XMLDocument.cpp
     XML/XMLDocument.hpp
+    XML/ModScript.cpp
+    XML/ModScript.h
+    XML/XmlLayers.cpp
+    XML/XmlLayers.h
     XML/XmlTree.cpp
     XML/XmlTree.h
 )

@@ -120,14 +120,15 @@ def card(p):
     p.comment('in_row: the weight and the price stand in the line of the name, part_gap apart, and under it when the line is short.')
     with p.node('static_name', PAD, 14, INNER, 40, in_row=1, part_gap=across(p, 24)):
         p.words(size=30, stencil=True, valign='t', complex_mode=1)
-    shape(p, 'static_weight_sign', CARD - PAD - 90, 22, 21, 21, 'weight')
+    with p.node('static_weight_sign', CARD - PAD - 90, 22, 21, 21, gap=across(p, 8)):
+        p.leaf('shape', kind='weight', fill='$text_dim')
     p.text('static_weight', CARD - PAD - 62, 20, 62, 26, size=21)
     p.text('static_cost', CARD - PAD - 160, 20, 70, 26, size=21)
     p.text('static_no_trade', PAD, 60, INNER, 24, size=19, color='negative', wrap=True)
     p.comment('The parts below stand in it one under another; its bar lies beside them, in the margin of the card.')
     with p.node('descr_list', PAD, 60, INNER + 14, 160, always_show_scroll=0, fit_to_height=1, scroll_profile='thin',
                 left_ident=across(p, 14)):
-        p.leaf('font', font=p.font(19, False), color='$text_dim')
+        p.leaf('font', **p.font(19, False), color='$text_dim')
     weapon(p)
     worn(p)
     plain(p)

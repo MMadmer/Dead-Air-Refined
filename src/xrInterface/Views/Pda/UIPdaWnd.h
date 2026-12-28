@@ -81,6 +81,7 @@ public:
     // It is laid out for the glass of the device, a surface of 4:3 (UINarrowCanvas).
     bool Narrow() const { return m_narrow; }
     bool DrawnElsewhere() const override { return m_on_device; }
+    bool HasCross() const override { return m_close != nullptr; }
     // The device face sub-rect inside the UI canvas, in 0..1 UV of $user$ui - the screen
     // shader maps its mesh UVs through this, so layout stays data (pda.xml vs pda_16.xml,
     // modded layouts) instead of being baked into the model.
@@ -99,6 +100,7 @@ private:
 
     CUIPdaLayout* WholeLayout() const; // which has the screen instead of the tabs
     bool ShowsBareMap() const; // without the lists of the tasks
+    bool IsTyping() const;
     CUIWindow* PageOf(const shared_str& section) const;
     void PutPageAway(CUIWindow* page);
     void ShowCaption();

@@ -104,7 +104,7 @@ void CUIUpgradeCard::AddEffect(const ui::EffectView& effect)
         style.fill = color;
         // A long comb is a closer one: every tick stays a per cent.
         const float kx = UICore::get_current_kx();
-        const float step = style.segment + style.gap;
+        const float step = style.segment;
         const float close = _min(step, comb->GetWidth() / kx / float(effect.percent));
         style.segment *= close / step;
         style.gap *= close / step;

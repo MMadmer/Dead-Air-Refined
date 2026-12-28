@@ -15,7 +15,6 @@ public:
 
     void init_from_xml(CUIXml& xml, pcstr path);
 
-    void Show(bool status) override;
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
 
     pcstr GetDebugType() override { return "UIMapLegend"; }

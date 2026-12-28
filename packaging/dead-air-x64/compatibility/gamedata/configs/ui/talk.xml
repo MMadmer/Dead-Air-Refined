@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\talk_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <!-- dar_dialog_position moves the whole to the left or the right edge of the screen -->
     <main x="0" y="0" width="1024" height="768"/>
     <!-- voice_low, voice_air: under a voice alone the pane is as high as the replies, so far off the edge -->
@@ -18,42 +18,42 @@
     <questions_list x="0" y="0" width="571.73" height="153.6" always_show_scroll="0" scroll_profile="thin" vert_interval="0" min_height="153.6" max_height="345.6" scroll_room="15.64"/>
     <button x="221.87" y="709.69" width="580.27" height="42.67" key_sign="1">
         <shape style="button"/>
-        <text font="graffiti19" align="c" vert_align="c">ui_st_trade</text>
+        <text font="graffiti19" font_size="17.07" align="c" vert_align="c">ui_st_trade</text>
     </button>
     <!-- a reply: the whole row is the button; text_keys: how far its words give way to its key -->
     <question_item x="0" y="0" width="571.73" height="38.4" min_height="38.4">
         <content_text x="0" y="0" width="571.73" height="38.4" shape="talk_answer" text_air="8.53" text_right="14.22" text_keys="32.71">
-            <text font="letterica18" align="l" vert_align="c" complex_mode="1" x="14.22"></text>
+            <text font="letterica18" font_size="16.36" align="l" vert_align="c" complex_mode="1" x="14.22" line_height="21.33"></text>
         </content_text>
         <num_text x="9.96" y="8.53" width="21.33" height="21.33" shape="key_chip">
-            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+            <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"></text>
         </num_text>
     </question_item>
     <other_answer_item x="0" y="0" width="543.29" height="21.33" min_height="21.33">
         <content_text x="0" y="0" width="543.29" height="21.33">
-            <text font="letterica18" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+            <text font="letterica18" font_size="17.07" align="l" vert_align="t" color="$text" complex_mode="1" line_height="24.18"></text>
         </content_text>
     </other_answer_item>
     <actor_answer_item x="0" y="0" width="543.29" height="21.33" min_height="21.33">
         <content_text x="93.87" y="0" width="449.42" height="21.33">
-            <text font="letterica18" align="l" vert_align="t" color="$text_dim" complex_mode="1"></text>
+            <text font="letterica18" font_size="17.07" align="l" vert_align="t" color="$text_dim" complex_mode="1" line_height="24.18"></text>
         </content_text>
     </actor_answer_item>
     <iconed_answer_item x="0" y="0" width="543.29" height="51.2" min_height="51.2" only_text="1">
         <msg_icon x="0" y="2.84" width="79.64" height="45.51" stretch="1"/>
         <content_text x="93.87" y="0" width="449.42" height="51.2">
-            <text font="graffiti19" align="l" vert_align="c" color="$text" complex_mode="1"></text>
+            <text font="graffiti19" font_size="18.49" align="l" vert_align="c" color="$text" complex_mode="1" line_height="23.47"></text>
         </content_text>
     </iconed_answer_item>
     <iconed_trade_info x="0" y="0" width="543.29" height="51.2" min_height="51.2" only_text="1">
         <msg_icon x="0" y="2.84" width="79.64" height="45.51" stretch="1"/>
         <content_text x="93.87" y="0" width="449.42" height="51.2">
-            <text font="graffiti19" align="l" vert_align="c" color="$text" complex_mode="1"></text>
+            <text font="graffiti19" font_size="18.49" align="l" vert_align="c" color="$text" complex_mode="1" line_height="23.47"></text>
         </content_text>
     </iconed_trade_info>
     <simple_answer_item x="0" y="0" width="543.29" height="21.33" min_height="21.33">
         <content_text x="93.87" y="0" width="449.42" height="21.33">
-            <text font="letterica18" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+            <text font="letterica18" font_size="17.07" align="l" vert_align="t" color="$text" complex_mode="1" line_height="24.18"></text>
         </content_text>
     </simple_answer_item>
 </w>

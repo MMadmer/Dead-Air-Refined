@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\talk_layout.py: change it there. -->
-<w>
+<w under_mods="whole" script="ui_dyn_msg_box">
     <multi_choice>
         <shade x="0" y="0" width="1024" height="768" shape="world_shade"/>
         <file_item>
             <main x="0" y="0" width="500.62" height="51.2"/>
             <fn x="9.96" y="0" width="480.71" height="51.2">
-                <text font="graffiti22" align="c" vert_align="c" color="$text_dim"></text>
+                <text font="graffiti22" font_size="21.33" align="c" vert_align="c" color="$text_dim"></text>
             </fn>
             <fd x="490.67" y="0" width="9.96" height="51.2"/>
         </file_item>
         <form x="233.96" y="128" width="556.09" height="516.27" shape="shadow">
             <list_frame x="7.82" y="5.69" width="540.44" height="500.62" shape="case"/>
             <list x="27.73" y="25.6" width="500.62" height="460.8" item_height="51.2" can_select="1" always_show_scroll="0" scroll_profile="thin">
-                <font font="graffiti22" color="$text_dim"/>
+                <font font="graffiti22" font_size="21.33" color="$text_dim"/>
                 <item shape="talk_answer"/>
             </list>
         </form>
@@ -23,14 +23,14 @@
         <file_item>
             <main x="0" y="0" width="204.8" height="27.02"/>
             <fn x="9.96" y="0" width="184.89" height="27.02">
-                <text font="letterica18" align="l" vert_align="c" color="$text_dim"></text>
+                <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text_dim"></text>
             </fn>
             <fd x="194.84" y="0" width="9.96" height="27.02"/>
         </file_item>
         <form x="397.51" y="211.91" width="228.98" height="348.44" shape="shadow">
             <list_frame x="7.82" y="5.69" width="213.33" height="332.8" shape="menu"/>
             <list x="12.09" y="9.96" width="204.8" height="324.27" item_height="27.02" can_select="1" always_show_scroll="0" scroll_profile="thin">
-                <font font="letterica18" color="$text_dim"/>
+                <font font="letterica18" font_size="14.93" color="$text_dim"/>
                 <item shape="menu_row"/>
             </list>
         </form>

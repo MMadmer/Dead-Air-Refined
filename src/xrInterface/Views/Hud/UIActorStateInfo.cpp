@@ -7,6 +7,7 @@
 #include "xrInterface/Views/Hud/UIHudLook.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
+#include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/Hint/UIHint.h"
 #include "xrUICore/ProgressBar/UIProgressBar.h"
 #include "xrUICore/ProgressBar/UIProgressShape.h"
@@ -206,11 +207,14 @@ void ui_actor_state_wnd::Update()
     m_binder.Show(ui::body());
     CUIWindow::Update();
 
-    // The hint is no part of this window and goes with the cursor.
-    const bool hint = m_hint_wnd && m_hint_wnd->is_visible();
-    if (hint || m_hint_seen)
-        Stale();
-    m_hint_seen = hint;
+    // The hint is no part of this window.
+    HintSeen hint;
+    if (m_hint_wnd && m_hint_wnd->is_visible())
+    {
+        const Fvector2 cursor = GetUICursor().GetCursorPosition();
+        hint = {m_hint_wnd->get_text(), cursor.x, cursor.y};
+    }
+    Change(m_hint_seen, hint);
 }
 
 void ui_actor_state_wnd::Draw()

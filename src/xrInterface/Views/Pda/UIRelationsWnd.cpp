@@ -10,6 +10,8 @@
 #include "xrInterface/Views/Pda/UICompanions.h"
 #include "xrUICore/Buttons/UI3tButton.h"
 #include "xrUICore/Buttons/UICheckButton.h"
+#include "xrUICore/Cursor/UICursor.h"
+#include "xrUICore/Static/UIPadGlyph.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
 
@@ -22,6 +24,17 @@ constexpr pcstr squad_colors[] = {"$warn", "$pad_blue", "$pad_pink", "$pad_green
 void put_middle(CUIWindow& part, const Fvector2& middle)
 {
     part.SetWndPos({middle.x - part.GetWidth() * 0.5f, middle.y - part.GetHeight() * 0.5f});
+}
+
+pcstr attitude_words(const ui::Attitude attitude)
+{
+    switch (attitude)
+    {
+    case ui::Attitude::None: return "";
+    case ui::Attitude::Friend: return StringTable().translate("st_goodwill_friendly").c_str();
+    case ui::Attitude::Neutral: return StringTable().translate("st_goodwill_indifferent").c_str();
+    default: return StringTable().translate("st_goodwill_enemy").c_str();
+    }
 }
 } // namespace
 
@@ -104,6 +117,18 @@ void CUIFactionRow::Show(const ui::FactionView& faction, const bool numbers)
     }
 }
 
+int CUIFactionRow::ColumnUnderCursor() const
+{
+    Frect row;
+    GetAbsoluteRect(row);
+    const Fvector2 cursor = GetUICursor().GetCursorPosition();
+    const float at = cursor.x - row.lt.x - m_first;
+    if (!(m_column > 0.f) || at < 0.f || cursor.y < row.lt.y || cursor.y >= row.rb.y)
+        return -1;
+    const int column = int(at / m_column);
+    return column < int(m_cells.size()) ? column : -1;
+}
+
 // ---- the page
 bool CUIRelationsWnd::Init()
 {
@@ -121,6 +146,13 @@ bool CUIRelationsWnd::Init()
     std::ignore = UIHelper::CreateStatic(m_xml, "companion_background", m_content, false);
     InitTable();
     InitCompanions();
+    if (m_xml.NavigateToNode("hint_wnd"))
+    {
+        m_hint = xr_new<CUIPdaHint>();
+        m_hint->SetAutoDelete(true);
+        AttachChild(m_hint);
+        m_hint->Init(m_xml, "hint_wnd");
+    }
 
     ui::Relations& relations = ui::relations();
     m_binder.Watch(relations.player, [this] { pda::show_picture(m_portrait, ui::relations().player.Get().portrait); });
@@ -246,6 +278,56 @@ void CUIRelationsWnd::Update()
     inherited::Update();
     m_content->Enable(!m_orders || !m_orders->IsShown());
     ShowSheet();
+    ShowMeaning();
+}
+
+void CUIRelationsWnd::ShowMeaning()
+{
+    if (!m_hint || !m_factions || m_heads.empty())
+        return;
+    // The gamepad stands on a whole row, never on one of its cells.
+    const bool looks = !UIPadGlyph::InUse() && (!m_orders || !m_orders->IsShown());
+    std::pair<int, int> now{-1, -1};
+    const CUIWindow* over = nullptr;
+    if (looks)
+    {
+        const auto head = std::ranges::find_if(m_heads, [](const CUIStatic* const it) { return it->CursorOverWindow(); });
+        const int row = m_factions->Hovered();
+        if (head != m_heads.end())
+        {
+            now.second = int(head - m_heads.begin());
+            over = *head;
+        }
+        else if (row >= 0)
+        {
+            over = m_factions->Row(row);
+            now = {row, static_cast<const CUIFactionRow*>(over)->ColumnUnderCursor()};
+            if (now.second < 0)
+                over = nullptr;
+        }
+    }
+    if (!over)
+        now = {-1, -1};
+    if (now == m_meant)
+        return;
+    m_meant = now;
+
+    const auto& factions = ui::relations().factions;
+    const auto [row, column] = now;
+    if (!over || size_t(column) >= factions.Size())
+    {
+        m_hint->Tell(nullptr, {});
+        return;
+    }
+    xr_string words = factions[column].name.c_str();
+    if (row >= 0 && row != column)
+    {
+        words = xr_string(factions[row].name.c_str()) + ", " + words;
+        const xr_vector<ui::FactionView::Cell>& cells = factions[row].others;
+        if (size_t(column) < cells.size())
+            words += xr_string("\\n") + attitude_words(cells[column].attitude);
+    }
+    m_hint->Tell(over, words.c_str());
 }
 
 void CUIRelationsWnd::ShowFactions()

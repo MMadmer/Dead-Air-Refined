@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\lessons_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <!-- The card of a lesson, at the upper right. The table of the lessons is ui_lessons.xml. picture_<name>: a picture above the words, of auto_static; the card grows by its height. A lesson whose picture is not here names a texture, and the node picture is where it lies. -->
     <lesson x="640" y="79.64" width="327.11" height="83.91" shape="lesson">
         <picture_ledge x="0" y="0" width="327.11" height="129.42">
@@ -104,10 +104,10 @@
         <!-- counted from the lower edge of the picture; the words move away from more buttons than one -->
         <keys x="28.44" y="19.91" width="31.29" height="31.29"/>
         <title x="71.11" y="15.64" width="192" height="21.33">
-            <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+            <text font="graffiti19" font_size="18.49" align="l" vert_align="c" color="$text"></text>
         </title>
         <words x="71.11" y="39.11" width="192" height="18.49">
-            <text font="letterica16" align="l" vert_align="t" color="$text_dim" complex_mode="1"></text>
+            <text font="letterica18" font_size="13.51" align="l" vert_align="t" color="$text_dim" complex_mode="1" line_height="17.07"></text>
         </words>
         <sign x="267.38" y="19.91" width="31.29" height="31.29" fill="$text_muted"/>
     </lesson>

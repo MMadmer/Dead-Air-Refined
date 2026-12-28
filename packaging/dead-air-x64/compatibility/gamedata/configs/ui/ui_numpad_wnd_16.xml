@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\numpad_layout.py: change it there. -->
-<w>
+<w under_mods="whole" script="ui_numpad">
     <main x="352" y="100.27" width="320" height="567.47"/>
     <background x="0" y="0" width="320" height="567.47">
         <auto_static x="-5.87" y="-5.69" width="331.73" height="583.11" shape="shadow"/>
@@ -22,54 +22,54 @@
         <auto_static x="7.47" y="459.38" width="305.07" height="9.96" shape="rail"/>
     </background>
     <edit_box x="20.27" y="9.96" width="279.47" height="92.44">
-        <text font="graffiti50" align="r" vert_align="c" color="$screen_ink"></text>
+        <text font="graffiti50" font_size="49.78" align="r" vert_align="c" color="$screen_ink"></text>
     </edit_box>
     <refusal x="20.27" y="9.96" width="279.47" height="92.44">
-        <text font="graffiti32" align="r" vert_align="c" color="$bad">st_lock_refused</text>
+        <text font="graffiti32" font_size="28.44" align="r" vert_align="c" color="$bad">st_lock_refused</text>
     </refusal>
     <btn_7 x="10.67" y="116.62" width="92.44" height="73.96">
         <shape style="button"/>
-        <text font="graffiti50" align="c" vert_align="c">7</text>
+        <text font="graffiti50" font_size="49.78" align="c" vert_align="c">7</text>
     </btn_7>
     <btn_8 x="113.78" y="116.62" width="92.44" height="73.96">
         <shape style="button"/>
-        <text font="graffiti50" align="c" vert_align="c">8</text>
+        <text font="graffiti50" font_size="49.78" align="c" vert_align="c">8</text>
     </btn_8>
     <btn_9 x="216.89" y="116.62" width="92.44" height="73.96">
         <shape style="button"/>
-        <text font="graffiti50" align="c" vert_align="c">9</text>
+        <text font="graffiti50" font_size="49.78" align="c" vert_align="c">9</text>
     </btn_9>
     <btn_4 x="10.67" y="204.8" width="92.44" height="73.96">
         <shape style="button"/>
-        <text font="graffiti50" align="c" vert_align="c">4</text>
+        <text font="graffiti50" font_size="49.78" align="c" vert_align="c">4</text>
     </btn_4>
     <btn_5 x="113.78" y="204.8" width="92.44" height="73.96">
         <shape style="button"/>
-        <text font="graffiti50" align="c" vert_align="c">5</text>
+        <text font="graffiti50" font_size="49.78" align="c" vert_align="c">5</text>
     </btn_5>
     <btn_6 x="216.89" y="204.8" width="92.44" height="73.96">
         <shape style="button"/>
-        <text font="graffiti50" align="c" vert_align="c">6</text>
+        <text font="graffiti50" font_size="49.78" align="c" vert_align="c">6</text>
     </btn_6>
     <btn_1 x="10.67" y="292.98" width="92.44" height="73.96">
         <shape style="button"/>
-        <text font="graffiti50" align="c" vert_align="c">1</text>
+        <text font="graffiti50" font_size="49.78" align="c" vert_align="c">1</text>
     </btn_1>
     <btn_2 x="113.78" y="292.98" width="92.44" height="73.96">
         <shape style="button"/>
-        <text font="graffiti50" align="c" vert_align="c">2</text>
+        <text font="graffiti50" font_size="49.78" align="c" vert_align="c">2</text>
     </btn_2>
     <btn_3 x="216.89" y="292.98" width="92.44" height="73.96">
         <shape style="button"/>
-        <text font="graffiti50" align="c" vert_align="c">3</text>
+        <text font="graffiti50" font_size="49.78" align="c" vert_align="c">3</text>
     </btn_3>
     <btn_0 x="10.67" y="381.16" width="92.44" height="73.96">
         <shape style="button"/>
-        <text font="graffiti50" align="c" vert_align="c">0</text>
+        <text font="graffiti50" font_size="49.78" align="c" vert_align="c">0</text>
     </btn_0>
     <btn_c x="113.78" y="381.16" width="92.44" height="73.96">
         <shape style="button"/>
-        <text font="graffiti50" align="c" vert_align="c">C</text>
+        <text font="graffiti50" font_size="49.78" align="c" vert_align="c">C</text>
     </btn_c>
     <btn_backspase x="216.89" y="381.16" width="92.44" height="73.96" hint="st_lock_erase" accel="ui_action_1">
         <shape style="button"/>
@@ -79,7 +79,7 @@
     </btn_backspase>
     <btn_enter x="12.8" y="476.44" width="259.2" height="39.82" accel="gpSTART">
         <shape style="button_primary"/>
-        <text font="graffiti19" align="c" vert_align="c">st_lock_enter</text>
+        <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_lock_enter</text>
     </btn_enter>
     <btn_cancel x="277.33" y="476.44" width="29.87" height="39.82" hint="st_pad_back">
         <shape style="tool_button"/>

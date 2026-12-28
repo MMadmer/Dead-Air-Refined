@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="windows-1251"?>
 <string_table>
 	<string id="st_services_fail_space">
-		<text>Not enough disk space: %.1f GB needed, %.1f GB free</text>
+		<text>Not enough disk space: %s GB needed, %s GB free</text>
 	</string>
 	<string id="st_services_mod_requires">
 		<text>Requires the mod "%s"</text>

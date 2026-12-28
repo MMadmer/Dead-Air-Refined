@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\debug_menu_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <main x="0" y="0" width="924.44" height="768">
         <auto_static x="-7.82" y="-5.69" width="940.09" height="783.64" shape="shadow"/>
         <auto_static x="0" y="0" width="924.44" height="768" shape="case"/>
@@ -18,7 +18,7 @@
         <tabs x="45.51" y="19.91" width="796.44" height="34.13" accelerators="1" gap="1.42" least="68.27" inset="9.96">
             <tab x="0" y="0" width="95.29" height="34.13">
                 <shape style="tab"/>
-                <text font="graffiti19" align="c" vert_align="c"></text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c"></text>
             </tab>
         </tabs>
         <close x="877.51" y="17.07" width="29.87" height="29.87">
@@ -29,11 +29,11 @@
         </close>
         <cats x="9.96" y="72.53" width="170.67" height="642.84" always_show_scroll="0">
             <cat x="0" y="0" width="170.67" height="28.44" shape="row">
-                <text font="letterica16" align="l" vert_align="c" color="$text" x="14.22"></text>
+                <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text" x="14.22"></text>
             </cat>
         </cats>
         <search x="199.11" y="72.53" width="392.53" height="29.87" shape="field" max_symb_count="64">
-            <text font="letterica16" align="l" vert_align="c" color="$text" x="31.29"></text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text" x="31.29"></text>
         </search>
         <search_icon x="207.64" y="79.64" width="15.64" height="15.64">
             <shape kind="search" fill="$text_dim" border="2"/>
@@ -49,19 +49,19 @@
                 <face x="9.96" y="2.84" width="62.58" height="35.56"/>
                 <sign x="31.29" y="10.67" width="19.91" height="19.91" kind="box" fill="$text_dim"/>
                 <name x="82.49" y="4.27" width="213.33" height="17.07">
-                    <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+                    <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
                 </name>
                 <sec x="82.49" y="21.33" width="213.33" height="15.64">
-                    <text font="letterica16" align="l" vert_align="c" color="$text_muted"></text>
+                    <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted"></text>
                 </sec>
                 <badge x="228.98" y="4.27" width="156.44" height="17.07">
-                    <text font="letterica16" align="r" vert_align="c" color="$accent"></text>
+                    <text font="letterica18" font_size="13.51" align="r" vert_align="c" color="$accent"></text>
                 </badge>
                 <note x="228.98" y="21.33" width="156.44" height="15.64">
-                    <text font="letterica16" align="r" vert_align="c" color="$text_muted"></text>
+                    <text font="letterica18" font_size="12.8" align="r" vert_align="c" color="$text_muted"></text>
                 </note>
                 <alone x="228.98" y="0" width="156.44" height="41.24">
-                    <text font="letterica16" align="r" vert_align="c" color="$text_dim"></text>
+                    <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text_dim"></text>
                 </alone>
                 <check x="364.09" y="10.67" width="19.91" height="19.91" shape="check"/>
                 <check_on x="364.09" y="10.67" width="19.91" height="19.91">
@@ -83,10 +83,10 @@
                 <face x="9.96" y="2.84" width="62.58" height="24.18"/>
                 <sign x="31.29" y="4.98" width="19.91" height="19.91" kind="box" fill="$text_dim"/>
                 <name x="82.49" y="0" width="213.33" height="29.87">
-                    <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+                    <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text"></text>
                 </name>
                 <alone x="228.98" y="0" width="156.44" height="29.87">
-                    <text font="letterica16" align="r" vert_align="c" color="$text_dim"></text>
+                    <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text_dim"></text>
                 </alone>
                 <check x="364.09" y="4.98" width="19.91" height="19.91" shape="check"/>
                 <check_on x="364.09" y="4.98" width="19.91" height="19.91">
@@ -107,7 +107,7 @@
             <thumb x="400.36" y="0" width="7.11" height="28.44" shape="scroll_thumb"/>
         </list>
         <list_status x="219.02" y="277.33" width="352.71" height="56.89">
-            <text font="letterica16" align="c" vert_align="t" color="$text_muted" complex_mode="1"></text>
+            <text font="letterica18" font_size="14.22" align="c" vert_align="t" color="$text_muted" complex_mode="1" line_height="18.49"></text>
         </list_status>
         <card x="610.13" y="64" width="304.36" height="659.91" gap="5.69">
             <picture x="8.53" y="8.53" width="287.29" height="177.78" largest="163.56"/>
@@ -118,46 +118,46 @@
                 </mark>
             </place>
             <title x="14.22" y="0" width="275.91" height="31.29">
-                <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+                <text font="graffiti22" font_size="21.33" align="l" vert_align="c" color="$text"></text>
             </title>
             <title_small x="14.22" y="0" width="275.91" height="24.18">
-                <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+                <text font="graffiti19" font_size="17.07" align="l" vert_align="c" color="$text"></text>
             </title_small>
             <weight x="211.91" y="0" width="78.22" height="31.29">
                 <auto_static x="0" y="7.82" width="15.64" height="15.64">
                     <shape kind="weight" fill="$text_dim"/>
                 </auto_static>
-                <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+                <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text"></text>
             </weight>
             <packs x="211.91" y="0" width="78.22" height="31.29">
                 <auto_static x="0" y="7.82" width="15.64" height="15.64">
                     <shape kind="cartridge" fill="$text_dim"/>
                 </auto_static>
-                <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+                <text font="letterica18" font_size="14.22" align="r" vert_align="c" color="$text"></text>
             </packs>
             <sub x="14.22" y="0" width="275.91" height="17.07">
-                <text font="letterica16" align="l" vert_align="c" color="$text_muted"></text>
+                <text font="letterica18" font_size="12.8" align="l" vert_align="c" color="$text_muted"></text>
             </sub>
             <state x="14.22" y="0" width="275.91" height="18.49">
                 <auto_static x="0" y="2.84" width="12.8" height="12.8">
                     <shape kind="check" fill="$good" border="2"/>
                 </auto_static>
-                <text font="letterica16" align="l" vert_align="c" color="$good" x="18.49"></text>
+                <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$good" x="18.49"></text>
             </state>
             <ammo x="14.22" y="0" width="275.91" height="18.49">
                 <auto_static x="0" y="1.42" width="15.64" height="15.64">
                     <shape kind="cartridge" fill="$text_dim"/>
                 </auto_static>
-                <text font="letterica16" align="l" vert_align="c" color="$text" x="21.33"></text>
+                <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$text" x="21.33"></text>
             </ammo>
             <rule x="14.22" y="0" width="275.91" height="1.07" shape="rule"/>
             <body x="8.53" y="0" width="295.82" height="142.22" always_show_scroll="0" vert_interval="5.69" right_ident="5.69">
                 <words x="0" y="0" width="275.91" height="17.07">
-                    <text font="letterica16" align="l" vert_align="t" color="$text_dim" complex_mode="1"></text>
+                    <text font="letterica18" font_size="13.51" align="l" vert_align="t" color="$text_dim" complex_mode="1" line_height="17.07"></text>
                 </words>
                 <things x="0" y="0" width="288.71" height="41.24" shape="cell_grid">
                     <count x="0" y="0" width="41.24" height="15.64">
-                        <text font="letterica16" align="r" vert_align="c" color="$text"></text>
+                        <text font="letterica18" font_size="12.8" align="r" vert_align="c" color="$text"></text>
                     </count>
                 </things>
             </body>
@@ -166,44 +166,44 @@
                 <auto_static x="0" y="2.84" width="12.8" height="12.8">
                     <shape kind="check" fill="$good" border="2"/>
                 </auto_static>
-                <text font="letterica16" align="l" vert_align="c" color="$good" x="18.49"></text>
+                <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$good" x="18.49"></text>
             </said>
             <refused x="14.22" y="0" width="275.91" height="18.49">
                 <auto_static x="0" y="2.84" width="12.8" height="12.8">
                     <shape kind="cross" fill="$negative" border="2"/>
                 </auto_static>
-                <text font="letterica16" align="l" vert_align="c" color="$negative" x="18.49"></text>
+                <text font="letterica18" font_size="13.51" align="l" vert_align="c" color="$negative" x="18.49"></text>
             </refused>
             <choice_a x="8.53" y="0" width="142.93" height="31.29">
                 <shape style="tab"/>
-                <text font="graffiti19" align="c" vert_align="c"></text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c"></text>
             </choice_a>
             <choice_b x="152.89" y="0" width="142.93" height="31.29">
                 <shape style="tab"/>
-                <text font="graffiti19" align="c" vert_align="c"></text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c"></text>
             </choice_b>
             <count_minus x="8.53" y="0" width="49.78" height="31.29">
                 <shape style="button"/>
-                <text font="graffiti19" align="c" vert_align="c">-</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">-</text>
             </count_minus>
             <count x="64" y="0" width="176.36" height="31.29" shape="field" num_only="1" max_symb_count="7">
-                <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+                <text font="letterica18" font_size="14.22" align="c" vert_align="c" color="$text"></text>
             </count>
             <count_plus x="246.04" y="0" width="49.78" height="31.29">
                 <shape style="button"/>
-                <text font="graffiti19" align="c" vert_align="c">+</text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c">+</text>
             </count_plus>
             <primary x="8.53" y="0" width="287.29" height="35.56">
                 <shape style="button_primary"/>
-                <text font="graffiti19" align="c" vert_align="c"></text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c"></text>
             </primary>
             <second x="8.53" y="0" width="287.29" height="32.71" accel="ui_action_1">
                 <shape style="button"/>
-                <text font="graffiti19" align="c" vert_align="c"></text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c"></text>
             </second>
             <third x="8.53" y="0" width="287.29" height="32.71" accel="ui_action_2">
                 <shape style="button"/>
-                <text font="graffiti19" align="c" vert_align="c"></text>
+                <text font="graffiti19" font_size="17.07" align="c" vert_align="c"></text>
             </third>
         </card>
     </main>

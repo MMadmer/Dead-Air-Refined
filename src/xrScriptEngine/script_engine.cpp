@@ -22,6 +22,7 @@
 #include "Libraries/LuaLibraries.hpp"
 #include "script_protect.hpp"
 #include "xrCore/Hitches.h"
+#include "xrCore/XML/ModScript.h"
 #include "xrCore/XMS/xms_catalog.h"
 
 #include <luabind/class_info.hpp>
@@ -392,12 +393,15 @@ bool CScriptEngine::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
     const Hitches::Scope work(Hitches::Work::Script, caScriptName);
     int start = lua_gettop(lua());
     string_path l_caLuaFileName;
-    IReader* l_tpFileReader = FS.r_open(caScriptName);
+    bool gave_way = false;
+    IReader* l_tpFileReader = ModScript::open(caScriptName, &gave_way);
     if (!l_tpFileReader)
     {
         script_log(LuaMessageType::Error, "Cannot open file \"%s\"", caScriptName);
         return false;
     }
+    if (gave_way)
+        Msg("* The script of a mod: %s", caScriptName);
     strconcat(sizeof(l_caLuaFileName), l_caLuaFileName, "@", caScriptName);
     if (!load_buffer(lua(), static_cast<LPCSTR>(l_tpFileReader->pointer()), l_tpFileReader->length(),
         l_caLuaFileName, caNameSpaceName))

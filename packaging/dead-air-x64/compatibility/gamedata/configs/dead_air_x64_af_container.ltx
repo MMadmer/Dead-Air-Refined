@@ -26,3 +26,9 @@ source_section  = art_containers
 ; mod that keeps its list somewhere else entirely; the section named must be the EMPTY container,
 ; the one whose name the filled section ends with.
 [artefact_containers_extra]
+
+; COUNTERS OF OTHER MODS: functions that walk the rucksack and compare sections themselves, one per line as
+; <script>.<function>, called with a section and a number and answering whether there are so many. What lies in
+; the containers is added to their answer. One that is not installed is skipped.
+[counters]
+dar2_general.dar2_have_item

@@ -410,7 +410,7 @@ float g_pad_stick(float2 q) { return min(abs(length(q) - 0.84) - 0.08, length(q)
 
 float g_pad_menu(float2 q)
 {
-	q.y = abs(q.y);
+	q = abs(q);
 	return min(g_cap(q, 0.0, float2(0.52, 0.0), 0.1), g_cap(q, float2(0.0, 0.42), float2(0.52, 0.42), 0.1));
 }
 

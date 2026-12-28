@@ -294,7 +294,7 @@ void CUIInterfaceColorsWnd::BuildPreview()
             badge->SetWndRect(Frect().set(r.lt.x + 2.f * kx, r.rb.y - 15.f, r.lt.x + 26.f * kx, r.rb.y - 2.f));
             if (const SUIShapeSkin* look = UITheme::Skin("badge"))
                 badge->SetShapeSkin(std::make_unique<SUIShapeSkin>(*look));
-            badge->SetFont(UI().Font().pFontLetterica16Russian);
+            badge->SetFont(UI().Font().Find("letterica18", 13.51f));
             badge->SetTextAlignment(CGameFont::alCenter);
             badge->SetVTextAlignment(valCenter);
             u32 text = 0xFFFFFFFF;

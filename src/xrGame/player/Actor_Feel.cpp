@@ -107,7 +107,7 @@ void CActor::DrawItemName(CInventoryItem& item)
     if (on_screen.z < 0.f || on_screen.w < 0.f || _abs(on_screen.x) > 1.f || _abs(on_screen.y) > 1.f)
         return;
 
-    CGameFont* const font = UI().Font().pFontLetterica16Russian;
+    CGameFont* const font = UI().Font().Find("letterica18", 13.51f);
     font->SetAligment(CGameFont::alCenter);
     font->SetColor(name_color);
     font->Out((1.f + on_screen.x) * 0.5f * Device.dwWidth, (1.f - on_screen.y) * 0.5f * Device.dwHeight,

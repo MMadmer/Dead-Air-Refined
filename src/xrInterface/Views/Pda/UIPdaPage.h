@@ -6,6 +6,7 @@
 #include "xrUICore/Static/UIShapeStyle.h"
 #include "xrUICore/Windows/UIWindow.h"
 
+class CUIDialogWnd;
 class CUIFrameWindow;
 class CUIShape;
 class CUIStatic;
@@ -26,6 +27,10 @@ class CUIPdaPage : public CUIWindow
 public:
     void Update() override;
 
+    // None of the pages is seen: the window shows something else, and a button of theirs would do nothing there.
+    [[nodiscard]] static bool Closed();
+    static void TakeBackRows(CUIDialogWnd& window);
+
 protected:
     explicit CUIPdaPage(pcstr name) : CUIWindow(name) { StayAwake(true); }
 
@@ -39,7 +44,6 @@ protected:
     void OfferInputs();
 
 private:
-    u32 m_seen{}; // of real time, when it was last updated
     // Rows stay in a window that may outlive the page, or be outlived by it.
     std::shared_ptr<bool> m_alive{std::make_shared<bool>(true)};
 };

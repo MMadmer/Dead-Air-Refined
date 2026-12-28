@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\menu_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <background x="0" y="0" width="1024" height="768" stretch="1">
         <auto_static x="0" y="0" width="1024" height="768" stretch="1">
             <texture x="240" y="0" width="1440" height="1080">ui\ui_static_mm_back_00</texture>
@@ -16,7 +16,7 @@
         </shniaga>
     </shniaga_wnd>
     <button h="50.49"/>
-    <menu_main btn_height="50.49" font="graffiti22" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
+    <menu_main btn_height="50.49" font="graffiti22" font_size="19.91" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
         <btn name="btn_lastsave" caption="ui_mm_continue"/>
         <btn name="btn_new_game" caption="ui_mm_newgame"/>
         <btn name="btn_load" caption="ui_mm_load_game"/>
@@ -24,12 +24,12 @@
         <btn name="btn_credits" caption="ui_mm_credits"/>
         <btn name="btn_quit" caption="ui_mm_quit2windows"/>
     </menu_main>
-    <menu_network_game btn_height="50.49" font="graffiti22" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
+    <menu_network_game btn_height="50.49" font="graffiti22" font_size="19.91" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
         <btn name="btn_internet" caption="ui_mp_internet"/>
         <btn name="btn_localnet" caption="ui_mp_localnet"/>
         <btn name="btn_new_back" caption="ui_mm_back"/>
     </menu_network_game>
-    <menu_main_logout btn_height="50.49" font="graffiti22" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
+    <menu_main_logout btn_height="50.49" font="graffiti22" font_size="19.91" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
         <btn name="btn_new_game" caption="ui_mm_newgame"/>
         <btn name="btn_load" caption="ui_mm_load_game"/>
         <btn name="btn_logout" caption="ui_mm_logout"/>
@@ -37,7 +37,7 @@
         <btn name="btn_credits" caption="ui_mm_credits"/>
         <btn name="btn_quit" caption="ui_mm_quit2windows"/>
     </menu_main_logout>
-    <menu_main_last_save btn_height="50.49" font="graffiti22" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
+    <menu_main_last_save btn_height="50.49" font="graffiti22" font_size="19.91" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
         <btn name="btn_lastsave" caption="ui_mm_continue"/>
         <btn name="btn_new_game" caption="ui_mm_newgame"/>
         <btn name="btn_load" caption="ui_mm_load_game"/>
@@ -45,14 +45,14 @@
         <btn name="btn_credits" caption="ui_mm_credits"/>
         <btn name="btn_quit" caption="ui_mm_quit2windows"/>
     </menu_main_last_save>
-    <menu_new_game btn_height="50.49" font="graffiti22" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
+    <menu_new_game btn_height="50.49" font="graffiti22" font_size="19.91" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
         <btn name="btn_novice" caption="ui_mm_novice"/>
         <btn name="btn_stalker" caption="ui_mm_stalker"/>
         <btn name="btn_veteran" caption="ui_mm_veteran"/>
         <btn name="btn_master" caption="ui_mm_master"/>
         <btn name="btn_new_back" caption="ui_mm_back"/>
     </menu_new_game>
-    <menu_main_single btn_height="50.49" centered="1" font="graffiti22" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
+    <menu_main_single btn_height="50.49" centered="1" font="graffiti22" font_size="19.91" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
         <btn name="btn_ret" caption="ui_mm_return_game"/>
         <btn name="btn_lastsave" caption="ui_mm_last_save"/>
         <btn name="btn_load" caption="ui_mm_load_game"/>
@@ -62,7 +62,7 @@
         <btn name="btn_quit_to_mm" caption="ui_mm_quit_game"/>
         <btn name="btn_quit" caption="ui_mm_quit2windows"/>
     </menu_main_single>
-    <menu_main_single_dead btn_height="50.49" centered="1" font="graffiti22" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
+    <menu_main_single_dead btn_height="50.49" centered="1" font="graffiti22" font_size="19.91" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
         <btn name="btn_lastsave" caption="ui_mm_last_save"/>
         <btn name="btn_load" caption="ui_mm_load_game"/>
         <btn name="btn_options" caption="ui_mm_options_n"/>
@@ -70,7 +70,7 @@
         <btn name="btn_quit_to_mm" caption="ui_mm_quit_game"/>
         <btn name="btn_quit" caption="ui_mm_quit2windows"/>
     </menu_main_single_dead>
-    <menu_main_mm btn_height="50.49" centered="1" font="graffiti22" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
+    <menu_main_mm btn_height="50.49" centered="1" font="graffiti22" font_size="19.91" color="$accent" chosen_color="$button_text" dim_color="$text_muted">
         <btn name="btn_ret" caption="ui_mm_return_game"/>
         <btn name="btn_options" caption="ui_mm_options_n"/>
         <btn name="btn_credits" caption="ui_mm_credits"/>
@@ -81,12 +81,12 @@
         <menu_music>music\menu</menu_music>
     </menu_sound>
     <static_version x="14.22" y="739.56" width="426.67" height="19.91">
-        <text font="letterica16" align="l" vert_align="c" color="$text_muted"></text>
+        <text font="letterica18" font_size="14.22" align="l" vert_align="c" color="$text_muted"></text>
     </static_version>
     <msg_wnd x="0" y="0" width="280.18" height="99.56">
         <background x="0" y="0" width="280.18" height="99.56" shape="tooltip"/>
         <text x="19.91" y="19.91" width="241.78" height="59.73">
-            <text font="letterica16" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+            <text font="letterica18" font_size="14.22" align="l" vert_align="t" color="$text" complex_mode="1" line_height="18.49"></text>
         </text>
     </msg_wnd>
 </w>

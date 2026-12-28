@@ -34,6 +34,7 @@ public:
     void Reset() override;
 
     bool Activate(bool activate);
+    [[nodiscard]] bool IsActivated() const { return m_activated; }
 
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
 

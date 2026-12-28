@@ -1,3 +1,4 @@
+-- Gives way to the script of a mod.
 -- The belt of artefacts on the HUD is drawn by the engine (maingame.xml, artefact_panel) and is switched by the console
 -- command hud_belt. These two stay for scripts that switch it.
 

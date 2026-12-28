@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\system_windows_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <message_box_sys_ok x="263.11" y="300.09" width="497.78" height="167.82" type="ok" shape="case" grows="1">
         <auto_static x="0" y="0" width="497.78" height="9.96" shape="post"/>
         <auto_static x="0" y="157.87" width="497.78" height="9.96" shape="post"/>
         <auto_static x="0" y="0" width="9.96" height="167.82" shape="post"/>
         <auto_static x="487.82" y="0" width="9.96" height="167.82" shape="post"/>
         <message_text x="25.6" y="18.49" width="446.58" height="82.49">
-            <text font="letterica18" align="c" vert_align="c" complex_mode="1" color="$text">a</text>
+            <text font="letterica18" font_size="15.64" align="c" vert_align="c" complex_mode="1" color="$text" line_height="20.02">a</text>
         </message_text>
         <button_ok x="138.31" y="109.51" width="221.16" height="34.13" check_mode="0">
             <window_name>button_ok</window_name>
             <shape style="button_primary"/>
-            <text font="graffiti19" align="c" vert_align="c">Btn_OK</text>
+            <text font="graffiti19" font_size="17.07" align="c" vert_align="c">Btn_OK</text>
         </button_ok>
     </message_box_sys_ok>
 </w>

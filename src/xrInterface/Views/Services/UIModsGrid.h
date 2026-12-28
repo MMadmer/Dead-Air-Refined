@@ -40,6 +40,7 @@ private:
     const std::function<void()>& m_open;
     xr_string m_id, m_picture;
     u32 m_seen{};
+    bool m_in_browser{}; // which list it was filled for
 
     CUIStatic* m_thumb{};
     CUIStatic* m_initial{};

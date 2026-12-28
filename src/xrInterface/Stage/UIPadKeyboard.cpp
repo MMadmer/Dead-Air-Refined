@@ -178,6 +178,7 @@ void CUIPadKeyboard::Move(const Fvector2& way)
 
 bool CUIPadKeyboard::Press(CUIDialogWnd& window, int key)
 {
+    m_held = key;
     m_next_repeat = Device.ContinualSeconds() + 0.4f;
     switch (GetBindedAction(key, EKeyContext::UI))
     {
@@ -201,7 +202,7 @@ bool CUIPadKeyboard::Press(CUIDialogWnd& window, int key)
 void CUIPadKeyboard::Hold(CUIDialogWnd& window, int key)
 {
     const EGameActions action = GetBindedAction(key, EKeyContext::UI);
-    if (Device.ContinualSeconds() < m_next_repeat ||
+    if (key != m_held || Device.ContinualSeconds() < m_next_repeat ||
         (action != kUI_ACTION_1 && action != kUI_ACCEPT && action != kUI_ACTION_2))
         return;
     Press(window, key);

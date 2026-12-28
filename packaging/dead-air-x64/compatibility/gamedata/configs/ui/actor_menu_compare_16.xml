@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\item_cards_layout.py: change it there. -->
-<w>
+<w under_mods="whole">
     <!-- Drawn for so many rows as it says; the window is lower when there are fewer and wider, up to width_most, when the columns would be narrower than column_width. A piece says what follows: grow and move, by x and y. label_width: the least one of the names of the rows, label_gap what is left after the longest. gap: at the sides of what stands in a column, gap_narrow in one of the width narrow or less. The weights are configs\dead_air_x64_item_compare.ltx. -->
     <compare_window x="0" y="0" width="1024" height="768" rows="9" width_most="1009.07" column_width="104.53" label_width="133.33" label_gap="23.47" gap="12.8" gap_narrow="5.33" narrow="138.67" best="$good">
         <shade x="0" y="0" width="1024" height="768" shape="compare_shade"/>
@@ -21,34 +21,34 @@
             <tabs x="37.33" y="14.93" width="213.33" height="31.29" accelerators="1">
                 <button x="0" y="0" width="106.67" height="31.29" id="use">
                     <shape style="tab"/>
-                    <text font="graffiti19" align="c" vert_align="c">st_cmp_profile_use</text>
+                    <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_cmp_profile_use</text>
                 </button>
                 <button x="106.67" y="0" width="106.67" height="31.29" id="sale">
                     <shape style="tab"/>
-                    <text font="graffiti19" align="c" vert_align="c">st_cmp_profile_sale</text>
+                    <text font="graffiti19" font_size="17.07" align="c" vert_align="c">st_cmp_profile_sale</text>
                 </button>
             </tabs>
             <!-- What a column is made of: x and width are its own, y and height are of here. cell: how high a cell of the bag is at the most in a picture. -->
             <picture x="0" y="64" width="53.33" height="113.78" cell="59.73"/>
             <name x="0" y="180.62" width="160" height="38.4">
-                <text font="graffiti22" align="c" vert_align="c" color="$text"></text>
+                <text font="graffiti22" font_size="19.91" align="c" vert_align="c" color="$text"></text>
             </name>
             <name_narrow x="0" y="180.62" width="104.53" height="38.4">
-                <text font="graffiti19" align="c" vert_align="c" color="$text"></text>
+                <text font="graffiti19" font_size="15.64" align="c" vert_align="c" color="$text"></text>
             </name_narrow>
             <score x="0" y="221.87" width="160" height="14.22" kind="ticks" fill="$text_muted" line="$tick_off" segment="4.27" gap="2.13" every="5"/>
             <list x="7.47" y="258.84" width="827.73" height="294.4" grow="xy" always_show_scroll="0" right_ident="3.2" bar_width="5.33"/>
             <!-- A row: its name, and in each column a scale or, under the cursor, the number. -->
             <row x="3.2" y="0" width="821.33" height="32.71" shape="row">
                 <label x="8.53" y="0" width="133.33" height="32.71">
-                    <text font="letterica18" align="l" vert_align="c" color="$text_dim"></text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text_dim"></text>
                 </label>
                 <label_lit x="8.53" y="0" width="133.33" height="32.71">
-                    <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+                    <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text"></text>
                 </label_lit>
                 <bar x="0" y="11.38" width="53.33" height="9.96" kind="ticks" fill="$tip_bar" line="$tick_off" segment="3.56" gap="1.42"/>
                 <value x="0" y="0" width="53.33" height="32.71">
-                    <text font="letterica18" align="c" vert_align="c" color="$text"></text>
+                    <text font="letterica18" font_size="15.64" align="c" vert_align="c" color="$text"></text>
                 </value>
             </row>
             <hint_strip x="7.47" y="566.04" width="827.73" height="28.44" grow="x" move="y"/>

@@ -3,6 +3,7 @@
 
 #include "pch.hpp"
 #include "xrInterface/Views/Services/UIModsGrid.h"
+#include "xrInterface/Model/ItemDetails.h"
 
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
@@ -57,9 +58,11 @@ void CUIModCard::Set(const ui::ModView& mod, u32 changed, bool chosen)
         m_chosen->Show(chosen);
     if (m_low)
         m_low->Show(chosen);
-    if (m_id == mod.id && m_seen == changed)
+    // The same mod looks otherwise in the other list.
+    if (m_id == mod.id && m_seen == changed && m_in_browser == m_model.browser)
         return;
     m_seen = changed;
+    m_in_browser = m_model.browser;
     const bool another = m_id != mod.id;
     m_id = mod.id;
     if (another || m_picture != mod.picture)
@@ -97,11 +100,7 @@ void CUIModCard::Set(const ui::ModView& mod, u32 changed, bool chosen)
     {
         m_rating->Show(rated);
         if (rated)
-        {
-            string32 text;
-            xr_sprintf(text, "%.1f", static_cast<float>(mod.rating) / 100.f);
-            m_rating->SetText(text);
-        }
+            m_rating->SetText(ui::decimal(static_cast<float>(mod.rating) / 100.f, 1).c_str());
     }
     if (m_sign)
         ServiceParts::SetSign(*m_sign, mod.sign);

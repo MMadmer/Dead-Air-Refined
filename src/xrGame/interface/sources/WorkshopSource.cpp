@@ -90,8 +90,7 @@ bool bench_needs_repair(const CInventoryItem& item)
     // A magazine taken out is no fault.
     if (item.GetCondition() > 0.99f && !(bench_faults(item) & ~u32(eWeaponConditionMagazineRemoved)))
         return false;
-    return !smart_cast<const CEatableItem*>(&item) ||
-        pSettings->read_if_exists<bool>(item.m_section_id, "allow_repair", false);
+    return pSettings->read_if_exists<bool>(item.m_section_id, "allow_repair", !smart_cast<const CEatableItem*>(&item));
 }
 
 const UpgradeGraph::Item* bench_tree(const CInventoryItem& item)

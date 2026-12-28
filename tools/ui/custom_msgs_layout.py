@@ -83,7 +83,7 @@ def caption(p, tag, kind=None):
     w, h = 1000, 150
     with p.node(tag, (p.W - w) / 2, CAPTION_FOOT - h, w, h, caption=1):
         p.words('', 22, 'text', 'c', 'b', complex_mode=1)
-        p.leaf('large', font=p.font(30, False))
+        p.leaf('large', **p.font(30, False))
         under(p, 14 if kind is None else 40)
         with p.node('back', -22 if kind is None else -46, -8, 44 if kind is None else 68, 16):
             p.leaf('shape', fill='#000000D1', radius=2)
@@ -207,5 +207,5 @@ KEEPS = ['hud_timer', 'hud_timer_text', 'cs_debug', 'cop_debug', 'cop2_debug', '
         ['max_ping_warn_%d:auto_static' % i for i in range(1, 5)] + ['answer_' + a[0] for a in ANSWERS]
 
 if __name__ == '__main__':
-    layout.write('ui_custom_msgs.xml', messages, KEEPS, root='header')
+    layout.write('ui_custom_msgs.xml', messages, KEEPS, root='header', under_mods='nodes')
     layout.write('ui_enemy_health.xml', enemy_health, ['enemy_health:progress'], root='window')

@@ -69,6 +69,9 @@ public:
     XML_NODE NavigateToNode(pcstr path, const size_t node_index = 0) const;
     XML_NODE NavigateToNode(CONST_XML_NODE start_node, pcstr path, const size_t node_index = 0) const;
 
+    // Whether there is an element a window cannot do without; one that a mod's layout lacks comes from ours beneath it.
+    bool Demand(pcstr path, const size_t index = 0);
+
     void SetLocalRoot(XML_NODE pLocalRoot) { m_pLocalRoot = pLocalRoot; }
     XML_NODE GetLocalRoot() const { return m_pLocalRoot; }
     XML_NODE GetRoot() const { return m_root; }
@@ -93,6 +96,9 @@ public:
     virtual shared_str correct_file_name(pcstr path, pcstr fn) { return fn; }
 
 private:
+    // A layout of ours and one of a mod for the same window (XmlLayers.h)
+    void LayMods(pcstr path, pcstr xml_filename);
+
     std::shared_ptr<XmlTree> m_tree; // none before a file or a text is read
 };
 

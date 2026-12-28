@@ -1,5 +1,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Items/UITradeBar.h"
+#include "xrInterface/Model/ItemDetails.h"
+#include "xrInterface/Model/Workshop.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
 
@@ -33,11 +35,9 @@ void CUITradeBar::Show(const ui::DealView& deal)
     if (!laid)
         return;
 
-    string64 text;
     if (m_price)
     {
-        xr_sprintf(text, "%u %s", deal.sum, StringTable().GetCurrency().c_str());
-        m_price->SetText(text);
+        m_price->SetText(ui::sum_words(deal.sum).c_str());
         if (m_leftwards)
             m_price->AdjustWidthToText();
 
@@ -47,10 +47,7 @@ void CUITradeBar::Show(const ui::DealView& deal)
         m_price->TextItemControl()->SetTextColor(color);
     }
     if (m_weight)
-    {
-        xr_sprintf(text, "%.1f %s", deal.weight, StringTable().translate("st_kg").c_str());
-        m_weight->SetText(text);
-    }
+        m_weight->SetText((ui::decimal(deal.weight, 1) + " " + StringTable().translate("st_kg").c_str()).c_str());
 
     if (!m_leftwards)
         return;

@@ -175,6 +175,9 @@ ROWS.upscale_quality = function(pages)
 					items[i] = { value = i, text = text }
 				end
 				cell.fill(items)
+				if (id == "off") then
+					cell.show(nil)
+				end
 			end
 			return id ~= "off" and pages:row(id).ctrl:GetCurrentIdx() or nil
 		end,
@@ -321,7 +324,7 @@ end
 -- Choosing a palette takes away the player's own colours over it.
 ROWS.theme = function(pages)
 	local console, items = get_console(), {}
-	for _, palette in ipairs(ui_options.palettes()) do
+	for _, palette in ipairs(interface_settings.palettes()) do
 		items[#items + 1] = { value = palette.name, text = text_of(palette.title) }
 	end
 	if (#items == 0) then
@@ -332,7 +335,7 @@ ROWS.theme = function(pages)
 	end
 	return { follows = true, cells = { {
 		items = items,
-		read = function() return (own("ui_color_main") or own("ui_color_accent")) and "own" or ui_options.palette() end,
+		read = function() return (own("ui_color_main") or own("ui_color_accent")) and "own" or interface_settings.palette() end,
 		write = function(value)
 			run("ui_theme", value)
 			run("ui_color_main", "default")
@@ -349,19 +352,19 @@ local function mark(name)
 	return function()
 		return { form = "check", cells = { {
 			read = function()
-				local marks = ui_options.map_marks()
+				local marks = interface_settings.map_marks()
 				return marks ~= nil and marks[name]
 			end,
 			write = function(value)
-				local marks = ui_options.map_marks()
+				local marks = interface_settings.map_marks()
 				if (marks) then
 					marks[name] = value
-					ui_options.set_map_marks(marks.caches, marks.people, marks.side_tasks, marks.places)
+					interface_settings.set_map_marks(marks.caches, marks.people, marks.side_tasks, marks.places)
 				end
 			end,
-			default = function() return ui_options.map_marks() ~= nil end,
+			default = function() return interface_settings.map_marks() ~= nil end,
 		} }, closed = function()
-			return ui_options.map_marks() == nil and "ui_mm_marks_hint_off" or nil
+			return interface_settings.map_marks() == nil and "ui_mm_marks_hint_off" or nil
 		end }
 	end
 end

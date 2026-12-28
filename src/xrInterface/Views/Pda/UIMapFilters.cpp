@@ -1,6 +1,8 @@
 #include "pch.hpp"
 
 #include "xrInterface/Views/Pda/UIMapFilters.h"
+#include "xrEngine/xr_level_controller.h"
+#include "xrInterface/Stage/PadStage.h"
 #include "xrInterface/Views/Kit/UIHelper.h"
 #include "xrUICore/Buttons/UICheckButton.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
@@ -103,7 +105,9 @@ bool CUIMapFilters::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
     if (!m_activated)
     {
-        if (IsBinded(kPDA_FILTER_TOGGLE, dik, EKeyContext::PDA))
+        // A button the strip gives another meaning is not the filters'.
+        const bool taken = CPadStage::IsButton(dik) && GetBindedAction(dik, EKeyContext::UI) != kNOTBINDED;
+        if (!taken && IsBinded(kPDA_FILTER_TOGGLE, dik, EKeyContext::PDA))
         {
             Activate(true);
             return true;

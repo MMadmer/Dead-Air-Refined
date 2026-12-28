@@ -92,6 +92,8 @@ void CUIStatic::CreateShader(const char* tex, const char* sh)
 bool CUIStatic::InitTextureEx(pcstr texture, pcstr shader, bool /*fatal = true*/)
 {
     LPCSTR res_shname = GEnv.UIRender->UpdateShaderName(texture, shader);
+    if (m_UIStaticItem.Holds(texture, res_shname))
+        return m_UIStaticItem.OfSheet();
     bool result = CUITextureMaster::InitTexture(texture, &m_UIStaticItem, res_shname);
     TakeLookOf(texture);
 
@@ -341,15 +343,18 @@ CUILines* CUIStatic::TextItemControl()
     return m_pTextControl;
 }
 
-void CUIStatic::AdjustHeightToText()
+float CUIStatic::HeightOfText()
 {
+    // The lines are broken by the width of the last frame, and there was none yet.
     if (!fsimilar(TextItemControl()->m_wndSize.x, GetWidth()))
     {
         TextItemControl()->m_wndSize.x = GetWidth();
         TextItemControl()->ParseText(true);
     }
-    SetHeight(TextItemControl()->GetVisibleHeight());
+    return TextItemControl()->GetVisibleHeight();
 }
+
+void CUIStatic::AdjustHeightToText() { SetHeight(HeightOfText()); }
 
 void CUIStatic::AdjustWidthToText()
 {

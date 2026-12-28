@@ -73,5 +73,5 @@ void sources::detach_options()
     options.show_marks.Set({});
     options.rebuild.Set({});
     options.sample.Set({});
-    options.sees_level = false;
+    options.level_seen = 0;
 }

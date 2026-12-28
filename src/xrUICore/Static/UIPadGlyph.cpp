@@ -173,16 +173,18 @@ shared_str name_of(int key)
     return name;
 }
 
+CGameFont* words_font() { return UI().Font().Find("letterica18", 14.22f); }
+
 float words_width(pcstr text)
 {
-    float words = UI().Font().pFontLetterica18Russian->SizeOf_(text);
+    float words = words_font()->SizeOf_(text);
     UI().ClientToScreenScaledWidth(words); // from pixels to layout units, whatever it is called
     return words;
 }
 
 void write(pcstr text, const Fvector2& left, u32 c, float alpha)
 {
-    CGameFont* font = UI().Font().pFontLetterica18Russian;
+    CGameFont* font = words_font();
     font->SetColor(subst_alpha(c, iFloor(color_get_A(c) * alpha + 0.5f)));
     font->SetAligment(CGameFont::alLeft);
     font->Out(UI().ClientToScreenScaledX(left.x), UI().ClientToScreenScaledY(left.y) - font->CurrentHeight_() * 0.5f, "%s", text);

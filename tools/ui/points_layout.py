@@ -30,7 +30,7 @@ def points(p):
 
     def rows(tag, x, y, w, h, step):
         with p.node(tag, ox + x, oy + y, w, h, item_height=num(step * U), always_show_scroll=0, scroll_profile='thin'):
-            p.leaf('font', font=p.font(19, False), color='$text')
+            p.leaf('font', **p.font(19, False), color='$text')
             p.leaf('item', shape='row')
 
     def field(name, line, words, x=134, w=MID_W - 134, at=0, cap=130, **attrs):
@@ -92,7 +92,7 @@ def points(p):
 
 
 FIELD_NAMES = ('sect', 'name', 'money', 'profile', 'script', 'visual', 'health', 'rad_shape', 'mass', 'dx', 'dy', 'dz')
-layout.write('ui_ami_position.xml', points, keeps=[
+layout.write('ui_ami_position.xml', points, script='ui_ami_position', keeps=[
     'background', 'background:hint_strip', 'edit_box', 'help_sect', 'table_visual', 'cucle_num', 'caption_cucle_num', 'trouble', 'preset',
     'btn_q', 'btn_s', 'btn_t', 'btn_copy_sec', 'btn_copy_name', 'btn_copy_visual', 'btn_read_visual', 'caption1', 'caption2', 'caption3',
     'caption_section', 'caption_vis', *('%s_%s' % (f, s) for f in FIELD_NAMES for s in ('cap', 'box')),

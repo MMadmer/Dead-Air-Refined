@@ -64,12 +64,12 @@
     <texture name="ui_ingame2_repair_panel" sheet="ui\ui_actor_menu" x="1150" y="0" shape="case"/>
     <texture name="ui_ingame2_demo_player_main_window" sheet="ui\ui_actor_mp_screen" x="330" y="770" shape="case"/>
     <texture name="ui_ingame2_hint_wnd_main_window_back" sheet="ui\ui_actor_hint_wnd" x="60" y="112" shape="panel"/>
-    <texture name="ui_ingame2_servers_list_frame_back" sheet="ui\ui_actor_multiplayer_background" x="1" y="787" shape="inset"/>
     <texture name="ui_tablist_textbox_back" sheet="ui\ui_common" x="149" y="77" shape="inset"/>
     <texture name="ui_ingame2_pda_favorite_weapon_background" sheet="ui\ui_actor_pda" x="565" y="1" shape="inset"/>
-    <texture name="ui_ingame2_opt_buttons_frame" sheet="ui\ui_actor_hint_wnd" x="17" y="772" shape="inset"/>
     <texture name="ui_ingame2_picture_window" sheet="ui\ui_actor_multiplayer_game_menu" x="702" y="0" shape="inset"/>
-    <texture name="ui_ingame2_patroni_hud_main_window" sheet="ui\ui_actor_hint_wnd" x="782" y="14" shape="inset"/>
+    <texture name="ui_ingame2_servers_list_frame_back" sheet="ui\ui_actor_multiplayer_background" x="1" y="787" shape="outline"/>
+    <texture name="ui_ingame2_opt_buttons_frame" sheet="ui\ui_actor_hint_wnd" x="17" y="772" shape="outline"/>
+    <texture name="ui_ingame2_patroni_hud_main_window" sheet="ui\ui_actor_hint_wnd" x="782" y="14" shape="outline"/>
     <texture name="ui_ingame2_pda_buttons_background_back" sheet="ui\ui_actor_pda" x="20" y="40" shape="card"/>
     <texture name="ui_ingame2_pda_ranking_center_caption_back" sheet="ui\ui_actor_pda" x="200" y="1" shape="card"/>
     <texture name="ui_ingame2_pda_missionlist_button_rightside_back" sheet="ui\ui_actor_pda" x="13" y="94" shape="card"/>

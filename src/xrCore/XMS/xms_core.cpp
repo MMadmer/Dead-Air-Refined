@@ -2555,7 +2555,7 @@ bool ModuleApplies(const Module& m)
     // "*" opts out of gating: the module's level work lands in every game
     if (m.mode == "*")
         return true;
-    // a stock new game has no active modes, and a campaign like Revolution II must not inherit props
+    // a stock new game has no active modes, and a campaign must not inherit props
     // that were never made for it
     const bool plain = st().active_modes.empty();
     // a module that BRINGS a mode is for that mode, and for the ones it names beside it

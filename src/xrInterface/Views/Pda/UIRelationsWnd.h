@@ -24,6 +24,8 @@ public:
     void Lay(float width, float first, size_t count);
     using CUIWindow::Show;
     void Show(const ui::FactionView& faction, bool numbers);
+    // -1: the cursor is on none of the cells.
+    [[nodiscard]] int ColumnUnderCursor() const;
     pcstr GetDebugType() override { return "CUIFactionRow"; }
 
 private:
@@ -67,6 +69,8 @@ private:
     void ShowCompanions();
     void ShowCompanion(CUIWindow& row, int number);
     void ShowSheet();
+    // What stands under the cursor in the table, in words.
+    void ShowMeaning();
     void OpenOrdersToAll();
     void OnNumbers(CUIWindow*, void*);
     void OnAll(CUIWindow*, void*);
@@ -91,4 +95,6 @@ private:
     CUICompanionSheet* m_sheet{};
     CUIOrdersSheet* m_orders{};
     int m_told{-1}; // whom the sheet is about
+    CUIPdaHint* m_hint{};
+    std::pair<int, int> m_meant{-1, -1}; // the row and the column the hint is about; the row of the heads is -1
 };

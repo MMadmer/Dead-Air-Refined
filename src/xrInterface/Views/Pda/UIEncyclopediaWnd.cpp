@@ -169,6 +169,12 @@ void CUIEncyclopediaWnd::ShowPictures()
         m_find->Show(*find);
 }
 
+void CUIEncyclopediaWnd::Opened()
+{
+    ui::encyclopedia().renew();
+    ui::encyclopedia().Expire();
+}
+
 void CUIEncyclopediaWnd::Update()
 {
     m_binder.Show(ui::encyclopedia());

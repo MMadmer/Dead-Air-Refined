@@ -598,7 +598,7 @@ local function holds_the_cursor(row)
 		end
 	end
 	for _, key in ipairs(row.keys or {}) do
-		if (ui_options.key_waits(key)) then
+		if (interface_settings.key_waits(key)) then
 			return true
 		end
 	end
@@ -628,7 +628,7 @@ function Pages:see_what_is_closed(page)
 			reason = row.closed(row)
 		elseif (needed and not needed.enabled) then
 			reason = needed.shown_hint
-		elseif ((spec.needs and not list.is_on(needed)) or (spec.part and not ui_options.pad_has(spec.part)) or row.pressed) then
+		elseif ((spec.needs and not list.is_on(needed)) or (spec.part and not interface_settings.pad_has(spec.part)) or row.pressed) then
 			reason = spec.off or row.hint
 		end
 		if (reason or row.shut) then
@@ -653,7 +653,7 @@ local VIEWS = {
 		return { inner = value(pages, "pad_deadzone", 0), outer = value(pages, "pad_outer", 1), curve = value(pages, "pad_curve", 1) }
 	end,
 	pad = function(pages, row)
-		return { lit = row.action and ui_options.pad_button(row.action) or 0 }
+		return { lit = row.action and interface_settings.pad_button(row.action) or 0 }
 	end,
 	scale = function(pages)
 		return { percent = value(pages, "ui_scale", 100) }

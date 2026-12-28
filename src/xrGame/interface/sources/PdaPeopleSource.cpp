@@ -304,6 +304,11 @@ void sources::attach_pda_people()
     };
     book.open_chapter.Set(open("ui_pda_encyclopedia_tab.open_chapter"));
     book.open_article.Set(open("ui_pda_encyclopedia_tab.open_article"));
+    book.renew.Set([]() -> pcstr {
+        articles_seen = -1;
+        articles_pace.when = 0;
+        return nullptr;
+    });
 }
 
 void sources::detach_pda_people()
@@ -326,5 +331,6 @@ void sources::detach_pda_people()
     book.SetSource({});
     book.open_chapter.Set({});
     book.open_article.Set({});
+    book.renew.Set({});
     article_pictures.reset();
 }

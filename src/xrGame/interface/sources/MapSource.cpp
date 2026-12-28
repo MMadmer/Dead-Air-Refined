@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "StdAfx.h"
+#include "Words.h"
 #include "interface/sources/Sources.h"
 
 #include "alife/xrServer_Objects_ALife.h"
@@ -17,6 +18,7 @@
 #include "xrEngine/StringTable/StringTable.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrUICore/PropertiesBox/UIPropertiesBox.h"
+#include "xrUICore/ui_base.h"
 
 #include <algorithm>
 #include <array>
@@ -265,6 +267,7 @@ pcstr fill_menu_of_mark(const ui::MarkId id, CUIPropertiesBox& box)
 pcstr choose_in_menu_of_mark(const ui::MarkId id, CUIPropertiesBox& box)
 {
     luabind::functor<void> choose;
+    const UINarrowCanvas screen(false); // for a window the script may open
     if (GEnv.ScriptEngine->functor("pda.property_box_clicked", choose))
         choose(&box, CScriptMapLocation(location_of(id)));
     return nullptr;
@@ -296,7 +299,7 @@ ui::MapCard sources::card_of(const SGameTaskObjective& step)
 {
     ui::MapCard card;
     card.picture = step.m_icon_texture_name;
-    card.name = StringTable().translate(step.m_Title);
+    card.name = ui::plain_words(step.m_Title);
     card.text = StringTable().translate(step.m_Description);
     card.received = InventoryUtilities::GetTimeAndDateAsString(step.m_ReceiveTime);
     if (step.m_ReceiveTime != step.m_TimeToComplete)

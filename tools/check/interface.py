@@ -5,7 +5,8 @@
     python tools/check/interface.py
 
 A layout and its pair for the wide screen hold the same nodes; every look and every named colour a layout, a script or a
-source asks for is in the theme; every Russian text has its English one, and no identifier stands twice.
+source asks for is in the theme; every Russian text has its English one, and no identifier stands twice. A shader of the
+interface gets every texture it reads from its script: one left out reads as nothing, and the materials go black.
 """
 import re
 import sys
@@ -16,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "packaging/dead-air-x64/compatibility/gamedata"
 UI = DATA / "configs/ui"
 TEXT = DATA / "configs/text"
+SHADERS = DATA / "shaders/r3"
 SOURCES = ["src/xrUICore", "src/xrInterface", "src/xrGame"]
 # Files that hold rows of data and not nodes of a window.
 NOT_A_LAYOUT = {"ui_theme.xml", "ui_themes.xml", "ui_looks.xml"}
@@ -140,9 +142,23 @@ def check_texts():
             fault(TEXT / "rus" / where, f"{name} has no English text")
 
 
+def check_shaders():
+    for script in sorted(SHADERS.glob("xms_ui_*.s")):
+        text = re.sub(r"--.*", "", read(script))
+        given = set(re.findall(r'(?:dx10texture|sampler)\s*\(\s*"(\w+)"', text))
+        for pixel in re.findall(r':begin\s*\(\s*"[^"]+"\s*,\s*"([^"]+)"', text):
+            source = read(SHADERS / f"{pixel}.ps")
+            for header in re.findall(r'#include "(xms_ui_\w+\.h)"', source):
+                source += read(SHADERS / header)
+            asked = set(re.findall(r"\b(s_\w+)\s*\.\s*(?:Sample|Load|Gather)", re.sub(r"//.*", "", source)))
+            for name in sorted(asked - given):
+                fault(script, f"{pixel}.ps reads {name}, which nothing gives it")
+
+
 looks, colours, seeds = theme()
 check_layouts(looks, colours)
 check_sources(looks, colours, seeds)
 check_texts()
+check_shaders()
 print("\n".join(faults) or "the layouts, the theme and the texts agree")
 sys.exit(bool(faults))

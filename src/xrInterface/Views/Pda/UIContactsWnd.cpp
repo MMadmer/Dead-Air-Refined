@@ -36,7 +36,8 @@ void CUIContactCard::Show(const ui::ContactView& contact)
         return xr_string(StringTable().translate(of).c_str()) + ": " + words.c_str();
     };
     const xr_string words =
-        line("ui_st_relation", person->attitude_words) + "\\n" + line("ui_st_reputation", person->reputation_words);
+        line("ui_st_community", person->faction_words) + "\\n" + line("ui_st_relation", person->attitude_words) + "\\n" +
+        line("ui_st_reputation", person->reputation_words);
     m_words = words.c_str();
 }
 

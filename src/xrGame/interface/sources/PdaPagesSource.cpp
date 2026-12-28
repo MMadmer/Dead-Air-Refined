@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 
 #include "StdAfx.h"
+#include "Words.h"
 #include "interface/sources/Sources.h"
 
 #include "alife/alife_registry_wrappers.h"
@@ -23,6 +24,7 @@
 #include "xrScriptEngine/script_engine.hpp"
 
 #include <algorithm>
+#include <charconv>
 
 namespace
 {
@@ -91,7 +93,7 @@ ui::TaskView view_of_task(CGameTask& task, const bool followed)
 {
     ui::TaskView view;
     view.id = task.m_ID;
-    view.name = StringTable().translate(task.m_Title);
+    view.name = ui::plain_words(task.m_Title);
     view.icon = task.m_icon_texture_name;
     view.story = task.GetTaskType() == eTaskTypeStoryline;
     view.read = task.m_read;
@@ -111,7 +113,7 @@ ui::TaskView view_of_task(CGameTask& task, const bool followed)
         if (step.m_hidden || !step.m_Title.size())
             continue;
         const CMapLocation* const mark = mark_of_step(step);
-        view.steps.push_back({i, StringTable().translate(step.m_Title), state_of_step(task, i), mark != nullptr,
+        view.steps.push_back({i, ui::plain_words(step.m_Title), state_of_step(task, i), mark != nullptr,
             mark && mark->SpotEnabled()});
     }
     return view;
@@ -266,21 +268,39 @@ xr_vector<u16> ranked_people;
 
 struct Feat
 {
-    ui::FeatView view;
-    luabind::functor<bool> earned;
-    bool again{}; // it may be lost
+    ui::FeatView view; // the words by the ids of their strings
+    shared_str earned; // the function of the scripts that knows
+    bool again{};      // it may be lost
     bool has{};
 };
 xr_vector<Feat> known_feats;
 
 shared_str said(const pcstr words) { return words ? shared_str(words) : shared_str(); }
 
+// "12. A name": the scripts of the game write the place before the name, and those without coc_rankings_get_place only there.
+std::pair<std::optional<int>, std::string_view> place_and_name(const std::string_view told)
+{
+    int place{};
+    const auto [end, error] = std::from_chars(told.data(), told.data() + told.size(), place);
+    const std::string_view name = told.substr(end - told.data());
+    if (error != std::errc{} || !name.starts_with(". "))
+        return {std::nullopt, told};
+    return {place, name.substr(2)};
+}
+
+int place_of_rank(const int row, const std::optional<int> written)
+{
+    return ask_pda<int>("pda.coc_rankings_get_place", written.value_or(row), row);
+}
+
 ui::RankView view_of_rank(const int row)
 {
     ui::RankView view;
     view.id = u16(ask_pda<int>("pda.coc_rankings_get_id", ui::PersonView::Nobody, row));
-    view.place = ask_pda<int>("pda.coc_rankings_get_place", row, row);
-    view.name = said(ask_pda<pcstr>("pda.coc_rankings_set_name", "", row));
+    view.numbered = said(ask_pda<pcstr>("pda.coc_rankings_set_name", "", row));
+    const auto [place, name] = place_and_name(view.numbered.size() ? view.numbered.c_str() : "");
+    view.place = place_of_rank(row, place);
+    view.name = xr_string(name).c_str();
     view.words = said(ask_pda<pcstr>("pda.coc_rankings_set_description", "", row));
     view.hint = StringTable().translate(ask_pda<pcstr>("pda.coc_rankings_set_hint", "", row));
     view.icon = said(ask_pda<pcstr>("pda.coc_rankings_set_icon", "", row));
@@ -304,7 +324,7 @@ std::optional<ui::RankCard> card_of_rank(const int row)
         return {};
     ui::RankCard card;
     card.person = ui::person()(id);
-    card.place = ask_pda<int>("pda.coc_rankings_get_place", index, index);
+    card.place = place_of_rank(index, {});
     card.level = StringTable().translate(known("last_seen_level"));
     card.seen = known("last_seen_time");
     card.stalkers = count("stalkers_killed");
@@ -328,15 +348,15 @@ void read_feats()
             continue;
         }
         Feat feat;
-        const pcstr name = pSettings->r_string(id, "functor");
-        if (!GEnv.ScriptEngine->functor(name, feat.earned))
+        feat.earned = pSettings->r_string(id, "functor");
+        luabind::functor<bool> earned;
+        if (!GEnv.ScriptEngine->functor(feat.earned.c_str(), earned))
         {
-            Msg("! Achievement [%s]: the scripts have no function [%s]", id.c_str(), name);
+            Msg("! Achievement [%s]: the scripts have no function [%s]", id.c_str(), feat.earned.c_str());
             continue;
         }
-        feat.view = {id, StringTable().translate(pSettings->r_string(id, "name")),
-            StringTable().translate(pSettings->r_string(id, "desc")),
-            StringTable().translate(pSettings->r_string(id, "hint")), pSettings->r_string(id, "icon")};
+        feat.view = {id, pSettings->r_string(id, "name"), pSettings->r_string(id, "desc"), pSettings->r_string(id, "hint"),
+            pSettings->r_string(id, "icon")};
         feat.again = READ_IF_EXISTS(pSettings, r_bool, id, "repeatable", false);
         known_feats.push_back(std::move(feat));
     }
@@ -348,9 +368,13 @@ void write_feats()
     for (Feat& feat : known_feats)
     {
         if (!feat.has || feat.again)
-            feat.has = feat.earned();
-        if (feat.has)
-            earned.push_back(feat.view);
+            feat.has = ask_pda<bool>(feat.earned.c_str(), false);
+        if (!feat.has)
+            continue;
+        ui::FeatView view = feat.view;
+        for (shared_str* const words : {&view.name, &view.words, &view.hint})
+            *words = StringTable().translate(*words);
+        earned.push_back(std::move(view));
     }
     ui::ranks().feats.Set(std::move(earned));
 }
@@ -683,4 +707,10 @@ void sources::detach_pda_pages()
     tasks.show_marks.Set({});
     tasks.follow_two.Set({});
     tasks.tasks.Clear();
+}
+
+void sources::forget_scripts()
+{
+    for (Feat& feat : known_feats)
+        feat.has = false;
 }
