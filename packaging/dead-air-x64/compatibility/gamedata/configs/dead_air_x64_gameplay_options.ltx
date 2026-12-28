@@ -22,7 +22,7 @@ order = saves, world, survival, crosshair, interface, animations, sound, control
 rows = important_save, only_campfire, quicksave_cnt, auto_continue_on_load
 
 [group_world]
-rows = alife_stalker_pop, alife_mutant_pop, offline_battles, heli_spawn, fast_travel, dynamic_news, lootmoney_option, release_dropped_items
+rows = zone_speed, alife_stalker_pop, alife_mutant_pop, heli_spawn, fast_travel, dynamic_news, lootmoney_option, release_dropped_items
 
 [group_survival]
 rows = sleep_deprived, use_battery, mechanic_feature, infinite_bolts
@@ -52,6 +52,9 @@ npc_steal_box
 ; Revolution II (DAR2): its own copy of the item-use and harvest scenes. The animation module owns
 ; both (see dead_air_x64_scene_copies.ltx), so the switch only ever started a second, broken scene.
 consumable_animation
+; Fights far from the player: the life of the Zone has one simulation, which fights them by itself. The
+; key enable_offline_battles of axr_options.ltx stays readable for scripts.
+offline_battles
 
 ; List options that pick the language of the texts. They offer only the translations actually
 ; installed, and are left out when there is one.
@@ -62,3 +65,6 @@ localization
 [captions]
 ; Its pair, "Animations: new", is gone (see [hidden]); what is left is the stock scenes of actions.
 extra_animations = ui_mm_da_extra_animations
+; The numbers of people and mutants act during the whole game now, not at its start alone.
+alife_stalker_pop = ui_mm_zone_people
+alife_mutant_pop = ui_mm_zone_mutants

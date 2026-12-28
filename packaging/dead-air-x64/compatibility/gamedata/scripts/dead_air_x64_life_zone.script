@@ -1,0 +1,294 @@
+-- Copyright (c) 2026 Grizzly
+-- Released under the MIT licence, see License.txt
+--
+-- The clock, the emission and the storms of the simulation of life (docs/dead-air/LIFE.md, 12):
+-- what src/xrGame/run/life_zone.cpp asks of the scripts of the game, and the facades of the emission.
+
+-- ---- the hours of the hazards ---------------------------------------------------------------------------------------
+
+-- The managers of the game, in the order in which the engine asks: the emission, then the storms.
+local MANAGERS = {
+	[0] = { script = "surge_manager", get = "get_surge_manager", last = "last_surge_time",
+		option = "opt_enable_blowout" },
+	[1] = { script = "psi_storm_manager", get = "get_psi_storm_manager", last = "last_psi_storm_time",
+		option = "opt_enable_psi_storm" },
+}
+
+-- An hour that is over by so many seconds while nothing began is held back by the story.
+local HELD_BACK = 600
+
+local function switched_on(option)
+	local config = atmosfear_options and atmosfear_options.config
+	return not config or config:r_value("atmosfear_current_parameters", option, 2, 1) ~= 0
+end
+
+-- Whether it goes on; in seconds, how long ago it began, how long until the next, how long since the last. Nil: not
+-- known yet, or nobody here has its hours. A manager without the fields of the base game says only whether it goes on.
+function hours(name, place)
+	local manages = MANAGERS[place]
+	local script = manages and _G[manages.script]
+	if not script then return nil end
+
+	local manager = type(script[manages.get]) == "function" and script[manages.get]() or nil
+	local last = manager and manager[manages.last]
+	if not (last and type(manager._delta) == "number") then
+		if type(script.is_started) ~= "function" then return nil end
+		return script.is_started() == true
+	end
+	if not manager._state_loaded then return nil end
+
+	local now = game.get_game_time()
+	if manager.started then
+		return true, manager.inited_time and now:diffSec(manager.inited_time) or nil
+	end
+	-- It has yet to look at the time that was skipped.
+	if manager.time_forwarded then return nil end
+
+	local since = now:diffSec(last)
+	local due = manager._delta - since
+	if due < -HELD_BACK or not switched_on(manages.option) then due = nil end
+	return false, nil, due, since
+end
+
+-- ---- the facades ----------------------------------------------------------------------------------------------------
+
+-- Who dies on the player's level: as in the base game, but whom a hazard spares is a property of the community, and
+-- nobody the world cannot do without is among them.
+local function objects_to_kill(self)
+	if utils.load_var(db.actor, "surge_immuned", false) == true then return end
+
+	local sim, graph = alife(), game_graph()
+	local spared = setmetatable({}, { __index = function(_, community)
+		return type(community) == "string" and life_engine.zone_spares_community(community)
+	end })
+	local caught, open = {}, {}
+	for _, id in ipairs(db.OnlineStalkers or {}) do
+		local object = sim:object(id)
+		local squad_id = object and object.group_id
+		if squad_id and SIMBOARD.squads[squad_id] then
+			if caught[squad_id] == nil then
+				local squad = sim:object(squad_id)
+				caught[squad_id] = squad ~= nil and surge_manager.can_destroy_squad(squad, spared, sim, graph)
+				open[squad_id] = caught[squad_id] and surge_manager.check_squad_smart_props(squad_id)
+			end
+			if caught[squad_id] and not get_object_story_id(id) and not life_engine.zone_spares_person(id)
+				and (open[squad_id] or not self:pos_in_cover(object.position)) then
+				self.objects_to_kill[#self.objects_to_kill + 1] = id
+			end
+		end
+	end
+end
+
+local installed = false
+
+function install(decision)
+	if decision ~= "emission" or installed then return end
+	installed = true
+
+	local emission, storm = surge_manager.CSurgeManager, psi_storm_manager.CPsiStormManager
+	emission.get_objects_to_kill = objects_to_kill
+
+	local delay_kill = emission.delay_kill
+	emission.delay_kill = function(self, id)
+		if not life_engine.zone_spares_person(id) then delay_kill(self, id) end
+	end
+	local turn_to_zombie = storm.turn_to_zombie
+	storm.turn_to_zombie = function(self, object, squad)
+		if not life_engine.zone_spares_person(object.id) then turn_to_zombie(self, object, squad) end
+	end
+
+	-- The older the Zone, the sooner the next one: once for each hour that is drawn.
+	local new_surge_time = emission.new_surge_time
+	emission.new_surge_time = function(self, reset)
+		new_surge_time(self, reset)
+		self._delta = math.floor(self._delta * life_engine.zone_interval())
+	end
+
+	-- The rest of the Zone hears of it at once.
+	for _, class in ipairs({ emission, storm }) do
+		local start = class.start
+		class.start = function(self, manual)
+			start(self, manual)
+			life_engine.zone_look_now()
+		end
+	end
+end
+
+-- ---- a pack that runs from the hazard -------------------------------------------------------------------------------
+
+local CALM
+
+-- Called every second for a pack that is driven past the player. `peaceful`: it hunts nobody. Whether it goes on: a
+-- pack that is hurt defends itself.
+function calm(squad_id, peaceful)
+	local squad = alife_object(squad_id)
+	if not squad then return false end
+
+	CALM = CALM or { name = "combat_ignore",
+		condlist = xr_logic.parse_condlist(nil, "dead_air_x64_life_zone", "combat_ignore", "true") }
+	local of_logic = {}
+	for member in squad:squad_members() do
+		local st = db.storage[member.id]
+		if st and st.object and st.overrides then
+			of_logic[#of_logic + 1] = st
+			local before = st.overrides.life_zone_health
+			if before and st.object.health < before - 0.02 then peaceful = false end
+		end
+	end
+	for _, st in ipairs(of_logic) do
+		local overrides = st.overrides
+		if peaceful and overrides.combat_ignore ~= CALM then
+			overrides.life_zone_before, overrides.combat_ignore = overrides.combat_ignore, CALM
+			overrides.life_zone_health = st.object.health
+		elseif not peaceful and overrides.combat_ignore == CALM then
+			overrides.combat_ignore = overrides.life_zone_before
+			overrides.life_zone_before, overrides.life_zone_health = nil, nil
+		end
+	end
+	return peaceful
+end
+
+-- ---- the speed and the numbers --------------------------------------------------------------------------------------
+
+-- Thousandths, in the order of the captions ui_mm_zone_speed_<n>. The page of the options and the screen of a new game
+-- offer the same.
+SPEEDS = { 0, 250, 500, 1000, 2000, 4000 }
+
+local asked -- chosen while the game stood still: the life has not taken it yet
+
+function speed_captions()
+	local captions = {}
+	for i = 1, #SPEEDS do captions[i] = game.translate_string("ui_mm_zone_speed_" .. i) end
+	return captions
+end
+
+-- The one of SPEEDS, or nil for a speed that a module has set.
+function speed_index(speed)
+	for i, offered in ipairs(SPEEDS) do
+		if offered == speed then return i end
+	end
+	return nil
+end
+
+-- Of the game that runs, below nought when none does.
+function speed()
+	local now = life_engine.zone_speed()
+	return now >= 0 and asked or now
+end
+
+function set_speed(thousandths)
+	if thousandths ~= speed() and life_engine.zone_set_speed(thousandths) then asked = thousandths end
+end
+
+-- What the screen of a new game offers first.
+function speed_of_new_games()
+	return axr_main.config:r_value("mm_options", "zone_speed", 2, 1000)
+end
+
+-- The numbers of people and mutants as the page of the options has them.
+function population()
+	local config = axr_main.config
+	life_engine.zone_set_population(config:r_value("mm_options", "alife_stalker_pop", 2, 1) * 1000,
+		config:r_value("mm_options", "alife_mutant_pop", 2, 1) * 1000)
+end
+
+-- A game mode may have fixed the speed (xms.life.set_speed with an owner): its name then.
+function speed_owner()
+	local life = xms and xms.life
+	return life and life.speed_owner and life.speed_owner() or nil
+end
+
+-- For whoever shows the age or counts by it.
+function age_shown(days, thousandths)
+	asked = nil
+	SendScriptCallback("life_on_age", days, thousandths / 1000)
+end
+
+-- ---- the screen of a new game ---------------------------------------------------------------------------------------
+
+local function offer_speed(screen)
+	if not screen.dialog then return end
+
+	-- Below the place of the start; where the window is narrow, below the window.
+	local wide = screen.dialog:GetWidth() > 700
+	local caption = CUITextWnd()
+	caption:SetWndRect(wide and Frect():set(108, 384, 157, 18) or Frect():set(35, 416, 155, 18))
+	caption:SetFont(GetFontLetterica16Russian())
+	caption:SetTextColor(GetARGB(255, 170, 170, 170))
+	caption:SetText(game.translate_string("ui_mm_zone_speed"))
+	caption:SetAutoDelete(true)
+	screen.dialog:AttachChild(caption)
+
+	local combo = CUIComboBox()
+	combo:SetListLength(#SPEEDS) -- before Init, which builds the list
+	combo:Init(wide and 108 or 195, wide and 404 or 414, wide and 157 or 240)
+	for i, text in ipairs(speed_captions()) do combo:AddItem(text, i - 1) end
+	combo:SetCurrentID((speed_index(speed_of_new_games()) or speed_index(1000)) - 1)
+	combo:SetAutoDelete(true)
+	screen.dialog:AttachChild(combo)
+	screen:Register(combo, "zone_speed_combo")
+	screen.zone_speed_combo = combo
+end
+
+-- begin() reads it in the game that starts. Without a name none does.
+local function keep_speed(screen)
+	if screen.character_name and screen.character_name:GetText() == "" then return end
+	local config, combo = axr_main and axr_main.config, screen.zone_speed_combo
+	if config then
+		config:w_value("character_creation", "new_game_zone_speed", combo and SPEEDS[combo:GetCurrentIdx() + 1] or nil)
+	end
+end
+
+-- A screen that a mod has replaced stays as it is, and nothing here may keep a game from starting.
+function ask_for_new_games()
+	local class = ui_mm_faction_select and ui_mm_faction_select.faction_ui
+	if not (class and class.InitCallBacks and class.OnStartGame) then return end
+
+	local function guarded(work, screen)
+		local done, fault = pcall(work, screen)
+		if not done then printf("! [LIFE] the speed of the Zone on the screen of a new game: %s", tostring(fault)) end
+	end
+	local init, start = class.InitCallBacks, class.OnStartGame
+	class.InitCallBacks = function(self, ...)
+		init(self, ...)
+		guarded(offer_speed, self)
+	end
+	class.OnStartGame = function(self, ...)
+		guarded(keep_speed, self)
+		return start(self, ...)
+	end
+end
+
+-- ---- the begin ------------------------------------------------------------------------------------------------------
+
+-- The share in goods grows with the age and never exceeds the whole: past the tenth week the base function paid out
+-- more than the reward.
+local function limited_reward(actor, npc, p)
+	local share = math.max(10 / (utils.get_week_in_zone() + 0.1), 1)
+	local money = math.random(p[1], p[2])
+	if IsEasyMode() then money = money * 3 end
+	local goods = math.floor(money / share)
+	local cash = math.ceil((money - goods) / 500) * 500
+	if cash <= 0 then cash = 1000 end
+	dialogs.relocate_money(db.actor, cash, "in")
+	xr_effects.degradation_reward_random_items(actor, npc, goods)
+end
+
+-- A life has come up. False: the game is not ready to be asked. `young`: in the first day of a game; `base_reward`: the
+-- reward of tasks is the base game's.
+function begin(young, base_reward)
+	if not db.actor then return false end
+	asked = nil
+
+	local config = axr_main.config
+	local chosen = config:r_value("character_creation", "new_game_zone_speed", 2)
+	if type(chosen) == "number" then
+		config:w_value("character_creation", "new_game_zone_speed")
+		config:save()
+		if young then set_speed(chosen) end
+	end
+	population()
+
+	if base_reward then xr_effects.degradation_get_reward = limited_reward end
+	return true
+end

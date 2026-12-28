@@ -7,8 +7,6 @@ xray_game_module(xrGameRun
     da_opt_bench.h
     da_profiler.cpp
     da_profiler.h
-    far_life_game.cpp
-    far_life_game.h
     frame_systems.cpp
     GamePersistent.cpp
     Level.cpp
@@ -18,6 +16,29 @@ xray_game_module(xrGameRun
     Level_network_spawn.cpp
     level_script.cpp
     Level_start.cpp
+    life_acts.cpp
+    life_air.cpp
+    life_births.cpp
+    life_bodies.cpp
+    life_carry.h
+    life_commands.cpp
+    life_day.cpp
+    life_decisions.cpp
+    life_decisions.h
+    life_far.cpp
+    life_far.h
+    life_game.cpp
+    life_game.h
+    life_goods.cpp
+    life_lua.cpp
+    life_lua.h
+    life_rules.cpp
+    life_rules.h
+    life_stories.cpp
+    life_stories.h
+    life_squads.cpp
+    life_word.cpp
+    life_zone.cpp
     object_factory.cpp
     object_factory_register.cpp
     object_factory_spawner.cpp

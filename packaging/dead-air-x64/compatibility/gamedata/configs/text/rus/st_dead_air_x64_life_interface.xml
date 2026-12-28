@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="st_dead_air_x64_life_why_base">
+		<text>Обычное дело</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_mark">
+		<text>Подходящее место</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_need">
+		<text>Необходимость</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_hour">
+		<text>Подходящее время</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_character">
+		<text>Характер</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_dream">
+		<text>Личная цель</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_road">
+		<text>Недалеко</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_risk">
+		<text>Безопасная дорога</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_room">
+		<text>Есть свободное место</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_fresh">
+		<text>Место давно не посещалось</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_habit">
+		<text>Привычка</text>
+	</string>
+</string_table>

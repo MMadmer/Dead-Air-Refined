@@ -1,0 +1,176 @@
+-- Copyright (c) 2026 Grizzly
+-- Released under the MIT licence, see License.txt
+--
+-- What only the scripts can do of the way out of life (docs/dead-air/LIFE.md, 6): the counters of the
+-- one who has killed, the bodies near the player, another body for one who has turned. src/xrGame/run/life_bodies.cpp and
+-- src/xrGame/alife/life_death.cpp call here.
+
+local bodies_near = 5 -- the bound of release_body_manager
+
+local fell = {}  -- who fell far away and has not been seen since: true, or "seen" when the level has made him a second ago
+local held = {}  -- bodies somebody remembers, in the order they were found
+local given = {} -- given back to the base order for good
+
+local function state_of(id, create)
+	local se_obj = alife():object(id)
+	return se_obj and alife_storage_manager.get_se_obj_state(se_obj, create)
+end
+
+-- ---- repairs of the base text, only where it is the base text --------------------------------------------------------
+
+local base_kill_npc
+
+-- The base knows only whom the level has: one far away stayed alive.
+local function kill_npc(actor, npc, p)
+	local id = p and p[1] and get_story_object_id(p[1])
+	if (id and life_engine.bodies_kill(id)) then return end
+	return base_kill_npc(actor, npc, p)
+end
+
+local function repair()
+	if (base_kill_npc == nil and life_engine.bodies_is_base("xr_effects.kill_npc")) then
+		base_kill_npc = xr_effects.kill_npc
+		xr_effects.kill_npc = kill_npc
+	end
+end
+
+-- ---- the dead --------------------------------------------------------------------------------------------------------
+
+-- A story, a task or a module asks for it: it is never let go.
+function wanted(id)
+	if (get_object_story_id(id) or xms_nq.kept_from_npcs(id)) then return true end
+	for _, task in pairs(task_manager.get_task_manager().task_info) do
+		if (task.current_target == id) then return true end
+	end
+	return false
+end
+
+-- Somebody died where nobody saw it. By himself, when nobody killed him.
+function fallen(id, killer_id, leaves_body)
+	local sim = alife()
+	local dead, killer = sim:object(id), sim:object(killer_id)
+	if (dead == nil) then return end
+	local person = IsStalker(nil, dead:clsid())
+	if (killer and id ~= killer_id and killer_id ~= 0 and IsStalker(nil, killer:clsid()) and killer:alive()) then
+		local state = state_of(killer_id, true)
+		local counter = person and "stalkers_killed" or "mutants_killed"
+		state[counter] = (state[counter] or 0) + 1
+	end
+	if (person and leaves_body) then
+		state_of(id, true).life_fell = true
+		fell[id] = true
+	end
+end
+
+-- His weapons are worn as those of whoever dies before the player's eyes. The things of a body come to the level after it.
+local function look_at_fallen()
+	for id, seen in pairs(fell) do
+		local body = level.object_by_id(id)
+		local state = state_of(id)
+		if (state == nil or not state.life_fell) then
+			fell[id] = nil
+		elseif (body == nil) then
+			fell[id] = true
+		elseif (seen ~= "seen") then
+			fell[id] = "seen"
+		else
+			state.life_fell = nil
+			fell[id] = nil
+			death_manager.eat_items(body)
+		end
+	end
+end
+
+local function is_body(id, handle)
+	local se_obj = alife():object(id)
+	return se_obj ~= nil and se_obj:name() == handle.name and not se_obj:alive()
+end
+
+-- Near the player the base lets the bodies beyond its bound go. A body somebody remembers waits until there are too many of
+-- such bodies alone.
+local function look_at_remembered()
+	local manager = release_body_manager.get_release_body_manager()
+	local bodies = manager.release_objects_table
+	for at = #held, 1, -1 do
+		local body = held[at]
+		if (bodies[body.id] or not is_body(body.id, body.handle)) then table.remove(held, at) end
+	end
+	for id, handle in pairs(bodies) do
+		if (not given[id] and life_engine.bodies_remembered(id)) then
+			bodies[id] = nil
+			manager.size = math.max(0, manager.size - 1)
+			held[#held + 1] = {id = id, handle = handle}
+		end
+	end
+	while (#held > bodies_near) do
+		local body = table.remove(held, 1)
+		given[body.id] = true
+		bodies[body.id] = body.handle
+		manager.size = manager.size + 1
+	end
+end
+
+-- ---- another body ----------------------------------------------------------------------------------------------------
+
+-- Somebody of another community is born where the old one stands, a squad of his own; the number of his object.
+function turned(id, section)
+	local sim, ini = alife(), system_ini()
+	local old = sim:object(id)
+	local people = utils.parse_names(ini:r_string_ex(section, "npc_random") or ini:r_string_ex(section, "npc") or "")
+	if (old == nil or #people == 0) then return end
+
+	local old_squad = old.group_id ~= 65535 and sim:object(old.group_id) or nil
+	local terrain = old_squad and old_squad.smart_id and sim:object(old_squad.smart_id) or nil
+	local squad = sim:create(section, old.position, old.m_level_vertex_id, old.m_game_vertex_id)
+	if (squad == nil) then return end
+	local new_id = squad:add_squad_member(people[math.random(#people)], old.position, old.m_level_vertex_id,
+		old.m_game_vertex_id)
+	if (new_id == nil) then
+		sim:release(squad, true)
+		return
+	end
+
+	squad:set_squad_relation()
+	squad:refresh()
+	if (terrain) then SIMBOARD:assign_squad_to_smart(squad, terrain.id) end
+	local npc = sim:object(new_id)
+	SIMBOARD:setup_squad_and_group(npc)
+	if (terrain) then SendScriptCallback("squad_on_npc_creation", squad, npc, terrain) end
+	return new_id
+end
+
+-- The old body goes out of his job and his squad. The job is left first: the squad would hand itself over instead of him.
+function leave(id)
+	local sim = alife()
+	local old = sim:object(id)
+	if (old == nil) then return end
+	local terrain_id = old:smart_terrain_id()
+	local terrain = terrain_id ~= 65535 and sim:object(terrain_id) or nil
+	if (terrain and terrain.unregister_npc) then terrain:unregister_npc(old) end
+	local squad = old.group_id ~= 65535 and sim:object(old.group_id) or nil
+	if (squad and squad.remove_npc) then
+		squad:remove_npc(id)
+	else
+		safe_release_manager.release(old)
+	end
+end
+
+-- ---- the life --------------------------------------------------------------------------------------------------------
+
+-- A life begins.
+function begin()
+	fell, held, given = {}, {}, {}
+	for id, state in pairs(alife_storage_manager.get_state().se_object) do
+		if (state.life_fell) then fell[id] = true end
+	end
+	repair()
+end
+
+-- Once a second.
+function turn()
+	look_at_fallen()
+	look_at_remembered()
+end
+
+function install(decision)
+end

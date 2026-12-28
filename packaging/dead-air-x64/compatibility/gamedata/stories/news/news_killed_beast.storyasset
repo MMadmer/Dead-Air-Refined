@@ -1,0 +1,21 @@
+-- Beasts killed somebody, and whoever saw it says where. The rest keep away from there.
+return {
+    story = 1,
+    on = "killed",
+    when = { by = {"beast"} },
+    loud = 45,
+
+    cast = {
+        witness = { part = {"saw"} },
+        victim = {},
+    },
+
+    lines = {
+        {
+            rus = "Погиб $victim, $place, в схватке с $beasts.by.",
+            eng = "$victim died $place, fighting $beasts.",
+            tells = true,
+            stirs = { { "avoid", chance = 50, most = 6 } },
+        },
+    },
+}

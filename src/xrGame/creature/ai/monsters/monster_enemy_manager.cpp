@@ -4,6 +4,7 @@
 #include "creature/ai/ai_monsters_misc.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "creature/memory_manager.h"
+#include "creature/enemy_manager.h"
 #include "object/visual_memory_manager.h"
 #include "player/Actor.h"
 #include "player/actor_memory.h"
@@ -312,7 +313,8 @@ bool CMonsterEnemyManager::is_faced(const CEntityAlive* object0, const CEntityAl
 
 bool CMonsterEnemyManager::is_enemy(const CEntityAlive* obj) const
 {
-    return ((monster->g_Team() != obj->g_Team()) && monster->is_relation_enemy(obj) && obj->g_Alive());
+    return monster->g_Team() != obj->g_Team() && monster->is_relation_enemy(obj) && obj->g_Alive() &&
+        !HeldFire::between(*monster, *obj);
 }
 
 void CMonsterEnemyManager::transfer_enemy(CBaseMonster* friend_monster)

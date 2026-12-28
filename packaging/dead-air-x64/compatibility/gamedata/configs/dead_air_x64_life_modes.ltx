@@ -1,0 +1,15 @@
+; What a mode of the game asks of the companies and packs of the simulation of life. Read by dead_air_x64_life.script.
+; A module that brings a mode adds a line to [life_modes] and a section of its own; several modes that go at once add up.
+
+[life_modes]
+; <function without arguments that says whether the mode goes: "name", or "script.name"> = <its section>
+IsSurvivalMode              = life_mode_survival
+
+[life_mode_survival]
+; Metres on the player's level within which the hunters leave whatever they are about and go for him; 0 never.
+hunts_player_within         = 300
+; Who hunts: the kinds of squads (their `faction`), and whether beasts do.
+hunters                     = zombied
+beasts_hunt                 = true
+; Squads stay objects however far the player is.
+always_online               = true

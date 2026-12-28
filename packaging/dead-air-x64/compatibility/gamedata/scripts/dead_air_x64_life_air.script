@@ -1,0 +1,317 @@
+-- Copyright (c) 2026 Grizzly
+-- Released under the MIT licence, see License.txt
+--
+-- The air of the life (docs/dead-air/STORIES.md): the Lua half of src/xrGame/run/life_air.cpp.
+--
+-- What people write to each other over their PDAs is shown to the player here, and here he talks with whoever wrote: he
+-- treats the wounded, buys what is sold, goes along with a man who looks for comrades, sits down with one who is bored,
+-- and is paid what was promised. The lines themselves are in the files of the stories (gamedata\stories); the rows of
+-- st_dead_air_x64_life_air.xml are the player's own words, and the words of those whose story has none for it.
+
+local TEXT = "st_dead_air_x64_life_air_"
+local NO_FACE = "ui_iconsTotal_grouping"		-- of a man who is no more
+local DRESSINGS = 1								-- a row of the goods, as dead_air_x64_life.ltx has them
+local ENOUGH_DRESSINGS = 1
+local ARTEFACTS = 5								-- another
+local KEPT = 3									-- of anything else he keeps so many for himself
+local WORN = 28									-- the last slot of what somebody wears
+local NOBODY = 0xffff
+
+local word = dead_air_x64_life_word
+local talk = nil								-- the conversation that is open
+
+-- ============================================================================ texts
+-- One of the wordings <id>, <id>_2, <id>_3, ...; which of them follows from the number.
+local function own(id, number, words)
+	local rows, row = {}, TEXT .. id
+	while (game.translate_string(row) ~= row) do
+		rows[#rows + 1] = game.translate_string(row)
+		row = TEXT .. id .. "_" .. (#rows + 1)
+	end
+	if (#rows == 0) then return nil end
+	return (string.gsub(rows[(number or 0) % #rows + 1], "%$(%a+)", words or {}))
+end
+
+-- Asked by the engine: where an object of the server is, in the words the news of the game have for it.
+function where(object)
+	return word.place_text(alife():object(object))
+end
+
+-- The same of a point on the road.
+function where_at(vertex, x, y, z)
+	return word.place_text({ position = vector():set(x, y, z), m_game_vertex_id = vertex })
+end
+
+function name_of(section)
+	return game.translate_string(system_ini():r_string_ex(section, "inv_name") or section)
+end
+
+-- Asked by the engine: what a weapon is, by which a story tells the wounds it leaves.
+function arm(object)
+	local class = alife():object(object):clsid()
+	return IsRifle(nil, class) and "rifle" or IsPistol(nil, class) and "pistol" or IsSniper(nil, class) and "sniper"
+		or IsShotgun(nil, class) and "shotgun" or IsLauncher(nil, class) and "launcher"
+		or class == clsid.wpn_knife_s and "knife" or IsGrenade(nil, class) and "grenade" or nil
+end
+
+-- ============================================================================ what is written
+-- Asked by the engine: whether nothing more important is going on.
+function is_free()
+	if (surge_manager.is_started() or psi_storm_manager.is_started()) then return false end
+	return next(xr_combat_ignore.fighting_with_actor_npcs) == nil
+end
+
+local function mode_is(name)
+	return _G[name] ~= nil and _G[name]() == true
+end
+
+local function news_are_off()
+	return axr_main.config:r_value("mm_options", "enable_dynamic_news", 1, true) == false
+		or mode_is("IsLastStandMode") or mode_is("IsMetroMode") or mode_is("IsDASMode") or mode_is("IsWarMonMode")
+end
+
+-- Told by the engine: this line is the player's to read, now or in the log of his PDA.
+function show(number, aloud)
+	local line = life_engine.air_line(number)
+	if not (line and line.text) or (news_are_off() and not line.direct) then return end
+	local writer = line.object and alife():object(line.object)
+	local icon = writer and writer:character_icon() or NO_FACE
+	local header = line.name or ""
+	if (line.community) then header = header .. ", " .. game.translate_string(line.community) end
+	if (aloud) then
+		local seconds = math.min(math.max(4 + #line.text / 18, 6), 14)
+		dynamic_news_helper.send_tip(line.text, header, nil, seconds, icon, nil, "npc")
+	else
+		life_engine.air_log(header, "%c[default]" .. line.text, icon)
+	end
+end
+
+-- ============================================================================ what the scripts of the game say
+-- Something has just happened to somebody near the player: the stories of this `event` may be told of it. Without `who`
+-- whoever fits its cast speaks; `whom` is the `$other` of the story, `thing` the section of what it is about.
+function happened(event, who, whom, thing, amount)
+	-- (An object of the server has its number as a field.)
+	local function id(object)
+		return not object and NOBODY or type(object.id) == "number" and object.id or object:id()
+	end
+	life_engine.air_happened(event, id(who), id(whom), thing or "", amount or 0)
+end
+
+local function nothing() end
+
+local function found(event)
+	return function(sender, item) happened(event, sender, nil, item:section()) end
+end
+
+-- In the place of the messages of dynamic_news_manager. Senders who never were and deeds nobody saw are no more: of
+-- deaths, fights, beasts and artefacts those write who know of them. What the scripts really see is told by the stories.
+local INSTEAD = {
+	monster_on_respawn = nothing, npc_on_death_callback = nothing, monster_on_death_callback = nothing,
+	DeathBySurge = nothing, FoundCorpse = nothing, FoundArtefact = nothing,
+	FoundFood = found("found_food"),
+	FoundMedicine = found("found_medicine"),
+	-- `amount` is what the seller has of the kind, in percent of his usual store.
+	BoughtItems = function(sender, seller, things)
+		local thing = things[math.random(#things)]
+		local kind = life_engine.goods_kind(thing)
+		local supply = kind >= 0 and life_engine.goods_supply(seller:id(), kind) / 10 or 100
+		happened("bought", sender, seller, thing, math.floor(supply))
+	end,
+	KillWounded = function(sender, victim, is_hostage)
+		local squad = get_object_squad(sender)
+		if (squad and squad:commander_id() == sender:id()) then
+			happened(is_hostage and "hostage" or "finishes", sender, victim)
+		end
+	end,
+	GossipBounty = function()
+		for _, id in pairs(axr_task_manager.bounties_by_id) do
+			local wanted = alife():object(id)
+			if (wanted and wanted:alive()) then return happened("bounty", nil, wanted) end
+		end
+	end,
+	GossipTaskRepeatTimeout = function(task)
+		local giver = get_story_se_object(string.sub(task, 1, -8))
+		if (giver) then happened("work", nil, giver) end
+	end,
+	RadioInHeli = function(sender, enemy) happened("air_support", sender, enemy) end,
+}
+
+-- By LifeDecisions::Settle, for a decision whose base text stands.
+function install(decision)
+	if (decision ~= "news") then return end
+	local news = dynamic_news_manager.DynamicNewsManager
+	for name, instead in pairs(INSTEAD) do
+		local before = news[name]
+		news[name] = function(self, ...)
+			if not (life_engine.word_ready()) then return before(self, ...) end
+			instead(...)
+			return false
+		end
+	end
+end
+
+-- ============================================================================ talk
+local function partner(first, second)
+	return dialogs.who_is_npc(first, second)
+end
+
+local function matter_with(first, second)
+	local npc = partner(first, second)
+	return npc and npc:alive() and life_engine.air_matter(npc:id()) or nil, npc
+end
+
+local function open_matter(first, second, call)
+	local matter, npc = matter_with(first, second)
+	if (matter and matter.call == call and not matter.done) then return matter, npc end
+end
+
+-- What he has with him of a kind of goods; what he wears and what a story needs is not for sale.
+local function wares_of(npc, kind)
+	local worn, wares = {}, {}
+	for slot = 1, WORN do
+		local item = npc:item_in_slot(slot)
+		if (item) then worn[item:id()] = true end
+	end
+	npc:iterate_inventory(function(_, item)
+		if (not worn[item:id()] and life_engine.goods_kind(item:section()) == kind
+			and not life_engine.goods_is_kept(item:id())) then
+			wares[#wares + 1] = item
+		end
+	end, nil)
+	for _ = 1, kind == ARTEFACTS and 0 or math.min(KEPT, #wares) do table.remove(wares) end
+	return wares
+end
+
+-- Whether there is anything to say about what he wrote. Whoever lies wounded has other words, the game's own.
+function may_talk(first, second)
+	local matter, npc = matter_with(first, second)
+	if not (matter) or xr_wounded.is_wounded(npc) then return false end
+	return matter.call ~= nil or matter.face ~= nil
+end
+
+-- The thing is done; so much was given to the player (less than nothing: by him).
+local function settle(matter, npc, money)
+	if (money > 0) then dialogs.relocate_money(npc, money, "in") end
+	if (money < 0) then dialogs.relocate_money(npc, -money, "out") end
+	life_engine.air_answer(matter.key, true, money)
+	talk = { answer = matter.thanks or own("thanks_" .. matter.call, matter.serial) or own("thanks", matter.serial) }
+end
+
+function greet(first, second)
+	local matter, npc = matter_with(first, second)
+	if not (matter) then return end
+	local words = { money = matter.amount }
+	if (matter.owes) then return settle(matter, npc, matter.amount) end
+	if (matter.done) then
+		talk = { answer = own(matter.by_player and "done_by_you" or "done_by_others", matter.serial) }
+	elseif (matter.call == "sale" and #wares_of(npc, matter.good_kind) == 0) then
+		life_engine.air_answer(matter.key, true, 0)
+		talk = { answer = own("sold", matter.serial) }
+	else
+		talk = { answer = matter.face or matter.call and own("face_" .. matter.call, matter.serial, words) }
+	end
+end
+
+function answer()
+	return talk and talk.answer or own("nothing")
+end
+
+-- ============================================================================ the wounded
+function may_treat(first, second)
+	return open_matter(first, second, "wounded") ~= nil and word.things_for(DRESSINGS, ENOUGH_DRESSINGS) ~= nil
+end
+
+function treat(first, second)
+	local matter, npc = open_matter(first, second, "wounded")
+	local things = matter and word.things_for(DRESSINGS, ENOUGH_DRESSINGS)
+	if not (things) then return end
+	word.hand_over(things, npc)
+	npc:set_health_ex(1)
+	npc.bleeding = 1
+	settle(matter, npc, matter.amount)
+end
+
+-- Whoever lies wounded is helped by the dialog of the game; he pays when he has called for it.
+local function follow_the_help()
+	local before = dialogs.transfer_medkit
+	dialogs.transfer_medkit = function(first, second)
+		local matter, npc = open_matter(first, second, "wounded")
+		before(first, second)
+		if (matter) then settle(matter, npc, matter.amount) end
+	end
+end
+
+-- ============================================================================ what is sold
+function may_buy(first, second)
+	local matter, npc = open_matter(first, second, "sale")
+	return matter ~= nil and db.actor:money() >= matter.amount and #wares_of(npc, matter.good_kind) > 0
+end
+
+function buy_words(first, second)
+	local matter = open_matter(first, second, "sale")
+	return own("buy", 0, { money = matter and matter.amount or 0 })
+end
+
+function buy(first, second)
+	local matter, npc = open_matter(first, second, "sale")
+	if not (matter) then return end
+	local moved = {}
+	for _, item in ipairs(wares_of(npc, matter.good_kind)) do
+		local section = item:section()
+		moved[section] = (moved[section] or 0) + 1
+		npc:transfer_item(item, db.actor)
+	end
+	for section, amount in pairs(moved) do news_manager.relocate_item(db.actor, "in", section, amount) end
+	settle(matter, npc, -matter.amount)
+end
+
+-- ============================================================================ company
+function may_join(first, second)
+	local matter, npc = open_matter(first, second, "comrades")
+	return matter ~= nil and dialogs_axr_companion.is_non_story(first, npc)
+		and dialogs_axr_companion.is_not_actor_companion(first, npc)
+		and dialogs_axr_companion.is_room_in_actor_squad(first, npc)
+end
+
+function join(first, second)
+	local matter, npc = open_matter(first, second, "comrades")
+	if not (matter) then return end
+	settle(matter, npc, 0)
+	dialogs_axr_companion.become_actor_companion(first, second)
+end
+
+function may_sit(first, second)
+	return open_matter(first, second, "visit") ~= nil
+end
+
+-- He is glad of it, and tells what he has seen.
+function sit(first, second)
+	local matter, npc = open_matter(first, second, "visit")
+	if not (matter) then return end
+	settle(matter, npc, 0)
+	word.ask_seen(first, second)
+	talk.answer = talk.answer .. " " .. word.answer()
+end
+
+-- ============================================================================ a task
+function may_undertake(first, second)
+	local matter, npc = matter_with(first, second)
+	if not (matter and matter.offer) or matter.done or (xms_world and not xms_world.allow_npc_quests(first, npc)) then
+		return false
+	end
+	local offer = life_engine.word_offer(matter.offer)
+	return offer ~= nil and not offer.over and not offer.taken
+end
+
+function undertake(first, second)
+	local matter = matter_with(first, second)
+	local taken = matter and matter.offer and word.take(matter.offer)
+	talk = { answer = own(taken and "undertaken" or "done_by_others", matter and matter.serial) }
+end
+
+-- ============================================================================ a game begins
+function on_game_start()
+	talk = nil
+	life_engine.air_forget()
+	follow_the_help()
+end

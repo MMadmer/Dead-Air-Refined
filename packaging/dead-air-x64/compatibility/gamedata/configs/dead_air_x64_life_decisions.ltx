@@ -1,0 +1,356 @@
+; Who decides what the squads, the places and the people of the world do: the life, wherever the function of the scripts
+; that settled it says what the base content says, and the function wherever somebody wrote another
+; (docs\dead-air\LIFE.md, 4). Read by src\xrGame\run\life_decisions.cpp.
+;
+; [<decision>]   functions  what it consists of: <script>.<function>, <script>.<class>:<method>, _G.<function>
+;                install    the script of the life whose install("<decision>") puts its own functions in their place
+;                asks       functions and tables the life calls and reads as they stand: whoever changed one of them is
+;                           asked anyway, so the comparison stops there and its text decides nothing
+; [repairs]      <function> = what that one asks. Faults of the base content the life puts right, and only where the
+;                text is that of the base content
+; [asked]        the same as "asks", of every decision and every repair
+; [life]         the scripts of the life: what they put in the place of a function is nobody else's
+; [texts]        <name> = <digest>, <digest>...  one for each text the name has in the released editions, written by
+;                    GrizzlyTests --as life_digests <this file> <scripts of an edition> [<scripts of another>]
+;                over every name the functions above reach in their own script and in others; the scripts beside this
+;                file lie over those of an edition, as in the game. A name that is missing here, or has another text,
+;                leaves the decision to the scripts. Nothing below [texts] is written by hand.
+
+[life]
+dead_air_x64_life
+dead_air_x64_life_acts
+dead_air_x64_life_air
+dead_air_x64_life_births
+dead_air_x64_life_bodies
+dead_air_x64_life_day
+dead_air_x64_life_goods
+dead_air_x64_life_word
+dead_air_x64_life_zone
+
+; What writes to the log, sends a callback, fetches an object, keeps a value or evaluates a condition list; the settings
+; and registries of the scripts, whose contents are no text; the closed lists of kinds, which are filled from the data.
+[asked]
+_G.abort
+_G.alife_object
+_G.callstack
+_G.DEV_DEBUG
+_G.DEV_DEBUG_DEV
+_G.get_object_story_id
+_G.has_alife_info
+_G.is_squad_monster
+_G.IsSurvivalMode
+_G.printf
+_G.SendScriptCallback
+_G.squad_community_by_behaviour
+_G.strformat
+_G.time_global
+alife_storage_manager.get_se_obj_state
+alife_storage_manager.get_state
+atmosfear_options.config
+axr_companions.companion_squads
+axr_main.config
+db.actor
+db.offline_objects
+db.spawned_vertex_by_id
+db.storage
+dynamic_news_manager.get_dynamic_news
+level_weathers.valid_levels
+simulation_objects.get_sim_obj_registry
+utils.load_var
+utils.save_var
+utils.se_obj_load_var
+utils.se_obj_save_var
+xr_conditions.surge_started
+xr_logic.parse_condlist
+xr_logic.pick_section_from_condlist
+
+[squad_turn]
+functions = sim_squad_scripted.sim_squad_scripted:update
+install   = dead_air_x64_life
+asks      = sim_squad_scripted.sim_squad_scripted:refresh, sim_squad_scripted.sim_squad_scripted:set_location_types, sim_squad_scripted.sim_squad_scripted:check_invulnerability, sim_squad_scripted.sim_squad_scripted:get_script_target, sim_squad_scripted.sim_squad_scripted:specific_update, sim_squad_scripted.sim_squad_scripted:generic_update
+
+[squad_goal]
+functions = sim_board.simulation_board:get_squad_target, sim_squad_scripted.sim_squad_scripted:generic_update
+install   = dead_air_x64_life
+asks      = sim_squad_scripted.sim_squad_scripted:assign_smart, sim_squad_scripted.sim_squad_scripted:on_reach_target, sim_squad_fighting.CheckFight, sim_squad_fighting.InitFight
+
+[may_go]
+functions = smart_terrain.se_smart_terrain:target_precondition, sim_squad_scripted.sim_squad_scripted:target_precondition, sim_board.general_squad_precondition, sim_board.general_base_precondition, sim_board.general_territory_precondition, sim_board.general_resource_precondition, sim_board.general_lair_precondition
+install   = dead_air_x64_life
+asks      = smart_terrain.se_smart_terrain:stayed_squad_count
+
+[how_good]
+functions = simulation_objects.evaluate_prior, smart_terrain.se_smart_terrain:evaluate_prior, sim_squad_scripted.sim_squad_scripted:evaluate_prior
+install   = dead_air_x64_life
+
+[place_turn]
+functions = smart_terrain.se_smart_terrain:update
+install   = dead_air_x64_life_births
+asks      = smart_terrain.se_smart_terrain:show, smart_terrain.se_smart_terrain:update_jobs, smart_terrain.se_smart_terrain:try_respawn, smart_terrain.se_smart_terrain:check_smart_faction, smart_terrain.nearest_to_actor_smart, xr_statistic.smart_terrain_mark_visited, bind_campfire.turn_off_campfires_by_smart_name
+
+[job]
+functions = smart_terrain.se_smart_terrain:select_npc_job, smart_terrain.se_smart_terrain:update_jobs, smart_terrain.se_smart_terrain:switch_to_desired_job
+install   = dead_air_x64_life_day
+asks      = smart_terrain.se_smart_terrain:clear_job, smart_terrain.se_smart_terrain:fill_npc_info, smart_terrain.se_smart_terrain:setup_logic, smart_terrain.arrived_to_smart, surge_manager.job_in_surge_cover
+
+[road]
+functions = sim_squad_scripted.sim_squad_scripted:get_current_task
+install   = dead_air_x64_life
+
+[online_border]
+functions = sim_squad_scripted.sim_squad_scripted:can_switch_online, sim_squad_scripted.sim_squad_scripted:can_switch_offline
+install   = dead_air_x64_life
+
+[place_owner]
+functions = smart_terrain.se_smart_terrain:check_smart_faction
+install   = dead_air_x64_life_births
+asks      = smart_terrain.active_factions, _G.IsStalker
+
+[far_fight]
+functions = sim_squad_fighting.CheckFight, sim_squad_fighting.InitFight
+install   = dead_air_x64_life
+
+[emission]
+functions = surge_manager.CSurgeManager:start, surge_manager.CSurgeManager:get_objects_to_kill
+install   = dead_air_x64_life_zone
+asks      = surge_manager.CSurgeManager:initialize, surge_manager.CSurgeManager:skip_surge, surge_manager.CSurgeManager:finalize, surge_manager.CSurgeManager:pos_in_cover, surge_manager.can_destroy_squad, surge_manager.check_squad_smart_props
+
+[news]
+functions = dynamic_news_manager.DynamicNewsManager:monster_on_respawn, dynamic_news_manager.DynamicNewsManager:npc_on_death_callback, dynamic_news_manager.DynamicNewsManager:monster_on_death_callback, dynamic_news_manager.DynamicNewsManager:DeathBySurge, dynamic_news_manager.DynamicNewsManager:FoundCorpse, dynamic_news_manager.DynamicNewsManager:FoundArtefact, dynamic_news_manager.DynamicNewsManager:FoundFood, dynamic_news_manager.DynamicNewsManager:FoundMedicine, dynamic_news_manager.DynamicNewsManager:BoughtItems, dynamic_news_manager.DynamicNewsManager:KillWounded, dynamic_news_manager.DynamicNewsManager:GossipBounty, dynamic_news_manager.DynamicNewsManager:GossipTaskRepeatTimeout, dynamic_news_manager.DynamicNewsManager:RadioInHeli
+install   = dead_air_x64_life_air
+
+[sale_of_people]
+functions = axr_trade_manager.npc_trade_buy_sell
+install   = dead_air_x64_life_goods
+
+[task_target]
+functions = xr_effects.drx_sl_setup_assault_local, xr_effects.drx_sl_setup_assault_mutant, xr_effects.drx_sl_setup_assault_zombied, xr_effects.drx_sl_setup_bounty_hunt, xr_effects.on_init_bounty_hunt
+install   = dead_air_x64_life_word
+
+[repairs]
+bind_campfire.turn_off_campfires_by_smart_name
+death_manager.create_release_item
+gulag_general.get_job_precondition
+xr_animpoint_predicates.animpoint_predicate_need_sleep
+xr_animpoint_predicates.eat_available
+xr_campfire_point.action_point_campfire:get_camp_action
+xr_effects.degradation_get_reward
+xr_effects.kill_npc
+
+[texts]
+_G.IsDASMode = 0xe3a5aa49b8a1821c
+_G.IsEasyMode = 0x53f5daaa0542914c
+_G.IsGoodLoot = 0xbb2f1a7fe5841194
+_G.IsGoodWpn = 0xba92507a6ad94adc
+_G.IsLastStandMode = 0x5857cc4e3adc6384
+_G.IsLauncher = 0x8dbc3e6ad49bfcd5
+_G.IsMetroMode = 0xf535241f3706302c
+_G.IsMonster = 0xdd6e353f888b5444
+_G.IsPistol = 0xfde9a45346b58ab3
+_G.IsRifle = 0xe3a47dbf533b2cff
+_G.IsShotgun = 0x3e7353062389c5da
+_G.IsSniper = 0x660c9e15f0c42a2d
+_G.IsStalker = 0x9601780b106961ca
+_G.IsTrader = 0xabaff7f3ca07be5f
+_G.IsWarMonMode = 0x055f9f843173ef34
+_G.IsWeapon = 0xa1e0d34879481c74
+_G.alife_character_community = 0xdfc526cc0bab95a2
+_G.character_community = 0xae66e99619b40cc9
+_G.create_ammo = 0xc5bc73288d5e7f8f
+_G.empty_table = 0x7a9064192d2d54b9
+_G.get_object_squad = 0x58ad1e9e8207aa9d
+_G.get_story_object = 0x8ab5d064cfe7769e
+_G.in_time_interval = 0x991774efe467824c
+_G.is_empty = 0x0095a2464f088de7
+_G.monster_classes = 0x29e561149bb7fd47
+_G.parse_names = 0x1645d1b3e175ae6a
+_G.random_choice = 0xae2fb0af16a46a31
+_G.round = 0x6c0cb58ffc2d09dc
+_G.weapon_classes = 0x552c15fabd542ef9
+alun_utils.collect_section = 0x5c168cd46a4e86fe
+alun_utils.parse_condlist = 0x9f290d53491b68c4
+alun_utils.parse_list = 0xddba8cea4bafc1b2
+alun_utils.printf = 0x5f56473a5944fc20
+alun_utils.save_var = 0x88464c68a12bb255
+alun_utils.str_explode = 0x017d34983acfa3e7
+alun_utils.trim = 0x00573e8872bc8095
+axr_task_manager.bounties_by_id = 0x95f1325068e54e3d
+axr_trade_manager.ini = 0x86cbf57549c8a692
+axr_trade_manager.npc_trade_buy_sell = 0x6c421daeb0a1fb12
+bind_campfire.turn_off_campfires_by_smart_name = 0xa72b5865c3cb1666
+db.OnlineStalkers = 0x95f1325068e54e3d
+db.campfire_table_by_smart_names = 0x95f1325068e54e3d
+death_manager.always_keep_item = 0x95f1325068e54e3d
+death_manager.anm_obj_list = 0xbdc0a8a5a97cc6ec
+death_manager.create_items = 0x3414f3bfe2175c5f
+death_manager.create_release_item = 0x24847ad0aaaf29f0
+death_manager.decide_items_to_keep = 0x09e36e36106de9f0
+death_manager.docs_from_labs = 0x6d200bbb27267574
+death_manager.given_docs = 0xaa6e36f096a93ea2
+death_manager.given_pda = 0x35f5c11b9310c285
+death_manager.item_by_community = 0x95f1325068e54e3d
+death_manager.item_by_story_id = 0x4e8a87ca52f64f97
+death_manager.item_count = 0x95f1325068e54e3d
+death_manager.keep_item = 0x94bcbc7f592c66f7, 0xcdf9536bc08c2f95
+death_manager.set_weapon_drop_condition = 0xfb3671d0cdad9181
+death_manager.try_spawn_ammo = 0x4ae6a4127a01bfb3
+dialogs.relocate_item_section = 0x4e2fe89a17182fdb
+dialogs.relocate_money = 0xd4f1356f876f6413
+dynamic_news_helper.GetCommunityDescription = 0xed11f41e58e064b4
+dynamic_news_helper.GetMonsterDangerOffline = 0xdfc3e3550d820783
+dynamic_news_helper.GetMonsterDescription = 0xaf06657cb3dac00d
+dynamic_news_helper.GetMonsterDescriptionOffline = 0x9041eae13f5905d5
+dynamic_news_helper.GetPointDescription = 0x9a22dd629b9d9d92
+dynamic_news_helper.GetWeaponClass = 0xa25a0cff83344ef3
+dynamic_news_helper.GetWeaponDescription = 0xc67e22597e359138
+dynamic_news_helper.all_points = 0x4451dc28d4b37285
+dynamic_news_helper.get_object_levelname = 0x5c7840631ae7032c
+dynamic_news_helper.tips_icons = 0x717f6c4d104c7a78
+dynamic_news_manager.DynamicNewsManager.BoughtItems = 0x9306a773b5ffe6b8
+dynamic_news_manager.DynamicNewsManager.BuildSentenceStalkerEnemy = 0xd2063812eeff4a56
+dynamic_news_manager.DynamicNewsManager.CanBeHeard = 0xc879ad2f01a0fe99
+dynamic_news_manager.DynamicNewsManager.CreateFakeSender = 0x422d0062b449bfe0
+dynamic_news_manager.DynamicNewsManager.DeathBySurge = 0x85411573a71030a7
+dynamic_news_manager.DynamicNewsManager.FindSpeaker = 0xf35a617da9b556fc
+dynamic_news_manager.DynamicNewsManager.FindSpeakerNoVictim = 0xed024eb3415087cf
+dynamic_news_manager.DynamicNewsManager.FindSpeakerWithEnemy = 0x9f7f0b05566fef05
+dynamic_news_manager.DynamicNewsManager.FoundArtefact = 0xd7a6fc7ebf7d43bb
+dynamic_news_manager.DynamicNewsManager.FoundCorpse = 0xf9357947d45e2038
+dynamic_news_manager.DynamicNewsManager.FoundFood = 0x4a20a0042a432b5f
+dynamic_news_manager.DynamicNewsManager.FoundMedicine = 0x3ecbe7748771b91f
+dynamic_news_manager.DynamicNewsManager.GossipBounty = 0x1ea47d91788a3c84
+dynamic_news_manager.DynamicNewsManager.GossipDeathOfMutant = 0x85e72b1d533fd037
+dynamic_news_manager.DynamicNewsManager.GossipTaskRepeatTimeout = 0xfdf32a85c7c75b54
+dynamic_news_manager.DynamicNewsManager.HeardDeathByMutant = 0x37e6bd8d2bfd135b
+dynamic_news_manager.DynamicNewsManager.HeardDeathByStalker = 0x1853884b8e5022b6
+dynamic_news_manager.DynamicNewsManager.KillWounded = 0xa1a8c9181080c6ab
+dynamic_news_manager.DynamicNewsManager.PushToChannel = 0xfca383ba39db4360
+dynamic_news_manager.DynamicNewsManager.RadioInHeli = 0xc28b51e97fe305f5
+dynamic_news_manager.DynamicNewsManager.SOSDeathByMutant = 0xea752a05edc79256
+dynamic_news_manager.DynamicNewsManager.SOSDeathByStalker = 0xb61bdf018d0fcfba
+dynamic_news_manager.DynamicNewsManager.SeenDeathByMutant = 0xf47a6522ba75acc0
+dynamic_news_manager.DynamicNewsManager.SeenDeathByStalker = 0x4514b543b5bc65b7
+dynamic_news_manager.DynamicNewsManager.SeenDeathOfMutant = 0xe75e5bb4838cb333
+dynamic_news_manager.DynamicNewsManager.monster_on_death_callback = 0xe4649b8e12786bc9
+dynamic_news_manager.DynamicNewsManager.monster_on_respawn = 0x299b2b00e4fb9f69, 0x58fac8fcd427951b
+dynamic_news_manager.DynamicNewsManager.npc_on_death_callback = 0x78cc11d2cb127f13
+dynamic_news_manager.item_news = 0x3355337f8f3ba109
+dynamic_news_manager.show_about_bounty = 0x22b3f68cf0844a32
+dynamic_news_manager.show_about_death = 0xbd7b4c0ff8dfd981
+dynamic_news_manager.show_about_death_mutant = 0x22b3f68cf0844a32
+dynamic_news_manager.show_about_kill_wounded = 0x22b3f68cf0844a32
+dynamic_news_manager.show_death_generic = 0x22b3f68cf0844a32
+dynamic_news_manager.tg = 0x40b5bba115ffe281
+game_relations.ENEMIES = 0x613300cc2c246c3b
+game_relations.factions_list = 0xdb427005d5c30f6e
+game_relations.is_factions_enemies = 0x50f5d80686945f90
+gulag_general.get_job_precondition = 0xbf6a73383b797de1
+gulag_general.get_job_prior = 0x67a2e8315000ac23
+gulag_general.job_info_by_job_type_id = 0xf7722efa078f04c7
+gulag_general.precond_animpoint = 0x22daaa7598133ad8
+gulag_general.precond_camper = 0x165e12e8d22f10fa
+gulag_general.precond_heli_hide = 0x5889c0860ac62dcb
+gulag_general.precond_safe_job = 0x165e12e8d22f10fa
+gulag_general.precond_safe_job_guard = 0x165e12e8d22f10fa
+gulag_general.precond_safe_job_patrol = 0xf506ec15850b546e
+gulag_general.precond_safe_job_sleeper = 0x22daaa7598133ad8
+gulag_general.precond_sniper = 0x22daaa7598133ad8
+gulag_general.precond_surge = 0x86c6c0545bc89310
+gulag_general.precond_trade_job = 0xf34b2da959407cc5
+items_condition.add_condition_type = 0xd57fa3672490610d
+items_condition.break_weapon = 0x39987f489c092eef
+items_condition.condition_type_table = 0x7280f28492701ef6
+items_condition.get_break = 0x75d0441e361590c9
+items_condition.have_condition_type = 0x8666d9a8936475f5
+itms_manager.is_weapon = 0xbbd36114083d9e57
+news_manager.get_inv_name = 0x6a07faecbd40258a
+news_manager.relocate_item = 0xc00a6d1297549fc9
+news_manager.relocate_money = 0x50458f39dadda097
+ranks.get_obj_rank_name = 0xd31dce1e1781b2a1
+ranks.get_rank_name = 0xfa77e6d153f241d4
+ranks.monster_max_rank_name = 0x23101ff8ef3ddb38
+ranks.monster_rank_intervals = 0x919e1a34cea38f0a
+ranks.parse_ranks = 0x2b44c8d756bd3eef
+ranks.ranks_loaded = 0x05abc40a9eeadeb0
+ranks.read_all_ranks = 0x4dc910a4da6d2f9a
+ranks.stalker_max_rank_name = 0x5a7b3e0748714563
+ranks.stalker_rank_intervals = 0x5d4574f289e91634
+sim_board.general_base_precondition = 0x6d0ef5f41fc9a44d
+sim_board.general_lair_precondition = 0x6d0ef5f41fc9a44d
+sim_board.general_resource_precondition = 0x7195b082f539757c
+sim_board.general_squad_precondition = 0x6d0ef5f41fc9a44d
+sim_board.general_territory_precondition = 0x6d0ef5f41fc9a44d
+sim_board.simulation_board.get_squad_target = 0xaa56220e8f0d1bc7
+sim_squad_fighting.CheckFight = 0x418bef936009fc62
+sim_squad_fighting.InitFight = 0x8abbbbf32c42fe28
+sim_squad_fighting.community_power_list = 0x4cf29d2ba585b8df
+sim_squad_fighting.get_squad_power = 0xc80bc571c222101b
+sim_squad_fighting.get_squad_relations = 0xc399aff47629bc01
+sim_squad_fighting.monster_list = 0xeae5749d972a2040
+sim_squad_fighting.monster_power_list = 0x51d2ec3ddab73e2b
+sim_squad_fighting.monster_relations_table = 0xc5b6e2a26be1ae37
+sim_squad_fighting.rank_power_list = 0x0aa4de16fa5935cf
+sim_squad_fighting.relations_list = 0xe7f6c817d4d1a666
+sim_squad_fighting.relations_table = 0x5be6d4a4b9b243ec
+sim_squad_scripted.get_help_target_id = 0x14375e6450271409
+sim_squad_scripted.sim_squad_scripted.can_switch_offline = 0x63f638fb4314ae5a
+sim_squad_scripted.sim_squad_scripted.can_switch_online = 0x4cbf76ed7638ebc7
+sim_squad_scripted.sim_squad_scripted.evaluate_prior = 0xca4b0d010c281d74
+sim_squad_scripted.sim_squad_scripted.generic_update = 0x1d1ead07775036ff
+sim_squad_scripted.sim_squad_scripted.get_alife_task = 0xad682e6daf11059a
+sim_squad_scripted.sim_squad_scripted.get_current_task = 0x0c3923a3037c9e0f
+sim_squad_scripted.sim_squad_scripted.target_precondition = 0x7dfab508ef0d312a
+sim_squad_scripted.sim_squad_scripted.update = 0x86683a8e9591ea86
+simulation_objects.ALLOW_NPC_LEVEL_TRANSITION = 0xbd7b4c0ff8dfd981
+simulation_objects.config = 0xc1b91b0d887f3e88
+simulation_objects.default_monster_behaviour = 0x56b4339fab270f53
+simulation_objects.default_squad_behaviour = 0xfba9e83e19c2e525
+simulation_objects.evaluate_prior = 0x215de33b44a54e71
+simulation_objects.evaluate_prior_by_dist = 0x22930f20893e3756
+simulation_objects.is_on_monolith_level = 0x343adc897fb4d6ad
+simulation_objects.is_on_the_linked_level = 0x286cb36bee3cc500
+simulation_objects.is_on_the_same_level = 0x1310443f4671a98f
+simulation_objects.sim_dist_to = 0x22c4d8df7918d23a
+smart_terrain.STEP_SIZE = 0x3355337f8f3ba109
+smart_terrain.STEP_SIZE_OFFLINE = 0x3362cb7f8f472dad
+smart_terrain.job_avail_to_npc = 0xa03da903b5eff2e3
+smart_terrain.monolith_home = 0x4bd072dd43c9a737
+smart_terrain.monolith_near = 0x5c66df913f25cd49
+smart_terrain.se_smart_terrain.check_smart_faction = 0xfb476ea4287b3a3f
+smart_terrain.se_smart_terrain.evaluate_prior = 0xca4b0d010c281d74
+smart_terrain.se_smart_terrain.select_npc_job = 0x928886a1d46cdf23
+smart_terrain.se_smart_terrain.switch_to_desired_job = 0x7e92caf826aa1730
+smart_terrain.se_smart_terrain.target_precondition = 0xa1d220543bd8bec9
+smart_terrain.se_smart_terrain.update = 0x2c2554c6f086ef1f, 0xe63169942a196538
+smart_terrain.se_smart_terrain.update_jobs = 0xfdcdbee12d3c734a
+story_objects.get_story_objects_registry = 0x2bd08fa1e4239d0a
+surge_manager.CSurgeManager.get_objects_to_kill = 0xf87557b5967d95df
+surge_manager.CSurgeManager.start = 0xeefed0188fe24922
+surge_manager.SurgeManager = 0x6dc0f6d42b5fb51a
+surge_manager.get_squad_members = 0x13408234da05b04f
+surge_manager.get_surge_manager = 0x891a8e4d0d9c5724
+surge_manager.is_killing_all = 0x0cf1819e96f1a23e
+utils.get_day_in_zone = 0x6486207ac9d7f5b5
+utils.get_week_in_zone = 0x1b04e0e15bc9e29b
+utils.graph_distance = 0x1fb8576b4ed4156c
+utils.is_ammo = 0x109b90eea223f775
+utils.round = 0xdd62f1253fdb7cbd
+xr_animpoint_predicates.animpoint_predicate_need_sleep = 0x415c6e5214f25421
+xr_animpoint_predicates.eat_available = 0xd62870fa7c97ab77
+xr_animpoint_predicates.eat_available_table = 0x0069900f65b0b7cf
+xr_campfire_point.action_point_campfire.get_camp_action = 0x14e8d557440d4e84
+xr_campfire_point.assoc_tbl = 0x2f05dcb305ad0560
+xr_campfire_point.mrand = 0x6ee8cb3fd46632fd
+xr_combat_ignore.safe_zone_npcs = 0x95f1325068e54e3d
+xr_effects.degradation_get_reward = 0x03ae867590be8707, 0x03de604d2e92c54e
+xr_effects.degradation_reward_random_items = 0x681fbb0ec727a9e9, 0xb7201ad525b0af77
+xr_effects.drx_sl_setup_assault_local = 0x23f632c1d6634e98
+xr_effects.drx_sl_setup_assault_mutant = 0x43a141bebc70ef79
+xr_effects.drx_sl_setup_assault_zombied = 0x3ef3a58d0feb9710
+xr_effects.drx_sl_setup_bounty_hunt = 0xe66f5040ddbbf505
+xr_effects.kill_npc = 0x3aa3b0dae0e56e55
+xr_effects.on_init_bounty_hunt = 0x98d088c6cf2cfb5d
+xr_gulag.get_npc_smart = 0x072d2f609b51ec20
+xr_logic.abort_syntax_error_in_cond = 0x31ce4059532183dc
+xr_logic.parse_func_params = 0x6bff5c9d91e5b2e5
+xr_logic.parse_infop = 0x5ea9f24d5ccd9e95

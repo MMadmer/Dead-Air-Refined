@@ -1,0 +1,19 @@
+-- An artefact is for sale. The player may buy it from him.
+return {
+    story = 1,
+    call = "sale",
+    good = "artefacts",
+    loud = 35,
+
+    cast = { seller = {} },
+
+    lines = {
+        {
+            rus = "Кто-нибудь знает, по чём сейчас $thing? Я $place.",
+            eng = "Anybody know what $thing goes for now? I am $place.",
+            stirs = {
+                { "waylay", chance = 6, most = 1, reach = "4h", when = { reader = { faction = {"bandit"} } } },
+            },
+        },
+    },
+}

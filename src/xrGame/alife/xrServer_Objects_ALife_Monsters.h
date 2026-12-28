@@ -695,6 +695,7 @@ public:
     OfflineLeg outline() const;
     // The first member whose server object still exists, or nullptr.
     MEMBER* live_member() const;
+    void leave_graph();
     void clear_location_types();
     void add_location_type(LPCSTR mask);
     void force_change_position(Fvector position);

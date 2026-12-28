@@ -86,13 +86,10 @@
 		<text>How many quicksaves are kept. When all are taken, a new one replaces the oldest.</text>
 	</string>
 	<string id="ui_mm_alife_stalker_pop_hint">
-		<text>Multiplier for the number of stalker squads in the Zone. Lower - emptier and calmer, higher - more encounters and fights.</text>
+		<text>How many people live in the Zone. After a change people come and leave by themselves over several days of the game.</text>
 	</string>
 	<string id="ui_mm_alife_mutant_pop_hint">
-		<text>Multiplier for the number of mutants in the Zone. Lower - fewer encounters, higher - more dangerous trips.</text>
-	</string>
-	<string id="ui_mm_offline_battles_hint">
-		<text>Squads that meet far from the player fight each other in a simplified simulation: life in the Zone goes on without you.</text>
+		<text>How many mutants live in the Zone. After a change their number settles over several days of the game.</text>
 	</string>
 	<string id="ui_mm_heli_spawn_hint">
 		<text>Military helicopters appear in the Zone.</text>

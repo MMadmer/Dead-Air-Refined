@@ -1,0 +1,1941 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<!-- news of the radio: one row for each kind of entry, told by somebody who saw it or heard of it -->
+	<string id="st_dead_air_x64_life_news_killed">
+		<text>$who was killed $place. The shooter was $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_killed_2">
+		<text>$who has been killed. It happened $place, and the killer is known: $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_killed_3">
+		<text>$who died $place by another man's hand. The name is $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_killed_4">
+		<text>$who was killed $place. Nobody knows who fired.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_killed_5">
+		<text>$who has been killed. There are no details yet.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_killed_by_beast">
+		<text>$who died $place. He was attacked by mutants.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_killed_by_beast_2">
+		<text>Mutants killed a man $place. His name was $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_killed_by_beast_3">
+		<text>$who died fighting mutants.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost">
+		<text>$who died $place. The cause is unknown.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_2">
+		<text>$who is dead. He was last seen $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_3">
+		<text>$who is dead. There are no details.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_field">
+		<text>$who died $place. He walked into an anomaly.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_field_2">
+		<text>The anomalies took a man $place. His name was $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_field_3">
+		<text>$who died in an anomaly.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_hazard">
+		<text>$who died $place. He did not reach shelter in time.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_hazard_2">
+		<text>$who was caught without shelter and died. It happened $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_hazard_3">
+		<text>$who did not reach shelter and died.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_wound">
+		<text>$who died of his wounds $place. Help came too late.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_wound_2">
+		<text>$who has died of his injuries. He was $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_wound_3">
+		<text>$who died of his wounds.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_beast">
+		<text>$who died $place. There were claw marks on the body.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_beast_2">
+		<text>$who was killed by mutants $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_beast_3">
+		<text>$who was killed by mutants.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_wounded">
+		<text>$who was wounded $place. The shooter was $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_wounded_2">
+		<text>$who was wounded $place. He needs a medic.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_wounded_3">
+		<text>$who is wounded. Medicine is needed.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_wounded_by_beast">
+		<text>$who was wounded by a mutant $place. Take care in that area.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_wounded_by_beast_2">
+		<text>$who was wounded in a mutant attack.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_wounded_by_field">
+		<text>$who was hurt by an anomaly $place. He is alive.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_wounded_by_field_2">
+		<text>$who was hurt by an anomaly but survived.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_saved">
+		<text>$whom was wounded $place. $who gave him aid.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_saved_2">
+		<text>$who saved a wounded man $place. His name is $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_saved_3">
+		<text>$who saved a wounded man. He will live.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fought">
+		<text>There was a fight $place: $who and his men against $of. Dead: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fought_2">
+		<text>A clash $place. $who led the squad against $about. Killed: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fought_3">
+		<text>There was a fight $place: $who and his men against $of. Nobody was killed.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fought_4">
+		<text>A clash $place. $who led the squad against $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fought_5">
+		<text>There was a fight $place. One side was led by $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fought_6">
+		<text>Shots were heard $place. There was a fight.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fled">
+		<text>$who and his men withdrew after a fight $place. The enemy: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fled_2">
+		<text>A squad fell back $place. It is led by $who; the enemy: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fled_3">
+		<text>$who withdrew his men after a fight $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fled_4">
+		<text>A squad withdrew after a fight $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_robbed">
+		<text>A robbery $place. The victim is $who; the attackers were led by $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_robbed_2">
+		<text>$who was robbed $place. One of the attackers was recognised as $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_robbed_3">
+		<text>$who was robbed $place. The attackers got away.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_robbed_4">
+		<text>People are being robbed $place. Keep away from there.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_robbed_goods">
+		<text>A caravan led by $who was robbed $place. Stolen: $about. The attackers were led by $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_robbed_goods_2">
+		<text>A caravan was robbed $place. Stolen: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_robbed_goods_3">
+		<text>A caravan has been robbed. The goods are lost.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_paid_toll">
+		<text>There is a toll $place. $who paid $amount to $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_paid_toll_2">
+		<text>A toll is being charged $place. One squad paid $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_paid_toll_3">
+		<text>A toll is being charged $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_came_in">
+		<text>A new squad led by $who has entered the Zone. They were seen $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_came_in_2">
+		<text>New people $place, led by $who. They are $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_came_in_3">
+		<text>New arrivals in the Zone: a squad was seen $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_left">
+		<text>$who has left the Zone alive. He was last seen $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_left_2">
+		<text>$who has gone back to the outside world.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_left_3">
+		<text>$who has left the Zone and gone home.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_joined">
+		<text>$who has joined $of. His leader is $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_joined_2">
+		<text>$who is now one of $of.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_joined_3">
+		<text>$who has found a new squad.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_turned">
+		<text>$who no longer knows his own people. He was seen $place and is dangerous to approach.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_turned_2">
+		<text>$who lost his mind $place. Keep away from him.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_turned_3">
+		<text>$who was struck by the Zone and lost his mind.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_taken">
+		<text>The camp $place has been captured. It is now held by $about, led by $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_taken_2">
+		<text>The camp $place has changed hands. It is now held by $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_taken_3">
+		<text>The camp $place has changed hands.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_lost">
+		<text>The camp $place has been destroyed. It was held by $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_lost_2">
+		<text>The camp $place is empty after a fight. It belonged to $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_lost_3">
+		<text>The camp $place has been destroyed.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_given">
+		<text>The camp $place has been abandoned. It belonged to $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_given_2">
+		<text>People have left the camp $place. It was held by $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_given_3">
+		<text>The camp $place has been abandoned.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_settled">
+		<text>The empty camp $place has been settled by $about, led by $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_settled_2">
+		<text>The camp $place is inhabited again. It is now home to $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_settled_3">
+		<text>The camp $place is inhabited again.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_nest_cleared">
+		<text>The lair of $of $place has been cleared by $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_nest_cleared_2">
+		<text>$who cleared a lair $place. The mutants: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_nest_cleared_3">
+		<text>The lair of $of $place is empty.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_nest_cleared_4">
+		<text>The mutant lair $place is empty.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_nest_settled">
+		<text>There is a new lair $place. It belongs to $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_nest_settled_2">
+		<text>Mutants have settled $place: $about. Keep clear of it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_nest_settled_3">
+		<text>Mutants have settled $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_hunted">
+		<text>A good hunt $place. The hunter is $who, the game: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_hunted_2">
+		<text>$who hunted $place. There is one mutant fewer.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_hunted_3">
+		<text>Hunters killed a mutant $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_found">
+		<text>$who found an artefact $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_found_2">
+		<text>The anomalies $place gave up an artefact. $who has it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_found_3">
+		<text>$who came back from the anomalies with a find.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_delivered">
+		<text>A caravan has unloaded $place. The goods: $about; its leader is $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_delivered_2">
+		<text>Supplies have been delivered $place. The goods: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_delivered_3">
+		<text>A caravan has unloaded $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_caravan_lost">
+		<text>A caravan never arrived. It was expected $place with $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_caravan_lost_2">
+		<text>Supplies were lost on the way. They were expected $place: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_caravan_lost_3">
+		<text>A caravan was lost on the way.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_ordered">
+		<text>A squad led by $who has set out. The target: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_ordered_2">
+		<text>A squad has gathered $place and set out.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_ordered_3">
+		<text>A squad has its orders and is on its way.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_ordered_goods">
+		<text>A caravan led by $who is on its way. It is expected $place with $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_ordered_goods_2">
+		<text>Supplies are on their way. They are expected $place: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_ordered_goods_3">
+		<text>A caravan is on its way with $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_began">
+		<text>$who is gathering squads $place. The enemy: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_began_2">
+		<text>An offensive is being prepared. Squads are gathering $place; the enemy: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_began_3">
+		<text>An offensive is being prepared. Squads are gathering $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_over">
+		<text>The offensive has been stopped. The camp $place is still held by $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_over_2">
+		<text>The offensive $place has failed. The squads of $of fought it off.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_over_3">
+		<text>The offensive $place has failed.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_over_counted">
+		<text>The offensive is over and the camp $place has been taken. $who was in command.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_over_counted_2">
+		<text>The offensive is over. The camp $place has been taken.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_over_counted_3">
+		<text>The offensive has ended in success.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_truce_made">
+		<text>A truce has been made between $who and $whom. It holds for $amount days.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_truce_made_2">
+		<text>A truce has been declared for $amount days.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_truce_made_3">
+		<text>A truce has been declared.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_emission">
+		<text>The emission is over. No deaths are reported.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_emission_2">
+		<text>The emission has passed. It is safe to leave shelter.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_emission_counted">
+		<text>The emission is over. Dead or out of their minds: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_emission_counted_2">
+		<text>The emission has passed and people have suffered. In all: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_storm">
+		<text>The psy-storm is over. No casualties are reported.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_storm_2">
+		<text>The psy-storm has passed. It is safe to leave shelter.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_storm_counted">
+		<text>The psy-storm is over. Casualties: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_storm_counted_2">
+		<text>The psy-storm has passed and people have suffered. In all: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_missing">
+		<text>A squad led by $who is overdue. It was last seen $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_missing_2">
+		<text>$who has not reported in. He was $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_missing_3">
+		<text>A squad is overdue. It was last seen $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_missing_4">
+		<text>A squad is overdue.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_found_dead">
+		<text>$who was found dead $place. $whom found the body.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_found_dead_2">
+		<text>A body was found $place. The dead man is $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_found_dead_3">
+		<text>$who was found dead $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_found_dead_4">
+		<text>A body was found $place. It could not be identified.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_succeeded">
+		<text>$who has taken over the work of $whom. He is to be found $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_succeeded_2">
+		<text>$who has taken charge $place. He is the one to see.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_succeeded_3">
+		<text>$who has taken charge. He is the one to see.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_dream_reached">
+		<text>$who has got what he came to the Zone for.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_dream_reached_2">
+		<text>$who has reached his goal. That is rare here.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_rose">
+		<text>$who has earned respect. People listen to him now.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_rose_2">
+		<text>Everybody now recognises the experience of $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_evening">
+		<text>$who and $whom spent the evening together $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_evening_2">
+		<text>A quiet evening $place. People are resting.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_helped">
+		<text>$who helped a man out $place. It was $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_helped_2">
+		<text>$whom is alive because of another man's help. It was $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_helped_3">
+		<text>$who helped a man in trouble.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_threat">
+		<text>$who is looking for a man named $whom. The reason is serious.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_threat_2">
+		<text>$whom is wanted. $who is on his trail.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_threat_3">
+		<text>A squad is looking for a man named $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_threat_4">
+		<text>A squad is looking for the man who wronged it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_answered">
+		<text>$who answered a call for help. It was $whom who had asked.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_answered_2">
+		<text>$whom asked for help and got it. $who came to him.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_answered_3">
+		<text>A call for help has been answered.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_unanswered">
+		<text>$who asked for help $place. Nobody came.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_unanswered_2">
+		<text>A call for help went unanswered. It was $who who had asked.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_unanswered_3">
+		<text>A call for help went unanswered.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_cheated">
+		<text>$who did not pay what he had promised. $whom got nothing.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_cheated_2">
+		<text>$who does not keep his word. $whom helped him and was not paid.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_cheated_3">
+		<text>$who did not pay what he had promised.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_dealt">
+		<text>A deal was made $place between $who and $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_dealt_2">
+		<text>$who and $whom have closed a deal. The goods have changed hands.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_dealt_3">
+		<text>A deal has been made. The goods have changed hands.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_studied">
+		<text>$who has finished his readings $place. The time of the next emission is unknown.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_studied_2">
+		<text>The readings $place are complete. The time of the next emission could not be established.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_studied_counted">
+		<text>$who has finished his readings $place. Hours to the next emission: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_studied_counted_2">
+		<text>The readings $place are complete. Hours to the next emission: $amount.</text>
+	</string>
+	<!-- the same by the one who did it -->
+	<string id="st_dead_air_x64_life_word_own_wounded">
+		<text>I was wounded $place. The shooter was $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_wounded_2">
+		<text>I was wounded $place. I have been more careful since.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_wounded_3">
+		<text>I was wounded. I survived.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_wounded_by_beast">
+		<text>A mutant attacked me $place. I barely fought it off.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_wounded_by_beast_2">
+		<text>A mutant got me. It was a serious wound.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_wounded_by_field">
+		<text>I walked into an anomaly $place. I am lucky to be alive.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_wounded_by_field_2">
+		<text>I walked into an anomaly. I am lucky to be alive.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_saved">
+		<text>I dressed a man's wounds $place. His name is $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_saved_2">
+		<text>I helped a wounded man. He will live.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_fought">
+		<text>We fought $place against $about. Dead: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_fought_2">
+		<text>We fought $place against $about. Everybody lived.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_fought_3">
+		<text>We fought $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_fled">
+		<text>We had to withdraw $place. The enemy: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_fled_2">
+		<text>We had to withdraw $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_robbed">
+		<text>I was robbed $place. Their leader is called $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_robbed_2">
+		<text>I was robbed $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_robbed_3">
+		<text>I was robbed on the road.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_robbed_goods">
+		<text>We were leading a caravan and were robbed $place. They took everything: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_robbed_goods_2">
+		<text>Our caravan was robbed.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_paid_toll">
+		<text>I paid a toll $place. It cost me $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_paid_toll_2">
+		<text>I paid a toll $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_came_in">
+		<text>I entered the Zone not long ago. I started out $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_came_in_2">
+		<text>I entered the Zone not long ago.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_joined">
+		<text>I have joined $of. $whom leads us.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_joined_2">
+		<text>I have joined $of.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_joined_3">
+		<text>I am in another squad now.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_place_taken">
+		<text>We took the camp $place. It is ours now.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_place_settled">
+		<text>We settled an empty camp $place. We are making ourselves at home.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_nest_cleared">
+		<text>We cleared a lair of $of $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_nest_cleared_2">
+		<text>We cleared a lair $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_hunted">
+		<text>I went hunting $place. The game: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_hunted_2">
+		<text>I went hunting $place. I did not come back empty-handed.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_found">
+		<text>I found an artefact $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_found_2">
+		<text>I found an artefact. That is why people come here.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_delivered">
+		<text>We brought the caravan in and unloaded $place. The goods: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_delivered_2">
+		<text>We brought the caravan in.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_ordered">
+		<text>I was told to lead a squad. We gathered $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_ordered_2">
+		<text>I was told to lead a squad.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_ordered_goods">
+		<text>I was put in charge of a caravan. The goods: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_ordered_goods_2">
+		<text>I was put in charge of a caravan.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_missing">
+		<text>We lost contact $place. People were already looking for us.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_missing_2">
+		<text>We lost contact. People were already looking for us.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_campaign_began">
+		<text>I am gathering squads $place. The enemy: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_campaign_began_2">
+		<text>I am gathering squads.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_campaign_over">
+		<text>We attacked $place and fell back.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_campaign_over_counted">
+		<text>We attacked and took the camp $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_truce_made">
+		<text>We agreed on a truce. $whom gave his word for the other side.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_truce_made_2">
+		<text>We agreed on a truce.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_succeeded">
+		<text>I took charge $place. It used to be the work of $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_succeeded_2">
+		<text>I took charge $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_dream_reached">
+		<text>I have got what I came here for.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_dream_reached_2">
+		<text>I have reached my goal. I still can hardly believe it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_rose">
+		<text>People listen to me now. It was not easily earned.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_evening">
+		<text>We spent the evening $place, $whom and I. A good man.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_evening_2">
+		<text>It was a quiet evening $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_helped">
+		<text>I helped a man out $place. His name is $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_helped_2">
+		<text>I helped a man in trouble.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_threat">
+		<text>I am looking for a man. His name is $whom, and I have a score to settle.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_threat_2">
+		<text>I am looking for a man. I have a score to settle.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_answered">
+		<text>I was called for help and I came. It was $whom who had asked.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_answered_2">
+		<text>I was called for help and I came.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_unanswered">
+		<text>I asked for help $place. Nobody came.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_unanswered_2">
+		<text>I asked for help. Nobody came.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_cheated">
+		<text>I owed a man money and did not pay. His name is $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_dealt">
+		<text>I made a deal $place. The other side was $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_dealt_2">
+		<text>I made a good deal.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_studied">
+		<text>I took readings $place. They did not show the time of the next emission.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_studied_counted">
+		<text>I took readings $place. At that time the emission was $amount hours away.</text>
+	</string>
+	<!-- the same by the one it was done to, or who did it to somebody -->
+	<string id="st_dead_air_x64_life_word_met_killed">
+		<text>I had to kill a man $place. His name was $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_killed_2">
+		<text>I had to kill a man. I do not want to talk about it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_wounded">
+		<text>I shot a man $place. His name is $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_saved">
+		<text>I was wounded $place, and $who helped me. I am in his debt.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_saved_2">
+		<text>$who dressed my wounds. I am in his debt.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_fought">
+		<text>We fought $place. $who stood against us.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_fled">
+		<text>We fought $place, and the enemy withdrew.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_robbed">
+		<text>We took what was not ours $place. It is nothing to be proud of.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_paid_toll">
+		<text>We charge a toll $place. The last one paid $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_paid_toll_2">
+		<text>We charge a toll $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_joined">
+		<text>A new man has joined our squad. His name is $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_campaign_began">
+		<text>An offensive is being prepared against us. $who is gathering squads.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_campaign_over">
+		<text>We were attacked $place. We held.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_campaign_over_counted">
+		<text>We were attacked. We lost the camp $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_truce_made">
+		<text>We agreed on a truce. $who gave his word for the other side.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_found_dead">
+		<text>I found a body $place. It was $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_found_dead_2">
+		<text>I found a body $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_dream_reached">
+		<text>A man who had long been looking for me found me. His name is $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_evening">
+		<text>$who was our guest $place. We sat and talked.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_helped">
+		<text>$who helped me out. It was $place, and I will not forget it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_helped_2">
+		<text>$who helped me out. I will not forget it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_threat">
+		<text>$who is looking for me. I do not want to meet him.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_answered">
+		<text>I asked for help, and $who came. Not everybody would.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_cheated">
+		<text>I helped a man and he did not pay as promised. His name is $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_dealt">
+		<text>I made a deal $place. $who handed over the goods.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_dealt_2">
+		<text>I made a good deal.</text>
+	</string>
+	<!-- the same to the face of the player, when he did it to somebody else -->
+	<string id="st_dead_air_x64_life_word_you_did_hunted">
+		<text>You had a good hunt $place. Everybody saw the game: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_hunted_2">
+		<text>You had a good hunt $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_nest_cleared">
+		<text>You cleared the lair of $of $place. People breathe easier now.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_nest_cleared_2">
+		<text>You cleared the lair $place. People breathe easier now.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_found">
+		<text>You brought an artefact out of the anomalies $place. People talk about it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_found_2">
+		<text>You found an artefact. People talk about it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_paid_toll">
+		<text>You paid a toll $place. The money went to $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_paid_toll_2">
+		<text>You paid a toll $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_helped">
+		<text>You helped a man out $place. His name is $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_helped_2">
+		<text>You helped a man in trouble. It is remembered here.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_saved">
+		<text>You saved a wounded man $place. His name is $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_saved_2">
+		<text>You saved a wounded man. It is remembered here.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_answered">
+		<text>You came when $whom asked for help. Many heard of it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_answered_2">
+		<text>You answered a call over the radio. Many heard of it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_dealt">
+		<text>You made a deal $place. The other side was $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_dealt_2">
+		<text>You made a deal and kept your word.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_robbed">
+		<text>You were robbed $place. Their leader is called $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_robbed_2">
+		<text>You were robbed $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_robbed_3">
+		<text>You were robbed on the road.</text>
+	</string>
+	<!-- when it was done to the player, or he did it to somebody -->
+	<string id="st_dead_air_x64_life_word_you_met_killed">
+		<text>You killed a man $place. His name was $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_killed_2">
+		<text>You killed a man. His name was $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_killed_3">
+		<text>You killed a man. People know.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_wounded">
+		<text>You wounded a man $place. His name is $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_wounded_2">
+		<text>You wounded a man. People know.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_robbed">
+		<text>You robbed a man $place. His name is $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_robbed_2">
+		<text>You robbed a man. People know.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_threat">
+		<text>$who is looking for you. The reason is serious, so take care.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_threat_2">
+		<text>Somebody is looking for you. Take care.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_saved">
+		<text>$who dressed your wounds. You were lucky he was near.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_helped">
+		<text>$who helped you out. You were lucky he was near.</text>
+	</string>
+	<!-- between the player and the one who speaks: first the player's deed, then the speaker's -->
+	<string id="st_dead_air_x64_life_word_you_me_helped">
+		<text>You helped me out $place. I will not forget it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_helped_2">
+		<text>You helped me out. I will not forget it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_saved">
+		<text>You saved me $place. I am in your debt.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_saved_2">
+		<text>You saved my life. I am in your debt.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_answered">
+		<text>I asked for help, and you came. Thank you.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_dealt">
+		<text>You and I made a deal $place. I have no complaints.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_dealt_2">
+		<text>You and I made a deal. I have no complaints.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_paid_toll">
+		<text>You paid our toll $place. We have no quarrel with you.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_paid_toll_2">
+		<text>You paid our toll. We have no quarrel with you.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_robbed">
+		<text>We took what we wanted from you $place. That is all there is to it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_robbed_2">
+		<text>We took what we wanted from you. That is all there is to it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_wounded">
+		<text>You wounded me $place. I remember it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_wounded_2">
+		<text>You wounded me. I remember it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_robbed">
+		<text>You robbed me $place. I remember it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_robbed_2">
+		<text>You robbed me. I remember it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_threat">
+		<text>I have been looking for you. We have a score to settle.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_saved">
+		<text>I dressed your wounds $place. I am glad you are on your feet.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_saved_2">
+		<text>I dressed your wounds. I am glad you are on your feet.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_helped">
+		<text>I helped you out $place. I am glad you are on your feet.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_helped_2">
+		<text>I helped you out. I am glad you are on your feet.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_evening">
+		<text>You and I sat by the fire $place. It was a good evening.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_evening_2">
+		<text>You and I sat by the fire. It was a good evening.</text>
+	</string>
+	<!-- factions: whom it is about, then the same after "of" -->
+	<string id="st_dead_air_x64_life_word_faction_stalker">
+		<text>loners</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_stalker">
+		<text>the loners</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_stalker">
+		<text>a loner</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_stalker">
+		<text>the loners</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_stalker">
+		<text>a loner</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_bandit">
+		<text>bandits</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_bandit">
+		<text>the bandits</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_bandit">
+		<text>a bandit</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_bandit">
+		<text>the bandits</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_bandit">
+		<text>a bandit</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_killer">
+		<text>mercenaries</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_killer">
+		<text>the mercenaries</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_killer">
+		<text>a mercenary</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_killer">
+		<text>the mercenaries</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_killer">
+		<text>a mercenary</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_dolg">
+		<text>Duty men</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_dolg">
+		<text>Duty</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_dolg">
+		<text>a Duty man</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_dolg">
+		<text>Duty</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_dolg">
+		<text>a Duty man</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_freedom">
+		<text>Freedom men</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_freedom">
+		<text>Freedom</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_freedom">
+		<text>a Freedom man</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_freedom">
+		<text>Freedom</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_freedom">
+		<text>a Freedom man</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_army">
+		<text>soldiers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_army">
+		<text>the military</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_army">
+		<text>a soldier</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_army">
+		<text>the military</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_army">
+		<text>a soldier</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_monolith">
+		<text>Monolith men</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_monolith">
+		<text>Monolith</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_monolith">
+		<text>a Monolith man</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_monolith">
+		<text>Monolith</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_monolith">
+		<text>a Monolith man</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_csky">
+		<text>Clear Sky men</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_csky">
+		<text>Clear Sky</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_csky">
+		<text>a Clear Sky man</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_csky">
+		<text>Clear Sky</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_csky">
+		<text>a Clear Sky man</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_ecolog">
+		<text>scientists</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_ecolog">
+		<text>the scientists</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_ecolog">
+		<text>a scientist</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_ecolog">
+		<text>the scientists</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_ecolog">
+		<text>a scientist</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_zombied">
+		<text>zombified men</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_zombied">
+		<text>the zombified</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_zombied">
+		<text>a zombified man</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_zombied">
+		<text>the zombified</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_zombied">
+		<text>a zombified man</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_trader">
+		<text>traders</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_trader">
+		<text>the traders</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_trader">
+		<text>a trader</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_trader">
+		<text>the traders</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_trader">
+		<text>a trader</text>
+	</string>
+	<!-- species, in the same two forms -->
+	<string id="st_dead_air_x64_life_word_faction_any">
+		<text>strangers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_any">
+		<text>strangers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_any">
+		<text>a stranger</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_any">
+		<text>strangers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_any">
+		<text>a stranger</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_any">
+		<text>goods</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_of_any">
+		<text>goods</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_any">
+		<text>mutants</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_any">
+		<text>mutants</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_any">
+		<text>a mutant</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_any">
+		<text>mutants</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_any">
+		<text>a mutant</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_tushkano">
+		<text>jerboas</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_tushkano">
+		<text>jerboas</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_tushkano">
+		<text>a jerboa</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_tushkano">
+		<text>jerboas</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_tushkano">
+		<text>a jerboa</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_rat">
+		<text>rats</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_rat">
+		<text>rats</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_rat">
+		<text>a rat</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_rat">
+		<text>rats</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_rat">
+		<text>a rat</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_dog">
+		<text>blind dogs</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_dog">
+		<text>blind dogs</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_dog">
+		<text>a blind dog</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_dog">
+		<text>blind dogs</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_dog">
+		<text>a blind dog</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_pseudodog">
+		<text>pseudodogs</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_pseudodog">
+		<text>pseudodogs</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_pseudodog">
+		<text>a pseudodog</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_pseudodog">
+		<text>pseudodogs</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_pseudodog">
+		<text>a pseudodog</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_psy_dog">
+		<text>pseudodogs</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_psy_dog">
+		<text>pseudodogs</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_psy_dog">
+		<text>a pseudodog</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_psy_dog">
+		<text>pseudodogs</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_psy_dog">
+		<text>a pseudodog</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_flesh">
+		<text>fleshes</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_flesh">
+		<text>fleshes</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_flesh">
+		<text>a flesh</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_flesh">
+		<text>fleshes</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_flesh">
+		<text>a flesh</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_boar">
+		<text>boars</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_boar">
+		<text>boars</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_boar">
+		<text>a boar</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_boar">
+		<text>boars</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_boar">
+		<text>a boar</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_cat">
+		<text>cats</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_cat">
+		<text>cats</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_cat">
+		<text>a cat</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_cat">
+		<text>cats</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_cat">
+		<text>a cat</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_snork">
+		<text>snorks</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_snork">
+		<text>snorks</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_snork">
+		<text>a snork</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_snork">
+		<text>snorks</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_snork">
+		<text>a snork</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_zombie">
+		<text>zombies</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_zombie">
+		<text>zombies</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_zombie">
+		<text>a zombie</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_zombie">
+		<text>zombies</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_zombie">
+		<text>a zombie</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_burer">
+		<text>burers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_burer">
+		<text>burers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_burer">
+		<text>a burer</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_burer">
+		<text>burers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_burer">
+		<text>a burer</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_bloodsucker">
+		<text>bloodsuckers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_bloodsucker">
+		<text>bloodsuckers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_bloodsucker">
+		<text>a bloodsucker</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_bloodsucker">
+		<text>bloodsuckers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_bloodsucker">
+		<text>a bloodsucker</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_controller">
+		<text>controllers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_controller">
+		<text>controllers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_controller">
+		<text>a controller</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_controller">
+		<text>controllers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_controller">
+		<text>a controller</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_chimera">
+		<text>chimeras</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_chimera">
+		<text>chimeras</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_chimera">
+		<text>a chimera</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_chimera">
+		<text>chimeras</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_chimera">
+		<text>a chimera</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_giant">
+		<text>pseudogiants</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_giant">
+		<text>pseudogiants</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_giant">
+		<text>a pseudogiant</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_giant">
+		<text>pseudogiants</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_giant">
+		<text>a pseudogiant</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_gigant">
+		<text>pseudogiants</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_gigant">
+		<text>pseudogiants</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_gigant">
+		<text>a pseudogiant</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_gigant">
+		<text>pseudogiants</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_gigant">
+		<text>a pseudogiant</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_poltergeist">
+		<text>poltergeists</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_poltergeist">
+		<text>poltergeists</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_poltergeist">
+		<text>a poltergeist</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_poltergeist">
+		<text>poltergeists</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_poltergeist">
+		<text>a poltergeist</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_fracture">
+		<text>fractures</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_fracture">
+		<text>fractures</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_fracture">
+		<text>a fracture</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_fracture">
+		<text>fractures</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_fracture">
+		<text>a fracture</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_izlom">
+		<text>fractures</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_izlom">
+		<text>fractures</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_izlom">
+		<text>a fracture</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_izlom">
+		<text>fractures</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_izlom">
+		<text>a fracture</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_karlik">
+		<text>dwarves</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_karlik">
+		<text>dwarves</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_karlik">
+		<text>a dwarf</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_karlik">
+		<text>dwarves</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_karlik">
+		<text>a dwarf</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_lurker">
+		<text>lurkers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_lurker">
+		<text>lurkers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_lurker">
+		<text>a lurker</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_lurker">
+		<text>lurkers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_lurker">
+		<text>a lurker</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_psysucker">
+		<text>psysuckers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_psysucker">
+		<text>psysuckers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_psysucker">
+		<text>a psysucker</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_psysucker">
+		<text>psysuckers</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_psysucker">
+		<text>a psysucker</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_bird">
+		<text>crows</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_bird">
+		<text>crows</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_bird">
+		<text>a crow</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_bird">
+		<text>crows</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_bird">
+		<text>a crow</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_crow">
+		<text>crows</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_crow">
+		<text>crows</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_crow">
+		<text>a crow</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_crow">
+		<text>crows</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_crow">
+		<text>a crow</text>
+	</string>
+	<!-- goods, in the same two forms -->
+	<string id="st_dead_air_x64_life_word_good_meals">
+		<text>food</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_of_meals">
+		<text>food</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_dressings">
+		<text>medicine</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_of_dressings">
+		<text>medicine</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_rounds">
+		<text>ammunition</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_of_rounds">
+		<text>ammunition</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_arms">
+		<text>weapons</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_of_arms">
+		<text>weapons</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_kit">
+		<text>equipment</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_of_kit">
+		<text>equipment</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_artefacts">
+		<text>artefacts</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_of_artefacts">
+		<text>artefacts</text>
+	</string>
+	<!-- where and when -->
+	<string id="st_dead_air_x64_life_word_at_level">
+		<text>in the area of $place</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_when_today">
+		<text>It was very recent.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_when_yesterday">
+		<text>It was about a day ago.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_when_days">
+		<text>It was $amount days ago.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_heard">
+		<text>I did not see it, but I heard. $story</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_heard_2">
+		<text>People speak of it. $story</text>
+	</string>
+	<!-- the talk: how he meets the player -->
+	<string id="st_dead_air_x64_life_word_greet_first">
+		<text>Hello. My name is $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_first_2">
+		<text>We have not met. My name is $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_friend">
+		<text>Good to meet you. People speak well of you.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_friend_2">
+		<text>Hello. I have heard nothing but good of you.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_again">
+		<text>Hello. We have met before.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_again_2">
+		<text>You again. I am listening.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_joined">
+		<text>Hello. A lot has changed since we met: I am with $of now.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_joined_2">
+		<text>Hello. A lot has changed since we met.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_rose">
+		<text>Hello. I have learned a lot since we met.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_rose_2">
+		<text>We meet again. People listen to me now.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_moved">
+		<text>Hello. I have moved and live $place now.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_moved_2">
+		<text>Hello. I live somewhere else now.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_news">
+		<text>Hello. Some things have happened since we met. Ask away.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_news_2">
+		<text>We meet again. I have things to tell.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_wounded">
+		<text>I am wounded. Be quick.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_listens">
+		<text>I am listening.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_knows_nothing">
+		<text>I have nothing to say.</text>
+	</string>
+	<!-- the talk: who he is, where he goes, what he wants -->
+	<string id="st_dead_air_x64_life_word_who">
+		<text>My name is $who, and I am with $of. Days in the Zone: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_who_2">
+		<text>My name is $who, and I am with $of. I am new to the Zone.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_who_3">
+		<text>My name is $who. I am new to the Zone.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_who_4">
+		<text>My name is $who. Days in the Zone: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_who_home">
+		<text>I live $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_where_ordered">
+		<text>I have my orders. I can say no more.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_where_secret">
+		<text>That is no business of yours.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_where_seeks">
+		<text>I am looking for a man. His name is $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_where_to">
+		<text>I have a way to go. I must be $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_where_to_2">
+		<text>I am on my way. I have things to do.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_where_stays">
+		<text>Nowhere. I am staying put for now.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_mark">
+		<text>It is a good place for our people.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_need">
+		<text>Need drives me.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_hour">
+		<text>This is the right hour for it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_character">
+		<text>It suits me.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_dream">
+		<text>It brings me closer to what I came here for.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_road">
+		<text>It is not far.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_risk">
+		<text>The road there is quiet.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_room">
+		<text>There are few people there.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_fresh">
+		<text>I have not been there for a while.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_habit">
+		<text>I go there often.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_dream_none">
+		<text>To live until morning. I ask for nothing more.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_seen_nothing">
+		<text>Nothing much. All is quiet.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_seen_all">
+		<text>I have nothing more to tell.</text>
+	</string>
+	<!-- needs -->
+	<string id="st_dead_air_x64_life_word_offer_goods">
+		<text>We are short of $of. The quantity needed: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_goods_2">
+		<text>The base is running out of $of. Bring as much as is needed: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_nest">
+		<text>The lair of $of $place gives us no peace. It must be cleared.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_nest_2">
+		<text>Mutants have settled too close, $place. While the lair of $of is there, nobody can pass.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_nest_3">
+		<text>A mutant lair gives us no peace. It must be cleared.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_missing">
+		<text>A squad of $of is missing. It was last seen $place. Find the men or learn what became of them.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_missing_2">
+		<text>Our squad has not come back. It was last seen $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_missing_3">
+		<text>Our squad has not come back. Learn what became of it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_killer">
+		<text>$whom killed one of our men $place. He must answer for it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_killer_2">
+		<text>$whom killed one of our men. He must answer for it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_killer_3">
+		<text>One of our men was killed. The guilty man must answer for it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_escort">
+		<text>A caravan is on its way to us with few guards. Meet it and see it to the base.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_escort_2">
+		<text>We are expecting a caravan and the road is dangerous. Escort it to the base.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_captive">
+		<text>$whom has been taken captive. He is held $place and must be freed.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_captive_2">
+		<text>One of our men has been taken captive. He must be freed.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_pay">
+		<text>The pay is $amount RU.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_need_accepted">
+		<text>Agreed. I await news.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_need_refused">
+		<text>As you wish. I will not force you.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_need_given_up">
+		<text>A pity. I will look for somebody else.</text>
+	</string>
+	<!-- needs that are no more -->
+	<string id="st_dead_air_x64_life_word_gone">
+		<text>It is no longer needed. The matter is settled.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_goods">
+		<text>It is no longer needed. The stock of $of was made up without you.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_goods_2">
+		<text>It is no longer needed. Supplies have come.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_nest">
+		<text>It is no longer needed. The lair of $of $place is empty.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_nest_2">
+		<text>It is no longer needed. The lair is empty.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_missing">
+		<text>It is no longer needed. The men have come back.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_missing_dead">
+		<text>There is nobody left to look for. Those men are dead.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_killer">
+		<text>It is no longer needed. $whom is dead.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_killer_2">
+		<text>It is no longer needed. That man is dead.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_escort">
+		<text>It is no longer needed. The caravan came in on its own.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_escort_lost">
+		<text>There is nobody left to escort. The caravan was lost on the way.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_captive">
+		<text>It is too late. $whom is dead.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_captive_2">
+		<text>It is too late. The captive is dead.</text>
+	</string>
+	<!-- needs the player has met -->
+	<string id="st_dead_air_x64_life_word_done_goods">
+		<text>It is all here. Thank you, and here is your pay.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_done_nest">
+		<text>The lair is empty, and people have seen it. Here is your pay.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_done_missing">
+		<text>Now we know what became of them. Thank you, and here is your pay.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_done_killer">
+		<text>So $whom is dead. The debt is settled, and here is the money.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_done_killer_2">
+		<text>So he is dead. The debt is settled, and here is the money.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_done_escort">
+		<text>The caravan has arrived. Thank you, and here is your pay.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_done_captive">
+		<text>$whom is free. We will not forget it, and here is your pay.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_done_captive_2">
+		<text>He is free. We will not forget it, and here is your pay.</text>
+	</string>
+	<!-- tasks in the PDA -->
+	<string id="st_dead_air_x64_life_word_task_title_goods">
+		<text>Supplies: $about</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_nest">
+		<text>Clear the lair: $about</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_nest_2">
+		<text>Clear the lair</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_missing">
+		<text>Find the missing squad</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_killer">
+		<text>Find the killer: $whom</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_killer_2">
+		<text>Find the killer</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_escort">
+		<text>Escort the caravan</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_captive">
+		<text>Free the captive: $whom</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_captive_2">
+		<text>Free the captive</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_goods">
+		<text>Bring $about to the base, quantity: $amount. The client: $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_goods_2">
+		<text>Bring $about to the base, quantity: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_nest">
+		<text>Clear the lair of $of $place. The client: $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_nest_2">
+		<text>Clear the lair $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_nest_3">
+		<text>Clear the lair of mutants.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_missing">
+		<text>Find the squad last seen $place. The client: $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_missing_2">
+		<text>Find the squad that is overdue.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_killer">
+		<text>Kill the man named $whom. The client: $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_killer_2">
+		<text>Kill the man marked on the map.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_escort">
+		<text>Meet the caravan and go with it to the base. The client: $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_escort_2">
+		<text>Meet the caravan and go with it to the base.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_captive">
+		<text>Free the man named $whom, who is held $place. The client: $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_captive_2">
+		<text>Free the captive marked on the map.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_report">
+		<text>The job is done. Report to the client: $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_report_2">
+		<text>The job is done. Report to the client.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_failed">
+		<text>The task has failed.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_failed_escort">
+		<text>The caravan did not reach the base with you. The task has failed.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_failed_captive">
+		<text>The captive is dead. The task has failed.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_ended">
+		<text>The matter was settled without you.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_ended_goods">
+		<text>The stock was made up without you. Your help is no longer needed.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_given_up">
+		<text>You have given up the task.</text>
+	</string>
+	<!-- the PDA of a dead man -->
+	<string id="st_dead_air_x64_life_word_body_title">
+		<text>PDA of the dead: $who</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_body_way">
+		<text>The last mark on the map: he meant to be $place.</text>
+	</string>
+	<!-- what the player says -->
+	<string id="st_dead_air_x64_life_word_ask">
+		<text>I would like to talk.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_who">
+		<text>Who are you?</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_where">
+		<text>Where are you going?</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_seen">
+		<text>What have you seen lately?</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_dream">
+		<text>What do you want from the Zone?</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_need">
+		<text>Do you need any help?</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_other_need">
+		<text>Is there anything else?</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_accept">
+		<text>I will do it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_refuse">
+		<text>No, not now.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_report">
+		<text>The job is done.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_hand_over">
+		<text>I have brought what you asked for.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_gone">
+		<text>Do you still need that help?</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_give_up">
+		<text>I cannot do it after all.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_leave">
+		<text>I have to go.</text>
+	</string>
+</string_table>

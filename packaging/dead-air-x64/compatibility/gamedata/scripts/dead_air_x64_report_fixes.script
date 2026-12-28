@@ -284,9 +284,9 @@ local function patch_logic_save()
 	logic_save_patched = true
 end
 
--- A squad takes its next terrain for its own as soon as it sets out, and the simulation board goes on listing it at the
--- former one. Removed, it left only the last list: the offline battles and the conditions of the terrains then asked a
--- released object for its name.
+-- A squad that a script leads takes its next terrain for its own as soon as it sets out, and the simulation board goes on
+-- listing it at the former one. Removed, it left only the last list: the offline battles and the conditions of the terrains
+-- then asked a released object for its name. (Those the life leads change their list as they set out, dead_air_x64_life.)
 local function forget_squad(squad)
 	for id, smart in pairs(SIMBOARD.smarts) do
 		if id ~= squad.smart_id and smart.squads[squad.id] then

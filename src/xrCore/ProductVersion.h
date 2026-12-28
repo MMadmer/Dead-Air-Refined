@@ -69,8 +69,11 @@
 // - turrets: any object may carry weapons on turrets of its model, one for each gunner's seat or commanded by a script
 //   (MODDING.md, "Weapons on an object").
 // - module-cursor: a module draws the interface's cursor with a picture or a shader of its own (MODDING.md, "The cursor").
+// - life: the life of the world - people, factions, beasts and the Zone go on by rows a module adds to and changes, and
+//   scripts and quests ask and order it through xms.life (MODDING.md, "The life of the world"). What its people write
+//   over the air is a file for each story, which a module adds, changes and removes (STORIES.md).
 #define DAR_ENGINE_ABILITIES \
-    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds pause-frame font-faces level-links sound-events object-parts seats chassis turrets module-cursor"
+    "fsltx-in-place long-paths level-pieces level-cuts ai-edits asset-descriptions item-assets config-file-patches table-assets module-links network-mark level-things mode-lists voxel-terrain level-models screen-rules menu-worlds pause-frame font-faces level-links sound-events object-parts seats chassis turrets module-cursor life"
 
 #ifndef RC_INVOKED
 namespace DeadAirRefined

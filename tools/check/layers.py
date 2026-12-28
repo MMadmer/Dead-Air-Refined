@@ -4,7 +4,8 @@
   python tools/check/layers.py --settle   takes the paid debts out of the list
   python tools/check/layers.py --graph    who includes whom, and how much of it is debt
 
-A module includes what stands before it in ORDER and nothing else. WORDS holds the names that have one place in the engine.
+A module includes what stands before it in ORDER and nothing else; one of ALONE only what is named there. WORDS holds the names
+that have one place in the engine. The life of the world (LIFE) has no text but what it says to the log.
 What broke a rule when the check was made stands in layers_debt.txt: "<rule> <file> <header>", or "<rule> <file> <count>"
 for a name. The list only shrinks: a row whose debt is paid fails the check until it is taken out, and no command adds one.
 
@@ -47,7 +48,7 @@ MODULES = [
     ("game base", ["src/xrGame/StdAfx.h", "src/xrGame/pch_script.h"]),
 ] + [(name, [f"src/{name}/*"]) for name in (
     "xrNet", "xrContentSync", "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices", "xrCDB",
-    "xrEffects", "xrNav", "xrCrowd", "xrAICore", "xrPhysics", "xrEngine", "xrUICore", "xr_3da")]
+    "xrEffects", "xrNav", "xrCrowd", "xrLife", "xrAICore", "xrPhysics", "xrEngine", "xrUICore", "xr_3da")]
 
 # From the module all stand on to the ones nothing stands on.
 ORDER = [
@@ -55,13 +56,17 @@ ORDER = [
     "xrCore", "Include", "world",                                                              # base and platform
     "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices",      # services
     "xrCDB",                                                                                   # scene
-    "animation", "xrEffects", "xrNav", "xrCrowd", "xrAICore", "xrPhysics",                   # simulation
+    "animation", "xrEffects", "xrNav", "xrCrowd", "xrLife", "xrAICore", "xrPhysics",         # simulation
     "xrEngine",                                                                                # kernel
     "weather",                                                                                 # world
     "renderer device", "renderer backend", "renderer scene", "renderer frame", "xrUICore",     # presentation
     *(f"game {name}" for name in GAME),
     "xr_3da", "tests", "tools",                                                                # programs
 ]
+
+# What a module includes at all, where that is less than its place in ORDER allows. The life of the world is worked out from facts
+# on any thread, for the game, for its tests and for a leap of time alike: it knows no object, no script and no device.
+ALONE = {"xrLife": ("xrCore",)}
 
 # Where a module's files look for a header beside their own folder and src, as its CMakeLists.txt says.
 SEARCH = {
@@ -86,11 +91,13 @@ OWN_PROGRAMS = ["src/tests/*", "src/utils/*"]
 
 
 class Rule:
-    """Names that have one place: `names` with * for any end, the files they are looked for in, the ones where they belong, the reason."""
+    """Names that have one place: `names` with * for any end or ( for a call alone, the files they are looked for in, the ones
+    where they belong, the reason."""
     def __init__(self, name, names, where, but, why):
         self.name, self.where, self.but, self.why = name, where, but, why
-        self.signs = [n.rstrip("*") for n in names.split()]
-        self.pattern = re.compile(r"\b(?:" + "|".join(re.escape(n.rstrip("*")) + (r"\w*" if n.endswith("*") else r"\b(?!\s*::)")
+        self.signs = [n.rstrip("*(") for n in names.split()]
+        ends = {"*": r"\w*", "(": r"\b(?=\s*\()"}
+        self.pattern = re.compile(r"\b(?:" + "|".join(re.escape(n.rstrip("*(")) + ends.get(n[-1], r"\b(?!\s*::)")
                                                       for n in names.split()) + ")")
 
     def holds(self, path):
@@ -135,17 +142,21 @@ WORDS = [
         "ACCELERATION_STRUCTURE_COPY", "RAY_TRACING_SHADER", "MICROMAP_BUILD", "TASK_SHADER", "MESH_SHADER", "TRANSFORM_FEEDBACK",
         "CONDITIONAL_RENDERING", "COMMAND_PREPROCESS", "FRAGMENT_DENSITY_PROCESS")), [VULKAN + "*"], [],
          "a barrier names no stage of an extension the device is made without (Core/vk_device.cpp)"),
-    Rule("system-call", "Sleep SleepEx SwitchToThread GetCommandLineA GetCommandLineW VirtualProtect VirtualAlloc VirtualFree ShellExecute*",
+    Rule("system-call", "Sleep( SleepEx SwitchToThread GetCommandLineA GetCommandLineW VirtualProtect VirtualAlloc VirtualFree ShellExecute*",
          ["src/*"], PLATFORM + OWN_PROGRAMS,
          "a thread waits by std::this_thread or Platform/Thread.h; pages, the command line and the browser are asked of src/xrCore/Platform"),
     Rule("stack", "alloca _alloca _malloca", ["src/*"], [],
          "a list whose length is known only while the engine runs lies in a ScratchScope (src/xrCore/Memory/Scratch.h)"),
+    Rule("life", "Random rand srand std::random_device std::mt19937* std::chrono* Device pSettings", ["src/xrLife/*"], [],
+         "the life draws by life::Dice and tells the time by life::Time: one save lives one life on every machine"),
+    Rule("life", "float double Fvector* Dvector* Fmatrix*", ["src/xrLife/*"], ["src/xrLife/Map.*", "src/xrLife/Reading.*"],
+         "what lasts of the life is whole numbers: a place on the ground stands in Map.h, and Reading.h answers with one"),
     Rule("reader", "brain movement detail patrol const_cast smart_cast cast_* get_current_task can_switch_online can_switch_offline need_update "
          "specific_character get_object Random", ["src/xrGame/alife/far_reader.*"], [],
          "who shows the far ones reads the simulation by what is const, and calls nothing that chooses, finds or notes anything there"),
-    Rule("reader", "lua_call lua_pcall lua_cpcall lua_resume lua_gettable lua_getfield lua_rawset lua_rawseti lua_settable lua_setfield lua_setglobal "
-         "lua_setfenv lua_setmetatable const_cast functor", ["src/xrGame/run/far_life_game.*"], [],
-         "who shows the far ones reads the tables of the scripts as they lie there: nothing of the scripts is called or changed"),
+    Rule("reader", "lua_* luabind* LifeLua* ScriptEngine functor const_cast LifeFacts* LifeCarry* LifeTurns* StandAt",
+         ["src/xrGame/alife/far_reader.*", "src/xrGame/run/life_far.*"], [],
+         "who shows the far ones reads the life from LifeView: no script is asked about them, and the life is told nothing"),
 ]
 MACHINE = re.compile(r"(?i)\b[A-Z]:[\\/]{1,2}(?:Games|Users|Work|Projects|Tools|Program Files)\b")
 MACHINE_WHY = "where a thing lies on this machine is asked of tools/places.py"
@@ -171,6 +182,57 @@ def code_of(text):
             return inside
         return "\n" * inside.count("\n") or " "
     return COMMENT.sub(blank, text)
+
+
+# The life has no name of content and no text of its own in it (docs/dead-air/LIFE.md, 3): a string
+# stands in a call of what speaks to the log, or of a function of the same file that does so with a text it is given. The words
+# of the mechanism itself, by which data, scripts and saves call its enumerations, stand in one header; tools/check/life_names.py
+# holds them and everything else apart from the names of the content.
+LIFE = "src/xrLife/"
+LIFE_NAMES = LIFE + "Names.h"
+LIFE_SAYS = {"xr_sprintf", "Msg", "static_assert", "VERIFY", "VERIFY2", "VERIFY3", "R_ASSERT", "R_ASSERT2", "R_ASSERT3"}
+LIFE_WHY = "a string of the life stands in a call of xr_sprintf, Msg or faults, and a name in the data"
+STRING = r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\''
+BRACKET = re.compile(STRING + r"|[(){}]")
+CALLED = re.compile(r"([\w.]*)\s*$")
+# A function or a lambda that is given a text, up to the brace of its body.
+GIVEN_A_TEXT = re.compile(r"(\w+)\s*(?:=\s*\[[^\]]*\]\s*)?\([^(){};]*\b(?:pcstr|xr_string|string_view)\b[^(){};]*\)[^(){};]*\{")
+
+
+def says(call):
+    return call in LIFE_SAYS or "faults" in call.split(".")
+
+
+def body_of(code, start):
+    """What stands from the brace at `start` to the one that closes it."""
+    depth = 0
+    for m in BRACKET.finditer(code, start):
+        depth += {"{": 1, "}": -1}.get(m.group(0), 0)
+        if not depth:
+            return code[start:m.end()]
+    return code[start:]
+
+
+def unsaid(raw):
+    """The lines of the strings of a file that nobody says to the log."""
+    code = COMMENT.sub(lambda m: "\n" * m.group(0).count("\n") or " " if m.group(0)[0] == "/" else m.group(0), raw)
+    code = re.sub(r"(?m)^[ \t]*#.*$", "", code)
+    calling = {m.group(1): set(re.findall(r"([\w.]+)\s*\(", body_of(code, m.end() - 1))) for m in GIVEN_A_TEXT.finditer(code)}
+    speakers = {name for name, called in calling.items() if any(map(says, called))}
+    while more := {name for name, called in calling.items() if name not in speakers and called & speakers}:
+        speakers |= more
+    calls, last = [], 0
+    for m in BRACKET.finditer(code):
+        sign = m.group(0)
+        if sign == "(":
+            calls.append(CALLED.search(code, last, m.start()).group(1))
+        elif sign == "{":
+            calls.append("")
+        elif sign in ")}":
+            del calls[-1:]
+        elif sign[0] == '"' and len(sign) > 2 and not any(says(call) or call in speakers for call in calls):
+            yield code.count("\n", 0, m.start()) + 1
+        last = m.end()
 
 
 def joined(folder, name):
@@ -245,6 +307,8 @@ class Engine:
             if other == module or not other:
                 continue
             self.edges[module, other] += 1
+            if other not in ALONE.get(module, ORDER):
+                self.wrong.append(f"{path}:{line}: \"{name}\" is of {other}, and {module} includes {', '.join(ALONE[module])} alone (ALONE)")
             if ORDER.index(other) > place:
                 self.told["layer", path, found].append((line, f"{module} includes {other} ({found}), which stands on it"))
 
@@ -258,6 +322,8 @@ class Engine:
             words = [rule for rule in WORDS if rule.may_be_in(raw) and rule.holds(path)]
             text = code_of(raw) if words or "/*" in raw else raw
             self.includes(path, module, text)
+            if path.startswith(LIFE) and path.endswith(SOURCE) and path != LIFE_NAMES:
+                self.wrong += [f"{path}:{number}: {LIFE_WHY}" for number in unsaid(raw)]
             for rule in words:
                 for number, line in enumerate(text.split("\n"), 1):
                     for m in rule.pattern.finditer(line):

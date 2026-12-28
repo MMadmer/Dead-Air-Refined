@@ -21,6 +21,7 @@
 #include "xrEngine/game_object_space.h"
 #include "object/client_spawn_manager.h"
 #include "creature/memory_manager.h"
+#include "creature/enemy_manager.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "creature/da_ai_senses.h" // [ai:sense] hook
 
@@ -81,6 +82,8 @@ void CHitMemoryManager::add(float amount, const Fvector& vLocalDir, const IGameO
     {
         m_last_hit_object = who;
         m_last_hit_time = Device.dwTimeGlobal;
+        if (const CEntityAlive* const attacker = smart_cast<const CEntityAlive*>(who))
+            HeldFire::struck(*m_object, *attacker);
     }
 
     if (const auto& listener = object().callback(GameObject::eHit))

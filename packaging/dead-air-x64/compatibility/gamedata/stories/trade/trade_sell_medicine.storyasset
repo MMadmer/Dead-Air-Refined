@@ -1,0 +1,16 @@
+-- He has more medicine than he needs. The player may buy it from him.
+return {
+    story = 1,
+    call = "sale",
+    good = "dressings",
+    loud = 30,
+
+    cast = { seller = { no = { wounded = true } } },
+
+    lines = {
+        {
+            rus = "Мужики, медицину кто лучше скупает? $thing имеется, мне не особо нужно. Я $place.",
+            eng = "Guys, who pays best for medicine? I have $thing, do not really need it. I am $place.",
+        },
+    },
+}

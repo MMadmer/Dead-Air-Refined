@@ -2,6 +2,7 @@
 // Released under the MIT licence, see License.txt
 #pragma once
 
+#include "base/trade_terms.h"
 #include "xrCommon/xr_hash_map.h"
 
 #include <array>
@@ -48,4 +49,5 @@ private:
     float m_usual_exponent;
     xr_flat_hash_map<u16, Answer> m_answers;
     std::array<std::optional<float>, 2> m_discounts;
+    TradeGoods::Supply m_supply; // of the trader's base, as it was when the window opened
 };

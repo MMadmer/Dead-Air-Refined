@@ -112,12 +112,16 @@ void CActor::LearnArticles(const InfoDefinition& info) const
     }
 }
 
-void CActor::AddGameNews(GAME_NEWS_DATA&& news_data)
+void CActor::AddGameNews(GAME_NEWS_DATA&& news_data, const bool shown)
 {
     // Assign timestamp before passing the news to UI
     news_data.receive_time = Level().GetGameTime();
 
-    screen::show_news(news_data);
+    if (shown)
+    {
+        screen::show_news(news_data);
+        m_last_news_shown = Device.dwTimeGlobal;
+    }
 
     game_news_registry->registry().objects().Add(std::move(news_data));
 }

@@ -226,10 +226,11 @@ constexpr const char* scripts_part = R"lua(
     modules = {stype_stalker = 0}
     schemes = {}
     function LoadScheme(file, scheme) schemes[scheme] = file end
-    story_ids, squads, smarts, arena = {}, {}, {}, false
-    function get_object_story_id(id) return story_ids[id] end
+    lives, squads, arena = {}, {}, false -- what the life says of a person; false: it does not know him
+    xms = {life = {person = function(id)
+        if lives[id] ~= false then return lives[id] or {class = "free"} end
+    end}}
     function get_object_squad(npc) return squads[npc:id()] end
-    xr_gulag = {get_npc_smart = function(npc) return smarts[npc:id()] end}
     xr_conditions = {bar_arena_actor_fight = function() return arena end}
     local tasks = {task_info = {}}
     task_manager = {get_task_manager = function() return tasks end}
@@ -521,15 +522,19 @@ TEST(social_script, everybody_is_told_of_once_he_is_spawned)
         told("a companion", person(3, {companion = true}), PERSON.companion, 2, false)
         told("a trader", person(4, nil, {text = "[logic]\ntrade = misc\\trade.ltx"}), PERSON.trader, 4, false)
         told("a guard", person(5, nil, {section = "logic@base_guard_1"}), PERSON.guard, 5, false)
-        story_ids[6] = "a_person_of_the_story"
+        lives[6] = {class = "tethered"}
         told("of the story", person(6), PERSON.ordinary, 4, false)
         task_manager.get_task_manager().task_info.some_task = {task_giver_id = 7}
         told("a giver of a task", person(7), PERSON.ordinary, 4, false)
-        smarts[8] = {npc_info = {[8] = {job = {ini_path = "scripts\\base\\one.ltx"}}}}
-        told("a job of its own file", person(8), PERSON.ordinary, 4, false)
-        smarts[9] = {npc_info = {[9] = {job = {}}}}
-        told("a job of a terrain", person(9, nil, {file = "smart.ltx"}), PERSON.ordinary, 5, true)
-        told("a file outside of a terrain", person(10, nil, {file = "scripts\\two.ltx"}), PERSON.ordinary, 4, false)
+        lives[8] = {class = "fixed"}
+        told("a job of his own", person(8), PERSON.ordinary, 4, false)
+        lives[9] = {class = "household"}
+        told("of a base", person(9), PERSON.ordinary, 5, true)
+        lives[10] = false
+        local newcomer = person(10)
+        told("not known to the life yet", newcomer, PERSON.ordinary, 4, false)
+        lives[10], newcomer.told = nil, nil
+        told("known to it a moment later", newcomer, PERSON.ordinary, 5, true)
         told("in a scene", person(11, nil, {scheme = "remark"}), PERSON.none, 0, false)
         for index, community in ipairs({"zombied", "monolith", "arena_enemy"}) do
             told(community, person(11 + index, {community = community}), PERSON.none, 0, false)
@@ -641,7 +646,7 @@ TEST(social_script, who_keeps_his_place_never_walks)
 {
     World world;
     world.run(R"(
-        story_ids[2] = "a_person_of_the_story"
+        lives[2] = {class = "tethered"}
         local trader = person(1, {gun = {}}, {text = "[logic]\ntrade = misc\\trade.ltx"})
         local kept, caller = person(2), person(3)
         pass(0.2)

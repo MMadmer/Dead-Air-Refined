@@ -15,6 +15,7 @@
 #include "script_method.hpp"
 #include "script_process.hpp"
 #include "script_profiler.hpp"
+#include "script_text.hpp"
 #include "script_thread.hpp"
 #include "BindingsDumper.hpp"
 
@@ -405,6 +406,9 @@ bool CScriptEngine::do_file(LPCSTR caScriptName, LPCSTR caNameSpaceName)
         FS.r_close(l_tpFileReader);
         return false;
     }
+    if (caNameSpaceName)
+        ScriptText::Loaded(caNameSpaceName,
+            {static_cast<const char*>(l_tpFileReader->pointer()), size_t(l_tpFileReader->length())});
     FS.r_close(l_tpFileReader);
     const int l_iErrorCode = lua_pcall(lua(), 0, 0, 0);
     if (l_iErrorCode)

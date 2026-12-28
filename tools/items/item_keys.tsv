@@ -272,6 +272,7 @@ item	kill_msg_x	float	0	0	*	0	0		xrGame/base/item_def.cpp
 item	kill_msg_y	float	0	0	*	0	0		xrGame/base/item_def.cpp
 item	kind	string	0		*	0	0		xrGame/run/object_factory_spawner.cpp
 item	launch_speed	float	WP_AK74,WP_GROZA,WP_RG6,WP_RPG7,WP_USP45,WP_VAL,WP_VINT,WP_WALTH,W_AK74,W_FN2000,W_GROZA,W_LR300,W_RG6,W_RPG7,W_SVU,W_USP45,W_VAL,W_VINT,W_WALTHR,W_WMAGAZ,W_WMAGGL		launcher,weapon	0	0		xrGame/item/RocketLauncher.cpp
+item	life_fixed	bool	0	false	*	0	0		xrGame/item/InventoryOwner.cpp
 item	light_angle	float	1		detector	0	0		xrGame/object/light_fixture.cpp
 item	light_bone	string	0		detector	0	0		xrGame/base/detector_def.cpp
 item	light_brightness	float	1		detector	0	0		xrGame/object/light_fixture.cpp

@@ -130,6 +130,10 @@ ID can be reused; ordinary online/offline transitions keep the record alive.
 | `AIT1` | 1 | NPC radio traits (`NPC_AI.md` "Communication"): `u16 npcId`, `u32 npcSectionCRC`, `u8 flags` (bit 0 rolled, bit 1 carries a radio), sorted by id. |
 | `AIS1` | 1 | What people remember of the player's manner (`NPC_AI.md` "People and the player's weapon"), 12-byte records: `u16 npcId`, `u32 npcSectionCRC`, `u8 level` (1 warned, 2 worse), `u8 flags` (bit 0 warned, bit 1 fought), `u32 secondsLeft` of game time, sorted by id. Absent when nobody remembers anything. |
 | `IDS1` | 1 | The object ids that were given back last and are free, no more than 4,096, `u16` each, in the order they were given back. After a load every other free id is handed out before them, so an id does not become somebody else's while something may still name its old owner. Absent when none was given back. |
+| `REL1` | 1 | The communities by name, in the order the base records count them: a `u32` count, then for each a `u8` length and the letters. Then what the game has changed of their relations with each other: a `u32` count, then two `u16` places in that list and an `s32`. A load puts the goodwill of a community where it stands now; one that is absent keeps its place behind the list until it is back. |
+| `LFZ1` | 1 | The life of the world (`xrLife`), the Zone: the clock and its speed, the start of the game, the seed, the options a save keeps, the regions, the relations of the communities. Little-endian, a `u32` version, a `u32` count before every table; every community, region, terrain, level and row of the data by its name, once, in a table of strings, so a save lives through other data. The three chunks of the life are read as a whole or not at all: when one of them is absent, damaged or lost, the life is derived from the objects, their squads and terrains, with a seed taken from the save. |
+| `LFW1` | 1 | The life of the world, everybody in it: persons, companies, places, packs of beasts, goods, bookings and hazards, the facts not yet entered and the intents not yet carried out. An object is meant by its id and its section, so a record whose id is another object's now is dropped. What belongs to rows nobody brings any more (a module that is gone) sleeps by its names, 512 records at most, and wakes with them. |
+| `LFJ1` | 1 | The life of the world, its journal: the entries and the names they speak of. |
 | `XMK1` | 1 | The absent modules this save keeps content of (below, "What a module brings"): `u32 count`, then per module `stringZ id`, `stringZ version`, `u16 ns`, `u32 spawnBase`, `u32 spawnSize`. Absent when no module is kept. |
 | `0x584F0000\|ns` | 1 | A module's ALife objects: `u32 count`, `stringZ module id`, `stringZ module version`, then `count` records `u16 objectId`, `u16 parentId` (`0xFFFF` none), `u8 flags` (bit 0: owned by declaration), `stringZ section`, `u64 classId` (the section's `class` the record was written by), `stringZ parentSection` (empty without a parent), `u32 size`, then `size` bytes: `u16 spawnSize`, the spawn packet, `u16 updateSize`, the update packet - exactly what the object registry writes into `.scop` for an object. Parents come before their children. Absent when the module has no object. |
 | `0x58450000\|ns` | 1 | What the game's own objects carry of a module's data: `u32 count`, `stringZ module id`, `stringZ module version`, then records `u16 objectId`, `u32 sectionCRC`, `u8 kind` and the kind's fields: 1 loaded ammo type and 2 grenade type (`u8 value`, `u8 written`), 3 a shotgun's cartridges (`u32 writtenCRC`, `u8 n`, `n` × (`u8 place`, `u8 value`)), 4 an installed upgrade (`u32 writtenCRC`, `u8 place`, `stringZ upgrade`), 5 the actor's model (`stringZ worn`, `stringZ written`), 6 a quest task of the module in the actor's task registry (`u16 registryKey`, `u16 place`, `u32 size`, then the task as the registry writes it: id and `CGameTask`). `written` is the value `.scop` was given, `writtenCRC` the CRC-32 of the list as `.scop` holds it - the game's own entries, the module entries left out or set to the first type. A kind this build does not know ends the reading of the chunk. Absent when nothing names the module's data. |
@@ -333,10 +337,14 @@ objects in one save fit one chunk: 65,535 records and 16 MiB; over that the save
 the previous group stays.
 
 What stands in for the base game in the proof (`tools\qa\saves\Run-ModuleSavesQa.ps1`,
-the check `module_saves`): the base 0.98b is not on this machine, so its reading of a `.scop` is
-`scop_records.py` (the records as the base reader takes them) and Refined with `-no_xms`,
-and its saving of a world is that world saved by Refined with `-no_xms` and the `.scop`
-copied under another name without its `.scov`.
+the check `module_saves`): the check needs no installation of the original game, so the reading of a
+`.scop` is `scop_records.py` (the records as the base reader takes them) and Refined with
+`-no_xms`, and the saving of a world is that world saved by Refined with `-no_xms` and the
+`.scop` copied under another name without its `.scov`. The original itself answers what a
+stand-in cannot: an unchanged installation of 0.98b, whose archives are those of
+`packaging/dead-air-x64/content/game-files.txt`, with a folder of application data of its own.
+It loads a save of Refined there and saves it again, and Refined loads that. This is done by
+hand, beside the check and never on the saves somebody plays.
 
 The AFO1 values are weight, health, radiation, satiety, power, bleeding,
 additional carry weight, and the nine original hit-immunity classes. WEX1
@@ -423,7 +431,7 @@ the start of the next one.
   components of `.scov`, `lua` the storage of the scripts,
   `script_method` what is called an override.
 - **What is copied by the writer**: the order of the objects' records, the loaded save's unknown chunks (an immutable
-  shared list), the edits of a voxel terrain (an immutable field) and the wetness of the ground (immutable cells) are taken by
+  shared list), the edits of a voxel terrain (an immutable field), the wetness of the ground (immutable cells) and the life of the world (an immutable state) are taken by
   reference and turned into bytes on the background writer, with the compression, the container's merge, the checksums, the files and the commit.
 - A capture that fails anywhere leaves the previous group as it is.
 

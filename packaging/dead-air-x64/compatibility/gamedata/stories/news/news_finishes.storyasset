@@ -1,0 +1,26 @@
+-- After a fight one of the others is still breathing. Said to his own people alone.
+return {
+    story = 1,
+    event = "finishes",
+    own_net = true,
+    urgent = true,
+    loud = 30,
+    rest = "3h",
+
+    cast = { killer = {} },
+
+    lines = {
+        {
+            rus = { "Один всё ещё жив. Давайте, кончайте его.", "Эй, сюда! Один ещё живой.",
+                    "Что, думал, если мёртвым притворишься, то спастись получится?", "Пора с ним кончать.",
+                    "А вот нехрен лезть, куда не приглашают!",
+                    "Один ещё живой. Погоди, может сможем вытрясти из него какую инфу.", "Вали его!",
+                    "Сдавайся, сволочь! Мы знаем, что ты ранен!", "Этот ранен, добейте." },
+            eng = { "One of them is still alive. Go on, finish him.", "Hey, over here! One is still alive.",
+                    "What, thought playing dead would save you?", "Time to finish him.",
+                    "That is what you get for coming uninvited!",
+                    "One is still alive. Wait, maybe we can shake something out of him.", "Waste him!",
+                    "Give up, you bastard! We know you are wounded!", "This one is wounded, finish him." },
+        },
+    },
+}

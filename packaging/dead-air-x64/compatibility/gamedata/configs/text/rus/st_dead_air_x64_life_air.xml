@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<!-- the player's own words -->
+	<string id="st_dead_air_x64_life_air_ask">
+		<text>Я прочитал твоё сообщение.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_treat">
+		<text>Держи, перевяжись.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_buy">
+		<text>Беру. Вот $money руб.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_join">
+		<text>Пойдём вместе.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_sit">
+		<text>Посижу с тобой немного.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_undertake">
+		<text>Я этим займусь.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_farewell">
+		<text>Бывай.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_leave">
+		<text>Ясно. Удачи.</text>
+	</string>
+	<!-- whoever wrote, when his story has no words of its own for it -->
+	<string id="st_dead_air_x64_life_air_nothing">
+		<text>Да так, ничего.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_wounded">
+		<text>Живой человек! Зацепило меня, а перевязаться нечем. Поможешь?</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_wounded_2">
+		<text>Думал, уже никто не придёт. Есть чем перевязать? В долгу не останусь.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_goods">
+		<text>Дошло, значит, сообщение. С припасами у меня совсем беда, выручай.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_goods_2">
+		<text>Пусто у меня в рюкзаке. Если есть чем поделиться, заплачу.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_sale">
+		<text>Смотри, товар при мне. Отдаю всё за $money, торговаться не буду.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_sale_2">
+		<text>Всё честно, сам нашёл. $money за всё, и по рукам.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_nest">
+		<text>Там зверьё засело, одному не сунуться. Возьмёшься?</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_nest_2">
+		<text>Пока там логово, никому житья не будет. Кто вычистит, тому заплачу.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_missing">
+		<text>Мои ушли и не вернулись. Поищи их, а? Хоть узнаю, что с ними.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_missing_2">
+		<text>Молчит их сеть. Сам бы пошёл, да не знаю, застану ли кого здесь.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_escort">
+		<text>Одному мне до своих не дойти. Проводишь?</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_escort_2">
+		<text>До дома недалеко, а дорога дурная. Вдвоём пройдём.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_comrades">
+		<text>Надоело одному ходить. Возьмёшь с собой?</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_comrades_2">
+		<text>Ищу, с кем ходить. Стреляю нормально, ем мало.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_attacked">
+		<text>Вовремя ты! Тут такое было!</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_attacked_2">
+		<text>Ещё бы немного, и всё.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_visit">
+		<text>Садись. Хоть с живым человеком поговорю.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_visit_2">
+		<text>О, пришёл кто-то. Садись, места хватит.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_sold">
+		<text>Опоздал ты, всё уже ушло.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_sold_2">
+		<text>Уже забрали. Кто первый, тот и взял.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_done_by_you">
+		<text>Помню, помню. Ещё раз спасибо.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_done_by_you_2">
+		<text>Ты меня выручил, я такое не забываю.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_done_by_others">
+		<text>Уже помогли, но спасибо, что зашёл.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_done_by_others_2">
+		<text>Обошлось уже. Но за то, что пришёл, спасибо.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_undertaken">
+		<text>Вот это дело. Сделаешь, приходи, рассчитаемся.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_undertaken_2">
+		<text>Договорились. Буду ждать.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks">
+		<text>Спасибо тебе.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_2">
+		<text>Выручил.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_wounded">
+		<text>Полегчало. Вот, держи, что обещал. Спасибо тебе.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_wounded_2">
+		<text>Всё, жить буду. Спасибо, брат.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_sale">
+		<text>По рукам. Приятно иметь дело.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_sale_2">
+		<text>Забирай. Пусть удачу принесёт.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_comrades">
+		<text>Тогда веди.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_comrades_2">
+		<text>Идёт. Не пожалеешь.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_visit">
+		<text>Вот и хорошо.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_visit_2">
+		<text>Так-то веселее.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_attacked">
+		<text>Без тебя мы бы не отбились. Держи, заслужил.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_attacked_2">
+		<text>Вовремя ты подоспел. Это тебе.</text>
+	</string>
+</string_table>

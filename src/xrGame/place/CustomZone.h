@@ -76,9 +76,12 @@ public:
     {
         return anomaly::strength_at(distance, radius * kind().reach, kind().attenuation);
     }
-    float Power(float distance, float radius) const { return m_power * Strength(distance, radius); }
+    float Power(float distance, float radius) const { return m_power * Strength(distance, radius) * Growth(); }
     // The power one standing there would meet.
     float PowerAt(const Fvector& point) const { return m_kernel->power_at(point); }
+    // What the age of the Zone makes of its power (docs/dead-air/LIFE.md, 12): a factor of every blow.
+    // The power the level or a script gave stays as it is.
+    float Growth() const;
     // To the middle of the nearest of its shapes, whose radius that is.
     void CalcDistanceTo(const Fvector& P, float& dist, float& radius) const;
     // Of its bounding sphere.
@@ -88,6 +91,7 @@ public:
     xr_vector<Contact>& Contacts() { return m_contacts; }
     // A blow for the body's whole mass; one that is felt leaves a mark and a sound.
     void Strike(Contact& contact, const Fvector& direction, float power);
+    // The steady blow: the power as the section has it, before the growth.
     void HitBody(Contact& contact, const Fvector& direction, float power);
     void HitBody(CGameObject& object, const Fvector& direction, float power, float impulse, ALife::EHitType type,
         u16 bone = 0);
@@ -154,6 +158,7 @@ private:
     } m_hours;
 
     u32 m_owner_id{ u32(-1) }; // of who laid it: its blows are his
+    bool m_laid{}; // by somebody, whether he is still there or not
     ObjectWatch m_owner; // by his id: he may come after the zone
     void OwnerGone(IGameObject*) { m_owner_id = u32(-1); }
 

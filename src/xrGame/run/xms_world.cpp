@@ -68,6 +68,9 @@ State& st()
     return s;
 }
 
+// Of the process: what a session before said is never taken for the present one.
+u32 s_revision = 1;
+
 bool same(pcstr a, pcstr b) { return a && b && 0 == xr_stricmp(a, b); }
 
 bool contains(const xr_vector<xr_string>& list, pcstr value)
@@ -228,7 +231,7 @@ void report_session(pcstr why)
 }
 
 // The Lua half (xms_world.script) filters what the game's scripts spawn by wrapping
-// sim_board, smart_terrain and xr_effects. It goes in here, once the session knows it
+// sim_board and xr_effects. It goes in here, once the session knows it
 // HAS a world - never from the xms bootstrap: the first script engine is built while the
 // game persistent itself is being constructed, and loading xr_effects then creates its
 // particles against a persistent that does not exist yet (an access violation in
@@ -257,6 +260,7 @@ void ResolveForNewGame(const CInifile* options)
     State& s = st();
     s = State();
     s.new_game = true;
+    ++s_revision;
 
     for (const XMS::Module& m : XMS::Modules())
     {
@@ -305,6 +309,7 @@ void OnLoaded(const xr_vector<u8>* blob)
     }
     s.new_game = false;
     s.faction_jump_armed = false;
+    ++s_revision;
     write_blob();
     report_session("loaded");
     install_lua_filters();
@@ -334,8 +339,11 @@ void SetOverride(u32 rule, int value)
     if (rule >= Rules::Count)
         return;
     st().overrides[rule] = value < 0 ? 0 : (value ? 2 : 1);
+    ++s_revision;
     write_blob();
 }
+
+u32 Revision() { return s_revision; }
 
 // =================================================================================== transitions
 bool InArea(pcstr level)

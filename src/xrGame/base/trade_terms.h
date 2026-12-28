@@ -3,9 +3,11 @@
 #pragma once
 
 #include "xrCommon/xr_hash_map.h"
+#include "xrCommon/xr_string.h"
 #include "xrCommon/xr_vector.h"
 #include "xrCore/xr_ini.h"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <span>
@@ -70,3 +72,63 @@ float condition_share(float condition, float exponent);
 float attitude_share(const TradeFactors& factors, int attitude);
 // The price of a thing in roubles, 1 at least. `extra` and `discount` are of the scripts.
 u32 trade_price(float cost, float worn, float share, float extra, std::optional<float> discount);
+
+// The kinds of goods the life of the world counts in a base (docs/dead-air/LIFE.md, 13), and what a
+// scarce one costs. Which thing is of which kind its class and its own keys say, a row of the settings for each kind:
+//   classes = A, B, C_*       of the things of this kind; a star ends a prefix, and a whole name goes before one
+//   any = key > number, ...   one of them has to hold of the thing's section, where a key it does not have is 0
+//   none = key > number, ...  not one of them may
+//   price_most, price_least   thousandths of the price where the index of supply is at its least and at its greatest
+//   kept_sold                 how many of the things sold to one trader a delivery leaves him
+class TradeGoods
+{
+public:
+    static constexpr u32 kinds = 6;
+    static constexpr u8 no_kind = 0xff;
+    static constexpr s32 usual = 1000; // the index at which a shelf is what the trade files say
+    static constexpr s32 scarcest = 500, fullest = 1200;
+    using Supply = std::array<s32, kinds>; // the index of each kind
+    static constexpr Supply usual_supply{usual, usual, usual, usual, usual, usual};
+
+    // Sections of the settings in the order of the kinds.
+    explicit TradeGoods(std::span<const shared_str> rows);
+
+    [[nodiscard]] u8 kind_of(const shared_str& section) const;
+    [[nodiscard]] u32 kept_sold(u8 kind) const { return kind < m_rows.size() ? m_rows[kind].kept_sold : 0; }
+    [[nodiscard]] u32 price(u32 of_the_files, u8 kind, s32 index) const;
+
+private:
+    struct Condition
+    {
+        xr_string key;
+        float bound{};
+        bool less{};
+    };
+    struct Row
+    {
+        xr_vector<xr_string> classes;
+        xr_vector<Condition> any, none;
+        s32 price_most{1150}, price_least{950};
+        u32 kept_sold{};
+    };
+
+    static xr_vector<Condition> conditions(const shared_str& row, pcstr line);
+    static bool fits(const Row& row, const shared_str& section, const xr_string& of_class, bool whole_name);
+
+    xr_vector<Row> m_rows;
+    mutable xr_flat_hash_map<shared_str, u8> m_kinds;
+};
+
+// Null until a life has said what it counts: then nothing has a kind.
+const TradeGoods* trade_goods();
+void set_trade_goods(std::unique_ptr<const TradeGoods> goods);
+
+// What went over a counter since it was asked last: `worth` in roubles, more than 0 when the trader got it.
+struct TradeDeal
+{
+    u16 trader;
+    u8 kind;
+    s64 worth;
+};
+void note_deal(u16 trader, u8 kind, s64 worth);
+xr_vector<TradeDeal> take_deals();

@@ -1,0 +1,32 @@
+-- Somebody near the player has just picked up medicine.
+return {
+    story = 1,
+    event = "found_medicine",
+    loud = 20,
+
+    cast = { finder = {} },
+
+    lines = {
+        {
+            {
+                when = { finder = { wounded = true } },
+                rus = { "О! $thing! В самый раз здоровье поправить.", "$thing, пацаны, нашёл-таки! Пошли выздоравливать." },
+                eng = { "Oh! $thing! Just what I need to patch myself up.", "$thing, boys, found it at last! Off to get well." },
+            },
+            {   -- he has bought something these days
+                when = { finder = { after = { dealt = "3d" } }, chance = 40 },
+                rus = "Вот же зараза… $thing, будь я проклят. На днях у торгаша выпросил, за тройную цену.",
+                eng = "Damn it... $thing, I will be damned. Only days ago I begged one from a trader at triple the price.",
+            },
+            {
+                rus = { "$thing, неплохо, на дороге такое обычно не валяется.",
+                        "$thing у медиков нынче по чём? Или лучше себе оставить..?",
+                        "Так-так, что тут у нас… $thing, хорошо, здоровее будем." },
+                eng = { "$thing, not bad, you do not usually find that lying on the road.",
+                        "What does $thing go for with the medics now? Or should I keep it..?",
+                        "So, so, what do we have here... $thing, good, all the healthier for it." },
+                stirs = { { "trade", chance = 30, most = 1, reach = "4h", when = { reader = { wounded = true } } } },
+            },
+        },
+    },
+}

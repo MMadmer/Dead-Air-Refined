@@ -16,6 +16,18 @@
 #include "alife/alife_movement_manager_holder.h"
 #include "alife/xrServer_Objects_ALife.h"
 
+#include <algorithm>
+#include <utility>
+
+namespace
+{
+// Null when there is no path or it has no such point.
+const CPatrolPath::CVertex* patrol_vertex(const CPatrolPath* const path, const u32 index)
+{
+    return path ? path->vertex(index) : nullptr;
+}
+} // namespace
+
 CALifeMonsterPatrolPathManager::CALifeMonsterPatrolPathManager(object_type* object)
 {
     VERIFY(object);
@@ -36,19 +48,24 @@ CALifeMonsterPatrolPathManager::CALifeMonsterPatrolPathManager(object_type* obje
 }
 
 void CALifeMonsterPatrolPathManager::path(const shared_str& path_name) { path(ai().patrol_paths().path(path_name)); }
+
+// Who has no point to go to stays where he is.
 const CALifeMonsterPatrolPathManager::_GRAPH_ID& CALifeMonsterPatrolPathManager::target_game_vertex_id() const
 {
-    return (path().vertex(m_current_vertex_index)->data().game_vertex_id());
+    const auto* const vertex = patrol_vertex(m_path, m_current_vertex_index);
+    return vertex ? vertex->data().game_vertex_id() : object().get_object().m_tGraphID;
 }
 
 const u32& CALifeMonsterPatrolPathManager::target_level_vertex_id() const
 {
-    return (path().vertex(m_current_vertex_index)->data().level_vertex_id());
+    const auto* const vertex = patrol_vertex(m_path, m_current_vertex_index);
+    return vertex ? vertex->data().level_vertex_id() : object().get_object().m_tNodeID;
 }
 
 const Fvector& CALifeMonsterPatrolPathManager::target_position() const
 {
-    return (path().vertex(m_current_vertex_index)->data().position());
+    const auto* const vertex = patrol_vertex(m_path, m_current_vertex_index);
+    return vertex ? vertex->data().position() : object().get_object().o_Position;
 }
 
 void CALifeMonsterPatrolPathManager::select_nearest()
@@ -128,65 +145,37 @@ bool CALifeMonsterPatrolPathManager::location_reached() const
 
 void CALifeMonsterPatrolPathManager::navigate()
 {
-    const CPatrolPath::CVertex& vertex = *path().vertex(m_current_vertex_index);
-
-    using EDGES = CPatrolPath::CVertex::EDGES;
-    EDGES::const_iterator I = vertex.edges().begin(), B = I;
-    EDGES::const_iterator E = vertex.edges().end();
-
-    u32 branching_factor = 0;
-    for (; I != E; ++I)
+    const auto* const vertex = patrol_vertex(m_path, m_current_vertex_index);
+    if (!vertex)
     {
-        if (*I == m_previous_vertex_index)
-            continue;
-
-        ++branching_factor;
+        m_completed = true;
+        return;
     }
 
-    if (!branching_factor)
+    const auto& edges = vertex->edges();
+    const auto leads_back = [this](const auto& edge) { return edge.vertex_id() == m_previous_vertex_index; };
+    const u32 ahead = u32(edges.size() - std::ranges::count_if(edges, leads_back));
+    if (!ahead)
     {
-        switch (route_type())
-        {
-        case ePatrolRouteTypeStop:
-        {
-            VERIFY(!m_completed);
+        // The end of the way: back by the one it came by, or it is over.
+        if (route_type() == ePatrolRouteTypeContinue && !edges.empty())
+            m_previous_vertex_index = std::exchange(m_current_vertex_index, edges.front().vertex_id());
+        else
             m_completed = true;
-            break;
-        };
-        case ePatrolRouteTypeContinue:
-        {
-            if (vertex.edges().empty())
-            {
-                VERIFY(!m_completed);
-                m_completed = true;
-                break;
-            }
-
-            VERIFY(vertex.edges().size() == 1);
-            VERIFY(vertex.edges().front().vertex_id() == m_previous_vertex_index);
-            std::swap(m_current_vertex_index, m_previous_vertex_index);
-            break;
-        };
-        default: NODEFAULT;
-        };
+        return;
     }
 
-    u32 chosen = use_randomness() ? Random.randI(branching_factor) : 0;
-    u32 branch = 0;
-    for (I = B; I != E; ++I)
+    u32 before = use_randomness() ? u32(Random.randI(s32(ahead))) : 0;
+    for (const auto& edge : edges)
     {
-        if (*I == m_previous_vertex_index)
+        if (leads_back(edge))
             continue;
-
-        if (chosen == branch)
-            break;
-
-        ++branch;
+        if (!before--)
+        {
+            m_previous_vertex_index = std::exchange(m_current_vertex_index, edge.vertex_id());
+            return;
+        }
     }
-
-    VERIFY(I != E);
-    m_previous_vertex_index = m_current_vertex_index;
-    m_current_vertex_index = (*I).vertex_id();
 }
 
 void CALifeMonsterPatrolPathManager::update()

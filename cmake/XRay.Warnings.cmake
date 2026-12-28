@@ -2,8 +2,8 @@
 include_guard()
 
 # These modules keep to the fourth level.
-set(_strict xrAICore xrAssets xrCDB xrContentSync xrCrowd xrEffects xrMaterialSystem xrNav xrNet xrPhysics xrScriptEngine xrServices xrSound
-    xrVoxel)
+set(_strict xrAICore xrAssets xrCDB xrContentSync xrCrowd xrEffects xrLife xrMaterialSystem xrNav xrNet xrPhysics xrScriptEngine
+    xrServices xrSound xrVoxel)
 
 # Headers that are not the engine's own: the libraries', and those the shaders share with it, which are written in their language.
 set(_foreign "/external:I${CMAKE_SOURCE_DIR}/Externals" "/external:I${CMAKE_SOURCE_DIR}/sdk"

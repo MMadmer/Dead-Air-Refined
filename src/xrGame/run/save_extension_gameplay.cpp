@@ -20,11 +20,13 @@
 #include "player/Adrenaline.h"
 #include "level/ground_water_game.h"
 #include "level/voxel_terrain_game.h"
+#include "run/life_game.h"
 
 #include <cmath>
 #include <limits>
 #include "alife/alife_simulator_base.h"
 #include "base/artefact_overrides.h"
+#include "base/factions.h"
 #include "base/object_ids.h"
 #include "base/save_extension_chunk_ids.h"
 #include "xrEngine/Environment.h"
@@ -38,6 +40,8 @@ namespace
 constexpr u32 actorAdrenalineChunkType = SaveExtensionChunkIds::ActorAdrenaline;
 constexpr u32 artefactOverrideChunkType = SaveExtensionChunkIds::ArtefactOverrides;
 constexpr u32 environmentSeasonChunkType = SaveExtensionChunkIds::EnvironmentSeason;
+constexpr u32 lifeChunkTypes[]{
+    SaveExtensionChunkIds::LifeZone, SaveExtensionChunkIds::LifeWorld, SaveExtensionChunkIds::LifeJournal};
 constexpr u16 chunkVersion = 1;
 constexpr size_t countSize = sizeof(u32);
 constexpr size_t weaponFoulingRecordSize = 6 * sizeof(u16) + sizeof(u32);
@@ -342,6 +346,11 @@ bool capture(const CALifeObjectRegistry& world, ChunkMutationList& mutations)
         add_mutation(mutations, SaveExtensionChunkIds::GivenBackIds, std::move(payload), !ids.empty());
     }
 
+    xr_vector<u8> communities;
+    SavedCommunities::Write(communities);
+    const bool communitiesPresent = !communities.empty();
+    add_mutation(mutations, SaveExtensionChunkIds::CommunityNames, std::move(communities), communitiesPresent);
+
     // XMS: the modules of the save and their own data, then their objects and what the game's objects carry of them
     XmsGame::CollectSaveMutations(mutations);
     if (!XmsSaves::CollectMutations(mutations))
@@ -358,6 +367,12 @@ bool capture(const CALifeObjectRegistry& world, ChunkMutationList& mutations)
 
     VoxelGame::CaptureSaved(mutations);
     GroundGame::CaptureSaved(mutations);
+    // The state is one nobody changes: it becomes bytes where the save is written. A life that is not up yet leaves the
+    // chunks it was loaded from as they are.
+    if (const std::shared_ptr<const LifeGame::Saved> saved = LifeGame::Save())
+        for (const u32 id : lifeChunkTypes)
+            mutations.push_back({ { id, chunkVersion, 0, {} }, chunkVersion, false,
+                [saved, id](xr_vector<u8>& payload) { return LifeGame::Write(*saved, id, payload); } });
     SaveComponents::capture(world, mutations);
     return true;
 }
@@ -457,6 +472,12 @@ void stage_chunks(const SaveExtensionContainer::ChunkList& chunks)
             report_invalid_chunk("IDS1");
     }
 
+    if (const auto* chunk = supported_chunk(chunks, SaveExtensionChunkIds::CommunityNames))
+    {
+        if (!SavedCommunities::Stage(chunk->payload))
+            report_invalid_chunk("REL1");
+    }
+
     // [ai:know] begin stage
     if (const auto* chunk = supported_chunk(chunks, SaveExtensionChunkIds::AiKnowledge))
     {
@@ -480,10 +501,18 @@ void stage_chunks(const SaveExtensionContainer::ChunkList& chunks)
     VoxelGame::StageSaved(chunks);
     GroundGame::StageSaved(chunks);
     SaveComponents::stage(chunks);
+
+    const auto life_payload = [&chunks](const u32 id) -> std::span<const u8> {
+        const auto* const chunk = supported_chunk(chunks, id);
+        return chunk ? std::span<const u8>(chunk->payload) : std::span<const u8>();
+    };
+    LifeGame::Loaded({ life_payload(SaveExtensionChunkIds::LifeZone), life_payload(SaveExtensionChunkIds::LifeWorld),
+        life_payload(SaveExtensionChunkIds::LifeJournal) });
 }
 
 void clear_state()
 {
+    LifeGame::End();
     Adrenaline::forget_staged();
     CHelmet::ClearFilterSaveState();
     CArtefact::ClearOverrideSaveState();
@@ -491,6 +520,7 @@ void clear_state()
     if (g_pGamePersistent)
         env::services().SetSeason(0.f);
     givenBackIds.clear();
+    SavedCommunities::Clear();
     // [ai:know] begin clear_state
     DaAi::Know::clear_staged();
     // [ai:know] end clear_state

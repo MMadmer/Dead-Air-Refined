@@ -1,0 +1,59 @@
+-- Beasts have settled somewhere. Whoever saw them warns the rest, whoever was told of them passes it on.
+return {
+    story = 1,
+    on = "nest_settled",
+    loud = 35,
+
+    cast = { teller = { part = {"saw", "heard", "told"} } },
+
+    parts = {
+        ending = {
+            rus = { "Смотрите в оба.", "Глядите в оба.", "Хреново всё это.", "Есть кто рядом?",
+                    "Не теряйте бдительности.", "Не зевайте там.", "Осторожнее там.",
+                    "Глядите в оба, если будете рядом.", "Будьте осторожны.", "Я б на вашем месте туда не совался.",
+                    "Никто не хочет проверить?", "Чёрт, надо бы убираться оттуда." },
+            eng = { "Keep your eyes open.", "Look sharp.", "This is all bad.", "Is anybody near?", "Stay alert.",
+                    "Do not doze off there.", "Careful out there.", "Look sharp if you are near.", "Be careful.",
+                    "I would not go there if I were you.", "Anybody want to check?",
+                    "Damn, better get away from there." },
+        },
+    },
+
+    lines = {
+        {
+            {
+                when = { teller = { part = {"saw"} } },
+                rus = { "Когда мимо проходил, краем глаза заметил $beasts.whom $place. $ending",
+                        "Заметил недавно $beasts.whom $place. $ending", "Кажется, видел $beasts.whom $place. $ending",
+                        "Ребята! Зуб даю, сам лично видел $beasts.whom $place. $ending" },
+                eng = { "Passing by, I caught a glimpse of $beasts $place. $ending",
+                        "Noticed $beasts lately $place. $ending", "I think I saw $beasts $place. $ending",
+                        "Guys! I swear I saw $beasts myself $place. $ending" },
+                tells = true,
+                stirs = {
+                    { "avoid", chance = 60, most = 8 },
+                    { "hunt", chance = 30, most = 1, reach = "8h", when = { reader = { calling = "hunter" } } },
+                },
+            },
+            {
+                rus = { "Друг сказал, что видел $beasts.whom $place. $ending",
+                        "Новость слыхали? Стая мутантов сюда валит! Уже видели $beasts.whom $place. $ending",
+                        "Информация пришла - засекли $beasts.whom $place. $ending",
+                        "Сталкеры с рейда вернулись, говорят, напоролись на $beasts.whom $place. $ending",
+                        "Алкаши местные бредят, что сами «монолитовцы» привезли $beasts.whom $place. $ending",
+                        "Мужики байки травят, что видели $beasts.whom $place. $ending" },
+                eng = { "A friend said he saw $beasts $place. $ending",
+                        "Heard the news? A pack of mutants is coming here! They have seen $beasts $place. $ending",
+                        "Word came in: $beasts spotted $place. $ending",
+                        "Stalkers are back from a raid, they say they ran into $beasts $place. $ending",
+                        "The local drunks rave that Monolith itself brought $beasts $place. $ending",
+                        "The guys tell tales of seeing $beasts $place. $ending" },
+                tells = true,
+                stirs = {
+                    { "avoid", chance = 40, most = 6 },
+                    { "hunt", chance = 20, most = 1, reach = "8h", when = { reader = { calling = "hunter" } } },
+                },
+            },
+        },
+    },
+}

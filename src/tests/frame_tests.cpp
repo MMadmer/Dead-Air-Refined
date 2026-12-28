@@ -201,6 +201,7 @@ TEST(frame, the_frame_of_the_game_is_in_order)
         "Input: clock", "Input: input",
         "Time: seasons", "Time: assets", "Time: renderer", "Time: events", "Time: persistent", "Time: console",
         "Schedule: scheduler", "Schedule: triggers", "Schedule: ambience",
+        "Schedule: life", "Schedule: life callbacks",
         "Physics: physics",
         "PostPhysics: player's body", "PostPhysics: movers", "PostPhysics: debris",
         "Objects: world",

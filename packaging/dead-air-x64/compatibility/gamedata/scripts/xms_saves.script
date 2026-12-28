@@ -983,14 +983,14 @@ end
 
 -- this file is one of the [common] scripts: the api is there before any module script runs
 do
-	if (xms) then
+	if (xms and xms.api) then
 		local ok, e = pcall(install_api)
 		if not (ok) then say("! xms_saves: xms.storage not installed: " .. tostring(e)) end
 	end
 end
 
 function on_game_start()
-	if not (xms and native_save) then return end
+	if not (xms and xms.api and native_save) then return end
 	local ok, e = pcall(wrap_storage_manager)
 	if not (ok) then say("! xms_saves: the .scoc is not watched: " .. tostring(e)) end
 	ok, e = pcall(install_stock)

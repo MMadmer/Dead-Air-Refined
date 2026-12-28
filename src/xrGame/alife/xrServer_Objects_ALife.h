@@ -103,6 +103,9 @@ public:
         flVisibleForMap = u32(1) << 10,
         flUseSmartTerrains = u32(1) << 11,
         flCheckForSeparator = u32(1) << 12,
+        // Every bit is set in an object nobody said anything of, so these two speak by being clear.
+        flNotSold = u32(1) << 13,    // of a thing: clear on one somebody sold to a trader, no delivery takes it away
+        flThingsHold = u32(1) << 14, // of a person: clear while the counts of the life hold instead of his things
     };
 
 public:

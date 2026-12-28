@@ -33,6 +33,7 @@
 #include "player/da_pda3d.h"
 #include "level/da_shells.h"
 #include "run/da_opt_bench.h"
+#include "run/life_commands.h"
 #include "run/da_profiler.h"
 #include "level/Actor_Flags.h"
 #include "item/Bolt.h"
@@ -3611,6 +3612,7 @@ void CCC_RegisterCommands()
     da_opt_bench_register();
     da_profiler_register();
     da_ai_register_console();
+    LifeCommands::Register();
     CMD2(CCC_UI_Time_Dilation_Mode, "time_dilation_inventory", UITimeDilator::Inventory);
     CMD2(CCC_UI_Time_Dilation_Mode, "time_dilation_pda", UITimeDilator::Pda);
 

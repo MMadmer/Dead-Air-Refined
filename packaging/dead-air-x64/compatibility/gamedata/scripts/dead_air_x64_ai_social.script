@@ -35,6 +35,7 @@ local SHOVE = 5.5 -- xr_abuse strikes above 5 and caps the value here; it lowers
 
 local TICK_S = 0.1
 local RETRY_S = 0.5 -- a phrase that could not start is tried again
+local UNKNOWN_S = 10 -- the life hears of somebody new a moment after he is there
 local LOOK_ROUND_S = 6 -- while the weapon is in the hands: who is near enough for a remark
 local CIRCLE_LOOK_S = 0.5 -- while a story waits: is the circle quiet
 local GLANCE_S = 2
@@ -60,7 +61,7 @@ local left_alone = {} -- id -> true, by the scripts of mods
 local shut = {} -- id -> whether a talk was cut off, of those whose talk a refusal has closed
 local people = {} -- id -> what he plays and says: while he has a role, settles or comes back from a danger
 local told = {} -- id -> what the engine was told of him, while he is online
-local fresh = {} -- ids to be told at the next tick, when their state and their logic are complete
+local fresh = {} -- id -> since when he waits to be told at a tick, his state and his logic complete and the life aware of him
 local vertices = {} -- id -> the level vertex he holds in db.used_level_vertex_ids
 local voices = {} -- id -> group -> his recordings, false = none
 local silent_until = {} -- id -> end of his own pause
@@ -199,14 +200,11 @@ local function gives_task(id)
 	return false
 end
 
--- A job of a smart terrain with a file of its own, or a file of logic outside of any terrain.
-local function hand_written(npc, id, st)
-	local smart = xr_gulag.get_npc_smart(npc)
-	if smart then
-		local info = smart.npc_info and smart.npc_info[id]
-		return info ~= nil and info.job ~= nil and info.job.ini_path ~= nil
-	end
-	return st.ini_filename ~= nil and st.ini_filename ~= "<customdata>" and st.active_scheme ~= "beh"
+-- Whether he keeps his place whatever happens, and whether the life has said so. What a person is it finds out for
+-- everybody who asks, by what he has: a service, a story, a logic of his own. Of one it does not know the stricter holds.
+local function keeps_his_place(id)
+	local person = xms.life.person(id)
+	return not person or person.class == "fixed" or person.class == "tethered", person ~= nil
 end
 
 local function names_guard(text)
@@ -221,7 +219,7 @@ local function names_guard(text)
 	return false
 end
 
--- kind, last step, may he be followed, does he keep his place whatever happens
+-- kind, last step, may he be followed, does he keep his place whatever happens; false when that has to be asked again
 local function who_is(npc, id, st)
 	if left_alone[id] then
 		return PERSON.none, STEP.calm, false, true
@@ -237,28 +235,30 @@ local function who_is(npc, id, st)
 		return PERSON.trader, STEP.unwatched, false, true
 	end
 
-	local anchored = get_object_story_id(id) ~= nil or hand_written(npc, id, st)
+	local anchored, known = keeps_his_place(id)
 	local bound = anchored or gives_task(id)
 	-- a logic that keeps him out of combat with the player, as in the zone of a base, would leave him idle at the last step
 	local peaceful = bound or xr_combat_ignore.ignore_enemy_by_overrides(npc, db.actor)
 	local last = peaceful and STEP.unwatched or STEP.fight
 	if names_guard(st.section_logic) or names_guard(st.ini_filename) then
-		return PERSON.guard, last, false, anchored
+		return PERSON.guard, last, false, anchored, known
 	end
-	return PERSON.ordinary, last, not (bound or cfg.seated_schemes[st.active_scheme or "nil"]), anchored
+	return PERSON.ordinary, last, not (bound or cfg.seated_schemes[st.active_scheme or "nil"]), anchored, known
 end
 
+-- False when he has to be told of again.
 local function tell(npc)
 	local id = npc:id()
 	local st = db.storage[id]
 	if not (st and npc:alive()) then
-		return
+		return true
 	end
-	local kind, last, follow, anchored = who_is(npc, id, st)
+	local kind, last, follow, anchored, known = who_is(npc, id, st)
 	local who = told[id] or {}
 	told[id] = who
 	who.kind, who.anchored = kind, anchored
 	npc:ai_social_person(kind, last, follow)
+	return known ~= false
 end
 
 -- For the scripts of mods. Kept while the person is online.
@@ -270,7 +270,7 @@ end
 -- The binder of a stalker is spawned before the engine gives him his state, and a logic is reset before its scheme is
 -- set: he is told of at the next tick.
 local function tell_later(npc)
-	fresh[npc:id()] = true
+	fresh[npc:id()] = now()
 	busy = true
 end
 
@@ -1408,12 +1408,11 @@ end
 ------------------------------------------------------------------------------------------------------------------------
 -- The clock of it all, and who comes and goes
 ------------------------------------------------------------------------------------------------------------------------
-local function tell_fresh()
-	for id in pairs(fresh) do
-		fresh[id] = nil
+local function tell_fresh(time)
+	for id, since in pairs(fresh) do
 		local npc = storage_object(id)
-		if npc then
-			tell(npc)
+		if not npc or tell(npc) or time - since > UNKNOWN_S then
+			fresh[id] = nil
 		end
 	end
 end
@@ -1447,7 +1446,7 @@ local function tick()
 	end
 	next_tick = time + TICK_S
 
-	tell_fresh()
+	tell_fresh(time)
 	if on() then
 		for id, person in pairs(people) do
 			tick_person(id, person, time)
@@ -1461,7 +1460,7 @@ local function tick()
 	if angry or weapon.tool == TOOL.grenade then
 		watch_traders()
 	end
-	busy = next(people) ~= nil or weapon.kind ~= POSTURE.away or angry ~= nil
+	busy = next(people) ~= nil or next(fresh) ~= nil or weapon.kind ~= POSTURE.away or angry ~= nil
 end
 
 local function forget(id)

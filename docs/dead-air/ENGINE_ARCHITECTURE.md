@@ -46,7 +46,7 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 | platform | `xrCore` (files, archives, ini, XMS core, content, crash handling), `xrContentSync`, `xrNet` (addresses, HTTP, hashes, signatures, JSON; the standard library and the system alone, so both stand before the base) | the virtual file system, asynchronous reads, atomic writes, the network |
 | services | `xrAssets`, `xrMaterialSystem`, `xrSound`, `xrScriptEngine`, `xrVoxel`, `xrServices` (the updates, the Mod Browser's catalog, the content, the remote documents, the bug reports) | each knows its data, none knows the game: a window polls a service through its snapshot and acts for it on the engine |
 | scene | `xrCDB` (static collision, the spatial index, sectors) | where things are |
-| simulation | `xrPhysics`, `xrCore/Animation`, `xrNav` / `xrAICore`, `xrEffects`, `xrCrowd` | how things move |
+| simulation | `xrPhysics`, `xrCore/Animation`, `xrNav` / `xrAICore`, `xrEffects`, `xrCrowd`, `xrLife` | how things move and what the world is about |
 | kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
 | world | `xrEngine/env`, seasons, snow, ice, voxel terrain, media | weather and surfaces; published as one snapshot a frame |
 | presentation | `Layers/Vulkan`, `xrUICore` | pictures; reads snapshots, writes nothing back into the simulation |
@@ -64,10 +64,18 @@ what an effect asks of the world it asks of `effects::World` (`xrEffects/Program
 `xrEngine/EffectStage.cpp` owns the player, the texts and the crowds and runs their stage of the frame; the renderer
 draws what `effects::Show` has written.
 
-`xrEngine/FarStage.cpp` shows those the simulation has beyond the online radius ([`EFFECTS.md`](EFFECTS.md), "Life beyond the
-online radius"). It knows them through `crowd::far_life::Source` (`xrCrowd/FarReport.h`), an interface of `const` methods
-that give copies. `xrGame/alife/far_reader.cpp` reads the simulation for it and `xrGame/run/far_life_game.cpp` the tables of the
-scripts; `tools/check/layers.py` holds the names neither may use.
+`xrLife` is the life of the world: people, squads, beasts, places, factions, goods and the age of the Zone
+([`LIFE.md`](LIFE.md)). It links and includes `xrCore` alone, which `ALONE` in `tools/check/layers.py` holds, and knows
+neither an object nor a script: the game tells it facts (`xrLife/Facts.h`) and carries out its intents
+(`xrLife/Intents.h`). It has whole numbers, dice and a clock of its own, so the same facts give the same world on any
+machine and any number of threads. `xrGame/alife` turns what the registries see into facts and holds the state it has
+published last (`alife/life_view.h`), `xrGame/run` steps it and carries its intents out (`run/life_game.h`),
+`xrGame/script/life_script.cpp` is what modules see of it.
+
+`xrEngine/FarStage.cpp` shows those the simulation has beyond the online radius ([`EFFECTS.md`](EFFECTS.md), "Life
+beyond the online radius"). It knows them through `crowd::far_life::Source` (`xrCrowd/FarReport.h`), an interface of
+`const` methods that give copies. `xrGame/alife/far_reader.cpp` answers it out of the published life and the simulator,
+and `xrGame/run/life_far.cpp` gives it to the stage; `tools/check/layers.py` holds the names neither may use.
 
 The renderer's own layers, bottom to top: device and memory (`Core`), the backend that makes the device and keeps its
 geometry, states, compiled shaders and timers (`Backend`), the scene (the list of commands and its bindings, proxies,
@@ -186,7 +194,7 @@ An object registers nowhere for a frame: it is updated by its owner, or hands it
 |---|---|
 | Input | the clock; devices are pumped to the last event; the player's command of the frame is made. A frame waits for the card ahead of all this, not in the middle, wherever that costs no frames (VULKAN_RENDERER.md, section 9) |
 | Time | the console, the streams' finished work, the weather snapshot |
-| Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents; then the zones hear who came and who left |
+| Schedule | thinking: the scheduler runs what is due within its budget; plans, targets, intents; what the life of the world came to is carried out ("life") and told to the scripts ("life callbacks"); then the zones hear who came and who left |
 | PrePhysics | movers turn intents into motion: characters, vehicles, flyers, doors, lifts |
 | Physics | fixed steps of 0.01 s; contact events are recorded and replayed to the game in a stable order |
 | PostPhysics | interpolated poses are published, the player's place first of all; where the movers are is read off their bodies; debris takes its steps |
@@ -241,6 +249,12 @@ all others.
 - **Threads.** Objects are registered and leave from any thread, in the middle of a turn too. Turns run on the primary
   thread, the offline life's as well: its update runs the scripts of the game, which reach the news, the map, the
   sounds and the windows, so there is no line it could work beside.
+
+**The life of the world takes no turns.** Its step (`src/xrLife`) is a job of the lane for work beside the frame, at
+most one at a time and none when nothing is due. It reads what the frame has told it and publishes a whole state that
+nobody changes any more; the system "life" then carries out what follows, in 0.25 ms of a frame: a squad that sets out,
+a seat, a birth, a death. What the scripts decided of it is asked there, on the primary thread ([`LIFE.md`](LIFE.md),
+"The step").
 
 `dar_scheduler` prints every class of objects with its turns, their cost and how late they came, and how long the updates
 took, since the last call.

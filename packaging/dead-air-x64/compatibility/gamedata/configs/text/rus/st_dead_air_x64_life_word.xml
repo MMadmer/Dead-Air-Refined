@@ -1,0 +1,1941 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<!-- news of the radio: one row for each kind of entry, told by somebody who saw it or heard of it -->
+	<string id="st_dead_air_x64_life_news_killed">
+		<text>$who убит $place. Стрелял $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_killed_2">
+		<text>Убит $who. Это произошло $place, убийца известен: $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_killed_3">
+		<text>$who погиб $place от руки человека. Его имя $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_killed_4">
+		<text>$who убит $place. Кто стрелял, неизвестно.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_killed_5">
+		<text>Убит $who. Подробностей пока нет.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_killed_by_beast">
+		<text>$who погиб $place. На него напали мутанты.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_killed_by_beast_2">
+		<text>Мутанты убили человека $place. Его звали $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_killed_by_beast_3">
+		<text>$who погиб в схватке с мутантами.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost">
+		<text>$who погиб $place. Причина неизвестна.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_2">
+		<text>$who погиб. Последний раз его видели $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_3">
+		<text>Погиб $who. Подробностей нет.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_field">
+		<text>$who погиб $place. Он попал в аномалию.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_field_2">
+		<text>Аномалии забрали человека $place. Его звали $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_field_3">
+		<text>$who погиб в аномалии.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_hazard">
+		<text>$who погиб $place. Он не успел добраться до укрытия.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_hazard_2">
+		<text>$who остался без укрытия и погиб. Это случилось $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_hazard_3">
+		<text>$who не успел в укрытие и погиб.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_wound">
+		<text>$who умер от ран $place. Помощь не успела.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_wound_2">
+		<text>$who скончался от ранений. Он был $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_wound_3">
+		<text>$who умер от ран.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_beast">
+		<text>$who погиб $place. На теле следы когтей.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_beast_2">
+		<text>$who погиб от нападения мутантов $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_lost_by_beast_3">
+		<text>$who погиб от нападения мутантов.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_wounded">
+		<text>$who ранен $place. Стрелял $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_wounded_2">
+		<text>$who получил ранение $place. Ему нужен врач.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_wounded_3">
+		<text>$who ранен. Требуются медикаменты.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_wounded_by_beast">
+		<text>$who ранен мутантом $place. Будьте осторожны в этих местах.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_wounded_by_beast_2">
+		<text>$who ранен при нападении мутантов.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_wounded_by_field">
+		<text>$who получил ожоги в аномалии $place. Он жив.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_wounded_by_field_2">
+		<text>$who пострадал в аномалии, но остался жив.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_saved">
+		<text>$whom был ранен $place. Помощь ему оказал $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_saved_2">
+		<text>$who спас раненого $place. Спасённого зовут $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_saved_3">
+		<text>$who спас раненого. Человек будет жить.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fought">
+		<text>Был бой $place: $who и его люди против $of. Погибших: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fought_2">
+		<text>Столкновение $place. Отряд вёл $who, противник: $about. Погибло: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fought_3">
+		<text>Был бой $place: $who и его люди против $of. Обошлось без погибших.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fought_4">
+		<text>Столкновение $place. Отряд вёл $who, противник: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fought_5">
+		<text>Был бой $place. Одну из сторон вёл $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fought_6">
+		<text>Слышали стрельбу $place. Там был бой.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fled">
+		<text>$who и его люди отступили после боя $place. Противник: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fled_2">
+		<text>Отряд отошёл с потерями $place. Старший $who, противник: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fled_3">
+		<text>$who отвёл людей после боя $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_fled_4">
+		<text>Отряд отступил после боя $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_robbed">
+		<text>Ограбление $place. Пострадал $who, нападавших вёл $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_robbed_2">
+		<text>$who ограблен $place. Среди нападавших узнали человека по имени $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_robbed_3">
+		<text>$who ограблен $place. Нападавшие скрылись.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_robbed_4">
+		<text>Людей грабят $place. Обходите это место.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_robbed_goods">
+		<text>Караван ограблен $place. Его вёл $who, похищено: $about. Нападавших вёл $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_robbed_goods_2">
+		<text>Караван ограблен $place. Похищено: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_robbed_goods_3">
+		<text>Караван ограблен. Груз потерян.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_paid_toll">
+		<text>Проход $place платный. $who отдал $amount, деньги принял $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_paid_toll_2">
+		<text>За проход $place берут деньги. С отряда получили $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_paid_toll_3">
+		<text>За проход $place берут деньги.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_came_in">
+		<text>В Зону вошёл новый отряд, старший $who. Их видели $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_came_in_2">
+		<text>Новые люди $place. Старший $who, это $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_came_in_3">
+		<text>В Зоне пополнение: новый отряд видели $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_left">
+		<text>$who покинул Зону. Он ушёл живым, последний раз его видели $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_left_2">
+		<text>$who вернулся на Большую землю.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_left_3">
+		<text>$who оставил Зону и ушёл домой.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_joined">
+		<text>$who принят в ряды $of. Его старший $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_joined_2">
+		<text>$who теперь в рядах $of.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_joined_3">
+		<text>$who нашёл себе новый отряд.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_turned">
+		<text>$who больше не узнаёт своих. Его видели $place, приближаться опасно.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_turned_2">
+		<text>$who потерял рассудок $place. Держитесь от него подальше.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_turned_3">
+		<text>$who попал под удар Зоны и потерял рассудок.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_taken">
+		<text>Лагерь $place захвачен. Теперь там $about, старший $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_taken_2">
+		<text>Сменились хозяева лагеря $place. Теперь там $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_taken_3">
+		<text>Лагерь $place перешёл в другие руки.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_lost">
+		<text>Лагерь $place разгромлен. Раньше его держали $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_lost_2">
+		<text>Лагерь $place пуст после боя. Там стояли $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_lost_3">
+		<text>Лагерь $place разгромлен.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_given">
+		<text>Лагерь $place оставлен. Там стояли $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_given_2">
+		<text>Люди ушли из лагеря $place. Раньше там были $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_given_3">
+		<text>Лагерь $place оставлен.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_settled">
+		<text>Пустовавший лагерь $place занят. Теперь там $about, старший $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_settled_2">
+		<text>Лагерь $place снова обитаем. Теперь там $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_place_settled_3">
+		<text>Лагерь $place снова обитаем.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_nest_cleared">
+		<text>Логово $of $place зачищено. Это сделал $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_nest_cleared_2">
+		<text>$who зачистил логово $place. Мутанты: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_nest_cleared_3">
+		<text>Логово $of $place опустело.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_nest_cleared_4">
+		<text>Логово мутантов $place опустело.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_nest_settled">
+		<text>Новое логово $place. Там поселились $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_nest_settled_2">
+		<text>Мутанты заняли место $place: $about. Обходите его стороной.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_nest_settled_3">
+		<text>Мутанты поселились $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_hunted">
+		<text>Удачная охота $place. Охотник $who, добыча: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_hunted_2">
+		<text>$who охотился $place. Одним мутантом стало меньше.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_hunted_3">
+		<text>Охотники добыли мутанта $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_found">
+		<text>$who нашёл артефакт $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_found_2">
+		<text>Аномалии $place отдали артефакт. Его забрал $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_found_3">
+		<text>$who вернулся из аномалий с находкой.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_delivered">
+		<text>Караван разгрузился $place. Груз: $about, старший $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_delivered_2">
+		<text>Снабжение доставлено $place. Груз: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_delivered_3">
+		<text>Караван разгрузился $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_caravan_lost">
+		<text>Караван не дошёл. Его ждали $place, груз: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_caravan_lost_2">
+		<text>Снабжение пропало в пути. Груза ждали $place: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_caravan_lost_3">
+		<text>Караван пропал в пути.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_ordered">
+		<text>Отряд вышел в поход, его ведёт $who. Цель: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_ordered_2">
+		<text>Отряд собран $place и вышел в поход.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_ordered_3">
+		<text>Отряд получил приказ и вышел в путь.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_ordered_goods">
+		<text>Караван вышел в путь, его ведёт $who. Груза ждут $place: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_ordered_goods_2">
+		<text>Снабжение в пути. Груза ждут $place: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_ordered_goods_3">
+		<text>Караван вышел в путь. Груз: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_began">
+		<text>$who собирает отряды $place. Противник: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_began_2">
+		<text>Готовится наступление. Отряды собираются $place, противник: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_began_3">
+		<text>Готовится наступление. Отряды собираются $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_over">
+		<text>Наступление остановлено. Лагерь $place удержали $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_over_2">
+		<text>Наступление $place не удалось. Отряды $of отбились.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_over_3">
+		<text>Наступление $place не удалось.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_over_counted">
+		<text>Наступление окончено, лагерь $place взят. Командовал $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_over_counted_2">
+		<text>Наступление окончено. Лагерь $place взят.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_campaign_over_counted_3">
+		<text>Наступление окончено успехом.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_truce_made">
+		<text>Заключено перемирие. Договорились $who и $whom, срок в днях: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_truce_made_2">
+		<text>Объявлено перемирие. Срок в днях: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_truce_made_3">
+		<text>Объявлено перемирие.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_emission">
+		<text>Выброс закончился. О погибших не сообщают.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_emission_2">
+		<text>Выброс прошёл. Выходить из укрытий безопасно.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_emission_counted">
+		<text>Выброс закончился. Погибших и потерявших рассудок: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_emission_counted_2">
+		<text>Выброс прошёл, пострадали люди. Всего: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_storm">
+		<text>Пси-шторм закончился. О пострадавших не сообщают.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_storm_2">
+		<text>Пси-шторм прошёл. Выходить из укрытий безопасно.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_storm_counted">
+		<text>Пси-шторм закончился. Пострадавших: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_storm_counted_2">
+		<text>Пси-шторм прошёл, пострадали люди. Всего: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_missing">
+		<text>Отряд не вернулся в срок, старший $who. Последний раз его видели $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_missing_2">
+		<text>$who не вышел на связь. Он был $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_missing_3">
+		<text>Отряд не вернулся в срок. Последний раз его видели $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_missing_4">
+		<text>Отряд не вернулся в срок.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_found_dead">
+		<text>$who найден мёртвым $place. Тело обнаружил $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_found_dead_2">
+		<text>Найдено тело $place. Имя погибшего $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_found_dead_3">
+		<text>$who найден мёртвым $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_found_dead_4">
+		<text>Найдено тело $place. Опознать погибшего не удалось.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_succeeded">
+		<text>$who принял дела, которые раньше вёл $whom. Искать его $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_succeeded_2">
+		<text>$who принял дела $place. Обращайтесь к нему.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_succeeded_3">
+		<text>$who принял дела. Обращайтесь к нему.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_dream_reached">
+		<text>$who добился того, ради чего пришёл в Зону.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_dream_reached_2">
+		<text>$who достиг своей цели. Такое случается редко.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_rose">
+		<text>$who заслужил уважение. Теперь с ним считаются.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_rose_2">
+		<text>Опыт человека по имени $who теперь признают все.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_evening">
+		<text>$who и $whom провели вечер вместе $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_evening_2">
+		<text>Спокойный вечер $place. Люди отдыхают.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_helped">
+		<text>$who выручил человека $place. Помощь получил $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_helped_2">
+		<text>$whom остался жив благодаря чужой помощи. Его выручил $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_helped_3">
+		<text>$who выручил человека в беде.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_threat">
+		<text>$who ищет человека по имени $whom. Причина серьёзная.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_threat_2">
+		<text>$whom разыскивается. По его следу идёт $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_threat_3">
+		<text>Отряд ищет человека по имени $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_threat_4">
+		<text>Отряд ищет своего обидчика.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_answered">
+		<text>На просьбу о помощи откликнулся $who. Помощь получил $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_answered_2">
+		<text>$whom просил о помощи и получил её. К нему пришёл $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_answered_3">
+		<text>На просьбу о помощи откликнулись.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_unanswered">
+		<text>$who просил о помощи $place. Никто не пришёл.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_unanswered_2">
+		<text>Просьба о помощи осталась без ответа. Помощи ждал $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_unanswered_3">
+		<text>Просьба о помощи осталась без ответа.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_cheated">
+		<text>$who не отдал обещанную плату. Без денег остался $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_cheated_2">
+		<text>$who не держит слова. $whom помог ему и не получил обещанного.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_cheated_3">
+		<text>$who не отдал обещанную плату.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_dealt">
+		<text>Сделка состоялась $place. Договорились $who и $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_dealt_2">
+		<text>$who и $whom закончили сделку. Товар передан.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_dealt_3">
+		<text>Сделка состоялась. Товар передан.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_studied">
+		<text>$who закончил замеры $place. Срок следующего выброса неизвестен.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_studied_2">
+		<text>Замеры $place закончены. Срок следующего выброса установить не удалось.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_studied_counted">
+		<text>$who закончил замеры $place. До выброса часов: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_news_studied_counted_2">
+		<text>Замеры $place закончены. До следующего выброса часов: $amount.</text>
+	</string>
+	<!-- the same by the one who did it -->
+	<string id="st_dead_air_x64_life_word_own_wounded">
+		<text>Меня ранили $place. Стрелял $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_wounded_2">
+		<text>Меня ранило $place. С тех пор хожу осторожнее.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_wounded_3">
+		<text>Я был ранен. Выжил.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_wounded_by_beast">
+		<text>На меня напал мутант $place. Еле отбился.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_wounded_by_beast_2">
+		<text>Мутант меня достал. Рана была серьёзная.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_wounded_by_field">
+		<text>Я попал в аномалию $place. Повезло, что жив.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_wounded_by_field_2">
+		<text>Я попал в аномалию. Повезло, что жив.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_saved">
+		<text>Я перевязал раненого $place. Его зовут $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_saved_2">
+		<text>Я помог раненому. Он будет жить.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_fought">
+		<text>Мы приняли бой $place, противник: $about. Погибших: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_fought_2">
+		<text>Мы приняли бой $place, противник: $about. Все остались живы.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_fought_3">
+		<text>Мы приняли бой $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_fled">
+		<text>Нам пришлось отступить $place. Противник: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_fled_2">
+		<text>Нам пришлось отступить $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_robbed">
+		<text>Меня ограбили $place. Их главаря зовут $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_robbed_2">
+		<text>Меня ограбили $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_robbed_3">
+		<text>Меня ограбили по дороге.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_robbed_goods">
+		<text>Мы вели караван, и нас ограбили $place. Забрали всё: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_robbed_goods_2">
+		<text>Наш караван ограбили.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_paid_toll">
+		<text>Я заплатил за проход $place. Отдал $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_paid_toll_2">
+		<text>Я заплатил за проход $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_came_in">
+		<text>Я недавно вошёл в Зону. Начинал $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_came_in_2">
+		<text>Я недавно вошёл в Зону.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_joined">
+		<text>Меня приняли в ряды $of. Старшим у нас $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_joined_2">
+		<text>Меня приняли в ряды $of.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_joined_3">
+		<text>Я теперь в другом отряде.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_place_taken">
+		<text>Мы взяли лагерь $place. Теперь он наш.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_place_settled">
+		<text>Мы заняли пустой лагерь $place. Обживаемся.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_nest_cleared">
+		<text>Мы зачистили логово $of $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_nest_cleared_2">
+		<text>Мы зачистили логово $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_hunted">
+		<text>Я охотился $place. Добыча: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_hunted_2">
+		<text>Я охотился $place. Вернулся не с пустыми руками.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_found">
+		<text>Я нашёл артефакт $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_found_2">
+		<text>Я нашёл артефакт. Ради этого сюда и идут.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_delivered">
+		<text>Мы довели караван и разгрузились $place. Груз: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_delivered_2">
+		<text>Мы довели караван до места.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_ordered">
+		<text>Мне поручили вести отряд. Сборы были $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_ordered_2">
+		<text>Мне поручили вести отряд.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_ordered_goods">
+		<text>Мне поручили караван. Груз: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_ordered_goods_2">
+		<text>Мне поручили караван.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_missing">
+		<text>Мы пропали со связи $place. Нас уже искали.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_missing_2">
+		<text>Мы пропали со связи. Нас уже искали.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_campaign_began">
+		<text>Я собираю отряды $place. Противник: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_campaign_began_2">
+		<text>Я собираю отряды.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_campaign_over">
+		<text>Мы наступали $place и отошли.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_campaign_over_counted">
+		<text>Мы наступали и взяли лагерь $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_truce_made">
+		<text>Мы договорились о перемирии. С той стороны слово дал $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_truce_made_2">
+		<text>Мы договорились о перемирии.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_succeeded">
+		<text>Я принял дела $place. Раньше их вёл $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_succeeded_2">
+		<text>Я принял дела $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_dream_reached">
+		<text>Я добился того, ради чего пришёл сюда.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_dream_reached_2">
+		<text>Я достиг своей цели. Не верится до сих пор.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_rose">
+		<text>Со мной теперь считаются. Это нелегко далось.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_evening">
+		<text>Мы провели вечер $place, со мной был $whom. Хороший человек.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_evening_2">
+		<text>Спокойный был вечер $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_helped">
+		<text>Я выручил человека $place. Его зовут $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_helped_2">
+		<text>Я выручил человека в беде.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_threat">
+		<text>Я ищу человека. Его зовут $whom, и у меня к нему счёт.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_threat_2">
+		<text>Я ищу одного человека. У меня к нему счёт.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_answered">
+		<text>Меня позвали на помощь, и я пришёл. Просил $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_answered_2">
+		<text>Меня позвали на помощь, и я пришёл.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_unanswered">
+		<text>Я просил о помощи $place. Никто не пришёл.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_unanswered_2">
+		<text>Я просил о помощи. Никто не пришёл.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_cheated">
+		<text>Я задолжал человеку и не отдал. Его зовут $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_dealt">
+		<text>Была у меня сделка $place. Договаривался со мной $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_dealt_2">
+		<text>Была у меня удачная сделка.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_studied">
+		<text>Я проводил замеры $place. Срок выброса они не показали.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_own_studied_counted">
+		<text>Я проводил замеры $place. Тогда до выброса оставалось часов: $amount.</text>
+	</string>
+	<!-- the same by the one it was done to, or who did it to somebody -->
+	<string id="st_dead_air_x64_life_word_met_killed">
+		<text>Мне пришлось убить человека $place. Его звали $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_killed_2">
+		<text>Мне пришлось убить человека. Говорить об этом не хочу.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_wounded">
+		<text>Я подстрелил человека $place. Его зовут $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_saved">
+		<text>Меня ранили $place, и помог мне $who. Я его должник.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_saved_2">
+		<text>Меня перевязал $who. Я его должник.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_fought">
+		<text>Мы приняли бой $place. Против нас стоял $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_fled">
+		<text>Мы приняли бой $place, и противник отступил.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_robbed">
+		<text>Мы забрали чужое $place. Гордиться нечем.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_paid_toll">
+		<text>Мы берём плату за проход $place. Последний отдал $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_paid_toll_2">
+		<text>Мы берём плату за проход $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_joined">
+		<text>К нам в отряд пришёл новый человек. Его зовут $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_campaign_began">
+		<text>На нас готовят наступление. Отряды собирает $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_campaign_over">
+		<text>На нас наступали $place. Мы устояли.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_campaign_over_counted">
+		<text>На нас наступали. Лагерь $place мы потеряли.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_truce_made">
+		<text>Мы договорились о перемирии. С той стороны слово дал $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_found_dead">
+		<text>Я нашёл тело $place. Это был $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_found_dead_2">
+		<text>Я нашёл тело $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_dream_reached">
+		<text>Меня нашёл человек, который давно искал. Его зовут $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_evening">
+		<text>У нас $place гостил $who. Посидели, поговорили.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_helped">
+		<text>Меня выручил $who. Это было $place, и я этого не забуду.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_helped_2">
+		<text>Меня выручил $who. Я этого не забуду.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_threat">
+		<text>Меня ищет $who. Встречаться с ним не хочу.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_answered">
+		<text>Я просил о помощи, и пришёл $who. Не каждый так поступит.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_cheated">
+		<text>Я помог человеку, а он не отдал обещанного. Его зовут $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_dealt">
+		<text>Была у меня сделка $place. Товар передал $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_met_dealt_2">
+		<text>Была у меня удачная сделка.</text>
+	</string>
+	<!-- the same to the face of the player, when he did it to somebody else -->
+	<string id="st_dead_air_x64_life_word_you_did_hunted">
+		<text>Ты удачно охотился $place. Добычу все видели: $about.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_hunted_2">
+		<text>Ты удачно охотился $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_nest_cleared">
+		<text>Ты зачистил логово $of $place. Людям стало спокойнее.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_nest_cleared_2">
+		<text>Ты зачистил логово $place. Людям стало спокойнее.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_found">
+		<text>Ты вынес артефакт из аномалий $place. Об этом говорят.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_found_2">
+		<text>Ты нашёл артефакт. Об этом говорят.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_paid_toll">
+		<text>Ты заплатил за проход $place. Деньги взял $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_paid_toll_2">
+		<text>Ты заплатил за проход $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_helped">
+		<text>Ты выручил человека $place. Его зовут $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_helped_2">
+		<text>Ты выручил человека в беде. Здесь это помнят.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_saved">
+		<text>Ты спас раненого $place. Его зовут $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_saved_2">
+		<text>Ты спас раненого. Здесь это помнят.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_answered">
+		<text>Ты пришёл на помощь, когда просил $whom. Это слышали многие.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_answered_2">
+		<text>Ты пришёл на помощь по радио. Это слышали многие.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_dealt">
+		<text>У тебя была сделка $place. Договаривался с тобой $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_dealt_2">
+		<text>У тебя была сделка, и ты сдержал слово.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_robbed">
+		<text>Тебя ограбили $place. Их главаря зовут $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_robbed_2">
+		<text>Тебя ограбили $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_did_robbed_3">
+		<text>Тебя ограбили по дороге.</text>
+	</string>
+	<!-- when it was done to the player, or he did it to somebody -->
+	<string id="st_dead_air_x64_life_word_you_met_killed">
+		<text>Ты убил человека $place. Его звали $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_killed_2">
+		<text>Ты убил человека. Его звали $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_killed_3">
+		<text>Ты убил человека. Об этом знают.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_wounded">
+		<text>Ты ранил человека $place. Его зовут $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_wounded_2">
+		<text>Ты ранил человека. Об этом знают.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_robbed">
+		<text>Ты ограбил человека $place. Его зовут $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_robbed_2">
+		<text>Ты ограбил человека. Об этом знают.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_threat">
+		<text>Тебя ищет $who. Причина серьёзная, будь осторожен.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_threat_2">
+		<text>Тебя ищут. Будь осторожен.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_saved">
+		<text>Тебя перевязал $who. Повезло, что он был рядом.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_met_helped">
+		<text>Тебя выручил $who. Повезло, что он был рядом.</text>
+	</string>
+	<!-- between the player and the one who speaks: first the player's deed, then the speaker's -->
+	<string id="st_dead_air_x64_life_word_you_me_helped">
+		<text>Ты выручил меня $place. Я этого не забуду.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_helped_2">
+		<text>Ты меня выручил. Я этого не забуду.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_saved">
+		<text>Ты спас меня $place. Я твой должник.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_saved_2">
+		<text>Ты спас мне жизнь. Я твой должник.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_answered">
+		<text>Я просил о помощи, и пришёл ты. Спасибо.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_dealt">
+		<text>У нас с тобой была сделка $place. Претензий нет.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_dealt_2">
+		<text>У нас с тобой была сделка. Претензий нет.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_paid_toll">
+		<text>Ты заплатил нам за проход $place. Вопросов к тебе нет.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_paid_toll_2">
+		<text>Ты заплатил нам за проход. Вопросов к тебе нет.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_robbed">
+		<text>Мы взяли с тебя своё $place. На этом всё.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_you_me_robbed_2">
+		<text>Мы взяли с тебя своё. На этом всё.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_wounded">
+		<text>Ты ранил меня $place. Я это помню.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_wounded_2">
+		<text>Ты меня ранил. Я это помню.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_robbed">
+		<text>Ты ограбил меня $place. Я это помню.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_robbed_2">
+		<text>Ты меня ограбил. Я это помню.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_threat">
+		<text>Я искал тебя. У меня к тебе счёт.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_saved">
+		<text>Я перевязал тебя $place. Рад, что ты на ногах.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_saved_2">
+		<text>Я тебя перевязал. Рад, что ты на ногах.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_helped">
+		<text>Я выручил тебя $place. Рад, что ты на ногах.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_helped_2">
+		<text>Я тебя выручил. Рад, что ты на ногах.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_evening">
+		<text>Мы с тобой сидели у костра $place. Хороший был вечер.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_me_you_evening_2">
+		<text>Мы с тобой сидели у костра. Хороший был вечер.</text>
+	</string>
+	<!-- factions: whom it is about, then the same after "of" -->
+	<string id="st_dead_air_x64_life_word_faction_stalker">
+		<text>одиночки</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_stalker">
+		<text>одиночек</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_stalker">
+		<text>одиночку</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_stalker">
+		<text>одиночками</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_stalker">
+		<text>одиночкой</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_bandit">
+		<text>бандиты</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_bandit">
+		<text>бандитов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_bandit">
+		<text>бандита</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_bandit">
+		<text>бандитами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_bandit">
+		<text>бандитом</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_killer">
+		<text>наёмники</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_killer">
+		<text>наёмников</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_killer">
+		<text>наёмника</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_killer">
+		<text>наёмниками</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_killer">
+		<text>наёмником</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_dolg">
+		<text>долговцы</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_dolg">
+		<text>долговцев</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_dolg">
+		<text>долговца</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_dolg">
+		<text>долговцами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_dolg">
+		<text>долговцем</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_freedom">
+		<text>свободовцы</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_freedom">
+		<text>свободовцев</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_freedom">
+		<text>свободовца</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_freedom">
+		<text>свободовцами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_freedom">
+		<text>свободовцем</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_army">
+		<text>военные</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_army">
+		<text>военных</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_army">
+		<text>военного</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_army">
+		<text>военными</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_army">
+		<text>военным</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_monolith">
+		<text>монолитовцы</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_monolith">
+		<text>монолитовцев</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_monolith">
+		<text>монолитовца</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_monolith">
+		<text>монолитовцами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_monolith">
+		<text>монолитовцем</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_csky">
+		<text>люди Чистого неба</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_csky">
+		<text>людей Чистого неба</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_csky">
+		<text>человека Чистого неба</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_csky">
+		<text>людьми Чистого неба</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_csky">
+		<text>человеком Чистого неба</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_ecolog">
+		<text>учёные</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_ecolog">
+		<text>учёных</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_ecolog">
+		<text>учёного</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_ecolog">
+		<text>учёными</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_ecolog">
+		<text>учёным</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_zombied">
+		<text>зомбированные</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_zombied">
+		<text>зомбированных</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_zombied">
+		<text>зомбированного</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_zombied">
+		<text>зомбированными</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_zombied">
+		<text>зомбированным</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_trader">
+		<text>торговцы</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_trader">
+		<text>торговцев</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_trader">
+		<text>торговца</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_trader">
+		<text>торговцами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_trader">
+		<text>торговцем</text>
+	</string>
+	<!-- species, in the same two forms -->
+	<string id="st_dead_air_x64_life_word_faction_any">
+		<text>чужие</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_any">
+		<text>чужих</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_of_one_any">
+		<text>чужого</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_any">
+		<text>чужими</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_faction_by_one_any">
+		<text>чужим</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_any">
+		<text>товар</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_of_any">
+		<text>товара</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_any">
+		<text>мутанты</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_any">
+		<text>мутантов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_any">
+		<text>мутанта</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_any">
+		<text>мутантами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_any">
+		<text>мутантом</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_tushkano">
+		<text>тушканы</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_tushkano">
+		<text>тушканов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_tushkano">
+		<text>тушкана</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_tushkano">
+		<text>тушканами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_tushkano">
+		<text>тушканом</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_rat">
+		<text>крысы</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_rat">
+		<text>крыс</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_rat">
+		<text>крысу</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_rat">
+		<text>крысами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_rat">
+		<text>крысой</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_dog">
+		<text>слепые псы</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_dog">
+		<text>слепых псов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_dog">
+		<text>слепого пса</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_dog">
+		<text>слепыми псами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_dog">
+		<text>слепым псом</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_pseudodog">
+		<text>псевдособаки</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_pseudodog">
+		<text>псевдособак</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_pseudodog">
+		<text>псевдособаку</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_pseudodog">
+		<text>псевдособаками</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_pseudodog">
+		<text>псевдособакой</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_psy_dog">
+		<text>псевдособаки</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_psy_dog">
+		<text>псевдособак</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_psy_dog">
+		<text>псевдособаку</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_psy_dog">
+		<text>псевдособаками</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_psy_dog">
+		<text>псевдособакой</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_flesh">
+		<text>плоти</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_flesh">
+		<text>плотей</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_flesh">
+		<text>плоть</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_flesh">
+		<text>плотями</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_flesh">
+		<text>плотью</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_boar">
+		<text>кабаны</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_boar">
+		<text>кабанов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_boar">
+		<text>кабана</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_boar">
+		<text>кабанами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_boar">
+		<text>кабаном</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_cat">
+		<text>коты</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_cat">
+		<text>котов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_cat">
+		<text>кота</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_cat">
+		<text>котами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_cat">
+		<text>котом</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_snork">
+		<text>снорки</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_snork">
+		<text>снорков</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_snork">
+		<text>снорка</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_snork">
+		<text>снорками</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_snork">
+		<text>снорком</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_zombie">
+		<text>зомби</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_zombie">
+		<text>зомби</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_zombie">
+		<text>зомби</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_zombie">
+		<text>зомби</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_zombie">
+		<text>зомби</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_burer">
+		<text>бюреры</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_burer">
+		<text>бюреров</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_burer">
+		<text>бюрера</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_burer">
+		<text>бюрерами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_burer">
+		<text>бюрером</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_bloodsucker">
+		<text>кровососы</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_bloodsucker">
+		<text>кровососов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_bloodsucker">
+		<text>кровососа</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_bloodsucker">
+		<text>кровососами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_bloodsucker">
+		<text>кровососом</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_controller">
+		<text>контролёры</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_controller">
+		<text>контролёров</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_controller">
+		<text>контролёра</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_controller">
+		<text>контролёрами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_controller">
+		<text>контролёром</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_chimera">
+		<text>химеры</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_chimera">
+		<text>химер</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_chimera">
+		<text>химеру</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_chimera">
+		<text>химерами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_chimera">
+		<text>химерой</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_giant">
+		<text>псевдогиганты</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_giant">
+		<text>псевдогигантов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_giant">
+		<text>псевдогиганта</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_giant">
+		<text>псевдогигантами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_giant">
+		<text>псевдогигантом</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_gigant">
+		<text>псевдогиганты</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_gigant">
+		<text>псевдогигантов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_gigant">
+		<text>псевдогиганта</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_gigant">
+		<text>псевдогигантами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_gigant">
+		<text>псевдогигантом</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_poltergeist">
+		<text>полтергейсты</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_poltergeist">
+		<text>полтергейстов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_poltergeist">
+		<text>полтергейста</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_poltergeist">
+		<text>полтергейстами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_poltergeist">
+		<text>полтергейстом</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_fracture">
+		<text>изломы</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_fracture">
+		<text>изломов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_fracture">
+		<text>излома</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_fracture">
+		<text>изломами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_fracture">
+		<text>изломом</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_izlom">
+		<text>изломы</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_izlom">
+		<text>изломов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_izlom">
+		<text>излома</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_izlom">
+		<text>изломами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_izlom">
+		<text>изломом</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_karlik">
+		<text>карлики</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_karlik">
+		<text>карликов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_karlik">
+		<text>карлика</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_karlik">
+		<text>карликами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_karlik">
+		<text>карликом</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_lurker">
+		<text>ночные охотники</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_lurker">
+		<text>ночных охотников</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_lurker">
+		<text>ночного охотника</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_lurker">
+		<text>ночными охотниками</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_lurker">
+		<text>ночным охотником</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_psysucker">
+		<text>пси-кровососы</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_psysucker">
+		<text>пси-кровососов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_psysucker">
+		<text>пси-кровососа</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_psysucker">
+		<text>пси-кровососами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_psysucker">
+		<text>пси-кровососом</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_bird">
+		<text>вороны</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_bird">
+		<text>ворон</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_bird">
+		<text>ворону</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_bird">
+		<text>воронами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_bird">
+		<text>вороной</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_crow">
+		<text>вороны</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_crow">
+		<text>ворон</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_of_one_crow">
+		<text>ворону</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_crow">
+		<text>воронами</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_family_by_one_crow">
+		<text>вороной</text>
+	</string>
+	<!-- goods, in the same two forms -->
+	<string id="st_dead_air_x64_life_word_good_meals">
+		<text>продукты</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_of_meals">
+		<text>продуктов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_dressings">
+		<text>медикаменты</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_of_dressings">
+		<text>медикаментов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_rounds">
+		<text>патроны</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_of_rounds">
+		<text>патронов</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_arms">
+		<text>оружие</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_of_arms">
+		<text>оружия</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_kit">
+		<text>снаряжение</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_of_kit">
+		<text>снаряжения</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_artefacts">
+		<text>артефакты</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_good_of_artefacts">
+		<text>артефактов</text>
+	</string>
+	<!-- where and when -->
+	<string id="st_dead_air_x64_life_word_at_level">
+		<text>в местности "$place"</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_when_today">
+		<text>Это было совсем недавно.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_when_yesterday">
+		<text>С тех пор прошло около суток.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_when_days">
+		<text>С тех пор прошло дней: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_heard">
+		<text>Сам я не видел, но слышал. $story</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_heard_2">
+		<text>Об этом рассказывают. $story</text>
+	</string>
+	<!-- the talk: how he meets the player -->
+	<string id="st_dead_air_x64_life_word_greet_first">
+		<text>Здравствуй. Меня зовут $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_first_2">
+		<text>Мы не знакомы. Меня зовут $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_friend">
+		<text>Рад встрече. О тебе хорошо отзываются.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_friend_2">
+		<text>Здравствуй. О тебе я слышал только хорошее.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_again">
+		<text>Здравствуй. Мы уже встречались.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_again_2">
+		<text>Снова ты. Слушаю.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_joined">
+		<text>Здравствуй. С нашей встречи многое изменилось, теперь я в рядах $of.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_joined_2">
+		<text>Здравствуй. С нашей встречи многое изменилось.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_rose">
+		<text>Здравствуй. С нашей встречи я многому научился.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_rose_2">
+		<text>Снова встретились. Теперь со мной считаются.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_moved">
+		<text>Здравствуй. Я перебрался, теперь живу $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_moved_2">
+		<text>Здравствуй. Я живу теперь в другом месте.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_news">
+		<text>Здравствуй. С нашей встречи кое-что произошло, спрашивай.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_news_2">
+		<text>Снова встретились. Мне есть что рассказать.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_greet_wounded">
+		<text>Я ранен. Говори быстро.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_listens">
+		<text>Слушаю.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_knows_nothing">
+		<text>Мне нечего сказать.</text>
+	</string>
+	<!-- the talk: who he is, where he goes, what he wants -->
+	<string id="st_dead_air_x64_life_word_who">
+		<text>Меня зовут $who, я из $of. Дней в Зоне: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_who_2">
+		<text>Меня зовут $who, я из $of. В Зоне я недавно.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_who_3">
+		<text>Меня зовут $who. В Зоне я недавно.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_who_4">
+		<text>Меня зовут $who. Дней в Зоне: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_who_home">
+		<text>Живу я $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_where_ordered">
+		<text>У меня приказ. Больше ничего сказать не могу.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_where_secret">
+		<text>Это тебя не касается.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_where_seeks">
+		<text>Я ищу человека. Его зовут $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_where_to">
+		<text>Мой путь лежит дальше. Нужно быть $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_where_to_2">
+		<text>Я в пути. Дела.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_where_stays">
+		<text>Никуда. Пока остаюсь на месте.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_mark">
+		<text>Для наших там самое место.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_need">
+		<text>Нужда заставляет.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_hour">
+		<text>Сейчас для этого самое время.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_character">
+		<text>Мне это по душе.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_dream">
+		<text>Так я ближе к тому, зачем сюда пришёл.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_road">
+		<text>Идти недалеко.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_risk">
+		<text>Дорога туда спокойная.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_room">
+		<text>Народу там немного.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_fresh">
+		<text>Давно там не был.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_reason_habit">
+		<text>Я туда часто хожу.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_dream_none">
+		<text>Дожить до утра. Большего не загадываю.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_seen_nothing">
+		<text>Ничего особенного. Всё тихо.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_seen_all">
+		<text>Больше мне рассказать нечего.</text>
+	</string>
+	<!-- needs -->
+	<string id="st_dead_air_x64_life_word_offer_goods">
+		<text>Нам не хватает $of. Нужное количество: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_goods_2">
+		<text>На базе кончается запас $of. Принеси, сколько нужно: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_nest">
+		<text>Логово $of $place не даёт нам покоя. Его нужно зачистить.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_nest_2">
+		<text>Мутанты поселились слишком близко, $place. Пока там логово $of, людям не пройти.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_nest_3">
+		<text>Логово мутантов не даёт нам покоя. Его нужно зачистить.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_missing">
+		<text>Пропал отряд $of. Последний раз его видели $place, найди людей или узнай, что с ними.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_missing_2">
+		<text>Наш отряд не вернулся. Последний раз его видели $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_missing_3">
+		<text>Наш отряд не вернулся. Узнай, что с ним.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_killer">
+		<text>$whom убил нашего человека $place. Он не должен уйти от ответа.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_killer_2">
+		<text>$whom убил нашего человека. Он не должен уйти от ответа.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_killer_3">
+		<text>Нашего человека убили. Виновный не должен уйти от ответа.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_escort">
+		<text>К нам идёт караван, и охраны у него мало. Встреть его и доведи до базы.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_escort_2">
+		<text>Мы ждём караван, дорога опасная. Проводи его до базы.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_captive">
+		<text>$whom попал в плен. Его держат $place, и его нужно освободить.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_captive_2">
+		<text>Наш человек попал в плен. Его нужно освободить.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_offer_pay">
+		<text>Плата: $amount руб.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_need_accepted">
+		<text>Договорились. Жду вестей.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_need_refused">
+		<text>Дело твоё. Неволить не стану.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_need_given_up">
+		<text>Жаль. Поищу другого.</text>
+	</string>
+	<!-- needs that are no more -->
+	<string id="st_dead_air_x64_life_word_gone">
+		<text>Уже не нужно. Вопрос решён.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_goods">
+		<text>Уже не нужно. Запас $of пополнили без тебя.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_goods_2">
+		<text>Уже не нужно. Снабжение пришло.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_nest">
+		<text>Уже не нужно. Логово $of $place опустело.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_nest_2">
+		<text>Уже не нужно. Логово опустело.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_missing">
+		<text>Уже не нужно. Люди вернулись.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_missing_dead">
+		<text>Искать больше некого. Эти люди погибли.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_killer">
+		<text>Уже не нужно. $whom мёртв.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_killer_2">
+		<text>Уже не нужно. Тот человек мёртв.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_escort">
+		<text>Уже не нужно. Караван дошёл сам.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_escort_lost">
+		<text>Провожать больше некого. Караван погиб в пути.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_captive">
+		<text>Поздно. $whom мёртв.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_gone_captive_2">
+		<text>Поздно. Пленник мёртв.</text>
+	</string>
+	<!-- needs the player has met -->
+	<string id="st_dead_air_x64_life_word_done_goods">
+		<text>Всё на месте. Спасибо, вот плата.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_done_nest">
+		<text>Логово пусто, люди это уже видели. Вот плата.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_done_missing">
+		<text>Теперь мы знаем, что с ними. Спасибо, вот плата.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_done_killer">
+		<text>Значит, $whom мёртв. Долг уплачен, вот деньги.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_done_killer_2">
+		<text>Значит, он мёртв. Долг уплачен, вот деньги.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_done_escort">
+		<text>Караван дошёл. Спасибо, вот плата.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_done_captive">
+		<text>$whom на свободе. Мы этого не забудем, вот плата.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_done_captive_2">
+		<text>Он на свободе. Мы этого не забудем, вот плата.</text>
+	</string>
+	<!-- tasks in the PDA -->
+	<string id="st_dead_air_x64_life_word_task_title_goods">
+		<text>Снабжение: $about</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_nest">
+		<text>Зачистка логова: $about</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_nest_2">
+		<text>Зачистка логова</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_missing">
+		<text>Поиск пропавшего отряда</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_killer">
+		<text>Найти убийцу: $whom</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_killer_2">
+		<text>Найти убийцу</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_escort">
+		<text>Проводить караван</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_captive">
+		<text>Освободить пленника: $whom</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_title_captive_2">
+		<text>Освободить пленника</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_goods">
+		<text>Принести на базу $about в количестве: $amount. Заказчик: $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_goods_2">
+		<text>Принести на базу $about в количестве: $amount.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_nest">
+		<text>Зачистить логово $of $place. Заказчик: $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_nest_2">
+		<text>Зачистить логово $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_nest_3">
+		<text>Зачистить логово мутантов.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_missing">
+		<text>Найти отряд, который последний раз видели $place. Заказчик: $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_missing_2">
+		<text>Найти отряд, который не вернулся в срок.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_killer">
+		<text>Убить человека по имени $whom. Заказчик: $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_killer_2">
+		<text>Убить человека, указанного на карте.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_escort">
+		<text>Встретить караван и дойти с ним до базы. Заказчик: $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_escort_2">
+		<text>Встретить караван и дойти с ним до базы.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_captive">
+		<text>Освободить человека по имени $whom, которого держат $place. Заказчик: $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_text_captive_2">
+		<text>Освободить пленника, указанного на карте.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_report">
+		<text>Дело сделано. Доложить заказчику: $who.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_report_2">
+		<text>Дело сделано. Доложить заказчику.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_failed">
+		<text>Задание провалено.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_failed_escort">
+		<text>Караван не дошёл с вами до базы. Задание провалено.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_failed_captive">
+		<text>Пленник погиб. Задание провалено.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_ended">
+		<text>Дело решилось без вас.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_ended_goods">
+		<text>Запасы пополнили без вас. Помощь больше не нужна.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_task_given_up">
+		<text>Вы отказались от задания.</text>
+	</string>
+	<!-- the PDA of a dead man -->
+	<string id="st_dead_air_x64_life_word_body_title">
+		<text>КПК погибшего: $who</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_body_way">
+		<text>Последняя отметка на карте: он собирался быть $place.</text>
+	</string>
+	<!-- what the player says -->
+	<string id="st_dead_air_x64_life_word_ask">
+		<text>Хочу поговорить.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_who">
+		<text>Кто ты такой?</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_where">
+		<text>Куда направляешься?</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_seen">
+		<text>Что видел в последнее время?</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_dream">
+		<text>Чего ты хочешь от Зоны?</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_need">
+		<text>Нужна ли вам помощь?</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_other_need">
+		<text>Есть ли что-нибудь ещё?</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_accept">
+		<text>Я возьмусь.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_refuse">
+		<text>Нет, не сейчас.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_report">
+		<text>Дело сделано.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_hand_over">
+		<text>Я принёс, что ты просил.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_gone">
+		<text>Помощь ещё нужна?</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_give_up">
+		<text>Я не смогу этого сделать.</text>
+	</string>
+	<string id="st_dead_air_x64_life_word_ask_leave">
+		<text>Мне пора.</text>
+	</string>
+</string_table>

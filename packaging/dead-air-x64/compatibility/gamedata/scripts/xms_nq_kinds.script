@@ -1417,6 +1417,86 @@ K["chance"] = {
 	test = function(ctx, p) return math.random(100) <= (p.percent or 0) end,
 }
 
+-- ============================================================================ conds: the life of the world
+-- Asked of xms.life, whose answers are copies: what is not known there is not so.
+local function life_api()
+	return xms and xms.life or nil
+end
+
+-- A person of the life as npc_matches takes one. The departed keep a name alone, so a reference by
+-- section or profile knows them while their object is there and by their id and story afterwards.
+local function life_record(life, serial, id)
+	local row = life.person({ serial = serial }) or {}
+	local se = id and util.se_by_id(id)
+	return {
+		id = id, story = id and util.story_id_of(id), profile = row.profile or util.se_profile(se),
+		section = util.se_section_name(se), community = row.community or util.se_community(se),
+	}
+end
+
+local function incident_matches(ctx, p, row)
+	if (p.told and row.told ~= p.told) then return false end
+	if (p.what and row.kind ~= p.what) then return false end
+	if (p.smart and row.place ~= p.smart) then return false end
+	if (p.seen and not row.seen) then return false end
+	if not (p.who or p.community) then return true end
+	local life = life_api()
+	local who = row.who_serial and life_record(life, row.who_serial, row.who_id)
+	local whom = row.whom_serial and life_record(life, row.whom_serial, row.whom_id)
+	if (p.community and row.community ~= p.community and not (who and who.community == p.community)
+		and not (whom and whom.community == p.community)) then return false end
+	return not p.who or (who and util.npc_matches(ctx, p.who, who)) or (whom and util.npc_matches(ctx, p.who, whom)) or false
+end
+
+K["event.incident"] = {
+	test = function(ctx, p, evt) return incident_matches(ctx, p, evt.row) end,
+}
+
+K["incident_happened"] = {
+	test = function(ctx, p)
+		local life = life_api()
+		local now = life and life.now()
+		local secs, is_game = util.duration_secs(p.within)
+		if not (now and secs) then return false end
+		local rows = life.incidents({
+			since = now - (is_game and secs or secs * level.get_time_factor()), kind = p.told or p.what, place = p.smart, limit = 1024,
+		})
+		for _, row in ipairs(rows or {}) do
+			if (incident_matches(ctx, p, row)) then return true end
+		end
+		return false
+	end,
+}
+
+K["person_is"] = {
+	test = function(ctx, p)
+		local life = life_api()
+		local se = life and util.resolve_npc_se(ctx, p.npc)
+		local row = se and life.person(se.id)
+		if not (row) then return false end
+		for _, name in ipairs({ "community", "calling", "class", "step", "outing", "activity" }) do
+			if (p[name] and row[name] ~= p[name]) then return false end
+		end
+		return not p.smart or row.place == p.smart
+	end,
+}
+
+K["place_held_by"] = {
+	test = function(ctx, p)
+		local life = life_api()
+		local row = life and life.place(p.smart)
+		return row ~= nil and row.owner == p.community
+	end,
+}
+
+K["zone_age"] = {
+	test = function(ctx, p)
+		local life = life_api()
+		local days = life and life.age(p.region)
+		return days ~= nil and days >= (p.from or 0) and (p.to == nil or days < p.to)
+	end,
+}
+
 K["any"] = {
 	test = function(ctx, p, evt)
 		for _, c in ipairs(p.of or {}) do

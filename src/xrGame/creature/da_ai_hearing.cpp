@@ -14,6 +14,7 @@
 #include "item/InventoryOwner.h"
 #include "object/Level.h"
 #include "creature/memory_manager.h"
+#include "creature/enemy_manager.h"
 #include "item/Missile.h"
 #include "creature/sound_memory_manager.h"
 #include "creature/stalker_movement_manager_smart_cover.h"
@@ -163,7 +164,7 @@ u32 danger_type(const CAI_Stalker& hearer, u32 type, const CEntityAlive* source)
     }
     if (is_type(type, SOUND_TYPE_DYING))
         return CDangerObject::eDangerTypeEntityDeath;
-    if (source && hearer.is_relation_enemy(source))
+    if (source && hearer.is_relation_enemy(source) && !HeldFire::between(hearer, *source))
         return CDangerObject::eDangerTypeEnemySound;
     return CDangerObject::eDangerTypeDummy;
 }
@@ -275,7 +276,7 @@ void emit_noise(const Fvector& position, float loudness, Noise kind, const CGame
 
         const Estimate estimate = heard_estimate(*hearer, maker, kind, position, false);
         // A noise nobody can be put to is a possible enemy; a known source is judged like its sounds.
-        if (!source || hearer->is_relation_enemy(source))
+        if (!source || (hearer->is_relation_enemy(source) && !HeldFire::between(*hearer, *source)))
             Know::suspect(*hearer, estimate, CDangerObject::eDangerTypeEnemySound, CDangerObject::eDangerPerceiveTypeSound);
         if (source)
             Know::observe(*hearer, source, estimate);

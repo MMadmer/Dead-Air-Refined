@@ -7,6 +7,7 @@
 #include "place/BreakableObject.h"
 #include "level/GamePersistent.h"
 #include "base/Hit.h"
+#include "base/clsid_game.h"
 #include "object/Level.h"
 #include "object/ParticlesObject.h"
 #include "object/ParticlesPlayer.h"
@@ -14,6 +15,7 @@
 #include "object/entity_alive.h"
 #include "base/section_defs.h"
 #include "object/triggers/LevelTriggers.h"
+#include "alife/life_view.h"
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 #include "player/zone_effector.h"
 
@@ -87,6 +89,7 @@ bool CCustomZone::net_Spawn(CSE_Abstract* DC)
 
     m_power = kind().power.value_or(said->m_maxPower);
     m_owner_id = said->m_owner_id;
+    m_laid = m_owner_id != u32(-1);
     if (m_owner_id < ObjectTable::no_id)
         g_objects.watch(u16(m_owner_id), m_owner, MakeDelegate<&CCustomZone::OwnerGone>(this));
     else
@@ -494,7 +497,7 @@ void CCustomZone::Strike(Contact& contact, const Fvector& direction, float power
     constexpr float felt = 0.01f;
     if (power <= felt)
         return;
-    HitBody(contact, direction, power);
+    HitBody(*contact.object, direction, power, kind().impulse * power * contact.body->GetMass(), GetHitType());
 
     CGameObject& object = *contact.object;
     m_strike_sound.play_at_pos(nullptr, object.Position());
@@ -506,7 +509,16 @@ void CCustomZone::Strike(Contact& contact, const Fvector& direction, float power
 
 void CCustomZone::HitBody(Contact& contact, const Fvector& direction, float power)
 {
+    power *= Growth();
     HitBody(*contact.object, direction, power, kind().impulse * power * contact.body->GetMass(), GetHitType());
+}
+
+// A campfire is no anomaly, and what an artefact leaves is as strong as the artefact.
+float CCustomZone::Growth() const
+{
+    if (m_laid || CLS_ID == CLSID_Z_CAMPFIRE)
+        return 1.f;
+    return float(LifeView::Curve(life::Curves::Anomalies)) / float(life::whole);
 }
 
 void CCustomZone::HitBody(

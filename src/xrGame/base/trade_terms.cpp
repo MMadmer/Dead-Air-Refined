@@ -8,12 +8,16 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <utility>
 
 namespace
 {
 constexpr u32 MOST_EXPENSIVE = 1000000;
 
 TradeLists g_everybodys;
+std::unique_ptr<const TradeGoods> g_goods;
+xr_vector<TradeDeal> g_deals;
 
 // The lists by a hash of their lines. The texts are the engine's shared strings: equal ones are one.
 xr_multimap<u64, TradeList::Ref>& known_lists()
@@ -142,3 +146,118 @@ u32 trade_price(float cost, float worn, float share, float extra, std::optional<
         price = u32(iFloor(float(price) * *discount));
     return std::clamp(price, 1u, MOST_EXPENSIVE);
 }
+
+xr_vector<TradeGoods::Condition> TradeGoods::conditions(const shared_str& row, pcstr line)
+{
+    xr_vector<Condition> found;
+    if (!pSettings->line_exist(row.c_str(), line))
+        return found;
+    const pcstr text = pSettings->r_string(row, line);
+    for (int i = 0, count = _GetItemCount(text); i < count; ++i)
+    {
+        string256 item;
+        _GetItem(text, i, item);
+        const pcstr sign = strpbrk(item, "<>");
+        string256 key{};
+        if (sign)
+        {
+            xr_strcpy(key, item);
+            key[sign - item] = 0;
+            _Trim(key);
+        }
+        if (*key)
+            found.push_back({key, float(atof(sign + 1)), *sign == '<'});
+        else if (*item)
+            Msg("! [LIFE] [%s] %s: [%s] is not <key> > <number>", row.c_str(), line, item);
+    }
+    return found;
+}
+
+TradeGoods::TradeGoods(std::span<const shared_str> rows)
+{
+    m_rows.resize(std::min<size_t>(rows.size(), kinds));
+    for (size_t i = 0; i < m_rows.size(); ++i)
+    {
+        Row& row = m_rows[i];
+        const shared_str& section = rows[i];
+        if (!pSettings->section_exist(section) || !pSettings->line_exist(section.c_str(), "classes"))
+        {
+            Msg("! [LIFE] [%s] says no classes: its things are not told from others", section.c_str());
+            continue;
+        }
+        const pcstr classes = pSettings->r_string(section, "classes");
+        for (int item = 0, count = _GetItemCount(classes); item < count; ++item)
+        {
+            string256 name;
+            if (*_GetItem(classes, item, name))
+                row.classes.emplace_back(name);
+        }
+        row.any = conditions(section, "any");
+        row.none = conditions(section, "none");
+        row.price_most = READ_IF_EXISTS(pSettings, r_s32, section, "price_most", row.price_most);
+        row.price_least = READ_IF_EXISTS(pSettings, r_s32, section, "price_least", row.price_least);
+        row.kept_sold = READ_IF_EXISTS(pSettings, r_u32, section, "kept_sold", 0);
+    }
+}
+
+bool TradeGoods::fits(const Row& row, const shared_str& section, const xr_string& of_class, bool whole_name)
+{
+    const bool named = std::ranges::any_of(row.classes, [&](const xr_string& name) {
+        const bool prefix = name.back() == '*';
+        if (prefix == whole_name)
+            return false;
+        return prefix ? 0 == strncmp(of_class.c_str(), name.c_str(), name.size() - 1) : of_class == name;
+    });
+    const auto holds = [&](const Condition& condition) {
+        const float value = READ_IF_EXISTS(pSettings, r_float, section, condition.key.c_str(), 0.0f);
+        return condition.less ? value < condition.bound : value > condition.bound;
+    };
+    return named && (row.any.empty() || std::ranges::any_of(row.any, holds)) && std::ranges::none_of(row.none, holds);
+}
+
+u8 TradeGoods::kind_of(const shared_str& section) const
+{
+    if (const auto known = m_kinds.find(section); known != m_kinds.end())
+        return known->second;
+
+    u8 kind = no_kind;
+    if (pSettings->section_exist(section) && pSettings->line_exist(section.c_str(), "class"))
+    {
+        const xr_string of_class = pSettings->r_string(section, "class");
+        for (const bool whole_name : {true, false})
+            for (size_t i = 0; i < m_rows.size() && kind == no_kind; ++i)
+                if (fits(m_rows[i], section, of_class, whole_name))
+                    kind = u8(i);
+    }
+    m_kinds.insert_or_assign(section, kind);
+    return kind;
+}
+
+u32 TradeGoods::price(u32 of_the_files, u8 kind, s32 index) const
+{
+    if (kind >= m_rows.size() || index == usual)
+        return of_the_files;
+    const Row& row = m_rows[kind];
+    const bool scarce = index < usual;
+    const s32 steps = scarce ? usual - std::max(index, scarcest) : std::min(index, fullest) - usual;
+    const s32 end = scarce ? usual - scarcest : fullest - usual;
+    const s64 share = usual + s64((scarce ? row.price_most : row.price_least) - usual) * steps / end;
+    return u32(std::clamp<s64>(of_the_files * share / usual, 1, MOST_EXPENSIVE));
+}
+
+const TradeGoods* trade_goods() { return g_goods.get(); }
+void set_trade_goods(std::unique_ptr<const TradeGoods> goods) { g_goods = std::move(goods); }
+
+void note_deal(u16 trader, u8 kind, s64 worth)
+{
+    if (kind == TradeGoods::no_kind || !worth)
+        return;
+    const auto same = std::ranges::find_if(
+        g_deals, [&](const TradeDeal& deal) { return deal.trader == trader && deal.kind == kind; });
+    if (same != g_deals.end())
+        same->worth += worth;
+    else
+        g_deals.push_back({trader, kind, worth});
+}
+
+xr_vector<TradeDeal> take_deals() { return std::exchange(g_deals, {}); }

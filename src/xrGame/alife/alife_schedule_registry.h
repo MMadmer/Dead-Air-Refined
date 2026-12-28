@@ -73,6 +73,10 @@ protected:
     u32 m_objects_per_update; // in a sixtieth of a second
     CALifePace m_pace;
     CALifeCosts m_costs;
+    // Few are left in it: who has a mind of his own, and the squads scripts lead. None of them is due twice a second,
+    // however few they are; in thousandths of an object.
+    u64 m_round_due{};
+    u32 m_round_time{};
 
 public:
     IC CALifeScheduleRegistry();

@@ -38,6 +38,8 @@ bool Declared();
 bool Keep(u32 rule, pcstr level);
 // A quest's runtime override of a rule for the whole world: 1 keep, 0 remove, -1 clear.
 void SetOverride(u32 rule, int value);
+// Another number whenever an answer of Keep may have changed: another session, an override. Never 0.
+u32 Revision();
 
 // ---- area and transitions -------------------------------------------------------
 // The playable area: the levels a scripted jump may lead to. Everywhere when no module

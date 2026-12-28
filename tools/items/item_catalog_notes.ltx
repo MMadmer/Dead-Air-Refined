@@ -157,7 +157,7 @@ match = inv_weight, slot, belt, can_take, dont_stack, default_to_ruck, system_it
 
 [group.economy]
 title = Economy
-match = cost, can_trade, box_cost
+match = cost, can_trade, box_cost, life_fixed
 
 [group.use]
 title = Use
@@ -450,6 +450,10 @@ help = The base price, which traders scale by their own factors.
 [item.can_trade]
 title = Tradable
 help = Traders may buy and sell the item, NPCs also pick up only tradable items.
+
+[item.life_fixed]
+title = Stays Where It Is
+help = The life of the world leaves the item alone: nobody picks it up, takes it from a body, sells it or loses it on the road. An item of the story is left alone without it.
 
 [item.box_cost]
 title = Box Cost

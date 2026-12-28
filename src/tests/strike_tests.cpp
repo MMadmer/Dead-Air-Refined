@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
+//
+// A blow of a beast: the way it goes through a frame, whom it meets, and that one blow hits or misses once.
 #include "xrCore/stdafx.h"
 
 #include "check.h"

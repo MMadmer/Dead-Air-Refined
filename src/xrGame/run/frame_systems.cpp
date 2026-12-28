@@ -22,6 +22,8 @@
 #include "object/presence.h"
 #include "level/space_restriction_manager.h"
 #include "object/surface_fx.h"
+#include "run/life_game.h"
+#include "script/life_script.h"
 
 #include "creature/ai/perception/transparency.h"
 #include "object/triggers/LevelTriggers.h"
@@ -137,6 +139,12 @@ constexpr System game_systems[]{
         rules | Data::Bodies | Data::View | Data::Picture, "scheduler"},
     {"ambience", Phase::Schedule, &run_ambience, Data::Clock | Data::Objects | Data::View, Data::Weather | Data::Sounds | Data::Picture,
         "scheduler"},
+    // It carries out what the life of the world came to, by the scripts wherever they decide.
+    {"life", Phase::Schedule, &LifeGame::Run, Data::Clock | Data::Devices,
+        rules | Data::Bodies | Data::View | Data::Weather | Data::Picture, "scheduler"},
+    // Whoever is told may call whatever a script can.
+    {"life callbacks", Phase::Schedule, &LifeScript::Tell, Data::Clock | Data::Devices,
+        rules | Data::Bodies | Data::View | Data::Weather | Data::Picture, "ambience"},
 
     {"physics", Phase::Physics, &run_physics, Data::Clock, Data::Bodies | Data::Objects | Data::Poses | Data::Sounds | Data::Picture},
     {"player's body", Phase::PostPhysics, &run_body, Data::Bodies, Data::Objects},

@@ -1,0 +1,21 @@
+-- Somebody has food to spare and remembers who is starving next to him.
+return {
+    story = 1,
+    event = "found_food",
+    loud = 25,
+    rest = "1d",
+
+    cast = {
+        finder = { greed = {-100, 0}, no = { needs = { food = 40 } } },
+        hungry = { needs = { food = 60 }, within = { finder = "1h" }, no = { with = "finder" } },
+    },
+
+    lines = {
+        {
+            to = "hungry",
+            rus = "Эй, кто там недавно с голоду помирал? $thing подойдёт?",
+            eng = "Hey, who was starving to death there just now? Will $thing do?",
+            does = { {"visit", "hungry", "finder"}, {"give", "finder", "hungry", "meals", 1}, {"tie", "hungry", "finder", 12} },
+        },
+    },
+}

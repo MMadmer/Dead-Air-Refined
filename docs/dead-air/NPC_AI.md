@@ -165,6 +165,24 @@ decaying 0.3/s; friends' bullets do not suppress. The victim also gets a `near_m
 unless it heard the shot). Tactics (dispersion, fall back), morale (fear) and comms (no PDA typing under fire) read
 the suppression.
 
+## Whose is what
+
+This document begins where somebody is an object near the player: what he perceives, knows, says and does in a fight.
+Where he goes, what he does all day and with whom he lives is decided by the life of the world ([`LIFE.md`](LIFE.md)),
+for everybody alike, near or far:
+
+- **Orders.** The goal of a squad, how long it stays and what for are the core's. A squad a script leads keeps the
+  script's order, and the steps of the base scripts that lead it there are the same as ever.
+- **The occupation.** The life gives a person his seat and his hours, `dead_air_x64_life_day.script` makes a job of the
+  terrain of it, and the schemes of the game play it. Whoever becomes an object is found in the middle of what he does.
+- **Mutants.** Hunger, hours and the pack's goal are the core's; the attack itself is the engine's.
+- **What he does with others.** A greeting, a toll, help or an assault that the core has decided is played by the
+  scheme `da_life_acts` (`dead_air_x64_life_acts.script`) between the social ladder and the meeting: danger, an enemy,
+  a wound and an aimed weapon go first.
+- **What comes back.** A death, a wound, a shot, help and a trade near the player are facts for the core, and with them
+  ties, tension and the journal. What somebody has learned of the player's whereabouts in a fight does not pass into
+  it: the journal says what happened and where, not where the player is now.
+
 ## Knowledge
 
 Every online human stalker keeps its own beliefs about creatures (at most `beliefs_max` = 16; when full, the oldest
@@ -623,14 +641,16 @@ task may have come since.
 | a companion of the player | companion | 2, a word | no |
 | a logic with `trade` | trader | 4 | no |
 | `guard_words` in the name of his logic or of its file | guard | 5, or 4 as below | no |
-| a story id, a giver of a task, a logic written by hand | ordinary | 4 | no |
+| whom the life holds to his place, a giver of a task | ordinary | 4 | no |
 | a logic that keeps him out of combat with the player (`combat_ignore_cond`, as in the no-fight zone of a base) | as he would be | 4 | as he would |
 | a scheme of `seated_schemes` | ordinary | 5 | no |
 | anybody else | ordinary | 5 | yes |
 
-Nobody whose last step is below 5 opens fire. A logic is written by hand when the job of his smart terrain has a file of
-its own, or when he has a file of logic and no terrain. He, a person with a story id and a trader never walk: what would
-move them is played on the spot or not at all.
+Nobody whose last step is below 5 opens fire. Whom the life holds to his place it says itself:
+`xms.life.person(id).class` is `fixed` for whoever serves - his logic or the job written for him has a trade or a mark
+on the map - and for who cannot walk, `tethered` for a leader and a person of a story, and it is found by what he has,
+never by a list of names ([`LIFE.md`](LIFE.md), "Who is free"). Until it knows somebody the stricter answer stands. He
+and a trader never walk: what would move them is played on the spot or not at all.
 
 **The body.** The generic scheme `da_social` stands in the planner of every stalker between the anomaly and the meeting:
 combat, danger and an anomaly go before it; the meeting, corpses and the wounded, the idle motions and the job after it.
@@ -1035,8 +1055,8 @@ those near its fights); scenarios and criteria in `TEST_RECORD.md` ("NPC AI"). E
   fatigue add-ons are part of it, so a frightened squad at 55 m reacts slower than its `react_ms`. A waiting aimed
   command goes the frame the reaction ends and the head faces the target (before, it waited for the next brain update,
   up to a schedule period, longest far from the player: the army came 1.40x its gate, now 1.16x).
-- Stock DA NPCs saw 20-38 m in clear weather; stalkers now see to the fog, so open ground is more dangerous than
-  before.
+- Stalkers see as far as in the original game, 20-38 m in clear weather ("Senses"): open ground is no more dangerous than
+  it was, but whoever was seen there is remembered and told of.
 - **The figures beyond the online radius are a picture** ([`EFFECTS.md`](EFFECTS.md), "Life beyond the online radius"). They have no senses, know nothing and take part in
   nothing until the simulation makes objects of them.
 
@@ -1056,7 +1076,8 @@ those near its fights); scenarios and criteria in `TEST_RECORD.md` ("NPC AI"). E
 | Voices of the silent ranks | Death, wound and grenade lines are loaded for them as hushed ones; the rest stays silent as Dead Air decided |
 | `kill_if_not_visible` | Not a way through walls: left alone |
 
-Rejected: tokens that decide who may hit (a cheat of the simulation); a target that is lost by distance alone; learning the
-player across saves; a telepathic link of Monolith; an option in the menu; a radio as an item; new voice lines (content of its
-own). Not touched on purpose: mutants, the offline simulation, squads' travel and smart terrains' jobs, the accuracy ladder
-`dummy_1` to `dummy_7`, goodwill lost by a kill without witnesses, what helps the player's companions see.
+Rejected: tokens that decide who may hit (a cheat of the simulation); a target that is lost by distance alone; learning
+the player across saves; a telepathic link of Monolith; an option in the menu; a radio as an item; new voice lines
+(content of its own). Not touched on purpose: mutants, the life of the world and the jobs it gives
+([`LIFE.md`](LIFE.md)), the accuracy ladder `dummy_1` to `dummy_7`, goodwill lost by a kill without witnesses, what
+helps the player's companions see.

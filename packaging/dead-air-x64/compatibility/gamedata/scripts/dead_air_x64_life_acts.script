@@ -1,0 +1,1263 @@
+-- Copyright (c) 2026 Grizzly
+-- Released under the MIT licence, see License.txt
+--
+-- Acts of the companies of the life near the player (docs\dead-air\LIFE.md, 9). The core decides that
+-- one company greets another, takes a toll of it, is its guest, treats its wounded, hands over goods or storms a place;
+-- the engine (run\life_acts.cpp) calls begin() for each of them, and this script plays it with what the game has:
+--   * one member walks up to the other's leader, sees him and speaks; nobody acts upon whom he does not see;
+--   * the generic scheme "da_life_acts" stands between the social ladder and the meeting in the planner of a stalker, so
+--     that a danger, an enemy, a wound and an aimed weapon always go first;
+--   * the two hold their fire for that time (life_engine.acts_hold); the first hit between them ends the act;
+--   * the player answers by a talk of the game's own kind;
+--   * whoever took part is given back to his work, with everything that was changed in him.
+-- A lying man is treated by the scheme of the game: here it is only told who goes to whom.
+-- Nothing of this is saved: an act that was cut off by a load is decided anew.
+
+local PROPERTY, ACTION = 0x00DA0021, 0x00DA0121 -- beside those of creature\da_ai_ids.h
+local PLAYER, NOBODY = 0, 65535
+local DONE, LATER, VOID = 1, 2, 0
+
+local TICK_S = 0.2
+local MEET_M = 60 -- farther apart two companies have not met yet
+local HEED_M = 25 -- who is walked up to stops and looks
+local WORD_M = 3
+local DEMAND_M = 4
+local LEAVE_M = 12 -- a demand is refused by walking away
+local LOST_M = 70
+local HURRY_M = 12
+local UNSEEN_S = 4 -- he stands before him and does not see him: there is no act
+local WALK_S = 20
+local LONGEST_S = 120 -- of an act of words
+local TALK_S = 600 -- how long they wait for what the player answers
+local COMING_S = 3 -- a fire is held while they come nearer, before the act begins
+local PEACE_S = 300 -- after a toll between two companies
+local COVERS, SEATED = 4, 6 -- people beside the one who speaks
+local HELP_M = 3
+local STORM_M = 150
+local WAIT_M, GO_M = 30, 12 -- an escorted company waits for the player, and goes on
+local CAPTOR_M = 25
+local BOUND_S = 6 -- the engine tells of escorts and captives about once a second
+
+local TOLL_DIALOG, CAPTIVE_DIALOG = "dead_air_x64_life_toll", "dead_air_x64_life_captive"
+local SEATS = {"sit_ass", "sit_knee", "sit"}
+
+local acts = {} -- squad id -> the act it has begun
+local parts = {} -- id -> what he does in an act: {act, order, there}
+local storms = {} -- squad id -> an assault: it may come from far away
+local escorts = {} -- squad id -> a company that goes with the player
+local captives = {} -- id -> one who is held, or was freed and follows
+local vertices = {} -- id -> the level vertex he holds in db.used_level_vertex_ids
+local talk -- the act whose speaker talks with the player
+local aided = false -- the player's medkit is being handed over
+local ready = false
+local next_tick = 0
+
+local function now()
+	return time_global() / 1000
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- People
+------------------------------------------------------------------------------------------------------------------------
+local function storage_object(id)
+	local st = id and db.storage[id]
+	return st and st.object
+end
+
+-- Luabind class members raise on unknown names; a missing member is simply absent here.
+local function member_of(holder, name)
+	if not holder then
+		return nil
+	end
+	local ok, value = pcall(function() return holder[name] end)
+	return ok and value or nil
+end
+
+local function replace(holder, name, make)
+	local current = member_of(holder, name)
+	if type(current) == "function" then
+		local replacement = make(current)
+		pcall(function() holder[name] = replacement end)
+	end
+end
+
+local function squad_of(id)
+	local squad = id and id ~= PLAYER and id ~= NOBODY and alife_object(id)
+	return squad and member_of(squad, "squad_members") and squad or nil
+end
+
+local function people_of(squad_id)
+	local list = {}
+	local squad = squad_of(squad_id)
+	if squad then
+		for member in squad:squad_members() do
+			local npc = storage_object(member.id)
+			if npc and IsStalker(npc) and npc:alive() then
+				list[#list + 1] = npc
+			end
+		end
+	end
+	return list
+end
+
+local function able(npc)
+	return not (parts[npc:id()] or IsWounded(npc) or npc:best_enemy() or npc:is_talking())
+end
+
+local function metres_between(one, other)
+	return one:position():distance_to(other:position())
+end
+
+-- The commander, or the nearest one who can when he cannot.
+local function speaker_of(squad_id, people, target)
+	local squad = squad_of(squad_id)
+	local chief = squad and squad:commander_id()
+	local best, nearest
+	for _, npc in ipairs(people) do
+		if able(npc) then
+			if npc:id() == chief then
+				return npc
+			end
+			local metres = metres_between(npc, target)
+			if not nearest or metres < nearest then
+				best, nearest = npc, metres
+			end
+		end
+	end
+	return best
+end
+
+-- Whom they turn to: the commander, whatever he does, else anybody.
+local function leader_of(squad_id, people)
+	if squad_id == PLAYER then
+		return db.actor
+	end
+	local squad = squad_of(squad_id)
+	local chief = squad and storage_object(squad:commander_id())
+	return chief and chief:alive() and IsStalker(chief) and chief or people[1]
+end
+
+local function lying_of(people)
+	for _, npc in ipairs(people) do
+		if IsWounded(npc) then
+			return npc
+		end
+	end
+end
+
+local function say(npc, name)
+	local theme = sound_theme.theme[name]
+	if theme and (theme.avail_communities == nil or theme.avail_communities[character_community(npc)]) then
+		xr_sound.set_sound_play(npc:id(), name)
+		return true
+	end
+	return false
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Movement and poses
+------------------------------------------------------------------------------------------------------------------------
+local function release_vertex(id)
+	local vertex = vertices[id]
+	if vertex and db.used_level_vertex_ids[vertex] == id then
+		db.used_level_vertex_ids[vertex] = nil
+	end
+	vertices[id] = nil
+end
+
+local function send(npc, vertex)
+	local id = npc:id()
+	release_vertex(id)
+	npc:set_path_type(game_object.level_path)
+	npc:set_detail_path_type(move.line)
+	vertex = utils.send_to_nearest_accessible_vertex(npc, vertex)
+	if not db.used_level_vertex_ids[vertex] then
+		db.used_level_vertex_ids[vertex] = id
+		vertices[id] = vertex
+	end
+end
+
+-- True while he is on his way to whom the order names, or to its place.
+local function walks(npc, part)
+	local order, time = part.order, now()
+	local target = order.to and storage_object(order.to)
+	if target then
+		local metres = metres_between(npc, target)
+		-- a margin, or he would start and stop at the border
+		part.there = metres <= (part.there and order.near * 1.5 + 1 or order.near)
+		if part.there then
+			return false
+		end
+		if time >= (part.send_at or 0) and not (part.goal and part.goal:distance_to_sqr(target:position()) < 1) then
+			local side = vector():set(npc:position()):sub(target:position())
+			side.y = 0
+			send(npc, level.vertex_in_direction(target:level_vertex_id(), side, order.near * 0.6))
+			part.goal, part.send_at = vector():set(target:position()), time + 1
+		end
+		return true, order.hurries and metres > HURRY_M and "run" or order.walk
+	end
+	if order.vertex and not part.there then
+		if not part.goal then
+			part.goal = vector():set(level.vertex_position(order.vertex))
+			part.gives_up = part.gives_up or time + WALK_S
+			send(npc, order.vertex)
+		end
+		part.there = npc:position():distance_to_sqr(part.goal) < 0.5 or time >= part.gives_up
+		return not part.there, order.walk
+	end
+	return false
+end
+
+local function perform(npc, part)
+	local moves, state = walks(npc, part)
+	if moves then
+		state_mgr.set_state(npc, state)
+	else
+		state_mgr.set_state(npc, part.order.pose, nil, nil, part.order.target)
+	end
+end
+
+-- order: to (an id) with near, or vertex; walk, pose, look (an id); talks: he keeps his pose while he talks.
+local function tell(act, npc, order)
+	local id = npc:id()
+	local part = parts[id]
+	if part and part.act ~= act then
+		return false
+	end
+	if not part then
+		part = {act = act}
+		parts[id] = part
+		act.people[#act.people + 1] = id
+	end
+	order.target = order.look and {look_object = order.look} or nil
+	part.order, part.goal, part.send_at, part.gives_up = order, nil, nil, nil
+	part.there = not (order.to or order.vertex)
+	return true
+end
+
+local function give_back(act, id)
+	local part = parts[id]
+	if part and part.act == act then
+		parts[id] = nil
+	end
+end
+
+local function there(id)
+	return parts[id] ~= nil and parts[id].there == true
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- The scheme: one evaluator and one operator between the social ladder and the meeting
+------------------------------------------------------------------------------------------------------------------------
+class "evaluator_life_acts" (property_evaluator)
+function evaluator_life_acts:__init(name) super (nil, name)
+end
+function evaluator_life_acts:evaluate()
+	local part = parts[self.object:id()]
+	if not (part and db.actor) or xr_wounded.is_wounded(self.object) then
+		return false
+	end
+	return part.order.talks == true or not self.object:is_talking()
+end
+
+class "action_life_acts" (action_base)
+function action_life_acts:__init(name) super (nil, name)
+end
+function action_life_acts:initialize()
+	action_base.initialize(self)
+	self.object:set_desired_position()
+	self.object:set_desired_direction()
+	local part = parts[self.object:id()]
+	if part then
+		part.goal, part.send_at = nil, nil
+	end
+end
+function action_life_acts:execute()
+	action_base.execute(self)
+	local part = parts[self.object:id()]
+	if part and db.actor then
+		perform(self.object, part)
+	end
+end
+function action_life_acts:finalize()
+	action_base.finalize(self)
+	release_vertex(self.object:id())
+end
+
+function setup_generic_scheme(npc, ini, scheme, section, stype, temp)
+	xr_logic.assign_storage_and_bind(npc, ini, "da_life_acts", section, temp)
+end
+
+function add_to_binder(npc, ini, scheme, section, st, temp)
+	local manager = npc:motivation_action_manager()
+	manager:add_evaluator(PROPERTY, evaluator_life_acts("da_life_acts"))
+
+	local action = action_life_acts("da_life_acts")
+	action:add_precondition(world_property(stalker_ids.property_alive, true))
+	action:add_precondition(world_property(stalker_ids.property_enemy, false))
+	action:add_precondition(world_property(stalker_ids.property_danger, false))
+	action:add_precondition(world_property(stalker_ids.property_anomaly, false))
+	action:add_precondition(world_property(stalker_ids.da_property_social, false))
+	action:add_precondition(world_property(PROPERTY, true))
+	action:add_effect(world_property(PROPERTY, false))
+	manager:add_action(ACTION, action)
+end
+
+-- Called by modules.script for the actions of the job schemes too.
+function npc_add_precondition(action)
+	action:add_precondition(world_property(PROPERTY, false))
+end
+
+function configure_actions(npc)
+	local manager = npc:motivation_action_manager()
+	local later = {
+		xr_actions_id.alife, xr_actions_id.stohe_meet_base + 1, xr_actions_id.state_mgr + 2,
+		xr_actions_id.corpse_exist, xr_actions_id.wounded_exist,
+	}
+	for _, id in ipairs(later) do
+		local action = manager:action(id)
+		if action then
+			npc_add_precondition(action)
+		end
+	end
+end
+
+function reset_generic_scheme(npc)
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- An act and its end
+------------------------------------------------------------------------------------------------------------------------
+local function enter(act, stage)
+	act.stage, act.since = stage, now()
+end
+
+local function lasted(act, seconds)
+	return now() >= act.since + seconds
+end
+
+local function own_dialog_again(npc)
+	npc:restore_default_start_dialog()
+	-- the meeting sets its dialog again only when it takes it for a new one
+	local meet = db.storage[npc:id()].meet
+	if meet and meet.meet_manager then
+		meet.meet_manager.startdialog = nil
+	end
+end
+
+local function close_talk(act)
+	if talk ~= act then
+		return
+	end
+	talk = nil
+	local npc = storage_object(act.speaker)
+	if npc then
+		npc:allow_break_talk_dialog(true)
+		if npc:is_talking() then
+			npc:stop_talk()
+		end
+		own_dialog_again(npc)
+	end
+end
+
+-- peace_s: how long they leave each other alone after it.
+local function finish(act, peace_s)
+	close_talk(act)
+	for _, id in ipairs(act.people) do
+		give_back(act, id)
+	end
+	if acts[act.squad] == act then
+		acts[act.squad] = nil
+	end
+	if act.kind == "toll_of_player" and act.stage == "come" then
+		life_engine.acts_asked(act.squad, false) -- nothing was demanded
+	end
+	if not life_engine.acts_held(act.squad, act.other) then
+		return
+	end
+	if peace_s then
+		life_engine.acts_hold(act.squad, act.other, peace_s)
+	else
+		life_engine.acts_let_go(act.squad, act.other)
+	end
+end
+
+local function start(kind, squad, other, seconds, speaker, host)
+	if not life_engine.acts_hold(squad, other, LONGEST_S + 10) then
+		return nil -- one of them has only just hit the other
+	end
+	local act = {
+		kind = kind, squad = squad, other = other, speaker = speaker:id(), host = host:id(), people = {}, stage = "come",
+		since = now(), ends = now() + math.min(math.max(seconds, 45), LONGEST_S), lasts = now() + seconds,
+	}
+	acts[squad] = act
+	return act
+end
+
+-- Two companies whose leaders are near each other; nil and an answer when they are not or somebody is busy.
+local function two_companies(squad, other)
+	local people = people_of(squad)
+	local host = leader_of(other, people_of(other))
+	if #people == 0 or not (host and host:alive()) then
+		return nil, nil, VOID
+	end
+	local speaker = speaker_of(squad, people, host)
+	if not speaker or metres_between(speaker, host) > MEET_M then
+		return nil, nil, LATER
+	end
+	if other ~= PLAYER and (parts[host:id()] or IsWounded(host) or host:best_enemy()) then
+		return nil, nil, LATER
+	end
+	return speaker, host
+end
+
+-- Whoever is walked up to stops, unless he has something better to do.
+local function heed(act, speaker, host)
+	if act.host ~= PLAYER and not parts[act.host] and able(host) and metres_between(speaker, host) < HEED_M then
+		tell(act, host, {pose = "wait", look = act.speaker})
+	end
+end
+
+-- He stands before him and sees him. The second value: he stands there and does not see him, and it is over.
+local function faces(act, speaker, host)
+	if not there(act.speaker) then
+		act.stood_at = nil
+		return false
+	end
+	if speaker:see(host) then
+		return true
+	end
+	act.stood_at = act.stood_at or now()
+	return false, now() >= act.stood_at + UNSEEN_S
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- A greeting; guests at a fire
+------------------------------------------------------------------------------------------------------------------------
+local STEPS, BEGIN = {}, {}
+
+function BEGIN.greet(squad, other, seconds)
+	local speaker, host, answer = two_companies(squad, other)
+	if not speaker then
+		return answer
+	end
+	local act = start("greet", squad, other, seconds, speaker, host)
+	if not act then
+		return VOID
+	end
+	tell(act, speaker, {to = act.host, near = WORD_M, walk = "walk", pose = "wait", look = act.host})
+	return DONE, act
+end
+
+function BEGIN.guest(squad, other, seconds)
+	local answer, act = BEGIN.greet(squad, other, seconds)
+	if act and other ~= PLAYER then
+		act.kind, act.sits = "guest", true
+	end
+	return answer
+end
+
+local function seat_near(host, npc, index, count)
+	local turned = vector_rotate_y(vector():set(0, 0, 1), 360 * index / count)
+	for _, metres in ipairs({2.5, 3.5, 4.5}) do
+		local vertex = level.vertex_in_direction(host:level_vertex_id(), turned, metres)
+		local far = level.vertex_position(vertex):distance_to_sqr(host:position())
+		if far > 2 and not db.used_level_vertex_ids[vertex] and npc:accessible(vertex) then
+			return vertex
+		end
+	end
+end
+
+local function sit_down(act, host)
+	give_back(act, act.host)
+	local squad = squad_of(act.squad)
+	act.target = squad and member_of(squad, "assigned_target_id")
+	act.ends = act.lasts
+	local people = people_of(act.squad)
+	local count = math.min(#people, SEATED)
+	for i = 1, count do
+		local npc = people[i]
+		local speaks = npc:id() == act.speaker
+		local vertex = (speaks or able(npc)) and seat_near(host, npc, i, count) or nil
+		if vertex or speaks then
+			tell(act, npc, {vertex = vertex, walk = "walk", pose = SEATS[npc:id() % #SEATS + 1], look = act.host})
+		end
+	end
+	life_engine.acts_hold(act.squad, act.other, math.max(act.ends - now(), 0) + 10)
+	enter(act, "sit")
+end
+
+function STEPS.greet(act, speaker, host)
+	if act.stage == "come" then
+		heed(act, speaker, host)
+		local sees, never = faces(act, speaker, host)
+		if never then
+			return finish(act)
+		end
+		if sees then
+			tell(act, speaker, {pose = "hello", look = act.host})
+			say(speaker, "meet_hello")
+			enter(act, "word")
+		end
+	elseif act.stage == "word" and lasted(act, 2) then
+		if parts[act.host] then
+			tell(act, host, {pose = "hello", look = act.speaker})
+			say(host, "meet_hello")
+		end
+		enter(act, "answer")
+	elseif act.stage == "answer" and lasted(act, 3) then
+		if act.sits and act.lasts > now() then
+			return sit_down(act, host)
+		end
+		finish(act)
+	elseif act.stage == "sit" then
+		-- they set out: the rest of the evening belongs to their way
+		local squad = squad_of(act.squad)
+		if not squad or member_of(squad, "assigned_target_id") ~= act.target then
+			finish(act)
+		end
+	end
+end
+STEPS.guest = STEPS.greet
+
+------------------------------------------------------------------------------------------------------------------------
+-- A toll between two companies
+------------------------------------------------------------------------------------------------------------------------
+local function cover(act, target, pose)
+	local count = 0
+	for _, npc in ipairs(people_of(act.squad)) do
+		if count < COVERS and npc:id() ~= act.speaker and able(npc) then
+			count = count + 1
+			tell(act, npc, {pose = pose, look = target})
+		end
+	end
+end
+
+local function hand_over_money(act, speaker)
+	local people = people_of(act.other)
+	local left, first = act.amount, true
+	for i, npc in ipairs(people) do
+		local share = math.min(npc:money(), math.ceil(left / (#people - i + 1)))
+		if share > 0 then
+			npc:transfer_money(share, speaker)
+			life_engine.acts_paid(npc:id(), act.squad, share, first)
+			left, first = left - share, false
+		end
+	end
+end
+
+function BEGIN.toll(squad, other, seconds, place, amount, pays)
+	if other == PLAYER then
+		return BEGIN.toll_of_player(squad, other, seconds, place, amount)
+	end
+	-- they are enemies, and would have shot before the first word
+	if not life_engine.acts_hold(squad, other, COMING_S) then
+		return VOID
+	end
+	local speaker, host, answer = two_companies(squad, other)
+	if not speaker then
+		return answer
+	end
+	local act = start("toll", squad, other, seconds, speaker, host)
+	if not act then
+		return VOID
+	end
+	act.amount, act.pays = amount, pays
+	tell(act, speaker, {to = act.host, near = DEMAND_M, walk = "raid", pose = "threat_na", look = act.host})
+	return DONE
+end
+
+function STEPS.toll(act, speaker, host)
+	if act.stage == "come" then
+		heed(act, speaker, host)
+		local sees, never = faces(act, speaker, host)
+		if never then
+			return finish(act)
+		end
+		if sees then
+			if not say(speaker, "robbery_scene_stop") then
+				say(speaker, "meet_stop")
+			end
+			cover(act, act.host, "threat_na")
+			enter(act, "demand")
+		end
+	elseif act.stage == "demand" and lasted(act, 1.5) then
+		if not act.pays then
+			return finish(act) -- they reach for their weapons, and nothing holds the two apart any more
+		end
+		for i, npc in ipairs(people_of(act.other)) do
+			if i <= SEATED and (parts[npc:id()] or able(npc)) then
+				tell(act, npc, {pose = "hands_up", look = act.speaker})
+			end
+		end
+		enter(act, "yield")
+	elseif act.stage == "yield" and lasted(act, 5) then
+		hand_over_money(act, speaker)
+		say(speaker, "robbery_scene_after_pay_first")
+		enter(act, "part")
+	elseif act.stage == "part" and lasted(act, 3) then
+		finish(act, PEACE_S)
+	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- A toll asked of the player, or a way that is let free to him
+------------------------------------------------------------------------------------------------------------------------
+function BEGIN.toll_of_player(squad, other, seconds, place, amount)
+	if db.actor:is_talking() or not db.actor:alive() then
+		return LATER
+	end
+	local people = people_of(squad)
+	if #people == 0 then
+		return VOID
+	end
+	local speaker = speaker_of(squad, people, db.actor)
+	if not speaker or metres_between(speaker, db.actor) > MEET_M or not speaker:see(db.actor) then
+		return LATER
+	end
+	local act = start("toll_of_player", squad, other, seconds, speaker, db.actor)
+	if not act then
+		return VOID
+	end
+	act.amount, act.tries = math.max(amount, 0), 0
+	tell(act, speaker, {
+		to = PLAYER, near = DEMAND_M, walk = act.amount > 0 and "raid" or "walk",
+		pose = act.amount > 0 and "threat_na" or "wait", look = PLAYER, talks = true,
+	})
+	return DONE
+end
+
+local function open_talk(act, speaker)
+	talk, act.answer = act, nil
+	act.tries = act.tries + 1
+	speaker:set_start_dialog(TOLL_DIALOG)
+	speaker:enable_talk()
+	speaker:allow_break_talk_dialog(act.amount == 0)
+	db.actor:run_talk_dialog(speaker, act.amount > 0)
+	act.ends = now() + TALK_S
+	life_engine.acts_hold(act.squad, act.other, TALK_S)
+	enter(act, "talk")
+end
+
+local function let_through(act, speaker)
+	life_engine.acts_asked(act.squad, true)
+	if act.answer == "paid" then
+		news_manager.relocate_money(db.actor, "out", act.amount)
+		say(speaker, "robbery_scene_after_pay_first")
+	end
+	for _, id in ipairs(act.people) do
+		local npc = parts[id] and storage_object(id)
+		if npc then
+			tell(act, npc, {pose = "wait", look = PLAYER})
+		end
+	end
+	enter(act, "part")
+end
+
+local function refused(act, speaker)
+	-- one man alone does not begin it
+	if act.amount == 0 or #people_of(act.squad) < 2 then
+		return let_through(act, speaker)
+	end
+	say(speaker, "robbery_scene_kill_actor")
+	local squad = squad_of(act.squad)
+	finish(act)
+	if squad then
+		squad:set_squad_relation("enemy")
+	end
+end
+
+function STEPS.toll_of_player(act, speaker)
+	local metres = metres_between(speaker, db.actor)
+	if act.stage == "come" then
+		local sees, never = faces(act, speaker, db.actor)
+		if never or metres > LOST_M then
+			return finish(act)
+		end
+		if sees and not db.actor:is_talking() then
+			if act.amount > 0 then
+				if not say(speaker, "robbery_scene_stop") then
+					say(speaker, "meet_stop")
+				end
+				cover(act, PLAYER, "threat_na")
+			else
+				say(speaker, "meet_hello")
+			end
+			enter(act, "demand")
+		end
+	elseif act.stage == "demand" then
+		if metres > LEAVE_M then
+			return refused(act, speaker)
+		end
+		if lasted(act, 1.5) and metres <= DEMAND_M + 2 and not db.actor:is_talking() then
+			open_talk(act, speaker)
+		end
+	elseif act.stage == "talk" and lasted(act, 0.5) then
+		if act.answer and speaker:is_talking() then
+			return
+		end
+		local answer = act.answer
+		if not answer then
+			if speaker:is_talking() then
+				return
+			end
+			-- cut off before he answered
+			if act.tries >= 3 then
+				return refused(act, speaker)
+			end
+			return enter(act, "demand")
+		end
+		if answer == "refused" then
+			return refused(act, speaker)
+		end
+		let_through(act, speaker)
+	elseif act.stage == "part" and lasted(act, 2.5) then
+		finish(act, 60)
+	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- The talks. The functions of the phrases are called by the engine with the two who speak.
+------------------------------------------------------------------------------------------------------------------------
+local function wounded_of_talk()
+	return talk and lying_of(people_of(talk.squad))
+end
+
+local function add_phrase(dialog, id, after, text, words)
+	local phrase = dialog:AddPhrase(text, tostring(id), after and tostring(after) or "", -10000)
+	if not phrase then
+		return
+	end
+	local script = phrase:GetPhraseScript()
+	if words.text then
+		script:SetScriptText("dead_air_x64_life_acts." .. words.text)
+	end
+	if words.when then
+		script:AddPrecondition("dead_air_x64_life_acts." .. words.when)
+	end
+	if words.act then
+		script:AddAction("dead_air_x64_life_acts." .. words.act)
+	end
+	if words.ends then
+		script:AddAction("dialogs.break_dialog")
+	end
+end
+
+function init_toll_dialog(dialog)
+	add_phrase(dialog, 0, nil, "", {text = "demand_text"})
+	add_phrase(dialog, 1, 0, "", {text = "pay_text", when = "can_pay", act = "pay", ends = true})
+	add_phrase(dialog, 2, 0, "st_da_x64_life_answer_aid", {when = "can_aid", act = "aid", ends = true})
+	add_phrase(dialog, 3, 0, "", {text = "refuse_text", act = "refuse", ends = true})
+end
+
+function demand_text()
+	local asks = talk ~= nil and talk.amount > 0
+	local words = asks and string.format(game.translate_string("st_da_x64_life_toll_demand"), talk.amount) or
+		game.translate_string("st_da_x64_life_toll_pass")
+	if wounded_of_talk() then
+		words = words .. " " .. game.translate_string(asks and "st_da_x64_life_toll_wounded" or "st_da_x64_life_pass_wounded")
+	end
+	return words
+end
+
+function pay_text()
+	return string.format(game.translate_string("st_da_x64_life_answer_pay"), talk and talk.amount or 0)
+end
+
+function refuse_text()
+	return game.translate_string(talk and talk.amount > 0 and "st_da_x64_life_answer_refuse" or "st_da_x64_life_answer_pass")
+end
+
+function can_pay()
+	return talk ~= nil and talk.amount > 0 and db.actor:money() >= talk.amount
+end
+
+function can_aid(first, second)
+	return wounded_of_talk() ~= nil and dialogs.actor_have_medkit(first, second) == true
+end
+
+function pay(first, second)
+	if not can_pay() then
+		return
+	end
+	db.actor:transfer_money(talk.amount, dialogs.who_is_npc(first, second))
+	life_engine.acts_paid(PLAYER, talk.squad, talk.amount, true)
+	talk.answer = "paid"
+end
+
+function aid()
+	local wounded = wounded_of_talk()
+	if not wounded then
+		return
+	end
+	talk.answer = "aided"
+	aided = true
+	local ok, problem = pcall(dialogs.transfer_medkit, db.actor, wounded)
+	aided = false
+	if not ok then
+		printf("! [life] the medkit was not handed over: %s", tostring(problem))
+	end
+end
+
+function refuse()
+	if talk then
+		talk.answer = "refused"
+	end
+end
+
+function init_captive_dialog(dialog)
+	add_phrase(dialog, 0, nil, "st_da_x64_life_captive_plea", {})
+	add_phrase(dialog, 1, 0, "st_da_x64_life_captive_free", {when = "can_free", act = "free", ends = true})
+	add_phrase(dialog, 2, 0, "st_da_x64_life_captive_wait", {ends = true})
+end
+
+-- Nobody who holds him stands by.
+function can_free(first, second)
+	local captive = dialogs.who_is_npc(first, second)
+	for _, id in ipairs(db.OnlineStalkers) do
+		local npc = id ~= captive:id() and storage_object(id)
+		if npc and npc:alive() and not IsWounded(npc) and metres_between(npc, captive) < CAPTOR_M and
+			npc:relation(captive) >= game_object.enemy then
+			return false
+		end
+	end
+	return true
+end
+
+function free(first, second)
+	local id = dialogs.who_is_npc(first, second):id()
+	if captives[id] and not captives[id].freed then
+		captives[id].freed = true
+		life_engine.acts_helped(id, PLAYER)
+	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Treatment
+------------------------------------------------------------------------------------------------------------------------
+-- The scheme of the game brings the medic to a lying man and treats him.
+local function send_medic(medic, wounded)
+	local id, whom = medic:id(), wounded:id()
+	local help = db.storage[id].help_wounded
+	if not (help and help.help_wounded_enabled) or db.storage[whom].wounded_already_selected then
+		return false
+	end
+	local position = vector():set(wounded:position())
+	local vertex = level.vertex_id(position)
+	if not (vertex and vertex < 4294967295) or level.vertex_position(vertex):distance_to_sqr(position) > 16 then
+		vertex = wounded:level_vertex_id()
+	end
+	if not medic:accessible(vertex) or level.vertex_position(vertex):distance_to_sqr(position) > 15 then
+		return false
+	end
+	help.selected_id, help.vertex_id, help.vertex_position = whom, vertex, position
+	db.storage[whom].wounded_already_selected = id
+	return true
+end
+
+local function weakest_of(people)
+	local weakest
+	for _, npc in ipairs(people) do
+		if npc.health < 0.9 and not IsWounded(npc) and (not weakest or npc.health < weakest.health) then
+			weakest = npc
+		end
+	end
+	return weakest
+end
+
+function BEGIN.treat(squad, other, seconds)
+	local ours, theirs = people_of(squad), other ~= PLAYER and people_of(other) or {}
+	if #ours == 0 then
+		return VOID
+	end
+	-- (the wounded, who goes to him)
+	for _, pair in ipairs({{theirs, ours, squad}, {ours, theirs, other}, {ours, ours, squad}}) do
+		local wounded = lying_of(pair[1])
+		local medic = wounded and speaker_of(pair[3], pair[2], wounded)
+		if medic then
+			if metres_between(medic, wounded) > MEET_M then
+				return LATER
+			end
+			return send_medic(medic, wounded) and DONE or LATER
+		end
+	end
+	for _, pair in ipairs({{theirs, ours, squad}, {ours, theirs, other}}) do
+		local hurt = weakest_of(pair[1])
+		local medic = hurt and able(hurt) and speaker_of(pair[3], pair[2], hurt)
+		if medic then
+			if metres_between(medic, hurt) > MEET_M then
+				return LATER
+			end
+			local act = start("treat", squad, other, seconds, medic, hurt)
+			if not act then
+				return VOID
+			end
+			tell(act, medic, {to = act.host, near = 2, walk = "walk", pose = "wait", look = act.host})
+			return DONE
+		end
+	end
+	return (BEGIN.greet(squad, other, seconds))
+end
+
+function STEPS.treat(act, medic, hurt)
+	if act.stage == "come" then
+		heed(act, medic, hurt)
+		local sees, never = faces(act, medic, hurt)
+		if never then
+			return finish(act)
+		end
+		if sees then
+			say(medic, "wounded_medkit")
+			enter(act, "help")
+		end
+	elseif act.stage == "help" and lasted(act, 4) then
+		hurt:set_health_ex(1)
+		hurt.bleeding = 1
+		say(hurt, "help_thanks")
+		life_engine.acts_helped(act.host, act.speaker)
+		enter(act, "thanks")
+	elseif act.stage == "thanks" and lasted(act, 3) then
+		finish(act)
+	end
+end
+
+local function healer_of(npc)
+	if npc:is_talking() then
+		return PLAYER
+	end
+	local own = npc:id()
+	for _, id in ipairs(db.OnlineStalkers) do
+		local other = id ~= own and storage_object(id)
+		if other and other:alive() and metres_between(other, npc) < HELP_M then
+			local state = state_mgr.get_state(other)
+			if type(state) == "string" and string.sub(state, 1, 5) == "help_" then
+				return id
+			end
+		end
+	end
+end
+
+-- Both the scheme of help and the talk of the game hand a medkit over here.
+local function make_unlock(original)
+	return function(npc, ...)
+		original(npc, ...)
+		local helper = aided and PLAYER or healer_of(npc)
+		if helper then
+			life_engine.acts_helped(npc:id(), helper)
+		end
+	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Goods handed over
+------------------------------------------------------------------------------------------------------------------------
+local function household_of(place, squad)
+	local terrain = place ~= NOBODY and SIMBOARD and SIMBOARD.smarts[place]
+	for id in pairs(terrain and terrain.squads or {}) do
+		if id ~= squad and #people_of(id) > 0 then
+			return id
+		end
+	end
+end
+
+function BEGIN.hand_over(squad, other, seconds, place)
+	if other == PLAYER then
+		other = household_of(place, squad)
+		if not other then
+			return VOID
+		end
+	end
+	local speaker, host, answer = two_companies(squad, other)
+	if not speaker then
+		return answer
+	end
+	local act = start("hand_over", squad, other, seconds, speaker, host)
+	if not act then
+		return VOID
+	end
+	tell(act, speaker, {to = act.host, near = 2, walk = "walk", pose = "wait", look = act.host})
+	return DONE
+end
+
+function STEPS.hand_over(act, speaker, host)
+	if act.stage == "come" then
+		heed(act, speaker, host)
+		local sees, never = faces(act, speaker, host)
+		if never then
+			return finish(act)
+		end
+		if sees then
+			tell(act, speaker, {pose = "talk_default", look = act.host})
+			say(speaker, "trade")
+			if parts[act.host] then
+				tell(act, host, {pose = "wait_trade", look = act.speaker})
+			end
+			act.ends = math.min(math.max(act.lasts, now() + 20), act.ends)
+			enter(act, "count")
+		end
+	elseif act.stage == "count" and not act.answered and lasted(act, 6) then
+		act.answered = true
+		if parts[act.host] then
+			say(host, "trade")
+		end
+	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- An assault: the way of a squad to its goal is the game's, here they run the last of it
+------------------------------------------------------------------------------------------------------------------------
+function BEGIN.assault(squad, other, seconds, place)
+	if place == NOBODY or not squad_of(squad) then
+		return VOID
+	end
+	storms[squad] = {place = place, ends = now() + math.max(seconds, LONGEST_S)}
+	return DONE
+end
+
+local function end_storm(id)
+	local storm, squad = storms[id], squad_of(id)
+	storms[id] = nil
+	if storm and storm.runs and squad and member_of(squad, "rush_to_target") == true then
+		squad.rush_to_target = nil
+	end
+end
+
+local function step_storm(id, storm)
+	local squad, terrain = squad_of(id), alife_object(storm.place)
+	if not (squad and terrain) or now() >= storm.ends then
+		return end_storm(id)
+	end
+	if storm.runs then
+		return
+	end
+	local chief = storage_object(squad:commander_id())
+	if chief and chief:alive() and chief:position():distance_to(terrain.position) < STORM_M and
+		member_of(squad, "rush_to_target") == nil then
+		squad.rush_to_target = true
+		storm.runs = true
+		say(chief, "fight_attack")
+	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- Walking with the player; a captive. The engine calls these again and again while the task lasts.
+------------------------------------------------------------------------------------------------------------------------
+function escort(squad)
+	if ready then
+		escorts[squad] = escorts[squad] or {squad = squad, people = {}}
+		escorts[squad].fresh = now() + BOUND_S
+	end
+end
+
+local function end_escort(id)
+	local act = escorts[id]
+	escorts[id] = nil
+	if act and act.speaker then
+		give_back(act, act.speaker)
+	end
+end
+
+local function step_escort(id, act)
+	local squad = squad_of(id)
+	if not squad or now() >= act.fresh then
+		return end_escort(id)
+	end
+	local chief = storage_object(squad:commander_id())
+	if not (chief and chief:alive()) then
+		return
+	end
+	local metres = metres_between(chief, db.actor)
+	if act.speaker then
+		if metres < GO_M or act.speaker ~= chief:id() then
+			give_back(act, act.speaker)
+			act.speaker, act.people = nil, {}
+		end
+	elseif metres > WAIT_M and able(chief) and tell(act, chief, {pose = "wait", look = PLAYER}) then
+		act.speaker = chief:id()
+		say(chief, "meet_wait")
+	end
+end
+
+function captive(id, freed)
+	if ready then
+		local one = captives[id] or {people = {}}
+		captives[id] = one
+		one.freed = one.freed or freed
+		one.fresh = now() + BOUND_S
+	end
+end
+
+local function end_captive(id)
+	local one, npc = captives[id], storage_object(id)
+	captives[id] = nil
+	if not one then
+		return
+	end
+	give_back(one, id)
+	if npc and one.speaks then
+		own_dialog_again(npc)
+	end
+	if one.held then
+		life_engine.acts_let_go(one.held, NOBODY)
+	end
+end
+
+local function step_captive(id, one)
+	local npc = storage_object(id)
+	if now() >= one.fresh or not npc or not npc:alive() then
+		return end_captive(id)
+	end
+	local part = parts[id]
+	if one.freed then
+		if one.held then
+			life_engine.acts_let_go(one.held, NOBODY)
+			one.held = nil
+		end
+		if one.speaks then
+			own_dialog_again(npc)
+			one.speaks = nil
+		end
+		if not one.follows then
+			one.follows = tell(one, npc, {
+				to = PLAYER, near = 4, walk = "walk", hurries = true, pose = "wait", look = PLAYER,
+			})
+		end
+		return
+	end
+	if not part then
+		tell(one, npc, {pose = "prisoner", talks = true})
+	end
+	-- He is no enemy to those who hold him, as long as he is not one of their squad.
+	local squad = get_object_squad(npc)
+	if squad and squad:npc_count() == 1 and life_engine.acts_hold(squad.id, NOBODY, BOUND_S) then
+		one.held = squad.id
+	end
+	if not npc:is_talking() then
+		npc:set_start_dialog(CAPTIVE_DIALOG)
+		npc:enable_talk()
+		one.speaks = true
+	end
+end
+
+-- The meeting closes the talk of whoever it finds no reason to talk with; ours it leaves alone.
+local function make_usability(original)
+	return function(npc, ...)
+		local id = npc:id()
+		local bound = captives[id]
+		if (talk and talk.speaker == id) or (bound and bound.speaks) then
+			return
+		end
+		return original(npc, ...)
+	end
+end
+
+------------------------------------------------------------------------------------------------------------------------
+-- The life
+------------------------------------------------------------------------------------------------------------------------
+-- By run\life_acts.cpp. 1: it has begun, 2: not yet, 0: nothing can come of it. `other` is a squad, 0 or 65535 the player.
+function begin(kind, squad, other, seconds, place, amount, pays)
+	local make = BEGIN[kind]
+	if not (ready and make and db.actor) then
+		return VOID
+	end
+	if other == NOBODY then
+		other = PLAYER
+	end
+	if kind ~= "assault" and (acts[squad] or acts[other]) then
+		return LATER
+	end
+	return (make(squad, other, seconds, place, amount, pays))
+end
+
+function release(squad)
+	for _, act in pairs(acts) do
+		if act.squad == squad or act.other == squad then
+			finish(act)
+		end
+	end
+	end_storm(squad)
+	end_escort(squad)
+end
+
+-- This slice stands in the place of no function of the game (LifeDecisions::Settle).
+function install(decision)
+	return false
+end
+
+local function goes_on(act, speaker, host)
+	if not (speaker and speaker:alive() and host and host:alive()) or now() >= act.ends then
+		return false
+	end
+	if IsWounded(speaker) or speaker:best_enemy() or (act.host ~= PLAYER and IsWounded(host)) then
+		return false
+	end
+	return life_engine.acts_held(act.squad, act.other)
+end
+
+local function tick()
+	if now() < next_tick or not db.actor then
+		return
+	end
+	next_tick = now() + TICK_S
+	for _, act in pairs(acts) do
+		local speaker, host = storage_object(act.speaker), storage_object(act.host)
+		if goes_on(act, speaker, host) then
+			STEPS[act.kind](act, speaker, host)
+		else
+			finish(act)
+		end
+	end
+	for id, storm in pairs(storms) do
+		step_storm(id, storm)
+	end
+	for id, act in pairs(escorts) do
+		step_escort(id, act)
+	end
+	for id, one in pairs(captives) do
+		step_captive(id, one)
+	end
+end
+
+local function on_gone(npc)
+	local id = npc:id()
+	local part = parts[id]
+	parts[id] = nil
+	release_vertex(id)
+	-- escorts and captives have acts of their own, which their steps end
+	if part and part.act.kind and (part.act.speaker == id or part.act.host == id) then
+		finish(part.act)
+	end
+end
+
+local function on_leave()
+	acts, parts, storms, escorts, captives, vertices = {}, {}, {}, {}, {}, {}
+	talk, aided, next_tick = nil, false, 0
+	life_engine.acts_forget()
+end
+
+local started
+
+-- modules.script calls this once more for every file that holds a scheme.
+function on_game_start()
+	if started then
+		return
+	end
+	started = true
+	life_engine.acts_forget()
+	xms_native_dialog_register(TOLL_DIALOG, "dead_air_x64_life_acts.init_toll_dialog")
+	xms_native_dialog_register(CAPTIVE_DIALOG, "dead_air_x64_life_acts.init_captive_dialog")
+	replace(xr_meet, "process_npc_usability", make_usability)
+	replace(xr_wounded, "unlock_medkit", make_unlock)
+	-- the idle motions of a job stay out of an act, as out of a meeting
+	local ids = member_of(state_mgr, "no_idle_alife_ids")
+	if ids then
+		ids[ACTION] = true
+	end
+	LoadScheme("dead_air_x64_life_acts", "da_life_acts", modules.stype_stalker)
+
+	RegisterScriptCallback("npc_on_net_destroy", on_gone)
+	RegisterScriptCallback("npc_on_death_callback", on_gone)
+	RegisterScriptCallback("actor_on_net_destroy", on_leave)
+	RegisterScriptCallback("actor_on_update", tick)
+	ready = true
+end

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<!-- Demand of a toll, spoken to the player (dead_air_x64_life_acts.script). -->
+	<string id="st_da_x64_life_toll_demand">
+		<text>Stop. Passage here costs %d RU.</text>
+	</string>
+	<string id="st_da_x64_life_toll_pass">
+		<text>Go on. We take no money from you.</text>
+	</string>
+	<string id="st_da_x64_life_toll_wounded">
+		<text>We have a wounded man. Give us a medkit and you pass for free.</text>
+	</string>
+	<string id="st_da_x64_life_pass_wounded">
+		<text>We have a wounded man. Could you spare a medkit?</text>
+	</string>
+	<!-- The player's answers (dead_air_x64_life_acts.script). -->
+	<string id="st_da_x64_life_answer_pay">
+		<text>Here is the money, %d RU.</text>
+	</string>
+	<string id="st_da_x64_life_answer_aid">
+		<text>Take a medkit for the wounded man.</text>
+	</string>
+	<string id="st_da_x64_life_answer_refuse">
+		<text>I will not pay.</text>
+	</string>
+	<string id="st_da_x64_life_answer_pass">
+		<text>All right, I will move on.</text>
+	</string>
+	<!-- A captive (dead_air_x64_life_acts.script). -->
+	<string id="st_da_x64_life_captive_plea">
+		<text>They are holding me here by force. Help me get out.</text>
+	</string>
+	<string id="st_da_x64_life_captive_free">
+		<text>You are free. Follow me.</text>
+	</string>
+	<string id="st_da_x64_life_captive_wait">
+		<text>I cannot do it now. Hold on.</text>
+	</string>
+</string_table>

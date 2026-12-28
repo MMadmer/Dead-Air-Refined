@@ -28,6 +28,7 @@ xray_game_module(xrGameScript
     GameUI_script.cpp
     helicopter_script.cpp
     item_script.cpp
+    life_script.cpp
     memory_space_script.cpp
     object_factory_script.cpp
     particle_params_script.cpp

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="st_dead_air_x64_life_why_base">
+		<text>A common thing to do</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_mark">
+		<text>A place that suits it</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_need">
+		<text>Need</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_hour">
+		<text>The right hour</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_character">
+		<text>Character</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_dream">
+		<text>A personal goal</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_road">
+		<text>It is not far</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_risk">
+		<text>A safe road</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_room">
+		<text>There is room</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_fresh">
+		<text>Not visited for a long time</text>
+	</string>
+	<string id="st_dead_air_x64_life_why_habit">
+		<text>Habit</text>
+	</string>
+</string_table>

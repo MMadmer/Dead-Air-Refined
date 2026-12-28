@@ -1,0 +1,379 @@
+-- Copyright (c) 2026 Grizzly
+-- Released under the MIT licence, see License.txt
+--
+-- Births, owners of places and relations of the life: the Lua half of src/xrGame/run/life_births.cpp.
+--
+-- Who is born is made by the function that stands in the class of the terrains (try_respawn), whoever wrote it: this
+-- file hands it the lines of one kind for the length of one call. When, where and of which kind is the life's to say,
+-- and no terrain has a clock of its own for it any more.
+
+local DAY = 86400				-- seconds
+local PERIOD_OF_FIRES = 12000	-- seconds of the game between two looks at the fires of a terrain
+local FLAGS_A_CALL = 8
+
+local said = {}
+
+local function say_once(what, err)
+	if (said[what]) then return end
+	said[what] = true
+	printf("! [LIFE] %s: %s", what, tostring(err))
+end
+
+local function terrain_of(id)
+	return db.smart_terrain_by_id[id]
+end
+
+local function level_of(terrain)
+	return alife():level_name(game_graph():vertex(terrain.m_game_vertex_id):level_id())
+end
+
+-- ============================================================================ lines
+-- The column of the kind a section brings, nil when no account has one for it; and whether the mode keeps no such
+-- squads there.
+local function column_of(section, level_name)
+	if (xms_world and xms_world.admits and not xms_world.admits(section, level_name)) then
+		return nil, true
+	end
+	local column = life_engine.births_admits(section)
+	return column >= 0 and column or nil, false
+end
+
+-- As the function of the terrains does before it looks at a line.
+local function concerns(terrain, line)
+	if (line.num == nil) then return false end
+	return terrain.faction_controlled == nil or (terrain.faction ~= nil and line.faction == terrain.faction)
+end
+
+local function count_of(terrain, name, line)
+	local ok, count = pcall(xr_logic.pick_section_from_condlist, db.actor or alife():actor(), terrain, line.num)
+	if (ok) then return tonumber(count) or 0 end
+	say_once(terrain:name() .. " [" .. tostring(name) .. "]", count)
+	return 0
+end
+
+-- ---------------------------------------------------------------------------- flags of stories the lines name
+local flags, flag_named = {}, {}	-- { name, value, terrains = { [id] = true } }
+local noted = {}					-- terrains whose lists were read
+local stale = {}					-- terrains with a flag that has changed
+local flag_at = 0
+
+local function note_list(list, id)
+	for _, option in pairs(list or {}) do
+		for _, check in pairs(option.infop_check or {}) do
+			if (check.name and not check.func and not check.prob) then
+				local flag = flag_named[check.name]
+				if not (flag) then
+					flag = { name = check.name, value = has_alife_info(check.name) == true, terrains = {} }
+					flag_named[check.name] = flag
+					flags[#flags + 1] = flag
+				end
+				flag.terrains[id] = true
+			end
+		end
+	end
+end
+
+local function note_flags(terrain)
+	if (noted[terrain.id]) then return end
+	noted[terrain.id] = true
+	note_list(terrain.sim_avail, terrain.id)
+	for _, line in pairs(terrain.respawn_params or {}) do note_list(line.num, terrain.id) end
+end
+
+-- The number of a terrain whose lines name a flag that has changed since they were asked, or nil.
+function with_changed_flag()
+	for _ = 1, math.min(FLAGS_A_CALL, #flags) do
+		flag_at = flag_at % #flags + 1
+		local flag = flags[flag_at]
+		local value = has_alife_info(flag.name) == true
+		if (value ~= flag.value) then
+			flag.value = value
+			for id in pairs(flag.terrains) do stale[#stale + 1] = id end
+		end
+	end
+	return table.remove(stale)
+end
+
+-- ---------------------------------------------------------------------------- questions of the life
+-- Whether the simulation may use the terrain now; the register of targets the scripts read hears of it too.
+function is_open(id)
+	local terrain = terrain_of(id)
+	if (terrain == nil or terrain.disabled) then return false end
+	note_flags(terrain)
+	if (terrain.sim_avail == nil) then return true end
+	local registry = simulation_objects.get_sim_obj_registry()
+	registry:update_avaliability(terrain)
+	return registry.objects[id] ~= nil
+end
+
+local decided = {}	-- terrains whose owner the life has written: none is an answer too
+
+-- How many squads of each kind its lines admit now: { [column] = count }. A line of several kinds is shared among them.
+function lines(id)
+	local admitted = {}
+	local terrain = terrain_of(id)
+	if (terrain == nil or terrain.respawn_params == nil) then return admitted end
+	if (terrain.faction == nil and not decided[id]) then terrain.faction = terrain.default_faction end
+	local level_name = level_of(terrain)
+	for name, line in pairs(terrain.respawn_params) do
+		local count = line.squads and concerns(terrain, line) and count_of(terrain, name, line) or 0
+		if (count > 0) then
+			local kinds, all = {}, #line.squads
+			for _, section in ipairs(line.squads) do
+				local column = column_of(section, level_name)
+				if (column) then kinds[column] = (kinds[column] or 0) + 1 end
+			end
+			for column, sections in pairs(kinds) do
+				admitted[column] = (admitted[column] or 0) + math.max(1, math.floor(count * sections / all + 0.5))
+			end
+		end
+	end
+	return admitted
+end
+
+-- ============================================================================ births
+local function copy_with(line, squads)
+	local copy = {}
+	for key, value in pairs(line) do copy[key] = value end
+	copy.squads = squads
+	return copy
+end
+
+local function time_before(seconds)
+	local span = game.CTime()
+	span:setHMS(0, 0, math.ceil(seconds))
+	return game.get_game_time() - span
+end
+
+-- One call of the function that stands in the class, with these lines and as if its period had just passed. Everything
+-- else it asks for itself, and a terrain that refuses is left alone.
+local function call_for(terrain, wanted)
+	local period = terrain.respawn_idle or 0
+	if (period <= 0 or next(wanted) == nil) then return end
+	local all, faction = terrain.respawn_params, terrain.faction
+	terrain.dist_to_actor = terrain.position:distance_to(alife():actor().position)
+	terrain.respawn_params = wanted
+	-- a hundredth over it: one copy of the function asks for more than a period, another for less than 1.1 of it
+	terrain.last_respawn_update = time_before(period * 1.01)
+	local ok, err = pcall(terrain.try_respawn, terrain)
+	terrain.respawn_params = all
+	if (faction == nil) then terrain.faction = nil end
+	terrain.last_respawn_update = game.get_game_time()
+	-- the list of a mode inside the function may be empty: nobody is born then
+	if not (ok or string.find(tostring(err), "interval is empty", 1, true)) then
+		say_once("try_respawn", err)
+	end
+end
+
+-- A birth of one kind by the lines of the terrain.
+function bear(id, column)
+	local terrain = terrain_of(id)
+	if (terrain == nil or terrain.respawn_params == nil) then return end
+	local level_name = level_of(terrain)
+	local wanted = {}
+	for name, line in pairs(terrain.respawn_params) do
+		local squads = {}
+		for _, section in ipairs(line.squads or {}) do
+			if (column_of(section, level_name) == column) then squads[#squads + 1] = section end
+		end
+		if (#squads > 0) then wanted[name] = copy_with(line, squads) end
+	end
+	call_for(terrain, wanted)
+end
+
+-- What is in no account - machines, and squads of a kind the life has no row for - comes by the lines of its terrain
+-- alone, as often as the period of the terrain says. Asked once a day.
+function bear_uncounted(id)
+	local terrain = terrain_of(id)
+	if (terrain == nil or terrain.disabled or terrain.respawn_params == nil) then return end
+	local level_name = level_of(terrain)
+	local machines = axr_main.config:r_value("mm_options", "enable_heli_spawn", 1, true)
+	if (machines and xms_world and xms_world.keep) then
+		machines = xms_world.keep("random_stalkers", level_name) or xms_world.keep("mutants", level_name)
+	end
+	local wanted = {}
+	for name, line in pairs(terrain.respawn_params) do
+		if (line.squads) then
+			local squads = {}
+			for _, section in ipairs(line.squads) do
+				local column, closed = column_of(section, level_name)
+				if not (column or closed) then squads[#squads + 1] = section end
+			end
+			if (#squads > 0) then wanted[name] = copy_with(line, squads) end
+		elseif (line.helicopter and machines) then
+			wanted[name] = line
+		end
+	end
+	if (math.random() * (terrain.respawn_idle or 0) < DAY) then call_for(terrain, wanted) end
+end
+
+-- One very squad: what a module brings, whoever comes for an empty role.
+function create(id, section)
+	local terrain = terrain_of(id)
+	if (terrain) then SIMBOARD:create_squad(terrain, section) end
+end
+
+-- It was put somewhere else while it was no object: the points its people were to come online at are those of before.
+function moved(id)
+	local squad = alife():object(id)
+	if (squad == nil or squad.squad_members == nil) then return end
+	for member in squad:squad_members() do
+		local kept = db.offline_objects[member.id]
+		if (kept) then kept.level_vertex_id = nil end
+		db.spawned_vertex_by_id[member.id] = nil
+	end
+end
+
+-- ============================================================================ owners and relations
+function owner(id)
+	local terrain = terrain_of(id)
+	return terrain and terrain.faction
+end
+
+function own(id, name)
+	local terrain = terrain_of(id)
+	if (terrain) then
+		decided[id] = true
+		terrain.faction = name
+	end
+end
+
+-- What one community thinks of another. Towards the player's own the game keeps it in the save and reads it back every
+-- half a minute, so it goes the way the game itself takes.
+function relate(from, to, value)
+	if (game_relations.get_factions_community(from, to) == value) then return end
+	if (db.actor and alife():actor():community() == to) then
+		for _, name in ipairs(game_relations.factions_list) do
+			if (name == from) then return game_relations.change_actor_relation(from, value) end
+		end
+	end
+	game_relations.set_factions_community_num(from, to, value)
+end
+
+-- ============================================================================ the turn of a terrain
+-- Whether anybody asked for a callback. Unknown when the function that sends them was replaced: then it is sent.
+local function is_heard(name)
+	if (axr_main[name] or not (debug and debug.getupvalue)) then return true end
+	for i = 1, 60 do
+		local key, value = debug.getupvalue(axr_main.make_callback, i)
+		if (key == nil) then return true end
+		if (key == "intercepts" and type(value) == "table") then
+			return value[name] ~= nil and next(value[name]) ~= nil
+		end
+	end
+	return true
+end
+
+-- The life looks at each terrain in turn and hears whose it is. One that rests has no turn of its own: what others may
+-- count on of it happens here.
+function visit(id, rests)
+	local terrain = terrain_of(id)
+	if (terrain == nil) then return nil end
+	-- whoever holds the turn finds no birth due, and so does the original game in a save of this one
+	terrain.last_respawn_update = game.get_game_time()
+	if (rests and not terrain.disabled) then
+		if (is_heard("smart_terrain_on_update")) then SendScriptCallback("smart_terrain_on_update", terrain) end
+		terrain:check_smart_faction()
+	end
+	return terrain.faction
+end
+
+local function somebody_stays(terrain)
+	for _, info in pairs(terrain.npc_info) do
+		if (info.stype == 0) then return true end
+	end
+	return false
+end
+
+-- A fire burns while somebody keeps it; the others do not go out all at once.
+local function look_at_fires(terrain)
+	local now = game.get_game_time()
+	local last = terrain.__campfire_check_time
+	if (last and now:diffSec(last) < PERIOD_OF_FIRES) then return end
+	terrain.__campfire_check_time = last and now or time_before(terrain.id * 977 % PERIOD_OF_FIRES)
+	if not (somebody_stays(terrain)) then bind_campfire.turn_off_campfires_by_smart_name(terrain:name()) end
+end
+
+local function look_at_player(terrain)
+	local nearest = smart_terrain.nearest_to_actor_smart
+	local before = nearest.id and alife():object(nearest.id)
+	if (before and terrain.dist_to_actor >= before.position:distance_to(alife():actor().position)) then return end
+	nearest.id = terrain.id
+	nearest.dist = terrain.dist_to_actor
+	if (terrain.dist_to_actor <= 50) then xr_statistic.smart_terrain_mark_visited(terrain) end
+end
+
+local function turn(terrain)
+	cse_alife_smart_zone.update(terrain)
+	if (terrain.disabled) then return terrain:show() end
+
+	local now = time_global()
+	if (terrain.__check_time and now < terrain.__check_time) then return end
+
+	SendScriptCallback("smart_terrain_on_update", terrain)
+	simulation_objects.get_sim_obj_registry():update_avaliability(terrain)
+	terrain:update_jobs()
+	terrain.dist_to_actor = terrain.position:distance_to(alife():actor().position)
+	if (terrain.respawn_params ~= nil) then
+		terrain.last_respawn_update = game.get_game_time()
+		terrain:try_respawn()
+	end
+	terrain.__check_time = now + 500 + math.max(500, 0.025 * terrain.dist_to_actor)
+
+	if (terrain.online) then
+		look_at_player(terrain)
+		look_at_fires(terrain)
+	end
+	terrain:check_smart_faction()
+	terrain:show()
+end
+
+-- Whose the place is the life says (own); here is only whether enemies stand at it together.
+local function look_for_war(terrain)
+	local known = smart_terrain.active_factions
+	local present = {}
+	for _, info in pairs(terrain.npc_info) do
+		local object = info.se_obj
+		local community = object and IsStalker(nil, object:clsid()) and object:community()
+		if (community and known[community]) then present[community] = true end
+	end
+	local row = SIMBOARD.smarts[terrain.id]
+	for _, squad in pairs(row and row.squads or {}) do
+		local community = squad and squad.current_target_id == terrain.id and squad:get_squad_community()
+		if (community and known[community]) then present[community] = true end
+	end
+	terrain.faction_war_in_progress = false
+	for one in pairs(present) do
+		for other in pairs(present) do
+			if (one ~= other and game_relations.is_factions_enemies(one, other)) then
+				terrain.faction_war_in_progress = true
+				return
+			end
+		end
+	end
+end
+
+-- The list of the base script names the communities of the base game alone, and an owner it does not name is lost in a
+-- load.
+local peoples_known = false
+
+local function know_all_peoples()
+	local known = smart_terrain.active_factions
+	if (peoples_known or type(known) ~= "table") then return end
+	peoples_known = true
+	for name in string.gmatch(life_engine.births_peoples(), "([^,]+),") do known[name] = true end
+end
+
+local facades = {
+	place_turn = { method = "update", facade = turn },
+	place_owner = { method = "check_smart_faction", facade = look_for_war },
+}
+
+-- Called for a decision whose function in the class says what the base content says.
+function install(decision)
+	local row = facades[decision]
+	local terrains = smart_terrain and smart_terrain.se_smart_terrain
+	if not (row and terrains) then return end
+	know_all_peoples()
+	terrains[row.method] = row.facade
+end

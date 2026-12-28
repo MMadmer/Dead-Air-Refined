@@ -15,6 +15,8 @@
 #include "alife/alife_schedule_registry.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "alife/alife_online_offline_group_brain.h"
+#include "alife/life_facts.h"
+#include "alife/life_view.h"
 #include "alife/offline_leg.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrCore/Memory/Scratch.h"
@@ -28,17 +30,92 @@
 
 extern void setup_location_types_line(GameGraph::TERRAIN_VECTOR& m_vertex_types, LPCSTR string);
 
+namespace SquadRoster
+{
+namespace
+{
+// Whoever is in a squad moves with it and is in no registry of his own.
+void take_along(const CSE_ALifeOnlineOfflineGroup& squad, CSE_ALifeMonsterAbstract& member)
+{
+    member.o_Position = squad.o_Position;
+    member.m_tNodeID = squad.m_tNodeID;
+    member.m_tGraphID = squad.m_tGraphID;
+    member.m_fDistance = squad.m_fDistance;
+}
+
+// The life knows people by their names, and of a pack how many are in it.
+void tell_of_member(const CSE_ALifeOnlineOfflineGroup& squad, CSE_ALifeMonsterAbstract& member, const u16 now_in)
+{
+    if (smart_cast<CSE_ALifeHumanAbstract*>(&member))
+        LifeFacts::Tell(life::fact::Member{ member.ID, now_in });
+    else
+        LifeFacts::Tell(life::fact::Pack{ squad.ID, u8(std::min(squad.squad_members().size(), size_t(u8(-1)))) });
+}
+} // namespace
+} // namespace SquadRoster
+
+void StandAt(CSE_ALifeOnlineOfflineGroup& squad, const GameGraph::_GRAPH_ID vertex, const u32 node, const Fvector& place)
+{
+    VERIFY(!squad.m_bOnline);
+    squad.o_Position = place; // the registry of the level takes it as it is
+    squad.alife().graph().change(&squad, squad.m_tGraphID, vertex);
+    squad.m_tNodeID = node;
+    squad.o_Position = place;
+    for (const auto& [id, member] : squad.squad_members())
+    {
+        if (!CSE_Abstract::is_live_object(member))
+            continue;
+        SquadRoster::take_along(squad, *member);
+        member->m_tNextGraphID = squad.m_tGraphID;
+    }
+    squad.on_location_change();
+}
+
+bool SideOfFight(const CSE_ALifeOnlineOfflineGroup& squad, Fvector& place, u32& node, float& yaw)
+{
+    constexpr float from_the_middle = 15.f; // metres
+    constexpr float beside[life::Fight::most / 2]{ 0.f, 0.5f, -0.5f }; // of several on one side, radians
+
+    const LifeView::World& world = LifeView::Now();
+    const life::Index row = world ? world.state->company_of(squad.ID) : life::none;
+    const CLevelGraph& level = ai().level_graph();
+    if (row == life::none || !level.valid_vertex_id(squad.m_tNodeID))
+        return false;
+    for (const life::Fight& fight : world.state->fights)
+        for (u32 side = 0; side < 2; ++side)
+        {
+            const auto& companies = fight.sides[side];
+            const size_t at = size_t(std::ranges::find(companies, row) - std::begin(companies));
+            if (at >= std::size(companies))
+                continue;
+            // Both sides know the direction by the number of the fight.
+            const float heading = float(fight.key % 8) * PI_DIV_4 + float(side) * PI + beside[at];
+            const Fvector middle = level.vertex_position(squad.m_tNodeID);
+            const Fvector goal = Fvector().mad(middle, Fvector().setHP(heading, 0.f), from_the_middle);
+            node = squad.m_tNodeID;
+            level.farthest_vertex_in_direction(squad.m_tNodeID, middle, goal, node, nullptr);
+            place = level.vertex_position(node);
+            yaw = angle_normalize_signed(heading + PI);
+            return true;
+        }
+    return false;
+}
+
 bool CSE_ALifeOnlineOfflineGroup::bfActive() { return (!m_bOnline && !m_members.empty()); }
-bool CSE_ALifeOnlineOfflineGroup::need_update(CSE_ALifeDynamicObject* object) { return true; }
+// One the life leads stands where it was told to (StandAt): only a squad a script leads walks step by step.
+bool CSE_ALifeOnlineOfflineGroup::need_update(CSE_ALifeDynamicObject*) { return brain().led_by_script(); }
 void CSE_ALifeOnlineOfflineGroup::update()
 {
     if (m_bOnline)
     {
         if (const MEMBER* commander = live_member())
         {
+            const bool elsewhere = m_tGraphID != commander->m_tGraphID;
             o_Position = commander->o_Position;
             m_tNodeID = commander->m_tNodeID;
             m_tGraphID = commander->m_tGraphID;
+            if (elsewhere)
+                on_location_change();
         }
     }
     if (!bfActive())
@@ -46,17 +123,8 @@ void CSE_ALifeOnlineOfflineGroup::update()
 
     brain().update();
 
-    MEMBERS::iterator I = m_members.begin();
-    MEMBERS::iterator E = m_members.end();
-    for (; I != E; ++I)
-    {
-        MEMBER* m = (*I).second;
-        m->o_Position = o_Position;
-        m->m_tNodeID = m_tNodeID;
-        m->m_tGraphID = m_tGraphID;
-        m->m_fDistance = m_fDistance;
-    }
-    return;
+    for (const auto& [id, member] : m_members)
+        SquadRoster::take_along(*this, *member);
 }
 
 void CSE_ALifeOnlineOfflineGroup::on_location_change() const { brain().on_location_change(); }
@@ -105,6 +173,7 @@ void CSE_ALifeOnlineOfflineGroup::register_member(ALife::_OBJECT_ID member_id)
     VERIFY((monster->m_group_id == 0xffff) || (monster->m_group_id == ID));
     monster->m_group_id = ID;
     m_members.insert_or_assign(member_id, monster);
+    SquadRoster::tell_of_member(*this, *monster, ID);
 
     if (!empty)
         return;
@@ -133,21 +202,29 @@ void CSE_ALifeOnlineOfflineGroup::unregister_member(ALife::_OBJECT_ID member_id)
         Msg("~ Squad [%d]: member [%d] is already released, struck from the roster", ID, member_id);
         m_members.erase(I);
         if (m_members.empty())
-            m_flags.set(flUsedAI_Locations, FALSE);
+            leave_graph();
         return;
     }
 
-    VERIFY((*I).second->m_group_id == ID);
-    (*I).second->m_group_id = 0xffff;
+    MEMBER* const member = I->second;
+    VERIFY(member->m_group_id == ID);
+    member->m_group_id = 0xffff;
 
-    graph.update((*I).second);
-    alife().scheduled().add((*I).second);
+    graph.update(member);
+    alife().scheduled().add(member);
     m_members.erase(I);
+    SquadRoster::tell_of_member(*this, *member, 0xffff);
 
     if (m_members.empty())
-    {
-        m_flags.set(flUsedAI_Locations, FALSE);
-    }
+        leave_graph();
+}
+
+// Without the flag the registry takes nobody out: whoever is released later would be left at his point as a dead pointer.
+void CSE_ALifeOnlineOfflineGroup::leave_graph()
+{
+    if (!m_bOnline)
+        alife().graph().remove(this, m_tGraphID, false);
+    m_flags.set(flUsedAI_Locations, FALSE);
 }
 
 CSE_ALifeOnlineOfflineGroup::MEMBER* CSE_ALifeOnlineOfflineGroup::live_member() const
@@ -203,10 +280,10 @@ void CSE_ALifeOnlineOfflineGroup::try_switch_online()
     if (m_members.empty())
         return;
 
-    if (!can_switch_online())
+    if (!brain().may_go_online())
         return;
 
-    if (!can_switch_offline())
+    if (!brain().may_go_offline())
     {
         inherited1::try_switch_online();
         return;
@@ -242,10 +319,10 @@ void CSE_ALifeOnlineOfflineGroup::try_switch_offline()
     if (m_members.empty())
         return;
 
-    if (!can_switch_offline())
+    if (!brain().may_go_offline())
         return;
 
-    if (!can_switch_online())
+    if (!brain().may_go_online())
     {
         alife().switch_offline(this);
         return;
@@ -278,18 +355,29 @@ void CSE_ALifeOnlineOfflineGroup::try_switch_offline()
 void CSE_ALifeOnlineOfflineGroup::switch_online()
 {
     R_ASSERT(!m_bOnline);
+    Fvector side;
+    u32 side_node = m_tNodeID;
+    float faces = 0.f;
+    const bool fights = SideOfFight(*this, side, side_node, faces);
     m_bOnline = true;
 
-    MEMBERS::iterator I = m_members.begin();
-    MEMBERS::iterator E = m_members.end();
-    for (; I != E; ++I)
+    for (const auto& [id, member] : m_members)
     {
-        if ((*I).second->m_bOnline == false)
-            alife().add_online((*I).second, false);
+        if (member->m_bOnline)
+            continue;
+        if (fights)
+        {
+            member->o_Position = side;
+            member->m_tNodeID = side_node;
+            member->m_tGraphID = ai().cross_table().vertex(side_node).game_vertex_id();
+            member->o_torso.yaw = faces;
+        }
+        alife().add_online(member, false);
     }
 
     alife().scheduled().remove(this);
     alife().graph().remove(this, m_tGraphID, false);
+    LifeFacts::Switched(*this, true);
 }
 
 void CSE_ALifeOnlineOfflineGroup::switch_offline()
@@ -324,6 +412,7 @@ void CSE_ALifeOnlineOfflineGroup::switch_offline()
 
     alife().scheduled().add(this);
     alife().graph().add(this, m_tGraphID, false);
+    LifeFacts::Switched(*this, false);
 }
 
 bool CSE_ALifeOnlineOfflineGroup::redundant() const { return (m_members.empty()); }
@@ -389,6 +478,14 @@ void CSE_ALifeOnlineOfflineGroup::force_change_position(Fvector position)
 {
     u32 new_level_vertex = ai().level_graph().vertex_id(position);
     GameGraph::_GRAPH_ID new_graph_vertex = ai().cross_table().vertex(new_level_vertex).game_vertex_id();
+    if (!m_bOnline && !m_members.empty())
+    {
+        StandAt(*this, new_graph_vertex, new_level_vertex, position);
+        if (!brain().led_by_script())
+            LifeFacts::Moved(*this);
+        return;
+    }
+
     o_Position = position;
     m_tNodeID = new_level_vertex;
     if (m_tGraphID != new_graph_vertex)

@@ -15,6 +15,7 @@
 #include "alife/alife_schedule_registry.h"
 #include "alife/alife_smart_terrain_registry.h"
 #include "alife/alife_group_registry.h"
+#include "alife/life_facts.h"
 #include "alife/save_extension_gameplay.h"
 #include "alife/alife_level_registry.h"
 #include "alife/alife_registry_container.h"
@@ -49,11 +50,15 @@ void CALifeSimulatorBase::register_object(CSE_ALifeDynamicObject* object, bool a
     }
 
     if (can_register_objects())
+    {
         object->on_register();
+        LifeFacts::Registered(*object);
+    }
 }
 
 void CALifeSimulatorBase::unregister_object(CSE_ALifeDynamicObject* object, bool alife_query)
 {
+    LifeFacts::Released(*object);
     object->on_unregister();
 
     // Sidecar state must die with its ALife generation before IDs can be reused.
@@ -82,13 +87,34 @@ void CALifeSimulatorBase::unregister_object(CSE_ALifeDynamicObject* object, bool
     }
 }
 
+namespace
+{
+// Of a death the level or a script reports: what the one who did it is. A wound that nobody dealt has no name here.
+life::Cause cause_of_death(const CSE_Abstract* const killed, const CSE_Abstract* const killer)
+{
+    if (!killer || killer == killed)
+        return life::Cause::Unknown;
+    if (smart_cast<const CSE_ALifeCreatureActor*>(killer))
+        return life::Cause::Player;
+    if (smart_cast<const CSE_ALifeHumanAbstract*>(killer))
+        return life::Cause::Person;
+    if (smart_cast<const CSE_ALifeMonsterAbstract*>(killer))
+        return life::Cause::Beast;
+    return smart_cast<const CSE_ALifeCustomZone*>(killer) ? life::Cause::Field : life::Cause::Unknown;
+}
+} // namespace
+
 void CALifeSimulatorBase::on_death(CSE_Abstract* killed, CSE_Abstract* killer)
 {
     using GROUP_MEMBER = CSE_ALifeOnlineOfflineGroup::MEMBER;
 
     CSE_ALifeCreatureAbstract* creature = smart_cast<CSE_ALifeCreatureAbstract*>(killed);
     if (creature)
+    {
+        // The class of a script takes him out of his squad at once.
+        LifeFacts::Died(*creature, u16(killer ? killer->ID : 0xffff), cause_of_death(killed, killer));
         creature->on_death(killer);
+    }
 
     GROUP_MEMBER* member = smart_cast<GROUP_MEMBER*>(killed);
     if (!member)

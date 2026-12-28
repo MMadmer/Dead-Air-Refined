@@ -1,5 +1,5 @@
 # One stand run of the human NPC AI (docs/dead-air/TEST_RECORD.md, "NPC AI"). Stages every engine binary of the rig that differs
-# from bin\x64\Release under ninja.lock, then under stand.lock syncs the whole compatibility overlay into the rig (the
+# from bin\x64\<Configuration> under ninja.lock, then under stand.lock syncs the whole compatibility overlay into the rig (the
 # AI's Lua side lives there, not only its configs) and runs Run-WaterQa.ps1 with the shader cache kept. The run folder
 # gets the log, the probe's lines and run.txt (command, staged binaries, their SHA-256).
 #
@@ -23,12 +23,13 @@ param(
     [string]$ExtraArgs = '-force_flushlog -always_active',
     [string]$Rig = (& "$PSScriptRoot\..\..\place.ps1" rig),
     [string]$Out = (& "$PSScriptRoot\..\..\place.ps1" runs 'ai-npc\qa'),
-    [switch]$NewGame
+    [switch]$NewGame,
+    [ValidateSet('Release', 'Dev')][string]$Configuration = 'Release'
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..')).Path
-$bin = Join-Path $repo 'bin\x64\Release'
+$bin = Join-Path $repo "bin\x64\$Configuration"
 $overlay = Join-Path $repo 'packaging\dead-air-x64\compatibility\gamedata'
 if (-not $env:STAND_LANE) { $env:STAND_LANE = 'ai-qa' }
 . (Join-Path $repo 'tools\qa\stand\StandLocks.ps1')
@@ -76,11 +77,13 @@ try {
         $optionsBackup = "$options.airun-backup"
         Copy-Item -LiteralPath $options -Destination $optionsBackup -Force
         try {
+            # (The game leaves the section out when it writes the file with nothing in it.)
             $text = [IO.File]::ReadAllText($options)
+            if ($text -notmatch '(?m)^\[character_creation\]') { $text += "`r`n[character_creation]`r`n" }
             foreach ($pair in @(@('new_game_faction', 'stalker'), @('new_game_faction_position', '_rookie_village'))) {
                 $pattern = '(?m)^([ \t]*' + $pair[0] + '[ \t]*=)[^\r\n]*'
-                if ($text -notmatch $pattern) { throw "axr_options.ltx has no $($pair[0]) line" }
-                $text = [regex]::Replace($text, $pattern, '${1} ' + $pair[1])
+                $text = if ($text -match $pattern) { [regex]::Replace($text, $pattern, '${1} ' + $pair[1]) }
+                    else { $text -replace '(?m)^\[character_creation\]\r?$', "[character_creation]`r`n        $($pair[0]) = $($pair[1])`r" }
             }
             [IO.File]::WriteAllText($options, $text)
             $ceiling = [Math]::Min($Seconds, 280)

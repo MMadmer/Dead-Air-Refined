@@ -1,0 +1,30 @@
+-- Somebody went after beasts, and those who know of it wonder about him.
+return {
+    story = 1,
+    on = "hunted",
+    loud = 25,
+
+    cast = {
+        teller = { part = {"saw", "heard", "told"} },
+        doer = {},
+    },
+
+    parts = {
+        ending = {
+            rus = { "Интересно, что это там происходит.", "Есть кто рядом?", "Осторожнее там.",
+                    "Глядите в оба, если будете рядом.", "Я б на вашем месте туда не совался.",
+                    "Никто не хочет проверить?", "Чего там творится, в курсе кто?" },
+            eng = { "I wonder what is going on there.", "Is anybody near?", "Careful out there.",
+                    "Look sharp if you are near.", "I would not go there if I were you.", "Anybody want to check?",
+                    "What is going on there, anybody know?" },
+        },
+    },
+
+    lines = {
+        {
+            rus = "Один местный придурок пошёл охотиться на $beasts.whom $place. $ending",
+            eng = "Some local fool went hunting $beasts $place. $ending",
+            tells = true,
+        },
+    },
+}

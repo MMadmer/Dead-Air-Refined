@@ -29,6 +29,8 @@ target_sources_grouped(
     script_protect.hpp
     script_space.hpp
     script_space_forward.hpp
+    script_text.cpp
+    script_text.hpp
     ScriptEngineScript.cpp
     ScriptEngineScript.hpp
 )

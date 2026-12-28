@@ -652,8 +652,10 @@ GPU as the limit that shows as waiting, not as frames: 48.7 FPS without these th
 
 **Left alone on purpose.**
 - *Lua.* One VM, and every mod assumes it. The collector ran on a worker once and its finalizers crashed the game
-  (`Level.cpp`, the comment over `script_gc`). A collector step during the GPU wait is not free either: `CALifeUpdateManager`
-  runs Lua on a worker in that same window.
+  (`Level.cpp`, the comment over `script_gc`). No worker runs the offline life either: `CALifeUpdateManager` has its turn of
+  the scheduler on the primary thread, scripts and all. What reaches the scripts from beside the picture is `net_Update`, for
+  a server class made in Lua reads the state of its object. (1.7.0: so the steps of the collector stand in the End phase,
+  when nothing else runs; `LUA_RUNTIME.md`, "A frame budget".)
 - *The vegetation's lamp shadows* (`da_veg_lights_prepare`, 0.15 ms). Measured through the same sinks as the frame walk
   they took the game thread 0.3 ms: a few lamps do not pay for the sinks and the merge.
 - *The bones' global lock* and *`Feel::Touch`.* The lock also serializes the physics callbacks; the touch callbacks go

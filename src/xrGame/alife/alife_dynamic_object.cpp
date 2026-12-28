@@ -12,6 +12,7 @@
 #include "alife/alife_schedule_registry.h"
 #include "alife/alife_graph_registry.h"
 #include "alife/alife_object_registry.h"
+#include "alife/life_facts.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrAICore/Navigation/game_level_cross_table.h"
 #include "xrAICore/Navigation/game_graph.h"
@@ -58,6 +59,7 @@ void CSE_ALifeDynamicObject::switch_online()
     R_ASSERT(!m_bOnline);
     m_bOnline = true;
     alife().add_online(this);
+    LifeFacts::Switched(*this, true);
 }
 
 void CSE_ALifeDynamicObject::switch_offline()
@@ -67,6 +69,7 @@ void CSE_ALifeDynamicObject::switch_offline()
     alife().remove_online(this);
 
     clear_client_data();
+    LifeFacts::Switched(*this, false);
 }
 
 void CSE_ALifeDynamicObject::add_online(const bool& update_registries)

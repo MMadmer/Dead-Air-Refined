@@ -13,6 +13,11 @@
 #include "creature/hit_memory_manager.h"
 #include "alife/ef_storage.h"
 #include "alife/ef_pattern.h"
+#include "alife/life_facts.h"
+#include "alife/life_view.h"
+#include "alife/alife_object_registry.h"
+#include "alife/alife_simulator.h"
+#include "alife/xrServer_Objects_ALife_Monsters.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "object/script_game_object.h"
@@ -24,6 +29,7 @@
 #include "creature/agent_manager.h"
 #include "creature/agent_enemy_manager.h"
 #include "creature/da_ai_knowledge.h"
+#include "creature/da_ai_npc.h"
 #include "alife/ai_trace.h"
 #include "creature/CustomMonster.h"
 #include "alife/ef_base.h"
@@ -57,6 +63,108 @@ float known_distance_sqr(const CCustomMonster& observer, const CAI_Stalker* stal
 }
 } // namespace
 
+namespace HeldFire
+{
+namespace
+{
+constexpr u16 nobody = u16(-1);
+constexpr u32 quiet_ms = 180'000; // without a hit between two companies: the next one begins another fight
+constexpr u32 anger_ms = 300'000; // after a hit nothing holds the two apart; by then the life has struck their truce off
+
+struct Pair
+{
+    u16 side, other;
+    u32 until;
+
+    [[nodiscard]] bool of(const u16 a, const u16 b) const
+    {
+        return (side == a && (other == b || other == anybody)) || (side == b && (other == a || other == anybody));
+    }
+};
+xr_vector<Pair> s_held, s_angry, s_fights;
+
+[[nodiscard]] bool stands(const xr_vector<Pair>& pairs, const u16 a, const u16 b)
+{
+    return std::ranges::any_of(pairs, [&](const Pair& pair) { return pair.of(a, b) && Device.dwTimeGlobal < pair.until; });
+}
+
+void drop(xr_vector<Pair>& pairs, const u16 a, const u16 b)
+{
+    std::erase_if(pairs, [&](const Pair& pair) { return pair.of(a, b) || Device.dwTimeGlobal >= pair.until; });
+}
+
+void put(xr_vector<Pair>& pairs, const u16 a, const u16 b, const u32 milliseconds)
+{
+    drop(pairs, a, b);
+    pairs.push_back({a, b, Device.dwTimeGlobal + milliseconds});
+}
+
+[[nodiscard]] u16 side_of(const CEntityAlive& creature)
+{
+    if (smart_cast<const CActor*>(&creature))
+        return player;
+    if (const CAI_Stalker* const stalker = smart_cast<const CAI_Stalker*>(&creature); stalker && stalker->da_ai())
+        return stalker->da_ai()->squad_id;
+    const CALifeSimulator* const alife = ai().get_alife();
+    const auto* const monster =
+        alife ? smart_cast<const CSE_ALifeMonsterAbstract*>(alife->objects().object(creature.ID(), true)) : nullptr;
+    return monster ? monster->m_group_id : nobody;
+}
+
+[[nodiscard]] bool truce(const u16 a, const u16 b) { return LifeView::Truce(a, b) && !stands(s_angry, a, b); }
+} // namespace
+
+bool between(const CEntityAlive& one, const CEntityAlive& other)
+{
+    const LifeView::World& world = LifeView::Now();
+    if (s_held.empty() && (!world || world.state->truces.empty()))
+        return false;
+    const u16 a = side_of(one), b = side_of(other);
+    return stands(s_held, a, b) || truce(a, b);
+}
+
+bool hold(const u16 side, const u16 other, const u32 milliseconds)
+{
+    if (stands(s_angry, side, other))
+        return false;
+    put(s_held, side, other, milliseconds);
+    return true;
+}
+
+bool held(const u16 side, const u16 other) { return stands(s_held, side, other); }
+
+void let_go(const u16 side, const u16 other)
+{
+    std::erase_if(s_held, [&](const Pair& pair)
+        { return pair.of(side, other) || (other == anybody && (pair.side == side || pair.other == side)); });
+}
+
+void renew(const u16 side, const u16 other) { drop(s_angry, side, other); }
+
+void forget()
+{
+    s_held.clear();
+    s_angry.clear();
+    s_fights.clear();
+}
+
+void struck(const CEntityAlive& victim, const CEntityAlive& by)
+{
+    const u16 a = side_of(by), b = side_of(victim);
+    if (a == nobody || b == nobody || a == b)
+        return;
+    const bool ended = truce(a, b), goes_on = stands(s_fights, a, b);
+    drop(s_held, a, b);
+    put(s_angry, a, b, anger_ms);
+    // The life asks of companies alone: what the player does comes to it as deaths and as what was seen.
+    if (a == player || b == player || !LifeView::Squad(a) || !LifeView::Squad(b))
+        return;
+    put(s_fights, a, b, quiet_ms);
+    if (ended || !goes_on)
+        LifeFacts::Tell(life::fact::Shot{a, b});
+}
+} // namespace HeldFire
+
 CEnemyManager::CEnemyManager(CCustomMonster* object)
 {
     VERIFY(object);
@@ -88,6 +196,9 @@ bool CEnemyManager::useful(const CEntityAlive* entity_alive) const
     if (m_object->human_being() && !entity_alive->human_being() && !expedient(entity_alive) &&
         (evaluate(entity_alive) >= m_ignore_monster_threshold) &&
         (known_distance(*m_object, m_stalker, *entity_alive) >= m_max_ignore_distance))
+        return (false);
+
+    if (HeldFire::between(*m_object, *entity_alive))
         return (false);
 
     if (!m_useful_callback)
@@ -312,7 +423,7 @@ bool CEnemyManager::need_update(const bool& only_wounded) const
     if (!selected()->g_Alive())
         return (true);
 
-    if (!m_object->is_relation_enemy(selected()))
+    if (!m_object->is_relation_enemy(selected()) || HeldFire::between(*m_object, *selected()))
         return (true);
 
     if (enable_enemy_change() && !m_object->memory().visual().visible_now(selected()))

@@ -23,7 +23,8 @@
 #include "base/character_definitions.h"
 
 TradeSession::TradeSession(CInventoryOwner& trader, CInventoryOwner& customer)
-    : m_trader(trader), m_customer(customer), m_usual_exponent(pSettings->r_float("trade", "buy_condition_koeff"))
+    : m_trader(trader), m_customer(customer), m_usual_exponent(pSettings->r_float("trade", "buy_condition_koeff")),
+      m_supply(trader.supply())
 {
 }
 
@@ -74,7 +75,10 @@ u32 TradeSession::price(CInventoryItem& item, bool buying)
     const float cost = float(item.Cost());
     const float worn =
         item.GetDrainCondition() ? 1.0f : condition_share(item.GetCondition(), terms.exponent(buying, m_usual_exponent));
-    return trade_price(cost, worn, share, extra_of(item, cost), discount(buying));
+    const u32 asked = trade_price(cost, worn, share, extra_of(item, cost), discount(buying));
+    const TradeGoods* const goods = trade_goods();
+    const u8 kind = goods ? goods->kind_of(item.object().cNameSect()) : TradeGoods::no_kind;
+    return kind < m_supply.size() ? goods->price(asked, kind, m_supply[kind]) : asked;
 }
 
 pcstr TradeSession::refusal(const CInventoryItem& item) const
@@ -106,6 +110,13 @@ void TradeSession::transfer(CInventoryItem& item, bool buying, bool free)
     seller.set_money(seller.get_money() + money, false);
     Level().Post({GE_TRADE_BUY, buyer.object_id(), GameEvent::Object{id}});
     buyer.set_money(buyer.get_money() - money, false);
+
+    CInventoryOwner::mark_sold(id, buying);
+    if (const TradeGoods* const goods = trade_goods())
+    {
+        const s64 worth = s64(float(item.Cost()) * item.GetCondition());
+        note_deal(m_trader.object_id(), goods->kind_of(item.object().cNameSect()), buying ? worth : -worth);
+    }
 
     if (const auto& listener = Actor()->callback(GameObject::eTradeSellBuyItem))
         listener(item.object().lua_game_object(), buying, money, m_trader.cast_game_object()->lua_game_object());

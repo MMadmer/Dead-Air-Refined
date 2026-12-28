@@ -16,6 +16,26 @@
 
 class CAI_Stalker;
 
+// Two sides that leave each other alone for a time although their relation is that of enemies: companies the life of the
+// world has given a truce (LifeView::Truce), and the two of an act that is being performed (run/life_acts.cpp). The first
+// hit between them ends it for both. On the primary thread.
+namespace HeldFire
+{
+// A side is the squad of the simulation.
+inline constexpr u16 player = 0, anybody = u16(-1);
+
+[[nodiscard]] bool between(const CEntityAlive& one, const CEntityAlive& other);
+
+// `other` may be anybody. False: one of them has hit the other a moment ago, and it is too late.
+bool hold(u16 side, u16 other, u32 milliseconds);
+[[nodiscard]] bool held(u16 side, u16 other); // by hold() alone
+void let_go(u16 side, u16 other);             // anybody: whoever leaves the side alone
+void renew(u16 side, u16 other);              // they have made a new truce: the last hit counts no more
+void forget();
+
+void struck(const CEntityAlive& victim, const CEntityAlive& by); // by CHitMemoryManager alone
+} // namespace HeldFire
+
 class CEnemyManager : public CObjectManager<const CEntityAlive>
 {
 public:

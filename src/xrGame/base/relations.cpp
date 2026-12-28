@@ -4,6 +4,8 @@
 #include "StdAfx.h"
 #include "base/relations.h"
 
+#include "base/factions.h"
+
 namespace
 {
 int goodwill_of(const xr_flat_hash_map<u64, int>& records, u64 key)
@@ -87,7 +89,7 @@ void Relations::load(IReader& stream)
         }
         for (u32 count = stream.r_u32(); count; --count)
         {
-            const int from = stream.r_s32();
+            const int from = SavedCommunities::PlaceNow(stream.r_s32());
             set_community(from, id, stream.r_s32());
         }
     }

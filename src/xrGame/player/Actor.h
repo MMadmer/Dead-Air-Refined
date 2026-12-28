@@ -178,11 +178,14 @@ protected:
         bool operator<(const SDefNewsMsg& other) const { return time > other.time; }
     };
     xr_vector<SDefNewsMsg> m_defferedMessages;
+    u32 m_last_news_shown{};
     void UpdateDefferedMessages();
 
 public:
     void AddGameNews_deffered(GAME_NEWS_DATA&& news_data, u32 delay);
-    virtual void AddGameNews(GAME_NEWS_DATA&& news_data);
+    // `shown` false: it goes to the log of the PDA alone.
+    virtual void AddGameNews(GAME_NEWS_DATA&& news_data, bool shown = true);
+    u32 last_news_shown() const { return m_last_news_shown; } // dwTimeGlobal
     void ClearGameNews();
 
 protected:

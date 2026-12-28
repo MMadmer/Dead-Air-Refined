@@ -1,0 +1,400 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<!-- where he goes and what for -->
+	<string id="st_dead_air_x64_life_outing_trade">
+		<text>Иду к торговцу: пора пополнить запасы. Нужно быть $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_trade_2">
+		<text>Несу на продажу хабар. Торговец ждёт $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_trade_3">
+		<text>Иду к торговцу за припасами.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_visit">
+		<text>Иду в гости. $whom ждёт меня $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_visit_2">
+		<text>Хочу провести вечер в компании и послушать новости. Меня ждут $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_visit_3">
+		<text>Иду навестить знакомых.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_search">
+		<text>Иду за артефактами. Аномальное поле лежит $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_search_2">
+		<text>Хочу проверить аномалии. Искать буду $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_search_3">
+		<text>Иду искать артефакты.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_patrol">
+		<text>Обходим посты. Следующий находится $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_patrol_2">
+		<text>Наш отряд в патруле. Маршрут проходит $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_patrol_3">
+		<text>Наш отряд в патруле.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_guide">
+		<text>Веду новых людей. Встреча назначена $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_guide_2">
+		<text>Работаю проводником. Группа ждёт $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_guide_3">
+		<text>Работаю проводником: веду людей через Зону.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_leaving">
+		<text>Ухожу из Зоны. Выход $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_leaving_2">
+		<text>С Зоной покончено. Дорога домой начинается $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_leaving_3">
+		<text>Ухожу из Зоны. Пора домой.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_relief">
+		<text>Идём сменить караул. Пост находится $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_relief_2">
+		<text>Наша смена. Людей ждут $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_relief_3">
+		<text>Идём сменить караул.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_hunt">
+		<text>Охотимся. Логово находится $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_hunt_2">
+		<text>Нужно зачистить логово. Зверь держится $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_hunt_3">
+		<text>Идём на охоту.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_missing">
+		<text>Ищем пропавший отряд $of. След обрывается $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_missing_2">
+		<text>Ищем людей, которые не вернулись. Последний раз их видели $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_missing_3">
+		<text>Ищем людей, которые не вернулись.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_caravan">
+		<text>Ведём груз. Его ждут $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_caravan_2">
+		<text>Мы с караваном. Разгрузка $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_caravan_3">
+		<text>Мы ведём караван с грузом.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_answer">
+		<text>Меня просили о помощи. Нужно быть $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_answer_2">
+		<text>Ответил на сообщение в сети. Встреча назначена $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_answer_3">
+		<text>Иду к людям, которые просили о помощи.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_study">
+		<text>Иду снимать показания аномалий. Замеры нужны $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_study_2">
+		<text>Изучаем аномальное поле. Оно лежит $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_study_3">
+		<text>Иду снимать показания аномалий.</text>
+	</string>
+
+	<!-- what he is about -->
+	<string id="st_dead_air_x64_life_activity_counter">
+		<text>Обслуживаю посетителей.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_counter_2">
+		<text>Работаю: люди идут весь день.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_watch">
+		<text>Стою на посту.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_watch_2">
+		<text>Я в карауле. Скоро смена.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_lookout">
+		<text>Наблюдаю за подходами.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_walk_posts">
+		<text>Обхожу периметр.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_walk_posts_2">
+		<text>Я в карауле, проверяю подходы.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_sleep">
+		<text>Пытаюсь выспаться.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_lie_wounded">
+		<text>Лечусь: рана ещё не зажила.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_lie_wounded_2">
+		<text>Отлёживаюсь после ранения.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_take_shelter">
+		<text>Пережидаю в укрытии.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_eat">
+		<text>Сейчас перерыв на еду.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_eat_2">
+		<text>Ем, пока есть время.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_cook">
+		<text>Готовлю еду на всех.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_drink">
+		<text>Отдыхаю с друзьями.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_drink_2">
+		<text>Выпиваю за удачный день.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_tell">
+		<text>Рассказываю истории у костра.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_play">
+		<text>Играю на гитаре.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_play_2">
+		<text>Сижу с гитарой у костра.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_listen">
+		<text>Слушаю, что рассказывают у костра.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_sit_by_fire">
+		<text>Отдыхаю у костра.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_sit_by_fire_2">
+		<text>Греюсь у огня.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_talk">
+		<text>Обсуждаем новости.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_talk_2">
+		<text>Говорим о делах.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_smoke">
+		<text>Вышел на перекур.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_doze">
+		<text>Дремлю. День был долгим.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_tend_weapon">
+		<text>Чищу оружие.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_tend_weapon_2">
+		<text>Привожу оружие в порядок.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_repair">
+		<text>Чиню снаряжение.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_sort_loot">
+		<text>Разбираю хабар.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_sort_loot_2">
+		<text>Перебираю рюкзак.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_study_map">
+		<text>Изучаю карту, выбираю маршрут.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_write">
+		<text>Веду записи.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_write_2">
+		<text>Пишу письмо домой.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_carry_wood">
+		<text>Собираю дрова для костра.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_buy">
+		<text>Закупаю припасы.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_muster">
+		<text>Мы на построении.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_give_orders">
+		<text>Планирую работу отрядов.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_give_orders_2">
+		<text>Принимаю доклады.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_inspect">
+		<text>Проверяю посты.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_treat">
+		<text>Осматриваю раненых.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_mend_for_others">
+		<text>Чиню чужое снаряжение.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_measure">
+		<text>Снимаю показания приборов.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_measure_2">
+		<text>Обрабатываю результаты замеров.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_search_field">
+		<text>Ищу артефакты.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_stand_about">
+		<text>Осматриваюсь.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_stand_about_2">
+		<text>Никуда не спешу.</text>
+	</string>
+
+	<!-- what he lives for -->
+	<string id="st_dead_air_x64_life_dream_home">
+		<text>Вернуться домой с деньгами. Нужно накопить $amount руб.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_home_2">
+		<text>Дом с садом подальше отсюда. На него нужно $amount руб.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_home_3">
+		<text>Накопить $amount руб. и забыть Зону.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_family">
+		<text>Помочь семье. На лечение нужно $amount руб.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_family_2">
+		<text>Дома ждут жена и дети. Как только накоплю для них $amount руб., уйду.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_kit">
+		<text>Хорошее снаряжение. С ним можно идти куда угодно.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_kit_2">
+		<text>Костюм с замкнутым циклом и точная винтовка.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_kit_3">
+		<text>Собрать снаряжение, которое не подведёт.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_faction">
+		<text>Стать своим среди людей, которым верю. Хочу попасть в отряд $of.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_faction_2">
+		<text>Одному в Зоне тяжело. Хочу, чтобы меня приняли в отряд $of.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_person">
+		<text>Найти человека. Его зовут $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_person_2">
+		<text>Узнать, что стало с другом. Его зовут $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_person_3">
+		<text>Найти того, кто пропал здесь до меня.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_debt">
+		<text>Вернуть долг. Нужно собрать $amount руб.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_debt_2">
+		<text>Отдать $amount руб. и спать спокойно.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_debt_3">
+		<text>Расплатиться с долгами.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_centre">
+		<text>Дойти до центра Зоны.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_centre_2">
+		<text>Увидеть станцию своими глазами.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_centre_3">
+		<text>Узнать, что находится там, куда никто не доходит.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_region">
+		<text>Узнать каждую тропу $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_region_2">
+		<text>Составить точную карту. Работаю $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_region_3">
+		<text>Узнать Зону так, чтобы ходить без карты.</text>
+	</string>
+
+	<!-- why he came -->
+	<string id="st_dead_air_x64_life_origin_money">
+		<text>Меня привели деньги: дома работы не было.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_money_2">
+		<text>За один артефакт здесь платят больше, чем дома за год.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_money_3">
+		<text>Рассчитываю заработать и уехать.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_family">
+		<text>Мои близкие нуждаются в деньгах, поэтому я здесь.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_family_2">
+		<text>Дома болеет дочь. Лечение стоит дорого.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_law">
+		<text>За Периметром меня ищут. Здесь не спрашивают документов.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_law_2">
+		<text>Дома меня ждёт суд, поэтому возвращаться некуда.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_debts">
+		<text>Долги оказались больше, чем можно заработать дома.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_debts_2">
+		<text>Кредиторы не оставили мне выбора.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_adventure">
+		<text>Обычная жизнь была не для меня.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_adventure_2">
+		<text>Хотелось увидеть место, которого нет ни на одной карте.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_science">
+		<text>Меня интересует природа аномалий.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_science_2">
+		<text>Мою работу об аномалиях закрыли, поэтому продолжаю её здесь.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_service">
+		<text>Раньше служил по контракту. Другого ремесла не знаю.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_service_2">
+		<text>За плечами служба в армии. Здесь этот опыт ценят.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_order">
+		<text>Меня направили сюда по приказу.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_order_2">
+		<text>Служу. Место службы выбирают без меня.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_assignment">
+		<text>Меня командировал институт.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_assignment_2">
+		<text>Участвую в научной программе. Контракт рассчитан на год.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_cause">
+		<text>Меня привели убеждения, а не деньги.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_cause_2">
+		<text>То, что здесь происходит, касается всех. Нельзя стоять в стороне.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_illness">
+		<text>Врачи мне помочь не смогли. Говорят, есть артефакты, которые лечат.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_illness_2">
+		<text>Мне осталось немного. Здесь есть надежда.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_comes_back">
+		<text>Это не первая моя ходка. За Периметром жить не получилось.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_comes_back_2">
+		<text>Возвращаюсь сюда уже не первый год.</text>
+	</string>
+</string_table>

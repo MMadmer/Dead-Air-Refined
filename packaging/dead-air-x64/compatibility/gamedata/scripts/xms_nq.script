@@ -54,6 +54,7 @@ local CALLBACKS = {
 	{ "actor_on_leave_dialog", "on_leave_dialog" },
 	{ "actor_on_trade", "on_trade" },
 	{ "on_level_changing", "on_level_changing" },
+	{ "life_on_incident", "on_life_incident" },
 }
 
 -- ---------------------------------------------------------------------------- module state
@@ -1595,10 +1596,10 @@ function init()
 	if (ready or disabled) then return end
 	if not (xms and xms.list_files and xms.read_file) then
 		disabled = true
-		-- No xms table at all means the game has no modules: that is vanilla, and vanilla must not
-		-- gain a single log line from NQ. Only an xms that exists without the natives is worth a
-		-- warning, because then the scripts and the engine disagree about the API.
-		if (xms and not disabled_logged) then
+		-- No xms.api means the game has no modules (the table then holds the life of the world alone):
+		-- that is vanilla, and vanilla must not gain a single log line from NQ. Only an api without the
+		-- natives is worth a warning, because then the scripts and the engine disagree about it.
+		if (xms and xms.api and not disabled_logged) then
 			disabled_logged = true
 			util.warn("engine has no xms.list_files/read_file (nq_api %s): quest runtime disabled", tostring(xms.nq_api))
 		end
@@ -1704,6 +1705,11 @@ function on_squad_npc_death(squad, npc, killer)
 		return { name = "squad_npc_death", squad = squad, squad_id = squad and squad.id, npc_id = npc and npc.id, killer = killer }
 	end)
 	if (ok) then emit(e) end
+end
+
+-- what the life of the world has written into its journal; the row is a copy of its own
+function on_life_incident(row)
+	emit({ name = "incident", row = row })
 end
 
 function on_squad_unregister(squad)

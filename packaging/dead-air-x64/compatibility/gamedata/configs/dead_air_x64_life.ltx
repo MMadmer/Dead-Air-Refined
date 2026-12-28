@@ -1,0 +1,1742 @@
+; The simulation of life (Grizzly; docs/dead-air/LIFE.md): who people are, what they never do, what a day
+; is made of, what beasts and goods and the Zone itself do. Merged into system.ltx by the engine BEFORE the XMS module
+; stage, so a module's configs\xms\*.ltx sections and .ltxp directives patch any key here, and a section of a module with
+; one of these prefixes is one more row. Read once when a world comes up (src\xrGame\run\life_rules.cpp). A value that is
+; no good is one line in the log with its section and key, and the default stands.
+;
+; Values:
+;   a share, a factor    1 is the whole: 0.25, 1.5; three digits after the point count
+;   a time               a number with m, h or d: 30m, 6h, 2d (none: minutes); from-to: 30m-2h
+;   hours of the day     from-to, the last not included, over midnight too: 6-11, 18-22
+;   steps of rank        1 beginner, 2 seasoned, 3 veteran, 4 master: 2-4, or one of them
+;   a list               a, b, c
+;   pairs                name:value, name:value; "default" names all that are not named: default:never, trade:always
+;   yes or no            yes, no
+;   an act               never; asked: under the condition of docs\dead-air\LIFE.md, 7; always
+;   a curve              the name of a [life_curve_*], or its points: 0:1, 30:0.9, 63:0.7
+; A section [life_<table>_default] fills what a faction, a pair or a family of beasts does not say itself. "order" (100
+; when not written) puts the rows of a table in their order, then their names do: the first that fits is taken where one
+; has to be. A module takes a row out with [!section] in a .ltxp.
+
+[life]
+; How long a need takes to grow whole.
+needs               = rest:16h, food:10h, supplies:6d, pay:5d
+; Arrivals and births.
+party_least         = 2
+party_most          = 5
+least_faction       = 8         ; people; below it nobody attacks it
+dead_band           = 0.05      ; so much below its number a faction brings nobody
+two_parties_below   = 0.85      ; and below this it brings two parties
+; The dead.
+body_lies           = 2d
+bodies_at_place     = 3
+bodies_on_level     = 24
+; Tension between factions, raids, campaigns.
+campaigns           = 3         ; in the world
+raid_tension        = 0.4
+campaign_tension    = 0.45
+truce_tension       = 0.2
+tension_killed      = 0.04
+tension_robbed      = 0.08
+tension_place       = 0.15
+tension_day         = -0.03
+truce               = 10d
+largest_share       = 0.4       ; of the places; who holds so many wants no more
+hostile_below       = -999      ; relation
+call_reach          = 2h        ; from how far friends come to a place that is attacked
+; The choice of what to do.
+habit               = 1.25
+near_best           = 0.6
+fear_half           = 36h
+road_half           = 2d
+pace                = 0.3       ; metres in a second of the game
+; Fights far away.
+round               = 2m
+losses              = 0.1
+wounded             = 0.4       ; of those who are hit
+wound               = 2d
+wound_treated       = 1d
+clearly             = 1.4       ; stronger than the other side; below it hostile companies avoid each other
+attack_war          = 0.04
+attack_blood        = 0.25
+demand              = 0.25
+toll                = 0.2       ; of a purse
+captive             = 0.3       ; of those who give up to robbers alone: held where the robbers live
+paid                = 1d        ; whoever has paid goes in peace
+rank_class          = 10d
+; Lairs.
+cleared_least       = 6h
+cleared_mean        = 1d
+; Goods.
+order_below         = 0.4       ; of its intended store: a base sends for goods
+caravan_days        = 3
+caravan_people      = 25
+robbed_share        = 0.333
+; The journal of what happened.
+entries_kept        = 4096
+; What people write to each other over their PDAs.
+air_pause           = 3h        ; between two matters of what happens and what is needed; the fewer people, the longer
+air_story           = 16h       ; between two stories nothing caused: talk, quarrels, long ones
+air_stories         = 3         ; long ones that go on at once
+air_talks           = 24
+air_person          = 10h       ; of one who has written
+air_news            = 8h        ; an entry is worth a line
+answer_chance       = 0.6
+; Terrains where nobody attacks anybody, and those no campaign has for a stake.
+neutral             = jup_a6, zat_stalker_base_smart
+never_falls         = bar_visitors, bar_dolg_general, bar_dolg_bunker, esc_smart_terrain_2_12, yan_smart_terrain_6_4, jup_b41
+; Whoever has one of these writes over the air and hears it.
+radio_things        = itm_pda_common, itm_pda_uncommon, itm_pda_rare, device_pda, hand_radio, hand_radio_r
+; Classes of creatures that belong to no family of beasts.
+not_beasts          = AI_STL_S, AI_TRD_S, S_ACTOR, AI_CROW
+
+; ---- factions -------------------------------------------------------------------------------------------------------
+;   acts                 what it does: the names of the outings; an outing nobody names is as its own row says
+;   reach                level, home, near, anywhere; beyond: outings that may lead one degree farther
+;   council              none, contract, base, faction
+;   people               of a squad; callings: shares of those whose calling nothing shows
+;   population, outposts curves of the age of the Zone; newcomers: how fast losses are made good
+;   breaks_at            losses at which it leaves a fight, above 1 never
+;   sources              terrains by which its people enter and leave the Zone
+;   open                 writes where everybody reads; no: over a net of its own
+;   cries                calls for help even when it speaks to nobody
+
+[life_faction_default]
+acts                 = default:always, toll:never, caravan:never, raid:never
+reach                = near
+beyond               =
+titled               = no
+council              = none
+joins                =
+people               = 1-3
+callings             = hunter:15, seeker:25, guard:35, courier:5, guide:5, novice:10, craft:5
+day                  = free
+population           = people
+outposts             = outposts
+breaks_at            = 0.35
+newcomers            = 1
+spared               = no
+lamps                = yes
+radio                = yes
+speaks               = yes
+cries                = yes
+open                 = yes
+needs                = yes
+warns                = no
+pays_toll            = yes
+outer_posts_at_night = yes
+wages                = no
+turns_into           = zombied
+dream_savings        = 1
+
+[life_faction_stalker]
+acts                 = default:always, patrol:never, relief:asked, toll:never, raid:never
+reach                = anywhere
+joins                = csky, bandit, dolg, freedom, killer
+people               = 1-2
+callings             = hunter:20, seeker:35, guard:10, courier:10, guide:5, novice:15, craft:5
+breaks_at            = 0.3
+sources              = esc_smart_terrain_2_14, mar_smart_terrain_11_11
+
+[life_faction_csky]
+acts                 = default:always, leaving:asked, toll:never, raid:asked
+beyond               = search, study
+council              = faction
+joins                = stalker
+callings             = hunter:15, seeker:30, guard:30, courier:5, guide:10, novice:5, craft:5
+breaks_at            = 0.3
+sources              = mar_smart_terrain_5_12, mar_smart_terrain_11_11
+
+[life_faction_bandit]
+acts                 = default:always, search:asked, patrol:never, guide:never, relief:asked, hunt:never, missing:asked, caravan:never, raid:asked, study:never
+council              = base
+joins                = stalker
+people               = 1-4
+callings             = seeker:10, guard:65, courier:5, novice:15, craft:5
+day                  = bandit
+breaks_at            = 0.25
+pays_toll            = no
+sources              = esc_smart_terrain_2_14, mar_smart_terrain_11_11
+
+[life_faction_dolg]
+acts                 = default:always, search:never, guide:never, leaving:asked, toll:never, study:never
+beyond               = patrol, hunt, raid
+council              = faction
+joins                = stalker
+people               = 2-3
+callings             = hunter:30, guard:55, courier:5, novice:5, craft:5
+day                  = order
+breaks_at            = 0.45
+warns                = yes
+pays_toll            = no
+outer_posts_at_night = no
+wages                = yes
+sources              = esc_smart_terrain_2_14
+
+[life_faction_freedom]
+acts                 = default:always, hunt:asked, toll:never, study:never
+beyond               = trade
+council              = faction
+joins                = stalker
+people               = 2-3
+callings             = hunter:15, seeker:25, guard:35, courier:10, guide:5, novice:5, craft:5
+sources              = esc_smart_terrain_2_14, mar_smart_terrain_11_11
+
+[life_faction_killer]
+acts                 = default:always, visit:asked, search:never, patrol:asked, guide:never, hunt:never, toll:never, caravan:asked, raid:asked, study:never
+reach                = anywhere
+council              = contract
+joins                = stalker
+callings             = hunter:5, guard:80, courier:5, craft:10
+day                  = hired
+open                 = no
+wages                = yes
+sources              = esc_smart_terrain_2_14, mar_smart_terrain_11_11
+
+[life_faction_army]
+acts                 = default:never, patrol:always, relief:always, hunt:asked, toll:asked, missing:always, raid:always, answer:asked
+reach                = home
+titled               = yes
+council              = faction
+people               = 5-5
+callings             = guard:95, craft:5
+day                  = army
+breaks_at            = 0.45
+open                 = no
+warns                = yes
+pays_toll            = no
+wages                = yes
+sources              = esc_smart_terrain_3_16, agr_smart_terrain_1_6_near_1
+
+[life_faction_ecolog]
+acts                 = default:never, trade:asked, search:always, study:always, missing:asked, answer:asked
+people               = 1-4
+callings             = scientist:40, guard:55, craft:5
+day                  = science
+breaks_at            = 0.3
+newcomers            = 0.5
+wages                = yes
+sources              = yan_smart_terrain_6_4, agr_smart_terrain_1_6_near_1
+
+[life_faction_monolith]
+acts                 = default:never, patrol:always, relief:always, raid:always
+reach                = home
+beyond               = raid
+council              = faction
+people               = 2-4
+callings             = guard:95, craft:5
+day                  = monolith
+population           = 0:1
+outposts             = 0:1
+breaks_at            = 2
+spared               = yes
+speaks               = no
+open                 = no
+needs                = no
+pays_toll            = no
+sources              = aes2_monolith_camp4, gen_smart_terrain_lab_entrance
+
+[life_faction_zombied]
+acts                 = default:never, wander:always
+reach                = level
+people               = 3-4
+callings             =
+day                  = zombied
+population           = 0:1
+breaks_at            = 2
+newcomers            = 0.5
+spared               = yes
+lamps                = no
+radio                = no
+speaks               = no
+cries                = no
+open                 = no
+needs                = no
+pays_toll            = no
+turns_into           =
+
+; Those who live by one place, and the names the game keeps for the player and for its arena.
+[life_faction_trader]
+acts                 = default:never
+reach                = level
+people               = 1-1
+callings             =
+day                  = service
+newcomers            = 0
+
+[life_faction_arena_enemy]
+acts                 = default:never
+reach                = level
+newcomers            = 0
+radio                = no
+speaks               = no
+cries                = no
+open                 = no
+needs                = no
+
+[life_faction_monster]:life_faction_arena_enemy
+turns_into           =
+
+[life_faction_actor]
+newcomers            = 0
+
+[life_faction_actor_stalker]:life_faction_actor
+
+[life_faction_actor_bandit]:life_faction_actor
+
+[life_faction_actor_dolg]:life_faction_actor
+
+[life_faction_actor_freedom]:life_faction_actor
+
+[life_faction_actor_csky]:life_faction_actor
+
+[life_faction_actor_ecolog]:life_faction_actor
+
+[life_faction_actor_killer]:life_faction_actor
+
+[life_faction_actor_army]:life_faction_actor
+
+[life_faction_actor_monolith]:life_faction_actor
+
+[life_faction_actor_zombied]:life_faction_actor
+
+; ---- how two factions deal with each other --------------------------------------------------------------------------
+; [life_pair_<one>_<other>] holds both ways unless the other way has a section too; [life_pair_<one>_default] is of the
+; one with everybody, and of two of these the harder kind counts. The relation itself is that of the game
+; ([communities_relations]); the kind counts where it is hostile, and without one a hostile pair is at war.
+;   kind                 neutral, prey (the first robs the second before it shoots), war, blood (no word, no truce)
+;   drift                of the relation, at most, to either side; or least and most, its bounds
+;   may_cross            the drift may lead over the border of hostility
+;   enmity               the tension that is left between them as long as they are hostile, however quiet it is
+
+[life_pair_default]
+drift                = 300
+may_cross            = no
+enmity               = 0.2
+
+[life_pair_bandit_stalker]
+kind                 = prey
+enmity               = 0.3
+
+[life_pair_bandit_csky]
+kind                 = prey
+enmity               = 0.25
+
+[life_pair_bandit_ecolog]
+kind                 = prey
+
+[life_pair_killer_stalker]
+kind                 = prey
+enmity               = 0.25
+
+[life_pair_killer_csky]
+kind                 = prey
+enmity               = 0.25
+
+[life_pair_killer_ecolog]
+kind                 = prey
+
+[life_pair_dolg_freedom]
+kind                 = war
+enmity               = 0.45
+
+[life_pair_dolg_killer]
+kind                 = war
+enmity               = 0.3
+
+[life_pair_freedom_killer]
+kind                 = war
+enmity               = 0.3
+
+[life_pair_bandit_dolg]
+kind                 = war
+enmity               = 0.4
+
+[life_pair_monolith_default]
+kind                 = blood
+enmity               = 0.45
+
+[life_pair_zombied_default]
+kind                 = blood
+
+[life_pair_monolith_zombied]
+kind                 = neutral
+
+; ---- kinds of squads ------------------------------------------------------------------------------------------------
+;   squads               sections of squads, and those that inherit them
+;   factions, people     whose squads of so many people are of this kind when no row names them
+;   least                below it the squad goes home and is made good
+;   snipers              have posts of their own and never the first line
+;   guards_needed        a scientist does not go out without a guard for each
+;   only_orders          goes out by order alone
+
+[life_squad_loners]
+order                = 10
+squads               = stalker_sim_squad_novice, stalker_sim_squad_advanced, stalker_sim_squad_veteran
+factions             = stalker
+acts                 = default:always, patrol:never, toll:never, caravan:asked, raid:never
+
+[life_squad_bandits]
+order                = 10
+squads               = bandit_sim_squad_novice, bandit_sim_squad_advanced, bandit_sim_squad_veteran
+factions             = bandit
+
+[life_squad_company]
+order                = 10
+squads               = csky_sim_squad_novice, csky_sim_squad_advanced, csky_sim_squad_veteran, merc_sim_squad_novice, merc_sim_squad_advanced, merc_sim_squad_veteran
+factions             = csky, killer
+
+[life_squad_section]
+order                = 10
+squads               = duty_sim_squad_novice, duty_sim_squad_advanced, duty_sim_squad_veteran, freedom_sim_squad_novice, freedom_sim_squad_advanced, freedom_sim_squad_veteran
+factions             = dolg, freedom
+least                = 2
+
+[life_squad_army]
+order                = 10
+squads               = army_sim_squad_novice, army_sim_squad_advanced, army_sim_squad_veteran, army_sim_squad_10
+factions             = army
+people               = 3-99
+least                = 3
+
+[life_squad_army_elite]
+order                = 20
+squads               = army_sim_squad_elite
+acts                 = default:never, raid:always
+least                = 3
+
+[life_squad_sentries]
+order                = 30
+factions             = army
+people               = 1-2
+acts                 = default:never
+
+[life_squad_snipers]
+order                = 20
+squads               = army_sim_squad_sniper, monolith_sim_squad_sniper
+acts                 = default:never, raid:always
+snipers              = yes
+
+[life_squad_scientists]
+order                = 20
+squads               = ecolog_sim_squad_advanced, ecolog_sim_squad_veteran
+factions             = ecolog
+guards_needed        = yes
+
+[life_squad_scientists_guards]
+order                = 20
+squads               = ecolog_sim_squad_novice, ecolog_sim_squad_jup_b41
+acts                 = default:never
+only_orders          = yes
+
+[life_squad_monolith]
+order                = 10
+squads               = monolith_sim_squad_novice, monolith_sim_squad_advanced, monolith_sim_squad_veteran
+factions             = monolith
+
+[life_squad_zombied]
+order                = 10
+squads               = zombied_sim_squad_novice, zombied_sim_squad_advanced, zombied_sim_squad_veteran
+factions             = zombied
+acts                 = default:never, wander:always
+leader               = no
+
+; Of whom no row above says anything.
+[life_squad_others]
+order                = 1000
+
+; ---- steps of rank --------------------------------------------------------------------------------------------------
+; Four values, one for each step.
+;   from                 the number of rank at which it begins ([game_relations] rating)
+;   alone, led           the hardest region it goes to with equals, and led by a higher step: 0 the outskirts, 1 the centre
+;                        its own level is always open to it
+
+[life_rank]
+from                 = 0, 1500, 5000, 10500
+alone                = 0.2, 0.6, 0.9, 1
+led                  = 0.55, 0.9, 1, 1
+leads                = no, yes, yes, yes
+night_road           = no, yes, yes, yes
+outer_post           = no, yes, yes, yes
+acts_1               = default:always, patrol:asked, guide:never, relief:asked, toll:asked, missing:asked, caravan:asked, raid:never, study:asked
+acts_2               = default:always, raid:asked
+acts_3               = default:always
+acts_4               = default:always, toll:never
+
+; ---- callings -------------------------------------------------------------------------------------------------------
+;   people               sections of characters who have it; marks: what a job shows on the map (level_spot) says it too
+;   outings              factors of the weights; service: it does not go out; leads: its faction gives orders by it
+
+[life_calling_hunter]
+day                  = hunter
+steps                = 2-4
+outings              = hunt:3, search:0.6, trade:0.8, toll:0.5
+
+[life_calling_seeker]
+outings              = search:2.5, study:1.5, hunt:0.5, patrol:0.6, toll:0.3
+
+[life_calling_guard]
+people               = sim_default_ecolog_3
+outings              = patrol:2, relief:2, toll:1.5, search:0.5, hunt:0.8, trade:0.7, visit:0.8
+
+[life_calling_courier]
+outings              = trade:2.5, visit:1.3, caravan:2, search:0.5, hunt:0.4, toll:0.5
+
+[life_calling_guide]
+marks                = guider
+steps                = 2-4
+outings              = guide:2, trade:1.2, visit:1.2, hunt:0.6, toll:0.3
+
+[life_calling_novice]
+steps                = 1
+outings              = visit:1.3, search:0.8, hunt:0.4, toll:0.7
+
+[life_calling_craft]
+outings              = default:0.5, trade:1.2, visit:1, leaving:1
+
+[life_calling_scientist]
+people               = sim_default_ecolog_2, yan_ecolog_kruglov, yan_ecolog_semenov, jup_b6_scientist_biochemist, jup_b6_scientist_nuclear_physicist
+day                  = science
+outings              = default:0.4, study:2.5, search:1.5
+
+[life_calling_trader]
+marks                = trader
+day                  = service
+service              = yes
+
+[life_calling_mechanic]
+marks                = mechanic
+day                  = service
+service              = yes
+
+[life_calling_medic]
+people               = zat_b22_stalker_medic, pri_medic_stalker, mar_smart_terrain_base_doctor, gar_3_5_medic
+marks                = medic
+day                  = service
+service              = yes
+
+[life_calling_barman]
+people               = bar_visitors_barman_stalker_trader, mar_base_stalker_barmen, mar_base_stalker_barmen2, zat_a2_stalker_barmen, jup_a6_stalker_barmen
+day                  = service
+service              = yes
+
+[life_calling_leader]
+people               = esc_2_12_stalker_wolf, mar_smart_terrain_base_stalker_leader_marsh, gar_3_5_leader, gar_bar_dolg_leader, agr_smart_terrain_1_6_near_2_military_colonel_kovalski, zat_b7_bandit_boss_sultan, bar_dolg_leader, bar_dolg_general_petrenko_stalker, mil_smart_terrain_7_7_freedom_leader_stalker, jup_a6_freedom_leader, ds2_lager_st_leader
+day                  = leader
+leads                = yes
+
+; ---- the day --------------------------------------------------------------------------------------------------------
+; from-to = the weights of occupations in these hours; "outing" is how likely the leader of a company at home takes it out.
+; A weight is of a draw, not of time: what lasts for hours, as a watch does, needs only a small one.
+; All hours of the day have to be in one of the lines. Everybody's own day is shifted by up to 75 minutes.
+
+[life_day_free]
+order                = 1
+6-8                  = eat:0.3, cook:0.1, buy:0.15, tend_weapon:0.25, study_map:0.1, carry_wood:0.1, smoke:0.1, outing:0.3
+8-18                 = watch:0.04, walk_posts:0.03, tend_weapon:0.12, repair:0.1, sort_loot:0.1, talk:0.12, sit_by_fire:0.1, smoke:0.08, buy:0.08, eat:0.08, carry_wood:0.08, doze:0.05, stand_about:0.08, outing:0.6
+18-23                = sit_by_fire:0.18, eat:0.15, cook:0.06, talk:0.12, tell:0.1, listen:0.14, play:0.08, drink:0.1, smoke:0.06, buy:0.06, write:0.04, watch:0.04, outing:0.15
+23-6                 = sleep:0.75, watch:0.08, walk_posts:0.03, sit_by_fire:0.05, doze:0.03
+
+[life_day_order]
+6-8                  = muster:0.2, eat:0.3, tend_weapon:0.25, cook:0.08, smoke:0.05, carry_wood:0.08, watch:0.04, outing:0.4
+8-17                 = watch:0.07, walk_posts:0.05, tend_weapon:0.15, repair:0.1, sort_loot:0.06, study_map:0.06, talk:0.1, smoke:0.06, eat:0.08, carry_wood:0.08, buy:0.04, stand_about:0.05, outing:0.6
+17-22                = sit_by_fire:0.18, eat:0.18, talk:0.14, listen:0.12, tell:0.08, tend_weapon:0.1, write:0.05, smoke:0.06, play:0.05, buy:0.05, watch:0.05, outing:0.05
+22-6                 = sleep:0.8, watch:0.1, walk_posts:0.04
+
+[life_day_army]
+6-8                  = muster:0.3, eat:0.3, tend_weapon:0.2, smoke:0.1, watch:0.05, outing:0.3
+8-18                 = watch:0.07, walk_posts:0.06, tend_weapon:0.12, repair:0.08, sort_loot:0.06, smoke:0.12, talk:0.12, eat:0.08, carry_wood:0.05, stand_about:0.08, doze:0.05, outing:0.4
+18-23                = drink:0.3, eat:0.14, talk:0.14, sit_by_fire:0.14, tell:0.08, listen:0.1, play:0.05, smoke:0.08, watch:0.05, outing:0.05
+23-6                 = sleep:0.72, watch:0.1, walk_posts:0.05, drink:0.03, doze:0.03
+
+[life_day_bandit]
+8-11                 = eat:0.25, smoke:0.12, talk:0.15, cook:0.08, tend_weapon:0.12, sit_by_fire:0.12, buy:0.06, watch:0.04, outing:0.3
+11-20                = watch:0.05, walk_posts:0.02, talk:0.15, smoke:0.12, sort_loot:0.12, drink:0.08, tend_weapon:0.1, doze:0.08, sit_by_fire:0.1, eat:0.08, buy:0.05, stand_about:0.08, outing:0.65
+20-2                 = drink:0.25, sit_by_fire:0.16, play:0.1, tell:0.1, listen:0.1, talk:0.14, eat:0.12, smoke:0.05, watch:0.03, outing:0.1
+2-8                  = sleep:0.8, watch:0.08, walk_posts:0.03, sit_by_fire:0.04
+
+[life_day_hired]
+6-9                  = tend_weapon:0.3, eat:0.25, study_map:0.15, smoke:0.08, cook:0.06, watch:0.05, outing:0.4
+9-19                 = watch:0.06, walk_posts:0.05, tend_weapon:0.18, repair:0.1, study_map:0.1, sort_loot:0.06, talk:0.08, smoke:0.08, eat:0.08, doze:0.05, buy:0.04, outing:0.5
+19-23                = sit_by_fire:0.2, eat:0.18, talk:0.14, tend_weapon:0.12, listen:0.08, drink:0.07, smoke:0.08, buy:0.04, watch:0.05, outing:0.1
+23-6                 = sleep:0.78, watch:0.1, walk_posts:0.05
+
+[life_day_science]
+7-9                  = eat:0.3, measure:0.3, write:0.15, study_map:0.1, talk:0.1, watch:0.03, outing:0.3
+9-17                 = measure:0.35, write:0.14, study_map:0.1, repair:0.1, talk:0.12, sort_loot:0.08, eat:0.08, smoke:0.05, tend_weapon:0.08, watch:0.05, walk_posts:0.03, outing:0.5
+17-23                = eat:0.2, write:0.18, measure:0.14, talk:0.16, sit_by_fire:0.14, listen:0.06, doze:0.05, buy:0.04, watch:0.04
+23-7                 = sleep:0.85, measure:0.03, watch:0.08
+
+[life_day_monolith]
+5-8                  = pray:0.4, eat:0.15, tend_weapon:0.2, watch:0.1, outing:0.4
+8-20                 = watch:0.12, walk_posts:0.1, pray:0.12, tend_weapon:0.12, stand_about:0.12, sit_by_fire:0.06, eat:0.05, outing:0.5
+20-24                = pray:0.45, watch:0.1, walk_posts:0.07, sit_by_fire:0.1, outing:0.1
+0-5                  = pray:0.2, sleep:0.55, watch:0.12, walk_posts:0.06
+
+[life_day_zombied]
+0-24                 = wander:0.5, stand_about:0.4, sit_by_fire:0.1, outing:0.3
+
+[life_day_hunter]
+4-9                  = eat:0.3, tend_weapon:0.3, study_map:0.12, smoke:0.1, buy:0.1, sit_by_fire:0.1, watch:0.03, outing:0.8
+9-16                 = tend_weapon:0.15, sort_loot:0.18, repair:0.12, doze:0.12, talk:0.12, eat:0.1, buy:0.08, sit_by_fire:0.1, carry_wood:0.05, watch:0.03, outing:0.15
+16-22                = eat:0.2, tend_weapon:0.18, study_map:0.08, sit_by_fire:0.14, talk:0.12, tell:0.1, listen:0.05, smoke:0.06, watch:0.03, outing:0.6
+22-4                 = sleep:0.88, watch:0.06, sit_by_fire:0.04
+
+[life_day_service]
+6-8                  = counter:0.6, eat:0.25, sort_loot:0.15
+8-22                 = counter:0.8, treat:0.15, mend_for_others:0.2, sort_loot:0.05, eat:0.05
+22-1                 = counter:0.5, eat:0.2, write:0.15, sit_by_fire:0.15
+1-6                  = sleep:0.8, counter:0.2
+
+[life_day_leader]
+6-8                  = inspect:0.5, eat:0.35, study_map:0.15, outing:0.05
+8-18                 = give_orders:0.5, study_map:0.18, talk:0.14, inspect:0.1, eat:0.05, smoke:0.03, outing:0.1
+18-23                = sit_by_fire:0.25, talk:0.25, eat:0.15, drink:0.1, give_orders:0.12, inspect:0.08, write:0.05
+23-6                 = sleep:0.92, inspect:0.08
+
+; ---- occupations ----------------------------------------------------------------------------------------------------
+;   seats                bed, fire, post, walk, lookout, counter, bench, shelter, field, ground: the first of them that is
+;                        free in this order is taken; whoever is on the road camps at a bed, a fire or the ground of a row
+;   schemes              classes of jobs that show it near the player: campfire, sleep, animpoint, sniper, camper, guard,
+;                        point, walker, collector, patrol, home, surge, exclusive; whoever has such a job without having
+;                        chosen anything does the first row of its hour that names the class
+;   stay                 at a time; hours: when it can be begun; steps: of rank
+;   meets                of a need, by an hour of it
+;   callings             factors, default:0 leaves it to those who are named
+;   traits               what is added at a hundred of courage, greed, loyalty, company, diligence
+;   duty                 a watch of the rota; ill: for the wounded alone; emission: while one goes on
+;   lit                  a torch may be on
+;   show                 how he looks from afar: stands, guards, walks, sits, sleeps
+
+[life_activity_counter]
+order                = 10
+seats                = counter, bench, ground
+schemes              = exclusive, animpoint, point, home
+callings             = default:0, trader:1, mechanic:1, medic:1, barman:1
+stay                 = 2h-6h
+show                 = stands
+say                  = st_dead_air_x64_life_activity_counter
+
+[life_activity_watch]
+order                = 20
+seats                = post
+schemes              = camper, guard, point
+callings             = guard:2, novice:0.6
+traits               = diligence:0.4
+stay                 = 3h-4h
+duty                 = yes
+lit                  = no
+show                 = guards
+say                  = st_dead_air_x64_life_activity_watch
+
+[life_activity_lookout]
+order                = 21
+seats                = lookout
+schemes              = sniper, camper
+callings             = guard:2, hunter:1.3
+steps                = 2-4
+stay                 = 3h-4h
+duty                 = yes
+lit                  = no
+show                 = guards
+say                  = st_dead_air_x64_life_activity_lookout
+
+[life_activity_walk_posts]
+order                = 22
+seats                = walk
+schemes              = walker, patrol
+callings             = guard:2, novice:0.6
+traits               = diligence:0.4
+stay                 = 2h-4h
+duty                 = yes
+show                 = walks
+say                  = st_dead_air_x64_life_activity_walk_posts
+
+[life_activity_sleep]
+order                = 30
+seats                = bed, bench, shelter, ground
+schemes              = sleep
+stay                 = 3h-7h
+meets                = rest:0.14
+lit                  = no
+show                 = sleeps
+say                  = st_dead_air_x64_life_activity_sleep
+
+[life_activity_lie_wounded]
+order                = 31
+seats                = bed, shelter, ground
+schemes              = sleep, point, animpoint
+stay                 = 2h-6h
+meets                = rest:0.1
+ill                  = yes
+lit                  = no
+show                 = sits
+say                  = st_dead_air_x64_life_activity_lie_wounded
+
+[life_activity_take_shelter]
+order                = 32
+seats                = shelter, bed, bench, ground
+schemes              = surge, sleep, animpoint, campfire
+stay                 = 30m-2h
+emission             = yes
+show                 = sits
+say                  = st_dead_air_x64_life_activity_take_shelter
+
+[life_activity_eat]
+order                = 40
+seats                = fire, bench, ground
+schemes              = campfire, animpoint
+hours                = 6-9, 12-14, 18-21
+stay                 = 20m-45m
+meets                = food:2, rest:0.05
+show                 = sits
+say                  = st_dead_air_x64_life_activity_eat
+
+[life_activity_cook]
+order                = 41
+seats                = fire
+schemes              = campfire
+hours                = 5-9, 17-20
+callings             = novice:1.5
+traits               = diligence:0.3
+stay                 = 30m-1h
+meets                = food:0.8
+show                 = sits
+say                  = st_dead_air_x64_life_activity_cook
+
+[life_activity_drink]
+order                = 42
+seats                = fire, bench
+schemes              = campfire
+hours                = 18-2
+callings             = scientist:0.2
+traits               = company:0.5, diligence:-0.4
+stay                 = 1h-2h
+meets                = rest:0.05, food:0.1
+show                 = sits
+say                  = st_dead_air_x64_life_activity_drink
+
+[life_activity_tell]
+order                = 43
+seats                = fire
+schemes              = campfire
+hours                = 18-1
+steps                = 2-4
+callings             = guide:1.4, hunter:1.2
+traits               = company:0.6
+stay                 = 30m-90m
+meets                = rest:0.05
+show                 = sits
+say                  = st_dead_air_x64_life_activity_tell
+
+[life_activity_play]
+order                = 44
+seats                = fire
+schemes              = campfire
+hours                = 18-1
+traits               = company:0.6
+stay                 = 20m-1h
+meets                = rest:0.05
+show                 = sits
+say                  = st_dead_air_x64_life_activity_play
+
+[life_activity_listen]
+order                = 45
+seats                = fire
+schemes              = campfire
+hours                = 18-2
+callings             = novice:2
+traits               = company:0.3
+stay                 = 30m-2h
+meets                = rest:0.05
+show                 = sits
+say                  = st_dead_air_x64_life_activity_listen
+
+[life_activity_sit_by_fire]
+order                = 46
+seats                = fire, bench
+schemes              = campfire
+traits               = company:0.2
+stay                 = 30m-90m
+meets                = rest:0.06
+show                 = sits
+say                  = st_dead_air_x64_life_activity_sit_by_fire
+
+[life_activity_talk]
+order                = 47
+seats                = fire, bench, ground
+schemes              = campfire, point
+hours                = 6-24
+traits               = company:0.5
+stay                 = 20m-1h
+show                 = stands
+say                  = st_dead_air_x64_life_activity_talk
+
+[life_activity_smoke]
+order                = 48
+seats                = bench, ground
+schemes              = animpoint, point
+hours                = 6-24
+traits               = diligence:-0.2
+stay                 = 10m-25m
+show                 = stands
+say                  = st_dead_air_x64_life_activity_smoke
+
+[life_activity_doze]
+order                = 49
+seats                = bench, fire, ground
+schemes              = animpoint, campfire
+hours                = 10-17, 22-6
+traits               = diligence:-0.5
+stay                 = 30m-90m
+meets                = rest:0.1
+lit                  = no
+show                 = sits
+say                  = st_dead_air_x64_life_activity_doze
+
+[life_activity_tend_weapon]
+order                = 50
+seats                = fire, bench, ground
+schemes              = animpoint, campfire
+hours                = 5-23
+callings             = hunter:1.4, guard:1.2
+traits               = diligence:0.5
+stay                 = 20m-1h
+show                 = sits
+say                  = st_dead_air_x64_life_activity_tend_weapon
+
+[life_activity_repair]
+order                = 51
+seats                = bench, ground
+schemes              = animpoint
+hours                = 8-20
+callings             = craft:3
+traits               = diligence:0.5
+stay                 = 30m-2h
+show                 = stands
+say                  = st_dead_air_x64_life_activity_repair
+
+[life_activity_sort_loot]
+order                = 52
+seats                = bench, ground
+schemes              = animpoint, point
+hours                = 6-22
+callings             = seeker:1.5, courier:1.5, novice:0.6
+traits               = greed:0.4
+stay                 = 20m-1h
+show                 = stands
+say                  = st_dead_air_x64_life_activity_sort_loot
+
+[life_activity_study_map]
+order                = 53
+seats                = bench, ground
+schemes              = animpoint, point
+hours                = 5-22
+steps                = 2-4
+callings             = guide:2, seeker:1.5, courier:1.3, leader:1.5
+stay                 = 15m-45m
+show                 = stands
+say                  = st_dead_air_x64_life_activity_study_map
+
+[life_activity_write]
+order                = 54
+seats                = bed, bench
+schemes              = animpoint
+hours                = 7-1
+callings             = scientist:2
+traits               = company:-0.4
+stay                 = 20m-1h
+show                 = sits
+say                  = st_dead_air_x64_life_activity_write
+
+[life_activity_carry_wood]
+order                = 55
+seats                = walk, ground
+schemes              = walker
+hours                = 6-20
+steps                = 1-2
+callings             = novice:3
+traits               = diligence:0.4
+stay                 = 20m-45m
+show                 = walks
+say                  = st_dead_air_x64_life_activity_carry_wood
+
+[life_activity_buy]
+order                = 56
+seats                = bench, ground
+schemes              = point, animpoint, home
+hours                = 6-23
+stay                 = 15m-40m
+meets                = supplies:2
+show                 = stands
+say                  = st_dead_air_x64_life_activity_buy
+
+[life_activity_muster]
+order                = 57
+seats                = ground
+schemes              = point, home
+hours                = 6-8
+traits               = diligence:0.3
+stay                 = 15m-30m
+show                 = stands
+say                  = st_dead_air_x64_life_activity_muster
+
+[life_activity_give_orders]
+order                = 60
+seats                = counter, bench, ground
+schemes              = exclusive, animpoint, point
+hours                = 7-23
+callings             = default:0, leader:1
+stay                 = 1h-3h
+show                 = stands
+say                  = st_dead_air_x64_life_activity_give_orders
+
+[life_activity_inspect]
+order                = 61
+seats                = walk, ground
+schemes              = walker, patrol
+callings             = default:0, leader:1
+stay                 = 20m-1h
+show                 = walks
+say                  = st_dead_air_x64_life_activity_inspect
+
+[life_activity_treat]
+order                = 62
+seats                = counter, bench, ground
+schemes              = exclusive, animpoint
+callings             = default:0, medic:1
+stay                 = 30m-2h
+show                 = stands
+say                  = st_dead_air_x64_life_activity_treat
+
+[life_activity_mend_for_others]
+order                = 63
+seats                = counter, bench, ground
+schemes              = exclusive, animpoint
+callings             = default:0, mechanic:1
+stay                 = 1h-3h
+show                 = stands
+say                  = st_dead_air_x64_life_activity_mend_for_others
+
+[life_activity_measure]
+order                = 64
+seats                = bench, field, ground
+schemes              = animpoint, collector, exclusive
+callings             = default:0, scientist:1
+stay                 = 1h-3h
+show                 = stands
+say                  = st_dead_air_x64_life_activity_measure
+
+[life_activity_search_field]
+order                = 65
+seats                = field
+schemes              = collector
+hours                = 5-20
+stay                 = 1h-3h
+meets                = pay:0.2
+show                 = walks
+say                  = st_dead_air_x64_life_activity_search_field
+
+[life_activity_pray]
+order                = 70
+seats                = bench, fire, ground
+schemes              = animpoint, point
+callings             = default:1, trader:0, mechanic:0, medic:0, barman:0
+stay                 = 1h-3h
+show                 = sits
+
+[life_activity_wander]
+order                = 71
+seats                = walk, ground
+schemes              = walker, patrol
+stay                 = 30m-2h
+show                 = walks
+
+[life_activity_stand_about]
+order                = 72
+seats                = ground, bench, counter
+schemes              = point, home, animpoint, guard, exclusive
+stay                 = 15m-45m
+show                 = stands
+say                  = st_dead_air_x64_life_activity_stand_about
+
+; ---- outings --------------------------------------------------------------------------------------------------------
+;   kind                 go (to a place, stay, and home), trade, visit, search, patrol, guide, leaving, relief, hunt, toll,
+;                        missing, caravan, raid, answer, study; the name of the row when it is one of them
+;   goal                 kinds of the places it leads to: base, camp, outpost, shelter, field, lair, source, neutral, underground
+;   weight               0: only by order, by the rota or over the air
+;   people, hours, stay  how many go, when they set out, how long they stay
+;   meets                needs; pay: money, of toll a fixed fee and of patrol the wages of five days by the step of rank
+;   who                  factions, where their own rows do not name it
+;   secret               not told by whoever goes
+
+[life_outing_trade]
+order                = 10
+goal                 = base
+weight               = 0.9
+people               = 1-4
+hours                = 7-20
+stay                 = 30m-2h
+meets                = supplies:1, pay:0.2
+say                  = st_dead_air_x64_life_outing_trade
+
+[life_outing_visit]
+order                = 11
+goal                 = base, camp
+weight               = 0.5
+people               = 1-4
+hours                = 15-21
+stay                 = 8h-14h
+meets                = rest:0.6, food:0.5
+say                  = st_dead_air_x64_life_outing_visit
+
+[life_outing_search]
+order                = 12
+goal                 = field
+weight               = 1
+people               = 1-4
+hours                = 7-18
+stay                 = 2h-6h
+meets                = pay:1
+say                  = st_dead_air_x64_life_outing_search
+
+[life_outing_patrol]
+order                = 13
+goal                 = base, camp, outpost
+weight               = 0.8
+people               = 2-5
+hours                = 7-19
+stay                 = 10m-20m
+meets                = pay:0.3
+pay                  = 1500
+say                  = st_dead_air_x64_life_outing_patrol
+
+[life_outing_guide]
+order                = 14
+goal                 = source
+people               = 1-8
+hours                = 6-15
+stay                 = 20m-1h
+meets                = pay:0.5
+pay                  = 800
+say                  = st_dead_air_x64_life_outing_guide
+
+[life_outing_leaving]
+order                = 15
+goal                 = source
+weight               = 1.5
+people               = 1-8
+hours                = 6-12
+stay                 = 10m-20m
+say                  = st_dead_air_x64_life_outing_leaving
+
+[life_outing_relief]
+order                = 16
+goal                 = camp, outpost
+people               = 2-5
+hours                = 6-7, 18-19
+stay                 = 12h-12h
+say                  = st_dead_air_x64_life_outing_relief
+
+[life_outing_hunt]
+order                = 17
+goal                 = lair
+weight               = 0.8
+people               = 2-5
+hours                = 5-9, 18-22
+stay                 = 1h-3h
+meets                = pay:0.6
+pay                  = 1200
+say                  = st_dead_air_x64_life_outing_hunt
+
+[life_outing_toll]
+order                = 18
+goal                 = camp, outpost, shelter, source
+weight               = 0.6
+people               = 3-6
+hours                = 7-20
+stay                 = 3h-8h
+meets                = pay:0.7
+who                  = default:never, bandit:always, army:asked
+secret               = yes
+
+[life_outing_missing]
+order                = 19
+weight               = 1.2
+people               = 2-4
+hours                = 6-20
+stay                 = 1h-3h
+say                  = st_dead_air_x64_life_outing_missing
+
+[life_outing_caravan]
+order                = 20
+goal                 = base
+people               = 3-6
+hours                = 6-16
+stay                 = 1h-1h
+meets                = pay:0.5
+pay                  = 1000
+say                  = st_dead_air_x64_life_outing_caravan
+
+[life_outing_raid]
+order                = 21
+people               = 2-8
+hours                = 19-22
+stay                 = 4h-8h
+secret               = yes
+
+[life_outing_answer]
+order                = 22
+people               = 1-6
+stay                 = 30m-90m
+who                  = zombied:never, monolith:never, army:asked, ecolog:asked
+say                  = st_dead_air_x64_life_outing_answer
+
+[life_outing_study]
+order                = 23
+goal                 = field
+weight               = 0.4
+people               = 1-5
+hours                = 7-16
+stay                 = 2h-4h
+meets                = pay:0.6
+who                  = default:never, csky:always, ecolog:always
+say                  = st_dead_air_x64_life_outing_study
+
+[life_outing_wander]
+order                = 24
+kind                 = go
+weight               = 1
+people               = 1-10
+stay                 = 3h-8h
+who                  = default:never, zombied:always
+
+; ---- what somebody lives for ----------------------------------------------------------------------------------------
+;   aim                  savings, kit, faction, person, debt, centre, region
+;   amount               money for the first of its steps of rank, twice as much for each above; places he has to know
+;   leaves               the Zone, when it is reached
+;   outings              factors of the weights while he dreams of it
+
+[life_dream_home]
+aim                  = savings
+weight               = 3
+amount               = 15000
+leaves               = yes
+outings              = search:1.5, hunt:1.3, trade:1.3
+say                  = st_dead_air_x64_life_dream_home
+
+[life_dream_family]
+aim                  = savings
+weight               = 1.5
+steps                = 1-3
+amount               = 25000
+leaves               = yes
+outings              = search:1.6, hunt:1.4, trade:1.2, visit:0.7
+say                  = st_dead_air_x64_life_dream_family
+
+[life_dream_kit]
+aim                  = kit
+weight               = 2.5
+steps                = 1-3
+amount               = 20000
+outings              = search:1.5, trade:1.4, hunt:1.2
+say                  = st_dead_air_x64_life_dream_kit
+
+[life_dream_faction]
+aim                  = faction
+weight               = 0.8
+steps                = 1-3
+outings              = visit:1.6, hunt:1.2, missing:1.2
+say                  = st_dead_air_x64_life_dream_faction
+
+[life_dream_person]
+aim                  = person
+weight               = 1
+outings              = visit:1.8, missing:1.5, trade:1.2
+say                  = st_dead_air_x64_life_dream_person
+
+[life_dream_debt]
+aim                  = debt
+weight               = 1
+amount               = 8000
+outings              = search:1.4, trade:1.2, visit:0.8
+say                  = st_dead_air_x64_life_dream_debt
+
+[life_dream_centre]
+aim                  = centre
+weight               = 1.2
+steps                = 3-4
+outings              = search:1.4, hunt:1.1
+say                  = st_dead_air_x64_life_dream_centre
+
+[life_dream_region]
+aim                  = region
+weight               = 1.2
+steps                = 1-3
+amount               = 6
+outings              = search:1.3, visit:1.4, study:1.5, trade:1.2
+say                  = st_dead_air_x64_life_dream_region
+
+; ---- why somebody came ----------------------------------------------------------------------------------------------
+;   factions             whose people say so; steps: of rank
+;   traits               what is added to his own, -100 to 100
+
+[life_origin_money]
+weight               = 3
+factions             = stalker, csky, bandit, freedom, killer
+steps                = 1-3
+traits               = greed:20, diligence:5
+say                  = st_dead_air_x64_life_origin_money
+
+[life_origin_family]
+weight               = 1.5
+factions             = stalker, csky, dolg, freedom
+steps                = 1-3
+traits               = loyalty:20, courage:-5
+say                  = st_dead_air_x64_life_origin_family
+
+[life_origin_law]
+weight               = 1.5
+factions             = stalker, bandit, killer, freedom
+traits               = company:-15, greed:10
+say                  = st_dead_air_x64_life_origin_law
+
+[life_origin_debts]
+weight               = 1
+factions             = stalker, bandit, killer
+steps                = 1-3
+traits               = greed:15, courage:5
+say                  = st_dead_air_x64_life_origin_debts
+
+[life_origin_adventure]
+weight               = 1.2
+factions             = stalker, freedom, csky
+steps                = 1-3
+traits               = courage:20, company:10, diligence:-10
+say                  = st_dead_air_x64_life_origin_adventure
+
+[life_origin_science]
+weight               = 0.8
+factions             = stalker, csky, ecolog
+traits               = diligence:20, greed:-10
+say                  = st_dead_air_x64_life_origin_science
+
+[life_origin_service]
+weight               = 1.2
+factions             = stalker, dolg, killer, csky
+steps                = 2-4
+traits               = courage:15, diligence:15
+say                  = st_dead_air_x64_life_origin_service
+
+[life_origin_order]
+weight               = 3
+factions             = army, dolg
+traits               = loyalty:15, diligence:10
+say                  = st_dead_air_x64_life_origin_order
+
+[life_origin_assignment]
+weight               = 3
+factions             = ecolog
+traits               = diligence:15, courage:-10
+say                  = st_dead_air_x64_life_origin_assignment
+
+[life_origin_cause]
+weight               = 1.5
+factions             = dolg, freedom, csky
+steps                = 2-4
+traits               = loyalty:20, courage:10
+say                  = st_dead_air_x64_life_origin_cause
+
+[life_origin_illness]
+weight               = 0.4
+factions             = stalker, csky, freedom
+traits               = courage:10, company:-10
+say                  = st_dead_air_x64_life_origin_illness
+
+[life_origin_comes_back]
+weight               = 1.5
+factions             = stalker, csky, freedom, bandit, killer
+steps                = 3-4
+traits               = courage:10, diligence:10
+say                  = st_dead_air_x64_life_origin_comes_back
+
+; ---- families of beasts ---------------------------------------------------------------------------------------------
+; A creature belongs to the row that names its section or what it inherits (sections), else to the one of its class
+; (classes), else of its kin (species), else to the one whose mass (kg) is nearest. A species of a module without a row is
+; so found by what it is; a row of its own takes it over.
+;   hours                it is out; its hours grow with hunger and with the age of the Zone
+;   eats                 families; carrion; people: it hunts a man alone
+;   weight               what one is worth in a fight, a man of the first step being 1
+;   growth               a day; range: metres from the lair; courage: -1 to 1
+;   migrates             may leave its level; holds_ground: never leaves its lair
+;   prey, rare           is hunted by others; one in three days in the whole Zone at most
+;   least_hardness       of the regions it settles in by itself, 0 the outskirts, 1 the centre
+
+[life_family_default]
+hours                = 0-24
+carrion              = no
+people               = no
+weight               = 1
+growth               = 0.4
+range                = 400
+courage              = 0
+hungry_after         = 12h
+migrates             = yes
+prey                 = no
+rare                 = no
+holds_ground         = no
+least_hardness       = 0
+
+[life_family_boar]
+classes              = SM_BOARW
+species              = boar
+mass                 = 250
+hours                = 5-20
+carrion              = yes
+weight               = 1.5
+growth               = 0.8
+range                = 400
+courage              = 0.3
+hungry_after         = 14h
+prey                 = yes
+
+[life_family_flesh]
+classes              = SM_FLESH
+species              = flesh
+mass                 = 200
+hours                = 5-20
+carrion              = yes
+weight               = 1
+growth               = 0.8
+range                = 350
+courage              = -0.3
+hungry_after         = 14h
+prey                 = yes
+
+[life_family_dog]
+classes              = SM_DOG_S
+species              = dog
+mass                 = 40
+hours                = 5-9, 17-23
+eats                 = flesh, boar, tushkano, rat
+carrion              = yes
+people               = yes
+weight               = 0.5
+growth               = 0.6
+range                = 700
+courage              = -0.1
+hungry_after         = 10h
+
+[life_family_pseudodog]
+classes              = SM_P_DOG
+species              = pseudodog
+mass                 = 75
+hours                = 5-9, 17-23
+eats                 = flesh, boar, tushkano
+carrion              = yes
+people               = yes
+weight               = 0.9
+growth               = 0.3
+range                = 800
+courage              = 0.3
+
+[life_family_psy_dog]
+sections             = psy_dog, psy_dog_phantom
+classes              = SM_DOG_P, SM_DOG_F
+eats                 = flesh, boar
+people               = yes
+weight               = 3
+growth               = 0.04
+range                = 500
+courage              = 0.2
+rare                 = yes
+least_hardness       = 0.4
+
+[life_family_cat]
+classes              = SM_CAT_S
+species              = cat
+mass                 = 50
+hours                = 19-5
+eats                 = rat, tushkano, flesh
+people               = yes
+weight               = 0.6
+range                = 500
+
+[life_family_bloodsucker]
+classes              = SM_BLOOD
+species              = bloodsucker
+mass                 = 150
+hours                = 20-5
+eats                 = flesh, boar, dog
+people               = yes
+weight               = 3.5
+growth               = 0.25
+range                = 900
+courage              = 0.6
+hungry_after         = 16h
+least_hardness       = 0.2
+
+[life_family_psysucker]
+sections             = psysucker_weak, psysucker_normal, psysucker_strong
+hours                = 20-5
+eats                 = flesh, boar
+people               = yes
+weight               = 4
+growth               = 0.04
+range                = 700
+courage              = 0.6
+hungry_after         = 16h
+rare                 = yes
+least_hardness       = 0.5
+
+[life_family_burer]
+classes              = SM_BURER
+species              = burer
+mass                 = 70
+hours                = 20-5
+eats                 = rat, tushkano, flesh
+people               = yes
+weight               = 4
+growth               = 0.04
+range                = 300
+courage              = 0.4
+rare                 = yes
+least_hardness       = 0.4
+
+[life_family_chimera]
+classes              = SM_CHIMS
+species              = chimera
+mass                 = 220
+hours                = 21-3
+eats                 = boar, flesh, pseudodog
+people               = yes
+weight               = 6
+growth               = 0.04
+range                = 1200
+courage              = 0.8
+hungry_after         = 20h
+rare                 = yes
+least_hardness       = 0.5
+
+[life_family_controller]
+classes              = SM_CONTR
+species              = controller
+mass                 = 90
+weight               = 5
+growth               = 0.04
+range                = 200
+courage              = 0.5
+migrates             = no
+rare                 = yes
+holds_ground         = yes
+least_hardness       = 0.5
+
+[life_family_fracture]
+classes              = SM_IZLOM
+species              = fracture
+mass                 = 170
+hours                = 19-5
+eats                 = flesh, tushkano, rat
+people               = yes
+weight               = 3
+growth               = 0.25
+range                = 500
+courage              = 0.2
+least_hardness       = 0.3
+
+[life_family_giant]
+classes              = SM_GIANT
+species              = giant
+mass                 = 15000
+weight               = 10
+growth               = 0.04
+range                = 200
+courage              = 0.9
+migrates             = no
+rare                 = yes
+holds_ground         = yes
+least_hardness       = 0.5
+
+[life_family_poltergeist]
+classes              = SM_POLTR
+species              = poltergeist
+mass                 = 80
+weight               = 2.5
+growth               = 0.04
+range                = 150
+courage              = 0.3
+migrates             = no
+rare                 = yes
+holds_ground         = yes
+least_hardness       = 0.4
+
+[life_family_snork]
+classes              = SM_SNORK
+species              = snork
+mass                 = 90
+eats                 = boar, flesh
+people               = yes
+weight               = 1.8
+growth               = 0.3
+range                = 500
+courage              = 0.5
+least_hardness       = 0.3
+
+[life_family_rat]
+classes              = SM_RAT
+species              = rat
+mass                 = 2
+hours                = 21-5
+carrion              = yes
+weight               = 0.1
+growth               = 1.5
+range                = 200
+courage              = -0.5
+hungry_after         = 8h
+prey                 = yes
+
+[life_family_tushkano]
+classes              = SM_TUSHK
+species              = tushkano
+mass                 = 2
+hours                = 3-22
+carrion              = yes
+weight               = 0.15
+growth               = 1.5
+range                = 250
+courage              = -0.4
+hungry_after         = 8h
+prey                 = yes
+
+[life_family_zombie]
+classes              = SM_ZOMBI
+species              = zombie
+mass                 = 80
+weight               = 1.2
+growth               = 0.25
+range                = 300
+courage              = 1
+least_hardness       = 0.2
+
+; ---- hazards --------------------------------------------------------------------------------------------------------
+; The emission is announced by the manager of the scripts, the others by the scripts that know them, in their order.
+;   spread               the centre has it earlier by so much, the outskirts later
+;   harm, hurts          of those caught in the open who die, and of the others who are wounded
+;   turns                of the dead who rise among the turned, most_turned at a time, and none while the turned are
+;                        turned_above_start more than at the start
+;   driven, migrating    packs driven from their lairs; how many of them change the level
+
+[life_hazard_emission]
+order                = 1
+emission             = yes
+warning              = 30m
+length               = 20m
+spread               = 20m
+harm                 = 0.35
+hurts                = 0.5
+turns                = 0.4
+most_turned          = 2
+turned_above_start   = 20
+driven               = 0.6
+migrating            = 2
+fills_fields         = yes
+
+[life_hazard_storm]
+order                = 2
+warning              = 20m
+length               = 40m
+spread               = 0m
+harm                 = 0.08
+hurts                = 0.3
+driven               = 0.15
+
+; ---- the Zone -------------------------------------------------------------------------------------------------------
+;   mark_half            the mark that deeds leave on a region falls by half; mark_most: its bounds, days
+;   nest_destroyed, outpost_day, base   what they move it by, days
+;   ceiling_days         the age at which the Zone gets no worse
+;   age_functions        the functions of the scripts that state the age of the Zone: they are told the age, not the calendar
+
+[life_zone]
+mark_half            = 10d
+mark_most            = 14
+nest_destroyed       = -0.5
+outpost_day          = 0.2
+base                 = 3
+ceiling_days         = 150
+age_functions        = utils.get_day_in_zone, utils.get_week_in_zone, xr_conditions.actor_day_in_zone, xr_conditions.actor_week_in_zone
+
+; What declines: day of the age : value, straight between the points, 12 of them at most.
+
+[life_curve_people]
+points               = 0:1, 21:1, 42:0.85, 63:0.65, 90:0.4, 120:0.2, 150:0.1
+
+[life_curve_outposts]
+points               = 0:1, 21:0.95, 42:0.8, 63:0.6, 90:0.35, 120:0.15, 150:0.05
+
+[life_curve_beasts]
+points               = 0:0.27, 21:0.55, 30:0.57, 63:0.62, 150:0.75
+
+[life_curve_interval]
+points               = 0:1, 30:0.9, 63:0.75, 150:0.6
+
+[life_curve_anomalies]
+points               = 0:1, 30:1.12, 63:1.25
+
+[life_curve_wave]
+points               = 0:0, 30:1, 63:2, 150:4
+
+[life_curve_boldness]
+points               = 0:1, 30:1.2, 63:1.5, 150:2
+
+[life_curve_supply]
+points               = 0:1, 30:0.85, 63:0.65, 150:0.35
+
+[life_curve_yield]
+points               = 0:1, 30:1.07, 63:1.15
+
+; Levels that share one fate, named by the one that gives the region its name; any other level is a region of its own.
+; "terrains" takes single places of a level into a region.
+
+[life_region_l03_agroprom]
+levels               = l03_agroprom, l03u_agr_underground
+
+[life_region_l04_darkvalley]
+levels               = l04_darkvalley, l04u_labx18
+
+[life_region_l05_bar]
+levels               = l05_bar, l06_rostok
+
+[life_region_l08_yantar]
+levels               = l08_yantar, l08u_brainlab
+
+[life_region_l10_limansk]
+levels               = l10_limansk, l11_hospital
+
+[life_region_l10_radar]
+levels               = l10_radar, l10u_bunker
+
+[life_region_jupiter]
+levels               = jupiter, jupiter_underground
+
+[life_region_pripyat]
+levels               = pripyat, l11_pripyat, labx8
+
+[life_region_l12_stancia]
+levels               = l12_stancia, l12_stancia_2, l12u_sarcofag, l12u_control_monolith
+
+[life_region_l13_generators]
+levels               = l13_generators, l13u_warlab
+
+; ---- goods ----------------------------------------------------------------------------------------------------------
+; Six kinds in this order: meals, dressings, rounds, arms, kit, artefacts.
+;   a_day                loads a person uses in a day; least_days, meant_days: what a base holds, days of need
+;   price                of a load; price_least, price_most: thousandths of it on the shelf when there is most and least
+;   artefact             leaves the Zone and does not come in
+;   classes              of the things that are of this kind, A* all that begin so; any, none: keys of the thing that tell
+;   kept_sold            how many of the things sold to a trader a delivery leaves him
+
+[life_goods_meals]
+order                = 1
+a_day                = 1
+least_days           = 2
+meant_days           = 6
+price                = 250
+classes              = II_FOOD
+any                  = eat_satiety > 0.1
+none                 = boost_health_restore > 0, boost_max_weight > 0
+kept_sold            = 12
+
+[life_goods_dressings]
+order                = 2
+a_day                = 0.08
+least_days           = 2
+meant_days           = 8
+price                = 600
+classes              = II_FOOD, II_BANDG, II_MEDKI, S_MEDKI
+any                  = wounds_heal_perc > 0, boost_bleeding_restore > 0, boost_health_restore > 0, boost_radiation_restore > 0.0001
+none                 = boost_max_weight > 0
+kept_sold            = 12
+
+[life_goods_rounds]
+order                = 3
+a_day                = 0.15
+least_days           = 2
+meant_days           = 8
+price                = 700
+classes              = AMMO*, S_M209, S_OG7B, S_VOG25, G_F1*, G_RGD5*
+kept_sold            = 20
+
+[life_goods_arms]
+order                = 4
+a_day                = 0.01
+meant_days           = 20
+price                = 12000
+classes              = WP_*
+kept_sold            = 4
+
+[life_goods_kit]
+order                = 5
+a_day                = 0.008
+meant_days           = 20
+price                = 15000
+classes              = E_STLK, E_HLMET, EQU_*, DET_*, TORCH_S, WP_SCOPE, WP_SILEN, WP_GLAUN, WP_BINOC
+kept_sold            = 4
+
+[life_goods_artefacts]
+order                = 6
+meant_days           = 8
+price                = 6000
+artefact             = yes
+classes              = SCRPTART, ARTEFACT
+any                  = radiation_restore_speed > 0, af_rank > 0
+kept_sold            = 3
+
+; ---- what is told ---------------------------------------------------------------------------------------------------
+; Of every kind of entry in the journal of the world: weight (0 to 100, how much it is worth telling) and what somebody
+; who knows of it says when he is asked. The words $who, $whom, $place, $about and $amount stand for names, a place in
+; words, a faction or a kind of beasts or goods, and a number. What people write to each other of their own accord lies in
+; gamedata\stories.
+
+[life_news]
+killed               = weight:40, text:st_dead_air_x64_life_news_killed
+lost                 = weight:36, text:st_dead_air_x64_life_news_lost
+wounded              = weight:15, text:st_dead_air_x64_life_news_wounded
+saved                = weight:35, text:st_dead_air_x64_life_news_saved
+fought               = weight:40, text:st_dead_air_x64_life_news_fought
+fled                 = weight:20, text:st_dead_air_x64_life_news_fled
+robbed               = weight:36, text:st_dead_air_x64_life_news_robbed
+paid_toll            = weight:10, text:st_dead_air_x64_life_news_paid_toll
+came_in              = weight:15, text:st_dead_air_x64_life_news_came_in
+left                 = weight:36, text:st_dead_air_x64_life_news_left
+joined               = weight:38, text:st_dead_air_x64_life_news_joined
+turned               = weight:62, text:st_dead_air_x64_life_news_turned
+place_taken          = weight:80, text:st_dead_air_x64_life_news_place_taken
+place_lost           = weight:70, text:st_dead_air_x64_life_news_place_lost
+place_given          = weight:55, text:st_dead_air_x64_life_news_place_given
+place_settled        = weight:45, text:st_dead_air_x64_life_news_place_settled
+nest_cleared         = weight:50, text:st_dead_air_x64_life_news_nest_cleared
+nest_settled         = weight:42, text:st_dead_air_x64_life_news_nest_settled
+hunted               = weight:20, text:st_dead_air_x64_life_news_hunted
+found                = weight:20, text:st_dead_air_x64_life_news_found
+delivered            = weight:42, text:st_dead_air_x64_life_news_delivered
+caravan_lost         = weight:65, text:st_dead_air_x64_life_news_caravan_lost
+ordered              = weight:30, text:st_dead_air_x64_life_news_ordered
+campaign_began       = weight:75, text:st_dead_air_x64_life_news_campaign_began
+campaign_over        = weight:80, text:st_dead_air_x64_life_news_campaign_over
+truce_made           = weight:62, text:st_dead_air_x64_life_news_truce_made
+emission             = weight:70, text:st_dead_air_x64_life_news_emission
+storm                = weight:50, text:st_dead_air_x64_life_news_storm
+missing              = weight:45, text:st_dead_air_x64_life_news_missing
+found_dead           = weight:55, text:st_dead_air_x64_life_news_found_dead
+succeeded            = weight:62, text:st_dead_air_x64_life_news_succeeded
+dream_reached        = weight:36, text:st_dead_air_x64_life_news_dream_reached
+rose                 = weight:12, text:st_dead_air_x64_life_news_rose
+evening              = weight:5, text:st_dead_air_x64_life_news_evening
+helped               = weight:30, text:st_dead_air_x64_life_news_helped
+threat               = weight:30, text:st_dead_air_x64_life_news_threat
+told                 = weight:40
+answered             = weight:36, text:st_dead_air_x64_life_news_answered
+unanswered           = weight:30, text:st_dead_air_x64_life_news_unanswered
+cheated              = weight:38, text:st_dead_air_x64_life_news_cheated
+dealt                = weight:10, text:st_dead_air_x64_life_news_dealt
+studied              = weight:42, text:st_dead_air_x64_life_news_studied

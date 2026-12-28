@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<!--
+	The talk with whoever wrote over the air (dead_air_x64_life_air.script), and his mark on the map of the PDA while his
+	call is open.
+-->
+<xms-patch target="gameplay\info_portions.xml">
+	<append into="info_portion[id=global_dialogs]">
+		<dialog>dead_air_x64_life_air_talk</dialog>
+	</append>
+</xms-patch>
+
+<xms-patch target="ui\map_spots.xml">
+	<append>
+		<dead_air_x64_life_call>
+			<level_map spot="dead_air_x64_life_call_spot"/>
+		</dead_air_x64_life_call>
+		<dead_air_x64_life_call_spot width="13" height="13" stretch="1" alignment="c" location_level="4">
+			<texture r="216" g="212" b="204">ui_pda2_squad_leader</texture>
+		</dead_air_x64_life_call_spot>
+	</append>
+</xms-patch>
+
+<xms-patch target="gameplay\dialogs.xml">
+	<append>
+		<dialog id="dead_air_x64_life_air_talk" priority="0">
+			<precondition>dead_air_x64_life_air.may_talk</precondition>
+			<phrase_list>
+				<phrase id="0">
+					<text>st_dead_air_x64_life_air_ask</text>
+					<action>dead_air_x64_life_air.greet</action>
+					<next>1</next>
+				</phrase>
+				<phrase id="1">
+					<text>st_dead_air_x64_life_air_nothing</text>
+					<script_text>dead_air_x64_life_air.answer</script_text>
+					<next>10</next>
+					<next>11</next>
+					<next>12</next>
+					<next>13</next>
+					<next>14</next>
+					<next>99</next>
+				</phrase>
+				<phrase id="10">
+					<text>st_dead_air_x64_life_air_treat</text>
+					<precondition>dead_air_x64_life_air.may_treat</precondition>
+					<action>dead_air_x64_life_air.treat</action>
+					<next>2</next>
+				</phrase>
+				<phrase id="11">
+					<text>st_dead_air_x64_life_air_buy</text>
+					<script_text>dead_air_x64_life_air.buy_words</script_text>
+					<precondition>dead_air_x64_life_air.may_buy</precondition>
+					<action>dead_air_x64_life_air.buy</action>
+					<next>2</next>
+				</phrase>
+				<phrase id="12">
+					<text>st_dead_air_x64_life_air_join</text>
+					<precondition>dead_air_x64_life_air.may_join</precondition>
+					<action>dead_air_x64_life_air.join</action>
+					<next>2</next>
+				</phrase>
+				<phrase id="13">
+					<text>st_dead_air_x64_life_air_sit</text>
+					<precondition>dead_air_x64_life_air.may_sit</precondition>
+					<action>dead_air_x64_life_air.sit</action>
+					<next>2</next>
+				</phrase>
+				<phrase id="14">
+					<text>st_dead_air_x64_life_air_undertake</text>
+					<precondition>dead_air_x64_life_air.may_undertake</precondition>
+					<action>dead_air_x64_life_air.undertake</action>
+					<next>2</next>
+				</phrase>
+				<phrase id="2">
+					<text>st_dead_air_x64_life_air_nothing</text>
+					<script_text>dead_air_x64_life_air.answer</script_text>
+					<next>98</next>
+				</phrase>
+				<phrase id="98">
+					<text>st_dead_air_x64_life_air_farewell</text>
+				</phrase>
+				<phrase id="99">
+					<text>st_dead_air_x64_life_air_leave</text>
+				</phrase>
+			</phrase_list>
+		</dialog>
+	</append>
+</xms-patch>

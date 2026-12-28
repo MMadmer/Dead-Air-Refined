@@ -19,6 +19,7 @@ struct CharacterDefinition;
 struct GameEvent;
 
 class CSE_Abstract;
+class CSE_ALifeDynamicObject;
 class CInventory;
 class CInventoryItem;
 class CPda;
@@ -227,13 +228,25 @@ private:
     bool m_need_osoznanie_mode;
     bool m_deadbody_can_take;
     bool m_deadbody_closed;
+    u32 m_supplied_at{}; // Device.dwTimeGlobal
 
 public:
     TradeTerms& trade_terms() { return m_trade_terms; }
     const TradeTerms& trade_terms() const { return m_trade_terms; }
-    // Exchanges what is not needed for the things a section of a trade config lists: `section = how many, how likely each`.
+    // Brings what a section of a trade config lists: `section = how many, how likely each`, times the index of supply
+    // of his base. What is missing is added and what is too much goes; of the things sold to him the dearest stay, so
+    // many of a kind, unless the file says `life_reset = true` in [trader].
     void buy_supplies(const CInifile& ini, const shared_str& section);
-    void sell_useless_items();
+    // What is missing of one kind alone: a caravan has come. False when this is no moment for it.
+    bool refill(const CInifile& ini, const shared_str& section, u8 kind);
+    // The place of the life (life::Map::places) whose store his shelf is of, 0xffff none; the indices of supply there.
+    [[nodiscard]] u16 trade_base() const;
+    [[nodiscard]] TradeGoods::Supply supply() const;
+    // A thing sold to a trader carries a mark until somebody buys it.
+    static void mark_sold(u16 item, bool sold);
+    [[nodiscard]] static bool is_sold(u16 item);
+    // Things of stories and whatever a module keeps: no delivery and no trade of people touches them.
+    [[nodiscard]] static bool is_kept(const CSE_ALifeDynamicObject& thing);
     virtual void on_before_sell(CInventoryItem* item) {}
     virtual void on_before_buy(CInventoryItem* item) {}
     virtual bool can_use_dynamic_lights() { return true; }

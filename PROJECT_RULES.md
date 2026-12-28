@@ -225,11 +225,15 @@ the process described here.
 
 ## 5. Asynchronous saves
 
-- The current shared main-thread budget for save preparation is `3 ms` per
-  frame.
-- The client part is processed in portions of at most `16` objects per step.
-- ALife state capture continues on subsequent frames within the remaining
-  budget; compression and atomic commit run on a background writer thread.
+- A save is one moment of the world. All of it is taken at the start of one
+  frame, and no frame passes between two of its parts.
+- That frame is to stand still for `16 ms` at most, on a machine the game
+  recommends and in a world of tens of thousands of objects. The log says of
+  every save how long it took.
+- What is large and immutable is handed over by reference; the background
+  writer turns it into bytes. The compression, the checksums, the files and the
+  atomic commit are the writer's as well. A new system keeps its state so that
+  a save takes it as a pointer.
 - The previous save file pair must survive any failure of a new transaction.
   For Refined this means the full consistent save group: the original
   `.scop`/`.scoc` and the single additional `.scov`.

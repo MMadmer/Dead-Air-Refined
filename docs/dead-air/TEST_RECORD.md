@@ -693,3 +693,71 @@ The preset `linux-x64` (Clang 21, Dev) builds the game with all of it, and the s
 
 The cost, Release, a fight of eleven people, three snorks and five dogs, one run each: a frame took 17.5 ms before and 17.6 after, the
 thread of the game was busy for 9.5 ms of it before and 9.0 after.
+
+## The life of the world (1.7.0)
+
+`life_facts` recorded the world of a new game on the stand, 28.12.2026: 443 places of 35 levels, 487 people and 199 packs
+that count. `GrizzlyTests --as life_table 120 3 <file>.world` let 120 days of the calendar pass over it at five speeds
+of the Zone and three counts of people, with three seeds, the official module of stories on: 30 runs. The least and the
+most are those of single runs. One number of one run lies outside its limit: the least of counter 8.
+
+| # | Counter | Has to be | Mean | Least | Most |
+|---|---|---|---|---|---|
+| 2 | People met with a source, a goal and earlier places | 99 % and more | 99.96 | 99.51 | 100 |
+| 3 | Of 20 loads of one second, those that went on otherwise | 0 | 0 | 0 | 0 |
+| 4 | Days until a cleared place is held again, median | 1 and more | 1.64 | 1.41 | 1.91 |
+| 4 | Hours until beasts are back in a cleared place, the least | 6 and more | 7.9 | 7.0 | 8.6 |
+| 4 | Newcomers of cleared places who came on foot | 100 % | 100 | 100 | 100 |
+| 6 | What passes between others on the player's level, an hour of play | 0.1 to 5 | 0.59 | 0.14 | 1.10 |
+| 8 | Known people met again, in a day of the game | 0.5 and more | 1.15 | 0.83 | 1.55 |
+| 8 | Of these changed since | 3 % and more | 19.6 | 2.4 | 39.8 |
+| 9 | Days without a service whose substitute is named | 2 at most | 0 | 0 | 0 |
+| 10 | Tasks of the player ended by others | 0 | 0 | 0 | 0 |
+| 10 | Offers gone with a word | 100 % | 100 | 100 | 100 |
+| 11 | Factions without anybody alive | 0 | 0 | 0 | 0 |
+| 11 | Places held by one faction | 40 % at most | 6.5 | 4.6 | 7.8 |
+| 11 | Changes of owner in ten days, those to beasts apart | 3 to 35 | 20.6 | 10.1 | 32.8 |
+| 12 | Places another has taken and lost again in two days | 5 % at most | 0.08 | 0 | 0.72 |
+| 13 | Time with more than six mutants at the entrance of a base | 6 % at most | 1.2 | 0.04 | 3.9 |
+| 14 | Births outside an account, counters below zero | 0 | 0 | 0 | 0 |
+| 15 | People off the curve | 20 % at most | 13.6 | 6.0 | 17.1 |
+| 15 | Mutants off the curve | 35 % at most | 19.7 | 4.0 | 28.5 |
+| 15 | Drift in 100 days at speed 0: people, mutants | 15 %, 10 % at most | 1.5, 2.5 | 0, 0.3 | 4.2, 6.2 |
+| 16 | One age at speeds 1 and 1/2, apart: people, mutants | 10 % at most | 1.9, 4.4 | 0.1, 1.6 | 5.0, 7.4 |
+| 17 | Objects more than the curve has added since day 30 | 15 % at most | 1.1 | -4.5 | 9.9 |
+| 18 | Occupations in the fullest base at one time | 5 and more | 7.0 | 6.4 | 7.7 |
+| 18 | Acts of the day that are none of the night | 30 % and more | 48.8 | 45.6 | 53.0 |
+| 18 | The most common act among those awake | 40 % at most | 20.8 | 18.2 | 23.7 |
+| 19 | Journeys without a reason | 0 | 0 | 0 | 0 |
+| 20 | Lines of the air by somebody alive and of what has happened | 100 % | 100 | 100 | 100 |
+| 20 | Things that happened begun to be told twice | 0 | 0 | 0 | 0 |
+| 20 | What goes on, begun over the air in a day, the most | 12 at most | 9.4 | 9 | 11 |
+| 20 | Stories nothing caused, begun in a day, the most | 2 at most | 2 | 2 | 2 |
+| 23 | Acts, routes, meetings and changes outside the frame | 0 | 0 | 0 | 0 |
+| 24 | People killed or robbed by people on neutral ground | 0 | 0 | 0 | 0 |
+
+At speed 1 with the usual count of people some 485 people live in the first days, 434 a month later and 353 at the end;
+packs grow from 197 to 371. On a day some 4 people fall to people and 14 to beasts, 6.5 parties and lonely men come in,
+1.3 places are lost to beasts, and a campaign begins once in two weeks. The bases on the beasts' ways carry counter 13:
+two places beside each other see a crowd at the gate for 8 and 9 % of the time, one for 4.4, all others for less than 2.
+
+The stand, the same day, Dev: a new game on the first level, `Invoke-AiRun.ps1 -Scenario life -NewGame -Globals
+'qa_life_seconds = 15; qa_life_days = 20' -ExtraArgs '-force_flushlog -always_active -dbg'`.
+
+| What | Value |
+|---|---|
+| Faults of `life_check`: at the beginning, 15 seconds later | 0, 0 |
+| Decisions that are the life's (`life_decisions`) | all 14 |
+| Milliseconds of a frame on the primary thread: facts, acts, scripts | 0.001, 0.016, 0.244 |
+| The last job on its own thread | 1.2 ms |
+| Intents that still wait 20 seconds after a leap of 20 days | 19 |
+| Frames held up by the life in the 45 seconds after the leap | none |
+| A save two seconds after the leap: on their way at the load, missing 25 seconds later | 22 people and 105 companies, 0 |
+
+The leap found two defects of the game. An emptied squad gave up its flag of the graph before it was taken out of its
+point, so a released squad stayed there as a dead pointer; the next body laid at that point brought the game down. And
+the plans of all twenty days were queued on the primary thread and sorted anew with every job; those that no longer hold
+are now dropped by the job itself.
+
+The suites `life_core`, `life_clock`, `life_frame`, `life_rules`, `life_shapes`, `life_saves`, `life_stories`,
+`life_people`, `life_facade`, `life_world`, `alife`, `save_parts` and `frame` pass on Windows and on Linux.

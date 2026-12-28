@@ -4,6 +4,8 @@
 
 #include "base/character_info_defs.h"
 
+#include <span>
+
 // The names of one list of a config, and what each of them thinks of each. A name is known by its place in the list: the
 // places are in saves, and nothing changes them while the program runs.
 class RelationTable
@@ -27,6 +29,14 @@ public:
     int relation(int from, int to) const { return has(from) && has(to) ? m_relations[from * size() + to] : 0; }
     void set_relation(int from, int to, int relation);
 
+    // What a game has made of it, and back to what the config says.
+    struct Change
+    {
+        int from, to, relation;
+    };
+    xr_vector<Change> changes() const;
+    void forget_changes() { m_relations = m_read; }
+
 private:
     struct Entry
     {
@@ -38,6 +48,7 @@ private:
 
     xr_vector<Entry> m_entries;
     xr_vector<int> m_relations; // rows of `size` numbers
+    xr_vector<int> m_read;      // the same, as the config has it
 };
 
 // Everybody who lives in the game's world, and what they think of each other before anything has happened.
@@ -68,6 +79,19 @@ private:
 Factions& factions();
 void read_factions();
 void forget_factions();
+
+// The communities of a save by name. The base game's records hold only their places in the list, and other data have another
+// list. One that is absent now has a place behind the list, and what was thought of it lies there until it is back.
+namespace SavedCommunities
+{
+void Write(xr_vector<u8>& payload);
+// False when the payload is no good: nothing is changed then.
+[[nodiscard]] bool Stage(std::span<const u8> payload);
+// Another game: the communities think of each other what the config says.
+void Clear();
+// Where the community stands that had this place in the save.
+[[nodiscard]] int PlaceNow(int saved);
+} // namespace SavedCommunities
 
 // The place of a creature's species among the monsters; one the config does not have is reported once.
 int monster_community(const shared_str& species);

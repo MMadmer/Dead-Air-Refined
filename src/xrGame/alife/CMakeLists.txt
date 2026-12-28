@@ -108,6 +108,18 @@ xray_game_module(xrGameAlife
     InfoPortion.cpp
     InfoPortion.h
     IPlayedLevel.h
+    life_death.cpp
+    life_death.h
+    life_evidence.cpp
+    life_evidence.h
+    life_facts.cpp
+    life_facts.h
+    life_map.cpp
+    life_map.h
+    life_seats.cpp
+    life_seats.h
+    life_view.cpp
+    life_view.h
     location_manager.h
     location_manager_inline.h
     map_location.h

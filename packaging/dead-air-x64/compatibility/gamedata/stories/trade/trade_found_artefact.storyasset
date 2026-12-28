@@ -1,0 +1,21 @@
+-- Somebody found an artefact and cannot keep it to himself. Whoever robs reads it, too.
+return {
+    story = 1,
+    on = "found",
+    loud = 30,
+
+    cast = { finder = { part = {"did"}, has = { valuables = 60 } } },
+
+    lines = {
+        {
+            rus = { "Ого, $thing! Вот это пруха!", "$thing! Ну теперь и на пенсию можно.",
+                    "О-па, $thing! Думаю, Сахарову понравится." },
+            eng = { "Wow, $thing! What luck!", "$thing! Now I can retire.", "Well, well, $thing! I think Sakharov will like it." },
+            tells = true,
+            stirs = {
+                { "waylay", chance = 6, most = 1, reach = "4h", when = { reader = { faction = {"bandit"} } } },
+                { "trade", chance = 10, most = 1, reach = "6h", when = { reader = { purse = 3000 } } },
+            },
+        },
+    },
+}

@@ -3576,6 +3576,60 @@ do
 	check(not ok and string.find(tostring(err), "world_api", 1, true) ~= nil, "an engine without world rules says so")
 end
 
+section("(z19) the life of the world: conditions ask xms.life, an order has the quest for its owner")
+setup()
+mock.first_update()
+do
+	local given, taken = {}, {}
+	local asked
+	local rows = {
+		{ number = 7, kind = "place_taken", place = "esc_one", community = "stalker" },
+		{ number = 6, kind = "told", told = "caravan_burnt", place = "esc_two" },
+		{ number = 5, kind = "killed", place = "esc_one", who = "Somebody", who_serial = 40, whom = "Another", whom_serial = 41, seen = true },
+	}
+	xms.life = {
+		now = function() return 36000 end,
+		age = function(region) return region == "far" and 12 or 30.5 end,
+		place = function(name) return name == "esc_one" and { name = name, owner = "stalker" } or nil end,
+		person = function(who)
+			if (type(who) == "table") then return who.serial == 41 and { serial = 41, community = "bandit" } or { serial = 40, gone = true } end
+			return who == wolf:id() and { serial = 9, community = "stalker", calling = "leader", step = "veteran", place = "esc_one" } or nil
+		end,
+		incidents = function(filter) asked = filter return rows end,
+		order = function(id, order) given[#given + 1] = { id = id, order = order } return true end,
+		release = function(id, owner) taken[#taken + 1] = tostring(id) .. ":" .. owner return true end,
+	}
+	local W, C = xms_nq_world.kinds(), xms_nq_kinds.kinds()
+	check(C["zone_age"].test(CTX, { from = 30 }) and not C["zone_age"].test(CTX, { from = 0, to = 30.5 })
+		and not C["zone_age"].test(CTX, { from = 30, region = "far" }), "the age of the Zone and of a region")
+	check(C["place_held_by"].test(CTX, { smart = "esc_one", community = "stalker" })
+		and not C["place_held_by"].test(CTX, { smart = "esc_two", community = "stalker" }), "whose a terrain is")
+	check(C["person_is"].test(CTX, { npc = WOLF, calling = "leader", smart = "esc_one" })
+		and not C["person_is"].test(CTX, { npc = WOLF, calling = "leader", step = "novice" }), "a person is all that is asked")
+	local incident = C["event.incident"].test
+	check(incident(CTX, { what = "place_taken", smart = "esc_one", community = "stalker" }, { row = rows[1] }), "an incident at a place")
+	check(incident(CTX, { told = "caravan_burnt" }, { row = rows[2] }) and not incident(CTX, { told = "caravan_burnt" }, { row = rows[1] }),
+		"a kind a module told itself")
+	check(incident(CTX, { community = "bandit", seen = true }, { row = rows[3] }) and not incident(CTX, { community = "dolg" }, { row = rows[3] }),
+		"the community of either side")
+	check(C["incident_happened"].test(CTX, { what = "killed", within = { game_hours = 2 } }) and asked.since == 28800
+		and asked.kind == "killed", "what happened within a time is asked of the journal")
+
+	local GOAL = "esc_smart_terrain_3_16"
+	local squad = SIMBOARD:create_squad(mock.smarts[GOAL], "simulation_boar")
+	CTX.qs.refs.patrol = { id = squad.id, kind = "squad" }
+	W["squad.order"].run(CTX, { target = { ref = "patrol" }, smart = GOAL, hold = true })
+	check(given[1] and given[1].id == squad.id and given[1].order.to == GOAL and given[1].order.owner == CTX.uid
+		and CTX.qs.life_orders[squad.id] == true, "the order goes to the life with the quest for its owner")
+	W["squad.order"].run(CTX, { target = { ref = "patrol" }, smart = GOAL, hold = true, duration = { game_hours = 1 } })
+	check(given[2].order.ends == 39600 and CTX.qs.life_orders[squad.id] == false, "a term ends it by itself")
+	W["squad.release"].run(CTX, { target = { ref = "patrol" } })
+	check(taken[1] == squad.id .. ":" .. CTX.uid and CTX.qs.life_orders[squad.id] == nil, "and it is given back by its owner")
+	CTX.qs.refs.patrol, CTX.qs.life_orders = nil, nil
+	xms.life = nil
+	check(not C["zone_age"].test(CTX, { from = 0 }), "without the life nothing is so")
+end
+
 section("(z19) order.guard: a post where the NPC stands, walked by the stock walker")
 setup()
 order_paths()

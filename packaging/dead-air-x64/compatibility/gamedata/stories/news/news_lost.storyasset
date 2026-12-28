@@ -1,0 +1,34 @@
+-- An emission, an anomaly or old wounds took somebody.
+return {
+    story = 1,
+    on = "lost",
+    loud = 40,
+
+    cast = {
+        witness = { part = {"saw", "heard", "told"} },
+        victim = {},
+    },
+
+    lines = {
+        {
+            {
+                when = { by = {"hazard"} },
+                rus = "Найден $victim, $place. Не успел в укрытие.",
+                eng = "$victim was found $place. Did not reach shelter in time.",
+                tells = true,
+            },
+            {
+                when = { by = {"field"} },
+                rus = "Погиб $victim, $place. Аномалия.",
+                eng = "$victim died $place. An anomaly.",
+                tells = true,
+                stirs = { { "avoid", chance = 40, most = 5 } },
+            },
+            {
+                rus = "Погиб $victim, $place. Кровопотеря.",
+                eng = "$victim died $place. Blood loss.",
+                tells = true,
+            },
+        },
+    },
+}

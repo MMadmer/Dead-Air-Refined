@@ -1,0 +1,968 @@
+-- Copyright (c) 2026 Grizzly
+-- Released under the MIT licence, see License.txt
+--
+-- The day of people on the player's level (docs\dead-air\LIFE.md, 10). The life says who sleeps,
+-- eats, watches and where; here it becomes a job of the terrain:
+--   * a job is chosen by the life out of the tables of gulag_general, and changes only when the life says so or when it
+--     is no longer possible. Obligations come first as they always did: written jobs, shelters, sales;
+--   * whoever becomes an object is found in the middle of what he does, at the place and in the pose of it;
+--   * a trader or a medic may sleep, and serves when he is spoken to;
+--   * faults of the base scripts that stood in the way are put right, each only where the base text stands.
+-- The engine's side is src\xrGame\run\life_day.cpp, its functions are life_engine.day_*.
+
+local engine = life_engine
+
+-- Whatever ranks higher in gulag_general than what a day is made of is an obligation.
+local daily_prior = 10
+-- The kind of the sleeper's job in gulag_general.job_info_by_job_type_id.
+local sleeper_kind = 3
+
+local obligations_a_turn = 4	-- of a terrain, once a second
+local obligations_offline = 1
+local others_a_turn = 5
+local seat_patience = 20000		-- until whoever has the seat gets up, milliseconds of play
+local relief_patience = 180000	-- until the next man has come to the post
+local relief_distance_sqr = 3 * 3
+local entrance_ms = 4000
+local leap_ms = 30000
+local awake_ms = 60000
+local customer_distance_sqr = 10 * 10
+local seconds_a_point = 25		-- of somebody who walks a way
+local fire_distance_sqr = 12 * 12
+
+local posts = {guard = true, camper = true, sniper = true}
+local walks = {"path_walk", "path_main", "path_home"}
+
+local installed = false
+local leap_till = 0
+local entering = {}				-- by id: until when he is brought into the pose at once
+local awake = {}				-- by id: until when a service that was spoken to stays at work
+local game_begun = false
+local mends_collectors, keeps_fires = false, false	-- see put_right
+local put_right
+
+---------------------------------------------------------------------------------------------------
+-- The jobs of a terrain as the life sees them
+---------------------------------------------------------------------------------------------------
+local rows_of_terrain = {}
+
+-- "22-6, 12-14": the hours a written job of the day may be done.
+local function hours_of(text)
+	if not text then
+		return nil
+	end
+	local hours = {}
+	for from, to in string.gmatch(text, "(%d+)%s*%-%s*(%d+)") do
+		local hour, last = tonumber(from) % 24, tonumber(to) % 24
+		repeat
+			hours[hour] = true
+			hour = (hour + 1) % 24
+		until hour == last
+	end
+	return hours
+end
+
+-- The way or the cover a job is done at; the seats of the life have the same names.
+local function way_of(smart, job, ltx, active)
+	if not job.exclusive then
+		local name = string.gsub(job.section, "^logic@", "")
+		local follower = "follower_" .. smart:name()
+		if string.sub(name, 1, #follower) == follower then
+			name = string.sub(name, #"follower_" + 1)
+		end
+		return name
+	end
+	if not active then
+		return nil
+	end
+	local cover = ltx:r_string_ex(active, "cover_name")
+	if cover then
+		return cover
+	end
+	for i = 1, #walks do
+		local way = ltx:r_string_ex(active, walks[i])
+		if way then
+			local prefix = job.prefix_name or smart:name()
+			return prefix == "nil" and way or prefix .. "_" .. way
+		end
+	end
+end
+
+-- Whether the logic of a written job goes nowhere from its first section: no scene hangs on it.
+local function is_plain(ltx, active)
+	if not (active and ltx:section_exist(active)) then
+		return false
+	end
+	for i = 0, ltx:line_count(active) - 1 do
+		local found, key = ltx:r_line(active, i, "", "")
+		if found and string.find(key, "^on_") then
+			return false
+		end
+	end
+	return true
+end
+
+local function may_collect(se_obj, smart, job)
+	local sleeper = gulag_general.job_info_by_job_type_id[sleeper_kind]
+	local allows = sleeper and sleeper.precondition_function
+	local hour = level.get_time_hours()
+	return hour >= 6 and hour < 20 and not xr_conditions.surge_started() and (not allows or allows(se_obj, smart, job))
+end
+
+local function row_of(smart, job, taken)
+	local ltx = job.ltx or smart.ltx
+	local active = ltx and ltx:line_exist(job.section, "active") and ltx:r_string_ex(job.section, "active") or nil
+	local row = {job = job, prior = gulag_general.get_job_prior(job), does = -1}
+	if job.exclusive and ltx then
+		local serves = ltx:line_exist(job.section, "trade") or ltx:line_exist(job.section, "level_spot")
+		row.scheme = serves and job.section or active or job.section
+		row.plain = is_plain(ltx, active)
+		row.does = engine.day_activity(ltx:r_string_ex(job.section, "life_activity") or "")
+		row.hours = hours_of(ltx:r_string_ex(job.section, "life_hours"))
+	else
+		row.scheme = job.section
+	end
+	row.class = engine.day_class(row.scheme)
+	row.bound = row.does < 0 and row.prior > daily_prior
+
+	local way = way_of(smart, job, ltx, active)
+	row.seat = -1
+	if way then
+		row.seat = engine.day_seat(smart.id, way, taken[way] or 0)
+		taken[way] = (taken[way] or 0) + 1
+	end
+
+	-- The table of kinds names a precondition for collectors that does not exist.
+	if mends_collectors and row.class == "collector" and not job.exclusive
+		and not gulag_general.get_job_precondition(job) then
+		gulag_general.job_info_by_job_type_id[job.job_type_id].precondition_function = may_collect
+	end
+	return row
+end
+
+local function rows_of(smart)
+	local jobs, world = smart.stalker_jobs, engine.day_world()
+	local rows = rows_of_terrain[smart.id]
+	if rows and rows.jobs == jobs and rows.count == #jobs and rows.world == world then
+		return rows
+	end
+	-- `bound` and `daily` keep the order of the terrain's table: the higher priority first.
+	rows = {jobs = jobs, count = #jobs, world = world, of = {}, at = {}, bound = {}, daily = {}}
+	local taken = {}
+	for i = 1, #jobs do
+		local row = row_of(smart, jobs[i], taken)
+		rows.of[jobs[i]] = row
+		if row.seat >= 0 then
+			rows.at[row.seat] = row
+		end
+		local list = row.bound and rows.bound or rows.daily
+		list[#list + 1] = row
+	end
+	rows_of_terrain[smart.id] = rows
+	return rows
+end
+
+---------------------------------------------------------------------------------------------------
+-- Who has which job
+---------------------------------------------------------------------------------------------------
+-- By the job itself and not by its section: the men of one patrol have jobs of the same section.
+local function holder_of(smart, job, but)
+	for id, info in pairs(smart.npc_info) do
+		if id ~= but and info.job == job then
+			return id
+		end
+	end
+end
+
+local function other_with(smart, section, but)
+	for id, info in pairs(smart.npc_info) do
+		if id ~= but and info.job and info.job.section == section then
+			return id
+		end
+	end
+end
+
+local function unlink(smart, id)
+	for section, holder in pairs(smart.npc_by_job_section) do
+		if holder == id then
+			smart.npc_by_job_section[section] = other_with(smart, section, id)
+		end
+	end
+end
+
+local function forget_job(smart, info)
+	unlink(smart, info.se_obj.id)
+	info.job = nil
+	info.current_index = 1
+	info.life_seat, info.life_does, info.life_waits, info.life_desired = nil, nil, nil, nil
+end
+
+-- Scripts take a job away by its link alone.
+local function is_linked(smart, info)
+	local section = info.job.section
+	local holder = smart.npc_by_job_section[section]
+	if holder == info.se_obj.id then
+		return true
+	end
+	local other = holder and smart.npc_info[holder]
+	return other and other.job and other.job.section == section or false
+end
+
+local function permitted(smart, info, job)
+	local allows = gulag_general.get_job_precondition(job)
+	return not allows or allows(info.se_obj, smart, job, info)
+end
+
+-- Nobody leaves a shelter during an emission for what is no order.
+local function keeps_cover(info, job)
+	return info.job and not job.exclusive and xr_conditions.surge_started()
+		and surge_manager.job_in_surge_cover(info.se_obj, info.job)
+end
+
+local function object_of(id)
+	local st = db.storage[id]
+	return st and st.object, st
+end
+
+local function busy(npc, st)
+	return npc:is_talking() or npc:best_enemy() ~= nil or st.danger_flag == true or xr_wounded.is_wounded(npc)
+end
+
+-- Somebody of the terrain, by his number.
+local function at_terrain(id)
+	local sim = alife()
+	local se_obj = sim and sim:object(id)
+	local terrain = se_obj and se_obj.m_smart_terrain_id
+	if not terrain or terrain == 65535 then
+		return nil
+	end
+	local smart = sim:object(terrain)
+	if not smart or smart:clsid() ~= clsid.smart_terrain or not smart.npc_info then
+		return nil
+	end
+	return smart, smart.npc_info[id]
+end
+
+---------------------------------------------------------------------------------------------------
+-- The pose
+---------------------------------------------------------------------------------------------------
+-- A service that was spoken to is up, whatever the hour.
+local function asleep(id)
+	return engine.day_sleeps(id) and not awake[id]
+end
+
+-- Brings what the scheme shows into line with whether he sleeps.
+local function dress(npc, st)
+	local id = npc:id()
+	local name = st.active_scheme
+	local scheme = name and st[name]
+	if not scheme or not engine.day_lives() then
+		return
+	end
+	local sleeps = asleep(id)
+	local before = st.need_sleep == true
+	st.need_sleep = sleeps
+	if scheme.life_section ~= st.active_section then
+		scheme.life_section = st.active_section
+		scheme.life_camp, scheme.life_anm = scheme.use_camp, scheme.anm
+		before = false
+	end
+	if sleeps == before then
+		return
+	end
+
+	if name == "animpoint" then
+		scheme.use_camp = scheme.life_camp and not sleeps
+		scheme.approved_actions = {}
+		local spot = scheme.animpoint
+		if spot and spot.started then
+			spot:stop()
+			spot:start()
+		end
+	elseif name == "cover" then
+		scheme.anm = sleeps and xr_logic.parse_condlist(npc, "life", "anim", "sleep") or scheme.life_anm
+	end
+end
+
+local function way_on(st)
+	local scheme = st.active_scheme and st[st.active_scheme]
+	return scheme and (scheme.path_walk or scheme.path_main)
+end
+
+-- The men of one way do not stand in one another.
+local function beside(smart, id, way, vertex)
+	local before = 0
+	for other in pairs(smart.npc_info) do
+		local st = other < id and db.storage[other]
+		if st and st.object and way_on(st) == way then
+			before = before + 1
+		end
+	end
+	if before > 0 then
+		local side = vector():set(math.cos(before * 2.1), 0, math.sin(before * 2.1))
+		vertex = level.vertex_in_direction(vertex, side, 1.5)
+	end
+	return level.vertex_position(vertex)
+end
+
+-- Where somebody would be by now who began `since` seconds ago, and where he looks.
+local function spot_of(smart, id, st, since)
+	local name = st.active_scheme
+	local scheme = name and st[name]
+	if not scheme then
+		return nil
+	end
+	if name == "animpoint" then
+		local spot = scheme.animpoint
+		return spot and spot.position, spot and spot.smart_direction
+	end
+	if name == "campfire_point" then
+		local at = scheme.vid and level.vertex_position(scheme.vid)
+		return at, at and scheme.look_position and vector():sub(scheme.look_position, at)
+	end
+	if name == "cover" then
+		for action in pairs(scheme.actions or {}) do
+			if action.cover_position then
+				return action.cover_position
+			end
+		end
+		return nil
+	end
+	if string.find(name, "^mob_") then
+		return nil
+	end
+	local way = way_on(st)
+	if not (way and level.patrol_path_exists(way)) then
+		return nil
+	end
+	local path = patrol(way)
+	local point = name == "sleeper" and 0 or math.floor(since / seconds_a_point) % path:count()
+	return beside(smart, id, way, path:level_vertex_id(point))
+end
+
+-- He is in the middle of it: at his place, and the pose taken at once (settle_pose). `how`: "spawned", "loaded" - the
+-- save knows where he stood - or "leapt", which nobody may see.
+local function enter(npc, smart, how)
+	local id = npc:id()
+	local st = db.storage[id]
+	local since = st and engine.day_settled(id, smart.id) or -1
+	if since < 0 then
+		return
+	end
+	dress(npc, st)
+	if how ~= "loaded" then
+		local at, ahead = spot_of(smart, id, st, since)
+		if how == "leapt" and (not at or engine.day_in_view(npc:position()) or engine.day_in_view(at)) then
+			return
+		end
+		if at then
+			engine.day_place(npc, at, ahead or vector():set(0, 0, 0))
+		end
+	end
+	entering[id] = time_global() + entrance_ms
+end
+
+-- What the motion of entry would have put into his hands.
+local function take_things(automaton, state)
+	local about = automaton.anim_path.animations[state]
+	local steps = about and about.into and automaton:anim_for_slot(automaton:weapon_slot(), about.into)
+	for _, step in ipairs(steps or {}) do
+		if type(step) == "table" and (step.a or step.d) then
+			automaton:process_special_action({a = step.a, d = step.d})
+		end
+	end
+end
+
+local function settle_pose(npc, st)
+	local manager = st and st.state_mgr
+	local state = manager and state_lib.states[manager.target_state]
+	if not state or not (state.animstate or state.animation) then
+		return
+	end
+	local stance, motion = manager.animstate, manager.animation
+	if stance.states.current_state == state.animstate and motion.states.current_state == state.animation then
+		return
+	end
+	local weapon = npc:active_item()
+	if weapon and state.weapon == "strapped" and not npc:weapon_strapped() then
+		npc:set_item(object.strap, weapon)
+		return
+	elseif weapon and state.weapon == "none" then
+		npc:set_item(object.idle, nil)
+		return
+	end
+	if stance.states.current_state ~= state.animstate then
+		stance:set_state(state.animstate, true)
+	end
+	motion:set_state(state.animation, true)
+	if state.animation then
+		take_things(motion, state.animation)
+		motion:set_control()
+	else
+		stance:set_control()
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- The choice
+---------------------------------------------------------------------------------------------------
+-- The time to sleep of a trader, a medic, a leader, when his place has a bed for him; till a customer comes.
+local function goes_to_rest(smart, rows, info)
+	local id = info.se_obj.id
+	if not engine.day_rests(id) then
+		awake[id] = nil
+		return false
+	end
+	local till = awake[id]
+	if till then
+		local npc = object_of(id)
+		if npc and (npc:is_talking()
+			or npc:position():distance_to_sqr(db.actor:position()) < customer_distance_sqr) then
+			till = time_global() + awake_ms
+			awake[id] = till
+		end
+		if time_global() < till then
+			return false
+		end
+		awake[id] = nil
+	end
+	local row = rows.at[engine.day_wish(id)]
+	return row and not row.bound and not holder_of(smart, row.job, id) and permitted(smart, info, row.job) or false
+end
+
+-- The next obligation that is open to him and ranks above what he has.
+local function obligation(smart, rows, info, held, rests, all)
+	local bound = rows.bound
+	local count = #bound
+	local own = info.job and rows.of[info.job]
+	local looks = all and count or db.storage[info.se_obj.id] and obligations_a_turn or obligations_offline
+	local at = info.current_index or 1
+	for _ = 1, math.min(looks, count) do
+		if at > count then
+			at = 1
+		end
+		local row = bound[at]
+		at = at + 1
+		if row ~= own and (not held or row.prior > own.prior) and not (rests and row.job.exclusive and row.plain)
+			and not holder_of(smart, row.job, info.se_obj.id) and permitted(smart, info, row.job)
+			and not keeps_cover(info, row.job) then
+			info.current_index = 1
+			return row.job
+		end
+	end
+	info.current_index = at
+end
+
+-- The next man is on his way to this post: it is not left before he stands there.
+local function awaits_relief(smart, own, info, npc)
+	if not (npc and posts[own.class]) or own.seat < 0 then
+		return false
+	end
+	local id, next_id = info.se_obj.id, engine.day_holder(own.seat)
+	local next_man = next_id >= 0 and next_id ~= id and smart.npc_info[next_id] and object_of(next_id)
+	if not (next_man and next_man:alive())
+		or next_man:position():distance_to_sqr(npc:position()) < relief_distance_sqr then
+		return false
+	end
+	info.life_waits = info.life_waits or time_global()
+	return time_global() - info.life_waits < relief_patience
+end
+
+local function open_now(row)
+	return not row.hours or row.hours[level.get_time_hours()] == true
+end
+
+-- The free job that goes best with an occupation; of equal ones the nearest.
+local function job_for(smart, rows, info, does)
+	local best, best_fit, best_way
+	for i = 1, #rows.daily do
+		local row = rows.daily[i]
+		local fit = row.does >= 0 and (row.does == does and open_now(row) and 3 or 0)
+			or engine.day_fits(does, row.seat, row.scheme)
+		if fit > 0 and (not best or fit >= best_fit) and not holder_of(smart, row.job, info.se_obj.id)
+			and permitted(smart, info, row.job) then
+			local way = row.job.position and row.job.position:distance_to_sqr(info.se_obj.position) or 0
+			if not best or fit > best_fit or way < best_way then
+				best, best_fit, best_way = row, fit, way
+			end
+		end
+	end
+	return best and best.job
+end
+
+-- What the life has for him, when that is something new; nothing: he stays as he is.
+local function wish(smart, rows, info, npc, st)
+	local id = info.se_obj.id
+	local seat, does = engine.day_wish(id), engine.day_does(id)
+	local own = info.job and rows.of[info.job]
+	if does < 0 or own and info.life_seat == seat and info.life_does == does then
+		return nil
+	end
+	if own and awaits_relief(smart, own, info, npc) then
+		return nil
+	end
+
+	local row = seat >= 0 and rows.at[seat] or nil
+	if own and row == own then
+		info.life_seat, info.life_does, info.life_waits = seat, does, nil
+		return nil, true
+	end
+	if row and not row.bound and permitted(smart, info, row.job) and not keeps_cover(info, row.job) then
+		local holder = holder_of(smart, row.job, id)
+		if not holder or posts[row.class] then
+			info.life_seat, info.life_does, info.life_waits = seat, does, nil
+			return row.job
+		end
+		info.life_waits = info.life_waits or time_global()
+		if own and time_global() - info.life_waits < seat_patience then
+			return nil
+		end
+	end
+
+	info.life_seat, info.life_does, info.life_waits = seat, does, nil
+	if own and (own.does == does or own.does < 0 and engine.day_fits(does, own.seat, own.scheme) > 0) then
+		return nil, true
+	end
+	local job = job_for(smart, rows, info, does)
+	return job and not keeps_cover(info, job) and job or nil, true
+end
+
+local function first_free(smart, rows, info)
+	for i = 1, #rows.daily do
+		local row = rows.daily[i]
+		if open_now(row) and not holder_of(smart, row.job, info.se_obj.id) and permitted(smart, info, row.job) then
+			return row.job
+		end
+	end
+end
+
+-- Beasts and helicopters, and people while there is no life: the first free job, then whatever ranks higher.
+local function by_priority(smart, info, jobs, all)
+	local id, own = info.se_obj.id, info.job
+	local here = db.storage[id] ~= nil
+	local looks = (all or not own and here) and #jobs or here and others_a_turn or 1
+	local at = info.current_index or 1
+	for _ = 1, math.min(looks, #jobs) do
+		if at > #jobs then
+			at = 1
+		end
+		local job = jobs[at]
+		at = at + 1
+		if (not own or gulag_general.get_job_prior(job) > gulag_general.get_job_prior(own))
+			and not holder_of(smart, job, id) and permitted(smart, info, job) and not keeps_cover(info, job) then
+			info.current_index = 1
+			return job
+		end
+	end
+	info.current_index = at
+end
+
+local function by_life(smart, info, all)
+	local id = info.se_obj.id
+	local rows = rows_of(smart)
+	local npc, st = object_of(id)
+	local own = info.job and rows.of[info.job]
+	local rests = goes_to_rest(smart, rows, info)
+	local held = own and (own.bound and not (rests and own.plain) or info.life_desired == info.job) or false
+
+	if own and npc and busy(npc, st) and not xr_conditions.surge_started() then
+		return nil
+	end
+	local job = obligation(smart, rows, info, held, rests, all or not own)
+	if job or held then
+		-- What the life had for him is asked anew when this is over.
+		info.life_seat, info.life_does = nil, nil
+		return job
+	end
+	local again
+	job, again = wish(smart, rows, info, npc, st)
+	if not job and not own then
+		job = first_free(smart, rows, info)
+	end
+	return job, again
+end
+
+-- A save, or a relief, leaves two with one job: whoever is not meant to have it takes a like one or looks for another.
+local function part_doubles(smart, info)
+	local id, job = info.se_obj.id, info.job
+	local other = holder_of(smart, job, id)
+	if not other then
+		return
+	end
+	for _, like in ipairs(smart.stalker_jobs) do
+		if like ~= job and like.section == job.section and not holder_of(smart, like, id) then
+			info.job = like
+			return
+		end
+	end
+	local row = rows_of(smart).of[job]
+	local meant = row and row.seat >= 0 and engine.day_holder(row.seat) or -1
+	if row and posts[row.class] and (meant == id or meant == other) then
+		return
+	end
+	if meant == other or meant ~= id and id > other then
+		forget_job(smart, info)
+	end
+end
+
+local function begin_job(smart, info)
+	local id = info.se_obj.id
+	local st = smart.online and db.storage[id]
+	if not (st and st.object) then
+		return false
+	end
+	info.begin_job = true
+	empty_table(db.offline_objects[id])
+	smart:setup_logic(st.object)
+	if info.stype == 0 then
+		-- The logic has been read anew, and with it what dress changes.
+		local scheme = st.active_scheme and st[st.active_scheme]
+		if scheme then
+			scheme.life_section = nil
+		end
+		dress(st.object, st)
+		if time_global() < leap_till and not busy(st.object, st) then
+			enter(st.object, smart, "leapt")
+		end
+	end
+	return true
+end
+
+-- In the place of se_smart_terrain:select_npc_job: true when somebody's logic has changed.
+local function select_npc_job(self, info, now, surge_started)
+	if self.disabled or not self.is_on_actor_level then
+		return
+	end
+	if not (info and info.se_obj and info.stype) then
+		return printf("%s no npc_info!", self:name())
+	end
+	local jobs = info.stype == 0 and self.stalker_jobs or info.stype == 1 and self.monster_jobs
+		or info.stype == 3 and self.heli_jobs
+	if not jobs then
+		return printf("%s no job table for %s [stype = %s]", self:name(), info.se_obj:name(), info.stype)
+	end
+
+	if info.job and not (is_linked(self, info) and permitted(self, info, info.job)) then
+		forget_job(self, info)
+	end
+	if info.job and info.stype == 0 then
+		part_doubles(self, info)
+	end
+
+	local job, again
+	if info.stype == 0 and engine.day_lives() then
+		job, again = by_life(self, info, now)
+	else
+		job = by_priority(self, info, jobs, now)
+	end
+
+	if job and job ~= info.job then
+		unlink(self, info.se_obj.id)
+		self.npc_by_job_section[job.section] = info.se_obj.id
+		info.job = job
+		info.begin_job = false
+		info.life_desired = nil
+	elseif again and info.begin_job == true then
+		-- The same job for another occupation: from sitting to dozing.
+		local npc, st = object_of(info.se_obj.id)
+		if npc then
+			dress(npc, st)
+		end
+	end
+	if info.job and info.begin_job ~= true then
+		return begin_job(self, info) or nil
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Called by the engine
+---------------------------------------------------------------------------------------------------
+-- By LifeDecisions::Settle, for a decision whose base text stands.
+function install(decision)
+	put_right()
+	if decision ~= "job" or installed then
+		return
+	end
+	installed = true
+	local terrain = smart_terrain.se_smart_terrain
+	terrain.select_npc_job = select_npc_job
+
+	-- Whom a script gives the job it named keeps it, whatever the hour.
+	local switch = terrain.switch_to_desired_job
+	terrain.switch_to_desired_job = function(self, npc)
+		local info = self.npc_info[npc:id()]
+		local wanted = info and info.need_job
+		switch(self, npc)
+		if info and info.job and info.job.section == wanted then
+			info.life_desired = info.job
+		end
+	end
+end
+
+-- The life has another occupation for somebody of this level.
+function changed(id)
+	local smart, info = at_terrain(id)
+	if installed and info then
+		smart:select_npc_job(info)
+	end
+end
+
+-- The seat and the scheme of the job somebody has; nothing while he is on his way to what the life has for him.
+function sits(id)
+	local smart, info = at_terrain(id)
+	if not (info and info.job and info.begin_job == true and info.stype == 0) then
+		return
+	end
+	local row = rows_of(smart).of[info.job]
+	if not row then
+		return
+	end
+	local held = row.bound or info.life_desired == info.job
+	if installed and not held and engine.day_does(id) >= 0
+		and (info.life_seat ~= engine.day_wish(id) or info.life_does ~= engine.day_does(id)) then
+		return
+	end
+	return row.seat, row.scheme
+end
+
+-- Half an hour or more has passed at once: until everybody has his new job, whoever is not seen is put to it.
+function leapt()
+	leap_till = time_global() + leap_ms
+end
+
+---------------------------------------------------------------------------------------------------
+-- Callbacks
+---------------------------------------------------------------------------------------------------
+local function npc_on_net_spawn(npc, se_obj)
+	put_right()
+	if not npc:alive() then
+		return
+	end
+	local smart, info = at_terrain(se_obj.id)
+	if info and info.job and info.begin_job == true then
+		local st = db.storage[se_obj.id]
+		local stood_here = not game_begun and st and st.loaded_active_section ~= nil
+		enter(npc, smart, stood_here and "loaded" or "spawned")
+	end
+end
+
+local function npc_on_net_destroy(npc)
+	local id = npc:id()
+	entering[id], awake[id] = nil, nil
+end
+
+local function npc_on_update(npc, st)
+	local id = npc:id()
+	local till = entering[id]
+	if not till then
+		return
+	end
+	if time_global() > till or not npc:alive() or npc:best_enemy() then
+		entering[id] = nil
+		return
+	end
+	settle_pose(npc, st)
+end
+
+-- A service that sleeps is woken: it takes its own job, with its goods and its words, and answers at once.
+local function npc_on_use(npc, who)
+	if not (installed and npc and who and db.actor) or who:id() ~= db.actor:id() or not npc:alive() then
+		return
+	end
+	local id = npc:id()
+	if not engine.day_rests(id) then
+		return
+	end
+	local smart, info = at_terrain(id)
+	local row = info and info.job and rows_of(smart).of[info.job]
+	if not row or row.bound then
+		return
+	end
+	awake[id] = time_global() + awake_ms
+	smart:select_npc_job(info, true)
+	row = info.job and rows_of(smart).of[info.job]
+	if row and row.bound and npc:relation(db.actor) ~= game_object.enemy then
+		npc:enable_talk()
+	end
+end
+
+local function actor_on_first_update()
+	put_right()
+	game_begun = true
+end
+
+---------------------------------------------------------------------------------------------------
+-- Fires: one burns while somebody keeps it
+---------------------------------------------------------------------------------------------------
+local terrains_with_fires, fires_at, fires_due = {}, 0, 0
+local left_since = {}	-- by the fire: the moment of the game nobody was at it any more
+
+local function kept(smart, position)
+	if db.actor and db.actor:position():distance_to_sqr(position) < fire_distance_sqr then
+		return true
+	end
+	for id, info in pairs(smart.npc_info) do
+		local npc = object_of(id)
+		local at = npc and (npc:alive() and npc:position()) or not npc and info.se_obj and info.se_obj.position
+		if at and info.stype == 0 and at:distance_to_sqr(position) < fire_distance_sqr then
+			return true
+		end
+	end
+	return false
+end
+
+-- One terrain at a time.
+local function tend_fires()
+	local now = time_global()
+	if not keeps_fires or now < fires_due then
+		return
+	end
+	fires_due = now + 500
+	fires_at = fires_at + 1
+	local name = terrains_with_fires[fires_at]
+	if not name then
+		terrains_with_fires, fires_at = {}, 0
+		for terrain in pairs(db.campfire_table_by_smart_names) do
+			terrains_with_fires[#terrains_with_fires + 1] = terrain
+		end
+		return
+	end
+	local fires, smart = db.campfire_table_by_smart_names[name], SIMBOARD:get_smart_by_name(name)
+	if not (fires and smart and smart.npc_info) then
+		return
+	end
+	local moment = game.get_game_time()
+	for id, binder in pairs(fires) do
+		if binder.object and binder.campfire and binder:is_campfire_on() then
+			if kept(smart, binder.object:position()) then
+				left_since[id] = nil
+			else
+				left_since[id] = left_since[id] or moment
+				-- An hour of the game to two, each fire its own.
+				if moment:diffSec(left_since[id]) > 3600 + id * 577 % 3600 then
+					left_since[id] = nil
+					binder:turn_off_campfire()
+				end
+			end
+		else
+			left_since[id] = nil
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Faults of the base scripts (LIFE.md, 10)
+---------------------------------------------------------------------------------------------------
+-- Sleepy for the rest of his days, once it was night: now as long as the life says, or as the night lasts.
+local function need_sleep(id, camp)
+	local npc, st = object_of(id)
+	if not npc then
+		return false
+	end
+	if engine.day_lives() then
+		st.need_sleep = asleep(id)
+		return st.need_sleep
+	end
+	local hour = level.get_time_hours()
+	if hour >= 5 and hour <= 20 then
+		st.need_sleep, st.check_sleep = false, nil
+		return false
+	end
+	if not st.check_sleep or time_global() >= st.check_sleep then
+		st.check_sleep = time_global() + 320000
+		st.need_sleep = math.random(100) > 10
+	end
+	return st.need_sleep == true
+end
+
+local plays = {harmonica = "play_harmonica", guitar = "play_guitar"}
+local listens = {"sit", "sit_ass", "sit_knee", "sit_ass_weapon", "sit_ass_eat_bread", "sit_ass_drink_vodka",
+	"sit_ass_drink_energy", "sit_ass_eat_kolbasa"}
+
+-- The pose at a fire: another one every ten to fifteen seconds, not every frame once the first time was over.
+local function get_camp_action(self)
+	local id = self.object:id()
+	if asleep(id) then
+		self.current_action = nil
+		return "sleep"
+	end
+	local camp = self.st.camp
+	if not camp then
+		return nil
+	end
+	local story, leads = camp:get_camp_action(id)
+	if not story then
+		return nil
+	end
+	if leads then
+		self.current_action, self.life_pose_till = plays[story] or "sit", nil
+		return self.current_action
+	end
+	local now = time_global()
+	if not (self.current_action and self.life_pose_till) or now >= self.life_pose_till then
+		self.current_action = listens[math.random(#listens)]
+		self.life_pose_till = now + math.random(10000, 15000)
+	end
+	return self.current_action
+end
+
+-- Once, when it is known what stands in the base scripts: before the first of them becomes an object.
+local mended = false
+put_right = function()
+	if mended then
+		return
+	end
+	mended = true
+	mends_collectors = engine.day_base("gulag_general.get_job_precondition")
+	local points = xr_animpoint_predicates
+	if points and engine.day_base("xr_animpoint_predicates.animpoint_predicate_need_sleep") then
+		local old = points.animpoint_predicate_need_sleep
+		points.animpoint_predicate_need_sleep = need_sleep
+		for _, poses in pairs(points.associations) do
+			for _, pose in pairs(poses) do
+				if pose.predicate == old then
+					pose.predicate = need_sleep
+				end
+			end
+		end
+	end
+	-- Whoever has a mouth eats; the base has a list of models.
+	if points and engine.day_base("xr_animpoint_predicates.eat_available") then
+		points.eat_available = function(npc)
+			return true
+		end
+	end
+	-- The list of who may repair at a seat is missing, and the pose of it may be too.
+	if points and points.associations and points.associations.animpoint_sit_tech and points.eatable_visuals == nil then
+		local anybody = state_lib.states.animpoint_sit_tech_work ~= nil
+		points.eatable_visuals = setmetatable({}, {__index = function()
+			return anybody
+		end})
+	end
+	local fire = xr_campfire_point and xr_campfire_point.action_point_campfire
+	if fire and engine.day_base("xr_campfire_point.action_point_campfire:get_camp_action") then
+		fire.get_camp_action = get_camp_action
+	end
+	-- The terrain's own clock puts its fires out at one moment, attended or not; tend_fires looks after them instead.
+	if engine.day_base("bind_campfire.turn_off_campfires_by_smart_name") then
+		keeps_fires = true
+		local turn_off = bind_campfire.turn_off_campfires_by_smart_name
+		bind_campfire.turn_off_campfires_by_smart_name = function(name, chance)
+			if chance ~= nil then
+				turn_off(name, chance)
+			end
+		end
+	end
+end
+
+function on_game_start()
+	if not engine then
+		return
+	end
+	RegisterScriptCallback("npc_on_net_spawn", npc_on_net_spawn)
+	RegisterScriptCallback("npc_on_net_destroy", npc_on_net_destroy)
+	RegisterScriptCallback("npc_on_update", npc_on_update)
+	RegisterScriptCallback("npc_on_use", npc_on_use)
+	RegisterScriptCallback("actor_on_first_update", actor_on_first_update)
+	RegisterScriptCallback("actor_on_update", tend_fires)
+end

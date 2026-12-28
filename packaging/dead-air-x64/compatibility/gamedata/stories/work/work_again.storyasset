@@ -1,0 +1,25 @@
+-- One whose task the player has done has work for him again: `other` is who gives it.
+return {
+    story = 1,
+    event = "work",
+    loud = 35,
+    rest = "3h",
+
+    cast = {
+        teller = { within = { other = "3h" } },
+        other = {},
+    },
+
+    lines = {
+        {
+            rus = { "Тут, кажется, $other ищет сталкеров для какого-то задания. Попробуйте, кому деньги нужны.",
+                    "Мужики, тут $other снова предлагает неплохую работу, если интересно кому.",
+                    "Нужна кому работа? Слышал, $other ищет сталкеров для одного дела.",
+                    "$other работу новую предлагает, если кому интересно…" },
+            eng = { "It seems $other is looking for stalkers for some task. Try it, whoever needs money.",
+                    "Guys, $other offers decent work again, if anybody is interested.",
+                    "Anybody need work? I heard $other is looking for stalkers for a job.",
+                    "$other has new work to offer, if anybody is interested..." },
+        },
+    },
+}

@@ -1,0 +1,513 @@
+-- Copyright (c) 2026 Grizzly
+-- Released under the MIT licence, see License.txt
+--
+-- Goods and money of the simulation of life (docs/dead-air/LIFE.md, 13): the trade of people,
+-- the shelves a caravan fills, the artefacts of the fields and what a body holds. The engine's side is
+-- src\xrGame\run\life_goods.cpp, its functions are life_engine.goods_*.
+
+local PLAYER = 65535
+local NOWHERE = 65535
+
+-- Kinds of goods: life::Goods.
+local MEALS, DRESSINGS, ROUNDS, ARMS, ARTEFACTS = 0, 1, 2, 3, 5
+
+-- ---- the list people trade by ---------------------------------------------------------------------------------------
+
+-- The file the base function reads: section = keeps, sells from, buys up to, his share when he sells, when he buys.
+local LIST = "misc\\trade\\gulag_job_trade_buy_sell.ltx"
+
+local rows, row_of -- in the order he buys: food, dressings, rounds, then the rest
+
+local function read_list()
+	rows, row_of = {}, {}
+	local file, settings = ini_file(LIST), system_ini()
+	if not (file and file:section_exist("buy_sell")) then return end
+	for i = 0, file:line_count("buy_sell") - 1 do
+		local _, section, value = file:r_line("buy_sell", i, "", "")
+		local numbers = value and value ~= "" and alun_utils.str_explode(value, ",")
+		if numbers and settings:section_exist(section) then
+			local row = {
+				section = section,
+				keeps = tonumber(numbers[1]) or 0,
+				goal = tonumber(numbers[3]) or 0,
+				sells = tonumber(numbers[4]) or 1,
+				buys = tonumber(numbers[5]) or 1,
+				cost = settings:r_float_ex(section, "cost") or 30,
+				kind = life_engine.goods_kind(section),
+				place = i,
+			}
+			rows[#rows + 1] = row
+			row_of[section] = row
+		end
+	end
+	table.sort(rows, function(a, b)
+		local first, second = a.kind < 0 and 100 or a.kind, b.kind < 0 and 100 or b.kind
+		if first ~= second then return first < second end
+		return a.place < b.place
+	end)
+end
+
+-- ---- the trade of people --------------------------------------------------------------------------------------------
+
+local traders = {} -- by the number of the object: the logic of these gave them a trade file
+local base_trade   -- axr_trade_manager.npc_trade_buy_sell; nil while a script holds the decision
+
+local SELLER_REACH = 15 -- metres
+local BETTER = 1.2      -- a weapon he buys for himself costs so many times what his own does
+
+local function object_of(id)
+	local storage = id and db.storage[id]
+	return storage and storage.object or id and level.object_by_id(id) or nil
+end
+
+local function seller_for(npc, job)
+	local named = job and object_of(job.seller_id)
+	if named and named:alive() then return named end
+	local nearest, found = SELLER_REACH * SELLER_REACH, nil
+	local here = npc:position()
+	for id in pairs(traders) do
+		local other = id ~= npc:id() and life_engine.goods_serves(id) and object_of(id)
+		if other and other:alive() then
+			local distance = other:position():distance_to_sqr(here)
+			if distance < nearest then
+				nearest, found = distance, other
+			end
+		end
+	end
+	return found
+end
+
+-- What a thing is worth as it is now: a box is worth its rounds.
+local function worth_of(item, cost)
+	local share = item:condition()
+	if item:is_ammo() then
+		local box = item:ammo_box_size()
+		share = box > 0 and item:ammo_get_count() / box or 1
+	end
+	return cost * share
+end
+
+local function sell(npc, seller, se_obj)
+	local worn = {}
+	local best = npc:best_weapon()
+	if best then worn[best:id()] = true end
+	for slot = 1, 12 do
+		local item = npc:item_in_slot(slot)
+		if item then worn[item:id()] = true end
+	end
+
+	local has, free = {}, {}
+	npc:iterate_inventory(function(_, item)
+		local section, id = item:section(), item:id()
+		if not row_of[section] then return end
+		has[section] = (has[section] or 0) + 1
+		if not worn[id] and not life_engine.goods_is_kept(id) then
+			free[section] = free[section] or {}
+			table.insert(free[section], item)
+		end
+	end, npc)
+
+	local sold, paid = 0, 0
+	for _, row in ipairs(rows) do
+		local things = free[row.section]
+		local surplus = (has[row.section] or 0) - row.keeps
+		for i = 1, things and math.min(surplus, #things) or 0 do
+			local item, id = things[i], things[i]:id()
+			local worth = worth_of(item, row.cost)
+			if seller then
+				npc:transfer_item(item, seller)
+				life_engine.goods_mark_sold(id, true)
+				life_engine.goods_dealt(seller:id(), row.section, worth)
+			else
+				local se_item = alife_object(id)
+				if se_item then alife():release(se_item, true) end
+			end
+			paid = paid + worth * row.sells
+			sold = sold + 1
+			has[row.section] = has[row.section] - 1
+		end
+	end
+	if sold == 0 then return has, 0 end
+
+	-- The purse of a trader is without end: the files of the game give it so.
+	local money = math.floor(paid + 0.5)
+	if money > 0 then npc:give_money(money) end
+	npc:set_character_rank(npc:character_rank() + math.random(20, 30))
+	local state = alife_storage_manager.get_se_obj_state(se_obj)
+	if state then state.items_sold = (state.items_sold or 0) + sold end
+	return has, money
+end
+
+local function sold_things(seller)
+	local shelf = {}
+	seller:iterate_inventory(function(_, item)
+		local id = item:id()
+		if life_engine.goods_is_sold(id) and not life_engine.goods_is_kept(id) then
+			local section = item:section()
+			shelf[section] = shelf[section] or {}
+			table.insert(shelf[section], item)
+		end
+	end, seller)
+	return shelf
+end
+
+local function hand_over(seller, npc, item)
+	life_engine.goods_mark_sold(item:id(), false)
+	seller:transfer_item(item, npc)
+end
+
+-- One weapon somebody sold here that is better than his own and goes into the same slot, for half his money at most.
+local function buy_weapon(npc, seller, shelf, money)
+	local settings = system_ini()
+	local own = npc:best_weapon()
+	local section = own and own:section()
+	local slot = section and settings:r_float_ex(section, "slot")
+	if not slot or life_engine.goods_kind(section) ~= ARMS then return end
+
+	local least = (settings:r_float_ex(section, "cost") or 0) * BETTER
+	local found, price, dearest
+	for other, things in pairs(shelf) do
+		local cost = settings:r_float_ex(other, "cost") or 0
+		if cost > least and settings:r_float_ex(other, "slot") == slot and life_engine.goods_kind(other) == ARMS then
+			for _, item in ipairs(things) do
+				local asked = math.floor(worth_of(item, cost) + 0.5)
+				if asked <= money / 2 and asked > (dearest or least) then
+					found, price, dearest = item, asked, asked
+				end
+			end
+		end
+	end
+	if not found then return end
+	hand_over(seller, npc, found)
+	npc:transfer_money(price, seller)
+	life_engine.goods_dealt(seller:id(), found:section(), -price)
+	return found:section()
+end
+
+local function buy(npc, seller, has)
+	local money = npc:money() or 0
+	if money <= 0 then return end
+
+	local bought, shelf = {}, sold_things(seller)
+	local weapon = npc:best_weapon()
+	local rounds = weapon and alun_utils.parse_list(system_ini(), weapon:section(), "ammo_class", true) or {}
+	for _, row in ipairs(rows) do
+		if not utils.is_ammo(row.section) or rounds[row.section] then
+			local price = math.floor(row.cost * row.buys + 0.5)
+			for _ = (has[row.section] or 0) + 1, row.goal do
+				if price > money then break end
+				local things = shelf[row.section]
+				local item = things and table.remove(things)
+				if item then
+					hand_over(seller, npc, item)
+				else
+					alife():create(row.section, npc:position(), npc:level_vertex_id(), npc:game_vertex_id(), npc:id())
+				end
+				if price > 0 then npc:transfer_money(price, seller) end
+				money = money - price
+				life_engine.goods_dealt(seller:id(), row.section, -row.cost)
+				bought[#bought + 1] = row.section
+			end
+		end
+	end
+
+	bought[#bought + 1] = buy_weapon(npc, seller, shelf, money)
+	if #bought > 0 and dynamic_news_manager and axr_main.config:r_value("mm_options", "enable_dynamic_news", 1) then
+		dynamic_news_manager.get_dynamic_news():BoughtItems(npc, seller, bought)
+	end
+end
+
+-- In the place of axr_trade_manager.npc_trade_buy_sell: he is paid for what he brings and pays for what he lacks.
+local function trade(npc, ...)
+	local id = npc and npc:id()
+	local storage = id and db.storage[id]
+	if not storage then return end
+	if not rows or life_engine.goods_rounds(id) < 0 then
+		return base_trade(npc, ...)
+	end
+	local se_obj = alife_object(id)
+	if not se_obj then return end
+
+	local terrain = xr_gulag.get_npc_smart(npc)
+	local info = terrain and terrain.npc_info and terrain.npc_info[id]
+	local job = info and info.job
+	if job then job.idle = time_global() + 6000 end
+
+	-- Not across a window the player has open: he comes again.
+	local seller = seller_for(npc, job)
+	if seller and seller:is_talking() then return end
+
+	storage.has_items_to_sell = false
+	if storage.trade_items then empty_table(storage.trade_items) end
+	local has = sell(npc, seller, se_obj)
+	if seller then buy(npc, seller, has) end
+	life_engine.goods_recount(id)
+end
+
+-- By LifeDecisions::Settle, for a decision whose base text stands.
+function install(decision)
+	if decision ~= "sale_of_people" or base_trade then return end
+	base_trade = axr_trade_manager.npc_trade_buy_sell
+	axr_trade_manager.npc_trade_buy_sell = trade
+end
+
+-- By the engine: he has no food, no dressings or no rounds left, and the job of a customer is open to him.
+function lacks(id)
+	local storage = base_trade and db.storage[id]
+	local npc = storage and storage.object
+	if npc and npc:alive() and (npc:money() or 0) > 0 then
+		storage.has_items_to_sell = true
+	end
+end
+
+-- ---- the shelves ----------------------------------------------------------------------------------------------------
+
+local RISE = 100 -- thousandths of the index: so much more there is when a caravan has come in
+local files = {}
+local last_trader
+
+local function moment_of(time)
+	local Y, M, D, h, m, s, ms = time:get(0, 0, 0, 0, 0, 0, 0)
+	return string.format("%d.%d.%d %d:%d:%d", Y, M, D, h, m, s)
+end
+
+local function supplies_of(npc, id)
+	local known = {}
+	trade_manager.save_state(id, known)
+	local name = known.trade_manager and known.trade_manager.cfg_ltx
+	if not name then return end
+	files[name] = files[name] or ini_file(name)
+	local file = files[name]
+	local line = file and file:r_string_ex("trader", "buy_supplies")
+	local conditions = line and line ~= "" and xr_logic.parse_condlist(npc, "trader", "buy_supplies", line)
+	local section = conditions and xr_logic.pick_section_from_condlist(db.actor, npc, conditions)
+	if section and section ~= "" and file:section_exist(section) then
+		return file, section
+	end
+end
+
+-- By the engine, twice a second, a trader each time. The base delivery comes with its own hours and draws by the index
+-- of that moment; between two of them the shelf gets what is missing of a kind that has come in.
+function shelf()
+	if not db.actor then return end
+	if last_trader and traders[last_trader] == nil then last_trader = nil end
+	last_trader = next(traders, last_trader)
+	local id = last_trader
+	if not id then return end
+	local npc = object_of(id)
+	if not (npc and npc:alive()) then
+		traders[id] = nil
+		return
+	end
+	if not life_engine.goods_serves(id) or life_engine.goods_base(id) == NOWHERE then return end
+
+	local delivered = utils.load_ctime(db.actor, id .. "_resupply_time")
+	local state = delivered and alife_storage_manager.get_se_obj_state(alife_object(id), true)
+	if not state then return end
+	local seen, moment = state.life_shelf, moment_of(delivered)
+	if not seen or seen.moment ~= moment then
+		seen = {moment = moment, index = {}}
+		state.life_shelf = seen
+	end
+	local file, section
+	for kind = MEALS, ARTEFACTS do
+		local now, before = life_engine.goods_supply(id, kind), seen.index[kind + 1]
+		if not before or now < before then
+			seen.index[kind + 1] = now
+		elseif now >= before + RISE then
+			if not file then
+				file, section = supplies_of(npc, id)
+				if not file then return end
+			end
+			if life_engine.goods_refill(npc, file, section, kind) then
+				seen.index[kind + 1] = now
+			end
+			return
+		end
+	end
+end
+
+-- ---- the fields -----------------------------------------------------------------------------------------------------
+
+local AWAY = 50    -- metres: nearer to the player nothing appears and nothing goes
+local TRIES = 60   -- the zone draws for each artefact whether it bears one
+
+local place_of_zone = {} -- by its name
+local taker              -- who picks an artefact up while the scheme of gathering runs
+local quiet = false      -- the life itself takes it away
+
+local function place_of(zone)
+	if not zone.object then return NOWHERE end
+	local name = zone.object:name()
+	local place = place_of_zone[name]
+	if not place then
+		local here = zone.object:position()
+		place = life_engine.goods_field_at(here.x, here.y, here.z)
+		if place < 0 then return NOWHERE end
+		place_of_zone[name] = place
+	end
+	return place
+end
+
+local function is_away(position)
+	return position:distance_to_sqr(db.actor:position()) > AWAY * AWAY
+end
+
+local function is_meant(zone, section)
+	if section == zone.forced_artefact then return true end
+	for _, artefact in pairs(zone.start_artefacts_table[zone.cur_layer] or {}) do
+		if artefact == section then return true end
+	end
+	return false
+end
+
+local function take_out(zone, id, se_obj)
+	quiet = true
+	zone:on_artefact_take(se_obj or {id = id})
+	quiet = false
+	if se_obj then alife():release(se_obj, true) end
+end
+
+-- By the engine: brings the anomalous zones of a field to so many artefacts together and says how many there are; -1
+-- when none of them is here.
+function field(place, wanted)
+	if not db.actor then return -1 end
+	local zones, there = {}, 0
+	for _, zone in pairs(db.anomaly_by_name) do
+		if zone.artefact_ways_by_id and place_of(zone) == place then
+			zones[#zones + 1] = zone
+			-- What is no more in the world, or is no artefact any more, lies in no zone.
+			local gone = {}
+			for id in pairs(zone.artefact_ways_by_id) do
+				local se_obj = alife_object(id)
+				if not (se_obj and IsArtefact(nil, se_obj:clsid())) then gone[#gone + 1] = id end
+			end
+			for _, id in ipairs(gone) do take_out(zone, id) end
+			there = there + zone.spawned_count
+		end
+	end
+	if #zones == 0 then return -1 end
+
+	local first = math.random(#zones)
+	for i = 0, #zones - 1 do
+		local zone = zones[(first + i - 1) % #zones + 1]
+		local artefacts = zone.artefacts_table[zone.cur_layer]
+		local bears = not zone.turned_off and artefacts and #artefacts > 0
+		if there < wanted and bears and is_away(zone.object:position()) then
+			for _ = 1, TRIES do
+				if there >= wanted or zone.spawned_count >= zone.max_artefacts then break end
+				local before = zone.spawned_count
+				zone:spawn_artefact_randomly()
+				there = there + zone.spawned_count - before
+			end
+		elseif there > wanted then
+			local surplus = {}
+			for id in pairs(zone.artefact_ways_by_id) do
+				local se_obj = alife_object(id)
+				if #surplus < there - wanted and se_obj.parent_id == 65535 and is_away(se_obj.position)
+					and not life_engine.goods_is_kept(id) and not is_meant(zone, se_obj:section_name()) then
+					surplus[#surplus + 1] = se_obj
+				end
+			end
+			for _, se_obj in ipairs(surplus) do
+				take_out(zone, se_obj.id, se_obj)
+				there = there - 1
+			end
+		end
+	end
+	return there
+end
+
+local function watch_fields()
+	local binder = bind_anomaly_zone and bind_anomaly_zone.anomaly_zone_binder
+	if not binder then return end
+
+	local take = binder.on_artefact_take
+	binder.on_artefact_take = function(self, artefact, ...)
+		take(self, artefact, ...)
+		if quiet then return end
+		local place = place_of(self)
+		if place == NOWHERE then return end
+		local parent = type(artefact.parent) == "function" and artefact:parent()
+		local who = taker and not (parent and parent:id() == db.actor:id()) and taker or PLAYER
+		life_engine.goods_found(who, place)
+		if who ~= PLAYER then life_engine.goods_recount(who) end
+	end
+
+	-- An emission fills the stock of a field, and the life lays out what it bore.
+	local respawn = binder.respawn_artefacts_and_replace_anomaly_zone
+	binder.respawn_artefacts_and_replace_anomaly_zone = function(self, ...)
+		respawn(self, ...)
+		if place_of(self) ~= NOWHERE then self.respawn_artefacts = false end
+	end
+
+	local gather = xr_gather_items and xr_gather_items.gather_item
+	if gather then
+		xr_gather_items.gather_item = function(npc, ...)
+			taker = npc and npc:id()
+			local result = gather(npc, ...)
+			taker = nil
+			return result
+		end
+	end
+end
+
+-- ---- what a body holds ----------------------------------------------------------------------------------------------
+
+-- The tables of the dead stay the ceiling: of what the life counts he leaves what he had, and no more.
+local function limit_loot()
+	local manager = death_manager
+	if not (manager and life_engine.day_base("death_manager.create_release_item")) then return end
+
+	local rounds -- left to him; nil while nobody the life counts is asked about
+	local release, items, ammo = manager.create_release_item, manager.create_items, manager.create_ammo or create_ammo
+
+	manager.create_release_item = function(npc, ...)
+		local had = npc and not IsGoodLoot() and life_engine.goods_rounds(npc:id()) or -1
+		rounds = had >= 0 and had or nil
+		release(npc, ...)
+		rounds = nil
+	end
+	manager.create_items = function(npc, section, number, chance, ...)
+		-- A hundred is what a story gives, not a chance.
+		if rounds and chance ~= 100 then
+			local kind = life_engine.goods_kind(section)
+			if kind == MEALS or kind == DRESSINGS or kind == ARTEFACTS then return end
+		end
+		return items(npc, section, number, chance, ...)
+	end
+	manager.create_ammo = function(section, position, vertex, game_vertex, owner, number, ...)
+		if rounds and life_engine.goods_kind(section) == ROUNDS then
+			number = math.min(number, rounds)
+			rounds = rounds - number
+			if number <= 0 then return {} end
+		end
+		return ammo(section, position, vertex, game_vertex, owner, number, ...)
+	end
+end
+
+-- ---------------------------------------------------------------------------------------------------------------------
+
+local watches = false
+
+-- By the engine, when a life begins and the kinds of goods are known: names what people trade.
+function offer()
+	place_of_zone = {}
+	read_list()
+	for _, row in ipairs(rows) do
+		life_engine.goods_offer(row.section)
+	end
+	if watches then return end
+	watches = true
+	watch_fields()
+	limit_loot()
+end
+
+function on_game_start()
+	if not (life_engine and trade_manager and trade_manager.trade_init) then return end
+	local init = trade_manager.trade_init
+	trade_manager.trade_init = function(npc, ...)
+		init(npc, ...)
+		traders[npc:id()] = true
+	end
+end

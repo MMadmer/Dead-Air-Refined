@@ -50,11 +50,14 @@ TEST(alife, what_a_pass_had_no_time_for_is_owed)
 
 namespace
 {
-// Ten seconds of sixty frames over a world where every tenth object is of a costly class. The time is counted, not
-// measured.
+// A minute of the offline world where every tenth object is of a costly class. The simulation's turn of the scheduler
+// comes every 265 ms or so, not every frame: 318 objects are due in one, and a pass may take four times its time. The
+// time is counted, not measured.
 struct OfflinePasses
 {
-    static constexpr u32 round = 700, share = 20;
+    static constexpr u32 round = 700, share = 20, turn = 265, passes = 227;
+    static constexpr u32 all = share + (passes - 1) * turn * 60 * share / 1000;
+    static constexpr float time = .0009f, stretched = 4 * time;
     static constexpr CLASS_ID light = 1, heavy = 2;
 
     CALifePace pace;
@@ -62,12 +65,12 @@ struct OfflinePasses
     u32 updated = 0, together = 0;
     float longest = 0;
 
-    OfflinePasses(float light_cost, float heavy_cost, float time)
+    OfflinePasses(float light_cost, float heavy_cost)
     {
         u32 object = 0;
-        for (u32 frame = 0; frame < 600; ++frame)
+        for (u32 pass = 0; pass < passes; ++pass)
         {
-            const u32 due = pace.due(frame * 1000 / 60, share, round);
+            const u32 due = pace.due(pass * turn, share, round);
             const float limit = time * CALifePace::stretch(due, share);
             float elapsed = 0;
             u32 done = 0, heavies = 0;
@@ -91,22 +94,26 @@ struct OfflinePasses
 
 TEST(alife, a_pass_is_bounded_by_its_time)
 {
-    const u32 all = OfflinePasses::share * 600;
+    // All that is due fits into the time of a pass.
+    const OfflinePasses cheap(.000002f, .000008f);
+    CHECK(cheap.updated == cheap.all, "%u of %u updated", cheap.updated, cheap.all);
+    CHECK(cheap.longest <= cheap.time, "%f s at most", cheap.longest);
 
-    // All of it fits.
-    const OfflinePasses cheap(.00001f, .00005f, .0005f);
-    CHECK(cheap.updated >= all - OfflinePasses::share, "%u of %u updated", cheap.updated, all);
+    // It costs almost three times that: the pace holds, the passes are stretched.
+    const OfflinePasses dear(.000005f, .00003f);
+    CHECK(dear.updated == dear.all, "%u of %u updated", dear.updated, dear.all);
+    CHECK(dear.longest > dear.time && dear.longest <= dear.stretched, "%f s at most", dear.longest);
 
-    // A share costs three times what a pass has: the pace holds, the passes are stretched.
-    const OfflinePasses dear(.00005f, .0003f, .0005f);
-    CHECK(dear.updated >= all - 5 * OfflinePasses::share, "%u of %u updated", dear.updated, all);
-    CHECK(dear.longest <= 4 * .0005f + .0003f, "%f s at most", dear.longest);
+    // More than a stretched pass has: the frame holds, and every pass does what it has the time for.
+    const OfflinePasses late(.00005f, .0003f);
+    CHECK(late.updated >= 40 * (late.passes - 1), "%u updated", late.updated);
+    CHECK(late.longest <= late.stretched, "%f s at most", late.longest);
 
-    // An update that alone takes more than any pass has is joined by no other one of its kind.
-    const OfflinePasses heavy(.00001f, .004f, .0005f);
+    // An update that alone takes more than any pass has is joined by no other of its kind and holds nobody up for good.
+    const OfflinePasses heavy(.00001f, .004f);
     CHECK(heavy.together == 1, "%u costly updates in one pass", heavy.together);
-    CHECK(heavy.longest <= .004f + 4 * .0005f, "%f s at most", heavy.longest);
-    CHECK(heavy.updated >= 3000, "%u updated", heavy.updated);
+    CHECK(heavy.longest <= .004f + heavy.time, "%f s at most", heavy.longest);
+    CHECK(heavy.updated >= 5 * (heavy.passes - 1), "%u updated", heavy.updated);
 }
 
 namespace

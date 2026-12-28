@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="ui_mm_zone_speed">
+		<text>Degradation of the Zone</text>
+	</string>
+	<string id="ui_mm_zone_speed_hint">
+		<text>How fast the Zone grows more dangerous: more mutants and stronger anomalies, fewer people and supplies. The choice belongs to the save and can be changed at any moment. In the main menu it sets the speed for new games.</text>
+	</string>
+	<string id="ui_mm_zone_speed_1">
+		<text>Stopped</text>
+	</string>
+	<string id="ui_mm_zone_speed_2">
+		<text>Very slow</text>
+	</string>
+	<string id="ui_mm_zone_speed_3">
+		<text>Slow</text>
+	</string>
+	<string id="ui_mm_zone_speed_4">
+		<text>As intended</text>
+	</string>
+	<string id="ui_mm_zone_speed_5">
+		<text>Fast</text>
+	</string>
+	<string id="ui_mm_zone_speed_6">
+		<text>Very fast</text>
+	</string>
+	<string id="ui_mm_zone_people">
+		<text>People of the Zone</text>
+	</string>
+	<string id="ui_mm_zone_mutants">
+		<text>Mutants</text>
+	</string>
+</string_table>

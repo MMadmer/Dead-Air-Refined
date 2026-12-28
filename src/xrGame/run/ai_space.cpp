@@ -22,7 +22,8 @@
 #include "creature/doors_manager.h"
 #include "alife/xms_world.h"
 #include "level/crowd_level.h"
-#include "run/far_life_game.h"
+#include "run/life_far.h"
+#include "run/life_game.h"
 #include "script/effects_script.h"
 
 CAI_Space* g_ai_space;
@@ -165,6 +166,9 @@ void CAI_Space::load(LPCSTR level_name)
 void CAI_Space::unload(bool reload)
 {
     FarLifeGame::Leave();
+    // (A level that comes up after a load finds what was read out of the save.)
+    if (!reload)
+        LifeGame::End();
     CrowdLevel::Leave();
     GEnv.ScriptEngine->unload();
     m_doors_manager.reset(nullptr);

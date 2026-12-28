@@ -886,12 +886,6 @@
 	<string id="ui_mm_aim_animation">
 		<text>Aiming sound</text>
 	</string>
-	<string id="ui_mm_alife_mutant_pop">
-		<text>Population (mutants)</text>
-	</string>
-	<string id="ui_mm_alife_stalker_pop">
-		<text>Population (stalkers)</text>
-	</string>
 	<string id="ui_mm_crosshair_distance">
 		<text>Distance to target</text>
 	</string>
@@ -942,9 +936,6 @@
 	</string>
 	<string id="ui_mm_mechanic_feature">
 		<text>Repairs take time</text>
-	</string>
-	<string id="ui_mm_offline_battles">
-		<text>Offline battles</text>
 	</string>
 	<string id="ui_mm_only_campfire">
 		<text>Save at campfires only</text>

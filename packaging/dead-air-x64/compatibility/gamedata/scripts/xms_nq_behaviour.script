@@ -566,6 +566,7 @@ local function stop_instance(uid, reason, ok)
 	if not (qs) then return end
 	local owner = qs.owner
 	local n = release_all(uid)
+	xms_nq_world.give_back_orders(uid)
 	util.info("behaviour %s ended (%s), %d NPC(s) released", uid, tostring(reason), n)
 	core.instance_forget(uid)
 	-- standing orders live on the same tick
@@ -593,6 +594,7 @@ local function stop_instance_gone(uid)
 	local qs = core.quest_state(uid)
 	local owner = qs and qs.owner
 	release_all(uid)
+	xms_nq_world.give_back_orders(uid, true)
 	core.instance_forget(uid)
 	if (type(owner) == "table" and owner.uid and owner.node) then
 		local oqs = core.quest_state(owner.uid)

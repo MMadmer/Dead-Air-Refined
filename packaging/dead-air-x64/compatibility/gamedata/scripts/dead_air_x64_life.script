@@ -1,0 +1,768 @@
+-- Copyright (c) 2026 Grizzly
+-- Released under the MIT licence, see License.txt
+--
+-- The squads of the simulation of life (docs/dead-air/LIFE.md, 2 and 4): the Lua half of
+-- src/xrGame/run/life_squads.cpp.
+--
+-- Where a squad goes and how long it stays is the life's to say; this file does the steps of the base scripts that
+-- belong to it, so that everybody who reads the fields of a squad finds them true. A value the life did not write is an
+-- order of a script. While a script leads a squad the old mechanism of sim_squad_scripted moves it, and the life only
+-- looks on.
+
+local ACTOR, NOWHERE = 0, 65535
+local ANOTHER_LEVEL = 10000		-- metres: a distance across levels says nothing
+local TURN = 1000				-- milliseconds between two turns of a squad, and what its distance adds
+local TOLD_AGAIN = 10000		-- an arrival nobody has answered
+local ASK_AGAIN = 60000			-- somebody's function had no goal for it
+local PLACES_A_STEP = 4			-- asked of the functions of scripts
+local MODE_KEPT = 1000
+
+local DONE, REFUSED, GONE = 0, 1, 2
+
+local known = {}	-- [squad id] = what the life or this file has written into its fields, and who leads it
+local base = {}		-- the functions of the base scripts the facades stand in the place of
+local asking		-- the squad somebody's function is choosing for right now
+
+local said = {}
+
+local function say_once(what, err)
+	if (said[what]) then return end
+	said[what] = true
+	printf("! [LIFE] %s: %s", what, tostring(err))
+end
+
+-- ============================================================================ who and where
+local function terrain_of(id)
+	local row = SIMBOARD.smarts[id]
+	return row and row.smrt
+end
+
+-- Whether the squad was not released meanwhile. Two objects of a class without a comparison cannot be compared by ==.
+local function is_the_same(squad, id)
+	return rawequal(SIMBOARD.squads[id], squad)
+end
+
+-- Collected first: whoever is moved between squads changes the list he is read from.
+local function members_of(squad)
+	local ids = {}
+	for member in squad:squad_members() do ids[#ids + 1] = member.id end
+	return ids
+end
+
+local function is_on_level_of(squad, object)
+	local graph = game_graph()
+	local one, other = squad.m_game_vertex_id, object.m_game_vertex_id
+	return graph:valid_vertex_id(one) and graph:valid_vertex_id(other)
+		and graph:vertex(one):level_id() == graph:vertex(other):level_id()
+end
+
+local function distance_to_player(squad)
+	local actor = alife():actor()
+	if (actor == nil or not is_on_level_of(squad, actor)) then return ANOTHER_LEVEL end
+	return squad.position:distance_to(actor.position)
+end
+
+local function put_in_groups(squad)
+	local sim = alife()
+	for member in squad:squad_members() do
+		local se_obj = member.object or sim:object(member.id)
+		if (se_obj) then SIMBOARD:setup_squad_and_group(se_obj) end
+	end
+end
+
+-- ============================================================================ the modes of the game
+local modes
+local rule, rule_until = nil, 0
+
+local function read_modes()
+	modes = {}
+	local ini = ini_file("dead_air_x64_life_modes.ltx")
+	if not (ini and ini:section_exist("life_modes")) then return end
+	for i = 0, ini:line_count("life_modes") - 1 do
+		local _, name, section = ini:r_line("life_modes", i, "", "")
+		if (ini:section_exist(section)) then
+			local function states(key) return ini:line_exist(section, key) end
+			local mode = { name = name, hunters = {} }
+			mode.within = states("hunts_player_within") and ini:r_float(section, "hunts_player_within") or 0
+			mode.beasts = states("beasts_hunt") and ini:r_bool(section, "beasts_hunt")
+			mode.always_online = states("always_online") and ini:r_bool(section, "always_online")
+			local hunters = states("hunters") and ini:r_string(section, "hunters") or ""
+			for hunter in string.gmatch(hunters, "[^,%s]+") do mode.hunters[hunter] = true end
+			modes[#modes + 1] = mode
+		else
+			printf("! [LIFE] dead_air_x64_life_modes.ltx, [life_modes]: there is no section [%s] for %s", section, name)
+		end
+	end
+end
+
+local function goes(mode)
+	local script, name = string.match(mode.name, "^([^%.]+)%.(.+)$")
+	local holder = script and _G[script] or not script and _G
+	local asked = holder and holder[name or mode.name]
+	if (type(asked) ~= "function") then return false end
+	local ok, answer = pcall(asked)
+	if not (ok) then say_once("the mode " .. mode.name, answer) end
+	return ok and answer == true
+end
+
+-- What the modes that go now ask for together; kept for a second.
+local function rule_now()
+	local now = time_global()
+	if (rule and now < rule_until) then return rule end
+	if not (modes) then read_modes() end
+	rule, rule_until = { within = 0, hunters = {}, beasts = false, always_online = false }, now + MODE_KEPT
+	for _, mode in ipairs(modes) do
+		if (goes(mode)) then
+			rule.within = math.max(rule.within, mode.within)
+			rule.beasts = rule.beasts or mode.beasts
+			rule.always_online = rule.always_online or mode.always_online
+			for hunter in pairs(mode.hunters) do rule.hunters[hunter] = true end
+		end
+	end
+	return rule
+end
+
+local function hunts_player(squad)
+	local asked = rule_now()
+	if (asked.within <= 0) then return false end
+	if not (asked.hunters[squad.player_id] or asked.beasts and is_squad_monster[squad.player_id]) then return false end
+	return distance_to_player(squad) <= asked.within
+end
+
+-- ============================================================================ the fields of a squad
+local FIELDS = { "smart_id", "assigned_target_id", "current_target_id", "current_action", "player_id" }
+
+-- Made when the squad is registered: the goal it brings from a save is no order.
+local function row_of(squad)
+	local row = known[squad.id]
+	if not (row and rawequal(row.squad, squad)) then
+		row = { squad = squad, assigned_target_id = squad.assigned_target_id }
+		known[squad.id] = row
+	end
+	return row
+end
+
+local function remember(squad, row)
+	for _, field in ipairs(FIELDS) do row[field] = squad[field] end
+end
+
+-- It sets out for a terrain, in the order of the base script: on_reach_target still needs the old goal.
+local function set_out(squad, terrain)
+	squad.__lock = nil
+	terrain:on_reach_target(squad)
+	squad.need_to_reset_location_masks = false
+	squad.assigned_target_id = terrain.id
+	squad.current_target_id = nil
+	squad.current_action = 0
+	put_in_groups(squad)
+end
+
+local function settle(squad, terrain)
+	if (squad.assigned_target_id ~= terrain.id or squad.smart_id ~= terrain.id) then set_out(squad, terrain) end
+	terrain:on_after_reach(squad)
+	squad.current_target_id = terrain.id
+	squad.current_action = 1
+	squad.stay_time = game.get_game_time()
+end
+
+local function is_on_way_to(squad, id)
+	return squad.assigned_target_id == id and squad.smart_id == id and squad.current_action == 0
+end
+
+local function is_settled_at(squad, id)
+	return squad.assigned_target_id == id and squad.smart_id == id and squad.current_target_id == id
+		and squad.current_action == 1
+end
+
+local function has_stayed_at(squad, id)
+	return squad.current_action == 1 and squad.current_target_id == id
+		and (squad.stay_time == nil or game.get_game_time():diffSec(squad.stay_time) >= squad.idle_time)
+end
+
+-- What a script has written into a new squad before anybody looked at it is an order all the same.
+local function first_order(squad, row)
+	local assigned = squad.assigned_target_id
+	if (assigned == nil or assigned == row.assigned_target_id or not terrain_of(assigned)) then return false end
+	row.adopted = true
+	remember(squad, row)
+	life_engine.squads_chose(squad.id, assigned)
+	return true
+end
+
+-- The fields as the life has it: of a squad seen for the first time, after a load above all, since the save of the game
+-- keeps less than the life knows; and of one whose fields somebody has emptied.
+local function adopt(squad, row)
+	local id = squad.id
+	local target = life_engine.squads_target(id)
+	if (target < 0) then return end
+	row.adopted = true
+	local terrain = target ~= NOWHERE and terrain_of(target)
+	if (terrain) then
+		if (life_engine.squads_stays(id)) then
+			if not (is_settled_at(squad, target)) then settle(squad, terrain) end
+		elseif not (is_on_way_to(squad, target)) then
+			set_out(squad, terrain)
+		end
+	end
+	remember(squad, row)
+end
+
+-- What differs from what was written here is told to the life; true when it is an order.
+local function compare(squad, row)
+	local id = squad.id
+	if (squad.player_id ~= row.player_id and not is_squad_monster[squad.player_id]) then
+		life_engine.squads_community(id, squad:get_squad_community() or squad.player_id)
+	end
+
+	local assigned, smart_id, action = squad.assigned_target_id, squad.smart_id, squad.current_action
+	local ordered
+	if (assigned ~= row.assigned_target_id and assigned ~= nil and terrain_of(assigned)) then
+		ordered = assigned
+	elseif (smart_id ~= row.smart_id and smart_id ~= nil and terrain_of(smart_id)) then
+		ordered = smart_id
+	end
+	local dropped = row.assigned_target_id ~= nil and assigned == nil or row.current_action ~= nil and action == nil
+	local arrived = row.current_action == 0 and action == 1 and assigned ~= nil and squad.current_target_id == assigned
+	remember(squad, row)
+
+	if (ordered) then
+		life_engine.squads_chose(id, ordered)
+		if (arrived) then life_engine.squads_arrived(id, ordered) end
+	elseif (dropped) then
+		row.adopted = false
+		life_engine.squads_again(id)
+	elseif (arrived) then
+		life_engine.squads_arrived(id, assigned)
+	end
+	return ordered ~= nil or dropped
+end
+
+-- ============================================================================ who leads it
+-- The id of what a script sends the squad to: its own where it is to stay as it is, nil while nobody gives it an order.
+local function script_target(squad, row)
+	if (squad.disabled) then return squad.assigned_target_id or squad.id end
+
+	-- its list is drawn from only by a squad that is on the move and has no goal
+	if (squad.random_targets and squad.current_action == nil) then
+		squad.assigned_target_id = nil
+		squad.current_action = 0
+	end
+	local target = squad:get_script_target()
+	if (target ~= nil) then
+		-- the terrain a garrison is written for is its home, and no order
+		if (row.garrison == nil and life_engine.squads_target(squad.id) >= 0) then
+			row.garrison = life_engine.squads_garrison(squad.id)
+		end
+		if (squad.scripted_target ~= nil or target ~= row.garrison) then return target end
+	end
+	if (hunts_player(squad)) then return ACTOR end
+
+	local assigned = squad.assigned_target_id
+	if (assigned == nil) then
+		row.follows = nil
+		return nil
+	end
+	local terrain = terrain_of(assigned)
+	if (terrain) then
+		row.follows = nil
+		if (terrain.locked == true and squad.current_action == 1 and squad.current_target_id == assigned) then
+			return assigned
+		end
+		return nil
+	end
+
+	-- somebody or something that is no terrain, written by a script: it goes after it, and stays there for a while
+	local written = not row.held and assigned ~= row.assigned_target_id
+	local follows = row.follows == assigned and not has_stayed_at(squad, assigned)
+	if ((follows or written) and alife():object(assigned)) then
+		row.follows = assigned
+		return assigned
+	end
+	row.follows = nil
+	return nil
+end
+
+-- Who leads the squad now, and whatever was done to it meanwhile. Returns the target of the script that leads it, nil
+-- when the life does; and whether an order was found that the life has yet to hear.
+local function observe(squad, by_intent)
+	local row = row_of(squad)
+	local target = script_target(squad, row)
+	if (target ~= nil) then
+		if not (row.held and row.target == target) then
+			row.held, row.target, row.adopted = true, target, true
+			-- how long it stays is its section's to say again
+			if (row.own_idle_time) then squad.idle_time, row.own_idle_time = row.own_idle_time, nil end
+			life_engine.squads_held(squad.id, true, target)
+		end
+		return target
+	end
+	if (row.held) then
+		row.held, row.target = false, nil
+		squad.__lock = nil
+		remember(squad, row)
+		life_engine.squads_held(squad.id, false, NOWHERE)
+		return nil
+	end
+	if (row.adopted) then return nil, compare(squad, row) end
+	if (life_engine.squads_target(squad.id) >= 0 and first_order(squad, row)) then return nil, true end
+	if not (by_intent) then adopt(squad, row) end
+	return nil
+end
+
+-- The old mechanism, for a squad that has got an order.
+local function follow(squad, target)
+	if (squad.disabled) then return end
+	local terrain = terrain_of(target)
+	if (terrain and terrain.locked == true and squad.current_action == 1 and squad.current_target_id == target) then
+		return
+	end
+	local before, row = squad.current_action, row_of(squad)
+	squad:specific_update(target)
+	-- the base function forgets the goal as it sets out, and finds it again by the script that leads
+	if (row.follows == target and squad.assigned_target_id == nil) then squad.assigned_target_id = target end
+	remember(squad, row)
+	if (terrain and squad.current_action == 1 and before ~= 1) then life_engine.squads_arrived(squad.id, target) end
+end
+
+-- An object finds its way itself and says when it is there; whoever is none is where the life says.
+local function look_for_arrival(squad)
+	local target = squad.assigned_target_id
+	if (squad.online ~= true or squad.current_action ~= 0 or target == nil) then return end
+	local terrain = terrain_of(target)
+	if not (terrain and terrain:am_i_reached(squad)) then return end
+	local row, now = row_of(squad), time_global()
+	if (row.told_target == target and now < row.told_until) then return end
+	row.told_target, row.told_until = target, now + TOLD_AGAIN
+	life_engine.squads_arrived(squad.id, target)
+end
+
+-- ============================================================================ the intents
+local function squad_to_change(id)
+	local squad = SIMBOARD and SIMBOARD.squads[id]
+	return squad and squad:npc_count() > 0 and squad or nil
+end
+
+-- For an intent: nil when it is to be carried out, else what to answer. An order that was just found makes it void
+-- without a word, since the life hears of the order by itself.
+local function before_intent(squad)
+	local target, ordered = observe(squad, true)
+	if (target ~= nil or ordered) then return DONE end
+end
+
+local function carried_out(squad)
+	local row = row_of(squad)
+	row.adopted = true
+	remember(squad, row)
+	return row
+end
+
+local function is_open(terrain)
+	return terrain and not terrain.disabled and terrain.locked ~= true
+		and simulation_objects.get_sim_obj_registry().objects[terrain.id] ~= nil
+end
+
+function go(id, terrain_id)
+	local squad = squad_to_change(id)
+	if not (squad) then return GONE end
+	local answer = before_intent(squad)
+	if (answer) then return answer end
+	local terrain = terrain_of(terrain_id)
+	if not (is_open(terrain)) then return REFUSED end
+	if not (is_on_way_to(squad, terrain_id)) then set_out(squad, terrain) end
+	carried_out(squad).told_target = nil
+	return DONE
+end
+
+-- Somebody's own idea of the fights of squads that are no objects: asked once, when it comes to where others are.
+local function fight_by_script(squad, terrain)
+	if (axr_main.config:r_value("mm_options", "enable_offline_battles", 1, false) ~= true) then return end
+	local opponent
+	for _, other in pairs(SIMBOARD.smarts[terrain.id].squads) do
+		if (other.id ~= squad.id and sim_squad_fighting.CheckFight(squad, other)) then
+			opponent = other
+			break
+		end
+	end
+	if (opponent) then sim_squad_fighting.InitFight(squad, opponent) end
+end
+
+function arrive(id, terrain_id, stay, fights)
+	local squad = squad_to_change(id)
+	if not (squad) then return GONE end
+	local answer = before_intent(squad)
+	if (answer) then return answer end
+	local terrain = terrain_of(terrain_id)
+	if not (terrain) then return REFUSED end
+	if (squad.online ~= true) then dead_air_x64_life_births.moved(id) end
+	if not (is_settled_at(squad, terrain_id)) then settle(squad, terrain) end
+	local row = carried_out(squad)
+	if (stay > 0) then
+		row.own_idle_time = row.own_idle_time or squad.idle_time
+		squad.idle_time = stay
+	end
+	if (fights and squad.online ~= true) then fight_by_script(squad, terrain) end
+	return DONE
+end
+
+function leave(id)
+	local squad = SIMBOARD and SIMBOARD.squads[id]
+	if (squad) then SIMBOARD:remove_squad(squad) end
+end
+
+-- ---------------------------------------------------------------------------- people who go over to another squad
+-- As a squad ends whose last member is gone, without what its section wants to happen at a death.
+local function finish(squad)
+	SIMBOARD:assign_squad_to_smart(squad, nil)
+	SIMBOARD.squads[squad.id] = nil
+	squad:hide()
+	safe_release_manager.release(squad)
+end
+
+local function leave_terrain(se_obj)
+	local id = se_obj.m_smart_terrain_id
+	local terrain = id and id ~= NOWHERE and alife():object(id)
+	if (terrain and terrain.unregister_npc) then terrain:unregister_npc(se_obj) end
+end
+
+local function pass_over(id, from, into)
+	local se_obj = alife():object(id)
+	if not (se_obj and se_obj:alive()) then return end
+	local stays = from.smart_id == into.smart_id
+	if not (stays) then leave_terrain(se_obj) end
+	from:unregister_member(id)
+	into:register_member(id)
+	local terrain = not stays and into.smart_id and terrain_of(into.smart_id)
+	if (terrain) then terrain:register_npc(se_obj) end
+	SIMBOARD:setup_squad_and_group(se_obj)
+end
+
+function merge(id, into_id)
+	local from, into = squad_to_change(id), squad_to_change(into_id)
+	if not (from and into) then return GONE end
+	for _, member in ipairs(members_of(from)) do pass_over(member, from, into) end
+	if (from:npc_count() == 0) then finish(from) end
+	return DONE
+end
+
+-- A squad for one alone, where he stands and about what he was about. The steps are those of create_squad, without the
+-- people of its section.
+local function squad_for(se_obj, from, section)
+	if not (system_ini():section_exist(section)) then return nil end
+	local squad = alife():create(section, se_obj.position, se_obj.m_level_vertex_id, se_obj.m_game_vertex_id)
+	if not (squad) then return nil end
+	squad.smart_id = from.smart_id
+	squad.assigned_target_id = from.assigned_target_id
+	squad.current_target_id = from.current_target_id
+	squad.current_action = from.current_action
+	squad.stay_time = from.stay_time
+	return squad
+end
+
+function move(id, into_id, section)
+	local se_obj = alife():object(id)
+	local from = se_obj and se_obj:alive() and squad_to_change(se_obj.group_id)
+	if not (from) then return GONE end
+	local into
+	if (into_id == NOWHERE) then
+		into = squad_for(se_obj, from, section or from:section_name())
+	else
+		into = squad_to_change(into_id)
+	end
+	if not (into) then return GONE end
+
+	pass_over(id, from, into)
+	if (into_id == NOWHERE) then
+		if (into.smart_id) then SIMBOARD:assign_squad_to_smart(into, into.smart_id) end
+		remember(into, row_of(into))
+	end
+	if (from:npc_count() == 0) then finish(from) end
+	return DONE
+end
+
+function leave_alone(id)
+	local se_obj = alife():object(id)
+	if not (se_obj) then return end
+	local squad = SIMBOARD.squads[se_obj.group_id]
+	if (squad and squad:npc_count() == 1) then return SIMBOARD:remove_squad(squad) end
+	leave_terrain(se_obj)
+	if (squad) then squad:unregister_member(id) end
+	safe_release_manager.release(se_obj)
+end
+
+-- ============================================================================ goals that functions of scripts choose
+local waiting, queued = {}, {}	-- { id, by_function } in the order they were asked
+local thinking					-- { id, squad, routine }: the one whose places are being asked about
+
+function ask(id, by_function)
+	if (queued[id]) then return end
+	queued[id] = true
+	waiting[#waiting + 1] = { id = id, by_function = by_function }
+end
+
+-- The author chooses all of it himself: his generic_update or his get_squad_target within the one that stands there.
+-- What it writes into the fields are the steps of setting out.
+local function goal_by_function(squad)
+	asking = squad.id
+	squad.dist_to_actor = distance_to_player(squad)
+	squad.__lock = nil
+	squad.current_action = nil
+	local ok, err = pcall(squad.generic_update, squad)
+	asking = nil
+	squad.__lock = nil
+	if not (ok) then say_once("the goal of a squad", err) end
+	if (ok and squad.current_action ~= nil and squad.assigned_target_id ~= nil) then return squad.assigned_target_id end
+	-- no answer: it stays what it was, and its fields are written anew
+	local row = row_of(squad)
+	remember(squad, row)
+	row.adopted = false
+	return nil
+end
+
+-- What the board of the base script asks, of all registered places and of the player, a few a frame.
+local function goal_by_places(squad)
+	local id = squad.id
+	local objects = simulation_objects.get_sim_obj_registry().objects
+	local best, found = nil, {}
+	for i = -1, life_engine.squads_places() - 1 do
+		local place = objects[i < 0 and ACTOR or life_engine.squads_place(i)]
+		if (place and place.locked ~= true) then
+			local prior = place:evaluate_prior(squad)
+			if (prior >= 0 and (best == nil or prior >= best) and place:target_precondition(squad)) then
+				if (prior ~= best) then best, found = prior, {} end
+				found[#found + 1] = place.id
+			end
+		end
+		if (i % PLACES_A_STEP == 0) then
+			coroutine.yield()
+			if not (is_the_same(squad, id)) or squad:npc_count() == 0 then return nil end
+		end
+	end
+	return #found > 0 and found[math.random(#found)] or nil
+end
+
+local function take_goal(id, target)
+	local squad = squad_to_change(id)
+	if not (squad and life_engine.squads_is_led_by_life(id)) then return end
+	local row = row_of(squad)
+	if (target == nil) then
+		row.ask_again = time_global() + ASK_AGAIN
+	elseif (terrain_of(target)) then
+		if (squad.assigned_target_id == target) then remember(squad, row) end
+		life_engine.squads_chose(id, target)
+	else
+		row.follows = target
+		squad.assigned_target_id = target
+		squad.current_target_id = nil
+		squad.current_action = nil
+		observe(squad)
+	end
+end
+
+-- One step; false when nobody waits for a goal.
+function think()
+	if (thinking) then
+		local ok, target = coroutine.resume(thinking.routine, thinking.squad)
+		if (ok and coroutine.status(thinking.routine) ~= "dead") then return true end
+		if not (ok) then say_once("the goal of a squad", target) end
+		local id = thinking.id
+		thinking = nil
+		take_goal(id, ok and target or nil)
+		return true
+	end
+
+	local next_one = table.remove(waiting, 1)
+	if not (next_one) then return false end
+	queued[next_one.id] = nil
+	local squad = squad_to_change(next_one.id)
+	if not (squad and life_engine.squads_is_led_by_life(squad.id)) then return true end
+	if (next_one.by_function) then
+		take_goal(squad.id, goal_by_function(squad))
+	else
+		thinking = { id = squad.id, squad = squad, routine = coroutine.create(goal_by_places) }
+	end
+	return true
+end
+
+-- ============================================================================ every squad in turn
+-- When it has its turn next: the period of the base script.
+local function is_due(squad)
+	local now = time_global()
+	if (squad.__check_time and now < squad.__check_time) then return false end
+	squad.dist_to_actor = distance_to_player(squad)
+	squad.__check_time = now + TURN + math.max(500, 0.025 * squad.dist_to_actor)
+	return true
+end
+
+-- The life and this file agree on who leads it, whatever was lost on the way.
+local function agree(squad, row)
+	local id = squad.id
+	if (life_engine.squads_target(id) < 0) then return end
+	if (row.ask_again and time_global() >= row.ask_again) then
+		row.ask_again = nil
+		if not (row.held) then life_engine.squads_again(id) end
+	end
+	local held = life_engine.squads_is_held(id)
+	if (row.held and not held) then
+		life_engine.squads_held(id, true, row.target)
+	elseif (row.adopted and not row.held and held) then
+		life_engine.squads_held(id, false, NOWHERE)
+	end
+end
+
+local function look(squad, foreign_turn)
+	local id = squad.id
+	if (squad:npc_count() == 0) then return end
+	agree(squad, row_of(squad))
+	-- an object has its turn by its binder, whom a script leads by the schedule
+	if (squad.online == true or not life_engine.squads_is_led_by_life(id)) then
+		if (foreign_turn) then observe(squad) end
+		return
+	end
+	if (foreign_turn) then
+		squad:update()
+		if (is_the_same(squad, id)) then observe(squad) end
+		return
+	end
+	if not (is_due(squad)) then return end
+	SendScriptCallback("squad_on_update", squad)
+	if not (is_the_same(squad, id)) or squad:npc_count() == 0 then return end
+	if (DEV_DEBUG_DEV) then squad:refresh() end
+	observe(squad)
+end
+
+local at	-- the squad that was looked at last
+
+-- Looks at the next one of all and returns its id, -1 when there is none.
+function look_at_next(foreign_turn)
+	local squads = SIMBOARD and SIMBOARD.squads
+	if not (squads) then return -1 end
+	-- the one that was looked at last may be gone from the table, and then nothing comes after it
+	local ok, id, squad = pcall(next, squads, at)
+	if not (ok and id) then id, squad = next(squads) end
+	at = id
+	if not (id) then return -1 end
+	look(squad, foreign_turn)
+	return id
+end
+
+-- ============================================================================ the facades
+-- What the base function does beside its choice stays: the callback, the fields, the spots of the map, invulnerability,
+-- the masks of the ways. The distance across levels and the lock of a squad without a goal do not.
+local function turn(self)
+	cse_alife_online_offline_group.update(self)
+	self.first_update = true
+	self:refresh()
+	if (self.disabled) then
+		if (is_due(self)) then observe(self) end
+		return
+	end
+	if (self.need_to_reset_location_masks) then
+		self:set_location_types()
+		self.need_to_reset_location_masks = false
+	end
+	if not (is_due(self)) then return end
+	SendScriptCallback("squad_on_update", self)
+	self:check_invulnerability()
+	if (self:npc_count() == 0) then return end
+	local target = observe(self)
+	if (target ~= nil) then follow(self, target) else look_for_arrival(self) end
+end
+
+local function generic_update(self)
+	if (asking == self.id) then return base.generic_update(self) end
+	local target = observe(self)
+	if (target ~= nil) then follow(self, target) else look_for_arrival(self) end
+end
+
+-- Where the life has it go or stay. A function that wraps this one is asked when a goal is due, and then the board
+-- chooses among the places the life admits.
+local function get_squad_target(self, squad, ...)
+	if (asking ~= squad.id and life_engine.squads_is_led_by_life(squad.id)) then
+		local target = life_engine.squads_target(squad.id)
+		if (target >= 0) then return target ~= NOWHERE and terrain_of(target) or nil end
+	end
+	return base.get_squad_target(self, squad, ...)
+end
+
+-- What the terrain refuses it refuses; whom it is for the life says, and an emission sends people under a roof.
+local function target_precondition(self, squad, ignore_population, skip_props)
+	local mark = life_engine.squads_mark(self.id, squad.id)
+	if (mark < 0) then return base.target_precondition(self, squad, ignore_population, skip_props) end
+	if (self.respawn_only_smart == true or not self.props or mark == 0) then return false end
+	if not (ignore_population) then
+		local count = self:stayed_squad_count()
+		if (count and count >= self.max_population) then return false end
+	end
+	if (skip_props or is_squad_monster[squad.player_id] or not xr_conditions.surge_started()) then return true end
+	return (self.props.surge or 0) > 0
+		or life_engine.zone_spares_community(squad:get_squad_community() or squad.player_id)
+end
+
+local PRIOR = 5		-- of a place nobody cares for, as in the base script
+
+local function evaluate_prior(target, squad)
+	local mark = target:clsid() == clsid.smart_terrain and life_engine.squads_mark(target.id, squad.id) or -1
+	if (mark < 0) then return base.evaluate_prior(target, squad) end
+	local row = SIMBOARD.smarts[target.id]
+	if (mark == 0 or target.disabled or not (row and row.squads) or row.population > target.max_population) then
+		return -1
+	end
+	return PRIOR + mark
+end
+
+-- Survival, companions, underground levels and force_online only ever said what is said at the end anyway: that it may.
+-- Distance and the flags of the object decide the rest in the engine.
+local function can_switch_online(self)
+	return cse_alife_online_offline_group.can_switch_online(self)
+end
+
+local function can_switch_offline(self)
+	if (rule_now().always_online or axr_companions.companion_squads[self.id]) then return false end
+	return cse_alife_online_offline_group.can_switch_offline(self)
+end
+
+-- Two squads the life leads fight in its own rounds.
+local function check_fight(one, other)
+	local by_life = life_engine.squads_is_led_by_life
+	if (by_life(one.id) and by_life(other.id)) then return false end
+	return base.CheckFight(one, other)
+end
+
+-- The road (get_current_task) needs none: of a squad a script leads it is followed as ever, an object goes by the job
+-- of its commander, and who is none walks by the route of the life.
+local facades = {
+	squad_turn = { { "sim_squad_scripted", "sim_squad_scripted", "update", turn } },
+	squad_goal = {
+		{ "sim_squad_scripted", "sim_squad_scripted", "generic_update", generic_update },
+		{ "sim_board", "simulation_board", "get_squad_target", get_squad_target },
+	},
+	may_go = { { "smart_terrain", "se_smart_terrain", "target_precondition", target_precondition } },
+	how_good = { { "simulation_objects", nil, "evaluate_prior", evaluate_prior } },
+	online_border = {
+		{ "sim_squad_scripted", "sim_squad_scripted", "can_switch_online", can_switch_online },
+		{ "sim_squad_scripted", "sim_squad_scripted", "can_switch_offline", can_switch_offline },
+	},
+	far_fight = { { "sim_squad_fighting", nil, "CheckFight", check_fight } },
+}
+
+-- Called for a decision whose functions say what the base content says.
+function install(decision)
+	for _, row in ipairs(facades[decision] or {}) do
+		local script, class, name, facade = row[1], row[2], row[3], row[4]
+		local holder = _G[script]
+		if (class) then holder = holder and holder[class] end
+		if (holder and holder[name] ~= facade) then
+			base[name] = holder[name]
+			holder[name] = facade
+		end
+	end
+end
+
+local function forget(squad)
+	known[squad.id] = nil
+end
+
+function on_game_start()
+	RegisterScriptCallback("squad_on_register", row_of)
+	RegisterScriptCallback("squad_on_unregister", forget)
+end

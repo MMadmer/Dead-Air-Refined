@@ -1,0 +1,25 @@
+-- A base needs something, and somebody who lives near passes on who is looking for people.
+return {
+    story = 1,
+    offer = {"goods", "nest", "missing", "escort", "captive"},
+    loud = 35,
+
+    cast = {
+        giver = {},
+        teller = { within = { giver = "3h" } },
+    },
+
+    lines = {
+        {
+            who = "teller",
+            rus = { "Тут, кажется, $giver ищет сталкеров для какого-то задания. Попробуйте, кому деньги нужны.",
+                    "Мужики, тут $giver снова предлагает неплохую работу, если интересно кому.",
+                    "Нужна кому работа? Слышал, $giver ищет сталкеров для одного дела.",
+                    "$giver работу новую предлагает, если кому интересно…" },
+            eng = { "It seems $giver is looking for stalkers for some task. Try it, whoever needs money.",
+                    "Guys, $giver offers decent work again, if anybody is interested.",
+                    "Anybody need work? I heard $giver is looking for stalkers for a job.",
+                    "$giver has new work to offer, if anybody is interested..." },
+        },
+    },
+}

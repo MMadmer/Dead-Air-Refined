@@ -310,6 +310,7 @@ checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person 
 - [`XMS_ARCHITECTURE.md`](docs/dead-air/XMS_ARCHITECTURE.md) — the module system: layers, overlays, formats.
 - [`NQ_RUNTIME.md`](docs/dead-air/NQ_RUNTIME.md) — the quest graph runtime and its formats.
 - [`RADIO.md`](docs/dead-air/RADIO.md) — the radios' music and the streamer mode.
+- [`STORIES.md`](docs/dead-air/STORIES.md) — the stories people of the Zone write to each other, one file each.
 - [`FONTS.md`](docs/dead-air/FONTS.md) — the fonts of the interface, their encodings and a module's own font.
 - [`TEXTURE_MAPS.md`](docs/dead-air/TEXTURE_MAPS.md) — the texture maps of a material.
 - [`SAVE_COMPATIBILITY.md`](docs/dead-air/SAVE_COMPATIBILITY.md) — original-save compatibility, extension chunks, the
@@ -344,7 +345,8 @@ checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person 
 - [`ANIMATIONS.md`](docs/dead-air/ANIMATIONS.md) — the hands' animations.
 - [`ANIMATION_STUDY.md`](docs/dead-air/ANIMATION_STUDY.md) — how far the present clips carry: motion matching and what goes round it.
 - [`INTERFACE_PLAN.md`](docs/dead-air/INTERFACE_PLAN.md) — how the new interface is to be built: what is kept between frames, facts, screens, old windows.
-- [`LIFE_SIMULATION_PLAN.md`](docs/dead-air/LIFE_SIMULATION_PLAN.md) — how the new simulation of the world is to be built: people, factions, mutants, the day, the degradation and its speed.
+- [`LIFE.md`](docs/dead-air/LIFE.md) — the life of the world: people, squads, factions, mutants, the day, goods, the age of the Zone
+  and its speed; how it is decided, carried out, saved and tested.
 - [`PDA_3D.md`](docs/dead-air/PDA_3D.md) — the PDA in the hands.
 
 **Rendering**

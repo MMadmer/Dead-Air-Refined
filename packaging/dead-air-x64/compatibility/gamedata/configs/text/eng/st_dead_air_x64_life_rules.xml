@@ -1,0 +1,400 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<!-- where he goes and what for -->
+	<string id="st_dead_air_x64_life_outing_trade">
+		<text>I am going to a trader: it is time to stock up. I have to be $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_trade_2">
+		<text>I am taking my loot to be sold. The trader waits $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_trade_3">
+		<text>I am going to a trader for supplies.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_visit">
+		<text>I am going to see a friend. $whom expects me $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_visit_2">
+		<text>I want to spend the evening in company and hear the news. I am awaited $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_visit_3">
+		<text>I am going to see people I know.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_search">
+		<text>I am going for artefacts. The anomalous field lies $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_search_2">
+		<text>I want to check the anomalies. I will search $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_search_3">
+		<text>I am going to search for artefacts.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_patrol">
+		<text>We are making the round of the posts. The next one is $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_patrol_2">
+		<text>Our squad is on patrol. The route passes $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_patrol_3">
+		<text>Our squad is on patrol.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_guide">
+		<text>I guide new people. We are to meet $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_guide_2">
+		<text>I work as a guide. The group waits $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_guide_3">
+		<text>I work as a guide: I lead people through the Zone.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_leaving">
+		<text>I am leaving the Zone. The way out is $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_leaving_2">
+		<text>I am done with the Zone. The way home begins $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_leaving_3">
+		<text>I am leaving the Zone. It is time to go home.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_relief">
+		<text>We are going to relieve the guard. The post is $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_relief_2">
+		<text>It is our turn on guard. We are awaited $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_relief_3">
+		<text>We are going to relieve the guard.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_hunt">
+		<text>We are hunting. The lair is $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_hunt_2">
+		<text>A lair has to be cleared. The beast keeps $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_hunt_3">
+		<text>We are going hunting.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_missing">
+		<text>We are looking for a missing squad of $of. The trail ends $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_missing_2">
+		<text>We are looking for people who have not come back. They were last seen $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_missing_3">
+		<text>We are looking for people who have not come back.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_caravan">
+		<text>We are escorting a load. It is awaited $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_caravan_2">
+		<text>We go with a caravan. It is to be unloaded $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_caravan_3">
+		<text>We are escorting a caravan.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_answer">
+		<text>I have been asked for help. I have to be $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_answer_2">
+		<text>I have answered a message on the net. We are to meet $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_answer_3">
+		<text>I am going to people who asked for help.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_study">
+		<text>I am going to take readings of the anomalies. They are needed $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_study_2">
+		<text>We are studying an anomalous field. It lies $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_outing_study_3">
+		<text>I am going to take readings of the anomalies.</text>
+	</string>
+
+	<!-- what he is about -->
+	<string id="st_dead_air_x64_life_activity_counter">
+		<text>I am serving customers.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_counter_2">
+		<text>I am at work: people come all day.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_watch">
+		<text>I am standing guard.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_watch_2">
+		<text>I am on guard duty. My relief comes soon.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_lookout">
+		<text>I am watching the approaches.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_walk_posts">
+		<text>I am walking the perimeter.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_walk_posts_2">
+		<text>I am on guard duty, checking the approaches.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_sleep">
+		<text>I am trying to get some sleep.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_lie_wounded">
+		<text>I am recovering: the wound has not healed yet.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_lie_wounded_2">
+		<text>I am resting after a wound.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_take_shelter">
+		<text>I am waiting it out in shelter.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_eat">
+		<text>I am having a meal.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_eat_2">
+		<text>I am eating while there is time.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_cook">
+		<text>I am cooking for everybody.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_drink">
+		<text>I am having a drink with friends.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_drink_2">
+		<text>I am drinking to a lucky day.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_tell">
+		<text>I am telling stories by the fire.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_play">
+		<text>I am playing the guitar.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_play_2">
+		<text>I am sitting by the fire with a guitar.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_listen">
+		<text>I am listening to the stories by the fire.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_sit_by_fire">
+		<text>I am resting by the fire.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_sit_by_fire_2">
+		<text>I am warming myself by the fire.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_talk">
+		<text>We are discussing the news.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_talk_2">
+		<text>We are talking business.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_smoke">
+		<text>I am having a smoke.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_doze">
+		<text>I am dozing. It has been a long day.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_tend_weapon">
+		<text>I am cleaning my weapon.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_tend_weapon_2">
+		<text>I am putting my weapon in order.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_repair">
+		<text>I am mending my gear.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_sort_loot">
+		<text>I am sorting my loot.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_sort_loot_2">
+		<text>I am going through my backpack.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_study_map">
+		<text>I am studying the map and choosing a route.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_write">
+		<text>I am making notes.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_write_2">
+		<text>I am writing a letter home.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_carry_wood">
+		<text>I am gathering wood for the fire.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_buy">
+		<text>I am buying supplies.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_muster">
+		<text>We are at muster.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_give_orders">
+		<text>I am planning the work of the squads.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_give_orders_2">
+		<text>I am taking reports.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_inspect">
+		<text>I am checking the posts.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_treat">
+		<text>I am seeing to the wounded.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_mend_for_others">
+		<text>I am mending gear for others.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_measure">
+		<text>I am taking readings.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_measure_2">
+		<text>I am working through the measurements.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_search_field">
+		<text>I am searching for artefacts.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_stand_about">
+		<text>I am having a look around.</text>
+	</string>
+	<string id="st_dead_air_x64_life_activity_stand_about_2">
+		<text>I am in no hurry.</text>
+	</string>
+
+	<!-- what he lives for -->
+	<string id="st_dead_air_x64_life_dream_home">
+		<text>To go home with money. I need to save $amount RU.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_home_2">
+		<text>A house with a garden, far from here. It takes $amount RU.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_home_3">
+		<text>To save $amount RU and forget the Zone.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_family">
+		<text>To help my family. The treatment costs $amount RU.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_family_2">
+		<text>My wife and children wait at home. As soon as I have $amount RU for them, I will leave.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_kit">
+		<text>Good gear. With it one can go anywhere.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_kit_2">
+		<text>A closed-cycle suit and an accurate rifle.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_kit_3">
+		<text>To put together gear that does not fail.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_faction">
+		<text>To belong with people I believe in. I want to join a squad of $of.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_faction_2">
+		<text>It is hard to be alone in the Zone. I want to be taken into a squad of $of.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_person">
+		<text>To find a man. His name is $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_person_2">
+		<text>To learn what has become of a friend. His name is $whom.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_person_3">
+		<text>To find somebody who went missing here before me.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_debt">
+		<text>To pay a debt. I need to raise $amount RU.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_debt_2">
+		<text>To give back $amount RU and sleep in peace.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_debt_3">
+		<text>To pay my debts.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_centre">
+		<text>To reach the centre of the Zone.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_centre_2">
+		<text>To see the power plant with my own eyes.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_centre_3">
+		<text>To learn what lies where nobody gets to.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_region">
+		<text>To know every path $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_region_2">
+		<text>To draw an accurate map. I work $place.</text>
+	</string>
+	<string id="st_dead_air_x64_life_dream_region_3">
+		<text>To know the Zone well enough to walk without a map.</text>
+	</string>
+
+	<!-- why he came -->
+	<string id="st_dead_air_x64_life_origin_money">
+		<text>Money brought me here: there was no work at home.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_money_2">
+		<text>One artefact pays more here than a year of work at home.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_money_3">
+		<text>I mean to earn my money and leave.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_family">
+		<text>My family needs money, that is why I am here.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_family_2">
+		<text>My daughter is ill at home. The treatment is expensive.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_law">
+		<text>They are looking for me outside. Here nobody asks for papers.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_law_2">
+		<text>A trial awaits me at home, so there is nowhere to return.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_debts">
+		<text>My debts were more than one can earn at home.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_debts_2">
+		<text>My creditors left me no choice.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_adventure">
+		<text>An ordinary life was not for me.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_adventure_2">
+		<text>I wanted to see a place that is on no map.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_science">
+		<text>I am interested in the nature of the anomalies.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_science_2">
+		<text>My research on anomalies was shut down, so I go on with it here.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_service">
+		<text>I used to serve under contract. I know no other trade.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_service_2">
+		<text>I have been in the army. That experience is valued here.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_order">
+		<text>I was sent here by order.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_order_2">
+		<text>I serve. Where is decided without me.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_assignment">
+		<text>My institute sent me here.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_assignment_2">
+		<text>I take part in a research programme. The contract is for a year.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_cause">
+		<text>Conviction brought me here, not money.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_cause_2">
+		<text>What happens here concerns everybody. One cannot stand aside.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_illness">
+		<text>The doctors could not help me. They say there are artefacts that heal.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_illness_2">
+		<text>I do not have long. Here there is hope.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_comes_back">
+		<text>This is not my first time here. Life outside did not work out.</text>
+	</string>
+	<string id="st_dead_air_x64_life_origin_comes_back_2">
+		<text>I have been coming back here for years.</text>
+	</string>
+</string_table>

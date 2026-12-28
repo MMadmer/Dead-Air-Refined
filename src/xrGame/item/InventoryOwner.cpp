@@ -11,6 +11,7 @@
 #include "alife/alife_registry_wrappers.h"
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrScriptEngine/script_callback_ex.h"
+#include "xrScriptEngine/script_function.hpp"
 #include "xrEngine/game_object_space.h"
 #include "alife/alife_object_registry.h"
 #include "item/CustomOutfit.h"
@@ -18,7 +19,8 @@
 #include "item/ActorBackpack.h"
 #include "base/ai_space.h"
 #include "alife/alife_registry_wrapper.h"
-#include "alife/alife_simulator_base.h"
+#include "alife/alife_simulator.h"
+#include "alife/life_view.h"
 #include "object/Entity.h"
 #include "base/game_event.h"
 #include "object/GameObject.h"
@@ -30,6 +32,10 @@
 #include "alife/xrServer_Object_Base.h"
 #include "base/xrServer_Space.h"
 #include "xrUICore/Windows/UIWindow.h"
+
+#include <algorithm>
+#include <array>
+#include <functional>
 
 CInventoryOwner::CInventoryOwner()
     : m_inventory(xr_new<CInventory>(*this)),
@@ -463,52 +469,220 @@ void CInventoryOwner::on_weapon_shot_stop() {}
 void CInventoryOwner::on_weapon_shot_remove(CWeapon* weapon) {}
 void CInventoryOwner::on_weapon_hide(CWeapon* weapon) {}
 
+namespace
+{
+constexpr u32 delivery_takes = 3000; // milliseconds until the things of one are all there
+
+CSE_ALifeDynamicObject* trade_thing(u16 id)
+{
+    const CALifeSimulator* const alife = ai().get_alife();
+    return alife ? alife->objects().object(id, true) : nullptr;
+}
+
+// How many of a line of `section = how many, how likely each` come at an index of supply. At the usual one the chance
+// is asked as often as the line says.
+u32 drawn_supply(const CInifile::Item& line, s32 index)
+{
+    string256 number;
+    const int count = atoi(_GetItem(line.second.c_str(), 0, number));
+    const bool is_likely_said = _GetItemCount(line.second.c_str()) >= 2;
+    const float probability = is_likely_said ? float(atof(_GetItem(line.second.c_str(), 1, number))) : 1.0f;
+    const s64 scaled = s64(count) * index;
+
+    u32 drawn = 0;
+    for (s64 i = 0; i < scaled / TradeGoods::usual; ++i)
+        drawn += Random.randF() <= probability ? 1 : 0;
+    if (const s64 rest = scaled % TradeGoods::usual; rest > 0)
+        drawn += Random.randF() <= probability * float(rest) / float(TradeGoods::usual) ? 1 : 0;
+    return drawn;
+}
+
+// What he does not trade in: bolts, the weapons in his slots, his own PDA.
+bool is_traders_own(CInventoryItem& item, const CGameObject& trader)
+{
+    if (smart_cast<CBolt*>(&item) || (item.CurrSlot() && item.cast_weapon()))
+        return true;
+    CPda* const pda = smart_cast<CPda*>(&item);
+    return pda && pda->GetOriginalOwnerID() == trader.ID();
+}
+
+void take_off_shelf(CInventoryItem& item)
+{
+    item.SetDropManual(FALSE);
+    item.object().DestroyObject();
+}
+
+void put_on_shelf(const shared_str& section, const CGameObject& trader, u32 count)
+{
+    for (u32 i = 0; i < count; ++i)
+        Level().spawn_item(
+            section.c_str(), trader.Position(), trader.ai_location().level_vertex_id(), trader.ID(), false);
+}
+
+struct ShelfRow // the things of one section that were delivered
+{
+    xr_vector<CInventoryItem*> things;
+    u32 kept = 0; // nobody touches them, but they are there
+};
+} // namespace
+
 void CInventoryOwner::buy_supplies(const CInifile& ini, const shared_str& section)
 {
-    sell_useless_items();
+    const CGameObject& trader = *cast_game_object();
+    const TradeGoods* const goods = trade_goods();
+    const auto kind_of = [&](const shared_str& of) { return goods ? goods->kind_of(of) : TradeGoods::no_kind; };
+    const bool resets = ini.line_exist("trader", "life_reset") && ini.r_bool("trader", "life_reset");
 
-    const CGameObject& object = *cast_game_object();
+    xr_flat_hash_map<shared_str, ShelfRow> delivered;
+    std::array<xr_vector<CInventoryItem*>, TradeGoods::kinds> sold;
+    for (const PIItem item : inventory().m_all)
+    {
+        if (is_traders_own(*item, trader))
+            continue;
+        const shared_str& of = item->object().cNameSect();
+        const CSE_ALifeDynamicObject* const thing = trade_thing(item->object().ID());
+        if (thing && is_kept(*thing))
+            ++delivered[of].kept;
+        else if (!is_sold(item->object().ID()))
+            delivered[of].things.push_back(item);
+        else if (const u8 kind = kind_of(of); kind < sold.size() && !resets)
+            sold[kind].push_back(item);
+        else
+            take_off_shelf(*item);
+    }
+
+    const auto worth = [](const CInventoryItem* item) { return float(item->Cost()) * item->GetCondition(); };
+    for (u8 kind = 0; kind < sold.size(); ++kind)
+    {
+        std::ranges::stable_sort(sold[kind], std::ranges::greater{}, worth);
+        for (size_t i = goods ? goods->kept_sold(kind) : 0; i < sold[kind].size(); ++i)
+            take_off_shelf(*sold[kind][i]);
+    }
+
+    const TradeGoods::Supply index = supply();
     for (const CInifile::Item& line : ini.r_section(section).Data)
     {
         if (line.second.empty() || !pSettings->section_exist(line.first))
             continue;
 
-        string256 number;
-        const int count = atoi(_GetItem(line.second.c_str(), 0, number));
-        const bool is_likely_said = _GetItemCount(line.second.c_str()) >= 2;
-        const float probability = is_likely_said ? float(atof(_GetItem(line.second.c_str(), 1, number))) : 1.0f;
-        for (int i = 0; i < count; ++i)
-        {
-            if (Random.randF() <= probability)
-                Level().spawn_item(line.first.c_str(), object.Position(), object.ai_location().level_vertex_id(), object.ID(), false);
-        }
+        const u8 kind = kind_of(line.first);
+        const u32 drawn = drawn_supply(line, kind < index.size() ? index[kind] : TradeGoods::usual);
+        ShelfRow& row = delivered[line.first];
+        const u32 wanted = drawn - std::min(drawn, row.kept), there = u32(row.things.size());
+        std::ranges::stable_sort(
+            row.things, std::ranges::greater{}, [](const CInventoryItem* item) { return item->GetCondition(); });
+        for (u32 i = wanted; i < there; ++i)
+            take_off_shelf(*row.things[i]);
+        put_on_shelf(line.first, trader, wanted - std::min(wanted, there));
+        delivered.erase(line.first);
     }
+    for (const auto& [of, row] : delivered)
+    {
+        for (CInventoryItem* const item : row.things)
+            take_off_shelf(*item);
+    }
+    m_supplied_at = Device.dwTimeGlobal;
 }
 
-void CInventoryOwner::sell_useless_items()
+bool CInventoryOwner::refill(const CInifile& ini, const shared_str& section, u8 kind)
 {
-    CGameObject* object = smart_cast<CGameObject*>(this);
+    const TradeGoods* const goods = trade_goods();
+    if (!goods || kind >= TradeGoods::kinds || !ini.section_exist(section))
+        return true;
+    if (IsTrading() || !is_alive() || Device.dwTimeGlobal < m_supplied_at + delivery_takes)
+        return false;
 
+    const CGameObject& trader = *cast_game_object();
+    xr_flat_hash_map<shared_str, u32> there;
     for (const PIItem item : inventory().m_all)
     {
-        if (smart_cast<CBolt*>(item))
-        {
-            continue;
-        }
-        if (item->CurrSlot() && item->cast_weapon())
-            continue;
-
-        CPda* pda = smart_cast<CPda*>(item);
-        if (pda)
-        {
-            if (pda->GetOriginalOwnerID() == object->ID())
-            {
-                continue;
-            }
-        }
-        item->SetDropManual(FALSE);
-        item->object().DestroyObject();
+        if (!is_traders_own(*item, trader) && !is_sold(item->object().ID()))
+            ++there[item->object().cNameSect()];
     }
+
+    const s32 index = supply()[kind];
+    for (const CInifile::Item& line : ini.r_section(section).Data)
+    {
+        if (line.second.empty() || !pSettings->section_exist(line.first) || goods->kind_of(line.first) != kind)
+            continue;
+        const u32 wanted = drawn_supply(line, index);
+        const auto known = there.find(line.first);
+        put_on_shelf(line.first, trader, wanted - std::min(wanted, known != there.end() ? known->second : 0));
+    }
+    m_supplied_at = Device.dwTimeGlobal;
+    return true;
+}
+
+u16 CInventoryOwner::trade_base() const
+{
+    static_assert(life::Limits::goods == TradeGoods::kinds && life::whole == TradeGoods::usual);
+    const LifeView::World& world = LifeView::Now();
+    if (!world || !world.map)
+        return life::none;
+    const auto& stores = world.state->stores;
+    const auto base_at = [&](const life::Index place) {
+        return place != life::none && std::ranges::contains(stores, place, &life::Store::place) ? place : life::none;
+    };
+
+    const u16 id = object_id();
+    const auto* const here = smart_cast<CSE_ALifeMonsterAbstract*>(trade_thing(id));
+    if (const life::Index place = here ? base_at(LifeView::Place(here->m_smart_terrain_id)) : life::none;
+        place != life::none)
+        return place;
+    // On his way a person has a bag and no shelf.
+    if (const life::Person* const person = LifeView::Person(id))
+        return person->company == life::none ? life::none : base_at(world.state->companies[person->company].place);
+
+    // Whoever serves and is no person of the life stands where the base is.
+    const life::Index level = world.map->level_named(Level().name().c_str());
+    const Fvector& position = smart_cast<const CGameObject*>(this)->Position();
+    constexpr float reach = 150.f;
+    float nearest = reach * reach;
+    life::Index base = life::none;
+    for (const life::Store& store : stores)
+    {
+        const life::Place& place = world.map->places[store.place];
+        if (place.level != level || level == life::none)
+            continue;
+        const float distance = position.distance_to_sqr(Fvector{place.x, place.y, place.z});
+        if (distance < nearest)
+        {
+            nearest = distance;
+            base = store.place;
+        }
+    }
+    return base;
+}
+
+TradeGoods::Supply CInventoryOwner::supply() const
+{
+    TradeGoods::Supply index = TradeGoods::usual_supply;
+    if (const u16 base = trade_base(); base != life::none)
+    {
+        const auto& stores = LifeView::Now().state->stores;
+        std::ranges::copy(std::ranges::find(stores, base, &life::Store::place)->index, index.begin());
+    }
+    return index;
+}
+
+void CInventoryOwner::mark_sold(u16 item, bool sold)
+{
+    if (CSE_ALifeDynamicObject* const thing = trade_thing(item))
+        thing->m_flags.set(CSE_ALifeObject::flNotSold, !sold);
+}
+
+bool CInventoryOwner::is_sold(u16 item)
+{
+    const CSE_ALifeDynamicObject* const thing = trade_thing(item);
+    return thing && !thing->m_flags.test(CSE_ALifeObject::flNotSold);
+}
+
+bool CInventoryOwner::is_kept(const CSE_ALifeDynamicObject& thing)
+{
+    if (thing.m_story_id != INVALID_STORY_ID || READ_IF_EXISTS(pSettings, r_bool, thing.s_name, "life_fixed", false))
+        return true;
+    static CScriptFunction<bool> kept("xms_nq.kept_from_npcs");
+    return kept.find() && kept(thing.ID);
 }
 
 bool CInventoryOwner::AllowItemToTrade(CInventoryItem const* item, const SInvItemPlace& place) const

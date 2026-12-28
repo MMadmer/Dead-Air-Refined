@@ -13,6 +13,7 @@
 #include "base/save_extension_chunk_ids.h"
 #include "alife/save_files.h"
 #include "object/dialog_definitions.h"
+#include "script/life_script.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_core.h"
 #include "xrNet/Text.h"
@@ -3442,8 +3443,9 @@ xms.log("bootstrap ready, api " .. tostring(xms.api))
 
 void run_bootstrap(lua_State* L)
 {
+    // The table of the life is there in a game without modules too, and before the first script of any.
     if (!XMS::Active())
-        return;
+        return LifeScript::Enter(L);
 
     // Loose override for iteration: gamedata\scripts\xms.script wins - but only
     // a REAL loose file does. Module gamedata is mounted into the same virtual
@@ -3458,11 +3460,12 @@ void run_bootstrap(lua_State* L)
         if (!from_module)
         {
             GEnv.ScriptEngine->process_file_if_exists("xms", false);
-            return;
+            return LifeScript::Enter(L);
         }
         Msg("! XMS: a module ships scripts\\xms.script - ignored, the bootstrap is not overridable by modules");
     }
 
+    LifeScript::Enter(L);
     if (0 != luaL_loadbuffer(L, kXmsBootstrap, xr_strlen(kXmsBootstrap), "@xms_bootstrap"))
     {
         Msg("! XMS: bootstrap load error: %s", lua_tostring(L, -1));

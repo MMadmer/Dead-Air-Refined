@@ -8,6 +8,13 @@ local CURSOR_SENS_STEPS = { "0.50", "0.75", "1.00", "1.25", "1.50", "2.00" }
 -- combo box shows the captions; its item ids are the values.
 local DIALOG_POSITIONS = { "ui_mm_dialog_position_left", "ui_mm_dialog_position_center", "ui_mm_dialog_position_right" }
 
+-- The simulation of life (docs/dead-air/LIFE.md, 12): how many people and mutants there are, of the
+-- intended number. The base game adds both rows; an answer chosen from its longer lists stays as it is.
+local POPULATIONS = {
+	alife_stalker_pop = { 0.50, 0.75, 1.00, 1.25 },
+	alife_mutant_pop = { 0.50, 0.75, 1.00, 1.50 },
+}
+
 local function nearest_cursor_step(value)
 	local best, best_diff = "1.00", nil
 	for _, step in ipairs(CURSOR_SENS_STEPS) do
@@ -54,6 +61,20 @@ local function on_init(menu)
 		positions[i] = game.translate_string(id)
 	end
 	menu.gameplay_options["dialog_position"] = {typ="list", list=positions}
+	-- How fast the Zone declines: in a game its own speed, which lies in the save; in the main menu what the screen of a
+	-- new game offers first. Caption: ui_mm_zone_speed.
+	menu.gameplay_options["zone_speed"] = {typ="list", list=dead_air_x64_life_zone.speed_captions()}
+end
+
+local function zone_speed_shown()
+	local speed = dead_air_x64_life_zone.speed()
+	return speed >= 0 and speed or dead_air_x64_life_zone.speed_of_new_games()
+end
+
+-- A speed that a module has set may lie between the offered ones.
+local function zone_speed_text(speed)
+	local index = dead_air_x64_life_zone.speed_index(speed)
+	return index and dead_air_x64_life_zone.speed_captions()[index] or ("x" .. tostring(speed / 1000))
 end
 
 local function on_set_values(menu, opt_manager)
@@ -127,6 +148,12 @@ local function on_set_values(menu, opt_manager)
 	if (dialog_position and dialog_position.ctrl) then
 		local id = DIALOG_POSITIONS[console:get_integer("dar_dialog_position") + 1] or DIALOG_POSITIONS[2]
 		dialog_position.ctrl:SetText(game.translate_string(id))
+	end
+
+	local zone_speed = menu.gameplay_options["zone_speed"]
+	if (zone_speed and zone_speed.ctrl) then
+		zone_speed.ctrl:SetText(zone_speed_text(zone_speed_shown()))
+		zone_speed.ctrl:Enable(dead_air_x64_life_zone.speed_owner() == nil)
 	end
 end
 
@@ -205,7 +232,42 @@ local function on_accept(menu, opt_manager, console)
 			end
 		end
 	end
+
+	local zone_speed = menu.gameplay_options["zone_speed"]
+	if (zone_speed and zone_speed.ctrl and dead_air_x64_life_zone.speed_owner() == nil) then
+		local text = zone_speed.ctrl:GetText()
+		for i, caption in ipairs(dead_air_x64_life_zone.speed_captions()) do
+			if (caption == text) then
+				local speed = dead_air_x64_life_zone.SPEEDS[i]
+				if (dead_air_x64_life_zone.speed() >= 0) then
+					dead_air_x64_life_zone.set_speed(speed)
+				elseif not (level.present()) then
+					axr_main.config:w_value("mm_options", "zone_speed", speed)
+				end
+			end
+		end
+	end
 end
+
+-- The base game writes the answers of its own rows and then calls their on_accept.
+local base_opt_menu_on_init = axr_main_options.opt_menu_on_init
+axr_main_options.opt_menu_on_init = function(menu)
+	base_opt_menu_on_init(menu)
+	for key, list in pairs(POPULATIONS) do
+		local row = menu.gameplay_options[key]
+		if (row) then
+			local base_on_accept = row.on_accept
+			row.list = list
+			row.on_accept = function(...)
+				if (base_on_accept) then
+					base_on_accept(...)
+				end
+				dead_air_x64_life_zone.population()
+			end
+		end
+	end
+end
+dead_air_x64_life_zone.ask_for_new_games()
 
 RegisterScriptCallback("opt_menu_on_init", on_init)
 RegisterScriptCallback("opt_menu_on_set_values", on_set_values)

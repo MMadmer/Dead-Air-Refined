@@ -2,7 +2,9 @@
 -- the rules of the mode once per new game, keeps them in the save, removes the
 -- original population from the spawn, closes transitions and places the player; this
 -- file filters what the game's SCRIPTS create and hides the quests the mode does not
--- keep. Contract: docs/dead-air/MODDING.md, "World rules".
+-- keep. Births in a game that goes on are the life's (dead_air_x64_life_births.script),
+-- which asks admits() of every line before it gives one to a terrain.
+-- Contract: docs/dead-air/MODDING.md, "World rules".
 --
 -- The engine calls install() once the session knows it has a world (XmsWorld: a new
 -- game resolved, a save with a world loaded), before a single object registers - the
@@ -10,9 +12,8 @@
 -- SIMBOARD:fill_start_position), long before on_game_start. Never earlier: loading
 -- xr_effects while the application itself starts creates particles against a game
 -- persistent that does not exist yet. world.rule installs it for a game that began
--- without a world. Every hook is guarded - a global mod that replaced sim_board or
--- smart_terrain just loses the filter, never the game - and a game without a world
--- hooks nothing.
+-- without a world. Every hook is guarded - a global mod that replaced sim_board just
+-- loses the filter, never the game - and a game without a world hooks nothing.
 --
 -- Rules (the manifest keys): original_npcs, random_stalkers, mutants, npc_quests,
 -- story_quests. A squad answers to one of the first three by its config: a story id
@@ -24,9 +25,8 @@
 -- module may declare a kit and keep the whole original game.
 
 local installed = false
-local context = nil		-- "fill" | "respawn" | "story" while one of those creates squads
-local context_level = nil
-local stats = { fill = 0, respawn = 0, story = 0 }
+local context = nil		-- "fill" | "story" while one of those creates squads
+local stats = { fill = 0, story = 0 }
 
 local function world()
 	return xms and xms.world
@@ -62,6 +62,13 @@ function squad_rule(section)
 	return "random_stalkers"
 end
 
+-- true when the mode keeps, on that level, what this squad section brings
+function admits(section, level_name)
+	if not (declared()) then return true end
+	local rule = squad_rule(section)
+	return rule == nil or keep(rule, level_name)
+end
+
 -- a squad the given context wants to create: may it?
 local function squad_allowed(section, level_name)
 	local rule = squad_rule(section)
@@ -78,7 +85,7 @@ local function wrap_fill(sb)
 	if (type(base) ~= "function") then return false end
 	sb.fill_start_position = function(self, ...)
 		if not (declared()) then return base(self, ...) end
-		context, context_level = "fill", nil
+		context = "fill"
 		local ok, err = pcall(base, self, ...)
 		context = nil
 		if (stats.fill > 0) then
@@ -95,33 +102,12 @@ local function wrap_create(sb)
 	if (type(base) ~= "function") then return false end
 	sb.create_squad = function(self, smart, squad_id, ...)
 		if (context and declared()) then
-			local level_name = context_level or level_of_se(smart)
-			if not (squad_allowed(squad_id, level_name)) then
+			if not (squad_allowed(squad_id, level_of_se(smart))) then
 				stats[context] = (stats[context] or 0) + 1
 				return nil
 			end
 		end
 		return base(self, smart, squad_id, ...)
-	end
-	return true
-end
-
-local function wrap_respawn(cls)
-	local base = cls.try_respawn
-	if (type(base) ~= "function") then return false end
-	cls.try_respawn = function(self, ...)
-		if not (declared()) then return base(self, ...) end
-		local level_name = level_of_se(self)
-		-- neither kind is kept here: the smart has nothing to bring back
-		if not (keep("random_stalkers", level_name) or keep("mutants", level_name)) then return end
-		context, context_level = "respawn", level_name
-		local ok, r = pcall(base, self, ...)
-		context, context_level = nil, nil
-		if not (ok) then
-			printf("! xms_world: try_respawn failed: %s", tostring(r))
-			return
-		end
-		return r
 	end
 	return true
 end
@@ -156,14 +142,10 @@ function install()
 		end
 	end)
 	pcall(function()
-		local cls = smart_terrain and smart_terrain.se_smart_terrain
-		if (cls and wrap_respawn(cls)) then hooked[#hooked + 1] = "respawn" end
-	end)
-	pcall(function()
 		if (wrap_story("create_squad")) then hooked[#hooked + 1] = "story" end
 		wrap_story("create_squad_member")
 	end)
-	if (#hooked < 4) then
+	if (#hooked < 3) then
 		printf("! xms_world: world rules hooked %s only - the game's scripts were replaced", table.concat(hooked, ", "))
 	end
 end

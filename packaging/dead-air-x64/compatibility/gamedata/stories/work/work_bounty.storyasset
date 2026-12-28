@@ -1,0 +1,32 @@
+-- Money is on somebody's head: `$giver` pays, `$wanted` is whom he wants. One who is near him says where he is.
+return {
+    story = 1,
+    offer = "killer",
+    loud = 40,
+
+    cast = {
+        giver = {},
+        teller = { no = { with = "giver" } },
+        wanted = {},
+    },
+
+    lines = {
+        {
+            {
+                when = { teller = { within = { wanted = "30m" }, no = { fellow = "wanted" } } },
+                who = "teller",
+                rus = { "Только что видел чувака по имени $wanted $place. Слышал, кто-то предлагает неплохую награду за его голову.",
+                        "Кто-то знает что с этим парнем по имени $wanted? Он сейчас ошивается $place. Похоже, будто он от кого-то прячется.",
+                        "Слышал, $giver сталкера ищет. $wanted, вроде. Только что видел его $place." },
+                eng = { "Just saw a dude called $wanted $place. I heard somebody offers a decent reward for his head.",
+                        "Anybody know what is up with this guy called $wanted? He is hanging around $place. Looks like he is hiding from somebody.",
+                        "I heard $giver is looking for a stalker. $wanted, I think. Just saw him $place." },
+            },
+            {
+                who = "teller",
+                rus = "Знает кто мужика по имени $wanted? Слышал, за его голову назначили награду.",
+                eng = "Anybody know a man called $wanted? I heard there is a price on his head.",
+            },
+        },
+    },
+}

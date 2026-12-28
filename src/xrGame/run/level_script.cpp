@@ -71,6 +71,8 @@
 #include "base/character_info_defs.h"
 #include "base/xrMessages.h"
 #include "xrUICore/Windows/UIWindow.h"
+#include "run/life_game.h"
+#include "run/life_zone.h"
 
 LPCSTR command_line() { return Core.Params; }
 bool IsDynamicMusic() { return !!psActorFlags.test(AF_DYNAMIC_MUSIC); }
@@ -215,16 +217,28 @@ u32 get_time_minutes()
     return mins;
 }
 
-void change_game_time(u32 days, u32 hours, u32 mins)
+// The one entrance for whoever leaps over time (docs/dead-air/LIFE.md, 2). Scripts have divided by
+// zero on the way here; the parts count as whole numbers, and the clock never goes back.
+void change_game_time(double days, double hours, double mins)
 {
-    if (ai().get_alife())
-    {
-        u32 value = days * 86400 + hours * 3600 + mins * 60;
-        float fValue = static_cast<float>(value);
-        value *= 1000; // msec
-        env::services().weather.Skip(fValue);
-        Level().Server->GetGameState()->alife().time_manager().change_game_time(value);
-    }
+    if (!ai().get_alife())
+        return;
+
+    constexpr double longest = 366. * 86400.;
+    const auto whole_part = [](const double value) { return std::isfinite(value) ? std::trunc(value) : 0.; };
+    const double asked = whole_part(days) * 86400. + whole_part(hours) * 3600. + whole_part(mins) * 60.;
+    const double seconds = std::clamp(asked, 0., longest);
+    if (seconds != asked || !std::isfinite(days + hours + mins))
+        Msg("! level.change_game_time(%g, %g, %g): the clock is moved by %.0f seconds", days, hours, mins, seconds);
+    if (seconds <= 0.)
+        return;
+
+    const u64 milliseconds = u64(seconds) * 1000;
+    LifeZone::Leaps(milliseconds);
+    env::services().weather.Skip(float(seconds));
+    CALifeTimeManager& clock = Level().Server->GetGameState()->alife().time_manager();
+    clock.set_game_time_factor(clock.game_time() + milliseconds, clock.time_factor());
+    LifeGame::Leaped(milliseconds);
 }
 
 float high_cover_in_direction(u32 level_vertex_id, const Fvector& direction)
@@ -1183,7 +1197,7 @@ void CLevel::script_register(lua_State* luaState)
         def("spawn_item", &spawn_section),
         def("get_active_cam", &get_active_cam),
         def("set_active_cam", &set_active_cam),
-        def("get_start_time", +[]() -> xrTime { return xrTime(Level().GetStartGameTime()); }),
+        def("get_start_time", +[](lua_State* L) -> xrTime { return xrTime(LifeZone::StartSeen(L)); }),
         def("valid_vertex", +[](u32 level_vertex_id)
         {
             return ai().level_graph().valid_vertex_id(level_vertex_id);

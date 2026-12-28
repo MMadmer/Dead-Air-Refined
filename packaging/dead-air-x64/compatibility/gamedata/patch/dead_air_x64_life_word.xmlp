@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<!--
+	The talk with the people of the life (dead_air_x64_life_word.script).
+
+	One dialog for everybody the life knows and who has words. It hangs on the information every player has from the
+	first moment, beside the phrase that ends a talk, so the profiles need no line for it; its place is below all the
+	dialogs people have of their own. Whoever changes the texts of the life changes the rows of
+	st_dead_air_x64_life_word.xml.
+-->
+<xms-patch target="gameplay\info_portions.xml">
+	<append into="info_portion[id=global_dialogs]">
+		<dialog>dead_air_x64_life_talk</dialog>
+	</append>
+</xms-patch>
+
+<xms-patch target="gameplay\dialogs.xml">
+	<append>
+		<dialog id="dead_air_x64_life_talk" priority="-1">
+			<precondition>dead_air_x64_life_word.may_ask</precondition>
+			<phrase_list>
+				<phrase id="0">
+					<text>st_dead_air_x64_life_word_ask</text>
+					<action>dead_air_x64_life_word.greet</action>
+					<next>1</next>
+				</phrase>
+				<phrase id="1">
+					<text>st_dead_air_x64_life_word_listens</text>
+					<script_text>dead_air_x64_life_word.answer</script_text>
+					<next>10</next>
+					<next>11</next>
+					<next>12</next>
+					<next>13</next>
+					<next>20</next>
+					<next>30</next>
+					<next>31</next>
+					<next>32</next>
+					<next>33</next>
+					<next>99</next>
+				</phrase>
+
+				<!-- himself -->
+				<phrase id="10">
+					<text>st_dead_air_x64_life_word_ask_who</text>
+					<precondition>dead_air_x64_life_word.may_ask_of_himself</precondition>
+					<action>dead_air_x64_life_word.ask_who</action>
+					<next>1</next>
+				</phrase>
+				<phrase id="11">
+					<text>st_dead_air_x64_life_word_ask_where</text>
+					<precondition>dead_air_x64_life_word.may_ask_of_himself</precondition>
+					<action>dead_air_x64_life_word.ask_where</action>
+					<next>1</next>
+				</phrase>
+				<phrase id="12">
+					<text>st_dead_air_x64_life_word_ask_seen</text>
+					<action>dead_air_x64_life_word.ask_seen</action>
+					<next>1</next>
+				</phrase>
+				<phrase id="13">
+					<text>st_dead_air_x64_life_word_ask_dream</text>
+					<precondition>dead_air_x64_life_word.may_ask_of_himself</precondition>
+					<action>dead_air_x64_life_word.ask_dream</action>
+					<next>1</next>
+				</phrase>
+
+				<!-- what he needs -->
+				<phrase id="20">
+					<text>st_dead_air_x64_life_word_ask_need</text>
+					<precondition>dead_air_x64_life_word.has_need</precondition>
+					<action>dead_air_x64_life_word.ask_need</action>
+					<next>21</next>
+				</phrase>
+				<phrase id="21">
+					<text>st_dead_air_x64_life_word_gone</text>
+					<script_text>dead_air_x64_life_word.answer</script_text>
+					<next>22</next>
+					<next>23</next>
+					<next>24</next>
+				</phrase>
+				<phrase id="22">
+					<text>st_dead_air_x64_life_word_ask_accept</text>
+					<action>dead_air_x64_life_word.accept_need</action>
+					<next>1</next>
+				</phrase>
+				<phrase id="23">
+					<text>st_dead_air_x64_life_word_ask_other_need</text>
+					<precondition>dead_air_x64_life_word.has_other_need</precondition>
+					<action>dead_air_x64_life_word.ask_other_need</action>
+					<next>21</next>
+				</phrase>
+				<phrase id="24">
+					<text>st_dead_air_x64_life_word_ask_refuse</text>
+					<action>dead_air_x64_life_word.refuse_need</action>
+					<next>1</next>
+				</phrase>
+
+				<!-- what the player took upon himself, or was too late for -->
+				<phrase id="30">
+					<text>st_dead_air_x64_life_word_ask_report</text>
+					<precondition>dead_air_x64_life_word.may_report</precondition>
+					<action>dead_air_x64_life_word.report</action>
+					<next>1</next>
+				</phrase>
+				<phrase id="31">
+					<text>st_dead_air_x64_life_word_ask_hand_over</text>
+					<precondition>dead_air_x64_life_word.may_hand_over</precondition>
+					<action>dead_air_x64_life_word.hand_over_goods</action>
+					<next>1</next>
+				</phrase>
+				<phrase id="32">
+					<text>st_dead_air_x64_life_word_ask_gone</text>
+					<precondition>dead_air_x64_life_word.has_gone</precondition>
+					<action>dead_air_x64_life_word.ask_gone</action>
+					<next>1</next>
+				</phrase>
+				<phrase id="33">
+					<text>st_dead_air_x64_life_word_ask_give_up</text>
+					<precondition>dead_air_x64_life_word.may_give_up</precondition>
+					<action>dead_air_x64_life_word.give_up</action>
+					<next>1</next>
+				</phrase>
+
+				<phrase id="99">
+					<text>st_dead_air_x64_life_word_ask_leave</text>
+				</phrase>
+			</phrase_list>
+		</dialog>
+	</append>
+</xms-patch>

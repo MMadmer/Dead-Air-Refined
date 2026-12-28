@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<!-- the player's own words -->
+	<string id="st_dead_air_x64_life_air_ask">
+		<text>I read your message.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_treat">
+		<text>Here, patch yourself up.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_buy">
+		<text>Deal. Here is $money RU.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_join">
+		<text>Let us go together.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_sit">
+		<text>I will sit with you for a while.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_undertake">
+		<text>I will take care of it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_farewell">
+		<text>See you.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_leave">
+		<text>I see. Good luck.</text>
+	</string>
+	<!-- whoever wrote, when his story has no words of its own for it -->
+	<string id="st_dead_air_x64_life_air_nothing">
+		<text>Oh, nothing.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_wounded">
+		<text>A living soul! I got hit and have nothing to patch it with. Can you help?</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_wounded_2">
+		<text>I thought nobody would come. Have you got anything to dress a wound? I will not forget it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_goods">
+		<text>So the message got through. I am right out of supplies, help me out.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_goods_2">
+		<text>My pack is empty. If you have something to spare, I will pay.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_sale">
+		<text>Look, the goods are right here. $money for the lot, no haggling.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_sale_2">
+		<text>All fair, found it myself. $money for everything and we have a deal.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_nest">
+		<text>There are beasts dug in there, I cannot go alone. Will you take it on?</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_nest_2">
+		<text>There is no living here while that lair stands. I pay whoever clears it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_missing">
+		<text>My people went out and never came back. Look for them, will you? At least I will know.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_missing_2">
+		<text>Their PDAs are silent. I would go myself if I knew they would not turn up here.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_escort">
+		<text>I will not make it home alone. Will you walk with me?</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_escort_2">
+		<text>Home is not far but the road is bad. Two of us will make it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_comrades">
+		<text>I am tired of walking alone. Will you take me along?</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_comrades_2">
+		<text>Looking for someone to walk with. I shoot well enough and eat little.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_attacked">
+		<text>Just in time! You should have seen it!</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_attacked_2">
+		<text>A little longer and that would have been it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_visit">
+		<text>Sit down. At last somebody alive to talk to.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_face_visit_2">
+		<text>Oh, somebody came. Sit down, there is room.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_sold">
+		<text>You are late, it is all gone.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_sold_2">
+		<text>Already taken. First come, first served.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_done_by_you">
+		<text>I remember. Thanks again.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_done_by_you_2">
+		<text>You helped me out, I do not forget that.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_done_by_others">
+		<text>Somebody has helped already, but thanks for coming.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_done_by_others_2">
+		<text>It is settled already. Thanks for coming, though.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_undertaken">
+		<text>Now we are talking. Come back when it is done and we will settle up.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_undertaken_2">
+		<text>Agreed. I will be waiting.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks">
+		<text>Thank you.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_2">
+		<text>You helped me out.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_wounded">
+		<text>That is better. Here, as I promised. Thank you.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_wounded_2">
+		<text>I will live. Thank you, brother.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_sale">
+		<text>Deal. A pleasure doing business.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_sale_2">
+		<text>Take it. May it bring you luck.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_comrades">
+		<text>Then lead the way.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_comrades_2">
+		<text>Agreed. You will not regret it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_visit">
+		<text>That is good.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_visit_2">
+		<text>That is more like it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_attacked">
+		<text>We would not have held without you. Here, you have earned it.</text>
+	</string>
+	<string id="st_dead_air_x64_life_air_thanks_attacked_2">
+		<text>You came just in time. This is for you.</text>
+	</string>
+</string_table>

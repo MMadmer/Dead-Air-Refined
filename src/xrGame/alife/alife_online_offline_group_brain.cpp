@@ -14,8 +14,19 @@
 #include "alife/alife_monster_movement_manager.h"
 #include "alife/alife_monster_detail_path_manager.h"
 #include "base/movement_manager_space.h"
+#include "alife/alife_object_registry.h"
+#include "alife/alife_simulator.h"
 #include "alife/alife_smart_terrain_task.h"
+#include "alife/alife_time_manager.h"
+#include "alife/life_facts.h"
+#include "alife/life_view.h"
+#include "alife/offline_leg.h"
 #include "alife/xrServer_Object_Base.h"
+#include "base/ai_space.h"
+#include "xrAICore/Navigation/game_graph.h"
+
+#include <algorithm>
+#include <utility>
 
 CALifeOnlineOfflineGroupBrain::CALifeOnlineOfflineGroupBrain(object_type* object)
 {
@@ -32,12 +43,88 @@ CALifeOnlineOfflineGroupBrain::~CALifeOnlineOfflineGroupBrain()
 
 OfflineLeg CALifeOnlineOfflineGroupBrain::leg() const
 {
+    if (!m_led_by_script)
+        return leg_of_life();
     return m_idle ? OfflineLeg{} : std::as_const(*m_movement_manager).leg();
 }
 
-void CALifeOnlineOfflineGroupBrain::on_location_change() {}
+OfflineLeg CALifeOnlineOfflineGroupBrain::leg_of_life() const
+{
+    OfflineLeg leg;
+    const LifeView::World& world = LifeView::Now();
+    const life::Index company = world ? world.state->company_of(object().ID) : life::none;
+    if (company == life::none)
+        return leg;
+
+    const life::read::Whereabouts where =
+        life::read::where(*world.state, *world.map, *world.rules, company, LifeView::Moment());
+    if (where.to == life::none)
+        return leg;
+
+    leg.walks = true;
+    leg.next = GameGraph::_GRAPH_ID(where.to);
+    leg.walked = where.walked;
+    leg.speed = where.pace * ai().alife().time_manager().normal_time_factor();
+    if (const life::Index goal = world.state->companies[company].goal; goal < world.map->places.size())
+    {
+        const life::Place& place = world.map->places[goal];
+        leg.ends = place.vertex == where.to;
+        leg.end.set(place.x, place.y, place.z);
+        if (const auto* const terrain = ai().alife().objects().object(place.object, true))
+            leg.end_node = terrain->m_tNodeID;
+        else
+            leg.ends = false;
+    }
+    return leg;
+}
+
+void CALifeOnlineOfflineGroupBrain::led_by_script(const bool led)
+{
+    if (m_led_by_script == led)
+        return;
+    m_led_by_script = led;
+    m_idle = false;
+    if (!led)
+        return;
+    // A walker counts the time since its last step, and the life has carried the group on meanwhile.
+    xr_delete(m_movement_manager);
+    m_movement_manager = xr_new<CALifeMonsterMovementManager>(m_object);
+}
+
+void CALifeOnlineOfflineGroupBrain::ask_borders()
+{
+    constexpr u32 kept = 1000; // milliseconds
+    if (m_borders_asked && Device.dwTimeGlobal - m_borders_asked < kept)
+        return;
+    m_borders_asked = std::max(Device.dwTimeGlobal, 1u);
+    m_may_online = object().can_switch_online();
+    m_may_offline = object().can_switch_offline();
+}
+
+bool CALifeOnlineOfflineGroupBrain::may_go_online()
+{
+    ask_borders();
+    return m_may_online && object().CSE_ALifeObject::can_switch_online();
+}
+
+bool CALifeOnlineOfflineGroupBrain::may_go_offline()
+{
+    ask_borders();
+    return m_may_offline && object().CSE_ALifeObject::can_switch_offline();
+}
+
+void CALifeOnlineOfflineGroupBrain::on_location_change()
+{
+    // What the life has done itself it knows.
+    if (object().m_bOnline || m_led_by_script)
+        LifeFacts::Moved(object());
+}
+
 void CALifeOnlineOfflineGroupBrain::update()
 {
+    if (!m_led_by_script)
+        return;
+
     CALifeSmartTerrainTask* const task = object().get_current_task();
     const bool idle = !task;
     if (idle && !m_idle)

@@ -916,7 +916,7 @@ end
 
 function on_game_start()
 	-- an engine that knows neither modules nor the streamer mode: nothing to do
-	if not (xms or rawget(_G, ENGINE_OWN.streamer_mode)) then return end
+	if not ((xms and xms.api) or rawget(_G, ENGINE_OWN.streamer_mode)) then return end
 	install()
 	RegisterScriptCallback("actor_on_first_update", on_first_update)
 end

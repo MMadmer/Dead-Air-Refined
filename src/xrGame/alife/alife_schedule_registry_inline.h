@@ -13,6 +13,8 @@
 #include "base/alife_space.h"
 #include "alife/xrServer_Objects_ALife.h"
 
+#include <algorithm>
+
 IC CALifeScheduleRegistry::CALifeScheduleRegistry() { m_objects_per_update = 1; }
 IC const u32& CALifeScheduleRegistry::objects_per_update() const { return (m_objects_per_update); }
 IC void CALifeScheduleRegistry::objects_per_update(const u32& objects_per_update)
@@ -22,7 +24,10 @@ IC void CALifeScheduleRegistry::objects_per_update(const u32& objects_per_update
 
 IC void CALifeScheduleRegistry::update()
 {
-    const u32 due = m_pace.due(Device.dwTimeGlobal, m_objects_per_update, u32(objects().size()));
+    const u32 now = Device.dwTimeGlobal, all = u32(objects().size());
+    m_round_due = std::min(m_round_due + u64(now - m_round_time) * all, u64(all) * 1000);
+    m_round_time = now;
+    const u32 due = std::min(m_pace.due(now, m_objects_per_update, all), u32(m_round_due / 1000));
     if (!due)
         return;
 
@@ -30,7 +35,9 @@ IC void CALifeScheduleRegistry::update()
     const bool limited = !Device.dwPrecacheFrame && !CTimerBase::FrameClockActive();
     const float time_limit =
         limited ? m_max_process_time * CALifePace::stretch(due, m_objects_per_update) : flt_max;
-    m_pace.done(inherited::update(CUpdatePredicate(due, time_limit, m_costs), false));
+    const u32 done = inherited::update(CUpdatePredicate(due, time_limit, m_costs), false);
+    m_pace.done(done);
+    m_round_due -= std::min(m_round_due, u64(done) * 1000);
 }
 
 IC CSE_ALifeSchedulable* CALifeScheduleRegistry::object(const ALife::_OBJECT_ID& id, bool no_assert) const

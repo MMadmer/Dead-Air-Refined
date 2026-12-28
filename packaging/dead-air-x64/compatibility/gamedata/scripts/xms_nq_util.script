@@ -336,6 +336,7 @@ end
 
 function se_community(se) return se_field(se, "community") end
 function se_profile(se) return se_field(se, "profile_name") end
+function se_section_name(se) return se_field(se, "section_name") end
 function se_alive(se)
 	if not (se) then return false end
 	local f = se.alive

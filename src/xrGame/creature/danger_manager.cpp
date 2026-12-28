@@ -256,7 +256,7 @@ void CDangerManager::add(const CSoundObject& object)
         return;
     }
 
-    if (obj && m_object->is_relation_enemy(obj))
+    if (obj && m_object->is_relation_enemy(obj) && !HeldFire::between(*m_object, *obj))
     {
         add(CDangerObject(obj, object.m_object_params.m_position, object.m_level_time,
             CDangerObject::eDangerTypeEnemySound, CDangerObject::eDangerPerceiveTypeSound));

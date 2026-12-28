@@ -13,7 +13,10 @@
 #include "alife/alife_schedule_registry.h"
 #include "alife/alife_spawn_registry.h"
 #include "alife/alife_object_registry.h"
+#include "alife/alife_online_offline_group_brain.h"
 #include "alife/ef_storage.h"
+#include "alife/life_facts.h"
+#include "alife/offline_leg.h"
 #include "alife/xrServer.h"
 #include "object/Level.h"
 #include "xrAICore/Navigation/graph_engine.h"
@@ -493,28 +496,21 @@ void CALifeUpdateManager::teleport_object(
 
     if (object->m_bOnline)
         switch_offline(object);
+
+    if (auto* const group = smart_cast<CSE_ALifeOnlineOfflineGroup*>(object))
+    {
+        StandAt(*group, game_vertex_id, level_vertex_id, position);
+        // The life has not sent it there itself and has to hear of it; of a squad a script leads it has.
+        if (!group->brain().led_by_script())
+            LifeFacts::Moved(*group);
+        return;
+    }
+
     graph().change(object, object->m_tGraphID, game_vertex_id);
     object->m_tNodeID = level_vertex_id;
     object->o_Position = position;
-    CSE_ALifeMonsterAbstract* monster_abstract = smart_cast<CSE_ALifeMonsterAbstract*>(object);
-    if (monster_abstract)
-        monster_abstract->m_tNextGraphID = object->m_tGraphID;
-
-    // members stand where the squad's offline update would put them, off every registry
-    if (const auto* group = smart_cast<CSE_ALifeOnlineOfflineGroup*>(object))
-    {
-        for (const auto& entry : group->squad_members())
-        {
-            CSE_ALifeMonsterAbstract* member = entry.second;
-            if (!CSE_Abstract::is_live_object(member))
-                continue;
-            member->o_Position = group->o_Position;
-            member->m_tNodeID = group->m_tNodeID;
-            member->m_tGraphID = group->m_tGraphID;
-            member->m_fDistance = group->m_fDistance;
-            member->m_tNextGraphID = group->m_tGraphID;
-        }
-    }
+    if (auto* const monster = smart_cast<CSE_ALifeMonsterAbstract*>(object))
+        monster->m_tNextGraphID = object->m_tGraphID;
 }
 
 void CALifeUpdateManager::add_restriction(

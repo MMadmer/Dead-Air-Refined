@@ -283,6 +283,34 @@ local function apply_hold(rec, se, uid)
 	end
 end
 
+-- ---------------------------------------------------------------------------- the life of the world
+-- An order to a squad has an owner in the life of the world, the uid of the quest that gave it: who
+-- asks why a squad goes there hears the quest, and the order is taken back with it.
+local function life_api()
+	return xms and xms.life or nil
+end
+
+-- One the quest leads by scripted_target itself: the life only learns whose it is.
+local function note_led(ctx, id, dest)
+	local life = life_api()
+	if (life) then life.order(id, { to = (dest ~= "actor") and dest or nil, led = true, owner = ctx.uid, purpose = ctx.node_id }) end
+end
+
+local function give_back(uid, squad_id)
+	local life = life_api()
+	if (life) then life.release(squad_id, uid) end
+end
+
+-- What a quest still orders. An order with a term, or one that ends where it leads to, runs out by
+-- itself and outlives a quest that has come to its end; every one goes with a quest that is reset.
+function give_back_orders(uid, all)
+	local qs = core.quest_state(uid)
+	for squad_id, holds in pairs(qs and qs.life_orders or {}) do
+		if (all or holds) then give_back(uid, squad_id) end
+	end
+	if (qs) then qs.life_orders = nil end
+end
+
 -- ---------------------------------------------------------------------------- objective.kill
 -- w = { id, kind = "npc"|"squad", ref, story, hit }; hit = a member/the target died by the actor.
 local function target_dead(w)
@@ -732,12 +760,55 @@ K["squad.move"] = {
 		if not (dest) then error("squad.move: smart or follow_actor is required") end
 		if (dest ~= "actor" and not util.smart_by_name(dest)) then error("squad.move: smart '" .. tostring(dest) .. "' not found") end
 		sq.scripted_target = dest
+		note_led(ctx, sq.id, dest)
 		-- the destination survives a load through the ref record
 		local rec = ref_by_id(ctx.qs, sq.id)
 		if (rec) then
 			rec.scripted = dest
 			core.mark_dirty()
 		end
+	end,
+}
+
+-- The life carries it out: the squad walks there by the ways, on foot or far from the player, may be
+-- held up on the road, and goes back to its own day when the order is over.
+K["squad.order"] = {
+	run = function(ctx, p)
+		local life = life_api()
+		if not (life and life.now()) then error("squad.order: the life of the world is not there") end
+		local sq = squad_of(ctx, p.target)
+		if not (sq) then error("squad.order: target squad not found") end
+		if not (util.smart_by_name(p.smart)) then error("squad.order: smart '" .. tostring(p.smart) .. "' not found") end
+		local ends
+		if (p.duration) then
+			local secs, is_game = util.duration_secs(p.duration)
+			ends = life.now() + (is_game and secs or secs * level.get_time_factor())
+		end
+		local hold = (p.hold == true)
+		if not (life.order(sq.id, { to = p.smart, hold = hold, ends = ends, owner = ctx.uid, purpose = ctx.node_id })) then
+			error("squad.order: the life does not know squad " .. tostring(sq.id) .. " or terrain '" .. p.smart .. "'")
+		end
+		local mine = ctx.qs.life_orders or {}
+		mine[sq.id] = (hold and not ends)
+		ctx.qs.life_orders = mine
+		core.mark_dirty()
+	end,
+}
+
+K["squad.release"] = {
+	run = function(ctx, p)
+		local sq = squad_of(ctx, p.target)
+		if not (sq) then
+			util.warn("%s/%s: squad.release: target squad not found (already gone?)", ctx.uid, ctx.node_id)
+			return
+		end
+		give_back(ctx.uid, sq.id)
+		if (ctx.qs.life_orders) then ctx.qs.life_orders[sq.id] = nil end
+		-- one this quest led by itself is let go too
+		local rec = ref_by_id(ctx.qs, sq.id)
+		if (rec) then rec.scripted, rec.hold = nil, nil end
+		sq.scripted_target = nil
+		core.mark_dirty()
 	end,
 }
 
@@ -1017,5 +1088,9 @@ function on_init()
 		squad_cb_on = true
 	end
 end
+
+function on_quest_finish(uid) give_back_orders(uid) end
+function on_quest_reset(uid) give_back_orders(uid, true) end
+function on_quest_dropped(uid) give_back_orders(uid, true) end
 
 function kinds() return K end

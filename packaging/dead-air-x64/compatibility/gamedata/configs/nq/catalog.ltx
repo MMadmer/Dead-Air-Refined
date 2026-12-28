@@ -24,7 +24,7 @@
 ; register implementations from scripts\register.script.
 
 [nq.catalog]
-version = 24
+version = 25
 api     = 1
 format  = 2       ; the newest nq / beh format version the game reads
 
@@ -706,6 +706,31 @@ summary = target, smart
 impl   = core
 since  = 1
 
+[nq.squad.order]
+group  = squad
+title  = Order squad
+desc   = The life of the world carries the order out: the squad walks to the smart by the ways, may be held up on the road, and goes back to its own day when the order is over. duration ends it in time, hold keeps the squad there after it has come - until the duration, or until the quest ends. The order has this quest for its owner and goes with it. Move squad takes the squad out of the life altogether, this one does not.
+use    = extra
+params   = target, smart, duration, hold
+target   = target_ref, required
+smart    = smart, required
+duration = duration
+hold     = bool, default=false
+summary = target, smart
+impl   = core
+since  = 25
+
+[nq.squad.release]
+group  = squad
+title  = Release squad
+desc   = Takes back what this quest ordered the squad (Order squad, Move squad, a held spawn): it goes back to its own day.
+use    = extra
+params = target
+target = target_ref, required
+summary = target
+impl   = core
+since  = 25
+
 [nq.squad.remove]
 group  = squad
 title  = Remove squad
@@ -1179,6 +1204,71 @@ summary = of
 impl   = core
 since  = 1
 
+; The life of the world: what its journal says, who somebody is, whose a terrain is, how old the Zone is.
+[nq.incident_happened]
+group  = cond_world
+title  = Incident happened
+desc   = The journal of the Zone holds an incident no older than within: of that kind (what, or told for a kind a module tells itself), at the smart, with the person on either side or with the community in it. seen: only what the player was a witness of. within counts the time of the game, real seconds are turned into it.
+use    = cond
+params    = what, told, who, smart, community, seen, within
+what      = enum, enum=killed|lost|wounded|saved|fought|fled|robbed|paid_toll|came_in|left|joined|turned|place_taken|place_lost|place_given|place_settled|nest_cleared|nest_settled|hunted|found|delivered|caravan_lost|ordered|campaign_began|campaign_over|truce_made|emission|storm|missing|found_dead|succeeded|dream_reached|rose|evening|helped|threat|told|answered|unanswered|cheated|dealt|studied
+told      = string
+who       = npc_ref
+smart     = smart
+community = community
+seen      = bool, default=false
+within    = duration, required
+event  = false
+summary = what, told, who, smart, community, within
+impl   = core
+since  = 25
+
+[nq.person_is]
+group  = cond_world
+title  = Person is
+desc   = The NPC is, all at once, what is filled in: of the community, of the calling (life_calling_*), of the class of freedom, of the step of rank, on the outing (life_outing_*), busy with the activity (life_activity_*), at the smart. Works wherever in the Zone the NPC is. False for the dead.
+use    = cond
+params    = npc, community, calling, class, step, outing, activity, smart
+npc       = npc_ref, required
+community = community
+calling   = string
+class     = enum, enum=free|household|tethered|fixed
+step      = enum, enum=novice|experienced|veteran|master
+outing    = string
+activity  = string
+smart     = smart
+event  = false
+summary = npc, community, calling, class, step, outing, activity, smart
+impl   = core
+since  = 25
+
+[nq.place_held_by]
+group  = cond_world
+title  = Place is held by
+desc   = The community owns the smart now, whoever owned it at the start.
+use    = cond
+params    = smart, community
+smart     = smart, required
+community = community, required
+event  = false
+summary = smart, community
+impl   = core
+since  = 25
+
+[nq.zone_age]
+group  = cond_world
+title  = Age of the Zone
+desc   = The Zone is from..to days old, the end not included. With a region (the name of a level, or of a life_region_*) the age of that region, which may run ahead of the Zone or behind it.
+use    = cond
+params = from, to, region
+from   = float, default=0, min=0
+to     = float, min=0
+region = string
+event  = false
+summary = from, to, region
+impl   = core
+since  = 25
+
 ; ============================================================ cond: events
 [nq.event.item_taken]
 group  = cond_event
@@ -1288,6 +1378,23 @@ event  = true
 summary = npc
 impl   = core
 since  = 1
+
+[nq.event.incident]
+group  = cond_event
+title  = Event: incident
+desc   = The life of the world wrote an incident into its journal, near the player or far away: of that kind (what, or told for a kind a module tells itself, both empty: any), at the smart, with the person on either side or with the community in it. seen: only what the player was a witness of.
+use    = cond
+params    = what, told, who, smart, community, seen
+what      = enum, enum=killed|lost|wounded|saved|fought|fled|robbed|paid_toll|came_in|left|joined|turned|place_taken|place_lost|place_given|place_settled|nest_cleared|nest_settled|hunted|found|delivered|caravan_lost|ordered|campaign_began|campaign_over|truce_made|emission|storm|missing|found_dead|succeeded|dream_reached|rose|evening|helped|threat|told|answered|unanswered|cheated|dealt|studied
+told      = string
+who       = npc_ref
+smart     = smart
+community = community
+seen      = bool, default=false
+event  = true
+summary = what, told, who, smart, community
+impl   = core
+since  = 25
 
 [nq.event.signal]
 group  = cond_event

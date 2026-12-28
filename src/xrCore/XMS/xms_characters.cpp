@@ -148,6 +148,10 @@ struct TradeDecl
     bool trader() const { return declared && !off; }
 };
 
+// What the life of the world makes of somebody (MODDING.md, "The life of the world"): keys of his section as they are.
+constexpr pcstr life_keys[]{
+    "life_class", "life_may_die", "life_calling", "life_traits", "life_home", "life_succession"};
+
 // Empty means unset, not the default: a default written here would override what the base says.
 struct Character
 {
@@ -164,6 +168,7 @@ struct Character
     xr_vector<Supply> supplies;
     TradeDecl trade;
     bool squad{true}, has_squad{false};
+    xr_string life[std::size(life_keys)];
 };
 
 void names_of(const Value* list, xr_vector<xr_string>& out)
@@ -181,8 +186,28 @@ void names_of(const Value* list, xr_vector<xr_string>& out)
             out.push_back(v.s);
 }
 
+// A word, a yes or no, a table of numbers: as a config writes it.
+xr_string config_value(const Value& v)
+{
+    switch (v.type)
+    {
+    case Value::String: return trimmed(v.s);
+    case Value::Bool: return v.b ? "yes" : "no";
+    case Value::Number: return format("%g", v.n);
+    case Value::Table: break;
+    default: return {};
+    }
+    xr_string list;
+    for (size_t i = 0; i < v.keys.size() && i < v.vals.size(); ++i)
+        list += (list.empty() ? "" : ", ") + v.keys[i] + ":" + config_value(v.vals[i]);
+    return list;
+}
+
 void parse_character(const Value& v, Character& c)
 {
+    for (size_t i = 0; i < std::size(life_keys); ++i)
+        if (const Value* const said = v.get(life_keys[i]))
+            c.life[i] = config_value(*said);
     c.id = v.text("id");
     c.base = v.text("base");
     c.abstract_ = v.flag("abstract", false);
@@ -297,6 +322,9 @@ void apply_over(Character& dst, const Character& src)
         dst.squad = src.squad;
         dst.has_squad = true;
     }
+    for (size_t i = 0; i < std::size(life_keys); ++i)
+        if (!src.life[i].empty())
+            dst.life[i] = src.life[i];
     // a shop is one thing: a character that says anything about trade says all of it
     if (src.trade.declared)
         dst.trade = src.trade;
@@ -376,6 +404,9 @@ bool usable(pcstr module_id, const Character& c)
     else if (!plain_name(c.community) || !plain_name(c.visual) || !plain_name(c.icon) || !plain_name(c.start_dialog) ||
         !plain_name(c.spec_rank))
         why = "a name in it holds characters no game file can carry";
+    for (const xr_string& said : c.life)
+        if (!plain_name(said))
+            why = "a word about its life holds characters no game file can carry";
     for (const Supply& s : c.supplies)
         if (!plain_name(s.section))
             why = "an item of its kit holds characters no game file can carry";
@@ -691,6 +722,9 @@ bool BuildCharacters(const Module& m, const CInifile& settings, CharacterConfigs
         ltx += "community             = " + c.community + "\r\n";
         if (!c.spec_rank.empty())
             ltx += "spec_rank             = " + c.spec_rank + "\r\n";
+        for (size_t i = 0; i < std::size(life_keys); ++i)
+            if (!c.life[i].empty())
+                ltx += xr_string(life_keys[i]) + " = " + c.life[i] + "\r\n";
         if (c.trade.trader())
         {
             const xr_string config = "misc\\trade\\" + mod + "\\" + c.id + ".ltx";

@@ -3760,6 +3760,7 @@ game_object.group_throw_time_interval	(number) | number()
 game_object.has_ammo_type	bool(number)
 game_object.has_animated_visual	bool()
 game_object.has_info	bool(string)
+game_object.has_trader_anim	bool(string)
 game_object.has_upgrade	bool(string)
 game_object.has_upgrade_group	bool(string)
 game_object.has_upgrade_group_by_upgrade_id	bool(string)
@@ -4648,6 +4649,92 @@ lfs.setmode	function
 lfs.symlinkattributes	function
 lfs.touch	function
 lfs.unlock	function
+life_engine.acts_asked	(number, bool)
+life_engine.acts_forget	()
+life_engine.acts_held	bool(number, number)
+life_engine.acts_helped	(number, number)
+life_engine.acts_hold	bool(number, number, number)
+life_engine.acts_let_go	(number, number)
+life_engine.acts_paid	(number, number, number, bool)
+life_engine.air_answer	(number, bool, number)
+life_engine.air_forget	()
+life_engine.air_happened	(string, number, number, string, number)
+life_engine.air_line	any(number)
+life_engine.air_log	(string, string, string)
+life_engine.air_matter	any(number)
+life_engine.births_admits	number(string)
+life_engine.births_peoples	string()
+life_engine.bodies_is_base	bool(string)
+life_engine.bodies_kill	bool(number)
+life_engine.bodies_remembered	bool(number)
+life_engine.day_activity	number(string)
+life_engine.day_base	bool(string)
+life_engine.day_class	string(string)
+life_engine.day_does	number(number)
+life_engine.day_fits	number(number, number, string)
+life_engine.day_holder	number(number)
+life_engine.day_in_view	bool(vector)
+life_engine.day_lives	bool()
+life_engine.day_place	(game_object, vector, vector)
+life_engine.day_rests	bool(number)
+life_engine.day_seat	number(number, string, number)
+life_engine.day_settled	number(number, number)
+life_engine.day_sleeps	bool(number)
+life_engine.day_wish	number(number)
+life_engine.day_world	number()
+life_engine.goods_base	number(number)
+life_engine.goods_dealt	(number, string, number)
+life_engine.goods_field_at	number(number, number, number)
+life_engine.goods_found	(number, number)
+life_engine.goods_is_kept	bool(number)
+life_engine.goods_is_sold	bool(number)
+life_engine.goods_kind	number(string)
+life_engine.goods_mark_sold	(number, bool)
+life_engine.goods_offer	(string)
+life_engine.goods_recount	(number)
+life_engine.goods_refill	bool(game_object, ini_file, string, number)
+life_engine.goods_rounds	number(number)
+life_engine.goods_serves	bool(number)
+life_engine.goods_supply	number(number, number)
+life_engine.squads_again	(number)
+life_engine.squads_arrived	(number, number)
+life_engine.squads_chose	(number, number)
+life_engine.squads_community	(number, string)
+life_engine.squads_garrison	number(number)
+life_engine.squads_held	(number, bool, number)
+life_engine.squads_is_held	bool(number)
+life_engine.squads_is_led_by_life	bool(number)
+life_engine.squads_mark	number(number, number)
+life_engine.squads_place	number(number)
+life_engine.squads_places	number()
+life_engine.squads_stays	bool(number)
+life_engine.squads_target	number(number)
+life_engine.word_bodies_load	(string)
+life_engine.word_bodies_save	string()
+life_engine.word_body	any(number)
+life_engine.word_camps	any()
+life_engine.word_company	any(number)
+life_engine.word_entry	any(number)
+life_engine.word_keep	bool(number, bool)
+life_engine.word_leave	()
+life_engine.word_living	number(number)
+life_engine.word_mark	bool(number, bool)
+life_engine.word_now	number()
+life_engine.word_offer	any(number)
+life_engine.word_offered	(number, bool, bool, bool)
+life_engine.word_offers	any(number)
+life_engine.word_packs	number(number)
+life_engine.word_person	any(number)
+life_engine.word_ready	bool()
+life_engine.word_stories	any(number)
+life_engine.word_wanted	any()
+life_engine.zone_interval	number()
+life_engine.zone_look_now	()
+life_engine.zone_set_population	(number, number)
+life_engine.zone_set_speed	bool(number)
+life_engine.zone_spares_community	bool(string)
+life_engine.zone_spares_person	bool(number)
+life_engine.zone_speed	number()
 load	function
 loadfile	function
 loadstring	function
@@ -5615,6 +5702,30 @@ world_state.clear	()
 world_state.includes	bool(world_state)
 world_state.property	world_property(number)
 world_state.remove_property	(number)
+xms.life.add_days	function
+xms.life.age	function
+xms.life.air	function
+xms.life.bring	function
+xms.life.claim	function
+xms.life.clock	function
+xms.life.faction	function
+xms.life.free	function
+xms.life.group	function
+xms.life.incidents	function
+xms.life.keep	function
+xms.life.nest	function
+xms.life.now	function
+xms.life.order	function
+xms.life.people	function
+xms.life.person	function
+xms.life.place	function
+xms.life.release	function
+xms.life.set_ceiling	function
+xms.life.set_speed	function
+xms.life.speed_owner	function
+xms.life.tell	function
+xms.life.why	function
+xms.life_api	number
 xms_native_active_modes	string()
 xms_native_dialog_invalidate	bool(string)
 xms_native_dialog_register	bool(string, string)

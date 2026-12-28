@@ -1,0 +1,38 @@
+-- Somebody was killed by a man. The wounds tell by what; friends of the dead may go after the killer.
+return {
+    story = 1,
+    on = "killed",
+    when = { by = {"person", "player"} },
+    loud = 50,
+
+    cast = {
+        witness = { part = {"saw"} },
+        victim = {},
+    },
+
+    parts = {
+        wounds = {
+            rus = "Кровопотеря, множественные ранения.",
+            eng = "Blood loss, multiple wounds.",
+            rifle = { rus = "Пулевые ранения, средний калибр.", eng = "Gunshot wounds, medium calibre." },
+            pistol = { rus = "Пулевые ранения, мелкий калибр.", eng = "Gunshot wounds, small calibre." },
+            sniper = { rus = "Пулевые ранения, крупный калибр.", eng = "Gunshot wounds, large calibre." },
+            shotgun = { rus = "Пулевые ранения, дробь.", eng = "Gunshot wounds, buckshot." },
+            knife = { rus = "Ножевое ранение.", eng = "A knife wound." },
+            launcher = { rus = "Взрывная волна.", eng = "A blast wave." },
+            grenade = { rus = "Осколочное ранение.", eng = "A shrapnel wound." },
+        },
+    },
+
+    lines = {
+        {
+            rus = "Погиб $victim, $place. $wounds",
+            eng = "$victim is dead, $place. $wounds",
+            tells = true,
+            stirs = {
+                { "pursue", chance = 20, most = 1, reach = "8h" },
+                { "avoid", chance = 30, most = 4 },
+            },
+        },
+    },
+}

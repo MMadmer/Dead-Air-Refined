@@ -1,0 +1,28 @@
+-- The player hunts a man for a reward: `other` is the one he is after, and somebody has seen him.
+return {
+    story = 1,
+    event = "bounty",
+    loud = 45,
+    rest = "6h",
+
+    cast = {
+        teller = { no = { with = "other", fellow = "other" } },
+        other = {},
+    },
+
+    lines = {
+        {
+            {
+                when = { teller = { within = { other = "1h" } } },
+                rus = { "Только что видел чувака по имени $other $place. Слышал, кто-то предлагает неплохую награду за его голову.",
+                        "Кто-то знает что с этим парнем по имени $other? Он сейчас ошивается $place. Похоже, будто он от кого-то прячется." },
+                eng = { "Just saw a dude called $other $place. I heard somebody offers a decent reward for his head.",
+                        "Anybody know what is up with this guy called $other? He is hanging around $place. Looks like he is hiding from somebody." },
+            },
+            {
+                rus = "Знает кто мужика по имени $other? Слышал, за его голову назначили награду.",
+                eng = "Anybody know a man called $other? I heard there is a price on his head.",
+            },
+        },
+    },
+}

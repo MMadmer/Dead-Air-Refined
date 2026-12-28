@@ -1,0 +1,26 @@
+-- Somebody was taken alive. Said to his own people alone.
+return {
+    story = 1,
+    event = "hostage",
+    own_net = true,
+    urgent = true,
+    loud = 30,
+    rest = "3h",
+
+    cast = { captor = {} },
+
+    lines = {
+        {
+            rus = { "Опа! Похоже, у нас тут заложник, ребята.",
+                    "Этот ушлёпок думал, что сможет сбежать. Кто-нибудь, присмотрите за ним.",
+                    "Думаешь, кто-нибудь заплатит за него выкуп?", "Не думаю, что твои дружки за тобой вернутся.",
+                    "Погляди, не предлагает ли кто выкуп за этого ушлёпка. Если нет - кончай его.",
+                    "Давай глянем, получится ли вытрясти из него какую инфу." },
+            eng = { "Well, well! Looks like we have a hostage here, guys.",
+                    "This jerk thought he could get away. Somebody keep an eye on him.",
+                    "You think anybody will pay a ransom for him?", "I do not think your pals are coming back for you.",
+                    "See if anybody offers a ransom for this jerk. If not, finish him.",
+                    "Let us see if we can shake something out of him." },
+        },
+    },
+}

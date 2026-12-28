@@ -1,0 +1,54 @@
+faction             trade   visit   search  patrol  guide   leaving relief  hunt    toll    missing caravan raid    answer  study   wander  how far, and what beyond
+stalker             +       +       +       -       +       +       o       +       -       +       +       -       +       -       -       anywhere
+csky                +       +       +       +       +       o       +       +       -       +       +       o       +       +       -       near search study
+bandit              +       +       o       -       -       +       o       -       +       o       -       o       +       -       -       near
+dolg                +       +       -       +       -       o       +       +       -       +       +       +       +       -       -       near patrol hunt raid
+freedom             +       +       +       +       +       +       +       o       -       +       +       +       +       -       -       near trade
+killer              +       o       -       o       -       +       +       -       -       +       o       o       +       -       -       anywhere
+army                -       -       -       +       -       -       +       o       o       +       -       +       o       -       -       home
+ecolog              o       -       +       -       -       -       -       -       -       o       -       -       o       +       -       near
+monolith            -       -       -       +       -       -       +       -       -       -       -       +       -       -       -       home raid
+zombied             -       -       -       -       -       -       -       -       -       -       -       -       -       -       +       level
+trader              -       -       -       -       -       -       -       -       -       -       -       -       -       -       -       level
+arena_enemy         -       -       -       -       -       -       -       -       -       -       -       -       -       -       -       level
+monster             -       -       -       -       -       -       -       -       -       -       -       -       -       -       -       level
+actor               +       +       +       +       +       +       +       +       -       +       -       -       +       -       -       near
+actor_stalker       +       +       +       +       +       +       +       +       -       +       -       -       +       -       -       near
+actor_bandit        +       +       +       +       +       +       +       +       -       +       -       -       +       -       -       near
+actor_dolg          +       +       +       +       +       +       +       +       -       +       -       -       +       -       -       near
+actor_freedom       +       +       +       +       +       +       +       +       -       +       -       -       +       -       -       near
+actor_csky          +       +       +       +       +       +       +       +       -       +       -       -       +       -       -       near
+actor_ecolog        +       +       +       +       +       +       +       +       -       +       -       -       +       -       -       near
+actor_killer        +       +       +       +       +       +       +       +       -       +       -       -       +       -       -       near
+actor_army          +       +       +       +       +       +       +       +       -       +       -       -       +       -       -       near
+actor_monolith      +       +       +       +       +       +       +       +       -       +       -       -       +       -       -       near
+actor_zombied       +       +       +       +       +       +       +       +       -       +       -       -       +       -       -       near
+
+kind of squad       trade   visit   search  patrol  guide   leaving relief  hunt    toll    missing caravan raid    answer  study   wander  least, and what else holds
+army                +       +       +       +       +       +       +       +       +       +       +       +       +       +       +       3
+bandits             +       +       +       +       +       +       +       +       +       +       +       +       +       +       +       1
+company             +       +       +       +       +       +       +       +       +       +       +       +       +       +       +       1
+loners              +       +       +       -       +       +       +       +       -       +       o       -       +       +       +       1
+monolith            +       +       +       +       +       +       +       +       +       +       +       +       +       +       +       1
+section             +       +       +       +       +       +       +       +       +       +       +       +       +       +       +       2
+zombied             -       -       -       -       -       -       -       -       -       -       -       -       -       -       +       1
+army_elite          -       -       -       -       -       -       -       -       -       -       -       +       -       -       -       3
+scientists          +       +       +       +       +       +       +       +       +       +       +       +       +       +       +       1 a guard for each
+scientists_guards   -       -       -       -       -       -       -       -       -       -       -       -       -       -       -       1 by order alone
+snipers             -       -       -       -       -       -       -       -       -       -       -       +       -       -       -       1 never in the first line
+sentries            -       -       -       -       -       -       -       -       -       -       -       -       -       -       -       1
+others              +       +       +       +       +       +       +       +       +       +       +       +       +       +       +       1
+
+step of rank        trade   visit   search  patrol  guide   leaving relief  hunt    toll    missing caravan raid    answer  study   wander  hardest region alone and led, and what else holds
+1                   +       +       +       o       -       +       o       +       o       o       o       -       +       o       +       20 55 does not lead not at night not at an outer post
+2                   +       +       +       +       +       +       +       +       +       +       +       o       +       +       +       60 90
+3                   +       +       +       +       +       +       +       +       +       +       +       +       +       +       +       90 100
+4                   +       +       +       +       +       +       +       +       -       +       +       +       +       +       +       100 100
+
+who takes whose people
+stalker             csky bandit dolg freedom killer
+csky                stalker
+bandit              stalker
+dolg                stalker
+freedom             stalker
+killer              stalker

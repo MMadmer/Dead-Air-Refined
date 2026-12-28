@@ -12,7 +12,7 @@
 #include "level/voxel_terrain_game.h"
 #include "level/crowd_level.h"
 #include "level/small_animals.h"
-#include "run/far_life_game.h"
+#include "run/life_far.h"
 #include "script/effects_script.h"
 #include "level/level_air.h"
 #include "level/level_roads.h"

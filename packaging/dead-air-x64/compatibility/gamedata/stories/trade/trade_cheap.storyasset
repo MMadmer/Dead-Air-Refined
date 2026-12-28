@@ -1,0 +1,20 @@
+-- Somebody bought from a trader who has too much of it: `amount` is his stock in percent of the usual one.
+return {
+    story = 1,
+    event = "bought",
+    when = { amount = 130 },
+    loud = 25,
+    rest = "1d",
+
+    cast = { buyer = {}, other = {} },
+
+    lines = {
+        {
+            rus = { "$other сегодня больно щедрый - загляните, как время будет. $thing почти задаром, да и на остальной товар цены неплохие.",
+                    "$thing сегодня по хорошей цене продаётся, кому надо - бегом к торговцу." },
+            eng = { "$other is awfully generous today - drop in when you have time. $thing almost for free, and the other prices are not bad either.",
+                    "$thing sells at a good price today, whoever needs it, run to the trader." },
+            does = { {"tie", "buyer", "other", 3} },
+        },
+    },
+}

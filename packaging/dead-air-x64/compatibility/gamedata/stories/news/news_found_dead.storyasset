@@ -1,0 +1,19 @@
+-- One who did not come home has been found, too late.
+return {
+    story = 1,
+    on = "found_dead",
+    loud = 45,
+
+    cast = {
+        finder = { part = {"did", "saw", "heard", "told"} },
+        victim = {},
+    },
+
+    lines = {
+        {
+            rus = "Найден $victim, $place. Мёртв.",
+            eng = "$victim was found $place. Dead.",
+            tells = true,
+        },
+    },
+}

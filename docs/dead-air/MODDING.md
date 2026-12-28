@@ -30,6 +30,8 @@ Spawn ids: every module holds a range of ids for the objects its spawn layers ad
                      ; reaches the sections that inherit the key (below,
                      ; "Patches of any config")
   **/*.itemasset     ; items, new ones and changes of the game's ("A module's items")
+  **/*.storyasset    ; stories people write to each other over their PDAs, new ones
+                     ; and changes of the game's (STORIES.md)
   patch/*.xmlp       ; XML DOM patches: <xms-patch target="ui\file.xml">
                      ; <append into="a:b"/>, <set-attr/>, <replace/>, <remove/>
   spawn/*.xspawn     ; additive spawn ops:
@@ -670,10 +672,13 @@ locked          = agr_level_changer_to_garbage ; these level changers start clos
   population the mode does not keep out of the new game's spawn in memory,
   BEFORE any module op runs - a module's own objects are never "the original
   game". Classification: a squad section with a `story_id` is an original
-  character, a `monster*` faction a mutant, the rest random stalkers. What the
-  game's SCRIPTS create - the simulation's initial fill, smart terrain
-  respawns, story effects - is filtered by `xms_world.script` with the same
-  rules (a story effect creating a random squad is a story beat and passes).
+  character, a `monster*` faction a mutant, the rest random stalkers. (The life
+  of the world asks more: such a squad is of a story for it only when something
+  asks for that id, [`LIFE.md`](LIFE.md), 5.) What the
+  game's SCRIPTS create - the first population of a new game, story effects - is
+  filtered by `xms_world.script` with the same rules (a story effect creating a
+  random squad is a story beat and passes). The life of the world asks the same
+  of every line a terrain has before anybody is born by it.
   Jobs and story tasks are hidden by dialog preconditions Refined appends to
   the base dialogs (`patch\dead_air_x64_world.xmlp`: `xms_world.allow_npc_quests`
   and `allow_story_quests`); a talk already running is never cut.
@@ -820,6 +825,7 @@ return {
   money = { min = 100, max = 500, infinite = false },
   supplies = { { section = "medkit", count = 2 }, "bread" },
   squad = false,                                -- no one-man squad section
+  life_class = "household",                     -- the life_* keys, see "The life of the world"
   trade = { ... },                              -- see below
 }
 ```
@@ -938,7 +944,7 @@ k = 1
   death_generic` answers `misc\death_generic.ltx: item_count.my_mod_sil` with the module and what it
   does.
 - The game's own overlays (`dead_air_x64_ai.ltx`, `dead_air_x64_pda3d_items.ltx`,
-  `dead_air_x64_animations.ltx`) are in before the module stage: a module patches and inherits
+  `dead_air_x64_animations.ltx`, `dead_air_x64_life.ltx`) are in before the module stage: a module patches and inherits
   their sections like any other of the game's. So are the keys the game sets on its own sections
   (`dead_air_x64_aim_zoom.ltx`, `dead_air_x64_lamps.ltx`): a `#file` naming either is a patch of
   those sections.
@@ -5720,6 +5726,188 @@ on the loading screen, anywhere.
 - With the mode off a sound costs one flag test more than before; with it on, a sound's name is matched once and
   the answer is kept.
 
+## The life of the world
+
+Squads, people, beasts, terrains and the Zone itself go on by one simulation, near the player and a level away alike:
+people have a calling, a home, a day and something they live for; factions hold places, send caravans and fight; beasts
+eat, breed and move; the Zone ages. What happened stands in a journal, and what somebody does has a reason that can be
+asked for. How it works is in [`LIFE.md`](LIFE.md); an engine that has it states the ability `life`.
+
+**A module made before it needs no change.** Its squads, characters and terrains live in this world by what their sections
+already say. A squad its scripts lead (`scripted_target` and the like) is left to them, whoever stands in a story or in a
+task may not be lost, and a function of the base scripts a module has replaced goes on deciding (`life_decisions` in the
+console names each decision and who holds it).
+
+### Its rows
+
+All its numbers stand in `configs\dead_air_x64_life.ltx`, with a comment over each table that says what its keys mean and
+how values are written. The file is laid over `system.ltx` before the modules, so a module's `.ltxp` changes any key of
+it, and a section of `configs\xms\*.ltx` with one of these prefixes is one more row.
+
+| Section | Holds |
+|---|---|
+| `[life]` | needs, arrivals and births, tension, the choice of what to do, fights far away, news |
+| `[life_faction_<community>]` | what a community does and how far it goes, its council, squads, callings, sources |
+| `[life_pair_<one>_<other>]` | how two communities deal with each other: neutral, prey, war, blood; the bounds of their relation, and the `enmity` that stays between them |
+| `[life_squad_<kind>]`, `[life_rank]` | kinds of squads by their sections, and what each step of rank may do |
+| `[life_calling_<name>]`, `[life_day_<name>]` | what somebody does for a living, and the hours of his day |
+| `[life_activity_<name>]`, `[life_outing_<name>]` | what is done at a place, and what one leaves it for |
+| `[life_dream_<name>]`, `[life_origin_<name>]` | what somebody lives for, and why he came |
+| `[life_family_<name>]` | families of beasts by class, species or section |
+| `[life_hazard_<name>]`, `[life_zone]`, `[life_curve_<name>]`, `[life_region_<name>]` | emissions and storms, the age of the Zone and what it changes, the regions |
+| `[life_goods_<name>]`, `[life_news]` | what bases use up and trade, and what is told of it |
+
+`[life_faction_default]`, `[life_pair_default]` and `[life_family_default]` fill what a row does not say. A value that is
+no good is one line in the log with its section and key, and the default stands. A row is taken out with `[!section]`.
+
+An outing and a community of a module:
+
+```ini
+[life_outing_mushrooms]
+kind    = go
+goal    = field, shelter
+weight  = 0.6
+people  = 1-2
+hours   = 6-11
+stay    = 90m-3h
+meets   = food:0.5, pay:0.2
+say     = st_example_mushrooms       ; "I am off for mushrooms $place."
+
+[life_faction_example]
+acts    = default:always, raid:never, toll:never, mushrooms:always
+reach   = near
+council = base
+people  = 1-3
+sources = example_smart_terrain_road
+
+[life_pair_example_default]
+kind    = neutral
+```
+
+What a row of the module names in turn (`acts`, `callings`, `day`) is the name of a section without its prefix.
+
+A game mode states its rules as data too: `configs\dead_air_x64_life_modes.ltx` names, by the function that tells whether
+a mode goes, a section with what the mode asks of squads and packs. A module that brings a mode adds a line to
+`[life_modes]` and that section by a `.ltxp` with `#file dead_air_x64_life_modes.ltx`.
+
+A script of a module that reads the age of the Zone by a function of its own names it in `age_functions` of `[life_zone]`;
+while it runs, the date it asks for is the one that belongs to the age. A listed function that hands its work on with
+`return other(n)` has ended by then, so `other` is listed as well. Within a birth the age is that of the region.
+
+What people write to each other over their PDAs are `.storyasset` files: [`STORIES.md`](STORIES.md).
+
+### Keys on what a module already has
+
+All of them are optional, inherited like any key, and patchable. The game derives each from the rest of the data when it
+is not there; a key states it outright.
+
+| Where | Key | Says |
+|---|---|---|
+| the section of a character or of its squad, or `[life]`, `[logic]` of its custom data | `life_class` | `free`; `household`: belongs to a place and stays; `tethered`: moves, but may not be lost; `fixed`: the life never touches him |
+| | `life_may_die` | `yes`, `no`: whether the life far from the player may kill him |
+| | `life_calling` | a row `[life_calling_*]` |
+| | `life_traits` | `courage:40, greed:-20`; also `loyalty`, `company`, `diligence`, -100 to 100 |
+| | `life_home` | the terrain he lives at; read of a squad as well |
+| | `life_succession` | the section of whoever takes his place when he is dead |
+| `[smart_terrain]` of a terrain | `life_kind` | a list of `base`, `camp`, `outpost`, `shelter`, `field`, `lair`, `source`, `neutral`, `underground` |
+| | `life_neutral`, `life_can_fall` | nobody attacks anybody there; it may be a stake of a war |
+| | `life_source` | communities whose people enter the Zone there |
+| | `life_region` | the region it belongs to, when it is not that of its level |
+| the `[logic@...]` section of an exclusive job | `life_seats` | the seat it is: `bed`, `fire`, `post`, `walk`, `lookout`, `counter`, `bench`, `shelter`, `field`, `ground` |
+| | `life_activity`, `life_hours` | what is done at it, a row `[life_activity_*]`; when: `8-20` |
+| the section of an item | `life_fixed` | `true`: nobody picks it up, takes it from a body, sells it or loses it on the road |
+
+A module's character has the same keys in its `.npcasset`; `life_traits` is a table there:
+
+```lua
+return {
+  npc = 1, id = "innkeeper", name = "...", visual = [[actors\example\innkeeper]], community = "example",
+  life_class = "household", life_calling = "barman", life_home = "example_smart_terrain_inn",
+  life_traits = { company = 60, courage = -30 }, life_succession = "example_innkeeper_son",
+}
+```
+
+### `xms.life`
+
+The namespace is there from the start of every game, with modules or without, before the scripts of the modules run;
+`xms.life_api` is its version. Every answer is a copy of what the simulation has published last: it costs no waiting, and
+writing into it changes nothing. Whoever or whatever is not known answers nil, and so does everything while no game is
+loaded. Times are seconds of the game since it was begun, `xms.life.now()` now; parts of a whole are fractions. A person
+is named by the id of his object, by `{ serial = n }`, a number that is his for all time, or by a row that names him; the
+player is id 0.
+
+| Call | Answers |
+|---|---|
+| `person(who)` | `serial`, `id`, `name`, `community`, `calling`, `class`, `rank`, `step`, `health`, `money`, `activity`, `since`, `ends`, `seat`, `home`, `squad`, `outing`, `goal`, `place`, `level`, `x`, `y`, `z`, `origin`, `dream`, his character, ties, memories and counts; of the dead `serial`, `name`, `gone` and `incident`, the entry he left with |
+| `people{ community, calling, class, step, place, level, limit }` | a list of the same rows, 64 unless `limit` says more, 1024 at most |
+| `group(squad)` | a squad or a pack: `key`, `id`, `community` or `family`, `kind`, `count`, `members`, `leader`, `home`, `state` (`stays`, `walks`, `fights`), `ends`, `outing`, `goal`, `urgency`, `reasons`, `carries`, the flags `online`, `held`, `protected`, `household`, `newcomers`, `hides` and `captive`, and `order` with its `owner`, `purpose` and `to` |
+| `place(terrain)` | `owner`, `first_owner`, `garrison`, `room`, `stay`, `coming`, `beasts`, `fear`, `kinds`, `seats` by kind with `all` and `taken`, `groups`, `store` with the days, the index of supply and what is ordered of each good, `artefacts`, `attacks`, `changed`, `cleared`, `told`, `claimed_by` |
+| `faction(community)` | `people`, `squads`, `places`, `bases`, its war, its relations |
+| `nest(terrain)` | the packs there, the families its lines admit, and what the region feeds |
+| `incidents{ since, after, place, kind, about, limit }` | the journal, newest first, 32 entries unless `limit` says more, 1024 at most: `number`, `time`, `kind`, `cause`, `weight`, `who`, `whom` with `_id` and `_serial`, `community`, `family`, `squad`, `place`, `level`, `x`, `y`, `z`, `seen`. `kind` is one or a list, `about` a person or a name, `after` a number of an entry |
+| `why(who or squad)` | `outing`, `activity`, `to`, `urgency`, `text` in his own words, `reasons`: up to three rows `{ name, text }` |
+| `air{ since, after, channel, limit }` | what was written over the air, newest first, 20 lines unless `limit` says more, 512 at most: `number`, `time`, `talk`, `who`, `to`, `channel`, `text` |
+| `now()`, `age([region])`, `clock()`, `speed_owner()` | the time; the age of the Zone or of a region in days; `{ age, speed, ceiling, owner }`; who holds the speed |
+
+The kinds of the journal are the keys of `[life_news]`.
+
+| Call | Does |
+|---|---|
+| `order(squad, { to, owner, purpose, ends, hold })` | sends a squad to a terrain. `ends` is a time it is over at, in the future, `hold` keeps it there once it has come. `led = true` only states whose the squad is: the script leads it itself |
+| `release(squad, owner)` | takes the order back |
+| `keep(who, class, reason)`, `free(who, reason)` | keeps somebody `household`, `tethered`, `fixed` or `on_duty` (with the player); each holder gives back his own reason alone |
+| `claim(terrain, reason[, false])` | no order of the life leads there, nobody else takes the place |
+| `tell{ kind, place, about, weight, text }` | an entry of the module's own kind in the journal: a name none of `[life_news]` has, a text of 256 characters at most |
+| `bring{ section, source, home }` | a squad of that section enters the Zone by a source and settles; one of the two is named at least |
+| `set_speed(speed[, owner])`, `add_days(days)`, `set_ceiling(days)` | how fast the Zone ages, 1 being day for day and 16 the most. With an owner the speed is held until `set_speed(nil, owner)`; without one it is the player's own choice and false while somebody holds it. `set_ceiling()` gives back the ceiling of the data, 0 is none |
+
+A call that asks for a change answers true when it was accepted; the change shows in the answers a moment later. Orders,
+reasons, claims and held speeds are kept in the save with their owner, and **what a module holds is given back when the
+module is gone**: begin the name of an owner or a reason with the id of the module.
+
+```lua
+local life = xms and xms.life
+if (life) then
+	local smith = life.person(npc:id())
+	if (smith and smith.home == "example_smart_terrain_inn") then
+		life.keep(npc:id(), "household", "example.mod.smith")
+	end
+	life.order(squad_id, {
+		to = "example_smart_terrain_road", owner = "example.mod.patrol", purpose = "patrol",
+		ends = life.now() + 6 * 3600, hold = true,
+	})
+	life.tell({ kind = "example_wedding", place = "example_smart_terrain_inn", weight = 60, text = "st_example_wedding" })
+end
+```
+
+### Its callbacks
+
+For `RegisterScriptCallback`; the names are there before any module starts. They are told within half a millisecond of a
+frame, so of many things at once the last may come some frames later, in their order.
+
+| Callback | Arguments |
+|---|---|
+| `life_on_incident` | a row of `incidents` |
+| `life_on_leave` | the same of somebody who died or left the Zone |
+| `life_on_said` | a row of `air` |
+| `life_on_owner` | the row of a terrain, its owner now, its owner before; nil for nobody |
+| `life_on_outing` | the row of a squad that has set out |
+| `life_on_seat` | the id of a person, `{ serial, activity, ends, kind, place, x, y, z }`: he was given something to do |
+| `life_on_age` | the age of the Zone in days and its speed: with each day, and whenever its clock is changed |
+| `life_on_leap` | the seconds that passed at once, ten minutes and more: a sleep, a way between levels |
+
+Quests and behaviour graphs have the condition kinds `event.incident`, `incident_happened`, `person_is`, `place_held_by`
+and `zone_age`, and the actions `squad.order` and `squad.release` (`NQ_RUNTIME.md`).
+
+### In the console
+
+`life_who`, `life_why`, `life_place` and `life_faction` say who somebody is, why he goes where he goes and what his frame
+closed to him, what a place holds and how a community stands; without an argument they are about whomever the player
+looks at, the place he is at, or all communities. `life_decisions` names who holds each decision and what a frame costs,
+`life_map` draws the life over the map of the PDA, `life_check` holds it against its invariants, `life_facts <file>`
+records what the game tells it, `life_stories` reads the stories again and says what is wrong with them. `life_days <n>`
+lets up to 365 days pass, in the debug mode of the game (`-dbg`) alone.
+
 ## NPC AI: what scripts and configs see now
 
 Human NPCs perceive, remember and talk on their own (`NPC_AI.md`); mutants hunt as before, by rows that a config may
@@ -5789,8 +5977,8 @@ names `actor_has_weapon` goes before the common answer, so a camp that forbids w
   `dead_air_x64_ai_social.on_social_step(npc, role, step, previous, temper, cause, about)` are called by the engine for
   every change, once a frame at most. A mod that wants to hear of them wraps them and calls the original.
 - A logic with `guard` in the name of its section or its file belongs to a guard, who comes when a frightened person
-  calls; other words go into `guard_words`. Persons with a story id, givers of a task, persons with a logic written by
-  hand and persons whose `combat_ignore_cond` holds for the player warn but never open fire.
+  calls; other words go into `guard_words`. Persons whose `class` in `xms.life.person` is `fixed` or `tethered`, givers of
+  a task and persons whose `combat_ignore_cond` holds for the player warn but never open fire.
 - The words are paths in `[ai_social_voice]`, below the voice of the person and without the number at the end. A new
   voice speaks as soon as it has one of the recordings; a voice without the warnings never opens fire.
 - `ai_feature social 0` switches all of it off and gives the base scripts back.

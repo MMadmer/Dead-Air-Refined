@@ -1406,19 +1406,26 @@ level that is up are shown there all the same: figures where they can be seen, t
 night. It is a picture. No script finds or counts a figure, no creature senses one, nothing hits one, none makes a sound,
 and nothing of it is saved.
 
-**The simulation is read, never changed.** `src/xrGame/alife/far_reader.h` holds the simulator by a `const` reference and
-answers with values (`src/xrCrowd/FarReport.h`); `src/xrGame/run/far_life_game.cpp` adds what the tables of the scripts say
-of the place and the job of a member, read as they lie there, without a call into a script. What shows the squads knows
-the interface `crowd::far_life::Source` alone, every method of which is `const` and gives copies. The two files have a rule of
-their own in `tools/check/layers.py`, which refuses every name that could change, choose or note anything. In a frame 16 of
-all scheduled objects are looked at, 8 squads and 12 members are read; only as a level comes up all of them are gone through
-once.
+**The life is read, never changed.** `src/xrGame/alife/far_reader.h` is the one source of the picture. It answers from the
+published state of the life of the world (`src/xrGame/alife/life_view.h`, [`LIFE.md`](LIFE.md), "Near and far"): which stretch of
+its way a squad is on and how far along it, at which place it stays, what each of its people is about and where he has his
+seat. From the simulator, held by a `const` reference, come the bodies: who lives, how he looks and what he carries, the
+squads a script leads, and creatures without a squad. As long as there is no life - in the first moments of a world - the
+simulator answers for all of them, and with the first state of the life everything is read anew. No table of a script is
+read, and no job and no community is known by name: whether a torch may burn is a property of the community and of the
+occupation in the rules of the life (`lamps`, `lit`). `src/xrGame/run/life_far.cpp` gives the source to the stage as a level
+comes up, and tells it every frame where the player is and which torches and camp fires burn. What shows the squads knows the
+interface `crowd::far_life::Source` alone (`src/xrCrowd/FarReport.h`), every method of which is `const` and gives copies. The
+two files have rules of their own in `tools/check/layers.py`, which refuse every name that could change, choose or note
+anything, and every one of a script. In a frame 16 of all squads and lone creatures are looked at, 8 squads and 12 members are
+read; only as a level comes up all of them are gone through once.
 
 **Where a figure is** (`FarRoutes`, `FarSquads`). A squad on its way goes from point to point over the ground of the level
-(`Ways`, as a crowd does) at the pace the simulation has, two metres behind the place it says. Nobody goes through a wall:
+(`Ways`, as a crowd does) at the pace the life has, two metres behind the place it says. Nobody goes through a wall:
 where no way over the ground is known yet nobody is shown. A squad that rests stands where its members will become objects:
-at the place of the job the scripts have given each, where they stood last, or where the server has them, in this order.
-What they do there goes by the name of the job: they sit at a camp fire, sleep, keep guard, walk about or stand. As the
+each at his seat - of whoever walks a way, at the point of it he has come to by now - and without one where the simulator
+has him. What he does there is what his occupation shows: he sits, sleeps, keeps guard, walks about or stands; beasts walk
+about. So a figure and the object it becomes are at the same place and at the same thing. As the
 player comes nearer, the time until the squad becomes real is foretold from his distance and speed, and each member goes to
 his place in that time. A squad that is put somewhere else at once - more than twenty metres from where it is shown - is
 taken there at once: the figures fade where they are and appear at the other place.
@@ -1460,8 +1467,8 @@ the view or ten degrees beside it; one is made a frame. The quality of the effec
 The nearest go first. Where the weather hides everything beyond the online radius, and on a level that is smaller than it,
 nothing of all this runs.
 
-**Lights.** People light their torches at the hours the scripts have (from 19 o'clock on until the hour of 5 is over), but for zombies, those who sleep, sit
-at a fire or keep hidden at their job. A torch is brightest to whoever stands in its way and faint from the side and from
+**Lights.** People light their torches at the hours the scripts have (from 19 o'clock on until the hour of 5 is over), but for
+those of a community without lamps and those whose occupation is done without a light. A torch is brightest to whoever stands in its way and faint from the side and from
 behind; nearer than 500 metres it has a faint patch on the ground before it. When its owner has become an object, the point
 burns as his torch does and fades between 200 and 120 metres. A camp fire burns when people of a resting squad are within 14
 metres of it, unless the rain puts it out under the open sky; one that is an object burns as the object does. Its glow stands
