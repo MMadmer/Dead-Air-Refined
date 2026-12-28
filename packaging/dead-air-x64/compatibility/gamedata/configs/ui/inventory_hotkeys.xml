@@ -18,7 +18,7 @@
                   tells, with label)
      action     - an item's: move (the whole pile where a double click sends one), move_one, split,
                   use, drop, drop_stack, pick (for a comparison);
-                  the window's: toggle_panel, compare, clear_picks; a hold's: pristine;
+                  the window's: toggle_panel, compare, clear_picks, sort; a hold's: pristine;
                   script:<module>.<function> - called with the item's game object (nil for a key
                   with nothing under the cursor) and the window: "inventory", "trade", "loot", "upgrade"
      windows    - inventory, trade, loot, upgrade, all (a comma list); with none it neither works nor is
@@ -60,6 +60,10 @@
 		caption_trade="st_da_hk_take_all_trade" caption_loot="st_da_hk_take_all_loot"/>
 	<hotkey id="give_all" group="deal" trigger="none" label="st_da_hk_ctrl|action:sprint_toggle" windows="trade,loot"
 		caption_trade="st_da_hk_give_all_trade" caption_loot="st_da_hk_give_all_loot"/>
+
+	<!-- the side the player is on; the button of the gamepad is not listed, its sign stands beside the sorting -->
+	<hotkey id="sort" group="deal" trigger="key:T" action="sort" windows="inventory,trade,loot" caption="st_da_hk_sort"/>
+	<hotkey id="sort_pad" group="deal" trigger="key:gpRIGHT_STICK" action="sort" windows="inventory,trade,loot"/>
 
 	<!-- comparing -->
 	<hotkey id="pick_mmb" group="compare" trigger="mmb" action="pick" windows="all" caption="st_da_hk_pick"/>

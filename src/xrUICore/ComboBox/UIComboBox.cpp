@@ -208,7 +208,7 @@ void CUIComboBox::enable_id(int id)
         m_disabled.erase(it);
 }
 
-void CUIComboBox::SetCurrentOptValue()
+void CUIComboBox::ShowOptValue()
 {
     Close();
     m_list_box.Clear();

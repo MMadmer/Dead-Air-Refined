@@ -11,10 +11,11 @@ def wheel(p):
     p.comment('Ten fixed places round the middle of the screen, held open with one button. The view draws them: outer and inner '
               'are the radii of the ring, cell the side of a cell of the bag past which no picture is enlarged (units of 768 '
               'lines). dead: how far the stick is pushed before it points. hold: how long the button is held before the wheel '
-              'opens (seconds); let go earlier, it takes the previous weapon. The looks are the wheel_* of ui_theme.xml.')
+              'opens (seconds); let go earlier, it takes the previous weapon. slowest: the pace the game '
+              'keeps meanwhile, a share of its own. The looks are the wheel_* of ui_theme.xml.')
     cx, cy = p.W / 2, p.H / 2
     num = layout.num
-    with p.node('weapon_wheel', outer=num(OUTER * U), inner=num(INNER * U), cell=num(layout.CELL * U), dead='0.45', hold='0.18'):
+    with p.node('weapon_wheel', outer=num(OUTER * U), inner=num(INNER * U), cell=num(layout.CELL * U), dead='0.45', hold='0.18', slowest='0.25'):
         p.comment('the name of what is pointed at; one too long for the line is set smaller, in two')
         p.head('title', cx - 170, cy - 46, 340, 56, size=40, align='c')
         p.text('title_long', cx - 170, cy - 74, 340, 80, size=26, align='c', valign='b', stencil=True, wrap=True)

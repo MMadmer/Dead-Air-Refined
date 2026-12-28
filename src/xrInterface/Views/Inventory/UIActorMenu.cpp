@@ -116,6 +116,7 @@ void CUIActorMenu::SetMenuMode(EMenuMode mode)
                 return;
         }
         m_other_side = false;
+        std::ranges::fill(m_stood, SStood{});
         ShowParts();
         SyncInput();
         if (mode == mmUpgrade)
@@ -333,13 +334,18 @@ void CUIActorMenu::UpdateFocus()
     CUIDragDropListEx* const list = FocusedList();
     if (!list)
         return;
-    const EDDListType type = GetListType(list);
-    const bool other_side = type == iDeadBodyBag || type == iPartnerTradeBag || type == iPartnerTrade;
+    const bool other_side = OfOtherSide(list);
     if (other_side != m_other_side)
     {
         m_other_side = other_side;
         SyncInput();
     }
+}
+
+bool CUIActorMenu::OfOtherSide(CUIDragDropListEx* list)
+{
+    const EDDListType type = GetListType(list);
+    return type == iDeadBodyBag || type == iPartnerTradeBag || type == iPartnerTrade;
 }
 
 bool CUIActorMenu::NeedCenterCursor() const
@@ -387,37 +393,64 @@ bool CUIActorMenu::FocusOn(CUIDragDropListEx* list)
     return cell != nullptr;
 }
 
+bool CUIActorMenu::OnSide(size_t side, const std::function<bool(CUIDragDropListEx*)>& fits) const
+{
+    const auto any = [&](std::initializer_list<eActorMenuListType> lists)
+    { return std::ranges::any_of(lists, [&](eActorMenuListType id) { return m_pLists[id] && fits(m_pLists[id]); }); };
+    switch (m_currMenuMode)
+    {
+    case mmTrade: return side ? any({eTradePartnerBagList, eTradePartnerList}) : any({eTradeActorBagList, eTradeActorList});
+    case mmDeadBodySearch: return any({side ? eSearchLootBagList : eSearchLootActorBagList});
+    default: break;
+    }
+    if (!side)
+        return any({eInventoryBagList});
+    for (int id = eInventoryKnifeList; id <= eInventoryDetectorList; ++id)
+    {
+        if (m_pLists[id] && fits(m_pLists[id]))
+            return true;
+    }
+    return m_pQuickSlot && fits(m_pQuickSlot);
+}
+
+// From a button the way is to the bag.
+size_t CUIActorMenu::OtherSide() const
+{
+    CUIDragDropListEx* const now = FocusedList();
+    return !now || OnSide(1, [now](CUIDragDropListEx* list) { return list == now; }) ? 0 : 1;
+}
+
+bool CUIActorMenu::MayStepPane() const
+{
+    const size_t to = OtherSide();
+    return (to && m_currMenuMode == mmUpgrade) || OnSide(to, [](CUIDragDropListEx* list) { return first_shown(list) != nullptr; });
+}
+
 void CUIActorMenu::StepPane()
 {
-    // The bag, what is worn, the other side with its table: each pane is entered at the first thing it has. The bench
-    // has none.
-    if (m_currMenuMode == mmUpgrade && m_pUpgradeWnd && FocusedList())
+    auto& focus = UI().Focus();
+    const size_t to = OtherSide();
+    if (CUIDragDropListEx* const now = FocusedList())
+        m_stood[1 - to] = {now, focus.GetFocused()->GetAbsoluteCenterPos()};
+
+    // The bench has no list to enter.
+    if (to && m_currMenuMode == mmUpgrade && m_pUpgradeWnd)
     {
         if (CUIWindow* const entry = m_pUpgradeWnd->PadEntry())
         {
-            UI().Focus().SetFocused(entry);
+            focus.SetFocused(entry);
             return;
         }
     }
-    xr_vector<xr_vector<CUIDragDropListEx*>> panes(3);
-    const bool trade = m_currMenuMode == mmTrade;
-    panes[0] = {GetListByType(iActorBag), trade ? m_pLists[eTradeActorList] : nullptr};
-    for (int id = eInventoryKnifeList; id <= eInventoryDetectorList; ++id)
-        panes[1].push_back(m_pLists[id]);
-    panes[1].push_back(m_pQuickSlot);
-    panes[2] = trade ? xr_vector<CUIDragDropListEx*>{m_pLists[eTradePartnerBagList], m_pLists[eTradePartnerList]} :
-                       xr_vector<CUIDragDropListEx*>{m_pLists[eSearchLootBagList]};
-
-    CUIDragDropListEx* const now = FocusedList();
-    const auto at = std::ranges::find_if(
-        panes, [&](const xr_vector<CUIDragDropListEx*>& pane) { return now && std::ranges::contains(pane, now); });
-    const size_t from = at == panes.end() ? panes.size() - 1 : size_t(at - panes.begin());
-    for (size_t step = 1; step <= panes.size(); ++step)
+    if (const auto& [list, at] = m_stood[to]; list && list->IsShown())
     {
-        const auto& pane = panes[(from + step) % panes.size()];
-        if (std::ranges::any_of(pane, [this](CUIDragDropListEx* list) { return FocusOn(list); }))
+        if (const CUIWindow* const cell = focus.Nearest(at, list))
+        {
+            focus.SetFocused(cell);
             return;
+        }
     }
+    std::ignore = OnSide(to, [this](CUIDragDropListEx* list) { return FocusOn(list); });
 }
 
 EDDListType CUIActorMenu::GetListType(CUIDragDropListEx* l)

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools\ui\weapon_wheel_layout.py: change it there. -->
 <w under_mods="whole">
-    <!-- Ten fixed places round the middle of the screen, held open with one button. The view draws them: outer and inner are the radii of the ring, cell the side of a cell of the bag past which no picture is enlarged (units of 768 lines). dead: how far the stick is pushed before it points. hold: how long the button is held before the wheel opens (seconds); let go earlier, it takes the previous weapon. The looks are the wheel_* of ui_theme.xml. -->
-    <weapon_wheel outer="290.13" inner="152.18" cell="41.24" dead="0.45" hold="0.18">
+    <!-- Ten fixed places round the middle of the screen, held open with one button. The view draws them: outer and inner are the radii of the ring, cell the side of a cell of the bag past which no picture is enlarged (units of 768 lines). dead: how far the stick is pushed before it points. hold: how long the button is held before the wheel opens (seconds); let go earlier, it takes the previous weapon. slowest: the pace the game keeps meanwhile, a share of its own. The looks are the wheel_* of ui_theme.xml. -->
+    <weapon_wheel outer="290.13" inner="152.18" cell="41.24" dead="0.45" hold="0.18" slowest="0.25">
         <!-- the name of what is pointed at; one too long for the line is set smaller, in two -->
         <title x="391.11" y="351.29" width="241.78" height="39.82">
             <text font="graffiti32" font_size="28.44" align="c" vert_align="c" color="$text"></text>

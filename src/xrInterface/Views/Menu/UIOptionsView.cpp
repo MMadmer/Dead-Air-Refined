@@ -6,6 +6,7 @@
 
 #include "xrEngine/xr_input.h"
 #include "xrInterface/Model/Options.h"
+#include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrUICore/FontManager/FontManager.h"
 #include "xrUICore/Static/UIPadGlyph.h"
 #include "xrUICore/Static/UIShape.h"
@@ -76,6 +77,9 @@ void CUIOptionsView::Look(pcstr kind)
     const auto found = std::ranges::find_if(Names, [kind](pcstr name) { return 0 == xr_strcmp(name, kind); });
     m_kind = found == std::end(Names) ? Kind::World : Kind(found - std::begin(Names));
     m_stick->Show(m_kind == Kind::Stick);
+    for (CUIWindow* over = GetParent(); over; over = over->GetParent())
+        if (auto* const dialog = smart_cast<CUIDialogWnd*>(over))
+            dialog->WatchSticks(m_kind == Kind::Stick);
     m_pad_there = pInput->IsControllerAvailable();
     StayAwake(m_kind == Kind::Stick || m_kind == Kind::Pad || SeesLevel());
 }
@@ -117,9 +121,8 @@ void CUIOptionsView::Update()
     if (m_kind != Kind::Stick)
         return;
 
-    // The one that is held further; what the inner dead zone swallows is the middle.
-    const auto& axes = pInput->iGetAsyncControllerState().axis;
-    const ControllerAxisState& held = axes.left.magnitude > axes.right.magnitude ? axes.left : axes.right;
+    // The right one: the left goes on through the rows. What the inner dead zone swallows is the middle.
+    const ControllerAxisState& held = pInput->iGetAsyncControllerState().axis.right;
     Fvector2 at{};
     if (held.magnitude > 0.f)
     {

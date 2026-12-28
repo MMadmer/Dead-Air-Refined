@@ -51,7 +51,6 @@ theme               = own, ui_theme
 interface_colors    = button, btn_interface_colors, text=st_da_colors_open, run=dar_ui_colors
 ui_scale            = track, ui_scale, percent, int=1, step=5
 dialog_position     = choice, dar_dialog_position, 0:ui_mm_dialog_position_left, 1:ui_mm_dialog_position_center, 2:ui_mm_dialog_position_right
-item_icons_3d       = check, ui_icons_3d
 instant_inventory   = check, dar_instant_inventory
 marks_caches        = own
 marks_places        = own
@@ -73,7 +72,7 @@ community_links     = check, dar_community_links
 [groups]
 order =
 
-; Switches of gameplay_options that are not shown, <option> = [<the value it is given for good>].
+; Switches of gameplay_options that are not shown. What the player has set by them stays as it is.
 [hidden]
 ; Revolution II (DAR2): "NPCs rob stashes" - nothing reads the switch, the stash thieves run anyway.
 npc_steal_box
@@ -83,8 +82,6 @@ consumable_animation
 ; Fights far from the player: the life of the Zone has one simulation, which fights them by itself. The
 ; key enable_offline_battles of axr_options.ltx stays readable for scripts.
 offline_battles
-; A helicopter always sounds; how loud, the volume of the sounds says.
-heli_engine_sound = true
 
 ; List options that pick the language of the texts. They offer only the translations actually
 ; installed, and are left out when there is one.

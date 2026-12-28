@@ -795,7 +795,7 @@ void CUIButton::script_register(lua_State* luaState)
             .def("SetValue", &CUITrackBar::SetValue)
             .def("SetOptIBounds", &CUITrackBar::SetOptIBounds)
             .def("SetOptFBounds", &CUITrackBar::SetOptFBounds)
-            .def("SetCurrentValue", &CUITrackBar::SetCurrentOptValue)
+            .def("SetCurrentValue", +[](CUITrackBar* self) { self->SetCurrentOptValue(); })
     ];
 }
 
@@ -855,8 +855,8 @@ void CUIComboBox::script_register(lua_State* luaState)
             .def("GetTextOf", &CUIComboBox::GetTextOf)
             .def("SetText", &CUIComboBox::SetText)
             .def("ClearList", &CUIComboBox::ClearList)
-            .def("SetCurrentValue", &CUIComboBox::SetCurrentOptValue)
-            .def("SetCurrentOptValue", &CUIComboBox::SetCurrentOptValue)
+            .def("SetCurrentValue", +[](CUIComboBox* self) { self->SetCurrentOptValue(); })
+            .def("SetCurrentOptValue", +[](CUIComboBox* self) { self->SetCurrentOptValue(); })
             .def("SetCurrentIdx", &CUIComboBox::SetSelectedIDX)
             .def("GetCurrentIdx", &CUIComboBox::GetSelectedIDX)
     ];

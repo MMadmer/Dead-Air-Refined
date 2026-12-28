@@ -22,6 +22,7 @@
 #include "object/seats/SeatOccupant.h"
 #include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrEngine/IGame_Level.h"
+#include "xrUICore/Cursor/UICursor.h"
 #include "xrUICore/Windows/UIWindow.h"
 
 // A script scene keeps only movement and the always-available keys (game.only_allow_movekeys).
@@ -65,6 +66,7 @@ struct KeyUse
     bool down{};
     bool own{}; // the context's own action, not the one the key has in the whole game
     bool given{}; // to the entity
+    bool window{}; // the window on top knows the button: the scripts hear nothing of it
 };
 KeyUse s_keys[XR_CONTROLLER_AXIS_MAX];
 
@@ -119,6 +121,20 @@ CUIWeaponWheel* open_wheel()
     CGameUI* ui = CurrentGameUI();
     CUIWeaponWheel* wheel = ui ? ui->WeaponWheel() : nullptr;
     return wheel && wheel->Opened() ? wheel : nullptr;
+}
+
+// A button of the gamepad that means something in the window on top is the window's: the scripts are not told of what it
+// does in the game, or a step through the bag would use what lies in a quick slot.
+bool is_window_button(int key)
+{
+    CGameUI* const ui = CurrentGameUI();
+    return is_gamepad_button(key) && ui && ui->TopInputReceiver() && GetUICursor().IsVisible() &&
+        GetBindedAction(key, EKeyContext::UI) != kNOTBINDED;
+}
+
+bool is_step_action(EGameActions action)
+{
+    return action == kUI_MOVE_LEFT || action == kUI_MOVE_RIGHT || action == kUI_MOVE_UP || action == kUI_MOVE_DOWN;
 }
 
 // The top window takes every press (the debug menu): the scripts' key callbacks ran before the window had the key,
@@ -237,6 +253,7 @@ void CLevel::IR_OnKeyboardPress(int key)
             CurrentGameUI()->IR_UIOnKeyboardPress(key);
         return;
     }
+    const bool of_window = s_keys[key].window = is_window_button(key);
     const bool actionDisabled = is_action_disabled(_curr);
 
     // Presses only: the release of a key held before the scene must still reach the game, or it
@@ -244,13 +261,14 @@ void CLevel::IR_OnKeyboardPress(int key)
     if (g_da_block_all_except_movement)
     {
         const bool allowed = _curr < kCAM_1 || _curr == kPAUSE || _curr == kCONSOLE || _curr == kSCREENSHOT ||
-            _curr == kQUIT || _curr == kQUICK_SAVE || _curr == kQUICK_LOAD;
+            _curr == kQUIT || _curr == kQUICK_SAVE || _curr == kQUICK_LOAD ||
+            (of_window && is_step_action(GetBindedAction(key, EKeyContext::UI)));
         if (!allowed)
             return;
     }
 
     /* avo: script callback */
-    if (!g_bDisableAllInput && !actionDisabled && g_actor && told_key)
+    if (!g_bDisableAllInput && !actionDisabled && g_actor && told_key && !of_window)
     {
         g_actor->callback(GameObject::eKeyPress)(told_key);
     }
@@ -403,7 +421,7 @@ void CLevel::IR_OnKeyboardRelease(int key)
     {
         /* avo: script callback */
         const int told_key = script_key(key, use);
-        if (g_actor && told_key)
+        if (g_actor && told_key && !use.window)
             g_actor->callback(GameObject::eKeyRelease)(told_key);
 
         if (CurrentGameUI() && !use.own)
@@ -426,7 +444,7 @@ void CLevel::IR_OnKeyboardHold(int key)
 
     /* avo: script callback */
     const int told_key = script_key(key, use);
-    if (g_actor && told_key)
+    if (g_actor && told_key && !use.window)
     {
         g_actor->callback(GameObject::eKeyHold)(told_key);
     }

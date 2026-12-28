@@ -125,8 +125,10 @@ try {
     foreach ($lang in 'rus', 'eng') {
         Copy-Item (Join-Path $overlayDir "configs\text\$lang\*") (Join-Path $rigData "configs\text\$lang\") -Recurse -Force
     }
+    # A script that lies loose in the rig is kept as the overlay has it. The others stay in the archive, whose place among the
+    # mods decides whether they are read.
     Get-ChildItem (Join-Path $overlayDir 'scripts') -File | Where-Object {
-        $_.Name -like 'ui_mm_opt*.script' -or $_.Name -like 'dead_air_x64_option_*.script' -or $_.Name -eq 'atmosfear_options.script'
+        (Test-Path -LiteralPath (Join-Path $rigData "scripts\$($_.Name)")) -or $_.Name -like 'ui_mm_opt*.script' -or $_.Name -like 'dead_air_x64_option_*.script' -or $_.Name -eq 'atmosfear_options.script'
     } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $rigData 'scripts\') -Force }
 
     $dest = Join-Path $Out $Name

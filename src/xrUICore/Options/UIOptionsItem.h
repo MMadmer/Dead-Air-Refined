@@ -27,7 +27,9 @@ public:
     static CUIOptionsManager* GetOptionsManager() { return &m_optionsManager; }
     virtual void OnMessage(LPCSTR message);
 
-    virtual void SetCurrentOptValue() {} // opt->current
+    // Shows what the command holds. Nothing of it is written back: a value is the player's, and only he changes it.
+    void SetCurrentOptValue();
+    virtual void ShowOptValue() {} // opt->current
     virtual void SetDefaultOptValue() {} // default->current
     virtual void SaveBackUpOptValue() {} // current->backup
     virtual void SaveOptValue(); // current->opt
@@ -58,6 +60,7 @@ protected:
     const xr_token* GetOptToken() const;
 
     shared_str m_entry;
+    bool m_shown{}; // what the command holds; until then nothing is written
     ESystemDepends m_dep;
 
     static CUIOptionsManager m_optionsManager;

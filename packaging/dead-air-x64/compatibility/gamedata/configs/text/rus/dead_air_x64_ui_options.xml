@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="windows-1251"?>
 <string_table>
-    <string id="ui_mm_page_picture">
-        <text>Изображение</text>
+    <string id="ui_mm_page_video">
+        <text>Графика</text>
+    </string>
+    <string id="ui_mm_options_more">
+        <text>Дополнительно</text>
+    </string>
+    <string id="ui_mm_options_less">
+        <text>Свернуть</text>
     </string>
     <string id="ui_mm_page_weather">
         <text>Погода</text>
-    </string>
-    <string id="ui_mm_page_hud">
-        <text>HUD</text>
     </string>
     <string id="ui_mm_page_interface">
         <text>Интерфейс</text>
@@ -17,9 +20,6 @@
     </string>
     <string id="ui_mm_page_other">
         <text>Прочее</text>
-    </string>
-    <string id="ui_mm_grp_hdr">
-        <text>HDR</text>
     </string>
     <string id="ui_mm_grp_camera">
         <text>Камера</text>
@@ -34,19 +34,13 @@
         <text>Персонаж</text>
     </string>
     <string id="ui_mm_grp_climate">
-        <text>Климат</text>
+        <text>Погода</text>
     </string>
     <string id="ui_mm_grp_periods">
         <text>Погода по локациям</text>
     </string>
     <string id="ui_mm_grp_hud">
         <text>На экране</text>
-    </string>
-    <string id="ui_mm_grp_fight">
-        <text>В бою</text>
-    </string>
-    <string id="ui_mm_grp_messages">
-        <text>Сообщения</text>
     </string>
     <string id="ui_mm_grp_look">
         <text>Оформление</text>

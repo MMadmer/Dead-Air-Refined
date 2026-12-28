@@ -83,7 +83,7 @@ bool CUIInterfaceColorsWnd::Init()
     InitHintStrip(m_xml);
     const auto changed = [this] { return m_trying && !(Now() == m_before); };
     AddInput({ .action = kUI_ACTION_1, .key = SDL_SCANCODE_BACKSPACE, .words = "st_da_colors_reset", .act = [this](int) { TakeDefaults(); } });
-    AddInput({ .action = kUI_ACTION_2, .key = SDL_SCANCODE_F10, .words = "st_da_colors_ok", .act = [this](int) { Close(true); }, .can = changed });
+    AddInput({ .action = kUI_ACTION_2, .key = SDL_SCANCODE_LSHIFT, .words = "st_da_colors_ok", .act = [this](int) { Close(true); }, .can = changed });
     AddInput({ .action = kUI_TAB_PREV, .with = kUI_TAB_NEXT, .act = [this](int) { SelectTarget(m_target ? 0 : 1); } });
     return true;
 }

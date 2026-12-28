@@ -272,13 +272,11 @@ const CLocatorAPI::file* CLocatorAPI::Register(
 
 namespace
 {
-// The files a mod's version of which has to be known although another one stands over it: ours may give way to it. The
-// settings of the game tell which mod is a game of its own.
+// The files a mod's version of which has to be known although another one stands over it: ours may give way to it.
 bool of_interest(std::string_view name)
 {
     return (name.ends_with(".xml") && name.contains(DELIMITER "configs" DELIMITER "ui" DELIMITER)) ||
-        (name.ends_with(".script") && name.contains(DELIMITER "scripts" DELIMITER)) ||
-        name.ends_with(DELIMITER "configs" DELIMITER "system.ltx");
+        (name.ends_with(".script") && name.contains(DELIMITER "scripts" DELIMITER));
 }
 } // namespace
 

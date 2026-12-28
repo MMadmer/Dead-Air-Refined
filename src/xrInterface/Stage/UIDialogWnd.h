@@ -18,14 +18,19 @@ private:
     xr_vector<SHint> m_said;
     CUIHintStrip* m_strip{};
     shared_str m_back_words{"st_pad_back"};
-    // Where the gamepad's focus stood when the window was last on top; asked of the focus system before it is used.
+    // Where the gamepad's focus stood when the window was last on top, and in what the chooser shows; asked of the focus
+    // system before they are used.
     const CUIWindow* m_pad_stood{};
+    const CUIWindow* m_pad_stood_in{};
+    CUIWindow* m_pad_chooser{};
+    CUIWindow* m_pad_shown{};
     friend class CDialogHolder;
     friend class CPadStage;
 
 protected:
 public:
     bool m_bWorkInPause;
+    bool m_watches_sticks{};
     CUIDialogWnd(pcstr window_name);
     virtual ~CUIDialogWnd();
 
@@ -71,8 +76,18 @@ public:
 
     // Where the gamepad begins in the window; none: at the topmost of what can be chosen.
     virtual CUIWindow* PadEntry() { return nullptr; }
+    // A window of two parts: a column that chooses, and what the chosen shows. The steps stay in the part they are in: a
+    // choice in the column goes in, and the way back leads to the column first.
+    void SetPadParts(CUIWindow* chooser, CUIWindow* shown)
+    {
+        m_pad_chooser = chooser;
+        m_pad_shown = shown;
+    }
     // The stick moves the cursor and does not step: a map, a wheel.
     virtual bool PointsFreely() const { return false; }
+    // A picture in the window follows the right stick, which does nothing else then, and the left one changes no value.
+    void WatchSticks(bool watches) { m_watches_sticks = watches; }
+    bool WatchesSticks() const { return m_watches_sticks; }
 
     virtual void ShowOrHideDialog(bool bDoHideIndicators);
     virtual void ShowDialog(bool bDoHideIndicators);

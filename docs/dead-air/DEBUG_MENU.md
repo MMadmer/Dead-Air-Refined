@@ -6,8 +6,8 @@ window has. Off by default: Options -> Game -> Other -> "Debug mode" (`dar_debug
 is free. Esc or the key closes the window.
 
 The same switch gates the other developer keys (1.6.2, `g_dar_debug_menu` of `XR_IOConsole.h`): the console's key (in
-the game, the main menu and before either), the editor's (F10), the keys bound to console commands (`bind_console`)
-and the `alife_command` action. Commands from user.ltx and scripts run regardless; turning the mode off closes an open
+the game, the main menu and before either), the editor's (the action `editor`, which has no key until one is bound), the keys bound to console commands
+(`bind_console`) and the `alife_command` action. Commands from user.ltx and scripts run regardless; turning the mode off closes an open
 console. Dead Air's scripted `debug_*` keys (`axr_keybind`) ship commented out. QA: `tools/qa/water/dev_mode.lua` (the runner presses the
 console's key on the hidden desktop and captures the window).
 

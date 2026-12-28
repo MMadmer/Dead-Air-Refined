@@ -28,81 +28,24 @@
 #include "object/character_info.h"
 #include "object/relation_registry.h"
 #include "player/Actor.h"
-#include "xrCommon/xr_set.h"
 #include "xrCommon/xr_unordered_map.h"
 #include "xrEngine/xr_object.h"
 #include "xrUICore/XML/UITextureMaster.h"
 
 namespace items_source
 {
-constexpr pcstr ATLAS = "ui" DELIMITER "ui_icon_equipment";
-
 // What the configs say of how things of one section look.
 struct SectionLook
 {
-    bool pictured{};
-    bool chosen{};    // the section asks for the picture itself
-    bool layered{};   // the icon is put together from several (Nicon_layer)
-    bool own_model{}; // icon_3d_visual, not the model the object wears
-    UIModelPicture model;
-
     xr_vector<ui::ItemView::Layer> layers;
     u8 select_mode{};
     std::optional<u8> category; // once one of them was seen
 };
 
 const CInifile* g_ini{}; // the configs everything below was read from
-bool g_atlas_replaced{};
-xr_set<xr_string> g_shared_models; // worn by sections with different icons
 xr_unordered_map<shared_str, SectionLook> g_looks;
 xr_unordered_map<u64, u32> g_stacks; // the numbers of the kinds of things that lie in one cell
 xr_unordered_map<shared_str, bool> g_textures; // whether there is one of the name
-
-xr_string model_name(pcstr visual)
-{
-    xr_string name = visual;
-    for (char& c : name)
-        c = c == '/' ? '\\' : char(tolower(u8(c)));
-    if (name.ends_with(".ogf"))
-        name.resize(name.size() - 4);
-    return name;
-}
-
-// An atlas over the settings of somebody else is a mod's redrawing, and what it drew is to be seen. One that came with
-// settings of its own is a game of its own, whose pictures and models are of the same things.
-bool atlas_replaced()
-{
-    using Source = CLocatorAPI::Source;
-    string_path path;
-    if (!FS.exist_newest(path, "$game_textures$", ATLAS, {".dds", ".ktx2"}))
-        return false;
-    const CLocatorAPI::file* atlas = FS.GetFileDesc(path);
-    const Source source = atlas ? FS.source_of(*atlas) : Source::Disk;
-    if (source != Source::Mod)
-        return source == Source::Disk;
-
-    FS.update_path(path, "$game_config$", "system.ltx");
-    return std::ranges::none_of(FS.versions(path),
-        [set = FS.set_of(*atlas)](const CLocatorAPI::file& settings) { return FS.set_of(settings) == set; });
-}
-
-// Many sections wear a stand-in for their model - one box for a dozen foods -, and only their icons tell them apart.
-// The picture of such a model is the section's that is named like it.
-bool tells_apart(const shared_str& section, pcstr visual)
-{
-    const xr_string model = model_name(visual);
-    if (!g_shared_models.contains(model))
-        return true;
-    const auto letters = [](std::string_view text)
-    {
-        xr_string out;
-        for (const char c : text)
-            if (isalnum(u8(c)))
-                out += char(tolower(u8(c)));
-        return out;
-    };
-    return letters(section.c_str()) == letters(std::string_view(model).substr(model.find_last_of('\\') + 1));
-}
 
 ui::ItemIcon to_view(const ::ItemIcon& icon)
 {
@@ -137,22 +80,6 @@ SectionLook read_look(const shared_str& section)
     SectionLook look;
     look.select_mode = u8(std::min<u32>(ini.read_if_exists<u32>(section, "select_mode", 0), 3));
     read_layers(ini, section, look.layers);
-    look.layered = !look.layers.empty();
-
-    look.own_model = ini.line_exist(section, "icon_3d_visual");
-    look.chosen = ini.read_if_exists<bool>(section, "icon_3d", look.own_model);
-    const pcstr visual = ini.read_if_exists<pcstr>(section, look.own_model ? "icon_3d_visual" : "visual", nullptr);
-    if (!visual || !visual[0])
-        return look;
-
-    const pcstr texture = ini.read_if_exists<pcstr>(section, "icons_texture", nullptr);
-    const bool own_icon = texture && texture[0] ? xr_stricmp(texture, ATLAS) != 0 : g_atlas_replaced;
-    look.pictured = look.chosen || (!ini.line_exist(section, "icon_3d") && !own_icon && tells_apart(section, visual));
-
-    look.model.visual = visual;
-    look.model.turned = ini.read_if_exists(look.model.rotation, section, "icon_3d_rotation");
-    look.model.scale = std::clamp(ini.read_if_exists<float>(section, "icon_3d_scale", 1.f), 0.1f, 5.f);
-    ini.read_if_exists(look.model.offset, section, "icon_3d_offset");
     return look;
 }
 
@@ -164,47 +91,6 @@ SectionLook& look_of(const shared_str& section)
     if (fresh)
         it->second = read_look(section);
     return it->second;
-}
-
-// Whether the model has the bone the attachment hangs on: without it the picture would not show what the icon shows.
-bool shows_attachments(CWeapon& weapon, IKinematics* skeleton)
-{
-    const auto shows = [skeleton](std::initializer_list<pcstr> bones)
-    {
-        const auto has = [skeleton](pcstr bone) { return skeleton->LL_BoneID(bone) != BI_NONE; };
-        return skeleton && std::ranges::any_of(bones, has);
-    };
-    return (!weapon.ScopeAttachable() || !weapon.IsScopeAttached() || shows({"wpn_scope"})) &&
-        (!weapon.SilencerAttachable() || !weapon.IsSilencerAttached() || shows({"wpn_silencer"})) &&
-        (!weapon.GrenadeLauncherAttachable() || !weapon.IsGrenadeLauncherAttached() ||
-            shows({"wpn_launcher", "wpn_grenade_launcher"}));
-}
-
-std::optional<UIModelPicture> model_of(CInventoryItem& item, const SectionLook& look)
-{
-    if (!look.pictured)
-        return {};
-
-    CWeapon* weapon = item.cast_weapon();
-    // An outfit on the ground is the same crumpled bundle for all of them; the icon shows the suit.
-    if (!look.chosen && ((look.layered && !weapon) || smart_cast<CCustomOutfit*>(&item)))
-        return {};
-
-    UIModelPicture model = look.model;
-    model.gun = weapon && !smart_cast<CWeaponKnife*>(weapon) && !smart_cast<CWeaponBinoculars*>(weapon);
-    if (look.own_model)
-        return model;
-
-    CGameObject& object = item.object();
-    IRenderVisual* visual = object.Visual();
-    IKinematics* skeleton = visual ? visual->dcast_PKinematics() : nullptr;
-    if (weapon && !look.chosen && !shows_attachments(*weapon, skeleton))
-        return {};
-    if (object.cNameVisual().size())
-        model.visual = object.cNameVisual();
-    if (skeleton)
-        model.bones = skeleton->LL_GetBonesVisible();
-    return model;
 }
 
 // What hangs on the weapon, over its icon.
@@ -383,36 +269,12 @@ void sources::read_item_pictures()
     g_looks.clear();
     g_textures.clear();
     g_ini = pSettings;
-    g_shared_models.clear();
-    g_atlas_replaced = atlas_replaced();
-
-    using Cell = std::array<xr_string, 5>;
-    xr_unordered_map<xr_string, Cell> first;
-    const CInifile& ini = *pSettings;
-    for (const CInifile::Sect* section : ini.sections())
-    {
-        const shared_str& name = section->Name;
-        const pcstr visual = ini.read_if_exists<pcstr>(name, "visual", nullptr);
-        if (!visual || !visual[0] || !ini.line_exist(name, "inv_grid_x"))
-            continue;
-        Cell cell;
-        constexpr pcstr keys[] = {"icons_texture", "inv_grid_x", "inv_grid_y", "inv_grid_width", "inv_grid_height"};
-        for (u32 i = 0; i < std::size(keys); ++i)
-            if (const pcstr value = ini.read_if_exists<pcstr>(name, keys[i], nullptr))
-                cell[i] = value;
-        xr_string model = model_name(visual);
-        if (const auto [it, fresh] = first.try_emplace(model, cell); !fresh && it->second != cell)
-            g_shared_models.insert(std::move(model));
-    }
 }
 
 ui::ItemView item_view(const shared_str& section)
 {
     const items_source::SectionLook& look = items_source::look_of(section);
-    ui::ItemView view = items_source::of_section(section, look);
-    if (look.pictured && (!look.layered || look.chosen))
-        view.model = look.model;
-    return view;
+    return items_source::of_section(section, look);
 }
 
 ui::ItemView item_view(CInventoryItem& item)
@@ -424,7 +286,6 @@ ui::ItemView item_view(CInventoryItem& item)
     ui::ItemView view = items_source::of_section(item.m_section_id, look);
     view.id = item.object_id();
     view.category = *look.category;
-    view.model = items_source::model_of(item, look);
     view.weight = item.Weight();
     view.price = item.Cost();
     view.upgraded = item.has_any_upgrades();

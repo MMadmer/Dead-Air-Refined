@@ -12,6 +12,8 @@
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrUICore/Buttons/UIButton.h"
 #include "xrUICore/Cursor/UICursor.h"
+#include "xrUICore/Options/UIOptionsItem.h"
+#include "xrUICore/ScrollView/UIScrollView.h"
 
 namespace
 {
@@ -165,4 +167,161 @@ TEST(interface_pad, the_directional_pad_steps_in_the_window_on_top)
     CHECK(b[1][1].AbsoluteRect().in(at.x, at.y));
     stage.StopDialog(&over);
     stage.StopDialog(&under);
+}
+
+namespace
+{
+struct Track final : public CUIOptionsItem
+{
+    int shown = 0, saved = 0;
+    void ShowOptValue() override
+    {
+        ++shown;
+        OnChangedOptValue();
+    }
+    void SaveBackUpOptValue() override {}
+    bool IsChangedOptValue() const override { return true; }
+    void SaveOptValue() override { ++saved; }
+    void Turn() { OnChangedOptValue(); }
+};
+
+// A window the player may walk with.
+struct Walked final : public CUIDialogWnd
+{
+    Grid grid;
+    Walked() : CUIDialogWnd("walked")
+    {
+        SetWndRect(Frect().set(0.f, 0.f, UI_BASE_WIDTH, UI_BASE_HEIGHT));
+        AttachChild(&grid.root);
+    }
+    ~Walked() override { DetachChild(&grid.root); }
+    bool StopAnyMove() override { return false; }
+};
+} // namespace
+
+TEST(interface_pad, a_control_that_shows_a_value_writes_none)
+{
+    Track track;
+    track.SetSystemDepends(CUIOptionsItem::sdApplyOnChange);
+    track.SetCurrentOptValue();
+    CHECK(track.shown == 1 && !track.saved, "%d %d", track.shown, track.saved);
+    track.Turn();
+    CHECK(track.saved == 1);
+}
+
+TEST(interface_pad, a_choice_goes_into_the_page_and_back_comes_out)
+{
+    tests::start_console();
+    Console->Execute("default_controls");
+    const tests::Screen screen(1440);
+    screen.LayShipped();
+    Stage stage;
+    stage.MarkForemost(true);
+
+    Window window;
+    Grid page;
+    page.root.SetWndPos({ 500.f, 100.f });
+    window.AttachChild(&page.root);
+    window.SetPadParts(&window.grid.root, &page.root);
+    stage.StartDialog(&window, false);
+    stage.IR_UIOnKeyboardPress(XR_CONTROLLER_BUTTON_DPAD_DOWN);
+    stage.OnFrame();
+    auto& column = window.grid.buttons;
+    UI().Focus().SetFocused(&column[1][2]);
+
+    // The part is not left by a step.
+    stage.IR_UIOnKeyboardPress(XR_CONTROLLER_BUTTON_DPAD_RIGHT);
+    CHECK(UI().Focus().GetFocused() == &column[1][2]);
+
+    stage.IR_UIOnKeyboardPress(XR_CONTROLLER_BUTTON_A);
+    stage.IR_UIOnKeyboardRelease(XR_CONTROLLER_BUTTON_A);
+    stage.OnFrame();
+    CHECK(UI().Focus().GetFocused() == &page.buttons[0][0]);
+    stage.IR_UIOnKeyboardPress(XR_CONTROLLER_BUTTON_DPAD_LEFT);
+    CHECK(UI().Focus().GetFocused() == &page.buttons[0][0]);
+
+    stage.IR_UIOnKeyboardPress(XR_CONTROLLER_BUTTON_B);
+    CHECK(stage.TopInputReceiver() == &window && UI().Focus().GetFocused() == &column[0][0]);
+
+    stage.StopDialog(&window);
+    window.DetachChild(&page.root);
+}
+
+TEST(interface_pad, a_scrolled_list_is_not_pulled_back_to_the_focus)
+{
+    const tests::Screen screen(1440);
+    CUIWindow root("root");
+    root.SetWndSize({ UI_BASE_WIDTH, UI_BASE_HEIGHT });
+    CUIScrollView list;
+    list.SetWndPos({ 100.f, 100.f });
+    list.SetWndSize({ 400.f, 300.f });
+    list.InitScrollView();
+    root.AttachChild(&list);
+    CUIButton rows[30];
+    for (CUIButton& row : rows)
+    {
+        row.SetWndSize({ 300.f, 30.f });
+        list.AddWindow(&row, false);
+    }
+    list.ScrollToBegin();
+    auto& focus = UI().Focus();
+    focus.Update(&root);
+    focus.SetFocused(&rows[1]);
+
+    list.ScrollToEnd();
+    const int end = list.GetCurrentScrollPos();
+    focus.Update(&root);
+    const CUIWindow* const now = focus.GetFocused();
+    CHECK(end > 0 && list.GetCurrentScrollPos() == end, "%d %d", end, list.GetCurrentScrollPos());
+    CHECK(now && now != &rows[1] && now->GetAbsoluteCenterPos().y > 100.f && now->GetAbsoluteCenterPos().y < 400.f);
+    focus.SetFocused(nullptr);
+    list.Clear();
+    root.DetachAll();
+}
+
+TEST(interface_pad, the_left_stick_is_the_legs_where_the_player_walks)
+{
+    tests::start_console();
+    Console->Execute("default_controls");
+    const tests::Screen screen(1440);
+    screen.LayShipped();
+    Stage stage;
+    stage.MarkForemost(true);
+
+    Walked walked;
+    stage.StartDialog(&walked, false);
+    stage.OnFrame();
+    const ControllerAxisState right{ { 1.f, 0.f }, 1.f };
+    CHECK(!stage.IR_UIOnControllerPress(XR_CONTROLLER_AXIS_LEFT, right));
+    CHECK(!stage.IR_UIOnControllerHold(XR_CONTROLLER_AXIS_LEFT, right));
+    stage.StopDialog(&walked);
+
+    Window still;
+    stage.StartDialog(&still, false);
+    stage.OnFrame();
+    CHECK(stage.IR_UIOnControllerPress(XR_CONTROLLER_AXIS_LEFT, right));
+    stage.StopDialog(&still);
+}
+
+TEST(interface_pad, shift_applies_and_enter_chooses)
+{
+    tests::start_console();
+    Console->Execute("default_controls");
+    const tests::Screen screen(1440);
+    screen.LayShipped();
+    Stage stage;
+    stage.MarkForemost(true);
+
+    Window window;
+    int applied = 0;
+    window.AddInput({ .action = kUI_ACTION_2, .key = SDL_SCANCODE_LSHIFT, .words = "st", .act = [&](int) { ++applied; } });
+    stage.StartDialog(&window, false);
+    stage.OnFrame();
+    stage.IR_UIOnKeyboardPress(SDL_SCANCODE_RETURN);
+    stage.IR_UIOnKeyboardRelease(SDL_SCANCODE_RETURN);
+    CHECK(!applied);
+    stage.IR_UIOnKeyboardPress(SDL_SCANCODE_LSHIFT);
+    stage.IR_UIOnKeyboardPress(SDL_SCANCODE_RSHIFT);
+    CHECK(applied == 2, "%d", applied);
+    stage.StopDialog(&window);
 }

@@ -9,14 +9,12 @@
 #include "xrUICore/UIQuads.h"
 #include "xrUICore/ui_base.h"
 
-int g_ui_icons_3d = 1;
-
 namespace
 {
-// The picture of the model stands in place of the icon, attachments included.
+// The picture of the model, of what has no icon.
 bool draw_model(const UIModelPicture& model, const Frect& rect, bool upright, u32 color)
 {
-    if (!g_ui_icons_3d || UI().m_currentPointType == IUIRender::pttLIT)
+    if (UI().m_currentPointType == IUIRender::pttLIT)
         return false;
 
     // The size apart from the place: equal cells share one picture wherever the pixels of the screen cut them.

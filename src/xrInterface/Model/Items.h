@@ -44,7 +44,7 @@ struct ItemView
         }
     };
     xr_vector<Layer> layers;
-    std::optional<UIModelPicture> model; // of the item as it is now, in place of the sheet's
+    std::optional<UIModelPicture> model; // of a container, which has no icon
     Ivector2 size{1, 1};                 // in cells of the bag
 
     float condition{-1.f}; // 0 to 1; less than 0: it does not wear

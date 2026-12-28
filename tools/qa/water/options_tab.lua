@@ -206,7 +206,7 @@ local function hover_shot(get_wnd, tab)
 	step(500, function() SetCursorPosition(vector2():set(0, 0)) end)
 end
 
-for _, id in ipairs({ "video", "picture", "sound", "gameplay", "weather", "hud", "interface", "controls", "gamepad", "other" }) do
+for _, id in ipairs({ "video", "sound", "gameplay", "interface", "controls", "gamepad", "other" }) do
 	step(1300, function()
 		dlg.tab:SetActiveTab(id)
 		dlg:OnTabChange()
@@ -249,10 +249,10 @@ for _, id in ipairs({ "video", "picture", "sound", "gameplay", "weather", "hud",
 	shoot_list(function() return dlg.pages.pages[id].list end)
 end
 step(1300, function()
-	dlg.tab:SetActiveTab("hud")
+	dlg.tab:SetActiveTab("interface")
 	dlg:OnTabChange()
 end)
-hover_shot(function() return dlg.pages.rows.crosshair.wnd end, "hud")
+hover_shot(function() return dlg.pages.rows.crosshair.wnd end, "interface")
 step(1300, function()
 	dlg.tab:SetActiveTab("gamepad")
 	dlg:OnTabChange()

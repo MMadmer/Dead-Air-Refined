@@ -6,6 +6,7 @@
 ;   [group_<id>] rows  the rows of a section, whichever file or script they come from. The header is the
 ;                      string ui_mm_grp_<id>. A name that nothing answers to is skipped, so the lists may
 ;                      hold more than is installed. Rows not listed come after them, alphabetically.
+;   [advanced]         rows and whole groups that a page shows only once "More" at its end is pressed.
 ;   [joined]           <old section> = <section>: where the rows go that a module puts in a section of old.
 ;   [views]            <row> or <section> = what is drawn in the pane beside the rows: crosshair, stick,
 ;                      pad, scale, safe, subtitle. Without a line here the level is seen there.
@@ -18,38 +19,32 @@
 ; .ltxp can append to a list (+groups = ..., +rows = ...).
 
 [pages]
-order = video, picture, sound, gameplay, weather, hud, interface, controls, gamepad, other, mods
+order = video, sound, gameplay, interface, controls, gamepad, other
 
 [page_video]
-groups = screen, hdr, aa, quality, rtx
+groups = screen, aa, quality, rtx, camera, color, effects
 
 [group_screen]
-rows = monitor, resolution, window_mode, fps_limit, vsync, low_latency, fps_counter
-
-[group_hdr]
-rows = hdr, hdr_paper_white, hdr_peak
+rows = monitor, resolution, window_mode, fps_limit, vsync, hdr, hdr_paper_white, hdr_peak, low_latency, fps_counter
 
 [group_aa]
-rows = upscaler, upscale_quality, dlss_model, aa, upscale_sharpness, framegen, fsr, dlss, xess
+rows = upscaler, upscale_quality, aa, framegen, dlss_model, upscale_sharpness, fsr, dlss, xess
 
 [group_quality]
 rows = preset, preset_list, grass_distance, detail_height
 
 ; Ray tracing is never part of a quality preset.
 [group_rtx]
-rows = rt_reflections, rt_shadows, rt_gi, rtao, rt_quality
-
-[page_picture]
-groups = color, camera, effects
-
-[group_color]
-rows = color_preset, color_r, color_g, color_b, vibrance, gamma, contrast, brightness, technicolor
+rows = rt_quality, rt_reflections, rt_shadows, rt_gi, rtao
 
 [group_camera]
 rows = fov, hud_fov
 
+[group_color]
+rows = color_preset, brightness, contrast, gamma, color_r, color_g, color_b, vibrance, technicolor
+
 [group_effects]
-rows = sun_shafts, bloom, lens_flare, show_tracers, dof, photomode, motion_blur, sharp, aberration, vignette
+rows = motion_blur, dof, sun_shafts, bloom, lens_flare, show_tracers, photomode, sharp, aberration, vignette
 
 [page_sound]
 groups = volume, playback, music, subtitles
@@ -58,7 +53,7 @@ groups = volume, playback, music, subtitles
 rows = master_volume, voices_volume, ambience_volume, radio_volume, interface_volume, music_volume
 
 [group_playback]
-rows = snd_device, snd_headphones, dynamic_range, eax
+rows = snd_device, snd_headphones, dynamic_range, eax, heli_engine_sound
 
 [group_music]
 rows = dynamic_music, radio_mod, radio_station, streamer_mode
@@ -67,10 +62,10 @@ rows = dynamic_music, radio_mod, radio_station, streamer_mode
 rows = cc_captioning, cc_icc, captions_large, captions_back
 
 [page_gameplay]
-groups = rules, saves, world, events, character
+groups = rules, saves, world, events, climate, character, periods
 
 [group_rules]
-rows = only_campfire, sleep_deprived, use_battery, mechanic_feature, infinite_bolts, lootmoney_option, fast_travel, rain_douses_fires
+rows = only_campfire, sleep_deprived, use_battery, fast_travel, mechanic_feature, infinite_bolts, lootmoney_option, rain_douses_fires
 
 [group_saves]
 rows = important_save, quicksave_cnt
@@ -81,45 +76,33 @@ rows = zone_speed, alife_stalker_pop, alife_mutant_pop, heli_spawn, release_drop
 [group_events]
 rows = blowout, psi_storm, fallout
 
-[group_character]
-rows = multi_item_pickup, unload_ammo, left_handed, wall_reaction, aim_animation, extra_animations, hand_animation, first_person_death
-
-[page_weather]
-groups = climate, periods
-
 [group_climate]
 rows = season, season_day, season_daylight, moon_phase, season_weather, weather_window
+
+[group_character]
+rows = left_handed, multi_item_pickup, aim_animation, unload_ammo, wall_reaction, extra_animations, hand_animation, first_person_death
 
 ; A row for every level whose weather AtmosFear runs, by its name.
 [group_periods]
 rows = period
 
-[page_hud]
-groups = hud, crosshair, fight, messages
+[page_interface]
+groups = hud, crosshair, look, tips, marks
 
 [group_hud]
-rows = hud_draw, hud_vitals, hud_draw_map, hud_belt, mask_hud, hud_safe_area
+rows = hud_draw, hud_vitals, hud_draw_map, hud_belt, mask_hud, damage_indicator, show_enemy_health, dynamic_news, ground_items, letterbox, hud_safe_area
 
 [group_crosshair]
 rows = crosshair, dyn_crosshair, tips, crosshair_distance
 
-[group_fight]
-rows = damage_indicator, show_enemy_health
-
-[group_messages]
-rows = ground_items, dynamic_news, letterbox
-
-[page_interface]
-groups = look, marks, tips
-
 [group_look]
-rows = theme, interface_colors, ui_scale, dialog_position, item_icons_3d, instant_inventory
-
-[group_marks]
-rows = marks_caches, marks_places, marks_side_tasks, marks_people
+rows = theme, interface_colors, ui_scale, dialog_position, instant_inventory
 
 [group_tips]
 rows = lessons, lessons_forget, inv_hotkeys
+
+[group_marks]
+rows = marks_caches, marks_places, marks_side_tasks, marks_people
 
 ; The sections of the keys are the groups of configs\ui\ui_keybinding.xml. One that no page names stands on
 ; the page of the section kb_grp_common.
@@ -147,8 +130,10 @@ rows = pad_vibration, pad_triggers, pad_light
 [group_glyphs]
 rows = pad_glyphs
 
+; The last page: the sections no page names, those of modules among them, come before its last one, which holds the rows
+; without any.
 [page_other]
-groups = program, menu
+groups = program, menu, misc
 
 [group_program]
 rows = localization, pause_in_background, major_update_notice, debug_menu
@@ -156,18 +141,22 @@ rows = localization, pause_in_background, major_update_notice, debug_menu
 [group_menu]
 rows = auto_continue_on_load, loading_stages, seasonal_screens, community_links
 
-; The sections of modules come before this one, which holds the rows without any.
-[page_mods]
-groups = misc
+; What a page shows only once "More" at its end is pressed: rows, and sections whole. Everybody meets the rest first.
+[advanced]
+groups = periods, marks
+rows = hdr_paper_white, hdr_peak, low_latency, fps_counter, dlss_model, upscale_sharpness, grass_distance, detail_height, color_r, color_g, color_b, vibrance, technicolor, sun_shafts, bloom, lens_flare, show_tracers, photomode, sharp, aberration, vignette, snd_headphones, dynamic_range, eax, heli_engine_sound, streamer_mode, cc_icc, captions_large, captions_back, mechanic_feature, infinite_bolts, lootmoney_option, rain_douses_fires, quicksave_cnt, heli_spawn, release_dropped_items, season_day, season_daylight, moon_phase, season_weather, unload_ammo, wall_reaction, extra_animations, hand_animation, first_person_death, ground_items, letterbox, hud_safe_area, tips, crosshair_distance, dialog_position, instant_inventory, lessons_forget, inv_hotkeys, cursor_sens, pad_outer, pad_curve, pad_ui_stick, pad_gyro_sens, pad_light, pad_glyphs, major_update_notice, debug_menu, loading_stages, seasonal_screens, community_links
 
 [joined]
 image      = color
+hdr        = screen
 survival   = rules
 interface  = hud
 animations = character
 controls   = press
 gamepad    = sticks
 keys       = press
+fight      = hud
+messages   = hud
 
 [views]
 crosshair          = crosshair

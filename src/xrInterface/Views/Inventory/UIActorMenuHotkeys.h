@@ -51,7 +51,7 @@ struct SInventoryHotkey
 
     shared_str id;
     // An item's: move, move_one, split, use, to_slot, drop, drop_stack, pick (for a comparison).
-    // The window's: toggle_panel, compare, clear_picks; a Hold trigger's: pristine.
+    // The window's: toggle_panel, compare, clear_picks, sort; a Hold trigger's: pristine.
     // script:<module>.<function> is called with the item's game object (nil for a key) and the
     // window's name. Empty for a row that only tells.
     shared_str action;
@@ -65,6 +65,9 @@ struct SInventoryHotkey
     u8 modifiers{};
     u8 windows{ Every };
     float order{};
+
+    // A button of the gamepad: its sign stands beside what it does, the panel lists the keyboard's.
+    bool OfPad() const;
 
     // the caption for one window (a Window bit), the common one where it has none of its own
     const shared_str& Caption(u8 window) const
@@ -96,6 +99,8 @@ int key_of(pcstr name);
 xr_vector<xr_string> keys(const SInventoryHotkey& hotkey);
 // the key that does what a button does, for its hint; empty when none does
 xr_string keys_of_action(const shared_str& action);
+// the button of the gamepad that does it, for its sign; 0 when none does
+int pad_button_of_action(const shared_str& action);
 // the console holds modifiers and a key down for the QA scenarios (dar_ui_hold)
 void set_fake_held(u8 modifiers, int key);
 } // namespace inventory_hotkeys

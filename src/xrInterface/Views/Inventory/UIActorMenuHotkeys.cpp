@@ -6,6 +6,7 @@
 
 #include "xrInterface/Model/Inventory.h"
 #include "xrInterface/Model/InventoryTools.h"
+#include "xrInterface/Stage/PadStage.h"
 #include "xrInterface/Views/Inventory/UIActorMenu.h"
 #include "xrInterface/Views/Inventory/UIActorMenuTools.h"
 #include "xrInterface/Views/Items/UICellItem.h"
@@ -223,6 +224,8 @@ const xr_vector<SInventoryHotkey>& inventory_hotkeys::all()
 
 void inventory_hotkeys::reset() { g_loaded = false; }
 
+bool SInventoryHotkey::OfPad() const { return CPadStage::IsButton(key); }
+
 u8 inventory_hotkeys::held_modifiers()
 {
     u8 result = g_fake_modifiers;
@@ -316,13 +319,20 @@ xr_vector<xr_string> inventory_hotkeys::keys(const SInventoryHotkey& hotkey)
 xr_string inventory_hotkeys::keys_of_action(const shared_str& action)
 {
     const auto it = std::ranges::find_if(all(), [&](const SInventoryHotkey& hotkey)
-        { return hotkey.action == action && hotkey.trigger == EHotkeyTrigger::Key; });
+        { return hotkey.action == action && hotkey.trigger == EHotkeyTrigger::Key && !hotkey.OfPad(); });
     xr_string result;
     if (it == all().end())
         return result;
     for (const xr_string& key : keys(*it))
         result.append(result.empty() ? "" : " + ").append(key);
     return result;
+}
+
+int inventory_hotkeys::pad_button_of_action(const shared_str& action)
+{
+    const auto it = std::ranges::find_if(all(), [&](const SInventoryHotkey& hotkey)
+        { return hotkey.action == action && hotkey.trigger == EHotkeyTrigger::Key && hotkey.OfPad(); });
+    return it != all().end() ? it->key : 0;
 }
 
 void inventory_hotkeys::set_fake_held(u8 modifiers, int key)
@@ -524,7 +534,7 @@ void CUIInventoryHotkeysPanel::Fill(u8 window)
     xr_vector<SLine> lines;
     for (const SInventoryHotkey& hotkey : inventory_hotkeys::all())
     {
-        if (!(hotkey.windows & window))
+        if (!(hotkey.windows & window) || hotkey.OfPad())
             continue;
         const auto same = std::ranges::find_if(lines, [&](const SLine& line)
             {
@@ -840,6 +850,15 @@ bool CUIActorMenu::RunWindowAction(const shared_str& action, CUICellItem* cell)
         const bool had = !m_picks.empty();
         ClearPicks();
         return had;
+    }
+    // The side the player is on, as the filters.
+    if (action == "sort")
+    {
+        if (GridsCovered() || m_currMenuMode == mmUpgrade)
+            return false;
+        CloseSortModes();
+        SortInventoryPane(m_turned_pane);
+        return true;
     }
     const u16 id = cell ? cell->id() : ui::ItemView::NoObject;
     if (0 == strncmp(action.c_str(), "script:", 7))

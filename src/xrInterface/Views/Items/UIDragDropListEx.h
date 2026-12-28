@@ -338,6 +338,7 @@ public:
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
     [[nodiscard]] bool Scrolls() const override;
+    [[nodiscard]] bool HasRows() const override { return true; }
     void Reveal(const CUIWindow& inner) override;
 
     void OnDragEvent(CUIDragItem* drag_item, bool b_receive);

@@ -8,7 +8,7 @@
 #include "UISpinNum.h"
 #include "Lines/UILines.h"
 
-void CUISpinNum::SetCurrentOptValue() // opt->current
+void CUISpinNum::ShowOptValue() // opt->current
 {
     GetOptIntegerValue(m_iVal, m_iMin, m_iMax);
     SetValue(m_iVal);
@@ -92,7 +92,7 @@ void CUISpinFlt::UndoOptValue()
     CUIOptionsItem::UndoOptValue();
 }
 
-void CUISpinFlt::SetCurrentOptValue()
+void CUISpinFlt::ShowOptValue()
 {
     GetOptFloatValue(m_fVal, m_fMin, m_fMax);
     SetValue(m_fVal);

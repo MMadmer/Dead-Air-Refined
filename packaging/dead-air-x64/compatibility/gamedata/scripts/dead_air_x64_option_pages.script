@@ -8,6 +8,7 @@
 --   [pages] order          the pages, by the ids of the buttons of the tab main_dialog:tab.
 --   [page_<id>] groups     the sections of a page.
 --   [group_<id>] rows      the rows of a section, of whichever source. The header is the string ui_mm_grp_<id>.
+--   [advanced] rows, groups  what a page shows only once "More" at its end is pressed.
 --   [joined]               <old section> = <the one it is part of now>: rows of modules that name the old one find it.
 --   [views]                <row> or <section> = what the pane shows: crosshair, stick, pad, scale, safe, subtitle. Others
 --                          have the level behind the window.
@@ -31,7 +32,14 @@ local function read_layout()
 		return layout
 	end
 	local ini = ini_file(LAYOUT)
-	layout = { pages = {}, sections = {}, joined = list.ini_map(ini, "joined"), views = list.ini_map(ini, "views") }
+	local function set_of(key)
+		local set = {}
+		for _, id in ipairs(list.ini_list(ini, "advanced", key)) do
+			set[id] = true
+		end
+		return set
+	end
+	layout = { pages = {}, sections = {}, rare_rows = set_of("rows"), rare_groups = set_of("groups"), joined = list.ini_map(ini, "joined"), views = list.ini_map(ini, "views") }
 	for _, page_id in ipairs(list.ini_list(ini, "pages", "order")) do
 		local page = { id = page_id, groups = list.ini_list(ini, "page_" .. page_id, "groups") }
 		layout.pages[#layout.pages + 1] = page
@@ -181,18 +189,11 @@ function Pages:add(row, section_id, title)
 end
 
 -- The switches a layout says nothing works by are taken out of the table, not just off the screen: whoever accepts the
--- options walks the table. A value beside the switch is written for good: the row that was it is gone.
+-- options walks the table. What the player has set by them stays as he left it: a window only reads.
 function Pages:hide_options(ini)
-	local options, config, wrote = self.dialog.gameplay_options, axr_main.config, false
-	for key, value in pairs(list.ini_map(ini, "hidden")) do
-		if (options[key] and value ~= "" and config:r_value("mm_options", "enable_" .. key, 1) ~= (value == "true")) then
-			config:w_value("mm_options", "enable_" .. key, value == "true")
-			wrote = true
-		end
+	local options = self.dialog.gameplay_options
+	for key in pairs(list.ini_map(ini, "hidden")) do
 		options[key] = nil
-	end
-	if (wrote) then
-		config:save()
 	end
 
 	-- A language switch lists the installed translations; with one installed it switches nothing.
@@ -309,29 +310,84 @@ local function lies_behind(row)
 	return row.spec.behind ~= nil
 end
 
-function Pages:lay_section(page, known)
-	local xml = self.dialog.xml
+-- Which pages the player has opened whole: the window is made anew by some of the changes applied.
+local opened = {}
+
+-- What stands at the end of a page and is not there before "More" is pressed waits in the store.
+function Pages:put(page, wnd, rare)
+	if (rare) then
+		wnd:SetAutoDelete(true)
+		self.store:AttachChild(wnd)
+		page.rest[#page.rest + 1] = wnd
+	else
+		page.list:AddWindow(wnd, true)
+	end
+end
+
+-- The rows of a section, either those everybody meets or the rare ones.
+function Pages:lay_section(page, known, rare)
+	local xml, described = self.dialog.xml, read_layout()
 	table.sort(known.rows, function(a, b) return a.place < b.place end)
 	local header
 	for _, row in ipairs(known.rows) do
-		row.page = page.id
-		if (lies_behind(row)) then
-			self.store:AttachChild(row.wnd)
-			page.behind[#page.behind + 1] = row
-		else
-			if not (header) then
-				local id = "ui_mm_grp_" .. known.id
-				header = list.header_window(xml, known.title or (list.has_string(id) and id or known.id))
-				for _, node in ipairs(columns_of(known.rows)) do
-					xml:InitStatic(node, header)
+		if ((described.rare_groups[known.id] or described.rare_rows[row.id] or false) == rare) then
+			row.page = page.id
+			row.rare = rare
+			if (lies_behind(row)) then
+				self.store:AttachChild(row.wnd)
+				page.behind[#page.behind + 1] = row
+			else
+				if not (header) then
+					local id = "ui_mm_grp_" .. known.id
+					header = list.header_window(xml, known.title or (list.has_string(id) and id or known.id))
+					for _, node in ipairs(columns_of(known.rows)) do
+						xml:InitStatic(node, header)
+					end
+					self:put(page, header, rare)
 				end
-				page.list:AddWindow(header, true)
+				self:put(page, row.wnd, rare)
+				page.rows[#page.rows + 1] = row
+				if (row.readout) then
+					row.readout:Show(false)
+				end
 			end
-			page.list:AddWindow(row.wnd, true)
-			page.rows[#page.rows + 1] = row
-			if (row.readout) then
-				row.readout:Show(false)
-			end
+		end
+	end
+end
+
+-- The button at the end of a page. It is pressed in the middle of a walk over the list, so the rows come in update().
+function Pages:lay_more(page)
+	local dialog = self.dialog
+	local line = dialog.xml:InitStatic("option_list:templ_more", nil)
+	page.more = dialog.xml:Init3tButton("option_list:more", line)
+	page.list:AddWindow(line, true)
+	dialog:Register(page.more, "btn_more_" .. page.id)
+	dialog:AddCallback("btn_more_" .. page.id, ui_events.BUTTON_CLICKED, function()
+		self.turned = page
+	end, dialog)
+	self:name_more(page)
+	if (opened[page.id]) then
+		self:show_rest(page, true)
+	end
+end
+
+function Pages:name_more(page)
+	page.more:TextControl():SetText(game.translate_string(page.opened and "ui_mm_options_less" or "ui_mm_options_more"))
+end
+
+function Pages:show_rest(page, shown)
+	page.opened, opened[page.id] = shown, shown
+	self:name_more(page)
+	for _, wnd in ipairs(page.rest) do
+		-- A window taken out of its place goes for good unless it is told to stay.
+		wnd:SetAutoDelete(false)
+		if (shown) then
+			self.store:DetachChild(wnd)
+			page.list:AddWindow(wnd, true)
+		else
+			page.list:RemoveWindow(wnd)
+			self.store:AttachChild(wnd)
+			wnd:SetAutoDelete(true)
 		end
 	end
 end
@@ -364,7 +420,7 @@ function Pages:lay()
 
 	local windows = { video = dialog.dlg_video, sound = dialog.dlg_sound, gameplay = dialog.dlg_gameplay, controls = dialog.dlg_controls }
 	for _, about in ipairs(described.pages) do
-		local page = { id = about.id, rows = {}, behind = {}, window = windows[about.id] }
+		local page = { id = about.id, rows = {}, behind = {}, rest = {}, window = windows[about.id] }
 		if not (page.window) then
 			page.window = CUIWindow()
 			page.window:SetAutoDelete(true)
@@ -377,17 +433,29 @@ function Pages:lay()
 		if not (page.whole) then
 			-- The page of the game has its own: others may add to it.
 			page.list = page.window.scroll_v or xml:InitScrollView("option_list:scroll_v", page.window)
-			-- On the last page the sections of others stand before the one of rows without any.
-			local first, second = about.groups, more[about.id] or {}
-			if (about == last) then
-				first, second = second, first
+			-- The sections no page names come before the last one of the last page, which has the rows without any.
+			local ids, others = {}, more[about.id] or {}
+			for i, id in ipairs(about.groups) do
+				if (about == last and i == #about.groups) then
+					for _, other in ipairs(others) do
+						ids[#ids + 1] = other
+					end
+					others = {}
+				end
+				ids[#ids + 1] = id
 			end
-			for _, ids in ipairs({ first, second }) do
+			for _, other in ipairs(others) do
+				ids[#ids + 1] = other
+			end
+			for _, rare in ipairs({ false, true }) do
 				for _, id in ipairs(ids) do
 					if (self.sections[id]) then
-						self:lay_section(page, self.sections[id])
+						self:lay_section(page, self.sections[id], rare)
 					end
 				end
+			end
+			if (#page.rest > 0) then
+				self:lay_more(page)
 			end
 		end
 		if (page.whole or #page.rows > 0) then
@@ -610,7 +678,7 @@ function Pages:find_the_row(page)
 		return
 	end
 	for _, row in ipairs(page.rows) do
-		if (row.wnd:IsCursorOverWindow()) then
+		if ((page.opened or not row.rare) and row.wnd:IsCursorOverWindow()) then
 			if (row ~= self.hot) then
 				self:stand_on(row)
 			end
@@ -700,6 +768,11 @@ end
 
 -- Once a frame. Whether there is something to apply is counted a few times a second: Pages.is_changed.
 function Pages:update()
+	local turned = self.turned
+	if (turned) then
+		self.turned = nil
+		self:show_rest(turned, not turned.opened)
+	end
 	local page = self.pages[self.shown]
 	if not (page) or page.whole then
 		self:show_beside(nil)

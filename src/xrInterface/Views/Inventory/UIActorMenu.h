@@ -205,6 +205,13 @@ protected:
     bool m_hint_drawn{};
     // The focus of the gamepad is on the other side of a trade or a search.
     bool m_other_side{};
+    // Where the focus stood on each side when it was left.
+    struct SStood
+    {
+        CUIDragDropListEx* list{};
+        Fvector2 at{};
+    };
+    SStood m_stood[2];
     // What the gamepad stands on once the lists are shown: the first of these that is here.
     xr_vector<u16> m_focus_next;
 
@@ -256,6 +263,7 @@ protected:
     bool PaneOfList(CUIDragDropListEx* list, EInventoryPane& pane);
     // the pane the focus of the gamepad is in, none while it is elsewhere
     bool FocusedPane(EInventoryPane& pane);
+    bool OfOtherSide(CUIDragDropListEx* list);
 
     // hotkeys
     u8 HotkeyWindow() const;
@@ -370,8 +378,12 @@ protected:
     // The list the focus of the gamepad is in.
     CUIDragDropListEx* FocusedList() const;
     bool FocusOn(CUIDragDropListEx* list);
-    // The gamepad goes to the next pane that has things.
+    // The gamepad goes over to the other side of the window, and back to where it stood there. One side is the bag, the
+    // other is the other one's things, or what is worn where there is nobody.
     void StepPane();
+    [[nodiscard]] bool MayStepPane() const;
+    [[nodiscard]] bool OnSide(size_t side, const std::function<bool(CUIDragDropListEx*)>& fits) const;
+    [[nodiscard]] size_t OtherSide() const;
     // A refusal with something to say.
     void Refused(pcstr words);
 

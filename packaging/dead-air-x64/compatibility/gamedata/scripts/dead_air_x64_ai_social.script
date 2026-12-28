@@ -72,7 +72,7 @@ local traders = {} -- id -> mob_trader of those who stand on motions of their ow
 local angry -- the id of the one of them who is aimed at
 local angry_wonders = false
 local trader_word_at = 0
-local held = {} -- id of a camp's zone -> its story that was broken off
+local held = {} -- id of the sounds of a camp -> its story that was broken off
 local resumed = {} -- id of a sound manager -> the story it takes up next
 local ready = false -- the settings are read and the base scripts are wrapped
 local busy = false
@@ -898,7 +898,7 @@ local function remember_story(camp)
 		return
 	end
 	local time = now()
-	held[camp.object:id()] = {
+	held[camp.sound_manager.id] = {
 		teller = camp.director, state = camp.active_state, story = story, at = at,
 		since = time, quiet_from = time, look_at = time,
 	}
@@ -966,7 +966,7 @@ local function hold_stories(camp)
 end
 
 local function keep_story(camp)
-	local zone = camp.object:id()
+	local zone = camp.sound_manager.id
 	local story = held[zone]
 	if not story then
 		if camp.active_state == "idle" then

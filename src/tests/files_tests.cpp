@@ -141,12 +141,11 @@ TEST(files, a_mods_window_is_seen_under_ours)
     const Disk disk;
     const std::string root = disk.root + "\\packs\\", base = disk.root + "\\gamedata\\";
     const std::string ask = "configs\\ui\\ask.xml", wide = "configs\\ui\\ask_16.xml", script = "scripts\\ask.script";
-    const std::string settings = "configs\\system.ltx";
     const std::string game = "<w><a x=\"1\"/><b x=\"1\"/></w>";
     const std::string mod = "<w><a x=\"1\"/><b x=\"1\"/><c x=\"3\"/></w>";
     const std::string ours = "<w under_mods=\"whole\"><a x=\"2\"/><b x=\"1\"/></w>";
-    write_archive(root + "configs.xdb0", "gamedata\\", {{ask, game, false}, {script, "game", false}, {settings, "g", false}});
-    write_archive(root + "mod.xdb0", "gamedata\\", {{ask, mod, true}, {script, "mod", false}, {settings, "m", false}});
+    write_archive(root + "configs.xdb0", "gamedata\\", {{ask, game, false}, {script, "game", false}});
+    write_archive(root + "mod.xdb0", "gamedata\\", {{ask, mod, true}, {script, "mod", false}});
     write_archive(root + "xtra_dead_air_x64.xdb0", "gamedata\\",
         {{ask, ours, false}, {wide, ours, false}, {script, "ours", false}});
     FS.append_path("$packs$", root.c_str(), nullptr, true);
@@ -169,8 +168,6 @@ TEST(files, a_mods_window_is_seen_under_ours)
     const xr_vector<CLocatorAPI::file> versions = FS.versions((base + ask).c_str());
     CHECK(versions.size() == 3 && FS.source_of(versions.back()) == Source::Port);
     CHECK(FS.set_of(versions.front()) == "configs" && FS.set_of(versions[1]) == "mod");
-    // The settings of the game tell which mod is a game of its own.
-    CHECK(told(base + settings) == "game 1;mod 1;", "%s", told(base + settings).c_str());
 
     const auto shown = [](pcstr name)
     {

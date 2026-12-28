@@ -116,9 +116,16 @@ void CUIOptionsItem::SaveOptValue()
         m_optionsManager.DoSystemRestart();
 }
 
+void CUIOptionsItem::SetCurrentOptValue()
+{
+    m_shown = false;
+    ShowOptValue();
+    m_shown = true;
+}
+
 void CUIOptionsItem::OnChangedOptValue()
 {
-    if (m_dep == sdApplyOnChange)
+    if (m_shown && m_dep == sdApplyOnChange)
         SaveOptValue();
 }
 

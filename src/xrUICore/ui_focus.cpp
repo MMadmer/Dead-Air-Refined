@@ -114,6 +114,22 @@ const CUIWindow* hidden_by(const CUIWindow& window, const Fvector2& centre)
     return nullptr;
 }
 
+// The list that shows only a part of the window, or none, though it has room for the whole.
+const CUIWindow* cut_by(const CUIWindow& window)
+{
+    Frect own, rect;
+    window.GetAbsoluteRect(own);
+    for (const CUIWindow* over = window.GetParent(); over; over = over->GetParent())
+    {
+        if (!over->Scrolls())
+            continue;
+        over->GetAbsoluteRect(rect);
+        if (own.height() <= rect.height() && (own.lt.y < rect.lt.y - 0.5f || own.rb.y > rect.rb.y + 0.5f))
+            return over;
+    }
+    return nullptr;
+}
+
 bool lies_in(const CUIWindow* window, const CUIWindow* outer)
 {
     while (window && window != outer)
@@ -224,15 +240,22 @@ void CUIFocusSystem::Update(const CUIWindow* root)
     if (!m_current_focused || m_current_focused->CursorOverWindow())
         return;
     if (Stepping())
-        SetFocused(m_current_focused);
+    {
+        // A row scrolled away gives the focus to the one that came in its place; anything else that moved keeps it.
+        const CUIWindow* const list = cut_by(*m_current_focused);
+        const CUIWindow* const next = list ? Nearest(UI().GetUICursor().GetCursorPosition(), list) : nullptr;
+        SetFocused(next ? next : m_current_focused);
+    }
     else
         Focus(nullptr);
 }
 
 bool CUIFocusSystem::Stepping() const
 {
-    return m_current_focused && UI().GetUICursor().GetCursorPosition().similar(m_stepped, 0.01f);
+    return m_current_focused && Parked();
 }
+
+bool CUIFocusSystem::Parked() const { return UI().GetUICursor().GetCursorPosition().similar(m_stepped, 0.01f); }
 
 const CUIWindow* CUIFocusSystem::Hovered() const
 {
@@ -252,7 +275,7 @@ void CUIFocusSystem::SetFocused(const CUIWindow* window)
     m_stepped = UI().GetUICursor().GetCursorPosition();
 }
 
-CUIWindow* CUIFocusSystem::First() const
+CUIWindow* CUIFocusSystem::First(const CUIWindow* within) const
 {
     constexpr float row = 8.f;
     const CUIWindow* first{};
@@ -260,7 +283,7 @@ CUIWindow* CUIFocusSystem::First() const
     for (const CUIWindow* window : m_valuable)
     {
         const Fvector2 centre = centre_of(*window);
-        if (hidden_by(*window, centre) || !Frect().set(0.f, 0.f, UI_BASE_WIDTH, UI_BASE_HEIGHT).in(centre.x, centre.y))
+        if ((within && !lies_in(window, within)) || hidden_by(*window, centre) || !Frect().set(0.f, 0.f, UI_BASE_WIDTH, UI_BASE_HEIGHT).in(centre.x, centre.y))
             continue;
         if (first && (centre.y > at.y + row || (centre.y > at.y - row && centre.x >= at.x)))
             continue;
@@ -270,7 +293,7 @@ CUIWindow* CUIFocusSystem::First() const
     return const_cast<CUIWindow*>(first);
 }
 
-CUIWindow* CUIFocusSystem::Nearest(const Fvector2& from) const
+CUIWindow* CUIFocusSystem::Nearest(const Fvector2& from, const CUIWindow* within) const
 {
     const CUIWindow* nearest{};
     float least = type_max<float>;
@@ -278,7 +301,7 @@ CUIWindow* CUIFocusSystem::Nearest(const Fvector2& from) const
     {
         const Fvector2 centre = centre_of(*window);
         const float away = centre.distance_to(from);
-        if (away >= least || hidden_by(*window, centre))
+        if (away >= least || (within && (!lies_in(window, within) || cut_by(*window))) || hidden_by(*window, centre))
             continue;
         nearest = window;
         least = away;
@@ -286,51 +309,108 @@ CUIWindow* CUIFocusSystem::Nearest(const Fvector2& from) const
     return const_cast<CUIWindow*>(nearest);
 }
 
-// The first is what lies ahead: nearer along the way counts, and to a side of it counts three times. A window the
-// straight line crosses is not aside at all, however wide it is. The second, for want of one ahead, is anything on
-// that side.
-std::pair<CUIWindow*, CUIWindow*> CUIFocusSystem::FindClosestFocusable(const Fvector2& from, FocusDirection direction) const
+// The first is what lies ahead, the second, for want of one, is anything on that side. Things are measured from edge to
+// edge, so a wide or a high one is not passed over; what the straight way crosses is not aside, and to a side counts three
+// times. In a list a step up or down goes to the nearest row, a step across stays in the row.
+std::pair<CUIWindow*, CUIWindow*> CUIFocusSystem::FindClosestIn(const CUIWindow* within, const Fvector2& from,
+    FocusDirection direction) const
 {
-    const CUIWindow* ahead{};
-    const CUIWindow* aside{};
-    float ahead_cost = type_max<float>;
-    float aside_cost = type_max<float>;
-
+    constexpr float touch = 2.f; // so little of a common side is none
     const Fvector2 way = unit_vector(direction);
-    const bool straight = fis_zero(way.x) || fis_zero(way.y);
+    const bool level = fis_zero(way.y), upright = fis_zero(way.x);
+
+    // What the step is made from; a bare point when nothing stands there.
+    const auto stands = [&from](const CUIWindow* window) { return window && centre_of(*window).similar(from, 1.f); };
+    const CUIWindow* own = stands(m_current_focused) ? m_current_focused : nullptr;
+    if (!own)
+    {
+        const auto it = std::ranges::find_if(m_valuable, stands);
+        own = it != m_valuable.end() ? *it : nullptr;
+    }
+    const Frect here = own ? own->AbsoluteRect() : Frect().set(from, from);
+    const CUIWindow* list = own ? own->GetParent() : nullptr;
+    while (list && !list->HasRows())
+        list = list->GetParent();
+
+    // The two edges of a thing along the way, the nearer first, and its two sides.
+    const auto edges = [&](const Frect& r) -> std::pair<float, float>
+    {
+        if (level)
+            return way.x > 0.f ? std::pair{ r.lt.x, r.rb.x } : std::pair{ -r.rb.x, -r.lt.x };
+        return way.y > 0.f ? std::pair{ r.lt.y, r.rb.y } : std::pair{ -r.rb.y, -r.lt.y };
+    };
+    const auto sides = [&](const Frect& r) { return level ? std::pair{ r.lt.y, r.rb.y } : std::pair{ r.lt.x, r.rb.x }; };
+
+    struct Best
+    {
+        const CUIWindow* window{};
+        float cost{ type_max<float> };
+        void Take(const CUIWindow* other, float its_cost)
+        {
+            if (its_cost < cost)
+                *this = { other, its_cost };
+        }
+    } ahead, aside, in_row;
+    struct Row
+    {
+        const CUIWindow* window;
+        float gap, across, reach;
+    };
+    xr_vector<Row> rows;
 
     for (const CUIWindow* window : m_valuable)
     {
-        if (window == m_current_focused)
+        if (window == own || window == m_current_focused || (within && !lies_in(window, within)))
             continue;
 
-        Frect rect;
-        window->GetAbsoluteRect(rect);
-        const Fvector2 centre = { (rect.lt.x + rect.rb.x) * 0.5f, (rect.lt.y + rect.rb.y) * 0.5f };
+        const Frect rect = window->AbsoluteRect();
+        const Fvector2 centre = centre_of(*window);
         // A row that is scrolled out of sight is a step away only for one in the same list.
-        if (const CUIWindow* scroller = hidden_by(*window, centre); scroller && !lies_in(m_current_focused, scroller))
+        if (const CUIWindow* scroller = hidden_by(*window, centre); scroller && !lies_in(own ? own : m_current_focused, scroller))
             continue;
         const Fvector2 delta = { centre.x - from.x, centre.y - from.y };
         const float along = delta.dotproduct(way);
         if (along < 1.f)
             continue;
-
-        float across = _abs(delta.x * way.y - delta.y * way.x);
-        if (straight)
-            across = _max(across - (fis_zero(way.x) ? rect.width() : rect.height()) * 0.5f, 0.f);
-
-        const float cost = along + across * 3.f;
-        const bool is_ahead = across <= along;
-        if (float& best = is_ahead ? ahead_cost : aside_cost; cost < best)
+        const float off = _abs(delta.x * way.y - delta.y * way.x);
+        if (!level && !upright)
         {
-            best = cost;
-            (is_ahead ? ahead : aside) = window;
+            (off <= along ? ahead : aside).Take(window, along + off * 3.f);
+            continue;
         }
+
+        const auto [near_edge, far_edge] = edges(rect);
+        const auto [own_near, own_far] = edges(here);
+        const float gap = near_edge - own_far, reach = _min(far_edge - near_edge, own ? own_far - own_near : type_max<float>);
+        const bool beyond = gap > reach * -0.25f;
+        const auto [first, last] = sides(rect);
+        const auto [own_first, own_last] = sides(here);
+        const float between = _max(first - own_last, own_first - last);
+        const float across = between < (own ? -touch : EPS) ? 0.f : _max(between, 0.f) + touch;
+
+        if (list && beyond && lies_in(window, list))
+        {
+            if (upright)
+                rows.push_back({ window, gap, across + off * 0.1f, reach });
+            else if (!across)
+                in_row.Take(window, gap + off * 0.1f);
+            continue;
+        }
+        (beyond && across <= along ? ahead : aside).Take(window, _max(gap, 0.f) + across * 3.f + off * 0.1f);
+    }
+
+    if (!rows.empty())
+    {
+        const Row& nearest = *std::ranges::min_element(rows, {}, &Row::gap);
+        const float far_gap = nearest.gap + nearest.reach * 0.3f;
+        for (const Row& row : rows)
+            if (row.gap <= far_gap)
+                in_row.Take(row.window, row.across);
     }
 
     // We hold const pointers to guarantee that we don't do anything.
     // But the caller can do anything.
-    return { const_cast<CUIWindow*>(ahead), const_cast<CUIWindow*>(aside) };
+    return { const_cast<CUIWindow*>(in_row.window ? in_row.window : ahead.window), const_cast<CUIWindow*>(aside.window) };
 }
 
 bool CUIFocusSystem::FillDebugTree(const CUIDebugState& debugState)

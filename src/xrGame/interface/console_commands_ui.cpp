@@ -17,7 +17,6 @@
 #include "xrInterface/Views/Hud/UINotice.h"
 #include "xrInterface/Views/Inventory/UIActorMenu.h"
 #include "xrInterface/Views/Inventory/UIActorMenuHotkeys.h"
-#include "xrInterface/Views/Items/UIItemPicture.h"
 #include "xrInterface/Views/Services/UIUpdateWnd.h"
 #include "xrInterface/Views/Services/UIMajorUpdateWnd.h"
 #include "xrInterface/Views/Services/UIContentWnd.h"
@@ -818,7 +817,6 @@ void register_ui_console_commands()
     CMD1(CCC_DarUiKey, "dar_ui_key");
     CMD1(CCC_DarPad, "dar_pad");
     CMD4(CCC_Integer, "ui_inv_hotkeys", (int*)&g_inventory_hotkeys_panel, 0, 1);
-    CMD4(CCC_Integer, "ui_icons_3d", &g_ui_icons_3d, 0, 1);
     CMD1(CCC_DarUiColors, "dar_ui_colors");
     CMD1(CCC_UITheme, "ui_theme");
     CMD4(CCC_Integer, "ui_lessons", &g_ui_lessons, 0, 1);

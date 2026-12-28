@@ -331,13 +331,8 @@ bool CUIActorMenu::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 
 void CUIActorMenu::InitInput()
 {
-    AddInput({.action = kUI_CLICK_2,
-        .act =
-            [this](int)
-        {
-            if (!CUIDragDropListEx::m_drag_item && !GridsCovered())
-                StepPane();
-        }});
+    AddInput({.action = kUI_CLICK_2, .words = "st_pad_other_side", .act = [this](int) { StepPane(); },
+        .can = [this] { return !CUIDragDropListEx::m_drag_item && !GridsCovered() && MayStepPane(); }, .left = true});
 }
 
 void CUIActorMenu::SyncInput()

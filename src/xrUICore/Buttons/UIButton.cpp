@@ -137,10 +137,8 @@ void CUIButton::Draw()
     if (!UIPadGlyph::InUse() || !m_bIsEnabled || (key && GetHeight() < 60.f))
         return;
 
-    for (const auto [accelerator, isKey] : m_accelerators)
+    const auto draw = [&](int dik)
     {
-        if (accelerator == -1 || (isKey && accelerator <= XR_CONTROLLER_BUTTON_INVALID))
-            continue;
         const float size = key ? 20.f : std::clamp(GetHeight() * 0.72f, 14.f, 26.f);
         Frect rect;
         GetAbsoluteRect(rect);
@@ -152,8 +150,18 @@ void CUIButton::Draw()
             if (before - size * 0.6f * UI().get_current_kx() > rect.lt.x)
                 across = before;
         }
-        const float down = key ? rect.rb.y - size * 1.1f : (rect.lt.y + rect.rb.y) * 0.5f;
-        if (UIPadGlyph::Draw(isKey ? accelerator : GetActionDik(EGameActions(accelerator), 2), { across, down }, size))
+        return UIPadGlyph::Draw(dik, { across, key ? rect.rb.y - size * 1.1f : (rect.lt.y + rect.rb.y) * 0.5f }, size);
+    };
+    if (m_pad_sign)
+    {
+        if (*m_pad_sign != kNOTBINDED)
+            draw(GetActionDik(*m_pad_sign, 2));
+        return;
+    }
+    for (const auto [accelerator, isKey] : m_accelerators)
+    {
+        if (accelerator != -1 && (!isKey || accelerator > XR_CONTROLLER_BUTTON_INVALID) &&
+            draw(isKey ? accelerator : GetActionDik(EGameActions(accelerator), 2)))
             break;
     }
 }

@@ -199,12 +199,6 @@
 	<string id="ui_mm_community_links_hint">
 		<text>Icons of the mod's communities in the main menu and the pause menu.</text>
 	</string>
-	<string id="ui_mm_item_icons_3d">
-		<text>3D Item Icons</text>
-	</string>
-	<string id="ui_mm_item_icons_3d_hint">
-		<text>Items in the windows are shown as their models with the attachments on them.</text>
-	</string>
 	<string id="ui_mm_seasonal_screens">
 		<text>Seasonal Screens</text>
 	</string>

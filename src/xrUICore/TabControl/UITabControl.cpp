@@ -19,7 +19,7 @@ CUITabControl::CUITabControl() : CUIWindow("CUITabControl")
 }
 
 CUITabControl::~CUITabControl() { RemoveAll(); }
-void CUITabControl::SetCurrentOptValue()
+void CUITabControl::ShowOptValue()
 {
     shared_str v = GetOptStringValue();
     CUITabButton* b = GetButtonById(v);
@@ -232,6 +232,16 @@ bool CUITabControl::SetNextActiveTab(bool next, bool loop)
     return true;
 }
 
+// Who steps along the tabs goes with the one that is turned to.
+bool CUITabControl::Turn(bool next)
+{
+    const bool turned = SetNextActiveTab(next, true);
+    auto& focus = UI().Focus();
+    if (const CUIWindow* const stood = focus.GetFocused(); stood && stood->GetParent() == this)
+        focus.SetFocused(GetButtonById(GetActiveId()));
+    return turned;
+}
+
 // The bumpers' signs at both ends of the row they turn, while the window takes the input: the PDA is read on the move too.
 bool CUITabControl::PadSigns() const
 {
@@ -278,8 +288,8 @@ bool CUITabControl::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         {
             switch (GetBindedAction(dik, EKeyContext::UI))
             {
-            case kUI_TAB_PREV: return SetNextActiveTab(false, true);
-            case kUI_TAB_NEXT: return SetNextActiveTab(true,  true);
+            case kUI_TAB_PREV: return Turn(false);
+            case kUI_TAB_NEXT: return Turn(true);
             default: break;
             }
         }

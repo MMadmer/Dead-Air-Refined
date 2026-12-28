@@ -850,8 +850,7 @@ player, 20 s, the stats again).
 ## 15. Item pictures (1.7.0)
 
 `Render/da_item_pictures.cpp` draws the models of the inventory's items into pictures for the interface
-(`IUIRender::DrawModelPicture`; what is shown and when is the game's, `src/xrInterface/Views/Items/UIItemPicture.cpp` and MODDING.md, "3D
-item icons").
+(`IUIRender::DrawModelPicture`; what is shown and when is the game's, `src/xrInterface/Views/Items/UIItemPicture.cpp` and `INTERFACE.md`).
 
 - **One picture per look and size.** The key is the model, its visible bones, the pose and the width and height in pixels
   of the screen; the quad is drawn one texel to a pixel. A picture nobody shows for ten minutes goes, and past 48 MB the

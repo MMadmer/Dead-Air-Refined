@@ -25,7 +25,7 @@ void CUISpinText::SetItem(int v)
     m_pLines->SetText(m_list[v]._transl.c_str());
 }
 
-void CUISpinText::SetCurrentOptValue()
+void CUISpinText::ShowOptValue()
 {
     const xr_token* tok = GetOptToken();
 

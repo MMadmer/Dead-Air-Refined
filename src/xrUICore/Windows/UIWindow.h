@@ -262,6 +262,9 @@ public:
     [[nodiscard]]
     virtual bool Scrolls() const { return false; }
     virtual void Reveal(const CUIWindow& /*inner*/) {}
+    // Its things stand in rows: a step up or down goes to the nearest row of it before it leaves.
+    [[nodiscard]]
+    virtual bool HasRows() const { return Scrolls(); }
 
     [[nodiscard]]
     bool IsFocusValuable(const CUIWindow* top_parent, const CUIWindow* locker) const

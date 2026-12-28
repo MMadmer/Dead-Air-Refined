@@ -76,13 +76,20 @@ public:
     void SetFocused(const CUIWindow* window);
     // The player steps from one thing to another; no cursor is drawn.
     bool Stepping() const;
+    // The cursor is where the last step has put it: no mouse has moved it since.
+    bool Parked() const;
     // what can be chosen under the cursor
     const CUIWindow* Hovered() const;
 
-    std::pair<CUIWindow*, CUIWindow*> FindClosestFocusable(const Fvector2& from, FocusDirection direction) const;
+    std::pair<CUIWindow*, CUIWindow*> FindClosestFocusable(const Fvector2& from, FocusDirection direction) const
+    {
+        return FindClosestIn(nullptr, from, direction);
+    }
+    // `within`: only of what lies in it.
+    std::pair<CUIWindow*, CUIWindow*> FindClosestIn(const CUIWindow* within, const Fvector2& from, FocusDirection direction) const;
     // Where a window is entered: the topmost of what can be chosen, of a row the leftmost.
-    CUIWindow* First() const;
-    CUIWindow* Nearest(const Fvector2& from) const;
+    CUIWindow* First(const CUIWindow* within = nullptr) const;
+    CUIWindow* Nearest(const Fvector2& from, const CUIWindow* within = nullptr) const;
     bool Empty() const { return m_valuable.empty(); }
 
     pcstr GetDebugType() override { return "CUIFocusSystem"; }

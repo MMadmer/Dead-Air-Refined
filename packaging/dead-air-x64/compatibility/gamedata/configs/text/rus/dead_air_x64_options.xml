@@ -166,12 +166,6 @@
 	<string id="ui_mm_community_links_hint">
 		<text>Значки сообществ мода в главном меню и в меню паузы.</text>
 	</string>
-	<string id="ui_mm_item_icons_3d">
-		<text>Объёмные значки предметов</text>
-	</string>
-	<string id="ui_mm_item_icons_3d_hint">
-		<text>Предметы в окнах показаны своими моделями с установленными обвесами.</text>
-	</string>
 	<string id="ui_mm_seasonal_screens">
 		<text>Сезонное оформление</text>
 	</string>

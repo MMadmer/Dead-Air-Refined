@@ -27,7 +27,7 @@ public:
     // options item
     void AssignProps(const shared_str& entry, const shared_str& group) override;
 
-    void SetCurrentOptValue() override; // opt->current
+    void ShowOptValue() override; // opt->current
     void SetDefaultOptValue() override; // default->current
     void SaveBackUpOptValue() override; // current->backup
     void SaveOptValue() override; // current->opt

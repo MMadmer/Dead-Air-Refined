@@ -50,10 +50,24 @@ bool CUIMessageBox::OnMouseAction(float x, float y, EUIMessages mouse_action)
 
 bool CUIMessageBox::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
-    // Of several answers the gamepad presses the one under the focus.
-    if (m_UIButtonNo && dik > XR_CONTROLLER_BUTTON_INVALID && IsBinded(kUI_ACCEPT, dik, EKeyContext::UI))
+    // Of several answers the gamepad, and the keys that step, press the one under the focus.
+    if (m_UIButtonNo && (dik > XR_CONTROLLER_BUTTON_INVALID || UI().Focus().Stepping()) && IsBinded(kUI_ACCEPT, dik, EKeyContext::UI))
         return false;
     return inherited::OnKeyboardAction(dik, keyboard_action);
+}
+
+// The sign of the choice stands on the answer the gamepad would give now, that of the way back on the refusal while it is
+// another one.
+void CUIMessageBox::Update()
+{
+    inherited::Update();
+    if (!m_UIButtonNo)
+        return;
+    const CUIWindow* const focused = UI().Focus().GetFocused();
+    const CUIWindow* const at = focused ? focused : UI().Focus().Hovered();
+    for (CUI3tButton* button : { m_UIButtonYesOk, m_UIButtonNo, m_UIButtonCancel })
+        if (button)
+            button->SetPadSign(button == at ? kUI_ACCEPT : button == Refusal() ? kUI_BACK : kNOTBINDED);
 }
 
 // The answer that changes nothing.

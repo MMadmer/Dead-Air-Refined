@@ -541,10 +541,10 @@ void CRenderTarget::pass_display(FrameEnd& end)
         RCache.set_c("da_nv1", nv.look.tint.x, nv.look.tint.y, nv.look.tint.z, nv.look.colour);
         RCache.set_c("da_nv2", nv.look.halo, nv.disturbance, float(u64(Device.clock.simSeconds * 24.0) % 4096),
             float(Device.dwWidth) / float(Device.dwHeight));
-        // A window over the main menu blurs the level under it (da_menu_blur.h): 7 pixels of a 1080-line
+        // A window over the main menu and the wheel blur the level under them (da_menu_blur.h): 7 pixels of a 1080-line
         // frame, at the frame's scale.
-        const bool menu_blur = g_pGamePersistent && g_pGamePersistent->BackdropBlurAsked(Device.dwFrame);
-        RCache.set_c("da_menu_blur", menu_blur ? 1.f : 0.f, 7.f * float(Device.dwRenderHeight) / 1080.f, 0.f, 0.f);
+        const float menu_blur = g_pGamePersistent ? g_pGamePersistent->BackdropBlur(Device.dwFrame) : 0.f;
+        RCache.set_c("da_menu_blur", menu_blur, 7.f * float(Device.dwRenderHeight) / 1080.f, 0.f, 0.f);
         Fvector3 dof;
         g_pGamePersistent->GetCurrentDof(dof);
         RCache.set_c("dof_params", dof.x, dof.y, dof.z, ps_r2_dof_sky);

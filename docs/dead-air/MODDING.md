@@ -4660,18 +4660,25 @@ acceptance probe: a weapon drawn, the rig swapped to the PDA's and back three ti
 draws and holsters on the far side of each swap.
 
 
-## The options window: ten pages from data
+## The options window: seven pages from data
 
-The options are one window of ten pages - Video, Picture, Sound, Game, Weather, HUD, Interface, Controls, Gamepad, Other -
-and an eleventh, Mods, for rows nobody gave a place. Each is one scrolling list: a header per section, a row per setting
+The options are one window of seven pages - Graphics, Sound, Game, Interface, Controls, Gamepad, Other - and the last of them
+also holds the rows nobody gave a place. Each is one scrolling list: a header per section, a row per setting
 with its name on the left and its control in one column on the right. What a row does is said in the pane beside the list,
 where the level is seen through, or a thing is drawn: the crosshair, the stick, the gamepad, the scale of the interface.
+
+**The window only reads.** Opening the game or the options writes nothing: a control shows the value the player has, and a
+default holds only as long as he has none. Bounds, steps and lists of values are how a value is shown and never change it; a
+value is written when the player has changed it.
+
+**What is seldom needed waits under "More"** at the end of its page: the rows of `[advanced] rows` and whole sections of
+`[advanced] groups`, to which a module adds its own. "Defaults", "Apply" and the search for a change count them all the same.
 
 **No option is known to the code by name.** Three kinds of files say everything:
 
 | File | What it says |
 | --- | --- |
-| `configs\dead_air_x64_option_pages.ltx` | the pages, the sections of each, the rows of each section, what is drawn beside a row |
+| `configs\dead_air_x64_option_pages.ltx` | the pages, the sections of each, the rows of each section, what stands under "More", what is drawn beside a row |
 | `configs\dead_air_x64_video_options.ltx`, `..._sound_options.ltx`, `..._controls_options.ltx` | rows that change a console command, and rows of the engine's own |
 | `configs\dead_air_x64_gameplay_options.ltx` | what is hidden and renamed of the rows that scripts put into `gameplay_options` |
 
@@ -4709,9 +4716,10 @@ menu.gameplay_options["my_switch"] = { typ = "check", default = true, group = "w
 ```
 
 It finds its section by its own `group`, by the `rows` of a section, by the prefix of its caption ("Prefix: Name" makes a
-section "Prefix"), and lands on the page Mods when none of them answers. Its hint is `ui_mm_<option>_hint` or its field
+section "Prefix"), and lands on the page Other when none of them answers. Its hint is `ui_mm_<option>_hint` or its field
 `hint`. The callbacks `opt_menu_on_set_values` and `opt_menu_on_accept` are called as before. `[hidden]` of the gameplay file
-takes rows out of the table altogether, because the handlers walk it and would index a control that was never built;
+takes rows out of the table altogether, because the handlers walk it and would index a control that was never built, and leaves
+their values as they are;
 `[language_lists]` names lists that pick the language of the texts: they offer only the translations that are installed.
 
 - "Defaults" sets the page that is open, "Apply" writes what was changed: a question names what needs the sound or the
@@ -4719,8 +4727,8 @@ takes rows out of the table altogether, because the handlers walk it and would i
 - The page Controls ends with the keys: a section per group of `ui_keybinding.xml`, a row per action with the key and the
   alternative. A mod that adds an action there adds its hint as `<caption id>_hint`. Keys a layout of the keyboard does not
   name are shown by the string `st_key_<key>`.
-- The weather is a page of the same window; `ui_mm_atmosfear_options.xml` and the window it lays out stay for add-ons that
-  bring their own `atmosfear_options.script`, and that window opens from the page.
+- The weather is a section of the page Game, a row for every level of its own under "More"; `ui_mm_atmosfear_options.xml` and the window it lays out stay for add-ons that
+  bring their own `atmosfear_options.script`, and that window opens from there.
 - An add-on with its own `ui_mm_opt_main.script` still works: it gets the old pages, one list each, without the rows of the
   kinds `own` and `choice`. The nodes its scripts ask for (`tab_video`, `video_adv`, `tab_sound`, `tab_controls`,
   `tab_gameplay`) stay in the layout.
@@ -4752,40 +4760,6 @@ put bolts into the backpack, the trade window and the pickup list. Under DAR2's 
 backpack frame. The bolt now has `ui\ui_da_x64_bolt` (built from the bolt model's own texture: the
 hex head, its end face and the thread) and a description, `st_bolt_descr`; the section is carried in
 the overlay as `configs\weapons\w_bolt.ltx`.
-
-## 3D item icons
-
-The inventory, the trade, the loot, the upgrade window, the item card and the dragged item show an item by its model, with
-the attachments it wears (Options -> Game -> Interface, `ui_icons_3d 0|1`, on by default). The size of an item in cells
-never changes, and tints, texts and bars over a cell work as before. A module needs nothing for it: an item of its own
-with a model is drawn the same way.
-
-The icon of the atlas stays, layers and attachments included, where it says more or where a mod has drawn its own:
-
-* the section has `icons_texture` (a texture other than the equipment atlas), or a mod replaced
-  `ui\ui_icon_equipment` alone. An atlas that comes with a `configs\system.ltx` of the same archive set is a game of its
-  own and keeps the models;
-* the icon is put together from layers (`0icon_layer`, `1icon_layer`...), weapons excepted: their model wears the parts;
-* several items with different icons share one model (a box that stands in for a dozen foods): the picture belongs to the
-  section named like the model's file, the others keep their icons;
-* outfits: on the ground every suit is the same bundle, and only the icon shows which one it is;
-* the model has no bone for an attachment the weapon carries (`wpn_scope`, `wpn_silencer`, `wpn_launcher`), or a surface
-  the pictures cannot draw (glass, distortion, glow), or no `idle` motion on an animated skeleton.
-
-A section may say it itself:
-
-| Key | Meaning |
-| --- | --- |
-| `icon_3d = true\|false` | the picture of the model (unless it cannot be drawn, the last rule above), or the icon of the atlas |
-| `icon_3d_visual = <model>` | another model for the picture, all its bones shown; means `icon_3d = true` |
-| `icon_3d_rotation = <heading>, <pitch>, <bank>` | degrees; `0, 0, 0` is a gun's side view with the barrel to the right; the heading turns the right end to the viewer, the pitch the top, the bank turns the picture clockwise |
-| `icon_3d_scale = <number>` | the size against the one that fits the icon's rectangle (1) |
-| `icon_3d_offset = <x>, <y>` | a shift in shares of the rectangle, right and down |
-
-Without `icon_3d_rotation` the pose follows from the shape: a gun from its side, a flat thing from above, a long one along
-the picture, the rest three quarters from in front. The light is the same for every picture and does not depend on the
-level. A picture is rendered at the very pixels it takes on the screen, so an item shown at two sizes has two pictures.
-
 
 ## Legacy script calls and luabind overloads
 
@@ -5106,7 +5080,6 @@ level, wherever it stands):
 | `dar_ui_stats` | what the interface cost a frame since the last call: surfaces drawn, commands, calls, bytes |
 | `dar_ui_compare 0\|1` | draws the windows anew now and then and names one that changed without telling |
 | `ui_theme <name>` | the theme (saved) |
-| `ui_icons_3d 0\|1` | the items are shown by their models (saved; "3D item icons") |
 
 ## The HUD
 
@@ -5238,6 +5211,7 @@ in the inventory on and off. The defaults:
 | Alt + RMB | drop the whole stack | | |
 | MMB, C + LMB | pick for a comparison | the same | the same |
 | V / Backspace | compare / clear the picks | the same | the same |
+| T, the right stick pressed | sort the side the player is on | the same | the same |
 | Ctrl (held) | the hint of the item as new | the same | the same |
 | H | the panel | the same | the same |
 
@@ -5368,6 +5342,7 @@ every frame costs a comparison.
 | `CUIScriptWnd:SetPadHint(action, words)` | the words of a button the window takes by itself; `""` takes them away. With `key_bindings.kUI_BACK` they are those of the way back: a window whose own button carries the sign says `""` |
 | `CUIScriptWnd:AddInput(action, with, key, words, function, object)` | a row of the gamepad and of the keyboard: `action` is a button (`key_bindings.kUI_...`, or -1), `with` the other one of a pair or -1, `key` a `DIK_keys` or 0, `words` the string id shown in the strip. The function is called as `function(object, way)`, `way` -1 or 1 of a pair and 0 of one alone. `RemoveInput(action)` takes it back |
 | `CUIScriptWnd:SetPadEntry(control)`, `:SetPadPages(list)` | what the gamepad begins with; the list its triggers turn page by page |
+| `CUIScriptWnd:SetPadParts(chooser, shown)` | a window of two parts: a choice in the first goes into the second, B or Esc comes back |
 | `CUIMMShniaga:EnableLine(name, bool)` | a line of the menu with nothing to do now is dim and is passed by |
 | `CUIComboBox:IsOpen()` | whether its list is open over the window |
 | `CConsole:get_default(command)` | the value a command has in a new `user.ltx` |

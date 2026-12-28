@@ -31,7 +31,7 @@ public:
     ~CUIComboBox() override;
 
     // CUIOptionsItem
-    void SetCurrentOptValue() override; // opt->current
+    void ShowOptValue() override; // opt->current
     void SetDefaultOptValue() override; // default->current
     void SaveBackUpOptValue() override; // current->backup
     void SaveOptValue() override; // current->opt

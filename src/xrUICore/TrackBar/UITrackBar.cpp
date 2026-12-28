@@ -208,7 +208,7 @@ void CUITrackBar::Update()
         StayAwake(false);
 }
 
-void CUITrackBar::SetCurrentOptValue()
+void CUITrackBar::ShowOptValue()
 {
     if (m_b_is_float)
     {
@@ -464,22 +464,17 @@ void CUITrackBar::SetCheck(bool b)
 
 void CUITrackBar::SetOptIBounds(int imin, int imax)
 {
+    // Bounds are how a value is shown: they are set before it is read, and nothing is written for them.
     m_i.min = imin;
     m_i.max = imax;
-    if (m_i.val < m_i.min || m_i.val > m_i.max)
-    {
-        clamp(m_i.val, m_i.min, m_i.max);
-        OnChangedOptValue();
-    }
+    clamp(m_i.val, m_i.min, m_i.max);
+    UpdatePos();
 }
 
 void CUITrackBar::SetOptFBounds(float fmin, float fmax)
 {
     m_f.min = fmin;
     m_f.max = fmax;
-    if (m_f.val < m_f.min || m_f.val > m_f.max)
-    {
-        clamp(m_f.val, m_f.min, m_f.max);
-        OnChangedOptValue();
-    }
+    clamp(m_f.val, m_f.min, m_f.max);
+    UpdatePos();
 }

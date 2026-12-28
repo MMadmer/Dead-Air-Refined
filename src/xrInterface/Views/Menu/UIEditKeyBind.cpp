@@ -225,7 +225,7 @@ void CUIEditKeyBind::SetValue()
         SetText(m_keyboard ? m_keyboard->key_local_name.c_str() : nullptr);
 }
 
-void CUIEditKeyBind::SetCurrentOptValue()
+void CUIEditKeyBind::ShowOptValue()
 {
     VERIFY(m_action);
     if (m_action)

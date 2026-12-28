@@ -60,6 +60,9 @@
 	<string id="st_da_hk_compare">
 		<text>Compare</text>
 	</string>
+	<string id="st_da_hk_sort">
+		<text>Sort</text>
+	</string>
 	<string id="st_da_hk_clear_picks">
 		<text>Clear the marks</text>
 	</string>

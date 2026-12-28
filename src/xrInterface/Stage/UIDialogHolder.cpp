@@ -536,27 +536,25 @@ bool CDialogHolder::IR_UIOnKeyboardPress(int dik)
             return true;
     }
 
-    if (CPadStage::IsButton(dik))
-        m_pad.Begin(dik);
-    if (m_pad.Type(*TIR, dik))
+    m_pad.Begin(dik);
+    if (m_pad.Type(*TIR, dik) || m_pad.Leave(*TIR, dik))
         return true;
 
     if (TIR->OnKeyboardAction(dik, WINDOW_KEY_PRESSED))
         return true;
 
-    if (CPadStage::IsButton(dik))
+    // The key of a row; its act may close the window and the row with it.
+    const auto run_key = [TIR, key = dik == SDL_SCANCODE_RSHIFT ? SDL_SCANCODE_LSHIFT : dik]
     {
-        if (m_pad.Press(*TIR, dik))
-            return true;
-    }
-    else if (const auto row = std::ranges::find_if(TIR->Input(), [dik](const SInputRow& r) { return r.key == dik && r.act && r.Can(); });
-             row != TIR->Input().end())
-    {
-        // The act may close the window and the row with it.
+        const auto row = std::ranges::find_if(TIR->Input(), [key](const SInputRow& r) { return r.key == key && r.act && r.Can(); });
+        if (row == TIR->Input().end())
+            return false;
         const auto act = row->act;
         act(0);
         return true;
-    }
+    };
+    if (CPadStage::IsButton(dik) ? m_pad.Press(*TIR, dik) : run_key() || m_pad.Key(*TIR, dik))
+        return true;
 
     // What a window that lets the player walk has no use for is the player's: the level passes it on.
     return TIR->StopAnyMove();
@@ -580,7 +578,7 @@ bool CDialogHolder::IR_UIOnKeyboardRelease(int dik)
             return true;
     }
 
-    if (CPadStage::IsButton(dik) && m_pad.Release(*TIR, dik))
+    if (m_pad.Release(*TIR, dik))
         return true;
 
     if (TIR->OnKeyboardAction(dik, WINDOW_KEY_RELEASED))
@@ -612,6 +610,8 @@ bool CDialogHolder::IR_UIOnKeyboardHold(int dik)
         return true;
 
     if (TIR->OnKeyboardAction(dik, WINDOW_KEY_HOLD))
+        return true;
+    if (!CPadStage::IsButton(dik) && m_pad.KeyHold(*TIR, dik))
         return true;
 
     return TIR->StopAnyMove();

@@ -2,8 +2,8 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The level under a window of the main menu (the options, a new game, the mods), blurred lightly before the tone curve
-// (r4_rendertarget_phase_combine.cpp sets da_menu_blur while the menu asks for it, IGame_Persistent). A disc of taps
+// The level under a window of the main menu (the options, a new game, the mods) or the wheel, blurred before the tone curve
+// (r4_rendertarget_phase_combine.cpp sets da_menu_blur while they ask for it, IGame_Persistent). A disc of taps
 // on the golden angle, weighted toward its middle: one pass, no target of its own.
 #ifndef DA_MENU_BLUR_H
 #define DA_MENU_BLUR_H

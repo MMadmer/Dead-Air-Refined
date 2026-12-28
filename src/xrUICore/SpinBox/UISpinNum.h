@@ -10,7 +10,7 @@ public:
     void InitSpin(Fvector2 pos, Fvector2 size) override;
 
     // CUIOptionsItem
-    void SetCurrentOptValue() override; // opt->current
+    void ShowOptValue() override; // opt->current
     void SaveBackUpOptValue() override; // current->backup
     void SaveOptValue() override; // current->opt
     void UndoOptValue() override; // backup->current
@@ -47,7 +47,7 @@ public:
     void InitSpin(Fvector2 pos, Fvector2 size) override;
 
     // CUIOptionsItem
-    void SetCurrentOptValue() override; // opt->current
+    void ShowOptValue() override; // opt->current
     void SaveBackUpOptValue() override; // current->backup
     void SaveOptValue() override; // current->opt
     void UndoOptValue() override; // backup->current

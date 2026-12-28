@@ -181,7 +181,7 @@
     <style name="focus" kind="stencil" fill="$text"/>
     <!-- the wheel of weapons: the world behind it, the shadow under it, the wheel, the place pointed at and its frame, what
          is in the hands, the rounds of its magazine and what is thrown -->
-    <style name="wheel_shade" fill="$shade"/>
+    <style name="wheel_shade" fill="#00000099"/>
     <style name="wheel_shadow" fill="#000000CC" soft="36"/>
     <style name="wheel" kind="wheel" fill="$panel#ED" line="$panel_edge" border="10" gap="5.7"/>
     <style name="wheel_chosen" kind="sector" fill="$accent#2B" line="$accent#2B"/>

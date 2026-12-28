@@ -25,6 +25,13 @@ public:
     bool Release(CUIDialogWnd& window, int key);
     bool Hold(CUIDialogWnd& window, int key);
 
+    // The keys of the steps go where the directional pad does, in a window that stops the player, and the key of the choice
+    // presses what they have come to.
+    bool Key(CUIDialogWnd& window, int key);
+    bool KeyHold(CUIDialogWnd& window, int key);
+    // The way back, before the window has it: from what a chooser shows to the chooser.
+    bool Leave(CUIDialogWnd& window, int key);
+
     bool AxisPress(CUIDialogWnd& window, int axis, const ControllerAxisState& state);
     bool AxisRelease(CUIDialogWnd& window, int axis, const ControllerAxisState& state);
     bool AxisHold(CUIDialogWnd& window, int axis, const ControllerAxisState& state);
@@ -47,19 +54,33 @@ private:
         bool Step(const Fvector2& way_now);
     };
 
+    // Which of the four ways a stick is pushed; none while it is near its middle.
+    struct SPush
+    {
+        Fvector2 way{};
+        const Fvector2& Read(const ControllerAxisState& state);
+    };
+
+    static bool Walks(CUIDialogWnd& window);
     static bool Steps(const CUIDialogWnd& window);
+    static bool KeysStep(const CUIDialogWnd& window);
+    static void Enter(CUIDialogWnd& window);
     void Step(CUIDialogWnd& window, const Fvector2& way);
     void Scroll(CUIDialogWnd& window, int axis, const ControllerAxisState& state);
     void MoveCursor(CUIDialogWnd& window, const Fvector2& move);
+    void Glide(CUIDialogWnd& window, const Fvector2& way, float push);
 
     CUIPadKeyboard m_keyboard;
     SRepeat m_step, m_stick, m_scroll;
+    SPush m_stick_push, m_scroll_push;
     float m_wheel{};
     float m_cursor_time{};
     int m_click{}, m_click_right{};
     bool m_scroll_taken{};
     const CUIDialogWnd* m_top{}; // compared, never used
     bool m_was_stepping{}, m_was_free{};
+    bool m_goes_in{}; // something was chosen in the chooser of a window of two parts
+    bool m_was_in{}; // the steps were in what it shows
 };
 
 // The console: the left stick steps (0) or moves the cursor (1).

@@ -36,6 +36,7 @@ public:
     E_MESSAGEBOX_STYLE GetBoxStyle() { return m_eMessageBoxStyle; };
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
+    void Update() override;
     // Where the gamepad begins: at the refusal, when the other answer cannot be taken back - refuse_first="1" of the
     // template, and whatever quits the game.
     CUIWindow* FirstAnswer() const;

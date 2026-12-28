@@ -159,14 +159,19 @@ public:
     // The level goes, whole or half loaded, with what still loads of it. False when there is none.
     bool LeaveLevel();
 
-    // A window over the main menu asks, every frame it is up, for the level under it blurred
-    // (shaders\r3\da_menu_blur.h); a frame that did not ask leaves it sharp.
-    void AskBackdropBlur(u32 frame) { m_backdropBlurFrame = frame; }
+    // A window over the main menu, and the wheel of weapons, ask every frame they are up for the level under them blurred
+    // (shaders\r3\da_menu_blur.h), by a share of it; a frame that did not ask leaves it sharp.
+    void AskBackdropBlur(u32 frame, float share = 1.f)
+    {
+        m_backdropBlurFrame = frame;
+        m_backdropBlur = share;
+    }
     [[nodiscard]]
-    bool BackdropBlurAsked(u32 frame) const { return m_backdropBlurFrame && frame - m_backdropBlurFrame <= 1; }
+    float BackdropBlur(u32 frame) const { return m_backdropBlurFrame && frame - m_backdropBlurFrame <= 1 ? m_backdropBlur : 0.f; }
 
 private:
     u32 m_backdropBlurFrame{};
+    float m_backdropBlur{};
 
 public:
 

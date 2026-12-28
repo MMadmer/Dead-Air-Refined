@@ -412,6 +412,12 @@ void CUIInventoryToolbar::Draw()
     const float after = m_filters_at + m_filters_width + m_sign_gap + m_sign * 0.5f;
     UIPadGlyph::Draw(GetActionDik(kUI_TAB_PREV, 2), {at.x + before * kx, y}, m_sign);
     UIPadGlyph::Draw(GetActionDik(kUI_TAB_NEXT, 2), {at.x + after * kx, y}, m_sign);
+
+    // Beside the sorting, where the row has room for one more.
+    const float sorting = (m_mode ? m_step + m_mode->GetWidth() / kx : m_size) + m_sign_gap + m_sign * 0.5f;
+    const int sort = inventory_hotkeys::pad_button_of_action("sort");
+    if (sort && sorting + m_sign <= before)
+        UIPadGlyph::Draw(sort, {at.x + sorting * kx, y}, m_sign);
 }
 
 void CUIInventoryToolbar::SetTurned(bool turned) { Change(m_turned, turned); }
@@ -522,7 +528,17 @@ void CUIActorMenu::InitInventoryTools()
             continue;
         }
 
+        // The hint names the key that does the same.
+        const auto name_key = [](CUIToolButton* button, const shared_str& action)
+        {
+            const xr_string keys = inventory_hotkeys::keys_of_action(action);
+            if (keys.empty())
+                return;
+            const STRING_VALUE words = StringTable().translate(button->m_hint_text);
+            button->m_hint_text = xr_string(words.c_str()).append(" (").append(keys).append(")").c_str();
+        };
         RegisterCallback(toolbar->SortButton(), BUTTON_CLICKED, on_click);
+        name_key(toolbar->SortButton(), "sort");
         for (size_t i = 0; i < size_t(EItemCategory::Count); ++i)
             RegisterCallback(toolbar->FilterButton(EItemCategory(i)), BUTTON_CLICKED, on_click);
         if (toolbar->SortModeCombo())
@@ -530,12 +546,7 @@ void CUIActorMenu::InitInventoryTools()
         for (const CUIInventoryToolbar::SAction& action : toolbar->Actions())
         {
             RegisterCallback(action.button, BUTTON_CLICKED, on_click);
-            // The hint names the key that does the same.
-            if (const xr_string keys = inventory_hotkeys::keys_of_action(action.action); !keys.empty())
-            {
-                const STRING_VALUE words = StringTable().translate(action.button->m_hint_text);
-                action.button->m_hint_text = xr_string(words.c_str()).append(" (").append(keys).append(")").c_str();
-            }
+            name_key(action.button, action.action);
         }
 
         toolbar->Show(false);
@@ -579,9 +590,17 @@ bool CUIActorMenu::FocusedPane(EInventoryPane& pane)
         return false;
     const auto it = std::ranges::find_if(m_inventory_tools, [&](const CUIInventoryToolbar* toolbar)
         { return toolbar->IsShown() && (inside(focused, toolbar) || inside(focused, toolbar->List())); });
-    if (it == m_inventory_tools.end())
+    if (it != m_inventory_tools.end())
+    {
+        pane = (*it)->Pane();
+        return true;
+    }
+    // What is worn or lies on the table goes with the bag of its side.
+    CUIDragDropListEx* const list = FocusedList();
+    if (!list)
         return false;
-    pane = (*it)->Pane();
+    const EInventoryPane other = m_currMenuMode == mmTrade ? EInventoryPane::Trader : EInventoryPane::Loot;
+    pane = OfOtherSide(list) ? other : EInventoryPane::Actor;
     return true;
 }
 

@@ -1,6 +1,9 @@
 #pragma once
 
+#include "xrEngine/xr_level_controller.h"
 #include "xrUICore/Static/UIStatic.h"
+
+#include <optional>
 
 class CUIButton : public CUIStatic
 {
@@ -49,6 +52,8 @@ public:
     // Например: кнопка A - код 4 (SDL_SCANCODE_A)
     void SetAccelerator(int iAccel, bool isKey, size_t idx);
     bool IsAccelerator(int iAccel) const;
+    // The sign of the gamepad in place of the accelerators' own: what presses the button now; kNOTBINDED: nothing does.
+    void SetPadSign(EGameActions action) { Change(m_pad_sign, std::optional{action}); }
 
     shared_str m_hint_text;
 
@@ -73,6 +78,7 @@ protected:
     };
 
     ButtonAccelerator m_accelerators[4]{};
+    std::optional<EGameActions> m_pad_sign;
     E_BUTTON_STATE m_eButtonState;
     bool m_bIsSwitch;
 

@@ -60,6 +60,18 @@ void UITimeDilator::SetCurrentMode(UIMode mode)
     }
 }
 
+void UITimeDilator::HoldBack(float share, float slowest)
+{
+    if (share == held_share)
+        return;
+    // A pace somebody has set meanwhile is the game's from then on.
+    if (const float now = Device.time_factor(); !held_share || !fsimilar(now, held_pace))
+        pace = now;
+    held_share = share;
+    held_pace = pace * (1.f + (slowest - 1.f) * share);
+    Device.time_factor(held_pace);
+}
+
 void UITimeDilator::startTimeDilation()
 {
     if (enabledModes.is(currMode) && currMode != None)

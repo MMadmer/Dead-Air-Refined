@@ -60,6 +60,9 @@
 	<string id="st_da_hk_compare">
 		<text>Сравнить</text>
 	</string>
+	<string id="st_da_hk_sort">
+		<text>Сортировать</text>
+	</string>
 	<string id="st_da_hk_clear_picks">
 		<text>Снять отметки</text>
 	</string>

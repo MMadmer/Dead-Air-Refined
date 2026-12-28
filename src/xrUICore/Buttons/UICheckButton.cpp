@@ -49,7 +49,7 @@ void CUICheckButton::OnButtonState()
         m_pDependControl->Enable(GetCheck());
 }
 
-void CUICheckButton::SetCurrentOptValue()
+void CUICheckButton::ShowOptValue()
 {
     SetCheck(GetOptBoolValue());
 }

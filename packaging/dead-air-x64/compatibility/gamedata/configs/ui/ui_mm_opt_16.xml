@@ -21,47 +21,31 @@
         <tab x="14.93" y="49.78" width="145.07" height="628.62" accelerators="1">
             <button x="0" y="0" width="145.07" height="56.89" id="video">
                 <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_video</text>
+                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_video</text>
             </button>
-            <button x="0" y="62.58" width="145.07" height="56.89" id="picture">
-                <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_picture</text>
-            </button>
-            <button x="0" y="125.16" width="145.07" height="56.89" id="sound">
+            <button x="0" y="62.58" width="145.07" height="56.89" id="sound">
                 <shape style="option_page"/>
                 <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_sound</text>
             </button>
-            <button x="0" y="187.73" width="145.07" height="56.89" id="gameplay">
+            <button x="0" y="125.16" width="145.07" height="56.89" id="gameplay">
                 <shape style="option_page"/>
                 <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_gameplay</text>
             </button>
-            <button x="0" y="250.31" width="145.07" height="56.89" id="weather">
-                <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_weather</text>
-            </button>
-            <button x="0" y="312.89" width="145.07" height="56.89" id="hud">
-                <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_hud</text>
-            </button>
-            <button x="0" y="375.47" width="145.07" height="56.89" id="interface">
+            <button x="0" y="187.73" width="145.07" height="56.89" id="interface">
                 <shape style="option_page"/>
                 <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_interface</text>
             </button>
-            <button x="0" y="438.04" width="145.07" height="56.89" id="controls">
+            <button x="0" y="250.31" width="145.07" height="56.89" id="controls">
                 <shape style="option_page"/>
                 <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_controls</text>
             </button>
-            <button x="0" y="500.62" width="145.07" height="56.89" id="gamepad">
+            <button x="0" y="312.89" width="145.07" height="56.89" id="gamepad">
                 <shape style="option_page"/>
                 <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_gamepad</text>
             </button>
-            <button x="0" y="563.2" width="145.07" height="56.89" id="other">
+            <button x="0" y="375.47" width="145.07" height="56.89" id="other">
                 <shape style="option_page"/>
                 <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_other</text>
-            </button>
-            <button x="0" y="625.78" width="145.07" height="56.89" id="mods">
-                <shape style="option_page"/>
-                <text x="10.67" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_mods</text>
             </button>
         </tab>
         <view x="641.07" y="9.96" width="375.47" height="713.96"/>
@@ -91,6 +75,11 @@
         <rule_header x="0" y="21.33" width="429.87" height="1.07" shape="rule"/>
         <templ_item width="429.87" height="31.29" shape="option_row"/>
         <templ_item_many width="429.87" height="31.29" shape="option_row_many"/>
+        <templ_more width="429.87" height="54.04"/>
+        <more x="16" y="11.38" width="397.87" height="27.02">
+            <shape style="button"/>
+            <text font="graffiti19" font_size="15.64" align="c" vert_align="c"></text>
+        </more>
         <cap_item x="16" y="0" width="211.2" height="31.29">
             <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2"></text>
         </cap_item>
@@ -480,6 +469,11 @@
         <rule_header x="0" y="21.33" width="429.87" height="1.07" shape="rule"/>
         <templ_item width="429.87" height="31.29" shape="option_row"/>
         <templ_item_many width="429.87" height="31.29" shape="option_row_many"/>
+        <templ_more width="429.87" height="54.04"/>
+        <more x="16" y="11.38" width="397.87" height="27.02">
+            <shape style="button"/>
+            <text font="graffiti19" font_size="15.64" align="c" vert_align="c"></text>
+        </more>
         <cap_item x="16" y="0" width="211.2" height="31.29">
             <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2"></text>
         </cap_item>

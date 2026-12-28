@@ -1,15 +1,12 @@
 // Copyright (c) 2026 Grizzly
 // Released under the MIT licence, see License.txt
 //
-// The picture of an item: made from its model (docs/dead-air/MODDING.md, "3D item icons"), or cut from the sheet of its
-// icons with everything that lies over the icon.
+// The picture of an item: cut from the sheet of its icons, with everything that lies over the icon. A container that is
+// searched has no icon and is shown by its model.
 #pragma once
 
 #include "xrInterface/Model/Items.h"
 #include "xrUICore/Static/UIStatic.h"
-
-// ui_icons_3d
-extern int g_ui_icons_3d;
 
 namespace ItemPicture
 {

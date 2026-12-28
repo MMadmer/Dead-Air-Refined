@@ -53,6 +53,8 @@ CUIWeaponWheel::CUIWeaponWheel(ui::Wheel& model) : CUIWindow("Weapon wheel"), m_
     number("cell", m_cell_side);
     number("dead", m_dead);
     number("hold", m_hold);
+    number("slowest", m_slowest);
+    m_slowest = std::clamp(m_slowest, 0.05f, 1.f);
 
     SetWndRect(Frect().set(0.f, 0.f, UI_BASE_WIDTH, UI_BASE_HEIGHT));
 
@@ -160,13 +162,11 @@ void CUIWeaponWheel::Cancel() { Close(); }
 
 void CUIWeaponWheel::Open()
 {
-    m_opened_at = Device.ContinualSeconds();
-    m_faded = false;
     m_mouse = {};
     m_binder.Show(m_model);
     m_selected = -1;
     ShowHub();
-    SetMotion({}, color_rgba(255, 255, 255, 0));
+    SetMotion({}, color_rgba(255, 255, 255, iFloor(255.f * m_share + 0.5f)));
     SetVisible(true);
 }
 
@@ -338,6 +338,14 @@ void CUIWeaponWheel::Step(int by)
 // The game calls it once a frame, open or not.
 void CUIWeaponWheel::Update()
 {
+    const float now = Device.ContinualSeconds();
+    const float step = (now - std::exchange(m_moved_at, now)) / wheel_fade;
+    if (const float share = std::clamp(m_share + (Opened() ? step : -step), 0.f, 1.f); share != m_share)
+    {
+        m_share = share;
+        if (Opened())
+            SetMotion({}, color_rgba(255, 255, 255, iFloor(255.f * m_share + 0.5f)));
+    }
     if (!m_pressed && !Opened())
         return;
     m_binder.Show(m_model); // a thing may be gone or taken meanwhile
@@ -348,15 +356,9 @@ void CUIWeaponWheel::Update()
     }
     if (!Opened())
     {
-        if (Device.ContinualSeconds() - m_pressed_at <= m_hold)
+        if (now - m_pressed_at <= m_hold)
             return;
         Open();
-    }
-    if (!m_faded)
-    {
-        const float shown = std::clamp((Device.ContinualSeconds() - m_opened_at) / wheel_fade, 0.f, 1.f);
-        SetMotion({}, color_rgba(255, 255, 255, iFloor(255.f * shown + 0.5f)));
-        m_faded = shown >= 1.f;
     }
     CUIWindow::Update();
 }

@@ -165,13 +165,24 @@ The windows are made for it as much as for the mouse.
 
 | Control | In a window |
 |---|---|
-| directional pad, left stick | step to the nearest thing that can be chosen; held, they repeat and go faster |
-| right stick | scrolls what lies under the focus |
+| directional pad | steps to the nearest thing that can be chosen; held, it repeats and goes faster |
+| left stick | the player's legs in a window he may walk with (the bag, the PDA), the same steps in any other |
+| right stick | scrolls what lies under the focus, changes no value |
 | A, B | choose, back |
+| LT in the bag, a search, a trade and at the bench | the other side of the window, and back to the place left there |
+| the right stick pressed in the bag, a search and a trade | sorts the side it is on (T on the keyboard) |
 | the rest | the rows of the window |
+
+The keyboard does the same where the player does not walk: the arrows and WASD step, Enter and F choose, Shift applies,
+Esc goes back.
 
 - **The frame of the focus** is one element, drawn round what the pad stands on and nowhere else. A step brings a row of a
   list into sight. A window under another keeps its place and gets it back.
+- **A window of two parts** (`SetPadParts`), a column of pages and the page, is walked one part at a time: a choice in the
+  column goes into the page, B or Esc comes back to the column, and from the column closes the window.
+- **The nearest is measured from edge to edge**, and in what has rows (`CUIWindow::HasRows`) a step up or down goes to the next
+  row, so nothing is passed over.
+- **The sign on a button is what the button does.** In a question A stands on the answer under the focus, B on the refusal.
 - **A step is offered to the window first** (`OnControllerAction` with `kUI_MOVE_LEFT` and its like), so a slider, a scale or
   a choice takes left and right itself.
 - **A window says what its buttons do once**, by `AddInput(SInputRow)`: the button, the key, the words, whether it can be done

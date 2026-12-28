@@ -41,7 +41,7 @@ bool CUIEditBox::InitTexture(pcstr texture, bool fatal /*= true*/)
     return InitTextureEx(texture, "hud" DELIMITER "default", fatal);
 }
 
-void CUIEditBox::SetCurrentOptValue()
+void CUIEditBox::ShowOptValue()
 {
     SetText(GetOptStringValue());
 }

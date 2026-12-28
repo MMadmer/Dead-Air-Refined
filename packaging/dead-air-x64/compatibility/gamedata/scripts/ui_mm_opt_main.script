@@ -157,9 +157,10 @@ function options_dialog:OnTabChange()
 	self.pages:show(id)
 
 	local page = self.pages.pages[id]
+	-- A page is chosen in the column and gone into; the way back leads to the column first.
+	self:SetPadParts(self.tab, page.list or page.window)
 	if (page.list) then
 		self:SetPadPages(page.list)
-		self:SetPadEntry(page.rows[1].wnd)
 	end
 end
 
@@ -389,7 +390,7 @@ function options_dialog:Update()
 	if (self.pages.is_changed ~= self.can_apply) then
 		self.can_apply = self.pages.is_changed
 		if (self.can_apply) then
-			self:AddInput(key_bindings.kUI_ACTION_2, -1, DIK_keys.DIK_F10, "ui_mm_apply", self.OnBtnAccept, self)
+			self:AddInput(key_bindings.kUI_ACTION_2, -1, DIK_keys.DIK_LSHIFT, "ui_mm_apply", self.OnBtnAccept, self)
 		else
 			self:RemoveInput(key_bindings.kUI_ACTION_2)
 		end

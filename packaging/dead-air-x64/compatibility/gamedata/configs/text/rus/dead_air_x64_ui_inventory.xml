@@ -3,6 +3,9 @@
     <string id="ui_st_box">
         <text>ящик</text>
     </string>
+    <string id="st_pad_other_side">
+        <text>—оседнее окно</text>
+    </string>
     <string id="st_pad_store_all">
         <text>—ложить всЄ</text>
     </string>

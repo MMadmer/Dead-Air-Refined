@@ -15,7 +15,7 @@ public:
     ~CUITabControl() override;
 
     // options item
-    void SetCurrentOptValue() override; // opt->current
+    void ShowOptValue() override; // opt->current
     void SaveBackUpOptValue() override; // current->backup
     void SaveOptValue() override; // current->opt
     void UndoOptValue() override; // backup->current
@@ -51,6 +51,7 @@ public:
     void SetActiveTab_script(LPCSTR sNewTab) { SetActiveTab(sNewTab); };
     void SetActiveTabByIndex(u32 index);
     bool SetNextActiveTab(bool next, bool loop);
+    bool Turn(bool next);
 
     u32 GetTabsCount() const { return u32(m_TabsArr.size()); }
 

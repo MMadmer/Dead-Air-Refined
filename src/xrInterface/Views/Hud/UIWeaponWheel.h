@@ -13,8 +13,8 @@ class CUIShape;
 class CUIStatic;
 
 // The wheel of weapons and devices: held open with one button, pointed with the look stick or the mouse, chosen by
-// letting go. A tap takes the weapon that was in hand before this one. The game goes on meanwhile, and the player may
-// walk.
+// letting go. A tap takes the weapon that was in hand before this one. The game goes on meanwhile, slowed and blurred by
+// whoever owns the wheel, and the player may walk.
 class CUIWeaponWheel final : public CUIWindow
 {
 public:
@@ -24,6 +24,9 @@ public:
     void Release();
     void Cancel();
     bool Opened() const { return GetVisible(); }
+    // How far it has come out, 0 to 1, also on its way back; the pace the game keeps when it is out whole.
+    float Share() const { return m_share; }
+    float Slowest() const { return m_slowest; }
 
     void Point(const ControllerAxisState& stick);
     void Point(float dx, float dy); // of the mouse
@@ -56,6 +59,8 @@ private:
     // units of 768 lines
     float m_outer{290.f}, m_inner{152.f}, m_cell_side{41.f};
     float m_dead{0.45f}, m_hold{0.18f};
+    float m_slowest{0.25f};
+    float m_share{};
     float m_ring{}, m_spoke{};
 
     CUICellItem* m_cell[Places]{};
@@ -73,8 +78,7 @@ private:
 
     Fvector2 m_mouse{};
     float m_pressed_at{};
-    float m_opened_at{};
+    float m_moved_at{};
     int m_selected{-1};
     bool m_pressed{};
-    bool m_faded{};
 };

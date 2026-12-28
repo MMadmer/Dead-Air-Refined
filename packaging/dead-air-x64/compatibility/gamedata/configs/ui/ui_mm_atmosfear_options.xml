@@ -54,6 +54,11 @@
         <rule_header x="0" y="21.33" width="487.82" height="1.07" shape="rule"/>
         <templ_item width="487.82" height="31.29" shape="option_row"/>
         <templ_item_many width="487.82" height="31.29" shape="option_row_many"/>
+        <templ_more width="487.82" height="54.04"/>
+        <more x="21.33" y="11.38" width="445.16" height="27.02">
+            <shape style="button"/>
+            <text font="graffiti19" font_size="15.64" align="c" vert_align="c"></text>
+        </more>
         <cap_item x="21.33" y="0" width="203.38" height="31.29">
             <text font="letterica18" font_size="14.93" align="l" vert_align="c" color="$text" complex_mode="1" line_height="19.2"></text>
         </cap_item>

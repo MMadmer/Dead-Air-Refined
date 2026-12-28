@@ -45,7 +45,7 @@
 		<text>Low latency</text>
 	</string>
 	<string id="ui_mm_da_hdr">
-		<text>Output</text>
+		<text>HDR</text>
 	</string>
 	<string id="ui_mm_da_hdr_paper_white">
 		<text>White level</text>

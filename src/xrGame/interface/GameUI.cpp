@@ -148,7 +148,13 @@ void CGameUI::OnFrame()
 {
     CDialogHolder::OnFrame();
     if (Wheel)
+    {
         Wheel->Update();
+        const float share = Wheel->Share();
+        TimeDilator()->HoldBack(share, Wheel->Slowest());
+        if (share)
+            g_pGamePersistent->AskBackdropBlur(Device.dwFrame, share);
+    }
     if (LessonCard)
     {
         LessonCard->Update();

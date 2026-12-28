@@ -263,6 +263,8 @@ void CUIDialogWndEx::script_register(lua_State* luaState)
             .def("SetPadEntry",     &BaseType::SetPadEntry)
             // The list the triggers of the gamepad turn page by page.
             .def("SetPadPages",     &BaseType::SetPadPages)
+            // A column that chooses and what the chosen shows: the steps go into it by a choice and out of it by the way back.
+            .def("SetPadParts",     +[](BaseType* self, CUIWindow* chooser, CUIWindow* shown) { self->SetPadParts(chooser, shown); })
 
             .def("NeedCursor",      &BaseType::NeedCursor, &WrapType::NeedCursor_static)
 

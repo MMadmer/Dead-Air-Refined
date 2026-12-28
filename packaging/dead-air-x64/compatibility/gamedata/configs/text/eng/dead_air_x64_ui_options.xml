@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="windows-1251"?>
 <string_table>
-    <string id="ui_mm_page_picture">
-        <text>Picture</text>
+    <string id="ui_mm_page_video">
+        <text>Graphics</text>
+    </string>
+    <string id="ui_mm_options_more">
+        <text>More</text>
+    </string>
+    <string id="ui_mm_options_less">
+        <text>Less</text>
     </string>
     <string id="ui_mm_page_weather">
         <text>Weather</text>
-    </string>
-    <string id="ui_mm_page_hud">
-        <text>HUD</text>
     </string>
     <string id="ui_mm_page_interface">
         <text>Interface</text>
@@ -17,9 +20,6 @@
     </string>
     <string id="ui_mm_page_other">
         <text>Other</text>
-    </string>
-    <string id="ui_mm_grp_hdr">
-        <text>HDR</text>
     </string>
     <string id="ui_mm_grp_camera">
         <text>Camera</text>
@@ -34,19 +34,13 @@
         <text>Character</text>
     </string>
     <string id="ui_mm_grp_climate">
-        <text>Climate</text>
+        <text>Weather</text>
     </string>
     <string id="ui_mm_grp_periods">
         <text>Weather by location</text>
     </string>
     <string id="ui_mm_grp_hud">
         <text>On screen</text>
-    </string>
-    <string id="ui_mm_grp_fight">
-        <text>In combat</text>
-    </string>
-    <string id="ui_mm_grp_messages">
-        <text>Messages</text>
     </string>
     <string id="ui_mm_grp_look">
         <text>Look</text>

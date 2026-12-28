@@ -3,6 +3,9 @@
     <string id="ui_st_box">
         <text>Box</text>
     </string>
+    <string id="st_pad_other_side">
+        <text>Other side</text>
+    </string>
     <string id="st_pad_store_all">
         <text>Put all</text>
     </string>
