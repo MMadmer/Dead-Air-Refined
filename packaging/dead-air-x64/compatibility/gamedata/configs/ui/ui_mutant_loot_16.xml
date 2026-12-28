@@ -1,48 +1,243 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The carcass of a mutant (ui_mutant_loot.script): its picture, the parts it gives, a preview of the part
-     selected. Written by tools\ui\mutant_loot_layout.py for 4:3 and 16:9; every surface and button is drawn
-     by the xms_ui_shape shader (ui_theme.xml), the mutant's picture and the item icon are the textures. -->
+<!-- Written by tools\ui\mutant_loot_layout.py: change it there. -->
 <w>
     <loot>
-        <shade x="0" y="0" width="1024" height="768" shape="shadow"><shape fill="$shade" soft="0" radius="0"/></shade>
-        <form x="302" y="198" width="420" height="372" shape="panel">
-            <image_frame x="10.5" y="14" width="177" height="120" shape="inset"/>
-            <image x="12" y="16" width="174" height="116" stretch="1"/>
-            <caption x="199.5" y="18" width="210" height="26">
+        <shade x="0" y="0" width="1024" height="768" shape="sys_shade">
+        </shade>
+        <form x="245.33" y="88.53" width="533.33" height="590.93">
+            <auto_static x="-5.87" y="-5.69" width="545.07" height="606.58" shape="shadow"/>
+            <auto_static x="0" y="0" width="533.33" height="590.93" shape="case"/>
+            <auto_static x="7.47" y="552.53" width="518.4" height="28.44" shape="strip"/>
+            <hint_strip x="7.47" y="552.53" width="518.4" height="28.44"/>
+            <auto_static x="0" y="546.84" width="533.33" height="5.69" shape="bar"/>
+            <auto_static x="0" y="0" width="533.33" height="9.96" shape="post"/>
+            <auto_static x="0" y="580.98" width="533.33" height="9.96" shape="post"/>
+            <auto_static x="0" y="0" width="7.47" height="590.93" shape="post"/>
+            <auto_static x="525.87" y="0" width="7.47" height="590.93" shape="post"/>
+            <image x="7.47" y="9.96" width="518.4" height="313.6" stretch="1"/>
+            <auto_static x="7.47" y="323.56" width="518.4" height="5.69" shape="bar"/>
+            <list x="7.47" y="329.24" width="522.4" height="149.33" item_height="149.33" columns="4" can_select="1" always_show_scroll="0" scroll_profile="thin">
+                <font font="letterica18" color="$text"/>
+                <item>
+                    <shape style="cell">
+                        <highlight fill="$accent#21" frame="$text"/>
+                        <checked fill="$accent#21"/>
+                    </shape>
+                </item>
+            </list>
+            <list_steel x="7.47" y="329.24" width="518.4" height="149.33">
+                <auto_static x="127.47" y="0" width="4.27" height="149.33" shape="post"/>
+                <auto_static x="257.07" y="0" width="4.27" height="149.33" shape="post"/>
+                <auto_static x="386.67" y="0" width="4.27" height="149.33" shape="post"/>
+            </list_steel>
+            <list_five x="7.47" y="329.24" width="522.4" height="149.33" item_height="149.33" columns="5" can_select="1" always_show_scroll="0" scroll_profile="thin">
+                <font font="letterica18" color="$text"/>
+                <item>
+                    <shape style="cell">
+                        <highlight fill="$accent#21" frame="$text"/>
+                        <checked fill="$accent#21"/>
+                    </shape>
+                </item>
+            </list_five>
+            <list_five_steel x="7.47" y="329.24" width="518.4" height="149.33">
+                <auto_static x="101.55" y="0" width="4.27" height="149.33" shape="post"/>
+                <auto_static x="205.23" y="0" width="4.27" height="149.33" shape="post"/>
+                <auto_static x="308.91" y="0" width="4.27" height="149.33" shape="post"/>
+                <auto_static x="412.59" y="0" width="4.27" height="149.33" shape="post"/>
+            </list_five_steel>
+            <auto_static x="7.47" y="478.58" width="518.4" height="5.69" shape="bar"/>
+            <btn_ok x="14.93" y="494.22" width="361.6" height="42.67" accel="ui_action_1">
+                <shape style="button"/>
+                <text font="graffiti19" align="c" vert_align="c">st_mutant_loot_take</text>
+            </btn_ok>
+            <btn_ok_all x="386.13" y="494.22" width="132.27" height="42.67" accel="ui_action_2">
+                <shape style="button_primary"/>
+                <text font="graffiti19" align="c" vert_align="c">ui_st_take_all</text>
+            </btn_ok_all>
+            <caption x="19.2" y="19.91" width="266.67" height="28.44">
                 <text font="graffiti22" align="l" vert_align="c" color="$text">st_mutant_loot_caption</text>
             </caption>
-            <hint x="199.5" y="48" width="210" height="94" complex_mode="1">
-                <text font="letterica16" align="l" vert_align="t" complex_mode="1" color="$text_dim">st_mutant_loot_hint</text>
+            <hint x="19.2" y="54.04" width="266.67" height="85.33">
+                <text font="letterica16" align="l" vert_align="t" color="$text_dim" complex_mode="1">st_mutant_loot_hint</text>
             </hint>
-            <list_frame x="10.5" y="146" width="247.5" height="170" shape="inset"/>
-            <list x="13.5" y="150" width="241.5" height="162" item_height="24" can_select="1" always_show_scroll="0" scroll_profile="thin">
-                <font font="letterica18" color="$text"/>
-                <item shape="list_row_marks"/>
-            </list>
-            <preview_frame x="265.5" y="146" width="144" height="170" shape="inset"/>
-            <icon x="273" y="156" width="129" height="118" stretch="1"/>
-            <icon_name x="270" y="278" width="135" height="34" complex_mode="1">
-                <text font="letterica16" align="c" vert_align="c" complex_mode="1" color="$text"/>
+            <image_frame x="7.47" y="9.96" width="0" height="0">
+            </image_frame>
+            <list_frame x="7.47" y="9.96" width="0" height="0">
+            </list_frame>
+            <preview_frame x="7.47" y="9.96" width="0" height="0">
+            </preview_frame>
+            <icon x="387.2" y="24.18" width="128" height="113.78" stretch="1"/>
+            <icon_name x="387.2" y="142.22" width="128" height="35.56">
+                <text font="letterica16" align="c" vert_align="t" color="$text" complex_mode="1"></text>
             </icon_name>
-            <btn_cancel x="10.5" y="326" width="90" height="32">
+            <btn_cancel x="386.13" y="273.78" width="132.27" height="39.82">
                 <shape style="button"/>
-                <text font="letterica18" align="c" vert_align="c">ui_inv_cancel</text>
+                <text font="graffiti19" align="c" vert_align="c">ui_inv_cancel</text>
             </btn_cancel>
-            <btn_ok x="210" y="326" width="94.5" height="32">
-                <shape style="button"/>
-                <text font="letterica18" align="c" vert_align="c">st_mutant_loot_take</text>
-            </btn_ok>
-            <btn_ok_all x="310.5" y="326" width="99" height="32">
-                <shape style="button_primary"/>
-                <text font="letterica18" align="c" vert_align="c">ui_st_take_all</text>
-            </btn_ok_all>
         </form>
+        <form_rows x="245.33" y="13.87" width="533.33" height="740.27">
+            <auto_static x="-5.87" y="-5.69" width="545.07" height="755.91" shape="shadow"/>
+            <auto_static x="0" y="0" width="533.33" height="740.27" shape="case"/>
+            <auto_static x="7.47" y="701.87" width="518.4" height="28.44" shape="strip"/>
+            <hint_strip x="7.47" y="701.87" width="518.4" height="28.44"/>
+            <auto_static x="0" y="696.18" width="533.33" height="5.69" shape="bar"/>
+            <auto_static x="0" y="0" width="533.33" height="9.96" shape="post"/>
+            <auto_static x="0" y="730.31" width="533.33" height="9.96" shape="post"/>
+            <auto_static x="0" y="0" width="7.47" height="740.27" shape="post"/>
+            <auto_static x="525.87" y="0" width="7.47" height="740.27" shape="post"/>
+            <image x="7.47" y="9.96" width="518.4" height="313.6" stretch="1"/>
+            <auto_static x="7.47" y="323.56" width="518.4" height="5.69" shape="bar"/>
+            <list x="7.47" y="329.24" width="522.4" height="298.67" item_height="149.33" columns="4" can_select="1" always_show_scroll="0" scroll_profile="thin">
+                <font font="letterica18" color="$text"/>
+                <item>
+                    <shape style="cell">
+                        <highlight fill="$accent#21" frame="$text"/>
+                        <checked fill="$accent#21"/>
+                    </shape>
+                </item>
+            </list>
+            <list_steel x="7.47" y="329.24" width="518.4" height="298.67">
+                <auto_static x="127.47" y="0" width="4.27" height="298.67" shape="post"/>
+                <auto_static x="257.07" y="0" width="4.27" height="298.67" shape="post"/>
+                <auto_static x="386.67" y="0" width="4.27" height="298.67" shape="post"/>
+                <auto_static x="0" y="146.49" width="518.4" height="5.69" shape="bar"/>
+            </list_steel>
+            <auto_static x="7.47" y="627.91" width="518.4" height="5.69" shape="bar"/>
+            <btn_ok x="14.93" y="643.56" width="361.6" height="42.67" accel="ui_action_1">
+                <shape style="button"/>
+                <text font="graffiti19" align="c" vert_align="c">st_mutant_loot_take</text>
+            </btn_ok>
+            <btn_ok_all x="386.13" y="643.56" width="132.27" height="42.67" accel="ui_action_2">
+                <shape style="button_primary"/>
+                <text font="graffiti19" align="c" vert_align="c">ui_st_take_all</text>
+            </btn_ok_all>
+        </form_rows>
+        <form_bare x="245.33" y="248.18" width="533.33" height="271.64">
+            <auto_static x="-5.87" y="-5.69" width="545.07" height="287.29" shape="shadow"/>
+            <auto_static x="0" y="0" width="533.33" height="271.64" shape="case"/>
+            <auto_static x="7.47" y="233.24" width="518.4" height="28.44" shape="strip"/>
+            <hint_strip x="7.47" y="233.24" width="518.4" height="28.44"/>
+            <auto_static x="0" y="227.56" width="533.33" height="5.69" shape="bar"/>
+            <auto_static x="0" y="0" width="533.33" height="9.96" shape="post"/>
+            <auto_static x="0" y="261.69" width="533.33" height="9.96" shape="post"/>
+            <auto_static x="0" y="0" width="7.47" height="271.64" shape="post"/>
+            <auto_static x="525.87" y="0" width="7.47" height="271.64" shape="post"/>
+            <list x="7.47" y="9.96" width="522.4" height="149.33" item_height="149.33" columns="4" can_select="1" always_show_scroll="0" scroll_profile="thin">
+                <font font="letterica18" color="$text"/>
+                <item>
+                    <shape style="cell">
+                        <highlight fill="$accent#21" frame="$text"/>
+                        <checked fill="$accent#21"/>
+                    </shape>
+                </item>
+            </list>
+            <list_steel x="7.47" y="9.96" width="518.4" height="149.33">
+                <auto_static x="127.47" y="0" width="4.27" height="149.33" shape="post"/>
+                <auto_static x="257.07" y="0" width="4.27" height="149.33" shape="post"/>
+                <auto_static x="386.67" y="0" width="4.27" height="149.33" shape="post"/>
+            </list_steel>
+            <list_five x="7.47" y="9.96" width="522.4" height="149.33" item_height="149.33" columns="5" can_select="1" always_show_scroll="0" scroll_profile="thin">
+                <font font="letterica18" color="$text"/>
+                <item>
+                    <shape style="cell">
+                        <highlight fill="$accent#21" frame="$text"/>
+                        <checked fill="$accent#21"/>
+                    </shape>
+                </item>
+            </list_five>
+            <list_five_steel x="7.47" y="9.96" width="518.4" height="149.33">
+                <auto_static x="101.55" y="0" width="4.27" height="149.33" shape="post"/>
+                <auto_static x="205.23" y="0" width="4.27" height="149.33" shape="post"/>
+                <auto_static x="308.91" y="0" width="4.27" height="149.33" shape="post"/>
+                <auto_static x="412.59" y="0" width="4.27" height="149.33" shape="post"/>
+            </list_five_steel>
+            <auto_static x="7.47" y="159.29" width="518.4" height="5.69" shape="bar"/>
+            <btn_ok x="14.93" y="174.93" width="361.6" height="42.67" accel="ui_action_1">
+                <shape style="button"/>
+                <text font="graffiti19" align="c" vert_align="c">st_mutant_loot_take</text>
+            </btn_ok>
+            <btn_ok_all x="386.13" y="174.93" width="132.27" height="42.67" accel="ui_action_2">
+                <shape style="button_primary"/>
+                <text font="graffiti19" align="c" vert_align="c">ui_st_take_all</text>
+            </btn_ok_all>
+        </form_bare>
+        <form_bare_rows x="245.33" y="173.51" width="533.33" height="420.98">
+            <auto_static x="-5.87" y="-5.69" width="545.07" height="436.62" shape="shadow"/>
+            <auto_static x="0" y="0" width="533.33" height="420.98" shape="case"/>
+            <auto_static x="7.47" y="382.58" width="518.4" height="28.44" shape="strip"/>
+            <hint_strip x="7.47" y="382.58" width="518.4" height="28.44"/>
+            <auto_static x="0" y="376.89" width="533.33" height="5.69" shape="bar"/>
+            <auto_static x="0" y="0" width="533.33" height="9.96" shape="post"/>
+            <auto_static x="0" y="411.02" width="533.33" height="9.96" shape="post"/>
+            <auto_static x="0" y="0" width="7.47" height="420.98" shape="post"/>
+            <auto_static x="525.87" y="0" width="7.47" height="420.98" shape="post"/>
+            <list x="7.47" y="9.96" width="522.4" height="298.67" item_height="149.33" columns="4" can_select="1" always_show_scroll="0" scroll_profile="thin">
+                <font font="letterica18" color="$text"/>
+                <item>
+                    <shape style="cell">
+                        <highlight fill="$accent#21" frame="$text"/>
+                        <checked fill="$accent#21"/>
+                    </shape>
+                </item>
+            </list>
+            <list_steel x="7.47" y="9.96" width="518.4" height="298.67">
+                <auto_static x="127.47" y="0" width="4.27" height="298.67" shape="post"/>
+                <auto_static x="257.07" y="0" width="4.27" height="298.67" shape="post"/>
+                <auto_static x="386.67" y="0" width="4.27" height="298.67" shape="post"/>
+                <auto_static x="0" y="146.49" width="518.4" height="5.69" shape="bar"/>
+            </list_steel>
+            <auto_static x="7.47" y="308.62" width="518.4" height="5.69" shape="bar"/>
+            <btn_ok x="14.93" y="324.27" width="361.6" height="42.67" accel="ui_action_1">
+                <shape style="button"/>
+                <text font="graffiti19" align="c" vert_align="c">st_mutant_loot_take</text>
+            </btn_ok>
+            <btn_ok_all x="386.13" y="324.27" width="132.27" height="42.67" accel="ui_action_2">
+                <shape style="button_primary"/>
+                <text font="graffiti19" align="c" vert_align="c">ui_st_take_all</text>
+            </btn_ok_all>
+        </form_bare_rows>
+        <cell x="0" y="0" width="129.6" height="149.33">
+            <picture x="0" y="7.11" width="129.6" height="100.98" cell="98.13"/>
+            <count x="108.27" y="86.76" width="13.87" height="17.07">
+                <shape style="badge"/>
+                <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+            </count>
+            <check x="7.47" y="9.96" width="13.87" height="18.49">
+                <shape style="sys_check"/>
+            </check>
+            <check_mark x="7.47" y="9.96" width="13.87" height="18.49">
+                <shape style="sys_check_mark"/>
+            </check_mark>
+            <name x="4.27" y="108.09" width="121.07" height="35.56">
+                <text font="letterica16" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+            </name>
+        </cell>
+        <cell_five x="0" y="0" width="103.68" height="149.33">
+            <picture x="0" y="7.11" width="103.68" height="100.98" cell="98.13"/>
+            <count x="82.35" y="86.76" width="13.87" height="17.07">
+                <shape style="badge"/>
+                <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+            </count>
+            <check x="7.47" y="9.96" width="13.87" height="18.49">
+                <shape style="sys_check"/>
+            </check>
+            <check_mark x="7.47" y="9.96" width="13.87" height="18.49">
+                <shape style="sys_check_mark"/>
+            </check_mark>
+            <name x="4.27" y="108.09" width="95.15" height="35.56">
+                <text font="letterica16" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+            </name>
+        </cell_five>
         <file_item>
-            <mark x="0" y="0" width="238.5" height="24"><shape fill="$accent_soft" radius="2"/></mark>
-            <mark_bar x="0" y="3" width="2.25" height="18"><shape fill="$accent" radius="1"/></mark_bar>
-            <main width="238.5" height="24"/>
-            <fn width="187.5" height="24"/>
-            <fd width="42" height="24"/>
+            <main x="0" y="0" width="518.4" height="24.18"/>
+            <fn x="0" y="0" width="475.73" height="24.18"/>
+            <fd x="0" y="0" width="37.33" height="24.18"/>
+            <mark x="0" y="0" width="518.4" height="24.18">
+                <shape fill="$accent_soft"/>
+            </mark>
+            <mark_bar x="0" y="2.13" width="2.13" height="19.91">
+                <shape fill="$accent"/>
+            </mark_bar>
         </file_item>
     </loot>
 </w>

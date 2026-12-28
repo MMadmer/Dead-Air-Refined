@@ -108,16 +108,14 @@ bool CUIInteractiveBackground<T>::InitState(IBState state, pcstr texture, bool f
 template <class T>
 void CUIInteractiveBackground<T>::SetCurrentState(IBState state)
 {
-    m_states[S_Current] = m_states[state];
-    if (!m_states[S_Current])
-        m_states[S_Current] = m_states[S_Enabled];
+    Change(m_states[S_Current], m_states[state] ? m_states[state] : m_states[S_Enabled]);
 }
 
 template <class T>
 void CUIInteractiveBackground<T>::Draw()
 {
     if (m_states[S_Current])
-        m_states[S_Current]->Draw();
+        m_states[S_Current]->Paint();
 }
 
 template <class T>

@@ -3,6 +3,7 @@
 #include "Buttons/UI3tButton.h"
 #include "Cursor/UICursor.h"
 #include "XML/UITextureMaster.h"
+#include "Static/UIShape.h"
 #include "xrEngine/xr_input.h"
 
 constexpr pcstr UI_SLIDER_BAR = "ui_inGame2_opt_slider_bar";
@@ -62,6 +63,7 @@ bool CUITrackBar::OnMouseAction(float x, float y, EUIMessages mouse_action)
     case WINDOW_LBUTTON_DOWN:
     {
         m_b_mouse_capturer = m_bCursorOverWindow;
+        StayAwake(m_b_mouse_capturer);
         if (m_b_mouse_capturer)
             UpdatePosRelativeToMouse();
 
@@ -168,32 +170,51 @@ void CUITrackBar::InitTrackBar(Fvector2 pos, Fvector2 size)
     }
 
     item_width *= UI().get_current_kx();
-
-    m_pSlider->InitButton(
-        Fvector2().set(0.0f, 0.0f) /*(size.y - item_height)/2.0f)*/, Fvector2().set(item_width, item_height)); // size
+    m_pSlider->InitButton({ 0.f, 0.f }, { item_width, item_height });
 
     if (!m_pSlider->InitTexture(SLIDER_BOX_TEXTURE, false))
        m_pSlider->InitTexture(SLIDER_BUTTON_TEXTURE, false);
+
+    // A runner drawn by the shader is as high as the scale and half as wide; a picture has a size of its own.
+    if (m_pSlider->GetShapeSkin())
+    {
+        m_pSlider->SetWidth(size.y * 0.5f * UI().get_current_kx());
+        m_pSlider->SetHeight(size.y);
+    }
 
     SetCurrentState(S_Enabled);
 }
 
 void CUITrackBar::Draw()
 {
-    CUI_IB_FrameLineWnd::Draw();
-    m_pSlider->Draw();
-    m_static->Draw();
+    // The ticks of the scale are lit up to the runner, from the end the value grows from.
+    const SUIShapeSkin* skin = GetShapeSkin();
+    if (!skin && m_states[S_Enabled])
+        skin = m_states[S_Enabled]->GetShapeSkin();
+    if (skin)
+    {
+        SUIShapeStyle look = skin->looks[!m_bIsEnabled ? SUIShapeSkin::Disabled :
+            m_bCursorOverWindow ? SUIShapeSkin::Highlight : SUIShapeSkin::Normal];
+        look.from = GetInvert() ? m_lit : 0.f;
+        look.fraction = GetInvert() ? 1.f : m_lit;
+        Frect rect;
+        GetAbsoluteRect(rect);
+        UIShape::Draw(rect, look);
+    }
+    else
+        CUI_IB_FrameLineWnd::Draw();
+    m_pSlider->Paint();
+    m_static->Paint();
 }
 
 void CUITrackBar::Update()
 {
     CUIWindow::Update();
 
-    if (m_b_mouse_capturer)
-    {
-        if (!pInput->iGetAsyncKeyState(MOUSE_1))
-            m_b_mouse_capturer = false;
-    }
+    if (m_b_mouse_capturer && !pInput->iGetAsyncKeyState(MOUSE_1))
+        m_b_mouse_capturer = false;
+    if (!m_b_mouse_capturer)
+        StayAwake(false);
 }
 
 void CUITrackBar::SetCurrentOptValue()
@@ -286,6 +307,22 @@ void CUITrackBar::StepLeft()
         clamp(m_i.val, m_i.min, m_i.max);
     }
     GetMessageTarget()->SendMessage(this, BUTTON_CLICKED, nullptr);
+    UpdatePos();
+    OnChangedOptValue();
+}
+
+void CUITrackBar::SetValue(float value)
+{
+    if (m_b_is_float)
+    {
+        m_f.val = value;
+        clamp(m_f.val, m_f.min, m_f.max);
+    }
+    else
+    {
+        m_i.val = iFloor(value + 0.5f);
+        clamp(m_i.val, m_i.min, m_i.max);
+    }
     UpdatePos();
     OnChangedOptValue();
 }
@@ -384,11 +421,13 @@ void CUITrackBar::UpdatePos()
     const float fmax = (m_b_is_float) ? m_f.max : (float)m_i.max;
     const float fmin = (m_b_is_float) ? m_f.min : (float)m_i.min;
 
-    pos.x = (fval - fmin) * free_space / (fmax - fmin);
+    const float share = fmax > fmin ? (fval - fmin) / (fmax - fmin) : 0.f;
+    pos.x = share * free_space;
     if (GetInvert())
         pos.x = free_space - pos.x;
 
     m_pSlider->SetWndPos(pos);
+    Change(m_lit, (pos.x + btn_width * 0.5f) / _max(window_width, 1.f));
 
     if (m_static->IsEnabled())
     {
@@ -405,17 +444,19 @@ void CUITrackBar::UpdatePos()
     }
 }
 
-void CUITrackBar::OnMessage(LPCSTR message)
+void CUITrackBar::SetDefaultOptValue()
 {
-    if (0 == xr_strcmp(message, "set_default_value"))
-    {
-        if (m_b_is_float)
-            m_f.val = m_f.min + (m_f.max - m_f.min) / 2.0f;
-        else
-            m_i.val = m_i.min + iFloor((m_i.max - m_i.min) / 2.0f);
+    const pcstr value = GetOptDefault();
+    if (!value)
+        return;
 
-        UpdatePos();
-    }
+    if (m_b_is_float)
+        m_f.val = clampr(static_cast<float>(atof(value)), m_f.min, m_f.max);
+    else
+        m_i.val = clampr(atoi(value), m_i.min, m_i.max);
+
+    UpdatePos();
+    OnChangedOptValue();
 }
 
 bool CUITrackBar::GetCheck()

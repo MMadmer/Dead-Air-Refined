@@ -16,6 +16,7 @@ set(XRAY_PROGRAM_MODULES
     xrPhysics
     xrAICore
     xrUICore
+    xrInterface
     xrRenderBackend
     xrRenderScene
     xrRender

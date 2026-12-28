@@ -41,7 +41,3 @@ void CUIListItemEx::SetSelectionColor(u32 dwColor)
     m_dwSelectionColor = dwColor;
 }
 
-void CUIListItemEx::Draw()
-{
-    inherited::Draw();
-}

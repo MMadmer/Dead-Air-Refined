@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="windows-1251"?>
 <string_table>
-	<string id="st_da_hk_title">
-		<text>Горячие клавиши</text>
-	</string>
 	<string id="st_da_hk_ctrl">
 		<text>Ctrl</text>
 	</string>
@@ -39,86 +36,65 @@
 	<string id="st_da_hk_drag">
 		<text>перетаскивание</text>
 	</string>
-	<string id="st_da_hk_hover_move_trade">
-		<text>Переместить стопку целиком: из рюкзака на стол сделки и обратно; товар торговца - на его стол и обратно</text>
+	<string id="st_da_hk_hover_move">
+		<text>Вся стопка</text>
 	</string>
-	<string id="st_da_hk_hover_move_loot">
-		<text>Переместить стопку целиком в рюкзак или обратно</text>
+	<string id="st_da_hk_split_half">
+		<text>Половина стопки</text>
+	</string>
+	<string id="st_da_hk_move_one">
+		<text>Один предмет</text>
 	</string>
 	<string id="st_da_hk_equip">
-		<text>Экипировать предмет или убрать его в рюкзак</text>
-	</string>
-	<string id="st_da_hk_move_one_trade">
-		<text>Переместить один предмет из стопки на стол сделки или обратно</text>
-	</string>
-	<string id="st_da_hk_move_one_loot">
-		<text>Переместить один предмет из стопки в рюкзак или обратно</text>
+		<text>Надеть или снять</text>
 	</string>
 	<string id="st_da_hk_split_inventory">
-		<text>Разделить пачку патронов или составной предмет на две части</text>
-	</string>
-	<string id="st_da_hk_split_trade">
-		<text>Переместить половину стопки на стол сделки или обратно; пачку патронов - разделить на две части</text>
-	</string>
-	<string id="st_da_hk_split_loot">
-		<text>Переместить на другую сторону половину стопки или половину патронов пачки</text>
+		<text>Разделить</text>
 	</string>
 	<string id="st_da_hk_drop_stack">
-		<text>Выбросить стопку целиком</text>
+		<text>Выбросить стопку</text>
 	</string>
 	<string id="st_da_hk_pick">
-		<text>Отметить предмет для сравнения (сравниваются только предметы одного типа)</text>
+		<text>Отметить</text>
 	</string>
 	<string id="st_da_hk_compare">
-		<text>Сравнить отмеченные предметы</text>
+		<text>Сравнить</text>
 	</string>
 	<string id="st_da_hk_clear_picks">
-		<text>Снять все отметки</text>
+		<text>Снять отметки</text>
 	</string>
 	<string id="st_da_hk_pristine">
-		<text>Показать рядом характеристики предмета в идеальном состоянии (100%)</text>
-	</string>
-	<string id="st_da_hk_dbl_inventory">
-		<text>Использовать, экипировать или снять предмет</text>
-	</string>
-	<string id="st_da_hk_dbl_trade">
-		<text>Переместить один предмет на стол сделки или обратно</text>
-	</string>
-	<string id="st_da_hk_dbl_loot">
-		<text>Переместить один предмет в рюкзак или обратно</text>
+		<text>Идеальное состояние</text>
 	</string>
 	<string id="st_da_hk_drag_caption">
-		<text>Переместить один предмет в выбранное место</text>
+		<text>Переложить</text>
 	</string>
 	<string id="st_da_hk_context">
-		<text>Меню действий с предметом</text>
+		<text>Действия</text>
 	</string>
 	<string id="st_da_hk_drop_key">
-		<text>Выбросить выбранный предмет</text>
+		<text>Выбросить</text>
 	</string>
 	<string id="st_da_hk_take_all_trade">
 		<text>Совершить сделку</text>
 	</string>
 	<string id="st_da_hk_take_all_loot">
-		<text>Забрать все предметы</text>
+		<text>Взять всё</text>
 	</string>
 	<string id="st_da_hk_give_all_trade">
-		<text>Совершить продажу</text>
+		<text>Продать</text>
 	</string>
 	<string id="st_da_hk_give_all_loot">
-		<text>Переложить все предметы из рюкзака</text>
+		<text>Отдать всё</text>
 	</string>
 	<string id="st_da_hk_panel">
-		<text>Показать или скрыть панель горячих клавиш</text>
+		<text>Скрыть клавиши</text>
 	</string>
 	<string id="st_da_hk_button_hint">
-		<text>Горячие клавиши (H)</text>
+		<text>Горячие клавиши</text>
 	</string>
 	<string id="st_da_cmp_button_hint">
-		<text>Сравнить отмеченные предметы (V). Отметка: СКМ или C + ЛКМ</text>
-	</string>
-	<string id="st_da_pristine_suffix">
-		<text>(100%)</text>
+		<text>Сравнить отмеченные предметы</text>
 	</string>
 	<string id="st_da_weight_hint">
 		<text>Текущий вес: %.1f кг\nДо %.1f кг - без перегрузки.\nДо %.1f кг - перегрузка: выносливость расходуется быстрее.\nПри заполненной шкале - полная перегрузка: скорость передвижения снижается.</text>
@@ -162,32 +138,11 @@
 	<string id="st_da_state_power">
 		<text>Выносливость\nВлияние экипировки на восстановление сил.</text>
 	</string>
-	<string id="st_cmp_title">
-		<text>Сравнение: %s (%u)</text>
-	</string>
 	<string id="st_cmp_profile_use">
 		<text>Использование</text>
 	</string>
 	<string id="st_cmp_profile_sale">
 		<text>Продажа</text>
-	</string>
-	<string id="st_cmp_profile_use_hint">
-		<text>Выбор предмета для использования. Слева - доля параметра в итоговой оценке</text>
-	</string>
-	<string id="st_cmp_profile_sale_hint">
-		<text>Выбор предмета для продажи. Слева - доля параметра в итоговой оценке</text>
-	</string>
-	<string id="st_cmp_pairs">
-		<text>Попарное сравнение: разница оценок (строка минус столбец)</text>
-	</string>
-	<string id="st_cmp_winner">
-		<text>Рекомендуемый вариант: %u. %s</text>
-	</string>
-	<string id="st_cmp_reasons">
-		<text>основное преимущество:</text>
-	</string>
-	<string id="st_cmp_no_weights">
-		<text>Для предметов этого типа в данном режиме оценка не ведётся</text>
 	</string>
 	<string id="st_cmp_yes">
 		<text>есть</text>
@@ -203,48 +158,6 @@
 	</string>
 	<string id="st_cmp_unit_mps">
 		<text>м/с</text>
-	</string>
-	<string id="st_cmp_kind_none">
-		<text>предметы</text>
-	</string>
-	<string id="st_cmp_kind_firearm">
-		<text>оружие</text>
-	</string>
-	<string id="st_cmp_kind_melee">
-		<text>ножи</text>
-	</string>
-	<string id="st_cmp_kind_outfit">
-		<text>костюмы</text>
-	</string>
-	<string id="st_cmp_kind_helmet">
-		<text>шлемы</text>
-	</string>
-	<string id="st_cmp_kind_backpack">
-		<text>рюкзаки</text>
-	</string>
-	<string id="st_cmp_kind_artefact">
-		<text>артефакты</text>
-	</string>
-	<string id="st_cmp_kind_ammo">
-		<text>боеприпасы</text>
-	</string>
-	<string id="st_cmp_kind_grenade">
-		<text>гранаты</text>
-	</string>
-	<string id="st_cmp_kind_addon">
-		<text>навесное оборудование</text>
-	</string>
-	<string id="st_cmp_kind_detector">
-		<text>приборы</text>
-	</string>
-	<string id="st_cmp_kind_food">
-		<text>еда и напитки</text>
-	</string>
-	<string id="st_cmp_kind_medicine">
-		<text>медицина</text>
-	</string>
-	<string id="st_cmp_kind_misc">
-		<text>прочие предметы</text>
 	</string>
 	<string id="st_cmp_p_damage">
 		<text>Урон</text>

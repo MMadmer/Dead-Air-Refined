@@ -70,9 +70,10 @@ void CUIListBoxItem::OnFocusReceive()
 {
     inherited::OnFocusReceive();
     GetMessageTarget()->SendMessage(this, LIST_ITEM_FOCUS_RECEIVED);
-    if (UI().Focus().GetFocused() == this)
+    if (auto* const list = smart_cast<CUIScrollView*>(GetParent()->GetParent());
+        UI().Focus().GetFocused() == this && !list->ChosenByPress())
     {
-        smart_cast<CUIScrollView*>(GetParent()->GetParent())->SetSelected(this);
+        list->SetSelected(this);
         GetMessageTarget()->SendMessage(this, LIST_ITEM_SELECT, &tag);
     }
 }

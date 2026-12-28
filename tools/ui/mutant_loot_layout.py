@@ -1,84 +1,111 @@
-# Writes configs\ui\ui_mutant_loot.xml (4:3) and ui_mutant_loot_16.xml (16:9) of the compatibility overlay:
-# the window ui_mutant_loot.script opens over a carcass. Lengths are screen units, as in
-# actor_menu_layout.py: 768 to the screen's height, x squeezed by 0.75 into a 16:9 file.
+# Writes the window ui_mutant_loot.script opens over a carcass, for 4:3 and 16:9 (configs\ui\ui_mutant_loot.xml).
 #
 #   python tools\ui\mutant_loot_layout.py
-import os
+import layout
+from layout import BAR, POST, STRIP, U
 
-ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'packaging', 'dead-air-x64', 'compatibility',
-                    'gamedata', 'configs', 'ui')
-
-W, H = 560.0, 372.0
-
-
-def num(v):
-    s = ('%.2f' % v).rstrip('0').rstrip('.')
-    return '0' if s in ('-0', '') else s
+W = 1000
+PICTURE, CELL, FOOT = 441, 210, 88
+INNER = W - 2 * POST
+ROW = 34                         # of the rows of words a script of a mod makes
 
 
-def build(wide):
-    kx = 0.75 if wide else 1.0
-    screen_w = 1024.0 / kx
+def lengths(**px):
+    """Attributes the window reads as lengths in units of height."""
+    return {name: layout.num(v * U) for name, v in px.items()}
 
-    def rect(x, y, w, h):
-        return 'x="%s" y="%s" width="%s" height="%s"' % (num(x * kx), num(y), num(w * kx), num(h))
 
-    fx, fy = (screen_w - W) / 2, (768.0 - H) / 2
-    out = []
-    w = out.append
-    w('<?xml version="1.0" encoding="utf-8"?>')
-    w('<!-- The carcass of a mutant (ui_mutant_loot.script): its picture, the parts it gives, a preview of the part')
-    w('     selected. Written by tools\\ui\\mutant_loot_layout.py for 4:3 and 16:9; every surface and button is drawn')
-    w('     by the xms_ui_shape shader (ui_theme.xml), the mutant\'s picture and the item icon are the textures. -->')
-    w('<w>')
-    w('    <loot>')
-    w('        <shade %s shape="shadow"><shape fill="$shade" soft="0" radius="0"/></shade>' % rect(0, 0, screen_w, 768))
-    w('        <form %s shape="panel">' % rect(fx, fy, W, H))
-    w('            <image_frame %s shape="inset"/>' % rect(14, 14, 236, 120))
-    w('            <image %s stretch="1"/>' % rect(16, 16, 232, 116))
-    w('            <caption %s>' % rect(266, 18, 280, 26))
-    w('                <text font="graffiti22" align="l" vert_align="c" color="$text">st_mutant_loot_caption</text>')
-    w('            </caption>')
-    w('            <hint %s complex_mode="1">' % rect(266, 48, 280, 94))
-    w('                <text font="letterica16" align="l" vert_align="t" complex_mode="1" color="$text_dim">st_mutant_loot_hint</text>')
-    w('            </hint>')
-    w('            <list_frame %s shape="inset"/>' % rect(14, 146, 330, 170))
-    w('            <list %s item_height="24" can_select="1" always_show_scroll="0" scroll_profile="thin">' % rect(18, 150, 322, 162))
-    w('                <font font="letterica18" color="$text"/>')
-    # the marks show what is chosen, so a row has no look of its own for the last one clicked
-    w('                <item shape="list_row_marks"/>')
-    w('            </list>')
-    w('            <preview_frame %s shape="inset"/>' % rect(354, 146, 192, 170))
-    w('            <icon %s stretch="1"/>' % rect(364, 156, 172, 118))
-    w('            <icon_name %s complex_mode="1">' % rect(360, 278, 180, 34))
-    w('                <text font="letterica16" align="c" vert_align="c" complex_mode="1" color="$text"/>')
-    w('            </icon_name>')
-    for node, x, width, caption, style in (('btn_cancel', 14, 120, 'ui_inv_cancel', 'button'),
-                                           ('btn_ok', 280, 126, 'st_mutant_loot_take', 'button'),
-                                           ('btn_ok_all', 414, 132, 'ui_st_take_all', 'button_primary')):
-        w('            <%s %s>' % (node, rect(x, 326, width, 32)))
-        w('                <shape style="%s"/>' % style)
-        w('                <text font="letterica18" align="c" vert_align="c">%s</text>' % caption)
-        w('            </%s>' % node)
-    w('        </form>')
-    w('        <file_item>')
-    # a part marked for the next cut: the row tinted, a bar at its left edge
-    w('            <mark %s><shape fill="$accent_soft" radius="2"/></mark>' % rect(0, 0, 318, 24))
-    w('            <mark_bar %s><shape fill="$accent" radius="1"/></mark_bar>' % rect(0, 3, 3, 18))
-    w('            <main width="%s" height="24"/>' % num(318 * kx))
-    w('            <fn width="%s" height="24"/>' % num(250 * kx))
-    w('            <fd width="%s" height="24"/>' % num(56 * kx))
-    w('        </file_item>')
-    w('    </loot>')
-    w('</w>')
-    return '\n'.join(out) + '\n'
+def parts(p, tag, room, y, cols, rows):
+    """The parts side by side: what the focus is on is lit, what is marked for the knife has a mark of its own."""
+    wide = INNER / cols
+    with p.node(tag, room.x, y, INNER + 4 / (U * p.kx), CELL * rows, **lengths(item_height=CELL), columns=cols, can_select=1,
+                always_show_scroll=0, scroll_profile='thin'):
+        p.leaf('font', font='letterica18', color='$text')
+        with p.node('item'):
+            with p.node('shape', style='cell'):
+                p.leaf('highlight', fill='$accent#21', frame='$text')
+                p.leaf('checked', fill='$accent#21')
+    # the steel between them, under the list
+    with p.node(tag + '_steel', room.x, y, INNER, CELL * rows):
+        for i in range(1, cols):
+            p.plain(wide * i - BAR / 2, 0, BAR, CELL * rows, 'post')
+        for i in range(1, rows):
+            p.bar(0, CELL * i - BAR / 2, INNER)
+
+
+def window(p, tag, picture, rows):
+    high = 2 * POST + STRIP + BAR + CELL * rows + BAR + FOOT + (PICTURE + BAR if picture else 0)
+    with p.window(tag, W, high) as room:
+        y = room.y
+        if picture:
+            p.leaf('image', room.x, y, INNER, PICTURE, stretch=1)
+            p.bar(room.x, y + PICTURE, INNER)
+            y += PICTURE + BAR
+        parts(p, 'list', room, y, 4, rows)
+        if rows == 1:
+            parts(p, 'list_five', room, y, 5, 1)
+        p.bar(room.x, y + CELL * rows, INNER)
+        y += CELL * rows + BAR + 14
+        p.button('btn_ok', room.x + 14, y, INNER - 294, 'st_mutant_loot_take', h=60, accel='ui_action_1')
+        p.button('btn_ok_all', room.x + INNER - 262, y, 248, 'ui_st_take_all', h=60, style='button_primary', accel='ui_action_2')
+        if tag == 'form':
+            words_of_mods(p, room)
+
+
+def words_of_mods(p, room):
+    """What a script of a mod asks for besides; the game's own shows none of it."""
+    p.head('caption', room.x + 22, room.y + 14, 500, 40, 'st_mutant_loot_caption', 32)
+    p.text('hint', room.x + 22, room.y + 62, 500, 120, 'st_mutant_loot_hint', 20, 'text_dim', valign='t', wrap=True)
+    for tag in ('image_frame', 'list_frame', 'preview_frame'):
+        with p.node(tag, room.x, room.y, 0, 0):
+            pass
+    p.leaf('icon', room.x + INNER - 260, room.y + 20, 240, 160, stretch=1)
+    p.text('icon_name', room.x + INNER - 260, room.y + 186, 240, 50, size=20, align='c', wrap=True)
+    p.button('btn_cancel', room.x + INNER - 262, room.y + PICTURE - 70, 248, 'ui_inv_cancel', h=56)
+
+
+def cell(p, tag, cols):
+    wide = INNER / cols
+    with p.node(tag, 0, 0, wide, CELL):
+        p.leaf('picture', 0, 10, wide, 142, **lengths(cell=138))
+        with p.node('count', wide - 14 - 26, 122, 26, 24):
+            p.leaf('shape', style='badge')
+            p.words('', 20, 'text', 'c')
+        with p.node('check', 14, 14, 26, 26):
+            p.leaf('shape', style='sys_check')
+        with p.node('check_mark', 14, 14, 26, 26):
+            p.leaf('shape', style='sys_check_mark')
+        p.text('name', 8, 152, wide - 16, 50, size=20, align='c', wrap=True)
+
+
+def loot(p):
+    with p.node('loot'):
+        with p.node('shade', 0, 0, p.W, p.H, shape='sys_shade'):
+            pass
+        window(p, 'form', True, 1)
+        window(p, 'form_rows', True, 2)
+        window(p, 'form_bare', False, 1)
+        window(p, 'form_bare_rows', False, 2)
+        cell(p, 'cell', 4)
+        cell(p, 'cell_five', 5)
+        # a row of words, for a script of a mod
+        with p.node('file_item'):
+            p.leaf('main', 0, 0, INNER, ROW)
+            p.leaf('fn', 0, 0, INNER - 80, ROW)
+            p.leaf('fd', 0, 0, 70, ROW)
+            with p.node('mark', 0, 0, INNER, ROW):
+                p.leaf('shape', fill='$accent_soft')
+            with p.node('mark_bar', 0, 3, 4, ROW - 6):
+                p.leaf('shape', fill='$accent')
+
+
+FORM = 'image_frame image caption hint list_frame list list:font list:item preview_frame icon icon_name btn_cancel btn_ok btn_ok_all'
+ROWS = 'main fn fd mark mark_bar'
 
 
 def main():
-    for wide, name in ((False, 'ui_mutant_loot.xml'), (True, 'ui_mutant_loot_16.xml')):
-        with open(os.path.join(ROOT, name), 'w', encoding='utf-8', newline='\n') as f:
-            f.write(build(wide))
-        print('wrote', name)
+    keeps = ['loot:shade', 'loot:form'] + ['loot:form:' + n for n in FORM.split()] + ['loot:file_item:' + n for n in ROWS.split()]
+    layout.write('ui_mutant_loot.xml', loot, keeps)
 
 
 if __name__ == '__main__':

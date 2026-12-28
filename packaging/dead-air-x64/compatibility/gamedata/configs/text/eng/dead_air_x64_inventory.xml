@@ -4,37 +4,37 @@
 	     plain hyphen: the 4:3 hint font draws no em dash. A second click on the active filter
 	     shows everything again. -->
 	<string id="st_da_inv_sort_actor">
-		<text>Sort the backpack: merge partial ammo boxes, bottles and multi-use items into full ones and close the gaps</text>
+		<text>Merge partial packs and sort the backpack</text>
 	</string>
 	<string id="st_da_inv_sort_loot">
-		<text>Sort the contents: merge partial ammo boxes, bottles and multi-use items into full ones and close the gaps</text>
+		<text>Merge partial packs and sort the contents</text>
 	</string>
 	<string id="st_da_inv_sort_trader">
-		<text>Sort the trader's goods: merge multi-use items and close the gaps</text>
+		<text>Sort the goods</text>
 	</string>
 	<string id="st_da_inv_filter_all">
-		<text>Show all items</text>
+		<text>All items</text>
 	</string>
 	<string id="st_da_inv_filter_weapons">
-		<text>Weapons and ammo: weapons, ammunition, grenades, attachments</text>
+		<text>Weapons and ammunition</text>
 	</string>
 	<string id="st_da_inv_filter_armour">
-		<text>Armour: suits, helmets, backpacks</text>
+		<text>Armour</text>
 	</string>
 	<string id="st_da_inv_filter_food">
 		<text>Food and drink</text>
 	</string>
 	<string id="st_da_inv_filter_medicine">
-		<text>Medicine: medkits, bandages, drugs, anti-rad</text>
+		<text>Medicine</text>
 	</string>
 	<string id="st_da_inv_filter_artefacts">
 		<text>Artefacts and containers</text>
 	</string>
 	<string id="st_da_inv_filter_misc">
-		<text>Misc: tools, devices, quest items, valuables and everything else</text>
+		<text>Other</text>
 	</string>
 	<string id="st_da_inv_order_hint">
-		<text>The order the item grids are laid out in</text>
+		<text>Order of the items</text>
 	</string>
 	<string id="st_da_inv_order_default">
 		<text>Default</text>

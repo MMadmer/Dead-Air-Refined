@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_lesson_climb">
+        <text>Parkour</text>
+    </string>
+    <string id="st_lesson_climb_words">
+        <text>Hold while jumping</text>
+    </string>
+    <string id="st_lesson_roll">
+        <text>Roll</text>
+    </string>
+    <string id="st_lesson_roll_words">
+        <text>Hold while falling</text>
+    </string>
+    <string id="st_lesson_hold">
+        <text>Hold</text>
+    </string>
+    <string id="st_lesson_wheel">
+        <text>Weapon wheel</text>
+    </string>
+    <string id="st_lesson_lean">
+        <text>Lean</text>
+    </string>
+    <string id="st_lesson_lean_words">
+        <text>Left and right</text>
+    </string>
+    <string id="st_lesson_lean_pad_words">
+        <text>Left and right while aiming</text>
+    </string>
+    <string id="st_lesson_breath">
+        <text>Hold your breath</text>
+    </string>
+    <string id="st_lesson_breath_words">
+        <text>Hold while aiming</text>
+    </string>
+    <string id="st_lesson_visor">
+        <text>Mask visor</text>
+    </string>
+    <string id="st_lesson_visor_words">
+        <text>Hold to wipe</text>
+    </string>
+    <string id="st_lesson_take_all">
+        <text>Take everything</text>
+    </string>
+    <string id="st_lesson_carry">
+        <text>Lift and carry</text>
+    </string>
+    <string id="st_lesson_carry_words">
+        <text>With empty hands</text>
+    </string>
+    <string id="st_lesson_slow_walk">
+        <text>Quiet step</text>
+    </string>
+    <string id="st_lesson_medicine">
+        <text>Quick slot</text>
+    </string>
+    <string id="st_lesson_medicine_words">
+        <text>Take the medicine</text>
+    </string>
+    <string id="st_lesson_dosimeter">
+        <text>Dosimeter</text>
+    </string>
+    <string id="st_lesson_dosimeter_words">
+        <text>Measure the dose</text>
+    </string>
+    <string id="st_lesson_torch">
+        <text>Flashlight</text>
+    </string>
+    <string id="st_lesson_torch_words">
+        <text>Press to turn on</text>
+    </string>
+    <string id="st_tutorial_skip">
+        <text>Skip</text>
+    </string>
+</string_table>

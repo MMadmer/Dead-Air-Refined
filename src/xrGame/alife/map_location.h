@@ -33,7 +33,7 @@ private:
 };
 
 // A mark on the maps over an object of the game: what it says and when it is shown. What its type looks like is
-// map_spot_style.h's, the windows that draw it belong to the maps (ui/UIMapSpots.h).
+// map_spot_style.h's, the windows that draw it belong to the maps (xrInterface/Views/Pda/UIMapSpots.h).
 class CMapLocation
 {
 public:

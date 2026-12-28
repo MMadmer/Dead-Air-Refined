@@ -1,0 +1,626 @@
+-- The windows of the workshop: what a kit makes, what it repairs, what a stove cooks, an artefact for a container, the
+-- name of a backpack left as a stash.
+--
+-- What the windows do is the installed script's (ui_itm_*.script, one of the versions named below), with its recipes and
+-- its rules. This file replaces only what is seen of them: pictures of things in place of rows of words, drawn by
+-- ui_workshop_*.xml. A window a mod has written anew, in its script or in ui_itm_main.xml, stays as the mod has made it.
+
+-- By CLocatorAPI:file_checksum: the versions whose parts this file knows by name.
+local LAYOUTS = { [0x1B49DF5A] = true, [0xAD1F1028] = true }
+local SCRIPTS = {
+	ui_itm_craft = { [0x727EEAE6] = true, [0x7DB7C67C] = true },
+	ui_itm_repair = { [0x7061577E] = true, [0xF44D1C36] = true, [0x5F721FEB] = true },
+	ui_itm_cooking = { [0x4AB4E5D9] = true, [0x892153E8] = true },
+	ui_itm_container = { [0xC1755F7D] = true },
+	ui_itm_backpack = { [0xF8329F7C] = true },
+}
+
+-------------------------------------------------------------------------------------------------
+-- The parts of a window
+
+class "workshop_item" (CUIListBoxItem)
+
+function workshop_item:__init() super(1)
+end
+
+function workshop_item:__finalize()
+end
+
+-- Stands in for a control the layout lacks and for one the installed script fills though nobody sees it.
+local nobody = {}
+setmetatable(nobody, { __index = function() return function() return nobody end end })
+
+local no_list = setmetatable({
+	GetSize = function() return 0 end,
+	GetSelectedIndex = function() return -1 end,
+	GetSelectedItem = function() end,
+	GetItemByIndex = function() end,
+}, getmetatable(nobody))
+
+local function part_of(xml, make, path, parent)
+	return xml:NodeExist(path) and xml[make](xml, path, parent) or nil
+end
+
+local function still(self, name)
+	return part_of(self.xml, "InitStatic", "form:" .. name, self.form) or nobody
+end
+
+local function thing(self, name)
+	return part_of(self.xml, "InitThingCell", "form:" .. name, self.form) or nobody
+end
+
+local function list(self, name, as)
+	local made = part_of(self.xml, "InitListBox", "form:" .. name, self.form)
+	if made then self:Register(made, as) end
+	return made or no_list
+end
+
+local function button(self, name, as)
+	local made = part_of(self.xml, "Init3tButton", "form:" .. name, self.form)
+	if made then self:Register(made, as) end
+	return made or nobody
+end
+
+local function say(static, words)
+	static:TextControl():SetText(words)
+end
+
+local function name_of(section)
+	return game.translate_string(system_ini():r_string_ex(section, "inv_name") or section)
+end
+
+local function open(self, file)
+	self:SetWndRect(Frect():set(0, 0, 1024, 768))
+	self:SetAutoDelete(true)
+	self.xml = CScriptXmlInit()
+	self.xml:ParseFile("ui_workshop_" .. file .. ".xml")
+	self.form = self.xml:InitStatic("form", self)
+	if self.xml:NodeExist("form:hint_strip") then self.xml:InitHintStrip("form:hint_strip", self) end
+	if self.section then say(still(self, "caption"), name_of(self.section)) end
+end
+
+-- A thing of the bag by its number, one that is not made yet by its section.
+local function add(self, to, cell, section, id)
+	local item = workshop_item()
+	item.section, item.item_id, item.count = section, id, 1
+	item.cell = part_of(self.xml, "InitThingCell", cell, item) or nobody
+	if id then
+		item.cell:ShowObject(id)
+	else
+		item.cell:ShowSection(section)
+	end
+	to:AddExistingItem(item)
+	return item
+end
+
+-- Things that differ in nothing the window tells of lie in one cell.
+local function add_alike(self, to, cell, object, seen)
+	local section = object:section()
+	local same = seen[section]
+	if same then
+		same.count = same.count + 1
+		same.cell:SetCount(same.count)
+		return
+	end
+	local item = add(self, to, cell, section, object:id())
+	if not (IsWeapon(object) or IsOutfit(object) or IsHeadgear(object)) then seen[section] = item end
+	return item
+end
+
+local function choose_first(from)
+	if from:GetSize() > 0 and from:GetSelectedIndex() == -1 then from:SetSelectedIndex(0) end
+	return from:GetSelectedItem()
+end
+
+-- The chosen thing of a list; one that has left the bag meanwhile leaves the list.
+local function chosen(from)
+	local item = from:GetSelectedItem()
+	if item and item.item_id and not level.object_by_id(item.item_id) then
+		from:RemoveItem(item)
+		return
+	end
+	return item
+end
+
+-- Escape is the window's own; then its buttons and lists; then a key that closes it or acts. What is left false is for the
+-- cursor of a gamepad.
+local function keys(self, dik, event, back, act)
+	local pressed = event == ui_events.WINDOW_KEY_PRESSED
+	if pressed and dik == DIK_keys.DIK_ESCAPE then
+		back(self)
+		return true
+	end
+	if CUIScriptWnd.OnKeyboard(self, dik, event) then return true end
+	if pressed and not gamepad_in_use() then
+		if act and dik == DIK_keys.DIK_RETURN then
+			act(self)
+			return true
+		elseif dik_to_bind(dik) == key_bindings.kUSE then
+			back(self)
+			return true
+		end
+	end
+	return false
+end
+
+-------------------------------------------------------------------------------------------------
+-- What a kit makes
+
+local function craft(cls)
+	function cls:InitControls()
+		open(self, "craft")
+		self.list_box_craft = list(self, "list", "list_window_parts")
+		self.picture, self.name, self.parts = thing(self, "thing"), still(self, "name"), still(self, "parts")
+		self.shown_parts = {}
+		for i = 1, 4 do
+			self["caption_part" .. i], self["icon_part" .. i] = nobody, nobody
+		end
+		self.btn_ok = button(self, "btn_ok", "button_ok")
+		self.btn_ok:Enable(false)
+		self:AddCallback("list_window_parts", ui_events.LIST_ITEM_SELECT, self.OnPartsListItemClicked, self)
+	end
+
+	function cls:AddItemToList(section, to, count)
+		local item = add(self, to, "cell", section)
+		item.count = count
+		item.cell:SetCount(count)
+	end
+
+	local fill = cls.FillCraftList
+	function cls:FillCraftList(...)
+		fill(self, ...)
+		self:ShowFirst()
+	end
+
+	function cls:ShowFirst()
+		local item = choose_first(self.list_box_craft)
+		if item then
+			self:SetPadEntry(item)
+			self:OnPartsListItemClicked()
+		end
+	end
+
+	-- The recipes are the script's own and nobody else sees them: the parts are what it asks the names of.
+	local count_parts = cls.OnPartsListItemClicked
+	function cls:OnPartsListItemClicked(...)
+		local read, asked = alun_utils.read_from_ini, {}
+		alun_utils.read_from_ini = function(ini, section, key, ...)
+			if key == "inv_name" then asked[#asked + 1] = section end
+			return read(ini, section, key, ...)
+		end
+		local done, why = pcall(count_parts, self, ...)
+		alun_utils.read_from_ini = read
+		if not done then error(why, 0) end
+		self:ShowMaterials(asked)
+	end
+
+	-- What the chosen thing is made of, any number of parts: whether all of it is there, and the numbers of the things
+	-- that go into it.
+	function cls:ShowMaterials(parts)
+		local wanted, taken = {}, {}
+		for _, section in ipairs(parts) do
+			if section ~= "-" then wanted[#wanted + 1] = { section = section } end
+		end
+		db.actor:iterate_inventory(function(_, item)
+			local section = item:section()
+			for _, part in ipairs(wanted) do
+				if not part.there and part.section == section then
+					part.there, taken[item:id()] = true, true
+					return
+				end
+			end
+		end, db.actor)
+
+		local item = self.list_box_craft:GetSelectedItem()
+		if item and item.section ~= self.shown then
+			self.shown = item.section
+			self.picture:ShowSection(item.section)
+			say(self.name, name_of(item.section))
+		end
+
+		local complete = #parts > 0
+		for _, part in ipairs(wanted) do complete = complete and part.there == true end
+		if self.parts ~= nobody and self.xml:NodeExist("part") then
+			for i = 1, math.max(#wanted, #self.shown_parts) do self:ShowPart(i, wanted[i], #wanted) end
+		end
+		self.btn_ok:Enable(complete)
+		return complete, taken
+	end
+
+	function cls:ShowPart(index, part, of)
+		local shown = self.shown_parts[index]
+		if not shown then
+			local box = self.xml:InitStatic("part", self.parts)
+			shown = {
+				box = box,
+				cell = part_of(self.xml, "InitThingCell", "part:thing", box) or nobody,
+				there = part_of(self.xml, "InitStatic", "part:there", box) or nobody,
+				missing = part_of(self.xml, "InitStatic", "part:missing", box) or nobody,
+			}
+			self.shown_parts[index] = shown
+		end
+		shown.box:Show(part ~= nil)
+		if not part then return end
+
+		local room, width = self.parts:GetWidth(), shown.box:GetWidth()
+		local step = math.min(width, room / of)
+		shown.box:SetWndPos(vector2():set((room - step * (of - 1) - width) / 2 + step * (index - 1), 0))
+		shown.cell:ShowSection(part.section)
+		shown.cell:SetDim(not part.there)
+		shown.there:Show(part.there == true)
+		shown.missing:Show(not part.there)
+		say(part.there and shown.there or shown.missing, name_of(part.section))
+	end
+
+	local make = cls.OnButton_ok
+	function cls:OnButton_ok(...)
+		local item = self.can_craft and self.list_box_craft:GetSelectedItem()
+		local section, count = item and item.section, item and item.count
+		make(self, ...)
+		if section then news_manager.relocate_item(db.actor, "in", section, count) end
+	end
+
+	function cls:OnKeyboard(dik, event)
+		return keys(self, dik, event, self.OnButton_back_clicked, self.OnButton_ok)
+	end
+end
+
+-------------------------------------------------------------------------------------------------
+-- What a kit repairs
+
+-- A press on what is chosen lets it go.
+local function press(self, from, field)
+	local index = from:GetSelectedIndex()
+	if index ~= -1 and index == self[field] then
+		from:SetSelectedIndex(-1)
+		index = -1
+	end
+	self[field] = index
+end
+
+-- "cleaning_kit_u_3" is three kits in one, for a script that takes them apart.
+local function comes_apart(self)
+	return self.OnButton_split and (tonumber(string.match(self.section, "_(%d)")) or 0) > 1
+end
+
+local function repair(cls)
+	function cls:InitControls()
+		open(self, "repair")
+		local faults = self.repair_condition_type > 0
+		local suits = self.repair_type == "outfit"
+		self.thing_cell = not faults and suits and "cell_tall" or "cell"
+		self.list_box = list(self, faults and "list" or suits and "list_tall" or "list_long", "list_window")
+		self.list_box_condition = no_list
+		if faults then
+			still(self, "rule_faults")
+			self.list_box_condition = list(self, "list_condition", "list_window_condition")
+		end
+		if self.use_parts then self.list_box_parts = list(self, "list_parts", "list_window_parts") end
+
+		self.picture, self.name = thing(self, "thing"), still(self, "name")
+		self.caption_repair = still(self, "caption_repair")
+		self.picture_parts, self.caption_parts = nobody, nobody
+		local apart = comes_apart(self)
+		self.btn_repair = button(self, apart and "btn_repair_beside" or "btn_repair", "button_repair")
+		self.btn_repair:Enable(false)
+		if apart then button(self, "btn_split", "button_split") end
+	end
+
+	function cls:AddItemToList(object, to, amount)
+		if to ~= self.list_box_parts then
+			add(self, to, self.thing_cell, object:section(), object:id())
+			return
+		end
+		local item = add_alike(self, to, "part", object, self.alike)
+		if item then item.cell:SetGain(math.floor(amount * 100 + 0.5)) end
+	end
+
+	function cls:AddItemToConditionList(name, code, to)
+		local item = workshop_item()
+		item.code = code
+		say(part_of(self.xml, "InitStatic", "fault", item) or nobody, name)
+		to:AddExistingItem(item)
+	end
+
+	local fill, fill_parts = cls.FillList, cls.FillPartsList
+	function cls:FillList(...)
+		self.shown = nil
+		fill(self, ...)
+		local item = choose_first(self.list_box)
+		if item then
+			self:SetPadEntry(item)
+			self:OnListItemClicked()
+		end
+	end
+
+	function cls:FillPartsList(...)
+		self.alike = {}
+		fill_parts(self, ...)
+	end
+
+	function cls:OnListItemClicked()
+		local item = chosen(self.list_box)
+		if not item then
+			self.shown = nil
+			self.picture:Clear()
+			say(self.name, "")
+		elseif item.item_id ~= self.shown then
+			self.shown = item.item_id
+			self.picture:ShowObject(item.item_id)
+			say(self.name, name_of(item.section))
+			self.chosen_part, self.chosen_fault = -1, -1
+			if self.use_parts then self:FillPartsList() end
+			if self.repair_condition_type > 0 then self:FillConditionList() end
+		end
+		self:ShowGain()
+	end
+
+	function cls:OnPartsListItemClicked()
+		press(self, self.list_box_parts, "chosen_part")
+		self:ShowGain()
+	end
+
+	function cls:OnConditionListItemClicked()
+		press(self, self.list_box_condition, "chosen_fault")
+		self:ShowGain()
+	end
+
+	-- As OnButton_repair counts it: a kit that takes a fault away mends less besides.
+	function cls:ShowGain()
+		local gain = self.add_condition
+		if self.list_box_condition:GetSelectedIndex() ~= -1 then gain = gain * 0.3 end
+		local part = self.list_box_parts and self.list_box_parts:GetSelectedItem()
+		if part then gain = gain + (system_ini():r_float_ex(part.section, "repair_part_bonus") or self.part_bonus) end
+		local ready = self.list_box:GetSelectedItem() ~= nil
+		say(self.caption_repair, ready and "+" .. math.floor(gain * 100 + 0.001) .. " %" or "")
+		self.btn_repair:Enable(ready)
+	end
+
+	function cls:OnKeyboard(dik, event)
+		return keys(self, dik, event, self.OnButton_back_clicked)
+	end
+end
+
+-------------------------------------------------------------------------------------------------
+-- What a stove cooks
+
+-- "gas_8" and "gas_3" that do not burn in a stove leave no place for "gas_2" between them and the empty one.
+local function refuse_between(refused)
+	local more = {}
+	for section in pairs(refused or {}) do
+		local base, uses = string.match(section, "^(.-_)(%d+)$")
+		for left = 2, (tonumber(uses) or 0) - 1 do more[base .. left] = true end
+	end
+	for section in pairs(more) do refused[section] = true end
+end
+
+local function cooking(cls)
+	function cls:InitControls()
+		open(self, "cooking")
+		local burns = self.use_fuel
+		self.list_box = no_list
+		if burns then
+			still(self, "marks_fuel")
+			still(self, "rule_fuel")
+			self.list_box = list(self, "list", "list_window")
+		end
+		still(self, burns and "marks_parts" or "marks_parts_only")
+		self.list_box_parts = list(self, burns and "list_parts" or "list_parts_only", "list_window_parts")
+		self.part_cell = burns and "part" or "part_only"
+		self.fuel_none = burns and still(self, "fuel_none") or nobody
+
+		self.stove = thing(self, burns and "stove" or "kit")
+		self.stove_only = burns and thing(self, "stove_only") or nobody
+		self.fuel = burns and thing(self, "fuel") or nobody
+		self.meat = thing(self, burns and "meat" or "kit_meat")
+		self.flame = still(self, burns and "flame" or "kit_flame")
+		self.name = still(self, "name")
+		self.stove:ShowSection(self.section)
+		self.stove_only:ShowSection(self.section)
+		self.stove_only:SetDim(true)
+
+		self.picture, self.picture_parts, self.caption_parts, self.caption_cooking = nobody, nobody, nobody, nobody
+		self.btn_cooking = button(self, self.object and "btn_cooking" or "btn_cooking_only", "button_cooking")
+		self.btn_remove = self.object and button(self, "btn_remove", "button_remove") or nobody
+		self:AddCallback("list_window_parts", ui_events.LIST_ITEM_SELECT, self.OnPartsListItemClicked, self)
+	end
+
+	function cls:AddItemToList(object, to)
+		add_alike(self, to, to == self.list_box_parts and self.part_cell or "cell", object, self.alike)
+	end
+
+	local fill, fill_parts = cls.FillList, cls.FillPartsList
+	function cls:FillList(...)
+		refuse_between(self.cooking_refuse)
+		self.alike, self.shown = {}, nil
+		fill(self, ...)
+		if self.use_fuel then
+			if choose_first(self.list_box) then
+				self:OnListItemClicked()
+			else
+				self:ShowIdle()
+			end
+		end
+		local entry = self.list_box_parts:GetSelectedItem() or self.list_box:GetSelectedItem() or self.btn_remove
+		if entry ~= nobody then self:SetPadEntry(entry) end
+	end
+
+	function cls:FillPartsList(...)
+		self.alike = {}
+		fill_parts(self, ...)
+		choose_first(self.list_box_parts)
+		self:ShowDish()
+	end
+
+	-- Nothing burns: the meat is there to be seen, not to be cooked.
+	function cls:ShowIdle()
+		self.alike = {}
+		self.list_box_parts:RemoveAll()
+		db.actor:iterate_inventory(function(_, item)
+			if self.parts_include and self.parts_include[item:section()] then
+				self:AddItemToList(item, self.list_box_parts)
+			end
+		end, db.actor)
+		for i = 0, self.list_box_parts:GetSize() - 1 do
+			self.list_box_parts:GetItemByIndex(i).cell:SetDim(true)
+		end
+		self:ShowDish()
+	end
+
+	function cls:OnListItemClicked()
+		local item = chosen(self.list_box)
+		if not item then
+			self:ShowIdle()
+		elseif item.item_id ~= self.shown then
+			self.shown = item.item_id
+			self.fuel:ShowObject(item.item_id)
+			self:FillPartsList()
+		end
+	end
+
+	function cls:OnPartsListItemClicked()
+		chosen(self.list_box_parts)
+		self:ShowDish()
+	end
+
+	function cls:ShowDish()
+		local burning = not self.use_fuel or self.list_box:GetSelectedItem() ~= nil
+		local meat = burning and self.list_box_parts:GetSelectedItem()
+		self.can_cook = meat and true or false
+		self.fuel_none:Show(not burning)
+		self.stove_only:Show(not burning)
+		self.stove:Show(burning)
+		self.fuel:Show(burning)
+		self.meat:Show(self.can_cook)
+		self.flame:Show(self.can_cook)
+		if meat then self.meat:ShowObject(meat.item_id) end
+		say(self.name, meat and name_of(meat.section) or "")
+		self.btn_cooking:Enable(self.can_cook)
+	end
+
+	-- The script burns the fuel for nothing when no meat is chosen.
+	local cook = cls.OnButton_cooking
+	function cls:OnButton_cooking(...)
+		if self.can_cook then cook(self, ...) end
+	end
+
+	function cls:OnKeyboard(dik, event)
+		return keys(self, dik, event, self.OnButton_back_clicked)
+	end
+end
+
+-------------------------------------------------------------------------------------------------
+-- An artefact for a container
+
+local function container(cls)
+	function cls:InitControls()
+		open(self, "container")
+		thing(self, "container"):ShowSection(self.section)
+		self.list_box_parts = list(self, "list", "list_window_parts")
+		self.picture, self.name = thing(self, "thing"), still(self, "name")
+		self.btn_ok = button(self, "btn_ok", "button_ok")
+		self.btn_ok:Enable(false)
+		self:AddCallback("list_window_parts", ui_events.LIST_ITEM_SELECT, self.OnPartsListItemClicked, self)
+	end
+
+	function cls:AddItemToList(object, to)
+		add(self, to, "cell", object:section(), object:id())
+	end
+
+	local fill = cls.FillPartsList
+	function cls:FillPartsList(...)
+		fill(self, ...)
+		local item = choose_first(self.list_box_parts)
+		if item then
+			self:SetPadEntry(item)
+			self:OnPartsListItemClicked()
+		end
+	end
+
+	function cls:OnPartsListItemClicked()
+		local item = chosen(self.list_box_parts)
+		self.btn_ok:Enable(item ~= nil)
+		say(self.name, item and name_of(item.section) or "")
+		if item then
+			self.picture:ShowObject(item.item_id)
+		else
+			self.picture:Clear()
+		end
+	end
+
+	function cls:OnKeyboard(dik, event)
+		return keys(self, dik, event, self.OnButton_back_clicked, self.OnButton_ok)
+	end
+end
+
+-------------------------------------------------------------------------------------------------
+-- The name of a backpack left as a stash
+
+local function stash(cls)
+	function cls:InitControls()
+		open(self, "stash")
+		self:Enable(true)
+		thing(self, "thing"):ShowSection("itm_backpack")
+		self.back = self.form
+		self.input = part_of(self.xml, "InitEditBox", "form:input", self.form) or nobody
+		-- The keyboard on the screen gives the words back when it closes, and that is not yet the end: not under the name
+		-- the script closes the window by.
+		if self.input ~= nobody then self:Register(self.input, "fld_name") end
+		button(self, "btn_ok", "btn_ok")
+
+		local words = game.translate_string
+		self.stash_number = utils.load_var(db.actor, level.name() .. "bpk_count", 0) + 1
+		self.stash_name = words(level.name()) .. " " .. words("st_itm_stash") .. " " .. self.stash_number
+		self.input:SetText(self.stash_name)
+		if self.input ~= nobody then
+			self:SetPadEntry(self.input)
+			if not gamepad_in_use() then self.input:CaptureFocus(true) end
+		end
+	end
+
+	local done = cls.OnInput
+	function cls:OnInput(...)
+		if self.input == nobody or self.input:GetText() == "" then
+			local name = self.stash_name
+			self.input = { GetText = function() return name end }
+		end
+		utils.save_var(db.actor, level.name() .. "bpk_count", self.stash_number)
+		done(self, ...)
+	end
+
+	function cls:OnKeyboard(dik, event)
+		if event == ui_events.WINDOW_KEY_PRESSED then
+			if dik == DIK_keys.DIK_ESCAPE then
+				self:OnCancel()
+				return true
+			elseif dik == DIK_keys.DIK_RETURN then
+				self:OnInput()
+				return true
+			end
+		end
+		return CUIScriptWnd.OnKeyboard(self, dik, event)
+	end
+end
+
+-------------------------------------------------------------------------------------------------
+
+function on_game_start()
+	local fs = getFS()
+	local function sum(folder, name, from)
+		return fs:file_checksum(folder, name, from)
+	end
+	local layout = sum("$game_config$", "ui\\ui_itm_main.xml", "<w>")
+	if not LAYOUTS[layout] or sum("$game_config$", "ui\\ui_itm_main_16.xml", "<") ~= 0 then return end
+
+	local shown = {
+		{ "ui_itm_craft", "craft_ui", craft },
+		{ "ui_itm_repair", "repair_ui", repair },
+		{ "ui_itm_cooking", "cooking_ui", cooking },
+		{ "ui_itm_container", "arty_ui", container },
+		{ "ui_itm_backpack", "backpack_ui", stash },
+	}
+	for _, window in ipairs(shown) do
+		local script, class, change = unpack(window)
+		if SCRIPTS[script][sum("$game_scripts$", script .. ".script", "class \"")] then change(_G[script][class]) end
+	end
+end

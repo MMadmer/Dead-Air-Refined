@@ -90,7 +90,8 @@ struct Slot
 {
     ref_rt target;
     dxUIShader shader;
-    bool taken{};
+    Picture* picture{}; // that lies in it
+    u32 holders{};      // surfaces of the interface
 };
 
 struct Module
@@ -143,7 +144,8 @@ void release_slot(Picture& p)
     Slot& slot = g.slots[p.slot];
     g.bytes -= u64(slot.target->dwWidth) * slot.target->dwHeight * 4;
     slot.target.destroy();
-    slot.taken = false;
+    slot.picture = nullptr;
+    slot.holders = 0;
     p.slot = kNoSlot;
 }
 
@@ -362,7 +364,7 @@ bool make_scratch(u32 w, u32 h)
 bool take_slot(const Key& key, Picture& p)
 {
     p.slot = 0;
-    while (p.slot < g.slots.size() && g.slots[p.slot].taken)
+    while (p.slot < g.slots.size() && g.slots[p.slot].picture)
         ++p.slot;
     if (p.slot == g.slots.size())
         g.slots.emplace_back();
@@ -372,7 +374,7 @@ bool take_slot(const Key& key, Picture& p)
     slot.target.create(name, key.width, key.height, gvk::FMT_A8R8G8B8, 1);
     if (!slot.shader.inited())
         slot.shader.create("hud" DELIMITER "default", name);
-    slot.taken = true;
+    slot.picture = &p;
     g.bytes += u64(key.width) * key.height * 4;
     if (slot.target->pRT)
         return true;
@@ -531,6 +533,11 @@ void forget()
     for (auto it = g.pictures.begin(); it != g.pictures.end();)
     {
         Picture& p = it->second;
+        if (p.slot != kNoSlot && g.slots[p.slot].holders)
+        {
+            ++it;
+            continue;
+        }
         if (!p.queued && now - p.ms > kIdleMs)
         {
             release_slot(p);
@@ -551,10 +558,10 @@ void forget()
 }
 } // namespace
 
-const dxUIShader* da_item_picture(const UIModelPicture& model, u32 w, u32 h)
+ItemPictureAnswer da_item_picture(const UIModelPicture& model, u32 w, u32 h)
 {
     if (!w || !h || !model.visual)
-        return nullptr;
+        return {};
     const Key key{model.visual, model.bones, w, h, model.gun, model.turned,
         {model.rotation.x, model.rotation.y, model.rotation.z, model.scale, model.offset.x, model.offset.y}};
     const auto it = g.pictures.try_emplace(key).first;
@@ -563,7 +570,23 @@ const dxUIShader* da_item_picture(const UIModelPicture& model, u32 w, u32 h)
         g.queue.push_back(&*it);
     p.frame = Device.dwFrame;
     p.ms = Device.dwTimeContinual;
-    return p.state == Picture::State::Ready ? &g.slots[p.slot].shader : nullptr;
+    if (p.state == Picture::State::Ready)
+        return {.shader = &g.slots[p.slot].shader, .number = p.slot + 1};
+    return {.coming = p.state != Picture::State::Refused};
+}
+
+void da_item_picture_hold(u32 number, bool hold)
+{
+    if (number > g.slots.size() || !g.slots[number - 1].picture)
+        return;
+    Slot& slot = g.slots[number - 1];
+    if (hold)
+        ++slot.holders;
+    else if (slot.holders && !--slot.holders)
+    {
+        slot.picture->frame = Device.dwFrame;
+        slot.picture->ms = Device.dwTimeContinual;
+    }
 }
 
 void da_item_pictures_frame()

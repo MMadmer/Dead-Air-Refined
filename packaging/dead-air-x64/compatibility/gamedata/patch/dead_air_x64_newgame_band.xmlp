@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="windows-1251"?>
 <!--
 	Opens a real band between the loadout section and the modes/options block
-	of the new-game screen: the whole lower block slides down 25 units, and
-	the module-mode dropdown (dead_air_x64_mode_select.script) draws in the
-	freed strip at y=375..395 - BETWEEN the frames, not over them.
+	of a new-game screen that has none: the whole lower block slides down 25
+	units, and the module-mode dropdown (dead_air_x64_mode_select.script) draws
+	in the freed strip at y=375..395 - BETWEEN the frames, not over them. The
+	game's own screen has the place for it (main_dialog:module_band) and is
+	left as it is.
 
 	This is the BASE patch layer (gamedata\patch\, applied before any module
 	patch). The screen xml ships in a third-party mod, so it is adjusted by
 	a data patch on its node names - never forked, never edited in code.
 	A replaced screen without these nodes just logs misses and stays intact.
 -->
-<xms-patch target="ui\ui_mm_faction_select_16.xml">
+<xms-patch target="ui\ui_mm_faction_select_16.xml" unless="main_dialog:module_band">
 	<!-- the lower frame and its two column headers -->
 	<set-attr node="main_dialog:frame_buttons" name="y" value="400"/>
 	<set-attr node="main_dialog:dar2_mode"     name="y" value="405"/>

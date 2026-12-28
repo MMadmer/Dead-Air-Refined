@@ -7,11 +7,13 @@
 
 // Including CScriptXmlInit to prevent it being optimized out by the linker
 
-#include "interface/ui/UIMessageBoxEx.h"
-#include "interface/ui/UIMMShniaga.h"
-#include "interface/ui/UISleepStatic.h"
-#include "interface/ui/UIDialogWnd.h"
-#include "interface/UIDialogHolder.h"
+#include "xrInterface/Views/Talk/UIMessageBoxEx.h"
+#include "xrInterface/Views/Menu/UIMMShniaga.h"
+#include "xrInterface/Views/Menu/UISaveRow.h"
+#include "xrInterface/Views/Menu/UISaveShot.h"
+#include "xrInterface/Views/Talk/UISleepStatic.h"
+#include "xrInterface/Stage/UIDialogWnd.h"
+#include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/Windows/UIWindow.h"
 
@@ -80,7 +82,17 @@ void CMainMenu::script_register(lua_State* luaState)
             .def("SetVisibleMagnifier", &CUIMMShniaga::SetVisibleMagnifier)
             .def("SetPage", &CUIMMShniaga::SetPage)
             .def("ShowPage", &CUIMMShniaga::ShowPage)
+            // By the name of a btn of the layout: false dims the line, and it is passed by.
+            .def("EnableLine", &CUIMMShniaga::EnableLine),
 
+        class_<CUISaveShot, CUIWindow>("CUISaveShot")
+            .def("SetSave", &CUISaveShot::SetSave)
+            .def("SetFrame", &CUISaveShot::SetFrame),
+
+        class_<CUISaveRow, CUIWindow>("CUISaveRow")
+            .def("SetSave", &CUISaveRow::SetSave)
+            .def("SetMarked", &CUISaveRow::SetMarked)
+            .def("Damaged", &CUISaveRow::Damaged)
     ];
 
     module(luaState, "main_menu")

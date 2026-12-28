@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_lesson_climb">
+        <text>Паркур</text>
+    </string>
+    <string id="st_lesson_climb_words">
+        <text>Удерживайте в прыжке</text>
+    </string>
+    <string id="st_lesson_roll">
+        <text>Перекат</text>
+    </string>
+    <string id="st_lesson_roll_words">
+        <text>Удерживайте в падении</text>
+    </string>
+    <string id="st_lesson_hold">
+        <text>Удерживайте</text>
+    </string>
+    <string id="st_lesson_wheel">
+        <text>Колесо оружия</text>
+    </string>
+    <string id="st_lesson_lean">
+        <text>Из-за угла</text>
+    </string>
+    <string id="st_lesson_lean_words">
+        <text>Влево и вправо</text>
+    </string>
+    <string id="st_lesson_lean_pad_words">
+        <text>Влево и вправо при прицеливании</text>
+    </string>
+    <string id="st_lesson_breath">
+        <text>Задержка дыхания</text>
+    </string>
+    <string id="st_lesson_breath_words">
+        <text>Удерживайте при прицеливании</text>
+    </string>
+    <string id="st_lesson_visor">
+        <text>Стекло маски</text>
+    </string>
+    <string id="st_lesson_visor_words">
+        <text>Удерживайте, чтобы протереть</text>
+    </string>
+    <string id="st_lesson_take_all">
+        <text>Собрать всё</text>
+    </string>
+    <string id="st_lesson_carry">
+        <text>Поднять и нести</text>
+    </string>
+    <string id="st_lesson_carry_words">
+        <text>С пустыми руками</text>
+    </string>
+    <string id="st_lesson_slow_walk">
+        <text>Тихий шаг</text>
+    </string>
+    <string id="st_lesson_medicine">
+        <text>Быстрый слот</text>
+    </string>
+    <string id="st_lesson_medicine_words">
+        <text>Применить лекарство</text>
+    </string>
+    <string id="st_lesson_dosimeter">
+        <text>Дозиметр</text>
+    </string>
+    <string id="st_lesson_dosimeter_words">
+        <text>Измерить дозу</text>
+    </string>
+    <string id="st_lesson_torch">
+        <text>Фонарь</text>
+    </string>
+    <string id="st_lesson_torch_words">
+        <text>Нажмите, чтобы включить</text>
+    </string>
+    <string id="st_tutorial_skip">
+        <text>Пропустить</text>
+    </string>
+</string_table>

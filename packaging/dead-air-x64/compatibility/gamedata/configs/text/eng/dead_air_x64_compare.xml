@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="windows-1251"?>
 <string_table>
-	<string id="st_da_hk_title">
-		<text>Hotkeys</text>
-	</string>
 	<string id="st_da_hk_ctrl">
 		<text>Ctrl</text>
 	</string>
@@ -39,86 +36,65 @@
 	<string id="st_da_hk_drag">
 		<text>drag</text>
 	</string>
-	<string id="st_da_hk_hover_move_trade">
-		<text>Move a whole stack: from the rucksack onto the table and back; the trader's goods onto his table and back</text>
+	<string id="st_da_hk_hover_move">
+		<text>The whole stack</text>
 	</string>
-	<string id="st_da_hk_hover_move_loot">
-		<text>Move a whole stack into the rucksack or back</text>
+	<string id="st_da_hk_split_half">
+		<text>Half of the stack</text>
+	</string>
+	<string id="st_da_hk_move_one">
+		<text>One item</text>
 	</string>
 	<string id="st_da_hk_equip">
-		<text>Equip an item or put it back in the rucksack</text>
-	</string>
-	<string id="st_da_hk_move_one_trade">
-		<text>Move one item of a stack onto the table or back</text>
-	</string>
-	<string id="st_da_hk_move_one_loot">
-		<text>Move one item of a stack into the rucksack or back</text>
+		<text>Wear or take off</text>
 	</string>
 	<string id="st_da_hk_split_inventory">
-		<text>Split an ammo box or a stacked item in two</text>
-	</string>
-	<string id="st_da_hk_split_trade">
-		<text>Move half of a stack onto the table or back; split an ammo box in two</text>
-	</string>
-	<string id="st_da_hk_split_loot">
-		<text>Move half of a stack, or half of an ammo box's rounds, to the other side</text>
+		<text>Split</text>
 	</string>
 	<string id="st_da_hk_drop_stack">
-		<text>Drop a whole stack</text>
+		<text>Drop the stack</text>
 	</string>
 	<string id="st_da_hk_pick">
-		<text>Pick an item for a comparison (only items of one kind are compared)</text>
+		<text>Mark</text>
 	</string>
 	<string id="st_da_hk_compare">
-		<text>Compare the picked items</text>
+		<text>Compare</text>
 	</string>
 	<string id="st_da_hk_clear_picks">
-		<text>Clear all picks</text>
+		<text>Clear the marks</text>
 	</string>
 	<string id="st_da_hk_pristine">
-		<text>Show beside it the item's characteristics in perfect condition (100%)</text>
-	</string>
-	<string id="st_da_hk_dbl_inventory">
-		<text>Use, equip or take off an item</text>
-	</string>
-	<string id="st_da_hk_dbl_trade">
-		<text>Move one item onto the table or back</text>
-	</string>
-	<string id="st_da_hk_dbl_loot">
-		<text>Move one item into the rucksack or back</text>
+		<text>Perfect condition</text>
 	</string>
 	<string id="st_da_hk_drag_caption">
-		<text>Move one item to the chosen place</text>
+		<text>Move</text>
 	</string>
 	<string id="st_da_hk_context">
-		<text>Item actions menu</text>
+		<text>Actions</text>
 	</string>
 	<string id="st_da_hk_drop_key">
-		<text>Drop the selected item</text>
+		<text>Drop</text>
 	</string>
 	<string id="st_da_hk_take_all_trade">
 		<text>Make the deal</text>
 	</string>
 	<string id="st_da_hk_take_all_loot">
-		<text>Take all items</text>
+		<text>Take all</text>
 	</string>
 	<string id="st_da_hk_give_all_trade">
-		<text>Make the sale</text>
+		<text>Sell</text>
 	</string>
 	<string id="st_da_hk_give_all_loot">
-		<text>Put all items from the rucksack</text>
+		<text>Give all</text>
 	</string>
 	<string id="st_da_hk_panel">
-		<text>Show or hide the hotkeys panel</text>
+		<text>Hide the keys</text>
 	</string>
 	<string id="st_da_hk_button_hint">
-		<text>Hotkeys (H)</text>
+		<text>Hotkeys</text>
 	</string>
 	<string id="st_da_cmp_button_hint">
-		<text>Compare the picked items (V). To pick: MMB or C + LMB</text>
-	</string>
-	<string id="st_da_pristine_suffix">
-		<text>(100%)</text>
+		<text>Compare the marked items</text>
 	</string>
 	<string id="st_da_weight_hint">
 		<text>Current weight: %.1f kg\nUp to %.1f kg - no overload.\nUp to %.1f kg - overload: stamina is spent faster.\nA full bar is a full overload: movement slows down.</text>
@@ -162,32 +138,11 @@
 	<string id="st_da_state_power">
 		<text>Stamina\nHow the equipment affects the recovery of stamina.</text>
 	</string>
-	<string id="st_cmp_title">
-		<text>Comparison: %s (%u)</text>
-	</string>
 	<string id="st_cmp_profile_use">
 		<text>To keep</text>
 	</string>
 	<string id="st_cmp_profile_sale">
 		<text>To sell</text>
-	</string>
-	<string id="st_cmp_profile_use_hint">
-		<text>The item to keep. On the left: each parameter's share of the score</text>
-	</string>
-	<string id="st_cmp_profile_sale_hint">
-		<text>The item to sell. On the left: each parameter's share of the score</text>
-	</string>
-	<string id="st_cmp_pairs">
-		<text>Pairwise: the difference of the scores (row minus column)</text>
-	</string>
-	<string id="st_cmp_winner">
-		<text>Recommended: %u. %s</text>
-	</string>
-	<string id="st_cmp_reasons">
-		<text>main advantage:</text>
-	</string>
-	<string id="st_cmp_no_weights">
-		<text>Items of this kind are not scored in this mode</text>
 	</string>
 	<string id="st_cmp_yes">
 		<text>yes</text>
@@ -203,48 +158,6 @@
 	</string>
 	<string id="st_cmp_unit_mps">
 		<text>m/s</text>
-	</string>
-	<string id="st_cmp_kind_none">
-		<text>items</text>
-	</string>
-	<string id="st_cmp_kind_firearm">
-		<text>firearms</text>
-	</string>
-	<string id="st_cmp_kind_melee">
-		<text>knives</text>
-	</string>
-	<string id="st_cmp_kind_outfit">
-		<text>suits</text>
-	</string>
-	<string id="st_cmp_kind_helmet">
-		<text>helmets</text>
-	</string>
-	<string id="st_cmp_kind_backpack">
-		<text>rucksacks</text>
-	</string>
-	<string id="st_cmp_kind_artefact">
-		<text>artefacts</text>
-	</string>
-	<string id="st_cmp_kind_ammo">
-		<text>ammunition</text>
-	</string>
-	<string id="st_cmp_kind_grenade">
-		<text>grenades</text>
-	</string>
-	<string id="st_cmp_kind_addon">
-		<text>weapon addons</text>
-	</string>
-	<string id="st_cmp_kind_detector">
-		<text>devices</text>
-	</string>
-	<string id="st_cmp_kind_food">
-		<text>food and drink</text>
-	</string>
-	<string id="st_cmp_kind_medicine">
-		<text>medicine</text>
-	</string>
-	<string id="st_cmp_kind_misc">
-		<text>other items</text>
 	</string>
 	<string id="st_cmp_p_damage">
 		<text>Damage</text>

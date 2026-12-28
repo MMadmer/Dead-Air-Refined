@@ -1820,7 +1820,7 @@ void CWeapon::render_item_ui()
         m_zoom_params.m_pVision->Draw();
 
     ZoomTexture()->Update();
-    ZoomTexture()->Draw();
+    m_scope_surface.Show(*ZoomTexture());
 }
 
 bool CWeapon::unlimited_ammo() const

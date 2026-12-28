@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="st_dax64_save_quick">
+		<text>Быстрое сохранение</text>
+	</string>
+	<string id="st_dax64_save_auto">
+		<text>Автосохранение</text>
+	</string>
+	<string id="st_dax64_save_campfire">
+		<text>У костра</text>
+	</string>
+	<string id="st_dax64_save_sleep">
+		<text>Перед сном</text>
+	</string>
+	<string id="st_dax64_save_morning">
+		<text>утро</text>
+	</string>
+	<string id="st_dax64_save_day">
+		<text>день</text>
+	</string>
+	<string id="st_dax64_save_evening">
+		<text>вечер</text>
+	</string>
+	<string id="st_dax64_save_night">
+		<text>ночь</text>
+	</string>
+	<string id="st_dax64_set_points">
+		<text>Требуется очков:</text>
+	</string>
+	<string id="ui_st_invalid_saved_game">
+		<text>Это сохранение повреждено, загрузить его нельзя.</text>
+	</string>
+</string_table>

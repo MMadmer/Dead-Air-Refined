@@ -1,0 +1,341 @@
+-- The windows made on the spot: a question whose answers are functions, a choice of one line of several, a menu at the
+-- cursor. The lines are string ids; the function of a line stands in action_list under the same number.
+class "msg_box_ui" (CUIScriptWnd)
+function msg_box_ui:__init(typ,show,txt,func_ok,func_cancel,...) super()
+	self:SetWndRect(Frect():set(0,0,1024,768))
+	self.message_box = CUIMessageBoxEx()
+	self:Register(self.message_box, "msg_box")
+
+	self:InitCallBacks()
+
+	self.message_box:InitMessageBox(typ)
+	self.message_box:ShowDialog(show)
+	self.message_box:SetText(txt)
+
+	self.func_ok = func_ok
+	self.func_cancel = func_cancel
+	self.p = {...}
+end
+
+function msg_box_ui:__finalize()
+end
+
+function msg_box_ui:InitCallBacks()
+	self:AddCallback("msg_box", ui_events.MESSAGE_BOX_OK_CLICKED, self.OnMsgOk, self)
+	self:AddCallback("msg_box", ui_events.MESSAGE_BOX_CANCEL_CLICKED, self.OnMsgCancel, self)
+	self:AddCallback("msg_box", ui_events.MESSAGE_BOX_YES_CLICKED, self.OnMsgOk, self)
+	self:AddCallback("msg_box", ui_events.MESSAGE_BOX_NO_CLICKED, self.OnMsgCancel, self)
+end
+
+function msg_box_ui:OnMsgOk()
+	if self.func_ok then
+		self.func_ok(self,self.p)
+	end
+end
+
+function msg_box_ui:OnKeyboard(dik, keyboard_action)
+	if CUIScriptWnd.OnKeyboard(self,dik,keyboard_action) then
+		return true
+	end
+	if keyboard_action == ui_events.WINDOW_KEY_PRESSED and dik == DIK_keys.DIK_ESCAPE then
+		self:OnMsgCancel()
+		return true
+	end
+	return false
+end
+
+function msg_box_ui:OnMsgCancel()
+	if self.func_cancel then
+		self.func_cancel(self,self.p)
+	end
+end
+
+-------------------------------------------------------------------
+-- The words of the lines as the layout has them: <node>:text under file_item:fn gives the font, the side and the wrapping.
+local function read_words(xml, node, owner)
+	local words = xml:InitStatic(node, owner)
+	words:Show(false)
+	return { look = xml:NodeExist(node..":text") and words, pos = words:GetWndPos(),
+		size = vector2():set(words:GetWidth(), words:GetHeight()) }
+end
+
+local function lay_words(static, words, text, wrapped)
+	static:SetWndPos(vector2():set(words.pos))
+	static:SetWndSize(vector2():set(words.size))
+	if words.look then
+		static:SetFont(words.look:GetFont())
+		static:SetTextAlignment(words.look:GetTextAlign())
+		static:SetEllipsis(not wrapped)
+		static:SetTextComplexMode(wrapped)
+	end
+	static:SetText(text)
+end
+
+-- The window as high as its lines, if they are fewer than its list has room for; the middle stays when `centred`.
+local function fit(self, centred)
+	local spare = self.list_box:GetHeight() - self.list_box:GetSize() * self.list_box:GetItemHeight()
+	if spare <= 0 then
+		return
+	end
+	self.list_box:SetHeight(self.list_box:GetHeight() - spare)
+	self.list_frame:SetHeight(self.list_frame:GetHeight() - spare)
+	self.form:SetHeight(self.form:GetHeight() - spare)
+	if centred then
+		local pos = self.form:GetWndPos()
+		self.form:SetWndPos(pos.x, pos.y + spare / 2)
+	end
+end
+
+local function size_of(xml, node)
+	local ctrl = CUIWindow()
+	xml:InitWindow(node, 0, ctrl)
+	return vector2():set(ctrl:GetWidth(), ctrl:GetHeight())
+end
+
+-------------------------------------------------------------------
+class "load_item" (CUIListBoxItem)
+function load_item:__init(height) super(height)
+	self.file_name = "filename"
+
+	self:SetTextColor(ui_notices.color("text_dim"))
+
+	self.fn = self:GetTextItem()
+	self.fn:SetFont(GetFontLetterica18Russian())
+	self.fn:SetEllipsis(true)
+end
+
+function load_item:__finalize()
+end
+
+-------------------------------------------------------------------
+class "multi_choice" (CUIScriptWnd)
+function multi_choice:__init(action_list,...) super()
+	self:InitControls()
+	self:InitCallBacks()
+
+	self:FillList(action_list,...)
+end
+
+function multi_choice:__finalize()
+end
+
+function multi_choice:InitControls()
+	self:SetWndRect(Frect():set(0,0,1024,768))
+	self:SetAutoDelete(true)
+
+	self.xml = CScriptXmlInit()
+	self.xml:ParseFile("ui_dyn_msg_box.xml")
+
+	self.file_item_main_sz = size_of(self.xml, "multi_choice:file_item:main")
+	self.file_item_fd_sz = size_of(self.xml, "multi_choice:file_item:fd")
+	self.words = read_words(self.xml, "multi_choice:file_item:fn", self)
+	self.file_item_fn_sz = self.words.size
+
+	if self.xml:NodeExist("multi_choice:shade") then
+		self.xml:InitStatic("multi_choice:shade", self)
+	end
+	self.form = self.xml:InitStatic("multi_choice:form", self)
+	self.list_frame = self.xml:InitFrame("multi_choice:form:list_frame", self.form)
+	self.list_box = self.xml:InitListBox("multi_choice:form:list", self.form)
+	self.list_box:ShowSelectedItem(true)
+	self:Register(self.list_box, "list_window")
+end
+
+function multi_choice:InitCallBacks()
+	self:AddCallback("button_ok", ui_events.BUTTON_CLICKED, self.OnButton_ok, self)
+	self:AddCallback("list_window", ui_events.LIST_ITEM_CLICKED, self.OnListItemClicked, self)
+end
+
+function multi_choice:FillList(action_list,...)
+	self.list_box:RemoveAll()
+
+	self.choices = {...}
+
+	for i,str_id in pairs(self.choices) do
+		self:AddItemToList(i,str_id,action_list[i])
+	end
+	fit(self, true)
+
+	self:ShowDialog()
+end
+
+function multi_choice:OnListItemClicked()
+	local item = self.list_box:GetSelectedItem()
+	if not item then
+		return
+	end
+
+	if item.func then
+		item.func()
+	end
+
+	if self:IsShown() then
+		self:HideDialog()
+	end
+end
+
+-- one press chooses; the name stays for those who call it
+multi_choice.OnListItemDbClicked = multi_choice.OnListItemClicked
+
+function multi_choice:OnButton_ok()
+end
+
+function multi_choice:OnKeyboard(dik, keyboard_action)
+	if keyboard_action == ui_events.WINDOW_KEY_PRESSED and dik == DIK_keys.DIK_ESCAPE then
+		if self:IsShown() then
+			self:HideDialog()
+		end
+		return true
+	end
+	return CUIScriptWnd.OnKeyboard(self,dik,keyboard_action)
+end
+
+function multi_choice:AddItemToList(index,str_id,func)
+	local _itm = load_item(self.file_item_main_sz.y)
+	_itm:SetWndSize(self.file_item_main_sz)
+	lay_words(_itm.fn, self.words, game.translate_string(str_id), true)
+	_itm.func = func
+
+	self.list_box:AddExistingItem(_itm)
+	if index == 1 then
+		self:SetPadEntry(_itm)
+	end
+end
+
+-------------------------------------------------------------------
+class "context_menu" (CUIScriptWnd)
+function context_menu:__init(owner,pos_override,action_list,...) super()
+	self.owner = owner
+
+	self:InitControls()
+	self:InitCallBacks()
+
+	self:FillList(action_list,...)
+
+	-- ShowDialog moves the cursor to the middle of the screen
+	local cursor = GetCursorPosition()
+	self:ShowDialog()
+	SetCursorPosition(cursor)
+
+	-- the cursor stands on the first line, and the menu does not leave the screen
+	local pos = pos_override or cursor
+	local x = math.min(pos.x - self.form:GetWidth() / 2, 1024 - self.form:GetWidth())
+	local y = math.min(pos.y - 22, 768 - self.form:GetHeight())
+	self.form:SetWndPos(math.max(x, 0), math.max(y, 0))
+end
+
+function context_menu:__finalize()
+	if self.owner then
+		self.owner.disabled = false
+	end
+end
+
+function context_menu:InitControls()
+	self:SetWndRect(Frect():set(0,0,1024,768))
+	self:SetAutoDelete(true)
+
+	self.xml = CScriptXmlInit()
+	self.xml:ParseFile("ui_dyn_msg_box.xml")
+
+	self.file_item_main_sz = size_of(self.xml, "context_menu:file_item:main")
+	self.words = read_words(self.xml, "context_menu:file_item:fn", self)
+	self.file_item_fn_sz = self.words.size
+
+	self.form = self.xml:InitStatic("context_menu:form", self)
+	self.list_frame = self.xml:InitFrame("context_menu:form:list_frame", self.form)
+	self.list_box = self.xml:InitListBox("context_menu:form:list", self.form)
+	self.list_box:ShowSelectedItem(true)
+	self:Register(self.list_box, "context_menu_list_view")
+end
+
+function context_menu:Update()
+	CUIScriptWnd.Update(self)
+
+	local rect = Frect():set(0,0,0,0)
+	self.form:GetAbsoluteRect(rect)
+
+	if self:IsShown() and not utils.pos_in_rect(GetCursorPosition(), rect) then
+		self:Close()
+		return
+	end
+	if self.owner then
+		self.owner.disabled = true
+	end
+end
+
+function context_menu:Close()
+	if self:IsShown() then
+		if self.owner then
+			self.owner.disabled = false
+		end
+		self:HideDialog()
+	end
+end
+
+function context_menu:FillList(action_list,...)
+	self.list_box:RemoveAll()
+
+	self.choices = {...}
+
+	for i,str_id in pairs(self.choices) do
+		self:AddItemToList(i,str_id,action_list[i])
+	end
+	fit(self)
+end
+
+function context_menu:OnListItemClicked()
+	local item = self.list_box:GetSelectedItem()
+	if not item then
+		return
+	end
+
+	if self.owner then
+		self.owner.disabled = false
+	end
+
+	if item.func then
+		item.func()
+	end
+
+	if self:IsShown() then
+		self:HideDialog()
+	end
+end
+
+context_menu.OnListItemDbClicked = context_menu.OnListItemClicked
+
+function context_menu:InitCallBacks()
+	self:AddCallback("context_menu_list_view", ui_events.LIST_ITEM_CLICKED, self.OnListItemClicked, self)
+end
+
+function context_menu:AddItemToList(index,str_id,func)
+	local _itm = context_item(self.file_item_main_sz.y)
+	_itm:SetWndSize(self.file_item_main_sz)
+	lay_words(_itm.textControl, self.words, game.translate_string(str_id), false)
+	_itm.func = func
+
+	self.list_box:AddExistingItem(_itm)
+	if index == 1 then
+		self:SetPadEntry(_itm)
+	end
+end
+
+function context_menu:OnKeyboard(dik, keyboard_action)
+	if keyboard_action == ui_events.WINDOW_KEY_PRESSED and dik == DIK_keys.DIK_ESCAPE then
+		self:Close()
+		return true
+	end
+	return CUIScriptWnd.OnKeyboard(self,dik,keyboard_action)
+end
+
+-------------------------------------------------------------------
+class "context_item" (CUIListBoxItem)
+function context_item:__init(height) super(height or 20)
+	self:SetTextColor(ui_notices.color("text_dim"))
+	self.textControl = self:GetTextItem()
+	self.textControl:SetFont(GetFontLetterica16Russian())
+	self.textControl:SetEllipsis(true)
+end
+
+function context_item:__finalize()
+end

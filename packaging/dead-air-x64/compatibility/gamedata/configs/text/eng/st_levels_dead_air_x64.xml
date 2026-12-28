@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<!-- The names of levels st_levels.xml of the game has wrong. Read after it. -->
+<string_table>
+	<string id="l07_military">
+		<text>Army Warehouses</text>
+	</string>
+</string_table>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The lessons: a card with a button and a few words, shown at the moment they are of use (ui_lessons 0/1 turns them off).
+     A module adds its own in ui_lessons_<name>.xml; a row of the same id replaces the one here.
+
+     title, words   strings; pad_words: other words for a gamepad
+     action         whose button is shown, several with a space between; pad_action: others for a gamepad. A lesson that has no
+                    button on the device in use is not shown there
+     sign           a pictogram beside the words, a kind of shape; picture: a picture_<name> of ui_lesson.xml, or a texture
+     when           the fact that calls for it: falling, two_weapons, corner, optics, many_things, burden, sneaking, wounded,
+                    radiation, dark, or a function of a script, script.function, that answers true. Without it only
+                    ui_lessons.show(id) of a script shows it
+     learnt         the fact that ends it for good: rolling, climbing, wheel, leaning, steady_aim, taking_all, carrying,
+                    slow_walk, torch, or a function. Without it the button is the end of it
+     shows          so many times at the most (3); seconds: how long the card stays (8) -->
+<w>
+    <lesson id="climb" title="st_lesson_climb" words="st_lesson_climb_words" action="jump" sign="runner" picture="ledge"
+            when="demonized_ledge_grabbing.probe_now" learnt="climbing"/>
+    <lesson id="roll" title="st_lesson_roll" words="st_lesson_roll_words" action="jump" sign="runner"
+            when="falling" learnt="rolling"/>
+    <lesson id="wheel" title="st_lesson_wheel" words="st_lesson_hold" action="weapon_wheel" sign="hand"
+            when="two_weapons" learnt="wheel"/>
+    <lesson id="lean" title="st_lesson_lean" words="st_lesson_lean_words" pad_words="st_lesson_lean_pad_words"
+            action="llookout rlookout" pad_action="aim_lean_left aim_lean_right" sign="crouch"
+            when="corner" learnt="leaning"/>
+    <lesson id="breath" title="st_lesson_breath" words="st_lesson_breath_words" action="sprint_toggle" sign="crosshair"
+            when="optics" learnt="steady_aim"/>
+    <lesson id="visor" title="st_lesson_visor" words="st_lesson_visor_words" action="wpn_reload" sign="gasmask"
+            when="dead_air_x64_visor.is_glass_wet" learnt="dead_air_x64_visor.is_glass_wiped"/>
+    <lesson id="take_all" title="st_lesson_take_all" words="st_lesson_hold" action="use" sign="pack"
+            when="many_things" learnt="taking_all"/>
+    <lesson id="carry" title="st_lesson_carry" words="st_lesson_carry_words" action="wpn_fire" sign="weight"
+            when="burden" learnt="carrying"/>
+    <lesson id="slow_walk" title="st_lesson_slow_walk" words="st_lesson_hold" action="accel" sign="crouch"
+            when="sneaking" learnt="slow_walk"/>
+    <lesson id="medicine" title="st_lesson_medicine" words="st_lesson_medicine_words" sign="medkit"
+            when="wounded"/>
+    <lesson id="dosimeter" title="st_lesson_dosimeter" words="st_lesson_dosimeter_words" sign="gauge"
+            when="radiation"/>
+    <lesson id="torch" title="st_lesson_torch" words="st_lesson_torch_words" action="torch" sign="lamp"
+            when="dark" learnt="torch"/>
+</w>

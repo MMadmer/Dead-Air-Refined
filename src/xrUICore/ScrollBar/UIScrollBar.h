@@ -65,7 +65,6 @@ public:
     void OnMouseUp(int mouse_btn) override;
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
 
-    void Draw() override;
 
     void SetWidth(float width) override;
     void SetHeight(float height) override;

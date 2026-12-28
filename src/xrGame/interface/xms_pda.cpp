@@ -5,8 +5,8 @@
 
 #include "interface/xms_pda.h"
 #include "alife/xms_game.h"
-#include "interface/ui/UIPdaLayout.h"
-#include "interface/ui/UIPdaWnd.h"
+#include "xrInterface/Views/Pda/UIPdaLayout.h"
+#include "xrInterface/Views/Pda/UIPdaWnd.h"
 #include "interface/GameUI.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "object/script_game_object.h"
@@ -137,6 +137,7 @@ bool pda_open(pcstr page)
         return false;
     if (!pda->IsShown())
         pda->ShowDialog(true);
+    pda->OpenModulePage();
     return true;
 }
 

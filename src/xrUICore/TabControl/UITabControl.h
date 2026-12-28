@@ -23,6 +23,7 @@ public:
 
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     void Draw() override;
+    void Update() override;
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
     virtual void OnTabChange(const shared_str& sCur, const shared_str& sPrev);
     virtual void OnStaticFocusReceive(CUIWindow* pWnd);
@@ -84,8 +85,11 @@ protected:
 
     bool m_bAcceleratorsEnable{ false }; // Tab control itself accelerators
     bool m_bButtonsAcceleratorsEnable{ true }; // Tab buttons own accelerators
+    bool m_padSigns{}; // of the gamepad's buttons beside the tabs
     shared_str m_opt_backup_value;
 
 private:
+    bool PadSigns() const;
+
     DECLARE_SCRIPT_REGISTER_FUNCTION(CUIWindow);
 };

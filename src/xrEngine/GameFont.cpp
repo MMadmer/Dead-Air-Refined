@@ -337,14 +337,16 @@ void CGameFont::Imprint(std::span<const CTextRun::Glyph> glyphs, const Line& lin
 void CGameFont::ImprintLetters(
     std::span<const CTextRun::Glyph> glyphs, float left, float top, float stretch, u32 high, u32 low) const
 {
-    m_faces->Update(Device.dwFrame);
+    m_faces->Begin(Device.dwFrame);
     static xr_vector<UIVertex> corners;
     corners.clear();
     corners.reserve(glyphs.size() * 4);
     for (const CTextRun::Glyph& glyph : glyphs)
     {
         const char16_t character = m_unicode ? char16_t(glyph.code) : CharacterOf(u8(glyph.code), m_page);
-        const LetterPicture* letter = m_faces->Picture(*m_face.face, character);
+        bool coming = false;
+        const LetterPicture* letter = m_faces->Picture(*m_face.face, character, coming);
+        s_missed += coming;
         if (!letter)
             continue;
         // In the middle of the room the character has.
@@ -369,11 +371,16 @@ void CGameFont::OnRender()
     if (KnowsAtlas())
         for (const Line& line : m_lines)
             Imprint({m_queued.data() + line.first, line.count}, line);
+    else
+        ++s_missed;
     Clear();
 }
 
+void CGameFont::Begin() { FontFaces::Shared()->Begin(Device.dwFrame); }
+
 void CGameFont::Clear()
 {
+    s_waiting -= u32(m_lines.size());
     m_lines.clear();
     m_queued.clear();
 }
@@ -390,9 +397,13 @@ void CGameFont::Draw(const CTextRun& run, float x, float y)
 {
     OnRender();
     // In a window without the focus too: the loading screen keeps the pictures of its texts.
-    if (!run.m_glyphs.empty() && KnowsAtlas())
+    if (run.m_glyphs.empty())
+        return;
+    if (KnowsAtlas())
         Imprint(run.m_glyphs, {.width = run.m_width, .x = x, .y = y, .height = fCurrentHeight, .color = dwCurrentColor,
             .align = eCurrentAlignment});
+    else
+        ++s_missed;
 }
 
 u32 CGameFont::CutToWidth(float width, std::string_view text) const
@@ -434,6 +445,7 @@ void CGameFont::MasterOut(bool bCheckDevice, bool bUseCoords, bool bScaleCoords,
         line.width = Place({text, std::min(size_t(size), sizeof(text) - 1)}, m_queued, keys);
         line.count = u32(m_queued.size()) - line.first;
         m_lines.push_back(line);
+        ++s_waiting;
     }
 
     if (bUseSkip)

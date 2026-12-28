@@ -1,0 +1,218 @@
+# What the layouts of the new interface are written with: one description gives name.xml for 4:3 and name_16.xml for 16:9.
+#
+# Lengths are pixels of a screen 1080 lines high: 1920 across in 16:9, 1440 in 4:3. A layout file holds units of 768 lines
+# and squeezes x into 1024; both are done on the way out. The parts below are those of the page of parts of the design: a
+# window is drawn from them alone, so that all windows have one steel, one strip of hints and one size of button.
+#
+#   import layout
+#   def window(p):
+#       with p.window('main', 1000, 640, 'st_title', posts=[600]) as inside:
+#           p.button('btn_ok', inside.x + 20, inside.y + 20, 240, 'st_ok', style='button_primary')
+#   layout.write('ui_name.xml', window, keeps=['main', 'main:btn_ok'])
+#
+#   python tools\ui\layout_preview.py ui_name.xml        draws what was written, as far as rectangles and words go
+import contextlib
+import os
+import xml.etree.ElementTree as ET
+from xml.sax.saxutils import escape, quoteattr
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'packaging', 'dead-air-x64',
+                                     'compatibility', 'gamedata', 'configs', 'ui'))
+U = 768 / 1080
+
+POST = 14    # the steel round a window and between its panes
+BAR = 8      # the thin steel inside a pane
+HEAD = 58    # the punched sheet behind a window's name
+STRIP = 40   # the strip of hints along the lower edge
+CELL = 58    # a cell of the bag
+BUTTON = 46
+TAB = 44
+FIELD = 42
+CHECK = 28
+TOOL = 42
+SLIDER = 28
+ROW = 40
+SCROLL = 10  # a scroll bar beside its list
+
+# The size of the letters in the design and the font that has it.
+SANS = {18: 'letterica16', 19: 'letterica16', 20: 'letterica16', 21: 'letterica18', 22: 'letterica18', 24: 'letterica18', 30: 'letterica25'}
+STENCIL = {22: 'graffiti19', 24: 'graffiti19', 26: 'graffiti19', 28: 'graffiti22', 30: 'graffiti22', 40: 'graffiti32', 70: 'graffiti50'}
+
+
+def num(v):
+    s = ('%.2f' % v).rstrip('0').rstrip('.')
+    return '0' if s in ('-0', '') else s
+
+
+class Room:
+    """The free place inside a window or a pane, in its own coordinates."""
+
+    def __init__(self, x, y, w, h):
+        self.x, self.y, self.w, self.h = x, y, w, h
+        self.right, self.bottom = x + w, y + h
+
+
+class Page:
+    def __init__(self, wide, root='w'):
+        self.wide = wide
+        self.W, self.H = (1920 if wide else 1440), 1080
+        self.kx = 0.75 if wide else 1.0
+        self.root = root
+        self.out, self.depth = [], 1
+
+    # ---- nodes
+    def rect(self, x, y, w, h):
+        return 'x="%s" y="%s" width="%s" height="%s"' % (num(x * U * self.kx), num(y * U), num(w * U * self.kx), num(h * U))
+
+    def raw(self, line):
+        self.out.append('    ' * self.depth + line)
+
+    def comment(self, words):
+        self.raw('<!-- %s -->' % words)
+
+    @staticmethod
+    def attrs(given):
+        return ''.join(' %s=%s' % (k.rstrip('_'), quoteattr(str(v))) for k, v in given.items() if v is not None)
+
+    @contextlib.contextmanager
+    def node(self, tag, x=None, y=None, w=None, h=None, **attrs):
+        """A node others lie in; their places are counted from its corner."""
+        place = '' if x is None else ' ' + self.rect(x, y, w, h)
+        self.raw('<%s%s%s>' % (tag, place, self.attrs(attrs)))
+        self.depth += 1
+        yield
+        self.depth -= 1
+        self.raw('</%s>' % tag)
+
+    def leaf(self, tag, x=None, y=None, w=None, h=None, text=None, **attrs):
+        place = '' if x is None else ' ' + self.rect(x, y, w, h)
+        if text is None:
+            self.raw('<%s%s%s/>' % (tag, place, self.attrs(attrs)))
+        else:
+            self.raw('<%s%s%s>%s</%s>' % (tag, place, self.attrs(attrs), escape(text), tag))
+
+    def plain(self, x, y, w, h, shape, **attrs):
+        """A decoration: nothing asks for it, a mod may add to it or take it away."""
+        self.leaf('auto_static', x, y, w, h, shape=shape, **attrs)
+
+    # ---- words
+    def font(self, size, stencil):
+        table = STENCIL if stencil else SANS
+        return table[min(table, key=lambda s: abs(s - size))]
+
+    def words(self, text='', size=20, color='text', align='l', valign='c', stencil=False, **attrs):
+        self.leaf('text', text=text, font=self.font(size, stencil), align=align, vert_align=valign,
+                  color=None if color is None else '$' + color, **attrs)
+
+    def text(self, tag, x, y, w, h, text='', size=20, color='text', align='l', valign='c', stencil=False, wrap=False, **attrs):
+        with self.node(tag, x, y, w, h, **attrs):
+            self.words(text, size, color, align, 't' if wrap and valign == 'c' else valign, stencil, complex_mode=1 if wrap else None)
+
+    def head(self, tag, x, y, w, h, text='', size=28, **attrs):
+        """A name, a sum: the stencil letters."""
+        self.text(tag, x, y, w, h, text, size, stencil=True, **attrs)
+
+    # ---- steel
+    def post(self, x, y, h):
+        self.plain(x, y, POST, h, 'post')
+
+    def rail(self, x, y, w):
+        self.plain(x, y, w, POST, 'rail')
+
+    def bar(self, x, y, w):
+        self.plain(x, y, w, BAR, 'bar')
+
+    def rule(self, x, y, w):
+        self.plain(x, y, w, 1.5, 'rule')
+
+    # ---- windows
+    @contextlib.contextmanager
+    def window(self, tag, w, h, title=None, x=None, y=None, posts=(), rails=(), hints=True, shade=None, title_tag='caption',
+               title_h=HEAD, whole=False, **attrs):
+        """A window: a pane in steel, its name on the punched sheet, the strip of hints. Its node covers the window, or the
+        whole screen (whole=True, for a node of the game that always did); what is laid inside counts from the corner
+        of the window either way when it is placed by the room this gives. posts, rails: offsets of the inner steel."""
+        x = (self.W - w) / 2 if x is None else x
+        y = (self.H - h) / 2 if y is None else y
+        ox, oy = (x, y) if whole else (0, 0)
+        frame = (0, 0, self.W, self.H) if whole else (x, y, w, h)
+        with self.node(tag, *frame, **attrs):
+            if shade:
+                self.plain(-x + ox, -y + oy, self.W, self.H, shade)
+            self.plain(ox - 11, oy - 8, w + 22, h + 22, 'shadow')
+            self.plain(ox, oy, w, h, 'case')
+            foot = h - POST - STRIP - BAR if hints else h - POST
+            top = POST
+            if title is not None:
+                self.plain(ox + POST, oy + POST, w - 2 * POST, title_h, 'net')
+                self.head(title_tag, ox + POST + 22, oy + POST, w - 2 * POST - 44, title_h, title, 30)
+                self.bar(ox + POST, oy + POST + title_h, w - 2 * POST)
+                top += title_h + BAR
+            if hints:
+                self.plain(ox + POST, oy + h - POST - STRIP, w - 2 * POST, STRIP, 'strip')
+                self.leaf('hint_strip', ox + POST, oy + h - POST - STRIP, w - 2 * POST, STRIP)
+            for at in rails:
+                self.rail(ox + POST, oy + at, w - 2 * POST)
+            for at in posts:
+                self.post(ox + at, oy + top, foot - top)
+            if hints:
+                self.plain(ox, oy + foot, w, BAR, 'bar')
+            self.plain(ox, oy, w, POST, 'post')
+            self.plain(ox, oy + h - POST, w, POST, 'post')
+            self.post(ox, oy, h)
+            self.post(ox + w - POST, oy, h)
+            yield Room(ox + POST, oy + top, w - 2 * POST, foot - top)
+
+    # ---- controls
+    def button(self, tag, x, y, w, words='', h=BUTTON, style='button', size=24, hint=None, **attrs):
+        with self.node(tag, x, y, w, h, hint=hint, **attrs):
+            self.leaf('shape', style=style)
+            self.leaf('text', text=words, font=self.font(size, True), align='c', vert_align='c')
+
+    def tool(self, tag, x, y, glyph, size=TOOL, style='tool_button', hint=None, **attrs):
+        """A square button with a sign: a kind of xms_ui_shape."""
+        with self.node(tag, x, y, size, size, hint=hint, **attrs):
+            self.leaf('shape', style=style)
+            self.sign('auto_static', size * .22, size * .22, size * .56, glyph)
+
+    def sign(self, tag, x, y, size, kind, color='text', **attrs):
+        """A sign alone, a kind of xms_ui_shape; those drawn by a line take its width."""
+        with self.node(tag, x, y, size, size):
+            self.leaf('shape', kind=kind, fill='$' + color, border=2 if kind in ('search', 'check', 'cross', 'chevron') else None, **attrs)
+
+    def check(self, tag, x, y, w, words='', size=20, **attrs):
+        with self.node(tag, x, y, w, CHECK, **attrs):
+            self.leaf('shape', style='check')
+            self.leaf('text', text=words, font=self.font(size, False), align='l', vert_align='c', color='$text')
+
+    def well(self, x, y, w, h):
+        """The dark hollow a list or a page of text lies in."""
+        self.plain(x, y, w, h, 'inset')
+
+
+def paths(root, at=''):
+    for child in root:
+        if isinstance(child.tag, str):
+            here = at + child.tag
+            yield here
+            yield from paths(child, here + ':')
+
+
+def build(describe, wide, root='w', **given):
+    page = Page(wide, root)
+    describe(page, **given)
+    return '<?xml version="1.0" encoding="utf-8"?>\n<!-- Written by tools\\ui\\%s: change it there. -->\n<%s>\n%s\n</%s>\n' % (
+        os.path.basename(describe.__globals__.get('__file__', 'layout.py')), root, '\n'.join(page.out), root)
+
+
+def write(name, describe, keeps=(), root='w', **given):
+    """Both files of a layout. keeps: the paths of nodes sources, scripts and patches of modules ask for ('main:btn_ok');
+    a layout that lost one is not written."""
+    for wide in (False, True):
+        text = build(describe, wide, root, **given)
+        have = set(paths(ET.fromstring(text.split('\n', 1)[1])))
+        lost = [k for k in keeps if k not in have]
+        if lost:
+            raise SystemExit('%s (%s) lost what is asked of it: %s' % (name, '16:9' if wide else '4:3', ', '.join(lost)))
+        with open(os.path.join(ROOT, name.replace('.xml', '_16.xml') if wide else name), 'w', encoding='utf-8', newline='\n') as f:
+            f.write(text)

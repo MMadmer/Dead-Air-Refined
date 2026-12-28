@@ -9,7 +9,7 @@ void CUIRadioButton::InitButton(Fvector2 pos, Fvector2 size)
     CUI3tButton::InitTexture("ui_radio");
 
     const Fvector2 sz = m_background->Get(S_Enabled)->GetStaticItem()->GetSize();
-    TextItemControl()->m_TextOffset.x = sz.x;
+    TextItemControl()->SetTextOffset({sz.x, TextItemControl()->GetTextOffset().y});
 
     CUI3tButton::InitButton(pos, { size.x, sz.y - 5.0f });
 

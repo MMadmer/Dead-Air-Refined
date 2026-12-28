@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_repair_hours_forms">
+        <text>hour,hours</text>
+    </string>
+    <string id="st_repair_minutes_forms">
+        <text>minute,minutes</text>
+    </string>
+    <string id="st_travel_surge">
+        <text>It is not safe to travel during a cataclysm</text>
+    </string>
+    <string id="st_travel_bleeding">
+        <text>You cannot travel: you are bleeding heavily</text>
+    </string>
+    <string id="st_travel_irradiated">
+        <text>You cannot travel: your radiation dose is high</text>
+    </string>
+</string_table>

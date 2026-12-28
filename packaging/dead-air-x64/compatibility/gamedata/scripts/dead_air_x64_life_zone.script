@@ -206,10 +206,26 @@ end
 
 -- ---- the screen of a new game ---------------------------------------------------------------------------------------
 
+local function fill_speeds(screen, combo)
+	for i, text in ipairs(speed_captions()) do combo:AddItem(text, i - 1) end
+	combo:SetCurrentID((speed_index(speed_of_new_games()) or speed_index(1000)) - 1)
+	combo:SetAutoDelete(true)
+	screen:Register(combo, "zone_speed_combo")
+	screen.zone_speed_combo = combo
+end
+
 local function offer_speed(screen)
 	if not screen.dialog then return end
 
-	-- Below the place of the start; where the window is narrow, below the window.
+	local xml = CScriptXmlInit()
+	xml:ParseFile("ui_mm_faction_select.xml")
+	if xml:NodeExist("main_dialog:list_zone_speed") then
+		xml:InitTextWnd("main_dialog:cap_zone_speed", screen.dialog)
+		fill_speeds(screen, xml:InitComboBox("main_dialog:list_zone_speed", screen.dialog))
+		return
+	end
+
+	-- A layout without a place for it: below the place of the start; where the window is narrow, below the window.
 	local wide = screen.dialog:GetWidth() > 700
 	local caption = CUITextWnd()
 	caption:SetWndRect(wide and Frect():set(108, 384, 157, 18) or Frect():set(35, 416, 155, 18))
@@ -222,12 +238,8 @@ local function offer_speed(screen)
 	local combo = CUIComboBox()
 	combo:SetListLength(#SPEEDS) -- before Init, which builds the list
 	combo:Init(wide and 108 or 195, wide and 404 or 414, wide and 157 or 240)
-	for i, text in ipairs(speed_captions()) do combo:AddItem(text, i - 1) end
-	combo:SetCurrentID((speed_index(speed_of_new_games()) or speed_index(1000)) - 1)
-	combo:SetAutoDelete(true)
 	screen.dialog:AttachChild(combo)
-	screen:Register(combo, "zone_speed_combo")
-	screen.zone_speed_combo = combo
+	fill_speeds(screen, combo)
 end
 
 -- begin() reads it in the game that starts. Without a name none does.

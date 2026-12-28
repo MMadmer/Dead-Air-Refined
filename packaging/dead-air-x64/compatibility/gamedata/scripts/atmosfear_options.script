@@ -14,162 +14,256 @@ function on_game_start()
 
 end
 
-class "af_options_dialog" (CUIScriptWnd)
-function af_options_dialog:__init() super()
+-- What stands before anything is chosen.
+local CURRENT = "atmosfear_current_parameters"
+local DEFAULTS = {
+	enable_blowout = 1, blowout_freq = 48, blowout_task = "give",
+	enable_psi_storm = 1, psi_storm_freq = 24, psi_storm_task = "give",
+	enable_fallout = 0, fallout_freq = 12, fallout_task = "give",
+	moon_phase = "8days",
+}
+local settings
 
+-- The files of the weather, made whole: what the current one lacks is written there, so that every script which reads it
+-- finds the same.
+function load_settings()
 	config = config or ini_file_ex("atmosfear_options.ltx",true)
 	level_weathers.atmosfear_init()
-
-	local function file_exists(name)
-	   local f=io.open(name,"r")
-	   if f~=nil then f:close() return true else return false end
+	if (settings) then
+		return settings
 	end
-
-	self.default_settings = ini_file_ex("atmosfear_default_settings.ltx",true)
+	settings = ini_file_ex("atmosfear_default_settings.ltx",true)
 
 	-- Create INI if sections are missing
 	local need_save
 
-	if (not self.default_settings:section_exist("atmosfear_default_parameters")) then
+	if (not settings:section_exist("atmosfear_default_parameters")) then
 		for level,v in pairs(level_weathers.valid_levels) do
-			self.default_settings:w_value("atmosfear_default_parameters","opt_"..level.."_period_good",random_choice("clear","foggy","cloudy","rainy","stormy","veryfoggy"))
-			self.default_settings:w_value("atmosfear_default_parameters","opt_"..level.."_period_bad",random_choice("clear","foggy","cloudy","rainy","stormy","veryfoggy"))
-			self.default_settings:w_value("atmosfear_default_parameters","opt_"..level.."_period_good_length",random_choice(4,6,8))
-			self.default_settings:w_value("atmosfear_default_parameters","opt_"..level.."_period_bad_length",random_choice(4,6,8))
+			settings:w_value("atmosfear_default_parameters","opt_"..level.."_period_good",random_choice("clear","foggy","cloudy","rainy","stormy","veryfoggy"))
+			settings:w_value("atmosfear_default_parameters","opt_"..level.."_period_bad",random_choice("clear","foggy","cloudy","rainy","stormy","veryfoggy"))
+			settings:w_value("atmosfear_default_parameters","opt_"..level.."_period_good_length",random_choice(4,6,8))
+			settings:w_value("atmosfear_default_parameters","opt_"..level.."_period_bad_length",random_choice(4,6,8))
 		end
 
-		self.default_settings:w_value("atmosfear_default_parameters","opt_enable_blowout",1)
-		self.default_settings:w_value("atmosfear_default_parameters","opt_blowout_freq",48)
-		self.default_settings:w_value("atmosfear_default_parameters","opt_blowout_task","give")
-		self.default_settings:w_value("atmosfear_default_parameters","opt_enable_fallout",0)
-		self.default_settings:w_value("atmosfear_default_parameters","opt_fallout_freq",12)
-		self.default_settings:w_value("atmosfear_default_parameters","opt_fallout_task","give")
-		self.default_settings:w_value("atmosfear_default_parameters","opt_enable_psi_storm",1)
-		self.default_settings:w_value("atmosfear_default_parameters","opt_psi_storm_freq",24)
-		self.default_settings:w_value("atmosfear_default_parameters","opt_psi_storm_task","give")
+		for name, value in pairs(DEFAULTS) do
+			settings:w_value("atmosfear_default_parameters","opt_"..name,value)
+		end
 
-		self.default_settings:w_value("atmosfear_default_parameters","opt_weather_balance_presets","balance_default")
-		self.default_settings:w_value("atmosfear_default_parameters","opt_weather_length_presets","length_default")
+		settings:w_value("atmosfear_default_parameters","opt_weather_balance_presets","balance_default")
+		settings:w_value("atmosfear_default_parameters","opt_weather_length_presets","length_default")
 
-		self.default_settings:w_value("atmosfear_default_parameters","opt_god_mode","false")
+		settings:w_value("atmosfear_default_parameters","opt_god_mode","false")
 		need_save = true
 	end
 
-	if (not self.default_settings:section_exist("atmosfear_option_names")) then
-		self.default_settings:w_value("atmosfear_option_names","veryfoggy","st_list_periods_veryfoggy")
-		self.default_settings:w_value("atmosfear_option_names","cloudy","st_list_periods_cloudy")
-		self.default_settings:w_value("atmosfear_option_names","balance_bad","st_list_weather_balance_preset_bad")
-		self.default_settings:w_value("atmosfear_option_names","dontgive","st_list_task_none")
-		self.default_settings:w_value("atmosfear_option_names","balance_good","st_list_weather_balance_preset_good")
-		self.default_settings:w_value("atmosfear_option_names","96","st_list_freq_96")
-		self.default_settings:w_value("atmosfear_option_names","48","st_list_freq_48")
-		self.default_settings:w_value("atmosfear_option_names","24","st_list_freq_24")
-		self.default_settings:w_value("atmosfear_option_names","12","st_list_freq_12")
-		self.default_settings:w_value("atmosfear_option_names","length_custom","st_list_weather_length_preset_custom")
-		self.default_settings:w_value("atmosfear_option_names","balance_custom","st_list_weather_balance_preset_custom")
-		self.default_settings:w_value("atmosfear_option_names","length_default","st_list_weather_length_preset_default")
-		self.default_settings:w_value("atmosfear_option_names","clear","st_list_periods_clear")
-		self.default_settings:w_value("atmosfear_option_names","balance_default","st_list_weather_balance_preset_default")
-		self.default_settings:w_value("atmosfear_option_names","stormy","st_list_periods_stormy")
-		self.default_settings:w_value("atmosfear_option_names","length_long","st_list_weather_length_preset_long")
-		self.default_settings:w_value("atmosfear_option_names","rainy","st_list_periods_rainy")
-		self.default_settings:w_value("atmosfear_option_names","foggy","st_list_periods_foggy")
-		self.default_settings:w_value("atmosfear_option_names","length_short","st_list_weather_length_preset_short")
-		self.default_settings:w_value("atmosfear_option_names","give","st_list_task_give")
+	if (not settings:section_exist("atmosfear_option_names")) then
+		settings:w_value("atmosfear_option_names","veryfoggy","st_list_periods_veryfoggy")
+		settings:w_value("atmosfear_option_names","cloudy","st_list_periods_cloudy")
+		settings:w_value("atmosfear_option_names","balance_bad","st_list_weather_balance_preset_bad")
+		settings:w_value("atmosfear_option_names","dontgive","st_list_task_none")
+		settings:w_value("atmosfear_option_names","balance_good","st_list_weather_balance_preset_good")
+		settings:w_value("atmosfear_option_names","96","st_list_freq_96")
+		settings:w_value("atmosfear_option_names","48","st_list_freq_48")
+		settings:w_value("atmosfear_option_names","24","st_list_freq_24")
+		settings:w_value("atmosfear_option_names","12","st_list_freq_12")
+		settings:w_value("atmosfear_option_names","length_custom","st_list_weather_length_preset_custom")
+		settings:w_value("atmosfear_option_names","balance_custom","st_list_weather_balance_preset_custom")
+		settings:w_value("atmosfear_option_names","length_default","st_list_weather_length_preset_default")
+		settings:w_value("atmosfear_option_names","clear","st_list_periods_clear")
+		settings:w_value("atmosfear_option_names","balance_default","st_list_weather_balance_preset_default")
+		settings:w_value("atmosfear_option_names","stormy","st_list_periods_stormy")
+		settings:w_value("atmosfear_option_names","length_long","st_list_weather_length_preset_long")
+		settings:w_value("atmosfear_option_names","rainy","st_list_periods_rainy")
+		settings:w_value("atmosfear_option_names","foggy","st_list_periods_foggy")
+		settings:w_value("atmosfear_option_names","length_short","st_list_weather_length_preset_short")
+		settings:w_value("atmosfear_option_names","give","st_list_task_give")
 		need_save = true
 	end
 
-	if (not self.default_settings:section_exist("list_blowout_task")) then
-		self.default_settings:w_value("list_blowout_task","list_task_give",0)
-		self.default_settings:w_value("list_blowout_task","list_task_none",1)
+	if (not settings:section_exist("list_blowout_task")) then
+		settings:w_value("list_blowout_task","list_task_give",0)
+		settings:w_value("list_blowout_task","list_task_none",1)
 		need_save = true
 	end
 
 	---[[
-	if not (self.default_settings:section_exist("list_fallout_task")) then
-		self.default_settings:w_value("list_fallout_task","list_task_give",0)
-		self.default_settings:w_value("list_fallout_task","list_task_none",1)
+	if not (settings:section_exist("list_fallout_task")) then
+		settings:w_value("list_fallout_task","list_task_give",0)
+		settings:w_value("list_fallout_task","list_task_none",1)
 		need_save = true
 	end
 	--]]
 
-	if (not self.default_settings:section_exist("list_psi_storm_task")) then
-		self.default_settings:w_value("list_psi_storm_task","list_task_give",0)
-		self.default_settings:w_value("list_psi_storm_task","list_task_none",1)
+	if (not settings:section_exist("list_psi_storm_task")) then
+		settings:w_value("list_psi_storm_task","list_task_give",0)
+		settings:w_value("list_psi_storm_task","list_task_none",1)
 		need_save = true
 	end
 
-	if (not self.default_settings:section_exist("atmosfear_preset_length_short")) then
+	if (not settings:section_exist("atmosfear_preset_length_short")) then
 		for level,v in pairs(level_weathers.valid_levels) do
-			self.default_settings:w_value("atmosfear_preset_length_short",level.."_period_good_length",3)
-			self.default_settings:w_value("atmosfear_preset_length_short",level.."_period_bad_length",3)
+			settings:w_value("atmosfear_preset_length_short",level.."_period_good_length",3)
+			settings:w_value("atmosfear_preset_length_short",level.."_period_bad_length",3)
 		end
 		need_save = true
 	end
 
-	if (not self.default_settings:section_exist("atmosfear_preset_length_long")) then
+	if (not settings:section_exist("atmosfear_preset_length_long")) then
 		for level,v in pairs(level_weathers.valid_levels) do
-			self.default_settings:w_value("atmosfear_preset_length_long",level.."_period_good_length",3)
-			self.default_settings:w_value("atmosfear_preset_length_long",level.."_period_bad_length",3)
+			settings:w_value("atmosfear_preset_length_long",level.."_period_good_length",3)
+			settings:w_value("atmosfear_preset_length_long",level.."_period_bad_length",3)
 		end
 		need_save = true
 	end
 
 
-	if (not self.default_settings:section_exist("list_periods")) then
-		self.default_settings:w_value("list_periods","list_periods_veryfoggy",6)
-		self.default_settings:w_value("list_periods","list_periods_stormy",5)
-		self.default_settings:w_value("list_periods","list_periods_clear",0)
-		self.default_settings:w_value("list_periods","list_periods_rainy",4)
-		self.default_settings:w_value("list_periods","list_periods_cloudy",3)
-		self.default_settings:w_value("list_periods","list_periods_foggy",2)
+	if (not settings:section_exist("list_periods")) then
+		settings:w_value("list_periods","list_periods_veryfoggy",6)
+		settings:w_value("list_periods","list_periods_stormy",5)
+		settings:w_value("list_periods","list_periods_clear",0)
+		settings:w_value("list_periods","list_periods_rainy",4)
+		settings:w_value("list_periods","list_periods_cloudy",3)
+		settings:w_value("list_periods","list_periods_foggy",2)
 		need_save = true
 	end
 
 
-	if (not self.default_settings:section_exist("list_blowout_freq")) then
-		self.default_settings:w_value("list_blowout_freq","list_freq_48",2)
-		self.default_settings:w_value("list_blowout_freq","list_freq_24",1)
-		self.default_settings:w_value("list_blowout_freq","list_freq_12",0)
-		self.default_settings:w_value("list_blowout_freq","list_freq_96",3)
+	if (not settings:section_exist("list_blowout_freq")) then
+		settings:w_value("list_blowout_freq","list_freq_48",2)
+		settings:w_value("list_blowout_freq","list_freq_24",1)
+		settings:w_value("list_blowout_freq","list_freq_12",0)
+		settings:w_value("list_blowout_freq","list_freq_96",3)
 		need_save = true
 	end
 
 	---[[
-	if not (self.default_settings:section_exist("list_fallout_freq")) then
-		self.default_settings:w_value("list_fallout_freq","list_freq_48",2)
-		self.default_settings:w_value("list_fallout_freq","list_freq_24",1)
-		self.default_settings:w_value("list_fallout_freq","list_freq_12",0)
-		self.default_settings:w_value("list_fallout_freq","list_freq_96",3)
+	if not (settings:section_exist("list_fallout_freq")) then
+		settings:w_value("list_fallout_freq","list_freq_48",2)
+		settings:w_value("list_fallout_freq","list_freq_24",1)
+		settings:w_value("list_fallout_freq","list_freq_12",0)
+		settings:w_value("list_fallout_freq","list_freq_96",3)
 		need_save = true
 	end
 	--]]
 
-	if (not self.default_settings:section_exist("list_psi_storm_freq")) then
-		self.default_settings:w_value("list_psi_storm_freq","list_freq_48",2)
-		self.default_settings:w_value("list_psi_storm_freq","list_freq_24",1)
-		self.default_settings:w_value("list_psi_storm_freq","list_freq_12",0)
-		self.default_settings:w_value("list_psi_storm_freq","list_freq_96",3)
+	if (not settings:section_exist("list_psi_storm_freq")) then
+		settings:w_value("list_psi_storm_freq","list_freq_48",2)
+		settings:w_value("list_psi_storm_freq","list_freq_24",1)
+		settings:w_value("list_psi_storm_freq","list_freq_12",0)
+		settings:w_value("list_psi_storm_freq","list_freq_96",3)
 		need_save = true
 	end
 
 	-- The climate's two skies of their own (docs/dead-air/WEATHER.md) as periods too: a snowfall and a blizzard. The
 	-- settings file an older version wrote already has its lists, so they are added where they are missing.
 	for key, value in pairs({ snowy = 7, blizzard = 8 }) do
-		if (not self.default_settings:line_exist("list_periods", "list_periods_" .. key)) then
-			self.default_settings:w_value("list_periods", "list_periods_" .. key, value)
+		if (not settings:line_exist("list_periods", "list_periods_" .. key)) then
+			settings:w_value("list_periods", "list_periods_" .. key, value)
 			need_save = true
 		end
-		if (not self.default_settings:line_exist("atmosfear_option_names", key)) then
-			self.default_settings:w_value("atmosfear_option_names", key, "st_list_periods_" .. key)
+		if (not settings:line_exist("atmosfear_option_names", key)) then
+			settings:w_value("atmosfear_option_names", key, "st_list_periods_" .. key)
 			need_save = true
 		end
 	end
 
 	if (need_save) then
-		self.default_settings:save()
+		settings:save()
 	end
 
+	need_save = false
+	for name in pairs(DEFAULTS) do
+		if not (config:line_exist(CURRENT, "opt_"..name)) then
+			config:w_value(CURRENT, "opt_"..name, tonumber(default_of(name)) or default_of(name))
+			need_save = true
+		end
+	end
+	if (need_save) then
+		config:save()
+	end
+	return settings
+end
+
+-- The values, by the name of the file without its "opt_": enable_<event>, <event>_freq, <event>_task,
+-- <level>_period_good, <level>_period_bad, moon_phase. Always strings.
+function default_of(name)
+	local value = load_settings():r_value("atmosfear_default_parameters", "opt_"..name)
+	if (value == nil) then
+		value = DEFAULTS[name] or (string.find(name, "_period_good$") and "clear") or (string.find(name, "_period_bad$") and "rainy")
+	end
+	return tostring(value)
+end
+
+function current(name)
+	load_settings()
+	local value = config:r_value(CURRENT, "opt_"..name)
+	return value ~= nil and tostring(value) or default_of(name)
+end
+
+-- What a list offers, { { value = "48", text = <string id>, option = "list_freq_48" }, ... }. The sections list_* number
+-- their options with gaps, so the order is that of the numbers; what is written for an option is its key in
+-- atmosfear_option_names.
+function choices(section)
+	local found = {}
+	for option, number in pairs(load_settings():collect_section(section) or {}) do
+		found[#found + 1] = { option = option, text = "st_"..option, number = tonumber(number) or 0, value = option }
+	end
+	table.sort(found, function(a, b) return a.number < b.number end)
+	for value, name in pairs(settings:collect_section("atmosfear_option_names") or {}) do
+		for _, choice in ipairs(found) do
+			if (name == choice.text or name == choice.option) then
+				choice.value = tostring(value)
+			end
+		end
+	end
+	return found
+end
+
+-- Whether the hour of an event is to be drawn anew: it has been switched on, or comes at another pace.
+local function drawn_anew(event, values)
+	local on, pace = "enable_"..event, event.."_freq"
+	return (tonumber(values[on] or 0) == 1 and tonumber(current(on)) ~= 1) or
+		(values[pace] ~= nil and tonumber(values[pace]) ~= tonumber(current(pace)))
+end
+
+-- Writes the values that are given.
+function accept(values)
+	local surge, storm = drawn_anew("blowout", values), drawn_anew("psi_storm", values)
+	for name, value in pairs(values) do
+		config:w_value(CURRENT, "opt_"..name, tonumber(value) or value)
+	end
+	config:save()
+	if (level.present()) then
+		if (surge) then
+			surge_manager.SurgeManager:new_surge_time(true)
+		end
+		if (storm and psi_storm_manager) then
+			psi_storm_manager.PsiStormManager:new_psi_storm_time(true)
+		end
+	end
+end
+
+function choose_weather()
+	if (level.present()) then
+		level_weathers.get_weather_manager():select_weather(true,true)
+	end
+end
+
+-- A section per event, each with its three settings: the check enable_<event>, the lists <event>_freq and <event>_task.
+EVENTS = {
+	{ id = "blowout",   title = "st_cap_af_blowout" },
+	{ id = "psi_storm", title = "st_cap_af_psi_storm" },
+	{ id = "fallout",   title = "st_cap_af_fallout" },
+}
+local EVENT_LISTS = {
+	{ suffix = "freq", caption = "ui_mm_af_freq" },
+	{ suffix = "task", caption = "ui_mm_af_task" },
+}
+
+class "af_options_dialog" (CUIScriptWnd)
+function af_options_dialog:__init() super()
+
+	self.default_settings = load_settings()
 	--self.m_preconditions	= {}
     self:InitControls()
     self:InitCallBacks()
@@ -220,59 +314,17 @@ end
 --#									REGISTER OPTIONS
 --######################################################################################################################
 
--- The ini "list_*" sections may have GAPS in their values (list_periods skips 1), which
--- made the inverse table sparse - and pairs() walks a sparse table in HASH order, different
--- between sessions. The item order in the dropdown drifted after a restart, and everything
--- keyed off it drifted along. Items are now added in strictly ascending ini value, and each
--- combo remembers its own option<->row mapping, so get/set never touch translated strings
--- (two different options translating to the same label used to resolve to a random one).
+-- Each combo remembers its own option<->row mapping, so get/set never touch translated strings (two different options
+-- translating to the same label used to resolve to a random one).
 function af_options_dialog:OptionsFromIni(combo, section, combo_name)
 	combo:ClearList()
-	local options = self.default_settings:collect_section(section)
 	self.combo_maps = self.combo_maps or {}
-	local map = { by_row = {}, row_of = {} }
+	local map = { by_row = {}, row_of = {}, value_of = {}, row_of_value = {} }
 	self.combo_maps[combo_name] = map
-	if options~=nil then
-		local inv_options = {}
-		local max_value = -1
-		for option, value in pairs(options) do
-			value = tonumber(value)
-			inv_options[value] = option
-			if value > max_value then max_value = value end
-		end
-		local row = 0
-		for value = 0, max_value do
-			local option = inv_options[value]
-			if option then
-				combo:AddItem(game.translate_string("st_"..option), value)
-				map.by_row[row] = option
-				map.row_of[option] = row
-				row = row + 1
-			end
-		end
-	end
-	-- The list keys ("list_freq_48", "list_periods_clear") are not what the config stores
-	-- ("48", "clear"): the bridge is atmosfear_option_names, whose KEY is the config value and
-	-- whose name is "st_"..list key. Built once per combo so Get/Set never guess.
-	map.value_of = {}
-	map.row_of_value = {}
-	local names = self.default_settings:collect_section("atmosfear_option_names")
-	if names then
-		for value, name in pairs(names) do
-			for option, row in pairs(map.row_of) do
-				if name == "st_"..option or name == option then
-					map.value_of[option] = value
-					map.row_of_value[value] = row
-				end
-			end
-		end
-	end
-	for option, row in pairs(map.row_of) do
-		if map.value_of[option] == nil then
-			-- No name entry (a bare list): the key is the value.
-			map.value_of[option] = option
-			map.row_of_value[option] = row
-		end
+	for i, choice in ipairs(choices(section)) do
+		combo:AddItem(game.translate_string(choice.text), choice.number)
+		map.by_row[i - 1], map.row_of[choice.option] = choice.option, i - 1
+		map.value_of[choice.option], map.row_of_value[choice.value] = choice.value, i - 1
 	end
 end
 
@@ -442,46 +494,27 @@ end
 --#								SETTING VALUES
 --######################################################################################################################
 
-function af_options_dialog:SetCurrentValues()
-
+-- read: current or default_of.
+function af_options_dialog:ShowValues(read)
 	for level,v in pairs(level_weathers.valid_levels) do
-		self:SetComboValue(level.."_period_good", config:r_value("atmosfear_current_parameters","opt_"..level.."_period_good",0,"clear"))
-		self:SetComboValue(level.."_period_bad", config:r_value("atmosfear_current_parameters","opt_"..level.."_period_bad",0,"rainy"))
-		self:SetRadioValue(level.."_period_good_length", config:r_value("atmosfear_current_parameters","opt_"..level.."_period_good_length",0,"6"))
-		self:SetRadioValue(level.."_period_bad_length",	config:r_value("atmosfear_current_parameters","opt_"..level.."_period_bad_length",0,"6"))
+		self:SetComboValue(level.."_period_good", read(level.."_period_good"))
+		self:SetComboValue(level.."_period_bad", read(level.."_period_bad"))
 	end
+	for _, event in ipairs(EVENTS) do
+		self:SetCheckValue("enable_"..event.id, read("enable_"..event.id))
+		self:SetComboValue(event.id.."_freq", read(event.id.."_freq"))
+		self:SetComboValue(event.id.."_task", read(event.id.."_task"))
+	end
+end
 
-	self:SetCheckValue("enable_blowout",			config:r_value("atmosfear_current_parameters","opt_enable_blowout",0,"1"))
-	self:SetComboValue("blowout_freq",				config:r_value("atmosfear_current_parameters","opt_blowout_freq",0,"48"))
-	self:SetComboValue("blowout_task",				config:r_value("atmosfear_current_parameters","opt_blowout_task",0,"give"))
-	self:SetCheckValue("enable_fallout",			config:r_value("atmosfear_current_parameters","opt_enable_fallout",0,"0"))
-	self:SetComboValue("fallout_freq",				config:r_value("atmosfear_current_parameters","opt_fallout_freq",0,"12"))
-	self:SetComboValue("fallout_task",				config:r_value("atmosfear_current_parameters","opt_fallout_task",0,"give"))
-	self:SetCheckValue("enable_psi_storm",			config:r_value("atmosfear_current_parameters","opt_enable_psi_storm",0,"1"))
-	self:SetComboValue("psi_storm_freq",			config:r_value("atmosfear_current_parameters","opt_psi_storm_freq",0,"24"))
-	self:SetComboValue("psi_storm_task",			config:r_value("atmosfear_current_parameters","opt_psi_storm_task",0,"give"))
+function af_options_dialog:SetCurrentValues()
+	self:ShowValues(current)
 
 	self.dlg_weather:Show		(true)
 end
 
 function af_options_dialog:SetDefaultValues()
-
-	for level,v in pairs(level_weathers.valid_levels) do
-		self:SetComboValue(level.."_period_good", self.default_settings:r_value("atmosfear_default_parameters","opt_"..level.."_period_good",0,"clear"))
-		self:SetComboValue(level.."_period_bad", self.default_settings:r_value("atmosfear_default_parameters","opt_"..level.."_period_bad",0,"rainy"))
-		self:SetRadioValue(level.."_period_good_length", self.default_settings:r_value("atmosfear_default_parameters","opt_"..level.."_period_good_length",0,"6"))
-		self:SetRadioValue(level.."_period_bad_length",	self.default_settings:r_value("atmosfear_default_parameters","opt_"..level.."_period_bad_length",0,"6"))
-	end
-
-	self:SetCheckValue("enable_blowout",			self.default_settings:r_value("atmosfear_default_parameters","opt_enable_blowout",0,"1"))
-	self:SetComboValue("blowout_freq",				self.default_settings:r_value("atmosfear_default_parameters","opt_blowout_freq",0,"48"))
-	self:SetComboValue("blowout_task",				self.default_settings:r_value("atmosfear_default_parameters","opt_blowout_task",0,"give"))
-	self:SetCheckValue("enable_fallout",			self.default_settings:r_value("atmosfear_default_parameters","opt_enable_fallout",0,"0"))
-	self:SetComboValue("fallout_freq",				self.default_settings:r_value("atmosfear_default_parameters","opt_fallout_freq",0,"12"))
-	self:SetComboValue("fallout_task",				self.default_settings:r_value("atmosfear_default_parameters","opt_fallout_task",0,"give"))
-	self:SetCheckValue("enable_psi_storm",			self.default_settings:r_value("atmosfear_default_parameters","opt_enable_psi_storm",0,"1"))
-	self:SetComboValue("psi_storm_freq",			self.default_settings:r_value("atmosfear_default_parameters","opt_psi_storm_freq",0,"24"))
-	self:SetComboValue("psi_storm_task",			self.default_settings:r_value("atmosfear_default_parameters","opt_psi_storm_task",0,"give"))
+	self:ShowValues(default_of)
 end
 
 function af_options_dialog:InitCallBacks()
@@ -510,46 +543,23 @@ function af_options_dialog:OnBtnEventOptions()
 end
 
 function af_options_dialog:OnBtnAccept()
-
+	local values = {}
 	for level,v in pairs(level_weathers.valid_levels) do
-		self:SetComboOption(level.."_period_good",false)
-		self:SetComboOption(level.."_period_bad",false)
+		values[level.."_period_good"] = self:GetComboValue(level.."_period_good")
+		values[level.."_period_bad"] = self:GetComboValue(level.."_period_bad")
 	end
-
-	-- tonumber BOTH sides: r_value returns strings, and "48" ~= 48 held true forever, so
-	-- every Accept re-rolled the surge/psi-storm timers even with nothing changed.
-	if (tonumber(config:r_value("atmosfear_current_parameters","opt_enable_blowout")) == 0 and self:GetCheckValue("enable_blowout")==1) or tonumber(config:r_value("atmosfear_current_parameters","opt_blowout_freq"))~=tonumber(self:GetComboValue("blowout_freq")) then
-		self:SetComboOption("blowout_freq",true)
-		if (level.present()) then
-			surge_manager.SurgeManager:new_surge_time(true)
-		end
+	for _, event in ipairs(EVENTS) do
+		values["enable_"..event.id] = self:GetCheckValue("enable_"..event.id)
+		values[event.id.."_freq"] = self:GetComboValue(event.id.."_freq")
+		values[event.id.."_task"] = self:GetComboValue(event.id.."_task")
 	end
-
-	if (tonumber(config:r_value("atmosfear_current_parameters","opt_enable_psi_storm")) == 0 and self:GetCheckValue("enable_psi_storm")==1) or tonumber(config:r_value("atmosfear_current_parameters","opt_psi_storm_freq"))~=tonumber(self:GetComboValue("psi_storm_freq")) then
-		self:SetComboOption("psi_storm_freq",true)
-		if (level.present()) then
-			if (psi_storm_manager) then psi_storm_manager.PsiStormManager:new_psi_storm_time(true) end
-		end
-	end
-
-	self:SetComboOption("fallout_freq",true)
-	self:SetCheckOption("enable_blowout",true)
-	self:SetCheckOption("enable_fallout",false)
-	self:SetCheckOption("enable_psi_storm",true)
-	self:SetComboOption("blowout_task",false)
-	self:SetComboOption("fallout_task",false)
-	self:SetComboOption("psi_storm_task",false)
+	accept(values)
 
 	self:ShowPage(nil)
 	self.owner:ShowDialog(true)
 	self:HideDialog()
 	self.owner:Show(true)
-
-	config:save()
-
-	if level.present() then
-		level_weathers.get_weather_manager():select_weather(true,true)
-	end
+	choose_weather()
 end
 
 function af_options_dialog:OnBtnCancel()
@@ -599,18 +609,6 @@ end
 -- the stock pages'.
 local HINTS = "st_da_x64_weather_hint_"
 
--- The events page: a subsection per event, each with its three settings - the check
--- enable_<event>, the lists <event>_freq and <event>_task.
-local EVENTS = {
-	{ id = "blowout",   title = "st_cap_af_blowout" },
-	{ id = "psi_storm", title = "st_cap_af_psi_storm" },
-	{ id = "fallout",   title = "st_cap_af_fallout" },
-}
-local EVENT_LISTS = {
-	{ suffix = "freq", caption = "ui_mm_af_freq" },
-	{ suffix = "task", caption = "ui_mm_af_task" },
-}
-
 class "af_opt_event" (CUIWindow)
 
 function af_opt_event:__init() super()
@@ -644,6 +642,33 @@ function af_opt_event:InitControls(x, y, xml, handler)
 	end
 end
 
+-- By name: pairs() walks the level set in the order of its hash table. A name in Latin letters
+-- among Cyrillic ones (a technical level) goes last rather than first.
+function level_names()
+	load_settings()
+	local levels = {}
+	for level_name in pairs(level_weathers.valid_levels) do
+		local name = game.translate_string(level_name)
+		levels[#levels + 1] = { id = level_name, name = name, latin = string.byte(name, 1) < 128 }
+	end
+	local cyrillic = false
+	for _, level_info in ipairs(levels) do
+		cyrillic = cyrillic or not level_info.latin
+	end
+	table.sort(levels, function(a, b)
+		if (cyrillic and a.latin ~= b.latin) then
+			return b.latin
+		end
+		return a.name < b.name
+	end)
+
+	local ids = {}
+	for i, level_info in ipairs(levels) do
+		ids[i] = level_info.id
+	end
+	return ids
+end
+
 -- The periods page: a row per level whose weather AtmosFear runs, by name, with the weather of its
 -- good and of its bad period side by side under the column captions of the subsection's header.
 class "af_opt_weather" (CUIWindow)
@@ -671,31 +696,13 @@ function af_opt_weather:InitControls(x, y, xml, handler)
 		end
 	end
 
-	-- By name: pairs() walks the level set in the order of its hash table. A name in Latin letters
-	-- among Cyrillic ones (a technical level) goes last rather than first.
-	local levels = {}
-	for level_name in pairs(level_weathers.valid_levels) do
-		local name = game.translate_string(level_name)
-		levels[#levels + 1] = { id = level_name, name = name, latin = string.byte(name, 1) < 128 }
-	end
-	local cyrillic = false
-	for _, level_info in ipairs(levels) do
-		cyrillic = cyrillic or not level_info.latin
-	end
-	table.sort(levels, function(a, b)
-		if (cyrillic and a.latin ~= b.latin) then
-			return b.latin
-		end
-		return a.name < b.name
-	end)
-
 	self.level_ids = {}
-	for _, level_info in ipairs(levels) do
-		local id = level_info.id
+	for _, id in ipairs(level_names()) do
 		local row = list.new_row(self, xml, id, "periods", id, HINTS .. "period", "weather_page:cap_level", "weather_page:templ_level")
 		handler:RegisterPeriodCombo(xml, "weather_page", id .. "_period_good", "periods", row.wnd, "list_period_good")
 		handler:RegisterPeriodCombo(xml, "weather_page", id .. "_period_bad", "periods", row.wnd, "list_period_bad")
 		row.ctrl, row.kind = handler["list_" .. id .. "_period_good"], "list"
+		row.controls = { row.ctrl, handler["list_" .. id .. "_period_bad"] }
 		list.commit_row(self, xml, row)
 		self.level_ids[#self.level_ids + 1] = id
 	end
@@ -703,12 +710,7 @@ end
 
 -- The climate's weather on or off (the box of dead_air_x64_season_page.script, before Accept): the levels' period lists greyed out or not.
 function af_opt_weather:SetClimate(handler, on)
-	local list = dead_air_x64_option_list
 	for _, id in ipairs(self.level_ids) do
-		list.set_state(self, id, not on, HINTS .. "period_climate")
-		local bad = handler["list_" .. id .. "_period_bad"]
-		if (bad) then
-			bad:Enable(not on)
-		end
+		dead_air_x64_option_list.set_state(self, id, not on, HINTS .. "period_climate")
 	end
 end

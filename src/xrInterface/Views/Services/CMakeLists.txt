@@ -1,0 +1,27 @@
+target_sources(xrInterface PRIVATE
+    CommunityHtmlCanvas.cpp
+    CommunityHtmlCanvas.h
+    ModSearch.cpp
+    ModSearch.h
+    Screens.cpp
+    ServiceParts.cpp
+    ServiceParts.h
+    UIBugReportWnd.cpp
+    UIBugReportWnd.h
+    UIContentWnd.cpp
+    UIContentWnd.h
+    UIMajorUpdateWnd.cpp
+    UIMajorUpdateWnd.h
+    UIModsDialogs.cpp
+    UIModsDialogs.h
+    UIModsGrid.cpp
+    UIModsGrid.h
+    UIModsPage.cpp
+    UIModsPage.h
+    UIModsTags.cpp
+    UIModsTags.h
+    UIModsWnd.cpp
+    UIModsWnd.h
+    UIUpdateWnd.cpp
+    UIUpdateWnd.h
+)

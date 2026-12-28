@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\talk_layout.py: change it there. -->
+<w>
+    <multi_choice>
+        <shade x="0" y="0" width="1024" height="768" shape="world_shade"/>
+        <file_item>
+            <main x="0" y="0" width="375.47" height="51.2"/>
+            <fn x="7.47" y="0" width="360.53" height="51.2">
+                <text font="graffiti22" align="c" vert_align="c" color="$text_dim"></text>
+            </fn>
+            <fd x="368" y="0" width="7.47" height="51.2"/>
+        </file_item>
+        <form x="303.47" y="128" width="417.07" height="516.27" shape="shadow">
+            <list_frame x="5.87" y="5.69" width="405.33" height="500.62" shape="case"/>
+            <list x="20.8" y="25.6" width="375.47" height="460.8" item_height="51.2" can_select="1" always_show_scroll="0" scroll_profile="thin">
+                <font font="graffiti22" color="$text_dim"/>
+                <item shape="talk_answer"/>
+            </list>
+        </form>
+    </multi_choice>
+    <!-- the script puts it at the cursor -->
+    <context_menu>
+        <file_item>
+            <main x="0" y="0" width="153.6" height="27.02"/>
+            <fn x="7.47" y="0" width="138.67" height="27.02">
+                <text font="letterica18" align="l" vert_align="c" color="$text_dim"></text>
+            </fn>
+            <fd x="146.13" y="0" width="7.47" height="27.02"/>
+        </file_item>
+        <form x="426.13" y="211.91" width="171.73" height="348.44" shape="shadow">
+            <list_frame x="5.87" y="5.69" width="160" height="332.8" shape="menu"/>
+            <list x="9.07" y="9.96" width="153.6" height="324.27" item_height="27.02" can_select="1" always_show_scroll="0" scroll_profile="thin">
+                <font font="letterica18" color="$text_dim"/>
+                <item shape="menu_row"/>
+            </list>
+        </form>
+    </context_menu>
+</w>

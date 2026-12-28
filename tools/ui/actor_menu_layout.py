@@ -1,550 +1,447 @@
-# Writes configs\ui\actor_menu.xml (4:3) and actor_menu_16.xml (16:9) of the compatibility overlay from
-# one geometry. Lengths here are screen units: 768 of them to the screen's height, as many across as
-# the aspect gives (1024 for 4:3, 1365.33 for 16:9). A 16:9 layout file squeezes its x lengths into
-# 1024 (x * 0.75), which this script does on the way out.
+# Writes configs\ui\actor_menu.xml (4:3) and actor_menu_16.xml (16:9): the window of things (CUIActorMenu) - the bag and what
+# is worn, the search of a body or a box, the trade, the things before a technician. The row of tools over a grid is
+# actor_menu_tools.xml, the panel of hotkeys actor_menu_hotkeys.xml, the bench inventory_bench.xml.
 #
 #   python tools\ui\actor_menu_layout.py
-#
-# The XML it writes is the file a mod edits: everything in it is a plain node of the actor menu.
-import os
+import layout
+from layout import BAR, CELL, POST, SCROLL, STRIP, U
 
-ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'packaging', 'dead-air-x64', 'compatibility',
-                    'gamedata', 'configs', 'ui')
+IH = 1004                       # the height inside the case, over the strip of hints
+HEAD, BEAM = 150, 158           # the head of a pane: who it is about; where what is under it begins
+ORDER, GRID = 172, 226          # the row of tools, the grid under it
+TABLE, SLAB, REST = 168, 442, 576   # of a trade: the table, the sum with its button, the rest of the things
+SLAB_H = 54
+SIDE, SLOTS = 146, 550          # the outer columns of what is worn, their height
+POCKET = 62                     # the grenade's part of the place it shares with the binoculars
+QUICK, BELT, STATE = 558, 650, 734
+COMB, COMB_H = 76, 7            # the scale of the wear between its brackets
+
+# The place, its node, the scale of its wear, the light over it, its cover, the sign while it is empty.
+PLACES = {
+    'grenade': ('dragdrop_grenade', None, 'grenade_slot_highlight', None, 'grenade'),
+    'binocular': ('dragdrop_binocular', None, 'binocular_slot_highlight', None, 'binocular'),
+    'first': ('dragdrop_pistol', 'progess_bar_weapon1', 'inv_slot2_highlight', None, 'rifle'),
+    'second': ('dragdrop_automatic', 'progess_bar_weapon2', 'inv_slot3_highlight', None, 'rifle'),
+    'sidearm': ('dragdrop_sidearm', 'progess_bar_sidearm', 'sidearm_highlight', None, 'pistol'),
+    'knife': ('dragdrop_knife', 'progess_bar_knife', 'knife_highlight', None, 'knife'),
+    'helmet': ('dragdrop_helmet', 'progess_bar_helmet', 'helmet_slot_highlight', 'helmet_over', 'helmet'),
+    'outfit': ('dragdrop_outfit', 'progess_bar_outfit', 'outfit_slot_highlight', None, 'shield'),
+    'backpack': ('dragdrop_backpack', 'progess_bar_backpack', 'backpack_slot_highlight', 'backpack_over', 'pack'),
+    'detector': ('dragdrop_detector', None, 'detector_slot_highlight', None, 'gauge'),
+}
+CELLS = {'grenade': (1, 1), 'first': (2, 6), 'second': (2, 6), 'helmet': (2, 2), 'outfit': (2, 3), 'backpack': (2, 2)}   # the others: two in a row
+UPRIGHT = ('first', 'second')
+GUARDS = (('radia_sensor', 'trefoil', 'st_da_state_radiation'), ('acid_sensor', 'biohazard', 'st_da_state_chemical'),
+          ('shock_sensor', 'bolt', 'st_da_state_shock'), ('fire_sensor', 'flame', 'st_da_state_burn'),
+          ('psi_sensor', 'psi', 'st_da_state_psi'), ('wound_sensor', 'claw', 'st_da_state_wound'),
+          ('fire_wound_sensor', 'shield', 'st_da_state_fire_wound'), ('power_sensor', 'runner', 'st_da_state_power'))
+SOUNDS = (('snd_open', 'inv_open'), ('snd_close', 'inv_close'), ('snd_item_to_slot', 'inv_slot'), ('snd_item_to_belt', 'inv_belt'),
+          ('snd_item_to_ruck', 'inv_ruck'), ('snd_properties', 'inv_properties'), ('snd_drop_item', 'inv_drop'),
+          ('snd_attach_addon', 'inv_attach_addon'), ('snd_detach_addon', 'inv_detach_addon'), ('snd_item_use', 'inv_slot'))
 
 
-def num(v):
-    s = ('%.2f' % v).rstrip('0').rstrip('.')
-    return '0' if s in ('-0', '') else s
+class Window:
+    def __init__(self, p):
+        self.p = p
+        self.own = 692 if p.wide else 462       # the widths of the panes: the bag, what is worn, the other side
+        self.worn = 494 if p.wide else 462
+        self.x1, self.x2 = POST, 2 * POST + self.own
+        self.x3 = self.x2 + self.worn + POST
+        self.other = p.W - POST - self.x3
+        self.shelf = 692 if p.wide else 212     # the bag before a technician
+        self.face = round(HEAD * 1.16)
 
+    # ---- pieces
+    def cell(self, px):
+        """The engine counts the sides of a cell in whole units."""
+        return round(px * U * self.p.kx), round(px * U)
 
-class Layout:
-    def __init__(self, wide):
-        self.wide = wide
-        self.kx = 0.75 if wide else 1.0
-        self.W = 1024.0 / self.kx
-        self.out = []
-        self.margin = 10.0 if wide else 4.0
-        self.gap = 8.0 if wide else 4.0
-        self.center_w = 346.0 if wide else 340.0
-        self.side_w = (self.W - 2 * self.margin - 2 * self.gap - self.center_w) / 2
-        self.pad = 12.0 if wide else 8.0
-        self.top = self.margin
-        self.height = 768.0 - 2 * self.margin
-        # cells: square on screen, whole x units
-        self.cell_x = 31 if wide else 41
-        self.cell_y = 41
-        self.cell_w = self.cell_x / self.kx
-        self.left = self.margin
-        self.center = self.margin + self.side_w + self.gap
-        self.right = self.center + self.center_w + self.gap
-        self.portrait = (114.0, 76.0) if wide else (96.0, 64.0)
+    def back(self, units, across):
+        """Units of the layout as pixels of the design."""
+        return units / U / (self.p.kx if across else 1)
 
-    # a rect: x and width in screen units, squeezed on the way out
-    def rect(self, x, y, w, h):
-        return 'x="%s" y="%s" width="%s" height="%s"' % (num(x * self.kx), num(y), num(w * self.kx), num(h))
+    def case(self, w):
+        """The body of the window: the glass, the steel round it and the strip along the lower edge."""
+        p = self.p
+        p.plain(-11, -8, w + 22, p.H + 22, 'shadow')
+        p.plain(0, 0, w, p.H, 'case')
+        p.plain(POST, p.H - POST - STRIP, w - 2 * POST, STRIP, 'strip')
+        p.bar(0, POST + IH, w)
+        p.plain(0, 0, w, POST, 'post')
+        p.plain(0, p.H - POST, w, POST, 'post')
+        p.post(0, 0, p.H)
+        p.post(w - POST, 0, p.H)
 
-    def w(self, line=''):
-        self.out.append(line)
+    def head(self, x, w):
+        """What the money or the name lies on, and the frame of the face."""
+        p, name = self.p, w - self.face - BAR
+        p.plain(x, POST, name, HEAD, 'net')
+        p.plain(x + name + BAR, POST, self.face, HEAD, 'inset')
+        p.plain(x + name, POST, BAR, HEAD, 'post')
+        p.bar(x, POST + HEAD, w)
 
-    # ---------------------------------------------------------------------------------------------
+    def person(self, node, x, w, stranger):
+        p, name = self.p, w - self.face - BAR
+        with p.node(node, x, POST, w, HEAD):
+            with p.node('icon', name + BAR, 0, self.face, HEAD, stretch=1):
+                p.leaf('deadbody', color='$text_muted')
+            p.leaf('icon_over', name + BAR, 0, self.face, HEAD, shape='portrait_frame')
+            if stranger:
+                p.comment('alone_y: with neither a patch nor money under it')
+                with p.node('name_static', 18, 8, name - 72, 46, alone_y=layout.num((HEAD - 46) / 2 * U)):
+                    p.words('', 30, 'text', stencil=True)
+                p.comment('x: how far behind the name; which look it has is said by the attitude')
+                p.leaf('attitude_sign', 22, 0, 16, 16, shape='attitude_neutral')
+                p.leaf('commumity_icon', 14, HEAD - 86, 76, 76, stretch=1)
 
-    def card_texts(self, node, x, partner):
-        """CUICharacterInfo: name, the rows, the portrait. Children are relative to the node."""
-        pw, ph = self.portrait
-        inner = self.side_w - 2 * self.pad
-        text_w = inner - pw - 30
-        self.w('    <%s %s>' % (node, self.rect(x + self.pad, self.top + 8, inner, 100)))
-        self.w('        <name_static %s>' % self.rect(10, 6, text_w, 22))
-        self.w('            <text align="l" vert_align="c" font="letterica18" color="$text"/>')
-        self.w('        </name_static>')
-        rows = [('community', 'ui_st_community'), ('rank', 'ui_st_rank'), ('reputation', 'ui_st_reputation')]
-        if partner:
-            rows.append(('relation', 'ui_st_relation'))
-        for i, (name, caption) in enumerate(rows):
-            y = 30 + 14 * i
-            self.w('        <%s_caption %s>' % (name, self.rect(10, y, text_w, 14)))
-            self.w('            <text align="l" font="letterica16" color="$text_dim">%s</text>' % caption)
-            self.w('        </%s_caption>' % name)
-            self.w('        <%s_static %s>' % (name, self.rect(10, y, text_w, 14)))
-            self.w('            <text align="r" font="letterica16" color="$text"/>')
-            self.w('        </%s_static>' % name)
-        self.w('        <icon %s stretch="1">' % self.rect(inner - pw - 10, 12, pw, ph))
-        self.w('            <deadbody r="255" g="150" b="140" a="200"/>')
-        self.w('        </icon>')
-        self.w('    </%s>' % node)
+    def looks(self, sign=None, style=None, turn=None):
+        p = self.p
+        with p.node('cells', style=style):
+            if sign:
+                p.leaf('empty', kind=sign, fill='$text_muted#59', turn=turn)
+            for look in ('item', 'selected', 'marked', 'related', 'blocked', 'drop', 'picked', 'dim'):
+                p.leaf(look, style='cell_' + look)
 
-    def card_background(self, x, partner):
-        pw, ph = self.portrait
-        inner = self.side_w - 2 * self.pad
-        self.w('        <auto_static %s shape="card"/>' % self.rect(x + self.pad, self.top + 8, inner, 100))
-        # the portrait's frame, a hair outside the picture
-        self.w('        <auto_static %s shape="portrait_frame"/>' % self.rect(x + self.pad + inner - pw - 11, self.top + 19, pw + 2, ph + 2))
+    def grid(self, node, x, y, w, rows, cell=CELL, cols=None, margin=0):
+        """A grid in the middle of a pane, its thin scroll bar behind the last column."""
+        p = self.p
+        cw, ch = self.cell(cell)
+        cols = cols or int((w - 2 * margin - SCROLL) // self.back(cw, True))
+        across = self.back(cw * cols, True)
+        with p.node(node, x + (w - across) / 2, POST + y, across + BAR + SCROLL, self.back(ch * rows, False), cell_width=cw,
+                    cell_height=ch, rows_num=rows, cols_num=cols, a=255, unlimited=1, group_similar=1, always_show_scroll=0,
+                    condition_progress_bar=1, scroll_profile='thin'):
+            self.looks(style='cell_grid')
 
-    def money(self, node, x):
-        pw, _ = self.portrait
-        inner = self.side_w - 2 * self.pad
-        text_w = inner - pw - 30
-        self.w('    <%s %s>' % (node, self.rect(x + self.pad + 10, self.top + 8 + 82, text_w, 18)))
-        self.w('        <text align="r" vert_align="c" font="graffiti22" color="$text"/>')
-        self.w('    </%s>' % node)
+    def place(self, name, x, y, w, h, cell=CELL, upright=None, bench=False):
+        """A place on the player: bare glass between bars, the thing hangs in the middle of it."""
+        p = self.p
+        node, wear, light, cover, sign = PLACES[name]
+        cols, rows = CELLS.get(name, (2, 1))
+        upright = name in UPRIGHT if upright is None else upright
+        if name in UPRIGHT and not upright:
+            cols, rows = rows, cols
+        cw, ch = self.cell(cell)
+        given = dict(cell_width=cw, cell_height=ch, rows_num=rows, cols_num=cols)
+        if upright:
+            given['vertical_placement'] = 1
+        x, y = x + 4, POST + y + 4
+        if bench:
+            p.leaf(node, x, y, w - 8, h - 8, **given)
+            return
+        with p.node(node, x, y, w - 8, h - 8, custom_placement=0, a=0, virtual_cells=1, vc_vert_align='c', vc_horiz_align='c', **given):
+            self.looks(sign, turn=1 if upright else None)
+        if wear:
+            self.comb(wear, x + (w - 8 - COMB) / 2, y + h - 8 - 14)
+        p.leaf(light, x - 4, y - 4, w, h, shape='slot_related')
+        if cover:
+            with p.node(cover, x - 4, y - 4, w, h, shape='blocker'):
+                p.sign('auto_static', w / 2 - 14, h / 2 - 14, 28, 'cross', 'text_muted')
 
-    def grid(self, node, x, y, rows, extra=''):
-        """A bag grid centred in a side panel, its thin scroll bar at its right."""
-        inner = self.side_w - 2 * self.pad
-        scroll = 5.0
-        cols = int((inner - 4 - scroll) // self.cell_w)
-        gw = cols * self.cell_w + scroll
-        gx = x + (self.side_w - gw) / 2
-        self.w('    <%s %s cell_width="%d" cell_height="%d" rows_num="%d" cols_num="%d" a="255" unlimited="1"'
-               ' group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin"%s>'
-               % (node, self.rect(gx, self.top + y, gw, rows * self.cell_y), self.cell_x, self.cell_y, rows, cols, extra))
-        self.cells()
-        self.w('    </%s>' % node)
-        return gx, gw
+    def comb(self, node, x, y):
+        """How worn a thing is, by the colours of the theme."""
+        p, foot = self.p, 6
+        inner = COMB - 2 * foot
+        with p.node(node, x + foot, y, inner, COMB_H - 3, horz=1, min=0, max=1, pos=0):
+            with p.node('background', 0, 0, inner, COMB_H - 3):
+                for bx, by, w, h in ((-foot, -1, 2, COMB_H), (-foot, COMB_H - 2, foot, 1), (inner + foot - 2, -1, 2, COMB_H),
+                                     (inner, COMB_H - 2, foot, 1)):
+                    with p.node('auto_static', bx, by, w, h, stretch=1):
+                        p.leaf('shape', fill='$text_muted#CC')
+            with p.node('progress'):
+                p.leaf('shape', style='wear')
 
-    def cells(self):
-        self.w('        <cells style="cell">')
-        for look, style in (('item', 'cell_item'), ('selected', 'cell_selected'), ('marked', 'cell_marked'),
-                            ('related', 'cell_related'), ('blocked', 'cell_blocked'), ('drop', 'cell_drop'),
-                            ('picked', 'cell_picked'), ('dim', 'cell_dim')):
-            self.w('            <%s style="%s"/>' % (look, style))
-        self.w('        </cells>')
+    def load(self, who, x, y, w):
+        """One number and one scale, notched where the overload begins; both limits are in its hint. A narrow place has no scale."""
+        p = self.p
+        p.text(who + '_weight', x + 34, y, 110, 30, size=26, stencil=True)
+        if w > 300:
+            with p.node(who + '_weight_bar', x + 146, y + 7, w - 146, 16, hint_delay=500):
+                for part in ('track', 'fill', 'mark'):
+                    p.leaf(part, shape='load_' + part)
+                p.leaf('normal', color='$tip_bar')
+                p.leaf('overload', color='$warn')
+                p.leaf('slow', color='$bad')
 
-    def state_cells(self, node):
-        """A list over plates of its own (a slot, the belt, the quick slots): no cells drawn, only the item's
-        state - under the cursor, related to the one under it, marked, blocked."""
-        self.w('        <cells>')
-        for look, style in (('selected', 'cell_selected'), ('marked', 'cell_marked'), ('related', 'cell_related'),
-                            ('blocked', 'cell_blocked')):
-            self.w('            <%s style="%s"/>' % (look, style))
-        self.w('        </cells>')
-        self.w('    </%s>' % node)
+    def slab(self, node, x, w, words, hint):
+        with self.p.node(node, x + 8, POST + SLAB, w - 16, SLAB_H, hint=hint):
+            self.p.leaf('window_name', text=node)
+            self.p.leaf('shape', style='button_primary')
+            self.p.leaf('text', text=words, font=self.p.font(24, True), align='c', vert_align='c')
 
-    def button(self, node, x, y, w, h, caption, hint, style='button', window_name=None):
-        self.w('    <%s %s hint="%s">' % (node, self.rect(x, y, w, h), hint))
-        self.w('        <window_name>%s</window_name>' % (window_name or node))
-        self.w('        <shape style="%s"/>' % style)
-        self.w('        <text font="graffiti22" align="c" vert_align="c">%s</text>' % caption)
-        self.w('    </%s>' % node)
+    def deal(self, node, x, w):
+        """What a side of a trade has besides its grids: the table, the bars, on the button the weight and the sum."""
+        p = self.p
+        with p.node(node, x, POST, w, REST + 40):
+            p.well(8, TABLE, w - 16, 4 * CELL + 12)
+            p.bar(0, 422, w)
+            p.bar(0, 502, w)
+            p.sign('trade_caption', 28, SLAB + 15, 24, 'weight', 'button_text')
+            p.text('trade_weight_max', 60, SLAB, 130, SLAB_H, size=22, color='button_text', stencil=True)
+            p.text('trade_price', w / 2, SLAB, w / 2 - 28, SLAB_H, size=26, color='button_text', align='r', stencil=True)
 
-    def trade_bar(self, node, x, y, align_left):
-        """CUITradeBar: the sum on the table. The price and the caption lay out leftwards from the weight."""
-        inner = self.side_w - 2 * self.pad
-        self.w('    <%s %s shape="inset">' % (node, self.rect(x + self.pad, self.top + y, inner, 34)))
-        self.w('        <trade_caption %s>' % self.rect(inner - 150, 9, 60, 16))
-        self.w('            <text align="l" font="letterica16" color="$text_dim">ui_total_price</text>')
-        self.w('        </trade_caption>')
-        self.w('        <trade_price %s>' % self.rect(inner - 120, 9, 60, 16))
-        self.w('            <text align="l" font="letterica18" color="$text"/>')
-        self.w('        </trade_price>')
-        self.w('        <trade_weight_max %s>' % self.rect(inner - 70, 9, 64, 16))
-        self.w('            <text align="l" font="letterica16" color="$text_dim"/>')
-        self.w('        </trade_weight_max>')
-        self.w('    </%s>' % node)
+    def hint(self):
+        p = self.p
+        with p.node('hint_wnd', 0, 0, 450, 169):
+            p.leaf('background', 0, 0, 450, 169, border=10, shape='tooltip')
+            with p.node('text', 17, 14, 416, 141, always_show_scroll=0, fit_to_height=1, complex_mode=1):
+                p.leaf('font', font=p.font(20, False), color='$text_dim', align='l', vert_align='t')
 
-    def bar(self, node, x, y, w, h, thin=False, extra_children=''):
-        track = 'bar_thin_track' if thin else 'bar_track'
-        fill = 'bar_thin_fill' if thin else 'bar_fill'
-        self.w('    <%s %s horz="1" min="0" max="1" pos="0">' % (node, self.rect(x, y, w, h)))
-        self.w('        <progress shape="%s"/>' % fill)
-        self.w('        <background shape="%s"/>' % track)
-        self.w('        <min_color color="$bad"/>')
-        self.w('        <middle_color color="$warn"/>')
-        self.w('        <max_color color="$good"/>')
-        self.w('    </%s>' % node)
+    # ---- the steel of the panes
+    def frame(self):
+        p, x, w = self.p, self.x2, self.worn
+        self.head(self.x1, self.own)
+        p.sign('auto_static', self.x1 + 16, POST + IH - 47, 24, 'weight', 'text_dim')
+        p.post(x - POST, POST, IH)
+        p.post(self.x3 - POST, POST, IH)
+        right = x + w - SIDE
+        for at in (x + SIDE, right - BAR):
+            p.plain(at, POST, BAR, SLOTS, 'post')
+        for at in (x, right):
+            p.bar(at, POST + 88, SIDE)
+            p.bar(at, POST + 442, SIDE)
+        p.plain(x + POCKET, POST, BAR, 88, 'post')
+        middle = x + SIDE + BAR
+        for y in (150, 380):
+            p.bar(middle, POST + y, w - 2 * (SIDE + BAR))
+        for y in (SLOTS, 642, 726):
+            p.bar(x, POST + y, w)
+        step = self.quick_step()
+        for i in range(1, 4):
+            p.plain(x + i * step - BAR, POST + QUICK, BAR, 84, 'post')
 
-    # ---------------------------------------------------------------------------------------------
-
-    def build(self):
-        L, C, R, top = self.left, self.center, self.right, self.top
-        inner = self.side_w - 2 * self.pad
-        self.w('<?xml version="1.0" encoding="utf-8"?>')
-        self.w('<!-- The actor menu (CUIActorMenu): the inventory, the trade, the loot of a body or a box. Written by')
-        self.w('     tools\\ui\\actor_menu_layout.py from one geometry for actor_menu.xml (4:3) and actor_menu_16.xml (16:9);')
-        self.w('     the files are plain layouts, a mod edits them as it would any other. Every surface, button, bar')
-        self.w('     and cell is drawn by the xms_ui_shape shader: shape="name" takes a look of ui_theme.xml, colours')
-        self.w('     written "$name" come from it too. Item icons and portraits are the only textures. -->')
-        self.w('<w>')
-
-        # the context menu over an item
-        self.w('    <properties_box shape="menu">')
-        self.w('        <list x="0" y="0" width="10" height="10" item_height="20" always_show_scroll="0" can_select="1"'
-               ' bottom_indent="4" right_ident="4" left_ident="12">')
-        self.w('            <font font="letterica16" color="$text"/>')
-        self.w('            <item shape="menu_row"/>')
-        self.w('        </list>')
-        self.w('    </properties_box>')
-        self.w()
-
-        # Always shown: the player's panel and the equipment column.
-        self.w('    <main x="0" y="0" width="1024" height="768">')
-        self.w('        <auto_static %s shape="panel"/>' % self.rect(L, top, self.side_w, self.height))
-        self.w('        <auto_static %s shape="panel"/>' % self.rect(C, top, self.center_w, self.height))
-        self.card_background(L, False)
-        self.equipment_plates()
-        self.w('    </main>')
-        self.w()
-
-        # Shown for a trade and a search: the partner's panel.
-        self.w('    <left_background %s shape="panel">' % self.rect(R, top, self.side_w, self.height))
-        pw, ph = self.portrait
-        self.w('        <auto_static %s shape="card"/>' % self.rect(self.pad, 8, inner, 100))
-        self.w('        <auto_static %s shape="portrait_frame"/>' % self.rect(self.pad + inner - pw - 11, 19, pw + 2, ph + 2))
-        self.w('    </left_background>')
-        self.w()
-
-        self.card_texts('actor_ch_info', L, False)
-        self.card_texts('partner_ch_info', R, True)
-        self.money('actor_money_static', L)
-        self.money('partner_money_static', R)
-        self.w()
-
-        # the bag of the inventory window and of the search: the toolbar takes its first row
-        self.grid('dragdrop_bag', L, 120, 14)
-        self.grid('dragdrop_deadbody_bag', R, 120, 13)
-        # the trade: the offer on the table, the sum, the rest of the bag
-        self.grid('dragdrop_actor_trade', L, 120, 4)
-        self.grid('dragdrop_partner_trade', R, 120, 4)
-        self.trade_bar('right_delimiter', L, 290, True)
-        self.trade_bar('left_delimiter', R, 290, False)
-        self.grid('dragdrop_actor_trade_bag', L, 330, 9)
-        self.grid('dragdrop_partner_bag', R, 330, 9)
-        # in the inventory window, an item dropped over the world goes to the ground
-        self.w('    <dragdrop_trash %s cell_width="%d" cell_height="768" rows_num="1" cols_num="1" a="0"/>'
-               % (self.rect(R, 0, self.W - R, 768), int(round((self.W - R) * self.kx))))
-        self.w()
-
-        bw = min(170.0, inner * 0.42)
-        self.button('trade_barter_button', L + self.pad + 3, top + 293, bw, 28, 'ui_st_barter', 'ui_st_barter_hint', 'button_primary')
-        self.button('trade_sell_button', L + self.pad + 3, top + 293, bw, 28, 'ui_st_sell', 'ui_st_sell_hint', 'button_primary')
-        self.button('trade_buy_button', R + self.pad + 3, top + 293, bw, 28, 'ui_st_buy', 'ui_st_buy_hint', 'button_primary')
-        self.button('takeall_button', R + self.pad, top + self.height - 44, inner, 34, 'ui_st_take_all', 'ui_st_take_all_hint', 'button_primary')
-        self.button('exit_button', C + 10, top + self.height - 44, self.center_w - 20, 34, 'ui_inv_exit', 'ui_st_exit_hint')
-        self.w()
-
-        # the weight: the player's with its load, the partner's alone
-        foot = top + self.height - 44
-        self.weight('actor', L, foot, True)
-        self.weight('partner', R, top + self.height - 66, False)
-        self.w()
-
-        self.equipment_lists()
-        self.actor_state()
-        self.hint()
-        self.hotkeys_panel()
-        self.compare_window()
-
-        self.w('    <action_sounds>')
-        for tag, snd in (('snd_open', 'inv_open'), ('snd_close', 'inv_close'), ('snd_item_to_slot', 'inv_slot'),
-                         ('snd_item_to_belt', 'inv_belt'), ('snd_item_to_ruck', 'inv_ruck'), ('snd_properties', 'inv_properties'),
-                         ('snd_drop_item', 'inv_drop'), ('snd_attach_addon', 'inv_attach_addon'),
-                         ('snd_detach_addon', 'inv_detach_addon'), ('snd_item_use', 'inv_slot')):
-            self.w('        <%s>interface\\%s</%s>' % (tag, snd, tag))
-        self.w('    </action_sounds>')
-        self.w('</w>')
-        return '\n'.join(self.out) + '\n'
-
-    def weight(self, who, x, y, load):
-        inner = self.side_w - 2 * self.pad
-        x0 = x + self.pad
-        # CUIWeightBar lays the caption and the weight out leftwards from the max
-        self.w('    <%s_weight_caption %s>' % (who, self.rect(x0 + 10, y + 4, 60, 16)))
-        self.w('        <text align="l" font="letterica16" color="$text_dim">ui_total_weight</text>')
-        self.w('    </%s_weight_caption>' % who)
-        self.w('    <%s_weight %s>' % (who, self.rect(x0 + 70, y + 4, 40, 16)))
-        self.w('        <text align="l" font="letterica18" color="$text"/>')
-        self.w('    </%s_weight>' % who)
-        if load:
-            self.w('    <%s_weight_max %s>' % (who, self.rect(x0 + inner - 120, y + 4, 110, 16)))
-            self.w('        <text align="l" font="letterica16" color="$text_dim"/>')
-            self.w('    </%s_weight_max>' % who)
-            # the load against the limits of movement: the overload's start marked, a full bar the full overload
-            self.w('    <%s_weight_bar %s hint_delay="500" zone_tint="0.22">' % (who, self.rect(x0 + 10, y + 26, inner - 20, 5)))
-            self.w('        <track shape="load_track"/>')
-            self.w('        <fill shape="load_fill"/>')
-            self.w('        <mark shape="load_mark"/>')
-            self.w('        <normal color="$good"/>')
-            self.w('        <overload color="$warn"/>')
-            self.w('        <slow color="$bad"/>')
-            self.w('    </%s_weight_bar>' % who)
+    def bench_frame(self):
+        p, x, w = self.p, self.x1, self.shelf
+        if p.wide:
+            self.head(x, w)
+            p.sign('auto_static', x + 16, POST + 579, 24, 'weight', 'text_dim')
         else:
-            # without a max the weight ends where the max would start
-            self.w('    <%s_weight_max %s>' % (who, self.rect(x0 + inner - 10, y + 4, 2, 16)))
-            self.w('        <text align="l" font="letterica16" color="$text_dim"/>')
-            self.w('    </%s_weight_max>' % who)
+            p.plain(x, POST, w, 118, 'net')
+            p.bar(x, POST + 118, w)
+            p.sign('auto_static', x + 12, POST + 971, 24, 'weight', 'text_dim')
+        p.post(x + w, POST, IH)
+        for bx, by, bw, bh in self.rack()[1]:
+            p.plain(x + bx, POST + by, bw, bh, 'post' if bh > bw else 'bar')
 
-    # ---------------------------------------------------------------------------------------------
-    # the equipment column
+    # ---- what is worn
+    def worn_places(self):
+        p, x, w = self.p, self.x2, self.worn
+        middle, inner, right = x + SIDE + BAR, w - 2 * (SIDE + BAR), x + w - SIDE
+        self.place('grenade', x, 0, POCKET, 88, 50)
+        self.place('binocular', x + POCKET + BAR, 0, SIDE - POCKET - BAR, 88, 34)
+        self.place('first', x, 96, SIDE, 346, 52)
+        self.place('sidearm', x, 450, SIDE, 100)
+        self.place('helmet', middle, 0, inner, 150)
+        self.place('outfit', middle, 158, inner, 222)
+        self.place('backpack', middle, 388, inner, 162)
+        self.place('detector', right, 0, SIDE, 88)
+        self.place('second', right, 96, SIDE, 346, 52)
+        self.place('knife', right, 450, SIDE, 100)
 
-    def slots(self):
-        """(name, x, y, cols, rows, condition bar, vertical) of every slot, x/y relative to the column."""
-        cw = self.cell_w
-        plate_w = 2 * cw + 16
-        lx, cx, rx = 10.0, (self.center_w - plate_w) / 2, self.center_w - 10 - plate_w
-        return [
-            ('binocular', lx, 8, 2, 1, False, False),
-            ('helmet', cx, 8, 2, 2, True, False),
-            ('detector', rx, 8, 2, 1, False, False),
-            ('pistol', lx, 73, 2, 6, True, True),
-            ('outfit', cx, 124, 2, 3, True, False),
-            ('automatic', rx, 73, 2, 6, True, True),
-            ('backpack', cx, 281, 2, 2, True, False),
-            ('sidearm', lx, 353, 2, 1, True, False),
-            ('knife', rx, 353, 2, 1, True, False),
-        ]
+    def rack(self):
+        """Before a technician: the places of what he can work on and the bars between them."""
+        top, bars = (628 if self.p.wide else 562), []
+        bars.append((0, top - BAR, self.shelf, BAR))
+        if self.p.wide:
+            h, x, places = IH - top, 0, []
+            half = (h - BAR) / 2
+            for w, column in ((128, (('first', 54),)), (128, (('second', 54),)), (120, (('sidearm', 53), ('knife', 53))),
+                              (136, (('helmet', 58), ('backpack', 58))), (148, (('outfit', 66),))):
+                each = half if len(column) == 2 else h
+                for i, (name, cell) in enumerate(column):
+                    places.append((name, x, top + i * (each + BAR), w, each, cell))
+                if len(column) == 2:
+                    bars.append((x, top + half, w, BAR))
+                x += w + BAR
+                if x < self.shelf:
+                    bars.append((x - BAR, top, BAR, h))
+            return places, bars
+        w = (self.shelf - BAR) / 2
+        places = [('first', 0, top, self.shelf, 78, 32), ('second', 0, top + 86, self.shelf, 78, 32),
+                  ('sidearm', 0, top + 172, w, 62, 38), ('knife', 0, top + 242, w, 62, 38),
+                  ('outfit', w + BAR, top + 172, w, 132, 38), ('helmet', 0, top + 312, w, 80, 31),
+                  ('backpack', w + BAR, top + 312, w, 80, 31)]
+        bars += [(0, top + 78, self.shelf, BAR), (0, top + 164, self.shelf, BAR), (0, top + 234, w, BAR),
+                 (0, top + 304, self.shelf, BAR), (w, top + 172, BAR, 132), (w, top + 312, BAR, 80), (0, top + 392, self.shelf, BAR)]
+        return places, bars
 
-    def plate_size(self, cols, rows, bar):
-        return cols * self.cell_w + 16, rows * self.cell_y + 16 + (10 if bar else 0)
-
-    def equipment_plates(self):
-        C, top = self.center, self.top
-        for name, x, y, cols, rows, bar, vertical in self.slots():
-            w, h = self.plate_size(cols, rows, bar)
-            self.w('        <auto_static %s shape="slot"/>' % self.rect(C + x, top + y, w, h))
-            if name in ('helmet', 'backpack'):
-                # Dead Air's sign of an empty helmet or rucksack slot, faint under the item
-                s = min(w, h - (10 if bar else 0)) * 0.62
-                self.w('        <auto_static %s shape="slot_glyph"/>' % self.rect(C + x + (w - s) / 2, top + y + (h - (10 if bar else 0) - s) / 2, s, s))
-        qx, qy = self.quick()
-        for i in range(4):
-            self.w('        <auto_static %s shape="slot"/>' % self.rect(C + qx[i], top + qy, 74, 62))
-        bx, by, bw = self.belt()
-        self.w('        <auto_static %s shape="slot"/>' % self.rect(C + bx, top + by, bw, 57))
-        self.w('        <auto_static %s shape="card"/>' % self.rect(C + 10, top + 565, self.center_w - 20, 135))
+    def quick_step(self):
+        return (self.worn + BAR) / 4
 
     def quick(self):
-        step = (self.center_w - 20 - 74) / 3
-        return [10 + step * i for i in range(4)], 430.0
+        p, step = self.p, self.quick_step()
+        cw, ch = self.cell(CELL)
+        gap = round(step * U * p.kx) - cw
+        step = self.back(cw + gap, True)
+        x, y = self.x2 + (step - BAR - self.back(cw, True)) / 2, POST + QUICK + 5
+        with p.node('dragdrop_quick_slots', x, y, 3 * step + self.back(cw, True), self.back(ch, False), cell_width=cw, cell_height=ch,
+                    a=0, rows_num=1, cols_num=4, cell_sp_x=gap, cell_sp_y=0, custom_placement=1):
+            self.looks()
+        p.leaf('quick_slot_highlight', self.x2, POST + QUICK, step - BAR, 84, dx=cw + gap, shape='slot_related')
+        for i in range(4):
+            p.text('quick_slot%d_text' % (i + 1), self.x2 + i * step + 8, POST + QUICK + 58, 60, 22, 'quick_use_str_%d' % (i + 1),
+                   size=18, color='text_muted')
 
     def belt(self):
-        bw = 7 * self.cell_w + 16
-        return (self.center_w - bw) / 2, 500.0, bw
+        """The engine keeps the cells the outfit gives in the middle, and makes them narrower when there are more than fit."""
+        p = self.p
+        cols = 7
+        cw, ch = round(66 * U * p.kx), round(66 * U)
+        if self.back(cw * cols, True) > self.worn - 8:
+            cw = int((self.worn - 8) * U * p.kx / cols)
+        across = self.back(cw * cols, True)
+        x, y = self.x2 + (self.worn - across) / 2, POST + BELT + 5
+        with p.node('dragdrop_belt', x, y, across, self.back(ch, False), cell_width=cw, cell_height=ch, rows_num=1, cols_num=cols, a=0):
+            self.looks('trefoil')
+        p.leaf('artefact_slot_highlight', x, y, self.back(cw, True), self.back(ch, False), dx=cw, shape='slot_related')
 
-    def equipment_lists(self):
-        C, top = self.center, self.top
-        names = {'binocular': ('dragdrop_binocular', None, 'binocular_slot_highlight', None),
-                 'helmet': ('dragdrop_helmet', 'progess_bar_helmet', 'helmet_slot_highlight', 'helmet_over'),
-                 'detector': ('dragdrop_detector', None, 'detector_slot_highlight', None),
-                 'pistol': ('dragdrop_pistol', 'progess_bar_weapon1', 'inv_slot2_highlight', None),
-                 'outfit': ('dragdrop_outfit', 'progess_bar_outfit', 'outfit_slot_highlight', None),
-                 'automatic': ('dragdrop_automatic', 'progess_bar_weapon2', 'inv_slot3_highlight', None),
-                 'backpack': ('dragdrop_backpack', 'progess_bar_backpack', 'backpack_slot_highlight', 'backpack_over'),
-                 'sidearm': ('dragdrop_sidearm', 'progess_bar_sidearm', 'sidearm_highlight', None),
-                 'knife': ('dragdrop_knife', 'progess_bar_knife', 'knife_highlight', None)}
-        for name, x, y, cols, rows, bar, vertical in self.slots():
-            node, progress, highlight, blocker = names[name]
-            w, h = self.plate_size(cols, rows, bar)
-            lx, ly = C + x + 8, top + y + 8
-            self.w('    <%s %s cell_width="%d" cell_height="%d" rows_num="%d" cols_num="%d" custom_placement="0"%s'
-                   ' a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c">'
-                   % (node, self.rect(lx, ly, cols * self.cell_w, rows * self.cell_y), self.cell_x, self.cell_y, rows, cols,
-                      ' vertical_placement="1"' if vertical else ''))
-            self.state_cells(node)
-            if progress:
-                self.bar(progress, C + x + 8, top + y + h - 12, w - 16, 4, thin=True)
-            self.w('    <%s %s shape="slot_highlight"/>' % (highlight, self.rect(C + x, top + y, w, h)))
-            if blocker:
-                self.w('    <%s %s shape="blocker"/>' % (blocker, self.rect(C + x, top + y, w, h)))
-        self.w()
+    def state(self):
+        p, w = self.p, self.worn
+        with p.node('actor_state_info', self.x2, POST + STATE, w, IH - STATE):
+            self.hint()
+            p.sign('auto_static', 16, 18, 28, 'heart', 'health')
+            self.scale('health_state', 58, 18, w - 116, 28, 'st_da_state_health', '$health')
+            p.sign('auto_static', 16, 62, 28, 'cutlery', 'satiety')
+            p.comment('satiety, whatever its name')
+            self.scale('stamina_state', 58, 67, w - 116, 18, 'st_da_state_satiety', '$satiety')
+            self.degrees('bleeding_state', w - 44, 18, 'drop', 'st_da_state_bleeding', light_anim='ui_slow_blinking', la_cyclic=1,
+                         la_texture=1, la_text=0, la_alpha=1)
+            p.comment('the dose that was measured last, dim before the first measurement')
+            p.sign('auto_static', w - 44, 62, 28, 'trefoil', 'text_muted')
+            self.degrees('radiation_state', w - 44, 62, 'trefoil', 'st_da_measured_dose_hint')
+            each = (w - 56) / 2
+            for i, (node, kind, hint) in enumerate(GUARDS):
+                with p.node(node, 16 + i // 4 * (each + 24), 118 + i % 4 * 37, each, 24):
+                    p.leaf('hint_text', text=hint, delay=800)
+                    p.sign('icon', 0, 0, 24, kind)
+                    self.bar(34, 3, each - 34, 18, '$protection')
 
-        # the quick slots: one cell over each plate, the key under it
-        qx, qy = self.quick()
-        spacing = (qx[1] - qx[0]) - self.cell_w
-        self.w('    <dragdrop_quick_slots %s cell_width="%d" cell_height="%d" a="0" rows_num="1" cols_num="4"'
-               ' cell_sp_x="%d" cell_sp_y="0" custom_placement="1">'
-               % (self.rect(C + qx[0] + (74 - self.cell_w) / 2, top + qy + 6, 3 * (qx[1] - qx[0]) + self.cell_w, self.cell_y),
-                  self.cell_x, self.cell_y, int(round(spacing * self.kx))))
-        self.state_cells('dragdrop_quick_slots')
-        self.w('    <quick_slot_highlight %s dx="%s" shape="slot_highlight"/>'
-               % (self.rect(C + qx[0], top + qy, 74, 62), num((qx[1] - qx[0]) * self.kx)))
-        for i in range(4):
-            self.w('    <quick_slot%d_text %s>' % (i + 1, self.rect(C + qx[i] + 4, top + qy + 46, 30, 14)))
-            self.w('        <text align="l" font="letterica16" color="$text_muted">quick_use_str_%d</text>' % (i + 1))
-            self.w('    </quick_slot%d_text>' % (i + 1))
-        self.w()
+    def scale(self, node, x, y, w, h, hint, color):
+        with self.p.node(node, x, y, w, h):
+            self.p.leaf('hint_text', text=hint, delay=800)
+            self.bar(0, 0, w, h, color)
 
-        # the belt of artefacts; a slot the outfit does not give is covered
-        bx, by, bw = self.belt()
-        self.w('    <dragdrop_belt %s cell_width="%d" cell_height="%d" rows_num="1" cols_num="7" a="0">'
-               % (self.rect(C + bx + 8, top + by + 8, 7 * self.cell_w, self.cell_y), self.cell_x, self.cell_y))
-        self.state_cells('dragdrop_belt')
-        self.w('    <artefact_slot_highlight %s dx="%s" shape="slot_highlight"/>'
-               % (self.rect(C + bx + 8, top + by + 8, self.cell_w, self.cell_y), num(self.cell_x)))
-        self.w('    <belt_list_over %s dx="%s" shape="blocker"/>'
-               % (self.rect(C + bx + 8, top + by + 8, self.cell_w, self.cell_y), num(self.cell_x)))
-        self.w()
+    def bar(self, x, y, w, h, color):
+        p = self.p
+        with p.node('state_progress', x, y, w, h, horz=1, min=0, max=1, pos=0):
+            with p.node('progress'):
+                p.leaf('shape', style='bar_fill', fill=color, segment=layout.num(3 * U * p.kx), gap=layout.num(2 * U * p.kx), every=5)
+            p.leaf('background', shape='bar_track')
 
-    def actor_state(self):
-        C, top = self.center, self.top
-        w = self.center_w - 20
-        self.w('    <actor_state_info %s>' % self.rect(C + 10, top + 565, w, 135))
-        self.hint(indent='        ')
-        # health: the heart, the bar, bleeding and radiation lighting up at its end
-        self.w('        <auto_static %s><shape kind="heart" fill="$health"/></auto_static>' % self.rect(10, 9, 14, 14))
-        self.w('        <health_state %s>' % self.rect(30, 10, w - 80, 12))
-        self.w('            <hint_text delay="800">st_da_state_health</hint_text>')
-        self.w('            <state_progress %s horz="1" min="0" max="1" pos="0">' % self.rect(0, 0, w - 80, 12))
-        self.w('                <progress shape="bar_fill"><shape fill="$health"/></progress>')
-        self.w('                <background shape="bar_track"/>')
-        self.w('            </state_progress>')
-        self.w('        </health_state>')
-        # Bleeding blinks while it lasts; the radiation sign is the dose a dosimeter measured last,
-        # its hint written by the engine (st_da_measured_dose_hint). Both stay on the panel muted
-        # while there is nothing to show, the lit sign drawn over the muted one.
-        for node, kind, hint, x, blink in (('bleeding_state', 'drop', 'st_da_state_bleeding', w - 44, True),
-                                           ('radiation_state', 'trefoil', 'st_da_measured_dose_hint', w - 24, False)):
-            self.w('        <auto_static %s><shape kind="%s" fill="$text_muted"/></auto_static>'
-                   % (self.rect(x, 8, 16, 16), kind))
-            self.w('        <%s %s>' % (node, self.rect(x, 8, 16, 16)))
-            self.w('            <hint_text delay="800">%s</hint_text>' % hint)
-            anim = ' light_anim="ui_slow_blinking" la_cyclic="1" la_texture="1" la_text="0" la_alpha="1"' if blink else ''
-            for icon, color in (('icon', '$good'), ('icon2', '$warn'), ('icon3', '$bad')):
-                self.w('            <%s x="0" y="0" width="%s" height="16"%s><shape kind="%s" fill="%s"/></%s>'
-                       % (icon, num(16 * self.kx), anim, kind, color, icon))
-            self.w('        </%s>' % node)
-        # what the second bar shows is satiety
-        self.w('        <auto_static %s><shape kind="cutlery" fill="$satiety"/></auto_static>' % self.rect(10, 29, 14, 14))
-        self.w('        <stamina_state %s>' % self.rect(30, 33, w - 80, 6))
-        self.w('            <hint_text delay="800">st_da_state_satiety</hint_text>')
-        self.w('            <state_progress %s horz="1" min="0" max="1" pos="0">' % self.rect(0, 0, w - 80, 6))
-        self.w('                <progress shape="bar_thin_fill"><shape fill="$satiety"/></progress>')
-        self.w('                <background shape="bar_thin_track"/>')
-        self.w('            </state_progress>')
-        self.w('        </stamina_state>')
-        self.w('        <auto_static %s shape="rule"/>' % self.rect(10, 48, w - 20, 1))
-        # the protection of what is worn: four rows of two
-        # short hints of what each protection does in the game (st_da_state_*)
-        sensors = [('radia_sensor', 'trefoil', 'st_da_state_radiation'),
-                   ('psi_sensor', 'psi', 'st_da_state_psi'),
-                   ('acid_sensor', 'biohazard', 'st_da_state_chemical'),
-                   ('wound_sensor', 'claw', 'st_da_state_wound'),
-                   ('shock_sensor', 'bolt', 'st_da_state_shock'),
-                   ('fire_wound_sensor', 'bullet', 'st_da_state_fire_wound'),
-                   ('fire_sensor', 'flame', 'st_da_state_burn'),
-                   ('power_sensor', 'runner', 'st_da_state_power')]
-        col_w = (w - 30) / 2
-        for i, (node, kind, hint) in enumerate(sensors):
-            x = 10 + (i % 2) * (col_w + 10)
-            y = 58 + (i // 2) * 19
-            self.w('        <%s %s>' % (node, self.rect(x, y, col_w, 14)))
-            self.w('            <hint_text delay="800">%s</hint_text>' % hint)
-            self.w('            <icon x="0" y="0" width="%s" height="14"><shape kind="%s" fill="$text_dim"/></icon>' % (num(14 * self.kx), kind))
-            self.w('            <state_progress %s horz="1" min="0" max="1" pos="0">' % self.rect(20, 3, col_w - 20, 8))
-            self.w('                <progress shape="bar_fill"><shape fill="$protection"/></progress>')
-            self.w('                <background shape="bar_track"/>')
-            self.w('            </state_progress>')
-            self.w('        </%s>' % node)
-        self.w('    </actor_state_info>')
-        self.w()
+    def degrees(self, node, x, y, kind, hint, **anim):
+        with self.p.node(node, x, y, 28, 28):
+            self.p.leaf('hint_text', text=hint, delay=800)
+            for icon, color in (('icon', 'good'), ('icon2', 'warn'), ('icon3', 'bad')):
+                with self.p.node(icon, 0, 0, 28, 28, **anim):
+                    self.p.leaf('shape', kind=kind, fill='$' + color)
 
-    def hotkeys_panel(self):
-        """CUIInventoryHotkeysPanel: over the lower half of the equipment column, where the quick slots,
-        the belt and the state are; the grids the hotkeys work on stay in sight. keys_width, chip_gap
-        and chip_padding are 4:3 lengths the engine squeezes itself."""
-        C, top = self.center, self.top
-        # under the pistol's and the knife's plates, above the exit button
-        y = top + 426
-        w, h = self.center_w - 20, (top + self.height - 50) - y
-        self.w('    <!-- the panel of hotkeys (the keyboard button of the toolbar, or H); its rows are inventory_hotkeys.xml -->')
-        self.w('    <hotkeys_panel %s shape="panel" row_height="22" keys_width="128" chip_gap="3" chip_padding="5">'
-               % self.rect(C + 10, y, w, h))
-        self.w('        <title %s>' % self.rect(12, 6, w - 54, 24))
-        self.w('            <text font="letterica18" align="l" vert_align="c" color="$accent">st_da_hk_title</text>')
-        self.w('        </title>')
-        self.w('        <close %s shape="tool_button" cross="$text_dim"/>' % self.rect(w - 34, 7, 22, 22))
-        self.w('        <auto_static %s shape="rule"/>' % self.rect(10, 34, w - 20, 1))
-        self.w('        <list %s always_show_scroll="0" scroll_profile="thin" right_ident="4" left_ident="0"'
-               ' top_indent="0" bottom_indent="2" vert_interval="0"/>' % self.rect(10, 38, w - 16, h - 46))
-        self.w('        <chip shape="key_chip"><text font="letterica16" color="$text"/></chip>')
-        self.w('        <plus><text font="letterica16" color="$text_muted"/></plus>')
-        self.w('        <caption><text font="letterica16" color="$text_dim"/></caption>')
-        self.w('        <rule shape="rule"/>')
-        self.w('    </hotkeys_panel>')
-        self.w()
+    # ---- the whole
+    def write(self):
+        p = self.p
+        with p.node('properties_box'):
+            with p.node('shape', style='menu', mark='left', mark_size=layout.num(4 * U), mark_color='$accent_dim'):
+                pass
+            with p.node('list', 0, 0, 10, 10, item_height=layout.num(42 * U), always_show_scroll=0, can_select=1,
+                        top_indent=layout.num(8 * U), bottom_indent=layout.num(8 * U), right_ident=layout.num(24 * U * p.kx),
+                        left_ident=layout.num(24 * U * p.kx), scroll_profile='thin'):
+                p.leaf('font', font=p.font(20, False), color='$text')
+                p.leaf('item', shape='menu_row')
 
-    def compare_window(self):
-        """CUIItemCompareWnd: centred over the menu, the menu shaded under it. label_width and
-        column_width are 4:3 lengths the engine squeezes itself."""
-        w = 980.0 if not self.wide else 1000.0
-        h = 640.0
-        x = (self.W - w) / 2
-        y = (768.0 - h) / 2
-        self.w('    <!-- the comparison of picked items (the scales button of the toolbar, or V); the weights are')
-        self.w('         configs\\dead_air_x64_item_compare.ltx -->')
-        self.w('    <compare_window %s shape="panel" row_height="20" label_width="210" column_width="360"'
-               ' icon_height="56" padding="6">' % self.rect(x, y, w, h))
-        self.w('        <shade shape="compare_shade"/>')
-        self.w('        <title %s>' % self.rect(16, 10, w - 300, 28))
-        self.w('            <text font="graffiti22" align="l" vert_align="c" color="$text"/>')
-        self.w('        </title>')
-        for i, (node, caption) in enumerate((('tab_use', 'st_cmp_profile_use'), ('tab_sale', 'st_cmp_profile_sale'))):
-            self.w('        <%s %s>' % (node, self.rect(w - 278 + i * 120, 12, 114, 26)))
-            self.w('            <shape style="tab"/>')
-            self.w('            <text font="letterica16" align="c" vert_align="c">%s</text>' % caption)
-            self.w('        </%s>' % node)
-        self.w('        <close %s shape="tool_button" cross="$text_dim"/>' % self.rect(w - 40, 13, 24, 24))
-        self.w('        <auto_static %s shape="rule"/>' % self.rect(12, 46, w - 24, 1))
-        self.w('        <columns %s/>' % self.rect(12, 52, w - 30, 156))
-        self.w('        <list %s always_show_scroll="0" scroll_profile="thin" right_ident="0" left_ident="0"'
-               ' top_indent="2" bottom_indent="2" vert_interval="0"/>' % self.rect(12, 212, w - 24, h - 212 - 46))
-        self.w('        <auto_static %s shape="rule"/>' % self.rect(12, h - 42, w - 24, 1))
-        self.w('        <footer %s>' % self.rect(16, h - 38, w - 32, 30))
-        self.w('            <text font="letterica16" align="l" vert_align="c" color="$text_dim"/>')
-        self.w('        </footer>')
-        self.w('        <name><text font="letterica16" color="$text"/></name>')
-        self.w('        <score><text font="graffiti22" color="$text"/></score>')
-        self.w('        <label><text font="letterica16" color="$text_dim"/></label>')
-        self.w('        <weight><text font="letterica16" color="$text_muted"/></weight>')
-        self.w('        <value><text font="letterica16" color="$text"/></value>')
-        self.w('        <section><text font="letterica18" color="$accent"/></section>')
-        self.w('        <best color="$good"/>')
-        self.w('        <worst color="$bad"/>')
-        self.w('        <column shape="compare_column"/>')
-        self.w('        <column_winner shape="compare_column_winner"/>')
-        self.w('        <row_alt shape="compare_row"/>')
-        self.w('        <score_bar shape="bar_thin_fill"><shape fill="$accent"/></score_bar>')
-        self.w('        <score_track shape="bar_thin_track"/>')
-        self.w('        <badge shape="compare_badge"/>')
-        self.w('        <rule shape="rule"/>')
-        self.w('    </compare_window>')
-        self.w()
+        p.comment('The case with one side in it; the frame of its panes lies over the wider one, too.')
+        with p.node('main', 0, 0, p.W, p.H):
+            self.case(self.x3)
+        p.comment('The case with both sides, for a trade and a search, and before a technician.')
+        with p.node('left_background', 0, 0, p.W, p.H):
+            self.case(p.W)
+        with p.node('frame', 0, 0, p.W, p.H):
+            self.frame()
+        p.comment('Over the head of the other side: the bench of a technician has its own.')
+        with p.node('other_frame', 0, 0, p.W, p.H):
+            self.head(self.x3, self.other)
 
-    def hint(self, indent='    '):
-        self.w('%s<hint_wnd x="0" y="0" width="%s" height="120">' % (indent, num(320 * self.kx)))
-        self.w('%s    <background x="0" y="0" width="%s" height="120" border="10" shape="tooltip"/>' % (indent, num(320 * self.kx)))
-        self.w('%s    <text x="%s" y="10" width="%s" height="100" always_show_scroll="0" fit_to_height="1" complex_mode="1">'
-               % (indent, num(12 * self.kx), num(296 * self.kx)))
-        self.w('%s        <font font="letterica16" color="$text_dim" align="l" vert_align="t"/>' % indent)
-        self.w('%s    </text>' % indent)
-        self.w('%s</hint_wnd>' % indent)
+        self.person('actor_ch_info', self.x1, self.own, False)
+        purse = self.own - self.face - BAR
+        p.text('actor_money_static', self.x1 + 26, POST, purse - 32, HEAD, size=40, stencil=True)
+        self.load('actor', self.x1 + 16, POST + IH - 50, self.own - 32)
+
+        x, w, name = self.x3, self.other, self.other - self.face - BAR
+        self.person('partner_ch_info', x, w, True)
+        p.text('partner_money_static', x + 108, POST + 78, name - 116, 48, size=30, stencil=True)
+        with p.node('box_name', x + 18, POST, name - 30, HEAD):
+            p.words('', 40 if p.wide else 30, 'text', stencil=True, complex_mode=1)
+        p.leaf('box_picture', x + name + BAR, POST, self.face, HEAD)
+        with p.node('takeall_button', x + 8, POST + IH - 62, w - 16, SLAB_H, hint='ui_st_take_all_hint'):
+            p.leaf('window_name', text='takeall_button')
+            p.leaf('shape', style='button_primary')
+            p.leaf('text', text='ui_st_take_all', font=p.font(24, True), align='c', vert_align='c')
+            p.sign('auto_static', w - 16 - 142, 15, 24, 'weight', 'button_text')
+            p.text('partner_weight', w - 16 - 110, 0, 104, SLAB_H, size=24, color='button_text', stencil=True)
+
+        self.grid('dragdrop_bag', self.x1, GRID, self.own, 12)
+        self.grid('dragdrop_deadbody_bag', x, GRID, w, 12)
+
+        self.slab('trade_barter_button', self.x1, self.own, 'ui_st_barter', 'ui_st_barter_hint')
+        self.slab('trade_sell_button', self.x1, self.own, 'ui_st_sell', 'ui_st_sell_hint')
+        self.slab('trade_buy_button', x, w, 'ui_st_buy', 'ui_st_buy_hint')
+        self.deal('right_delimiter', self.x1, self.own)
+        self.deal('left_delimiter', x, w)
+        self.grid('dragdrop_actor_trade', self.x1, TABLE + 6, self.own, 4, margin=8)
+        self.grid('dragdrop_partner_trade', x, TABLE + 6, w, 4, margin=8)
+        self.grid('dragdrop_actor_trade_bag', self.x1, REST, self.own, 6)
+        self.grid('dragdrop_partner_bag', x, REST, w, 7)
+
+        p.comment('The world beside the bag: a thing let go over it falls to the ground, the sign goes with it.')
+        cw = round((p.W - self.x3) * U * p.kx)
+        p.leaf('dragdrop_trash', self.x3, 0, p.W - self.x3, p.H, cell_width=cw, cell_height=768, rows_num=1, cols_num=1, a=0)
+        p.sign('trash_sign', 0, 0, 44, 'bin')
+
+        self.worn_places()
+        self.quick()
+        self.belt()
+        self.state()
+        self.hint()
+        y = p.H - POST - STRIP
+        p.leaf('hint_strip', POST, y, self.x3 - 2 * POST, STRIP)
+        p.leaf('hint_strip_wide', POST, y, p.W - 2 * POST, STRIP)
+
+        p.comment('Before a technician: the grids that have a place here move to it, the others are not shown.')
+        with p.node('workshop'):
+            with p.node('frame', 0, 0, p.W, p.H):
+                self.bench_frame()
+            if p.wide:
+                self.load('actor', self.x1 + 16, POST + 576, self.shelf - 32)
+                self.bench_grid(84, 8, 4, GRID)
+            else:
+                p.text('actor_money_static', self.x1, POST, self.shelf, 118, size=30, align='c', stencil=True)
+                self.load('actor', self.x1 + 12, POST + 968, self.shelf - 24)
+                p.comment('the row of tools has no room over so narrow a grid: it folds into this place')
+                p.leaf('inventory_tools', self.x1 + (self.shelf - 174) / 2, POST + 132, 176, 132)
+                self.bench_grid(32, 6, 8, 276)
+            for name, bx, by, bw, bh, cell in self.rack()[0]:
+                self.place(name, self.x1 + bx, by, bw, bh, cell, upright=p.wide and name in UPRIGHT, bench=True)
+
+        with p.node('action_sounds'):
+            for tag, sound in SOUNDS:
+                p.leaf(tag, text='interface\\' + sound)
+
+    def bench_grid(self, cell, cols, rows, y):
+        cw, ch = self.cell(cell)
+        across = self.back(cw * cols, True)
+        extra = 0 if self.shelf - across < 2 * SCROLL else BAR
+        self.p.leaf('dragdrop_bag', self.x1 + (self.shelf - across - (0 if extra else SCROLL)) / 2, POST + y, across + extra + SCROLL,
+                    self.back(ch * rows, False), cell_width=cw, cell_height=ch, rows_num=rows, cols_num=cols)
 
 
-def standalone(wide, part, comment):
-    """A file of one node: what a menu layout without that node (an older one, a UI mod's) gets."""
-    layout = Layout(wide)
-    layout.w('<?xml version="1.0" encoding="utf-8"?>')
-    layout.w('<!-- %s Written by tools\\ui\\actor_menu_layout.py with actor_menu.xml; the' % comment)
-    layout.w('     engine reads this file only when the actor_menu layout has no node of this name. -->')
-    layout.w('<w>')
-    getattr(layout, part)()
-    layout.w('</w>')
-    return '\n'.join(layout.out) + '\n'
-
-
-def main():
-    for wide, name in ((False, 'actor_menu.xml'), (True, 'actor_menu_16.xml')):
-        text = Layout(wide).build()
-        with open(os.path.join(ROOT, name), 'w', encoding='utf-8', newline='\n') as f:
-            f.write(text)
-        print('wrote', name)
-    for part, base, comment in (('hotkeys_panel', 'actor_menu_hotkeys', 'The panel of inventory hotkeys.'),
-                                ('compare_window', 'actor_menu_compare', 'The comparison of items.')):
-        for wide, suffix in ((False, ''), (True, '_16')):
-            name = base + suffix + '.xml'
-            with open(os.path.join(ROOT, name), 'w', encoding='utf-8', newline='\n') as f:
-                f.write(standalone(wide, part, comment))
-            print('wrote', name)
+def window(p):
+    Window(p).write()
 
 
 if __name__ == '__main__':
-    main()
+    nodes = [place[i] for place in PLACES.values() for i in range(4) if place[i]]
+    layout.write('actor_menu.xml', window, keeps=nodes + [
+        'main', 'left_background', 'frame', 'other_frame', 'workshop:frame', 'workshop:dragdrop_bag', 'hint_wnd:text', 'properties_box:list',
+        'actor_ch_info:icon', 'partner_ch_info:icon', 'partner_ch_info:name_static', 'actor_money_static', 'partner_money_static',
+        'actor_weight', 'actor_weight_bar', 'takeall_button:partner_weight', 'box_name', 'box_picture', 'dragdrop_bag',
+        'dragdrop_deadbody_bag', 'dragdrop_actor_trade', 'dragdrop_actor_trade_bag', 'dragdrop_partner_trade', 'dragdrop_partner_bag',
+        'dragdrop_trash', 'dragdrop_belt', 'dragdrop_quick_slots', 'trade_barter_button', 'trade_buy_button', 'trade_sell_button',
+        'right_delimiter:trade_price', 'left_delimiter:trade_price', 'actor_state_info:health_state', 'hint_strip', 'action_sounds'])

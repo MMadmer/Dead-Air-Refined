@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\workshop_layout.py: change it there. -->
+<w>
+    <form x="49.78" y="86.76" width="924.44" height="594.49">
+        <auto_static x="-49.78" y="-86.76" width="1024" height="768" shape="sys_shade"/>
+        <auto_static x="-7.82" y="-5.69" width="940.09" height="610.13" shape="shadow"/>
+        <auto_static x="0" y="0" width="924.44" height="594.49" shape="case"/>
+        <auto_static x="9.96" y="9.96" width="904.53" height="41.24" shape="net"/>
+        <caption x="25.6" y="9.96" width="873.24" height="41.24">
+            <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+        </caption>
+        <auto_static x="9.96" y="51.2" width="904.53" height="5.69" shape="bar"/>
+        <auto_static x="9.96" y="556.09" width="904.53" height="28.44" shape="strip"/>
+        <hint_strip x="9.96" y="556.09" width="904.53" height="28.44"/>
+        <auto_static x="465.07" y="56.89" width="9.96" height="493.51" shape="post"/>
+        <auto_static x="0" y="550.4" width="924.44" height="5.69" shape="bar"/>
+        <auto_static x="0" y="0" width="924.44" height="9.96" shape="post"/>
+        <auto_static x="0" y="584.53" width="924.44" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="9.96" height="594.49" shape="post"/>
+        <auto_static x="914.49" y="0" width="9.96" height="594.49" shape="post"/>
+        <list x="24.18" y="73.96" width="430.67" height="85.33" item_height="85.33" columns="2" can_select="1" always_show_scroll="0" scroll_profile="thin" choose="press">
+            <font font="letterica18" color="$text"/>
+            <item>
+                <shape style="cell">
+                    <highlight fill="$accent#21" frame="$text"/>
+                    <checked fill="$accent#21" mark="low" mark_color="$accent" mark_size="2.13"/>
+                </shape>
+            </item>
+        </list>
+        <list_long x="24.18" y="86.76" width="430.67" height="170.67" item_height="85.33" columns="2" can_select="1" always_show_scroll="0" scroll_profile="thin" choose="press">
+            <font font="letterica18" color="$text"/>
+            <item>
+                <shape style="cell">
+                    <highlight fill="$accent#21" frame="$text"/>
+                    <checked fill="$accent#21" mark="low" mark_color="$accent" mark_size="2.13"/>
+                </shape>
+            </item>
+        </list_long>
+        <list_tall x="24.18" y="68.27" width="430.67" height="210.49" item_height="210.49" columns="3" can_select="1" always_show_scroll="0" scroll_profile="thin" choose="press">
+            <font font="letterica18" color="$text"/>
+            <item>
+                <shape style="cell">
+                    <highlight fill="$accent#21" frame="$text"/>
+                    <checked fill="$accent#21" mark="low" mark_color="$accent" mark_size="2.13"/>
+                </shape>
+            </item>
+        </list_tall>
+        <rule_faults x="9.96" y="176.36" width="455.11" height="5.69" shape="bar">
+        </rule_faults>
+        <list_condition x="12.8" y="183.47" width="449.42" height="102.4" item_height="34.13" can_select="1" always_show_scroll="0" scroll_profile="thin" choose="press">
+            <font font="letterica18" color="$text"/>
+            <item shape="row"/>
+        </list_condition>
+        <auto_static x="9.96" y="287.29" width="455.11" height="5.69" shape="bar"/>
+        <auto_static x="15.64" y="304.36" width="443.73" height="221.87">
+            <shape style="cell_grid" fraction="4" every="2"/>
+        </auto_static>
+        <list_parts x="15.64" y="304.36" width="447.73" height="221.87" item_height="110.93" columns="4" can_select="1" always_show_scroll="0" scroll_profile="thin" choose="press">
+            <font font="letterica18" color="$text"/>
+            <item>
+                <shape style="cell">
+                    <highlight fill="$accent#21" frame="$text"/>
+                    <checked fill="$accent#21" mark="low" mark_color="$accent" mark_size="2.13"/>
+                </shape>
+            </item>
+        </list_parts>
+        <thing x="487.82" y="69.69" width="413.87" height="305.78">
+            <picture x="0" y="0" width="413.87" height="305.78" cell="78.22"/>
+        </thing>
+        <auto_static x="475.02" y="388.27" width="439.47" height="5.69" shape="bar"/>
+        <name x="492.09" y="399.64" width="267.38" height="78.22">
+            <text font="graffiti32" align="l" vert_align="c" color="$text" complex_mode="1"></text>
+        </name>
+        <caption_repair x="759.47" y="399.64" width="135.11" height="78.22">
+            <text font="graffiti50" align="r" vert_align="c" color="$good"></text>
+        </caption_repair>
+        <btn_repair x="487.82" y="494.93" width="413.87" height="42.67" accel="ui_action_1">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_inv_repair</text>
+        </btn_repair>
+        <btn_repair_beside x="487.82" y="494.93" width="230.4" height="42.67" accel="ui_action_1">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_inv_repair</text>
+        </btn_repair_beside>
+        <btn_split x="725.33" y="494.93" width="176.36" height="42.67" accel="ui_action_2">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">st_workshop_split</text>
+        </btn_split>
+    </form>
+    <cell x="0" y="0" width="213.33" height="85.33">
+        <picture x="0" y="0" width="213.33" height="85.33" cell="42.67"/>
+        <wear x="9.96" y="69.69" width="73.96" height="4.27" horz="1" min="0" max="1" pos="1">
+            <background x="0" y="0" width="73.96" height="4.27">
+                <auto_static x="0" y="0" width="73.96" height="4.27" shape="bar_track"/>
+            </background>
+            <progress>
+                <shape style="wear"/>
+            </progress>
+        </wear>
+    </cell>
+    <cell_tall x="0" y="0" width="142.22" height="210.49">
+        <picture x="5.69" y="5.69" width="130.84" height="199.11" cell="64"/>
+        <wear x="9.96" y="194.84" width="73.96" height="4.27" horz="1" min="0" max="1" pos="1">
+            <background x="0" y="0" width="73.96" height="4.27">
+                <auto_static x="0" y="0" width="73.96" height="4.27" shape="bar_track"/>
+            </background>
+            <progress>
+                <shape style="wear"/>
+            </progress>
+        </wear>
+    </cell_tall>
+    <part x="0" y="0" width="110.93" height="110.93">
+        <picture x="6.4" y="6.4" width="98.13" height="98.13" cell="73.96"/>
+        <count x="88.18" y="89.6" width="17.07" height="15.64">
+            <shape style="badge"/>
+            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+        </count>
+        <gain x="11.38" y="88.18" width="88.18" height="15.64">
+            <shape kind="ticks" fill="$good" every="5" segment="6.4" gap="2.84"/>
+        </gain>
+    </part>
+    <fault x="12.8" y="0" width="412.44" height="34.13">
+        <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+    </fault>
+</w>

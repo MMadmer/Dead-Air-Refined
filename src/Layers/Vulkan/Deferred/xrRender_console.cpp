@@ -1499,6 +1499,31 @@ void xrRender_sync_preset_derived()
     }
 }
 
+// What the settings of the preset's file came to once the preset was applied; the player may move each after it.
+static xr_vector<std::pair<shared_str, shared_str>> preset_settings;
+
+static void remember_preset(pcstr path)
+{
+    preset_settings.clear();
+    IReader* file = FS.r_open(path);
+    if (!file)
+        return;
+    string1024 line;
+    while (!file->eof())
+    {
+        file->r_string(line, sizeof(line));
+        string256 name;
+        if (!*_GetItem(line, 0, name, ' '))
+            continue;
+        // The distance of grass is a choice of its own.
+        if (0 == xr_strcmp(name, "r__detail_radius"))
+            continue;
+        if (pcstr value = Console->GetString(name))
+            preset_settings.emplace_back(name, value);
+    }
+    FS.r_close(file);
+}
+
 // The preset file plus the derived switches: everything the quality tier decides, in the order
 // that leaves the switches in charge of whatever the file carries.
 void xrRender_apply_preset()
@@ -1521,6 +1546,7 @@ void xrRender_apply_preset()
     Console->Execute(cmd);
 
     xrRender_sync_preset_derived();
+    remember_preset(cfg);
 }
 
 // r__aa onto the passes: TAA is SMAA plus the temporal resolve, as the old Extreme preset had it.
@@ -1550,6 +1576,32 @@ public:
             ps_r__grass_distance = *value;
         xrRender_apply_preset();
     }
+};
+
+// Whether every setting of the preset stands as the preset has it. Read by the page of the options, never saved.
+class CCC_PresetKept final : public IConsole_Command
+{
+public:
+    CCC_PresetKept(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+
+    void Execute(pcstr) override
+    {
+        TStatus status;
+        GetStatus(status);
+        Msg("- %s %s", cName, status);
+    }
+
+    void GetStatus(TStatus& S) override
+    {
+        const bool kept = std::all_of(preset_settings.begin(), preset_settings.end(), [](const auto& setting)
+        {
+            pcstr now = Console->GetString(setting.first.c_str());
+            return now && 0 == xr_strcmp(setting.second.c_str(), now);
+        });
+        xr_strcpy(S, kept ? "1" : "0");
+    }
+
+    void Save(IWriter*) override {}
 };
 
 // r__grass_distance: the derived switches again, which take the detail radius from it (the blades follow at once,
@@ -1823,6 +1875,7 @@ public:
 void xrRender_initconsole()
 {
     CMD3(CCC_Preset, "_preset", &ps_Preset, qpreset_token);
+    CMD1(CCC_PresetKept, "r__preset_kept");
     CMD3(CCC_GrassDistance, "r__grass_distance", &ps_r__grass_distance, qgrass_distance_token);
 
     // The bounds of a skeleton follow every pose.

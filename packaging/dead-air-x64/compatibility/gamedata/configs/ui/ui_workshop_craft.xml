@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\workshop_layout.py: change it there. -->
+<w>
+    <form x="49.78" y="86.76" width="924.44" height="594.49">
+        <auto_static x="-49.78" y="-86.76" width="1024" height="768" shape="sys_shade"/>
+        <auto_static x="-7.82" y="-5.69" width="940.09" height="610.13" shape="shadow"/>
+        <auto_static x="0" y="0" width="924.44" height="594.49" shape="case"/>
+        <auto_static x="9.96" y="9.96" width="904.53" height="41.24" shape="net"/>
+        <caption x="25.6" y="9.96" width="873.24" height="41.24">
+            <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+        </caption>
+        <auto_static x="9.96" y="51.2" width="904.53" height="5.69" shape="bar"/>
+        <auto_static x="9.96" y="556.09" width="904.53" height="28.44" shape="strip"/>
+        <hint_strip x="9.96" y="556.09" width="904.53" height="28.44"/>
+        <auto_static x="465.07" y="56.89" width="9.96" height="493.51" shape="post"/>
+        <auto_static x="0" y="550.4" width="924.44" height="5.69" shape="bar"/>
+        <auto_static x="0" y="0" width="924.44" height="9.96" shape="post"/>
+        <auto_static x="0" y="584.53" width="924.44" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="9.96" height="594.49" shape="post"/>
+        <auto_static x="914.49" y="0" width="9.96" height="594.49" shape="post"/>
+        <auto_static x="14.22" y="86.04" width="435.2" height="435.2">
+            <shape style="cell_grid" fraction="6" every="6"/>
+        </auto_static>
+        <list x="14.22" y="86.04" width="439.2" height="435.2" item_height="72.53" columns="6" can_select="1" always_show_scroll="0" scroll_profile="thin">
+            <font font="letterica18" color="$text"/>
+            <item>
+                <shape style="cell">
+                    <highlight fill="$accent#21" frame="$text"/>
+                    <checked fill="$accent#21"/>
+                </shape>
+            </item>
+        </list>
+        <thing x="487.82" y="69.69" width="413.87" height="204.8">
+            <picture x="9.96" y="9.96" width="393.96" height="184.89" cell="88.18"/>
+        </thing>
+        <name x="487.82" y="277.33" width="413.87" height="51.2">
+            <text font="graffiti22" align="c" vert_align="c" color="$text" complex_mode="1"></text>
+        </name>
+        <auto_static x="475.02" y="332.8" width="439.47" height="5.69" shape="bar"/>
+        <btn_ok x="487.82" y="494.93" width="413.87" height="42.67" accel="ui_accept">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_st_inv_craft</text>
+        </btn_ok>
+        <parts x="487.82" y="349.87" width="413.87" height="135.11">
+        </parts>
+    </form>
+    <part x="0" y="0" width="103.47" height="135.11">
+        <thing x="0" y="0" width="103.47" height="73.96">
+            <picture x="4.27" y="4.27" width="94.93" height="65.42" cell="65.42"/>
+        </thing>
+        <there x="4.27" y="78.22" width="94.93" height="55.47">
+            <text font="letterica16" align="c" vert_align="t" color="$good" complex_mode="1"></text>
+        </there>
+        <missing x="4.27" y="78.22" width="94.93" height="55.47">
+            <text font="letterica16" align="c" vert_align="t" color="$bad" complex_mode="1"></text>
+        </missing>
+    </part>
+    <cell x="0" y="0" width="72.53" height="72.53">
+        <picture x="6.4" y="6.4" width="59.73" height="59.73" cell="61.16"/>
+        <count x="49.78" y="51.2" width="17.07" height="15.64">
+            <shape style="badge"/>
+            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+        </count>
+    </cell>
+</w>

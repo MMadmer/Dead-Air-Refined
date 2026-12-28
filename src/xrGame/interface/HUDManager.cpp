@@ -1,27 +1,26 @@
 #include "StdAfx.h"
 #include "interface/HUDManager.h"
 #include "xrCore/Prof.h"
-#include "interface/HUDTarget.h"
 #include "player/Actor.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_input.h"
 #include "interface/MainMenu.h"
-#include "interface/ui/UISaveIndicator.h"
-#include "item/Grenade.h"
+#include "xrInterface/Views/Hud/UISaveIndicator.h"
 #include "interface/GameUI.h"
+#include "xrUICore/Buttons/UIBtnHint.h"
+#include "xrUICore/ComboBox/UIComboBox.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "object/game_cl_base.h"
 #include "player/da_pda3d.h"
 #include "item/player_hud.h"
 #include "object/seats/Seat.h"
-#include "interface/ui/UIPdaWnd.h"
+#include "xrInterface/Views/Pda/UIPdaWnd.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "base/actor_defs.h"
 #include "object/Entity.h"
 #include "object/GameObject.h"
-#include "interface/HUDCrosshair.h"
 #include "player/InteractionFocus.h"
-#include "interface/UIDialogHolder.h"
+#include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "xrUICore/FontManager/FontManager.h"
 #include "xrUICore/ui_base.h"
@@ -31,7 +30,7 @@
 extern CGameUI* CurrentGameUI() { return HUD().GetGameUI(); }
 
 //--------------------------------------------------------------------
-CHUDManager::CHUDManager() : m_pHUDTarget(xr_new<CHUDTarget>())
+CHUDManager::CHUDManager()
 {
     // A controller psy hit and a bloodsucker execution hide the HUD for the duration of the
     // attack and restore it when the attack ends. psHUD_Flags is engine-global, so loading a
@@ -49,7 +48,6 @@ CHUDManager::~CHUDManager()
         pUIGame->UnLoad();
 
     xr_delete(pUIGame);
-    xr_delete(m_pHUDTarget);
     xr_delete(m_pda_rt_dbg);
 }
 
@@ -64,6 +62,8 @@ void CHUDManager::OnFrame()
 
     const Prof::Zone zone("windows");
     da_pda3d::update();
+    if (CUIPdaWnd* pda = pUIGame ? pUIGame->GetPdaMenuPtr() : nullptr)
+        pda->SetOnDevice(da_pda3d::want_rt());
 
     if (pUIGame)
         pUIGame->OnFrame();
@@ -157,20 +157,14 @@ static CUIPdaWnd* pda_for_rt(CGameUI* ui_game, bool online)
 
 bool CHUDManager::RenderPdaScreenUIQuery()
 {
-    if (!pda_for_rt(pUIGame, b_online))
+    CUIPdaWnd* pda = pda_for_rt(pUIGame, b_online);
+    if (!pda)
         return false;
-    // Throttle the "held in hands" stage: no cursor, no interaction - a ~15 Hz refresh is
-    // indistinguishable there (the RT is persistent, a skipped frame keeps the last image,
-    // and a skipped CUIPdaWnd::Draw queues no glyphs, so nothing leaks into the main frame).
-    // Focused stage runs at full rate.
-    if (!da_pda3d::ui_focused() && g_pda3d_dbg == 0)
-    {
-        static u32 next_frame = 0;
-        if (Device.dwFrame < next_frame)
-            return false;
-        next_frame = Device.dwFrame + 4;
-    }
-    return true;
+    // The texture keeps what was drawn into it: it is drawn again when the window changed or something over it did.
+    const bool over = CUIComboBox::AnyOpen() || g_btnHint->Owner() || g_statHint->Owner();
+    const Fvector2 cursor = pda->NeedCursor() && da_pda3d::ui_focused() ? GetUICursor().GetCursorPosition() : Fvector2{-1.f, -1.f};
+    return m_pda_surface.Stale(*pda) || m_pda_look != UICanvas::Look() || m_pda_moves != CUIWindow::Motions() ||
+        !m_pda_cursor.similar(cursor) || over || m_pda_over || g_pda3d_dbg > 0;
 }
 
 bool CHUDManager::RenderPdaScreenUI()
@@ -179,19 +173,18 @@ bool CHUDManager::RenderPdaScreenUI()
     if (!pda)
         return false;
 
-    // Same recipe as CMainMenu::OnRenderPPUI_main, and the exact bug IX-Ray shipped without:
-    // the FONT FLUSH must happen while the PDA texture is still bound, or every glyph queued
-    // here spills onto the backbuffer later and the screen shows a text-free dialog. No
-    // pp_start: the RT is device-sized and the regular in-game scale must match the 2D
-    // dialog pixel for pixel. Note the queue is naturally empty at this point - this pass
-    // runs before any other UI Draw of the frame (CLevel::OnRender entry).
-    pda->SetInRTPass(true);
-    pda->Draw();
-    pda->SetInRTPass(false);
+    const UINarrowCanvas canvas(pda->Narrow());
+    // The fonts are flushed while the texture is bound: a letter left in the queue would land on the frame.
+    m_pda_surface.Show(*pda);
+    const bool pointed = pda->NeedCursor() && da_pda3d::ui_focused();
     if (pda->NeedCursor())
         GetUICursor().RenderToPdaScreen();
     UI().RenderFont();
-    pda->MarkRasterizedToRT();
+
+    m_pda_look = UICanvas::Look();
+    m_pda_moves = CUIWindow::Motions();
+    m_pda_cursor = pointed ? GetUICursor().GetCursorPosition() : Fvector2{-1.f, -1.f};
+    m_pda_over = CUIComboBox::AnyOpen() || g_btnHint->Owner() || g_statHint->Owner();
     return true;
 }
 
@@ -210,8 +203,6 @@ void CHUDManager::RenderUI()
 
     if (true /*|| psHUD_Flags.is(HUD_DRAW | HUD_DRAW_RT)*/)
     {
-        HitMarker.Render();
-        m_damageIndicator.Render();
         if (pUIGame)
             pUIGame->Render();
         if (MainMenu())
@@ -230,13 +221,11 @@ void CHUDManager::RenderUI()
                 m_pda_rt_dbg->SetAutoDelete(false);
             }
             m_pda_rt_dbg->Update();
-            m_pda_rt_dbg->Draw();
+            m_pda_rt_dbg->Paint();
         }
 
         UI().RenderFont();
     }
-
-    m_pHUDTarget->Render();
 }
 
 void CHUDManager::OnEvent(EVENT E, u64 P1, u64 P2) {}
@@ -246,19 +235,6 @@ collide::rq_result CHUDManager::GetCurrentRayQuery() const
     return player ? player->focus().Ray() : collide::rq_result{nullptr, 0.f, -1};
 }
 
-void CHUDManager::SetCrosshairDisp(float dispf, float disps)
-{
-    m_pHUDTarget->GetHUDCrosshair().SetDispersion(psHUD_Flags.test(HUD_CROSSHAIR_DYNAMIC) ? dispf : disps);
-}
-
-void CHUDManager::ShowCrosshair(bool show) { m_pHUDTarget->ShowCrosshair(show); }
-void CHUDManager::HitMarked(const Fvector& dir)
-{
-    HitMarker.Hit(dir);
-}
-
-bool CHUDManager::AddGrenade_ForMark(CGrenade* grn) { return HitMarker.AddGrenade_ForMark(grn); }
-void CHUDManager::Update_GrenadeView(Fvector& pos_actor) { HitMarker.Update_GrenadeView(pos_actor); }
 // ------------------------------------------------------------------------------------
 
 void CHUDManager::Load()

@@ -1,0 +1,1625 @@
+-- axr_debug_tools UI script
+-- Alundaio
+--[[
+Copyright (C) 2012 Alundaio
+This work is licensed under a Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported License-]]
+--]]
+UI_ICON_EQUIPMENT_WIDTH = 1024
+UI_ICON_EQUIPMENT_HEIGHT = 2048
+
+id_to_spawn_table = {
+		[1] = "Artefacts",
+		[2] = "Artefacts (Container)",
+		[3] = "Artefacts (Extra)",
+		[4] = "Items (Consumable)",
+		[5] = "Items (Repair)",
+		[6] = "Items (Misc.)",
+		[7] = "Items (Quest)",
+		[8] = "Items (Mutant)",
+		[9] = "Items (Trash)",
+		[10] = "Outfits",
+		[11] = "Weapons (Ammo)",
+		[12] = "Weapons (Addon)",
+		[13] = "Weapons (Misc.)",
+		[14] = "Weapons (Pistol)",
+		[15] = "Weapons (Rifle)",
+		[16] = "NPC (Mutant)",
+		[17] = "NPC (Stalker)",
+		[18] = "Physic (Misc.)",
+		[19] = "Squads (Mutant)",
+		[20] = "Squads (Stalker)",
+		[21] = "Vehicles",
+		[22] = "Anomaly",
+		[23] = "Phantom"
+}
+
+function get_spawn_table(name)
+	local ini = ini_file("plugins\\debug_spawner.ltx")
+	local tbl = {}
+	local sec = nil
+
+	if (name == "Phantom") then
+		sec = "debug_spawner_phantom"
+	elseif (name == "Anomaly") then
+		sec = "debug_spawner_anomaly"
+	elseif (name == "Artefacts") then
+		sec = "debug_spawner_artefact"
+	elseif (name == "Artefacts (Container)") then
+		sec = "debug_spawner_artefact_container"
+	elseif (name == "Artefacts (Extra)") then
+		sec = "debug_spawner_artefact_extra"
+	elseif (name == "Outfits") then
+		sec = "debug_spawner_outfit"
+	elseif (name == "Items (Misc.)") then
+		sec = "debug_spawner_item_misc"
+	elseif (name == "Items (Mutant)") then
+		sec = "debug_spawner_item_mutant"
+	elseif (name == "Items (Consumable)") then
+		sec = "debug_spawner_item_consumable"
+	elseif (name == "Items (Trash)") then
+		sec = "debug_spawner_item_trash"
+	elseif (name == "Items (Repair)") then
+		sec = "debug_spawner_item_repair"
+	elseif (name == "Weapons (Addon)") then
+		sec = "debug_spawner_weapon_addon"
+	elseif (name == "Weapons (Pistol)") then
+		sec = "debug_spawner_weapon_pistol"
+	elseif (name == "Weapons (Rifle)") then
+		sec = "debug_spawner_weapon_rifle"
+	elseif (name == "Weapons (Misc.)") then
+		sec = "debug_spawner_weapon_misc"
+	elseif (name == "Items (Quest)") then
+		sec = "debug_spawner_item_quest"
+	elseif (name == "Weapons (Ammo)") then
+		sec = "debug_spawner_ammo"
+	elseif (name == "NPC (Stalker)") then
+		sec = "debug_spawner_npc_stalker"
+	elseif (name == "NPC (Mutant)") then
+		sec = "debug_spawner_npc_mutant"
+	elseif (name == "Squads (Stalker)") then
+		sec = "debug_spawner_squad_stalker"
+	elseif (name == "Squads (Mutant)") then
+		sec = "debug_spawner_squad_mutant"
+	elseif (name == "Vehicles") then
+		sec = "debug_spawner_vehicle"
+	elseif (name == "Physic (Misc.)") then
+		sec = "debug_spawner_physic_misc"
+	else return tbl end
+
+	-- Fill the table.
+	local n = ini:section_exist(sec) and ini:line_count(sec) or 0
+	for i=0, n-1 do
+		local result, id, value = ini:r_line(sec, i, "", "")
+		table.insert(tbl, id)
+	end
+
+	return tbl
+end
+
+-- The groups whose sections have a place on the sheet of icons.
+local function has_icons(id)
+	return id <= 15
+end
+
+local function say(id, ...)
+	local words = game.translate_string(id)
+	return select("#", ...) > 0 and string.format(words, ...) or words
+end
+
+local function groups(list, fits)
+	for id = 1, 23 do
+		if id_to_spawn_table[id] and fits(id) then
+			list:AddItem(say("st_dev_group_" .. id), id)
+		end
+	end
+	-- By the row, though CurrentID answers with the number the row was added with.
+	list:SetCurrentID(0)
+end
+
+-- The effects of the camera (*.anm) and of the screen (*.ppe).
+local function fill_effects(list)
+	list:RemoveAll()
+	local files = getFS():file_list_open_ex("$game_anims$", FS.FS_ListFiles, "*.ppe,*.anm")
+	files:Sort(FS.FS_sort_by_name_up)
+	for i = 0, files:Size() - 1 do
+		local name = string.gsub(files:GetAt(i):NameFull(), "/", "\\")
+		local item = set_list_text(list:GetItemHeight())
+		item.name = name
+		item.sect:SetText(string.match(name, "[^\\]+$"))
+		list:AddExistingItem(item)
+	end
+end
+
+local function show_effect(item)
+	if string.find(item.name, "%.anm$") then
+		level.add_cam_effector(item.name, 8010, false, "")
+	else
+		level.add_pp_effector(item.name, 999, false)
+	end
+end
+
+-- Writes the keys into every unpacked file that has the section; false: there is none.
+local function write_section(section, values)
+	local written = false
+	local root = string.gsub(getFS():update_path("$game_config$", ""), "[\\/]$", "")
+	lua_extensions.recurse_subdirectories_and_execute(root, { "ltx" }, function(path, filename)
+		local fullpath = path .. "\\" .. filename
+		local file = io.open(fullpath, "rb")
+		if not file then
+			return
+		end
+		local data = file:read("*all")
+		file:close()
+		if not (data and string.find(data, "[" .. section .. "]", 1, true)) then
+			return
+		end
+		local ltx = alun_utils.cfg_file(fullpath)
+		if ltx then
+			for key, value in pairs(values) do
+				ltx:SetValue(section, key, value)
+			end
+			ltx:SaveExt()
+			written = true
+		end
+	end)
+	if reload_system_ini then
+		reload_system_ini()
+	end
+	return written
+end
+
+local function icon_of(section)
+	local ini = system_ini()
+	local function cells(key)
+		return ini:r_float_ex(section, key) or 0
+	end
+	return { x = cells("inv_grid_x"), y = cells("inv_grid_y"), w = cells("inv_grid_width"), h = cells("inv_grid_height"),
+		texture = ini:r_string_ex(section, "icons_texture") or "ui\\ui_icon_equipment" }
+end
+
+------------------------------------------------------------
+-- List box
+------------------------------------------------------------
+class "set_list_text" (CUIListBoxItem)
+function set_list_text:__init(height) super(height)
+	self.sect = self:GetTextItem()
+	self.sect:SetWndRect(Frect():set(9,0,300,height))
+	self.sect:SetFont(GetFontLetterica16Russian())
+	self.sect:SetEllipsis(true)
+end
+
+------------------------------------------------------------
+-- MAIN DEBUG UI
+------------------------------------------------------------
+class "debug_ui" (CUIScriptWnd)
+function debug_ui:__init(owner,binds) super()
+	self.owner = owner
+	self.binds = binds
+	self.txt_console = {}
+	self.tab_list = {}
+	self.console_relay = false
+	self.chosen_at = 0
+	self:InitControls()
+	self:InitCallBacks()
+	self:Print(say("st_dev_help"), "text_muted")
+end
+
+function debug_ui:__finalize()
+
+end
+
+-- Every time the window opens. Without a level only the icons are of use.
+function debug_ui:Reinit(level_present)
+	self.level_present = level_present
+	for _, id in ipairs({ "spawner", "object", "advanced" }) do
+		self.tab:GetButtonById(id):Enable(level_present == true)
+	end
+	self:ReadHead()
+	self.tab:SetActiveTab(level_present and "spawner" or "editor")
+	self:OnTabChange()
+end
+
+function debug_ui:CreateTab(uID)
+	self.tab_list[uID] = true
+	local tab = ui_debug_main["debug_ui_" .. uID](self, self.binds)
+	self["dlg_" .. uID] = tab
+	self.xml:InitWindow("tab_size", 0, tab)
+	tab:InitControls(0, 0, self.xml, self)
+	tab:Show(false)
+	self.dialog:AttachChild(tab)
+end
+
+function debug_ui:InitControls()
+	self:SetWndRect				(Frect():set(0,0,1024,768))
+	self:Enable					(true)
+
+	local xml					= CScriptXmlInit()
+	self.xml = xml
+	xml:ParseFile				("ui_debug_main.xml")
+
+	xml:InitStatic				("background", self)
+	xml:InitHintStrip			("background:hint_strip", self)
+	self.dialog					= xml:InitStatic("main_dialog:dialog", self)
+
+	self:Register(xml:Init3tButton("main_dialog:btn_quit", self.dialog), "btn_quit")
+	self.btn_tp = xml:Init3tButton("main_dialog:btn_tp", self.dialog)
+	self:Register(self.btn_tp, "btn_tp")
+	self.btn_effects = xml:Init3tButton("main_dialog:btn_anim_onHud", self.dialog)
+	self:Register(self.btn_effects, "btn_hud_anim")
+
+	-- The log: as many lines as fit over the command.
+	self.console = xml:InitStatic("console", self)
+	self.console_input = xml:InitEditBox("console:input", self)
+	self:Register(self.console_input, "console_input")
+	local line = xml:InitTextWnd("console:ln", self.console)
+	local pos, step = line:GetWndPos(), line:GetHeight()
+	self.console_size = math.floor((self.console_input:GetWndPos().y - self.console:GetWndPos().y - pos.y) / step)
+	for i = 1, self.console_size do
+		self.txt_console[i] = line
+		line:SetWndPos(pos.x, pos.y + (i - 1) * step)
+		line = i < self.console_size and xml:InitTextWnd("console:ln", self.console)
+	end
+
+	-- The sheet of icons takes the place of the log; square is one cell of it.
+	self.ui_icon_equipment_back = xml:InitStatic("ui_icon_equipment_back", self)
+	self.ui_icon_equipment = xml:InitStatic("ui_icon_equipment", self)
+	self.icon_square = xml:InitStatic("square", self)
+	self.icon_cell = vector2():set(self.icon_square:GetWidth(), self.icon_square:GetHeight())
+
+	-- The object under the sight and the nearest one.
+	self.form = xml:InitStatic("main_dialog:form", self.dialog)
+	xml:InitStatic("main_dialog:cap_focus_id", self.dialog)
+	xml:InitStatic("main_dialog:cap_near_id", self.dialog)
+	for _, name in ipairs({ "focus", "near" }) do
+		self["name_" .. name] = xml:InitStatic("main_dialog:form:" .. name .. "_name", self.form)
+		self["txt_" .. name] = xml:InitTextWnd("main_dialog:form:txt_" .. name, self.form)
+	end
+
+	self.tab = xml:InitTab("main_dialog:tab", self.dialog)
+	self:Register(self.tab, "tab")
+
+	self:AddInput(key_bindings.kUI_ACTION_1, -1, 0, "st_dev_command", self.OnCommand, self)
+end
+
+function debug_ui:SetCurrentValues()
+
+end
+
+function debug_ui:SetMsg(text,tmr)
+	self:SendOutput(text)
+end
+
+function debug_ui:ShowConsole()
+	self.console:Show(true)
+	self.console_input:Show(true)
+end
+
+function debug_ui:HideConsole()
+	self.console:Show(false)
+	self.console_input:Show(false)
+end
+
+function debug_ui:Update()
+	CUIScriptWnd.Update(self)
+end
+
+function debug_ui:InitCallBacks()
+	local function on(name, event, act)
+		self:AddCallback(name, event, act, self)
+	end
+	for name, act in pairs({ btn_quit = self.OnQuit, btn_tp = self.OnBtnTeleport, btn_hud_anim = self.OnStartHudAnim, btn_spawn = self.OnBtnSpawn,
+		btn_spawn_squad = self.OnBtnSpawnSquad, btn_focus = self.OnBtnFocus, btn_execute_string = self.OnBtnExecuteString,
+		btn_find = self.OnBtnFindNearest, btn_set = self.OnBtnSetLogic, btn_revert = self.OnBtnRevertLogic, btn_reload = self.OnBtnReloadIni,
+		btn_editor_save = self.OnEditorSave }) do
+		on(name, ui_events.BUTTON_CLICKED, act)
+	end
+	for name, act in pairs({ console_input = self.OnConsoleInput, fld_id = self.OnEditId, fld_find = self.OnBtnFindNearest,
+		fld_icon_x = self.OnEditIconX, fld_icon_y = self.OnEditIconY, fld_icon_width = self.OnEditIconW, fld_icon_height = self.OnEditIconH,
+		fld_addon_offset_x = self.OnEditIconOffX, fld_addon_offset_y = self.OnEditIconOffY }) do
+		on(name, ui_events.EDIT_TEXT_COMMIT, act)
+	end
+	for _, name in ipairs({ "icon_x", "icon_y", "icon_width", "icon_height", "addon_offset_x", "addon_offset_y" }) do
+		on("less_" .. name, ui_events.BUTTON_CLICKED, function(window) window:StepNumber(name, -1) end)
+		on("more_" .. name, ui_events.BUTTON_CLICKED, function(window) window:StepNumber(name, 1) end)
+	end
+
+	on("tab", ui_events.TAB_CHANGED, self.OnTabChange)
+	on("list_sections", ui_events.LIST_ITEM_SELECT, self.OnSelectSectionList)
+	on("editor_list_sections", ui_events.LIST_ITEM_SELECT, self.OnSelectEditorSectionList)
+	on("editor_list_window", ui_events.LIST_ITEM_SELECT, self.OnEditorTriggerSectionSelection)
+	on("editor_list_addon", ui_events.LIST_ITEM_SELECT, self.OnEditorTriggerAddonSectionSelection)
+
+	-- A list acts on a double click of the mouse and on the button of the gamepad.
+	for name, act in pairs({ list_window = self.OnButton_create_clicked, list_levels_window = self.JumpLevel, list = self.OnStartAnim }) do
+		on(name, ui_events.WINDOW_LBUTTON_DB_CLICK, act)
+		on(name, ui_events.LIST_ITEM_SELECT, name == "list_window" and self.OnSelectSection or self.OnSelectRow)
+		on(name, ui_events.LIST_ITEM_CLICKED, name == "list" and self.OnListItemClicked or function(window)
+			if window:PressedAgain() then
+				act(window)
+			end
+		end)
+	end
+end
+
+function debug_ui:OnSelectRow()
+	self.chosen_at = time_global_async()
+end
+
+-- A click of the mouse chooses the row and presses it at once; the gamepad presses the row it has stood on.
+function debug_ui:PressedAgain()
+	return time_global_async() - self.chosen_at > 50
+end
+
+function debug_ui:OnCommand()
+	if self.console_input:IsShown() then
+		self.console_input:CaptureFocus(true)
+	end
+end
+
+------------------------------------------------------------
+-- The head of the window
+------------------------------------------------------------
+function debug_ui:SetHead(which, name, about)
+	local head, text = self["name_" .. which], self["txt_" .. which]
+	head:SetText(name or "")
+	head:AdjustWidthToText()
+	text:SetText(about or "")
+	text:SetWndPos(head:GetWndPos().x + (name and head:GetWidth() + 6 or 0), text:GetWndPos().y)
+end
+
+local function name_of(obj)
+	return IsStalker(obj) and obj:character_name() or obj:name()
+end
+
+function debug_ui:ReadHead()
+	local seen, near
+	if self.level_present then
+		seen = xrs_debug_tools.get_target_at_cursor()
+		local storage = db.storage[xrs_debug_tools.NEAREST_STALKER_ID or -1]
+		near = storage and storage.object
+	end
+	self:SetHead("focus", seen and name_of(seen), seen and seen:name() .. ", " .. seen:id())
+	self:SetHead("near", near and name_of(near), near and near:name() .. ", " .. near:id() .. ", "
+		.. say("st_dev_metres_fmt", near:position():distance_to(db.actor:position())))
+end
+
+------------------------------------------------------------
+-- The log and the commands
+------------------------------------------------------------
+-- The log fills from the top; when it is full, the oldest line leaves. color: a colour of the theme.
+function debug_ui:Print(text, color)
+	local lines = self.txt_console
+	local at = #lines
+	while at > 0 and (lines[at]:GetText() or "") == "" do
+		at = at - 1
+	end
+	if at == #lines then
+		for n = 1, at - 1 do
+			lines[n]:SetText(lines[n + 1]:GetText())
+			lines[n]:SetTextColor(lines[n + 1]:GetTextColor())
+		end
+	else
+		at = at + 1
+	end
+	lines[at]:SetText(text)
+	lines[at]:SetTextColor(ui_notices.color(color))
+
+	if self.console_relay then
+		printf("Debug Console: %s", text)
+	end
+end
+
+function debug_ui:SendOutput(txt,...)
+	if not (txt) or (txt == "") then
+		return
+	end
+
+	local p = {...}
+	if (#p > 0) then
+		local i = 0
+		txt = string.gsub(txt, "%%s", function()
+			i = i + 1
+			return tostring(p[i])
+		end)
+	end
+	self:Print(txt, "text_dim")
+end
+
+function debug_ui:SendOutputList(list,start,finish)
+	local count, left = 0, (finish or #self.txt_console) + 1
+	for _, v in pairs(list or {}) do
+		count = count + 1
+		if left > 0 and count >= (start or 1) then
+			self:SendOutput(tostring(v))
+			left = left - 1
+		end
+	end
+end
+
+function debug_ui:OnConsoleInput()
+	local txt = self.console_input:GetText() or ""
+	local wrd = string.match(txt, "%S+")
+	if not wrd then
+		return
+	end
+	self.console_input:SetText("")
+	self:Print("> " .. txt, "text")
+
+	local args = string.match(string.sub(txt, select(2, string.find(txt, wrd, 1, true)) + 1), "^%s*(.-)%s*$")
+	wrd = string.lower(wrd)
+	if not (debug_cmd_list.command_exists(wrd)) then
+		self:Print(say("st_dev_no_command", wrd), "negative")
+		return
+	end
+
+	-- $name$ is a variable of the list, any other $...$ is counted by the scripts; they take the places of %s.
+	local p = {}
+	local var_list = debug_cmd_list.get_var_list()
+	for s in string.gmatch(args, "$(.-)%$") do
+		s = string.match(s, "^%s*(.-)%s*$")
+		if (s ~= "" and var_list[s]) then
+			table.insert(p, s)
+		else
+			local counted, value = pcall(loadstring("return " .. s) or error)
+			table.insert(p, counted and value or false)
+		end
+	end
+	local i = 0
+	local output = string.gsub(args, "%%s", function()
+		i = i + 1
+		local value = p[i]
+		return value and tostring(var_list[value] or value) or ""
+	end)
+	output = string.gsub(output, "$(.-)%$", "")
+
+	self:SendOutput(debug_cmd_list.command_give(wrd,output,self,p))
+end
+
+function debug_ui:OnBtnExecuteString()
+	local txt = self.fld_execute_string:GetText() or ""
+	if (txt == "") then
+		return
+	end
+	self:Print("> " .. txt, "text")
+	local run, trouble = loadstring(txt)
+	local done = run ~= nil
+	if run then
+		done, trouble = pcall(run)
+	end
+	self:Print(done and say("st_dev_done") or tostring(trouble), done and "good" or "negative")
+end
+
+function debug_ui:OnBtnSwitchDistance()
+	local amt = self.fld_switch_distance and tonumber(self.fld_switch_distance:GetText())
+	if amt then
+		local a = alife()
+		local old = a:switch_distance()
+		a:switch_distance(amt)
+		self:SendOutput("Switch Distance changed from %s to %s.",old,amt)
+	end
+end
+
+------------------------------------------------------------
+-- Window
+------------------------------------------------------------
+function debug_ui:OnQuit()
+	self:HideDialog()
+	if (self.level_present) then
+		get_console():execute("main_menu off")
+	else
+		self.owner:ShowDialog()
+		self.owner:Show(true)
+	end
+end
+
+function debug_ui:OnTabChange()
+	local id = self.level_present and self.tab:GetActiveId() or "editor"
+	if not (self["dlg_" .. id]) then
+		self:CreateTab(id)
+	end
+	for k in pairs(self.tab_list) do
+		self["dlg_" .. k]:Show(k == id)
+	end
+
+	local sheet = id == "editor"
+	if sheet then
+		self:HideConsole()
+	else
+		self:ShowConsole()
+	end
+	for _, control in ipairs({ self.ui_icon_equipment_back, self.ui_icon_equipment, self.icon_square }) do
+		control:Show(sheet)
+	end
+	self.btn_effects:Show(id == "advanced")
+	self.btn_tp:Show(id == "advanced")
+	self.btn_tp:Enable(xrs_debug_tools.LastCameraPos ~= nil)
+end
+
+function debug_ui:OnKeyboard(dik, keyboard_action)
+	local taken = CUIScriptWnd.OnKeyboard(self,dik,keyboard_action)
+	if taken or keyboard_action ~= ui_events.WINDOW_KEY_PRESSED then
+		return taken
+	end
+	local function bound(name)
+		local key = self.binds and self.binds[name]
+		return self.level_present and key and dik == DIK_keys["DIK_" .. key]
+	end
+	if dik == DIK_keys.DIK_ESCAPE then
+		self:OnQuit()
+	elseif bound("keybind_teleport_to_cam") then
+		self:OnBtnTeleport()
+	elseif bound("debug_ui_nearest_stalker") then
+		self:FindNearest("clsid.script_stalker")
+	elseif bound("debug_ui_spawn_position") then
+		self.spawn_pos = db.actor:position()
+		self.spawn_lvid = db.actor:level_vertex_id()
+		self.spawn_gvid = db.actor:game_vertex_id()
+		self:Print(say("st_dev_spawn_here"), "good")
+	else
+		return false
+	end
+	return true
+end
+
+function debug_ui:OnBtnTeleport()
+	local pos = xrs_debug_tools.LastCameraPos
+	if (pos) then
+		if (db.actor:get_attached_vehicle()) then
+			db.actor:detach_vehicle()
+		end
+		db.actor:set_actor_position(pos)
+		self:OnQuit()
+	end
+end
+
+------------------------------------------------------------
+-- Creation
+------------------------------------------------------------
+-- What the things of a group need besides a place: no_id, they do not go into the backpack; at_look, they appear where the
+-- actor looks.
+local function kind_of(name)
+	if string.find(name, "Squad") then
+		return { squad = true, no_id = true }
+	elseif string.find(name, "NPC") or string.find(name, "Physic") then
+		return { no_id = true }
+	elseif string.find(name, "Vehicles") then
+		return { no_id = true, at_look = true }
+	elseif string.find(name, "Anomaly") then
+		return { no_id = true, at_look = true, anomaly = true }
+	elseif string.find(name, "Phantom") then
+		return { no_id = true, at_look = true, level_spawn = true }
+	end
+	return {}
+end
+
+-- The rows of a group: the picture of an item and its section.
+function debug_ui:FillSections(list, tab, name)
+	list:RemoveAll()
+	local ini = system_ini()
+	local sections = get_spawn_table(name)
+	table.sort(sections)
+	for _, section in ipairs(sections) do
+		if ini:section_exist(section) then
+			local item = set_list_text(list:GetItemHeight())
+			item.sect:SetText(section)
+			list:AddExistingItem(item)
+			if ini:line_exist(section, "inv_grid_x") then
+				self.xml:ShowItem(self.xml:InitItemIcon(tab .. ":picture", item), section)
+				self.xml:InitWindow(tab .. ":words", 0, item.sect)
+			end
+		end
+	end
+end
+
+function debug_ui:FillList(name)
+	self.spawn_kind = kind_of(name)
+	self:FillSections(self.spawn_list, "tab_spawner", name)
+	self.spawn_picture:Show(false)
+end
+
+function debug_ui:OnSelectSectionList()
+	self:FillList(id_to_spawn_table[self.sections_list:CurrentID()])
+end
+
+function debug_ui:OnSelectSection()
+	self:OnSelectRow()
+	local item = self.spawn_list:GetSelectedItem()
+	if item then
+		local section = item.sect:GetText()
+		self.spawn_picture:Show(self.xml:ShowItem(self.spawn_picture, section))
+		if self.spawn_kind.squad then
+			self.fld_spawn_squad:SetText(section)
+		end
+	end
+end
+
+function debug_ui:Create(section, kind)
+	local ini = system_ini()
+	if not ini:section_exist(section) then
+		self:Print(say("st_dev_no_section", section), "negative")
+		return false
+	end
+
+	local pos, lvid, gvid = db.actor:position(), db.actor:level_vertex_id(), db.actor:game_vertex_id()
+	if kind.at_look then
+		local ahead = vector():set(pos):add(vector():set(device().cam_dir):mul(level.get_target_dist and level.get_target_dist() or 3))
+		pos = vector():set(ahead.x, pos.y, ahead.z)
+		lvid = level.vertex_id(pos)
+	elseif self.spawn_pos then
+		pos, lvid, gvid = self.spawn_pos, self.spawn_lvid, self.spawn_gvid
+	end
+
+	if kind.level_spawn and level.spawn_item then
+		level.spawn_item(section,pos,lvid,65535,false)
+		self:Print(say("st_dev_done"), "good")
+		return true
+	end
+
+	local to_actor = not kind.no_id and self.check_to_actor:GetCheck() and ini:line_exist(section, "inv_grid_x")
+	local se_obj = to_actor and alife():create(section, vector(), 0, 0, 0) or alife():create(section, pos, lvid, gvid)
+	if not se_obj then
+		self:Print(say("st_dev_not_created", section), "negative")
+		return false
+	end
+
+	local data = kind.anomaly and stpk_utils.get_object_data(se_obj)
+	if data then
+		data.object_flags = 31
+		data.restrictor_type = 0
+		data.shapes = { { shtype = 0, offset = vector():set(0,0,0), radius = 5 } }
+		stpk_utils.set_object_data(data,se_obj)
+	end
+	self:Print(say("st_dev_created", se_obj:name(), se_obj.id), "good")
+	return true
+end
+
+function debug_ui:spawn_section(text)
+	return self:Create(text, {})
+end
+
+function debug_ui:spawn_squad(section,smart_name)
+	if not system_ini():section_exist(section) then
+		self:Print(say("st_dev_no_section", section), "negative")
+		return false
+	end
+
+	local sim = alife()
+	local smart = smart_name and SIMBOARD.smarts_by_names[smart_name]
+	local squad
+	if (smart) then
+		squad = sim:create(section,smart.position,smart.m_level_vertex_id,smart.m_game_vertex_id)
+		if (squad) then
+			squad:create_npc(smart)
+		end
+	else
+		local pos, lvid, gvid = db.actor:position(), db.actor:level_vertex_id(), db.actor:game_vertex_id()
+		squad = sim:create(section,pos,lvid,gvid)
+		if (squad) then
+			squad:create_npc(nil,pos,lvid,gvid)
+		end
+	end
+	if not squad then
+		self:Print(say("st_dev_not_created", section), "negative")
+		return false
+	end
+
+	for k in squad:squad_members() do
+		local se_obj = k.object or k.id and sim:object(k.id)
+		if (se_obj) then
+			SIMBOARD:setup_squad_and_group(se_obj)
+		end
+	end
+	self:Print(say("st_dev_squad_created", squad:name(), squad.id), "good")
+	return true
+end
+
+-- The sections written by hand, else the chosen one.
+function debug_ui:OnBtnSpawn()
+	local written = self.fld_spawn:GetText() or ""
+	if not string.find(written, "%S") then
+		self:OnButton_create_clicked()
+		return
+	end
+	for section in string.gmatch(written, "[^%s,;]+") do
+		self:spawn_section(section)
+	end
+end
+
+-- 0 is the place beside the actor.
+function debug_ui:ChosenSmart()
+	return self.smarts[self.smarts_list:CurrentID()]
+end
+
+function debug_ui:OnBtnSpawnSquad()
+	local section = string.match(self.fld_spawn_squad:GetText() or "", "%S+")
+	if section then
+		self:spawn_squad(section, self:ChosenSmart())
+	else
+		self:Print(say("st_dev_nothing_chosen"), "warn")
+	end
+end
+
+function debug_ui:OnButton_create_clicked()
+	local item = self.spawn_list:GetSelectedItem()
+	if not (item) then
+		self:Print(say("st_dev_nothing_chosen"), "warn")
+	elseif self.spawn_kind.squad then
+		self:spawn_squad(item.sect:GetText(), self:ChosenSmart())
+	else
+		self:Create(item.sect:GetText(), self.spawn_kind)
+	end
+end
+
+------------------------------------------------------------
+-- The object
+------------------------------------------------------------
+function debug_ui:OnBtnFocus()
+	local id = tonumber(self.fld_focus:GetText())
+	xrs_debug_tools.set_debug_npc(id)
+	local obj = id and level.object_by_id(id)
+	self:SetHead("focus", obj and name_of(obj), obj and obj:name() .. ", " .. id)
+end
+
+function debug_ui:OnBtnFindNearest()
+	self:FindNearest(self.fld_find:GetText())
+end
+
+-- txt: a part of the name, or clsid.<class>.
+function debug_ui:FindNearest(txt)
+	if not (txt and txt ~= "") then
+		return
+	end
+	local class = string.match(txt, "^clsid%.(.+)$")
+	local wanted = class and clsid[class] or not class and txt
+	local near, square
+	if wanted then
+		near, square = alun_utils.nearest_object(wanted,true)
+	end
+	if not near then
+		self:SetHead("near")
+		self:Print(say("st_dev_not_found"), "warn")
+		return
+	end
+
+	local obj = level.object_by_id(near.id)
+	local away = math.sqrt(square)
+	self:SetHead("near", obj and name_of(obj) or near:name(), near:name() .. ", " .. near.id .. ", " .. say("st_dev_metres_fmt", away))
+	self:Print(say("st_dev_found", near:name(), near.id, away), "good")
+	if not (self.dlg_object) then
+		self:CreateTab("object")
+	end
+	self:ShowObject(near.id)
+end
+
+function debug_ui:OnEditId()
+	self:ShowObject(tonumber(self.fld_id:GetText()))
+end
+
+-- What the storage of the scripts knows of the object; its buttons wait for one that has a logic.
+function debug_ui:ShowObject(id)
+	local st = id and db.storage[id]
+	local obj = id and (st and st.object or level.object_by_id(id))
+	self.fld_id:SetText(id and tostring(id) or "")
+	self.fld_section:SetText(st and st.active_section or "")
+	self.fld_logic:SetText(st and st.section_logic or "")
+	self.fld_filename:SetText(st and st.ini_filename or "")
+	self.object = st and st.object and id
+	for _, name in ipairs({ "btn_set", "btn_revert", "btn_reload" }) do
+		self[name]:Enable(self.object ~= nil and self.object ~= false)
+	end
+
+	local face = obj and dead_air_x64_debug_menu.face_of(obj)
+	self.face:Show(face ~= nil)
+	if face then
+		self.face:InitTexture(type(face) == "table" and face.file or face)
+		local piece = type(face) == "table" and Frect():set(face.x, face.y, face.x + face.w, face.y + face.h) or self.face:GetTextureRect()
+		-- The middle of the picture in the proportions of the frame.
+		local wide, high = piece.x2 - piece.x1, piece.y2 - piece.y1
+		local w, h = math.min(wide, high * 0.8), math.min(high, wide / 0.8)
+		local x, y = piece.x1 + (wide - w) / 2, piece.y1 + (high - h) / 2
+		self.face:SetTextureRect(Frect():set(x, y, x + w, y + h))
+	end
+end
+
+function debug_ui:OnBtnSetLogic()
+	local st = self.object and db.storage[self.object]
+	local section = self.fld_section:GetText() or ""
+	if not (st and st.object and section ~= "") then
+		return
+	end
+	local scheme = utils.get_scheme_by_section(section)
+	if not scheme then
+		self:Print(say("st_dev_no_scheme", section), "negative")
+		return
+	end
+	axr_logic.set_new_scheme_and_logic(st.object,scheme,section,self.fld_logic:GetText(),nil,self.fld_filename:GetText())
+	self:Print(say("st_dev_logic_set", st.object:name()), "good")
+end
+
+function debug_ui:OnBtnRevertLogic()
+	local st = self.object and db.storage[self.object]
+	if st and st.object then
+		axr_logic.restore_scheme_and_logic(st.object)
+		self:Print(say("st_dev_logic_reverted", st.object:name()), "good")
+		self:ShowObject(self.object)
+	end
+end
+
+function debug_ui:OnBtnReloadIni()
+	local st = self.object and db.storage[self.object]
+	if st and st.object then
+		st.ini = xr_logic.get_customdata_or_ini_file(st.object, st.ini_filename)
+		xr_logic.switch_to_section(st.object,nil,nil)
+		self:Print(say("st_dev_logic_reloaded", st.object:name()), "good")
+		self:ShowObject(self.object)
+	end
+end
+
+------------------------------------------------------------
+-- Levels and effects
+------------------------------------------------------------
+function debug_ui:FillLevelList()
+	local levels = {}
+	for _, name in pairs(alun_utils.collect_section(game_ini(),"level_maps_single")) do
+		table.insert(levels, { name = name, words = game.translate_string(name) })
+	end
+	table.sort(levels, function(a, b) return a.words < b.words end)
+
+	for _, one in ipairs(levels) do
+		local item = set_list_text(self.levels_list:GetItemHeight())
+		item.sect:SetText(one.words)
+		item.name = one.name
+		self.levels_list:AddExistingItem(item)
+	end
+end
+
+function debug_ui:JumpLevel()
+	local item = self.levels_list:GetSelectedItem()
+	if item then
+		self:OnQuit()
+		_G.JumpToLevel(item.name)
+	end
+end
+
+function debug_ui:FillAnim()
+	fill_effects(self.anims_list)
+end
+
+function debug_ui:OnListItemClicked()
+	if self:PressedAgain() then
+		self:OnStartAnim()
+	end
+end
+
+function debug_ui:OnStartAnim()
+	local item = self.anims_list:GetSelectedItem()
+	if item then
+		show_effect(item)
+		self:OnQuit()
+	end
+end
+
+function debug_ui:OnStartHudAnim()
+	self:OnQuit()
+	anim_ui(get_hud()):ShowDialog(true)
+end
+
+------------------------------------------------------------
+-- The icons
+------------------------------------------------------------
+function debug_ui:FillEditorList(name)
+	self:FillSections(self.editor_spawn_list, "tab_editor", name)
+	self.edited = nil
+	self.addons = {}
+	self:ShowIcon()
+end
+
+function debug_ui:OnSelectEditorSectionList()
+	self:FillEditorList(id_to_spawn_table[self.editor_sections_list:CurrentID()])
+end
+
+function debug_ui:OnEditorTriggerSectionSelection()
+	local item = self.editor_spawn_list:GetSelectedItem()
+	if not item then
+		return
+	end
+	local section = item.sect:GetText()
+	local ini = system_ini()
+	self.edited = section
+	self.icon = icon_of(section)
+	self.fld_icon_x:SetText(tostring(self.icon.x))
+	self.fld_icon_y:SetText(tostring(self.icon.y))
+	self.fld_icon_width:SetText(tostring(self.icon.w))
+	self.fld_icon_height:SetText(tostring(self.icon.h))
+
+	-- What is drawn over the icon. key: the beginning of the names of its offset; holder: the section they are written in.
+	self.addons = {}
+	local function add(name, key, holder, picture)
+		if name and ini:section_exist(name) then
+			table.insert(self.addons, { name = name, key = key, holder = holder or section, picture = picture or name })
+		end
+	end
+	add(ini:r_string_ex(section, "silencer_name"), "silencer")
+	add(ini:r_string_ex(section, "grenade_launcher_name"), "grenade_launcher")
+	for _, scope in pairs(alun_utils.parse_list(ini,section,"scopes_sect") or {}) do
+		add(scope, "scope", scope, ini:section_exist(scope) and ini:r_string_ex(scope, "scope_name"))
+	end
+	local layers = 0
+	repeat
+		layers = layers + 1
+		local layer = ini:r_string_ex(section, layers .. "icon_layer")
+		add(layer, layers .. "icon_layer")
+	until not layer
+
+	self.addon_list:ClearList()
+	self.addon_list:AddItem(say("st_dev_no_addon"), 0)
+	for i, addon in ipairs(self.addons) do
+		self.addon_list:AddItem(addon.name, i)
+	end
+	self.addon_list:SetCurrentID(layers > 1 and #self.addons or 0)
+	self:OnEditorTriggerAddonSectionSelection()
+end
+
+function debug_ui:OnEditorTriggerAddonSectionSelection()
+	local ini = system_ini()
+	local addon = self.addons and self.addons[self.addon_list:CurrentID()]
+	self.addon = addon
+	if addon then
+		addon.x = ini:r_float_ex(addon.holder, addon.key .. "_x") or 0
+		addon.y = ini:r_float_ex(addon.holder, addon.key .. "_y") or 0
+		addon.scale = ini:r_float_ex(addon.holder, addon.key .. "_scale") or 1
+		addon.icon = icon_of(addon.picture)
+	end
+	self.fld_addon_offset_x:SetText(addon and tostring(addon.x) or "")
+	self.fld_addon_offset_y:SetText(addon and tostring(addon.y) or "")
+	self:ShowIcon()
+end
+
+function debug_ui:Number(name)
+	return tonumber(self["fld_" .. name]:GetText())
+end
+
+function debug_ui:StepNumber(name, step)
+	local value = self:Number(name)
+	if value then
+		self["fld_" .. name]:SetText(tostring(value + step))
+		self:OnEditIcon()
+	end
+end
+
+function debug_ui:OnEditIconX()
+	self:OnEditIcon()
+end
+
+function debug_ui:OnEditIconY()
+	self:OnEditIcon()
+end
+
+function debug_ui:OnEditIconW()
+	self:OnEditIcon()
+end
+
+function debug_ui:OnEditIconH()
+	self:OnEditIcon()
+end
+
+function debug_ui:OnEditIconOffX()
+	self:OnEditIcon()
+end
+
+function debug_ui:OnEditIconOffY()
+	self:OnEditIcon()
+end
+
+function debug_ui:OnEditIcon()
+	self:ShowIcon()
+end
+
+-- The icon by the numbers in the fields: in its frame and on the sheet. A cell of the sheet is 50 of its pixels.
+function debug_ui:ShowIcon()
+	self.editor_said:Show(false)
+	self.editor_refused:Show(false)
+	local x, y, w, h = self:Number("icon_x"), self:Number("icon_y"), self:Number("icon_width"), self:Number("icon_height")
+	local shown = self.edited ~= nil and x ~= nil and y ~= nil and w ~= nil and h ~= nil and w > 0 and h > 0
+	self.editor_icon:Show(shown)
+	self.icon_square:Show(shown and self.ui_icon_equipment:IsShown())
+	self.btn_editor_save:Enable(shown)
+
+	local sheet, cell = self.ui_icon_equipment, self.icon_cell
+	local columns, lines = math.floor(sheet:GetWidth() / cell.x + 0.5), math.floor(sheet:GetHeight() / cell.y + 0.5)
+	local texture = shown and self.icon.texture or "ui\\ui_icon_equipment"
+	-- The part of the sheet that has the whole icon.
+	local left = shown and x + w > columns and math.floor(x + (w - columns) / 2) or 0
+	local top = shown and y + h > lines and math.floor(y + (h - lines) / 2) or 0
+	sheet:InitTexture(texture)
+	sheet:SetTextureRect(Frect():set(left * 50, top * 50, (left + columns) * 50, (top + lines) * 50))
+	if not shown then
+		self.editor_icon_addon:Show(false)
+		return
+	end
+	self.icon_square:SetWndPos(sheet:GetWndPos().x + (x - left) * cell.x, sheet:GetWndPos().y + (y - top) * cell.y)
+	self.icon_square:SetWndSize(w * cell.x, h * cell.y)
+
+	local back = self.editor_icon_back
+	local side = math.min(2.4, back:GetWidth() * 0.94 / (w * cell.x), back:GetHeight() * 0.94 / (h * cell.y))
+	local at_x = back:GetWndPos().x + (back:GetWidth() - w * cell.x * side) / 2
+	local at_y = back:GetWndPos().y + (back:GetHeight() - h * cell.y * side) / 2
+	local function put(static, texture, x, y, w, h, at_x, at_y, scale)
+		static:InitTexture(texture)
+		static:SetTextureRect(Frect():set(x * 50, y * 50, (x + w) * 50, (y + h) * 50))
+		static:SetWndPos(at_x, at_y)
+		static:SetWndSize(w * cell.x * scale, h * cell.y * scale)
+	end
+	put(self.editor_icon, texture, x, y, w, h, at_x, at_y, side)
+
+	local addon, off_x, off_y = self.addon, self:Number("addon_offset_x"), self:Number("addon_offset_y")
+	self.editor_icon_addon:Show(addon ~= nil and off_x ~= nil and off_y ~= nil)
+	if self.editor_icon_addon:IsShown() then
+		local icon = addon.icon
+		put(self.editor_icon_addon, icon.texture, icon.x, icon.y, icon.w, icon.h,
+			at_x + off_x / 50 * cell.x * side, at_y + off_y / 50 * cell.y * side, side * addon.scale)
+	end
+end
+
+-- Only what differs is written.
+function debug_ui:OnEditorSave()
+	if not self.edited then
+		return
+	end
+	local function changed(values, was)
+		local found
+		for key, value in pairs(values) do
+			if value ~= was[key] then
+				found = found or {}
+				found[key] = value
+			end
+		end
+		return found
+	end
+
+	local icon, addon = self.icon, self.addon
+	local grid = changed({ inv_grid_x = self:Number("icon_x"), inv_grid_y = self:Number("icon_y"), inv_grid_width = self:Number("icon_width"),
+		inv_grid_height = self:Number("icon_height") }, { inv_grid_x = icon.x, inv_grid_y = icon.y, inv_grid_width = icon.w, inv_grid_height = icon.h })
+	local offset = addon and changed({ [addon.key .. "_x"] = self:Number("addon_offset_x"), [addon.key .. "_y"] = self:Number("addon_offset_y") },
+		{ [addon.key .. "_x"] = addon.x, [addon.key .. "_y"] = addon.y })
+
+	local saved = true
+	if grid then
+		saved = write_section(self.edited, grid)
+	end
+	if offset then
+		saved = write_section(addon.holder, offset) and saved
+	end
+	if saved then
+		icon.x, icon.y, icon.w, icon.h = self:Number("icon_x"), self:Number("icon_y"), self:Number("icon_width"), self:Number("icon_height")
+		if addon then
+			addon.x, addon.y = self:Number("addon_offset_x"), self:Number("addon_offset_y")
+		end
+	end
+	self.editor_said:Show(saved)
+	self.editor_refused:Show(not saved)
+end
+
+------------------------------------------------------------
+-- The pages. What they hold belongs to the window: owner.
+------------------------------------------------------------
+class "debug_ui_spawner" (CUIWindow)
+function debug_ui_spawner:__init(owner, binds) super()
+	self.owner = owner
+end
+function debug_ui_spawner:__finalize()
+
+end
+
+function debug_ui_spawner:InitControls(x, y, xml, owner)
+	self:SetAutoDelete(true)
+	xml:InitAutoStaticGroup("tab_spawner", self)
+
+	xml:InitStatic("tab_spawner:list_frame", self)
+	owner.sections_list = xml:InitComboBox("tab_spawner:list_sections", self)
+	owner:Register(owner.sections_list, "list_sections")
+	owner.spawn_list = xml:InitListBox("tab_spawner:list",self)
+	owner.spawn_list:ShowSelectedItem(true)
+	owner:Register(owner.spawn_list, "list_window")
+
+	owner.spawn_picture = xml:InitItemIcon("tab_spawner:item", self)
+	owner.check_to_actor = xml:InitCheck("tab_spawner:check_own_to_actor",self)
+	owner.check_to_actor:SetCheck(true)
+
+	xml:InitStatic("tab_spawner:cap_spawn", self)
+	owner.fld_spawn = xml:InitEditBox("tab_spawner:fld_spawn", self)
+	owner:Register(xml:Init3tButton("tab_spawner:btn_spawn",self), "btn_spawn")
+
+	xml:InitStatic("tab_spawner:cap_spawn_squad", self)
+	owner.fld_spawn_squad = xml:InitEditBox("tab_spawner:fld_spawn_squad", self)
+	xml:InitStatic("tab_spawner:cap_smarts", self)
+	owner.smarts_list = xml:InitComboBox("tab_spawner:list_smarts", self)
+	owner:Register(xml:Init3tButton("tab_spawner:btn_spawn_squad",self), "btn_spawn_squad")
+
+	owner.smarts = {}
+	for _, t in pairs(SIMBOARD.smarts) do
+		if (t.smrt and t.smrt.online) then
+			table.insert(owner.smarts, t.smrt:name())
+		end
+	end
+	table.sort(owner.smarts)
+	owner.smarts_list:AddItem(say("st_dev_place_actor"), 0)
+	for i, name in ipairs(owner.smarts) do
+		owner.smarts_list:AddItem(name, i)
+	end
+	owner.smarts_list:SetCurrentID(0)
+
+	groups(owner.sections_list, function() return true end)
+	owner:OnSelectSectionList()
+end
+
+-- HUD UI
+class "debug_ui_hud" (CUIWindow)
+function debug_ui_hud:__init(owner, binds) super()
+	self.owner = owner
+end
+function debug_ui_hud:__finalize()
+
+end
+function debug_ui_hud:InitControls(x, y, xml, owner)
+	self:SetAutoDelete(true)
+	xml:InitStatic("tab_hud:cap_focus", self)
+	owner.fld_focus = xml:InitEditBox("tab_hud:fld_focus", self)
+	owner:Register(xml:Init3tButton("tab_hud:btn_focus",self), "btn_focus")
+end
+
+-- object UI
+class "debug_ui_object" (CUIWindow)
+function debug_ui_object:__init(owner, binds) super()
+	self.owner = owner
+end
+function debug_ui_object:__finalize()
+
+end
+function debug_ui_object:InitControls(x, y, xml, owner)
+	self:SetAutoDelete(true)
+	xml:InitAutoStaticGroup("tab_object", self)
+	xml:InitStatic("tab_object:face_back", self)
+	owner.face = xml:InitStatic("tab_object:face", self)
+	for _, name in ipairs({ "find", "id", "section", "logic", "filename" }) do
+		xml:InitStatic("tab_object:cap_" .. name, self)
+		owner["fld_" .. name] = xml:InitEditBox("tab_object:fld_" .. name, self)
+		owner:Register(owner["fld_" .. name], "fld_" .. name)
+	end
+	for _, name in ipairs({ "btn_find", "btn_set", "btn_revert", "btn_reload" }) do
+		owner[name] = xml:Init3tButton("tab_object:" .. name, self)
+		owner:Register(owner[name], name)
+	end
+	owner:ShowObject()
+end
+
+-- ADVANCED UI
+class "debug_ui_advanced" (CUIWindow)
+function debug_ui_advanced:__init(owner, binds) super()
+	self.owner = owner
+end
+function debug_ui_advanced:__finalize()
+
+end
+function debug_ui_advanced:InitControls(x, y, xml, owner)
+	self:SetAutoDelete(true)
+	xml:InitAutoStaticGroup("tab_advanced", self)
+
+	xml:InitStatic("tab_advanced:cap_execute_string", self)
+	owner.fld_execute_string = xml:InitEditBox("tab_advanced:fld_execute_string", self)
+	owner:Register(xml:Init3tButton("tab_advanced:btn_execute_string",self), "btn_execute_string")
+
+	xml:InitStatic("tab_advanced:anim_frame",self)
+	owner.anims_list = xml:InitListBox("tab_advanced:anim_list",self)
+	owner.anims_list:ShowSelectedItem(true)
+	owner:Register(owner.anims_list, "list")
+	owner:FillAnim()
+
+	owner.levels_list = xml:InitListBox("tab_advanced:list",self)
+	owner.levels_list:ShowSelectedItem(true)
+	owner:Register(owner.levels_list, "list_levels_window")
+	owner:FillLevelList()
+end
+
+-- ICON EDITOR
+class "debug_ui_editor" (CUIWindow)
+function debug_ui_editor:__init(owner, binds) super()
+	self.owner = owner
+end
+function debug_ui_editor:__finalize()
+
+end
+function debug_ui_editor:InitControls(x, y, xml, owner)
+	self:SetAutoDelete(true)
+	xml:InitAutoStaticGroup("tab_editor", self)
+
+	xml:InitStatic("tab_editor:list_frame", self)
+	owner.editor_sections_list = xml:InitComboBox("tab_editor:list_sections", self)
+	owner:Register(owner.editor_sections_list, "editor_list_sections")
+	owner.editor_spawn_list = xml:InitListBox("tab_editor:list",self)
+	owner.editor_spawn_list:ShowSelectedItem(true)
+	owner:Register(owner.editor_spawn_list, "editor_list_window")
+
+	owner.editor_icon_back = xml:InitStatic("tab_editor:icon_back",self)
+	owner.editor_icon = xml:InitStatic("tab_editor:icon",self)
+	owner.editor_icon_addon = xml:InitStatic("tab_editor:icon_addon",self)
+	owner.editor_said = xml:InitStatic("tab_editor:said", self)
+	owner.editor_refused = xml:InitStatic("tab_editor:refused", self)
+
+	for node, name in pairs({ x = "icon_x", y = "icon_y", w = "icon_width", h = "icon_height", addon_x = "addon_offset_x", addon_y = "addon_offset_y" }) do
+		xml:InitStatic("tab_editor:cap_" .. node, self)
+		owner["fld_" .. name] = xml:InitEditBox("tab_editor:fld_" .. node, self)
+		owner:Register(owner["fld_" .. name], "fld_" .. name)
+		for _, way in ipairs({ "less_", "more_" }) do
+			owner:Register(xml:Init3tButton("tab_editor:" .. way .. node, self), way .. name)
+		end
+	end
+	owner.addon_list = xml:InitComboBox("tab_editor:list_addon", self)
+	owner:Register(owner.addon_list, "editor_list_addon")
+	owner.btn_editor_save = xml:Init3tButton("tab_editor:btn_save",self)
+	owner:Register(owner.btn_editor_save, "btn_editor_save")
+
+	groups(owner.editor_sections_list, has_icons)
+	owner:OnSelectEditorSectionList()
+end
+
+------------------------------------------------------------
+-- Numbers of an item that are written into its section
+------------------------------------------------------------
+local function init_numbers(window, xml, names)
+	window.flds = names
+	for _, name in ipairs(names) do
+		xml:InitStatic("wnd_attach_editor:form:cap_" .. name, window.form)
+		local control = "fld_attach_" .. name
+		window[control] = xml:InitEditBox("wnd_attach_editor:form:fld_" .. name, window.form)
+		window:Register(window[control], control)
+		window:AddCallback(control, ui_events.EDIT_TEXT_COMMIT, window["On_" .. control], window)
+	end
+end
+
+-- Puts a list of the section into the fields that begin with first.
+local function show_numbers(window, section, key, first)
+	for i, value in ipairs(alun_utils.parse_list(system_ini(),section,key) or {}) do
+		local name = window.flds[first + i - 1]
+		if name then
+			window["fld_attach_" .. name]:SetText(value)
+		end
+	end
+end
+
+-- nil: something in the fields is not a number.
+local function numbers_in(window)
+	local values = {}
+	for _, name in ipairs(window.flds) do
+		values[name] = tonumber(window["fld_attach_" .. name]:GetText())
+		if not values[name] then
+			return nil
+		end
+	end
+	return values
+end
+
+local function escape_closes(window, dik, keyboard_action)
+	local taken = CUIScriptWnd.OnKeyboard(window,dik,keyboard_action)
+	if not taken and keyboard_action == ui_events.WINDOW_KEY_PRESSED and dik == DIK_keys.DIK_ESCAPE then
+		window:OnQuit()
+		return true
+	end
+	return taken
+end
+
+---------------------------------------------------- Attach Offsets
+local _attached
+local _last_section
+
+class "debug_ui_attach" (CUIScriptWnd)
+function debug_ui_attach:__init(owner, binds) super()
+	self:SetWndRect				(Frect():set(0,0,1024,768))
+	self:Enable					(true)
+
+	local xml					= CScriptXmlInit()
+	self.xml = xml
+	xml:ParseFile				("ui_debug_main.xml")
+
+	self:SetAutoDelete(true)
+	self.owner = owner
+	self.need_save = {}
+
+	self.form = xml:InitStatic("wnd_attach_editor:form",self)
+	xml:InitStatic("wnd_attach_editor:form:caption", self.form)
+	xml:InitStatic("wnd_attach_editor:form:cap_pos", self.form)
+	xml:InitStatic("wnd_attach_editor:form:cap_angle", self.form)
+	init_numbers(self, xml, { "x","y","z","rot_x","rot_y","rot_z" })
+
+	self:Register(xml:Init3tButton("wnd_attach_editor:form:btn_attach",self.form), "button_attach_npc")
+	self:AddCallback("button_attach_npc", ui_events.BUTTON_CLICKED, self.OnAttach, self)
+
+	-- The lists open over what stands under them.
+	self.anim_states = xml:InitComboBox("wnd_attach_editor:form:list_states", self.form)
+	self:Register(self.anim_states, "state_list")
+	local states = {}
+	for state in pairs(state_lib.states) do
+		table.insert(states, state)
+	end
+	table.sort(states)
+	for i, state in ipairs(states) do
+		self.anim_states:AddItem(state, i)
+	end
+
+	self.attachable = xml:InitComboBox("wnd_attach_editor:form:list_attach", self.form)
+	self:Register(self.attachable, "attach_list")
+	local sys_ini = system_ini()
+	for i, section in ipairs(alun_utils.parse_list(sys_ini,"stalker","attachable_items") or {}) do
+		if (sys_ini:section_exist(section)) then
+			self.attachable:AddItem(section, i)
+		end
+	end
+
+	self:AddCallback("attach_list", ui_events.LIST_ITEM_SELECT, self.OnAttachListSelect, self)
+	self:AddCallback("state_list", ui_events.LIST_ITEM_SELECT, self.OnStateListSelect, self)
+end
+function debug_ui_attach:__finalize()
+
+end
+
+-- nil: nothing is chosen.
+function debug_ui_attach:Section()
+	local section = self.attachable:GetText()
+	return section and section ~= "" and system_ini():section_exist(section) and section or nil
+end
+
+function debug_ui_attach:OnAttachListSelect()
+	self.need_save = {}
+	local section = self:Section()
+	if section then
+		show_numbers(self, section, "attach_position_offset", 1)
+		show_numbers(self, section, "attach_angle_offset", 4)
+	end
+end
+
+function debug_ui_attach:OnStateListSelect()
+	local state = self.anim_states:GetText()
+	local npc = xrs_debug_tools.get_debug_npc()
+	if not (state and state_lib.states[state] and npc and npc:id() ~= 0) then
+		return
+	end
+	db.storage[npc:id()].debug_state = state
+	state_mgr.set_state(npc, state,nil, nil, nil, { fast_set = true })
+end
+
+function debug_ui_attach:OnAttachSave(section)
+	local vals = numbers_in(self)
+	local changed = self.need_save
+	if not vals then
+		return
+	end
+	local keys = {}
+	if (changed.x or changed.y or changed.z) then
+		keys.attach_position_offset = vals.x .. ", " .. vals.y .. ", " .. vals.z
+	end
+	if (changed.rot_x or changed.rot_y or changed.rot_z) then
+		keys.attach_angle_offset = vals.rot_x .. ", " .. vals.rot_y .. ", " .. vals.rot_z
+	end
+	if next(keys) and write_section(section, keys) then
+		self.need_save = {}
+	end
+end
+function debug_ui_attach:On_fld_attach_x()
+	self:OnEditAttach("x")
+end
+function debug_ui_attach:On_fld_attach_y()
+	self:OnEditAttach("y")
+end
+function debug_ui_attach:On_fld_attach_z()
+	self:OnEditAttach("z")
+end
+function debug_ui_attach:On_fld_attach_rot_x()
+	self:OnEditAttach("rot_x")
+end
+function debug_ui_attach:On_fld_attach_rot_y()
+	self:OnEditAttach("rot_y")
+end
+function debug_ui_attach:On_fld_attach_rot_z()
+	self:OnEditAttach("rot_z")
+end
+function debug_ui_attach:OnEditAttach(fld)
+	local section = self:Section()
+	local itm = _attached and level.object_by_id(_attached)
+	if not (section and itm and section == itm:section()) then
+		return
+	end
+	self.need_save[fld] = true
+	self:OnAttachSave(section)
+	itm:attachable_item_load_attach(section)
+end
+function debug_ui_attach:OnKeyboard(dik, keyboard_action)
+	return escape_closes(self, dik, keyboard_action)
+end
+local function delayed_attach(id)
+	local itm = id and level.object_by_id(id)
+	if (itm) then
+		itm:enable_attachable_item(true)
+		_attached = itm:id()
+		return true
+	end
+	return false
+end
+function debug_ui_attach:OnAttach()
+	local npc = xrs_debug_tools.get_debug_npc()
+	local section = self:Section()
+	if not (section and npc and npc:id() ~= 0) then
+		return
+	end
+
+	if (_last_section ~= section) then
+		_last_section = section
+		local itm = _attached and level.object_by_id(_attached)
+		if (itm) then
+			itm:enable_attachable_item(false)
+		end
+		_attached = nil
+	end
+
+	local itm = npc:object(section)
+	if not (itm) then
+		local se_itm = alife():create(section,npc:position(),npc:level_vertex_id(),npc:game_vertex_id(),npc:id())
+		if (se_itm) then
+			CreateTimeEvent(se_itm.id,"delayed_attach",1,delayed_attach,se_itm.id)
+		end
+	else
+		if (_attached) then
+			itm:enable_attachable_item(false)
+		end
+		_attached = itm:id()
+		CreateTimeEvent(itm:id(),"delayed_attach",1,delayed_attach,itm:id())
+	end
+end
+function debug_ui_attach:OnQuit()
+	self:HideDialog()
+end
+------------------------------------------------------------------------------------
+-- The effects over the game: the world behind the list shows the chosen one.
+class "anim_ui" (CUIScriptWnd)
+function anim_ui:__init() super()
+	self:InitControls()
+	self:InitCallBacks()
+end
+
+function anim_ui:__finalize() end
+
+function anim_ui:Update()
+	CUIScriptWnd.Update(self)
+end
+
+function anim_ui:InitCallBacks()
+	self:AddCallback("list", ui_events.LIST_ITEM_CLICKED, self.OnStartAnim,self)
+end
+
+function anim_ui:InitControls()
+	self:SetWndRect				(Frect():set(0,0,1024,768))
+	self:Enable					(true)
+	local xml					= CScriptXmlInit()
+	xml:ParseFile				("ui_debug_main.xml")
+
+	xml:InitStatic("anim_frame",self)
+	xml:InitHintStrip("anim_frame:hint_strip", self)
+	self.anims_list = xml:InitListBox("anim_list",self)
+	self.anims_list:ShowSelectedItem(true)
+	self:Register(self.anims_list, "list")
+	self:FillAnim()
+end
+
+function anim_ui:FillAnim()
+	fill_effects(self.anims_list)
+end
+
+function anim_ui:OnStartAnim()
+	local item = self.anims_list:GetSelectedItem()
+	if item then
+		show_effect(item)
+	end
+end
+
+function anim_ui:OnKeyboard(dik, keyboard_action)
+	return escape_closes(self, dik, keyboard_action)
+end
+
+function anim_ui:OnQuit()
+	self:HideDialog()
+end
+----------------------------------------------------------------------------
+-- 3D UI offset Editor
+----------------------------------------------------------------------------
+class "debug_ui_3d" (CUIScriptWnd)
+function debug_ui_3d:__init(owner, binds) super()
+	self:SetWndRect				(Frect():set(0,0,1024,768))
+	self:Enable					(true)
+
+	local xml					= CScriptXmlInit()
+	self.xml = xml
+	xml:ParseFile				("ui_debug_main.xml")
+
+	self:SetAutoDelete(true)
+	self.owner = owner
+
+	self.form = xml:InitStatic("wnd_attach_editor:form",self)
+	xml:InitStatic("wnd_attach_editor:form:caption", self.form):SetTextST("st_dev_screen")
+	self:Register(xml:Init3tButton("wnd_attach_editor:form:btn_save",self.form), "btn_ui_3d")
+	self:AddCallback("btn_ui_3d", ui_events.BUTTON_CLICKED, self.OnAttach, self)
+
+	xml:InitStatic("wnd_attach_editor:form:cap_pos", self.form)
+	xml:InitStatic("wnd_attach_editor:form:cap_angle", self.form)
+	xml:InitStatic("wnd_attach_editor:form:cap_size", self.form)
+	init_numbers(self, xml, { "x","y","z","rot_x","rot_y","rot_z","size_x","size_y" })
+
+	self:Reset()
+end
+function debug_ui_3d:__finalize()
+
+end
+
+-- The section of the hands with the item, of a weapon or a detector.
+function debug_ui_3d:HudSection()
+	local itm = db.actor:active_item() or db.actor:active_detector()
+	return itm and system_ini():r_string_ex(itm:section(),"hud"), itm
+end
+
+function debug_ui_3d:Reset()
+	local hud_section = self:HudSection()
+	if hud_section then
+		show_numbers(self, hud_section, "hud_ui_pos", 1)
+		show_numbers(self, hud_section, "hud_ui_rot", 4)
+		show_numbers(self, hud_section, "hud_ui_size", 7)
+	end
+end
+function debug_ui_3d:OnAttachSave(section)
+	local vals = numbers_in(self)
+	if not vals then
+		return
+	end
+	write_section(section, { hud_ui_pos = vals.x .. ", " .. vals.y .. ", " .. vals.z, hud_ui_rot = vals.rot_x .. ", " .. vals.rot_y .. ", " .. vals.rot_z,
+		hud_ui_size = vals.size_x .. ", " .. vals.size_y })
+	local _, itm = self:HudSection()
+	if (itm) then
+		itm:reset_3d_ui()
+	end
+end
+function debug_ui_3d:On_fld_attach_x()
+	self:OnEditAttach("x")
+end
+function debug_ui_3d:On_fld_attach_y()
+	self:OnEditAttach("y")
+end
+function debug_ui_3d:On_fld_attach_z()
+	self:OnEditAttach("z")
+end
+function debug_ui_3d:On_fld_attach_rot_x()
+	self:OnEditAttach("rot_x")
+end
+function debug_ui_3d:On_fld_attach_rot_y()
+	self:OnEditAttach("rot_y")
+end
+function debug_ui_3d:On_fld_attach_rot_z()
+	self:OnEditAttach("rot_z")
+end
+function debug_ui_3d:On_fld_attach_size_x()
+	self:OnEditAttach("size_x")
+end
+function debug_ui_3d:On_fld_attach_size_y()
+	self:OnEditAttach("size_y")
+end
+function debug_ui_3d:OnEditAttach(fld)
+	self:OnAttach()
+end
+function debug_ui_3d:OnAttach()
+	local hud_section = self:HudSection()
+	if (hud_section) then
+		self:OnAttachSave(hud_section)
+	end
+end
+function debug_ui_3d:OnKeyboard(dik, keyboard_action)
+	return escape_closes(self, dik, keyboard_action)
+end
+function debug_ui_3d:OnQuit()
+	self:HideDialog()
+end

@@ -233,10 +233,23 @@ bool CUITabControl::SetNextActiveTab(bool next, bool loop)
 }
 
 // The bumpers' signs at both ends of the row they turn, while the window takes the input: the PDA is read on the move too.
+bool CUITabControl::PadSigns() const
+{
+    return UIPadGlyph::InUse() && GetUICursor().IsVisible() && GetAcceleratorsMode() && m_TabsArr.size() > 1;
+}
+
+void CUITabControl::Update()
+{
+    inherited::Update();
+    if (m_padSigns != PadSigns())
+        Stale();
+}
+
 void CUITabControl::Draw()
 {
     inherited::Draw();
-    if (!UIPadGlyph::InUse() || !GetUICursor().IsVisible() || !GetAcceleratorsMode() || m_TabsArr.size() < 2)
+    m_padSigns = PadSigns();
+    if (!m_padSigns)
         return;
 
     constexpr float size = 22.f;
@@ -244,8 +257,17 @@ void CUITabControl::Draw()
     Frect first, last;
     m_TabsArr.front()->GetAbsoluteRect(first);
     m_TabsArr.back()->GetAbsoluteRect(last);
-    UIPadGlyph::Draw(GetActionDik(kUI_TAB_PREV, 2), { first.lt.x - aside, (first.lt.y + first.rb.y) * 0.5f }, size);
-    UIPadGlyph::Draw(GetActionDik(kUI_TAB_NEXT, 2), { last.rb.x + aside, (last.lt.y + last.rb.y) * 0.5f }, size);
+    const int before = GetActionDik(kUI_TAB_PREV, 2), after = GetActionDik(kUI_TAB_NEXT, 2);
+    // Of tabs that stand in a column: over the first and under the last.
+    if (fsimilar(first.lt.x, last.lt.x))
+    {
+        const float x = first.lt.x + aside * 2.f;
+        UIPadGlyph::Draw(before, { x, first.lt.y - size * 0.9f }, size);
+        UIPadGlyph::Draw(after, { x, last.rb.y + size * 0.9f }, size);
+        return;
+    }
+    UIPadGlyph::Draw(before, { first.lt.x - aside, (first.lt.y + first.rb.y) * 0.5f }, size);
+    UIPadGlyph::Draw(after, { last.rb.x + aside, (last.lt.y + last.rb.y) * 0.5f }, size);
 }
 
 bool CUITabControl::OnKeyboardAction(int dik, EUIMessages keyboard_action)

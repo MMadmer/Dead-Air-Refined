@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\pda_pages_layout.py: change it there. -->
+<w>
+    <main_wnd x="0" y="49.78" width="961.42" height="630.04">
+        <auto_static x="0" y="453.69" width="961.42" height="9.96" shape="rail"/>
+    </main_wnd>
+    <frame x="0" y="0" width="961.42" height="52.62" shape="net"/>
+    <center_background x="0" y="52.62" width="961.42" height="401.07">
+        <auto_static x="0" y="0" width="961.42" height="5.69" shape="bar"/>
+        <auto_static x="177.78" y="-52.62" width="5.69" height="453.69" shape="bar"/>
+        <auto_static x="283.02" y="-52.62" width="5.69" height="453.69" shape="bar"/>
+    </center_background>
+    <btn_to_text x="11.38" y="16.36" width="163.56" height="19.91">
+        <shape style="check"/>
+        <text font="letterica16" align="l" vert_align="c" color="$text">st_pda_display_values</text>
+    </btn_to_text>
+    <tab x="0" y="0" width="961.42" height="453.69" first="290.84">
+        <caption x="0" y="0" width="2.84" height="2.84"/>
+        <portrait x="201.96" y="4.27" width="62.58" height="44.09" stretch="1">
+            <auto_static x="0" y="0" width="62.58" height="44.09" shape="portrait_frame"/>
+        </portrait>
+        <faction x="0" y="7.11" width="38.4" height="38.4" stretch="1">
+        </faction>
+        <cell x="0" y="0" width="64" height="43.38"/>
+        <list x="3.56" y="60.44" width="954.31" height="390.4" columns="1" row_height="43.38" gap="0" margin="0" bar_width="7.11">
+            <track shape="scroll_track"/>
+            <thumb shape="scroll_thumb"/>
+        </list>
+        <row x="0" y="0" width="954.31" height="43.38" shape="list_row_marks">
+            <sign x="7.82" y="5.33" width="32.71" height="32.71" stretch="1">
+            </sign>
+            <name x="51.91" y="0" width="120.89" height="43.38">
+                <text font="graffiti19" align="l" vert_align="c" color="$screen_ink"></text>
+            </name>
+            <player x="179.91" y="0" width="99.56" height="43.38">
+                <text font="graffiti19" align="c" vert_align="c" color="$screen_ink"></text>
+            </player>
+            <self x="0" y="0" width="27.02" height="27.02" stretch="1">
+                <texture a="71"/>
+            </self>
+            <cell_sign x="0" y="0" width="18.49" height="18.49"/>
+            <cell x="0" y="0" width="64" height="21.33">
+                <text font="letterica18" align="c" vert_align="c" color="$screen_dim"></text>
+            </cell>
+        </row>
+    </tab>
+    <companion_frame x="0" y="463.64" width="961.42" height="34.13" shape="net"/>
+    <companion_background x="0" y="463.64" width="961.42" height="39.82">
+        <auto_static x="0" y="34.13" width="961.42" height="5.69" shape="bar"/>
+        <auto_static x="14.22" y="0" width="213.33" height="34.13">
+            <text font="graffiti19" align="l" vert_align="c" color="$screen_ink">pda_companions_header</text>
+        </auto_static>
+    </companion_background>
+    <btn_all x="388.27" y="466.49" width="184.89" height="28.44">
+        <shape style="button"/>
+        <text font="graffiti19" align="c" vert_align="c">st_pda_order_to_all</text>
+    </btn_all>
+    <auto_check x="797.87" y="470.76" width="149.33" height="19.91">
+        <shape style="check"/>
+        <text font="letterica18" align="l" vert_align="c" color="$text">pda_companions_auto</text>
+    </auto_check>
+    <companion_wnd x="4.27" y="505.6" width="952.89" height="122.31" columns="3" row_height="122.31" gap="2.84" margin="0" bar_width="7.11">
+        <track shape="scroll_track"/>
+        <thumb shape="scroll_thumb"/>
+    </companion_wnd>
+    <companion_item x="0" y="0" width="234.67" height="122.31" shape="list_row_marks">
+        <portrait x="7.11" y="7.11" width="106.67" height="75.38" stretch="1">
+            <auto_static x="0" y="0" width="106.67" height="75.38" shape="portrait_frame"/>
+        </portrait>
+        <faction x="7.11" y="88.18" width="28.44" height="28.44" stretch="1">
+        </faction>
+        <attitude x="24.18" y="105.24" width="12.8" height="12.8"/>
+        <name x="123.73" y="5.69" width="68.27" height="22.76">
+            <text font="graffiti19" align="l" vert_align="c" color="$screen_ink"></text>
+        </name>
+        <leader x="204.8" y="8.53" width="17.07" height="17.07" kind="star" fill="$warn"/>
+        <auto_static x="123.73" y="42.67" width="17.07" height="17.07">
+            <shape kind="runner" fill="$screen_dim"/>
+        </auto_static>
+        <place x="149.33" y="42.67" width="71.11" height="17.07">
+            <text font="letterica16" align="l" vert_align="c" color="$screen_ink"></text>
+        </place>
+        <heart x="123.73" y="73.96" width="17.07" height="17.07" kind="heart" fill="$screen_ink"/>
+        <health x="149.33" y="74.67" width="71.11" height="14.22" kind="ticks" fill="$screen_ink" line="$tick_off" segment="2.8" gap="2.1"/>
+    </companion_item>
+    <companion_sheet x="0" y="0" width="314.79" height="307.2" shape="tooltip">
+        <name x="14.22" y="7.11" width="193.9" height="28.44">
+            <text font="graffiti22" align="l" vert_align="c" color="$screen_ink"></text>
+        </name>
+        <rank x="208.12" y="9.96" width="92.44" height="22.76">
+            <text font="letterica16" align="r" vert_align="c" color="$screen_dim"></text>
+        </rank>
+        <pin x="14.22" y="44.09" width="18.49" height="18.49" kind="pin" fill="$screen_dim"/>
+        <level x="39.82" y="42.67" width="260.74" height="21.33">
+            <text font="letterica18" align="l" vert_align="c" color="$screen_ink"></text>
+        </level>
+        <auto_static x="11.38" y="73.96" width="292.03" height="1.07" shape="rule"/>
+        <auto_static x="14.22" y="79.64" width="286.34" height="25.6">
+            <text font="letterica16" align="l" vert_align="c" color="$screen_dim">st_mm_pda_movement</text>
+        </auto_static>
+        <move x="143.17" y="79.64" width="157.39" height="25.6">
+            <text font="letterica16" align="r" vert_align="c" color="$screen_ink"></text>
+        </move>
+        <auto_static x="14.22" y="105.24" width="286.34" height="25.6">
+            <text font="letterica16" align="l" vert_align="c" color="$screen_dim">st_mm_pda_combat</text>
+        </auto_static>
+        <combat x="143.17" y="105.24" width="157.39" height="25.6">
+            <text font="letterica16" align="r" vert_align="c" color="$screen_ink"></text>
+        </combat>
+        <auto_static x="14.22" y="130.84" width="286.34" height="25.6">
+            <text font="letterica16" align="l" vert_align="c" color="$screen_dim">st_mm_pda_keep_distance</text>
+        </auto_static>
+        <distance x="143.17" y="130.84" width="157.39" height="25.6">
+            <text font="letterica16" align="r" vert_align="c" color="$screen_ink"></text>
+        </distance>
+        <auto_static x="14.22" y="156.44" width="286.34" height="25.6">
+            <text font="letterica16" align="l" vert_align="c" color="$screen_dim">st_mm_pda_stealth</text>
+        </auto_static>
+        <stealth x="284.92" y="161.42" width="15.64" height="15.64" kind="check" fill="$screen_ink" border="2"/>
+        <auto_static x="14.22" y="182.04" width="286.34" height="25.6">
+            <text font="letterica16" align="l" vert_align="c" color="$screen_dim">st_mm_pda_dismissable</text>
+        </auto_static>
+        <may_go x="284.92" y="187.02" width="15.64" height="15.64" kind="check" fill="$screen_ink" border="2"/>
+        <auto_static x="14.22" y="207.64" width="286.34" height="25.6">
+            <text font="letterica16" align="l" vert_align="c" color="$screen_dim">st_mm_pda_level_travel</text>
+        </auto_static>
+        <may_travel x="284.92" y="212.62" width="15.64" height="15.64" kind="check" fill="$screen_ink" border="2"/>
+        <auto_static x="11.38" y="238.93" width="292.03" height="1.07" shape="rule"/>
+        <auto_static x="49.38" y="247.47" width="21.33" height="21.33">
+            <shape kind="crosshair" fill="$screen_dim"/>
+        </auto_static>
+        <stalkers x="11.38" y="271.64" width="97.34" height="22.76">
+            <text font="graffiti19" align="c" vert_align="c" color="$screen_ink"></text>
+        </stalkers>
+        <auto_static x="146.73" y="247.47" width="21.33" height="21.33">
+            <shape kind="claw" fill="$screen_dim"/>
+        </auto_static>
+        <mutants x="108.72" y="271.64" width="97.34" height="22.76">
+            <text font="graffiti19" align="c" vert_align="c" color="$screen_ink"></text>
+        </mutants>
+        <auto_static x="244.07" y="247.47" width="21.33" height="21.33">
+            <shape kind="gem" fill="$screen_dim"/>
+        </auto_static>
+        <artefacts x="206.06" y="271.64" width="97.34" height="22.76">
+            <text font="graffiti19" align="c" vert_align="c" color="$screen_ink"></text>
+        </artefacts>
+    </companion_sheet>
+    <orders x="0" y="0" width="314.79" height="275.91">
+        <auto_static x="-7.82" y="-5.69" width="330.43" height="291.56" shape="shadow"/>
+        <auto_static x="0" y="0" width="314.79" height="275.91" shape="menu"/>
+        <row x="5.69" y="5.69" width="303.41" height="44.09" shape="list_row_marks">
+            <name x="12.8" y="0" width="117.1" height="44.09">
+                <text font="letterica18" align="l" vert_align="c" color="$screen_ink"></text>
+            </name>
+            <value x="129.9" y="0" width="163.56" height="44.09">
+                <text font="letterica18" align="c" vert_align="c" color="$screen_ink"></text>
+            </value>
+            <check x="201.72" y="12.09" width="19.91" height="19.91" fill="$inset" line="$panel_edge" border="1.4"/>
+            <mark x="204.56" y="14.93" width="14.22" height="14.22" kind="check" fill="$accent" border="2"/>
+            <less x="129.9" y="17.07" width="9.96" height="9.96" kind="chevron" fill="$text" border="2" turn="1"/>
+            <more x="283.5" y="17.07" width="9.96" height="9.96" kind="chevron" fill="$text" border="2" turn="3"/>
+        </row>
+    </orders>
+    <hint_wnd x="0" y="0" width="234.67" height="71.11">
+        <background x="0" y="0" width="234.67" height="71.11" shape="tooltip"/>
+        <text x="12.8" y="10.67" width="209.07" height="46.93">
+            <text font="letterica16" align="l" vert_align="t" color="$screen_ink" complex_mode="1"></text>
+        </text>
+    </hint_wnd>
+</w>

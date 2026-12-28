@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="st_dax64_save_quick">
+		<text>Quick save</text>
+	</string>
+	<string id="st_dax64_save_auto">
+		<text>Autosave</text>
+	</string>
+	<string id="st_dax64_save_campfire">
+		<text>At a campfire</text>
+	</string>
+	<string id="st_dax64_save_sleep">
+		<text>Before sleep</text>
+	</string>
+	<string id="st_dax64_save_morning">
+		<text>morning</text>
+	</string>
+	<string id="st_dax64_save_day">
+		<text>day</text>
+	</string>
+	<string id="st_dax64_save_evening">
+		<text>evening</text>
+	</string>
+	<string id="st_dax64_save_night">
+		<text>night</text>
+	</string>
+	<string id="st_dax64_set_points">
+		<text>Points needed:</text>
+	</string>
+	<string id="ui_st_invalid_saved_game">
+		<text>This save is damaged and cannot be loaded.</text>
+	</string>
+</string_table>

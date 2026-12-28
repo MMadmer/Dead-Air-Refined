@@ -42,6 +42,7 @@ local was_wiping = false
 local pushed = -1
 local pushed_worn = nil
 local pushed_at = 0
+local wet_since = nil
 
 local function mask_worn()
     -- A mask HUD is up. The option is read as well as the HUD: the base driver takes the HUD down
@@ -74,6 +75,8 @@ local function update()
         rate = level.get_rain_exposure() or 0
         if rate < 0 then rate = 0 elseif rate > 1 then rate = 1 end
     end
+    if rate < 0.2 then wet_since = nil elseif not wet_since then wet_since = time_global() end
+
     -- Only when something has actually moved, and in any case once a second: the channels are
     -- ours, but a value that is only ever pushed on change is one lost load screen away from
     -- being stale.
@@ -95,6 +98,15 @@ local function update()
         get_console():execute(string.format("visor_wipe %.2f %.2f", wipe_delay, wipe_len))
     end
     was_wiping = wiping
+end
+
+-- The facts of the lesson about the glass (configs/ui/ui_lessons.xml): drops have stood on it for a while, the hand wipes it.
+function is_glass_wet()
+    return wet_since ~= nil and time_global() - wet_since > 6000
+end
+
+function is_glass_wiped()
+    return was_wiping
 end
 
 function on_game_start()

@@ -1,0 +1,165 @@
+-- The page of the relations. The engine draws it (pda_relations.xml) and asks the functions below for what only the
+-- scripts know: the factions of the table, the companions and their orders.
+
+local SINGLETON = nil
+function get_ui()
+	SINGLETON = SINGLETON or pda_relations_tab()
+	SINGLETON:Reset()
+	return SINGLETON
+end
+
+class "pda_relations_tab" (CUIScriptWnd)
+function pda_relations_tab:__init() super()
+	-- The rows and the columns of the table, in this order.
+	self.list = {
+		"stalker",
+		"dolg",
+		"freedom",
+		"csky",
+		"ecolog",
+		"killer",
+		"army",
+		"bandit",
+		"monolith"
+	}
+	self:InitControls()
+end
+
+function pda_relations_tab:__finalize()
+	SINGLETON = nil
+end
+
+function pda_relations_tab:InitControls()
+	self:SetWndRect(Frect():set(0, 0, 1024, 768))
+	self.page = CScriptXmlInit():InitPdaPage("pda_relations", self)
+end
+
+function pda_relations_tab:Reset()
+	self.to_text = not shows_numbers()
+end
+
+function pda_relations_tab:btn_to_text()
+	show_numbers(self.to_text)
+	self:Reset()
+end
+
+-------------------------------------------------
+-- What the engine asks. The numbers begin with 1.
+-------------------------------------------------
+
+function get_faction(index)
+	local page = SINGLETON
+	return page and page.list[index] or ""
+end
+
+-- Numbers instead of signs: the choice stays with the game.
+function shows_numbers()
+	return alife_storage_manager.get_state().pda_relations_in_numbers == true
+end
+
+function show_numbers(on)
+	alife_storage_manager.get_state().pda_relations_in_numbers = on or nil
+end
+
+local companions = {}
+
+function find_companions()
+	companions = {}
+	for _, id in ipairs(axr_companions.list_actor_squad_by_id()) do
+		local se_obj = alife_object(id)
+		if (se_obj and IsStalker(nil, se_obj:clsid()) and se_obj:alive()) then
+			table.insert(companions, se_obj)
+		end
+	end
+	return #companions
+end
+
+local function squad_of(se_obj)
+	local id = se_obj.group_id
+	return id and id ~= 65535 and alife_object(id) or nil
+end
+
+local function online(se_obj)
+	local st = db.storage[se_obj.id]
+	return st and st.object
+end
+
+local function level_of(se_obj)
+	return alife():level_name(game_graph():vertex(se_obj.m_game_vertex_id):level_id())
+end
+
+local function has(se_obj, info)
+	return alife():has_info(se_obj.id, info)
+end
+
+-- The value of a switch: 1 on, 2 off.
+local function switch(se_obj, info)
+	return has(se_obj, info) and 1 or 2
+end
+
+local function count_of(se_obj, name)
+	local m_data = alife_storage_manager.get_se_obj_state(se_obj)
+	return m_data and m_data[name] or 0
+end
+
+local numbers = {
+	id = function(o) return o.id end,
+	squad = function(o) return o.group_id or 65535 end,
+	leader = function(o)
+		local squad = squad_of(o)
+		return squad and squad:commander_id() == o.id and 1 or 0
+	end,
+	-- -1: nobody can tell.
+	health = function(o)
+		local npc = online(o)
+		return npc and math.floor(npc.health * 100) or -1
+	end,
+	metres = function(o)
+		return level_of(o) == level.name() and math.floor(o.position:distance_to(db.actor:position())) or -1
+	end,
+	move = function(o)
+		return has(o, "npcx_beh_wait") and 1 or has(o, "npcx_beh_patrol_mode") and 3 or 2
+	end,
+	distance = function(o) return switch(o, "npcx_beh_distance_far") end,
+	combat = function(o)
+		if not (has(o, "npcx_beh_ignore_combat")) then
+			return 1
+		end
+		return has(o, "npcx_beh_ignore_actor_enemies") and 2 or 3
+	end,
+	stealth = function(o) return switch(o, "npcx_beh_substate_stealth") end,
+	gather = function(o) return switch(o, "npcx_beh_gather_items") end,
+	loot = function(o) return switch(o, "npcx_beh_loot_corpses") end,
+	may_go = function(o) return utils.se_obj_load_var(o.id, o:name(), "companion_cannot_dismiss") and 0 or 1 end,
+	may_travel = function(o) return utils.se_obj_load_var(o.id, o:name(), "companion_cannot_teleport") and 0 or 1 end,
+	stalkers_killed = function(o) return count_of(o, "stalkers_killed") end,
+	mutants_killed = function(o) return count_of(o, "mutants_killed") end,
+	artefacts_found = function(o) return count_of(o, "artefacts_found") end,
+}
+
+function companion_number(index, what)
+	return numbers[what](companions[index])
+end
+
+function companion_level(index)
+	return level_of(companions[index])
+end
+
+-- One companion speaks for his whole squad; 65535: every squad of the player.
+function give_order(id, order, value)
+	local give = axr_companions["set_companion_squad_" .. order .. "_mode"]
+	if (id == 65535) then
+		for _, squad in pairs(axr_companions.companion_squads) do
+			-- A squad of a loaded game is false until it is found.
+			if (squad) then
+				give(value, nil, squad)
+			end
+		end
+		return
+	end
+	local se_obj = alife_object(id)
+	local npc = se_obj and online(se_obj)
+	if (npc) then
+		give(value, npc, squad_of(se_obj))
+	end
+end

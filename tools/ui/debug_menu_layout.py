@@ -1,227 +1,124 @@
-# Writes the layout of the debug menu (UIDebugMenuWnd.cpp, docs/dead-air/DEBUG_MENU.md) for 4:3 and as its _16
-# twin, from one geometry, in the palette of the Mods window (the sys_* looks and colours of ui_theme.xml) - the
-# look of the main menu's own windows. Lengths are screen units, 768 to the screen's height, x squeezed by 0.75
-# into a 16:9 file (system_windows_layout.py's rule).
-#
-#   python tools\ui\debug_menu_layout.py
-#
-# Every tab has the same three panes: the categories, the list with its search, and the card of the picked entry
-# with its count, its two-way choice and its three buttons; the window shows and names what a tab uses.
-import os
+# Copyright (c) 2026 Grizzly
+# Released under the MIT licence, see License.txt
+"""The debug menu: ui_debug_menu.xml and its pair for the wide screen.
 
-ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'packaging', 'dead-air-x64', 'compatibility',
-                    'gamedata', 'configs', 'ui')
+    python tools/ui/debug_menu_layout.py
 
-W, H = 860.0, 620.0
-PAD = 22.0
-TAB_H = 30.0
-TABS = 8
-CAT_W = 156.0
-CARD_W = 262.0
-ROW_H = 42.0
-CAT_ROW_H = 26.0
+The window stands at the left edge, as the bag does: the game goes on beside it. Three panes under the tabs: the categories,
+the list, the card of the chosen row. The nodes under main:list are one row, taller and lower; those under main:card are
+laid one under another by the source, each as high as it is here, and what a tab does not give takes no room.
+"""
+import layout
+from layout import CELL, POST, U, num
 
-# the looks of a tab, a category row and a list row (normal, highlight, pushed, checked, disabled)
-TAB_LOOKS = [
-    '<normal fill="#00000000" line="#E8E6E066" border="1" radius="2" text="#ECE9E2FF"/>',
-    '<highlight fill="#E8E6E01F" line="#E8E6E0CC" text="#ECE9E2FF"/>',
-    '<pushed fill="#BDB9AEFF" line="#BDB9AEFF" text="#0B0B0BFF"/>',
-    '<checked fill="#E8E6E0FF" line="#E8E6E0FF" text="#0B0B0BFF"/>',
-    '<disabled fill="#00000000" line="#E8E6E02E" text="#5E5B55FF"/>',
-]
-ROW_LOOKS = [
-    '<normal fill="#00000000" radius="2"/>',
-    '<highlight fill="#FFFFFF0D" line="#E8E6E026" border="1"/>',
-    '<checked fill="#FFFFFF17" line="#E8E6E0B3" border="1"/>',
-]
-BUTTON_LOOKS = [
-    '<normal fill="#00000000" line="#E8E6E099" border="1" radius="2" text="#ECE9E2FF"/>',
-    '<highlight fill="#E8E6E0FF" line="#E8E6E0FF" text="#0B0B0BFF"/>',
-    '<pushed fill="#BDB9AEFF" line="#BDB9AEFF" text="#0B0B0BFF"/>',
-    '<checked fill="#E8E6E0FF" line="#E8E6E0FF" text="#0B0B0BFF"/>',
-    '<disabled fill="#00000000" line="#E8E6E02E" text="#5E5B55FF"/>',
-]
-PRIMARY_LOOKS = [
-    '<normal fill="#00000000" line="#D2BE73FF" border="1" radius="2" text="#D2BE73FF"/>',
-    '<highlight fill="#D2BE73FF" line="#D2BE73FF" text="#0B0B0BFF"/>',
-    '<pushed fill="#B8A45EFF" line="#B8A45EFF" text="#0B0B0BFF"/>',
-    '<checked fill="#D2BE73FF" line="#D2BE73FF" text="#0B0B0BFF"/>',
-    '<disabled fill="#00000000" line="#E8E6E02E" text="#5E5B55FF"/>',
-]
-CAT_LOOKS = [
-    '<normal fill="#00000000" radius="2" text="#9A968CFF"/>',
-    '<highlight fill="#FFFFFF0D" text="#ECE9E2FF"/>',
-    '<pushed fill="#FFFFFF17" text="#ECE9E2FF"/>',
-    '<checked fill="#D2BE7314" line="#D2BE7366" border="1" text="#D2BE73FF"/>',
-]
+WIDE = 1300
+TOP, DEEP = 90, 928                          # the panes under the head
+CATS, CATS_W = POST, 240
+LIST, LIST_W = CATS + CATS_W + POST, 576
+CARD, CARD_W = LIST + LIST_W + POST, 428
+ROW_W = LIST_W - 18
 
 
-def num(v):
-    s = ('%.2f' % v).rstrip('0').rstrip('.')
-    return '0' if s in ('-0', '') else s
+def row(p, tag, h):
+    """A row of the list, h without the rule under it."""
+    tall = h > 50
+    with p.node(tag, 0, 0, ROW_W, h, shape='row', bare=num(18 * U * p.kx)):
+        p.leaf('picture', 14, 4, 88, h - 8)
+        p.leaf('face', 14, 4, 88, h - 8)
+        p.leaf('sign', 44, (h - 28) / 2, 28, 28, kind='box', fill='$text_dim')
+        p.text('name', 116, 6 if tall else 0, 300, 24 if tall else h)
+        if tall:
+            p.text('sec', 116, 30, 300, 22, size=18, color='text_muted')
+            p.text('badge', ROW_W - 236, 6, 220, 24, size=19, color='accent', align='r')
+            p.text('note', ROW_W - 236, 30, 220, 22, size=18, color='text_muted', align='r')
+        p.text('alone', ROW_W - 236, 0, 220, h, color='text_dim', align='r')
+        p.leaf('check', ROW_W - 46, (h - 28) / 2, 28, 28, shape='check')
+        with p.node('check_on', ROW_W - 46, (h - 28) / 2, 28, 28):
+            p.leaf('shape', style='check', fill='$accent')
+            p.sign('auto_static', 6, 6, 16, 'check', 'text_dark')
+        p.sign('now', ROW_W - 42, (h - 20) / 2, 20, 'check', 'good')
+        p.sign('dead', ROW_W - 40, (h - 20) / 2, 20, 'cross', 'negative')
+        p.leaf('rule', 16, h, ROW_W - 32, 1.5, shape='rule')
 
 
-class Layout:
-    def __init__(self, wide):
-        self.kx = 0.75 if wide else 1.0
-        self.screen_w = 1024.0 / self.kx
-        self.x0 = (self.screen_w - W) / 2
-        self.y0 = (768.0 - H) / 2
-        self.out = ['<?xml version="1.0" encoding="utf-8"?>',
-                    '<!-- The debug menu (UIDebugMenuWnd). Written by tools\\ui\\debug_menu_layout.py for 4:3 and 16:9 in',
-                    '     the palette of the Mods window (sys_* of ui_theme.xml). -->', '<w>',
-                    '    <main %s>' % self.abs(0, 0, self.screen_w, 768),
-                    '        <colors text="#ECE9E2FF" muted="#9A968CFF" dim="#7C786FFF" good="#7FB069FF" bad="#DC645AFF" accent="#D2BE73FF"/>']
-        self.depth = 2
-
-    def abs(self, x, y, w, h):
-        return 'x="%s" y="%s" width="%s" height="%s"' % (num(x * self.kx), num(y), num(w * self.kx), num(h))
-
-    # relative to the window
-    def rect(self, x, y, w, h):
-        return self.abs(self.x0 + x, self.y0 + y, w, h)
-
-    # relative to a group (its own origin)
-    def local(self, x, y, w, h):
-        return self.abs(x, y, w, h)
-
-    def line(self, text):
-        self.out.append('    ' * self.depth + text)
-
-    def shape(self, node, r, attrs):
-        self.line('<%s %s %s/>' % (node, r, attrs))
-
-    def text(self, node, r, font='letterica16', align='l', valign='c', color='$sys_text', caption='', complex_mode=False):
-        cm = ' complex_mode="1"' if complex_mode else ''
-        self.line('<%s %s>' % (node, r))
-        self.line('    <text font="%s" align="%s" vert_align="%s" color="%s"%s>%s</text>' % (font, align, valign, color, cm, caption))
-        self.line('</%s>' % node)
-
-    # a CUIShapeButton: its caption and a look per state
-    def button(self, node, r, caption, looks=BUTTON_LOOKS, font='letterica16', align='c', extra='', text_x=0):
-        self.line('<%s %s%s>' % (node, r, extra))
-        tx = ' x="%s"' % num(text_x * self.kx) if text_x else ''
-        self.line('    <text font="%s" align="%s" vert_align="c" color="$sys_text"%s>%s</text>' % (font, align, tx, caption))
-        for look in looks:
-            self.line('    ' + look)
-        self.line('</%s>' % node)
-
-    def open(self, node, r, extra=''):
-        self.line('<%s %s%s>' % (node, r, extra))
-        self.depth += 1
-
-    def close(self, node):
-        self.depth -= 1
-        self.line('</%s>' % node)
-
-    def finish(self):
-        self.out += ['    </main>', '</w>']
-        return '\n'.join(self.out) + '\n'
+def card(p):
+    w = CARD_W - 24
+    with p.node('card', CARD, TOP, CARD_W, DEEP, gap=num(8 * U)):
+        p.leaf('picture', 12, 12, w, 250, largest=num(230 * U))
+        p.leaf('face', 12, 12, w, 480)
+        with p.node('place', 12, 12, w, 694, shape='inset', across='260'):
+            p.sign('mark', 0, 0, 40, 'pin', 'accent')
+        p.head('title', 20, 0, CARD_W - 40, 44, size=30)
+        p.head('title_small', 20, 0, CARD_W - 40, 34, size=24)
+        for tag, kind in (('weight', 'weight'), ('packs', 'cartridge')):
+            with p.node(tag, CARD_W - 130, 0, 110, 44):
+                p.sign('auto_static', 0, 11, 22, kind, 'text_dim')
+                p.words(align='r')
+        p.text('sub', 20, 0, CARD_W - 40, 24, size=18, color='text_muted')
+        with p.node('state', 20, 0, CARD_W - 40, 26):
+            p.sign('auto_static', 0, 4, 18, 'check', 'good')
+            p.words(size=19, color='good', x_=num(26 * U * p.kx))
+        with p.node('ammo', 20, 0, CARD_W - 40, 26):
+            p.sign('auto_static', 0, 2, 22, 'cartridge', 'text_dim')
+            p.words(size=19, x_=num(30 * U * p.kx))
+        p.leaf('rule', 20, 0, CARD_W - 40, 1.5, shape='rule')
+        with p.node('body', 12, 0, CARD_W - 12, 200, always_show_scroll=0, vert_interval=num(8 * U), right_ident=num(8 * U * p.kx)):
+            p.text('words', 0, 0, CARD_W - 40, 24, size=19, color='text_dim', wrap=True)
+            with p.node('things', 0, 0, 7 * CELL, CELL, shape='cell_grid'):
+                p.text('count', 0, 0, CELL, 22, size=18, align='r')
+        p.leaf('foot', 0, 0, CARD_W, layout.BAR, shape='bar')
+        for tag, kind, color in (('said', 'check', 'good'), ('refused', 'cross', 'negative')):
+            with p.node(tag, 20, 0, CARD_W - 40, 26):
+                p.sign('auto_static', 0, 4, 18, kind, color)
+                p.words(size=19, color=color, x_=num(26 * U * p.kx))
+        for i, tag in enumerate(('choice_a', 'choice_b')):
+            p.button(tag, 12 + i * (w / 2 + 1), 0, w / 2 - 1, h=layout.TAB, style='tab')
+        p.button('count_minus', 12, 0, 70, '-', h=44)
+        with p.node('count', 90, 0, w - 156, 44, shape='field', num_only=1, max_symb_count=7):
+            p.words(align='c')
+        p.button('count_plus', 12 + w - 70, 0, 70, '+', h=44)
+        p.button('primary', 12, 0, w, h=50, style='button_primary')
+        p.button('second', 12, 0, w, accel='ui_action_1')
+        p.button('third', 12, 0, w, accel='ui_action_2')
 
 
-def layout(wide):
-    L = Layout(wide)
-    # the game under it stays visible: a light shade, the window on a soft shadow
-    L.shape('shade', L.abs(0, 0, L.screen_w, 768), 'fill="#00000040"')
-    L.shape('shadow', L.rect(-8, -6, W + 16, H + 16), 'fill="#000000B3" soft="18" radius="8"')
-    L.shape('frame', L.rect(0, 0, W, H), 'fill="#000000EB" line="#E8E6E0CC" border="1" radius="3"')
-    L.text('caption', L.rect(PAD, 12, 300, 34), font='graffiti22', caption='st_dbg_caption')
-    L.text('hotkey_hint', L.rect(PAD + 300, 12, W - 2 * PAD - 300 - 110, 34), align='r', color='$sys_dim')
-    L.button('close', L.rect(W - PAD - 100, 15, 100, 28), 'st_dbg_close')
-    # the tabs, evenly over the window's width
-    gap = 6.0
-    tab_w = (W - 2 * PAD - gap * (TABS - 1)) / TABS
-    L.open('tabs', L.rect(PAD, 56, W - 2 * PAD, TAB_H), ' step="%s"' % num((tab_w + gap) * L.kx))
-    L.button('tab', L.local(0, 0, tab_w, TAB_H), '', looks=TAB_LOOKS)
-    L.close('tabs')
-    L.shape('separator', L.rect(PAD, 56 + TAB_H + 10, W - 2 * PAD, 1), 'fill="#E8E6E033"')
+def menu(p):
+    with p.window('main', WIDE, p.H, x=0, y=0):
+        p.plain(POST, POST, WIDE - 2 * POST, 62, 'net')
+        p.rail(POST, 76, WIDE - 2 * POST)
+        p.post(LIST - POST, TOP, DEEP)
+        p.post(CARD - POST, TOP, DEEP)
 
-    top = 56 + TAB_H + 22
-    bottom = H - PAD
-    body_h = bottom - top
+        # As many tabs as the scripts give; they share the row and move along it when they do not fit.
+        with p.node('tabs', 64, 28, 1120, 48, accelerators=1, gap=num(2 * U * p.kx), least=num(96 * U * p.kx), inset=num(14 * U * p.kx)):
+            p.button('tab', 0, 0, 134, h=48, style='tab')
+        p.tool('close', WIDE - POST - 52, 24, 'cross')
 
-    # the categories
-    L.shape('cat_back', L.rect(PAD, top, CAT_W, body_h), 'fill="#FFFFFF05" line="#E8E6E026" border="1" radius="3"')
-    L.text('cat_caption', L.rect(PAD + 10, top + 4, CAT_W - 20, 24), color='$sys_dim', caption='st_dbg_categories')
-    L.open('cats', L.rect(PAD + 5, top + 30, CAT_W - 10, body_h - 36), ' row_height="%s"' % num(CAT_ROW_H))
-    L.button('cat', L.local(0, 0, CAT_W - 10, CAT_ROW_H - 2), '', looks=CAT_LOOKS, align='l', text_x=8)
-    L.close('cats')
+        with p.node('cats', CATS, TOP + 12, CATS_W, DEEP - 24, always_show_scroll=0):
+            with p.node('cat', 0, 0, CATS_W, layout.ROW, shape='row'):
+                p.words(x_=num(20 * U * p.kx))
 
-    # the search and the list
-    lx = PAD + CAT_W + 12
-    lw = W - 2 * PAD - CAT_W - 12 - CARD_W - 12
-    L.shape('search_back', L.rect(lx, top, lw, 30), 'fill="#FFFFFF0A" line="#E8E6E066" border="1" radius="2"')
-    L.shape('search_icon', L.rect(lx + 9, top + 8, 14, 14), 'kind="search" fill="#9A968CFF" border="1.6"')
-    L.text('search_hint', L.rect(lx + 28, top, lw - 36, 30), color='#7C786FFF', caption='st_dbg_search_hint')
-    L.line('<search %s max_symb_count="64">' % L.rect(lx + 28, top, lw - 36, 30))
-    L.line('    <text font="letterica18" align="l" vert_align="c" color="$sys_text" x="0"/>')
-    L.line('</search>')
-    L.text('count', L.rect(lx, top + 32, lw, 20), align='r', color='$sys_dim')
-    list_top = top + 54
-    list_h = bottom - list_top
-    L.shape('list_back', L.rect(lx, list_top, lw, list_h), 'fill="#FFFFFF05" line="#E8E6E026" border="1" radius="3"')
-    L.open('list', L.rect(lx + 4, list_top + 4, lw - 8, list_h - 8), ' row_height="%s" bar_width="%s"' % (num(ROW_H), num(3 * L.kx)))
-    L.shape('track', L.local(lw - 8 - 4, 0, 3, list_h - 8), 'fill="#E8E6E014" radius="1"')
-    L.shape('thumb', L.local(lw - 8 - 4, 0, 3, 40), 'fill="#E8E6E080" radius="1"')
-    L.open('row', L.local(0, 0, lw - 8 - 10, ROW_H))
-    L.line('<back %s>' % L.local(0, 1, lw - 8 - 10, ROW_H - 2))
-    for look in ROW_LOOKS:
-        L.line('    ' + look)
-    L.line('</back>')
-    L.text('name', L.local(8, 3, lw - 8 - 10 - 16 - 70, 21), font='letterica18')
-    L.text('sec', L.local(8, 23, lw - 8 - 10 - 16 - 70, 16), font='letterica16', color='$sys_dim')
-    L.text('badge', L.local(lw - 8 - 10 - 8 - 70, 3, 70, 21), align='r', color='$sys_accent')
-    L.text('note', L.local(lw - 8 - 10 - 8 - 90, 23, 90, 16), font='letterica16', align='r', color='$sys_dim')
-    L.close('row')
-    L.close('list')
-    L.text('list_status', L.rect(lx + 10, list_top + 120, lw - 20, 80), align='c', color='$sys_muted', complex_mode=True)
+        with p.node('search', LIST + 12, TOP + 12, LIST_W - 24, layout.FIELD, shape='field', max_symb_count=64):
+            p.words(x_=num(44 * U * p.kx))
+        p.sign('search_icon', LIST + 24, TOP + 22, 22, 'search', 'text_dim')
+        with p.node('search_clear', LIST + LIST_W - 46, TOP + 18, 30, 30, hint='st_dbg_search_clear'):
+            p.sign('auto_static', 7, 7, 16, 'cross', 'text_dim')
 
-    # the card
-    cx = W - PAD - CARD_W
-    L.open('card', L.rect(cx, top, CARD_W, body_h))
-    L.shape('back', L.local(0, 0, CARD_W, body_h), 'fill="#FFFFFF05" line="#E8E6E026" border="1" radius="3"')
-    L.text('hint', L.local(14, 150, CARD_W - 28, 80), align='c', color='$sys_muted', complex_mode=True, caption='st_dbg_pick_hint')
-    L.line('<icon %s stretch="1"/>' % L.local(14, 14, CARD_W - 28, 86))
-    L.text('title', L.local(14, 104, CARD_W - 28, 44), font='graffiti19', valign='t', complex_mode=True)
-    L.text('sub', L.local(14, 148, CARD_W - 28, 18), font='letterica16', color='$sys_dim')
-    L.shape('rule', L.local(14, 170, CARD_W - 28, 1), 'fill="#E8E6E033"')
-    # the description scrolls in its own place
-    bh = body_h - 178 - 228
-    L.line('<body %s always_show_scroll="0" vert_interval="2" right_ident="6" left_ident="0" top_indent="0" bottom_indent="0" bar_width="2">' % L.local(14, 178, CARD_W - 28, bh))
-    L.line('    <track fill="#E8E6E014"/>')
-    L.line('    <thumb fill="#E8E6E080" radius="1"/>')
-    L.line('</body>')
-    L.text('body_text', L.local(0, 0, CARD_W - 28 - 8, 16), valign='t', color='$sys_muted', complex_mode=True)
-    # what the last button did, over the choice
-    L.text('status', L.local(14, body_h - 222, CARD_W - 28, 30), align='c', color='$sys_accent', complex_mode=True)
-    # the two-way choice (into the inventory / in front), the count, the buttons
-    y = body_h - 190
-    half = (CARD_W - 28 - 6) / 2
-    L.button('choice_a', L.local(14, y, half, 28), '', looks=TAB_LOOKS)
-    L.button('choice_b', L.local(14 + half + 6, y, half, 28), '', looks=TAB_LOOKS)
-    y += 38
-    L.text('count_label', L.local(14, y, 90, 30), color='$sys_muted', caption='st_dbg_count')
-    L.button('count_minus', L.local(CARD_W - 14 - 34 - 6 - 70 - 6 - 34, y, 34, 30), '-')
-    L.line('<count %s max_symb_count="5" num_only="1">' % L.local(CARD_W - 14 - 34 - 6 - 70, y, 70, 30))
-    L.line('    <shape style="sys_field"/>')
-    L.line('    <text font="letterica18" align="c" vert_align="c" color="$sys_text"/>')
-    L.line('</count>')
-    L.button('count_plus', L.local(CARD_W - 14 - 34, y, 34, 30), '+')
-    y += 42
-    L.button('second', L.local(14, y, half, 30), '')
-    L.button('third', L.local(14 + half + 6, y, half, 30), '')
-    y += 38
-    L.button('primary', L.local(14, y, CARD_W - 28, 34), '', looks=PRIMARY_LOOKS, font='letterica18')
-    L.close('card')
-    return L.finish()
+        with p.node('list', LIST, TOP + 66, LIST_W, DEEP - 80, row_height=num(60 * U), low_height=num(44 * U)):
+            row(p, 'row', 58)
+            row(p, 'row_low', 42)
+            p.leaf('track', LIST_W - 13, 0, layout.SCROLL, DEEP - 80, shape='scroll_track')
+            p.leaf('thumb', LIST_W - 13, 0, layout.SCROLL, 40, shape='scroll_thumb')
+        p.text('list_status', LIST + 40, TOP + 300, LIST_W - 80, 80, color='text_muted', align='c', wrap=True)
+        card(p)
 
 
-def main():
-    for wide, name in ((False, 'ui_debug_menu.xml'), (True, 'ui_debug_menu_16.xml')):
-        with open(os.path.join(ROOT, name), 'w', encoding='utf-8', newline='\r\n') as f:
-            f.write(layout(wide))
-        print('wrote', name)
-
-
-if __name__ == '__main__':
-    main()
+layout.write('ui_debug_menu.xml', menu, keeps=[
+    'main', 'main:hint_strip', 'main:tabs', 'main:tabs:tab', 'main:close', 'main:cats', 'main:cats:cat', 'main:search', 'main:search_icon',
+    'main:search_clear', 'main:list_status', 'main:list:track', 'main:list:thumb', 'main:card:place:mark', 'main:card:body:words',
+    'main:card:body:things:count',
+    *('main:list:%s:%s' % (r, n) for r in ('row', 'row_low') for n in ('picture', 'face', 'sign', 'name', 'alone', 'check', 'check_on', 'now', 'dead', 'rule')),
+    *('main:list:row:%s' % n for n in ('sec', 'badge', 'note')),
+    *('main:card:%s' % n for n in ('picture', 'face', 'title', 'title_small', 'weight', 'packs', 'sub', 'state', 'ammo', 'rule', 'foot', 'said',
+                                   'refused', 'choice_a', 'choice_b', 'count_minus', 'count', 'count_plus', 'primary', 'second', 'third')),
+])

@@ -21,7 +21,6 @@ public:
     ~CUIListItemEx() override;
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
     virtual void SetSelectionColor(u32 dwColor);
-    void Draw() override;
 
     pcstr GetDebugType() override { return "CUIListItemEx"; }
 

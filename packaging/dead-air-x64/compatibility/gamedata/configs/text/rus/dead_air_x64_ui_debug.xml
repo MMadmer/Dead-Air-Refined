@@ -1,0 +1,453 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <!-- The code lock -->
+    <string id="st_lock_enter">
+        <text>Ввести</text>
+    </string>
+    <string id="st_lock_erase">
+        <text>Стереть цифру</text>
+    </string>
+    <string id="st_lock_refused">
+        <text>Неверный код</text>
+    </string>
+    <!-- The points of a level (ui_ami_position) -->
+    <string id="st_points">
+        <text>Координаты и точки</text>
+    </string>
+    <string id="st_points_kind_1">
+        <text>Координаты</text>
+    </string>
+    <string id="st_points_kind_2">
+        <text>Инвентарные тайники</text>
+    </string>
+    <string id="st_points_kind_3">
+        <text>Разбиваемые тайники</text>
+    </string>
+    <string id="st_points_kind_4">
+        <text>Сквады и смарты</text>
+    </string>
+    <string id="st_points_kind_5">
+        <text>Аномалии</text>
+    </string>
+    <string id="st_points_kind_6">
+        <text>Боеприпасы</text>
+    </string>
+    <string id="st_points_kind_7">
+        <text>Оружие</text>
+    </string>
+    <string id="st_points_kind_8">
+        <text>Бронекостюмы</text>
+    </string>
+    <string id="st_points_kind_9">
+        <text>Артефакты</text>
+    </string>
+    <string id="st_points_kind_10">
+        <text>Автомобили</text>
+    </string>
+    <string id="st_points_kind_11">
+        <text>Предметы</text>
+    </string>
+    <string id="st_points_kind_12">
+        <text>Физические объекты</text>
+    </string>
+    <string id="st_points_kind_13">
+        <text>Рестрикторы</text>
+    </string>
+    <string id="st_points_addons">
+        <text>Навесное оборудование</text>
+    </string>
+    <string id="st_points_monsters">
+        <text>Мутанты</text>
+    </string>
+    <string id="st_points_section">
+        <text>Секция</text>
+    </string>
+    <string id="st_points_name">
+        <text>Имя</text>
+    </string>
+    <string id="st_points_model">
+        <text>Модель</text>
+    </string>
+    <string id="st_points_logic">
+        <text>Логика</text>
+    </string>
+    <string id="st_points_profile">
+        <text>Профиль</text>
+    </string>
+    <string id="st_points_health">
+        <text>Здоровье</text>
+    </string>
+    <string id="st_points_radius">
+        <text>Радиус</text>
+    </string>
+    <string id="st_points_mass">
+        <text>Масса</text>
+    </string>
+    <string id="st_points_money">
+        <text>Деньги</text>
+    </string>
+    <string id="st_points_offset">
+        <text>Смещение</text>
+    </string>
+    <string id="st_points_count">
+        <text>Записей</text>
+    </string>
+    <string id="st_points_read">
+        <text>Прочитать модель</text>
+    </string>
+    <string id="st_points_position">
+        <text>Позиция</text>
+    </string>
+    <string id="st_points_direction">
+        <text>Направление</text>
+    </string>
+    <string id="st_points_level">
+        <text>Уровень</text>
+    </string>
+    <string id="st_points_game_vertex">
+        <text>Вершина игры</text>
+    </string>
+    <string id="st_points_level_vertex">
+        <text>Вершина уровня</text>
+    </string>
+    <string id="st_points_sections">
+        <text>Секции и имена</text>
+    </string>
+    <string id="st_points_models">
+        <text>Модели</text>
+    </string>
+    <string id="st_points_save">
+        <text>Сохранить</text>
+    </string>
+    <string id="st_points_saved">
+        <text>Точка сохранена</text>
+    </string>
+    <string id="st_points_saved_fmt">
+        <text>Сохранено точек: %d</text>
+    </string>
+    <string id="st_points_no_game">
+        <text>Игра не загружена</text>
+    </string>
+    <string id="st_points_no_section">
+        <text>Такой секции нет</text>
+    </string>
+    <string id="st_points_no_file">
+        <text>Файл недоступен для записи</text>
+    </string>
+    <string id="st_points_gravi_weak">
+        <text>Гравитационная, слабая</text>
+    </string>
+    <string id="st_points_gravi_average">
+        <text>Гравитационная, средняя</text>
+    </string>
+    <string id="st_points_gravi_strong">
+        <text>Гравитационная, сильная</text>
+    </string>
+    <string id="st_points_chemical">
+        <text>Химическая</text>
+    </string>
+    <string id="st_points_acidic">
+        <text>Кислотная</text>
+    </string>
+    <string id="st_points_electric">
+        <text>Электрическая</text>
+    </string>
+    <string id="st_points_thermal">
+        <text>Термическая</text>
+    </string>
+    <string id="st_points_box_generic">
+        <text>Обычный ящик</text>
+    </string>
+    <string id="st_points_box_arsenal">
+        <text>Ящик арсенала</text>
+    </string>
+    <string id="st_points_box_dungeons">
+        <text>Ящик подземелий</text>
+    </string>
+    <string id="st_points_box_science">
+        <text>Коробка учёных</text>
+    </string>
+    <string id="st_points_box_ussr">
+        <text>Советский ящик</text>
+    </string>
+    <string id="st_points_box_nato">
+        <text>Ящик НАТО</text>
+    </string>
+    <string id="st_points_stash_green_box">
+        <text>Зелёный ящик</text>
+    </string>
+    <string id="st_points_stash_blue_box">
+        <text>Синий ящик</text>
+    </string>
+    <string id="st_points_stash_case">
+        <text>Кейс</text>
+    </string>
+    <string id="st_points_stash_sumka1">
+        <text>Сумка 1</text>
+    </string>
+    <string id="st_points_stash_sumka2">
+        <text>Сумка 2</text>
+    </string>
+    <string id="st_points_stash_sumka3">
+        <text>Сумка 3</text>
+    </string>
+    <string id="st_points_stash_sumka4">
+        <text>Сумка 4</text>
+    </string>
+    <string id="st_points_stash_sumka5">
+        <text>Сумка 5</text>
+    </string>
+    <string id="st_points_stash_sumka6">
+        <text>Сумка 6</text>
+    </string>
+    <string id="st_points_stash_sumka7">
+        <text>Сумка 7</text>
+    </string>
+    <string id="st_points_stash_item_rukzak">
+        <text>Рюкзак</text>
+    </string>
+    <!-- The window of the developer (ui_debug_main) -->
+    <string id="st_dev_tab_create">
+        <text>Создание</text>
+    </string>
+    <string id="st_dev_tab_icons">
+        <text>Значки</text>
+    </string>
+    <string id="st_dev_tab_object">
+        <text>Объект</text>
+    </string>
+    <string id="st_dev_tab_more">
+        <text>Дополнительно</text>
+    </string>
+    <string id="st_dev_command">
+        <text>Команда</text>
+    </string>
+    <string id="st_dev_help">
+        <text>help: список команд</text>
+    </string>
+    <string id="st_dev_no_command">
+        <text>Команда %s не найдена</text>
+    </string>
+    <string id="st_dev_metres_fmt">
+        <text>%d м</text>
+    </string>
+    <string id="st_dev_to_actor">
+        <text>Сразу в рюкзак</text>
+    </string>
+    <string id="st_dev_sections">
+        <text>Секции</text>
+    </string>
+    <string id="st_dev_create">
+        <text>Создать</text>
+    </string>
+    <string id="st_dev_squad">
+        <text>Отряд</text>
+    </string>
+    <string id="st_dev_place">
+        <text>Место</text>
+    </string>
+    <string id="st_dev_place_actor">
+        <text>Рядом с игроком</text>
+    </string>
+    <string id="st_dev_create_squad">
+        <text>Создать отряд</text>
+    </string>
+    <string id="st_dev_created">
+        <text>Создан объект %s, номер %s</text>
+    </string>
+    <string id="st_dev_not_created">
+        <text>Объект %s не создан</text>
+    </string>
+    <string id="st_dev_squad_created">
+        <text>Отряд %s создан, номер %s</text>
+    </string>
+    <string id="st_dev_no_section">
+        <text>Секции %s нет</text>
+    </string>
+    <string id="st_dev_nothing_chosen">
+        <text>Секция не выбрана</text>
+    </string>
+    <string id="st_dev_spawn_here">
+        <text>Новые объекты появятся на этом месте; spawn reset отменяет</text>
+    </string>
+    <string id="st_dev_column">
+        <text>Столбец</text>
+    </string>
+    <string id="st_dev_row">
+        <text>Строка</text>
+    </string>
+    <string id="st_dev_width">
+        <text>Ширина</text>
+    </string>
+    <string id="st_dev_height">
+        <text>Высота</text>
+    </string>
+    <string id="st_dev_no_addon">
+        <text>Без оборудования</text>
+    </string>
+    <string id="st_dev_right">
+        <text>Сдвиг вправо</text>
+    </string>
+    <string id="st_dev_down">
+        <text>Сдвиг вниз</text>
+    </string>
+    <string id="st_dev_save">
+        <text>Сохранить</text>
+    </string>
+    <string id="st_dev_saved">
+        <text>Сохранено</text>
+    </string>
+    <string id="st_dev_not_saved">
+        <text>Файл секции не распакован</text>
+    </string>
+    <string id="st_dev_find">
+        <text>Имя, секция или класс</text>
+    </string>
+    <string id="st_dev_find_nearest">
+        <text>Найти ближайший</text>
+    </string>
+    <string id="st_dev_found">
+        <text>%s, номер %s, найден на расстоянии %d м</text>
+    </string>
+    <string id="st_dev_not_found">
+        <text>Объект не найден</text>
+    </string>
+    <string id="st_dev_number">
+        <text>Номер</text>
+    </string>
+    <string id="st_dev_section">
+        <text>Текущая секция</text>
+    </string>
+    <string id="st_dev_logic">
+        <text>Секция логики</text>
+    </string>
+    <string id="st_dev_logic_file">
+        <text>Файл логики</text>
+    </string>
+    <string id="st_dev_reload">
+        <text>Перечитать файл</text>
+    </string>
+    <string id="st_dev_set">
+        <text>Задать</text>
+    </string>
+    <string id="st_dev_revert">
+        <text>Вернуть прежнее</text>
+    </string>
+    <string id="st_dev_logic_set">
+        <text>Логика задана: %s</text>
+    </string>
+    <string id="st_dev_logic_reverted">
+        <text>Прежняя логика возвращена: %s</text>
+    </string>
+    <string id="st_dev_logic_reloaded">
+        <text>Файл логики перечитан: %s</text>
+    </string>
+    <string id="st_dev_no_scheme">
+        <text>Схемы для секции %s нет</text>
+    </string>
+    <string id="st_dev_script">
+        <text>Строка сценария</text>
+    </string>
+    <string id="st_dev_run">
+        <text>Выполнить</text>
+    </string>
+    <string id="st_dev_done">
+        <text>Выполнено</text>
+    </string>
+    <string id="st_dev_effects">
+        <text>Эффекты</text>
+    </string>
+    <string id="st_dev_effects_over">
+        <text>Эффекты поверх игры</text>
+    </string>
+    <string id="st_dev_to_camera">
+        <text>Перейти к камере</text>
+    </string>
+    <string id="st_dev_in_hands">
+        <text>Предмет в руках</text>
+    </string>
+    <string id="st_dev_screen">
+        <text>Экран прибора</text>
+    </string>
+    <string id="st_dev_offset">
+        <text>Сдвиг</text>
+    </string>
+    <string id="st_dev_turn">
+        <text>Поворот</text>
+    </string>
+    <string id="st_dev_size">
+        <text>Размер</text>
+    </string>
+    <string id="st_dev_attach">
+        <text>Прикрепить</text>
+    </string>
+    <string id="st_dev_group_1">
+        <text>Артефакты</text>
+    </string>
+    <string id="st_dev_group_2">
+        <text>Артефакты в контейнерах</text>
+    </string>
+    <string id="st_dev_group_3">
+        <text>Прочие артефакты</text>
+    </string>
+    <string id="st_dev_group_4">
+        <text>Расходуемые предметы</text>
+    </string>
+    <string id="st_dev_group_5">
+        <text>Предметы для ремонта</text>
+    </string>
+    <string id="st_dev_group_6">
+        <text>Прочие предметы</text>
+    </string>
+    <string id="st_dev_group_7">
+        <text>Квестовые предметы</text>
+    </string>
+    <string id="st_dev_group_8">
+        <text>Части мутантов</text>
+    </string>
+    <string id="st_dev_group_9">
+        <text>Хлам</text>
+    </string>
+    <string id="st_dev_group_10">
+        <text>Бронекостюмы</text>
+    </string>
+    <string id="st_dev_group_11">
+        <text>Боеприпасы</text>
+    </string>
+    <string id="st_dev_group_12">
+        <text>Навесное оборудование</text>
+    </string>
+    <string id="st_dev_group_13">
+        <text>Прочее оружие</text>
+    </string>
+    <string id="st_dev_group_14">
+        <text>Пистолеты</text>
+    </string>
+    <string id="st_dev_group_15">
+        <text>Автоматы и винтовки</text>
+    </string>
+    <string id="st_dev_group_16">
+        <text>Мутанты</text>
+    </string>
+    <string id="st_dev_group_17">
+        <text>Сталкеры</text>
+    </string>
+    <string id="st_dev_group_18">
+        <text>Физические объекты</text>
+    </string>
+    <string id="st_dev_group_19">
+        <text>Отряды мутантов</text>
+    </string>
+    <string id="st_dev_group_20">
+        <text>Отряды сталкеров</text>
+    </string>
+    <string id="st_dev_group_21">
+        <text>Автомобили</text>
+    </string>
+    <string id="st_dev_group_22">
+        <text>Аномалии</text>
+    </string>
+    <string id="st_dev_group_23">
+        <text>Фантомы</text>
+    </string>
+</string_table>

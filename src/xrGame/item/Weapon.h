@@ -1,5 +1,6 @@
 #pragma once
 
+#include "xrUICore/Paint/UICanvas.h"
 #include "xrPhysics/PhysicsShell.h"
 #include "item/WeaponAmmo.h"
 
@@ -408,6 +409,7 @@ protected:
 
     float m_fRTZoomFactor{}; // run-time zoom factor
     CUIWindow* m_UIScope;
+    UISurface m_scope_surface;
     // The window's name in scopes.xml.
     shared_str m_reticle;
 
@@ -548,7 +550,7 @@ public:
     float GetConditionMisfireProbability() const;
     virtual float GetConditionToShow() const override;
 
-    // What the item comparison reads (ui\UIItemCompare.cpp): the weapon as it fires now, its
+    // What the item comparison reads (interface\sources\ItemCompare.cpp): the weapon as it fires now, its
     // upgrades in. Angles in radians.
     struct SCompareStats
     {

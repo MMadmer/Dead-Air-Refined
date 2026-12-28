@@ -4,10 +4,15 @@
 -- What the debug menu lists and does (docs/dead-air/DEBUG_MENU.md). The window (UIDebugMenuWnd.cpp) asks:
 --   tabs()                                  -> { { id, caption }, ... }
 --   build(tab)                              -> { all = bool, categories = { caption, ... }, entries = { { key, name, sec,
---                                               badge, note, cat }, ... } }
---   describe(tab, key)                      -> { title, sub, body, icon = <item section>, choice = { a, b },
---                                               choice_default, count = { min, max, default }, primary, second, third }
---   act(tab, key, button, count, choice)    -> { msg, rebuild, close } or the message alone
+--                                               badge, note, cat, icon, face, person, sign, on, now, dead }, ... } }
+--   describe(tab, key)                      -> { title, sub, body, icon, face, person, place, things, weight, packs, ammo,
+--                                               state, choice = { a, b }, choice_default, count = { min, max, default },
+--                                               primary, second, third }
+--   act(tab, key, button, count, choice)    -> { msg, rebuild, close, failed } or the message alone
+-- What is left out takes no room. The picture of a row or a card is one of: icon, the section of an item; face, a
+-- described texture or { file, x, y, w, h } of a sheet; person, a spawn section of a character. A row may carry a sign,
+-- a kind of the shapes, in place of a picture; on = true or false: a check box; now: a tick; dead: a cross. A card may
+-- show place = { level, x, z }, a piece of the level's map, and things = { { sec, count }, ... }, a grid of items.
 -- Captions are string ids (st_dbg_*) or text in the UI code page. A mod adds a tab with add_tab(id, caption, provider)
 -- where provider has build, describe and act of its own.
 
@@ -44,6 +49,54 @@ local function r_float(sec, key, def)
 		return tonumber(ini:r_string(sec, key)) or def
 	end
 	return def
+end
+
+-- 43000 as "43 000 RU"
+local function money(sum)
+	local text, more = string.format("%.0f", sum), 1
+	while more > 0 do
+		text, more = string.gsub(text, "^(-?%d+)(%d%d%d)", "%1 %2")
+	end
+	return fmt("st_dbg_money_fmt", text)
+end
+
+-- the names of a list of the config, one to a line or in one line
+local function listed(text, between)
+	return (string.gsub(text, "%s*,%s*", between))
+end
+
+local function section_name(sec)
+	local inv = r_string(sec, "inv_name")
+	return inv ~= "" and tr(inv) or sec
+end
+
+local function is_ammo(sec)
+	local class = r_string(sec, "class")
+	return string.find(class, "^AMMO") or string.find(class, "^S_AMMO") or false
+end
+
+-- A knife's "ammo" is its swing: never a box of its own.
+local function knife_ammo(sec)
+	return string.find(sec, "^ammo_knife") ~= nil
+end
+
+-- the name of a mutant by its species: the encyclopedia's, where it has the species
+local encyclopedia_names = { psy_dog = "psydog", controller = "controler" }
+local function mutant_name(sec)
+	local species = r_string(sec, "species")
+	if species ~= "" then
+		local id = "encyclopedia_mutants_" .. (encyclopedia_names[species] or species)
+		local text = game.translate_string(id)
+		if text ~= "" and text ~= id then return text end
+	end
+	local inv = r_string(sec, "inv_name")
+	return inv ~= "" and tr(inv) or nil
+end
+
+-- its picture in the encyclopedia
+local function mutant_face(sec)
+	local picture = ui_mutant_loot and ui_mutant_loot.picture_of and ui_mutant_loot.picture_of(r_string(sec, "species"))
+	return picture and { file = picture.file, x = picture.x, y = picture.y, w = 393, h = 200 } or nil
 end
 
 -- the point a step or two in front of the actor on the ground, with its level and game vertices
@@ -91,8 +144,8 @@ local function build_items()
 			and r_float(sec, "inv_grid_width", 0) > 0 and r_float(sec, "inv_grid_height", 0) > 0
 			and not string.find(sec, "^mp_") and not string.find(sec, "_hud$") then
 			local cost = r_float(sec, "cost", 0)
-			local e = { key = sec, name = tr(inv_name), sec = sec, cat = item_category(sec, class),
-				note = cost > 0 and fmt("st_dbg_note_cost", cost) or "" }
+			local e = { key = sec, name = tr(inv_name), sec = sec, cat = item_category(sec, class), icon = sec,
+				note = cost > 0 and money(cost) or "" }
 			items.entries[#items.entries + 1] = e
 			items.by_key[sec] = e
 		end
@@ -104,26 +157,28 @@ local function build_items()
 	return items
 end
 
+-- The card of an item: `said` stands over its description.
+local function item_card(sec, said)
+	local body = {}
+	if said then body[#body + 1] = said end
+	if is_ammo(sec) then body[#body + 1] = fmt("st_dbg_param_box", r_float(sec, "box_size", 1)) end
+	local desc = r_string(sec, "description")
+	if desc ~= "" then body[#body + 1] = tr(desc) end
+	local ammo = r_string(sec, "ammo_class")
+	return { title = section_name(sec), sub = sec, icon = sec, weight = r_float(sec, "inv_weight", 0),
+		ammo = not knife_ammo(ammo) and listed(ammo, ", ") or nil, body = table.concat(body, "\\n \\n") }
+end
+
 add_tab("items", "st_dbg_tab_items", {
 	build = function()
 		return { categories = item_cats, entries = build_items().entries }
 	end,
 	describe = function(key)
-		local e = build_items().by_key[key]
-		local body = {}
-		local desc = r_string(key, "description")
-		if desc ~= "" then body[#body + 1] = tr(desc) end
-		local params = {}
-		params[#params + 1] = fmt("st_dbg_param_weight", r_float(key, "inv_weight", 0))
-		params[#params + 1] = fmt("st_dbg_param_cost", r_float(key, "cost", 0))
-		if e and e.cat == 2 then params[#params + 1] = fmt("st_dbg_param_box", r_float(key, "box_size", 1)) end
-		if e and e.cat == 1 and ini:line_exist(key, "ammo_class") then
-			params[#params + 1] = tr("st_dbg_param_ammo") .. " " .. r_string(key, "ammo_class")
-		end
-		body[#body + 1] = table.concat(params, "\\n")
-		return { title = e and e.name or key, sub = key, body = table.concat(body, "\\n \\n"), icon = key,
-			choice = { "st_dbg_into_inventory", "st_dbg_in_front" }, count = { min = 1, max = 500, default = 1 },
-			primary = "st_dbg_spawn" }
+		local card = item_card(key)
+		card.choice = { "st_dbg_into_inventory", "st_dbg_in_front" }
+		card.count = { min = 1, max = 500, default = 1 }
+		card.primary = "st_dbg_spawn"
+		return card
 	end,
 	act = function(key, button, count, choice)
 		local e = build_items().by_key[key]
@@ -158,7 +213,7 @@ add_tab("items", "st_dbg_tab_items", {
 				if ok then made = made + 1 end
 			end
 		end
-		return fmt("st_dbg_spawned_fmt", made)
+		return { msg = fmt("st_dbg_spawned_fmt", made), failed = made == 0 }
 	end,
 })
 
@@ -193,10 +248,10 @@ local function build_npcs()
 			local list = r_string(sec, "npc_random") ~= "" and r_string(sec, "npc_random") or r_string(sec, "npc")
 			local first = string.match(list, "^%s*([^,%s]+)") or ""
 			local name
-			if string.find(f, "^monster") then
-				local inv = r_string(first, "inv_name")
+			local mutants = string.find(f, "^monster") ~= nil
+			if mutants then
 				local kind = string.match(sec, "^simulation_(.+)$") or first
-				name = inv ~= "" and tr(inv) or tr("st_dbg_squad_of") .. " " .. string.gsub(kind, "_", " ")
+				name = mutant_name(first) or tr("st_dbg_squad_of") .. " " .. string.gsub(kind, "_", " ")
 			else
 				name = faction_name(f)
 				for _, rank in ipairs({ "novice", "advanced", "experienced", "veteran", "expert", "master", "elite" }) do
@@ -207,9 +262,10 @@ local function build_npcs()
 				end
 			end
 			local sim = string.find(sec, "sim_squad", 1, true) or string.find(sec, "^simulation_")
+			local least, most = string.match(members, "(%d+)%s*,%s*(%d+)")
 			local e = { key = sec, name = name, sec = sec, cat = cat_of(key_faction(f)), sim = sim and 0 or 1,
-				note = members ~= "" and fmt("st_dbg_note_members", string.gsub(members, "%s", "")) or "",
-				first = first, faction = f }
+				note = least and least ~= most and least .. " - " .. most or string.match(members, "%d+") or "",
+				person = not mutants and first or nil, face = mutants and mutant_face(first) or nil }
 			npcs.entries[#npcs.entries + 1] = e
 			npcs.by_key[sec] = e
 		end
@@ -247,12 +303,10 @@ add_tab("npc", "st_dbg_tab_npc", {
 	end,
 	describe = function(key)
 		local e = build_npcs().by_key[key]
-		local body = {}
-		if e then
-			body[#body + 1] = tr("st_dbg_param_faction") .. " " .. faction_name(e.faction)
-			body[#body + 1] = tr("st_dbg_param_members") .. " " .. (r_string(key, "npc_random") ~= "" and r_string(key, "npc_random") or r_string(key, "npc"))
-		end
-		return { title = e and e.name or key, sub = key, body = table.concat(body, "\\n"),
+		if not e then return {} end
+		local members = r_string(key, "npc_random")
+		return { title = e.name, sub = key, person = e.person, face = e.face,
+			body = listed(members ~= "" and members or r_string(key, "npc"), "\\n"),
 			count = { min = 1, max = 10, default = 1 }, primary = "st_dbg_spawn_in_front", second = "st_dbg_spawn_here" }
 	end,
 	act = function(key, button, count, choice)
@@ -266,7 +320,7 @@ add_tab("npc", "st_dbg_tab_npc", {
 			end
 			made = made + spawn_squad(key, pos, lvid, gvid)
 		end
-		return fmt("st_dbg_spawned_npc_fmt", made)
+		return { msg = fmt("st_dbg_spawned_npc_fmt", made), failed = made == 0 }
 	end,
 })
 
@@ -279,6 +333,12 @@ local function smart_title(se)
 	local text = game.translate_string(id)
 	if text ~= id and text ~= "" then return text end
 	return se:name()
+end
+
+-- A transition by the level it leads to.
+local function transition_title(se)
+	local lname = se.get_dest_level_name
+	return tr(lname ~= "" and lname or se:name())
 end
 
 local function build_points()
@@ -306,9 +366,9 @@ local function build_points()
 			if lname ~= "fake_start" then cat_of(lname) end
 		end
 	end
-	local function add(key, name, sec, lname, pos, lvid, gvid, note)
+	local function add(key, name, sec, lname, pos, lvid, gvid, sign)
 		local e = { key = key, name = name, sec = sec, cat = cat_of(lname), pos = pos, lvid = lvid, gvid = gvid, level = lname,
-			note = note or "" }
+			sign = sign }
 		points.entries[#points.entries + 1] = e
 		points.by_key[key] = e
 	end
@@ -318,7 +378,7 @@ local function build_points()
 			local lname = level_of(se.m_game_vertex_id)
 			if lname then
 				add("smart:" .. se:name(), smart_title(se), se:name(), lname, vector():set(se.position), se.m_level_vertex_id,
-					se.m_game_vertex_id, tr("st_dbg_note_smart"))
+					se.m_game_vertex_id, "pin")
 			end
 		end
 	end
@@ -326,14 +386,15 @@ local function build_points()
 		if se:clsid() == clsid.level_changer_s then
 			local lname = level_of(se.m_game_vertex_id)
 			if lname then
-				add("lc:" .. se.id, fmt("st_dbg_transition_fmt", tr(se:name())), se:name(), lname, vector():set(se.position),
-					se.m_level_vertex_id, se.m_game_vertex_id, tr("st_dbg_note_transition"))
+				add("lc:" .. se.id, transition_title(se), se:name(), lname, vector():set(se.position), se.m_level_vertex_id,
+					se.m_game_vertex_id, "runner")
 			end
 		end
 		return false
 	end)
 	table.sort(points.entries, function(a, b)
 		if a.cat ~= b.cat then return a.cat < b.cat end
+		if a.sign ~= b.sign then return a.sign < b.sign end
 		return a.name < b.name
 	end)
 	return points
@@ -347,10 +408,9 @@ add_tab("teleport", "st_dbg_tab_teleport", {
 	describe = function(key)
 		local e = build_points().by_key[key]
 		if not e then return {} end
-		local here = e.level == level.name()
 		return { title = e.name, sub = e.sec, primary = "st_dbg_teleport",
-			body = tr(e.level) .. "\\n" .. string.format("%.1f, %.1f, %.1f", e.pos.x, e.pos.y, e.pos.z) .. "\\n \\n" ..
-				tr(here and "st_dbg_teleport_here_level" or "st_dbg_teleport_other_level") }
+			place = { level = e.level, x = e.pos.x, z = e.pos.z },
+			body = tr(e.level) .. "\\n" .. string.format("%.1f, %.1f, %.1f", e.pos.x, e.pos.y, e.pos.z) }
 	end,
 	act = function(key)
 		local e = build_points().by_key[key]
@@ -392,14 +452,13 @@ add_tab("player", "st_dbg_tab_player", {
 	build = function()
 		local entries = {}
 		for _, p in ipairs(player) do
-			local badge = ""
+			local on
 			if p.sw then
-				local ok, on = pcall(p.sw.get)
-				badge = (ok and on) and "st_dbg_on" or "st_dbg_off"
-			elseif p.key == "money" then
-				badge = tostring(db.actor:money())
+				local ok, value = pcall(p.sw.get)
+				on = ok and value == true
 			end
-			entries[#entries + 1] = { key = p.key, name = p.name, sec = p.sec, cat = p.cat, badge = badge }
+			entries[#entries + 1] = { key = p.key, name = p.name, sec = p.sec, cat = p.cat, on = on,
+				note = p.key == "money" and money(db.actor:money()) or "" }
 		end
 		return { categories = { "st_dbg_cat_modes", "st_dbg_cat_state", "st_dbg_cat_money", "st_dbg_cat_body" }, entries = entries }
 	end,
@@ -459,7 +518,7 @@ local function build_world()
 		world.by_key[e.key] = e
 	end
 	for h = 0, 23 do
-		add({ key = "time:" .. h, cat = 1, name = string.format("%02d:00", h), sec = "time " .. h, hour = h })
+		add({ key = "time:" .. h, cat = 1, name = string.format("%02d:00", h), hour = h })
 	end
 	local files = getFS():file_list_open("$game_weathers$", 1)
 	if files then
@@ -470,21 +529,21 @@ local function build_world()
 		end
 		table.sort(names)
 		for _, w in ipairs(names) do
-			add({ key = "weather:" .. w, cat = 2, name = w, sec = w, weather = w })
+			add({ key = "weather:" .. w, cat = 2, name = w, weather = w })
 		end
 	end
-	add({ key = "climate", cat = 2, name = "st_dbg_w_climate", sec = "climate" })
-	add({ key = "surge", cat = 3, name = "st_dbg_w_surge", sec = "surge_manager" })
-	add({ key = "surge_stop", cat = 3, name = "st_dbg_w_surge_stop", sec = "surge_manager" })
-	add({ key = "psi", cat = 3, name = "st_dbg_w_psi", sec = "psi_storm_manager" })
-	add({ key = "psi_stop", cat = 3, name = "st_dbg_w_psi_stop", sec = "psi_storm_manager" })
-	add({ key = "season:calendar", cat = 4, name = "st_dbg_w_calendar", sec = "r__season calendar", season = "calendar" })
-	add({ key = "season:game", cat = 4, name = "st_dbg_w_game_calendar", sec = "r__season game", season = "game" })
+	add({ key = "climate", cat = 2, name = "st_dbg_w_climate" })
+	add({ key = "surge", cat = 3, name = "st_dbg_w_surge" })
+	add({ key = "surge_stop", cat = 3, name = "st_dbg_w_surge_stop" })
+	add({ key = "psi", cat = 3, name = "st_dbg_w_psi" })
+	add({ key = "psi_stop", cat = 3, name = "st_dbg_w_psi_stop" })
+	add({ key = "season:calendar", cat = 4, name = "st_dbg_w_calendar", season = "calendar" })
+	add({ key = "season:game", cat = 4, name = "st_dbg_w_game_calendar", season = "game" })
 	for i, m in ipairs(months) do
-		add({ key = "season:" .. m, cat = 4, name = "st_dbg_month_" .. i, sec = "r__season " .. m, season = m })
+		add({ key = "season:" .. m, cat = 4, name = "st_dbg_month_" .. i, season = m })
 	end
 	for _, k in ipairs({ 1, 5, 10, 20, 50, 100 }) do
-		add({ key = "speed:" .. k, cat = 5, name = "x" .. k, sec = "time_factor " .. k, speed = k })
+		add({ key = "speed:" .. k, cat = 5, name = "x" .. k, speed = k })
 	end
 	return world
 end
@@ -492,10 +551,11 @@ end
 add_tab("world", "st_dbg_tab_world", {
 	build = function()
 		local t = build_world()
-		local now = level.get_time_hours()
+		local hour, speed, weather = level.get_time_hours(), level.get_time_factor(), level.get_weather()
+		local season = console:get_token("r__season")
 		for _, e in ipairs(t.entries) do
-			e.badge = (e.hour == now and "st_dbg_now") or (e.speed and math.abs(level.get_time_factor() - e.speed) < 0.5 and "st_dbg_now")
-				or (e.weather and e.weather == level.get_weather() and "st_dbg_now") or ""
+			e.now = e.hour == hour or (e.speed and math.abs(speed - e.speed) < 0.5) or (e.weather and e.weather == weather)
+				or (e.season and e.season == season) or false
 		end
 		return { categories = { "st_dbg_cat_time", "st_dbg_cat_weather", "st_dbg_cat_events", "st_dbg_cat_season",
 			"st_dbg_cat_speed" }, entries = t.entries }
@@ -503,7 +563,7 @@ add_tab("world", "st_dbg_tab_world", {
 	describe = function(key)
 		local e = build_world().by_key[key]
 		if not e then return {} end
-		local card = { title = e.name, sub = e.sec, primary = "st_dbg_apply" }
+		local card = { title = e.name, primary = "st_dbg_apply" }
 		if e.weather then card.body = "st_dbg_w_weather_hint" end
 		if key == "climate" then card.body = "st_dbg_w_climate_hint" end
 		if e.hour then card.body = "st_dbg_w_time_hint" end
@@ -548,7 +608,7 @@ local function build_infos()
 	infos = { entries = {}, by_key = {}, cats = {}, cat_of = {} }
 	local function add(id, cat)
 		if infos.by_key[id] then return end
-		local e = { key = id, name = id, sec = id, cat = cat }
+		local e = { key = id, name = id, cat = cat }
 		infos.entries[#infos.entries + 1] = e
 		infos.by_key[id] = e
 	end
@@ -587,13 +647,13 @@ add_tab("story", "st_dbg_tab_story", {
 	build = function()
 		local t = build_infos()
 		for _, e in ipairs(t.entries) do
-			e.badge = db.actor:has_info(e.key) and "st_dbg_has" or ""
+			e.on = db.actor:has_info(e.key) == true
 		end
 		return { categories = t.cats, entries = t.entries }
 	end,
 	describe = function(key)
 		local has = db.actor:has_info(key)
-		return { title = key, sub = has and tr("st_dbg_has_info") or tr("st_dbg_no_info"), body = "st_dbg_story_hint",
+		return { title = key, state = has and "st_dbg_has_info" or nil, body = "st_dbg_story_hint",
 			primary = has and "st_dbg_take_info" or "st_dbg_give_info" }
 	end,
 	act = function(key)
@@ -609,6 +669,15 @@ add_tab("story", "st_dbg_tab_story", {
 -- ---- what is near ----------------------------------------------------------------------------------------------------
 local NEAR_RADIUS = 80
 local near = { by_key = {} }
+
+-- a texture, or a piece of one: { file, x, y, w, h }
+function face_of(obj)
+	if IsStalker(obj) then
+		local icon = obj:character_icon()
+		return icon ~= "" and icon or nil
+	end
+	return IsMonster(obj) and mutant_face(obj:section()) or nil
+end
 
 add_tab("near", "st_dbg_tab_near", {
 	build = function()
@@ -627,10 +696,11 @@ add_tab("near", "st_dbg_tab_near", {
 					if cat ~= 4 or ini:line_exist(obj:section(), "visual") then
 						local name
 						if cat == 1 then name = obj:character_name()
-						elseif cat == 3 then name = tr(r_string(obj:section(), "inv_name"))
-						else name = obj:name() end
-						local e = { key = tostring(obj:id()), name = name, sec = obj:section(), cat = cat,
-							note = string.format("%.0f m", d), badge = (cat <= 2 and not obj:alive()) and "st_dbg_dead" or "", d = d }
+						elseif cat == 2 then name = mutant_name(obj:section())
+						elseif cat == 3 then name = section_name(obj:section()) end
+						local e = { key = tostring(obj:id()), name = name or obj:name(), sec = obj:section(), cat = cat, d = d,
+							note = fmt("st_dbg_metres_fmt", d), dead = cat <= 2 and not obj:alive(),
+							face = face_of(obj), icon = cat == 3 and obj:section() or nil, sign = cat == 4 and "gear" or nil }
 						entries[#entries + 1] = e
 						near.by_key[e.key] = e
 					end
@@ -643,19 +713,20 @@ add_tab("near", "st_dbg_tab_near", {
 	end,
 	describe = function(key)
 		local obj = level.object_by_id(tonumber(key))
-		if not obj then return { title = key, body = "st_dbg_gone" } end
+		local e = near.by_key[key]
+		if not obj then return { title = e and e.name or key, body = "st_dbg_gone" } end
 		local living = (IsStalker(obj) or IsMonster(obj)) and obj:alive()
 		local body = obj:name() .. "\\n" .. string.format("id %d", obj:id())
 		if IsStalker(obj) then
-			body = body .. "\\n" .. tr("st_dbg_param_faction") .. " " .. faction_name(obj:character_community())
+			body = body .. "\\n" .. faction_name(obj:character_community())
 		end
-		return { title = near.by_key[key] and near.by_key[key].name or obj:name(), sub = obj:section(), body = body,
-			icon = r_string(obj:section(), "inv_name") ~= "" and obj:section() or nil,
+		return { title = e and e.name or obj:name(), sub = obj:section(), body = body, face = face_of(obj),
+			icon = e and e.icon or nil,
 			primary = "st_dbg_go_to", second = living and "st_dbg_kill" or nil, third = "st_dbg_remove" }
 	end,
 	act = function(key, button)
 		local obj = level.object_by_id(tonumber(key))
-		if not obj then return { msg = "st_dbg_gone", rebuild = true } end
+		if not obj then return { msg = "st_dbg_failed", rebuild = true, failed = true } end
 		if button == "primary" then
 			db.actor:set_actor_position(obj:position())
 			return { msg = "st_dbg_teleported", close = true }
@@ -758,21 +829,6 @@ local function all_loadouts()
 		end
 	end)
 	return list, by_id, hidden
-end
-
-local function section_name(sec)
-	local inv = r_string(sec, "inv_name")
-	return inv ~= "" and tr(inv) or sec
-end
-
-local function is_ammo(sec)
-	local class = r_string(sec, "class")
-	return string.find(class, "^AMMO") or string.find(class, "^S_AMMO") or false
-end
-
--- A knife's "ammo" is its swing: never a box of its own.
-local function knife_ammo(sec)
-	return string.find(sec, "^ammo_knife") ~= nil
 end
 
 local function base_slot(sec)
@@ -952,10 +1008,16 @@ local function new_own_id(f)
 	return "own_" .. n
 end
 
-local function item_card(sec, extra)
-	local desc = r_string(sec, "description")
-	return { title = section_name(sec), sub = sec, icon = sec,
-		body = (desc ~= "" and (tr(desc) .. "\\n \\n") or "") .. extra }
+-- What a set is seen by: its outfit, else its first thing the game has.
+local function set_icon(set)
+	local first
+	for _, it in ipairs(set.items) do
+		if ini:section_exist(it.sec) then
+			if string.find(r_string(it.sec, "class"), "STLK") then return it.sec end
+			first = first or it.sec
+		end
+	end
+	return first
 end
 
 local function in_set_text(sec, n)
@@ -969,15 +1031,16 @@ add_tab("loadouts", "st_dbg_tab_loadouts", {
 			local set = by_id[lo_editing]
 			if set then
 				local entries = { { key = LO_DONE, name = "st_dbg_lo_done", sec = set.id, cat = 1 },
-					{ key = LO_AMMO, name = "st_dbg_lo_ammo_entry", sec = "ammo_boxes", cat = 1,
-						badge = tostring(set.ammo_boxes or 0) } }
+					{ key = LO_AMMO, name = "st_dbg_lo_ammo_entry", cat = 1, sign = "cartridge",
+						note = tostring(set.ammo_boxes or 0) } }
 				for _, it in ipairs(set.items) do
 					entries[#entries + 1] = { key = "has:" .. it.sec, name = section_name(it.sec), sec = it.sec, cat = 1,
-						badge = "x" .. it.count }
+						icon = it.sec, note = "x" .. it.count }
 				end
 				-- the whole catalogue of the items tab, its categories after the set's own
 				for _, e in ipairs(build_items().entries) do
-					entries[#entries + 1] = { key = "add:" .. e.sec, name = e.name, sec = e.sec, cat = e.cat + 1, note = e.note }
+					entries[#entries + 1] = { key = "add:" .. e.sec, name = e.name, sec = e.sec, cat = e.cat + 1, icon = e.sec,
+						note = e.note }
 				end
 				local cats = { fmt("st_dbg_cat_lo_contents_fmt", set.name ~= "" and tr(set.name) or set.id) }
 				for _, c in ipairs(item_cats) do cats[#cats + 1] = c end
@@ -989,23 +1052,23 @@ add_tab("loadouts", "st_dbg_tab_loadouts", {
 		local entries = {}
 		for _, set in ipairs(list) do
 			entries[#entries + 1] = { key = set.id, name = set.name ~= "" and tr(set.name) or set.id, sec = set.id,
-				cat = set.shipped and 1 or 2, badge = set.edited and "st_dbg_lo_edited" or "",
+				cat = set.shipped and 1 or 2, icon = set_icon(set), badge = set.edited and "st_dbg_lo_edited" or "",
 				note = fmt("st_dbg_lo_count_fmt", #set.items) }
 		end
-		entries[#entries + 1] = { key = LO_EMPTY, name = "st_dbg_lo_empty", sec = LOADOUTS_FILE, cat = 3 }
-		entries[#entries + 1] = { key = LO_NEW, name = "st_dbg_lo_new", sec = LOADOUTS_FILE, cat = 3 }
+		entries[#entries + 1] = { key = LO_EMPTY, name = "st_dbg_lo_empty", cat = 3, sign = "plus" }
+		entries[#entries + 1] = { key = LO_NEW, name = "st_dbg_lo_new", cat = 3, sign = "helmet" }
 		if next(hidden) then
-			entries[#entries + 1] = { key = LO_RESTORE, name = "st_dbg_lo_restore", sec = LOADOUTS_FILE, cat = 3 }
+			entries[#entries + 1] = { key = LO_RESTORE, name = "st_dbg_lo_restore", cat = 3, sign = "again" }
 		end
 		return { categories = { "st_dbg_cat_lo_shipped", "st_dbg_cat_lo_own", "st_dbg_cat_lo_actions" }, entries = entries }
 	end,
 	describe = function(key)
 		if key == LO_NEW then
-			return { title = "st_dbg_lo_new", sub = LOADOUTS_FILE, body = "st_dbg_lo_new_hint", primary = "st_dbg_lo_create" }
+			return { title = "st_dbg_lo_new", body = "st_dbg_lo_new_hint", primary = "st_dbg_lo_create" }
 		elseif key == LO_EMPTY then
-			return { title = "st_dbg_lo_empty", sub = LOADOUTS_FILE, body = "st_dbg_lo_empty_hint", primary = "st_dbg_lo_create" }
+			return { title = "st_dbg_lo_empty", body = "st_dbg_lo_empty_hint", primary = "st_dbg_lo_create" }
 		elseif key == LO_RESTORE then
-			return { title = "st_dbg_lo_restore", sub = LOADOUTS_FILE, body = "st_dbg_lo_restore_hint", primary = "st_dbg_apply" }
+			return { title = "st_dbg_lo_restore", body = "st_dbg_lo_restore_hint", primary = "st_dbg_apply" }
 		end
 		local _, by_id = all_loadouts()
 		if lo_editing then
@@ -1014,7 +1077,7 @@ add_tab("loadouts", "st_dbg_tab_loadouts", {
 			if key == LO_DONE then
 				return { title = "st_dbg_lo_done", sub = set.id, body = "st_dbg_lo_edit_hint", primary = "st_dbg_lo_done_button" }
 			elseif key == LO_AMMO then
-				return { title = "st_dbg_lo_ammo_entry", sub = "ammo_boxes", body = "st_dbg_lo_ammo_hint",
+				return { title = "st_dbg_lo_ammo_entry", body = "st_dbg_lo_ammo_hint",
 					count = { min = 0, max = 50, default = set.ammo_boxes or 0, reset = 1 }, primary = "st_dbg_lo_set_count" }
 			end
 			local sec = string.match(key, "^has:(.+)$")
@@ -1038,24 +1101,16 @@ add_tab("loadouts", "st_dbg_tab_loadouts", {
 		end
 		local set = by_id[key]
 		if not set then return { title = key, body = "st_dbg_gone" } end
-		local lines = {}
+		local things, missing = {}, {}
 		for _, it in ipairs(set.items) do
-			local name = section_name(it.sec)
-			if not ini:section_exist(it.sec) then name = name .. " (" .. tr("st_dbg_lo_missing") .. ")" end
-			lines[#lines + 1] = it.count > 1 and (name .. " x" .. it.count) or name
-		end
-		if (set.ammo_boxes or 0) > 0 then
-			lines[#lines + 1] = fmt("st_dbg_lo_ammo_fmt", set.ammo_boxes)
-		end
-		-- the set's face: its outfit, else its first thing the game has
-		local icon
-		for _, it in ipairs(set.items) do
-			if ini:section_exist(it.sec) and (not icon or string.find(r_string(it.sec, "class"), "STLK")) then
-				icon = icon and string.find(r_string(icon, "class"), "STLK") and icon or it.sec
+			if ini:section_exist(it.sec) then
+				things[#things + 1] = it
+			else
+				missing[#missing + 1] = it.sec
 			end
 		end
-		return { title = set.name ~= "" and tr(set.name) or set.id, sub = set.id, icon = icon,
-			body = table.concat(lines, "\\n") .. "\\n \\n" .. tr("st_dbg_lo_hint"),
+		return { title = set.name ~= "" and tr(set.name) or set.id, sub = set.id, things = things, packs = set.ammo_boxes,
+			body = #missing > 0 and tr("st_dbg_lo_missing") .. ": " .. table.concat(missing, ", ") or nil,
 			choice = { "st_dbg_lo_give", "st_dbg_lo_replace" }, choice_default = loadout_choice,
 			primary = "st_dbg_lo_equip", second = "st_dbg_lo_edit", third = "st_dbg_lo_delete" }
 	end,
@@ -1070,7 +1125,7 @@ add_tab("loadouts", "st_dbg_tab_loadouts", {
 				return { msg = "st_dbg_lo_changed", rebuild = true }
 			end
 			local sec = string.match(key, "^has:(.+)$") or string.match(key, "^add:(.+)$")
-			if not sec then return { msg = "st_dbg_gone", rebuild = true } end
+			if not sec then return { msg = "st_dbg_failed", rebuild = true, failed = true } end
 			edit_set(user, function(set)
 				local n, i = set_count(set, sec)
 				if button == "second" then
@@ -1107,10 +1162,12 @@ add_tab("loadouts", "st_dbg_tab_loadouts", {
 		end
 		local _, by_id = all_loadouts()
 		local set = by_id[key]
-		if not set then return { msg = "st_dbg_gone", rebuild = true } end
+		if not set then return { msg = "st_dbg_failed", rebuild = true, failed = true } end
 		if button == "primary" then
 			local made, missing = apply_loadout(set, choice == 2)
-			if #missing > 0 then return fmt("st_dbg_lo_given_missing_fmt", made, #missing) end
+			if #missing > 0 then
+				return { msg = fmt("st_dbg_lo_given_missing_fmt", made, #missing), failed = made == 0 }
+			end
 			return fmt(choice == 2 and "st_dbg_lo_replaced_fmt" or "st_dbg_lo_given_fmt", made)
 		elseif button == "second" then
 			lo_editing = key
@@ -1176,7 +1233,6 @@ function describe(tab, key)
 		return {}
 	end
 	card.title = shown(card.title)
-	card.body = shown(card.body)
 	return card
 end
 
@@ -1186,7 +1242,7 @@ function act(tab, key, button, count, choice)
 	local ok, r = pcall(p.act, key, button, count, choice)
 	if not ok then
 		printf("! [debug menu] act(%s, %s, %s): %s", tab, key, button, tostring(r))
-		return "st_dbg_failed"
+		return { msg = "st_dbg_failed", failed = true }
 	end
 	return r
 end

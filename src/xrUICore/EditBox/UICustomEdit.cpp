@@ -150,6 +150,7 @@ bool CUICustomEdit::OnMouseAction(float x, float y, EUIMessages mouse_action)
         float line = TextItemControl()->m_pFont->CurrentHeight_();
         UI().ClientToScreenScaledHeight(line);
         m_scroll += (mouse_action == WINDOW_MOUSE_WHEEL_DOWN ? 3.f : -3.f) * line;
+        Stale();
         return true;
     }
     return false;
@@ -160,6 +161,7 @@ bool CUICustomEdit::OnKeyboardAction(int dik, EUIMessages keyboard_action)
     if (!m_bInputFocus)
         return false;
 
+    Stale();
     switch (keyboard_action)
     {
     case WINDOW_KEY_PRESSED:
@@ -185,6 +187,7 @@ bool CUICustomEdit::OnTextInput(pcstr text)
         return false;
 
     ec().on_text_input(text);
+    Stale();
     return true;
 }
 
@@ -196,8 +199,30 @@ void CUICustomEdit::Update()
     {
         m_last_key_state_time = Device.dwTimeGlobal;
     }
+    if (ec().need_update())
+        Stale();
 
     inherited::Update();
+}
+
+// Lines of a multiline box end as far from its right edge as they begin from the left one.
+void CUICustomEdit::DrawText()
+{
+    if (!m_multiline)
+    {
+        inherited::DrawText();
+        return;
+    }
+    CUILines* lines = TextItemControl();
+    const Fvector2 room{std::max(GetWidth() - 2.f * lines->GetTextOffset().x, 1.f), GetHeight()};
+    if (!fsimilar(lines->m_wndSize.x, room.x) || !fsimilar(lines->m_wndSize.y, room.y))
+    {
+        lines->m_wndSize = room;
+        lines->ParseText(true);
+    }
+    Fvector2 at;
+    GetAbsolutePos(at);
+    lines->Draw(at.x, at.y);
 }
 
 void CUICustomEdit::Draw()
@@ -215,7 +240,7 @@ void CUICustomEdit::Draw()
             displayed.insert(cursor, 1, '_');
 
         if (m_text_top < 0.f)
-            m_text_top = lines->m_TextOffset.y;
+            m_text_top = lines->GetTextOffset().y;
         float line = font->CurrentHeight_();
         UI().ClientToScreenScaledHeight(line);
         const float box = std::max(GetHeight() - 2.f * m_text_top, line);
@@ -237,7 +262,7 @@ void CUICustomEdit::Draw()
 
         lines->SetText(displayed.c_str());
         m_scroll = std::clamp(m_scroll, 0.f, std::max(lines->GetVisibleHeight() - box, 0.f));
-        lines->m_TextOffset.y = m_text_top - m_scroll;
+        lines->SetTextOffset({lines->GetTextOffset().x, m_text_top - m_scroll});
 
         // Strings other windows queued in this font go out first, or the clip would take them too.
         font->OnRender();
@@ -311,8 +336,8 @@ void CUICustomEdit::Draw()
 
     if (m_bInputFocus) // draw cursor here
     {
-        out.x = pos.x + 0.0f + TextItemControl()->m_TextOffset.x + TextItemControl()->GetIndentByAlign();
-        out.y = pos.y + 2.0f + TextItemControl()->m_TextOffset.y + TextItemControl()->GetVIndentByAlign();
+        out.x = pos.x + 0.0f + TextItemControl()->GetTextOffset().x + TextItemControl()->GetIndentByAlign();
+        out.y = pos.y + 2.0f + TextItemControl()->GetTextOffset().y + TextItemControl()->GetVIndentByAlign();
         UI().ClientToScreenScaled(out);
 
         out.x += m_dx_cur; // cursor_str
@@ -328,8 +353,12 @@ void CUICustomEdit::Show(bool status)
     inherited::Show(status);
 }
 
-void CUICustomEdit::ClearText() { ec().set_edit(""); }
-void CUICustomEdit::SetText(LPCSTR str) { ec().set_edit(str); }
+void CUICustomEdit::ClearText() { SetText(""); }
+void CUICustomEdit::SetText(LPCSTR str)
+{
+    ec().set_edit(str);
+    Stale();
+}
 LPCSTR CUICustomEdit::GetText() const { return ec().str_edit(); }
 void CUICustomEdit::Enable(bool status)
 {
@@ -394,6 +423,8 @@ void CUICustomEdit::CaptureFocus(bool bCapture)
     }
 
     m_bInputFocus = bCapture;
+    StayAwake(bCapture);
+    Stale();
     if (bCapture)
         s_focused = this;
     else if (s_focused == this)

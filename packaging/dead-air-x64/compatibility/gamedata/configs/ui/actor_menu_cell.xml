@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\cells_layout.py: change it there. -->
+<w>
+    <!-- how many lie in the cell: it keeps to the right lower corner, x and y are its margins; it grows with the number -->
+    <cell_item_text x="2.13" y="2.13" width="16.36" height="15.64" stretch="1">
+        <shape style="badge"/>
+        <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+    </cell_item_text>
+    <!-- something is built into it -->
+    <cell_item_upgrade x="3.56" y="3.56" width="14.22" height="14.22" stretch="1">
+        <shape kind="upgrade" fill="#000000CC"/>
+        <auto_static x="-0.71" y="-0.71" width="14.22" height="14.22" stretch="1">
+            <shape kind="upgrade" fill="$accent"/>
+        </auto_static>
+    </cell_item_upgrade>
+    <!-- how worn it is: a comb between two brackets at the left lower corner, x and y are its margins. Its colours are those of the theme - good, warn, bad; min_color, middle_color and max_color here would take their place. -->
+    <condition_progress_bar x="6.4" y="3.56" width="45.51" height="2.84" horz="1" min="0" max="1" pos="1">
+        <background x="0" y="0" width="45.51" height="2.84">
+            <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="-4.27" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="48.36" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="45.51" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+        </background>
+        <progress>
+            <shape style="wear"/>
+        </progress>
+    </condition_progress_bar>
+</w>

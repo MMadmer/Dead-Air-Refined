@@ -1,21 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A question of the game's own windows over the menus, in the palette of the Mods window. Written by
-     tools\ui\system_windows_layout.py; CUIMessageBox reads a template message_box.xml lacks from the
-     file of its name. -->
+<!-- Written by tools\ui\system_windows_layout.py: change it there. -->
 <w>
-    <message_box_sys_yes_no type="yes_no" x="347" y="284" width="330" height="200" shape="sys_panel">
-        <message_text x="15" y="18" width="300" height="112" complex_mode="1">
-            <text align="c" vert_align="c" font="letterica18" color="$sys_text">a</text>
+    <message_box_sys_yes_no x="325.33" y="300.09" width="373.33" height="167.82" type="yes_no" shape="case" grows="1">
+        <auto_static x="0" y="0" width="373.33" height="9.96" shape="post"/>
+        <auto_static x="0" y="157.87" width="373.33" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="7.47" height="167.82" shape="post"/>
+        <auto_static x="365.87" y="0" width="7.47" height="167.82" shape="post"/>
+        <message_text x="19.2" y="18.49" width="334.93" height="82.49">
+            <text font="letterica18" align="c" vert_align="c" complex_mode="1" color="$text">a</text>
         </message_text>
-        <button_yes x="111" y="148" width="97.5" height="32" check_mode="0">
+        <button_yes x="18.13" y="109.51" width="165.87" height="34.13" check_mode="0">
             <window_name>button_yes</window_name>
-            <shape style="sys_button_primary"/>
-            <text font="letterica16" align="c" vert_align="c">Btn_Yes</text>
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">Btn_Yes</text>
         </button_yes>
-        <button_no x="217.5" y="148" width="97.5" height="32" check_mode="0">
+        <button_no x="189.33" y="109.51" width="165.87" height="34.13" check_mode="0">
             <window_name>button_no</window_name>
-            <shape style="sys_button"/>
-            <text font="letterica16" align="c" vert_align="c">Btn_No</text>
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">Btn_No</text>
         </button_no>
     </message_box_sys_yes_no>
 </w>

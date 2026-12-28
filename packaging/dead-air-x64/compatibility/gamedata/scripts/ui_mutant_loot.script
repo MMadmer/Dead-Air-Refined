@@ -1,7 +1,7 @@
 -- The carcass of a mutant: the parts it gives, one cut at a time or all at once.
 -- Dead Air's window (Alundaio, ponney68; Open S.T.A.L.K.E.R. Mod License 1.0) redrawn for Dead Air:
--- Refined on the shapes of ui_theme.xml (ui_mutant_loot.xml). One script for both script layers:
--- Revolution II's harvest animation and its "take all" are used where they exist.
+-- Refined on the shapes of ui_theme.xml (ui_mutant_loot.xml). One script for both script layers: a
+-- harvest animation of the installed scripts is used where there is one.
 --
 -- What it keeps of the game's rules: itms_manager rolls the loot once per carcass (it decides, as
 -- before, whether a knife and a fresh carcass are there at all), every cut wears the knife, a cut
@@ -11,6 +11,10 @@
 -- A click marks a part or lets it go; "Take" cuts every marked part whole, or one of the selected
 -- part when none is marked (a double click always does that); "Take all" and the sprint key cut
 -- everything.
+--
+-- The parts are pictures side by side: up to five in a row, up to eight in two rows, more of them scroll;
+-- a mutant without a picture has a lower window. The layout holds a window for each of these. A mod's
+-- layout without the cell of a part (loot:cell) is filled with rows of words and a preview, as it was.
 
 -- The pictures of the PDA encyclopedia, by species (393 x 200 each).
 local pictures = {
@@ -34,12 +38,17 @@ local pictures = {
 	zombie      = {file = "ui\\ui_actor_monsters_pda_2", x = 0, y = 200},
 }
 
+-- The same for other windows: { file, x, y } or nil.
+function picture_of(species)
+	return pictures[species]
+end
+
 -- the share of the screen a layout unit takes across: a 16:9 layout squeezes its x units
 local function x_scale()
 	return (utils and utils.is_widescreen and utils.is_widescreen()) and 0.75 or 1
 end
 
--- Revolution II plays its own harvest animation when its option is on; otherwise the cut is the
+-- The installed scripts may play a harvest animation of their own when its option is on; otherwise the cut is the
 -- stock effect and its sound.
 local function play_cut()
 	knife_manager.degradate()
@@ -78,12 +87,17 @@ function loot_ui:__init(owner, obj) super()
 	self.id = obj:id()
 	self.obj = obj
 
+	self:RollLoot()
 	self:InitControls()
 	self:InitCallBacks()
 	self:FillList()
 end
 
 function loot_ui:__finalize()
+end
+
+local function part_of(xml, make, path, parent)
+	return xml:NodeExist(path) and xml[make](xml, path, parent) or nil
 end
 
 function loot_ui:InitControls()
@@ -93,8 +107,52 @@ function loot_ui:InitControls()
 	local xml = CScriptXmlInit()
 	self.xml = xml
 	xml:ParseFile("ui_mutant_loot.xml")
+	part_of(xml, "InitStatic", "loot:shade", self)
 
-	local ctrl = CUIWindow()
+	self.cells = xml:NodeExist("loot:cell")
+	local species = game.translate_string(system_ini():r_string_ex(self.section, "species") or "")
+	self.mutant = pictures[species]
+	local form = "loot:form"
+	if self.cells then
+		form = form .. (self.mutant and "" or "_bare") .. (#self.sections > 5 and "_rows" or "")
+	end
+	if not xml:NodeExist(form) then form = "loot:form" end
+	self.form = xml:InitStatic(form, self)
+	part_of(xml, "InitStatic", form .. ":image_frame", self.form)
+	self.image = part_of(xml, "InitStatic", form .. ":image", self.form)
+	self:SetMutantImage()
+
+	local list = form .. ":list"
+	if self.cells then
+		if #self.sections == 5 and xml:NodeExist(list .. "_five") then
+			list, self.cell = list .. "_five", "loot:cell_five"
+		else
+			self.cell = "loot:cell"
+		end
+		part_of(xml, "InitStatic", list .. "_steel", self.form)
+	else
+		self:InitRows()
+	end
+	self.list_box = xml:InitListBox(list, self.form)
+	self.list_box:ShowSelectedItem(true)
+	self:Register(self.list_box, "list_window")
+
+	local function button(name, as)
+		local made = part_of(xml, "Init3tButton", form .. ":" .. name, self.form)
+		if made then self:Register(made, as) end
+	end
+	button("btn_ok", "button_ok")
+	button("btn_ok_all", "button_ok_all")
+	if self.cells then
+		if xml:NodeExist(form .. ":hint_strip") then xml:InitHintStrip(form .. ":hint_strip", self) end
+	else
+		button("btn_cancel", "button_cancel")
+	end
+end
+
+-- The rest of a window of rows: the words over the list, the preview of the chosen part, the size of a row.
+function loot_ui:InitRows()
+	local xml, ctrl = self.xml, CUIWindow()
 	xml:InitWindow("loot:file_item:main", 0, ctrl)
 	self.row_size = vector2():set(ctrl:GetWidth(), ctrl:GetHeight())
 	xml:InitWindow("loot:file_item:fn", 0, ctrl)
@@ -102,14 +160,9 @@ function loot_ui:InitControls()
 	xml:InitWindow("loot:file_item:fd", 0, ctrl)
 	self.count_size = vector2():set(ctrl:GetWidth(), ctrl:GetHeight())
 
-	xml:InitStatic("loot:shade", self)
-	self.form = xml:InitStatic("loot:form", self)
-	xml:InitStatic("loot:form:image_frame", self.form)
-	self.image = xml:InitStatic("loot:form:image", self.form)
-	xml:InitStatic("loot:form:caption", self.form)
-	xml:InitStatic("loot:form:hint", self.form)
-	xml:InitStatic("loot:form:list_frame", self.form)
-	xml:InitStatic("loot:form:preview_frame", self.form)
+	for _, name in ipairs({ "caption", "hint", "list_frame", "preview_frame" }) do
+		part_of(xml, "InitStatic", "loot:form:" .. name, self.form)
+	end
 	self.picture = xml:InitStatic("loot:form:icon", self.form)
 	self.picture_box = {
 		x = self.picture:GetWndPos().x, y = self.picture:GetWndPos().y,
@@ -117,27 +170,25 @@ function loot_ui:InitControls()
 	}
 	self.picture:Show(false)
 	self.picture_name = xml:InitStatic("loot:form:icon_name", self.form)
-
-	self.list_box = xml:InitListBox("loot:form:list", self.form)
-	self.list_box:ShowSelectedItem(true)
-	self:Register(self.list_box, "list_window")
-
-	self:Register(xml:Init3tButton("loot:form:btn_ok", self.form), "button_ok")
-	self:Register(xml:Init3tButton("loot:form:btn_ok_all", self.form), "button_ok_all")
-	self:Register(xml:Init3tButton("loot:form:btn_cancel", self.form), "button_cancel")
-
-	self:SetMutantImage()
 end
 
+-- The picture fills its place whatever its shape is: what is over goes from above and below.
 function loot_ui:SetMutantImage()
-	local species = game.translate_string(system_ini():r_string_ex(self.section, "species") or "")
-	local picture = pictures[species]
+	local picture = self.mutant
+	if not self.image then
+		return
+	end
 	if not picture then
 		self.image:Show(false)
 		return
 	end
+	local high = 200
+	if self.cells then
+		high = math.min(high, 393 * self.image:GetHeight() * x_scale() / self.image:GetWidth())
+	end
+	local top = picture.y + (200 - high) / 2
 	self.image:InitTexture(picture.file)
-	self.image:SetTextureRect(Frect():set(picture.x, picture.y, picture.x + 393, picture.y + 200))
+	self.image:SetTextureRect(Frect():set(picture.x, top, picture.x + 393, top + high))
 end
 
 function loot_ui:InitCallBacks()
@@ -153,9 +204,8 @@ function loot_ui:SaveLoot()
 	utils.se_obj_save_var(self.id, self.obj:name(), "se_loot", self.loot)
 end
 
-function loot_ui:FillList()
-	self.list_box:RemoveAll()
-
+-- What the carcass gives: rolled once, found again at every visit.
+function loot_ui:RollLoot()
 	local id, name = self.id, self.obj:name()
 	self.loot = utils.load_var(self.obj, "loot", nil) or utils.se_obj_load_var(id, name, "se_loot")
 	local looted = utils.se_obj_load_var(id, name, "looted") == "true"
@@ -176,25 +226,37 @@ function loot_ui:FillList()
 		utils.se_obj_save_var(id, name, "se_loot", self.loot)
 	end
 
-	local any
+	self.sections = {}
 	for sec, t in pairs(self.loot) do
 		if t.count and t.count > 0 then
-			self:AddItemToList(sec, t.count)
-			any = true
+			self.sections[#self.sections + 1] = sec
 		end
 	end
+	table.sort(self.sections)
+end
 
-	if any then
+function loot_ui:FillList()
+	self.list_box:RemoveAll()
+	for _, sec in ipairs(self.sections) do
+		self:AddItemToList(sec, self.loot[sec].count)
+	end
+
+	if #self.sections > 0 then
 		self:ShowDialog(true)
 		self.list_box:SetSelectedIndex(0)
+		self:SetPadEntry(self.list_box:GetItemByIndex(0))
 		self:ShowPreview()
 	else
 		SetHudMsg(game.translate_string("st_nothing_useful"), 4)
-		utils.se_obj_save_var(id, name, "looted", "true")
+		utils.se_obj_save_var(self.id, self.obj:name(), "looted", "true")
 	end
 end
 
 function loot_ui:AddItemToList(sec, count)
+	if self.cells then
+		self:AddCell(sec, count)
+		return
+	end
 	local ini = system_ini()
 	local item = loot_item(self.row_size.y)
 	item:SetWndSize(self.row_size)
@@ -222,10 +284,33 @@ function loot_ui:AddItemToList(sec, count)
 	self.list_box:AddExistingItem(item)
 end
 
+function loot_ui:AddCell(sec, count)
+	local xml, item = self.xml, loot_item(1)
+	item.sec = sec
+	item.marked = false
+	local cell = xml:InitThingCell(self.cell, item)
+	cell:ShowSection(sec)
+	cell:SetCount(count)
+	part_of(xml, "InitStatic", self.cell .. ":check", cell)
+	item.mark = part_of(xml, "InitStatic", self.cell .. ":check_mark", cell)
+	if item.mark then
+		item.mark:Show(false)
+	end
+	local name = part_of(xml, "InitStatic", self.cell .. ":name", cell)
+	if name then
+		name:TextControl():SetText(game.translate_string(system_ini():r_string_ex(sec, "inv_name") or sec))
+	end
+	self.list_box:AddExistingItem(item)
+end
+
 function loot_ui:SetMarked(item, marked)
 	item.marked = marked
-	item.mark:Show(marked)
-	item.mark_bar:Show(marked)
+	if item.mark then
+		item.mark:Show(marked)
+	end
+	if item.mark_bar then
+		item.mark_bar:Show(marked)
+	end
 end
 
 function loot_ui:MarkedItems()
@@ -250,7 +335,7 @@ end
 
 -- The selected part, as large as its box allows, square cells kept square on any screen.
 function loot_ui:ShowPreview()
-	if self.list_box:GetSize() == 0 then
+	if self.cells or self.list_box:GetSize() == 0 then
 		return
 	end
 	local item = self.list_box:GetSelectedItem()
@@ -348,18 +433,25 @@ function loot_ui:OnButton_cancel()
 end
 
 function loot_ui:OnKeyboard(dik, keyboard_action)
-	CUIScriptWnd.OnKeyboard(self, dik, keyboard_action)
-	if keyboard_action == ui_events.WINDOW_KEY_PRESSED then
+	local pressed = keyboard_action == ui_events.WINDOW_KEY_PRESSED
+	if pressed and dik == DIK_keys.DIK_ESCAPE then
+		self:OnButton_cancel()
+		return true
+	end
+	if CUIScriptWnd.OnKeyboard(self, dik, keyboard_action) then
+		return true
+	end
+	if pressed and not gamepad_in_use() then
 		if dik == DIK_keys.DIK_RETURN then
 			self:OnButton_ok()
-		elseif dik == DIK_keys.DIK_ESCAPE then
-			self:OnButton_cancel()
+			return true
 		-- the sprint key takes everything, as it does in a search of a body or a box
 		elseif dik_to_bind(dik) == key_bindings.kSPRINT_TOGGLE then
 			self:OnButton_ok_all()
+			return true
 		end
 	end
-	return true
+	return false
 end
 
 -- The window itself, without the harvest scene enhanced_animations puts in front of loot_ui.

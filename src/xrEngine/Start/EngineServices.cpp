@@ -124,6 +124,7 @@ void apply_player_settings()
     // user.ltx is the player's: in protected mode no script may write it (MOD_CATALOG 9.3)
     XMS::Protect::OriginScope scope(XMS::Protect::Origin::Player);
     Console->Execute("default_controls");
+    Console->KeepDefaults();
     Console->ExecuteScript(Console->ConfigFile);
 }
 

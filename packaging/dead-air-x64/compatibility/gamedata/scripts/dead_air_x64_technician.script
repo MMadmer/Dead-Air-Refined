@@ -1,0 +1,139 @@
+-- A technician: what he asks, takes and says (inventory_upgrades.script, whichever of its versions is installed). Its
+-- functions keep their names, their arguments and their answers; here each is only completed.
+
+-- By CLocatorAPI:file_checksum: the versions whose replies about the things he keeps are the game's own.
+local OWN_REPLIES = { [0x56D99F36] = true, [0xE3425021] = true, [0xF9AE3ED7] = true }
+
+local function technician()
+	local id = inventory_upgrades.victim_id
+	return id and (db.storage[id] and db.storage[id].object or level.object_by_id(id))
+end
+
+-- The word after a number in the form the number asks for. The string of a unit holds its forms: for one and for many, or
+-- for 1, 2 and 5 in a language that tells them apart.
+local UNITS = { "st_repair_hours_forms", "st_repair_minutes_forms" }
+
+local function agreed(number, word)
+	local ten, hundred = number % 10, number % 100
+	for _, unit in ipairs(UNITS) do
+		local forms, known = {}, false
+		for form in string.gmatch(game.translate_string(unit), "[^,]+") do
+			forms[#forms + 1] = form
+			known = known or form == word
+		end
+		if known then
+			if #forms < 3 then
+				return forms[number == 1 and 1 or #forms]
+			elseif ten == 1 and hundred ~= 11 then
+				return forms[1]
+			elseif ten >= 2 and ten <= 4 and (hundred < 12 or hundred > 14) then
+				return forms[2]
+			end
+			return forms[3]
+		end
+	end
+	return word
+end
+
+-- A reply with fewer places than it is given drops the first of them: the name of the thing, then the hours.
+local function reply(index, ...)
+	local given = { ... }
+	local words = game.translate_string("st_inventory_upgrade_reply_" .. index)
+	local _, places = string.gsub(words, "%%s", "")
+	local at = #given - places
+	words = string.gsub(words, "%%s( ?)([^ .,!?]*)", function(space, word)
+		at = at + 1
+		local value = given[at]
+		return tostring(value or "") .. space .. (type(value) == "number" and agreed(value, word) or word)
+	end)
+	return words
+end
+
+-- When the first of the things he keeps is ready.
+local function when_ready(script)
+	local said = script.dm_repair_not_done
+	script.dm_repair_not_done = function(a, b)
+		local npc = dialogs.who_is_npc(a, b)
+		local kept = {}
+		script.save_state(kept)
+		local things = kept.RepairItemList and (kept.RepairItemList[npc:name()] or kept.RepairItemList[npc:section()])
+		local soonest, thing
+		for id, taken in pairs(things or {}) do
+			local left = taken.rt - game.get_game_time():diffSec(taken.gt)
+			if not soonest or left < soonest then soonest, thing = left, level.object_by_id(id) end
+		end
+		if not soonest then return said(a, b) end
+
+		local minutes = math.floor(soonest / 60)
+		local hours = math.floor(minutes / 60)
+		local name = thing and game.translate_string(system_ini():r_string_ex(thing:section(), "inv_name") or "") or ""
+		local drinks = npc:section() == "zat_a2_stalker_mechanic"
+		if minutes <= 1 then
+			return reply(9)
+		elseif hours < 1 then
+			return reply(math.random(drinks and 3 or 2), name, minutes)
+		end
+		local left = math.max(minutes - 60 * hours, 1)
+		if hours < 2 then return reply(drinks and math.random(3, 7) or 7, name, left) end
+		return reply(8, name, hours, left)
+	end
+end
+
+local function complete(script)
+	local can_upgrade = script.can_upgrade_item
+	script.can_upgrade_item = function(...)
+		return can_upgrade(...) and true or false
+	end
+
+	-- What he does not take at all is no question of its price.
+	local ask = script.question_repair_item
+	script.question_repair_item = function(section, condition, faults, can, ...)
+		local words = ask(section, condition, faults, can, ...)
+		if can ~= false or string.find(words, game.translate_string("ui_inv_not_enought_money"), 1, true) then return words end
+		return game.translate_string("st_workshop_no_repair")
+	end
+
+	-- The price he takes is counted without the faults, which are not among the arguments: they are the thing's own.
+	local repaired = script.effect_repair_item
+	script.effect_repair_item = function(section, condition, ...)
+		local faults
+		db.actor:iterate_inventory(function(_, item)
+			if not faults and item:section() == section and item:condition() == condition then
+				faults = IsWeapon(item) and item:get_weapon_condition_type() or 0
+			end
+		end, db.actor)
+		local has = items_condition.have_condition_type
+		items_condition.have_condition_type = function(type, number)
+			return has(type or faults or 0, number)
+		end
+		local done, why = pcall(repaired, section, condition, ...)
+		items_condition.have_condition_type = has
+		if not done then error(why, 0) end
+	end
+
+	-- For the engine: the kit an upgrade waits for, "" when it is not a matter of tools.
+	local rules
+	script.missing_tools = script.missing_tools or function(section)
+		local npc = technician()
+		rules = rules or ini_file("misc\\stalkers_upgrade_info.ltx")
+		local his = npc and npc:section() .. "_upgr"
+		if not his or not rules:line_exist(his, section) then return "" end
+		for info, tier in string.gmatch(rules:r_string_ex(his, section) or "", "%+([%w_]+_tier_(%d+))") do
+			local kit = "itm_repairkit_tier_" .. tier
+			if not has_alife_info(info) and system_ini():section_exist(kit) then return kit end
+		end
+		return ""
+	end
+
+	-- For the engine: what is to be known before an upgrade is installed.
+	script.install_note = script.install_note or function()
+		local keeps = axr_main.config:r_value("mm_options", "enable_mechanic_feature", 1, false) == true
+		return keeps and "st_workshop_stays" or ""
+	end
+end
+
+function on_game_start()
+	complete(inventory_upgrades)
+	local version = getFS():file_checksum("$game_scripts$", "inventory_upgrades.script", "function ")
+	if OWN_REPLIES[version] then when_ready(inventory_upgrades) end
+end

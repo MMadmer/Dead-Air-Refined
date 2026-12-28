@@ -10,6 +10,7 @@
 #include "xr_input.h"
 #include "xr_ioc_cmd.h"
 
+#include "xrCore/Text/CodePage.h"
 #include "xrCore/XMS/xms_catalog.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrScriptEngine/script_protect.hpp"
@@ -18,45 +19,96 @@
 
 static u32 const cmd_history_max = 64;
 
-static Fcolor const prompt_font_color  = color_rgba(228, 228, 255, 255);
-static Fcolor const tips_font_color    = color_rgba(230, 250, 230, 255);
-static Fcolor const cmd_font_color     = color_rgba(138, 138, 245, 255);
-static Fcolor const total_font_color   = color_rgba(250, 250, 15, 180);
-static Fcolor const default_font_color = color_rgba(250, 250, 250, 250);
-
-static Fcolor const back_color         = color_rgba(20, 20, 20, 200);
-static Fcolor const tips_back_color    = color_rgba(20, 20, 20, 200);
-static Fcolor const tips_select_color  = color_rgba(90, 90, 140, 230);
-static Fcolor const tips_word_color    = color_rgba(5, 100, 56, 200);
-
 CConsole* Console = nullptr;
 int g_dar_debug_menu = 0;
+
+CConsole::Look CConsole::look;
 
 extern char const* const ioc_prompt;
 char const* const ioc_prompt = ">>>";
 
-Fcolor CConsole::get_mark_color(Console_mark type)
+u32 CConsole::get_mark_color(Console_mark type)
 {
-    Fcolor color = default_font_color;
     switch (type)
     {
-    case no_mark: break;
-    case mark0: color = color_rgba(255, 255, 0, 255); break;
-    case mark1: color = color_rgba(255, 0, 0, 255); break;
-    case mark2: color = color_rgba(100, 100, 255, 255); break;
-    case mark3: color = color_rgba(0, 222, 205, 155); break;
-    case mark4: color = color_rgba(255, 0, 255, 255); break;
-    case mark5: color = color_rgba(155, 55, 170, 155); break;
-    case mark6: color = color_rgba(25, 200, 50, 255); break;
-    case mark7: color = color_rgba(255, 255, 0, 255); break;
-    case mark8: color = color_rgba(128, 128, 128, 255); break;
-    case mark9: color = color_rgba(0, 255, 0, 255); break;
-    case mark10: color = color_rgba(55, 155, 140, 255); break;
-    case mark11: color = color_rgba(205, 205, 105, 255); break;
-    case mark12: color = color_rgba(128, 128, 250, 255); break;
+    case mark1: return look.negative;
+    case mark0:
+    case mark7:
+    case mark11: return look.warn;
+    case mark6:
+    case mark9:
+    case mark10: return look.good;
+    case mark3:
+    case mark4:
+    case mark5:
+    case mark8:
+    case mark12: return look.text_dim;
+    default: return look.text;
     }
-    return color;
 }
+
+namespace
+{
+ImVec4 shade(u32 color, float alpha = 1.f)
+{
+    const Fcolor c(color);
+    return {c.r, c.g, c.b, c.a * alpha};
+}
+
+// The letters of the interface, for as long as the program runs; where its files lack them, ImGui's own.
+ImFont* load_face(pcstr file)
+{
+    string_path path;
+    IReader* reader = FS.exist(path, "$game_data$", file) ? FS.r_open(path) : nullptr;
+    if (!reader)
+        return ImGui::GetDefaultFont();
+    const size_t size = reader->length();
+    void* data = ImGui::MemAlloc(size); // the atlas frees it
+    reader->r(data, size);
+    FS.r_close(reader);
+    ImFont* face = ImGui::GetIO().Fonts->AddFontFromMemoryTTF(data, int(size));
+    return face ? face : ImGui::GetDefaultFont();
+}
+
+struct ConsoleFaces
+{
+    ImFont* text = load_face("fonts" DELIMITER "letterica.ttf");
+    ImFont* bold = load_face("fonts" DELIMITER "letterica_bold.ttf");
+};
+
+const ConsoleFaces& faces()
+{
+    static const ConsoleFaces loaded;
+    return loaded;
+}
+
+float width_of(ImFont* face, float size, const xr_string& words)
+{
+    return face->CalcTextSizeA(size, FLT_MAX, 0.f, words.data(), words.data() + words.size()).x;
+}
+
+// What a command holds and between what a number of it may be set.
+void read_command(IConsole_Command* command, string256& value, string256& limits)
+{
+    value[0] = limits[0] = '\0';
+    if (const auto* real = smart_cast<CCC_Float*>(command))
+    {
+        float low, high;
+        real->GetBounds(low, high);
+        xr_sprintf(value, "%.7g", real->GetValue());
+        xr_sprintf(limits, "[%.7g; %.7g]", low, high);
+    }
+    else if (const auto* whole = smart_cast<CCC_Integer*>(command))
+    {
+        int low, high;
+        whole->GetBounds(low, high);
+        xr_sprintf(value, "%d", whole->GetValue());
+        xr_sprintf(limits, "[%d; %d]", low, high);
+    }
+    else if (command)
+        command->GetStatus(value);
+}
+} // namespace
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -132,37 +184,59 @@ void CConsole::OnFrame()
     }
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    // Places and sizes are in lines of a screen of 1080, as the whole interface is designed.
+    const float unit = viewport->WorkSize.y / 1080.f;
+    const float width = viewport->WorkSize.x / unit;
+    const float height = bGame ? 546.f : 1080.f;
+    const auto at = [unit, origin = viewport->WorkPos](float x, float y) { return origin + ImVec2(x, y) * unit; };
+    const ConsoleFaces& face = faces();
 
-    auto size = viewport->WorkSize;
-    if (bGame)
-        size.y /= 2;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2());
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2());
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2());
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, 10.f * unit);
+    ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarRounding, 0.f);
+    constexpr int style_vars = 8;
 
-    ImVec2 pos{};
-    const auto padding = ImGui::GetStyle().WindowPadding;
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, shade(look.panel));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, {});
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, {});
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, {});
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, shade(look.edge, 0.4f));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, shade(look.text_muted));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, shade(look.text_dim));
+    ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, shade(look.text));
+    ImGui::PushStyleColor(ImGuiCol_InputTextCursor, shade(look.accent));
+    ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, shade(look.accent, 0.35f));
+    constexpr int style_colors = 10;
 
     // Console window
-    ImGui::SetNextWindowSize(size);
+    ImGui::SetNextWindowSize({width * unit, height * unit});
     ImGui::SetNextWindowPos(viewport->WorkPos);
     ImGui::SetNextWindowViewport(viewport->ID);
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, reinterpret_cast<const ImVec4&>(back_color));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, { padding.x, 0.0f }); // we want to disable padding for window bottom
-
     constexpr ImGuiWindowFlags console_window_flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking |
-        ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
-        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav; //| ImGuiWindowFlags_NoMove;
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
 
     if (ImGui::Begin("Console", nullptr, console_window_flags))
     {
-        ImGui::SetCursorPosY(padding.y); // since we have disabled padding
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        const ImU32 edge = ImGui::GetColorU32(shade(look.edge));
+        draw->AddRectFilled(at(0.f, 0.f), at(14.f, height), edge);
+        draw->AddRectFilled(at(width - 14.f, 0.f), at(width, height), edge);
+        draw->AddRectFilled(at(0.f, height - 14.f), at(width, height), edge);
+        draw->AddRectFilled(at(14.f, height - 76.f), at(width - 14.f, height - 68.f), edge);
 
         const size_t amount = LogLineCount();
-        const float footer_height_to_reserve = ImGui::GetStyle().ItemSpacing.y + ImGui::GetFrameHeightWithSpacing();
-
-        static float prev_scroll_max = ImGui::GetScrollMaxY();
+        static float prev_scroll_max = 0.f;
 
         // Log subwindow
-        if (ImGui::BeginChild("Log", { 0, -footer_height_to_reserve }))
+        ImGui::PushFont(face.text, 20.f * unit);
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {0.f, 13.f * unit});
+        ImGui::SetCursorScreenPos(at(24.f, 16.f));
+        if (ImGui::BeginChild("Log", {(width - 42.f) * unit, (height - 92.f) * unit}))
         {
             ImGuiListClipper clipper;
             clipper.Begin(static_cast<int>(amount));
@@ -172,28 +246,32 @@ void CConsole::OnFrame()
                 ReadLogLines(clipper.DisplayStart, clipper.DisplayEnd - clipper.DisplayStart, lines);
                 for (const xr_string& line : lines)
                 {
-                    const auto& color = get_mark_color(static_cast<Console_mark>(line[0]));
-                    ImGui::PushStyleColor(ImGuiCol_Text, reinterpret_cast<const ImVec4&>(color));
-                    ImGui::TextUnformatted(line.c_str(), line.data() + line.size());
+                    // What the player typed is known by its colour and needs no mark.
+                    std::string_view words = line;
+                    if (words.starts_with("@ "))
+                        words.remove_prefix(2);
+                    const xr_string shown = PageToUtf8(words);
+                    ImGui::PushStyleColor(ImGuiCol_Text, shade(get_mark_color(static_cast<Console_mark>(line[0]))));
+                    ImGui::TextUnformatted(shown.data(), shown.data() + shown.size());
                     ImGui::PopStyleColor();
                 }
             }
             if (ImGui::GetScrollY() >= prev_scroll_max)
                 ImGui::SetScrollHereY();
+            prev_scroll_max = ImGui::GetScrollMaxY();
         }
-        prev_scroll_max = ImGui::GetScrollMaxY();
         ImGui::EndChild();
+        ImGui::PopStyleVar(); // ImGuiStyleVar_ItemSpacing
+        ImGui::PopFont();
 
         // Command input
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(reinterpret_cast<const ImVec4&>(prompt_font_color), "%s", ioc_prompt);
+        const float input_y = height - 53.f;
+        draw->AddText(face.bold, 22.f * unit, at(28.f, input_y), ImGui::GetColorU32(shade(look.accent)), ioc_prompt);
 
-        ImGui::SameLine();
-        pos = ImGui::GetCursorScreenPos();
-
-        ImGui::PushStyleColor(ImGuiCol_FrameBg, {});
-        ImGui::PushStyleColor(ImGuiCol_Text, reinterpret_cast<const ImVec4&>(cmd_font_color));
-        ImGui::SetNextItemWidth(-100);
+        ImGui::PushFont(face.text, 22.f * unit);
+        ImGui::PushStyleColor(ImGuiCol_Text, shade(look.text));
+        ImGui::SetCursorScreenPos(at(84.f, input_y));
+        ImGui::SetNextItemWidth((width - 250.f) * unit);
 
         constexpr ImGuiInputTextFlags input_text_flags =
             ImGuiInputTextFlags_CallbackCompletion | ImGuiInputTextFlags_CallbackHistory |
@@ -212,7 +290,7 @@ void CConsole::OnFrame()
             if (m_select_tip < 0 || m_select_tip >= static_cast<int>(m_tips.size()))
             {
                 XMS::Protect::OriginScope scope(XMS::Protect::Origin::Player);
-                ExecuteCommand(m_edit_string);
+                ExecuteCommand(Utf8ToPage(m_edit_string).c_str());
             }
             else
             {
@@ -227,93 +305,121 @@ void CConsole::OnFrame()
             ImGui::SetKeyboardFocusHere(-1);
         }
         ImGui::SetItemDefaultFocus();
-        ImGui::PopStyleColor(2);
+        ImGui::PopStyleColor(); // ImGuiCol_Text
+        ImGui::PopFont();
 
         // Amount of log lines
-        ImGui::SameLine();
-        ImGui::TextColored(reinterpret_cast<const ImVec4&>(total_font_color), "[%zu]", amount);
-
-        pos.y = ImGui::GetWindowPos().y + ImGui::GetWindowHeight();
+        string32 count;
+        xr_sprintf(count, "%zu", amount);
+        const float count_width = face.text->CalcTextSizeA(19.f * unit, FLT_MAX, 0.f, count).x;
+        draw->AddText(face.text, 19.f * unit, at(width - 38.f, input_y + 1.f) - ImVec2(count_width, 0.f),
+            ImGui::GetColorU32(shade(look.text_muted)), count);
     }
     ImGui::End();
-    ImGui::PopStyleColor(); // ImGuiCol_WindowBg
-    ImGui::PopStyleVar();   // ImGuiStyleVar_WindowPadding
 
-    // Tips
-    if (bGame && !m_disable_tips && m_tips.size())
+    if (bGame && !m_disable_tips && !m_tips.empty())
+        draw_tips(at(70.f, height + 6.f), unit);
+
+    ImGui::PopStyleColor(style_colors);
+    ImGui::PopStyleVar(style_vars);
+}
+
+void CConsole::draw_tips(const ImVec2& corner, float unit)
+{
+    constexpr float width = 620.f, row = 40.f, inside = 6.f;
+    constexpr ImGuiWindowFlags tips_window_flags =
+        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoDocking;
+
+    const int total = static_cast<int>(m_tips.size());
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, shade(look.tips));
+    ImGui::PushStyleColor(ImGuiCol_Border, shade(look.edge));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(inside, inside) * unit);
+    ImGui::SetNextWindowPos(corner);
+    ImGui::SetNextWindowViewport(ImGui::GetMainViewport()->ID);
+    ImGui::SetNextWindowSize(ImVec2(width, std::min<int>(total, VIEW_TIPS_COUNT) * row + 2.f * inside) * unit);
+    if (ImGui::Begin("##tooltip", nullptr, tips_window_flags))
     {
-        constexpr ImGuiWindowFlags tips_window_flags =
-            ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-            ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
-            ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoDocking;
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        ImFont* const face = faces().text;
+        const float letters = 20.f * unit, small_letters = 18.f * unit;
+        const auto tint = [](u32 color, float alpha = 1.f) { return ImGui::GetColorU32(shade(color, alpha)); };
 
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, reinterpret_cast<const ImVec4&>(tips_back_color));
-        ImGui::PushStyleColor(ImGuiCol_Text, (ImVec4&)tips_font_color);
-        ImGui::SetNextWindowPos(pos);
-        ImGui::SetNextWindowViewport(viewport->ID);
-        ImGui::SetNextWindowSizeConstraints({ 300.f, 50.f }, { 500.f, size.y * 0.9f });
-        if (ImGui::Begin("##tooltip", nullptr, tips_window_flags))
+        // The chosen one comes into view once, and the wheel may take it away.
+        static int itm_scroll_to = -1;
+        ImGuiListClipper clipper;
+        clipper.Begin(total, row * unit);
+        if (itm_scroll_to != m_select_tip && m_select_tip >= 0)
+            clipper.IncludeItemByIndex(m_select_tip);
+
+        while (clipper.Step())
         {
-            ImDrawList* draw_list = ImGui::GetWindowDrawList();
-
-            ImGuiListClipper clipper;
-            clipper.Begin(static_cast<int>(m_tips.size()));
-
-            // Scroll to focused item once
-            static int itm_scroll_to = -1;
-            if (itm_scroll_to != m_select_tip && m_select_tip >= 0)
-                clipper.IncludeItemByIndex(m_select_tip);
-
-            while (clipper.Step())
+            for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
             {
-                for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
+                const TipString& tip = m_tips[i];
+                const ImVec2 from = ImGui::GetCursorScreenPos();
+                const ImVec2 to = from + ImVec2(ImGui::GetContentRegionAvail().x, row * unit);
+
+                ImGui::PushID(i);
+                const bool taken = ImGui::InvisibleButton("##tip", to - from);
+                ImGui::PopID();
+                const bool chosen = i == m_select_tip;
+                if (chosen || ImGui::IsItemHovered())
+                    draw->AddRectFilled(from, to, tint(look.accent, chosen ? 0.14f : 0.08f));
+                if (chosen)
+                    draw->AddRect(from, to, tint(look.text), 0.f, 2.f * unit);
+                if (chosen && itm_scroll_to != m_select_tip)
                 {
-                    const auto& line = m_tips[i].text;
-                    if (line.empty())
-                        continue;
-
-                    cpcstr text = line.c_str();
-                    pos = ImGui::GetCursorScreenPos();
-
-                    const TipString& ts = m_tips[i];
-                    if (ts.HL_start >= 0 && ts.HL_finish >= 0 && ts.HL_start <= ts.HL_finish)
-                    {
-                        const int str_size = static_cast<int>(ts.text.size());
-                        if (ts.HL_start < str_size && ts.HL_finish <= str_size)
-                        {
-                            const ImVec2 text_size_before = ImGui::CalcTextSize(text, text + ts.HL_start);
-                            const ImVec2 text_size_after = ImGui::CalcTextSize(text + ts.HL_start, text + ts.HL_finish);
-
-                            const ImVec2 char_pos = ImVec2(pos.x + text_size_before.x, pos.y);
-                            const float text_height = ImGui::GetTextLineHeight();
-                            const float rect_width = text_size_after.x;
-
-                            draw_list->AddRectFilled(
-                                ImVec2(char_pos.x, char_pos.y),
-                                ImVec2(char_pos.x + rect_width, char_pos.y + text_height),
-                                tips_word_color.get_windows()
-                            );
-                        }
-                    }
-
-                    ImGui::PushStyleColor(ImGuiCol_Header, reinterpret_cast<const ImVec4&>(tips_select_color));
-                    if (ImGui::Selectable(text, i == m_select_tip))
-                        take_tip(text);
-                    ImGui::PopStyleColor();
-
-                    if (itm_scroll_to != m_select_tip && i == m_select_tip)
-                    {
-                        ImGui::SetScrollHereY();
-                        itm_scroll_to = m_select_tip;
-                    }
+                    ImGui::SetScrollHereY();
+                    itm_scroll_to = m_select_tip;
                 }
-            } // while (clipper.Step())
-        }
-        ImGui::End();
-        ImGui::PopStyleColor(2);
-    }
+                if (tip.text.empty())
+                    continue;
 
-    ImGui::PopStyleVar(); // ImGuiStyleVar_WindowBorderSize
+                const std::string_view text = tip.text.c_str();
+                const ImVec2 words = from + ImVec2(19.f, (row - 20.f) / 2.f) * unit;
+                if (tip.HL_start >= 0 && tip.HL_start < tip.HL_finish && tip.HL_finish <= static_cast<int>(text.size()))
+                {
+                    const float before = width_of(face, letters, PageToUtf8(text.substr(0, tip.HL_start)));
+                    const float after = width_of(face, letters, PageToUtf8(text.substr(0, tip.HL_finish)));
+                    draw->AddRectFilled({words.x + before - 3.f * unit, from.y + 7.f * unit},
+                        {words.x + after + 3.f * unit, from.y + 33.f * unit}, tint(look.accent, 0.2f));
+                }
+                const xr_string name = PageToUtf8(text);
+                draw->AddText(face, letters, words, tint(chosen ? look.text : look.text_dim),
+                    name.data(), name.data() + name.size());
+
+                if (m_tips_mode == 1)
+                {
+                    string256 value, limits;
+                    read_command(GetCommand(tip.text.c_str()), value, limits);
+
+                    // The value ends at the column of the limits; a longer one is cut there.
+                    const xr_string shown = PageToUtf8(value);
+                    const float name_end = words.x + width_of(face, letters, name) + 16.f * unit;
+                    const float value_end = from.x + (limits[0] ? 430.f : 584.f) * unit;
+                    const float value_start = std::max(name_end, value_end - width_of(face, letters, shown));
+                    if (value_start < value_end)
+                    {
+                        const ImVec4 room(value_start, from.y, value_end + 1.f, to.y);
+                        draw->AddText(face, letters, {value_start, words.y}, tint(look.text),
+                            shown.data(), shown.data() + shown.size(), 0.f, &room);
+                    }
+                    const float limits_width = face->CalcTextSizeA(small_letters, FLT_MAX, 0.f, limits).x;
+                    draw->AddText(face, small_letters, {from.x + 584.f * unit - limits_width, words.y + unit},
+                        tint(look.text_muted), limits);
+                }
+
+                if (taken)
+                    take_tip(tip.text.c_str());
+            }
+        }
+    }
+    ImGui::End();
+    ImGui::PopStyleVar(2);
+    ImGui::PopStyleColor(2);
 }
 
 void CConsole::OnEvent(EVENT E, u64 P1, u64 P2)
@@ -492,7 +598,7 @@ void CConsole::SelectCommand()
     VERIFY(0 <= m_cmd_history_idx && m_cmd_history_idx < (int)m_cmd_history.size());
 
     const auto it_rb = m_cmd_history.rbegin() + m_cmd_history_idx;
-    xr_strcpy(m_edit_string, it_rb->c_str());
+    xr_strcpy(m_edit_string, PageToUtf8(it_rb->c_str()).c_str());
     reset_selected_tip();
 }
 
@@ -587,10 +693,11 @@ bool CConsole::add_internal_cmds(pcstr in_str, vecTipsEx& out_v)
 
 void CConsole::take_tip(pcstr tip)
 {
+    const xr_string words = PageToUtf8(tip);
     if (m_tips_mode == 1)
-        xr_sprintf(m_edit_string, "%s ", tip);
+        xr_sprintf(m_edit_string, "%s ", words.c_str());
     else if (m_tips_mode == 2)
-        xr_sprintf(m_edit_string, "%s %s", m_cur_cmd.c_str(), tip);
+        xr_sprintf(m_edit_string, "%s %s", m_cur_cmd.c_str(), words.c_str());
 }
 
 void CConsole::update_tips()
@@ -604,8 +711,9 @@ void CConsole::update_tips()
         return;
     }
 
-    pcstr cur = m_edit_string;
-    const size_t cur_length = xr_strlen(cur);
+    const xr_string typed = Utf8ToPage(m_edit_string);
+    pcstr cur = typed.c_str();
+    const size_t cur_length = typed.size();
 
     if (cur_length == 0)
     {

@@ -13,10 +13,9 @@ class CUICheckButton final : public CUI3tButton, public CUIOptionsItem
 public:
     CUICheckButton();
 
-    void Update() override;
-
     // CUIOptionsItem
     void SetCurrentOptValue() override; // opt->current
+    void SetDefaultOptValue() override; // default->current
     void SaveBackUpOptValue() override; // current->backup
     void SaveOptValue() override; // current->opt
     void UndoOptValue() override; // backup->current
@@ -32,12 +31,20 @@ public:
     IC void SetCheck(bool ch) { SetButtonState(ch ? BUTTON_PUSHED : BUTTON_NORMAL); }
     void SetDependControl(CUIWindow* pWnd);
     // the tick a skinned check box shows while it is on (the <mark> node of its layout)
-    void SetCheckMark(const SUIShapeStyle& mark) { m_mark = mark; m_has_mark = true; }
+    void SetCheckMark(const SUIShapeStyle& mark) 
+    {
+        m_mark = mark;
+        m_has_mark = true;
+        Stale();
+    }
     void Draw() override;
+    void ShapeRect(Frect& rect) const override;
 
     pcstr GetDebugType() override { return "CUICheckButton"; }
 
 private:
+    void OnButtonState() override;
+
     bool m_opt_backup_value{};
     void InitTexture2(LPCSTR texture_name);
     CUIWindow* m_pDependControl;

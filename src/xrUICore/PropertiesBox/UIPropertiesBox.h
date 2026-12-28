@@ -27,8 +27,6 @@ public:
     virtual void Show(const Frect& parent_rect, const Fvector2& point);
     virtual void Hide();
 
-    void Update() override;
-    void Draw() override;
 
     CUIListBoxItem* GetClickedItem();
 

@@ -91,7 +91,47 @@ FocusDirection get_focus_direction(const Fvector2& a, const Fvector2& b)
 
     return FocusDirection::LowerRight;
 }
+
+Fvector2 centre_of(const CUIWindow& window)
+{
+    Frect rect;
+    window.GetAbsoluteRect(rect);
+    return { (rect.lt.x + rect.rb.x) * 0.5f, (rect.lt.y + rect.rb.y) * 0.5f };
+}
+
+// What scrolls the window out of sight, if anything does.
+const CUIWindow* hidden_by(const CUIWindow& window, const Fvector2& centre)
+{
+    for (const CUIWindow* over = window.GetParent(); over; over = over->GetParent())
+    {
+        if (!over->Scrolls())
+            continue;
+        Frect rect;
+        over->GetAbsoluteRect(rect);
+        if (!rect.in(centre.x, centre.y))
+            return over;
+    }
+    return nullptr;
+}
+
+bool lies_in(const CUIWindow* window, const CUIWindow* outer)
+{
+    while (window && window != outer)
+        window = window->GetParent();
+    return window != nullptr;
+}
 } // namespace
+
+void CUIFocusSystem::Focus(const CUIWindow* window)
+{
+    if (m_current_focused == window)
+        return;
+    if (m_current_focused)
+        const_cast<CUIWindow*>(m_current_focused)->Stale();
+    m_current_focused = window;
+    if (window)
+        const_cast<CUIWindow*>(window)->Stale();
+}
 
 void CUIFocusSystem::RegisterFocusable(const CUIWindow* focusable)
 {
@@ -99,6 +139,7 @@ void CUIFocusSystem::RegisterFocusable(const CUIWindow* focusable)
         return;
 
     m_non_valuable.emplace_back(focusable);
+    m_arrangement = u32(-1);
 }
 
 void CUIFocusSystem::UnregisterFocusable(const CUIWindow* focusable)
@@ -144,7 +185,7 @@ bool CUIFocusSystem::IsNonValuable(const CUIWindow* focusable) const
 
 }
 
-void CUIFocusSystem::Update(const CUIWindow* root)
+void CUIFocusSystem::Sort(const CUIWindow* root)
 {
     // Those that change sides wait at the end of the other list, past the part this pass looks at.
     const auto old_valuable = m_valuable.size();
@@ -163,14 +204,34 @@ void CUIFocusSystem::Update(const CUIWindow* root)
         if (!(*it)->IsFocusValuable(root, m_focus_locker))
         {
             if (*it == m_current_focused)
-                m_current_focused = nullptr;
+                Focus(nullptr);
             m_non_valuable.splice(m_non_valuable.end(), m_valuable, it);
         }
         it = next;
     }
+}
 
-    if (m_current_focused && !m_current_focused->CursorOverWindow())
-        m_current_focused = nullptr;
+void CUIFocusSystem::Update(const CUIWindow* root)
+{
+    if (const u32 arrangement = CUIWindow::Arrangement(); arrangement != m_arrangement || root != m_root || m_focus_locker != m_sorted_locker)
+    {
+        Sort(root);
+        m_arrangement = arrangement;
+        m_root = root;
+        m_sorted_locker = m_focus_locker;
+    }
+
+    if (!m_current_focused || m_current_focused->CursorOverWindow())
+        return;
+    if (Stepping())
+        SetFocused(m_current_focused);
+    else
+        Focus(nullptr);
+}
+
+bool CUIFocusSystem::Stepping() const
+{
+    return m_current_focused && UI().GetUICursor().GetCursorPosition().similar(m_stepped, 0.01f);
 }
 
 const CUIWindow* CUIFocusSystem::Hovered() const
@@ -181,8 +242,48 @@ const CUIWindow* CUIFocusSystem::Hovered() const
 
 void CUIFocusSystem::SetFocused(const CUIWindow* window)
 {
-    m_current_focused = window;
+    for (CUIWindow* over = window ? window->GetParent() : nullptr; over; over = over->GetParent())
+    {
+        if (over->Scrolls())
+            over->Reveal(*window);
+    }
+    Focus(window);
     UI().GetUICursor().WarpToWindow(window);
+    m_stepped = UI().GetUICursor().GetCursorPosition();
+}
+
+CUIWindow* CUIFocusSystem::First() const
+{
+    constexpr float row = 8.f;
+    const CUIWindow* first{};
+    Fvector2 at{};
+    for (const CUIWindow* window : m_valuable)
+    {
+        const Fvector2 centre = centre_of(*window);
+        if (hidden_by(*window, centre) || !Frect().set(0.f, 0.f, UI_BASE_WIDTH, UI_BASE_HEIGHT).in(centre.x, centre.y))
+            continue;
+        if (first && (centre.y > at.y + row || (centre.y > at.y - row && centre.x >= at.x)))
+            continue;
+        first = window;
+        at = centre;
+    }
+    return const_cast<CUIWindow*>(first);
+}
+
+CUIWindow* CUIFocusSystem::Nearest(const Fvector2& from) const
+{
+    const CUIWindow* nearest{};
+    float least = type_max<float>;
+    for (const CUIWindow* window : m_valuable)
+    {
+        const Fvector2 centre = centre_of(*window);
+        const float away = centre.distance_to(from);
+        if (away >= least || hidden_by(*window, centre))
+            continue;
+        nearest = window;
+        least = away;
+    }
+    return const_cast<CUIWindow*>(nearest);
 }
 
 // The first is what lies ahead: nearer along the way counts, and to a side of it counts three times. A window the
@@ -206,6 +307,9 @@ std::pair<CUIWindow*, CUIWindow*> CUIFocusSystem::FindClosestFocusable(const Fve
         Frect rect;
         window->GetAbsoluteRect(rect);
         const Fvector2 centre = { (rect.lt.x + rect.rb.x) * 0.5f, (rect.lt.y + rect.rb.y) * 0.5f };
+        // A row that is scrolled out of sight is a step away only for one in the same list.
+        if (const CUIWindow* scroller = hidden_by(*window, centre); scroller && !lies_in(m_current_focused, scroller))
+            continue;
         const Fvector2 delta = { centre.x - from.x, centre.y - from.y };
         const float along = delta.dotproduct(way);
         if (along < 1.f)

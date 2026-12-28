@@ -1,0 +1,314 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#include "StdAfx.h"
+#include "interface/sources/Sources.h"
+
+#include "xrInterface/Model/Lessons.h"
+#include "xrInterface/Views/Hud/UIWeaponWheel.h"
+#include "xrInterface/Views/Talk/UITalkWnd.h"
+
+#include "interface/GameUI.h"
+#include "item/Inventory.h"
+#include "item/Torch.h"
+#include "item/Weapon.h"
+#include "item/inventory_item.h"
+#include "level/Actor_Flags.h"
+#include "object/CharacterPhysicsSupport.h"
+#include "object/Level.h"
+#include "object/PHMovementControl.h"
+#include "object/PhysicsShellHolder.h"
+#include "object/frame_systems.h"
+#include "player/Actor.h"
+#include "player/ActorCondition.h"
+#include "xrCDB/ISpatial.h"
+#include "xrCDB/xr_area.h"
+#include "xrCDB/xr_collide_defs.h"
+#include "xrEngine/IGame_Persistent.h"
+#include "xrEngine/Render.h"
+#include "xrEngine/xr_input.h"
+#include "xrEngine/xr_level_controller.h"
+#include "xrScriptEngine/script_engine.hpp"
+
+class CUISequencer;
+extern CUISequencer* g_tutorial;
+extern CUISequencer* g_tutorial2;
+extern bool g_bDisableAllInput;
+
+namespace
+{
+constexpr float quiet_after_fight = 20.f; // seconds
+constexpr float held_long = 0.4f;
+constexpr float falls_fast = 4.5f; // metres a second
+constexpr float hands_reach = 2.f; // metres
+constexpr float too_dark = 0.06f;
+constexpr pcstr dosimeter = "geiger";
+
+CActor* learner()
+{
+    CActor* const actor = g_pGameLevel ? smart_cast<CActor*>(Level().CurrentEntity()) : nullptr;
+    return actor && actor->g_Alive() ? actor : nullptr;
+}
+
+bool is_pressed(int action)
+{
+    bool down = false;
+    ForAllActionKeys(EGameActions(action), [&](size_t, int key)
+    {
+        down = pInput->iGetAsyncKeyState(key);
+        return down;
+    });
+    return down;
+}
+
+// The button of the quick slot that holds a thing `suits` says yes to, -1: there is none.
+template <typename Suits>
+int quick_slot_with(const CActor& actor, Suits&& suits)
+{
+    for (int i = 0; i < int(std::size(g_quick_use_slots)); ++i)
+    {
+        const shared_str section = g_quick_use_slots[i];
+        if (section.size() && actor.inventory().GetQuick(section) && suits(section))
+            return kQUICK_USE_1 + i;
+    }
+    return -1;
+}
+
+// Something solid within `range` of the eyes.
+bool is_wall(const Fvector& from, const Fvector& way, float range)
+{
+    return Level().ObjectSpace.RayTest(from, way, range, collide::rqtStatic, nullptr, nullptr);
+}
+
+ui::LessonFact is_falling(CActor& actor)
+{
+    CPHMovementControl& body = *actor.character_physics_support()->movement();
+    const bool in_air = body.Environment() == CPHMovementControl::peInAir;
+    return {in_air && !actor.IsClimbing() && body.GetVelocity().y < -falls_fast};
+}
+
+// He stands with a weapon at a corner: a wall before him and room beside it.
+ui::LessonFact is_at_corner(CActor& actor)
+{
+    if (!actor.inventory().ActiveItem() || actor.AnyMove())
+        return {};
+    const Fvector eyes = Device.vCameraPosition;
+    Fvector ahead = Device.vCameraDirection;
+    ahead.y = 0.f;
+    if (ahead.magnitude() < 0.5f)
+        return {};
+    ahead.normalize();
+    if (!is_wall(eyes, ahead, 1.2f))
+        return {};
+    Fvector aside;
+    aside.crossproduct(Fvector().set(0.f, 1.f, 0.f), ahead);
+    for (const float side : {-0.8f, 0.8f})
+    {
+        const Fvector to = Fvector(aside).mul(side);
+        if (!is_wall(eyes, Fvector(to).normalize(), std::abs(side)) && !is_wall(Fvector(eyes).add(to), ahead, 5.f))
+            return {true};
+    }
+    return {};
+}
+
+ui::LessonFact looks_through_optics(CActor& actor)
+{
+    const auto* const weapon = smart_cast<const CWeapon*>(actor.inventory().ActiveItem());
+    return {weapon && weapon->IsZoomed() && weapon->IsScopeAttached()};
+}
+
+ui::LessonFact is_among_things(CActor& actor)
+{
+    if (!psActorFlags.test(AF_MULTI_ITEM_PICKUP))
+        return {};
+    static xr_vector<ISpatial*> near_him;
+    near_him.clear();
+    const Fvector within = Fvector().set(2.5f, 2.5f, 2.5f);
+    g_pGamePersistent->SpatialSpace.q_box(near_him, STYPE_COLLIDEABLE, actor.Position(), within);
+    const auto things = std::ranges::count_if(near_him, [](ISpatial* spatial)
+    {
+        IGameObject* const object = spatial->dcast_GameObject();
+        const CInventoryItem* const item = object ? object->cast_inventory_item() : nullptr;
+        return item && !object->H_Parent() && !object->getDestroy() && object->getVisible() && item->Useful() &&
+            item->CanTake();
+    });
+    return {things >= 3};
+}
+
+ui::LessonFact holds_use(CActor&)
+{
+    static float since = -1.f;
+    if (!is_pressed(kUSE))
+        since = -1.f;
+    else if (since < 0.f)
+        since = Device.fTimeGlobal;
+    return {since >= 0.f && Device.fTimeGlobal - since > held_long};
+}
+
+ui::LessonFact looks_at_burden(CActor& actor)
+{
+    if (actor.AreHandsBusy())
+        return {};
+    if (CGameObject* const object = actor.focus().Object(); object && !object->nonscript_usable())
+        return {};
+    const collide::rq_result pointed = actor.focus().Ray();
+    const auto* const object = smart_cast<CPhysicsShellHolder*>(pointed.O);
+    return {object && pointed.range < hands_reach && object->CanBeCarried()};
+}
+
+ui::LessonFact is_sneaking(CActor& actor)
+{
+    const u32 moves = actor.MovingState();
+    return {(moves & mcCrouch) && (moves & mcAnyMove) && !(moves & mcAccel)};
+}
+
+// Hurt, with a medicine in a quick slot.
+ui::LessonFact is_wounded(CActor& actor)
+{
+    if (actor.GetfHealth() > 0.6f && actor.conditions().BleedingSpeed() < 0.05f)
+        return {};
+    static constexpr pcstr heals[] = {"eat_health", "boost_health_restore", "boost_bleeding_restore"};
+    const int action = quick_slot_with(actor, [](const shared_str& section)
+    {
+        return std::ranges::any_of(heals,
+            [&](pcstr line) { return pSettings->read_if_exists<float>(section, line, 0.f) > 0.f; });
+    });
+    return {action >= 0, action};
+}
+
+// In radiation, with a dosimeter in a quick slot.
+ui::LessonFact is_irradiated(CActor& actor)
+{
+    if (actor.conditions().GetRadiation() < 0.01f)
+        return {};
+    const int action =
+        quick_slot_with(actor, [](const shared_str& section) { return !xr_strcmp(section.c_str(), dosimeter); });
+    return {action >= 0, action};
+}
+
+CTorch* torch_of(CActor& actor) { return smart_cast<CTorch*>(actor.inventory().ItemFromSlot(TORCH_SLOT)); }
+
+ui::LessonFact is_in_the_dark(CActor& actor)
+{
+    const CTorch* const torch = torch_of(actor);
+    return {torch && !torch->torch_active() && actor.renderable_ROS()->get_luminocity() < too_dark};
+}
+
+bool is_wheel_open()
+{
+    const CGameUI* const game = CurrentGameUI();
+    return game && game->WeaponWheel() && game->WeaponWheel()->Opened();
+}
+
+struct SLessonFact
+{
+    pcstr name;
+    ui::LessonFact (*ask)(CActor& actor);
+};
+// What a row of ui_lessons.xml may name in `when` and `learnt`.
+constexpr SLessonFact lesson_facts[] = {
+    {"falling", is_falling},
+    {"rolling", [](CActor& actor) { return ui::LessonFact{actor.IsFallRolling()}; }},
+    {"climbing", [](CActor& actor) { return ui::LessonFact{actor.IsClimbing()}; }},
+    {"two_weapons", [](CActor& actor)
+        {
+            const CInventory& things = actor.inventory();
+            return ui::LessonFact{things.ItemFromSlot(INV_SLOT_2) && things.ItemFromSlot(INV_SLOT_3)};
+        }},
+    {"wheel", [](CActor&) { return ui::LessonFact{is_wheel_open()}; }},
+    {"corner", is_at_corner},
+    {"leaning", [](CActor& actor) { return ui::LessonFact{(actor.MovingState() & mcLookout) != 0}; }},
+    {"optics", looks_through_optics},
+    {"steady_aim", [](CActor& actor)
+        { return ui::LessonFact{looks_through_optics(actor).so && is_pressed(kSPRINT_TOGGLE)}; }},
+    {"many_things", is_among_things},
+    {"taking_all", [](CActor& actor) { return ui::LessonFact{holds_use(actor).so && is_among_things(actor).so}; }},
+    {"burden", looks_at_burden},
+    {"carrying", [](CActor& actor)
+        { return ui::LessonFact{actor.character_physics_support()->movement()->PHCapture() != nullptr}; }},
+    {"sneaking", is_sneaking},
+    {"slow_walk", [](CActor& actor)
+        { return ui::LessonFact{(actor.MovingState() & mcAccel) && (actor.MovingState() & mcAnyMove)}; }},
+    {"wounded", is_wounded},
+    {"radiation", is_irradiated},
+    {"dark", is_in_the_dark},
+    {"torch", [](CActor& actor)
+        {
+            const CTorch* const torch = torch_of(actor);
+            return ui::LessonFact{torch && torch->torch_active()};
+        }},
+};
+
+ui::LessonFact tell_fact(const shared_str& name)
+{
+    CActor* const actor = learner();
+    if (!actor)
+        return {};
+    if (strchr(name.c_str(), '.'))
+    {
+        luabind::functor<bool> ask;
+        return {GEnv.ScriptEngine->functor(name.c_str(), ask) && ask()};
+    }
+    const auto it = std::ranges::find_if(lesson_facts,
+        [&](const SLessonFact& fact) { return !xr_strcmp(name.c_str(), fact.name); });
+    return it != std::end(lesson_facts) ? it->ask(*actor) : ui::LessonFact{};
+}
+
+// Hands the model its frames, and watches for a fight: whoever loses health is in one.
+class CLessonsWatch final : public pureFrame
+{
+public:
+    void OnFrame() override
+    {
+        const CActor* const actor = learner();
+        if (!actor || Device.Paused())
+            return;
+        const float health = actor->GetfHealth();
+        if (health < m_health - 0.01f)
+            m_fight = Device.fTimeGlobal;
+        m_health = health;
+        ui::lessons().Look(Device.fTimeGlobal);
+    }
+    bool Calm() const { return Device.fTimeGlobal - m_fight > quiet_after_fight; }
+    void Reset()
+    {
+        m_health = 0.f;
+        m_fight = -quiet_after_fight;
+    }
+
+private:
+    float m_health{};
+    float m_fight{-quiet_after_fight};
+};
+CLessonsWatch s_lessons_watch;
+
+bool is_calm()
+{
+    CGameUI* const game = CurrentGameUI();
+    if (!game || !s_lessons_watch.Calm() || g_tutorial || g_tutorial2 || g_bDisableAllInput)
+        return false;
+    return game->GameIndicatorsShown() && !game->TopInputReceiver() && !game->TalkMenu->IsShown() && !is_wheel_open() &&
+        !game->GetCustomStatic("hud_timer");
+}
+} // namespace
+
+void sources::attach_lessons()
+{
+    ui::Lessons& lessons = ui::lessons();
+    lessons.fact.Set(tell_fact);
+    lessons.calm.Set(is_calm);
+    lessons.pressed.Set(is_pressed);
+    lessons.Load();
+    s_lessons_watch.Reset();
+    GameFrame::windows.Add(&s_lessons_watch);
+}
+
+void sources::detach_lessons()
+{
+    GameFrame::windows.Remove(&s_lessons_watch);
+    ui::Lessons& lessons = ui::lessons();
+    lessons.fact.Set({});
+    lessons.calm.Set({});
+    lessons.pressed.Set({});
+    lessons.card.Set(std::nullopt);
+}

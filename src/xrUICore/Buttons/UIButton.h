@@ -36,7 +36,11 @@ public:
     void Reset() override;
 
     // Установка состояния кнопки: утоплена, не утоплена
-    void SetButtonState(E_BUTTON_STATE eBtnState) { m_eButtonState = eBtnState; }
+    void SetButtonState(E_BUTTON_STATE eBtnState)
+    {
+        if (Change(m_eButtonState, eBtnState))
+            OnButtonState();
+    }
     E_BUTTON_STATE GetButtonState() const { return m_eButtonState; }
     // Поведение кнопки как переключателя реализовано пока только в режиме NORMAL_PRESS
     void SetButtonAsSwitch(bool bAsSwitch) { m_bIsSwitch = bAsSwitch; }
@@ -51,9 +55,13 @@ public:
     pcstr GetDebugType() override { return "CUIButton"; }
 
 protected:
+    // The button is held or let go, checked or cleared.
+    virtual void OnButtonState() {}
+    // Gives the parts of the button the look of its state, before they are drawn.
+    virtual void Restate() { ApplySkinTextColor(true); }
     u8 ShapeLook() const override;
     // The caption takes the colour the skin gives the current look; a look without one gets back the
-    // caption's own colour when `restore` (a 3t button sets its own colours every frame instead).
+    // caption's own colour when `restore` (a 3t button sets its own colours instead).
     void ApplySkinTextColor(bool restore);
     u32 m_skinTextBase{};
     bool m_skinTextBaseSet{};

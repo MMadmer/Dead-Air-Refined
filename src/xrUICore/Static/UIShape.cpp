@@ -7,8 +7,11 @@
 #include "Include/xrRender/UIRender.h"
 #include "Include/xrRender/UIShader.h"
 #include "xrCommon/xr_hash_map.h"
+#include "xrUICore/Paint/UICanvas.h"
+#include "xrUICore/XML/UITextureMaster.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "xrCore/Text/PathParts.h"
+#include "xrEngine/XR_IOConsole.h"
 
 namespace
 {
@@ -28,29 +31,42 @@ constexpr std::pair<pcstr, Kind> kinds[] = {{"box", Kind::Box}, {"star", Kind::S
     {"pad_triangle", Kind::PadTriangle}, {"pad_cross", Kind::PadCross}, {"pad_stick", Kind::PadStick},
     {"pad_menu", Kind::PadMenu}, {"pad_view", Kind::PadView}, {"pad_touch", Kind::PadTouch},
     {"pad_letters", Kind::PadLetters}, {"pad_shoulder", Kind::PadShoulder},
-    {"hue_wheel", Kind::HueWheel}, {"gradient", Kind::Gradient}, {"hue_bar", Kind::HueBar}, {"hit_arc", Kind::HitArc}, {"sector", Kind::Sector}};
+    {"globe", Kind::Globe}, {"again", Kind::Again}, {"warning", Kind::Warning}, {"bin", Kind::Bin},
+    {"stand", Kind::Stand}, {"crouch", Kind::Crouch}, {"paw", Kind::Paw}, {"exit", Kind::Exit}, {"stash", Kind::Stash},
+    {"swords", Kind::Swords}, {"grenade", Kind::Grenade}, {"lamp", Kind::Lamp}, {"goggles", Kind::Goggles}, {"pack", Kind::Pack},
+    {"sound", Kind::Sound}, {"radio", Kind::Radio}, {"rifle", Kind::Rifle}, {"knife", Kind::Knife}, {"binocular", Kind::Binocular},
+    {"lock", Kind::Lock}, {"door", Kind::Door}, {"steer", Kind::Steer}, {"bed", Kind::Bed}, {"talk", Kind::Talk}, {"drag", Kind::Drag},
+    {"disk", Kind::Disk}, {"flask", Kind::Flask}, {"void", Kind::Void},
+    {"hue_wheel", Kind::HueWheel}, {"gradient", Kind::Gradient}, {"hue_bar", Kind::HueBar}, {"hit_arc", Kind::HitArc}, {"sector", Kind::Sector},
+    {"glass", Kind::Glass}, {"well", Kind::Well}, {"plate", Kind::Plate}, {"slab", Kind::Slab}, {"pressed", Kind::Pressed},
+    {"rail", Kind::Rail}, {"net", Kind::Net}, {"raster", Kind::Raster}, {"scan", Kind::Scan}, {"stencil", Kind::Stencil},
+    {"torn", Kind::Torn}, {"crosses", Kind::Crosses}, {"ticks", Kind::Ticks},
+    {"wheel", Kind::Wheel}, {"sector_frame", Kind::SectorFrame}, {"rim_ticks", Kind::RimTicks}};
 static_assert(std::size(kinds) == size_t(Kind::Count), "every kind has a name");
 
-// The attributes of one node, and which of them it gives.
-enum Field : u16
-{
-    fKind = 1 << 0,
-    fFill = 1 << 1,
-    fLine = 1 << 2,
-    fBorder = 1 << 3,
-    fRadius = 1 << 4,
-    fSoft = 1 << 5,
-    fFraction = 1 << 6,
-    fSegment = 1 << 7,
-    fGap = 1 << 8,
-    fText = SUIShapeSkin::TextSet,
-};
+// The lengths and the shares a node may give, each a bit of what it gives; the other bits follow them.
+constexpr std::pair<pcstr, float SUIShapeStyle::*> numbers[] = {{"border", &SUIShapeStyle::border},
+    {"radius", &SUIShapeStyle::radius}, {"soft", &SUIShapeStyle::soft}, {"fraction", &SUIShapeStyle::fraction},
+    {"segment", &SUIShapeStyle::segment}, {"gap", &SUIShapeStyle::gap}, {"grain", &SUIShapeStyle::grain},
+    {"depth", &SUIShapeStyle::depth}, {"soot", &SUIShapeStyle::soot}, {"ends", &SUIShapeStyle::ends},
+    {"from", &SUIShapeStyle::from}, {"every", &SUIShapeStyle::every}, {"turn", &SUIShapeStyle::turn},
+    {"mark_size", &SUIShapeStyle::markSize},
+    {"frame_out", &SUIShapeStyle::frameOut}};
+constexpr std::pair<pcstr, u32 SUIShapeStyle::*> colours[] = {{"fill", &SUIShapeStyle::fill}, {"line", &SUIShapeStyle::line},
+    {"mark_color", &SUIShapeStyle::markColor}, {"frame", &SUIShapeStyle::frame}};
+constexpr u32 number_bit(size_t i) { return 1u << i; }
+constexpr u32 colour_bit(size_t i) { return 1u << (std::size(numbers) + i); }
+constexpr u32 fKind = 1u << (std::size(numbers) + std::size(colours));
+constexpr u32 fMark = fKind << 1;
+constexpr u32 fSides = fKind << 2;
+constexpr u32 fText = SUIShapeSkin::TextSet;
+static_assert(fSides < fText);
 
 struct SPartial
 {
     SUIShapeStyle style;
     u32 text{};
-    u16 mask{};
+    u32 mask{};
 };
 
 SPartial read_partial(const CUIXml& xml, pcstr path, size_t index)
@@ -61,55 +77,60 @@ SPartial read_partial(const CUIXml& xml, pcstr path, size_t index)
         p.style.kind = UIShape::ParseKind(v, Kind::Box);
         p.mask |= fKind;
     }
-    const auto color = [&](pcstr name, u32& out, Field field)
+    const auto colour = [&](pcstr name, u32& out, u32 bit)
     {
         if (cpcstr v = xml.ReadAttrib(path, index, name, nullptr))
         {
             out = UIShape::ParseColor(v, out);
-            p.mask |= field;
+            p.mask |= bit;
         }
     };
-    color("fill", p.style.fill, fFill);
-    color("line", p.style.line, fLine);
-    color("text", p.text, fText);
-    const auto number = [&](pcstr name, float& out, Field field)
+    for (size_t i = 0; i != std::size(colours); ++i)
+        colour(colours[i].first, p.style.*colours[i].second, colour_bit(i));
+    colour("text", p.text, fText);
+    for (size_t i = 0; i != std::size(numbers); ++i)
     {
-        if (xml.ReadAttrib(path, index, name, nullptr))
-        {
-            out = xml.ReadAttribFlt(path, index, name, out);
-            p.mask |= field;
-        }
-    };
-    number("border", p.style.border, fBorder);
-    number("radius", p.style.radius, fRadius);
-    number("soft", p.style.soft, fSoft);
-    number("fraction", p.style.fraction, fFraction);
-    number("segment", p.style.segment, fSegment);
-    number("gap", p.style.gap, fGap);
+        if (!xml.ReadAttrib(path, index, numbers[i].first, nullptr))
+            continue;
+        float& out = p.style.*numbers[i].second;
+        out = xml.ReadAttribFlt(path, index, numbers[i].first, out);
+        p.mask |= number_bit(i);
+    }
+    if (cpcstr v = xml.ReadAttrib(path, index, "mark", nullptr))
+    {
+        using Mark = SUIShapeStyle::Mark;
+        p.style.mark = !xr_stricmp(v, "low") ? Mark::Low : !xr_stricmp(v, "left") ? Mark::Left :
+            !xr_stricmp(v, "top")            ? Mark::Top : Mark::None;
+        p.mask |= fMark;
+    }
+    if (cpcstr v = xml.ReadAttrib(path, index, "sides", nullptr))
+    {
+        constexpr std::pair<char, SUIShapeStyle::Side> letters[] = {{'l', SUIShapeStyle::sideLeft},
+            {'r', SUIShapeStyle::sideRight}, {'t', SUIShapeStyle::sideTop}, {'b', SUIShapeStyle::sideBottom}};
+        p.style.sides = 0;
+        for (const auto& [letter, side] : letters)
+            if (strchr(v, letter))
+                p.style.sides |= side;
+        p.mask |= fSides;
+    }
     return p;
 }
 
-void apply(SUIShapeStyle& style, u32& text, const SPartial& p, u16 mask)
+void apply(SUIShapeStyle& style, u32& text, const SPartial& p, u32 mask)
 {
     mask &= p.mask;
+    for (size_t i = 0; i != std::size(numbers); ++i)
+        if (mask & number_bit(i))
+            style.*numbers[i].second = p.style.*numbers[i].second;
+    for (size_t i = 0; i != std::size(colours); ++i)
+        if (mask & colour_bit(i))
+            style.*colours[i].second = p.style.*colours[i].second;
     if (mask & fKind)
         style.kind = p.style.kind;
-    if (mask & fFill)
-        style.fill = p.style.fill;
-    if (mask & fLine)
-        style.line = p.style.line;
-    if (mask & fBorder)
-        style.border = p.style.border;
-    if (mask & fRadius)
-        style.radius = p.style.radius;
-    if (mask & fSoft)
-        style.soft = p.style.soft;
-    if (mask & fFraction)
-        style.fraction = p.style.fraction;
-    if (mask & fSegment)
-        style.segment = p.style.segment;
-    if (mask & fGap)
-        style.gap = p.style.gap;
+    if (mask & fMark)
+        style.mark = p.style.mark;
+    if (mask & fSides)
+        style.sides = p.style.sides;
     if (mask & fText)
         text = p.text;
 }
@@ -118,11 +139,28 @@ constexpr pcstr state_names[SUIShapeSkin::Count] = {"normal", "highlight", "push
 
 // =================================================================================================
 
+// A picture of the game's own that a look stands for.
+struct SPicture
+{
+    shared_str sheet, style;
+    float x, y; // where the sheet holds it
+};
+
+struct SSheet
+{
+    xr_vector<u32> own; // the checksums the game's own file is known by
+    enum : u8 { Unknown, Own, Other } state{Unknown};
+};
+
 struct STheme
 {
+    xr_map<shared_str, SPicture> pictures; // by the described texture they begin with, in small letters
+    xr_map<shared_str, SSheet> sheets;
     xr_map<shared_str, SUIShapeSkin> skins;
     xr_map<shared_str, u32> colors;
-    xr_map<shared_str, u32> seeds; // the theme's own seeds
+    xr_map<shared_str, u32> seeds; // of the look the colours were written for
+    xr_vector<UITheme::SPalette> palettes;
+    const UITheme::SPalette* palette{};
     bool loaded{};
 };
 
@@ -132,7 +170,14 @@ STheme& theme()
     return instance;
 }
 
-// the seeds the player chose (Options -> Game -> Interface), over the theme's own; they outlive a reload
+// The palette the player chose; none: the first of ui_themes.xml.
+shared_str& chosen_palette()
+{
+    static shared_str name;
+    return name;
+}
+
+// the seeds the player chose himself, over those of the palette; they outlive a reload
 xr_map<shared_str, u32>& seed_overrides()
 {
     static xr_map<shared_str, u32> overrides;
@@ -182,19 +227,40 @@ u32 from_hsv(SHsv c, u32 alpha)
     }
     return color_rgba(iFloor(r * 255.f + .5f), iFloor(g * 255.f + .5f), iFloor(b * 255.f + .5f), alpha);
 }
+// How a colour goes with its seed.
+enum class Follow : u8
+{
+    Shade, // a surface: as light as the seed makes it
+    Tint, // text over surfaces: keeps its light, takes little of the hue
+    Light, // the accent and its kin: as light and as saturated as the seed
+};
 
-// A colour of the theme turned the way its seed was turned from the theme's own: the hue moves with it, the
-// saturation scales with it, and the value moves with it (a shade: surfaces) or stays (a tint: text over them).
-u32 follow(u32 value, u32 seed_default, u32 seed_now, bool tint)
+// A colour of the theme turned the way its seed was turned from the theme's own. The theme's own seeds are almost grey, so
+// the hue is the chosen seed's and the saturation scales up to a limit: a surface stays a shade, not a paint.
+u32 follow(u32 value, u32 seed_default, u32 seed_now, Follow how)
 {
     if ((seed_default & 0x00FFFFFF) == (seed_now & 0x00FFFFFF))
         return value;
     const SHsv d = to_hsv(value), s0 = to_hsv(seed_default), s1 = to_hsv(seed_now);
+    const float limit = how == Follow::Light ? 0.62f : how == Follow::Shade ? 0.36f : 0.15f;
+    const float light = s0.v > 0.f ? s1.v / s0.v : 1.f;
     SHsv out;
-    out.h = d.h + s1.h - s0.h;
-    out.s = s0.s > 0.01f ? std::clamp(d.s * s1.s / s0.s, 0.f, 1.f) : std::clamp(d.s + s1.s, 0.f, 1.f);
-    out.v = tint ? d.v : std::clamp(d.v + s1.v - s0.v, 0.f, 1.f);
+    out.h = s1.h;
+    out.s = std::min(d.s * s1.s / std::max(s0.s, 0.04f), std::max(limit, d.s));
+    out.v = std::clamp(d.v * (how == Follow::Light ? light : how == Follow::Shade ? std::sqrt(light) : 1.f), 0.f, 1.f);
     return from_hsv(out, color_get_A(value));
+}
+
+// Of the palette in use, before the player's own.
+u32 palette_seed(const STheme& t, const shared_str& name)
+{
+    if (t.palette)
+    {
+        if (const auto it = t.palette->seeds.find(name); it != t.palette->seeds.end())
+            return it->second;
+    }
+    const auto it = t.seeds.find(name);
+    return it != t.seeds.end() ? it->second : 0xFFFFFFFF;
 }
 
 u32 effective_seed(const STheme& t, const shared_str& name)
@@ -202,8 +268,47 @@ u32 effective_seed(const STheme& t, const shared_str& name)
     const auto& overrides = seed_overrides();
     if (const auto it = overrides.find(name); it != overrides.end())
         return it->second;
-    const auto it = t.seeds.find(name);
-    return it != t.seeds.end() ? it->second : 0xFFFFFFFF;
+    return palette_seed(t, name);
+}
+
+// ui_themes.xml: the palettes the player chooses from, each with its seeds and with colours of its own where the seeds do
+// not say enough. A module adds its palettes by a patch or by a file ui_themes_<name>.xml.
+void load_palettes(STheme& t)
+{
+    t.palettes.clear();
+    const auto read = [&t](CUIXml& xml)
+    {
+        const XML_NODE root = xml.GetRoot();
+        for (int i = 0, count = xml.GetNodesNum(root, "theme"); i < count; ++i)
+        {
+            const XML_NODE node = xml.NavigateToNode(root, "theme", i);
+            const shared_str name = xml.ReadAttrib(root, "theme", i, "name", "");
+            auto it = std::ranges::find(t.palettes, name, &UITheme::SPalette::name);
+            UITheme::SPalette& palette = it != t.palettes.end() ? *it : t.palettes.emplace_back();
+            palette.name = name;
+            palette.title = xml.ReadAttrib(root, "theme", i, "title", name.c_str());
+            for (const auto& [kind, into] : {std::pair("seed", &palette.seeds), std::pair("color", &palette.colors)})
+            {
+                for (int j = 0, colors = xml.GetNodesNum(node, kind); j < colors; ++j)
+                    (*into)[xml.ReadAttrib(node, kind, j, "name", "")] =
+                        UIShape::ParseColor(xml.ReadAttrib(node, kind, j, "value", nullptr), 0xFFFFFFFF);
+            }
+        }
+    };
+    CUIXml own;
+    if (own.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_themes.xml", false))
+        read(own);
+    FS_FileSet files;
+    string_path mask;
+    FS.file_list(files, "$game_config$", FS_ListFiles, strconcat(sizeof(mask), mask, UI_PATH, DELIMITER "ui_themes_*.xml"));
+    for (const auto& file : files)
+    {
+        CUIXml more;
+        if (more.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, file.name.c_str() + PathParts(file.name).folder.size(), false))
+            read(more);
+    }
+    const auto it = std::ranges::find(t.palettes, chosen_palette(), &UITheme::SPalette::name);
+    t.palette = it != t.palettes.end() ? &*it : t.palettes.empty() ? nullptr : &t.palettes.front();
 }
 
 void load_theme_file(CUIXml& xml)
@@ -226,11 +331,17 @@ void load_theme_file(CUIXml& xml)
         {
             if (const auto it = t.seeds.find(seed); it != t.seeds.end())
             {
-                const bool tint = !xr_strcmp(xml.ReadAttrib("color", i, "mode", "shade"), "tint");
-                value = follow(value, it->second, effective_seed(t, seed), tint);
+                cpcstr mode = xml.ReadAttrib("color", i, "mode", "shade");
+                const Follow how = !xr_strcmp(mode, "tint") ? Follow::Tint : !xr_strcmp(mode, "light") ? Follow::Light : Follow::Shade;
+                value = follow(value, it->second, effective_seed(t, seed), how);
             }
             else
                 Msg("! [ui] theme colour [%s] in [%s] follows an unknown seed [%s]", name.c_str(), xml.m_xml_file_name, seed);
+        }
+        if (t.palette && !seed_overrides().size())
+        {
+            if (const auto it = t.palette->colors.find(name); it != t.palette->colors.end())
+                value = it->second;
         }
         t.colors[name] = value;
     }
@@ -252,10 +363,44 @@ void load_theme_file(CUIXml& xml)
     }
 }
 
+shared_str lower(pcstr name)
+{
+    string_path small;
+    xr_strcpy(small, name);
+    return xr_strlwr(small);
+}
+
+// Which looks stand for the pictures of the game's own windows; written by tools/ui/stock_looks.py.
+void load_looks(STheme& t)
+{
+    CUIXml xml;
+    if (!xml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, "ui_looks.xml", false))
+        return;
+    for (int i = 0, count = xml.GetNodesNum(xml.GetRoot(), "sheet"); i < count; ++i)
+    {
+        SSheet& sheet = t.sheets[lower(xml.ReadAttrib("sheet", i, "name", ""))];
+        for (pcstr at = xml.ReadAttrib("sheet", i, "checksums", ""); *at;)
+        {
+            char* end;
+            sheet.own.push_back(u32(strtoul(at, &end, 16)));
+            if (end == at)
+                break;
+            at = end;
+        }
+    }
+    for (int i = 0, count = xml.GetNodesNum(xml.GetRoot(), "texture"); i < count; ++i)
+        t.pictures[lower(xml.ReadAttrib("texture", i, "name", ""))] = {lower(xml.ReadAttrib("texture", i, "sheet", "")),
+            xml.ReadAttrib("texture", i, "shape", ""), xml.ReadAttribFlt("texture", i, "x"), xml.ReadAttribFlt("texture", i, "y")};
+}
+
 void load_theme()
 {
     STheme& t = theme();
     t.loaded = true;
+    t.pictures.clear();
+    t.sheets.clear();
+    load_looks(t);
+    load_palettes(t);
     t.skins.clear();
     t.colors.clear();
     t.seeds.clear();
@@ -276,6 +421,19 @@ void load_theme()
         if (modXml.Load(CONFIG_PATH, UI_PATH, UI_PATH_DEFAULT, name, false))
             load_theme_file(modXml);
     }
+
+    // The console lies under the interface and cannot ask for its colours.
+    CConsole::Look& console = CConsole::look;
+    UITheme::Color("panel", console.panel);
+    UITheme::Color("panel_edge", console.edge);
+    UITheme::Color("tooltip_fill", console.tips);
+    UITheme::Color("text", console.text);
+    UITheme::Color("text_dim", console.text_dim);
+    UITheme::Color("text_muted", console.text_muted);
+    UITheme::Color("accent", console.accent);
+    UITheme::Color("good", console.good);
+    UITheme::Color("warn", console.warn);
+    UITheme::Color("negative", console.negative);
 }
 
 STheme& loaded_theme()
@@ -295,6 +453,30 @@ const SUIShapeSkin* UITheme::Skin(pcstr name)
     return it != t.skins.end() ? &it->second : nullptr;
 }
 
+const SUIShapeSkin* UITheme::Picture(pcstr piece)
+{
+    if (!piece || !piece[0])
+        return nullptr;
+    STheme& t = loaded_theme();
+    const auto it = t.pictures.find(lower(piece));
+    if (it == t.pictures.end())
+        return nullptr;
+    const SPicture& own = it->second;
+    TEX_INFO info;
+    if (!CUITextureMaster::FindItem(piece, info) || lower(info.file.c_str()) != own.sheet || info.rect.lt.x != own.x ||
+        info.rect.lt.y != own.y)
+        return nullptr;
+    SSheet& sheet = t.sheets[own.sheet];
+    if (sheet.state == SSheet::Unknown)
+    {
+        string_path name, path;
+        strconcat(sizeof(name), name, own.sheet.c_str(), ".dds");
+        const u32 sum = FS.exist(path, "$game_textures$", name) ? FS.ContentChecksum(path) : 0;
+        sheet.state = std::find(sheet.own.begin(), sheet.own.end(), sum) != sheet.own.end() ? SSheet::Own : SSheet::Other;
+    }
+    return sheet.state == SSheet::Own ? Skin(own.style.c_str()) : nullptr;
+}
+
 bool UITheme::Color(pcstr name, u32& color)
 {
     if (!name || !name[0])
@@ -307,15 +489,34 @@ bool UITheme::Color(pcstr name, u32& color)
     return true;
 }
 
-void UITheme::Reset() { theme().loaded = false; }
+void UITheme::Reset()
+{
+    theme().loaded = false;
+    UICanvas::Restyle();
+}
+
+const xr_vector<UITheme::SPalette>& UITheme::Palettes() { return loaded_theme().palettes; }
+
+shared_str UITheme::Palette()
+{
+    const SPalette* palette = loaded_theme().palette;
+    return palette ? palette->name : shared_str();
+}
+
+void UITheme::ChoosePalette(pcstr name)
+{
+    if (chosen_palette() == name)
+        return;
+    chosen_palette() = name;
+    Reset();
+}
 
 bool UITheme::DefaultSeed(pcstr name, u32& color)
 {
     STheme& t = loaded_theme();
-    const auto it = name ? t.seeds.find(name) : t.seeds.end();
-    if (it == t.seeds.end())
+    if (!name || !t.seeds.count(name))
         return false;
-    color = it->second;
+    color = palette_seed(t, name);
     return true;
 }
 
@@ -416,17 +617,17 @@ void UIShape::Read(const CUIXml& xml, pcstr path, size_t index, SUIShapeStyle& s
 {
     const SPartial p = read_partial(xml, path, index);
     u32 text{};
-    apply(style, text, p, u16(-1));
+    apply(style, text, p, u32(-1));
 }
 
 void UIShape::ReadSkinNode(const CUIXml& xml, pcstr path, size_t index, SUIShapeSkin& skin)
 {
     // The node's own attributes are normal's, and every state's that does not set them itself.
     const SPartial own = read_partial(xml, path, index);
-    apply(skin.looks[SUIShapeSkin::Normal], skin.text[SUIShapeSkin::Normal], own, u16(-1));
+    apply(skin.looks[SUIShapeSkin::Normal], skin.text[SUIShapeSkin::Normal], own, u32(-1));
     skin.set[SUIShapeSkin::Normal] |= own.mask;
     for (u8 look = SUIShapeSkin::Highlight; look < SUIShapeSkin::Count; ++look)
-        apply(skin.looks[look], skin.text[look], own, u16(~skin.set[look]));
+        apply(skin.looks[look], skin.text[look], own, ~skin.set[look]);
 
     string512 node;
     for (u8 look = SUIShapeSkin::Highlight; look < SUIShapeSkin::Count; ++look)
@@ -435,7 +636,7 @@ void UIShape::ReadSkinNode(const CUIXml& xml, pcstr path, size_t index, SUIShape
         if (!xml.NavigateToNode(node, index))
             continue;
         const SPartial state = read_partial(xml, node, index);
-        apply(skin.looks[look], skin.text[look], state, u16(-1));
+        apply(skin.looks[look], skin.text[look], state, u32(-1));
         skin.set[look] |= state.mask;
     }
 }
@@ -506,7 +707,10 @@ bool to_screen(const Frect& rect, const SUIShapeStyle& style, SScreenShape& out)
     out.radius = std::round(style.radius * unit);
     out.soft = std::max(1.f, style.soft * unit);
     // the fade of a soft edge lies outside the rectangle, and so does a pictogram's glow
-    out.margin = std::ceil(out.soft) + 1.f + (style.Pictogram() ? out.border : 0.f);
+    // and half the crosses at the edges of a grid
+    out.margin = style.kind == Kind::Crosses ? std::ceil(3.f * unit) :
+        style.kind >= Kind::Glass            ? 0.f :
+                                               std::ceil(out.soft) + 1.f + (style.Pictogram() ? out.border : 0.f);
     return true;
 }
 
@@ -514,25 +718,86 @@ bool to_screen(const Frect& rect, const SUIShapeStyle& style, SScreenShape& out)
 UIShapeQuad shape_quad(const SScreenShape& s, const SUIShapeStyle& style)
 {
     const float unit = UI().ClientToScreenScaledY(1.f);
-    // mode.y and mode.w: a star's fraction, a box's segment period and gap, a gas mask's badge
+    // mode.y and mode.w: a star's fraction, a box's segment period and gap, a gas mask's badge, what a material asks for
     Fvector4 mode;
+    float radius = s.radius, border = s.border;
+    const float number = 100.f + float(u8(style.kind) - u8(Kind::HueWheel)); // xms_ui_shape.ps counts them from there
     if (style.kind == Kind::Box)
         mode.set(0.f, style.segment > 0.f ? style.segment * unit : 0.f, s.soft, style.gap * unit);
     else if (style.Paint())
-        mode.set(100.f + float(u8(style.kind) - u8(Kind::HueWheel)), style.fraction, s.soft, style.gap); // xms_ui_shape.ps paints
+        mode.set(number, style.fraction, s.soft, style.gap);
+    else if (style.Material())
+        mode.set(number, style.grain, (style.kind == Kind::Rail ? style.ends : style.depth) * unit, style.soot);
+    else if (style.kind == Kind::Stencil || style.kind == Kind::Torn)
+        mode.set(number, float(style.sides), 0.f, 0.f);
+    else if (style.kind == Kind::Crosses)
+        mode.set(number, style.fraction, 0.f, style.every);
+    else if (style.kind == Kind::Ticks)
+    {
+        // whole pixels, or the ticks beat
+        border = std::max(1.f, std::round(style.gap * unit));
+        radius = std::max(1.f, std::round((style.segment - style.gap) * unit));
+        mode.set(number, style.from, style.every, style.fraction);
+    }
+    else if (style.kind == Kind::Wheel)
+        mode.set(number, style.fraction, style.gap * unit, 0.f);
+    else if (style.kind == Kind::SectorFrame)
+        mode.set(number, style.fraction, 0.f, style.gap);
+    else if (style.kind == Kind::RimTicks)
+    {
+        radius = style.segment * unit;
+        mode.set(number, style.fraction, style.from, style.gap);
+    }
     else if (style.kind == Kind::GasMask)
         mode.set(float(style.kind), float(style.badge), s.soft, style.badgeScale);
     else
-        mode.set(float(style.kind), style.fraction, s.soft, 0.f);
+        mode.set(float(style.kind), style.fraction, s.soft, style.turn);
     return {.x = (s.x0 + s.x1) * 0.5f, .y = (s.y0 + s.y1) * 0.5f, .half_x = (s.x1 - s.x0) * 0.5f,
-        .half_y = (s.y1 - s.y0) * 0.5f, .margin = s.margin, .radius = s.radius, .border = s.border, .fill = style.fill,
+        .half_y = (s.y1 - s.y0) * 0.5f, .margin = s.margin, .radius = radius, .border = border, .fill = style.fill,
         .line = style.line, .mode = {mode.x, mode.y, mode.z, mode.w}};
 }
 
 void ensure_created(ui_shader& shader)
 {
     if (!shader->inited())
-        shader->create("xms_ui_shape", "ui\\ui_common");
+        shader->create("xms_ui_shape", "ui\\ui_xms_material");
+}
+
+// The marks lie over the shape, each a shape of its own.
+SUIShapeStyle mark_style(const SUIShapeStyle& style)
+{
+    SUIShapeStyle mark;
+    mark.fill = style.markColor;
+    return mark;
+}
+
+Frect mark_rect(Frect rect, const SUIShapeStyle& style)
+{
+    const float size = std::max(1.f, std::round(UI().ClientToScreenScaledY(style.markSize)));
+    const float across = size / UI().ClientToScreenScaledX(1.f), down = size / UI().ClientToScreenScaledY(1.f);
+    switch (style.mark)
+    {
+    case SUIShapeStyle::Mark::Low: rect.lt.y = rect.rb.y - down; break;
+    case SUIShapeStyle::Mark::Top: rect.rb.y = rect.lt.y + down; break;
+    case SUIShapeStyle::Mark::Left: rect.rb.x = rect.lt.x + across; break;
+    default: break;
+    }
+    return rect;
+}
+
+SUIShapeStyle frame_style(const SUIShapeStyle& style)
+{
+    SUIShapeStyle frame;
+    frame.kind = Kind::Stencil;
+    frame.fill = style.frame;
+    return frame;
+}
+
+Frect frame_rect(Frect rect, const SUIShapeStyle& style)
+{
+    const float down = style.frameOut;
+    const float across = down * UI().ClientToScreenScaledY(1.f) / std::max(UI().ClientToScreenScaledX(1.f), 0.001f);
+    return Frect().set(rect.lt.x - across, rect.lt.y - down, rect.rb.x + across, rect.rb.y + down);
 }
 } // namespace
 
@@ -543,12 +808,21 @@ void UIShape::Draw(ui_shader& shader, const Frect& rect, const SUIShapeStyle& st
         return;
     ensure_created(shader);
 
-    SScreenShape s;
-    if (!to_screen(rect, style, s))
-        return;
-
-    const UIShapeQuad quad = shape_quad(s, style);
-    GEnv.UIRender->DrawShapes(*shader, {&quad, 1});
+    UIShapeQuad quads[3];
+    size_t count = 0;
+    const auto put = [&](const Frect& at, const SUIShapeStyle& what)
+    {
+        if (SScreenShape s; to_screen(at, what, s))
+            quads[count++] = shape_quad(s, what);
+    };
+    if (style.Body())
+        put(rect, style);
+    if (style.mark != SUIShapeStyle::Mark::None && style.markColor >> 24)
+        put(mark_rect(rect, style), mark_style(style));
+    if (style.frame >> 24)
+        put(frame_rect(rect, style), frame_style(style));
+    if (count)
+        GEnv.UIRender->DrawShapes(*shader, {quads, count});
 }
 
 void UIShape::Draw(const Frect& rect, const SUIShapeStyle& style) { Draw(UI().ShapeShader(), rect, style); }
@@ -556,7 +830,7 @@ void UIShape::Draw(const Frect& rect, const SUIShapeStyle& style) { Draw(UI().Sh
 void UIShape::DrawBatch(const Fvector2& size, const xr_vector<Fvector2>& centres, const xr_vector<u32>* colors,
     const SUIShapeStyle& style)
 {
-    if (centres.empty() || UI().m_currentPointType != IUIRender::pttTL || (!colors && !style.Visible()))
+    if (centres.empty() || UI().m_currentPointType != IUIRender::pttTL || (!colors && !style.Body()))
         return;
     ui_shader& shader = UI().ShapeShader();
     ensure_created(shader);

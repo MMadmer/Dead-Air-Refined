@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_pda_day">
+        <text>Day</text>
+    </string>
+    <string id="st_pda_metres">
+        <text>m</text>
+    </string>
+    <string id="st_pda_numbers">
+        <text>Numbers</text>
+    </string>
+    <string id="st_pda_signs">
+        <text>Signs</text>
+    </string>
+    <string id="st_pda_order_to_all">
+        <text>Order to all</text>
+    </string>
+    <string id="st_pda_deed_1">
+        <text>Time in the Zone</text>
+    </string>
+    <string id="st_pda_deed_2">
+        <text>Emissions survived</text>
+    </string>
+    <string id="st_pda_deed_3">
+        <text>Tasks completed</text>
+    </string>
+    <string id="st_pda_deed_4">
+        <text>Mutants killed</text>
+    </string>
+    <string id="st_pda_deed_5">
+        <text>Stalkers killed</text>
+    </string>
+    <string id="st_pda_deed_6">
+        <text>Boxes smashed</text>
+    </string>
+    <string id="st_pda_deed_7">
+        <text>Stashes found</text>
+    </string>
+    <string id="st_pda_deed_8">
+        <text>Psi-storms survived</text>
+    </string>
+    <string id="st_pda_deed_9">
+        <text>PDAs sold</text>
+    </string>
+    <string id="st_pda_deed_10">
+        <text>Helicopters shot down</text>
+    </string>
+    <string id="st_pda_deed_11">
+        <text>Artefacts found</text>
+    </string>
+    <string id="st_pda_deed_12">
+        <text>Wounded healed</text>
+    </string>
+    <string id="st_pda_deed_13">
+        <text>Level changes</text>
+    </string>
+    <string id="st_pda_deed_14">
+        <text>Hostages taken</text>
+    </string>
+    <string id="st_pda_deed_15">
+        <text>Mutant parts taken</text>
+    </string>
+    <string id="st_pda_deed_16">
+        <text>Favourite weapon</text>
+    </string>
+    <string id="st_pda_deed_18">
+        <text>Levels visited</text>
+    </string>
+</string_table>

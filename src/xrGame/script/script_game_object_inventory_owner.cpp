@@ -20,7 +20,8 @@
 #include "player/ActorCondition.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "item/HudItem.h"
-#include "interface/ui/UITalkWnd.h"
+#include "interface/sources/TalkSource.h"
+#include "xrInterface/Model/Talk.h"
 #include "item/Inventory.h"
 #include "creature/ai/monsters/basemonster/base_monster.h"
 #include "item/WeaponMagazined.h"
@@ -92,43 +93,18 @@ bool CScriptGameObject::DisableInfoPortion(LPCSTR info_id)
     return true;
 }
 
-void _AddIconedTalkMessage(pcstr text, pcstr texture_name, const Frect& tex_rect, pcstr templ_name)
-{
-    CGameUI* gameUi = CurrentGameUI();
-    if (!gameUi)
-        return;
-
-    if (gameUi->TalkMenu->IsShown())
-    {
-        gameUi->TalkMenu->AddIconedMessage(
-            text, texture_name, tex_rect, templ_name ? templ_name : "iconed_answer_item");
-    }
-}
-
-void _AddIconedTalkMessage(LPCSTR caption, LPCSTR text, LPCSTR texture_name, LPCSTR templ_name)
-{
-    CGameUI* gameUi = CurrentGameUI();
-    if (!gameUi)
-        return;
-
-    if (gameUi->TalkMenu->IsShown())
-    {
-        gameUi->TalkMenu->AddIconedMessage(
-            caption, text, texture_name, templ_name ? templ_name : "iconed_answer_item");
-    }
-}
-
 void CScriptGameObject::AddIconedTalkMessage(pcstr text, pcstr texture_name, Frect tex_rect, pcstr templ_name)
 {
-    _AddIconedTalkMessage(text, texture_name, tex_rect, templ_name);
+    talk::hand(text, texture_name, tex_rect, templ_name ? templ_name : "iconed_answer_item");
 }
 
 void CScriptGameObject::AddIconedTalkMessage(LPCSTR caption, LPCSTR text, LPCSTR texture_name, LPCSTR templ_name)
 {
-    _AddIconedTalkMessage(caption, text, texture_name, templ_name);
+    talk::hand(caption, text, texture_name, templ_name ? templ_name : "iconed_answer_item");
 }
 
-void _give_news(LPCSTR caption, LPCSTR news, LPCSTR texture_name, int delay, int show_time, int type);
+static void give_news(pcstr caption, pcstr text, pcstr texture_name, int delay, int show_time, int type,
+    pcstr thing = nullptr, int count = 0);
 
 void CScriptGameObject::GiveGameNews(LPCSTR caption, LPCSTR news, LPCSTR texture_name, int delay, int show_time)
 {
@@ -138,10 +114,17 @@ void CScriptGameObject::GiveGameNews(LPCSTR caption, LPCSTR news, LPCSTR texture
 void CScriptGameObject::GiveGameNews(
     LPCSTR caption, LPCSTR news, LPCSTR texture_name, int delay, int show_time, int type)
 {
-    _give_news(caption, news, texture_name, delay, show_time, type);
+    give_news(caption, news, texture_name, delay, show_time, type);
 }
 
-void _give_news(LPCSTR caption, LPCSTR text, LPCSTR texture_name, int delay, int show_time, int type)
+void CScriptGameObject::GiveGameNews(
+    pcstr caption, pcstr news, pcstr texture_name, int delay, int show_time, pcstr thing, int count)
+{
+    give_news(caption, news, texture_name, delay, show_time, GAME_NEWS_DATA::eNews, thing, count);
+}
+
+static void give_news(
+    pcstr caption, pcstr text, pcstr texture_name, int delay, int show_time, int type, pcstr thing, int count)
 {
     GAME_NEWS_DATA news_data;
     news_data.m_type = (GAME_NEWS_DATA::eNewsType)type;
@@ -153,6 +136,8 @@ void _give_news(LPCSTR caption, LPCSTR text, LPCSTR texture_name, int delay, int
     VERIFY(xr_strlen(texture_name) > 0);
 
     news_data.texture_name = texture_name;
+    news_data.thing = thing;
+    news_data.count = count;
 
     if (delay == 0)
         Actor()->AddGameNews(std::move(news_data));
@@ -858,36 +843,14 @@ void CScriptGameObject::SetGameTaskState(ETaskState state, LPCSTR task_id, TASK_
 
 void CScriptGameObject::SwitchToTrade()
 {
-    CActor* pActor = smart_cast<CActor*>(&object());
-    if (!pActor)
-        return;
-
-    //только если находимся в режиме single
-    CGameUI* gameUi = CurrentGameUI();
-    if (!gameUi)
-        return;
-
-    if (gameUi->TalkMenu->IsShown())
-    {
-        gameUi->TalkMenu->SwitchToTrade();
-    }
+    if (smart_cast<CActor*>(&object()))
+        ui::talk().trade();
 }
 
 void CScriptGameObject::SwitchToUpgrade()
 {
-    CActor* pActor = smart_cast<CActor*>(&object());
-    if (!pActor)
-        return;
-
-    //только если находимся в режиме single
-    CGameUI* gameUi = CurrentGameUI();
-    if (!gameUi)
-        return;
-
-    if (gameUi->TalkMenu->IsShown())
-    {
-        gameUi->TalkMenu->SwitchToUpgrade();
-    }
+    if (smart_cast<CActor*>(&object()))
+        ui::talk().repair();
 }
 
 void CScriptGameObject::SwitchToTalk() { R_ASSERT("switch_to_talk called ;)"); }

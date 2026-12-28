@@ -1,15 +1,17 @@
 -- The module-mode dropdown on the new-game screen.
 --
 -- Campaigns installed as XMS modules do not add checkboxes to the РЕЖИМЫ
--- column; the modes their manifests declare show up in ONE dropdown, drawn in
--- the band between the loadout section and the modes/options block. No modules
--- - no dropdown, the screen stays exactly stock.
+-- column; the modes their manifests declare show up in ONE dropdown, in
+-- the band between the loadout section and the modes/options block, with the
+-- rules of the world a module leaves to the player beside it. Neither of them
+-- - no band.
 --
 -- This file never runs unless something references it: the engine's bootstrap
 -- calls add_mode() for every declared mode (xms.offer_modes) and the _G
 -- auto-loader pulls it in. It is mechanism only - what it draws comes from
--- add_mode(), where it draws comes from dead_air_x64_mode_exclusive.ltx, and it
--- touches no stock control by name.
+-- add_mode(), where it draws comes from the layout of the screen or, for a layout
+-- without the band, from dead_air_x64_mode_exclusive.ltx, and it touches no stock
+-- control by name.
 --
 -- Compatibility:
 --   * a module that creates a checkbox of its own keeps working: its box
@@ -53,6 +55,34 @@ local function world_choices(mode_id)
 	return (ok and type(list) == "table") and list or {}
 end
 
+-- The window of a new game shows the band of the modules when there is a mode to pick or a rule of the world to decide.
+function band_needed()
+	return #MODES > 0 or #world_choices(nil) > 0
+end
+
+-- The place its layout has for the band; a layout without one gets the band drawn by the numbers below.
+local BAND = "main_dialog:module_band"
+
+local function own_layout()
+	local xml = CScriptXmlInit()
+	local ok, there = pcall(function()
+		xml:ParseFile("ui_mm_faction_select.xml")
+		return xml:NodeExist(BAND)
+	end)
+	return ok and there and xml or nil
+end
+
+local function take_world_slots(screen, xml, band)
+	screen.dax64_world = {}
+	while (xml:NodeExist(BAND .. ":check_world_" .. (#screen.dax64_world + 1))) do
+		local i = #screen.dax64_world + 1
+		local box = xml:InitCheck(BAND .. ":check_world_" .. i, band)
+		box:Show(false)
+		screen:Register(box, "dax64_world_" .. i)
+		screen.dax64_world[i] = { box = box, cap = box }
+	end
+end
+
 local function build_world_slots(screen)
 	screen.dax64_world = {}
 	local xml = CScriptXmlInit()
@@ -71,7 +101,8 @@ local function build_world_slots(screen)
 end
 
 local function refresh_world_slots(screen)
-	local slots = screen.dax64_world or {}
+	local slots = screen.dax64_world
+	if not (slots) then return end
 	local list = world_choices(picked_mode(screen))
 	if (#list > #slots) then
 		-- the game's printf substitutes %s alone
@@ -142,9 +173,21 @@ local function clear_campaign_checkboxes(screen)
 	end)
 end
 
-local function build_bar(screen)
+-- list length must be set BEFORE the combo is built: SetListLength asserts on a combo whose list stands (0 == m_iListHeight)
+local function fill_modes(combo)
+	combo:AddItem(game.translate_string("st_dax64_module_mode_none"), 0)
+	for i = 1, #MODES do
+		combo:AddItem(game.translate_string(MODES[i].caption), i)
+	end
+	-- SetCurrentID = C++ SetItemIDX: the one that also writes the closed
+	-- combo's text; SetCurrentIdx only marks the list row and leaves the
+	-- visible box empty
+	combo:SetCurrentID(0)
+	combo:SetAutoDelete(true)
+end
+
+local function draw_bar(screen)
 	if (#MODES == 0) then return end
-	if not (screen.dialog) then return end	-- a replaced screen without it: skip
 
 	local L = layout()
 
@@ -157,26 +200,51 @@ local function build_bar(screen)
 	screen.dialog:AttachChild(cap)
 
 	local combo = CUIComboBox()
-	-- list length must be set BEFORE Init: SetListLength asserts on a combo
-	-- whose list is already built (0 == m_iListHeight)
 	combo:SetListLength(math.min(#MODES + 1, L.rows))
 	combo:Init(L.combo_x, L.combo_y, L.combo_w)
-	combo:AddItem(game.translate_string("st_dax64_module_mode_none"), 0)
-	for i = 1, #MODES do
-		combo:AddItem(game.translate_string(MODES[i].caption), i)
-	end
-	-- SetCurrentID = C++ SetItemIDX: the one that also writes the closed
-	-- combo's text; SetCurrentIdx only marks the list row and leaves the
-	-- visible box empty
-	combo:SetCurrentID(0)
-	combo:SetAutoDelete(true)
+	fill_modes(combo)
 	screen.dialog:AttachChild(combo)
-	screen:Register(combo, "dax64_mode_combo")
 	screen.dax64_mode_combo = combo
 
 	-- the world choices live beside the dropdown and follow it
 	pcall(build_world_slots, screen)
+end
 
+local function take_bar(screen, xml)
+	if not (band_needed()) then return end
+
+	local band = xml:InitStatic(BAND, screen.dialog)
+	take_world_slots(screen, xml, band)
+	if (#MODES > 0) then
+		xml:InitTextWnd(BAND .. ":cap_mode", band)
+		screen.dax64_mode_combo = xml:InitComboBox(BAND .. ":list_mode", band)
+		fill_modes(screen.dax64_mode_combo)
+	elseif (screen.dax64_world[1]) then
+		-- no mode to pick: the rules begin where its caption would
+		local place = CUIWindow()
+		xml:InitWindow(BAND .. ":cap_mode", 0, place)
+		local shift = screen.dax64_world[1].box:GetWndPos().x - place:GetWndPos().x
+		for _, slot in ipairs(screen.dax64_world) do
+			local pos = slot.box:GetWndPos()
+			slot.box:SetWndPos(vector2():set(pos.x - shift, pos.y))
+		end
+	end
+end
+
+local function build_bar(screen)
+	if not (screen.dialog) then return end	-- a replaced screen without it: skip
+
+	local xml = own_layout()
+	if (xml) then
+		take_bar(screen, xml)
+	else
+		draw_bar(screen)
+	end
+	refresh_world_slots(screen)
+
+	local combo = screen.dax64_mode_combo
+	if not (combo) then return end
+	screen:Register(combo, "dax64_mode_combo")
 	screen:AddCallback("dax64_mode_combo", ui_events.LIST_ITEM_SELECT, function()
 		local ok, err = pcall(function()
 			if (combo:GetCurrentIdx() > 0) then

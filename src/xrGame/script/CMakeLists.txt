@@ -121,6 +121,10 @@ xray_game_module(xrGameScript
     anomaly/Zones_script.cpp
     seats/SeatScript.cpp
     seats/SeatScript.h
+    ui/Lessons_script.cpp
+    ui/Notices_script.cpp
+    ui/Options_script.cpp
     ui/UIActorMenu_script.cpp
     ui/UIScriptWnd_script.cpp
+    ui/Workshop_script.cpp
 )

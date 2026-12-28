@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The palettes of the interface the player chooses from; the first is the one used until then. A palette is its two seeds:
+     every colour of ui_theme.xml that follows a seed turns with it. A colour which must be another one is named after them:
+     <color name="text" value="#E6D8BF"/>. A module adds a palette by a patch of this file or by its own ui_themes_<name>.xml. -->
+<w>
+	<theme name="ash" title="st_da_theme_ash">
+		<seed name="main" value="#0E0E0D"/>
+		<seed name="accent" value="#CBC6BA"/>
+	</theme>
+	<theme name="rust" title="st_da_theme_rust">
+		<seed name="main" value="#15120F"/>
+		<seed name="accent" value="#D4913A"/>
+	</theme>
+	<theme name="khaki" title="st_da_theme_khaki">
+		<seed name="main" value="#0F120D"/>
+		<seed name="accent" value="#A9B37C"/>
+	</theme>
+	<theme name="steel" title="st_da_theme_steel">
+		<seed name="main" value="#0C0F12"/>
+		<seed name="accent" value="#9DB4C4"/>
+	</theme>
+</w>

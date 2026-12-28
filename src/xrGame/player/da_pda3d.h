@@ -36,6 +36,10 @@ bool consume_unzoom_request();
 
 // The window is drawn into its texture in this frame.
 bool want_rt();
+// How much of the way to a dark glass the interference has gone, 0 to 1. No charge is the whole of it.
+float torn();
+// The glass shows nothing.
+bool dark();
 // Of the screen, once a frame.
 void update();
 // The device begins to rise: by the marks of its motion the screen lights up and starts. Milliseconds of the game's clock.

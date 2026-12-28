@@ -61,7 +61,7 @@ public:
     };
     enum
     {
-        VIEW_TIPS_COUNT = 14,
+        VIEW_TIPS_COUNT = 12,
         MAX_TIPS_COUNT = 220
     };
 
@@ -92,6 +92,15 @@ public:
     CConsole& operator=(CConsole&&) = delete;
 
 public:
+    // The colours it is drawn with. The interface stands over the engine and gives those of its theme (UITheme).
+    struct Look
+    {
+        u32 panel = 0xFF0C0C0B, edge = 0xFF393733, tips = 0xF7080807;
+        u32 text = 0xFFDEDAD1, text_dim = 0xFFABA79E, text_muted = 0xFF858178, accent = 0xFFCBC6BA;
+        u32 good = 0xFF8FAE74, warn = 0xFFD1A24A, negative = 0xFFD9705F;
+    };
+    static Look look;
+
     CConsole();
     ~CConsole() override;
 
@@ -110,6 +119,11 @@ public:
     string64 ConfigFile;
     bool bVisible{};
     vecCMD Commands;
+
+    // What every command says before the player's settings are read: its value by default.
+    void KeepDefaults();
+    // None: the command is not there or has no value.
+    pcstr GetDefault(pcstr cmd) const;
 
     void AddCommand(IConsole_Command* cc);
     void RemoveCommand(IConsole_Command* cc);
@@ -135,6 +149,7 @@ public:
 
 protected:
     char m_edit_string[CONSOLE_BUF_SIZE]{};
+    xr_map<pcstr, shared_str, str_pred> m_defaults;
 
     enum Console_mark : char // (int)=char
     {
@@ -154,7 +169,9 @@ protected:
         mark12 = '/'
     };
 
-    static Fcolor get_mark_color(Console_mark type);
+    static u32 get_mark_color(Console_mark type);
+    // corner: of the window, on the screen; unit: a line of a screen of 1080, in pixels.
+    void draw_tips(const ImVec2& corner, float unit);
 
 protected:
     void Prev_cmd();

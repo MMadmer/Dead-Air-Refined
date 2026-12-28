@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\workshop_layout.py: change it there. -->
+<w>
+    <form x="49.78" y="86.76" width="924.44" height="594.49">
+        <auto_static x="-49.78" y="-86.76" width="1024" height="768" shape="sys_shade"/>
+        <auto_static x="-7.82" y="-5.69" width="940.09" height="610.13" shape="shadow"/>
+        <auto_static x="0" y="0" width="924.44" height="594.49" shape="case"/>
+        <auto_static x="9.96" y="9.96" width="904.53" height="41.24" shape="net"/>
+        <caption x="25.6" y="9.96" width="873.24" height="41.24">
+            <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+        </caption>
+        <auto_static x="9.96" y="51.2" width="904.53" height="5.69" shape="bar"/>
+        <auto_static x="9.96" y="556.09" width="904.53" height="28.44" shape="strip"/>
+        <hint_strip x="9.96" y="556.09" width="904.53" height="28.44"/>
+        <auto_static x="465.07" y="56.89" width="9.96" height="493.51" shape="post"/>
+        <auto_static x="0" y="550.4" width="924.44" height="5.69" shape="bar"/>
+        <auto_static x="0" y="0" width="924.44" height="9.96" shape="post"/>
+        <auto_static x="0" y="584.53" width="924.44" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="9.96" height="594.49" shape="post"/>
+        <auto_static x="914.49" y="0" width="9.96" height="594.49" shape="post"/>
+        <marks_fuel x="15.64" y="71.11" width="443.73" height="110.93">
+            <shape style="cell_grid" fraction="4" every="1"/>
+        </marks_fuel>
+        <fuel_none x="41.24" y="96.71" width="59.73" height="59.73">
+            <shape kind="flame" fill="$text_muted"/>
+        </fuel_none>
+        <list x="15.64" y="71.11" width="447.73" height="110.93" item_height="110.93" columns="4" can_select="1" always_show_scroll="0" scroll_profile="thin" choose="press">
+            <font font="letterica18" color="$text"/>
+            <item>
+                <shape style="cell">
+                    <highlight fill="$accent#21" frame="$text"/>
+                    <checked fill="$accent#21" mark="low" mark_color="$accent" mark_size="2.13"/>
+                </shape>
+            </item>
+        </list>
+        <rule_fuel x="9.96" y="196.27" width="455.11" height="5.69" shape="bar">
+        </rule_fuel>
+        <marks_parts x="15.64" y="211.91" width="443.73" height="332.8">
+            <shape style="cell_grid" fraction="4" every="3"/>
+        </marks_parts>
+        <list_parts x="15.64" y="211.91" width="447.73" height="332.8" item_height="110.93" columns="4" can_select="1" always_show_scroll="0" scroll_profile="thin">
+            <font font="letterica18" color="$text"/>
+            <item>
+                <shape style="cell">
+                    <highlight fill="$accent#21" frame="$text"/>
+                    <checked fill="$accent#21"/>
+                </shape>
+            </item>
+        </list_parts>
+        <marks_parts_only x="15.64" y="81.07" width="443.73" height="443.73">
+            <shape style="cell_grid" fraction="3" every="3"/>
+        </marks_parts_only>
+        <list_parts_only x="15.64" y="81.07" width="447.73" height="443.73" item_height="147.91" columns="3" can_select="1" always_show_scroll="0" scroll_profile="thin">
+            <font font="letterica18" color="$text"/>
+            <item>
+                <shape style="cell">
+                    <highlight fill="$accent#21" frame="$text"/>
+                    <checked fill="$accent#21"/>
+                </shape>
+            </item>
+        </list_parts_only>
+        <stove x="604.44" y="248.89" width="227.56" height="128">
+            <picture x="0" y="0" width="227.56" height="128" cell="113.78"/>
+        </stove>
+        <fuel x="512" y="237.51" width="78.22" height="142.22">
+            <picture x="0" y="0" width="78.22" height="142.22" cell="71.11"/>
+        </fuel>
+        <meat x="647.11" y="83.91" width="142.22" height="128">
+            <picture x="0" y="0" width="142.22" height="128" cell="128"/>
+        </meat>
+        <flame x="694.04" y="204.8" width="48.36" height="48.36">
+            <shape kind="flame" fill="$warn"/>
+        </flame>
+        <kit x="530.49" y="267.38" width="328.53" height="128">
+            <picture x="0" y="0" width="328.53" height="128" cell="120.89"/>
+        </kit>
+        <kit_meat x="623.64" y="83.91" width="142.22" height="128">
+            <picture x="0" y="0" width="142.22" height="128" cell="128"/>
+        </kit_meat>
+        <kit_flame x="670.58" y="216.18" width="48.36" height="48.36">
+            <shape kind="flame" fill="$warn"/>
+        </kit_flame>
+        <stove_only x="516.27" y="98.13" width="356.98" height="355.56">
+            <picture x="0" y="0" width="356.98" height="355.56" cell="142.22"/>
+        </stove_only>
+        <name x="487.82" y="419.56" width="413.87" height="51.2">
+            <text font="graffiti22" align="c" vert_align="c" color="$text" complex_mode="1"></text>
+        </name>
+        <btn_cooking x="487.82" y="494.93" width="230.4" height="42.67" accel="ui_action_1">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_mm_apply</text>
+        </btn_cooking>
+        <btn_cooking_only x="487.82" y="494.93" width="413.87" height="42.67" accel="ui_action_1">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_mm_apply</text>
+        </btn_cooking_only>
+        <btn_remove x="725.33" y="494.93" width="176.36" height="42.67" accel="ui_action_2">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_mm_remove</text>
+        </btn_remove>
+    </form>
+    <cell x="0" y="0" width="110.93" height="110.93">
+        <picture x="6.4" y="6.4" width="98.13" height="98.13" cell="51.2"/>
+        <count x="88.18" y="89.6" width="17.07" height="15.64">
+            <shape style="badge"/>
+            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+        </count>
+    </cell>
+    <part x="0" y="0" width="110.93" height="110.93">
+        <picture x="6.4" y="6.4" width="98.13" height="98.13" cell="85.33"/>
+        <count x="88.18" y="89.6" width="17.07" height="15.64">
+            <shape style="badge"/>
+            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+        </count>
+    </part>
+    <part_only x="0" y="0" width="147.91" height="147.91">
+        <picture x="8.53" y="8.53" width="130.84" height="130.84" cell="113.78"/>
+        <count x="125.16" y="126.58" width="17.07" height="15.64">
+            <shape style="badge"/>
+            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+        </count>
+    </part_only>
+</w>

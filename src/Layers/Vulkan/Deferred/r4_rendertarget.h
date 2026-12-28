@@ -75,7 +75,7 @@ public:
     ref_rt rt_Bloom_1;
     ref_rt rt_Bloom_2;
     ref_rt rt_da_meter;
-    // The picture of a save, 128x128 (r4_rendertarget_phase_save_picture.cpp).
+    // The picture of a save, 1280x720 (r4_rendertarget_phase_save_picture.cpp).
     ref_rt rt_Save_Picture;
     // The bloom pyramid (r4_rendertarget_phase_da_bloom.cpp, blender_da_bloom.h): RGBA16F levels from half the
     // render size down to 1/64, the horizontal blur's targets, the bright pass's history pair.

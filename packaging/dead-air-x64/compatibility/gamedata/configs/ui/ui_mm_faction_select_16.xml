@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\menu_layout.py: change it there. -->
+<w>
+    <background x="0" y="0" width="1024" height="768" stretch="1">
+        <auto_static x="0" y="0" width="1024" height="768" stretch="1">
+            <texture x="0" y="0" width="1920" height="1080">ui\ui_static_mm_back_00</texture>
+        </auto_static>
+        <auto_static x="0" y="0" width="1024" height="768" shape="sys_shade"/>
+        <auto_static x="122.13" y="52.62" width="136.53" height="102.4" stretch="1">
+            <texture x="0" y="0" width="1502" height="845">ui\ui_start_title</texture>
+        </auto_static>
+    </background>
+    <main_dialog>
+        <dialog x="0" y="0" width="1024" height="768">
+            <auto_static x="335.47" y="22.76" width="673.07" height="726.76" shape="shadow"/>
+            <auto_static x="341.33" y="28.44" width="661.33" height="711.11" shape="case"/>
+            <auto_static x="348.8" y="38.4" width="646.4" height="44.09" shape="net"/>
+            <auto_static x="348.8" y="82.49" width="646.4" height="5.69" shape="bar"/>
+            <auto_static x="341.33" y="28.44" width="661.33" height="9.96" shape="post"/>
+            <auto_static x="341.33" y="729.6" width="661.33" height="9.96" shape="post"/>
+            <auto_static x="341.33" y="28.44" width="7.47" height="711.11" shape="post"/>
+            <auto_static x="995.2" y="28.44" width="7.47" height="711.11" shape="post"/>
+        </dialog>
+        <cap_character_name x="360.53" y="38.4" width="37.33" height="44.09">
+            <text font="letterica18" align="l" vert_align="c" color="$text_dim">st_mm_faction_cap_character_name</text>
+        </cap_character_name>
+        <input_character_name x="397.87" y="44.09" width="298.67" height="32.71" shape="field" max_symb_count="48">
+            <text font="letterica18" align="l" vert_align="c" color="$text" x="8.53"></text>
+        </input_character_name>
+        <!-- how fast the Zone decays (dead_air_x64_life_zone.script) -->
+        <cap_zone_speed x="724.27" y="38.4" width="101.33" height="44.09">
+            <text font="letterica18" align="r" vert_align="c" color="$text_dim">ui_mm_zone_speed</text>
+        </cap_zone_speed>
+        <list_zone_speed x="832" y="45.51" width="151.47" height="29.87" list_length="6">
+            <list_font font="letterica18" color="$text"/>
+        </list_zone_speed>
+        <!-- over the field while there is no name in it -->
+        <name_refused x="397.87" y="44.09" width="298.67" height="32.71">
+            <shape kind="box" fill="#00000000" line="$bad" border="2"/>
+        </name_refused>
+        <loadout1>
+            <frame x="348.8" y="88.18" width="646.4" height="371.2">
+                <auto_static x="319.47" y="-1.42" width="7.47" height="368.36" shape="post"/>
+                <auto_static x="4.27" y="31.29" width="310.93" height="1.07" shape="rule"/>
+                <auto_static x="331.2" y="31.29" width="310.93" height="1.07" shape="rule"/>
+                <auto_static x="0" y="365.51" width="646.4" height="5.69" shape="bar"/>
+            </frame>
+            <caption x="358.4" y="88.18" width="244.8" height="31.29">
+                <text font="letterica18" align="l" vert_align="c" color="$text_dim">st_loadout1_caption</text>
+            </caption>
+            <!-- sum stands after the words of the caption -->
+            <sum x="364.8" y="88.18" width="53.33" height="31.29">
+                <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+            </sum>
+            <list x="350.93" y="123.73" width="315.2" height="312.89" item_height="31.29" can_select="1" always_show_scroll="0" scroll_profile="thin">
+                <font font="letterica18" color="$text_dim"/>
+                <item shape="list_row_chosen"/>
+            </list>
+        </loadout1>
+        <loadout2>
+            <frame x="675.73" y="88.18" width="319.47" height="365.51"/>
+            <caption x="685.33" y="88.18" width="244.8" height="31.29">
+                <text font="letterica18" align="l" vert_align="c" color="$text_dim">st_loadout2_caption</text>
+            </caption>
+            <!-- sum stands after the words of the caption -->
+            <sum x="691.73" y="88.18" width="53.33" height="31.29">
+                <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+            </sum>
+            <list x="677.87" y="123.73" width="315.2" height="312.89" item_height="31.29" can_select="1" always_show_scroll="0" scroll_profile="thin">
+                <font font="letterica18" color="$text_dim"/>
+                <item shape="list_row_chosen"/>
+            </list>
+        </loadout2>
+        <loadout_description>
+            <list_frame x="348.8" y="459.38" width="646.4" height="118.04">
+                <auto_static x="0" y="112.36" width="646.4" height="5.69" shape="bar"/>
+            </list_frame>
+            <sign x="362.67" y="491.38" width="36.27" height="48.36"/>
+            <name x="413.87" y="466.49" width="411.73" height="28.44">
+                <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+            </name>
+            <points x="827.73" y="469.33" width="160" height="22.76">
+                <text font="letterica16" align="r" vert_align="c" color="$text_dim"></text>
+            </points>
+            <scroll_v x="413.87" y="500.62" width="577.07" height="65.42" right_ident="0" left_ident="0" top_indent="0" bottom_indent="0" vert_interval="0" always_show_scroll="0" scroll_profile="thin"/>
+            <desc_win x="0" y="0" width="560" height="9.96">
+                <text font="letterica16" align="l" vert_align="t" color="$text_dim" complex_mode="1"></text>
+            </desc_win>
+        </loadout_description>
+        <!-- the same without the band of the modules -->
+        <without_band>
+            <loadout1>
+                <frame x="348.8" y="88.18" width="646.4" height="419.56">
+                    <auto_static x="319.47" y="-1.42" width="7.47" height="416.71" shape="post"/>
+                    <auto_static x="4.27" y="31.29" width="310.93" height="1.07" shape="rule"/>
+                    <auto_static x="331.2" y="31.29" width="310.93" height="1.07" shape="rule"/>
+                    <auto_static x="0" y="413.87" width="646.4" height="5.69" shape="bar"/>
+                </frame>
+                <caption x="358.4" y="88.18" width="244.8" height="31.29">
+                    <text font="letterica18" align="l" vert_align="c" color="$text_dim">st_loadout1_caption</text>
+                </caption>
+                <!-- sum stands after the words of the caption -->
+                <sum x="364.8" y="88.18" width="53.33" height="31.29">
+                    <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+                </sum>
+                <list x="350.93" y="123.73" width="315.2" height="375.47" item_height="31.29" can_select="1" always_show_scroll="0" scroll_profile="thin">
+                    <font font="letterica18" color="$text_dim"/>
+                    <item shape="list_row_chosen"/>
+                </list>
+            </loadout1>
+            <loadout2>
+                <frame x="675.73" y="88.18" width="319.47" height="413.87"/>
+                <caption x="685.33" y="88.18" width="244.8" height="31.29">
+                    <text font="letterica18" align="l" vert_align="c" color="$text_dim">st_loadout2_caption</text>
+                </caption>
+                <!-- sum stands after the words of the caption -->
+                <sum x="691.73" y="88.18" width="53.33" height="31.29">
+                    <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+                </sum>
+                <list x="677.87" y="123.73" width="315.2" height="375.47" item_height="31.29" can_select="1" always_show_scroll="0" scroll_profile="thin">
+                    <font font="letterica18" color="$text_dim"/>
+                    <item shape="list_row_chosen"/>
+                </list>
+            </loadout2>
+            <loadout_description>
+                <list_frame x="348.8" y="507.73" width="646.4" height="112.36">
+                </list_frame>
+                <sign x="362.67" y="539.73" width="36.27" height="48.36"/>
+                <name x="413.87" y="514.84" width="411.73" height="28.44">
+                    <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+                </name>
+                <points x="827.73" y="517.69" width="160" height="22.76">
+                    <text font="letterica16" align="r" vert_align="c" color="$text_dim"></text>
+                </points>
+                <scroll_v x="413.87" y="548.98" width="577.07" height="65.42" right_ident="0" left_ident="0" top_indent="0" bottom_indent="0" vert_interval="0" always_show_scroll="0" scroll_profile="thin"/>
+                <desc_win x="0" y="0" width="560" height="9.96">
+                    <text font="letterica16" align="l" vert_align="t" color="$text_dim" complex_mode="1"></text>
+                </desc_win>
+            </loadout_description>
+        </without_band>
+        <!-- module_band: the mode a module gives and the rules of the world left to the player (dead_air_x64_mode_select.script) -->
+        <module_band x="348.8" y="577.42" width="646.4" height="42.67">
+            <cap_mode x="11.73" y="0" width="69.33" height="42.67">
+                <text font="letterica18" align="l" vert_align="c" color="$text_dim">st_dax64_module_mode</text>
+            </cap_mode>
+            <list_mode x="83.2" y="6.4" width="154.67" height="29.87" list_length="6">
+                <list_font font="letterica18" color="$text"/>
+            </list_mode>
+            <check_world_1 x="246.4" y="11.38" width="128" height="19.91">
+                <shape style="check"/>
+                <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+            </check_world_1>
+            <check_world_2 x="379.73" y="11.38" width="128" height="19.91">
+                <shape style="check"/>
+                <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+            </check_world_2>
+            <check_world_3 x="513.07" y="11.38" width="128" height="19.91">
+                <shape style="check"/>
+                <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+            </check_world_3>
+        </module_band>
+        <frame_buttons x="348.8" y="620.09" width="646.4" height="109.51">
+            <auto_static x="0" y="0" width="646.4" height="5.69" shape="bar"/>
+            <auto_static x="319.47" y="4.27" width="7.47" height="106.67" shape="post"/>
+        </frame_buttons>
+        <!-- modes, options: the columns; choice: a row of them -->
+        <modes x="353.07" y="630.76" width="313.07" height="93.87" right_ident="0" left_ident="0" top_indent="0" bottom_indent="0" vert_interval="0" always_show_scroll="0" scroll_profile="thin"/>
+        <options x="680" y="630.76" width="313.07" height="93.87" right_ident="0" left_ident="0" top_indent="0" bottom_indent="0" vert_interval="0" always_show_scroll="0" scroll_profile="thin"/>
+        <choice x="0" y="0" width="305.6" height="31.29">
+            <check x="7.47" y="5.69" width="290.67" height="19.91"/>
+        </choice>
+        <check_hardcore x="360.53" y="636.44" width="296" height="19.91">
+            <shape style="check"/>
+            <text font="letterica18" align="l" vert_align="c" color="$text">st_cap_check_hardcore</text>
+        </check_hardcore>
+        <!-- its words are its own -->
+        <cap_check_hardcore x="360.53" y="636.44" width="0.53" height="0.71">
+            <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+        </cap_check_hardcore>
+        <check_survival x="360.53" y="667.73" width="296" height="19.91">
+            <shape style="check"/>
+            <text font="letterica18" align="l" vert_align="c" color="$text">st_cap_check_survival</text>
+        </check_survival>
+        <!-- its words are its own -->
+        <cap_check_survival x="360.53" y="667.73" width="0.53" height="0.71">
+            <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+        </cap_check_survival>
+        <check_laststand_mode x="360.53" y="699.02" width="296" height="19.91">
+            <shape style="check"/>
+            <text font="letterica18" align="l" vert_align="c" color="$text">st_cap_check_lasstand_mode</text>
+        </check_laststand_mode>
+        <!-- its words are its own -->
+        <cap_check_laststand_mode x="360.53" y="699.02" width="0.53" height="0.71">
+            <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+        </cap_check_laststand_mode>
+        <check_easy_mode x="687.47" y="636.44" width="296" height="19.91">
+            <shape style="check"/>
+            <text font="letterica18" align="l" vert_align="c" color="$text">st_cap_check_easy_mode</text>
+        </check_easy_mode>
+        <!-- its words are its own -->
+        <cap_check_easy_mode x="687.47" y="636.44" width="0.53" height="0.71">
+            <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+        </cap_check_easy_mode>
+        <check_good_wpn x="687.47" y="667.73" width="296" height="19.91">
+            <shape style="check"/>
+            <text font="letterica18" align="l" vert_align="c" color="$text">st_cap_check_good_wpn</text>
+        </check_good_wpn>
+        <!-- its words are its own -->
+        <cap_check_good_wpn x="687.47" y="667.73" width="0.53" height="0.71">
+            <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+        </cap_check_good_wpn>
+        <check_good_loot x="687.47" y="699.02" width="296" height="19.91">
+            <shape style="check"/>
+            <text font="letterica18" align="l" vert_align="c" color="$text">st_cap_check_good_loot</text>
+        </check_good_loot>
+        <!-- its words are its own -->
+        <cap_check_good_loot x="687.47" y="699.02" width="0.53" height="0.71">
+            <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+        </cap_check_good_loot>
+        <!-- a set in a list: what is dear stands there while there are not points enough -->
+        <loadout_set x="0" y="0" width="307.73" height="31.29">
+            <sign x="7.47" y="6.4" width="13.87" height="18.49"/>
+            <name x="28.8" y="0" width="230.93" height="31.29"/>
+            <price x="259.73" y="0" width="40.53" height="31.29">
+                <text font="graffiti19" align="r" vert_align="c" color="$text_dim"></text>
+            </price>
+            <name_dear x="28.8" y="0" width="230.93" height="31.29">
+                <text font="letterica18" align="l" vert_align="c" color="$text_muted"></text>
+            </name_dear>
+            <price_dear x="259.73" y="0" width="40.53" height="31.29">
+                <text font="graffiti19" align="r" vert_align="c" color="$bad"></text>
+            </price_dear>
+        </loadout_set>
+        <set_signs>
+            <sign_1 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="pack" fill="$text_dim"/>
+            </sign_1>
+            <sign_2 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="pistol" fill="$text_dim"/>
+            </sign_2>
+            <sign_3 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="medkit" fill="$text_dim"/>
+            </sign_3>
+            <sign_4 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="gem" fill="$text_dim"/>
+            </sign_4>
+            <sign_5 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="wrench" fill="$text_dim"/>
+            </sign_5>
+            <sign_6 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="shield" fill="$text_dim"/>
+            </sign_6>
+            <sign_7 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="helmet" fill="$text_dim"/>
+            </sign_7>
+            <sign_8 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="knife" fill="$text_dim"/>
+            </sign_8>
+            <sign_9 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="gear" fill="$text_dim"/>
+            </sign_9>
+            <sign_10 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="cutlery" fill="$text_dim"/>
+            </sign_10>
+            <sign_11 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="trefoil" fill="$text_dim"/>
+            </sign_11>
+            <sign_12 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="crosshair" fill="$text_dim"/>
+            </sign_12>
+            <sign_13 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="paw" fill="$text_dim"/>
+            </sign_13>
+            <sign_14 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="star" fill="$text_dim"/>
+            </sign_14>
+            <sign_15 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="binocular" fill="$text_dim"/>
+            </sign_15>
+            <sign_16 x="0" y="0" width="13.87" height="18.49">
+                <shape kind="bolt" fill="$text_dim"/>
+            </sign_16>
+        </set_signs>
+        <!-- list_starts: where the game begins, for the developer -->
+        <list_starts x="100.8" y="313.6" width="179.2" height="29.87">
+            <list_font font="letterica18" color="$text"/>
+        </list_starts>
+        <btn_submit x="100.8" y="192.71" width="179.2" height="39.82" accel="gpSTART">
+            <shape style="menu_line"/>
+            <text font="graffiti22" align="c" vert_align="c">st_mm_faction_submit</text>
+        </btn_submit>
+        <btn_back x="100.8" y="243.2" width="179.2" height="39.82" accel="ui_back">
+            <shape style="menu_line"/>
+            <text font="graffiti22" align="c" vert_align="c">ui_mm_cancel</text>
+        </btn_back>
+    </main_dialog>
+    <!-- hint_wnd: what a mode or an option means, at the edge of the window beside its row -->
+    <hint_wnd x="160" y="0" width="176" height="71.11">
+        <background x="0" y="0" width="176" height="71.11" shape="tooltip"/>
+        <text x="9.6" y="12.09" width="156.8" height="46.93">
+            <text font="letterica16" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+        </text>
+    </hint_wnd>
+</w>

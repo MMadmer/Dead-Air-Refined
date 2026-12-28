@@ -15,6 +15,14 @@ enum class GamepadFamily : u8
     Nintendo,
 };
 
+// What a gamepad may have besides its buttons and sticks.
+enum class GamepadPart : u8
+{
+    Gyro,
+    Triggers, // that resist the finger
+    Light,
+};
+
 // What the motor of a DualSense trigger does with the finger. Zones run from 0 (released) to 9 (pulled home).
 struct GamepadTriggerEffect
 {

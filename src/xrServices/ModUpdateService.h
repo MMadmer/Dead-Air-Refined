@@ -72,6 +72,8 @@ struct ModuleStatus
     // hashed. Downloading: packed bytes fetched.
     u64 downloadedBytes{};
     u64 totalBytes{};
+
+    bool operator==(const ModuleStatus&) const = default;
 };
 
 struct Snapshot
@@ -125,6 +127,8 @@ bool OpenWebsite(pcstr moduleId);
 // Installs a module the mod catalog lists: its live release, held to the catalog's rules, is
 // staged and moved in by the next start (MOD_CATALOG 14). Failure::None when it is on its way.
 Failure StartInstall(pcstr moduleId);
+// Of an update or an installation that waits or is under way: the module is as it was before it was asked for.
+void StopDownload(pcstr moduleId);
 // Takes a module away at the next start; Cancel takes the request back.
 bool StageRemoval(pcstr moduleId, xr_string& error);
 void CancelRemoval(pcstr moduleId);

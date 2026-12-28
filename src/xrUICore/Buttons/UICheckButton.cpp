@@ -15,7 +15,11 @@ CUICheckButton::CUICheckButton()
     m_pDependControl = nullptr;
 }
 
-void CUICheckButton::SetDependControl(CUIWindow* pWnd) { m_pDependControl = pWnd; }
+void CUICheckButton::SetDependControl(CUIWindow* pWnd)
+{
+    m_pDependControl = pWnd;
+    OnButtonState();
+}
 
 void CUICheckButton::Draw()
 {
@@ -25,16 +29,22 @@ void CUICheckButton::Draw()
     // the tick in the box at the left of the button, square on screen
     Frect rect;
     GetAbsoluteRect(rect);
-    const float side = rect.height() * 0.62f;
+    const float side = rect.height() * 0.68f;
     const float w = side * UI().get_current_kx();
     const float box = std::min(rect.width(), rect.height() * UI().get_current_kx());
     const float x = rect.lt.x + (box - w) * 0.5f;
     const float y = rect.lt.y + (rect.height() - side) * 0.5f;
     UIShape::Draw(Frect().set(x, y, x + w, y + side), m_mark);
 }
-void CUICheckButton::Update()
+
+void CUICheckButton::ShapeRect(Frect& rect) const
 {
-    CUI3tButton::Update();
+    inherited::ShapeRect(rect);
+    rect.rb.x = rect.lt.x + std::min(rect.width(), rect.height() * UI().get_current_kx());
+}
+
+void CUICheckButton::OnButtonState()
+{
     if (m_pDependControl)
         m_pDependControl->Enable(GetCheck());
 }
@@ -42,6 +52,16 @@ void CUICheckButton::Update()
 void CUICheckButton::SetCurrentOptValue()
 {
     SetCheck(GetOptBoolValue());
+}
+
+void CUICheckButton::SetDefaultOptValue()
+{
+    const pcstr value = GetOptDefault();
+    if (!value)
+        return;
+
+    SetCheck(0 == xr_strcmp(value, "on") || 0 == xr_strcmp(value, "true") || atoi(value));
+    OnChangedOptValue();
 }
 
 void CUICheckButton::SaveOptValue()
@@ -70,6 +90,12 @@ void CUICheckButton::InitCheckButton(Fvector2 pos, Fvector2 size, LPCSTR texture
     {
         TextItemControl()->m_wndPos.set(pos);
         TextItemControl()->m_wndSize.set(size);
+        if (!m_has_mark)
+            if (const SUIShapeSkin* const mark = UITheme::Skin("check_mark"))
+                SetCheckMark(mark->looks[SUIShapeSkin::Normal]);
+        // The words stand beside the box unless the layout gives them a place.
+        if (const Fvector2 offset = TextItemControl()->GetTextOffset(); fis_zero(offset.x))
+            TextItemControl()->SetTextOffset({size.y * UI().get_current_kx() * 1.5f, offset.y});
         return;
     }
     InitTexture2(texture_name);
@@ -82,7 +108,11 @@ void CUICheckButton::InitTexture2(LPCSTR texture_name)
 {
     CUI3tButton::InitTexture(texture_name); // "ui_checker"
     Frect r = m_background->Get(S_Enabled)->GetStaticItem()->GetTextureRect();
-    TextItemControl()->m_TextOffset.x = TextItemControl()->m_TextOffset.x + r.width();
+    if (GetShapeSkin() && !m_has_mark)
+        if (const SUIShapeSkin* mark = UITheme::Skin("check_mark"))
+            SetCheckMark(mark->looks[SUIShapeSkin::Normal]);
+    const Fvector2 offset = TextItemControl()->GetTextOffset();
+    TextItemControl()->SetTextOffset({offset.x + r.width(), offset.y});
 }
 
 bool CUICheckButton::OnMouseDown(int mouse_btn)

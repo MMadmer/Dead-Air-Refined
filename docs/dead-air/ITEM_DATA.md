@@ -233,8 +233,9 @@ cost = 1200                      ; read from here: the mechanic's price, shown a
   is read from that file as before; an upgrade it does not name is allowed, as for the game's own.
 - A property section a module adds (`prop_*` with `name`) is read from the system config too, and
   a property that sums stock and module upgrades sums both.
-- `stalkers_upgrade_info.ltx` and the upgrade window's layout (`ui\inventory_upgrade.xml`) are not
-  part of this: a `#file` patch and an `.xmlp` reach them.
+- `stalkers_upgrade_info.ltx` and the trees of the upgrades (`ui\inventory_upgrade.xml`: which cells a scheme has and where
+  its points lie on the picture) are not part of this: a `#file` patch and an `.xmlp` reach them. The bench around the tree
+  is `ui\inventory_bench.xml`; it lays out a tree with any number of columns and cells.
 - The 4:3 layout the game took from Revolution II did not parse - one scheme was left open - so a
   4:3 screen had no upgrade panel at the mechanic, and it lacked ten schemes of the 16:9 layout
   (the binoculars, the Mosins, the MP-412 and the guns that share its scheme, the SVT-40, the heavy

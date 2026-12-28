@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\lessons_layout.py: change it there. -->
+<w>
+    <!-- The card of a lesson, at the upper right. The table of the lessons is ui_lessons.xml. picture_<name>: a picture above the words, of auto_static; the card grows by its height. A lesson whose picture is not here names a texture, and the node picture is where it lies. -->
+    <lesson x="640" y="79.64" width="327.11" height="83.91" shape="lesson">
+        <picture_ledge x="0" y="0" width="327.11" height="129.42">
+            <auto_static x="28.44" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="36.98" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="45.51" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="54.04" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="62.58" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="71.11" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="79.64" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="88.18" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="96.71" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="105.24" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="113.78" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="122.31" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="130.84" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="139.38" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="147.91" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="156.44" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="164.98" y="132.27" width="5.69" height="2.13">
+                <shape fill="$text_muted"/>
+            </auto_static>
+            <auto_static x="179.77" y="60.79" width="118.9" height="77.17" shape="net"/>
+            <auto_static x="176.92" y="57.94" width="121.74" height="3.56">
+                <shape fill="$text"/>
+            </auto_static>
+            <auto_static x="92.86" y="83.82" width="2.84" height="2.84">
+                <shape fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="100.45" y="72.21" width="2.84" height="2.84">
+                <shape fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="108.59" y="62.23" width="2.84" height="2.84">
+                <shape fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="117.27" y="53.85" width="2.84" height="2.84">
+                <shape fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="126.5" y="47.1" width="2.84" height="2.84">
+                <shape fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="136.28" y="41.97" width="2.84" height="2.84">
+                <shape fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="146.61" y="38.45" width="2.84" height="2.84">
+                <shape fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="157.49" y="36.55" width="2.84" height="2.84">
+                <shape fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="168.91" y="36.27" width="2.84" height="2.84">
+                <shape fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="180.88" y="37.6" width="2.84" height="2.84">
+                <shape fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="193.39" y="40.56" width="2.84" height="2.84">
+                <shape fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="38.4" y="66.43" width="65.84" height="65.84">
+                <shape kind="stand" fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="208.21" y="17.53" width="42.13" height="42.13">
+                <shape kind="crouch" fill="$text"/>
+            </auto_static>
+        </picture_ledge>
+        <picture x="28.44" y="15.64" width="270.22" height="113.78" stretch="1">
+        </picture>
+        <!-- counted from the lower edge of the picture; the words move away from more buttons than one -->
+        <keys x="28.44" y="19.91" width="31.29" height="31.29"/>
+        <title x="71.11" y="15.64" width="192" height="21.33">
+            <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+        </title>
+        <words x="71.11" y="39.11" width="192" height="18.49">
+            <text font="letterica16" align="l" vert_align="t" color="$text_dim" complex_mode="1"></text>
+        </words>
+        <sign x="267.38" y="19.91" width="31.29" height="31.29" fill="$text_muted"/>
+    </lesson>
+</w>

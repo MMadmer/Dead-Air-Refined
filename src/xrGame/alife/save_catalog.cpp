@@ -199,6 +199,24 @@ Line line(const pcstr save_name)
     return entry->line;
 }
 
+std::optional<Line> line_if_read(const std::string_view save_name)
+{
+    const std::string key = key_of(save_name);
+    if (!s_entries.contains(key) && !ask(std::string(save_name), Assets::Priority::Visible))
+        return Line{};
+    const auto it = s_entries.find(key);
+    const Entry& entry = *it->second;
+    if (Assets::lane().raise(entry.coming, {Assets::Priority::Visible}))
+        return std::nullopt;
+    // Its file could not be opened: the save is being written, and is asked for anew.
+    if (entry.size == kUnread && !entry.line.known)
+    {
+        s_entries.erase(it);
+        return std::nullopt;
+    }
+    return entry.line;
+}
+
 bool is_there(const pcstr save_name)
 {
     const std::string path = SavedGroups::find(save_name);

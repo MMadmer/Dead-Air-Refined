@@ -1,0 +1,385 @@
+----------------------------------------------------------------------
+-- Inferno: В тени Чернобыля
+-- Считывание координат
+-- Автор: Александр Гавричкин(By Alex aka AMI)
+-- Версия: Beta(от 07.02.2012)
+-- Дата: 07.01.2012
+----------------------------------------------------------------------
+
+--[[
+ Планируется:
+  1) Телепортации к заданной точке и объекту(доработка)
+  2) Нумерация объектов(создание)
+  3) Расширение списка секций объектов(доработка)
+  4) Запись "спавна объекта через скрипт"(создание)
+  5) Возможность фиксирования физических объектов(создание)
+]]--
+
+spw = 0
+local type,sec,name,money,profile,script,visual,health,rad_shape,mass,dx,dy,dz,use_fixed
+
+function position(type,sec_name,name,money,profile,script,visual,health,rad_shape,mass,dx,dy,dz)
+
+ if db.actor~=nil then
+ 
+	dx = tonumber(dx) or 0
+	dy = tonumber(dy) or 0
+	dz = tonumber(dz) or 0
+ 
+	local ln=level.name()
+	local gd=db.actor:game_vertex_id()
+	local ld=db.actor:level_vertex_id()
+	local pos=db.actor:position()
+	local posX=pos.x+tonumber(dx)
+	local posY=pos.y+tonumber(dy)
+	local posZ=pos.z+tonumber(dz)
+	local dir=db.actor:direction()
+	local dirX=dir.x
+	local dirY=dir.y
+	local dirZ=dir.z
+  
+	local position_obj = posX..","..posY..","..posZ	
+	local direction_obj = dirX..","..dirY..","..dirZ
+
+	local settingFileName = getFS():update_path("$game_data$", "alife_"..ln..".ltx")
+	local file = io.open( settingFileName, "a" )
+	if file == nil then
+		return false
+	end
+
+	if type == "type_1" then
+		file:write("["..ln.."_"..spw.."]")
+		file:write("\npoints = p0,p1")
+		file:write("\n")
+		file:write("\np0:name = wp00")
+		file:write("\np0:flags = 0x1")
+		file:write("\np0:position = "..position_obj)
+		file:write("\np0:game_vertex_id = "..gd)
+		file:write("\np0:level_vertex_id = "..ld)
+		file:write("\np0:links = p1(1)")
+		file:write("\n")
+		file:write("\n")
+		file:write("\n")
+		file:close()
+
+	elseif type == "type_2" then
+		alife():create(sec_name, vector():set(posX,posY,posZ), ld, gd)		
+		file:write("["..ln.."_"..spw.."]")
+		file:write("\nsection_name = inventory_box")
+		file:write("\nname = "..ln.."_invbox_"..spw) -- name
+		file:write("\nposition = "..position_obj) -- position_obj
+		file:write("\ndirection = 0,0,0") -- direction_obj
+		file:write("\ngame_vertex_id = "..gd) -- gd
+		file:write("\nlevel_vertex_id = "..ld) -- ld
+		file:write("\nobject_flags = 0xffffff3f")
+		file:write("\nvisual_name = "..visual) -- visual
+		file:write("\ntip = inventory_box_use")
+		file:write("\n")
+		file:write("\n")
+		file:close()
+
+	elseif type == "type_3" then
+		alife():create(sec_name, vector():set(posX,posY,posZ), ld, gd)	
+		file:write("["..ln.."_"..spw.."]")
+		file:write("\nsection_name = physic_destroyable_object")
+		file:write("\nname = "..ln.."_descturctable_"..spw) -- name
+		file:write("\nposition = "..position_obj) -- position_obj
+		file:write("\ndirection = 0,0,0") -- direction_obj
+		file:write("\ngame_vertex_id = "..gd) -- gd
+		file:write("\ndistance = 32")
+		file:write("\nlevel_vertex_id = "..ld) -- ld
+		file:write("\nobject_flags = 0xffffff3e")
+		file:write("\nvisual_name = "..visual) -- visual
+		file:write("\nphysic_type = 0x3")
+        file:write("\ncustom_data = <<END")
+		file:write("\n[logic]")
+		file:write("\nactive = nil")
+		file:write("\n[drop_box]")
+		file:write("\ncommunity = "..profile)
+		file:write("\nEND")		
+		file:write("\n")
+		file:write("\n")
+		file:close()
+
+	elseif type == "type_4" then
+		file:write("["..ln.."_"..spw.."]")
+		file:write("\nsection_name = smart_terrain")
+		file:write("\nname = "..ln.."_smart_"..spw) -- name
+		file:write("\nposition = "..position_obj) -- position_obj
+		file:write("\ndirection = 0,0,0") -- direction_obj
+		file:write("\n")
+		file:write("\ngame_vertex_id = "..gd) -- gd
+		file:write("\ndistance = 32")
+		file:write("\nlevel_vertex_id = "..ld) -- ld
+		file:write("\nobject_flags = 0xffffff3e")
+		file:write("\ncustom_data = <<END")
+		file:write("\n[smart_terrain]")
+		file:write("\ncfg = "..script) -- script
+		file:write("\nEND")
+		file:write("\n")
+		file:write("\n; cse_shape properties")
+		file:write("\nshapes = shape0")
+		file:write("\nshape0:type = sphere")
+		file:write("\nshape0:offset = 0,0,0")
+		file:write("\nshape0:radius = "..rad_shape) -- radius
+		file:write("\n")
+		file:write("\nrestrictor_type = 5")
+		file:write("\n")
+		file:write("\n; se_smart_terrain properties")
+		file:write("\n")
+		file:write("\n")
+		file:write("\n")
+		file:close()
+
+	elseif type == "type_5" then
+		
+		local se_obj = alife():create(sec_name, vector():set(posX,posY,posZ), ld, gd)
+		local data = stpk_utils.get_object_data(se_obj)
+		if (data) then
+			data.object_flags = 31
+			data.restrictor_type = 0
+			data.shapes = {}
+			data.shapes[1] = {}
+			data.shapes[1].shtype = 0
+			data.shapes[1].offset = vector():set(0,0,0)
+			data.shapes[1].radius = tostring(rad_shape)
+			stpk_utils.set_object_data(data,se_obj)
+		end
+		
+		
+		file:write("["..ln.."_"..spw.."]")
+		file:write("\nname = "..ln.."_anomaly_"..spw) -- name
+		file:write("\nposition = "..position_obj) -- position_obj
+		file:write("\ngame_vertex_id = "..gd) -- gd
+		file:write("\nlevel_vertex_id = "..ld) -- ld
+		file:write("\n")
+		file:write("\nsection_name = "..sec_name) -- sec_name
+		file:write("\nshape_0:radius = "..rad_shape) -- rad_shape
+		file:write("\ndistance = 0")
+		file:write("\ndirection = 0,0,0")
+		file:write("\nobject_flags = 0xffffff3e")
+		file:write("\nshapes = 1")
+		file:write("\nshape_0:type = sphere")
+		file:write("\nshape_0:offset = 0,0,0")
+		file:write("\nrestrictor_type = 3")
+		file:write("\noffline_interactive_radius = 30")
+		file:write("\nartefact_spawn_count = 32")
+		file:write("\nartefact_position_offset = 0x30a0")
+		file:write("\n")
+		file:write("\n")
+		file:close()
+
+	elseif type == "type_6" then
+		file:write("["..ln.."_"..spw.."]")
+		file:write("\nsection_name = "..sec_name)
+		file:write("\nname = "..ln.."_ammo_"..spw) -- name
+		file:write("\nposition = "..position_obj)
+		file:write("\ndirection = 0,0,0")
+		file:write("\n")
+		file:write("\ngame_vertex_id = "..gd)
+		file:write("\ndistance = 0")
+		file:write("\nlevel_vertex_id = "..ld)
+		file:write("\nobject_flags = 0xffffff07")
+		file:write("\n")
+		file:write("\nvisual_name = "..visual)
+		file:write("\n")
+		file:write("\n; cse_alife_item properties")
+		file:write("\ncondition = 1")
+		file:write("\nupgrades = ")
+		file:write("\n")
+		file:write("\nupd:num_items = 0")
+		file:write("\n")
+		file:write("\n; cse_alife_item_ammo properties")
+		file:write("\nammo_left = 20")
+		file:write("\n")
+		file:write("\nupd:ammo_left = 20")
+		file:write("\n")
+		file:write("\n")
+		file:write("\n")
+		file:close()
+
+	elseif type == "type_7" then
+		file:write("["..ln.."_"..spw.."]")
+		file:write("\nsection_name = "..sec_name)
+		file:write("\nname = "..ln.."_armour_"..spw) -- name
+		file:write("\nposition = "..position_obj) -- position_obj
+		file:write("\ndirection = 0,0,0") -- direction_obj
+		file:write("\n")
+		file:write("\ngame_vertex_id = "..gd)
+		file:write("\ndistance = 300")
+		file:write("\nlevel_vertex_id = "..ld)
+		file:write("\nobject_flags = 0xffffffbf")
+		file:write("\n")
+		file:write("\nvisual_name = "..visual)
+		file:write("\n")
+		file:write("\ncondition = 1")
+		file:write("\nupgrades = ")
+		file:write("\n")
+		file:write("\n; cse_alife_item_weapon properties")
+		file:write("\nammo_current = 90")
+		file:write("\nupd:condition = 255")
+		file:write("\nupd:weapon_flags = 0")
+		file:write("\nupd:ammo_elapsed = 0")
+		file:write("\nupd:addon_flags = 0")
+		file:write("\nupd:ammo_type = 0")
+		file:write("\nupd:weapon_state = 0")
+		file:write("\nupd:weapon_zoom = 0")
+		file:write("\n")
+		file:write("\nupd:current_fire_mode = 0")
+		file:write("\n")
+		file:write("\nupd:grenade_mode = 0")
+		file:write("\n")
+		file:write("\n")
+		file:write("\n")
+		file:close()
+
+	elseif type == "type_8" then
+		file:write("["..ln.."_"..spw.."]")
+		file:write("\nsection_name = "..sec_name)
+		file:write("\nname = "..name) -- name
+		file:write("\nposition = "..position_obj) -- position_obj
+		file:write("\ndirection = 0,0,0")
+		file:write("\n")
+		file:write("\ngame_vertex_id = "..gd)
+		file:write("\ndistance = 30")
+		file:write("\nlevel_vertex_id = "..ld)
+		file:write("\nobject_flags = 0xffffffbf")
+		file:write("\n")
+		file:write("\nvisual_name = "..visual)
+		file:write("\n")
+		file:write("\n; cse_alife_item properties")
+		file:write("\ncondition = 1")
+		file:write("\nupgrades = ")
+		file:write("\n")
+		file:write("\nupd:condition = 255")
+		file:write("\n")
+		file:write("\n")
+		file:write("\n")
+		file:close()
+
+	elseif type == "type_9" then
+		file:write("["..ln.."_"..spw.."]")
+		file:write("\nsection_name = "..sec_name)
+		file:write("\nname = "..name) -- name
+		file:write("\nposition = "..position_obj) -- position_obj
+		file:write("\ndirection = 0,0,0")
+		file:write("\n")
+		file:write("\ngame_vertex_id = "..gd)
+		file:write("\ndistance = 30")
+		file:write("\nlevel_vertex_id = "..ld)
+		file:write("\nobject_flags = 0xffffffbf")
+		file:write("\n")
+		file:write("\nvisual_name = "..visual)
+		file:write("\n")
+		file:write("\n; cse_alife_item properties")
+		file:write("\ncondition = 1")
+		file:write("\nupgrades = ")
+		file:write("\n")
+		file:write("\n")
+		file:write("\n")
+		file:close()
+
+	elseif type == "type_10" then
+		file:write("["..ln.."_"..spw.."]")
+		file:write("\nsection_name = "..sec_name)
+		file:write("\nname = "..name) -- name
+		file:write("\nposition = "..position_obj) -- position_obj
+		file:write("\ndirection = 0,0,0") -- direction_obj
+		file:write("\n")
+		file:write("\ngame_vertex_id = "..gd)
+		file:write("\ndistance = 0")
+		file:write("\nlevel_vertex_id = "..ld)
+		file:write("\nobject_flags = 0xffffffba")
+		file:write("\n")
+		file:write("\nvisual_name = "..visual)
+		file:write("\n")
+		file:write("\n")
+		file:write("\n; cse_alife_car properties")
+		file:write("\nhealth = "..health)
+		file:write("\n")
+		file:write("\n")
+		file:write("\n")
+		file:close()
+
+	elseif type == "type_11" then
+	
+		alife():create(sec_name, vector():set(posX,posY,posZ), ld, gd)
+	
+		file:write("["..ln.."_"..spw.."]")
+		file:write("\nsection_name = "..sec_name)
+		file:write("\nname = "..ln.."_item_"..spw) -- name
+		file:write("\nvisual_name = "..visual)
+		file:write("\ndirection = 0,0,0")
+		file:write("\n")
+		file:write("\nposition = "..position_obj) -- position_obj
+		file:write("\ngame_vertex_id = "..gd)
+		file:write("\nlevel_vertex_id = "..ld)
+		file:write("\ndistance = 30")
+		file:write("\nobject_flags = 0xffffffbf")
+		file:write("\n")
+		file:write("\ncondition = 1")
+		file:write("\nupgrades = ")
+		file:write("\n")
+		file:write("\n")
+		file:write("\n")
+		file:close()
+
+	elseif type == "type_12" then
+	
+		alife():create(sec_name, vector():set(posX,posY,posZ), ld, gd)
+		
+		file:write("["..ln.."_"..spw.."]")
+		file:write("\nsection_name = physic_object")
+		file:write("\nname = "..ln.."_physic_"..spw) -- name
+		file:write("\nposition = "..position_obj) -- position_obj
+		file:write("\ndirection = 0,0,0") -- direction_obj
+		file:write("\ngame_vertex_id = "..gd) -- gd
+		file:write("\ndistance = 32")
+		file:write("\nlevel_vertex_id = "..ld) -- ld
+		file:write("\nobject_flags = 0xffffff3e")
+		file:write("\nvisual_name = "..visual) -- visual
+		file:write("\nphysic_type = 0x3")
+		--file:write("\nmass = "..mass) -- mass
+		  --if use_fixed == 1 then
+		--file:write("\nfixed_bones = link")
+		  --end
+		file:write("\n")
+		file:write("\n")
+		file:close()
+
+	elseif type == "type_13" then
+		file:write("["..ln.."_"..spw.."]")
+		file:write("\nsection_name = space_restrictor")
+		file:write("\nname = "..name) -- name
+		file:write("\nposition = "..position_obj) -- position_obj
+		file:write("\ndirection = 0,0,0") -- direction_obj
+		file:write("\n")
+		file:write("\ngame_vertex_id = "..gd) -- gd
+		file:write("\ndistance = 32")
+		file:write("\nlevel_vertex_id = "..ld) -- ld
+		file:write("\nobject_flags = 0xffffff3e")
+		file:write("\ncustom_data = <<END")
+		file:write("\n[story_object]")
+		file:write("\nstory_id = "..name) -- name
+		file:write("\nEND")
+		file:write("\n")
+		file:write("\n; cse_shape properties")
+		file:write("\nshapes = shape0")
+		file:write("\nshape0:type = sphere")
+		file:write("\nshape0:offset = 0,0,0")
+		file:write("\nshape0:radius = "..rad_shape) -- radius
+		file:write("\n")
+		file:write("\nrestrictor_type = 3")
+		file:write("\n")
+		file:write("\n")
+		file:write("\n")
+		file:close()
+	else
+		file:close()
+
+	end
+spw = spw + 1
+	return true
+ end
+ return false
+end

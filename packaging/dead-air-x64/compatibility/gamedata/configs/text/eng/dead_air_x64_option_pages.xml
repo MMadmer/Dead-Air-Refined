@@ -11,19 +11,19 @@
 		<text>Subtitles</text>
 	</string>
 	<string id="ui_mm_grp_mouse">
-		<text>Mouse and aiming</text>
+		<text>Mouse</text>
 	</string>
 	<string id="ui_mm_grp_keys">
 		<text>Keys</text>
 	</string>
 	<string id="ui_mm_da_volume_sounds">
-		<text>Sounds</text>
+		<text>All sounds</text>
 	</string>
 	<string id="ui_mm_da_volume_music">
 		<text>Music</text>
 	</string>
 	<string id="ui_mm_da_eax">
-		<text>Environment effects (EAX)</text>
+		<text>Echo and reverb</text>
 	</string>
 	<string id="ui_mm_da_subtitles">
 		<text>Speech subtitles</text>
@@ -54,10 +54,10 @@
 		<text>The device the sound plays through.</text>
 	</string>
 	<string id="ui_mm_da_headphones">
-		<text>Headphones</text>
+		<text>Surround sound in headphones</text>
 	</string>
 	<string id="st_da_x64_sound_hint_snd_headphones">
-		<text>Surround sound for headphones: each sound is heard from its own side, above and behind included. In the automatic mode it is on when the system reports headphones.</text>
+		<text>Each sound is heard from its own side, also from above and from behind.</text>
 	</string>
 	<string id="st_opt_headphones_auto">
 		<text>Automatic</text>
@@ -96,7 +96,7 @@
 		<text>Dynamic range</text>
 	</string>
 	<string id="st_da_x64_sound_hint_dynamic_range">
-		<text>The difference between quiet and loud sounds. The night mode softens loud sounds and raises quiet ones. In the automatic mode it follows the output device.</text>
+		<text>The difference between quiet and loud sounds. The night mode softens the loud and raises the quiet.</text>
 	</string>
 	<string id="st_opt_range_auto">
 		<text>Automatic</text>
@@ -111,20 +111,20 @@
 		<text>Night mode</text>
 	</string>
 	<string id="st_da_x64_sound_hint_eax">
-		<text>Echo and reverb by place: sound differs indoors, in tunnels and in the open.</text>
+		<text>Sound changes with the place: indoors, in a tunnel, in the open.</text>
 	</string>
 	<string id="st_da_x64_sound_hint_dynamic_music">
 		<text>Combat music plays while you fight people; the usual music fades out meanwhile.</text>
 	</string>
 	<string id="st_da_x64_sound_hint_cc_captioning">
-		<text>Subtitles for speech: none, story lines only, or everything characters say.</text>
+		<text>Subtitles for story lines or for everything said.</text>
 	</string>
 	<string id="st_da_x64_sound_hint_cc_icc">
-		<text>Captions for sounds, such as a creaking door. They work while speech subtitles are on.</text>
+		<text>Captions for sounds, such as a creaking door.</text>
 	</string>
 	<!-- Options -> Sound, the music rows: the streamer mode and the radio station (xms_radio.script), its header and its entries. -->
 	<string id="ui_mm_grp_music">
-		<text>Music</text>
+		<text>Music and radio</text>
 	</string>
 	<string id="ui_mm_da_streamer_mode">
 		<text>Streamer mode</text>
@@ -133,10 +133,10 @@
 		<text>Radio station</text>
 	</string>
 	<string id="st_da_x64_sound_hint_streamer_mode">
-		<text>Copyrighted music does not play on locations or on radios: a replacement plays, or the track is skipped. For streams and videos.</text>
+		<text>Copyrighted music does not play. For streams and videos.</text>
 	</string>
 	<string id="st_da_x64_sound_hint_radio_station">
-		<text>What the radios of the world play: all music, the game's own, or one playlist of a module.</text>
+		<text>What the radios play.</text>
 	</string>
 	<string id="st_da_x64_radio_all">
 		<text>Everything</text>
@@ -149,13 +149,13 @@
 		<text>How fast the mouse turns the camera.</text>
 	</string>
 	<string id="st_da_x64_controls_hint_invert_mouse">
-		<text>Moving the mouse forward looks down, moving it back looks up.</text>
+		<text>The mouse forward looks down, back looks up.</text>
 	</string>
 	<string id="st_da_x64_controls_hint_aim_toggle">
-		<text>A press toggles aiming instead of holding it while the key is down.</text>
+		<text>A press starts aiming, another one ends it.</text>
 	</string>
 	<string id="st_da_x64_controls_hint_keyb_default">
-		<text>Gives every action its default keys and the quick slots their default items, at once.</text>
+		<text>Gives the actions their default keys and the quick slots their default items.</text>
 	</string>
 	<!-- Options -> Controls, the key list: the hint of an action row is its caption id plus _hint. -->
 	<string id="kb_forward_hint">
@@ -174,7 +174,7 @@
 		<text>Jump. Hold it at a ledge to climb up, and on a hard landing to roll.</text>
 	</string>
 	<string id="kb_crouch_hint">
-		<text>Crouch; together with Walk, crouch lower. Hold or toggle is chosen on the Game tab.</text>
+		<text>Crouch. Together with Walk, crouch lower.</text>
 	</string>
 	<string id="kb_always_run_hint">
 		<text>Walk slowly and quietly while held.</text>
@@ -552,7 +552,7 @@
 	</string>
 	<!-- The weather dialog of the main menu (atmosfear_options.script): its headers and row captions, and the hint of every row (st_da_x64_weather_hint_<row>). -->
 	<string id="ui_mm_grp_af_periods">
-		<text>Weather by level</text>
+		<text>Weather by location</text>
 	</string>
 	<string id="ui_mm_af_period_good">
 		<text>Good period</text>
@@ -597,10 +597,10 @@
 		<text>Whether you get a task to find shelter when the fallout starts.</text>
 	</string>
 	<string id="st_da_x64_weather_hint_period">
-		<text>Weather on the level: left in the good period, right in the bad one. The periods take turns.</text>
+		<text>Weather on the location: left in the good period, right in the bad one. The periods take turns.</text>
 	</string>
 	<string id="st_da_x64_weather_hint_period_climate">
-		<text>The weather follows the Exclusion Zone's climate ("Weather by the Zone's climate" on the Seasons tab): the levels' periods do not apply. A level whose two periods are both "Heavy fog" keeps its fog.</text>
+		<text>The climate runs the weather. Turn off "Weather by the Zone's climate" to choose it here.</text>
 	</string>
 	<!-- The seasons page of the weather dialog: the time of year the world shows (r__season), the
 	     computer's calendar or the 15th of a month. -->
@@ -656,7 +656,7 @@
 		<text>December</text>
 	</string>
 	<string id="st_da_x64_weather_hint_season">
-		<text>Time of year in the Zone: grass, snow, trees and ground. PC calendar follows this computer's date. "Game calendar" follows the date in the game.</text>
+		<text>Grass, leaves and snow in the Zone. By the date of this computer, by the date in the game, or one month.</text>
 	</string>
 	<string id="ui_mm_af_season_day">
 		<text>Day</text>
@@ -665,7 +665,7 @@
 		<text>The day of the chosen month.</text>
 	</string>
 	<string id="st_da_x64_weather_hint_season_day_calendar">
-		<text>The day of the chosen month. Under a calendar the day is the calendar's.</text>
+		<text>The day comes from the calendar. It can be chosen once a month is.</text>
 	</string>
 	<!-- The weather dialog's own texts, its lists and the levels it lists have no English text: English only. -->
 	<string id="ui_mm_weather_options">
@@ -978,7 +978,7 @@
 		<text>Weather by the Zone's climate</text>
 	</string>
 	<string id="st_da_x64_weather_hint_season_weather">
-		<text>The sky, precipitation, wind, snow cover and ice follow the climate of the Exclusion Zone at the chosen time of year: the length of the day, snowfalls, blizzards, thaws, fogs and thunderstorms as often as they really come; snow piles up only while it snows, ice grows in frost. When off, AtmosFear picks the weather by each location's periods.</text>
+		<text>The sky, rain, wind, snow and ice follow the climate of the Zone at the chosen time of year. Without it the periods of the locations set the weather.</text>
 	</string>
 	<!-- the climate's snowfall and blizzard as AtmosFear periods (atmosfear_options.script) -->
 	<string id="st_list_periods_snowy">

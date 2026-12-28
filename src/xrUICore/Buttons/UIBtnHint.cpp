@@ -31,6 +31,13 @@ CUIButtonHint::CUIButtonHint() : CUIFrameWindow(CUIButtonHint::GetDebugType())
     CUIXmlInitBase::InitStatic(uiXml, "button_hint:description", 0, m_text);
 }
 
+void CUIButtonHint::Forget(const CUIWindow* owner)
+{
+    for (CUIButtonHint* hint : {g_btnHint, g_statHint})
+        if (hint && hint->m_ownerWnd == owner)
+            hint->Discard();
+}
+
 bool CUIButtonHint::Vacant() const { return !m_ownerWnd || Device.dwFrame > m_ownerDrawFrame + 1; }
 
 void CUIButtonHint::Draw_()
@@ -52,7 +59,8 @@ void CUIButtonHint::OnRender()
         else
             SetTextureColor(color);
 
-        Draw();
+        SetScale(UI().Space());
+        m_surface.Show(*this);
         m_enabledOnFrame = false;
     }
 }
@@ -64,8 +72,7 @@ void CUIButtonHint::ShowFor(CUIWindow* owner, pcstr text)
     const auto inside = [](const Frect& outer, const Frect& r)
     { return outer.lt.x < r.lt.x && outer.rb.x > r.rb.x && outer.lt.y < r.lt.y && outer.rb.y > r.rb.y; };
     const Fvector2 cursor = GetUICursor().GetCursorPosition();
-    Frect screen;
-    screen.set(0.0f, 0.0f, UI_BASE_WIDTH, UI_BASE_HEIGHT);
+    const Frect screen = UI().Room();
 
     // above and right of the cursor, else left of it, else below, else right and lower still
     Frect r;

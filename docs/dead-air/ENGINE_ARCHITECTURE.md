@@ -49,7 +49,7 @@ fails, and so does a row whose debt is paid, until `--settle` takes it out. `--g
 | simulation | `xrPhysics`, `xrCore/Animation`, `xrNav` / `xrAICore`, `xrEffects`, `xrCrowd`, `xrLife` | how things move and what the world is about |
 | kernel | `xrEngine` (the frame schedule, the scheduler, the object list, input, the console, the device) | when things happen |
 | world | `xrEngine/env`, seasons, snow, ice, voxel terrain, media | weather and surfaces; published as one snapshot a frame |
-| presentation | `Layers/Vulkan`, `xrUICore` | pictures; reads snapshots, writes nothing back into the simulation |
+| presentation | `Layers/Vulkan`, `xrUICore`, `xrInterface` | pictures; reads snapshots, writes nothing back into the simulation |
 | game | the folders of `src/xrGame`, listed below | rules, content, Lua |
 | program | `xr_3da`, `src/tests` | the entry points |
 
@@ -76,6 +76,10 @@ published last (`alife/life_view.h`), `xrGame/run` steps it and carries its inte
 beyond the online radius"). It knows them through `crowd::far_life::Source` (`xrCrowd/FarReport.h`), an interface of
 `const` methods that give copies. `xrGame/alife/far_reader.cpp` answers it out of the published life and the simulator,
 and `xrGame/run/life_far.cpp` gives it to the stage; `tools/check/layers.py` holds the names neither may use.
+
+`xrInterface` is the windows, the HUD and the PDA ([`INTERFACE.md`](INTERFACE.md)). It stands on `xrUICore` and includes
+nothing of the game: a window shows view models (`xrInterface/Model`), which `xrGame/interface/sources` fills and whose
+commands it carries out. So every window opens without a level, and the tests open them all.
 
 The renderer's own layers, bottom to top: device and memory (`Core`), the backend that makes the device and keeps its
 geometry, states, compiled shaders and timers (`Backend`), the scene (the list of commands and its bindings, proxies,
@@ -1135,7 +1139,7 @@ sampling of what they do and the names of that code, the local time, libraries l
 decodes) and of SDL (windows, input, display modes, the clipboard). The headers of the layer are one for both systems; `Platform/Windows` and `Platform/Linux` each implement
 all of them, and CMake takes the folder of the system it builds for. A Windows header, type or macro stays inside a
 `.cpp` of such a layer. A module that asks the system for something only it needs has a layer of its own, of the same
-form: `xrEngine/Platform` (the window beyond what SDL knows of it, the frames of an AVI), `xrGame/interface/Platform` (what paints the
+form: `xrEngine/Platform` (the window beyond what SDL knows of it, the frames of an AVI), `xrInterface/Platform` (what paints the
 pages of modules), `xrServices/Platform` (the secrets kept for the user and the key a review is signed with),
 `Layers/Vulkan/Platform` (the surface of a window, the display's own modes, the loading screen's window, the taskbar's preview, and
 the vendors' SDKs - DLSS, Reflex, XeSS and the way FSR is reached -; [`LINUX.md`](LINUX.md) says what each system offers),

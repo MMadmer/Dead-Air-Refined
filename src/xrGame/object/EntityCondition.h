@@ -15,7 +15,7 @@ class CLevel;
 struct SHit;
 
 // tamlin: XXX: Place this array in a C++ source file, not the header.
-// Xottab_DUTY: Array currently used in eatable_item.cpp and UIBoosterInfo.cpp
+// Xottab_DUTY: Array currently used in eatable_item.cpp and ItemDetailsSource.cpp
 static const pcstr ef_boosters_section_names[] =
 {
     "boost_health_restore",

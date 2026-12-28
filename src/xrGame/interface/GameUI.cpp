@@ -1,36 +1,40 @@
 #include "pch_script.h"
 #include "interface/GameUI.h"
+#include "interface/sources/Sources.h"
+#include "xrInterface/Model/Hud.h"
 #include "object/Level.h"
-#include "interface/ui/UIXmlInit.h"
+#include "xrInterface/Model/Talk.h"
+#include "xrInterface/Stage/PadStage.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "Common/object_broker.h"
 
 #include "item/InventoryOwner.h"
+#include "item/InventoryBox.h"
 #include "player/da_pda3d.h"
-#include "interface/ui/UIActorMenu.h"
-#include "interface/ui/UIPdaWnd.h"
-#include "interface/ui/UIMainIngameWnd.h"
-#include "interface/ui/UIMessagesWindow.h"
+#include "xrInterface/Views/Inventory/UIActorMenu.h"
+#include "xrInterface/Views/Pda/UIPdaWnd.h"
+#include "xrInterface/Views/Hud/UIDangers.h"
+#include "xrInterface/Views/Hud/UIHudAim.h"
+#include "xrInterface/Views/Hud/UIMainIngameWnd.h"
+#include "xrInterface/Views/Hud/UIMessagesWindow.h"
+#include "xrInterface/Views/Hud/UINotice.h"
 #include "player/Actor.h"
 #include "item/Inventory.h"
 #include "player/hazard_sense.h"
 #include "base/ai_space.h"
 
-#include "interface/ui/UICellItem.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/XR_IOConsole.h"
-#include "level/GametaskManager.h"
-#include "level/GameTask.h"
-#include "interface/ui/UIDebugMenuWnd.h"
-#include "interface/ui/UIWeaponWheel.h"
-#include "interface/ui/UITalkWnd.h"
+#include "xrInterface/Views/Debug/UIDebugMenuWnd.h"
+#include "xrInterface/Views/Lessons/UILessonCard.h"
+#include "xrInterface/Views/Hud/UIWeaponWheel.h"
+#include "xrInterface/Views/Talk/UITalkWnd.h"
 #include "xrUICore/MessageBox/UIMessageBox.h"
 #include "object/Entity.h"
 #include "object/entity_alive.h"
 #include "object/GameObject.h"
-#include "alife/GameTaskDefs.h"
 #include "item/inventory_item.h"
 #include "object/script_game_object.h"
 #include "interface/ui/UIInventoryUtilities.h"
@@ -38,8 +42,10 @@
 #include "xrEngine/IGame_Level.h"
 #include "base/alife_space.h"
 #include "xrUICore/Lines/UILines.h"
+#include "xrUICore/ProgressBar/UIProgressShape.h"
 #include "xrUICore/Static/UILanimController.h"
 #include "xrUICore/ui_debug.h"
+#include "xrUICore/ui_base.h"
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/XML/UIXmlInitBase.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
@@ -69,6 +75,7 @@ CGameUI::CGameUI()
     ShowCrosshair(true);
 
     InventoryUtilities::CreateShaders();
+    sources::attach();
 
     // A load on the same level keeps this UI and restarts the script engine, whose state owns the script windows.
     class CScriptResetCb : public CEventNotifierCallbackWithCid
@@ -97,6 +104,7 @@ CGameUI::~CGameUI()
 
     ai().Unsubscribe(m_script_reset_cid, CAI_Space::EVENT_SCRIPT_ENGINE_RESET);
     InventoryUtilities::DestroyShaders();
+    sources::detach();
 
     delete_data(CustomStatics);
     g_b_ClearGameCaptions = false;
@@ -110,11 +118,38 @@ void CGameUI::OnUIReset()
 }
 
 
+namespace
+{
+// The player's scale of the pieces of the HUD, each about its own place; what covers the whole screen only holds them.
+void scale_pieces(CUIWindow& hud, int depth = 1)
+{
+    for (CUIWindow* piece : hud.GetChildWndList())
+    {
+        if (g_ui_scale == 100 && piece->Scale() == 1.f && piece->GetChildWndList().empty())
+            continue;
+        Frect rect;
+        piece->GetAbsoluteRect(rect);
+        if (rect.width() >= UI_BASE_WIDTH - 1.f && rect.height() >= UI_BASE_HEIGHT - 1.f)
+        {
+            if (depth)
+                scale_pieces(*piece, depth - 1);
+        }
+        else
+            piece->SetScale(UICore::SpaceOf(rect));
+    }
+}
+} // namespace
+
 void CGameUI::OnFrame()
 {
     CDialogHolder::OnFrame();
     if (Wheel)
         Wheel->Update();
+    if (LessonCard)
+    {
+        LessonCard->Update();
+        scale_pieces(*LessonCard);
+    }
     for (auto item : CustomStatics)
         item->Update();
     auto comparer = [](
@@ -133,13 +168,19 @@ void CGameUI::OnFrame()
     Window->Update();
     // update windows
     if (GameIndicatorsShown() && psHUD_Flags.is(HUD_DRAW | HUD_DRAW_RT))
+    {
         UIMainIngameWnd->Update();
+        scale_pieces(*UIMainIngameWnd);
+    }
+    Aim->Update();
     m_pMessagesWnd->Update();
+    scale_pieces(*m_pMessagesWnd);
+    Dangers->Update();
 
     if (Device.Paused())
         return;
 
-    if (m_game_objective)
+    if (ui::hud().tasks_shown)
     {
         bool keyPressed = false;
         ForAllActionKeys(kSCORES, [&](size_t /*keyboard_index*/, int key)
@@ -153,11 +194,7 @@ void CGameUI::OnFrame()
         });
 
         if (!keyPressed)
-        {
-            RemoveCustomStatic("main_task");
-            RemoveCustomStatic("secondary_task");
-            m_game_objective = nullptr;
-        }
+            ui::hud().tasks_shown = false;
     }
 }
 
@@ -165,7 +202,7 @@ void CGameUI::Render()
 {
     for (StaticDrawableWrapper* item : CustomStatics)
         item->Draw();
-    Window->Draw();
+    m_window_surface.Show(*Window);
     CEntity* pEntity = smart_cast<CEntity*>(Level().CurrentEntity());
     if (pEntity)
     {
@@ -182,13 +219,27 @@ void CGameUI::Render()
                     item->render_item_ui();
             }
         }
-        if (GameIndicatorsShown() && psHUD_Flags.is(HUD_DRAW | HUD_DRAW_RT))
-            UIMainIngameWnd->Draw();
+        // the wheel has the screen to itself
+        if (psHUD_Flags.is(HUD_DRAW | HUD_DRAW_RT) && !(Wheel && Wheel->Opened()))
+        {
+            if (GameIndicatorsShown())
+                m_hud_surface.Show(*UIMainIngameWnd);
+            m_aim_surface.Show(*Aim);
+        }
     }
-    m_pMessagesWnd->Draw();
-    if (Wheel)
-        Wheel->Draw();
+    if (m_pMessagesWnd->IsShown() && psHUD_Flags.test(HUD_DRAW))
+        m_messages_surface.Show(*m_pMessagesWnd);
+    // The quick slots and what the medicines do stay in sight during a talk and under a window of a script.
+    const CUIDialogWnd* over = TopInputReceiver();
+    if (!GameIndicatorsShown() && (TalkMenu->IsShown() ? !ui::talk().covered : over && over->OfScript()))
+        UIMainIngameWnd->DrawMainIndicatorsForInventory();
+    if (Wheel && Wheel->IsShown())
+        m_wheel_surface.Show(*Wheel);
+    if (LessonCard && LessonCard->IsShown())
+        m_lesson_surface.Show(*LessonCard);
     DoRenderDialogs();
+    // What hits him is told over an open window as well.
+    m_dangers_surface.Show(*Dangers);
 }
 
 StaticDrawableWrapper* CGameUI::AddCustomStatic(const char* id, bool singleInstance, float ttlDefault /*= -1.0f*/)
@@ -202,9 +253,8 @@ StaticDrawableWrapper* CGameUI::AddCustomStatic(const char* id, bool singleInsta
 
     CustomStatics.push_back(xr_new<StaticDrawableWrapper>());
     StaticDrawableWrapper* sss = CustomStatics.back();
-    sss->m_static = xr_new<CUIStatic>(id);
+    sss->m_static = CUINotice::Create(*MsgConfig, id);
     sss->m_name = id;
-    CUIXmlInit::InitStatic(*MsgConfig, id, 0, sss->m_static);
     float ttl = MsgConfig->ReadAttribFlt(id, 0, "ttl", ttlDefault);
     if (ttl > 0.0f)
         sss->m_endTime = Device.fTimeGlobal + ttl;
@@ -229,16 +279,30 @@ void CGameUI::RemoveCustomStatic(const char* id)
     }
 }
 
-void CGameUI::OnInventoryAction(PIItem item, u16 actionType)
+bool CGameUI::ShowAnswer(pcstr name)
 {
-    if (ActorMenu->IsShown())
-        ActorMenu->OnInventoryAction(item, actionType);
+    static constexpr std::string_view prefix = "answer_";
+    string256 node;
+    strconcat(node, prefix.data(), name);
+    if (!MsgConfig || !MsgConfig->NavigateToNode(node))
+        return false;
+    std::erase_if(CustomStatics, [](StaticDrawableWrapper* item)
+    {
+        if (!std::string_view(item->m_name.c_str()).starts_with(prefix))
+            return false;
+        delete_data(item);
+        return true;
+    });
+    AddCustomStatic(node, true, 1.5f);
+    return true;
 }
 
-#include "interface/ui/UIGameTutorial.h"
+#include "xrInterface/Views/Lessons/UIGameTutorial.h"
 // XXX nitrocaster: move to appropriate header
 extern CUISequencer* g_tutorial;
 extern CUISequencer* g_tutorial2;
+
+static u16 number_of(CInventoryOwner* owner) { return owner ? owner->object_id() : ui::PersonView::Nobody; }
 
 bool CGameUI::ShowActorMenu()
 {
@@ -251,7 +315,7 @@ bool CGameUI::ShowActorMenu()
         HidePdaMenu();
         auto actor = smart_cast<CInventoryOwner*>(Level().CurrentViewEntity());
         VERIFY(actor);
-        ActorMenu->SetActor(actor);
+        ActorMenu->SetActor(number_of(actor));
         ActorMenu->SetMenuMode(mmInventory);
         ActorMenu->ShowDialog(true);
     }
@@ -267,26 +331,14 @@ void CGameUI::HideActorMenu()
 //Alundaio:
 void CGameUI::UpdateActorMenu()
 {
-    if (ActorMenu->IsShown())
-    {
-        ActorMenu->UpdateActor();
-        ActorMenu->RefreshCurrentItemCell();
-    }
+    ui::inventory().Expire();
 }
 
 CScriptGameObject* CGameUI::CurrentItemAtCell()
 {
-    CUICellItem* itm = ActorMenu->CurrentItem();
-    PIItem IItm = itm->item();
-    if (!IItm)
-        return nullptr;
-
-    CGameObject* GO = smart_cast<CGameObject*>(IItm);
-
-    if (GO)
-        return GO->lua_game_object();
-
-    return nullptr;
+    const u16 id = ActorMenu->CurrentId();
+    CGameObject* object = id != ui::ItemView::NoObject ? smart_cast<CGameObject*>(Level().Objects.net_Find(id)) : nullptr;
+    return object ? object->lua_game_object() : nullptr;
 }
 //-Alundaio
 
@@ -319,15 +371,22 @@ void CGameUI::HidePdaMenu()
         PdaMenu->HideDialog();
 }
 
+// Made by the first grenade thrown (Missile.cpp).
+extern CUIProgressShape* g_MissileForceShape;
+
 void CGameUI::UnLoad()
 {
+    xr_delete(g_MissileForceShape);
     xr_delete(MsgConfig);
     xr_delete(ActorMenu);
     xr_delete(PdaMenu);
     xr_delete(Window);
     xr_delete(UIMainIngameWnd);
+    xr_delete(Aim);
     xr_delete(m_pMessagesWnd);
+    xr_delete(Dangers);
     xr_delete(Wheel);
+    xr_delete(LessonCard);
 }
 
 void CGameUI::Load()
@@ -347,10 +406,15 @@ void CGameUI::Load()
     R_ASSERT(!UIMainIngameWnd);
     UIMainIngameWnd = xr_new<CUIMainIngameWnd>();
     UIMainIngameWnd->Init();
+    R_ASSERT(!Aim && !Dangers);
+    Aim = xr_new<CUIHudAim>();
+    Dangers = xr_new<CUIDangers>();
     R_ASSERT(!m_pMessagesWnd);
     m_pMessagesWnd = xr_new<CUIMessagesWindow>();
     R_ASSERT(!Wheel);
-    Wheel = xr_new<CUIWeaponWheel>();
+    Wheel = xr_new<CUIWeaponWheel>(ui::wheel());
+    R_ASSERT(!LessonCard);
+    LessonCard = xr_new<CUILessonCard>(ui::lessons());
 }
 
 void CGameUI::OnConnected()
@@ -359,10 +423,8 @@ void CGameUI::OnConnected()
         return;
     if (!UIMainIngameWnd)
         Load();
-    UIMainIngameWnd->OnConnected();
 }
 
-void CGameUI::UpdatePda() { GetPdaMenu().UpdatePda(); }
 void CGameUI::update_fake_indicators(u8 type, float power)
 {
     if (CActor* actor = smart_cast<CActor*>(Level().CurrentViewEntity()))
@@ -433,7 +495,7 @@ bool StaticDrawableWrapper::IsActual() const
 void StaticDrawableWrapper::Draw()
 {
     if (m_static->IsShown())
-        m_static->Draw();
+        m_surface.Show(*m_static);
 }
 
 void StaticDrawableWrapper::Update()
@@ -455,12 +517,35 @@ void CGameUI::HideShownDialogs()
     }
 }
 
+void CGameUI::ToggleDebugMenu()
+{
+    if (DebugMenu && DebugMenu->IsShown())
+    {
+        DebugMenu->HideDialog();
+        return;
+    }
+    if (!g_pGameLevel || !Actor())
+        return;
+    if (!DebugMenu)
+    {
+        DebugMenu = xr_new<CUIDebugMenuWnd>();
+        if (!DebugMenu->Init())
+        {
+            xr_delete(DebugMenu);
+            return;
+        }
+    }
+    DebugMenu->ShowDialog(false);
+}
+
 void CGameUI::ReinitDialogs()
 {
     // the UI is rebuilt (a resolution change): the menu is made again on its next opening
     if (DebugMenu && DebugMenu->IsShown())
         DebugMenu->HideDialog();
     xr_delete(DebugMenu);
+    if (TalkMenu->IsShown())
+        TalkMenu->HideDialog();
     delete_data(TalkMenu);
     TalkMenu = xr_new<CUITalkWnd>();
     delete_data(UIChangeLevelWnd);
@@ -493,8 +578,8 @@ bool CGameUI::IR_UIOnKeyboardPress(int dik)
     {
     case kDEBUG_MENU:
     {
-        if (CUIDebugMenuWnd::Enabled())
-            CUIDebugMenuWnd::Toggle();
+        if (g_dar_debug_menu)
+            ToggleDebugMenu();
         break;
     }
     case kMAP:
@@ -533,30 +618,7 @@ bool CGameUI::IR_UIOnKeyboardPress(int dik)
     {
         if (!pActor->inventory_disabled())
         {
-            m_game_objective = AddCustomStatic("main_task", true);
-            CGameTask* t1 = Level().GameTaskManager().ActiveTask(eTaskTypeStoryline);
-            CGameTask* t2 = Level().GameTaskManager().ActiveTask(eTaskTypeAdditional);
-
-            if (t1 && t2)
-            {
-                m_game_objective->m_static->SetTextST(t1->m_Title.c_str());
-                StaticDrawableWrapper* sm2 = AddCustomStatic("secondary_task", true);
-                sm2->m_static->SetTextST(t2->m_Title.c_str());
-            }
-            else
-            {
-                if (t1 || t2)
-                {
-                    CGameTask* t = (t1) ? t1 : t2;
-                    m_game_objective->m_static->SetTextST(t->m_Title.c_str());
-                    StaticDrawableWrapper* sm2 = AddCustomStatic("secondary_task", true);
-                    sm2->m_static->TextItemControl()->SetTextST(t->m_Description.c_str());
-                }
-                else
-                {
-                    m_game_objective->m_static->TextItemControl()->SetTextST("st_no_active_task");
-                }
-            }
+            ui::hud().tasks_shown = true;
         }
         break;
     }
@@ -568,22 +630,19 @@ bool CGameUI::IR_UIOnKeyboardPress(int dik)
 
 void CGameUI::StartTrade(CInventoryOwner* pActorInv, CInventoryOwner* pOtherOwner)
 {
+    ActorMenu->SetActor(number_of(pActorInv));
+    ActorMenu->SetPartner(number_of(pOtherOwner));
 
-    ActorMenu->SetActor(pActorInv);
-    ActorMenu->SetPartner(pOtherOwner);
-
-    // The backpack scene is started from CUIActorMenu::InitTradeMode, which is the one place
-    // every route into trade passes through - this one and CScriptGameObject::StartTrade,
-    // which is the route the game's own dialogs take.
+    // The mode starts the backpack scene (InventorySource.cpp): every route into a trade passes through it, this one and
+    // CScriptGameObject::StartTrade, which is the route the game's own dialogs take.
     ActorMenu->SetMenuMode(mmTrade);
     ActorMenu->ShowDialog(true);
 }
 
 void CGameUI::StartUpgrade(CInventoryOwner* pActorInv, CInventoryOwner* pMech)
 {
-
-    ActorMenu->SetActor(pActorInv);
-    ActorMenu->SetPartner(pMech);
+    ActorMenu->SetActor(number_of(pActorInv));
+    ActorMenu->SetPartner(number_of(pMech));
 
     ActorMenu->SetMenuMode(mmUpgrade);
     ActorMenu->ShowDialog(true);
@@ -591,10 +650,8 @@ void CGameUI::StartUpgrade(CInventoryOwner* pActorInv, CInventoryOwner* pMech)
 
 void CGameUI::StartTalk(bool disable_break)
 {
-    RemoveCustomStatic("main_task");
-    RemoveCustomStatic("secondary_task");
-
-    TalkMenu->b_disable_break = disable_break;
+    ui::hud().tasks_shown = false;
+    ui::talk().unbreakable = disable_break;
     TalkMenu->ShowDialog(true);
 }
 
@@ -603,8 +660,8 @@ void CGameUI::StartCarBody(CInventoryOwner* pActorInv, CInventoryOwner* pOtherOw
     if (TopInputReceiver())
         return;
 
-    ActorMenu->SetActor(pActorInv);
-    ActorMenu->SetPartner(pOtherOwner);
+    ActorMenu->SetActor(number_of(pActorInv));
+    ActorMenu->SetPartner(number_of(pOtherOwner));
 
     ActorMenu->SetMenuMode(mmDeadBodySearch);
     ActorMenu->ShowDialog(true);
@@ -615,9 +672,9 @@ void CGameUI::StartCarBody(CInventoryOwner* pActorInv, CInventoryBox* pBox) // D
     if (TopInputReceiver())
         return;
 
-    ActorMenu->SetActor(pActorInv);
-    ActorMenu->SetInvBox(pBox);
     VERIFY(pBox);
+    ActorMenu->SetActor(number_of(pActorInv));
+    ActorMenu->SetInvBox(pBox->ID());
 
     ActorMenu->SetMenuMode(mmDeadBodySearch);
     ActorMenu->ShowDialog(true);
@@ -641,6 +698,19 @@ void CGameUI::ChangeLevel(GameGraph::_GRAPH_ID game_vert_id, u32 level_vert_id, 
         UIChangeLevelWnd->ShowDialog(true);
     }
 }
+
+void let_go_of_hands(bool stop_moves)
+{
+    CActor* actor = g_pGameLevel ? smart_cast<CActor*>(Level().CurrentViewEntity()) : nullptr;
+    if (!actor)
+        return;
+    if (stop_moves)
+        actor->StopAnyMove();
+    actor->IR_OnKeyboardRelease(kWPN_ZOOM);
+    actor->IR_OnKeyboardRelease(kWPN_FIRE);
+}
+
+void CGameUI::OnTakesOver(bool stop_moves) { let_go_of_hands(stop_moves); }
 
 void CGameUI::StartDialog(CUIDialogWnd* pDialog, bool bDoHideIndicators)
 {
@@ -704,22 +774,24 @@ void CChangeLevelWnd::OnCancel()
 
 bool CChangeLevelWnd::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
-    if (keyboard_action == WINDOW_KEY_PRESSED)
-    {
-        if (IsBinded(kQUIT, dik))
-            OnCancel();
-        // The same window is shown for a forbidden transition with other text and no Yes button,
-        // hence the gate.
-        else if (m_b_allow_change_level && (dik == SDL_SCANCODE_SPACE || dik == SDL_SCANCODE_RETURN || dik == SDL_SCANCODE_KP_ENTER))
-            OnOk();
+    if (inherited::OnKeyboardAction(dik, keyboard_action))
         return true;
-    }
-    return inherited::OnKeyboardAction(dik, keyboard_action);
+    if (keyboard_action != WINDOW_KEY_PRESSED)
+        return false;
+    // The same window is shown for a forbidden transition with other text and no Yes button, hence the gate.
+    if (IsBinded(kQUIT, dik))
+        OnCancel();
+    else if (m_b_allow_change_level && (dik == SDL_SCANCODE_SPACE || dik == SDL_SCANCODE_RETURN || dik == SDL_SCANCODE_KP_ENTER))
+        OnOk();
+    else // The gamepad steps through the answers and presses the one under the focus.
+        return !CPadStage::IsButton(dik);
+    return true;
 }
+
+CUIWindow* CChangeLevelWnd::PadEntry() { return m_messageBox->FirstAnswer(); }
 
 bool g_block_pause = false;
 
-// Morrey: Не инициализировалась форма, поскольку виртуальная функция отличалась набором аргуметов
 void CChangeLevelWnd::Show(bool status)
 {
     inherited::Show(status);
@@ -741,28 +813,4 @@ void CChangeLevelWnd::Show(bool status)
         g_block_pause = false;
         Device.Pause(FALSE, TRUE, TRUE, "CChangeLevelWnd_hide");
     }
-}
-
-void CChangeLevelWnd::ShowDialog(bool bDoHideIndicators)
-{
-    m_messageBox->InitMessageBox(m_b_allow_change_level
-        ? "message_box_change_level"
-        : "message_box_change_level_disabled");
-
-    SetWndPos(m_messageBox->GetWndPos());
-    m_messageBox->SetWndPos(Fvector2().set(0.0f, 0.0f));
-    SetWndSize(m_messageBox->GetWndSize());
-
-    m_messageBox->SetText(m_message_str.c_str());
-
-    g_block_pause = true;
-    Device.Pause(TRUE, TRUE, TRUE, "CChangeLevelWnd_show");
-    inherited::ShowDialog(bDoHideIndicators);
-}
-
-void CChangeLevelWnd::HideDialog()
-{
-    g_block_pause = false;
-    Device.Pause(FALSE, TRUE, TRUE, "CChangeLevelWnd_hide");
-    inherited::HideDialog();
 }

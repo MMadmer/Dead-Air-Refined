@@ -1,9 +1,10 @@
 #pragma once
 
-#include "interface/ui/UIDialogWnd.h"
+#include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrScriptEngine/script_space_forward.hpp"
 #include "object/GameObject.h"
 
+class CUIScrollView;
 class CUIWindow;
 
 struct SCallbackInfo;
@@ -16,6 +17,7 @@ class CUIDialogWndEx : public CUIDialogWnd, public FactoryObjectBase
 
 private:
     CALLBACKS m_callbacks;
+    CUIWindow* m_pad_entry{}; // asked of the focus system before it is used
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr) override;
     SCallbackInfo* NewCallback();
 
@@ -29,8 +31,11 @@ public:
 
     void AddCallback(pcstr control_id, s16 event, const luabind::functor<void>& lua_function);
     void AddCallback(pcstr control_id, s16 event, const luabind::functor<void>& functor, const luabind::object& object);
-    void Draw() override;
     bool NeedCenterCursor() const override { return false; }
+    bool OfScript() const override { return true; }
+    CUIWindow* PadEntry() override { return m_pad_entry; }
+    void SetPadEntry(CUIWindow* window) { m_pad_entry = window; }
+    void SetPadPages(CUIScrollView* list);
 
     template <typename T>
     T* GetControl(pcstr name);

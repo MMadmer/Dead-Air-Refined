@@ -73,6 +73,8 @@ struct Snapshot
 
 void StartCheck();
 bool StartDownload();
+// The release is offered again; what was fetched stays, and the next download goes on from it.
+void StopDownload();
 // Starts the updater, which waits for this game to end. True when it was started: the caller quits the game.
 bool RestartAndApply();
 void Dismiss();

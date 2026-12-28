@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_workshop_done">
+        <text>Готово</text>
+    </string>
+    <string id="st_workshop_no_repair">
+        <text>Эту вещь починить нельзя.</text>
+    </string>
+    <string id="st_workshop_split">
+        <text>Разделить</text>
+    </string>
+    <string id="st_workshop_stays">
+        <text>Вещь пробудет у техника не меньше получаса.</text>
+    </string>
+    <string id="st_workshop_thing">
+        <text>Вещь</text>
+    </string>
+</string_table>

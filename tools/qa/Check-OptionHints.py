@@ -6,9 +6,10 @@ rests on a row. A hint is a string id, translated when it is shown: an id in nei
 shows nothing, one only in Russian shows the raw id to an English player. This walks every place the
 two dialogs take a hint from and asks both tables:
 
-- Video, Sound, Controls (dead_air_x64_option_list.script): every [rows] entry of the page's
-  layout, configs\\dead_air_x64_<page>_options.ltx, has the hint st_da_x64_<page>_hint_<row>; the
-  video page also has the variants ui_mm_opt_video.script names for greyed-out rows;
+- the four files of rows, configs\\dead_air_x64_<file>_options.ltx (dead_air_x64_option_list.script):
+  every [rows] entry of video, sound and controls has the hint st_da_x64_<file>_hint_<row>, one of
+  gameplay ui_mm_<row>_hint, unless the file's [hints] names another; what a closed row says is a hint
+  too: its `off=`, and the ids the scripts of the rows name;
 - the key list on the Controls page: every action of ui_keybinding.xml, and kb_map, which the
   engine adds when the file lacks it: <caption id>_hint;
 - Game: every option the scripts put into gameplay_options (the effective copy of each script, the
@@ -18,10 +19,11 @@ two dialogs take a hint from and asks both tables:
   settings each), the one hint of its per-level rows and the one row of its seasons page;
 - every `hint` attribute in ui_mm_opt.xml and ui_mm_opt_16.xml.
 
-What those screens show is checked in both languages as well: subsection headers, row captions (with
-the layouts' [captions] and the Game options' own), the key list's groups and actions, the levels and
+What those screens show is checked in both languages as well: the headers of the sections of
+configs\\dead_air_x64_option_pages.ltx, row captions (with the files' [captions] and the Game options'
+own), the values and buttons the files name, the colour presets, the key list's groups and actions, the levels and
 lists of the weather dialog, the texts the dialogs' nodes carry (tabs, buttons, column captions), the
-questions the options dialog asks, and the entries of the video page's lists - an entry is the string
+questions the options dialog asks (message_box_options_*.xml), and the entries of the video page's lists - an entry is the string
 st_opt_<token>, else <token>, as the engine's combo box looks it up (a number shows as it is). The
 seasons page is the overlay's alone, so its texts are checked even without the stock layers: the
 entries ui_mm_season_<token> of the SEASONS table, which must also be the r__season tokens of
@@ -55,8 +57,13 @@ ENGINE_GAMEDATA = REPO / 'res' / 'gamedata'
 LANGUAGES = ('rus', 'eng')
 ENGINE_TEXTS = ('grizzly.xml', 'openxray.xml')
 # The groups of checks that are hints, not captions.
-HINT_GROUPS = ('video', 'sound', 'controls', 'keys', 'game', 'weather', 'xml')
+HINT_GROUPS = ('video', 'sound', 'controls', 'keys', 'gameplay', 'game', 'weather', 'xml')
 UI_FILES = ('ui_mm_opt.xml', 'ui_mm_opt_16.xml')
+PAGES = OVERLAY / 'configs' / 'dead_air_x64_option_pages.ltx'
+QUESTIONS = ('apply', 'defaults', 'keep', 'restart')
+# The scripts of the rows, which name texts of their own.
+ROW_SCRIPTS = ('dead_air_x64_option_list', 'dead_air_x64_option_rows', 'dead_air_x64_option_pages', 'ui_mm_opt_video',
+               'ui_mm_opt_sound', 'ui_mm_opt_controls', 'ui_mm_opt_gameplay')
 WEATHER_UI_FILES = ('ui_mm_atmosfear_options.xml', 'ui_mm_atmosfear_options_16.xml')
 
 # The video page's lists and the engine's token arrays behind them: (source, array).
@@ -172,22 +179,33 @@ def table_body(text, start):
     return text[start:]
 
 
-class Page:
-    """A page that is one list: its layout ltx, rows, captions, groups."""
+class Source:
+    """A file of rows: what each is, its captions and hints."""
 
-    def __init__(self, name):
+    def __init__(self, name, hint_rule):
         self.name = name
         self.ltx = OVERLAY / 'configs' / f'dead_air_x64_{name}_options.ltx'
-        self.rows = [key for key, _ in ini_section(self.ltx, 'rows')]
+        self.rows = dict(ini_section(self.ltx, 'rows'))
         self.captions = dict(ini_section(self.ltx, 'captions'))
-        self.groups = ini_list(self.ltx, 'groups', 'order')
+        self.own_hints = dict(ini_section(self.ltx, 'hints'))
+        self.hint_rule = hint_rule
 
     def hints(self):
-        return [f'st_da_x64_{self.name}_hint_{row}' for row in self.rows]
+        closed = [m for spec in self.rows.values() for m in re.findall(r'\boff=(\w+)', spec)]
+        return [self.own_hints.get(row, self.hint_rule.format(row)) for row in self.rows] + sorted(set(closed))
 
     def texts(self):
-        return ([self.captions.get(row, f'ui_mm_{row}') for row in self.rows]
-                + [f'ui_mm_grp_{group}' for group in self.groups])
+        values = [m for spec in self.rows.values() for m in re.findall(r'(?:\b(?:zero|text)=|\b\d+:|\b[a-z]+:)((?:st|ui)_\w+)', spec)]
+        presets = [f'ui_mm_color_preset_{preset}' for preset in ini_list(self.ltx, 'color_presets', 'order')]
+        return [self.captions.get(row, f'ui_mm_{row}') for row in self.rows] + sorted(set(values)) + presets
+
+
+def section_headers():
+    """Text ids of the headers of the sections. A section of the keys is a group of ui_keybinding.xml: its name is the id."""
+    groups = []
+    for page in ini_list(PAGES, 'pages', 'order'):
+        groups += ini_list(PAGES, f'page_{page}', 'groups')
+    return [group if group.startswith('kb_grp_') else f'ui_mm_grp_{group}' for group in groups]
 
 
 def keybinding(stock):
@@ -207,10 +225,10 @@ def keybinding(stock):
 
 
 def game_rows(stock):
-    """[(hint id, caption id)] of the Game tab's rows."""
+    """[(hint id, caption id)] of the rows the scripts put into gameplay_options."""
     ltx = OVERLAY / 'configs' / 'dead_air_x64_gameplay_options.ltx'
     hidden = {key for key, _ in ini_section(ltx, 'hidden')}
-    captions = dict(ini_section(ltx, 'captions'))
+    captions, hints = dict(ini_section(ltx, 'captions')), dict(ini_section(ltx, 'hints'))
     rows = {}
     for path in effective_files(layers(stock, 'scripts'), '*.script').values():
         text = lua_text(path)
@@ -221,7 +239,7 @@ def game_rows(stock):
             body = table_body(text, m.end() - 1)
             hint = re.search(r'\bhint\s*=\s*"([^"]+)"', body)
             caption = re.search(r'\bcaption\s*=\s*"([^"]+)"', body)
-            rows[key] = (hint.group(1) if hint else f'ui_mm_{key}_hint',
+            rows[key] = (hint.group(1) if hint else hints.get(key, f'ui_mm_{key}_hint'),
                          caption.group(1) if caption else captions.get(key, f'ui_mm_{key}'))
     return [rows[key] for key in sorted(rows)]
 
@@ -324,10 +342,13 @@ def main():
         print(f'note: no stock layers ({args.stock or "tools/places.py unpacked"}); the stock Game rows, the key list, the levels and the stock texts are skipped')
 
     tables = {language: string_table(stock, language) for language in LANGUAGES}
-    video, sound, controls = Page('video'), Page('sound'), Page('controls')
+    video, sound, controls = (Source(name, f'st_da_x64_{name}_hint_{{}}') for name in ('video', 'sound', 'controls'))
+    gameplay = Source('gameplay', 'ui_mm_{}_hint')
     key_groups, key_actions = keybinding(stock)
-    video_script = lua_text(OVERLAY / 'scripts' / 'ui_mm_opt_video.script')
-    main_script = lua_text(OVERLAY / 'scripts' / 'ui_mm_opt_main.script')
+    # An id that ends in "_" is the beginning of one, made whole when it is shown.
+    named = sorted({m for name in ROW_SCRIPTS for m in
+                    re.findall(r'"((?:st_da_|st_opt_|ui_mm_)\w*[a-z0-9])"', lua_text(OVERLAY / 'scripts' / f'{name}.script'))})
+    named_hints = [m for m in named if '_hint' in m]
     game = game_rows(stock)
     weather_hints, weather_texts = weather_dialog(stock)
     season_hints, season_texts, season_gaps = season_page()
@@ -335,10 +356,11 @@ def main():
     # (group, ids, own): a hint of the overlay's own must come from the overlay. Every hint shows in the
     # popup's font, which on the 4:3 layout draws no em dash.
     checks = [
-        ('video', video.hints() + sorted(set(re.findall(r'"(st_da_x64_video_hint_\w+)"', video_script))), False),
+        ('video', video.hints() + [m for m in named_hints if m.startswith('st_da_x64_video_')], False),
         ('sound', sound.hints(), True),
         ('controls', controls.hints(), True),
         ('keys', [f'{caption}_hint' for caption, _ in key_actions], True),
+        ('gameplay', gameplay.hints() + [m for m in named_hints if not m.startswith('st_da_x64_video_')], False),
         ('game', [hint for hint, _ in game], False),
         ('weather', weather_hints + season_hints, True),
         ('season-texts', sorted(set(season_texts)), True),
@@ -347,18 +369,11 @@ def main():
     if stock:
         frame = (node_texts(UI_FILES, 'main_dialog/tab', 'main_dialog/btn_accept', 'main_dialog/btn_cancel',
                             'sound_page', 'controls_page', 'tab_sound/tab_captioning')
-                 + re.findall(r'"(ui_mm_confirm_changes|mp_si_sec)"', main_script))
-        # The two questions the dialog asks, in the message box the game draws them in.
-        # The stock files are not all well-formed: read the two nodes as text.
-        boxes = effective_files(layers(stock, 'configs'), 'ui/message_box*.xml')
-        for path in boxes.values():
-            text = path.read_bytes().decode('cp1251', 'replace')
-            for name in ('message_box_yes_no', 'message_box_restart_game'):
-                for node in re.findall(rf'<{name}\b.*?</{name}>', text, re.S):
-                    frame += [t.strip() for t in re.findall(r'<text[^>]*>([^<]*)</text>', node) if len(t.strip()) > 1]
+                 + node_texts([f'message_box_options_{q}{wide}.xml' for q in QUESTIONS for wide in ('', '_16')], '.'))
         checks += [
             ('texts', sorted(set(
-                video.texts() + sound.texts() + controls.texts() + key_groups
+                video.texts() + sound.texts() + controls.texts() + gameplay.texts() + section_headers() + key_groups
+                + [m for m in named if m not in named_hints]
                 + [controls.captions.get(caption, caption) for caption, _ in key_actions])), False),
             ('game-captions', sorted({caption for _, caption in game}), False),
             ('weather-texts', sorted(set(weather_texts)), False),

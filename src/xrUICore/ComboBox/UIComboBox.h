@@ -32,6 +32,7 @@ public:
 
     // CUIOptionsItem
     void SetCurrentOptValue() override; // opt->current
+    void SetDefaultOptValue() override; // default->current
     void SaveBackUpOptValue() override; // current->backup
     void SaveOptValue() override; // current->opt
     void UndoOptValue() override; // backup->current
@@ -64,11 +65,13 @@ public:
     void ClearList();
     u32 GetSize() const;
 
-    void SetTextColor(u32 color) { m_textColor[0] = color; }
-    void SetTextColorD(u32 color) { m_textColor[1] = color; }
+    void SetTextColor(u32 color) { Change(m_textColor[0], color); }
+    void SetTextColorD(u32 color) { Change(m_textColor[1], color); }
     void SetFont(CGameFont* font) override;
     // a string id, the hint of the closed field
     void SetHint(pcstr hint) { m_hint = hint; }
+    // A narrow plate with the arrow alone: the choice is marked in the list, and the left and right arrows pass it by.
+    void SetArrowOnly(bool only);
 
     // the looks: the field's states, the list, a row's states, the arrow
     void SetLooks(const SUIShapeSkin& field, const SUIShapeStyle& list, const SUIShapeSkin& row, const SUIShapeStyle& arrow);
@@ -102,7 +105,26 @@ private:
     bool OnScrollBar(const Fvector2& cursor) const;
     void DrawList();
 
+    // The open list as the cursor's layer shows it.
+    class List final : public CUIWindow
+    {
+    public:
+        explicit List(CUIComboBox& box) : CUIWindow("List"), m_box(box) {}
+        // Stale when anything it shows is another one than in the last frame.
+        void Follow();
+        void Draw() override { m_box.DrawList(); }
+        pcstr GetDebugType() override { return "CUIComboBox::List"; }
+
+        UISurface surface;
+
+    private:
+        CUIComboBox& m_box;
+        Frect m_rect{};
+        Ivector4 m_rows{};
+    };
+
     static CUIComboBox* s_open;
+    List m_list{*this};
 
     xr_vector<int> m_disabled;
     int m_iListHeight{};
@@ -120,6 +142,7 @@ private:
     SUIShapeSkin m_rowLook;
     SUIShapeStyle m_arrowLook;
     bool m_looksSet{};
+    bool m_arrowOnly{};
     shared_str m_hint;
 
     // the open list

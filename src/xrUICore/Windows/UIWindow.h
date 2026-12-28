@@ -8,6 +8,7 @@
 #include "xrUICore/uiabstract.h"
 #include "xrUICore/ui_debug.h"
 #include "xrUICore/ui_defs.h"
+#include "xrUICore/Paint/UICanvas.h"
 
 #include "xrScriptEngine/ScriptExporter.hpp"
 
@@ -85,7 +86,10 @@ public:
 
     void SetVisible(bool vis)
     {
+        if (m_bShowMe == vis)
+            return;
         m_bShowMe = vis;
+        Rearranged();
     }
     [[nodiscard]]
     bool GetVisible() const
@@ -97,7 +101,7 @@ public:
         if (m_alignment == al)
             return;
         m_alignment = al;
-        ++s_layout;
+        Moved();
     }
     [[nodiscard]]
     EWindowAlignment GetAlignment() const
@@ -241,10 +245,23 @@ public:
     // pData - указатель на дополнительные данные, которые могут понадобиться
     virtual void SendMessage(CUIWindow* pWnd, s16 msg, void* pData = nullptr);
 
-    virtual void Enable(bool status) { m_bIsEnabled = status; }
+    virtual void Enable(bool status)
+    {
+        if (m_bIsEnabled == status)
+            return;
+        m_bIsEnabled = status;
+        ++s_order; // what can be chosen is another now
+        Stale();
+    }
 
     [[nodiscard]]
     bool IsEnabled() const { return m_bIsEnabled; }
+
+    // A window that shows a part of what lies in it and moves it under a scroll bar. Reveal moves it by as little as shows
+    // `inner` whole.
+    [[nodiscard]]
+    virtual bool Scrolls() const { return false; }
+    virtual void Reveal(const CUIWindow& /*inner*/) {}
 
     [[nodiscard]]
     bool IsFocusValuable(const CUIWindow* top_parent, const CUIWindow* locker) const
@@ -301,12 +318,66 @@ public:
         return { abs.lt.x + size.x, abs.lt.y + size.y };
     }
 
+    // Puts the window into the drawing: what it drew before while nothing of it changed, else drawn anew. Every window is
+    // drawn by this call; Draw is what it does then.
+    void Paint();
+    // What the window shows is no longer what it drew. Called by every setter that changed something; a window drawn from
+    // what is not told by setters calls it itself.
+    void Stale()
+    {
+        const UIRecord* inner = nullptr;
+        for (CUIWindow* w = this; w && !w->m_stale; inner = &w->m_record, w = w->m_pParentWnd)
+        {
+            // The window that draws itself now shows what it changes on the way.
+            if (w == UICanvas::Drawing())
+            {
+                UICanvas::Touched(inner);
+                return;
+            }
+            w->m_stale = true;
+            // Nobody sees it. SetVisible marks the parent.
+            if (!w->m_bShowMe)
+                return;
+        }
+    }
+    // For a window that draws the children of this one in its place.
+    void Painted() { m_stale = false; }
+    [[nodiscard]]
+    bool IsStale() const { return m_stale; }
+
     // прорисовка окна
     virtual void Draw();
     virtual void Draw(float x, float y);
 
-    // обновление окна перед прорисовкой
+    // Moves and tints the window with all in it without drawing anything anew. The place of the window stays: the cursor
+    // finds it where it will come to rest. The offset is in units of the interface.
+    void SetMotion(const Fvector2& offset, u32 tint = 0xFFFFFFFF);
+    // Shows the window with all in it in another size, in the same way. The motion counts inside of it.
+    void SetScale(const UISpace& space);
+    float Scale() const { return m_space.scale; }
+    // How many times any window was moved so: a texture windows are drawn into is drawn again after it.
+    static u32 Motions() { return s_motions; }
+
+    // Runs once a frame for a window that is awake, and for every shown one when the cursor may stand over another.
     virtual void Update();
+    enum EAwake : u8
+    {
+        awOwn = 1 << 0,
+        awCursor = 1 << 1, // the cursor stands over it
+        awColor = 1 << 2, // a light animation plays
+        awShape = 1 << 3,
+    };
+    // A window whose Update does work of its own every frame while it is shown says so; all others sleep.
+    void StayAwake(bool awake, EAwake why = awOwn)
+    {
+        const u8 before = std::exchange(m_awake_self, awake ? u8(m_awake_self | why) : u8(m_awake_self & ~why));
+        if (!before != !m_awake_self)
+            Wake(awake ? 1 : -1);
+    }
+    [[nodiscard]]
+    bool IsAwake() const { return m_awake != 0; }
+    // Of all windows so far: what the cursor stands over may have changed with it.
+    static u32 Arrangement() { return s_layout + s_order; }
 
     // для перевода окна и потомков в исходное состояние
     virtual void Reset();
@@ -352,7 +423,7 @@ public:
 
     [[nodiscard]]
     bool GetCustomDraw() const { return m_bCustomDraw; }
-    void SetCustomDraw(bool b) { m_bCustomDraw = b; }
+    void SetCustomDraw(bool b) { Change(m_bCustomDraw, b); }
 
     [[nodiscard]]
     pcstr GetDebugType() override { return "CUIWindow"; }
@@ -372,6 +443,17 @@ public:
     }
 
 protected:
+    // Takes the value; the window is stale when it is another one.
+    template <class Field, class Value>
+    bool Change(Field& field, const Value& value)
+    {
+        if (field == static_cast<const Field&>(value))
+            return false;
+        field = value;
+        Stale();
+        return true;
+    }
+
     // The look of the skin that shows now: a button answers by its state.
     [[nodiscard]]
     virtual u8 ShapeLook() const { return 0; }
@@ -379,6 +461,11 @@ protected:
     // or a condition colour tints the shape exactly as it would tint the texture.
     [[nodiscard]]
     virtual u32 ShapeTint() const { return 0xFFFFFFFF; }
+    // Where the skin is drawn; a check button's box is only the left of it.
+    virtual void ShapeRect(Frect& rect) const { GetAbsoluteRect(rect); }
+    // The window takes the look that stands for the picture it was given (UITheme::Picture); a look its layout gave it
+    // stays. False: it has no look, the picture is drawn.
+    bool TakeLookOf(pcstr piece);
     // Draws the skin's current look over the window; false when it has none. A window that draws
     // it from its own Draw keeps CUIWindow::Draw from drawing it a second time.
     bool DrawShapeSkin();
@@ -389,7 +476,18 @@ protected:
     {
         auto it = std::find(m_ChildWndList.begin(), m_ChildWndList.end(), child);
         if (it != m_ChildWndList.end())
+        {
             m_ChildWndList.erase(it);
+            Rearranged();
+        }
+    }
+    // The children are drawn in another order, or others of them.
+    void Rearranged()
+    {
+        ++s_order;
+        if (m_pParentWnd)
+            m_pParentWnd->Stale();
+        Stale();
     }
 
     bool m_bShowMe : 1 {};
@@ -402,7 +500,7 @@ protected:
 
     // Если курсор над окном
     bool m_bCursorOverWindow : 1 {};
-    bool m_bCustomDraw : 1 {};
+    bool m_bCustomDraw{};
 
     shared_str m_windowName;
 
@@ -434,21 +532,62 @@ protected:
     u32 m_dwLastClickTime;
     u32 m_dwFocusReceiveTime{};
 
-private:
+public:
+    // Where the window lies on the whole screen; kept until a window moves.
+    const Frect& AbsoluteRect() const;
     void Place(const Fvector2& pos, const Fvector2& size)
     {
         if (pos.x == m_wndPos.x && pos.y == m_wndPos.y && size.x == m_wndSize.x && size.y == m_wndSize.y)
             return;
         m_wndPos = pos;
         m_wndSize = size;
-        ++s_layout;
+        Moved();
     }
-    const Frect& AbsoluteRect() const;
+
+protected:
+    // The window counts as one without the cursor until it is looked for again.
+    void ForgetCursor()
+    {
+        m_bCursorOverWindow = false;
+        StayAwake(false, awCursor);
+        ++s_order;
+        Stale();
+    }
+
+private:
+    void Moved()
+    {
+        ++s_layout;
+        // A child that was not drawn is stale already, and its parent has to draw it now.
+        if (m_pParentWnd && m_bShowMe)
+            m_pParentWnd->Stale();
+        Stale();
+    }
+    void Wake(int by)
+    {
+        const bool before = m_awake != 0;
+        m_awake += by;
+        if (m_pParentWnd && before != (m_awake != 0))
+            m_pParentWnd->Wake(by > 0 ? 1 : -1);
+    }
+    void Move(u32 tint);
 
     // Counts the changes of any window's place or parent: an absolute rectangle is good until the next one.
     inline static u32 s_layout = 1;
+    inline static u32 s_motions{};
+    inline static u32 s_order = 0; // what is shown, and in what order
     mutable u32 m_absolute_layout{};
     mutable Frect m_absolute{};
+
+    UIRecord m_record;
+    u32 m_motion{};      // the renderer's number of it; 0: the window never moved
+    UIMotion m_moved;    // what it stands under now
+    Fvector2 m_shift{};  // of SetMotion
+    UISpace m_space;     // of SetScale
+    u32 m_cursor_seen{}; // UICore::CursorStamp of the last look for it
+    u16 m_awake{};       // itself and the children with anything awake
+    u8 m_awake_self{};   // EAwake
+    bool m_stale{true};
 
     EWindowAlignment m_alignment{};
     Fvector2 m_wndPos{};
@@ -458,9 +597,44 @@ private:
     static DestroyHandler m_destroyHandler;
     bool m_bPP{};
     bool m_shapeSkinDrawn{};
+    bool m_shapeSkinOfPicture{};
     std::unique_ptr<SUIShapeSkin> m_shapeSkin;
 
     DECLARE_SCRIPT_REGISTER_FUNCTION();
 };
+
+// A value a window draws: the window is stale when it becomes another one.
+template <class T>
+class UIShown
+{
+    CUIWindow& m_window;
+    T m_value;
+
+public:
+    explicit UIShown(CUIWindow* window, const T& value = {}) : m_window(*window), m_value(value) {}
+
+    UIShown(const UIShown&) = delete;
+    UIShown& operator=(const UIShown& other) { return *this = other.m_value; }
+
+    operator const T&() const { return m_value; }
+    const T* operator->() const { return &m_value; }
+    friend bool operator==(const UIShown& shown, T value) requires std::is_enum_v<T> { return shown.m_value == value; }
+    UIShown& operator=(const T& value)
+    {
+        if (!(m_value == value))
+        {
+            m_value = value;
+            m_window.Stale();
+        }
+        return *this;
+    }
+    // To change a part of it.
+    T& Edit()
+    {
+        m_window.Stale();
+        return m_value;
+    }
+};
+
 
 bool fit_in_rect(CUIWindow* w, Frect const& vis_rect, float border = 0.0f, float dx16pos = 0.0f);

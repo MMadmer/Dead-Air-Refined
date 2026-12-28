@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_ui_decimal_mark">
+        <text>.</text>
+    </string>
+    <string id="st_item_kcal">
+        <text>kcal</text>
+    </string>
+    <string id="st_item_note_absent">
+        <text>absent|none|missing</text>
+    </string>
+    <string id="st_item_heads_rifle">
+        <text>ATTACHMENTS|ADDITIONAL SUPPORTED ACCESSORIES</text>
+    </string>
+    <string id="st_item_heads_pistol">
+        <text>COMPATIBILITY</text>
+    </string>
+    <string id="st_item_heads_shield">
+        <text>ARMOUR CLASS|ARMOR CLASS</text>
+    </string>
+    <string id="st_item_heads_gear">
+        <text>COMPONENTS</text>
+    </string>
+    <string id="st_item_heads_warning">
+        <text>WARNING|ATTENTION|IMPORTANT</text>
+    </string>
+</string_table>

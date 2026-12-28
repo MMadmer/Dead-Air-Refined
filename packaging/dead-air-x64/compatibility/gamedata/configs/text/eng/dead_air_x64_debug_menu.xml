@@ -1,29 +1,8 @@
 <?xml version="1.0" encoding="windows-1251"?>
 <!-- The debug menu (UIDebugMenuWnd, dead_air_x64_debug_menu.script). -->
 <string_table>
-	<string id="st_dbg_caption">
-		<text>Debug menu</text>
-	</string>
-	<string id="st_dbg_close">
-		<text>Close</text>
-	</string>
-	<string id="st_dbg_categories">
-		<text>Categories</text>
-	</string>
-	<string id="st_dbg_search_hint">
-		<text>Search by name or section</text>
-	</string>
-	<string id="st_dbg_count">
-		<text>Count</text>
-	</string>
-	<string id="st_dbg_pick_hint">
-		<text>Select an entry in the list</text>
-	</string>
 	<string id="st_dbg_all">
 		<text>All</text>
-	</string>
-	<string id="st_dbg_count_fmt">
-		<text>Shown: %u of %u</text>
 	</string>
 	<string id="st_dbg_empty">
 		<text>The list is empty</text>
@@ -34,23 +13,11 @@
 	<string id="st_dbg_failed">
 		<text>The action failed</text>
 	</string>
-	<string id="st_dbg_hotkey_fmt">
-		<text>%s - close the menu</text>
-	</string>
 	<string id="st_dbg_done">
 		<text>Done</text>
 	</string>
 	<string id="st_dbg_apply">
 		<text>Apply</text>
-	</string>
-	<string id="st_dbg_now">
-		<text>now</text>
-	</string>
-	<string id="st_dbg_on">
-		<text>on</text>
-	</string>
-	<string id="st_dbg_off">
-		<text>off</text>
 	</string>
 	<string id="st_dbg_tab_items">
 		<text>Items</text>
@@ -103,20 +70,8 @@
 	<string id="st_dbg_cat_other">
 		<text>Other</text>
 	</string>
-	<string id="st_dbg_note_cost">
-		<text>%.0f RU</text>
-	</string>
-	<string id="st_dbg_param_weight">
-		<text>Weight: %.2f kg</text>
-	</string>
-	<string id="st_dbg_param_cost">
-		<text>Price: %.0f RU</text>
-	</string>
 	<string id="st_dbg_param_box">
 		<text>Per box: %.0f</text>
-	</string>
-	<string id="st_dbg_param_ammo">
-		<text>Ammunition:</text>
 	</string>
 	<string id="st_dbg_into_inventory">
 		<text>Into inventory</text>
@@ -157,15 +112,6 @@
 	<string id="st_dbg_squad_of">
 		<text>Squad:</text>
 	</string>
-	<string id="st_dbg_note_members">
-		<text>size %s</text>
-	</string>
-	<string id="st_dbg_param_faction">
-		<text>Faction:</text>
-	</string>
-	<string id="st_dbg_param_members">
-		<text>Members:</text>
-	</string>
 	<string id="st_dbg_spawn_in_front">
 		<text>Spawn ahead</text>
 	</string>
@@ -175,23 +121,8 @@
 	<string id="st_dbg_spawned_npc_fmt">
 		<text>Characters spawned: %d</text>
 	</string>
-	<string id="st_dbg_note_smart">
-		<text>point</text>
-	</string>
-	<string id="st_dbg_note_transition">
-		<text>transition</text>
-	</string>
-	<string id="st_dbg_transition_fmt">
-		<text>Transition: %s</text>
-	</string>
 	<string id="st_dbg_teleport">
 		<text>Teleport</text>
-	</string>
-	<string id="st_dbg_teleport_here_level">
-		<text>Moves within the current level.</text>
-	</string>
-	<string id="st_dbg_teleport_other_level">
-		<text>Moves to another level and loads it.</text>
 	</string>
 	<string id="st_dbg_teleported">
 		<text>Teleported</text>
@@ -352,14 +283,8 @@
 	<string id="st_dbg_cat_undeclared">
 		<text>Undeclared</text>
 	</string>
-	<string id="st_dbg_has">
-		<text>has</text>
-	</string>
 	<string id="st_dbg_has_info">
 		<text>The player has it</text>
-	</string>
-	<string id="st_dbg_no_info">
-		<text>The player has not got it</text>
 	</string>
 	<string id="st_dbg_story_hint">
 		<text>A story flag (info portion). Giving or taking it affects dialogues, tasks and scenes at once.</text>
@@ -379,9 +304,6 @@
 	<string id="st_dbg_cat_other_objects">
 		<text>Other objects</text>
 	</string>
-	<string id="st_dbg_dead">
-		<text>dead</text>
-	</string>
 	<string id="st_dbg_gone">
 		<text>The object no longer exists</text>
 	</string>
@@ -398,13 +320,13 @@
 		<text>Debug mode</text>
 	</string>
 	<string id="ui_mm_debug_menu_hint">
-		<text>Turns on the debugging tools: the debug window on the key set under Controls (spawning items, characters and loadouts, teleport, player modes, time and weather, story flags), the console, the editor and console commands bound to keys. When off, these keys do nothing.</text>
+		<text>The debug menu, the console and its commands on keys.</text>
 	</string>
 	<string id="kb_debug_menu">
 		<text>Debug menu</text>
 	</string>
 	<string id="kb_debug_menu_hint">
-		<text>Opens and closes the debug menu. Works when the menu is turned on under Game.</text>
+		<text>Open or close the debug menu.</text>
 	</string>
 	<string id="st_dbg_tab_loadouts">
 		<text>Loadouts</text>
@@ -443,13 +365,7 @@
 		<text>Shows the deleted standard loadouts again. Your changes to them are not restored.</text>
 	</string>
 	<string id="st_dbg_lo_missing">
-		<text>not in the game</text>
-	</string>
-	<string id="st_dbg_lo_ammo_fmt">
-		<text>Ammo for weapons without their own: %d boxes each</text>
-	</string>
-	<string id="st_dbg_lo_hint">
-		<text>"Give" puts the loadout into the inventory and equips everything it can, taking off what is worn. "Replace" first removes everything from the inventory except base equipment and quest items.</text>
+		<text>Not in the game</text>
 	</string>
 	<string id="st_dbg_lo_give">
 		<text>Give</text>
@@ -506,7 +422,7 @@
 		<text>New empty loadout</text>
 	</string>
 	<string id="st_dbg_lo_empty_hint">
-		<text>Creates an empty loadout and opens its contents for editing: add items from the catalogue with "+ Add".</text>
+		<text>Creates an empty loadout and opens its contents for editing: add items from the catalogue with "Add".</text>
 	</string>
 	<string id="st_dbg_lo_own_name_fmt">
 		<text>Loadout %d</text>
@@ -533,10 +449,10 @@
 		<text>Set amount</text>
 	</string>
 	<string id="st_dbg_lo_add">
-		<text>+ Add</text>
+		<text>Add</text>
 	</string>
 	<string id="st_dbg_lo_remove">
-		<text>- Remove</text>
+		<text>Remove</text>
 	</string>
 	<string id="st_dbg_lo_in_set_fmt">
 		<text>In the loadout: %d</text>
@@ -555,5 +471,17 @@
 	</string>
 	<string id="st_dbg_lo_editing">
 		<text>Editing the loadout</text>
+	</string>
+	<string id="st_dbg_money_fmt">
+		<text>%s RU</text>
+	</string>
+	<string id="st_dbg_metres_fmt">
+		<text>%.0f m</text>
+	</string>
+	<string id="st_dbg_weight_fmt">
+		<text>%s kg</text>
+	</string>
+	<string id="st_dbg_search_clear">
+		<text>Clear the search</text>
 	</string>
 </string_table>

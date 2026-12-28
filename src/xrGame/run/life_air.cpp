@@ -19,7 +19,7 @@
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 #include "base/ai_space.h"
 #include "interface/GameUI.h"
-#include "interface/ui/UITalkWnd.h"
+#include "xrInterface/Views/Talk/UITalkWnd.h"
 #include "item/Inventory.h"
 #include "item/InventoryOwner.h"
 #include "item/inventory_item.h"

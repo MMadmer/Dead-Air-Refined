@@ -55,6 +55,8 @@ public:
     CUIListWnd* InitListWnd(pcstr path, CUIWindow* parent);
     CUIListBox* InitListBox(LPCSTR path, CUIWindow* parent);
     CUIProgressBar* InitProgressBar(LPCSTR path, CUIWindow* parent);
+    // A page of the PDA with the layout of its own: pda_relations, pda_contacts, pda_encyclopedia.
+    CUIWindow* InitPdaPage(pcstr name, CUIWindow* parent);
 
 	CUIXml&	GetXml() { return m_xml; }
 

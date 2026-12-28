@@ -179,6 +179,8 @@ public:
     bool replace_file(pcstr path, const void* data, size_t size, bool durable);
     // For registered files only
     const file* GetFileDesc(pcstr path);
+    // The checksum of what the file holds: an archive keeps it, a loose file is read for it. 0: there is no such file.
+    u32 ContentChecksum(pcstr path);
 
     // XMS overlay: registers a virtual path whose bytes live elsewhere on disk
     // (XMS::ResolvePhysical supplies the real location on open).

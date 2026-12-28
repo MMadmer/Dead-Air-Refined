@@ -24,6 +24,11 @@ hand motions' source and the screen material are the Gunslinger team's (`ASSET_C
   (the zoom) the dialog has the cursor, and movement still goes to the actor. Without the zoom the text is 9-10 pixels high at
   1080p, which is why the second stage exists.
 - **The cursor is the ordinary 2D cursor**: the canvas is the texture, one to one.
+- **On the device the PDA is laid out by its 4:3 files**, whatever the screen of the game is (`UINarrowCanvas`): the letters
+  on the small glass stay legible. The window is laid out anew at opening when the canvas changed; the filters of the map
+  are kept.
+- **A discharged PDA is a black glass** with nothing on it, and interference tears its rows, in the 2D window as well as on
+  the device: there the shader of the glass does it, in the window `UIPdaNoise`.
 - **Where the device cannot be, the PDA is the 2D window**: no section or no model for the hands, and wherever the player
   does not see his own hands - from behind his back, in a seat that leaves him none. The device in his hands is put away when
   the view changes to such a one. It is never a preset and never an option.

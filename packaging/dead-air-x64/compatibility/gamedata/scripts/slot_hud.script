@@ -1,0 +1,10 @@
+-- The belt of artefacts on the HUD is drawn by the engine (maingame.xml, artefact_panel) and is switched by the console
+-- command hud_belt. These two stay for scripts that switch it.
+
+function activate_hud()
+	get_console():execute("hud_belt 1")
+end
+
+function deactivate_hud()
+	get_console():execute("hud_belt 0")
+end

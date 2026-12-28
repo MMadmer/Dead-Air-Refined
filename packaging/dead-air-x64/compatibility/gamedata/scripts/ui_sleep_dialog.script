@@ -1,0 +1,319 @@
+local sleep_control = nil
+
+-- the day in the picture of the sky, midnight to midnight
+local SKY_TOP, SKY_WIDTH, SKY_HEIGHT = 413, 591, 118
+-- every such hour of the clock is named under the scale
+local NAMED_HOURS = 3
+
+class "sleep_dialog" (CUIScriptWnd)
+function sleep_dialog:__init() super()
+	self:SetWndRect(Frect():set(0,0,1024,768))
+	self:SetAutoDelete(true)
+
+	local xml = CScriptXmlInit()
+	xml:ParseFile("ui_sleep_dialog.xml")
+
+	self.back = xml:InitStatic("background", self)
+
+	self.sleep_static = xml:InitStatic("sleep_static", self.back)
+	self.sleep_static2 = xml:InitStatic("sleep_static", self.back)
+	self.day = self.sleep_static:GetWidth()
+
+	-- A layout with a scale of its own; without one the ticks are a part of the picture and every hour is named.
+	self.has_scale = xml:NodeExist("sleep_hour") and xml:NodeExist("sleep_minutes")
+	self.sky = self.has_scale and self.sleep_static:GetHeight() or SKY_HEIGHT
+	self.ticks = {}
+	if self.has_scale then
+		self.first_ticks = xml:InitStatic("sleep_minutes", self.back)
+		for i = 1, 24 do
+			self.ticks[i] = xml:InitStatic("sleep_hour", self.back)
+		end
+	end
+
+	self.static_cover = xml:InitStatic("static_cover", self.back)
+	if xml:NodeExist("static_cover:night_static") then
+		self.night = xml:InitStatic("static_cover:night_static", self.static_cover)
+	end
+	self.st_marker = xml:InitStatic("st_marker", self.static_cover)
+
+	self.sleep_st_tbl = {}
+	for i = 1, 24 do
+		self.sleep_st_tbl[i] = xml:InitStatic("sleep_st_"..i, self.back)
+	end
+
+	if xml:NodeExist("hours_static") then
+		self.hours_static = xml:InitStatic("hours_static", self.back)
+	end
+
+	self.time_track = xml:InitTrackBar("time_track", self.back)
+	self:Register(self.time_track, "time_track")
+
+	self.btn_sleep = xml:Init3tButton("btn_sleep", self.back)
+	self:Register(self.btn_sleep, "btn_sleep")
+
+	self.btn_cancel = xml:Init3tButton("btn_cancel", self.back)
+	self:Register(self.btn_cancel, "btn_cancel")
+	-- the strip says the way back
+	if xml:NodeExist("background:hint_strip") then
+		xml:InitHintStrip("background:hint_strip", self)
+		self.btn_cancel:Show(false)
+	end
+
+	self.sleep_mb = CUIMessageBoxEx()
+	self.sleep_mb:SetAutoDelete(true)
+	self:Register(self.sleep_mb, "sleep_mb")
+
+	self:AddCallback("btn_sleep", ui_events.BUTTON_CLICKED, self.OnButtonSleep, self)
+	self:AddCallback("btn_cancel", ui_events.BUTTON_CLICKED, self.OnButtonCancel, self)
+	self:AddCallback("sleep_mb", ui_events.MESSAGE_BOX_OK_CLICKED, self.OnMessageBoxOk, self)
+	self:SetPadEntry(self.time_track)
+end
+
+function sleep_dialog:Initialize()
+	local hour, minute = level.get_time_hours(), level.get_time_minutes()
+	if self.has_scale then
+		self:PlaceHours(hour, minute)
+	else
+		minute = 0
+		for i = 1, 24 do
+			self.sleep_st_tbl[i]:TextControl():SetText(((hour + i) % 24)..game.translate_string("st_sleep_hours"))
+		end
+	end
+
+	-- The picture goes on from its beginning after midnight.
+	local passed = (hour + minute / 60) / 24
+	local cut, left = SKY_WIDTH * passed, self.day * (1 - passed)
+	self.sleep_static:SetTextureRect(Frect():set(cut, SKY_TOP, SKY_WIDTH, SKY_TOP + SKY_HEIGHT))
+	self.sleep_static:SetWndSize(left, self.sky)
+	self.sleep_static2:Show(passed > 0)
+	self.sleep_static2:SetTextureRect(Frect():set(0, SKY_TOP, cut, SKY_TOP + SKY_HEIGHT))
+	self.sleep_static2:SetWndSize(self.day - left, self.sky)
+	self.sleep_static2:SetWndPos(self.sleep_static:GetWndPos().x + left, self.sleep_static:GetWndPos().y)
+	self.slept = nil
+end
+
+-- The whole hours of the clock from now on: their ticks, every third with its name where the name has room.
+function sleep_dialog:PlaceHours(hour, minute)
+	local x, one = self.sleep_static:GetWndPos().x, self.day / 24
+	local first = (60 - minute) % 60
+
+	-- A tick stands for ten minutes; a node is a little narrower than its ticks, or rounding might add one more.
+	local function place(node, count, at)
+		node:Show(count > 0)
+		if count > 0 then
+			node:SetWidth(one / 6 * (count - 0.25))
+			node:SetWndPos(x + one * at / 60, node:GetWndPos().y)
+		end
+	end
+	place(self.first_ticks, math.floor(first / 10), first % 10)
+
+	local now = minute > 0 and hour + 1 or hour
+	for i = 1, 24 do
+		local at = first + (i - 1) * 60
+		place(self.ticks[i], math.min(6, math.floor((1440 - at) / 10)), at)
+
+		local name, clock = self.sleep_st_tbl[i], (now + i - 1) % 24
+		local middle, half = one * at / 60, name:GetWidth() / 2
+		name:Show(clock % NAMED_HOURS == 0 and middle >= half and middle + half <= self.day)
+		name:TextControl():SetText(clock..":00")
+		name:SetWndPos(x + middle - half, name:GetWndPos().y)
+	end
+end
+
+function sleep_dialog:__finalize()
+	sleep_control = nil
+end
+
+function sleep_dialog:TestAndShow()
+	if db.actor.bleeding > 0 then
+		SetHudMsg(game.translate_string("st_sleep_bleeding"),4)
+		return
+	end
+
+	-- Prevent sleep if an emission or psi-storm currently ongoing.
+	if (xr_conditions.surge_started() or psi_storm_manager.is_started()) then
+		if not (surge_manager.actor_in_cover()) then
+			SetHudMsg(game.translate_string("st_sleep_event"),4)
+			return
+		end
+	end
+
+	self:Initialize()
+	self:ShowDialog(true)
+end
+
+function sleep_dialog:Update()
+	CUIScriptWnd.Update(self)
+	if not self:IsShown() then
+		return
+	end
+
+	local hours = self.time_track:GetIValue()
+	if hours == self.slept then
+		return
+	end
+	self.slept = hours
+
+	local one = self.day / 24
+	if not self.has_scale then
+		self.st_marker:SetWndPos(math.max(one * (hours - 1), 4), 0)
+		return
+	end
+	self.st_marker:SetWndPos(math.min(one * hours, self.day - self.st_marker:GetWidth()), 0)
+	if self.night then
+		self.night:Show(hours < 24)
+		self.night:SetWndPos(one * hours, 0)
+		self.night:SetWidth(self.day - one * hours)
+	end
+	if self.hours_static then
+		self.hours_static:TextControl():SetText(hours.." "..game.translate_string("st_sleep_hours"))
+	end
+end
+
+function sleep_dialog:OnKeyboard(dik, keyboard_action)
+	if keyboard_action == ui_events.WINDOW_KEY_PRESSED and dik == DIK_keys.DIK_ESCAPE then
+		self:OnButtonCancel()
+		return true
+	end
+	if CUIScriptWnd.OnKeyboard(self, dik, keyboard_action) then
+		return true
+	end
+	-- The arrows move the runner wherever the cursor is; under it the slider takes them itself.
+	local step = keyboard_action == ui_events.WINDOW_KEY_PRESSED and (dik == DIK_keys.DIK_LEFT and -1 or dik == DIK_keys.DIK_RIGHT and 1)
+	if step then
+		self.time_track:SetValue(self.time_track:GetIValue() + step)
+		return true
+	end
+	return false
+end
+
+function sleep_dialog:OnTrackButton()
+end
+
+function sleep_dialog:OnButtonSleep()
+	if self:IsShown() then
+		self:HideDialog()
+	end
+	utils.save_var(db.actor,"heli_enemy_flag",nil)
+	xr_effects.disable_ui(db.actor, nil)
+	level.add_cam_effector("camera_effects\\sleep.anm", 10, false, "ui_sleep_dialog.dream_callback")
+	level.add_pp_effector("sleep_fade.ppe", 11, false)
+	_G.mus_vol = get_console():get_float("snd_volume_music")
+	_G.amb_vol = get_console():get_float("snd_volume_eff")
+	get_console():execute("snd_volume_music 0")
+	get_console():execute("snd_volume_eff 0")
+	if self.forced then
+		level.add_cam_effector("camera_effects\\surge_02.anm", 10, false, "ui_sleep_dialog.dream_callback")
+	else
+		level.add_cam_effector("camera_effects\\sleep.anm", 10, false, "ui_sleep_dialog.dream_callback")
+		get_console():execute("snd_volume_music 0")
+		get_console():execute("snd_volume_eff 0")
+	end
+	level.add_pp_effector("surge_fade.ppe", 11, false)
+	db.actor:give_info_portion("actor_is_sleeping")
+end
+
+function sleep_dialog:OnButtonCancel()
+	if (self:IsShown()) then
+		self:HideDialog()
+	end
+	disable_info("actor_is_sleeping")
+	disable_info("sleep_active")
+end
+
+function sleep_dialog:OnMessageBoxOk()
+	db.actor:give_info_portion("tutorial_sleep")
+	disable_info("actor_is_sleeping")
+	disable_info("sleep_active")
+end
+
+function dream_callback()
+	if sleep_control.forced then
+		level.add_cam_effector("camera_effects\\surge_01.anm", 10, false, "ui_sleep_dialog.dream_callback2")
+	else
+		level.add_cam_effector("camera_effects\\sleep.anm", 10, false, "ui_sleep_dialog.dream_callback2")
+	end
+
+	local hours = sleep_control.forced or sleep_control.time_track:GetIValue()
+
+	db.actor.satiety = hours*0.05
+	db.actor.psy_health = hours*0.1
+
+	level.change_game_time(0,hours,0)
+
+	surge_manager.get_surge_manager().time_forwarded = true
+	psi_storm_manager.get_psi_storm_manager().time_forwarded = true
+
+	if(surge_manager.is_started() and level_weathers.get_weather_manager().weather_fx) then
+		level.stop_weather_fx()
+	end
+
+	level_weathers.get_weather_manager():select_weather(true)
+	db.actor.power = 1
+end
+
+function dream_callback2()
+	xr_effects.enable_ui(db.actor, nil)
+	get_console():execute("snd_volume_music "..tostring(_G.mus_vol))
+	get_console():execute("snd_volume_eff "..tostring(_G.amb_vol))
+	_G.amb_vol = 0
+	_G.mus_vol = 0
+	disable_info("tutorial_sleep")
+	disable_info("actor_is_sleeping")
+	disable_info("sleep_active")
+
+	local flist = getFS():file_list_open_ex("$game_saves$",	bit_or(FS.FS_ListFiles,FS.FS_RootOnly),"*".. ui_load_dialog.saved_game_extension)
+	local f_cnt = flist and flist:Size() or 0
+
+	local inc = 0
+	if (f_cnt > 0) then
+		flist:Sort(FS.FS_sort_by_modif_down)
+
+		for it=0, f_cnt-1 do
+			local file_name = flist:GetAt(it):NameFull():sub(0,-6):lower()
+
+			-- grab last modified quicksave increment count
+			local d = tonumber( string.match(file_name,"sleep_autosave(%d+)") )
+			if (d) then
+				inc = d
+				break
+			end
+		end
+	end
+
+	inc = inc >= axr_main.config:r_value("mm_options","quicksave_cnt",2,5) and 1 or inc + 1
+	get_console():execute("save sleep_autosave"..inc)
+end
+
+function sleep()
+	if (sleep_control==nil) then
+		sleep_control = ui_sleep_dialog.sleep_dialog()
+	end
+	sleep_control.forced = nil
+	sleep_control.time_track:SetCurrentValue()
+	sleep_control:TestAndShow()
+end
+
+function sleep_forced(hours)
+	if(sleep_control==nil) then
+		sleep_control = ui_sleep_dialog.sleep_dialog()
+	end
+	sleep_control.forced = hours or math.random(3,9)
+	sleep_control:OnButtonSleep()
+end
+
+function main()
+	sleep()
+end
+
+function sleep_bag(ph_sleepbag_id,sec)
+	if (sleep_control==nil) then
+		sleep_control = ui_sleep_dialog.sleep_dialog()
+	end
+	sleep_control.forced = nil
+	sleep_control.item_section = sec
+	sleep_control.ph_sleepbag_id = ph_sleepbag_id
+	sleep_control.time_track:SetCurrentValue()
+	sleep_control:TestAndShow()
+	return sleep_control
+end

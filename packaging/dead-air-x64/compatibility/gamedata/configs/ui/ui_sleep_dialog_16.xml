@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\talk_layout.py: change it there. -->
+<w>
+    <background x="0" y="0" width="1024" height="768">
+        <auto_static x="0" y="0" width="1024" height="768" shape="world_shade"/>
+        <auto_static x="68.8" y="163.56" width="886.4" height="445.16" shape="shadow"/>
+        <auto_static x="74.67" y="169.24" width="874.67" height="429.51" shape="case"/>
+        <auto_static x="82.13" y="560.36" width="859.73" height="28.44" shape="strip"/>
+        <hint_strip x="82.13" y="560.36" width="859.73" height="28.44"/>
+        <auto_static x="82.13" y="473.6" width="859.73" height="9.96" shape="rail"/>
+        <auto_static x="74.67" y="554.67" width="874.67" height="5.69" shape="bar"/>
+        <auto_static x="74.67" y="169.24" width="874.67" height="9.96" shape="post"/>
+        <auto_static x="74.67" y="588.8" width="874.67" height="9.96" shape="post"/>
+        <auto_static x="74.67" y="169.24" width="7.47" height="429.51" shape="post"/>
+        <auto_static x="941.87" y="169.24" width="7.47" height="429.51" shape="post"/>
+        <!-- the rest is laid over it by the script, in the same coordinates -->
+    </background>
+    <!-- the day from this minute on; the script cuts the picture at midnight -->
+    <sleep_static x="82.13" y="179.2" width="859.73" height="228.98" stretch="1">
+        <texture>ui_inGame2_sky_panorama</texture>
+    </sleep_static>
+    <!-- an hour of the scale, and the minutes left of the present one -->
+    <sleep_hour x="82.13" y="416.71" width="35.82" height="21.33">
+        <shape style="track_hours" segment="7.96" gap="5.12"/>
+    </sleep_hour>
+    <sleep_minutes x="82.13" y="422.68" width="35.82" height="15.36">
+        <shape style="track_hours" segment="7.96" gap="5.12" every="0"/>
+    </sleep_minutes>
+    <!-- what comes after the waking, under a shade, and the line of the waking -->
+    <static_cover x="82.13" y="179.2" width="859.73" height="294.4">
+        <auto_static x="0" y="0" width="859.73" height="228.98" shape="portrait_frame"/>
+        <night_static x="0" y="0" width="859.73" height="294.4" shape="sleep_night"/>
+    </static_cover>
+    <st_marker x="0" y="0" width="1.07" height="228.98">
+        <shape fill="$text"/>
+    </st_marker>
+    <sleep_st_1 x="96.62" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_1>
+    <sleep_st_2 x="132.44" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_2>
+    <sleep_st_3 x="168.27" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_3>
+    <sleep_st_4 x="204.09" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_4>
+    <sleep_st_5 x="239.91" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_5>
+    <sleep_st_6 x="275.73" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_6>
+    <sleep_st_7 x="311.56" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_7>
+    <sleep_st_8 x="347.38" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_8>
+    <sleep_st_9 x="383.2" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_9>
+    <sleep_st_10 x="419.02" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_10>
+    <sleep_st_11 x="454.84" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_11>
+    <sleep_st_12 x="490.67" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_12>
+    <sleep_st_13 x="526.49" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_13>
+    <sleep_st_14 x="562.31" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_14>
+    <sleep_st_15 x="598.13" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_15>
+    <sleep_st_16 x="633.96" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_16>
+    <sleep_st_17 x="669.78" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_17>
+    <sleep_st_18 x="705.6" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_18>
+    <sleep_st_19 x="741.42" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_19>
+    <sleep_st_20 x="777.24" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_20>
+    <sleep_st_21 x="813.07" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_21>
+    <sleep_st_22 x="848.89" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_22>
+    <sleep_st_23 x="884.71" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_23>
+    <sleep_st_24 x="920.53" y="448" width="42.67" height="18.49">
+        <text font="letterica16" align="c" vert_align="c" color="$text_muted"></text>
+    </sleep_st_24>
+    <!-- the middle of the runner stands at the hour of the waking; it is half as wide as high -->
+    <time_track x="112.89" y="413.87" width="834.04" height="27.02" shape="track_bare" is_integer="1" step="1">
+        <options_item entry="g_sleep_time" group="sleep" depend="runtime"/>
+    </time_track>
+    <hours_static x="94.93" y="483.56" width="213.33" height="71.11">
+        <text font="graffiti50" align="l" vert_align="c" color="$text"></text>
+    </hours_static>
+    <btn_sleep x="708.27" y="496.36" width="224" height="45.51" accel="ui_accept">
+        <shape style="button_primary"/>
+        <text font="graffiti19" align="c" vert_align="c">sleep_ok_button</text>
+    </btn_sleep>
+    <!-- for a script that has a button of its own to leave by; ours has the strip below -->
+    <btn_cancel x="542.93" y="496.36" width="160" height="45.51">
+        <shape style="button"/>
+        <text font="graffiti19" align="c" vert_align="c">Btn_Cancel</text>
+    </btn_cancel>
+</w>

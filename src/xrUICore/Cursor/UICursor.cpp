@@ -1,6 +1,7 @@
 #include "pch.hpp"
 
 #include "UICursor.h"
+#include "ui_focus.h"
 #include "ComboBox/UIComboBox.h"
 
 #include "Static/UIStatic.h"
@@ -106,7 +107,8 @@ void CUICursor::OnRender()
         g_statHint->OnRender();
     }
 
-    if (!IsVisible())
+    // Who steps from button to button sees the frame of the one he stands on.
+    if (!IsVisible() || UI().Focus().Stepping())
         return;
 
     m_static->SetWndPos(Fvector2().sub(vPos, m_point));
@@ -134,12 +136,13 @@ void CUICursor::SetVisible(bool visible)
 
 void CUICursor::SetUICursorPosition(Fvector2 pos)
 {
-    vPos = pos;
+    vPos = UI().Space().Out(pos);
     publish_cursor(vPos);
     Ivector2 p;
     p.x = iFloor(vPos.x / correction.x);
     p.y = iFloor(vPos.y / correction.y);
-    pInput->iSetMousePos(p);
+    if (pInput)
+        pInput->iSetMousePos(p);
 }
 
 void CUICursor::UpdateCursorPosition(Fvector2 pos)
@@ -168,7 +171,7 @@ void CUICursor::WarpToWindow(const CUIWindow* wnd, bool center /*= false*/)
 {
     if (!wnd)
     {
-        SetUICursorPosition({ UI_BASE_WIDTH / 2.0f, UI_BASE_HEIGHT / 2.0f });
+        SetUICursorPosition(UI().Space().In({ UI_BASE_WIDTH / 2.0f, UI_BASE_HEIGHT / 2.0f }));
         return;
     }
 
@@ -190,14 +193,10 @@ void CUICursor::WarpToWindow(const CUIWindow* wnd, bool center /*= false*/)
 
 Fvector2 CUICursor::GetCursorPosition() const
 {
-    return vPos;
+    return UI().Space().In(vPos);
 }
 
 Fvector2 CUICursor::GetCursorPositionDelta() const
 {
-    return
-    {
-        vPos.x - vPrevPos.x,
-        vPos.y - vPrevPos.y
-    };
+    return Fvector2().sub(vPos, vPrevPos).div(UI().Space().scale);
 }

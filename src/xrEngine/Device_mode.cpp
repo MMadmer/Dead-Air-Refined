@@ -85,8 +85,9 @@ void FillResolutionsForMonitor(const u32 monitor)
     SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(CRenderDevice::DisplayOfMonitor(monitor), &modeCount);
     R_ASSERT3(modeCount > 0, "Failed to find display modes", SDL_GetError());
 
+    // The largest first, the fastest of a size first: the order they are given in.
     auto& tokens = vid_mode_token[monitor];
-    for (int i = modeCount - 1; i >= 0; --i)
+    for (int i = 0; i < modeCount; ++i)
     {
         string256 buf;
         xr_sprintf(buf, "%dx%d (%uHz)", modes[i]->w, modes[i]->h, CRenderDevice::WholeRate(modes[i]->refresh_rate));
@@ -134,7 +135,7 @@ void CRenderDevice::FillVideoModes()
     for (u32 i = 0; i < displayCount; ++i)
     {
         string256 buf;
-        xr_sprintf(buf, "%u. %s", i, SDL_GetDisplayName(DisplayOfMonitor(i)));
+        xr_sprintf(buf, "%u: %s", i + 1, SDL_GetDisplayName(DisplayOfMonitor(i)));
         vid_monitor_token.emplace_back(xr_strdup(buf), i);
 
         FillResolutionsForMonitor(i);

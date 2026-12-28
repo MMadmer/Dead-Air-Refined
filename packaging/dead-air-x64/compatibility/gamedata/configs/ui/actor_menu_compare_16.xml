@@ -1,45 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The comparison of items. Written by tools\ui\actor_menu_layout.py with actor_menu.xml; the
-     engine reads this file only when the actor_menu layout has no node of this name. -->
+<!-- Written by tools\ui\item_cards_layout.py: change it there. -->
 <w>
-    <!-- the comparison of picked items (the scales button of the toolbar, or V); the weights are
-         configs\dead_air_x64_item_compare.ltx -->
-    <compare_window x="137" y="64" width="750" height="640" shape="panel" row_height="20" label_width="210" column_width="360" icon_height="56" padding="6">
-        <shade shape="compare_shade"/>
-        <title x="12" y="10" width="525" height="28">
-            <text font="graffiti22" align="l" vert_align="c" color="$text"/>
-        </title>
-        <tab_use x="541.5" y="12" width="85.5" height="26">
-            <shape style="tab"/>
-            <text font="letterica16" align="c" vert_align="c">st_cmp_profile_use</text>
-        </tab_use>
-        <tab_sale x="631.5" y="12" width="85.5" height="26">
-            <shape style="tab"/>
-            <text font="letterica16" align="c" vert_align="c">st_cmp_profile_sale</text>
-        </tab_sale>
-        <close x="720" y="13" width="18" height="24" shape="tool_button" cross="$text_dim"/>
-        <auto_static x="9" y="46" width="732" height="1" shape="rule"/>
-        <columns x="9" y="52" width="727.5" height="156"/>
-        <list x="9" y="212" width="732" height="382" always_show_scroll="0" scroll_profile="thin" right_ident="0" left_ident="0" top_indent="2" bottom_indent="2" vert_interval="0"/>
-        <auto_static x="9" y="598" width="732" height="1" shape="rule"/>
-        <footer x="12" y="602" width="726" height="30">
-            <text font="letterica16" align="l" vert_align="c" color="$text_dim"/>
-        </footer>
-        <name><text font="letterica16" color="$text"/></name>
-        <score><text font="graffiti22" color="$text"/></score>
-        <label><text font="letterica16" color="$text_dim"/></label>
-        <weight><text font="letterica16" color="$text_muted"/></weight>
-        <value><text font="letterica16" color="$text"/></value>
-        <section><text font="letterica18" color="$accent"/></section>
-        <best color="$good"/>
-        <worst color="$bad"/>
-        <column shape="compare_column"/>
-        <column_winner shape="compare_column_winner"/>
-        <row_alt shape="compare_row"/>
-        <score_bar shape="bar_thin_fill"><shape fill="$accent"/></score_bar>
-        <score_track shape="bar_thin_track"/>
-        <badge shape="compare_badge"/>
-        <rule shape="rule"/>
+    <!-- Drawn for so many rows as it says; the window is lower when there are fewer and wider, up to width_most, when the columns would be narrower than column_width. A piece says what follows: grow and move, by x and y. label_width: the least one of the names of the rows, label_gap what is left after the longest. gap: at the sides of what stands in a column, gap_narrow in one of the width narrow or less. The weights are configs\dead_air_x64_item_compare.ltx. -->
+    <compare_window x="0" y="0" width="1024" height="768" rows="9" width_most="1009.07" column_width="104.53" label_width="133.33" label_gap="23.47" gap="12.8" gap_narrow="5.33" narrow="138.67" best="$good">
+        <shade x="0" y="0" width="1024" height="768" shape="compare_shade"/>
+        <board x="90.67" y="81.78" width="842.67" height="604.44">
+            <piece x="-5.87" y="-5.69" width="854.4" height="620.09" shape="shadow" grow="xy"/>
+            <piece x="0" y="0" width="842.67" height="604.44" shape="case" grow="xy"/>
+            <piece x="7.47" y="9.96" width="827.73" height="41.24" shape="net" grow="x"/>
+            <piece x="7.47" y="51.2" width="827.73" height="5.69" shape="bar" grow="x"/>
+            <piece x="7.47" y="246.04" width="827.73" height="5.69" shape="bar" grow="x"/>
+            <piece x="7.47" y="566.04" width="827.73" height="28.44" shape="strip" grow="x" move="y"/>
+            <piece x="0" y="560.36" width="842.67" height="5.69" shape="bar" grow="x" move="y"/>
+            <piece x="0" y="0" width="842.67" height="9.96" shape="post" grow="x"/>
+            <piece x="0" y="594.49" width="842.67" height="9.96" shape="post" grow="x" move="y"/>
+            <piece x="0" y="0" width="7.47" height="604.44" shape="post" grow="y"/>
+            <piece x="835.2" y="0" width="7.47" height="604.44" shape="post" grow="y" move="x"/>
+            <!-- the column of the best one -->
+            <column_winner x="0" y="56.89" width="160" height="503.47" fill="$accent#1A" grow="y"/>
+            <tabs x="37.33" y="14.93" width="213.33" height="31.29" accelerators="1">
+                <button x="0" y="0" width="106.67" height="31.29" id="use">
+                    <shape style="tab"/>
+                    <text font="graffiti19" align="c" vert_align="c">st_cmp_profile_use</text>
+                </button>
+                <button x="106.67" y="0" width="106.67" height="31.29" id="sale">
+                    <shape style="tab"/>
+                    <text font="graffiti19" align="c" vert_align="c">st_cmp_profile_sale</text>
+                </button>
+            </tabs>
+            <!-- What a column is made of: x and width are its own, y and height are of here. cell: how high a cell of the bag is at the most in a picture. -->
+            <picture x="0" y="64" width="53.33" height="113.78" cell="59.73"/>
+            <name x="0" y="180.62" width="160" height="38.4">
+                <text font="graffiti22" align="c" vert_align="c" color="$text"></text>
+            </name>
+            <name_narrow x="0" y="180.62" width="104.53" height="38.4">
+                <text font="graffiti19" align="c" vert_align="c" color="$text"></text>
+            </name_narrow>
+            <score x="0" y="221.87" width="160" height="14.22" kind="ticks" fill="$text_muted" line="$tick_off" segment="4.27" gap="2.13" every="5"/>
+            <list x="7.47" y="258.84" width="827.73" height="294.4" grow="xy" always_show_scroll="0" right_ident="3.2" bar_width="5.33"/>
+            <!-- A row: its name, and in each column a scale or, under the cursor, the number. -->
+            <row x="3.2" y="0" width="821.33" height="32.71" shape="row">
+                <label x="8.53" y="0" width="133.33" height="32.71">
+                    <text font="letterica18" align="l" vert_align="c" color="$text_dim"></text>
+                </label>
+                <label_lit x="8.53" y="0" width="133.33" height="32.71">
+                    <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+                </label_lit>
+                <bar x="0" y="11.38" width="53.33" height="9.96" kind="ticks" fill="$tip_bar" line="$tick_off" segment="3.56" gap="1.42"/>
+                <value x="0" y="0" width="53.33" height="32.71">
+                    <text font="letterica18" align="c" vert_align="c" color="$text"></text>
+                </value>
+            </row>
+            <hint_strip x="7.47" y="566.04" width="827.73" height="28.44" grow="x" move="y"/>
+        </board>
     </compare_window>
-
 </w>

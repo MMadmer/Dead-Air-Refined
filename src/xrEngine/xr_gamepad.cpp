@@ -180,6 +180,21 @@ void Encode(const GamepadTriggerEffect& effect, u8 (&out)[11])
 }
 } // namespace
 
+bool CInput::GamepadHas(GamepadPart part) const
+{
+    const auto pad = ActiveGamepad();
+    if (!pad)
+        return false;
+    switch (part)
+    {
+    case GamepadPart::Gyro: return SDL_GamepadHasSensor(pad, SDL_SENSOR_GYRO);
+    case GamepadPart::Triggers: return SDL_GetGamepadType(pad) == SDL_GAMEPAD_TYPE_PS5;
+    case GamepadPart::Light:
+        return SDL_GetBooleanProperty(SDL_GetGamepadProperties(pad), SDL_PROP_GAMEPAD_CAP_RGB_LED_BOOLEAN, false);
+    }
+    return false;
+}
+
 void CInput::SetTriggerEffects(GamepadTriggerEffect left, GamepadTriggerEffect right)
 {
     if (!psGamepadFlags.test(GamepadTriggerEffects) || currentInputType != Controller)

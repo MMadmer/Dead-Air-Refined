@@ -126,7 +126,7 @@ try {
         Copy-Item (Join-Path $overlayDir "configs\text\$lang\*") (Join-Path $rigData "configs\text\$lang\") -Recurse -Force
     }
     Get-ChildItem (Join-Path $overlayDir 'scripts') -File | Where-Object {
-        $_.Name -like 'ui_mm_opt*.script' -or $_.Name -in 'dead_air_x64_option_list.script', 'atmosfear_options.script'
+        $_.Name -like 'ui_mm_opt*.script' -or $_.Name -like 'dead_air_x64_option_*.script' -or $_.Name -eq 'atmosfear_options.script'
     } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $rigData 'scripts\') -Force }
 
     $dest = Join-Path $Out $Name

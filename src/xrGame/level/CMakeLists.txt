@@ -36,6 +36,7 @@ xray_game_module(xrGameLevel
     map_location_list.cpp
     map_manager.cpp
     map_manager.h
+    map_spot_style.cpp
     map_spot_style.h
     physics_game.cpp
     physics_game.h

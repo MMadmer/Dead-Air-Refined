@@ -516,6 +516,229 @@ float g_pad_shoulder(float2 q, float part)
 	return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
 }
 
+// The net: a globe with its meridian and two parallels.
+float g_globe(float2 q)
+{
+	float d = min(abs(length(q) - 0.76) - 0.08, abs(g_ellipse(q, 0.0, float2(0.35, 0.77))) - 0.07);
+	return min(d, g_box(float2(q.x, abs(q.y)), float2(0.0, 0.31), float2(0.76, 0.07), 0.0));
+}
+
+// Once more: an open ring that ends in an arrow.
+float g_again(float2 q)
+{
+	return min(g_arc(q, float2(0.0, -0.04), 0.64, 3.2289, 2.5307, 0.12), g_tri(q, float2(0.0, 0.96), float2(0.0, 0.2), float2(0.64, 0.58)));
+}
+
+// A triangle with an exclamation mark.
+float g_warning(float2 q)
+{
+	float d = g_tri(q, float2(0.0, 0.9), float2(0.96, -0.88), float2(-0.96, -0.88));
+	d = max(d, -d - 0.17);
+	return min(d, min(g_box(q, float2(0.0, -0.04), float2(0.1, 0.24), 0.0), g_box(q, float2(0.0, -0.48), float2(0.1, 0.1), 0.0)));
+}
+
+float g_bin(float2 q)
+{
+	float d = min(g_box(q, float2(0.0, 0.53), float2(0.68, 0.11), 0.0), g_box(q, float2(0.0, 0.76), float2(0.24, 0.12), 0.0));
+	d = min(d, g_box(q, float2(0.0, -0.29), float2(0.1, 0.59), 0.0));
+	return min(d, g_quad(float2(abs(q.x), q.y), float2(0.36, 0.3), float2(0.56, 0.3), float2(0.46, -0.88), float2(0.28, -0.88)));
+}
+
+// -------------------------------------------------------------------------------------------------
+// The signs from here are laid out on a sheet of 100 by 100 with y down; g_sheet leads there, G_SHEET back.
+static const float G_SHEET = 1.0 / 46.0;
+float2 g_sheet(float2 q) { return float2(50.0 + 46.0 * q.x, 50.0 - 46.0 * q.y); }
+// The same with the right half folded over the left: x from the middle.
+float2 g_fold(float2 q) { return float2(abs(46.0 * q.x), 50.0 - 46.0 * q.y); }
+
+float g_stand(float2 q)
+{
+	float2 s = g_fold(q);
+	float d = min(g_circle(s, float2(0.0, 12.0), 10.0), g_quad(s, float2(-16.0, 26.0), float2(16.0, 26.0), float2(12.0, 58.0), float2(-12.0, 58.0)));
+	d = min(d, g_cap(s, float2(14.0, 30.0), float2(20.0, 56.0), 4.0));
+	return min(d, g_cap(s, float2(6.0, 58.0), float2(7.0, 92.0), 5.5)) * G_SHEET;
+}
+
+float g_crouch(float2 q)
+{
+	float2 s = g_sheet(q);
+	float d = min(g_circle(s, float2(60.0, 24.0), 10.0), g_cap(s, float2(54.0, 42.0), float2(40.0, 62.0), 9.0));
+	d = min(d, g_cap(s, float2(42.0, 66.0), float2(66.0, 64.0), 6.0));
+	d = min(d, min(g_cap(s, float2(66.0, 64.0), float2(62.0, 90.0), 5.0), g_cap(s, float2(62.0, 90.0), float2(72.0, 90.0), 5.0)));
+	d = min(d, min(g_cap(s, float2(38.0, 68.0), float2(44.0, 90.0), 5.0), g_cap(s, float2(44.0, 90.0), float2(30.0, 90.0), 5.0)));
+	return min(d, g_cap(s, float2(58.0, 44.0), float2(78.0, 52.0), 3.5)) * G_SHEET;
+}
+
+float g_paw(float2 q)
+{
+	float2 s = g_fold(q);
+	float d = g_ellipse(s, float2(0.0, 68.0), float2(24.0, 19.0));
+	d = min(d, g_ellipse(s, float2(32.0, 46.0), float2(10.0, 13.0)));
+	return min(d, g_ellipse(s, float2(12.0, 26.0), float2(10.0, 14.0))) * G_SHEET;
+}
+
+float g_exit(float2 q)
+{
+	float2 s = g_sheet(q);
+	s.y = 50.0 + abs(s.y - 50.0);
+	float d = min(g_cap(s, float2(56.0, 90.0), float2(14.0, 90.0), 4.5), g_cap(s, float2(14.0, 50.0), float2(14.0, 90.0), 4.5));
+	return min(d, min(g_cap(s, float2(36.0, 50.0), float2(84.0, 50.0), 5.0), g_cap(s, float2(68.0, 70.0), float2(88.0, 50.0), 5.0))) * G_SHEET;
+}
+
+float g_stash(float2 q)
+{
+	float2 s = g_fold(q);
+	return min(g_tri(s, float2(0.0, 10.0), float2(20.0, 46.0), float2(-20.0, 46.0)),
+		g_tri(s, float2(24.0, 54.0), float2(44.0, 90.0), float2(4.0, 90.0))) * G_SHEET;
+}
+
+float g_swords(float2 q)
+{
+	float2 s = g_fold(q);
+	float d = min(g_cap(s, float2(36.0, 12.0), float2(0.0, 48.0), 4.0), g_cap(s, float2(0.0, 48.0), float2(24.0, 72.0), 4.0));
+	return min(d, min(g_cap(s, float2(12.0, 86.0), float2(38.0, 60.0), 4.0), g_cap(s, float2(28.0, 76.0), float2(40.0, 90.0), 4.0))) * G_SHEET;
+}
+
+float g_grenade(float2 q)
+{
+	float2 s = g_sheet(q);
+	float d = g_ellipse(s, float2(44.0, 62.0), float2(27.0, 32.0));
+	d = max(d, 2.0 - abs(abs(s.x - 44.0) - 10.0));
+	d = max(d, 2.0 - min(abs(abs(s.y - 66.0) - 16.0), abs(s.y - 66.0)));
+	d = min(d, g_box(s, float2(44.0, 22.0), float2(11.0, 8.0), 2.0));
+	d = min(d, min(g_cap(s, float2(52.0, 17.0), float2(74.0, 24.0), 4.0), g_cap(s, float2(74.0, 24.0), float2(80.0, 50.0), 4.0)));
+	return min(d, abs(length(s - float2(22.0, 18.0)) - 8.0) - 3.0) * G_SHEET;
+}
+
+float g_lamp(float2 q)
+{
+	float2 s = g_sheet(q);
+	float d = min(g_circle(s, float2(50.0, 36.0), 31.0), g_quad(s, float2(28.0, 52.0), float2(72.0, 52.0), float2(63.0, 74.0), float2(37.0, 74.0)));
+	d = max(d, -g_arc(float2(s.x, -s.y), float2(50.0, -36.0), 19.5, 5.5414, 0.5672, 2.5));
+	return min(d, min(g_cap(s, float2(40.0, 82.0), float2(60.0, 82.0), 3.5), g_cap(s, float2(45.0, 93.0), float2(55.0, 93.0), 3.5))) * G_SHEET;
+}
+
+float g_goggles(float2 q)
+{
+	float2 s = g_fold(q);
+	float d = min(g_circle(s, float2(22.0, 56.0), 23.0), g_box(s, float2(0.0, 54.0), float2(8.0, 6.0), 0.0));
+	d = min(d, min(g_cap(s, float2(44.0, 48.0), float2(44.0, 24.0), 3.5), g_cap(s, float2(44.0, 24.0), float2(0.0, 24.0), 3.5)));
+	return max(d, -g_circle(s, float2(22.0, 56.0), 11.0)) * G_SHEET;
+}
+
+float g_pack(float2 q)
+{
+	float2 s = g_fold(q);
+	float d = max(g_box(s, float2(0.0, 60.0), float2(30.0, 34.0), 12.0), 2.5 - abs(s.y - 48.0));
+	d = max(d, -g_box(s, float2(0.0, 70.0), float2(18.0, 12.0), 3.0));
+	d = min(d, g_box(s, float2(0.0, 70.0), float2(12.0, 6.0), 1.0));
+	return min(d, max(abs(length(s - float2(0.0, 24.0)) - 13.0) - 4.0, s.y - 27.0)) * G_SHEET;
+}
+
+float g_sound(float2 q)
+{
+	float2 s = g_sheet(q);
+	float2 c = float2(20.0, 50.0);
+	float d = min(g_circle(s, c, 9.0), g_arc(s, c, 26.0, 1.5707963, 0.6632, 4.0));
+	return min(d, min(g_arc(s, c, 45.0, 1.5707963, 0.6632, 4.0), g_arc(s, c, 64.0, 1.5707963, 0.6632, 4.0))) * G_SHEET;
+}
+
+float g_radio(float2 q)
+{
+	float2 s = g_sheet(q);
+	float d = min(g_box(s, float2(50.0, 61.0), float2(28.0, 35.0), 6.0), g_cap(s, float2(32.0, 4.0), float2(32.0, 30.0), 4.0));
+	d = max(d, -g_box(s, float2(50.0, 45.0), float2(18.0, 9.0), 2.0));
+	return max(d, -g_box(s, float2(50.0, 72.5 + (s.y > 72.5 ? 6.0 : -6.0)), float2(18.0, 2.5), 0.0)) * G_SHEET;
+}
+
+float g_rifle(float2 q)
+{
+	float2 s = g_sheet(q);
+	float d = min(g_quad(s, float2(2.0, 42.0), float2(28.0, 38.0), float2(28.0, 50.0), float2(5.0, 62.0)), g_box(s, float2(44.0, 44.0), float2(18.0, 7.0), 1.5));
+	d = min(d, min(g_box(s, float2(71.0, 44.0), float2(8.0, 5.0), 1.5), g_cap(s, float2(76.0, 42.0), float2(97.0, 42.0), 2.2)));
+	d = min(d, g_quad(s, float2(44.0, 50.0), float2(55.0, 50.0), float2(63.0, 72.0), float2(52.0, 75.0)));
+	d = min(d, g_quad(s, float2(28.0, 48.0), float2(37.0, 48.0), float2(33.0, 67.0), float2(24.0, 67.0)));
+	return min(d, min(g_cap(s, float2(89.0, 42.0), float2(89.0, 34.0), 1.8), g_cap(s, float2(50.0, 38.0), float2(54.0, 33.0), 1.8))) * G_SHEET;
+}
+
+float g_knife(float2 q)
+{
+	// along the blade and across it
+	float2 s = g_rot(q, 0.7853982) * 46.0;
+	float d = min(g_box(s, float2(-37.0, 0.0), float2(19.0, 6.0), 4.0), g_box(s, float2(-15.5, 0.0), float2(2.5, 11.0), 2.0));
+	return min(d, g_quad(s, float2(-11.0, 6.0), float2(56.0, 6.0), float2(40.0, -6.0), float2(-11.0, -6.0))) * G_SHEET;
+}
+
+float g_binocular(float2 q)
+{
+	float2 s = g_fold(q);
+	float d = g_quad(s, float2(12.0, 32.0), float2(30.0, 32.0), float2(42.0, 84.0), float2(9.0, 84.0));
+	d = min(d, g_box(s, float2(21.0, 21.0), float2(10.0, 7.0), 3.0));
+	return min(d, g_box(s, float2(0.0, 50.0), float2(14.0, 8.0), 0.0)) * G_SHEET;
+}
+
+float g_lock(float2 q)
+{
+	float2 p = float2(abs(q.x), q.y - 0.32);
+	float bow = max(abs(p.y > 0.0 ? length(p) - 0.39 : p.x - 0.39) - 0.09, -q.y - 0.4);
+	float hole = min(g_circle(q, float2(0.0, -0.32), 0.16), g_box(q, float2(0.0, -0.5), float2(0.08, 0.18), 0.0));
+	return max(min(bow, g_box(q, float2(0.0, -0.4), float2(0.72, 0.48), 0.12)), -hole);
+}
+
+float g_door(float2 q)
+{
+	float frame = max(g_box(q, float2(0.0, 0.0), float2(0.68, 0.92), 0.04), -g_box(q, float2(0.0, -0.14), float2(0.48, 0.86), 0.0));
+	float leaf = g_quad(q, float2(-0.48, 0.72), float2(0.2, 0.52), float2(0.2, -1.0), float2(-0.48, -0.92));
+	return min(frame, max(leaf, -g_circle(q, float2(0.02, -0.16), 0.1)));
+}
+
+float g_steer(float2 q)
+{
+	float d = min(abs(length(q) - 0.82) - 0.1, g_circle(q, float2(0.0, 0.0), 0.26));
+	return min(d, min(g_cap(q, float2(-0.82, 0.0), float2(0.82, 0.0), 0.1), g_cap(q, float2(0.0, 0.0), float2(0.0, -0.82), 0.1)));
+}
+
+float g_bed(float2 q)
+{
+	float d = min(g_cap(q, float2(-0.88, 0.56), float2(-0.88, -0.68), 0.09), g_cap(q, float2(-0.88, -0.32), float2(0.88, -0.32), 0.11));
+	d = min(d, g_cap(q, float2(0.88, -0.12), float2(0.88, -0.68), 0.09));
+	return min(d, min(g_circle(q, float2(-0.52, 0.04), 0.22), g_box(q, float2(0.34, 0.02), float2(0.54, 0.22), 0.12)));
+}
+
+float g_talk(float2 q)
+{
+	float d = min(g_box(q, float2(0.0, 0.16), float2(0.88, 0.56), 0.28), g_tri(q, float2(-0.48, -0.32), float2(-0.48, -0.88), float2(0.08, -0.32)));
+	return max(d, -g_circle(float2(min(abs(q.x), abs(abs(q.x) - 0.4)), q.y), float2(0.0, 0.16), 0.12));
+}
+
+// someone who lies, and the way he is dragged
+float g_drag(float2 q)
+{
+	float d = min(g_circle(q, float2(0.68, -0.56), 0.24), g_cap(q, float2(-0.48, -0.68), float2(0.28, -0.68), 0.2));
+	d = min(d, g_cap(q, float2(-0.52, -0.6), float2(-0.8, -0.2), 0.08));
+	d = min(d, g_cap(q, float2(-0.32, 0.32), float2(0.84, 0.32), 0.11));
+	return min(d, g_tri(q, float2(-0.2, 0.84), float2(-0.2, -0.2), float2(-0.88, 0.32)));
+}
+
+float g_disk(float2 q)
+{
+	float d = max(g_box(q, float2(0.0, 0.0), float2(0.84, 0.84), 0.1), -g_box(q, float2(0.0, 0.55), float2(0.42, 0.28), 0.0));
+	d = min(d, g_box(q, float2(0.2, 0.55), float2(0.08, 0.18), 0.0));
+	return max(d, -g_box(q, float2(0.0, -0.42), float2(0.54, 0.34), 0.0));
+}
+
+float g_flask(float2 q)
+{
+	float d = min(g_box(q, float2(0.0, 0.8), float2(0.24, 0.12), 0.04), g_box(q, float2(0.0, 0.54), float2(0.16, 0.14), 0.0));
+	d = min(d, g_box(q, float2(0.0, -0.22), float2(0.48, 0.70), 0.24));
+	return max(d, -g_box(q, float2(0.0, 0.0), float2(0.32, 0.08), 0.0));
+}
+
+float g_void(float2 q)
+{
+	return min(abs(length(q) - 0.82) - 0.1, g_cap(q, float2(-0.58, 0.58), float2(0.58, -0.58), 0.1));
+}
+
 // kind: SUIShapeStyle::Kind, Trefoil (7) and after; part: what a kind of several signs shows
 float sd_glyph(float kind, float2 q, float part)
 {
@@ -565,7 +788,35 @@ float sd_glyph(float kind, float2 q, float part)
 	case 47: return g_pad_view(q);
 	case 48: return g_pad_touch(q);
 	case 49: return g_pad_letters(q, part);
-	default: return g_pad_shoulder(q, part);
+	case 50: return g_pad_shoulder(q, part);
+	case 51: return g_globe(q);
+	case 52: return g_again(q);
+	case 53: return g_warning(q);
+	case 54: return g_bin(q);
+	case 55: return g_stand(q);
+	case 56: return g_crouch(q);
+	case 57: return g_paw(q);
+	case 58: return g_exit(q);
+	case 59: return g_stash(q);
+	case 60: return g_swords(q);
+	case 61: return g_grenade(q);
+	case 62: return g_lamp(q);
+	case 63: return g_goggles(q);
+	case 64: return g_pack(q);
+	case 65: return g_sound(q);
+	case 66: return g_radio(q);
+	case 67: return g_rifle(q);
+	case 68: return g_knife(q);
+	case 69: return g_binocular(q);
+	case 70: return g_lock(q);
+	case 71: return g_door(q);
+	case 72: return g_steer(q);
+	case 73: return g_bed(q);
+	case 74: return g_talk(q);
+	case 75: return g_drag(q);
+	case 76: return g_disk(q);
+	case 77: return g_flask(q);
+	default: return g_void(q);
 	}
 }
 

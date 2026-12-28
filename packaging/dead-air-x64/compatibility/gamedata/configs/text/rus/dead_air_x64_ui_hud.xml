@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_hud_metres">
+        <text>%d м</text>
+    </string>
+    <string id="st_hud_north">
+        <text>С</text>
+    </string>
+    <string id="st_opt_hud_always">
+        <text>Всегда</text>
+    </string>
+    <string id="st_opt_hud_need">
+        <text>При необходимости</text>
+    </string>
+    <string id="st_opt_hud_key">
+        <text>По клавише заданий</text>
+    </string>
+    <string id="st_opt_hud_never">
+        <text>Никогда</text>
+    </string>
+</string_table>

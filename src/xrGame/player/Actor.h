@@ -324,9 +324,16 @@ protected:
 
     void leave_holder();
     void ActorUse();
+    void UsePointed();
     void ActorCarry();
     // Takes hold of what the crosshair points at; false: it is not carried.
     bool CarryPointed();
+    // A gamepad has one button for both: held on a body it drags the body away, let go before that it is the usual use.
+    [[nodiscard]] bool PointsAtBodyToDrag();
+    void HoldUse();
+    // Whether the button was held on a body.
+    bool LetUseGo();
+    float m_use_held{-1.f}; // seconds; less than 0: it is not held on a body
 
     enum class LookTurns : u8
     {

@@ -33,6 +33,10 @@ class CUILightAnimColorConrollerImpl : public CUILightAnimColorConroller
 {
     color_animation m_lanim_clr;
 
+protected:
+    // The window has to be updated every frame while the animation plays.
+    virtual void ColorAnimationPlays(bool plays) = 0;
+
 public:
     void SetColorAnimation(LPCSTR lanim, u8 const& flags, float delay = 0.0f) override
     {
@@ -41,8 +45,10 @@ public:
         else
         {
             m_lanim_clr.m_lanim = nullptr;
+            ColorAnimationPlays(false);
             return;
         }
+        ColorAnimationPlays(m_lanim_clr.m_lanim != nullptr);
 
         m_lanim_clr.m_lanim_delay_time = delay;
         m_lanim_clr.m_lanimFlags.assign(flags);
@@ -51,6 +57,7 @@ public:
     void ResetColorAnimation() override
     {
         m_lanim_clr.m_lanim_start_time = Device.dwTimeContinual / 1000.0f + m_lanim_clr.m_lanim_delay_time / 1000.0f;
+        ColorAnimationPlays(m_lanim_clr.m_lanim != nullptr);
     }
     bool IsColorAnimationPresent() override
     {
@@ -99,6 +106,8 @@ public:
                     ColorAnimationSetTextColor(clr, false);
             }
         }
+        else
+            ColorAnimationPlays(false);
     }
 };
 
@@ -108,6 +117,7 @@ class CUIColorAnimConrollerContainer : public CUIWindow, public CUILightAnimColo
 
 public:
     CUIColorAnimConrollerContainer(pcstr windowName) : CUIWindow(windowName) {}
+    void ColorAnimationPlays(bool plays) override { StayAwake(plays, awColor); }
     void Update() override;
     void ColorAnimationSetTextureColor(u32 color, bool only_alpha) override;
     void ColorAnimationSetTextColor(u32 color, bool only_alpha) override;

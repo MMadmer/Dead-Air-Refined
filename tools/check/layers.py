@@ -48,7 +48,7 @@ MODULES = [
     ("game base", ["src/xrGame/StdAfx.h", "src/xrGame/pch_script.h"]),
 ] + [(name, [f"src/{name}/*"]) for name in (
     "xrNet", "xrContentSync", "xrAssets", "xrMaterialSystem", "xrSound", "xrScriptEngine", "xrVoxel", "xrServices", "xrCDB",
-    "xrEffects", "xrNav", "xrCrowd", "xrLife", "xrAICore", "xrPhysics", "xrEngine", "xrUICore", "xr_3da")]
+    "xrEffects", "xrNav", "xrCrowd", "xrLife", "xrAICore", "xrPhysics", "xrEngine", "xrUICore", "xrInterface", "xr_3da")]
 
 # From the module all stand on to the ones nothing stands on.
 ORDER = [
@@ -59,7 +59,7 @@ ORDER = [
     "animation", "xrEffects", "xrNav", "xrCrowd", "xrLife", "xrAICore", "xrPhysics",         # simulation
     "xrEngine",                                                                                # kernel
     "weather",                                                                                 # world
-    "renderer device", "renderer backend", "renderer scene", "renderer frame", "xrUICore",     # presentation
+    "renderer device", "renderer backend", "renderer scene", "renderer frame", "xrUICore", "xrInterface",  # presentation
     *(f"game {name}" for name in GAME),
     "xr_3da", "tests", "tools",                                                                # programs
 ]
@@ -84,7 +84,7 @@ DEVICE_HANDLES = VULKAN + "Core/gvk_interop.h"
 ABOVE_THE_BACKEND = ("renderer scene", "renderer frame")
 
 # The code of one system, and the compiler's words. The headers beside these folders are one for every system.
-MODULES_WITH_A_PLATFORM = ("xrNet", "xrCore", "xrEngine", "xrGame/interface", "xrServices", "xrContentSync", "Layers/Vulkan", "xr_3da")
+MODULES_WITH_A_PLATFORM = ("xrNet", "xrCore", "xrEngine", "xrInterface", "xrServices", "xrContentSync", "Layers/Vulkan", "xr_3da")
 SYSTEMS = tuple(f"src/{module}/Platform/{system}/" for module in MODULES_WITH_A_PLATFORM for system in ("Windows", "Linux"))
 PLATFORM = [folder + "*" for folder in SYSTEMS] + ["src/xrCore/Platform/*.cpp", "src/Common/Compiler.inl"]
 OWN_PROGRAMS = ["src/tests/*", "src/utils/*"]
@@ -112,7 +112,7 @@ LANES = "src/xrCore/Simd/Lanes.h"
 # The shader compiler's interface is COM, the films are read by the system's own decoder and the pages of modules drawn by its
 # painter.
 NOT_DIRECTX = [
-    VULKAN + "Shader/gvk_shader_compile.cpp", "src/xrCore/Platform/Windows/VideoFile.cpp", "src/xrGame/interface/Platform/Windows/HtmlPainter.cpp"]
+    VULKAN + "Shader/gvk_shader_compile.cpp", "src/xrCore/Platform/Windows/VideoFile.cpp", "src/xrInterface/Platform/Windows/HtmlPainter.cpp"]
 
 # Headers of the system, in small letters.
 HEADERS = [

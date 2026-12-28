@@ -344,7 +344,8 @@ checks, [`TEST_RECORD.md`](docs/dead-air/TEST_RECORD.md) by which runs a person 
 - [`ITEM_DATA.md`](docs/dead-air/ITEM_DATA.md) — the keys of an item, by the code that reads them.
 - [`ANIMATIONS.md`](docs/dead-air/ANIMATIONS.md) — the hands' animations.
 - [`ANIMATION_STUDY.md`](docs/dead-air/ANIMATION_STUDY.md) — how far the present clips carry: motion matching and what goes round it.
-- [`INTERFACE_PLAN.md`](docs/dead-air/INTERFACE_PLAN.md) — how the new interface is to be built: what is kept between frames, facts, screens, old windows.
+- [`INTERFACE.md`](docs/dead-air/INTERFACE.md) — the windows, the HUD and the PDA: view models, what is kept between frames,
+  the look and its themes, the gamepad, layouts, how a window is added.
 - [`LIFE.md`](docs/dead-air/LIFE.md) — the life of the world: people, squads, factions, mutants, the day, goods, the age of the Zone
   and its speed; how it is decided, carried out, saved and tested.
 - [`PDA_3D.md`](docs/dead-air/PDA_3D.md) — the PDA in the hands.

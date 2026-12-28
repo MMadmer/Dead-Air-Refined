@@ -6,9 +6,9 @@
 
 CUIProgressShape::CUIProgressShape() : CUIStatic("CUIProgressShape") {}
 
-void CUIProgressShape::SetPos(float pos) { m_stage = pos; }
+void CUIProgressShape::SetPos(float pos) { Change(m_stage, pos); }
 
-void CUIProgressShape::SetTextVisible(bool b) { m_bText = b; }
+void CUIProgressShape::SetTextVisible(bool b) { Change(m_bText, b); }
 
 void make_rot_tex(Fvector2& pt, float src, float sin_a, float cos_a)
 {
@@ -34,7 +34,7 @@ float calc_color(u32 idx, u32 total, float stage, float max_stage, bool blend)
 void CUIProgressShape::Draw()
 {
     if (m_pBackground)
-        m_pBackground->Draw();
+        m_pBackground->Paint();
 
     CUIStatic* origin = m_pTexture ? m_pTexture : this;
 

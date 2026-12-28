@@ -48,6 +48,23 @@ bool CUIMessageBox::OnMouseAction(float x, float y, EUIMessages mouse_action)
     return inherited::OnMouseAction(x, y, mouse_action);
 }
 
+bool CUIMessageBox::OnKeyboardAction(int dik, EUIMessages keyboard_action)
+{
+    // Of several answers the gamepad presses the one under the focus.
+    if (m_UIButtonNo && dik > XR_CONTROLLER_BUTTON_INVALID && IsBinded(kUI_ACCEPT, dik, EKeyContext::UI))
+        return false;
+    return inherited::OnKeyboardAction(dik, keyboard_action);
+}
+
+// The answer that changes nothing.
+CUI3tButton* CUIMessageBox::Refusal() const { return m_UIButtonCancel ? m_UIButtonCancel : m_UIButtonNo; }
+
+CUIWindow* CUIMessageBox::FirstAnswer() const
+{
+    CUI3tButton* refusal = m_refuse_first ? Refusal() : nullptr;
+    return refusal ? refusal : m_UIButtonYesOk;
+}
+
 bool CUIMessageBox::InitMessageBox(LPCSTR box_template)
 {
     Clear();
@@ -136,6 +153,11 @@ bool CUIMessageBox::InitMessageBox(LPCSTR box_template)
     {
         m_eMessageBoxStyle = MESSAGEBOX_INFO;
     }
+
+    const bool quits = m_eMessageBoxStyle == MESSAGEBOX_QUIT_WINDOWS || m_eMessageBoxStyle == MESSAGEBOX_QUIT_GAME;
+    m_refuse_first = uiXml.ReadAttribInt(str, 0, "refuse_first", quits) != 0;
+    m_grows = uiXml.ReadAttribInt(str, 0, "grows") != 0;
+    m_grown = 0.f;
 
     switch (m_eMessageBoxStyle)
     {
@@ -311,22 +333,18 @@ bool CUIMessageBox::InitMessageBox(LPCSTR box_template)
         m_UIButtonYesOk->SetAccelerator(kENTER, false, 2);
         m_UIButtonYesOk->SetAccelerator(kUI_ACCEPT, false, 3);
     }
-    if (m_UIButtonNo)
+    if (CUI3tButton* refusal = Refusal())
     {
-        if (!m_UIButtonCancel)
-            m_UIButtonNo->SetAccelerator(kQUIT, false, 2);
-        m_UIButtonNo->SetAccelerator(kUI_BACK, false, 3);
-    }
-    if (m_UIButtonCancel)
-    {
-        m_UIButtonCancel->SetAccelerator(kQUIT, false, 2);
-        m_UIButtonCancel->SetAccelerator(kUI_ACTION_1, false, 3);
+        refusal->SetAccelerator(kQUIT, false, 2);
+        refusal->SetAccelerator(kUI_BACK, false, 3);
     }
     if (m_UIButtonCopy)
     {
         m_UIButtonCopy->SetAccelerator(kUI_ACTION_1, false, 2);
     }
 
+    if (m_grows && m_UIStaticText)
+        Grow();
     return true;
 }
 
@@ -425,6 +443,28 @@ void CUIMessageBox::SetText(LPCSTR str)
 {
     R_ASSERT1_CURE(m_UIStaticText, return);
     m_UIStaticText->SetTextST(str);
+    if (m_grows)
+        Grow();
+}
+
+// A text higher than its place makes the box higher: what lies under the text goes down, what runs along the sides follows.
+void CUIMessageBox::Grow()
+{
+    const float room = m_UIStaticText->GetHeight() - m_grown;
+    const float more = _max(m_UIStaticText->TextItemControl()->GetVisibleHeight() - room, 0.f) - m_grown;
+    if (fis_zero(more, 0.5f))
+        return;
+    const float height = GetHeight(), under = m_UIStaticText->GetWndPos().y + m_UIStaticText->GetHeight() - 1.f;
+    for (CUIWindow* child : GetChildWndList())
+    {
+        if (child == m_UIStaticText || child->GetHeight() >= height - 1.f)
+            child->SetHeight(child->GetHeight() + more);
+        else if (child->GetWndPos().y >= under)
+            child->SetWndPos({ child->GetWndPos().x, child->GetWndPos().y + more });
+    }
+    SetWndPos({ GetWndPos().x, GetWndPos().y - more * 0.5f });
+    SetHeight(height + more);
+    m_grown += more;
 }
 
 LPCSTR CUIMessageBox::GetText() const

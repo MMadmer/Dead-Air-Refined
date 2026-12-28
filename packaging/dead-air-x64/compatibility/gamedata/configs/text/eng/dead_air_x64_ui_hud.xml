@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_hud_metres">
+        <text>%d m</text>
+    </string>
+    <string id="st_hud_north">
+        <text>N</text>
+    </string>
+    <string id="st_opt_hud_always">
+        <text>Always</text>
+    </string>
+    <string id="st_opt_hud_need">
+        <text>When needed</text>
+    </string>
+    <string id="st_opt_hud_key">
+        <text>With the tasks key</text>
+    </string>
+    <string id="st_opt_hud_never">
+        <text>Never</text>
+    </string>
+</string_table>

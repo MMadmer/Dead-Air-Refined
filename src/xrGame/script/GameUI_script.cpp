@@ -3,7 +3,7 @@
 #include "xrUICore/Static/UIStatic.h"
 
 #include "interface/GameUI.h"
-#include "interface/UIDialogHolder.h"
+#include "xrInterface/Stage/UIDialogHolder.h"
 
 void CGameUI::script_register(lua_State* luaState)
 {

@@ -42,7 +42,9 @@ void CUIFrameWindow::SetWndSize(const Fvector2& sz)
 
 bool CUIFrameWindow::InitTextureEx(pcstr texture, pcstr shader, bool fatal /*= true*/)
 {
+    Stale();
     string256 buf;
+    TakeLookOf(strconcat(sizeof(buf), buf, texture, "_back"));
 
     const bool back_exist = CUITextureMaster::InitTexture(strconcat(sizeof(buf), buf, texture, "_back"), shader, m_shader, m_tex_rect[fmBK]);
     const bool left_exist = CUITextureMaster::InitTexture(strconcat(sizeof(buf), buf, texture, "_l"), shader, m_shader, m_tex_rect[fmL]);

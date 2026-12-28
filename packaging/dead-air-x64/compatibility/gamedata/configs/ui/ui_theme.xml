@@ -1,107 +1,99 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The interface theme: named colours and named looks every layout may use. A layout node takes
      a look with shape="name" or <shape style="name" .../> (and may set any attribute over it); any
-     colour attribute, of a shape or of a text, may name a colour of the theme as "$name".
+     colour attribute, of a shape or of a text, may name a colour of the theme as "$name", with an
+     alpha of its own as "$name#26".
 
      A mod restyles the interface without touching this file: it ships ui_theme_<anything>.xml in
      configs\ui. Those files are read after this one, in name order, and a colour or a style they
-     define replaces the one of the same name.
+     define replaces the one of the same name. Pictures of the game's own windows are drawn by these
+     looks as well (ui_looks.xml says which by which), so a style replaced here changes them too.
 
      <color name value="#rrggbb[aa]"/>
      <style name base="another style" kind fill line border radius soft segment gap text>
          <highlight/> <pushed/> <checked/> <disabled/>   - the states of a button, a row, a tab
      </style>
      A style's own attributes are its normal look and every state's that does not set them; a state
-     sets only what changes. kind is box (the default) or a pictogram: trefoil, grid, pistol, helmet,
-     cutlery, medkit, gem, gear, sort, biohazard, bolt, flame, psi, claw, bullet, impact, burst,
-     heart, drop, runner, weight, clock, wrench, crosshair, hand, gauge, shield, cartridge, moon,
-     upgrade, pin, keyboard, scales, gasmask (and the stroke glyphs search, check, cross, chevron,
-     star). Lengths are
-     768-line units; segment and gap cut a box into the segmented bars of Dead Air. -->
+     sets only what changes. Lengths are 768-line units. kind is
+       box (the default): fill, line and border, radius, soft; segment and gap cut it into bars;
+       a material: glass (the scratched pane under everything), well (a sunken one), plate (a small
+         dark sheet), slab (the rubbed metal of a button), pressed, rail (steel along its longer
+         side, with threaded collars `ends` long), net (a perforated sheet), raster (the glass of a
+         device), scan (the lines over a portrait). grain is how worn it is (1), depth how far the
+         shade of the edges reaches inside, soot how dark it is, radius the width of the steel frame
+         round a pane, made of `line`;
+       a mark of paint: stencil, torn (sides="lrtb" are the torn ones), crosses (fraction columns,
+         every rows), ticks (one every segment with a gap; from..fraction of them in fill, the rest
+         in line; every n-th is taller);
+       a pictogram: trefoil, grid, pistol, helmet, cutlery, medkit, gem, gear, sort, biohazard, bolt,
+         flame, psi, claw, bullet, impact, burst, heart, drop, runner, weight, clock, wrench,
+         crosshair, hand, gauge, shield, cartridge, moon, upgrade, pin, keyboard, scales, gasmask,
+         globe, again, warning, bin, stand, crouch, paw, exit, stash, swords, grenade, lamp, goggles, pack,
+         sound, radio, rifle, knife, binocular, lock, door, steer, bed, talk, drag, disk, flask, void,
+         and the stroke glyphs search, check, cross, chevron, star; turn is in quarters, clockwise.
+     Over any of them: mark="low|left|top" with mark_size and mark_color, the bar of light of what is
+     chosen; frame="colour" with frame_out, the frame sprayed round what is under the cursor. -->
 <w>
-    <!-- The game's windows: Dead Air's warm near-black, the beige of its text, the orange of its highlights.
-         Two seeds make them - main, the panels' near-black, and accent, the highlights - and the player may
-         choose others (Options -> Game -> Interface). A colour with follow="seed" turns with its seed: its hue
-         moves as the seed's moved, its saturation scales with the seed's, its value moves with the seed's
-         (mode="shade", the default: surfaces) or stays (mode="tint": text, which keeps its contrast). The
-         values written are the theme's own seeds'. Any colour may be named with an alpha of its own:
-         "$accent#26". The menus' palette (sys_*, combo*) follows no seed. -->
-    <seed name="main" value="#15120F"/>
-    <seed name="accent" value="#D4913A"/>
+    <!-- Two seeds make the palette - main, the black of the panels, and accent, the pale ash of what is chosen - and
+         the player may choose others (Options, Interface). A colour with follow="seed" turns with its seed: it takes
+         the seed's hue, its saturation grows with the seed's, and its lightness goes with the seed's in full
+         (mode="light", the accent and its kin), by half (mode="shade", the default: surfaces) or stays (mode="tint":
+         text, which keeps its contrast). The values written are the theme's own seeds'. -->
+    <seed name="main" value="#0E0E0D"/>
+    <seed name="accent" value="#CBC6BA"/>
 
-    <color name="panel" value="#15120FFA" follow="main"/>
-    <color name="panel_edge" value="#4C443AFF" follow="main"/>
-    <color name="card" value="#1D1915F5" follow="main"/>
-    <color name="inset" value="#0D0B09E6" follow="main"/>
-    <color name="inset_edge" value="#2F2A23FF" follow="main"/>
-    <color name="rule" value="#4C443A99" follow="main"/>
-    <color name="blocker" value="#0B0908FF" follow="main"/>
+    <color name="panel" value="#0C0C0BFF" follow="main"/>
+    <color name="panel_edge" value="#393733FF" follow="main"/>
+    <color name="card" value="#131211FF" follow="main"/>
+    <color name="inset" value="#070706EB" follow="main"/>
+    <color name="inset_edge" value="#262421FF" follow="main"/>
+    <color name="rule" value="#35332FE6" follow="main"/>
+    <color name="blocker" value="#050505FF" follow="main"/>
+    <color name="plate" value="#1C1B19FF" follow="main"/>
+    <color name="plate_hover" value="#34322EFF" follow="main"/>
     <color name="shade" value="#00000066"/>
 
-    <color name="text" value="#E6D8BFFF" follow="main" mode="tint"/>
-    <color name="text_dim" value="#A39886FF" follow="main" mode="tint"/>
-    <color name="text_muted" value="#6E665AFF" follow="main" mode="tint"/>
-    <color name="text_dark" value="#14110EFF" follow="main"/>
+    <color name="text" value="#DEDAD1FF" follow="main" mode="tint"/>
+    <color name="text_dim" value="#ABA79EFF" follow="main" mode="tint"/>
+    <color name="text_muted" value="#858178FF" follow="main" mode="tint"/>
+    <color name="text_dark" value="#0E0D0CFF" follow="main"/>
 
-    <color name="accent" value="#D4913AFF" follow="accent"/>
-    <color name="accent_dim" value="#A46D2BFF" follow="accent"/>
-    <color name="accent_soft" value="#D4913A2E" follow="accent"/>
-    <!-- what goes with the item in hand (its ammo, its weapon, its addons): a warmer cousin of the accent -->
-    <color name="related" value="#D9A441FF" follow="accent"/>
+    <color name="accent" value="#CBC6BAFF" follow="accent" mode="light"/>
+    <color name="accent_dim" value="#8F8A7FFF" follow="accent" mode="light"/>
+    <color name="accent_soft" value="#CBC6BA24" follow="accent" mode="light"/>
+    <!-- what goes with the item in hand: its ammunition, its weapon, its addons -->
+    <color name="related" value="#A3ABAFFF" follow="accent" mode="tint"/>
 
-    <!-- the surfaces of buttons, tools, tabs, key caps, menus and hints -->
-    <color name="button_fill" value="#221E19FF" follow="main"/>
-    <color name="button_line" value="#5A5145FF" follow="main"/>
-    <color name="button_off" value="#1A1714FF" follow="main"/>
-    <color name="primary_fill" value="#2A2116FF" follow="main"/>
-    <color name="tool_fill" value="#1C1915FF" follow="main"/>
-    <color name="tool_line" value="#3F382FFF" follow="main"/>
-    <color name="tool_hover" value="#2C261FFF" follow="main"/>
-    <color name="chip_fill" value="#2A2520FF" follow="main"/>
-    <color name="menu_fill" value="#14110EFA" follow="main"/>
-    <color name="tooltip_fill" value="#110E0CF7" follow="main"/>
-    <color name="tip_bar" value="#C9BFAEFF" follow="main" mode="tint"/>
+    <!-- the metal of buttons, menus and hints -->
+    <color name="button_fill" value="#5B5750FF" follow="main"/>
+    <color name="button_line" value="#191816FF" follow="main"/>
+    <color name="button_off" value="#23221FFF" follow="main"/>
+    <color name="button_text" value="#F1EDE4FF" follow="main" mode="tint"/>
+    <color name="primary_fill" value="#5B5750FF" follow="main"/>
+    <color name="tool_fill" value="#1C1B19FF" follow="main"/>
+    <color name="tool_line" value="#262421FF" follow="main"/>
+    <color name="tool_hover" value="#34322EFF" follow="main"/>
+    <color name="chip_fill" value="#1C1B19FF" follow="main"/>
+    <color name="menu_fill" value="#0B0B0AFA" follow="main"/>
+    <color name="tooltip_fill" value="#080807F7" follow="main"/>
+    <color name="tip_bar" value="#CFCAC0FF" follow="main" mode="tint"/>
+    <color name="tick_off" value="#3A3833FF" follow="main"/>
+
+    <!-- the glass of a device -->
+    <color name="screen" value="#0D1011FF" follow="main"/>
+    <color name="screen_edge" value="#2B3133FF" follow="main"/>
+    <color name="screen_ink" value="#CDD3D2FF" follow="main" mode="tint"/>
+    <color name="screen_dim" value="#8B9493FF" follow="main" mode="tint"/>
 
     <!-- what a value means does not follow a seed -->
-    <color name="good" value="#86B36BFF"/>
-    <color name="warn" value="#D9A441FF"/>
-    <color name="bad" value="#D8574BFF"/>
-    <color name="negative" value="#E07A6CFF"/>
-    <color name="health" value="#C8382CFF"/>
-    <color name="satiety" value="#7FA05AFF"/>
+    <color name="good" value="#8FAE74FF"/>
+    <color name="warn" value="#D1A24AFF"/>
+    <color name="bad" value="#CB4A3CFF"/>
+    <color name="negative" value="#D9705FFF"/>
+    <color name="health" value="#B8352AFF"/>
+    <color name="satiety" value="#8A9A63FF"/>
     <color name="damage" value="#D63A2EFF"/>
-    <color name="protection" value="#B3AA9BFF" follow="main" mode="tint"/>
-
-    <!-- surfaces -->
-    <style name="panel" fill="$panel" line="$panel_edge" border="1" radius="4"/>
-    <style name="card" fill="$card" line="$inset_edge" border="1" radius="3"/>
-    <style name="inset" fill="$inset" line="$inset_edge" border="1" radius="3"/>
-    <style name="slot" fill="$inset" line="$inset_edge" border="1" radius="3"/>
-    <style name="rule" fill="$rule"/>
-    <style name="shadow" fill="#000000A6" soft="14" radius="8"/>
-    <style name="portrait_frame" fill="#00000000" line="$panel_edge" border="1" radius="2"/>
-    <style name="blocker" fill="$blocker#D9" line="$inset_edge" border="1" radius="2"/>
-    <style name="slot_highlight" fill="$accent_soft" line="$accent" border="1" radius="3"/>
-    <!-- the dialog window: see-through like Dead Air's own, the partner stays in sight behind it -->
-    <style name="talk_panel" fill="$panel#8C" line="$panel_edge" border="1" radius="4"/>
-    <style name="talk_card" fill="$card#4D" line="$inset_edge" border="1" radius="3"/>
-    <style name="talk_inset" fill="$inset#40" line="$inset_edge" border="1" radius="3"/>
-    <style name="slot_glyph" kind="trefoil" fill="$text#1F"/>
-
-    <!-- buttons: a plain one, the one that does the window's business, a square tool -->
-    <style name="button" fill="$button_fill" line="$button_line" border="1" radius="3" text="$text">
-        <highlight fill="$accent" line="$accent" text="$text_dark"/>
-        <pushed fill="$accent_dim" line="$accent_dim" text="$text_dark"/>
-        <checked fill="$accent_soft" line="$accent" text="$accent"/>
-        <disabled fill="$button_off" line="$inset_edge" text="$text_muted"/>
-    </style>
-    <style name="button_primary" base="button" fill="$primary_fill" line="$accent" text="$accent"/>
-    <style name="tool_button" base="button" fill="$tool_fill" line="$tool_line">
-        <highlight fill="$tool_hover" line="$accent" text="$text"/>
-        <pushed fill="$accent_soft" line="$accent" text="$accent"/>
-        <checked fill="$accent_soft" line="$accent" text="$accent"/>
-    </style>
-    <style name="tool_glyph" fill="#FFFFFFFF"/>
+    <color name="protection" value="#B9B5ABFF" follow="main" mode="tint"/>
 
     <!-- The buttons of the gamepad in use, wherever a hint shows one: the body, its rim, what is written on it, and
          the colours of the face buttons (Xbox: A green, B red, X blue, Y yellow; PlayStation: the cross blue, the
@@ -115,133 +107,289 @@
     <color name="pad_yellow" value="#DDB64CFF"/>
     <color name="pad_pink" value="#CB8DB8FF"/>
 
-    <!-- The game's own windows over the menus - the updates, the bug and crash reports, the content
-         repair, the Mods window - are black panels and light lines with a gold accent, apart from
-         the in-game palette above: sys_* -->
-    <color name="sys_text" value="#ECE9E2FF"/>
-    <color name="sys_muted" value="#9A968CFF"/>
-    <color name="sys_dim" value="#7C786FFF"/>
-    <color name="sys_dark" value="#0B0B0BFF"/>
-    <color name="sys_accent" value="#D2BE73FF"/>
-    <color name="sys_good" value="#7FB069FF"/>
-    <color name="sys_warn" value="#D9A441FF"/>
-    <color name="sys_bad" value="#DC645AFF"/>
-    <!-- The shade under every window over the menu: the system windows', the mods', and over a module's menu
-         screen the one in place of a menu window's own picture (the options, a new game, loading and saving). -->
-    <style name="sys_shade" fill="#00000099"/>
-    <style name="sys_shadow" fill="#000000B3" soft="18" radius="8"/>
-    <style name="sys_panel" fill="#000000F5" line="#E8E6E0CC" border="1" radius="3"/>
-    <style name="sys_rule" fill="#E8E6E033"/>
-    <style name="sys_inset" fill="#FFFFFF0A" line="#E8E6E040" border="1" radius="2"/>
-    <style name="sys_button" fill="#00000000" line="#E8E6E099" border="1" radius="2" text="$sys_text">
-        <highlight fill="#E8E6E0FF" line="#E8E6E0FF" text="$sys_dark"/>
-        <pushed fill="#BDB9AEFF" line="#BDB9AEFF" text="$sys_dark"/>
-        <checked fill="#E8E6E0FF" line="#E8E6E0FF" text="$sys_dark"/>
-        <disabled fill="#00000000" line="#E8E6E02E" text="#5E5B55FF"/>
-    </style>
-    <style name="sys_button_primary" base="sys_button" line="$sys_accent" text="$sys_accent">
-        <highlight fill="$sys_accent" line="$sys_accent" text="$sys_dark"/>
-        <pushed fill="#B8A45EFF" line="#B8A45EFF" text="$sys_dark"/>
-        <checked fill="$sys_accent" line="$sys_accent" text="$sys_dark"/>
-    </style>
-    <style name="sys_field" fill="#FFFFFF0A" line="#E8E6E066" border="1" radius="2">
-        <highlight line="#E8E6E0B3"/>
-        <checked line="#E8E6E0FF"/>
-        <disabled line="#E8E6E02E"/>
-    </style>
-    <style name="sys_check" fill="#FFFFFF0A" line="#E8E6E099" border="1" radius="2">
-        <highlight line="#E8E6E0FF"/>
-        <checked fill="#E8E6E026" line="#E8E6E0FF"/>
-        <disabled line="#E8E6E02E"/>
-    </style>
-    <style name="sys_check_mark" kind="check" fill="$sys_text" border="2"/>
-    <style name="sys_bar_track" fill="#E8E6E014" radius="1"/>
-    <style name="sys_bar_fill" fill="$sys_accent" radius="1"/>
-    <style name="sys_scroll_track" fill="#E8E6E014" radius="1"/>
-    <style name="sys_scroll_thumb" fill="#E8E6E080" radius="1">
-        <highlight fill="#E8E6E0CC"/>
-    </style>
+    <!-- the names the game's own windows over the menus had for the same colours -->
+    <color name="sys_text" value="$text"/>
+    <color name="sys_muted" value="$text_dim"/>
+    <color name="sys_dim" value="$text_muted"/>
+    <color name="sys_dark" value="$text_dark"/>
+    <color name="sys_accent" value="$accent"/>
+    <color name="sys_good" value="$good"/>
+    <color name="sys_warn" value="$warn"/>
+    <color name="sys_bad" value="$bad"/>
 
-    <!-- A drop-down of the menus (CUIComboBox; a layout may name others): the field in its states, the list
-         that opens over everything, a row - under the cursor, the current choice -, the arrow, the list's
-         scroll bar. The menus' palette: it does not follow the interface colours of the game. -->
-    <style name="combo" fill="#000000B3" line="#E8E6E099" border="1" radius="2" text="$sys_text">
-        <highlight line="#E8E6E0FF"/>
-        <pushed fill="#000000D9" line="#E8E6E0FF"/>
-        <disabled fill="#00000073" line="#E8E6E02E" text="#5E5B55FF"/>
+    <!-- A window: a pane in a steel frame. The pane alone; a sheet laid on it; the perforated sheet behind a name;
+         the strip of hints along the lower edge; the steel between the parts, thick and thin. -->
+    <style name="case" kind="glass" fill="$panel" line="$panel_edge" radius="10"/>
+    <style name="panel" kind="glass" fill="$panel" line="$panel_edge" border="0.7"/>
+    <style name="card" kind="glass" fill="$card" line="$inset_edge" border="0.7" grain="0.6" depth="8.5" soot="0.5"/>
+    <style name="net" kind="net" fill="$card"/>
+    <style name="strip" kind="glass" fill="$card" grain="0.6" depth="8.5" soot="0.7"/>
+    <style name="post" kind="rail" fill="$panel_edge"/>
+    <style name="rail" kind="rail" fill="$panel_edge" ends="21.3"/>
+    <style name="bar" kind="rail" fill="$panel_edge" ends="12.8"/>
+    <style name="inset" kind="well" fill="$inset" line="$inset_edge" border="0.7" depth="8.5"/>
+    <style name="slot" kind="plate" fill="$plate"/>
+    <style name="rule" fill="$rule"/>
+    <style name="shadow" fill="#000000D9" soft="30" radius="4"/>
+    <!-- the lines of an old screen over a portrait and its shaded edges -->
+    <style name="portrait_frame" kind="scan" fill="#000000FF" grain="0.7" depth="18"/>
+    <style name="blocker" kind="well" fill="$blocker#C8" line="$inset_edge" border="0.7"/>
+    <style name="slot_highlight" fill="$accent#21" frame="$text"/>
+    <style name="slot_related" fill="$related#1F"/>
+    <!-- the dialog window: see-through like Dead Air's own, the partner stays in sight behind it -->
+    <style name="talk_panel" kind="glass" fill="$panel#CC" line="$panel_edge" radius="10"/>
+    <style name="talk_card" kind="net" fill="$card#99"/>
+    <style name="talk_inset" kind="well" fill="$inset#66" line="$inset_edge" border="0.7"/>
+    <!-- a reply, a line of a choice: the one the player stands on is lit, none stays marked after it -->
+    <style name="talk_answer" fill="#00000000" text="$text_dim">
+        <highlight fill="$accent#17" text="$text" frame="$text"/>
+        <pushed fill="$accent#24" text="$text" frame="$text"/>
+        <checked fill="$accent#17" text="$text"/>
+        <disabled text="$text_muted"/>
     </style>
-    <style name="combo_list" fill="#0A0A0AFF" line="#E8E6E0CC" border="1" radius="2"/>
-    <style name="combo_row" fill="#00000000" radius="2" text="$sys_text">
-        <highlight fill="#E8E6E033" text="#FFFFFFFF"/>
-        <checked fill="#D2BE7314" text="$sys_accent"/>
-    </style>
-    <style name="combo_arrow" kind="chevron" border="1.5"/>
-    <style name="combo_scroll_track" fill="#E8E6E014" radius="1"/>
-    <style name="combo_scroll_thumb" fill="#E8E6E080" radius="1"/>
+    <!-- a person without a portrait, and what a person thinks of the player: the shape says it without the colour -->
+    <style name="portrait_none" kind="gasmask" fill="$text_muted#73"/>
+    <style name="attitude_friend" fill="$good" radius="5.7"/>
+    <style name="attitude_neutral" fill="$warn"/>
+    <style name="attitude_enemy" kind="warning" fill="$bad"/>
+    <!-- the device round the glass of the PDA, the guards of its corners and the rim of the glass; the lines of the old screen
+         over all of its pages; the name of a level on the map and what the buttons of the map stand on -->
+    <style name="pda_body" kind="slab" fill="$plate_hover"/>
+    <style name="pda_guard" kind="plate" fill="$card" line="#000000FF" border="0.7"/>
+    <style name="pda_rim" fill="#000000FF"/>
+    <style name="pda_glass" base="portrait_frame" grain="0.18" depth="12"/>
+    <style name="pda_level_name" fill="#00000073" soft="8" radius="8"/>
+    <style name="pda_tools" fill="$panel#D1"/>
+    <!-- the world behind a window that asks something of the player -->
+    <style name="world_shade" fill="$shade"/>
+    <!-- the hours of a sleep: their ticks, the night after the waking, a slider that is its runner alone -->
+    <style name="track_hours" kind="ticks" fill="$accent" line="$tick_off" every="6"/>
+    <style name="sleep_night" fill="#000000A8"/>
+    <style name="track_bare" kind="ticks" fill="#00000000" line="#00000000"/>
+    <style name="slot_glyph" kind="trefoil" fill="$text_muted#8C"/>
+    <!-- the glass of a device: the PDA, a detector -->
+    <style name="screen" kind="raster" fill="$screen" line="$screen_edge" border="0.7"/>
 
-    <!-- a drop-down and a context menu of the game's windows -->
-    <style name="menu" fill="$menu_fill" line="$panel_edge" border="1" radius="3" soft="1"/>
-    <style name="menu_row" fill="#00000000" radius="2" text="$text_dim">
+    <!-- What lies over the game itself: the strips with torn edges of a notice, a lesson, the hint of one button. -->
+    <style name="notice" kind="torn" fill="$panel#E6" sides="rtb"/>
+    <style name="lesson" kind="torn" fill="$panel#E6" sides="lrtb"/>
+    <style name="prompt" kind="torn" fill="$panel#DB" sides="lr"/>
+    <!-- the strip of hints of a window that has no place for one -->
+    <style name="hint_free" base="prompt"/>
+    <!-- the cursor's frame alone -->
+    <style name="focus" kind="stencil" fill="$text"/>
+    <!-- the wheel of weapons: the world behind it, the shadow under it, the wheel, the place pointed at and its frame, what
+         is in the hands, the rounds of its magazine and what is thrown -->
+    <style name="wheel_shade" fill="$shade"/>
+    <style name="wheel_shadow" fill="#000000CC" soft="36"/>
+    <style name="wheel" kind="wheel" fill="$panel#ED" line="$panel_edge" border="10" gap="5.7"/>
+    <style name="wheel_chosen" kind="sector" fill="$accent#2B" line="$accent#2B"/>
+    <style name="wheel_frame" kind="sector_frame" fill="$text"/>
+    <style name="wheel_held" kind="rim_ticks" fill="$tip_bar" segment="4.48" border="6.4" gap="0.471" from="0.0506"/>
+    <style name="wheel_hand" kind="hand" fill="$text"/>
+    <style name="wheel_rounds" kind="ticks" fill="$tip_bar" line="$tick_off"/>
+    <style name="wheel_stock" kind="grenade" fill="$tip_bar"/>
+
+    <!-- Buttons: the slab that does the window's business, the quiet plate, a square tool. -->
+    <style name="button_primary" kind="slab" fill="$button_fill" text="$button_text">
         <highlight fill="$accent" text="$text_dark"/>
-        <pushed fill="$accent_dim" text="$text_dark"/>
-        <checked fill="$accent_soft" text="$accent"/>
+        <pushed kind="pressed" fill="$button_fill" text="$button_text"/>
+        <checked fill="$accent" text="$text_dark"/>
+        <disabled fill="$button_off" grain="0.45" text="$text_muted"/>
+    </style>
+    <style name="button" base="button_primary" fill="$plate" text="$text">
+        <pushed kind="pressed" fill="$plate" text="$text"/>
+        <disabled fill="$button_off" grain="0.45" text="$text_muted"/>
+    </style>
+    <style name="tool_button" kind="plate" fill="$plate" text="$text">
+        <highlight fill="$plate_hover" frame="$text" frame_out="3.5"/>
+        <pushed fill="$button_fill" text="$button_text" mark="low" mark_size="2.8" mark_color="$accent"/>
+        <checked fill="$button_fill" text="$button_text" mark="low" mark_size="2.8" mark_color="$accent"/>
+        <disabled fill="$plate#8C" text="$text_muted"/>
+    </style>
+    <style name="tool_glyph" fill="#FFFFFFFF"/>
+    <!-- a button of a menu that lies on the picture itself: letters, and the slab only under the cursor -->
+    <style name="menu_button" fill="#00000000" text="$text">
+        <highlight kind="slab" fill="$accent" text="$text_dark"/>
+        <pushed kind="pressed" fill="$button_fill" text="$button_text"/>
+        <checked kind="slab" fill="$accent" text="$text_dark"/>
+        <disabled text="$text_muted"/>
+    </style>
+    <!-- the mark that slides to the chosen line of the main menu and of the pause -->
+    <style name="menu_mark" fill="$accent#0F" frame="$text"/>
+    <!-- a button that stands as such a line beside a window -->
+    <style name="menu_line" fill="#00000000" text="$accent">
+        <highlight fill="$accent#0F" frame="$text" text="$button_text"/>
+        <pushed fill="$accent#17" frame="$text" text="$button_text"/>
+        <disabled text="$text_muted"/>
+    </style>
+    <style name="tab" kind="plate" fill="$plate#8C" text="$text_dim">
+        <highlight fill="$plate#F2" text="$text" frame="$text"/>
+        <pushed kind="slab" fill="$button_fill" text="$button_text" mark="low" mark_size="2.8" mark_color="$accent"/>
+        <checked kind="slab" fill="$button_fill" text="$button_text" mark="low" mark_size="2.8" mark_color="$accent"/>
+        <disabled text="$text_muted"/>
+    </style>
+
+    <!-- An entry of text or a drop-down, a box with a tick, a slider: its scale and its runner. -->
+    <style name="field" kind="well" fill="$inset" line="$panel_edge" border="0.7" depth="5.7" text="$text">
+        <highlight line="$accent" border="1.4" frame="$text" frame_out="3.5"/>
+        <pushed line="$accent" border="1.4"/>
+        <checked line="$accent" border="1.4"/>
+        <disabled fill="$inset#99" line="$inset_edge" text="$text_muted"/>
+    </style>
+    <style name="check" fill="$inset" line="$panel_edge" border="1.4">
+        <highlight line="$text" frame="$text" frame_out="3.5"/>
+        <pushed fill="$accent" line="$panel_edge"/>
+        <checked fill="$accent" line="$panel_edge"/>
+        <disabled fill="$inset#99" line="$inset_edge"/>
+    </style>
+    <style name="check_mark" kind="check" fill="$text_dark" border="2"/>
+    <style name="slider" kind="ticks" fill="$accent" line="$tick_off" segment="4.25" gap="2.1">
+        <disabled fill="$accent_dim#80"/>
+    </style>
+    <style name="slider_runner" kind="slab" fill="$button_fill">
+        <highlight fill="$accent"/>
+        <pushed fill="$accent"/>
+        <checked fill="$accent"/>
+        <disabled fill="$button_off"/>
+    </style>
+
+    <!-- a drop-down and a context menu, their rows, the rows of a list -->
+    <style name="menu" kind="glass" fill="$menu_fill" line="$panel_edge" border="0.7" grain="0.6" soot="0.4"/>
+    <style name="menu_row" fill="#00000000" text="$text_dim">
+        <highlight fill="$accent#17" text="$text" frame="$text"/>
+        <pushed fill="$accent#24" text="$text"/>
+        <checked fill="$accent#24" text="$text" mark="left" mark_size="2.8" mark_color="$accent"/>
+        <disabled text="$text_muted"/>
+    </style>
+    <style name="row" base="menu_row" text="$text"/>
+    <!-- a row of the options, lit whole with the control in it, and the controls that light no frame of their own there -->
+    <style name="option_row" fill="#00000000" text="$text">
+        <highlight fill="$accent#17" frame="$text"/>
+    </style>
+    <!-- one of several controls, each with a frame of its own -->
+    <style name="option_row_many" fill="#00000000" text="$text">
+        <highlight fill="$accent#17"/>
+    </style>
+    <!-- a page of the options, and the seconds left to keep a picture -->
+    <style name="option_page" fill="#00000000" text="$text_dim">
+        <highlight fill="$accent#0F" text="$text" frame="$text"/>
+        <pushed kind="slab" fill="$button_fill" text="$button_text" mark="left" mark_size="2.8" mark_color="$accent"/>
+        <checked kind="slab" fill="$button_fill" text="$button_text" mark="left" mark_size="2.8" mark_color="$accent"/>
+        <disabled text="$text_muted"/>
+    </style>
+    <style name="keep_scale" kind="ticks" fill="$accent" line="$tick_off" segment="20.6" gap="3.6"/>
+    <style name="option_field" base="field">
+        <highlight line="$panel_edge" border="0.7" frame="#00000000"/>
+    </style>
+    <style name="option_check" base="check">
+        <highlight line="$panel_edge" frame="#00000000"/>
     </style>
     <!-- a row of a list whose choice is shown by marks of its own (the carcass's parts) -->
-    <style name="list_row_marks" fill="#00000000" radius="2" text="$text">
-        <highlight fill="#FFFFFF10"/>
+    <style name="list_row_marks" fill="#00000000" text="$text">
+        <highlight fill="$accent#17" frame="$text"/>
     </style>
+    <!-- a row that stays chosen while its words or its picture are beside it, and the cross over the picture of a
+         damaged save -->
+    <style name="list_row_chosen" fill="#00000000" text="$text_dim">
+        <highlight fill="$accent#0F" frame="$text" text="$text"/>
+        <checked fill="$accent#17" text="$text"/>
+    </style>
+    <style name="save_damaged" kind="cross" fill="$bad" border="4"/>
+
+    <!-- The windows over the menus: the shade under every one of them, over a module's menu screen also in place of a
+         menu window's own picture (the options, a new game, loading and saving), and the names of their parts. -->
+    <style name="sys_shade" fill="#00000099"/>
+    <style name="sys_shadow" base="shadow"/>
+    <style name="sys_panel" base="case"/>
+    <style name="sys_rule" base="rule"/>
+    <style name="sys_inset" base="inset"/>
+    <style name="sys_button" base="button"/>
+    <style name="sys_button_primary" base="button_primary"/>
+    <style name="sys_field" base="field"/>
+    <style name="sys_check" base="check"/>
+    <style name="sys_check_mark" base="check_mark"/>
+    <style name="sys_bar_track" fill="#00000000"/>
+    <style name="sys_bar_fill" kind="ticks" fill="$accent" line="$tick_off" segment="3.55" gap="1.42"/>
+    <style name="sys_scroll_track" fill="$panel_edge#66"/>
+    <style name="sys_scroll_thumb" kind="slab" fill="$accent_dim" grain="0.8">
+        <highlight fill="$accent"/>
+        <pushed fill="$accent"/>
+    </style>
+    <style name="combo" base="field"/>
+    <style name="combo_list" base="menu"/>
+    <style name="combo_row" base="menu_row"/>
+    <style name="combo_arrow" kind="chevron" border="1.5"/>
+    <style name="combo_scroll_track" base="sys_scroll_track"/>
+    <style name="combo_scroll_thumb" base="sys_scroll_thumb"/>
+    <!-- the arrows at the ends of a scroll bar, of a spinner, of a list turned page by page -->
+    <style name="arrow_down" kind="chevron" fill="$text_dim" border="1.5">
+        <highlight fill="$text"/>
+        <pushed fill="$accent"/>
+        <checked fill="$accent"/>
+        <disabled fill="$text_muted#80"/>
+    </style>
+    <style name="arrow_left" base="arrow_down" turn="1"/>
+    <style name="arrow_up" base="arrow_down" turn="2"/>
+    <style name="arrow_right" base="arrow_down" turn="3"/>
+    <!-- a thin scroll bar (scroll_bar_shape.xml) -->
+    <style name="scroll_track" base="sys_scroll_track"/>
+    <style name="scroll_thumb" base="sys_scroll_thumb"/>
 
     <!-- the hint over an item, a button, a sensor -->
-    <style name="tooltip" fill="$tooltip_fill" line="$panel_edge" border="1" radius="3"/>
-    <style name="tooltip_rule" fill="$rule"/>
+    <style name="tooltip" kind="glass" fill="$tooltip_fill" line="$panel_edge" border="0.7" grain="0.8" soot="0"
+        mark="top" mark_size="2.1" mark_color="$accent_dim"/>
+    <style name="tooltip_rule" base="rule"/>
 
-    <!-- bars: Dead Air's segments, the track a shade of the fill -->
-    <style name="bar_track" fill="#FFFFFF12" segment="3" gap="1"/>
-    <style name="bar_fill" fill="#FFFFFFFF" segment="3" gap="1"/>
-    <style name="bar_thin_track" fill="#FFFFFF14" segment="2" gap="1"/>
-    <style name="bar_thin_fill" fill="#FFFFFFFF" segment="2" gap="1"/>
-    <style name="tip_bar_track" fill="#FFFFFF14" segment="3" gap="1"/>
-    <style name="tip_bar_fill" fill="$tip_bar" segment="3" gap="1"/>
-    <!-- the player's load: the track, the load, a mark at each limit of movement -->
-    <style name="load_track" fill="#FFFFFF12" radius="1"/>
-    <style name="load_fill" fill="#FFFFFFFF" radius="1"/>
+    <!-- Every quantity is a scale of ticks; the ones not lit are its track. -->
+    <style name="bar_track" fill="#00000000"/>
+    <style name="bar_fill" kind="ticks" fill="#FFFFFFFF" line="$tick_off" segment="3.55" gap="1.42"/>
+    <style name="bar_thin_track" base="bar_track"/>
+    <style name="bar_thin_fill" base="bar_fill"/>
+    <style name="tip_bar_track" base="bar_track"/>
+    <style name="tip_bar_fill" base="bar_fill" fill="$tip_bar"/>
+    <!-- the player's load: a ruler, and a mark at each limit of movement -->
+    <style name="load_track" base="bar_track"/>
+    <style name="load_fill" kind="ticks" fill="#FFFFFFFF" line="$tick_off" segment="4.25" gap="2.1" every="5"/>
     <style name="load_mark" fill="$text_dim"/>
+    <style name="bar_health" base="bar_fill" fill="$health"/>
+    <style name="bar_power" base="bar_fill" fill="$tip_bar"/>
+    <!-- how worn a thing is: the comb between its two brackets -->
+    <style name="wear" base="bar_fill"/>
 
-    <!-- the cells of an item grid -->
-    <style name="cell" fill="#FFFFFF06" line="#FFFFFF0C" border="1" radius="2"/>
-    <style name="cell_item" fill="#FFFFFF0D" line="#FFFFFF1A" border="1" radius="2"/>
-    <style name="cell_selected" fill="$accent#26" line="$accent" border="1" radius="2"/>
-    <style name="cell_marked" fill="$good#1F" line="$good#99" border="1" radius="2"/>
-    <style name="cell_related" fill="$related#1C" line="$related#80" border="1" radius="2"/>
-    <style name="cell_blocked" fill="$bad#26" line="$bad#99" border="1" radius="2"/>
-
-    <!-- where a hit came from (ui/UIDamageIndicator): the arc round the crosshair - its colour and opacity at the
-         hardest hit, border its thickness, gap its width round the ring in radians -->
-    <style name="damage_arc" kind="hit_arc" fill="$damage#E6" border="9" gap="0.5" soft="1.5"/>
-    <style name="cell_drop" fill="$accent#1F" line="$accent" border="1" radius="2"/>
-    <style name="badge" fill="$inset#D9" line="$panel_edge#B3" border="1" radius="2"/>
+    <!-- The item grid is engraved in the pane: a small cross where cells meet. The states of what lies in it. -->
+    <style name="cell_grid" kind="crosses" fill="$accent#29"/>
+    <style name="cell" fill="#00000000"/>
+    <style name="cell_item" fill="#00000000"/>
+    <style name="cell_selected" fill="$accent#21" frame="$text"/>
+    <style name="cell_marked" fill="$good#29"/>
+    <style name="cell_related" fill="$related#29"/>
+    <style name="cell_blocked" fill="$bad#29"/>
+    <style name="cell_drop" fill="$accent#21" frame="$text"/>
+    <style name="badge" fill="#000000B8"/>
     <!-- over the icons: an item picked for a comparison, and what cannot join it -->
-    <style name="cell_picked" fill="$accent#14" line="$accent" border="2" radius="3"/>
-    <style name="cell_dim" fill="$blocker#B8" radius="2"/>
+    <style name="cell_picked" fill="#00000000" line="$accent" border="1.4"/>
+    <style name="cell_tick" fill="$accent"/>
+    <style name="cell_tick_sign" base="check_mark"/>
+    <style name="cell_dim" fill="$panel#A6"/>
 
-    <!-- the comparison: the shade over the menu, a column, the winner's, every other row, the star -->
-    <style name="compare_shade" fill="#000000A0"/>
-    <style name="compare_column" fill="#FFFFFF07" line="#FFFFFF12" border="1" radius="3"/>
-    <style name="compare_column_winner" fill="$accent#1C" line="$accent" border="1" radius="3"/>
-    <style name="compare_row" fill="#FFFFFF06" radius="2"/>
-    <style name="compare_badge" kind="star" fill="$accent"/>
-    <style name="tab" base="button" fill="$tool_fill" line="$tool_line" text="$text_dim">
-        <highlight fill="$tool_hover" line="$accent" text="$text"/>
-        <pushed fill="$accent_soft" line="$accent" text="$accent"/>
-        <checked fill="$accent_soft" line="$accent" text="$accent"/>
-    </style>
+    <!-- The HUD, which has no plates: a sign and the shade under it, the shade under words and under a corner of news,
+         the scales of health and strength, the ring of a key that has to be held and the ring of a save. -->
+    <style name="hud_sign" kind="hand" fill="$text" line="#000000B3" border="3.6"/>
+    <style name="hud_haze" fill="#00000080" soft="8" radius="8"/>
+    <style name="hud_news" fill="#0000008C" soft="24" radius="4"/>
+    <style name="hud_scale" kind="ticks" fill="#FFFFFFFF" line="#8582786B" segment="4.98" gap="2.13"/>
+    <style name="hud_hold" kind="rim_ticks" fill="$text" segment="3.16" border="3.55"/>
+    <style name="hud_save" kind="rim_ticks" fill="#FFFFFFFF" segment="2.4" border="3.55"/>
 
-    <!-- the panel of hotkeys: a key on its key cap -->
-    <style name="key_chip" fill="$chip_fill" line="$button_line" border="1" radius="3"/>
+    <!-- where a hit came from: the arc round the crosshair - its colour and opacity at the hardest hit, border its
+         thickness, gap its width round the ring in radians, radius how far apart its ticks stand (none: one band),
+         line the shade under them -->
+    <style name="damage_arc" kind="hit_arc" fill="$damage" line="#000000B0" border="14.2" gap="0.84" radius="3.55"/>
 
-    <!-- a thin scroll bar (scroll_bar_shape.xml) -->
-    <style name="scroll_track" fill="#FFFFFF0A" radius="1"/>
-    <style name="scroll_thumb" fill="$text#66" radius="1">
-        <highlight fill="$accent"/>
-    </style>
+    <!-- the shade over the menu behind the comparison -->
+    <style name="compare_shade" fill="#000000B8"/>
+
+    <!-- a key of the keyboard -->
+    <style name="key_chip" kind="plate" fill="$chip_fill" line="$accent_dim" border="0.7" grain="0.7"/>
 </w>

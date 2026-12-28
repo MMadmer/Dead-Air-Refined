@@ -43,6 +43,7 @@
 #include "object/Screen.h"
 #include "object/seats/SeatDef.h"
 #include "object/seats/SeatOccupant.h"
+#include "xrInterface/Model/Hud.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "base/inventory_space.h"
 #include "base/xrMessages.h"
@@ -250,8 +251,11 @@ void CActor::IR_OnMouseWheel(float x, float y)
 void CActor::IR_OnKeyboardRelease(int cmd)
 {
     m_command.Release(static_cast<EGameActions>(cmd));
+    const bool was_on_body = cmd == kUSE && LetUseGo();
     if (!g_Alive())
         return;
+    if (was_on_body)
+        UsePointed();
 
     if (cmd == kUSE && !psActorFlags.test(AF_MULTI_ITEM_PICKUP))
         m_bPickupMode = false;
@@ -299,6 +303,7 @@ void CActor::HoldAction(EGameActions action, float depth)
         if (eacFreeLook != cam_active)
             cam_Active()->Move(action, 0, GetLookFactor());
         break;
+    case kUSE: HoldUse(); break;
     default: m_command.Hold(action, depth); break;
     }
 }
@@ -440,6 +445,16 @@ void CActor::ActorUse()
             return;
     }
 
+    if (pInput->IsCurrentInputTypeController() && PointsAtBodyToDrag())
+    {
+        m_use_held = 0.f;
+        return;
+    }
+    UsePointed();
+}
+
+void CActor::UsePointed()
+{
     if (CGameObject* const object = m_focus.Object(); object && !object->cast_inventory_item())
         object->use(this);
 
@@ -474,6 +489,38 @@ void CActor::ActorUse()
     case Interaction::Kind::Item:
     case Interaction::Kind::None: break;
     }
+}
+
+bool CActor::PointsAtBodyToDrag()
+{
+    CGameObject* const object = m_focus.Object();
+    const auto* const body = smart_cast<const CPhysicsShellHolder*>(object);
+    return body && body->CanBeCarried() && object->interaction(*this).kind == Interaction::Kind::Body;
+}
+
+void CActor::HoldUse()
+{
+    if (m_use_held < 0.f)
+        return;
+    constexpr float drags_after = 0.45f;
+    m_use_held += Device.fTimeDelta;
+    const bool points = PointsAtBodyToDrag();
+    if (points && m_use_held < drags_after)
+    {
+        ui::hud().holding = m_use_held / drags_after;
+        return;
+    }
+    LetUseGo();
+    if (points)
+        CarryPointed();
+}
+
+bool CActor::LetUseGo()
+{
+    if (std::exchange(m_use_held, -1.f) < 0.f)
+        return false;
+    ui::hud().holding = 0.f;
+    return true;
 }
 
 bool CActor::CarryPointed()

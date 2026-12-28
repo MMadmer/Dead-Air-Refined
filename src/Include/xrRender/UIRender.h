@@ -2,6 +2,7 @@
 #define UIRender_included
 #pragma once
 #include "xrCore/xr_types.h"
+#include "xrCore/_vector2.h"
 
 #include <span>
 
@@ -32,9 +33,45 @@ struct UIShapeQuad
     float mode[4]; // xms_ui_shape.ps names them
 };
 
+// A place in what a surface holds: how many commands, corners and shapes stand before it.
+struct UIMark
+{
+    u32 command{}, corner{}, shape{};
+
+    UIMark operator+(const UIMark& o) const { return {command + o.command, corner + o.corner, shape + o.shape}; }
+    UIMark operator-(const UIMark& o) const { return {command - o.command, corner - o.corner, shape - o.shape}; }
+};
+
+// How a part of a surface stands apart from what was drawn: nothing is drawn anew for it.
+struct UIMotion
+{
+    Fvector2 offset{};      // pixels of the screen
+    u32 tint{0xFFFFFFFF};   // the colours are multiplied by it
+    float scale{1.f};       // the distances from the corner of the screen are multiplied by it before the offset
+
+    bool operator==(const UIMotion& o) const
+    {
+        return offset.x == o.offset.x && offset.y == o.offset.y && tint == o.tint && scale == o.scale;
+    }
+};
+
+// What the interface cost since the numbers were last taken.
+struct UIDrawStats
+{
+    u32 opened{};         // surfaces drawn anew
+    u32 commands{};       // given by windows
+    u32 taken{};          // commands copied from what a surface held
+    u32 joined{};         // orders worked out
+    u32 calls{};          // of the video card
+    u64 bytes{};          // written for the video card
+};
+
 // What the interface draws joins one list, and the renderer draws the list when a layer of the interface is complete.
 // Two things that do not overlap may change their order in it, so everything of one shader is one call wherever the
 // order cannot be seen.
+//
+// A surface keeps what was drawn into it, in the memory of the video card too: shown again, it costs its calls alone. What
+// is drawn with no surface open is of this frame only and keeps its place among the surfaces shown.
 class IUIRender
 {
 public:
@@ -42,6 +79,13 @@ public:
     {
         pttTL,
         pttLIT
+    };
+
+    enum class Picture : u8
+    {
+        Drawn,
+        Coming, // it is being made
+        None    // no picture can show the model
     };
 
 public:
@@ -62,11 +106,36 @@ public:
     virtual void DrawShapes(IUIShader& shader, std::span<const UIShapeQuad> shapes) = 0;
 
     // Draws the model over the rectangle (screen pixels, one texel of the picture to each); `upright` stands the picture
-    // on its left end. False while the picture is being made, and for a model that no picture can show.
-    virtual bool DrawModelPicture(const UIModelPicture& /*model*/, const Irect& /*rect*/, bool /*upright*/, u32 /*color*/)
+    // on its left end.
+    virtual Picture DrawModelPicture(const UIModelPicture& /*model*/, const Irect& /*rect*/, bool /*upright*/, u32 /*color*/)
     {
-        return false;
+        return Picture::None;
     }
+
+    // Numbers of surfaces and of motions are never zero.
+    virtual u32 MakeSurface() = 0;
+    virtual void DropSurface(u32 surface) = 0;
+    // What is drawn from here on is the surface's, until CloseSurface; what it held before can be taken from it. False when
+    // it holds nothing any more. One surface is open at a time, and nothing of pttLIT is drawn into it.
+    virtual bool OpenSurface(u32 surface) = 0;
+    virtual void CloseSurface() = 0;
+    // The end of what the open surface holds.
+    virtual UIMark Mark() const = 0;
+    // Puts a part of what the surface held when it was opened at its end.
+    virtual void Take(const UIMark& from, const UIMark& to) = 0;
+    // Draws the surface here. False when it holds nothing any more: it was not shown for long, or the device was lost.
+    virtual bool ShowSurface(u32 surface) = 0;
+    // The first command that differs from what the surface held when it was opened; u32(-1) when none does.
+    virtual u32 SurfaceDiffers(u32 surface) const = 0;
+
+    virtual u32 MakeMotion() = 0;
+    virtual void DropMotion(u32 motion) = 0;
+    virtual void SetMotion(u32 motion, const UIMotion& value) = 0;
+    // What is drawn between the two stands under the motion, and under the one around it.
+    virtual void BeginMotion(u32 motion) = 0;
+    virtual void EndMotion() = 0;
+
+    virtual UIDrawStats TakeStats() = 0;
 
     // An array of square pages of RGBA texels, two or more, for shaders to name ("$user$..."). One of that name gets
     // more of them and keeps what they hold; without the memory for it, and then false is the answer, it stays as it is.

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\hud_layout.py: change it there. -->
+<w>
+    <!-- for a slot_hud.script of a mod: the game draws the belt itself (maingame.xml, artefact_panel) -->
+    <static_slot_back x="176.36" y="713.96" width="156.44" height="24.18">
+        <slot_1 x="0" y="0" width="24.18" height="24.18" stretch="1">
+            <texture>ui_hud_icon_artefact</texture>
+        </slot_1>
+        <slot_2 x="31.29" y="0" width="24.18" height="24.18" stretch="1">
+            <texture>ui_hud_icon_artefact</texture>
+        </slot_2>
+        <slot_3 x="62.58" y="0" width="24.18" height="24.18" stretch="1">
+            <texture>ui_hud_icon_artefact</texture>
+        </slot_3>
+        <slot_4 x="93.87" y="0" width="24.18" height="24.18" stretch="1">
+            <texture>ui_hud_icon_artefact</texture>
+        </slot_4>
+        <slot_5 x="125.16" y="0" width="24.18" height="24.18" stretch="1">
+            <texture>ui_hud_icon_artefact</texture>
+        </slot_5>
+    </static_slot_back>
+</w>

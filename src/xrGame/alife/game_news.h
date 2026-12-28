@@ -21,6 +21,11 @@ struct GAME_NEWS_DATA : public ISerializable
     shared_str news_text;
     shared_str texture_name;
     ALife::_TIME_ID receive_time;
+
+    // For the HUD at the moment it is told, and in no save: the section of the thing it is about and how many of it, or
+    // how much money when there is none; less than 0: given away.
+    shared_str thing;
+    int count{};
 };
 
 // The newest of what the player was told, in the order it came. The number of an entry stays its own however many older

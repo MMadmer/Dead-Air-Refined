@@ -1,0 +1,108 @@
+--------------------------------
+----- Written by Darryl123 -----
+--------------------------------
+
+---------------------
+----- Callbacks -----
+---------------------
+
+-- Initialises callbacks.
+function on_game_start()
+	RegisterScriptCallback("actor_on_item_use", actor_on_item_use)
+	RegisterScriptCallback("actor_on_item_take", actor_on_item_take)
+end
+
+-- Called when an item is used.
+function actor_on_item_use(item)
+	if (item:section() == "itm_guide_usb_1" or item:section() == "itm_guide_usb_2") then
+		unlock_article()
+	end
+end
+
+function actor_on_item_take(item)
+	if (item:section() == "letter_memoirs_1_of_2") then
+		unlock_article("encyclopedia_documents_letter_memoirs_1_of_2")
+	end
+	
+	if (item:section() == "letter_memoirs_2_of_2") then
+		unlock_article("encyclopedia_documents_letter_memoirs_2_of_2")
+	end
+end
+
+--------------------------------
+----- Article Manipulation -----
+--------------------------------
+
+-- Jumps straight to a specific article.
+function set_article(section)
+	-- Instance of the guide object.
+	local guide = ui_pda_encyclopedia_tab.get_ui()
+	
+	-- Return if no section or guide exist.
+	if not (section and guide) then
+		return
+	end
+	
+	-- Discover the category of the article.
+	local article = nil
+	local category = nil
+	for index1 = 1, #guide.categories do
+		category = guide.categories[index1]
+		-- Determine if the article is in this category.
+		if (category) then
+			for index2 = 1, #category.articles do
+				article = category.articles[index2]
+				-- Set the category and article if correct.
+				if (article and article == section) then
+					guide:SelectCategory(index1)
+					guide:SelectArticle(index1, index2)
+					return
+				end
+			end
+		end
+	end
+	
+end
+
+-- Unlocks an article for the player.
+-- A random one will be chosen if nothing is specified.
+function unlock_article(section)
+	
+	-- Instance of the guide object.
+	local guide = ui_pda_encyclopedia_tab.get_ui()
+	
+	-- Instance of the locked article table.
+	local locked_articles = guide.locked
+	
+	-- Return if all articles have been unlocked.
+	if (#locked_articles == 0) then
+		return
+	end
+	
+	-- Select a random article if no section was provided, otherwise determine the section index.
+	local index = nil
+	if (not section) then
+		index = math.random(#locked_articles)
+		section = locked_articles[index]
+	else
+		for k, v in ipairs(locked_articles) do
+			if (v == section) then
+				index = k
+				break
+			end
+		end
+	end
+	
+	if (index) then
+		
+		-- Update the required tables.
+		table.remove(locked_articles, index)
+		xr_statistic.actor_statistic.guide_articles[section] = true
+		
+		-- Notify the player and update the PDA selection.
+		news_manager.send_tip(db.actor, "pda_btn_encyclopedia_notify", nil, "guide_unlock", nil, nil)
+		set_article(section)
+		
+	end
+	
+end

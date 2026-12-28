@@ -46,10 +46,10 @@ void UIHint::set_text(LPCSTR text)
 {
     if (!text || !xr_strlen(text))
     {
-        m_visible = false;
+        Change(m_visible, false);
         return;
     }
-    m_visible = true;
+    Change(m_visible, true);
     m_text->SetText(text);
     m_text->AdjustHeightToText();
 

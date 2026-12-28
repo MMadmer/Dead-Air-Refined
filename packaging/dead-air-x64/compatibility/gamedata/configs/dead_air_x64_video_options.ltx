@@ -1,120 +1,156 @@
-; Options -> Video: how the list is laid out (ui_mm_opt_video.script).
+; Options: the rows of the screen and of the picture (scripts\ui_mm_opt_video.script). How a row is written is said
+; in scripts\dead_air_x64_option_list.script, where it lies in dead_air_x64_option_pages.ltx.
 ;
-; Every row is one setting, bound to a console command by a node of its own in the xml
-; (configs\ui\ui_mm_opt.xml and ui_mm_opt_16.xml, <video_page>): the control of row <row> is the
-; node <control>_<row>, and its options_item names the command, the options group and what a change
-; needs (vid restart, game restart, applied at once). Only a node can bind a control, and only a
-; bound combo lists a command's values, so that part cannot live here. This file says which rows
-; there are, in which subsection and in what order:
+; The control of a row that had a node before is still that node of <video_page> in configs\ui\ui_mm_opt.xml and
+; ui_mm_opt_16.xml, <kind>_<row>: its options_item names the command, the options group and what a change needs. The
+; others are made here. The hint of a row is the string st_da_x64_video_hint_<row>.
 ;
-;   [rows]             <row> = <control>, <console command>[, <readout format>]
-;                      control is list, check or track. The command is the one the node binds: a
-;                      row whose command the running renderer does not register is left out (a combo
-;                      bound to a missing command stops the game). A track with a format shows its
-;                      value beside it, string.format(format, value).
-;   [groups] order     subsections in this order; the header is the string ui_mm_grp_<id>.
-;   [group_<id>] rows  rows of a subsection in this order. A row of [rows] that no subsection lists
-;                      goes to the end of the last one.
-;   [captions]         <row> = caption string id; a row without a line here uses ui_mm_<row>.
-;   [caps]             <row> = <key>: the row is shown only when the renderer reports <key>=1 in its
-;                      capabilities (console command r__caps, "key=value;key=value").
-;
-; The hint of a row is the string st_da_x64_video_hint_<row>.
-;
-; Lists rather than one key per line: the engine hands the lines of a section back sorted, and a
-; module's .ltxp can append to a list (+order = ..., +rows = ...).
+; On top of the common sections:
+;   [caps]                  <row> = <key>: the row is there only when the renderer reports <key>=1 in its
+;                           capabilities (console command r__caps, "key=value;key=value").
+;   [color_presets] order   sets of numbers for the colours of the picture, in the order of the list; the name of one
+;                           is the string ui_mm_color_preset_<id>. A module's .ltxp adds its own (+order = <id>).
+;   [color_preset_<id>]     <row> = <number>, for any sliders of this file.
 
 [rows]
-resolution           = list,  vid_mode
-window_mode          = list,  vid_window_mode
+monitor              = list,  vid_monitor, depend=vid, tokens=2, stays=1
+resolution           = list,  vid_mode, stays=1
+window_mode          = list,  vid_window_mode, stays=1
 fps_limit            = list,  vid_fps_limit
 vsync                = list,  rs_vsync
 low_latency          = list,  r__low_latency
+fps_counter          = check, rs_fps, depend=runtime
 hdr                  = list,  r__hdr_output
-hdr_paper_white      = track, r__hdr_paper_white, %.0f
-hdr_peak             = track, r__hdr_peak, %.0f
-preset               = list,  _preset
-grass_distance       = list,  r__grass_distance
-aa                   = list,  r__aa
-fsr                  = list,  r__fsr
-dlss                 = list,  r__dlss
+hdr_paper_white      = track, r__hdr_paper_white, %.0f, zero=st_opt_hdr_system
+hdr_peak             = track, r__hdr_peak, %.0f, zero=st_opt_hdr_system
+; One list over the three upscalers and one for the quality of the chosen one; the lists of their commands lie behind.
+upscaler             = own
+upscale_quality      = own
+fsr                  = list,  r__fsr, behind=upscaler
+dlss                 = list,  r__dlss, behind=upscaler
+xess                 = list,  r__xess, behind=upscaler
 dlss_model           = list,  r__dlss_model
-xess                 = list,  r__xess
-framegen             = list,  r__framegen
+aa                   = list,  r__aa
 upscale_sharpness    = track, r__upscale_sharpness, %.2f
+framegen             = list,  r__framegen
+preset               = own,   _preset
+preset_list          = list,  _preset, node=video_page:list_preset, behind=preset, stays=1
+grass_distance       = list,  r__grass_distance
+detail_height        = track, r__detail_height, %.1f
 rt_reflections       = check, r__rt_reflections
 rt_shadows           = check, r__rt_shadows
 rtao                 = check, r__rtao
 rt_gi                = check, r__rt_gi
 rt_quality           = list,  r__rt_quality
-gamma                = track, rs_c_gamma, %.2f
-contrast             = track, rs_c_contrast, %.2f
-brightness           = track, rs_c_brightness, %.2f
-fov                  = track, fov, %.0f
-hud_fov              = track, hud_fov, %.2f
-detail_height        = track, r__detail_height, %.1f
-sun_shafts           = track, r2_sss_intensity, %.1f
-sharp                = track, r2_lumasharpen, %.1f
-bloom                = track, r2_ls_bloom_kernel_scale, %.1f
-aberration           = track, r2_aberration_val, %.1f
-dof                  = check, r2_dof_enable
-motion_blur          = check, r__mblur
-technicolor          = check, r2_technicolor
-vignette             = check, r2_vignette
+color_preset         = own
 color_r              = track, r__color_base_r, %.2f
 color_g              = track, r__color_base_g, %.2f
 color_b              = track, r__color_base_b, %.2f
 vibrance             = track, r2_vibrance_val, %.2f
+gamma                = track, rs_c_gamma, %.2f
+contrast             = track, rs_c_contrast, %.2f
+brightness           = track, rs_c_brightness, %.2f
+technicolor          = check, r2_technicolor
+fov                  = track, fov, %.0f
+hud_fov              = track, hud_fov, %.2f
+sun_shafts           = track, r2_sss_intensity, %.1f
+bloom                = track, r2_ls_bloom_kernel_scale, %.1f
+lens_flare           = own,   disable_lens_flare
+dof                  = check, r2_dof_enable
+motion_blur          = check, r__mblur
+sharp                = track, r2_lumasharpen, %.1f
+aberration           = track, r2_aberration_val, %.1f
+vignette             = check, r2_vignette
 
+; Sections of modules: +order = <id>, [group_<id>] +rows = <row>.
 [groups]
-order = screen, quality, aa, rtx, image, effects, color
-
-[group_screen]
-rows = resolution, window_mode, fps_limit, vsync, low_latency, hdr, hdr_paper_white, hdr_peak
-
-[group_quality]
-rows = preset, grass_distance
-
-[group_aa]
-rows = aa, fsr, dlss, dlss_model, xess, framegen, upscale_sharpness
-
-; Ray tracing: its own category, never part of a quality preset (greyed on a card without it).
-[group_rtx]
-rows = rt_reflections, rt_shadows, rt_gi, rtao, rt_quality
-
-[group_image]
-rows = gamma, contrast, brightness, fov, hud_fov
-
-[group_effects]
-rows = detail_height, sun_shafts, sharp, bloom, aberration, dof, motion_blur, technicolor, vignette
-
-[group_color]
-rows = color_r, color_g, color_b, vibrance
+order =
 
 [captions]
+monitor           = ui_mm_da_monitor
+fps_limit         = ui_mm_da_fps_limit
+vsync             = ui_mm_da_vsync
 low_latency       = ui_mm_da_low_latency
+fps_counter       = ui_mm_da_fps_counter
 hdr               = ui_mm_da_hdr
 hdr_paper_white   = ui_mm_da_hdr_paper_white
 hdr_peak          = ui_mm_da_hdr_peak
-preset            = ui_mm_quality_presets
-grass_distance    = ui_mm_da_grass_distance
-aa                = ui_mm_da_aa
+upscaler          = ui_mm_da_upscaler
+upscale_quality   = ui_mm_da_upscale_quality
 fsr               = ui_mm_da_fsr
 dlss              = ui_mm_da_dlss
-dlss_model        = ui_mm_da_dlss_model
 xess              = ui_mm_da_xess
-framegen          = ui_mm_da_framegen
+dlss_model        = ui_mm_da_dlss_model
+aa                = ui_mm_da_aa
 upscale_sharpness = ui_mm_da_upscale_sharpness
+framegen          = ui_mm_da_framegen
+preset            = ui_mm_quality_presets
+preset_list       = ui_mm_quality_presets
+grass_distance    = ui_mm_da_grass_distance
 rt_reflections    = ui_mm_da_rt_reflections
 rt_shadows        = ui_mm_da_rt_shadows
 rtao              = ui_mm_da_rtao
 rt_gi             = ui_mm_da_rt_gi
 rt_quality        = ui_mm_da_rt_quality
+color_preset      = ui_mm_da_color_preset
+fov               = ui_mm_da_fov
+hud_fov           = ui_mm_da_hud_fov
+sun_shafts        = ui_mm_da_sun_shafts
+bloom             = ui_mm_da_bloom
+lens_flare        = ui_mm_da_lens_flare
 motion_blur       = ui_mm_da_motion_blur
-sun_shafts        = ui_mm_r2_shafts_value
 aberration        = ui_mm_abberation
 
+[hints]
+preset_list = st_da_x64_video_hint_preset
+
 [caps]
-fsr  = fsr
-dlss = dlss
+fsr        = fsr
+dlss       = dlss
 dlss_model = dlss
+
+[color_presets]
+order = neutral, dead_air, dead_air_098a, vivid, dull, cold
+
+[color_preset_neutral]
+color_r  = 0.5
+color_g  = 0.5
+color_b  = 0.5
+vibrance = 0
+gamma    = 1
+
+; The numbers of the renderer of Dead Air 0.98b.
+[color_preset_dead_air]
+color_r  = 0.42
+color_g  = 0.5
+color_b  = 0.65
+vibrance = 0
+gamma    = 1
+
+[color_preset_dead_air_098a]
+color_r  = 0.5
+color_g  = 0.5
+color_b  = 0.5
+vibrance = 0.3
+gamma    = 1
+
+[color_preset_vivid]
+color_r  = 0.5
+color_g  = 0.65
+color_b  = 0.8
+vibrance = 0.5
+gamma    = 1.1
+
+[color_preset_dull]
+color_r  = 0.4
+color_g  = 0.45
+color_b  = 0.5
+vibrance = 0
+gamma    = 1.1
+
+[color_preset_cold]
+color_r  = 0.5
+color_g  = 0.65
+color_b  = 0.8
+vibrance = 0.1
+gamma    = 1

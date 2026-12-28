@@ -322,10 +322,12 @@ void CUIListWnd::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
                     pListItem2->SendMessage(this, WINDOW_FOCUS_LOST, pData);
                 }
                 m_bUpdateMouseMove = true;
+                StayAwake(true);
             }
         }
     }
 
+    Stale();
     CUIWindow::SendMessage(pWnd, msg, pData);
 }
 
@@ -517,6 +519,7 @@ void CUIListWnd::Update()
     {
         OnMouseAction(cursor_pos.x, cursor_pos.y, WINDOW_MOUSE_MOVE);
         m_bUpdateMouseMove = false;
+        StayAwake(false);
     }
 
     if (const auto focused = CursorOverWindow() ? UI().Focus().GetFocused() : nullptr)
@@ -541,13 +544,11 @@ void CUIListWnd::Update()
     }
 
     inherited::Update();
-    if (m_ActiveBackgroundFrame)
-        m_ActiveBackgroundFrame->Update();
 }
 
 void CUIListWnd::SetFocusedItem(int iNewFocusedItem)
 {
-    m_iFocusedItem = iNewFocusedItem;
+    Change(m_iFocusedItem, iNewFocusedItem);
     m_bForceFocusedItem = true;
     EnableActiveBackground(true);
     if (m_iFocusedItem >= 0)
@@ -588,7 +589,7 @@ void CUIListWnd::EnableActiveBackground(bool enable)
 
 void CUIListWnd::ShowSelectedItem(bool show)
 {
-    m_bShowSelectedItem = show;
+    Change(m_bShowSelectedItem, show);
 
     if (show)
     {

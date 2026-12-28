@@ -13,10 +13,10 @@
         <text>Полноэкранный</text>
     </string>
     <string id="ui_mm_auto_continue_on_load">
-        <text>Автостарт после загрузки</text>
+        <text>Начинать сразу после загрузки</text>
     </string>
     <string id="ui_mm_auto_continue_on_load_hint">
-        <text>Автоматически продолжает игру после завершения загрузки, пропуская ожидание нажатия любой клавиши.</text>
+        <text>Игра начинается без нажатия клавиши.</text>
     </string>
     <string id="ui_mm_auto_update_disabled">
         <text>Автообновление отключено модами:</text>
@@ -43,7 +43,7 @@
         <text>Прикрепить анонимный дамп</text>
     </string>
     <string id="st_bug_report_crash_dump_attached">
-        <text>Прикладывается анонимный дамп краша</text>
+        <text>Прикладывается анонимный дамп сбоя</text>
     </string>
     <string id="st_bug_report_server_status">
         <text>Статус сервера:</text>
@@ -60,17 +60,11 @@
     <string id="st_bug_report_submit">
         <text>Отправить отчёт</text>
     </string>
-    <string id="st_bug_report_collecting">
-        <text>Сбор анонимного дампа...</text>
-    </string>
     <string id="st_bug_report_sending">
         <text>Отправка отчёта...</text>
     </string>
     <string id="st_bug_report_success">
         <text>Отчёт об ошибке отправлен.</text>
-    </string>
-    <string id="st_bug_report_failed">
-        <text>Не удалось отправить отчёт об ошибке. %s</text>
     </string>
     <string id="st_bug_report_fail_dump">
         <text>Не удалось подготовить анонимный дамп. Перезапустите игру и повторите попытку.</text>
@@ -92,9 +86,6 @@
     </string>
     <string id="st_update_available_message">
         <text>Текущая версия: %s\nНовая версия: %s</text>
-    </string>
-    <string id="st_update_size">
-        <text>Размер загрузки: %.1f МБ</text>
     </string>
     <string id="st_update_download">
         <text>Обновить</text>
@@ -136,7 +127,7 @@
         <text>Больше не уведомлять о новых крупных версиях</text>
     </string>
     <string id="ui_mm_instant_inventory">
-        <text>Мгновенный инвентарь</text>
+        <text>Рюкзак без анимации</text>
     </string>
     <string id="ui_mm_major_update_notice">
         <text>Уведомлять о крупных версиях</text>
@@ -151,7 +142,7 @@
         <text>Скорость курсора</text>
     </string>
     <string id="ui_mm_cursor_sens_hint">
-        <text>Скорость курсора в меню и инвентаре. 1.00 - как у системного курсора.</text>
+        <text>Скорость курсора в окнах. 1,00 как у системного курсора.</text>
     </string>
     <string id="st_content_caption">
         <text>Требуется загрузка файлов</text>
@@ -183,20 +174,8 @@
     <string id="st_content_size">
         <text>Размер загрузки: до %.1f МБ</text>
     </string>
-    <string id="st_content_stage_check">
-        <text>Проверка установленных файлов...</text>
-    </string>
-    <string id="st_content_stage_plan">
-        <text>Подготовка загрузки...</text>
-    </string>
-    <string id="st_content_stage_install">
-        <text>Установка файлов...</text>
-    </string>
     <string id="st_content_fail_check">
         <text>Не удалось проверить файлы мода. Повторите попытку.</text>
-    </string>
-    <string id="st_content_fail_space">
-        <text>Недостаточно места на диске: для загрузки и установки требуется %.1f ГБ, свободно %.1f ГБ. Освободите место и повторите попытку.</text>
     </string>
     <string id="st_content_fail_download">
         <text>Не удалось загрузить файлы. Проверьте подключение к интернету и повторите попытку.</text>

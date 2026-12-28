@@ -19,13 +19,18 @@ void CUIAnimatedStatic::SetFrames(const CUIFrames& frames)
 void CUIAnimatedStatic::Play()
 {
     m_playing = true;
+    StayAwake(true);
     m_updated = Device.dwTimeContinual;
 }
 
 void CUIAnimatedStatic::Update()
 {
+    inherited::Update();
     if (!m_playing)
+    {
+        StayAwake(false);
         return;
+    }
 
     m_elapsed += Device.dwTimeContinual - m_updated;
     m_updated = Device.dwTimeContinual;

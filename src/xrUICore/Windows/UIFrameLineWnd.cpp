@@ -18,12 +18,14 @@ bool CUIFrameLineWnd::InitTexture(pcstr texture, bool fatal /*= true*/)
 bool CUIFrameLineWnd::InitTextureEx(pcstr texture, pcstr shader, bool fatal /*= true*/)
 {
     m_bTextureVisible = false;
+    Stale();
 
     string_path first, second, back;
     strconcat(back, texture, "_back");
     strconcat(first, texture, "_b");
     strconcat(second, texture, "_e");
 
+    TakeLookOf(back);
     const bool back_exist = CUITextureMaster::InitTexture(back, shader, m_shader[flBack], m_tex_rect[flBack]);
     const bool b_exist = CUITextureMaster::InitTexture(first, shader, m_shader[flFirst], m_tex_rect[flFirst]);
     const bool e_exist = CUITextureMaster::InitTexture(second, shader, m_shader[flSecond], m_tex_rect[flSecond]);

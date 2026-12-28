@@ -1,0 +1,51 @@
+-- What the game answers in passing is one sign for a second and a half: the node answer_<name> of
+-- configs\ui\ui_custom_msgs.xml, shown by ui_notices.answer(name). Whoever asks for the words below
+-- (SetHudMsg) gets their sign; all other words, and these where the layout in force has no such node,
+-- are shown as they always were.
+--
+-- A mod adds an answer with a node of its own, and a sign to words the game shows already with
+-- dead_air_x64_notices.set_sign(<string id>, <name>).
+
+local signs = {
+	st_set_companion_to_attack_state = "combat_attack",
+	st_set_companion_to_attack_only_actor_combat_enemy_state = "combat_defend",
+	st_set_companion_to_ignore_combat_state = "combat_ignore",
+	st_set_companion_to_wait_state = "move_wait",
+	st_set_companion_to_follow_state = "move_follow",
+	st_move_to_point = "move_point",
+	st_companion_state_stealth_enabled = "stealth_on",
+	st_companion_state_stealth_disabled = "stealth_off",
+	st_enable_looting = "looting_on",
+	st_disable_looting = "looting_off",
+	st_stash_created = "stash_made",
+	st_stash_unsafe = "stash_refused",
+	st_travel_event = "leave_refused",
+	st_nothing_useful = "loot_nothing",
+}
+
+local by_words = {}
+local set_hud_msg
+
+function set_sign(id, name)
+	signs[id] = name
+	by_words[game.translate_string(id)] = name
+end
+
+local function hud_msg(text, ...)
+	local sign = by_words[text]
+	if sign and ui_notices.answer(sign) then
+		return
+	end
+	return set_hud_msg(text, ...)
+end
+
+function on_game_start()
+	by_words = {}
+	for id, name in pairs(signs) do
+		by_words[game.translate_string(id)] = name
+	end
+	if not set_hud_msg and _G.SetHudMsg then
+		set_hud_msg = _G.SetHudMsg
+		_G.SetHudMsg = hud_msg
+	end
+end

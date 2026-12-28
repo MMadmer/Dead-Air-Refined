@@ -345,8 +345,12 @@ public:
 
     void Execute(pcstr args) override
     {
+        // "1: name" as the list gives it; a number alone and "0. name" of older settings count from zero.
         int monitor = -1;
-        if (scan(args, monitor) == 1 && monitor >= 0 && static_cast<u32>(monitor) < CRenderDevice::MonitorCount())
+        const int numbers = scan(args, monitor);
+        if (args[strspn(args, "0123456789")] == ':')
+            --monitor;
+        if (numbers == 1 && monitor >= 0 && static_cast<u32>(monitor) < CRenderDevice::MonitorCount())
         {
             psDeviceMode.Monitor = static_cast<u32>(monitor);
             return;

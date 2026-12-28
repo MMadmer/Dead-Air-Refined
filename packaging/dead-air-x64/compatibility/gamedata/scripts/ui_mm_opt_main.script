@@ -1,247 +1,45 @@
+-- The window of the options: at the left the pages, in the middle the rows of one, at the right what the row under the
+-- cursor does. The rows come from the page scripts (ui_mm_opt_video, _sound, _gameplay, _controls) and from whoever puts
+-- his own into gameplay_options in the script callback opt_menu_on_init; dead_air_x64_option_pages.script lays them.
+--
+-- Nothing is applied before "Apply", which leaves the window open. A change of the mode of the screen is asked about for a
+-- while and taken back without an answer.
+
+-- What sets the mode of the screen; the monitor first, whose modes the others are.
+local SCREEN = { "vid_monitor", "vid_window_mode", "vid_mode" }
+local SECONDS_TO_KEEP = 15
+
+-- What outlives this window: applying may restart the picture or the interface, and the menu then makes the window anew.
+local last_page = "video"
+local screen_before
+local restart_wanted, restart_asked, leaving = false, false, false
+
 class "options_dialog" (CUIScriptWnd)
 
 function options_dialog:__init() super()
 	self.m_preconditions = {}
 	self.gameplay_options = {}
-	
-    self:InitControls()
-    self:InitCallBacks()
-	self.tab:SetActiveTab("video")
+	-- The page scripts leave their rows to this window.
+	self.lays_pages = true
+
+	self:InitControls()
+	self:InitCallBacks()
 	SendScriptCallback("opt_menu_on_init",self)
-
-	-- Controls the callback above has put on a page - closecaption.script's subtitle rows on the
-	-- sound page - become rows of that page's list.
-	for _, page in ipairs({ self.dlg_video, self.dlg_sound, self.dlg_controls }) do
-		if (page.AdoptScriptRows) then
-			page:AdoptScriptRows(self)
-		end
-	end
-
 	self:BuildGameplayList()
+
+	if not (self.pages.pages[last_page]) then
+		last_page = "video"
+	end
+	self.tab:SetActiveTab(last_page)
+	self:OnTabChange()
 end
 
 function options_dialog:__finalize()
 
 end
 
--- Options -> Game. Its rows are whatever the engine, the game, add-ons and XMS modules put into
--- self.gameplay_options; how they are laid out - subsections, order, rows left out - is data, see
--- the rules in the file below. No option is known here by name.
-local GAMEPLAY_LAYOUT = "dead_air_x64_gameplay_options.ltx"
-
--- "Prefix: Name" -> "Prefix", "Name". Captions carry such a prefix to say where they belong; under
--- a header of their own it is noise. Only a short head counts as one.
-local function split_caption(text)
-	local prefix, name = string.match(text, "^([^:]+):%s+(.+)$")
-	if (prefix and string.len(prefix) <= 24) then
-		return prefix, name
-	end
-	return nil, text
-end
-
--- Keys of a section. Their order is not the file's: the engine hands the lines back sorted.
-local function ini_lines(ini, section)
-	local lines = {}
-	if (ini:section_exist(section)) then
-		for i = 0, ini:line_count(section) - 1 do
-			local _, key, value = ini:r_line(section, i, "", "")
-			lines[#lines + 1] = { key = key, value = value }
-		end
-	end
-	return lines
-end
-
--- An ordered list: a comma-separated value, which is also what a module's .ltxp can append to.
-local function ini_list(ini, section, key)
-	local list = {}
-	if (ini:section_exist(section) and ini:line_exist(section, key)) then
-		for item in string.gmatch(ini:r_string(section, key) or "", "[^,%s]+") do
-			list[#list + 1] = item
-		end
-	end
-	return list
-end
-
--- translate_string answers a missing id with the id itself.
-local function has_string(id)
-	local text = game.translate_string(id)
-	return (text ~= id) and (text ~= "")
-end
-
--- Languages that are actually installed. A text folder counts when it holds at least half as many
--- files as the fullest one: a handful of add-on strings is not a translation, and switching to it
--- leaves nearly every text in the game as a raw id.
-local function installed_languages()
-	local fs = getFS()
-	local counts, fullest = {}, 0
-	local folders = fs:file_list_open("$game_config$", "text\\", bit_or(FS.FS_ListFolders, FS.FS_RootOnly))
-	for i = 0, folders:Size() - 1 do
-		local language = string.gsub(folders:GetAt(i), "[\\/]+$", "")
-		local files = fs:file_list_open("$game_config$", "text\\" .. language .. "\\", bit_or(FS.FS_ListFiles, FS.FS_RootOnly))
-		counts[language] = files:Size()
-		fullest = math.max(fullest, counts[language])
-		files:Free()
-	end
-	folders:Free()
-
-	local languages = {}
-	for language, count in pairs(counts) do
-		if (count * 2 >= fullest) then
-			languages[#languages + 1] = language
-		end
-	end
-	table.sort(languages)
-	return languages
-end
-
 function options_dialog:BuildGameplayList()
-	local ini = ini_file(GAMEPLAY_LAYOUT)
-	local options = self.gameplay_options
-	local xml = self.xml
-
-	-- Rows that do nothing in this game. Taken out of the table, not just off the screen: the
-	-- accept and refresh handlers walk the table and would index a control that was never built.
-	for _, line in ipairs(ini_lines(ini, "hidden")) do
-		options[line.key] = nil
-	end
-
-	-- A language switch lists the installed translations; with one installed it switches nothing.
-	for _, line in ipairs(ini_lines(ini, "language_lists")) do
-		local option = options[line.key]
-		if (option and option.typ == "list") then
-			local languages = installed_languages()
-			if (#languages < 2) then
-				options[line.key] = nil
-			else
-				option.list = languages
-			end
-		end
-	end
-
-	-- Subsections in the order the file lists them, each with its rows in order. The last one also
-	-- takes every row that has no place of its own.
-	local groups, by_id, place, captions = {}, {}, {}, {}
-	for _, id in ipairs(ini_list(ini, "groups", "order")) do
-		local group = { id = id, title = game.translate_string("ui_mm_grp_" .. id), rows = {} }
-		groups[#groups + 1] = group
-		by_id[id] = group
-		for order, key in ipairs(ini_list(ini, "group_" .. id, "rows")) do
-			place[key] = { group = id, order = order }
-		end
-	end
-	if (#groups == 0) then
-		groups[1] = { id = "misc", title = game.translate_string("ui_mm_grp_misc"), rows = {} }
-		by_id.misc = groups[1]
-	end
-	local fallback = groups[#groups]
-	for _, line in ipairs(ini_lines(ini, "captions")) do
-		captions[line.key] = line.value
-	end
-
-	-- A subsection the file does not describe - named by an option itself or by a caption prefix -
-	-- goes in front of the last one.
-	local function group_named(id, title)
-		local group = by_id[id]
-		if not (group) then
-			group = { id = id, title = title, rows = {} }
-			table.insert(groups, #groups, group)
-			by_id[id] = group
-		end
-		return group
-	end
-
-	self.scroll_v:Clear()
-
-	for key, option in pairs(options) do
-		if not (option.disabled) then
-			local row = xml:InitStatic("tab_gameplay:templ_item", nil)
-
-			-- ctrl needs scoped here because we pass it to wrapper or else ref will get replaced
-			local ctrl = xml:InitStatic("tab_gameplay:cap_check_axr", row)
-			local prefix, name = split_caption(game.translate_string(option.caption or captions[key] or ("ui_mm_" .. key)))
-			ctrl:TextControl():SetText(name)
-
-			local hint = option.hint or ("ui_mm_" .. key .. "_hint")
-			if (has_string(hint)) then
-				row:SetHint(hint)
-			end
-
-			local shown = true
-			if (option.typ == "check") then
-				ctrl = xml:InitCheck(option.tag or "tab_gameplay:check_axr", row)
-				if (option.default ~= nil) then -- obviously dynamic axr option
-					self:Register(ctrl, "ck_" .. key)
-				end
-			elseif (option.typ == "button") then
-				-- a row that opens a window of its own: option.on_click, its caption option.button
-				ctrl = xml:Init3tButton(option.tag or "tab_gameplay:btn_axr", row)
-				ctrl:TextControl():SetText(game.translate_string(option.button or ""))
-				if (option.on_click) then
-					self:Register(ctrl, "btn_" .. key)
-					local on_click = option.on_click
-					self:AddCallback("btn_" .. key, ui_events.BUTTON_CLICKED, function() on_click() end, self)
-				end
-			elseif (option.typ == "list") then
-				ctrl = xml:InitComboBox(option.tag or "tab_gameplay:list_axr", row)
-				if (option.list) then
-					for i, v in ipairs(option.list) do
-						ctrl:AddItem(v, i - 1)
-					end
-				end
-				if (option.default ~= nil) then -- obviously dynamic axr option
-					self:Register(ctrl, "lst_" .. key)
-					if (option.on_list_item_select) then
-						local list = ctrl
-						local _wrapper = function(handler) -- we need wrapper in order to pass ctrl to method
-							option.on_list_item_select(handler, list)
-						end
-						self:AddCallback("lst_" .. key, ui_events.LIST_ITEM_SELECT, _wrapper, self)
-					end
-				end
-			else
-				shown = false
-			end
-			option.ctrl = ctrl
-
-			if (shown) then
-				-- An option naming its own subsection wins; then the file; then the caption prefix.
-				local where, group = place[key]
-				if (option.group) then
-					group = group_named(option.group, game.translate_string("ui_mm_grp_" .. option.group))
-				elseif (where) then
-					group = by_id[where.group]
-				elseif (prefix) then
-					group = group_named("prefix:" .. prefix, prefix)
-				else
-					group = fallback
-				end
-				local order = (where and where.group == group.id) and where.order or math.huge
-				table.insert(group.rows, { wnd = row, order = order, name = name })
-			end
-		end
-	end
-
-	-- Rows the file orders come first in its order, the rest alphabetically; empty subsections
-	-- are not drawn.
-	local function by_order(a, b)
-		if (a.order ~= b.order) then
-			return a.order < b.order
-		end
-		return a.name < b.name
-	end
-	for _, group in ipairs(groups) do
-		if (#group.rows > 0) then
-			table.sort(group.rows, by_order)
-			local header = xml:InitStatic("tab_gameplay:templ_header", nil)
-			xml:InitStatic("tab_gameplay:cap_header", header):TextControl():SetText(group.title)
-			self.gameplay_scroll_v:AddWindow(header, true)
-			header:SetAutoDelete(false)
-			for _, entry in ipairs(group.rows) do
-				self.gameplay_scroll_v:AddWindow(entry.wnd, true)
-				entry.wnd:SetAutoDelete(false)
-			end
-		end
-	end
+	self.pages = dead_air_x64_option_pages.lay(self)
 end
 
 function options_dialog:InitControls()
@@ -254,85 +52,69 @@ function options_dialog:InitControls()
 
 	xml:InitStatic				("background", self)
 	self.dialog					= xml:InitStatic("main_dialog:dialog", self)
+	xml:InitStatic				("main_dialog:cap_options", self.dialog)
 
---	xml:InitStatic				("main_dialog:cap_options", self.dialog)
-
+	local function page(window)
+		window:InitControls		(0,0, xml, self)
+		window:Show				(false)
+		self.dialog:AttachChild	(window)
+		xml:InitWindow			("tab_size", 0, window)
+		return window
+	end
 	self.dlg_video				= ui_mm_opt_video.opt_video()
-	self.dlg_video:InitControls	(0,0, xml, self)
-	self.dlg_video:Show			(false)
-	self.dialog:AttachChild		(self.dlg_video)
-	xml:InitWindow				("tab_size", 0, self.dlg_video)
-
+	page(self.dlg_video)
 	self.dlg_sound				= ui_mm_opt_sound.opt_sound()
-	self.dlg_sound:InitControls	(0,0, xml, self)
-	self.dlg_sound:Show			(false)
-	self.dialog:AttachChild		(self.dlg_sound)
-	xml:InitWindow				("tab_size", 0, self.dlg_sound)
-
+	page(self.dlg_sound)
 	self.dlg_gameplay			= ui_mm_opt_gameplay.opt_gameplay()
-	self.dlg_gameplay:InitControls(0,0, xml, self)
-	self.dlg_gameplay:Show		(false)
-	self.dialog:AttachChild		(self.dlg_gameplay)
-	xml:InitWindow				("tab_size", 0, self.dlg_gameplay)
-
+	page(self.dlg_gameplay)
 	self.dlg_controls			= ui_mm_opt_controls.opt_controls()
-	self.dlg_controls:InitControls(0,0, xml, self)
-	self.dlg_controls:Show		(false)
-	self.dialog:AttachChild		(self.dlg_controls)
-	xml:InitWindow				("tab_size", 0, self.dlg_controls)
-
+	page(self.dlg_controls)
 	self.dlg_video_adv			= ui_mm_opt_video_adv.opt_video_adv()
-	self.dlg_video_adv:InitControls(0,0, xml, self)
-	self.dlg_video_adv:Show		(false)
-	self.dialog:AttachChild		(self.dlg_video_adv)
-	xml:InitWindow				("tab_size", 0, self.dlg_video_adv)
+	page(self.dlg_video_adv)
 
+	-- The strip of hints does what these two did; addons still know them.
 	local btn
 	btn = xml:Init3tButton		("main_dialog:btn_accept", self.dialog)
 	self:Register				(btn, "btn_accept")
+	btn:Show					(false)
 	btn = xml:Init3tButton		("main_dialog:btn_cancel", self.dialog)
 	self:Register				(btn, "btn_cancel")
+	btn:Show					(false)
 
 	self.tab					= xml:InitTab("main_dialog:tab", self.dialog)
 	self:Register				(self.tab, "tab")
 
+	xml:InitHintStrip			("main_dialog:hint_strip", self)
+	self:AddInput				(key_bindings.kUI_ACTION_1, -1, DIK_keys.DIK_BACK, "st_opt_defaults", self.OnDefaults, self)
 
 	self.message_box			= CUIMessageBoxEx()
 	self:Register				(self.message_box, "mb")
+	self.keep_scale				= xml:InitProgressBar("keep_scale", self.message_box)
+end
 
-	self.b_restart_system_shown	= false
-	self.timer					= nil
+function options_dialog:InitCallBacks()
+	self:AddCallback("tab",					ui_events.TAB_CHANGED,		self.OnTabChange,			self)
+	self:AddCallback("btn_advanced_graphic",ui_events.BUTTON_CLICKED,	self.OnBtnAdvGraphic,		self)
+	self:AddCallback("btn_accept",			ui_events.BUTTON_CLICKED,	self.OnBtnAccept,			self)
+	self:AddCallback("btn_cancel",			ui_events.BUTTON_CLICKED,	self.OnBtnCancel,			self)
+	self:AddCallback("btn_default_graphic",	ui_events.BUTTON_CLICKED,	self.OnBtnDefGraph,			self)
+	self:AddCallback("btn_default_sound",	ui_events.BUTTON_CLICKED,	self.OnBtnDefSound,			self)
+	self:AddCallback("btn_simply_graphic",	ui_events.BUTTON_CLICKED,	self.OnSimplyGraphic,		self)
+	self:AddCallback("btn_keyb_default",	ui_events.BUTTON_CLICKED,	self.OnBtnKeybDefault,		self)
+	self:AddCallback("combo_preset",		ui_events.LIST_ITEM_SELECT,	self.OnPresetChanged,		self)
+	self:AddCallback("combo_renderer",		ui_events.LIST_ITEM_SELECT,	self.UpdateDependControls,	self)
+	self:AddCallback("tab_ao_opt",			ui_events.TAB_CHANGED,		self.OnAOOptionChange,		self)
+
+	self:AddCallback("mb",					ui_events.MESSAGE_BOX_YES_CLICKED, self.OnApplyChanges, self)
+	self:AddCallback("mb",					ui_events.MESSAGE_BOX_NO_CLICKED, self.OnDiscardChanges,self)
 end
 
 function options_dialog:SetCurrentValues()
-	local opt = COptionsManager()
-
-	opt:SetCurrentValues("mm_opt_video_preset")
-	opt:SaveBackupValues("mm_opt_video_preset")
-
-	opt:SetCurrentValues("mm_opt_video")
-	opt:SaveBackupValues("mm_opt_video")
-
-	opt:SetCurrentValues("mm_opt_video_adv")
-	opt:SaveBackupValues("mm_opt_video_adv")
-
-	opt:SetCurrentValues("mm_opt_gameplay")
-	opt:SaveBackupValues("mm_opt_gameplay")
-
-	opt:SetCurrentValues("mm_opt_sound")
-	opt:SaveBackupValues("mm_opt_sound")
-
-	opt:SetCurrentValues("mm_opt_controls")
-	opt:SaveBackupValues("mm_opt_controls")
-
-	opt:SetCurrentValues("key_binding")
-	opt:SaveBackupValues("key_binding")
-
-	SendScriptCallback("opt_menu_on_set_values",self,opt)
-
+	self.pages:pull()
 	self:UpdateDependControls()
 end
 
+-- The list of the stock page of advanced video, whose rows an addon may still give through m_preconditions.
 function options_dialog:UpdateDependControls()
 	self.scroll_v:Clear()
 	local _current_id = self.combo_renderer:CurrentID()
@@ -344,139 +126,12 @@ function options_dialog:UpdateDependControls()
 		end
 	end
 
-	local max_texture_lod = 4
-	local min_texture_lod = 0
-
-	if _current_id ~= 0 then
-		if not is_enough_address_space_available()	then
-			min_texture_lod = 1
-		end
-	end
-
-	self.texture_lod_track:SetOptIBounds(min_texture_lod, max_texture_lod)
+	self.texture_lod_track:SetOptIBounds(is_enough_address_space_available() and 0 or 1, 4)
 	self:OnAOOptionChange()
 end
 
-function options_dialog:InitCallBacks()
-	self:AddCallback("tab",					ui_events.TAB_CHANGED,		self.OnTabChange,			self)
-	self:AddCallback("btn_advanced_graphic",ui_events.BUTTON_CLICKED,	self.OnBtnAdvGraphic,		self)
-	self:AddCallback("btn_accept",			ui_events.BUTTON_CLICKED,	self.OnBtnAccept,			self)
-	self:AddCallback("btn_cancel",			ui_events.BUTTON_CLICKED,	self.OnBtnCancel,			self)
-	self:AddCallback("btn_default_graphic",	ui_events.BUTTON_CLICKED,	self.OnBtnDefGraph,			self)
-	self:AddCallback("btn_default_sound",	ui_events.BUTTON_CLICKED,	self.OnBtnDefSound,			self)
-	self:AddCallback("combo_preset",		ui_events.LIST_ITEM_SELECT,	self.OnPresetChanged,		self)
-	self:AddCallback("btn_simply_graphic",	ui_events.BUTTON_CLICKED,	self.OnSimplyGraphic,		self)
-	self:AddCallback("btn_keyb_default",	ui_events.BUTTON_CLICKED,	self.OnBtnKeybDefault,		self)
-	--self:AddCallback("btn_check_updates",	ui_events.BUTTON_CLICKED,	self.OnBtnCheckUpdates,		self)
-	self:AddCallback("combo_renderer",		ui_events.LIST_ITEM_SELECT,	self.UpdateDependControls,	self)
-	self:AddCallback("tab_ao_opt",			ui_events.TAB_CHANGED,		self.OnAOOptionChange,		self)
-
-	self:AddCallback("mb",					ui_events.MESSAGE_BOX_YES_CLICKED, self.OnApplyChanges, self)
-	self:AddCallback("mb",					ui_events.MESSAGE_BOX_NO_CLICKED, self.OnDiscardChanges,self)
---	self:AddCallback("trb_ssample",			ui_events.BUTTON_CLICKED,	self.UpdateDependControls,	self)
---	self:AddCallback("cb_ssample",			ui_events.LIST_ITEM_SELECT,	self.UpdateDependControls,	self)
-end
-
-function options_dialog:OnBtnCheckUpdates()
-	local console			= get_console()
-	console:execute			("check_for_updates 1")
-end
-
-function options_dialog:OnBtnKeybDefault()
-	local console			= get_console()
-	console:execute			("default_controls")
-
-	local opt				= COptionsManager()
-	opt:SetCurrentValues	("mm_opt_controls")
-	opt:SetCurrentValues	("key_binding")
-end
-
--- The stock handler re-read the advanced group here, for the rows a preset used to fill. Those rows
--- are gone (the preset applies at Accept), and the group now holds the effect sliders, whose
--- unsaved moves a re-read would throw away.
+-- Nothing to do here: the rows beside the preset follow it by themselves. Addons know the name.
 function options_dialog:OnPresetChanged()
-end
-
-
-function options_dialog:OnBtnDefGraph()
-	local opt = COptionsManager()
-	opt:SendMessage2Group("mm_opt_video","set_default_value")
-end
-
-function options_dialog:OnBtnDefSound()
-	local opt = COptionsManager()
-	opt:SendMessage2Group("mm_opt_sound","set_default_value")
-end
-
-function options_dialog:OnBtnAccept()
-
-	local opt		= COptionsManager()
-	local console	= get_console()
-
-   	console:execute("cfg_save tmp")
-
-	if (self.dlg_video:NeedsRestart()) then
-		self.b__require_restart = true
-	end
-
-	opt:SaveValues("mm_opt_video_preset")
-	opt:SaveValues("key_binding")
-	opt:SaveValues("mm_opt_video")
-	opt:SaveValues("mm_opt_video_adv")
-	opt:SaveValues("mm_opt_gameplay")
-	opt:SaveValues("mm_opt_sound")
-	opt:SaveValues("mm_opt_controls")
-
-	SendScriptCallback("opt_menu_on_accept",self,opt,console)
-
-	if opt:NeedVidRestart() then
-		-- OptionsPostAccept below restarts the device; keeping the changes must not do it twice. A
-		-- global, like the flag beside it: the restart can rebuild the menu and this dialog with it.
-		_G.b_options_vid_restarted = true
-		_G.b_discard_settings_shown = true
-		self.message_box:InitMessageBox("message_box_yes_no")
-		self.message_box:SetText(string.format("%s %d% s", game.translate_string("ui_mm_confirm_changes"), 15, game.translate_string("mp_si_sec")))
-		self.message_box:ShowDialog(true)
-	else
-		self:OnApplyChanges()
-	end
-
-	opt:OptionsPostAccept()
-	
-	console:execute("cfg_save")
-end
-
-function options_dialog:OnBtnCancel()
-	local opt				= COptionsManager()
-	opt:UndoGroup			("mm_opt_video_preset")
-	opt:UndoGroup			("mm_opt_video")
-	opt:UndoGroup			("mm_opt_video_adv")
-	opt:UndoGroup			("mm_opt_sound")
-	opt:OptionsPostAccept	()
-
-	self.owner:ShowDialog(true)
-	self:HideDialog()
-	self.owner:Show(true)
-end
-
-function options_dialog:OnTabChange()
-	self.dlg_video:Show		(false)
-	self.dlg_sound:Show		(false)
-	self.dlg_gameplay:Show	(false)
-	self.dlg_controls:Show	(false)
-	self.dlg_video_adv:Show	(false)
-
-	local ids = self.tab:GetActiveId()
-	if ids == "video" then
-		self.dlg_video:Show(true)
-	elseif ids == "sound" then
-		self.dlg_sound:Show(true)
-	elseif ids == "gameplay" then
-		self.dlg_gameplay:Show(true)
-	elseif ids == "controls" then
-		self.dlg_controls:Show(true)
-	end
-
 end
 
 function options_dialog:OnAOOptionChange()
@@ -490,6 +145,24 @@ function options_dialog:OnAOOptionChange()
 	self.combo_ssao:SetCurrentOptValue()
 end
 
+-- ---- the pages
+
+function options_dialog:OnTabChange()
+	local id = self.tab:GetActiveId()
+	self.dlg_video_adv:Show(false)
+	if not (self.pages and self.pages.pages[id]) then
+		return
+	end
+	last_page = id
+	self.pages:show(id)
+
+	local page = self.pages.pages[id]
+	if (page.list) then
+		self:SetPadPages(page.list)
+		self:SetPadEntry(page.rows[1].wnd)
+	end
+end
+
 function options_dialog:OnBtnAdvGraphic()
 	self.dlg_video:Show		(false)
 	self.dlg_video_adv:Show	(true)
@@ -500,26 +173,168 @@ function options_dialog:OnSimplyGraphic()
 	self.dlg_video_adv:Show	(false)
 end
 
+-- ---- the buttons of stock pages
+
+function options_dialog:OnBtnKeybDefault()
+	get_console():execute	("default_controls")
+
+	local opt				= COptionsManager()
+	opt:SetCurrentValues	("mm_opt_controls")
+	opt:SetCurrentValues	("key_binding")
+end
+
+function options_dialog:OnBtnDefGraph()
+	COptionsManager():SendMessage2Group("mm_opt_video","set_default_value")
+end
+
+function options_dialog:OnBtnDefSound()
+	COptionsManager():SendMessage2Group("mm_opt_sound","set_default_value")
+end
+
+-- ---- applying and leaving
+
+function options_dialog:OnBtnAccept()
+	local opt, console = COptionsManager(), get_console()
+	if (self.dlg_video.NeedsRestart and self.dlg_video:NeedsRestart()) then
+		self.b__require_restart = true
+	end
+	local before = {}
+	for i, command in ipairs(SCREEN) do
+		before[i] = console:get_string(command)
+	end
+
+	self.pages:push()
+	for i, command in ipairs(SCREEN) do
+		if (console:get_string(command) ~= before[i]) then
+			screen_before = before
+			_G.b_discard_settings_shown = true
+		end
+	end
+	-- The options keep the need for a restart until it happens: "Later" is said once.
+	if (self.b__require_restart or (opt:NeedSystemRestart() and not restart_asked)) then
+		self.b__require_restart = false
+		restart_wanted, restart_asked = true, true
+	end
+
+	opt:OptionsPostAccept()
+	if (self.windows_anew) then
+		self.windows_anew = false
+		console:execute_deferred("ui_restart")
+	end
+	console:execute("cfg_save")
+
+	self:SetCurrentValues()
+	self.proceed = true
+end
+
+function options_dialog:OnBtnCancel()
+	self.pages:undo()
+	COptionsManager():OptionsPostAccept()
+	self:Leave()
+end
+
+function options_dialog:Leave()
+	leaving = false
+	self.owner:ShowDialog(true)
+	if (self:IsShown()) then
+		self:HideDialog()
+	end
+	self.owner:Show(true)
+end
+
+function options_dialog:OnBack()
+	if (self.dlg_video_adv:IsShown()) then
+		self:OnSimplyGraphic()
+	elseif (self.pages:changed()) then
+		self:Ask("apply")
+	else
+		self:OnBtnCancel()
+	end
+end
+
+function options_dialog:OnDefaults()
+	self:Ask("defaults")
+end
+
+-- What is left to do once the changes are applied, or the window was made anew after it.
+function options_dialog:Proceed()
+	if (_G.b_discard_settings_shown) then
+		self.timer = nil
+		self:Ask("keep")
+	elseif (restart_wanted) then
+		restart_wanted = false
+		self:Ask("restart")
+	elseif (leaving) then
+		self:Leave()
+	end
+end
+
+function options_dialog:OnMenuReloaded()
+	self.proceed = true
+end
+
+-- ---- the questions
+
+function options_dialog:Ask(question)
+	self.question = question
+	self.message_box:InitMessageBox("message_box_options_" .. question)
+	self.keep_scale:Show(question == "keep")
+	self.message_box:ShowDialog(true)
+end
+
+-- An answer of the box is acted on in Update: the box is still in the middle of its click here.
+function options_dialog:OnApplyChanges()
+	self.answer = true
+end
+
+function options_dialog:OnDiscardChanges()
+	self.answer = false
+end
+
+local ANSWERS = {
+	apply = function(self, yes)
+		if (yes) then
+			leaving = true
+			self:OnBtnAccept()
+		else
+			self:OnBtnCancel()
+		end
+	end,
+	defaults = function(self, yes)
+		if (yes) then
+			self.pages:reset(self.pages.shown)
+		end
+	end,
+	restart = function(self, yes)
+		if (yes) then
+			ui_options.restart_game()
+		end
+		self.proceed = true
+	end,
+	keep = function(self, yes)
+		_G.b_discard_settings_shown = false
+		if (not yes and screen_before) then
+			local console = get_console()
+			for i, command in ipairs(SCREEN) do
+				if (screen_before[i] and console:get_string(command) ~= screen_before[i]) then
+					console:execute(command .. " " .. screen_before[i])
+				end
+			end
+			console:execute_deferred("vid_restart")
+			console:execute("cfg_save")
+			self:SetCurrentValues()
+		end
+		screen_before = nil
+		self.proceed = true
+	end,
+}
+
 function options_dialog:OnKeyboard(dik, keyboard_action)
 	local res = CUIScriptWnd.OnKeyboard(self,dik,keyboard_action)
 
-	if res==false then
-
-		local bind = dik_to_bind(dik)
-
-		if keyboard_action == ui_events.WINDOW_KEY_PRESSED then
-			if dik == DIK_keys.DIK_ESCAPE then
-				if self.dlg_video_adv:IsShown() then
-					self.dlg_video_adv:Show	(false)
-					self.dlg_video:Show		(true)
-				else
-					self.owner:ShowDialog(true)
-					self:HideDialog()
-					self.owner:Show(true)
-				end
-			end
-
-		end
+	if res==false and keyboard_action == ui_events.WINDOW_KEY_PRESSED and dik == DIK_keys.DIK_ESCAPE then
+		self:OnBack()
+		return true
 	end
 
 	return res
@@ -537,89 +352,46 @@ local STOCK_VIDEO_READOUTS = {
 function options_dialog:Update()
 	CUIScriptWnd.Update(self)
 
-	local mm = main_menu.get_main_menu()
-
-	if(_G.b_discard_settings_shown) then
-		local tg = math.floor(time_global_async()/1000)
-		if(self.timer==nil) then
-			self.timer = tg
-		end
-		self.message_box:SetText(string.format("%s %d %s", game.translate_string("ui_mm_confirm_changes"), 15-(tg-self.timer), game.translate_string("mp_si_sec")))
-		if(tg-self.timer>=15) then
+	if (self.answer ~= nil) then
+		local answer = self.answer
+		self.answer = nil
+		ANSWERS[self.question](self, answer)
+	elseif (self.proceed) then
+		self.proceed = false
+		self:Proceed()
+	elseif (_G.b_discard_settings_shown and self.question == "keep") then
+		local now = time_global_async() / 1000
+		self.timer = self.timer or now
+		local left = SECONDS_TO_KEEP - (now - self.timer)
+		self.keep_scale:SetProgressPos(math.max(left, 0))
+		if (left <= 0) then
 			if (self.message_box:IsShown()) then
 				self.message_box:HideDialog()
 			end
-			self:OnDiscardChanges()
+			self.answer = false
 		end
 	end
-	
-	-- The video page fills the number beside every slider and greys out the rows that depend on
-	-- other rows. A stock page only has named slider/number pairs.
-	local page = self.dlg_video
-	if (page and page.Refresh) then
-		page:Refresh()
-	elseif (page) then
+
+	-- The page of the video says what the card cannot do; a stock one only has numbers beside its sliders.
+	local video = self.dlg_video
+	if (video.Refresh) then
+		video:Refresh()
+	else
 		for _, pair in ipairs(STOCK_VIDEO_READOUTS) do
-			local track, text = page[pair[1]], page[pair[2]]
+			local track, text = video[pair[1]], video[pair[2]]
 			if (track and text) then
 				text:TextControl():SetText(string.format(pair[3], track:GetFValue()))
 			end
 		end
 	end
+	self.pages:update()
 
-	-- The sound and controls pages fill the numbers beside their sliders.
-	for _, other in ipairs({ self.dlg_sound, self.dlg_controls }) do
-		if (other and other.Refresh) then
-			other:Refresh()
+	if (self.pages.is_changed ~= self.can_apply) then
+		self.can_apply = self.pages.is_changed
+		if (self.can_apply) then
+			self:AddInput(key_bindings.kUI_ACTION_2, -1, DIK_keys.DIK_F10, "ui_mm_apply", self.OnBtnAccept, self)
+		else
+			self:RemoveInput(key_bindings.kUI_ACTION_2)
 		end
-	end
-end
-
-function options_dialog:OnApplyChanges()
-    self.timer = nil
-    _G.b_discard_settings_shown = false
-
-	self.owner:ShowDialog(true)
-	if (self:IsShown()) then
-		self:HideDialog()
-	end
-	self.owner:Show(true)
-	-- Also what applies a changed grass height, which asks for no restart of its own.
-	if (_G.b_options_vid_restarted) then
-		_G.b_options_vid_restarted = false
-	else
-		get_console():execute("vid_restart")
-	end
-
-	if not (self.b_restart_system_shown and self.message_box:IsShown()) then
-		local opt = COptionsManager()
-		if (opt:NeedSystemRestart() or self.b__require_restart == true) then
- 			self.b__require_restart = false
-			self.b_restart_system_shown = true
- 			self.message_box:InitMessageBox("message_box_restart_game")
- 			self.message_box:ShowDialog(true)
- 		end
-	end
-end
-
-function options_dialog:OnDiscardChanges()
-    self.timer = nil
-    _G.b_options_vid_restarted = false
-    _G.b_discard_settings_shown = false
-
-	local c = get_console()
-   	c:execute("cfg_load tmp")
-
-	self:SetCurrentValues()
-
-	c:execute("vid_restart")
-   	c:execute("cfg_save")
-end
-
-function options_dialog:OnMenuReloaded()
-	if(_G.b_discard_settings_shown) then
-	    self.message_box:InitMessageBox("message_box_yes_no")
-	    self.message_box:SetText(string.format("%s %d% s", game.translate_string("ui_mm_confirm_changes"), 15, game.translate_string("mp_si_sec")))
-	    self.message_box:ShowDialog(true)
 	end
 end

@@ -42,7 +42,7 @@
 #include <stdexcept>
 
 #include "interface/GameUI.h"
-#include "interface/ui/UIActorMenu.h"
+#include "xrInterface/Views/Inventory/UIActorMenu.h"
 #include "item/InventoryBox.h"
 #include "item/HudItem.h"
 #include "object/Entity.h"
@@ -826,8 +826,8 @@ bool CScriptGameObject::Use(CScriptGameObject* obj)
 
     if (const auto box = smart_cast<CInventoryBox*>(&object()))
     {
-        ActorMenu.SetActor(actor);
-        ActorMenu.SetInvBox(box);
+        ActorMenu.SetActor(actor->ID());
+        ActorMenu.SetInvBox(box->ID());
 
         ActorMenu.SetMenuMode(mmDeadBodySearch);
         ActorMenu.ShowDialog(true);
@@ -839,8 +839,8 @@ bool CScriptGameObject::Use(CScriptGameObject* obj)
     if (!pOtherOwner)
         return ret;
 
-    ActorMenu.SetActor(actor);
-    ActorMenu.SetPartner(pOtherOwner);
+    ActorMenu.SetActor(actor->ID());
+    ActorMenu.SetPartner(object().ID());
 
     ActorMenu.SetMenuMode(mmDeadBodySearch);
     ActorMenu.ShowDialog(true);
@@ -860,8 +860,8 @@ void CScriptGameObject::StartTrade(CScriptGameObject* obj)
 
     CUIActorMenu& ActorMenu = CurrentGameUI()->GetActorMenu();
 
-    ActorMenu.SetActor(actor);
-    ActorMenu.SetPartner(pOtherOwner);
+    ActorMenu.SetActor(actor->ID());
+    ActorMenu.SetPartner(object().ID());
 
     ActorMenu.SetMenuMode(mmTrade);
     ActorMenu.ShowDialog(true);
@@ -879,8 +879,8 @@ void CScriptGameObject::StartUpgrade(CScriptGameObject* obj)
 
     CUIActorMenu& ActorMenu = CurrentGameUI()->GetActorMenu();
 
-    ActorMenu.SetActor(actor);
-    ActorMenu.SetPartner(pOtherOwner);
+    ActorMenu.SetActor(actor->ID());
+    ActorMenu.SetPartner(object().ID());
 
     ActorMenu.SetMenuMode(mmUpgrade);
     ActorMenu.ShowDialog(true);

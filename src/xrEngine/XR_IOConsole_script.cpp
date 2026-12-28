@@ -53,6 +53,8 @@ void CConsole::script_register(lua_State* luaState)
                 return val;
             })
             .def("get_token", &CConsole::GetToken)
+            // the value before the player's settings were read; nil: the command has none
+            .def("get_default", &CConsole::GetDefault)
             .def("execute_deferred", +[](CConsole*, pcstr string_to_execute)
             {
                 Engine.Event.Defer("KERNEL:console", size_t(xr_strdup(string_to_execute)));

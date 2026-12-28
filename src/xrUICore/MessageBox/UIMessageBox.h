@@ -35,6 +35,10 @@ public:
     LPCSTR GetPassword();
     E_MESSAGEBOX_STYLE GetBoxStyle() { return m_eMessageBoxStyle; };
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
+    bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
+    // Where the gamepad begins: at the refusal, when the other answer cannot be taken back - refuse_first="1" of the
+    // template, and whatever quits the game.
+    CUIWindow* FirstAnswer() const;
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
 
     void OnYesOk();
@@ -60,7 +64,13 @@ protected:
 
     E_MESSAGEBOX_STYLE m_eMessageBoxStyle;
     bool m_allowInputHandling{};
+    bool m_refuse_first{};
+    bool m_grows{};  // grows="1" of the template: the box is as high as its text needs
+    float m_grown{}; // by how much it is higher than the template now
 
 private:
+    void Grow();
+    CUI3tButton* Refusal() const;
+
     DECLARE_SCRIPT_REGISTER_FUNCTION(CUIStatic);
 };

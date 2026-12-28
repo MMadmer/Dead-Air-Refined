@@ -19,10 +19,28 @@ void CUIOptionsItem::SendMessage2Group(pcstr group, pcstr message)
     m_optionsManager.SendMessage2Group(group, message);
 }
 
+bool CUIOptionsItem::SetSystemDepends(pcstr name)
+{
+    constexpr std::pair<pcstr, ESystemDepends> names[] = { { "vid", sdVidRestart }, { "snd", sdSndRestart },
+        { "ui", sdUIRestart }, { "restart", sdSystemRestart }, { "runtime", sdApplyOnChange } };
+    for (const auto& [known, depends] : names)
+    {
+        if (0 == xr_stricmp(known, name))
+        {
+            m_dep = depends;
+            return true;
+        }
+    }
+    return false;
+}
+
 void CUIOptionsItem::OnMessage(LPCSTR message)
 {
-    // do nothing
+    if (0 == xr_strcmp(message, "set_default_value"))
+        SetDefaultOptValue();
 }
+
+pcstr CUIOptionsItem::GetOptDefault() const { return Console->GetDefault(m_entry.c_str()); }
 
 pcstr CUIOptionsItem::GetOptStringValue() const
 {

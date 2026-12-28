@@ -43,7 +43,6 @@ private:
     void Boost(EBoostParams type, float value);
     void SoberUp();
     void ShowEffects();
-    void ShowMedicines() const;
     void PlayUseSound(const shared_str& sect);
 
     vitals::Needs m_needs;

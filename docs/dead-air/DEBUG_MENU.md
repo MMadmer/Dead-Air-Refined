@@ -1,10 +1,9 @@
 # Debug menu (1.6.1)
 
-A window over the running game (it does not pause it) in the look of the main menu's own windows - the palette of
-the Mods window (`sys_*` of `ui_theme.xml`): black panel, thin light lines, graffiti and letterica fonts. Off by
-default: Options -> Game -> Other -> "Debug mode" (`dar_debug_menu`, saved). The key is the action `debug_menu`
-(Options -> Controls, common group); turning the mode on binds it to F7 when the action has no key and F7 is free.
-Esc or the key closes the window.
+A window at the left edge of the running game, which goes on beside it, in the looks of `ui_theme.xml` every other
+window has. Off by default: Options -> Game -> Other -> "Debug mode" (`dar_debug_menu`, saved). The key is the action
+`debug_menu` (Options -> Controls, common group); turning the mode on binds it to F7 when the action has no key and F7
+is free. Esc or the key closes the window.
 
 The same switch gates the other developer keys (1.6.2, `g_dar_debug_menu` of `XR_IOConsole.h`): the console's key (in
 the game, the main menu and before either), the editor's (F10), the keys bound to console commands (`bind_console`)
@@ -12,24 +11,31 @@ and the `alife_command` action. Commands from user.ltx and scripts run regardles
 console. Dead Air's scripted `debug_*` keys (`axr_keybind`) ship commented out. QA: `tools/qa/water/dev_mode.lua` (the runner presses the
 console's key on the hidden desktop and captures the window).
 
-Sources: `src/xrGame/interface/ui/UIDebugMenuWnd.{h,cpp}` (the window), `gamedata/scripts/dead_air_x64_debug_menu.script`
-(what the tabs list and do), `configs/ui/ui_debug_menu.xml` and `_16` (written by `tools/ui/debug_menu_layout.py`),
-`configs/text/<lang>/dead_air_x64_debug_menu.xml`. The window belongs to the game UI (`CGameUI::DebugMenu`), made
-on its first opening and dropped with the level or a UI rebuild.
+Sources: `src/xrInterface/Views/Debug/UIDebugMenuWnd.{h,cpp}` (the window), `src/xrInterface/Model/Debug.h` (what it asks
+for), `src/xrGame/interface/sources/DebugSource.cpp` (who answers: the script below, the pictures and the maps),
+`gamedata/scripts/dead_air_x64_debug_menu.script` (what the tabs list and do), `configs/ui/ui_debug_menu.xml` and `_16`
+(written by `tools/ui/debug_menu_layout.py`), `configs/text/<lang>/dead_air_x64_debug_menu.xml`. The window belongs to the
+game UI (`CGameUI::DebugMenu`, `ToggleDebugMenu`), made on its first opening and dropped with the level or a UI rebuild.
 
 ## The window
 
-Every tab has the same three panes:
+The tabs share the row of the head; when they do not fit, the row moves along with the chosen one. Every tab has the same
+three panes:
 
 - **Categories** on the left, "All" first where the tab has it.
-- **The list** with its **search**: rows show the game name and, in a smaller font under it, the internal name
-  (section, info portion, console command); a state on the right in the accent colour and a small note (price,
-  distance, members). The list is virtual: the rows on screen are filled from the entries under the scroll
-  position, so thousands of items cost the same as ten. Wheel, a drag of the bar, Up/Down/PgUp/PgDn move the pick;
-  Enter or a double click presses the main button; Ctrl+Tab and Ctrl+Shift+Tab walk the tabs.
-- **The card** of the picked entry: an inventory icon for items, the name, the internal name, a scrolling
-  description, a two-way choice (into the inventory / in front), a count with - and + (a tenth at a time over ten)
-  and up to three buttons; a line over them says what the last button did.
+- **The list** with its **search**: a row shows a picture or a sign, the game name and under it the internal name
+  (section, info portion, console command); at its end a state in the accent colour over a small note (price,
+  distance, members), a check box, a tick at what is in force or a cross at the dead. Rows are lower where none of
+  them has a picture or an internal name. The list is virtual: the rows on screen are filled from the entries under
+  the scroll position, so thousands of items cost the same as ten. Wheel, a drag of the bar, Up/Down/PgUp/PgDn move
+  the pick; Enter or a double click presses the main button; Ctrl+Tab and Ctrl+Shift+Tab walk the tabs.
+- **The card** of the picked entry: its picture, or a piece of the level's map round a point; the name with a weight or
+  a number of packs at its end, the cartridges of a weapon, a state, a scrolling description, the things of a set laid
+  as in the bag; at the foot what the last button did, a two-way choice (into the inventory / in front), a count
+  with - and + (a tenth at a time over ten) and up to three buttons. What the script does not give takes no room.
+
+With a gamepad the focus stands on the row it has picked, A presses the main button of the card, X and Y the second and
+the third, LB and RB turn the tabs, B closes.
 
 The search matches every word of the query against the game name (the start of a word, inside it, one typo in a
 word of five letters or more - the Mod Browser's rule, ModSearch) and against the internal name (its start, the
@@ -53,7 +59,7 @@ Releases still go on (a key held as it opened lets go); the screenshot key works
 | World | time, weather, events, season, time speed | the 24 hours, every weather file, climate weather, emission and psy storm start/stop, the months and the PC calendar, x1..x100 | Apply (a weather pins the sky until "Climate weather") |
 | Story | the `[info_portions]` files, undeclared | every declared info portion and those the actor holds | Give / Remove |
 | Nearby | stalkers, mutants, items, other | online objects within 80 m, nearest first | Teleport to it, Kill, Remove |
-| Loadouts (1.6.2) | standard, own, actions | the sets of `configs/dead_air_x64_loadouts.ltx`, then the player's own; a new set from the worn gear, the deleted standard ones back | Give / Replace (the choice), Equip, Edit contents (+ Add / - Remove / Set amount), Delete |
+| Loadouts (1.6.2) | standard, own, actions | the sets of `configs/dead_air_x64_loadouts.ltx`, then the player's own; a new set from the worn gear, the deleted standard ones back | Give / Replace (the choice), Equip, Edit contents (Add / Remove / Set amount), Delete |
 
 ## Loadouts
 
@@ -71,8 +77,8 @@ every write goes through the one object that read it.
   its `*_backpack` variant.
 - **Replace** first releases everything but the base equipment (`wpn_upd` - the power bank, the PDA, the torch the
   lamps shine through, the bolt) and quest items.
-- **Edit contents** opens the set in the tab: its items first (each with **Set amount** and **- Remove**), the ammo
-  boxes per weapon, then the whole item catalogue by category with **+ Add** (the count field picks how many). Every
+- **Edit contents** opens the set in the tab: its items first (each with **Set amount** and **Remove**), the ammo
+  boxes per weapon, then the whole item catalogue by category with **Add** (the count field picks how many). Every
   change is saved at once; a shipped set is copied to the appdata file on its first change. **New empty loadout**
   creates `own_<n>` and opens it the same way; **New loadout from current gear** records what is worn and carried
   (ammo in whole boxes, knives' "ammo" left out) named after the outfit and the main weapon. Names are edited in the
@@ -82,13 +88,30 @@ every write goes through the one object that read it.
 
 ```lua
 tabs()                               -- { { id = "items", caption = "st_dbg_tab_items" }, ... }
-build(tab)                           -- { all = true, categories = { caption, ... },
-                                     --   entries = { { key, name, sec, badge, note, cat }, ... } }
-describe(tab, key)                   -- { title, sub, body, icon = <item section>, choice = { a, b }, choice_default,
-                                     --   count = { min, max, default }, primary, second, third }
-act(tab, key, button, count, choice) -- { msg, rebuild = true, close = true } or the message alone
+build(tab)                           -- { all = true, categories = { caption, ... }, entries = { { key, name, sec, badge,
+                                     --   note, cat, icon, face, person, sign, on, now, dead }, ... } }
+describe(tab, key)                   -- { title, sub, body, icon, face, person, place, things, weight, packs, ammo, state,
+                                     --   choice = { a, b }, choice_default, count = { min, max, default, reset },
+                                     --   primary, second, third }
+act(tab, key, button, count, choice) -- { msg, rebuild = true, close = true, failed = true } or the message alone
 add_tab(id, caption, provider)       -- a mod's own tab: provider.build(), describe(key), act(key, button, count, choice)
 ```
+
+Everything but the names and the keys may be left out:
+
+| Field | Of | Holds |
+| --- | --- | --- |
+| `icon` | a row, a card | the section of an item: its picture |
+| `face` | a row, a card | a described texture (`ui_ingame2_*`), or `{ file, x, y, w, h }` of a sheet |
+| `person` | a row, a card | the spawn section of a character: the portrait of its profile |
+| `sign` | a row | a kind of the shapes (`ui_theme.xml`) or `plus` in place of a picture |
+| `on` | a row | `true` or `false`: a check box in place of the words at the end |
+| `now`, `dead` | a row | `true`: a tick at what is in force; a cross, the name dimmed |
+| `place` | a card | `{ level, x, z }`: a piece of that level's map with a mark |
+| `things` | a card | `{ { sec, count }, ... }`: items laid as in the bag |
+| `weight`, `packs` | a card | kilograms, or packs of cartridges, at the end of the name |
+| `ammo`, `state` | a card | a line with the sign of a cartridge; what is true now, with a tick |
+| `failed` | an answer | `true`: `msg` says that nothing was done |
 
 Captions are string ids or text in the UI code page. Every tab is read again when the window opens (what is near and
 what the player holds change while it is closed) and after a button asks for it.

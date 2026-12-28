@@ -25,7 +25,17 @@ STRING_VALUE GetOptionTokenText(pcstr token)
     strconcat(displayId, "st_opt_", token);
 
     const STRING_VALUE displayText = StringTable().translate(displayId);
-    return displayText == displayId ? StringTable().translate(token) : displayText;
+    if (!(displayText == displayId))
+        return displayText;
+    // A mode of the screen, "1920x1080 (144Hz)", is a value: only its unit has a translation.
+    const std::string_view mode(token);
+    if (constexpr std::string_view unit = "Hz)"; mode.ends_with(unit))
+    {
+        string64 words;
+        xr_sprintf(words, "%.*s %s)", int(mode.size() - unit.size()), token, StringTable().translate("st_opt_hertz").c_str());
+        return words;
+    }
+    return StringTable().translate(token);
 }
 
 SUIShapeStyle box(u32 fill, u32 line, float border, float radius)
@@ -121,6 +131,14 @@ void CUIComboBox::SetLooks(const SUIShapeSkin& field, const SUIShapeStyle& list,
     m_rowLook = row;
     m_arrowLook = arrow;
     m_looksSet = true;
+    Stale();
+    m_list.Stale();
+}
+
+void CUIComboBox::SetArrowOnly(bool only)
+{
+    if (Change(m_arrowOnly, only))
+        m_text.SetVisible(!only);
 }
 
 void CUIComboBox::InitComboBox(Fvector2 pos, float width)
@@ -211,6 +229,22 @@ void CUIComboBox::SetCurrentOptValue()
         m_itoken_id = (int)(intptr_t)itm->GetData();
     else
         m_itoken_id = 1; // first
+}
+
+void CUIComboBox::SetDefaultOptValue()
+{
+    const pcstr value = GetOptDefault();
+    if (!value)
+        return;
+
+    for (const xr_token* tok = GetOptToken(); tok && tok->name; ++tok)
+    {
+        if (0 == xr_strcmp(tok->name, value))
+        {
+            SetItemToken(tok->id);
+            return;
+        }
+    }
 }
 
 void CUIComboBox::SaveBackUpOptValue() { m_opt_backup_value = m_itoken_id; }
@@ -323,6 +357,7 @@ void CUIComboBox::Open()
     if (s_open)
         s_open->Close();
     s_open = this;
+    Stale();
     if (g_btnHint && g_btnHint->Owner() == this)
         g_btnHint->Discard();
 
@@ -346,6 +381,8 @@ void CUIComboBox::Close()
     if (!IsOpen())
         return;
     s_open = nullptr;
+    Stale();
+    m_list.surface.Drop();
     m_hoverRow = -1;
     m_draggingThumb = false;
     if (CUIWindow* parent = GetParent())
@@ -370,8 +407,9 @@ void CUIComboBox::LayoutList()
 
     // all of a short list, up to ten rows of a long one (a layout asking more gets more), within the screen
     const int wanted = std::max(1, std::min(count, std::max(m_iListHeight, MaxShownRows)));
-    const float below = UI_BASE_HEIGHT - ScreenMargin - (field.rb.y + ListGap);
-    const float above = field.lt.y - ListGap - ScreenMargin;
+    const Frect screen = UI().Room();
+    const float below = screen.rb.y - ScreenMargin - (field.rb.y + ListGap);
+    const float above = field.lt.y - ListGap - ScreenMargin - screen.lt.y;
     const float wantedHeight = wanted * m_rowHeight + 2.f * ListPad;
     const bool upwards = wantedHeight > below && above > below;
     const float room = upwards ? above : below;
@@ -390,8 +428,8 @@ void CUIComboBox::LayoutList()
             width = std::max(width, w + 2.f * (TextPad + ListPad) + (scrolls ? ScrollWidth + 3.f : 0.f));
         }
     }
-    width = std::min(width, UI_BASE_WIDTH - 2.f * ScreenMargin);
-    const float x = std::clamp(field.lt.x, ScreenMargin, UI_BASE_WIDTH - ScreenMargin - width);
+    width = std::min(width, screen.width() - 2.f * ScreenMargin);
+    const float x = std::clamp(field.lt.x, screen.lt.x + ScreenMargin, screen.rb.x - ScreenMargin - width);
     const float y = upwards ? field.lt.y - ListGap - height : field.rb.y + ListGap;
     m_listRect.set(x, y, x + width, y + height);
     m_firstRow = std::clamp(m_firstRow, 0, std::max(count - m_visibleRows, 0));
@@ -427,7 +465,21 @@ void CUIComboBox::DrawOpenList()
         }
     }
     s_open->LayoutList();
-    s_open->DrawList();
+    s_open->m_list.Follow();
+    s_open->m_list.SetScale(UI().Space());
+    s_open->m_list.surface.Show(s_open->m_list);
+}
+
+void CUIComboBox::List::Follow()
+{
+    const Ivector4 rows{m_box.m_firstRow, m_box.m_visibleRows, m_box.m_hoverRow, m_box.GetSelectedIDX()};
+    const Frect& rect = m_box.m_listRect;
+    if (!memcmp(&rows, &m_rows, sizeof(rows)) && !memcmp(&rect, &m_rect, sizeof(rect)))
+        return;
+    m_rows = rows;
+    m_rect = rect;
+    SetWndRect(rect);
+    Stale();
 }
 
 void CUIComboBox::DrawList()
@@ -468,8 +520,6 @@ void CUIComboBox::DrawList()
         UIShape::Draw(Frect().set(x1, top, x1 + ScrollWidth, bottom), track);
         UIShape::Draw(Frect().set(x1, at, x1 + ScrollWidth, at + thumb), bar);
     }
-    // the rows' texts over the list, under the hints the cursor draws next
-    UI().RenderFont();
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -484,6 +534,8 @@ void CUIComboBox::Update()
     if (g_btnHint && m_hint.size() && !IsOpen() && CursorOverWindow() && g_btnHint->Vacant() &&
         Device.dwTimeContinual > m_dwFocusReceiveTime + 700)
         g_btnHint->ShowFor(this, m_hint.c_str());
+    if (g_btnHint && g_btnHint->Owner() == this)
+        g_btnHint->Draw_();
 }
 
 void CUIComboBox::Draw()
@@ -505,13 +557,10 @@ void CUIComboBox::Draw()
     if (!(arrow.fill >> 24))
         arrow.fill = text;
     const float kx = UI().get_current_kx();
-    const float side = field.height() * 0.42f;
-    const float cx = field.rb.x - field.height() * 0.5f * kx;
+    const float side = m_arrowOnly ? std::min(field.height() * 0.42f, field.width() / kx * 0.64f) : field.height() * 0.42f;
+    const float cx = m_arrowOnly ? (field.lt.x + field.rb.x) * 0.5f : field.rb.x - field.height() * 0.5f * kx;
     const float cy = (field.lt.y + field.rb.y) * 0.5f;
     UIShape::Draw(Frect().set(cx - side * 0.5f * kx, cy - side * 0.5f, cx + side * 0.5f * kx, cy + side * 0.5f), arrow);
-
-    if (g_btnHint && g_btnHint->Owner() == this)
-        g_btnHint->Draw_();
 }
 
 void CUIComboBox::OnFocusLost()
@@ -605,7 +654,10 @@ bool CUIComboBox::OnKeyboardAction(int dik, EUIMessages keyboard_action)
         // closed: a focused drop-down steps through its choices, or opens
         if (keyboard_action != WINDOW_KEY_PRESSED || UI().Focus().GetFocused() != this || !IsEnabled())
             return false;
-        switch (GetBindedAction(dik, EKeyContext::UI))
+        const EGameActions action = GetBindedAction(dik, EKeyContext::UI);
+        if (m_arrowOnly && action != kUI_ACCEPT)
+            return false;
+        switch (action)
         {
         case kUI_MOVE_LEFT: SetNextItemSelected(false, false); return true;
         case kUI_MOVE_RIGHT: SetNextItemSelected(true, false); return true;
@@ -676,7 +728,7 @@ bool CUIComboBox::OnControllerAction(int axis, const ControllerAxisState& state,
         }
         return true;
     }
-    if (UI().Focus().GetFocused() == this && std::abs(state.x) > 0.5f && std::abs(state.y) < 0.2f)
+    if (!m_arrowOnly && UI().Focus().GetFocused() == this && std::abs(state.x) > 0.5f && std::abs(state.y) < 0.2f)
     {
         SetNextItemSelected(state.x > 0, false);
         return true;

@@ -23,7 +23,6 @@
 #include "item/inventory_item.h"
 #include "item/InventoryOwner.h"
 #include "item/HandsDirector.h"
-#include "object/Screen.h"
 #include "base/Wound.h"
 #include "xrEngine/env/EnvironmentFrame.h"
 #include "xrEngine/env/Water.h"
@@ -195,12 +194,6 @@ void CActorCondition::ShowEffects()
     }
 }
 
-void CActorCondition::ShowMedicines() const
-{
-    if (m_object == Level().CurrentViewEntity())
-        screen::show_medicines(m_needs.medicines);
-}
-
 void CActorCondition::UpdateCondition()
 {
     if (psActorFlags.test(AF_GODMODE_RT))
@@ -208,7 +201,6 @@ void CActorCondition::UpdateCondition()
         const vitals::Around around = surroundings(false);
         vitals::digest(m_body, m_needs, m_hunger, around, m_fDeltaTime);
         Carry(vitals::wear_off(m_body, m_needs, around, m_fDeltaTime));
-        ShowMedicines();
         SoberUp();
         ShowEffects();
     }
@@ -242,7 +234,6 @@ void CActorCondition::UpdateCondition()
     }
     else
         Carry(vitals::pass(m_body, m_needs, m_nature, m_hunger, surroundings(false), m_fDeltaTime));
-    ShowMedicines();
 
     UpdateTutorialThresholds();
 

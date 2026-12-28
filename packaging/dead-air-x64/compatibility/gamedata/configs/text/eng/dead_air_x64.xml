@@ -12,12 +12,6 @@
     <string id="st_opt_fullscreen">
         <text>Fullscreen</text>
     </string>
-    <string id="ui_mm_auto_continue_on_load">
-        <text>Start after loading</text>
-    </string>
-    <string id="ui_mm_auto_continue_on_load_hint">
-        <text>Continues the game as soon as loading is complete, without waiting for a key press.</text>
-    </string>
     <string id="ui_mm_auto_update_disabled">
         <text>Automatic updates disabled by mods:</text>
     </string>
@@ -60,17 +54,11 @@
     <string id="st_bug_report_submit">
         <text>Send report</text>
     </string>
-    <string id="st_bug_report_collecting">
-        <text>Collecting an anonymous dump...</text>
-    </string>
     <string id="st_bug_report_sending">
         <text>Sending the report...</text>
     </string>
     <string id="st_bug_report_success">
         <text>The bug report has been sent.</text>
-    </string>
-    <string id="st_bug_report_failed">
-        <text>The bug report could not be sent. %s</text>
     </string>
     <string id="st_bug_report_fail_dump">
         <text>The anonymous dump could not be prepared. Restart the game and try again.</text>
@@ -92,9 +80,6 @@
     </string>
     <string id="st_update_available_message">
         <text>Current version: %s\nNew version: %s</text>
-    </string>
-    <string id="st_update_size">
-        <text>Download size: %.1f MB</text>
     </string>
     <string id="st_update_download">
         <text>Update</text>
@@ -135,23 +120,8 @@
     <string id="st_update_major_disable">
         <text>Do not notify about new major versions</text>
     </string>
-    <string id="ui_mm_instant_inventory">
-        <text>Instant inventory</text>
-    </string>
-    <string id="ui_mm_major_update_notice">
-        <text>Notify about major versions</text>
-    </string>
     <string id="ui_mm_fps_limit">
         <text>FPS limit</text>
-    </string>
-    <string id="st_opt_fps_unlimited">
-        <text>Unlimited</text>
-    </string>
-    <string id="ui_mm_cursor_sens">
-        <text>Cursor speed</text>
-    </string>
-    <string id="ui_mm_cursor_sens_hint">
-        <text>Cursor speed in the menus and the inventory. 1.00 is the speed of the system cursor.</text>
     </string>
     <string id="st_content_caption">
         <text>Files need to be downloaded</text>
@@ -183,20 +153,8 @@
     <string id="st_content_size">
         <text>Download size: up to %.1f MB</text>
     </string>
-    <string id="st_content_stage_check">
-        <text>Checking the installed files...</text>
-    </string>
-    <string id="st_content_stage_plan">
-        <text>Preparing the download...</text>
-    </string>
-    <string id="st_content_stage_install">
-        <text>Installing the files...</text>
-    </string>
     <string id="st_content_fail_check">
         <text>The mod's files could not be checked. Please try again.</text>
-    </string>
-    <string id="st_content_fail_space">
-        <text>Not enough disk space: %.1f GB is needed to download and install the files, %.1f GB is free. Free up some space and try again.</text>
     </string>
     <string id="st_content_fail_download">
         <text>The files could not be downloaded. Check the internet connection and try again.</text>

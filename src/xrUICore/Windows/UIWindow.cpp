@@ -4,6 +4,7 @@
 
 #include "Cursor/UICursor.h"
 #include "Static/UIShape.h"
+#include "ui_base.h"
 #include "xrEngine/editor_helper.h"
 
 CUIWindow::PPModeHandler CUIWindow::m_ppModeHandler{};
@@ -48,6 +49,7 @@ CUIWindow::~CUIWindow()
                 parent->SetCapture(this, false);
 
             siblings.erase(it);
+            parent->Rearranged();
 
             const shared_str self_name = WindowName();
             Msg("~ UI: auto-delete window [%s] destroyed past DetachChild - unlinked from the parent",
@@ -57,6 +59,8 @@ CUIWindow::~CUIWindow()
     }
 
     DetachAll();
+    if (m_motion)
+        GEnv.UIRender->DropMotion(m_motion);
 }
 
 void CUIWindow::SetPPModeHandler(PPModeHandler handler)
@@ -87,7 +91,69 @@ void CUIWindow::ResetPPMode()
     m_bPP = false;
 }
 
-void CUIWindow::SetShapeSkin(std::unique_ptr<SUIShapeSkin> skin) { m_shapeSkin = std::move(skin); }
+void CUIWindow::SetShapeSkin(std::unique_ptr<SUIShapeSkin> skin)
+{
+    m_shapeSkin = std::move(skin);
+    Stale();
+}
+
+void CUIWindow::SetMotion(const Fvector2& offset, u32 tint)
+{
+    m_shift = offset;
+    Move(tint);
+}
+
+void CUIWindow::SetScale(const UISpace& space)
+{
+    m_space = space;
+    Move(m_moved.tint);
+}
+
+void CUIWindow::Move(u32 tint)
+{
+    const float scale = m_space.scale;
+    const Fvector2 at = Fvector2(m_shift).mul(scale).mad(m_space.about, 1.f - scale);
+    const UIMotion now{{UI().ClientToScreenScaledX(at.x), UI().ClientToScreenScaledY(at.y)}, tint, scale};
+    if (now == m_moved)
+        return;
+    if (!m_motion)
+    {
+        m_motion = GEnv.UIRender->MakeMotion();
+        Stale();
+    }
+    m_moved = now;
+    ++s_motions;
+    GEnv.UIRender->SetMotion(m_motion, now);
+}
+
+void CUIWindow::Paint()
+{
+    if (!UICanvas::Recording())
+    {
+        Draw();
+        return;
+    }
+    if (CUIWindow* painter = UICanvas::Drawing(); painter && m_pParentWnd != painter)
+    {
+        // Drawn over the heads of the windows between: these count as drawn, so a change reaches the painter. One that lies
+        // elsewhere cannot tell its painter of a change, which asks it every frame then.
+        CUIWindow* w = m_pParentWnd;
+        for (; w && w != painter; w = w->m_pParentWnd)
+            w->m_stale = false;
+        if (!w)
+            UICanvas::Unsure();
+    }
+    if (!m_stale && UICanvas::Again(m_record, AbsoluteRect()))
+        return;
+
+    m_stale = false;
+    UICanvas::Turn turn(this, m_record);
+    if (m_motion)
+        GEnv.UIRender->BeginMotion(m_motion);
+    Draw();
+    if (m_motion)
+        GEnv.UIRender->EndMotion();
+}
 
 bool CUIWindow::DrawShapeSkin()
 {
@@ -105,12 +171,36 @@ bool CUIWindow::DrawShapeSkin()
                 color_get_G(color) * color_get_G(tint) / 255, color_get_B(color) * color_get_B(tint) / 255);
         };
         look.fill = multiply(look.fill);
-        look.line = multiply(look.line);
+        // the ticks that are not lit keep the colour of an empty scale
+        if (look.kind != SUIShapeStyle::Kind::Ticks)
+            look.line = multiply(look.line);
+        look.markColor = multiply(look.markColor);
+        look.frame = multiply(look.frame);
+    }
+    // what is on keeps its look under the cursor and takes the cursor's frame
+    if (ShapeLook() == SUIShapeSkin::Checked && m_bCursorOverWindow)
+    {
+        look.frame = m_shapeSkin->looks[SUIShapeSkin::Highlight].frame;
+        look.frameOut = m_shapeSkin->looks[SUIShapeSkin::Highlight].frameOut;
     }
     Frect rect;
-    GetAbsoluteRect(rect);
+    ShapeRect(rect);
     UIShape::Draw(rect, look);
     return true;
+}
+
+bool CUIWindow::TakeLookOf(pcstr piece)
+{
+    if (m_shapeSkin && !m_shapeSkinOfPicture)
+        return true;
+    if (const SUIShapeSkin* look = UITheme::Picture(piece))
+    {
+        SetShapeSkin(std::make_unique<SUIShapeSkin>(*look));
+        m_shapeSkinOfPicture = true;
+    }
+    else if (m_shapeSkin)
+        SetShapeSkin(nullptr);
+    return m_shapeSkin != nullptr;
 }
 
 void CUIWindow::Draw()
@@ -128,7 +218,7 @@ void CUIWindow::Draw()
             continue;
         if ((*it)->GetCustomDraw())
             continue;
-        (*it)->Draw();
+        (*it)->Paint();
     }
 }
 
@@ -140,29 +230,29 @@ void CUIWindow::Draw(float x, float y)
 
 void CUIWindow::Update()
 {
-    bool cursor_on_window = false;
-    if (GetUICursor().IsVisible())
+    const u32 cursor = UI().CursorStamp();
+    const bool look = std::exchange(m_cursor_seen, cursor) != cursor;
+    if (look)
     {
-        Fvector2 temp = GetUICursor().GetCursorPosition();
-        Frect r;
-        GetAbsoluteRect(r);
-        cursor_on_window = !!r.in(temp);
+        // RECEIVE and LOST focus
+        const bool over = GetUICursor().IsVisible() && AbsoluteRect().in(GetUICursor().GetCursorPosition());
+        if (m_bCursorOverWindow != over)
+        {
+            if (over)
+                OnFocusReceive();
+            else
+                OnFocusLost();
+        }
     }
-    // RECEIVE and LOST focus
-    if (m_bCursorOverWindow != cursor_on_window)
-    {
-        if (cursor_on_window)
-            OnFocusReceive();
-        else
-            OnFocusLost();
-    }
+    else if (!m_awake)
+        return;
 
     // By index, re-read every step: a child's update may attach or detach windows of this list (a script window
     // closing itself at the end of the game), and an iterator kept across that read freed memory.
     for (size_t i = 0; i < m_ChildWndList.size(); ++i)
     {
         CUIWindow* child = m_ChildWndList[i];
-        if (child->IsShown())
+        if (child->IsShown() && (look || child->m_awake))
             child->Update();
     }
 }
@@ -176,6 +266,7 @@ void CUIWindow::AttachChild(CUIWindow* pChild)
     R_ASSERT(!IsChild(pChild));
     pChild->SetParent(this);
     m_ChildWndList.push_back(pChild);
+    Rearranged();
 }
 
 void CUIWindow::DetachChild(CUIWindow* pChild)
@@ -202,6 +293,7 @@ void CUIWindow::DetachChild(CUIWindow* pChild)
         return;
     }
     m_ChildWndList.erase(it);
+    Rearranged();
 
     pChild->SetParent(nullptr);
 
@@ -348,6 +440,8 @@ void CUIWindow::OnFocusReceive()
     // Real time: a dialog over the paused game (the options from the pause menu) sees no game time pass.
     m_dwFocusReceiveTime = Device.dwTimeContinual;
     m_bCursorOverWindow = true;
+    StayAwake(true, awCursor);
+    Stale();
 
     if (GetMessageTarget())
         GetMessageTarget()->SendMessage(this, WINDOW_FOCUS_RECEIVED, nullptr);
@@ -357,6 +451,8 @@ void CUIWindow::OnFocusLost()
 {
     m_dwFocusReceiveTime = 0;
     m_bCursorOverWindow = false;
+    StayAwake(false, awCursor);
+    Stale();
 
     if (GetMessageTarget())
         GetMessageTarget()->SendMessage(this, WINDOW_FOCUS_LOST, nullptr);
@@ -570,7 +666,11 @@ void CUIWindow::SetParent(CUIWindow* pNewParent)
 {
     R_ASSERT(!(m_pParentWnd && m_pParentWnd->IsChild(this)));
 
+    if (m_pParentWnd && m_awake)
+        m_pParentWnd->Wake(-1);
     m_pParentWnd = pNewParent;
+    if (m_pParentWnd && m_awake)
+        m_pParentWnd->Wake(1);
     ++s_layout;
 }
 
@@ -710,7 +810,7 @@ void CUIWindow::FillDebugInfo()
 
     bool v = m_bShowMe;
     if (ImGui::Checkbox("Visible", &v))
-        m_bShowMe = v;
+        SetVisible(v);
 
     v = m_bIsEnabled;
     if (ImGui::Checkbox("Enabled", &v))

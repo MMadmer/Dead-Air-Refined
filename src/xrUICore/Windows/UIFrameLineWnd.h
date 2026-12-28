@@ -30,6 +30,7 @@ public:
         if (idx >= flMax)
             return;
         m_tex_rect[idx] = rect;
+        Stale();
     }
 
     void SetTextureRect(const Frect& r) override
@@ -42,22 +43,23 @@ public:
         return m_tex_rect[flFirst];
     }
 
-    void SetTextureColor(u32 cl) override { m_texture_color = cl; }
+    void SetTextureColor(u32 cl) override { Change(m_texture_color, cl); }
     u32 GetTextureColor() const override { return m_texture_color; }
     u32 ShapeTint() const override { return GetTextureColor(); }
 
-    void SetStretchTexture(bool stretch) override { m_bStretchTexture = stretch;}
+    void SetStretchTexture(bool stretch) override { Change(m_bStretchTexture, stretch); }
     bool GetStretchTexture() override { return m_bStretchTexture; }
 
-    void SetTextureVisible(bool value) { m_bTextureVisible = value; }
+    void SetTextureVisible(bool value) { Change(m_bTextureVisible, value); }
     void SetShader(const ui_shader& sh)
     {
         for (auto& shader : m_shader)
             shader = sh;
+        Stale();
     }
 
     bool IsHorizontal() const { return bHorizontal; }
-    void SetHorizontal(bool horiz) { bHorizontal = horiz; }
+    void SetHorizontal(bool horiz) { Change(bHorizontal, horiz); }
 
     CUIStatic* GetTitleText(bool create_on_demand = false);
 

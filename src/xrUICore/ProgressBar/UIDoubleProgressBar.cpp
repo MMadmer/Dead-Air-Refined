@@ -1,5 +1,6 @@
 #include "pch.hpp"
 #include "UIDoubleProgressBar.h"
+#include "Static/UIShapeStyle.h"
 #include "XML/UIXmlInitBase.h"
 
 CUIDoubleProgressBar::CUIDoubleProgressBar() : CUIWindow("CUIDoubleProgressBar")
@@ -33,6 +34,27 @@ void CUIDoubleProgressBar::InitFromXml(CUIXml& xml_doc, LPCSTR path)
 
     m_progress_one.ShowBackground(true);
     m_progress_two.ShowBackground(false);
+
+    m_own_color = m_progress_two.m_UIProgressItem.GetTextureColor();
+    // of two scales of ticks one over the other the upper one draws only what is lit
+    if (SUIShapeSkin* skin = m_progress_two.m_UIProgressItem.GetShapeSkin();
+        skin && skin->looks[SUIShapeSkin::Normal].kind == SUIShapeStyle::Kind::Ticks)
+        skin->looks[SUIShapeSkin::Normal].line = 0;
+}
+
+void CUIDoubleProgressBar::SetFillColor(u32 color)
+{
+    m_progress_two.m_UIProgressItem.SetTextureColor(color ? color : m_own_color);
+}
+
+void CUIDoubleProgressBar::SetBarWidth(float width)
+{
+    for (CUIProgressBar* bar : {&m_progress_one, &m_progress_two})
+    {
+        bar->SetWidth(width);
+        bar->m_UIProgressItem.SetWidth(width);
+        bar->m_UIBackgroundItem.SetWidth(width);
+    }
 }
 
 void CUIDoubleProgressBar::SetTwoPos(float cur_value, float compare_value)
@@ -70,5 +92,5 @@ void CUIDoubleProgressBar::FillDebugInfo()
 
     color = m_more_color;
     if (ImGui::ColorEdit4("More color", reinterpret_cast<float*>(&color)))
-        m_less_color = color.get();
+        m_more_color = color.get();
 }

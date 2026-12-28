@@ -546,11 +546,6 @@ bool CUIScrollBar::IsRelevant() const
     return can_inc || can_dec;
 }
 
-void CUIScrollBar::Draw()
-{
-    inherited::Draw();
-}
-
 void CUIScrollBar::Refresh() { SendMessage(m_ScrollBox, SCROLLBOX_MOVE, nullptr); }
 
 void CUIScrollBar::FillDebugInfo()

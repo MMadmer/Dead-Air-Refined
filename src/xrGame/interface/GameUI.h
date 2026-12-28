@@ -2,12 +2,12 @@
 
 #include "Common/object_interfaces.h"
 #include "base/inventory_space.h"
-#include "interface/UIDialogHolder.h"
+#include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrCore/Events/Notifier.h"
 #include "xrEngine/CustomHUD.h"
 #include "object/script_game_object.h"
 #include "xrCommon/xr_string.h"
-#include "interface/ui/UIDialogWnd.h"
+#include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrAICore/Navigation/game_graph_space.h"
 #include "xrUICore/UIMessages.h"
 
@@ -23,8 +23,11 @@ class CUIActorMenu;
 class CUIPdaWnd;
 class CUIMainIngameWnd;
 class CUIMessagesWindow;
+class CUIDangers;
 class CUIDebugMenuWnd;
+class CUIHudAim;
 class CUIWeaponWheel;
+class CUILessonCard;
 class CUITalkWnd;
 class CUIMessageBox;
 class CChangeLevelWnd;
@@ -37,6 +40,7 @@ public:
     CUIStatic* m_static;
     float m_endTime;
     shared_str m_name;
+    UISurface m_surface;
 
     StaticDrawableWrapper();
     virtual void destroy();
@@ -56,20 +60,24 @@ protected:
     CUIPdaWnd* PdaMenu;
     bool showGameIndicators;
     CEventNotifierCallback::CID m_script_reset_cid;
+    // What each of the windows of the game's own drew.
+    UISurface m_window_surface, m_hud_surface, m_aim_surface, m_messages_surface, m_wheel_surface, m_lesson_surface,
+        m_dangers_surface;
+    CUIHudAim* Aim{};
+    CUIDangers* Dangers{};
 
 public:
     CUIMainIngameWnd* UIMainIngameWnd;
     CUIMessagesWindow* m_pMessagesWnd;
     CUITalkWnd* TalkMenu;
     CChangeLevelWnd* UIChangeLevelWnd;
-    // made on the first opening (CUIDebugMenuWnd::Toggle)
+    // made on the first opening (ToggleDebugMenu)
     CUIDebugMenuWnd* DebugMenu{};
     CUIWeaponWheel* Wheel{};
-    StaticDrawableWrapper* m_game_objective{};
+    CUILessonCard* LessonCard{};
 
     CGameUI();
     ~CGameUI() override;
-    void OnInventoryAction(PIItem item, u16 actionType);
     void Render();
     bool IR_UIOnKeyboardPress(int dik) override;
     void OnFrame() override;
@@ -90,10 +98,16 @@ public:
     void HideMessagesWindow();
     void ShowGameIndicators(bool show) { showGameIndicators = show; }
     bool GameIndicatorsShown() { return showGameIndicators; }
+    bool UseIndicators() override { return true; }
+    bool IndicatorsShown() const override { return showGameIndicators; }
+    void ShowIndicators(bool shown) override { showGameIndicators = shown; }
+    void OnTakesOver(bool stop_moves) override;
     void ShowCrosshair(bool show) { psHUD_Flags.set(HUD_CROSSHAIR_RT, show); }
     bool CrosshairShown() { return !!psHUD_Flags.test(HUD_CROSSHAIR_RT); }
     void HideShownDialogs();
     void ReinitDialogs();
+    // The debug menu over the game or away.
+    void ToggleDebugMenu();
     void StartDialog(CUIDialogWnd* pDialog, bool bDoHideIndicators) override;
     void StopDialog(CUIDialogWnd* pDialog) override;
     void StartTalk(bool disable_break);
@@ -106,10 +120,11 @@ public:
     StaticDrawableWrapper* AddCustomStatic(const char* id, bool singleInstance, float ttlDefault = -1.0f);
     StaticDrawableWrapper* GetCustomStatic(const char* id);
     void RemoveCustomStatic(const char* id);
+    // The node answer_<name> for its time, in place of the answer before it; false: the layout has none.
+    bool ShowAnswer(pcstr name);
     void UnLoad();
     void Load();
     void OnConnected();
-    void UpdatePda();
     void update_fake_indicators(u8 type, float power);
     void enable_fake_indicators(bool enable);
 
@@ -143,11 +158,15 @@ public:
     void SendMessage(CUIWindow* pWnd, s16 msg, void* pData) override;
     bool WorkInPause() const override { return true; }
     void Show(bool status) override;
-    void ShowDialog(bool bDoHideIndicators) override;
-    void HideDialog() override;
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
+    // Its buttons carry the answers.
+    pcstr BackWords() const override { return nullptr; }
+    CUIWindow* PadEntry() override;
 
     pcstr GetDebugType() override { return "CChangeLevelWnd"; }
 };
 
 CGameUI* CurrentGameUI();
+
+// A window took the input: the hands of the player let go of the trigger and of the sight, and he stands still.
+void let_go_of_hands(bool stop_moves);

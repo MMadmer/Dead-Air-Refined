@@ -68,6 +68,9 @@ class CGameFont final : public IGameFont
     xr_vector<Line> m_lines;
     xr_vector<CTextRun::Glyph> m_queued;
 
+    static inline u32 s_waiting{}; // lines of all fonts
+    static inline u32 s_missed{};
+
     void Restamp();
     bool KnowsAtlas();
     TextSigns Signs(std::string_view text) const { return {text, IsMultibyte() || m_unicode}; }
@@ -91,6 +94,7 @@ class CGameFont final : public IGameFont
 public:
     CGameFont(pcstr section, u8 flags = 0);
     CGameFont(pcstr shader, pcstr texture, u8 flags = 0);
+    ~CGameFont() override { Clear(); }
 
     void Initialize(pcstr shader, pcstr texture) override;
     // Draws with gamedata\fonts\<face>.ttf until the next Initialize, an em of so many pixels; nought: lines as high as
@@ -98,6 +102,13 @@ public:
     void UseFace(pcstr face, float size);
     // The size of the letters in pixels: an em of the face, the line of a texture's.
     float Em() const { return m_face ? m_face.size : fCurrentHeight; }
+    // Once a frame before anything is drawn: the letters that are ready go into the atlas.
+    static void Begin();
+    // Whether a line of any font waits for OnRender.
+    static bool Waiting() { return s_waiting != 0; }
+    // How many letters were left out so far, since their pictures are being made or the atlas is not read yet: a text drawn
+    // while the number grew is not whole.
+    static u32 Missed() { return s_missed; }
     // FontFaces::Finish of its letters.
     bool FinishLetters() const { return m_faces && m_faces->Finish(); }
     void SetColor(u32 C) override { dwCurrentColor = C; }

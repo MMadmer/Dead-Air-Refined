@@ -34,7 +34,7 @@ CUIButton::~CUIButton()
 
 void CUIButton::Reset()
 {
-    m_bCursorOverWindow = false;
+    ForgetCursor();
     inherited::Reset();
 }
 
@@ -42,8 +42,8 @@ void CUIButton::Enable(bool status)
 {
     CUIStatic::Enable(status);
 
-    if (!status)
-        m_bCursorOverWindow = false;
+    if (!status && m_bCursorOverWindow)
+        ForgetCursor();
 }
 
 bool CUIButton::OnMouseAction(float x, float y, EUIMessages mouse_action)
@@ -130,19 +130,30 @@ void CUIButton::ApplySkinTextColor(bool restore)
 
 void CUIButton::Draw()
 {
+    Restate();
     inherited::Draw();
-    if (!UIPadGlyph::InUse() || !m_bIsEnabled || GetWidth() < GetHeight() * 2.5f)
+    // The sign stands by the caption; on a large key, in its corner; on a small one there is no room for it.
+    const bool key = GetWidth() < GetHeight() * 2.5f;
+    if (!UIPadGlyph::InUse() || !m_bIsEnabled || (key && GetHeight() < 60.f))
         return;
 
     for (const auto [accelerator, isKey] : m_accelerators)
     {
-        if (isKey || accelerator == -1)
+        if (accelerator == -1 || (isKey && accelerator <= XR_CONTROLLER_BUTTON_INVALID))
             continue;
-        const float size = std::clamp(GetHeight() * 0.72f, 14.f, 26.f);
+        const float size = key ? 20.f : std::clamp(GetHeight() * 0.72f, 14.f, 26.f);
         Frect rect;
         GetAbsoluteRect(rect);
-        if (UIPadGlyph::Draw(GetActionDik(EGameActions(accelerator), 2),
-                { rect.rb.x - size * 0.8f * UI().get_current_kx(), (rect.lt.y + rect.rb.y) * 0.5f }, size))
+        float across = rect.rb.x - size * (key ? 1.1f : 0.8f) * UI().get_current_kx();
+        // before the words of a centred caption while there is room, else at the end
+        if (CUILines* const words = TextItemControl(); !key && words->GetTextAlignment() == CGameFont::alCenter)
+        {
+            const float before = (rect.lt.x + rect.rb.x - words->GetVisibleWidth()) * 0.5f - size * UI().get_current_kx();
+            if (before - size * 0.6f * UI().get_current_kx() > rect.lt.x)
+                across = before;
+        }
+        const float down = key ? rect.rb.y - size * 1.1f : (rect.lt.y + rect.rb.y) * 0.5f;
+        if (UIPadGlyph::Draw(isKey ? accelerator : GetActionDik(EGameActions(accelerator), 2), { across, down }, size))
             break;
     }
 }
@@ -196,8 +207,6 @@ void CUIButton::DrawText()
     }
 
     CUIStatic::DrawText();
-    if (g_btnHint->Owner() == this)
-        g_btnHint->Draw_();
 }
 
 bool is_in2(const Frect& b1, const Frect& b2)
@@ -212,7 +221,8 @@ void CUIButton::Update()
     if (CursorOverWindow() && m_hint_text.size() && g_btnHint->Vacant() &&
         Device.dwTimeContinual > m_dwFocusReceiveTime + 700)
         g_btnHint->ShowFor(this, m_hint_text.c_str());
-    ApplySkinTextColor(true);
+    if (g_btnHint->Owner() == this)
+        g_btnHint->Draw_();
 }
 
 void CUIButton::OnFocusLost()

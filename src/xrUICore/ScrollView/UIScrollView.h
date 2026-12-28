@@ -19,7 +19,9 @@ protected:
         eItemsSelectabe = (1 << 3),
         eInverseDir = (1 << 4) /*,eMultiSelect=(1<<5)*/,
         // the bar keeps the range but is never drawn: the owner draws its own (CUIShapeScrollView)
-        eHiddenScrollBar = (1 << 6)
+        eHiddenScrollBar = (1 << 6),
+        // the focus passes over the rows and only a press chooses one
+        eChosenByPress = (1 << 7)
     };
     CUIScrollBar* m_VScrollBar{};
     CUIWindow* m_pad{};
@@ -30,11 +32,18 @@ protected:
     float m_downIndent{};
 
     float m_vertInterval{};
+    u32 m_columns{1};
 
     Flags16 m_flags{};
     shared_str m_scrollbar_profile;
     Ivector2 m_visible_rgn{ -1, -1 };
 
+    // The rows are laid out anew before they are drawn.
+    void Recalc()
+    {
+        m_flags.set(eNeedRecalc, true);
+        Stale();
+    }
     virtual void RecalcSize();
     void UpdateScroll();
     void OnScrollV(CUIWindow*, void*);
@@ -53,13 +62,24 @@ public:
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     void Draw() override;
     void Update() override;
+    // The bar follows a window that gives the view another height while it is open.
+    void SetHeight(float height) override
+    {
+        if (fsimilar(height, GetHeight()))
+            return;
+        inherited::SetHeight(height);
+        Recalc();
+    }
     void AddWindow(CUIWindow* pWnd, bool auto_delete);
     void RemoveWindow(CUIWindow* pWnd);
     void Clear();
     void ScrollToBegin();
     void ScrollToEnd();
     void ScrollToWindow(CUIWindow* pWnd, float center_y_ratio = 0.5f);
+    bool Scrolls() const override { return true; }
+    void Reveal(const CUIWindow& inner) override;
     bool GetVertFlip() const { return !!m_flags.test(eVertFlip); }
+    bool ChosenByPress() const { return !!m_flags.test(eChosenByPress); }
     bool Empty() const { return m_pad->GetChildWndList().empty(); }
 
     [[nodiscard]]

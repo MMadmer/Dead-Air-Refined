@@ -8,10 +8,10 @@
 		<text>Quality</text>
 	</string>
 	<string id="ui_mm_grp_aa">
-		<text>Anti-aliasing and upscaling</text>
+		<text>Anti-aliasing and scaling</text>
 	</string>
 	<string id="ui_mm_grp_rtx">
-		<text>RTX</text>
+		<text>Ray tracing</text>
 	</string>
 	<string id="ui_mm_grp_image">
 		<text>Image</text>
@@ -20,7 +20,7 @@
 		<text>Effects</text>
 	</string>
 	<string id="ui_mm_grp_color">
-		<text>Color grading</text>
+		<text>Colour</text>
 	</string>
 	<!-- Captions of the video rows that have no stock string (dead_air_x64_video_options.ltx, [captions]). -->
 	<string id="ui_mm_da_aa">
@@ -45,31 +45,31 @@
 		<text>Low latency</text>
 	</string>
 	<string id="ui_mm_da_hdr">
-		<text>HDR output</text>
+		<text>Output</text>
 	</string>
 	<string id="ui_mm_da_hdr_paper_white">
-		<text>HDR white level</text>
+		<text>White level</text>
 	</string>
 	<string id="ui_mm_da_hdr_peak">
-		<text>HDR peak brightness</text>
+		<text>Peak brightness</text>
 	</string>
 	<string id="ui_mm_da_upscale_sharpness">
-		<text>FSR/DLSS sharpness</text>
+		<text>Sharpness</text>
 	</string>
 	<string id="ui_mm_da_rt_reflections">
-		<text>Ray-traced reflections</text>
+		<text>Reflections</text>
 	</string>
 	<string id="ui_mm_da_rt_shadows">
-		<text>Ray-traced shadows</text>
+		<text>Shadows</text>
 	</string>
 	<string id="ui_mm_da_rtao">
-		<text>Ray-traced ambient occlusion</text>
+		<text>Ambient occlusion</text>
 	</string>
 	<string id="ui_mm_da_rt_gi">
-		<text>Ray-traced global illumination</text>
+		<text>Global illumination</text>
 	</string>
 	<string id="ui_mm_da_rt_quality">
-		<text>Ray tracing quality</text>
+		<text>Quality</text>
 	</string>
 	<string id="ui_mm_da_motion_blur">
 		<text>Motion blur</text>
@@ -216,10 +216,10 @@
 	</string>
 	<!-- Hints of the video tab: st_da_x64_video_hint_<row>, and the reasons a row is greyed out. -->
 	<string id="st_da_x64_video_hint_resolution">
-		<text>Screen resolution. With AMD FSR or NVIDIA DLSS the game renders at a lower resolution and upscales to this one.</text>
+		<text>Screen resolution. With upscaling the frame is drawn smaller and reconstructed to it.</text>
 	</string>
 	<string id="st_da_x64_video_hint_window_mode">
-		<text>Windowed, borderless fullscreen or fullscreen.</text>
+		<text>A window, a borderless window over the whole screen or full screen.</text>
 	</string>
 	<string id="st_da_x64_video_hint_fps_limit">
 		<text>Frame rate cap. Spares the GPU when more frames are not needed.</text>
@@ -234,7 +234,7 @@
 		<text>Adaptive</text>
 	</string>
 	<string id="st_da_x64_video_hint_vsync">
-		<text>Syncs frames to the monitor's refresh rate. On: no tearing, at the cost of a little input lag; a frame rate below the refresh rate is not cut down further. Adaptive: synced while the frame rate keeps up with the monitor, tearing instead of stutter when it falls below.</text>
+		<text>Removes tearing at the cost of slight input lag. Adaptive turns itself off while the frame rate is below the refresh rate.</text>
 	</string>
 	<string id="st_opt_st_low_latency_off">
 		<text>Off</text>
@@ -246,7 +246,7 @@
 		<text>On + Boost</text>
 	</string>
 	<string id="st_da_x64_video_hint_low_latency">
-		<text>Starts each frame as late as possible and keeps none waiting in a queue: the game responds to the controls faster. Boost: the GPU holds a high clock speed even while the CPU limits the frame rate, and draws more power. Always on with NVIDIA DLSS frame generation.</text>
+		<text>The game responds to input faster. With boost the GPU keeps its clocks high and uses more power.</text>
 	</string>
 	<string id="st_da_x64_video_hint_low_latency_unsupported">
 		<text>The GPU or its driver does not support the low latency mode.</text>
@@ -261,138 +261,138 @@
 		<text>scRGB</text>
 	</string>
 	<string id="st_da_x64_video_hint_hdr">
-		<text>High dynamic range for a display in HDR mode: the sun, fire and highlights are brighter than white. HDR10 suits most displays; scRGB hands the picture to Windows at full precision. NVIDIA DLSS frame generation always uses HDR10. Screenshots stay in the standard range.</text>
+		<text>High dynamic range: the sun, fire and highlights brighter than white. HDR10 suits most displays.</text>
 	</string>
 	<string id="st_da_x64_video_hint_hdr_unsupported">
-		<text>The display is not in HDR mode. If it supports HDR, turn it on in Windows (Settings - System - Display).</text>
+		<text>The display is not in HDR mode. Turn it on in Windows: Settings, System, Display.</text>
 	</string>
 	<string id="st_da_x64_video_hint_hdr_paper_white">
-		<text>How bright the interface and plain white in the picture are, in nits. 0: as Windows shows standard content.</text>
+		<text>How bright the interface and white in the picture are, in nits.</text>
 	</string>
 	<string id="st_da_x64_video_hint_hdr_peak">
-		<text>The brightest light in the picture, in nits: the display's peak brightness. 0: as the display reports it.</text>
+		<text>The brightest light in the picture, in nits: the peak brightness of the display.</text>
 	</string>
 	<string id="st_da_x64_video_hint_hdr_level_off">
-		<text>Works while the HDR output is on.</text>
+		<text>Available while the HDR output is on.</text>
 	</string>
 	<string id="st_da_x64_video_hint_preset">
-		<text>Overall graphics quality: draw and shadow distances, grass, reflections and effects. Anti-aliasing is a setting of its own. Higher is heavier on the GPU. The two highest presets shade flat and dark areas at a reduced rate.</text>
+		<text>Draw distance, shadows, grass, reflections and effects at once. The higher, the heavier for the GPU.</text>
 	</string>
 	<string id="st_da_x64_video_hint_grass_distance">
-		<text>How far away grass is drawn. A higher level shows grass farther out and puts more load on the GPU. The grass is equally thick at every level. Choosing a graphics quality preset sets it to the same level.</text>
+		<text>How far away grass is seen. The farther, the heavier for the GPU.</text>
 	</string>
 	<string id="st_da_x64_video_hint_aa">
-		<text>Smooths jagged edges. FXAA is the lightest and softest, SMAA is sharper, TAA is the smoothest: it builds the picture from several frames and is slightly softer in motion.</text>
+		<text>Smooths jagged edges. FXAA is the lightest, SMAA is sharper, TAA is the smoothest.</text>
 	</string>
 	<string id="st_da_x64_video_hint_aa_upscaler">
-		<text>AMD FSR, NVIDIA DLSS or Intel XeSS does the anti-aliasing now. Turn them off to choose it here.</text>
+		<text>Upscaling smooths the edges. Turn it off to choose anti-aliasing here.</text>
 	</string>
 	<string id="st_da_x64_video_hint_fsr">
-		<text>AMD FSR renders at a lower resolution and reconstructs the screen resolution: more FPS for a little sharpness. Native AA keeps the resolution and only anti-aliases. Works on any GPU. Replaces NVIDIA DLSS and Intel XeSS.</text>
+		<text>AMD FSR draws the frame smaller and reconstructs it to the screen. Works on any GPU.</text>
 	</string>
 	<string id="st_da_x64_video_hint_dlss">
-		<text>NVIDIA DLSS does what AMD FSR does, with the neural network of GeForce RTX cards. DLAA keeps the resolution and only anti-aliases. Replaces AMD FSR and Intel XeSS.</text>
+		<text>NVIDIA DLSS reconstructs the frame with a neural network on GeForce RTX cards. DLAA only smooths edges.</text>
 	</string>
 	<string id="st_da_x64_video_hint_dlss_model">
-		<text>The neural network NVIDIA DLSS runs. K is the fastest; M and L keep fine detail steadier and take longer, most of all on GeForce RTX 20 and 30. Automatic picks the one that suits the DLSS mode and the GPU.</text>
+		<text>The neural network of NVIDIA DLSS. K is faster, L and M keep fine detail better.</text>
 	</string>
 	<string id="st_da_x64_video_hint_dlss_model_off">
-		<text>Works while NVIDIA DLSS is on.</text>
+		<text>Available while NVIDIA DLSS is on.</text>
 	</string>
 	<string id="st_da_x64_video_hint_xess">
-		<text>Intel XeSS does what AMD FSR does, with a neural network: its own fast model on Intel Arc cards, a universal one on the others. Native AA keeps the resolution and only anti-aliases. Replaces AMD FSR and NVIDIA DLSS.</text>
+		<text>Intel XeSS reconstructs the frame with a neural network. It is fastest on Intel Arc.</text>
 	</string>
 	<string id="st_da_x64_video_hint_xess_unsupported">
-		<text>The GPU or its driver cannot run Intel XeSS: it needs Shader Model 6.4 with DP4a (most GPUs since 2018).</text>
+		<text>The GPU or its driver does not support Intel XeSS.</text>
 	</string>
 	<string id="st_da_x64_video_hint_framegen">
-		<text>The GPU draws extra frames between the real ones: smoother motion, slightly more input lag. Works best from 60 FPS up. The list holds what the GPU supports.</text>
+		<text>The GPU draws frames between the real ones: motion is smoother, input lags slightly. Best from 60 frames per second.</text>
 	</string>
 	<string id="st_da_x64_video_hint_framegen_hags">
-		<text>The GPU draws extra frames between the real ones: smoother motion, slightly more input lag. Works best from 60 FPS up. The list holds what the GPU supports. NVIDIA DLSS (GeForce RTX 40 and newer, RTX 20 and 30 on Vulkan) needs Windows' hardware-accelerated GPU scheduling (Settings - System - Display - Graphics) turned on and a reboot.</text>
+		<text>For NVIDIA DLSS turn on "Hardware-accelerated GPU scheduling" in Windows (Settings, System, Display, Graphics) and restart the computer.</text>
 	</string>
 	<string id="st_da_x64_video_hint_framegen_unsupported">
 		<text>The GPU or its driver does not support frame generation.</text>
 	</string>
 	<string id="st_da_x64_video_hint_upscale_sharpness">
-		<text>Sharpening after AMD FSR or NVIDIA DLSS: 0 adds none.</text>
+		<text>Sharpness of the picture after AMD FSR or TAA.</text>
 	</string>
 	<string id="st_da_x64_video_hint_upscale_sharpness_off">
-		<text>Sharpening for AMD FSR and NVIDIA DLSS: it works only while one of them is on.</text>
+		<text>Available with AMD FSR or TAA.</text>
 	</string>
 	<string id="st_da_x64_video_hint_rt_reflections">
-		<text>Water and rain puddles reflect the world traced by the GPU's ray tracing cores: also what is off screen or hidden, out to the far shore. From Medium quality, wet and glossy surfaces, the weapon in hand included, reflect what surrounds them instead of the sky.</text>
+		<text>Water, puddles and, at a higher quality, wet surfaces reflect what is out of the frame.</text>
 	</string>
 	<string id="st_da_x64_video_hint_rt_shadows">
-		<text>Shadows of the sun and of the nearest lamps and flashlights are traced, the lamps without a shadow of their own included, so their light stops at walls: buildings, terrain, objects, characters with their weapons and gear and the player himself cast them exactly at any distance, sharp at contact and softening with distance. Trees, bushes and grass keep their shadow maps, so their shadows sway with the wind.</text>
+		<text>Accurate shadows from the sun and the nearest lamps: sharp at the base, soft far away.</text>
 	</string>
 	<string id="st_da_x64_video_hint_rt_gi">
-		<text>Light bounces off what the sun, lamps, fires and flashlights lit: a flashlight lights the whole room around its spot, a lamp tints its surroundings with its colour, a sunlit wall lights what stands next to it. Corners, the space under a roof and behind objects are darker where the sky's light does not reach. The weapon in hand is lit the same way.</text>
+		<text>Light of the sun, lamps and campfires bounces off surfaces and lights everything around.</text>
 	</string>
 	<string id="st_da_x64_video_hint_rtao">
-		<text>Ambient occlusion from ray tracing instead of the screen-space one: contact shading also from what the screen does not show.</text>
+		<text>Corners and gaps are darker where light does not reach, also beyond the edge of the frame.</text>
 	</string>
 	<string id="st_da_x64_video_hint_rt_quality">
-		<text>Resolution, reach and number of rays of the ray traced effects. Low: hard shadows, half-resolution occlusion and lighting, shorter reflections, no reflections on glossy surfaces, lamp shadows from shadow maps. Medium: traced shadows of the 8 nearest lamps. High: full resolution, the farthest reflections, 16 lamps. Ultra: more rays per pixel, full-resolution lighting and reflections and 32 lamps, for the most powerful graphics cards.</text>
+		<text>Number and reach of the rays. The higher, the heavier for the GPU.</text>
 	</string>
 	<string id="st_da_x64_video_hint_rt_unsupported">
-		<text>The GPU or its driver has no hardware ray tracing (Vulkan ray queries): GeForce RTX, Radeon RX 6000 and newer, Intel Arc.</text>
+		<text>The GPU or its driver does not support ray tracing. It takes a GeForce RTX, Radeon RX 6000 or Intel Arc.</text>
 	</string>
 	<string id="st_da_x64_video_hint_rt_quality_off">
-		<text>Quality of the ray traced effects: it matters only while one of them is on.</text>
+		<text>Available while at least one ray traced effect is on.</text>
 	</string>
 	<string id="st_da_x64_video_hint_gamma">
-		<text>Image gamma: makes the midtones lighter or darker.</text>
+		<text>Midtones lighter or darker.</text>
 	</string>
 	<string id="st_da_x64_video_hint_contrast">
-		<text>Image contrast: the difference between light and dark areas.</text>
+		<text>The difference between light and dark areas.</text>
 	</string>
 	<string id="st_da_x64_video_hint_brightness">
-		<text>Image brightness: the whole picture lighter or darker.</text>
+		<text>The whole picture lighter or darker.</text>
 	</string>
 	<string id="st_da_x64_video_hint_fov">
 		<text>Camera field of view, in degrees.</text>
 	</string>
 	<string id="st_da_x64_video_hint_hud_fov">
-		<text>Field of view for hands and weapons: lower makes the weapon larger and closer, higher makes it smaller.</text>
+		<text>Field of view of hands and weapons. The lower, the larger the weapon.</text>
 	</string>
 	<string id="st_da_x64_video_hint_detail_height">
-		<text>Grass height. Takes effect after the level reloads.</text>
+		<text>The height of the grass.</text>
 	</string>
 	<string id="st_da_x64_video_hint_sun_shafts">
-		<text>Brightness of the screen-space sun shafts. The two lowest presets have none.</text>
+		<text>Brightness of the sun shafts. The two lowest quality presets have none.</text>
 	</string>
 	<string id="st_da_x64_video_hint_sharp">
-		<text>Sharpens fine detail (LumaSharpen). 0 turns it off.</text>
+		<text>Sharpness of fine detail. 0 turns it off.</text>
 	</string>
 	<string id="st_da_x64_video_hint_bloom">
 		<text>Strength of the glow around bright lights.</text>
 	</string>
 	<string id="st_da_x64_video_hint_aberration">
-		<text>Colour fringing towards the frame edges, like a camera lens. None at the centre.</text>
+		<text>Colour fringes at the edges of the frame, as in a lens.</text>
 	</string>
 	<string id="st_da_x64_video_hint_dof">
 		<text>Blurs the distance: at the horizon, while reloading and when aiming without a scope.</text>
 	</string>
 	<string id="st_da_x64_video_hint_motion_blur">
-		<text>Blurs what moves fast across the screen, as a camera shutter does: turns of the view and moving objects, not the weapon in hand. A matter of taste: no quality preset changes it.</text>
+		<text>Blurs what moves fast across the screen.</text>
 	</string>
 	<string id="st_da_x64_video_hint_technicolor">
-		<text>Technicolor filter: a film palette over the whole picture.</text>
+		<text>The palette of old colour film.</text>
 	</string>
 	<string id="st_da_x64_video_hint_vignette">
 		<text>Film grain over the picture, stronger in bright areas.</text>
 	</string>
 	<string id="st_da_x64_video_hint_color_r">
-		<text>Share of red in the picture: 0.50 is neutral, higher adds red, lower takes it away.</text>
+		<text>Share of red in the picture. 0.50 leaves it as is.</text>
 	</string>
 	<string id="st_da_x64_video_hint_color_g">
-		<text>Share of green in the picture: 0.50 is neutral, higher adds green, lower takes it away.</text>
+		<text>Share of green in the picture. 0.50 leaves it as is.</text>
 	</string>
 	<string id="st_da_x64_video_hint_color_b">
-		<text>Share of blue in the picture: 0.50 is neutral, higher adds blue, lower takes it away.</text>
+		<text>Share of blue in the picture. 0.50 leaves it as is.</text>
 	</string>
 	<string id="st_da_x64_video_hint_vibrance">
-		<text>Colour saturation: 0 leaves it as is, higher is richer, lower is paler.</text>
+		<text>Colour saturation. 0 leaves it as is.</text>
 	</string>
 </string_table>

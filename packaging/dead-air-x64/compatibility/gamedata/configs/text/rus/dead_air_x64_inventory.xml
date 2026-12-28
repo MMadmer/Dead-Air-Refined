@@ -4,37 +4,37 @@
 	     plain hyphen: the 4:3 hint font draws no em dash. A second click on the active filter
 	     shows everything again. -->
 	<string id="st_da_inv_sort_actor">
-		<text>Сортировать рюкзак: собрать неполные пачки патронов, бутылки и многоразовые предметы в полные и уплотнить сетку</text>
+		<text>Собрать неполные пачки и упорядочить рюкзак</text>
 	</string>
 	<string id="st_da_inv_sort_loot">
-		<text>Сортировать содержимое: собрать неполные пачки патронов, бутылки и многоразовые предметы в полные и уплотнить сетку</text>
+		<text>Собрать неполные пачки и упорядочить содержимое</text>
 	</string>
 	<string id="st_da_inv_sort_trader">
-		<text>Сортировать товар торговца: собрать многоразовые предметы и уплотнить сетку</text>
+		<text>Упорядочить товары</text>
 	</string>
 	<string id="st_da_inv_filter_all">
-		<text>Показать все предметы</text>
+		<text>Все предметы</text>
 	</string>
 	<string id="st_da_inv_filter_weapons">
-		<text>Оружие и боеприпасы: оружие, патроны, гранаты, обвесы</text>
+		<text>Оружие и боеприпасы</text>
 	</string>
 	<string id="st_da_inv_filter_armour">
-		<text>Броня: костюмы, шлемы, рюкзаки</text>
+		<text>Снаряжение</text>
 	</string>
 	<string id="st_da_inv_filter_food">
 		<text>Еда и напитки</text>
 	</string>
 	<string id="st_da_inv_filter_medicine">
-		<text>Медицина: аптечки, бинты, препараты, антирады</text>
+		<text>Медикаменты</text>
 	</string>
 	<string id="st_da_inv_filter_artefacts">
 		<text>Артефакты и контейнеры</text>
 	</string>
 	<string id="st_da_inv_filter_misc">
-		<text>Прочее: инструменты, приборы, квестовые предметы, ценности и всё остальное</text>
+		<text>Прочее</text>
 	</string>
 	<string id="st_da_inv_order_hint">
-		<text>Порядок, в котором раскладываются сетки предметов</text>
+		<text>Порядок предметов</text>
 	</string>
 	<string id="st_da_inv_order_default">
 		<text>По умолчанию</text>

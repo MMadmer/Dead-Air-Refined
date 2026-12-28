@@ -825,6 +825,21 @@ const CLocatorAPI::file* CLocatorAPI::GetFileDesc(pcstr path)
     return find_file(path);
 }
 
+u32 CLocatorAPI::ContentChecksum(pcstr path)
+{
+    const file* desc = GetFileDesc(path);
+    if (!desc)
+        return 0;
+    if (desc->vfs != VFS_STANDARD_FILE)
+        return desc->crc;
+    IReader* reader = r_open(path);
+    if (!reader)
+        return 0;
+    const u32 sum = crc32(reader->pointer(), u32(reader->length()));
+    r_close(reader);
+    return sum;
+}
+
 const CLocatorAPI::file* CLocatorAPI::xms_register(pcstr vpath, u32 size, u32 modif)
 {
     // A module's file may lie in folders the game has none of (gamedata\particles\...). Register enters only the

@@ -1,113 +1,122 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The actor menu (CUIActorMenu): the inventory, the trade, the loot of a body or a box. Written by
-     tools\ui\actor_menu_layout.py from one geometry for actor_menu.xml (4:3) and actor_menu_16.xml (16:9);
-     the files are plain layouts, a mod edits them as it would any other. Every surface, button, bar
-     and cell is drawn by the xms_ui_shape shader: shape="name" takes a look of ui_theme.xml, colours
-     written "$name" come from it too. Item icons and portraits are the only textures. -->
+<!-- Written by tools\ui\actor_menu_layout.py: change it there. -->
 <w>
-    <properties_box shape="menu">
-        <list x="0" y="0" width="10" height="10" item_height="20" always_show_scroll="0" can_select="1" bottom_indent="4" right_ident="4" left_ident="12">
+    <properties_box>
+        <shape style="menu" mark="left" mark_size="2.84" mark_color="$accent_dim">
+        </shape>
+        <list x="0" y="0" width="7.11" height="7.11" item_height="29.87" always_show_scroll="0" can_select="1" top_indent="5.69" bottom_indent="5.69" right_ident="17.07" left_ident="17.07" scroll_profile="thin">
             <font font="letterica16" color="$text"/>
             <item shape="menu_row"/>
         </list>
     </properties_box>
-
+    <!-- The case with one side in it; the frame of its panes lies over the wider one, too. -->
     <main x="0" y="0" width="1024" height="768">
-        <auto_static x="4" y="4" width="334" height="760" shape="panel"/>
-        <auto_static x="342" y="4" width="340" height="760" shape="panel"/>
-        <auto_static x="12" y="12" width="318" height="100" shape="card"/>
-        <auto_static x="223" y="23" width="98" height="66" shape="portrait_frame"/>
-        <auto_static x="352" y="12" width="98" height="57" shape="slot"/>
-        <auto_static x="463" y="12" width="98" height="108" shape="slot"/>
-        <auto_static x="481.62" y="30.62" width="60.76" height="60.76" shape="slot_glyph"/>
-        <auto_static x="574" y="12" width="98" height="57" shape="slot"/>
-        <auto_static x="352" y="77" width="98" height="272" shape="slot"/>
-        <auto_static x="463" y="128" width="98" height="149" shape="slot"/>
-        <auto_static x="574" y="77" width="98" height="272" shape="slot"/>
-        <auto_static x="463" y="285" width="98" height="108" shape="slot"/>
-        <auto_static x="481.62" y="303.62" width="60.76" height="60.76" shape="slot_glyph"/>
-        <auto_static x="352" y="357" width="98" height="67" shape="slot"/>
-        <auto_static x="574" y="357" width="98" height="67" shape="slot"/>
-        <auto_static x="352" y="434" width="74" height="62" shape="slot"/>
-        <auto_static x="434" y="434" width="74" height="62" shape="slot"/>
-        <auto_static x="516" y="434" width="74" height="62" shape="slot"/>
-        <auto_static x="598" y="434" width="74" height="62" shape="slot"/>
-        <auto_static x="360.5" y="504" width="303" height="57" shape="slot"/>
-        <auto_static x="352" y="569" width="320" height="135" shape="card"/>
+        <auto_static x="-7.82" y="-5.69" width="702.58" height="783.64" shape="shadow"/>
+        <auto_static x="0" y="0" width="686.93" height="768" shape="case"/>
+        <auto_static x="9.96" y="729.6" width="667.02" height="28.44" shape="strip"/>
+        <auto_static x="0" y="723.91" width="686.93" height="5.69" shape="bar"/>
+        <auto_static x="0" y="0" width="686.93" height="9.96" shape="post"/>
+        <auto_static x="0" y="758.04" width="686.93" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="9.96" height="768" shape="post"/>
+        <auto_static x="676.98" y="0" width="9.96" height="768" shape="post"/>
     </main>
-
-    <left_background x="686" y="4" width="334" height="760" shape="panel">
-        <auto_static x="8" y="8" width="318" height="100" shape="card"/>
-        <auto_static x="219" y="19" width="98" height="66" shape="portrait_frame"/>
+    <!-- The case with both sides, for a trade and a search, and before a technician. -->
+    <left_background x="0" y="0" width="1024" height="768">
+        <auto_static x="-7.82" y="-5.69" width="1039.64" height="783.64" shape="shadow"/>
+        <auto_static x="0" y="0" width="1024" height="768" shape="case"/>
+        <auto_static x="9.96" y="729.6" width="1004.09" height="28.44" shape="strip"/>
+        <auto_static x="0" y="723.91" width="1024" height="5.69" shape="bar"/>
+        <auto_static x="0" y="0" width="1024" height="9.96" shape="post"/>
+        <auto_static x="0" y="758.04" width="1024" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="9.96" height="768" shape="post"/>
+        <auto_static x="1014.04" y="0" width="9.96" height="768" shape="post"/>
     </left_background>
-
-    <actor_ch_info x="12" y="12" width="318" height="100">
-        <name_static x="10" y="6" width="192" height="22">
-            <text align="l" vert_align="c" font="letterica18" color="$text"/>
-        </name_static>
-        <community_caption x="10" y="30" width="192" height="14">
-            <text align="l" font="letterica16" color="$text_dim">ui_st_community</text>
-        </community_caption>
-        <community_static x="10" y="30" width="192" height="14">
-            <text align="r" font="letterica16" color="$text"/>
-        </community_static>
-        <rank_caption x="10" y="44" width="192" height="14">
-            <text align="l" font="letterica16" color="$text_dim">ui_st_rank</text>
-        </rank_caption>
-        <rank_static x="10" y="44" width="192" height="14">
-            <text align="r" font="letterica16" color="$text"/>
-        </rank_static>
-        <reputation_caption x="10" y="58" width="192" height="14">
-            <text align="l" font="letterica16" color="$text_dim">ui_st_reputation</text>
-        </reputation_caption>
-        <reputation_static x="10" y="58" width="192" height="14">
-            <text align="r" font="letterica16" color="$text"/>
-        </reputation_static>
-        <icon x="212" y="12" width="96" height="64" stretch="1">
-            <deadbody r="255" g="150" b="140" a="200"/>
+    <frame x="0" y="0" width="1024" height="768">
+        <auto_static x="9.96" y="9.96" width="199.11" height="106.67" shape="net"/>
+        <auto_static x="214.76" y="9.96" width="123.73" height="106.67" shape="inset"/>
+        <auto_static x="209.07" y="9.96" width="5.69" height="106.67" shape="post"/>
+        <auto_static x="9.96" y="116.62" width="328.53" height="5.69" shape="bar"/>
+        <auto_static x="21.33" y="690.49" width="17.07" height="17.07">
+            <shape kind="weight" fill="$text_dim"/>
+        </auto_static>
+        <auto_static x="338.49" y="9.96" width="9.96" height="713.96" shape="post"/>
+        <auto_static x="676.98" y="9.96" width="9.96" height="713.96" shape="post"/>
+        <auto_static x="452.27" y="9.96" width="5.69" height="391.11" shape="post"/>
+        <auto_static x="567.47" y="9.96" width="5.69" height="391.11" shape="post"/>
+        <auto_static x="348.44" y="72.53" width="103.82" height="5.69" shape="bar"/>
+        <auto_static x="348.44" y="324.27" width="103.82" height="5.69" shape="bar"/>
+        <auto_static x="573.16" y="72.53" width="103.82" height="5.69" shape="bar"/>
+        <auto_static x="573.16" y="324.27" width="103.82" height="5.69" shape="bar"/>
+        <auto_static x="392.53" y="9.96" width="5.69" height="62.58" shape="post"/>
+        <auto_static x="457.96" y="116.62" width="109.51" height="5.69" shape="bar"/>
+        <auto_static x="457.96" y="280.18" width="109.51" height="5.69" shape="bar"/>
+        <auto_static x="348.44" y="401.07" width="328.53" height="5.69" shape="bar"/>
+        <auto_static x="348.44" y="466.49" width="328.53" height="5.69" shape="bar"/>
+        <auto_static x="348.44" y="526.22" width="328.53" height="5.69" shape="bar"/>
+        <auto_static x="426.31" y="406.76" width="5.69" height="59.73" shape="post"/>
+        <auto_static x="509.87" y="406.76" width="5.69" height="59.73" shape="post"/>
+        <auto_static x="593.42" y="406.76" width="5.69" height="59.73" shape="post"/>
+    </frame>
+    <!-- Over the head of the other side: the bench of a technician has its own. -->
+    <other_frame x="0" y="0" width="1024" height="768">
+        <auto_static x="686.93" y="9.96" width="197.69" height="106.67" shape="net"/>
+        <auto_static x="890.31" y="9.96" width="123.73" height="106.67" shape="inset"/>
+        <auto_static x="884.62" y="9.96" width="5.69" height="106.67" shape="post"/>
+        <auto_static x="686.93" y="116.62" width="327.11" height="5.69" shape="bar"/>
+    </other_frame>
+    <actor_ch_info x="9.96" y="9.96" width="328.53" height="106.67">
+        <icon x="204.8" y="0" width="123.73" height="106.67" stretch="1">
+            <deadbody color="$text_muted"/>
         </icon>
+        <icon_over x="204.8" y="0" width="123.73" height="106.67" shape="portrait_frame"/>
     </actor_ch_info>
-    <partner_ch_info x="694" y="12" width="318" height="100">
-        <name_static x="10" y="6" width="192" height="22">
-            <text align="l" vert_align="c" font="letterica18" color="$text"/>
-        </name_static>
-        <community_caption x="10" y="30" width="192" height="14">
-            <text align="l" font="letterica16" color="$text_dim">ui_st_community</text>
-        </community_caption>
-        <community_static x="10" y="30" width="192" height="14">
-            <text align="r" font="letterica16" color="$text"/>
-        </community_static>
-        <rank_caption x="10" y="44" width="192" height="14">
-            <text align="l" font="letterica16" color="$text_dim">ui_st_rank</text>
-        </rank_caption>
-        <rank_static x="10" y="44" width="192" height="14">
-            <text align="r" font="letterica16" color="$text"/>
-        </rank_static>
-        <reputation_caption x="10" y="58" width="192" height="14">
-            <text align="l" font="letterica16" color="$text_dim">ui_st_reputation</text>
-        </reputation_caption>
-        <reputation_static x="10" y="58" width="192" height="14">
-            <text align="r" font="letterica16" color="$text"/>
-        </reputation_static>
-        <relation_caption x="10" y="72" width="192" height="14">
-            <text align="l" font="letterica16" color="$text_dim">ui_st_relation</text>
-        </relation_caption>
-        <relation_static x="10" y="72" width="192" height="14">
-            <text align="r" font="letterica16" color="$text"/>
-        </relation_static>
-        <icon x="212" y="12" width="96" height="64" stretch="1">
-            <deadbody r="255" g="150" b="140" a="200"/>
-        </icon>
-    </partner_ch_info>
-    <actor_money_static x="22" y="94" width="192" height="18">
-        <text align="r" vert_align="c" font="graffiti22" color="$text"/>
+    <actor_money_static x="28.44" y="9.96" width="176.36" height="106.67">
+        <text font="graffiti32" align="l" vert_align="c" color="$text"></text>
     </actor_money_static>
-    <partner_money_static x="704" y="94" width="192" height="18">
-        <text align="r" vert_align="c" font="graffiti22" color="$text"/>
+    <actor_weight x="45.51" y="688.36" width="78.22" height="21.33">
+        <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+    </actor_weight>
+    <actor_weight_bar x="125.16" y="693.33" width="201.96" height="11.38" hint_delay="500">
+        <track shape="load_track"/>
+        <fill shape="load_fill"/>
+        <mark shape="load_mark"/>
+        <normal color="$tip_bar"/>
+        <overload color="$warn"/>
+        <slow color="$bad"/>
+    </actor_weight_bar>
+    <partner_ch_info x="686.93" y="9.96" width="327.11" height="106.67">
+        <icon x="203.38" y="0" width="123.73" height="106.67" stretch="1">
+            <deadbody color="$text_muted"/>
+        </icon>
+        <icon_over x="203.38" y="0" width="123.73" height="106.67" shape="portrait_frame"/>
+        <!-- alone_y: with neither a patch nor money under it -->
+        <name_static x="12.8" y="5.69" width="146.49" height="32.71" alone_y="36.98">
+            <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
+        </name_static>
+        <!-- x: how far behind the name; which look it has is said by the attitude -->
+        <attitude_sign x="15.64" y="0" width="11.38" height="11.38" shape="attitude_neutral"/>
+        <commumity_icon x="9.96" y="45.51" width="54.04" height="54.04" stretch="1"/>
+    </partner_ch_info>
+    <partner_money_static x="763.73" y="65.42" width="115.2" height="34.13">
+        <text font="graffiti22" align="l" vert_align="c" color="$text"></text>
     </partner_money_static>
-
-    <dragdrop_bag x="25" y="124" width="292" height="574" cell_width="41" cell_height="41" rows_num="14" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
-        <cells style="cell">
+    <box_name x="699.73" y="9.96" width="176.36" height="106.67">
+        <text font="graffiti22" align="l" vert_align="c" color="$text" complex_mode="1"></text>
+    </box_name>
+    <box_picture x="890.31" y="9.96" width="123.73" height="106.67"/>
+    <takeall_button x="692.62" y="679.82" width="315.73" height="38.4" hint="ui_st_take_all_hint">
+        <window_name>takeall_button</window_name>
+        <shape style="button_primary"/>
+        <text font="graffiti19" align="c" vert_align="c">ui_st_take_all</text>
+        <auto_static x="214.76" y="10.67" width="17.07" height="17.07">
+            <shape kind="weight" fill="$button_text"/>
+        </auto_static>
+        <partner_weight x="237.51" y="0" width="73.96" height="38.4">
+            <text font="graffiti19" align="l" vert_align="c" color="$button_text"></text>
+        </partner_weight>
+    </takeall_button>
+    <dragdrop_bag x="30.72" y="170.67" width="299.8" height="492" cell_width="41" cell_height="41" rows_num="12" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
+        <cells style="cell_grid">
             <item style="cell_item"/>
             <selected style="cell_selected"/>
             <marked style="cell_marked"/>
@@ -118,8 +127,8 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_bag>
-    <dragdrop_deadbody_bag x="707" y="124" width="292" height="533" cell_width="41" cell_height="41" rows_num="13" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
-        <cells style="cell">
+    <dragdrop_deadbody_bag x="706.99" y="170.67" width="299.8" height="492" cell_width="41" cell_height="41" rows_num="12" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
+        <cells style="cell_grid">
             <item style="cell_item"/>
             <selected style="cell_selected"/>
             <marked style="cell_marked"/>
@@ -130,8 +139,51 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_deadbody_bag>
-    <dragdrop_actor_trade x="25" y="124" width="292" height="164" cell_width="41" cell_height="41" rows_num="4" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
-        <cells style="cell">
+    <trade_barter_button x="15.64" y="324.27" width="317.16" height="38.4" hint="ui_st_barter_hint">
+        <window_name>trade_barter_button</window_name>
+        <shape style="button_primary"/>
+        <text font="graffiti19" align="c" vert_align="c">ui_st_barter</text>
+    </trade_barter_button>
+    <trade_sell_button x="15.64" y="324.27" width="317.16" height="38.4" hint="ui_st_sell_hint">
+        <window_name>trade_sell_button</window_name>
+        <shape style="button_primary"/>
+        <text font="graffiti19" align="c" vert_align="c">ui_st_sell</text>
+    </trade_sell_button>
+    <trade_buy_button x="692.62" y="324.27" width="315.73" height="38.4" hint="ui_st_buy_hint">
+        <window_name>trade_buy_button</window_name>
+        <shape style="button_primary"/>
+        <text font="graffiti19" align="c" vert_align="c">ui_st_buy</text>
+    </trade_buy_button>
+    <right_delimiter x="9.96" y="9.96" width="328.53" height="438.04">
+        <auto_static x="5.69" y="119.47" width="317.16" height="173.51" shape="inset"/>
+        <auto_static x="0" y="300.09" width="328.53" height="5.69" shape="bar"/>
+        <auto_static x="0" y="356.98" width="328.53" height="5.69" shape="bar"/>
+        <trade_caption x="19.91" y="324.98" width="17.07" height="17.07">
+            <shape kind="weight" fill="$button_text"/>
+        </trade_caption>
+        <trade_weight_max x="42.67" y="314.31" width="92.44" height="38.4">
+            <text font="graffiti19" align="l" vert_align="c" color="$button_text"></text>
+        </trade_weight_max>
+        <trade_price x="164.27" y="314.31" width="144.36" height="38.4">
+            <text font="graffiti19" align="r" vert_align="c" color="$button_text"></text>
+        </trade_price>
+    </right_delimiter>
+    <left_delimiter x="686.93" y="9.96" width="327.11" height="438.04">
+        <auto_static x="5.69" y="119.47" width="315.73" height="173.51" shape="inset"/>
+        <auto_static x="0" y="300.09" width="327.11" height="5.69" shape="bar"/>
+        <auto_static x="0" y="356.98" width="327.11" height="5.69" shape="bar"/>
+        <trade_caption x="19.91" y="324.98" width="17.07" height="17.07">
+            <shape kind="weight" fill="$button_text"/>
+        </trade_caption>
+        <trade_weight_max x="42.67" y="314.31" width="92.44" height="38.4">
+            <text font="graffiti19" align="l" vert_align="c" color="$button_text"></text>
+        </trade_weight_max>
+        <trade_price x="163.56" y="314.31" width="143.64" height="38.4">
+            <text font="graffiti19" align="r" vert_align="c" color="$button_text"></text>
+        </trade_price>
+    </left_delimiter>
+    <dragdrop_actor_trade x="30.72" y="133.69" width="299.8" height="164" cell_width="41" cell_height="41" rows_num="4" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
+        <cells style="cell_grid">
             <item style="cell_item"/>
             <selected style="cell_selected"/>
             <marked style="cell_marked"/>
@@ -142,8 +194,8 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_actor_trade>
-    <dragdrop_partner_trade x="707" y="124" width="292" height="164" cell_width="41" cell_height="41" rows_num="4" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
-        <cells style="cell">
+    <dragdrop_partner_trade x="706.99" y="133.69" width="299.8" height="164" cell_width="41" cell_height="41" rows_num="4" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
+        <cells style="cell_grid">
             <item style="cell_item"/>
             <selected style="cell_selected"/>
             <marked style="cell_marked"/>
@@ -154,30 +206,8 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_partner_trade>
-    <right_delimiter x="12" y="294" width="318" height="34" shape="inset">
-        <trade_caption x="168" y="9" width="60" height="16">
-            <text align="l" font="letterica16" color="$text_dim">ui_total_price</text>
-        </trade_caption>
-        <trade_price x="198" y="9" width="60" height="16">
-            <text align="l" font="letterica18" color="$text"/>
-        </trade_price>
-        <trade_weight_max x="248" y="9" width="64" height="16">
-            <text align="l" font="letterica16" color="$text_dim"/>
-        </trade_weight_max>
-    </right_delimiter>
-    <left_delimiter x="694" y="294" width="318" height="34" shape="inset">
-        <trade_caption x="168" y="9" width="60" height="16">
-            <text align="l" font="letterica16" color="$text_dim">ui_total_price</text>
-        </trade_caption>
-        <trade_price x="198" y="9" width="60" height="16">
-            <text align="l" font="letterica18" color="$text"/>
-        </trade_price>
-        <trade_weight_max x="248" y="9" width="64" height="16">
-            <text align="l" font="letterica16" color="$text_dim"/>
-        </trade_weight_max>
-    </left_delimiter>
-    <dragdrop_actor_trade_bag x="25" y="334" width="292" height="369" cell_width="41" cell_height="41" rows_num="9" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
-        <cells style="cell">
+    <dragdrop_actor_trade_bag x="30.72" y="419.56" width="299.8" height="246" cell_width="41" cell_height="41" rows_num="6" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
+        <cells style="cell_grid">
             <item style="cell_item"/>
             <selected style="cell_selected"/>
             <marked style="cell_marked"/>
@@ -188,8 +218,8 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_actor_trade_bag>
-    <dragdrop_partner_bag x="707" y="334" width="292" height="369" cell_width="41" cell_height="41" rows_num="9" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
-        <cells style="cell">
+    <dragdrop_partner_bag x="706.99" y="419.56" width="299.8" height="287" cell_width="41" cell_height="41" rows_num="7" cols_num="7" a="255" unlimited="1" group_similar="1" always_show_scroll="0" condition_progress_bar="1" scroll_profile="thin">
+        <cells style="cell_grid">
             <item style="cell_item"/>
             <selected style="cell_selected"/>
             <marked style="cell_marked"/>
@@ -200,391 +230,533 @@
             <dim style="cell_dim"/>
         </cells>
     </dragdrop_partner_bag>
-    <dragdrop_trash x="686" y="0" width="338" height="768" cell_width="338" cell_height="768" rows_num="1" cols_num="1" a="0"/>
-
-    <trade_barter_button x="15" y="297" width="133.56" height="28" hint="ui_st_barter_hint">
-        <window_name>trade_barter_button</window_name>
-        <shape style="button_primary"/>
-        <text font="graffiti22" align="c" vert_align="c">ui_st_barter</text>
-    </trade_barter_button>
-    <trade_sell_button x="15" y="297" width="133.56" height="28" hint="ui_st_sell_hint">
-        <window_name>trade_sell_button</window_name>
-        <shape style="button_primary"/>
-        <text font="graffiti22" align="c" vert_align="c">ui_st_sell</text>
-    </trade_sell_button>
-    <trade_buy_button x="697" y="297" width="133.56" height="28" hint="ui_st_buy_hint">
-        <window_name>trade_buy_button</window_name>
-        <shape style="button_primary"/>
-        <text font="graffiti22" align="c" vert_align="c">ui_st_buy</text>
-    </trade_buy_button>
-    <takeall_button x="694" y="720" width="318" height="34" hint="ui_st_take_all_hint">
-        <window_name>takeall_button</window_name>
-        <shape style="button_primary"/>
-        <text font="graffiti22" align="c" vert_align="c">ui_st_take_all</text>
-    </takeall_button>
-    <exit_button x="352" y="720" width="320" height="34" hint="ui_st_exit_hint">
-        <window_name>exit_button</window_name>
-        <shape style="button"/>
-        <text font="graffiti22" align="c" vert_align="c">ui_inv_exit</text>
-    </exit_button>
-
-    <actor_weight_caption x="22" y="724" width="60" height="16">
-        <text align="l" font="letterica16" color="$text_dim">ui_total_weight</text>
-    </actor_weight_caption>
-    <actor_weight x="82" y="724" width="40" height="16">
-        <text align="l" font="letterica18" color="$text"/>
-    </actor_weight>
-    <actor_weight_max x="210" y="724" width="110" height="16">
-        <text align="l" font="letterica16" color="$text_dim"/>
-    </actor_weight_max>
-    <actor_weight_bar x="22" y="746" width="298" height="5" hint_delay="500" zone_tint="0.22">
-        <track shape="load_track"/>
-        <fill shape="load_fill"/>
-        <mark shape="load_mark"/>
-        <normal color="$good"/>
-        <overload color="$warn"/>
-        <slow color="$bad"/>
-    </actor_weight_bar>
-    <partner_weight_caption x="704" y="702" width="60" height="16">
-        <text align="l" font="letterica16" color="$text_dim">ui_total_weight</text>
-    </partner_weight_caption>
-    <partner_weight x="764" y="702" width="40" height="16">
-        <text align="l" font="letterica18" color="$text"/>
-    </partner_weight>
-    <partner_weight_max x="1002" y="702" width="2" height="16">
-        <text align="l" font="letterica16" color="$text_dim"/>
-    </partner_weight_max>
-
-    <dragdrop_binocular x="360" y="20" width="82" height="41" cell_width="41" cell_height="41" rows_num="1" cols_num="2" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c">
+    <!-- The world beside the bag: a thing let go over it falls to the ground, the sign goes with it. -->
+    <dragdrop_trash x="686.93" y="0" width="337.07" height="768" cell_width="337" cell_height="768" rows_num="1" cols_num="1" a="0"/>
+    <trash_sign x="0" y="0" width="31.29" height="31.29">
+        <shape kind="bin" fill="$text"/>
+    </trash_sign>
+    <dragdrop_grenade x="351.29" y="12.8" width="38.4" height="56.89" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="36" cell_height="36" rows_num="1" cols_num="1">
         <cells>
+            <empty kind="grenade" fill="$text_muted#59"/>
+            <item style="cell_item"/>
             <selected style="cell_selected"/>
             <marked style="cell_marked"/>
             <related style="cell_related"/>
             <blocked style="cell_blocked"/>
+            <drop style="cell_drop"/>
+            <picked style="cell_picked"/>
+            <dim style="cell_dim"/>
+        </cells>
+    </dragdrop_grenade>
+    <grenade_slot_highlight x="348.44" y="9.96" width="44.09" height="62.58" shape="slot_related"/>
+    <dragdrop_binocular x="401.07" y="12.8" width="48.36" height="56.89" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="24" cell_height="24" rows_num="1" cols_num="2">
+        <cells>
+            <empty kind="binocular" fill="$text_muted#59"/>
+            <item style="cell_item"/>
+            <selected style="cell_selected"/>
+            <marked style="cell_marked"/>
+            <related style="cell_related"/>
+            <blocked style="cell_blocked"/>
+            <drop style="cell_drop"/>
+            <picked style="cell_picked"/>
+            <dim style="cell_dim"/>
         </cells>
     </dragdrop_binocular>
-    <binocular_slot_highlight x="352" y="12" width="98" height="57" shape="slot_highlight"/>
-    <dragdrop_helmet x="471" y="20" width="82" height="82" cell_width="41" cell_height="41" rows_num="2" cols_num="2" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c">
+    <binocular_slot_highlight x="398.22" y="9.96" width="54.04" height="62.58" shape="slot_related"/>
+    <dragdrop_pistol x="351.29" y="81.07" width="98.13" height="240.36" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="37" cell_height="37" rows_num="6" cols_num="2" vertical_placement="1">
         <cells>
+            <empty kind="rifle" fill="$text_muted#59" turn="1"/>
+            <item style="cell_item"/>
             <selected style="cell_selected"/>
             <marked style="cell_marked"/>
             <related style="cell_related"/>
             <blocked style="cell_blocked"/>
-        </cells>
-    </dragdrop_helmet>
-    <progess_bar_helmet x="471" y="108" width="82" height="4" horz="1" min="0" max="1" pos="0">
-        <progress shape="bar_thin_fill"/>
-        <background shape="bar_thin_track"/>
-        <min_color color="$bad"/>
-        <middle_color color="$warn"/>
-        <max_color color="$good"/>
-    </progess_bar_helmet>
-    <helmet_slot_highlight x="463" y="12" width="98" height="108" shape="slot_highlight"/>
-    <helmet_over x="463" y="12" width="98" height="108" shape="blocker"/>
-    <dragdrop_detector x="582" y="20" width="82" height="41" cell_width="41" cell_height="41" rows_num="1" cols_num="2" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c">
-        <cells>
-            <selected style="cell_selected"/>
-            <marked style="cell_marked"/>
-            <related style="cell_related"/>
-            <blocked style="cell_blocked"/>
-        </cells>
-    </dragdrop_detector>
-    <detector_slot_highlight x="574" y="12" width="98" height="57" shape="slot_highlight"/>
-    <dragdrop_pistol x="360" y="85" width="82" height="246" cell_width="41" cell_height="41" rows_num="6" cols_num="2" custom_placement="0" vertical_placement="1" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c">
-        <cells>
-            <selected style="cell_selected"/>
-            <marked style="cell_marked"/>
-            <related style="cell_related"/>
-            <blocked style="cell_blocked"/>
+            <drop style="cell_drop"/>
+            <picked style="cell_picked"/>
+            <dim style="cell_dim"/>
         </cells>
     </dragdrop_pistol>
-    <progess_bar_weapon1 x="360" y="337" width="82" height="4" horz="1" min="0" max="1" pos="0">
-        <progress shape="bar_thin_fill"/>
-        <background shape="bar_thin_track"/>
-        <min_color color="$bad"/>
-        <middle_color color="$warn"/>
-        <max_color color="$good"/>
+    <progess_bar_weapon1 x="377.6" y="311.47" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
+        <background x="0" y="0" width="45.51" height="2.84">
+            <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="-4.27" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="48.36" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="45.51" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+        </background>
+        <progress>
+            <shape style="wear"/>
+        </progress>
     </progess_bar_weapon1>
-    <inv_slot2_highlight x="352" y="77" width="98" height="272" shape="slot_highlight"/>
-    <dragdrop_outfit x="471" y="136" width="82" height="123" cell_width="41" cell_height="41" rows_num="3" cols_num="2" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c">
+    <inv_slot2_highlight x="348.44" y="78.22" width="103.82" height="246.04" shape="slot_related"/>
+    <dragdrop_sidearm x="351.29" y="332.8" width="98.13" height="65.42" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="1" cols_num="2">
         <cells>
+            <empty kind="pistol" fill="$text_muted#59"/>
+            <item style="cell_item"/>
             <selected style="cell_selected"/>
             <marked style="cell_marked"/>
             <related style="cell_related"/>
             <blocked style="cell_blocked"/>
-        </cells>
-    </dragdrop_outfit>
-    <progess_bar_outfit x="471" y="265" width="82" height="4" horz="1" min="0" max="1" pos="0">
-        <progress shape="bar_thin_fill"/>
-        <background shape="bar_thin_track"/>
-        <min_color color="$bad"/>
-        <middle_color color="$warn"/>
-        <max_color color="$good"/>
-    </progess_bar_outfit>
-    <outfit_slot_highlight x="463" y="128" width="98" height="149" shape="slot_highlight"/>
-    <dragdrop_automatic x="582" y="85" width="82" height="246" cell_width="41" cell_height="41" rows_num="6" cols_num="2" custom_placement="0" vertical_placement="1" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c">
-        <cells>
-            <selected style="cell_selected"/>
-            <marked style="cell_marked"/>
-            <related style="cell_related"/>
-            <blocked style="cell_blocked"/>
-        </cells>
-    </dragdrop_automatic>
-    <progess_bar_weapon2 x="582" y="337" width="82" height="4" horz="1" min="0" max="1" pos="0">
-        <progress shape="bar_thin_fill"/>
-        <background shape="bar_thin_track"/>
-        <min_color color="$bad"/>
-        <middle_color color="$warn"/>
-        <max_color color="$good"/>
-    </progess_bar_weapon2>
-    <inv_slot3_highlight x="574" y="77" width="98" height="272" shape="slot_highlight"/>
-    <dragdrop_backpack x="471" y="293" width="82" height="82" cell_width="41" cell_height="41" rows_num="2" cols_num="2" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c">
-        <cells>
-            <selected style="cell_selected"/>
-            <marked style="cell_marked"/>
-            <related style="cell_related"/>
-            <blocked style="cell_blocked"/>
-        </cells>
-    </dragdrop_backpack>
-    <progess_bar_backpack x="471" y="381" width="82" height="4" horz="1" min="0" max="1" pos="0">
-        <progress shape="bar_thin_fill"/>
-        <background shape="bar_thin_track"/>
-        <min_color color="$bad"/>
-        <middle_color color="$warn"/>
-        <max_color color="$good"/>
-    </progess_bar_backpack>
-    <backpack_slot_highlight x="463" y="285" width="98" height="108" shape="slot_highlight"/>
-    <backpack_over x="463" y="285" width="98" height="108" shape="blocker"/>
-    <dragdrop_sidearm x="360" y="365" width="82" height="41" cell_width="41" cell_height="41" rows_num="1" cols_num="2" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c">
-        <cells>
-            <selected style="cell_selected"/>
-            <marked style="cell_marked"/>
-            <related style="cell_related"/>
-            <blocked style="cell_blocked"/>
+            <drop style="cell_drop"/>
+            <picked style="cell_picked"/>
+            <dim style="cell_dim"/>
         </cells>
     </dragdrop_sidearm>
-    <progess_bar_sidearm x="360" y="412" width="82" height="4" horz="1" min="0" max="1" pos="0">
-        <progress shape="bar_thin_fill"/>
-        <background shape="bar_thin_track"/>
-        <min_color color="$bad"/>
-        <middle_color color="$warn"/>
-        <max_color color="$good"/>
+    <progess_bar_sidearm x="377.6" y="388.27" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
+        <background x="0" y="0" width="45.51" height="2.84">
+            <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="-4.27" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="48.36" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="45.51" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+        </background>
+        <progress>
+            <shape style="wear"/>
+        </progress>
     </progess_bar_sidearm>
-    <sidearm_highlight x="352" y="357" width="98" height="67" shape="slot_highlight"/>
-    <dragdrop_knife x="582" y="365" width="82" height="41" cell_width="41" cell_height="41" rows_num="1" cols_num="2" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c">
+    <sidearm_highlight x="348.44" y="329.96" width="103.82" height="71.11" shape="slot_related"/>
+    <dragdrop_helmet x="460.8" y="12.8" width="103.82" height="100.98" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="2" cols_num="2">
         <cells>
+            <empty kind="helmet" fill="$text_muted#59"/>
+            <item style="cell_item"/>
             <selected style="cell_selected"/>
             <marked style="cell_marked"/>
             <related style="cell_related"/>
             <blocked style="cell_blocked"/>
+            <drop style="cell_drop"/>
+            <picked style="cell_picked"/>
+            <dim style="cell_dim"/>
+        </cells>
+    </dragdrop_helmet>
+    <progess_bar_helmet x="489.96" y="103.82" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
+        <background x="0" y="0" width="45.51" height="2.84">
+            <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="-4.27" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="48.36" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="45.51" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+        </background>
+        <progress>
+            <shape style="wear"/>
+        </progress>
+    </progess_bar_helmet>
+    <helmet_slot_highlight x="457.96" y="9.96" width="109.51" height="106.67" shape="slot_related"/>
+    <helmet_over x="457.96" y="9.96" width="109.51" height="106.67" shape="blocker">
+        <auto_static x="44.8" y="43.38" width="19.91" height="19.91">
+            <shape kind="cross" fill="$text_muted" border="2"/>
+        </auto_static>
+    </helmet_over>
+    <dragdrop_outfit x="460.8" y="125.16" width="103.82" height="152.18" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="3" cols_num="2">
+        <cells>
+            <empty kind="shield" fill="$text_muted#59"/>
+            <item style="cell_item"/>
+            <selected style="cell_selected"/>
+            <marked style="cell_marked"/>
+            <related style="cell_related"/>
+            <blocked style="cell_blocked"/>
+            <drop style="cell_drop"/>
+            <picked style="cell_picked"/>
+            <dim style="cell_dim"/>
+        </cells>
+    </dragdrop_outfit>
+    <progess_bar_outfit x="489.96" y="267.38" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
+        <background x="0" y="0" width="45.51" height="2.84">
+            <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="-4.27" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="48.36" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="45.51" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+        </background>
+        <progress>
+            <shape style="wear"/>
+        </progress>
+    </progess_bar_outfit>
+    <outfit_slot_highlight x="457.96" y="122.31" width="109.51" height="157.87" shape="slot_related"/>
+    <dragdrop_backpack x="460.8" y="288.71" width="103.82" height="109.51" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="2" cols_num="2">
+        <cells>
+            <empty kind="pack" fill="$text_muted#59"/>
+            <item style="cell_item"/>
+            <selected style="cell_selected"/>
+            <marked style="cell_marked"/>
+            <related style="cell_related"/>
+            <blocked style="cell_blocked"/>
+            <drop style="cell_drop"/>
+            <picked style="cell_picked"/>
+            <dim style="cell_dim"/>
+        </cells>
+    </dragdrop_backpack>
+    <progess_bar_backpack x="489.96" y="388.27" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
+        <background x="0" y="0" width="45.51" height="2.84">
+            <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="-4.27" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="48.36" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="45.51" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+        </background>
+        <progress>
+            <shape style="wear"/>
+        </progress>
+    </progess_bar_backpack>
+    <backpack_slot_highlight x="457.96" y="285.87" width="109.51" height="115.2" shape="slot_related"/>
+    <backpack_over x="457.96" y="285.87" width="109.51" height="115.2" shape="blocker">
+        <auto_static x="44.8" y="47.64" width="19.91" height="19.91">
+            <shape kind="cross" fill="$text_muted" border="2"/>
+        </auto_static>
+    </backpack_over>
+    <dragdrop_detector x="576" y="12.8" width="98.13" height="56.89" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="1" cols_num="2">
+        <cells>
+            <empty kind="gauge" fill="$text_muted#59"/>
+            <item style="cell_item"/>
+            <selected style="cell_selected"/>
+            <marked style="cell_marked"/>
+            <related style="cell_related"/>
+            <blocked style="cell_blocked"/>
+            <drop style="cell_drop"/>
+            <picked style="cell_picked"/>
+            <dim style="cell_dim"/>
+        </cells>
+    </dragdrop_detector>
+    <detector_slot_highlight x="573.16" y="9.96" width="103.82" height="62.58" shape="slot_related"/>
+    <dragdrop_automatic x="576" y="81.07" width="98.13" height="240.36" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="37" cell_height="37" rows_num="6" cols_num="2" vertical_placement="1">
+        <cells>
+            <empty kind="rifle" fill="$text_muted#59" turn="1"/>
+            <item style="cell_item"/>
+            <selected style="cell_selected"/>
+            <marked style="cell_marked"/>
+            <related style="cell_related"/>
+            <blocked style="cell_blocked"/>
+            <drop style="cell_drop"/>
+            <picked style="cell_picked"/>
+            <dim style="cell_dim"/>
+        </cells>
+    </dragdrop_automatic>
+    <progess_bar_weapon2 x="602.31" y="311.47" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
+        <background x="0" y="0" width="45.51" height="2.84">
+            <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="-4.27" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="48.36" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="45.51" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+        </background>
+        <progress>
+            <shape style="wear"/>
+        </progress>
+    </progess_bar_weapon2>
+    <inv_slot3_highlight x="573.16" y="78.22" width="103.82" height="246.04" shape="slot_related"/>
+    <dragdrop_knife x="576" y="332.8" width="98.13" height="65.42" custom_placement="0" a="0" virtual_cells="1" vc_vert_align="c" vc_horiz_align="c" cell_width="41" cell_height="41" rows_num="1" cols_num="2">
+        <cells>
+            <empty kind="knife" fill="$text_muted#59"/>
+            <item style="cell_item"/>
+            <selected style="cell_selected"/>
+            <marked style="cell_marked"/>
+            <related style="cell_related"/>
+            <blocked style="cell_blocked"/>
+            <drop style="cell_drop"/>
+            <picked style="cell_picked"/>
+            <dim style="cell_dim"/>
         </cells>
     </dragdrop_knife>
-    <progess_bar_knife x="582" y="412" width="82" height="4" horz="1" min="0" max="1" pos="0">
-        <progress shape="bar_thin_fill"/>
-        <background shape="bar_thin_track"/>
-        <min_color color="$bad"/>
-        <middle_color color="$warn"/>
-        <max_color color="$good"/>
+    <progess_bar_knife x="602.31" y="388.27" width="45.51" height="2.84" horz="1" min="0" max="1" pos="0">
+        <background x="0" y="0" width="45.51" height="2.84">
+            <auto_static x="-4.27" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="-4.27" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="48.36" y="-0.71" width="1.42" height="4.98" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+            <auto_static x="45.51" y="3.56" width="4.27" height="0.71" stretch="1">
+                <shape fill="$text_muted#CC"/>
+            </auto_static>
+        </background>
+        <progress>
+            <shape style="wear"/>
+        </progress>
     </progess_bar_knife>
-    <knife_highlight x="574" y="357" width="98" height="67" shape="slot_highlight"/>
-
-    <dragdrop_quick_slots x="368.5" y="440" width="287" height="41" cell_width="41" cell_height="41" a="0" rows_num="1" cols_num="4" cell_sp_x="41" cell_sp_y="0" custom_placement="1">
+    <knife_highlight x="573.16" y="329.96" width="103.82" height="71.11" shape="slot_related"/>
+    <dragdrop_quick_slots x="367.1" y="410.31" width="293" height="41" cell_width="41" cell_height="41" a="0" rows_num="1" cols_num="4" cell_sp_x="43" cell_sp_y="0" custom_placement="1">
         <cells>
+            <item style="cell_item"/>
             <selected style="cell_selected"/>
             <marked style="cell_marked"/>
             <related style="cell_related"/>
             <blocked style="cell_blocked"/>
+            <drop style="cell_drop"/>
+            <picked style="cell_picked"/>
+            <dim style="cell_dim"/>
         </cells>
     </dragdrop_quick_slots>
-    <quick_slot_highlight x="352" y="434" width="74" height="62" dx="82" shape="slot_highlight"/>
-    <quick_slot1_text x="356" y="480" width="30" height="14">
-        <text align="l" font="letterica16" color="$text_muted">quick_use_str_1</text>
+    <quick_slot_highlight x="348.44" y="406.76" width="78.31" height="59.73" dx="84" shape="slot_related"/>
+    <quick_slot1_text x="354.13" y="448" width="42.67" height="15.64">
+        <text font="letterica16" align="l" vert_align="c" color="$text_muted">quick_use_str_1</text>
     </quick_slot1_text>
-    <quick_slot2_text x="438" y="480" width="30" height="14">
-        <text align="l" font="letterica16" color="$text_muted">quick_use_str_2</text>
+    <quick_slot2_text x="438.13" y="448" width="42.67" height="15.64">
+        <text font="letterica16" align="l" vert_align="c" color="$text_muted">quick_use_str_2</text>
     </quick_slot2_text>
-    <quick_slot3_text x="520" y="480" width="30" height="14">
-        <text align="l" font="letterica16" color="$text_muted">quick_use_str_3</text>
+    <quick_slot3_text x="522.13" y="448" width="42.67" height="15.64">
+        <text font="letterica16" align="l" vert_align="c" color="$text_muted">quick_use_str_3</text>
     </quick_slot3_text>
-    <quick_slot4_text x="602" y="480" width="30" height="14">
-        <text align="l" font="letterica16" color="$text_muted">quick_use_str_4</text>
+    <quick_slot4_text x="606.13" y="448" width="42.67" height="15.64">
+        <text font="letterica16" align="l" vert_align="c" color="$text_muted">quick_use_str_4</text>
     </quick_slot4_text>
-
-    <dragdrop_belt x="368.5" y="512" width="287" height="41" cell_width="41" cell_height="41" rows_num="1" cols_num="7" a="0">
+    <dragdrop_belt x="351.71" y="475.73" width="322" height="47" cell_width="46" cell_height="47" rows_num="1" cols_num="7" a="0">
         <cells>
+            <empty kind="trefoil" fill="$text_muted#59"/>
+            <item style="cell_item"/>
             <selected style="cell_selected"/>
             <marked style="cell_marked"/>
             <related style="cell_related"/>
             <blocked style="cell_blocked"/>
+            <drop style="cell_drop"/>
+            <picked style="cell_picked"/>
+            <dim style="cell_dim"/>
         </cells>
     </dragdrop_belt>
-    <artefact_slot_highlight x="368.5" y="512" width="41" height="41" dx="41" shape="slot_highlight"/>
-    <belt_list_over x="368.5" y="512" width="41" height="41" dx="41" shape="blocker"/>
-
-    <actor_state_info x="352" y="569" width="320" height="135">
-        <hint_wnd x="0" y="0" width="320" height="120">
-            <background x="0" y="0" width="320" height="120" border="10" shape="tooltip"/>
-            <text x="12" y="10" width="296" height="100" always_show_scroll="0" fit_to_height="1" complex_mode="1">
+    <artefact_slot_highlight x="351.71" y="475.73" width="46" height="47" dx="46" shape="slot_related"/>
+    <actor_state_info x="348.44" y="531.91" width="328.53" height="192">
+        <hint_wnd x="0" y="0" width="320" height="120.18">
+            <background x="0" y="0" width="320" height="120.18" border="10" shape="tooltip"/>
+            <text x="12.09" y="9.96" width="295.82" height="100.27" always_show_scroll="0" fit_to_height="1" complex_mode="1">
                 <font font="letterica16" color="$text_dim" align="l" vert_align="t"/>
             </text>
         </hint_wnd>
-        <auto_static x="10" y="9" width="14" height="14"><shape kind="heart" fill="$health"/></auto_static>
-        <health_state x="30" y="10" width="240" height="12">
+        <auto_static x="11.38" y="12.8" width="19.91" height="19.91">
+            <shape kind="heart" fill="$health"/>
+        </auto_static>
+        <health_state x="41.24" y="12.8" width="246.04" height="19.91">
             <hint_text delay="800">st_da_state_health</hint_text>
-            <state_progress x="0" y="0" width="240" height="12" horz="1" min="0" max="1" pos="0">
-                <progress shape="bar_fill"><shape fill="$health"/></progress>
+            <state_progress x="0" y="0" width="246.04" height="19.91" horz="1" min="0" max="1" pos="0">
+                <progress>
+                    <shape style="bar_fill" fill="$health" segment="2.13" gap="1.42" every="5"/>
+                </progress>
                 <background shape="bar_track"/>
             </state_progress>
         </health_state>
-        <auto_static x="276" y="8" width="16" height="16"><shape kind="drop" fill="$text_muted"/></auto_static>
-        <bleeding_state x="276" y="8" width="16" height="16">
-            <hint_text delay="800">st_da_state_bleeding</hint_text>
-            <icon x="0" y="0" width="16" height="16" light_anim="ui_slow_blinking" la_cyclic="1" la_texture="1" la_text="0" la_alpha="1"><shape kind="drop" fill="$good"/></icon>
-            <icon2 x="0" y="0" width="16" height="16" light_anim="ui_slow_blinking" la_cyclic="1" la_texture="1" la_text="0" la_alpha="1"><shape kind="drop" fill="$warn"/></icon2>
-            <icon3 x="0" y="0" width="16" height="16" light_anim="ui_slow_blinking" la_cyclic="1" la_texture="1" la_text="0" la_alpha="1"><shape kind="drop" fill="$bad"/></icon3>
-        </bleeding_state>
-        <auto_static x="296" y="8" width="16" height="16"><shape kind="trefoil" fill="$text_muted"/></auto_static>
-        <radiation_state x="296" y="8" width="16" height="16">
-            <hint_text delay="800">st_da_measured_dose_hint</hint_text>
-            <icon x="0" y="0" width="16" height="16"><shape kind="trefoil" fill="$good"/></icon>
-            <icon2 x="0" y="0" width="16" height="16"><shape kind="trefoil" fill="$warn"/></icon2>
-            <icon3 x="0" y="0" width="16" height="16"><shape kind="trefoil" fill="$bad"/></icon3>
-        </radiation_state>
-        <auto_static x="10" y="29" width="14" height="14"><shape kind="cutlery" fill="$satiety"/></auto_static>
-        <stamina_state x="30" y="33" width="240" height="6">
+        <auto_static x="11.38" y="44.09" width="19.91" height="19.91">
+            <shape kind="cutlery" fill="$satiety"/>
+        </auto_static>
+        <!-- satiety, whatever its name -->
+        <stamina_state x="41.24" y="47.64" width="246.04" height="12.8">
             <hint_text delay="800">st_da_state_satiety</hint_text>
-            <state_progress x="0" y="0" width="240" height="6" horz="1" min="0" max="1" pos="0">
-                <progress shape="bar_thin_fill"><shape fill="$satiety"/></progress>
-                <background shape="bar_thin_track"/>
+            <state_progress x="0" y="0" width="246.04" height="12.8" horz="1" min="0" max="1" pos="0">
+                <progress>
+                    <shape style="bar_fill" fill="$satiety" segment="2.13" gap="1.42" every="5"/>
+                </progress>
+                <background shape="bar_track"/>
             </state_progress>
         </stamina_state>
-        <auto_static x="10" y="48" width="300" height="1" shape="rule"/>
-        <radia_sensor x="10" y="58" width="145" height="14">
+        <bleeding_state x="297.24" y="12.8" width="19.91" height="19.91">
+            <hint_text delay="800">st_da_state_bleeding</hint_text>
+            <icon x="0" y="0" width="19.91" height="19.91" light_anim="ui_slow_blinking" la_cyclic="1" la_texture="1" la_text="0" la_alpha="1">
+                <shape kind="drop" fill="$good"/>
+            </icon>
+            <icon2 x="0" y="0" width="19.91" height="19.91" light_anim="ui_slow_blinking" la_cyclic="1" la_texture="1" la_text="0" la_alpha="1">
+                <shape kind="drop" fill="$warn"/>
+            </icon2>
+            <icon3 x="0" y="0" width="19.91" height="19.91" light_anim="ui_slow_blinking" la_cyclic="1" la_texture="1" la_text="0" la_alpha="1">
+                <shape kind="drop" fill="$bad"/>
+            </icon3>
+        </bleeding_state>
+        <!-- the dose that was measured last, dim before the first measurement -->
+        <auto_static x="297.24" y="44.09" width="19.91" height="19.91">
+            <shape kind="trefoil" fill="$text_muted"/>
+        </auto_static>
+        <radiation_state x="297.24" y="44.09" width="19.91" height="19.91">
+            <hint_text delay="800">st_da_measured_dose_hint</hint_text>
+            <icon x="0" y="0" width="19.91" height="19.91">
+                <shape kind="trefoil" fill="$good"/>
+            </icon>
+            <icon2 x="0" y="0" width="19.91" height="19.91">
+                <shape kind="trefoil" fill="$warn"/>
+            </icon2>
+            <icon3 x="0" y="0" width="19.91" height="19.91">
+                <shape kind="trefoil" fill="$bad"/>
+            </icon3>
+        </radiation_state>
+        <radia_sensor x="11.38" y="83.91" width="144.36" height="17.07">
             <hint_text delay="800">st_da_state_radiation</hint_text>
-            <icon x="0" y="0" width="14" height="14"><shape kind="trefoil" fill="$text_dim"/></icon>
-            <state_progress x="20" y="3" width="125" height="8" horz="1" min="0" max="1" pos="0">
-                <progress shape="bar_fill"><shape fill="$protection"/></progress>
+            <icon x="0" y="0" width="17.07" height="17.07">
+                <shape kind="trefoil" fill="$text"/>
+            </icon>
+            <state_progress x="24.18" y="2.13" width="120.18" height="12.8" horz="1" min="0" max="1" pos="0">
+                <progress>
+                    <shape style="bar_fill" fill="$protection" segment="2.13" gap="1.42" every="5"/>
+                </progress>
                 <background shape="bar_track"/>
             </state_progress>
         </radia_sensor>
-        <psi_sensor x="165" y="58" width="145" height="14">
-            <hint_text delay="800">st_da_state_psi</hint_text>
-            <icon x="0" y="0" width="14" height="14"><shape kind="psi" fill="$text_dim"/></icon>
-            <state_progress x="20" y="3" width="125" height="8" horz="1" min="0" max="1" pos="0">
-                <progress shape="bar_fill"><shape fill="$protection"/></progress>
-                <background shape="bar_track"/>
-            </state_progress>
-        </psi_sensor>
-        <acid_sensor x="10" y="77" width="145" height="14">
+        <acid_sensor x="11.38" y="110.22" width="144.36" height="17.07">
             <hint_text delay="800">st_da_state_chemical</hint_text>
-            <icon x="0" y="0" width="14" height="14"><shape kind="biohazard" fill="$text_dim"/></icon>
-            <state_progress x="20" y="3" width="125" height="8" horz="1" min="0" max="1" pos="0">
-                <progress shape="bar_fill"><shape fill="$protection"/></progress>
+            <icon x="0" y="0" width="17.07" height="17.07">
+                <shape kind="biohazard" fill="$text"/>
+            </icon>
+            <state_progress x="24.18" y="2.13" width="120.18" height="12.8" horz="1" min="0" max="1" pos="0">
+                <progress>
+                    <shape style="bar_fill" fill="$protection" segment="2.13" gap="1.42" every="5"/>
+                </progress>
                 <background shape="bar_track"/>
             </state_progress>
         </acid_sensor>
-        <wound_sensor x="165" y="77" width="145" height="14">
-            <hint_text delay="800">st_da_state_wound</hint_text>
-            <icon x="0" y="0" width="14" height="14"><shape kind="claw" fill="$text_dim"/></icon>
-            <state_progress x="20" y="3" width="125" height="8" horz="1" min="0" max="1" pos="0">
-                <progress shape="bar_fill"><shape fill="$protection"/></progress>
-                <background shape="bar_track"/>
-            </state_progress>
-        </wound_sensor>
-        <shock_sensor x="10" y="96" width="145" height="14">
+        <shock_sensor x="11.38" y="136.53" width="144.36" height="17.07">
             <hint_text delay="800">st_da_state_shock</hint_text>
-            <icon x="0" y="0" width="14" height="14"><shape kind="bolt" fill="$text_dim"/></icon>
-            <state_progress x="20" y="3" width="125" height="8" horz="1" min="0" max="1" pos="0">
-                <progress shape="bar_fill"><shape fill="$protection"/></progress>
+            <icon x="0" y="0" width="17.07" height="17.07">
+                <shape kind="bolt" fill="$text"/>
+            </icon>
+            <state_progress x="24.18" y="2.13" width="120.18" height="12.8" horz="1" min="0" max="1" pos="0">
+                <progress>
+                    <shape style="bar_fill" fill="$protection" segment="2.13" gap="1.42" every="5"/>
+                </progress>
                 <background shape="bar_track"/>
             </state_progress>
         </shock_sensor>
-        <fire_wound_sensor x="165" y="96" width="145" height="14">
-            <hint_text delay="800">st_da_state_fire_wound</hint_text>
-            <icon x="0" y="0" width="14" height="14"><shape kind="bullet" fill="$text_dim"/></icon>
-            <state_progress x="20" y="3" width="125" height="8" horz="1" min="0" max="1" pos="0">
-                <progress shape="bar_fill"><shape fill="$protection"/></progress>
-                <background shape="bar_track"/>
-            </state_progress>
-        </fire_wound_sensor>
-        <fire_sensor x="10" y="115" width="145" height="14">
+        <fire_sensor x="11.38" y="162.84" width="144.36" height="17.07">
             <hint_text delay="800">st_da_state_burn</hint_text>
-            <icon x="0" y="0" width="14" height="14"><shape kind="flame" fill="$text_dim"/></icon>
-            <state_progress x="20" y="3" width="125" height="8" horz="1" min="0" max="1" pos="0">
-                <progress shape="bar_fill"><shape fill="$protection"/></progress>
+            <icon x="0" y="0" width="17.07" height="17.07">
+                <shape kind="flame" fill="$text"/>
+            </icon>
+            <state_progress x="24.18" y="2.13" width="120.18" height="12.8" horz="1" min="0" max="1" pos="0">
+                <progress>
+                    <shape style="bar_fill" fill="$protection" segment="2.13" gap="1.42" every="5"/>
+                </progress>
                 <background shape="bar_track"/>
             </state_progress>
         </fire_sensor>
-        <power_sensor x="165" y="115" width="145" height="14">
+        <psi_sensor x="172.8" y="83.91" width="144.36" height="17.07">
+            <hint_text delay="800">st_da_state_psi</hint_text>
+            <icon x="0" y="0" width="17.07" height="17.07">
+                <shape kind="psi" fill="$text"/>
+            </icon>
+            <state_progress x="24.18" y="2.13" width="120.18" height="12.8" horz="1" min="0" max="1" pos="0">
+                <progress>
+                    <shape style="bar_fill" fill="$protection" segment="2.13" gap="1.42" every="5"/>
+                </progress>
+                <background shape="bar_track"/>
+            </state_progress>
+        </psi_sensor>
+        <wound_sensor x="172.8" y="110.22" width="144.36" height="17.07">
+            <hint_text delay="800">st_da_state_wound</hint_text>
+            <icon x="0" y="0" width="17.07" height="17.07">
+                <shape kind="claw" fill="$text"/>
+            </icon>
+            <state_progress x="24.18" y="2.13" width="120.18" height="12.8" horz="1" min="0" max="1" pos="0">
+                <progress>
+                    <shape style="bar_fill" fill="$protection" segment="2.13" gap="1.42" every="5"/>
+                </progress>
+                <background shape="bar_track"/>
+            </state_progress>
+        </wound_sensor>
+        <fire_wound_sensor x="172.8" y="136.53" width="144.36" height="17.07">
+            <hint_text delay="800">st_da_state_fire_wound</hint_text>
+            <icon x="0" y="0" width="17.07" height="17.07">
+                <shape kind="shield" fill="$text"/>
+            </icon>
+            <state_progress x="24.18" y="2.13" width="120.18" height="12.8" horz="1" min="0" max="1" pos="0">
+                <progress>
+                    <shape style="bar_fill" fill="$protection" segment="2.13" gap="1.42" every="5"/>
+                </progress>
+                <background shape="bar_track"/>
+            </state_progress>
+        </fire_wound_sensor>
+        <power_sensor x="172.8" y="162.84" width="144.36" height="17.07">
             <hint_text delay="800">st_da_state_power</hint_text>
-            <icon x="0" y="0" width="14" height="14"><shape kind="runner" fill="$text_dim"/></icon>
-            <state_progress x="20" y="3" width="125" height="8" horz="1" min="0" max="1" pos="0">
-                <progress shape="bar_fill"><shape fill="$protection"/></progress>
+            <icon x="0" y="0" width="17.07" height="17.07">
+                <shape kind="runner" fill="$text"/>
+            </icon>
+            <state_progress x="24.18" y="2.13" width="120.18" height="12.8" horz="1" min="0" max="1" pos="0">
+                <progress>
+                    <shape style="bar_fill" fill="$protection" segment="2.13" gap="1.42" every="5"/>
+                </progress>
                 <background shape="bar_track"/>
             </state_progress>
         </power_sensor>
     </actor_state_info>
-
-    <hint_wnd x="0" y="0" width="320" height="120">
-        <background x="0" y="0" width="320" height="120" border="10" shape="tooltip"/>
-        <text x="12" y="10" width="296" height="100" always_show_scroll="0" fit_to_height="1" complex_mode="1">
+    <hint_wnd x="0" y="0" width="320" height="120.18">
+        <background x="0" y="0" width="320" height="120.18" border="10" shape="tooltip"/>
+        <text x="12.09" y="9.96" width="295.82" height="100.27" always_show_scroll="0" fit_to_height="1" complex_mode="1">
             <font font="letterica16" color="$text_dim" align="l" vert_align="t"/>
         </text>
     </hint_wnd>
-    <!-- the panel of hotkeys (the keyboard button of the toolbar, or H); its rows are inventory_hotkeys.xml -->
-    <hotkeys_panel x="352" y="430" width="320" height="284" shape="panel" row_height="22" keys_width="128" chip_gap="3" chip_padding="5">
-        <title x="12" y="6" width="266" height="24">
-            <text font="letterica18" align="l" vert_align="c" color="$accent">st_da_hk_title</text>
-        </title>
-        <close x="286" y="7" width="22" height="22" shape="tool_button" cross="$text_dim"/>
-        <auto_static x="10" y="34" width="300" height="1" shape="rule"/>
-        <list x="10" y="38" width="304" height="238" always_show_scroll="0" scroll_profile="thin" right_ident="4" left_ident="0" top_indent="0" bottom_indent="2" vert_interval="0"/>
-        <chip shape="key_chip"><text font="letterica16" color="$text"/></chip>
-        <plus><text font="letterica16" color="$text_muted"/></plus>
-        <caption><text font="letterica16" color="$text_dim"/></caption>
-        <rule shape="rule"/>
-    </hotkeys_panel>
-
-    <!-- the comparison of picked items (the scales button of the toolbar, or V); the weights are
-         configs\dead_air_x64_item_compare.ltx -->
-    <compare_window x="22" y="64" width="980" height="640" shape="panel" row_height="20" label_width="210" column_width="360" icon_height="56" padding="6">
-        <shade shape="compare_shade"/>
-        <title x="16" y="10" width="680" height="28">
-            <text font="graffiti22" align="l" vert_align="c" color="$text"/>
-        </title>
-        <tab_use x="702" y="12" width="114" height="26">
-            <shape style="tab"/>
-            <text font="letterica16" align="c" vert_align="c">st_cmp_profile_use</text>
-        </tab_use>
-        <tab_sale x="822" y="12" width="114" height="26">
-            <shape style="tab"/>
-            <text font="letterica16" align="c" vert_align="c">st_cmp_profile_sale</text>
-        </tab_sale>
-        <close x="940" y="13" width="24" height="24" shape="tool_button" cross="$text_dim"/>
-        <auto_static x="12" y="46" width="956" height="1" shape="rule"/>
-        <columns x="12" y="52" width="950" height="156"/>
-        <list x="12" y="212" width="956" height="382" always_show_scroll="0" scroll_profile="thin" right_ident="0" left_ident="0" top_indent="2" bottom_indent="2" vert_interval="0"/>
-        <auto_static x="12" y="598" width="956" height="1" shape="rule"/>
-        <footer x="16" y="602" width="948" height="30">
-            <text font="letterica16" align="l" vert_align="c" color="$text_dim"/>
-        </footer>
-        <name><text font="letterica16" color="$text"/></name>
-        <score><text font="graffiti22" color="$text"/></score>
-        <label><text font="letterica16" color="$text_dim"/></label>
-        <weight><text font="letterica16" color="$text_muted"/></weight>
-        <value><text font="letterica16" color="$text"/></value>
-        <section><text font="letterica18" color="$accent"/></section>
-        <best color="$good"/>
-        <worst color="$bad"/>
-        <column shape="compare_column"/>
-        <column_winner shape="compare_column_winner"/>
-        <row_alt shape="compare_row"/>
-        <score_bar shape="bar_thin_fill"><shape fill="$accent"/></score_bar>
-        <score_track shape="bar_thin_track"/>
-        <badge shape="compare_badge"/>
-        <rule shape="rule"/>
-    </compare_window>
-
+    <hint_strip x="9.96" y="729.6" width="667.02" height="28.44"/>
+    <hint_strip_wide x="9.96" y="729.6" width="1004.09" height="28.44"/>
+    <!-- Before a technician: the grids that have a place here move to it, the others are not shown. -->
+    <workshop>
+        <frame x="0" y="0" width="1024" height="768">
+            <auto_static x="9.96" y="9.96" width="150.76" height="83.91" shape="net"/>
+            <auto_static x="9.96" y="93.87" width="150.76" height="5.69" shape="bar"/>
+            <auto_static x="18.49" y="700.44" width="17.07" height="17.07">
+                <shape kind="weight" fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="160.71" y="9.96" width="9.96" height="713.96" shape="post"/>
+            <auto_static x="9.96" y="403.91" width="150.76" height="5.69" shape="bar"/>
+            <auto_static x="9.96" y="465.07" width="150.76" height="5.69" shape="bar"/>
+            <auto_static x="9.96" y="526.22" width="150.76" height="5.69" shape="bar"/>
+            <auto_static x="9.96" y="576" width="72.53" height="5.69" shape="bar"/>
+            <auto_static x="9.96" y="625.78" width="150.76" height="5.69" shape="bar"/>
+            <auto_static x="82.49" y="531.91" width="5.69" height="93.87" shape="post"/>
+            <auto_static x="82.49" y="631.47" width="5.69" height="56.89" shape="post"/>
+            <auto_static x="9.96" y="688.36" width="150.76" height="5.69" shape="bar"/>
+        </frame>
+        <actor_money_static x="9.96" y="9.96" width="150.76" height="83.91">
+            <text font="graffiti22" align="c" vert_align="c" color="$text"></text>
+        </actor_money_static>
+        <actor_weight x="42.67" y="698.31" width="78.22" height="21.33">
+            <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+        </actor_weight>
+        <!-- the row of tools has no room over so narrow a grid: it folds into this place -->
+        <inventory_tools x="23.47" y="103.82" width="125.16" height="93.87"/>
+        <dragdrop_bag x="12.78" y="206.22" width="145.11" height="184" cell_width="23" cell_height="23" rows_num="8" cols_num="6"/>
+        <dragdrop_pistol x="12.8" y="412.44" width="145.07" height="49.78" cell_width="23" cell_height="23" rows_num="2" cols_num="6"/>
+        <dragdrop_automatic x="12.8" y="473.6" width="145.07" height="49.78" cell_width="23" cell_height="23" rows_num="2" cols_num="6"/>
+        <dragdrop_sidearm x="12.8" y="534.76" width="66.84" height="38.4" cell_width="27" cell_height="27" rows_num="1" cols_num="2"/>
+        <dragdrop_knife x="12.8" y="584.53" width="66.84" height="38.4" cell_width="27" cell_height="27" rows_num="1" cols_num="2"/>
+        <dragdrop_outfit x="91.02" y="534.76" width="66.84" height="88.18" cell_width="27" cell_height="27" rows_num="3" cols_num="2"/>
+        <dragdrop_helmet x="12.8" y="634.31" width="66.84" height="51.2" cell_width="22" cell_height="22" rows_num="2" cols_num="2"/>
+        <dragdrop_backpack x="91.02" y="634.31" width="66.84" height="51.2" cell_width="22" cell_height="22" rows_num="2" cols_num="2"/>
+    </workshop>
     <action_sounds>
         <snd_open>interface\inv_open</snd_open>
         <snd_close>interface\inv_close</snd_close>

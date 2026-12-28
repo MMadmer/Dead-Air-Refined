@@ -1,4 +1,4 @@
--- QA probe: opens Options -> Game on a loaded save, shoots it, picks winter in the season row, accepts,
+-- QA probe: opens Options -> Weather on a loaded save, shoots it, picks January in the season row, accepts,
 -- and checks that r__season followed. Put into <rig>\gamedata\scripts, remove after the run.
 
 local dlg, step, t_next = nil, 0, 0
@@ -9,32 +9,32 @@ local function con(cmd)
 end
 
 local function season_row()
-	return dlg and dlg.gameplay_options and dlg.gameplay_options["season"]
+	return dlg and dlg.pages:row("season")
 end
 
 local steps = {
 	function()
 		dlg = ui_mm_opt_main.options_dialog()
 		dlg.owner = owner
-		dlg.tab:SetActiveTab("gameplay")
+		dlg.tab:SetActiveTab("weather")
 		dlg:OnTabChange()
 		-- As the main menu does before it shows the dialog
 		dlg:SetCurrentValues()
 		dlg:ShowDialog(true)
 		local row = season_row()
 		printf("[qa] options open, season row %s, shows '%s', r__season %s", tostring(row ~= nil),
-			row and row.ctrl and row.ctrl:GetText() or "-", get_console():get_string("r__season"))
+			row and tostring(row.cells[1].value()) or "-", get_console():get_string("r__season"))
 		return 2500
 	end,
 	function()
 		-- The window capture (Watch-QaShots) grabs the dialog itself: the engine's shots have no UI
-		printf("[qa] SHOT options_game")
+		printf("[qa] SHOT options_weather")
 		return 3000
 	end,
 	function()
 		local row = season_row()
-		if row and row.ctrl then
-			row.ctrl:SetText(game.translate_string("ui_mm_season_winter"))
+		if row then
+			row.cells[1].show("january")
 		end
 		dlg:OnBtnAccept()
 		return 1000

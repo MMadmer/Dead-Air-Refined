@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\workshop_layout.py: change it there. -->
+<w>
+    <form x="227.56" y="278.76" width="568.89" height="210.49">
+        <auto_static x="-227.56" y="-278.76" width="1024" height="768" shape="sys_shade"/>
+        <auto_static x="-7.82" y="-5.69" width="584.53" height="226.13" shape="shadow"/>
+        <auto_static x="0" y="0" width="568.89" height="210.49" shape="case"/>
+        <auto_static x="9.96" y="172.09" width="548.98" height="28.44" shape="strip"/>
+        <hint_strip x="9.96" y="172.09" width="548.98" height="28.44"/>
+        <auto_static x="0" y="166.4" width="568.89" height="5.69" shape="bar"/>
+        <auto_static x="0" y="0" width="568.89" height="9.96" shape="post"/>
+        <auto_static x="0" y="200.53" width="568.89" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="9.96" height="210.49" shape="post"/>
+        <auto_static x="558.93" y="0" width="9.96" height="210.49" shape="post"/>
+        <thing x="15.64" y="12.8" width="145.07" height="150.76">
+            <picture x="0" y="0" width="145.07" height="150.76" cell="72.53"/>
+        </thing>
+        <input x="174.93" y="34.13" width="366.93" height="39.82" max_symb_count="64">
+            <shape style="field"/>
+            <text font="letterica18" x="9.96" align="l" vert_align="c" color="$text"/>
+        </input>
+        <btn_ok x="174.93" y="102.4" width="366.93" height="39.82" accel="gpSTART">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">st_workshop_done</text>
+        </btn_ok>
+    </form>
+</w>

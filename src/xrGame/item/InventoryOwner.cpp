@@ -224,8 +224,6 @@ void CInventoryOwner::StopTalk()
 {
     m_pTalkPartner = nullptr;
     m_bTalking = false;
-
-    screen::stop_talk();
 }
 
 bool CInventoryOwner::IsTalking() { return m_bTalking; }

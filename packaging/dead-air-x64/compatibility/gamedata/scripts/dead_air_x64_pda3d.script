@@ -144,6 +144,16 @@ local function release_old_item()
     end
 end
 
+-- The pages of the scripts are made once, by the layouts for the canvas of that moment. On the device in the hands the PDA
+-- lies on a canvas of 4:3, as a window it fills a wide screen: on a change these files are read again, and make new pages.
+local scripts_of_pages = { "ui_pda_contacts_tab", "ui_pda_relations_tab", "ui_pda_encyclopedia_tab", "ui_pda_disabled_tab" }
+
+function forget_pages()
+    for _, name in ipairs(scripts_of_pages) do
+        rawset(_G, name, nil)
+    end
+end
+
 function on_game_start()
     RegisterScriptCallback("actor_on_first_update", release_old_item)
 end

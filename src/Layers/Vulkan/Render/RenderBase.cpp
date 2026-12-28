@@ -234,6 +234,7 @@ void CRenderBase::Begin()
     Vertex.Flush();
     Index.Flush();
     da_item_pictures_frame();
+    UIRenderImpl.ForgetSurfaces();
 }
 
 void CRenderBase::Clear()

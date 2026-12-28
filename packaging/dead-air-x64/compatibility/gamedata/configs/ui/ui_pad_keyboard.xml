@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\pad_keyboard_layout.py: change it there. -->
+<w>
+    <board x="198.4" y="362.67" width="627.2" height="337.07" above="17.07">
+        <auto_static x="-7.82" y="-5.69" width="642.84" height="352.71" shape="shadow"/>
+        <auto_static x="0" y="0" width="627.2" height="337.07" shape="case"/>
+        <auto_static x="0" y="0" width="627.2" height="9.96" shape="post"/>
+        <auto_static x="0" y="327.11" width="627.2" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="9.96" height="337.07" shape="post"/>
+        <auto_static x="617.24" y="0" width="9.96" height="337.07" shape="post"/>
+        <field x="25.6" y="24.18" width="576" height="35.56" shape="field">
+            <text font="letterica18" align="l" vert_align="c" color="$text" x="11.38"></text>
+        </field>
+        <caret x="39.11" y="32" width="1.42" height="19.91">
+            <shape kind="box" fill="$accent"/>
+        </caret>
+        <key x="25.6" y="73.96" width="44.09" height="44.09" step_x="48.36" step_y="48.36">
+            <shape style="tool_button"/>
+            <text font="letterica18" align="c" vert_align="c" color="$text_dim"></text>
+        </key>
+        <chosen x="25.6" y="73.96" width="44.09" height="44.09">
+            <shape style="tool_button" fill="$button_fill"/>
+            <text font="letterica18" align="c" vert_align="c" color="$text"></text>
+            <auto_static x="-3.56" y="-3.56" width="51.2" height="51.2" shape="focus"/>
+        </chosen>
+        <shift x="25.6" y="267.38" width="92.44" height="44.09">
+            <shape style="tool_button"/>
+            <auto_static x="50.49" y="12.09" width="19.91" height="19.91">
+                <shape kind="chevron" turn="2" fill="$text_dim" border="3"/>
+            </auto_static>
+        </shift>
+        <shift_lit x="25.6" y="267.38" width="92.44" height="44.09">
+            <shape style="tool_button" fill="$button_fill"/>
+            <auto_static x="50.49" y="12.09" width="19.91" height="19.91">
+                <shape kind="chevron" turn="2" fill="$text" border="3"/>
+            </auto_static>
+        </shift_lit>
+        <pad_shift x="35.56" y="278.76" width="21.33" height="21.33"/>
+        <alphabet x="122.31" y="267.38" width="92.44" height="44.09">
+            <shape style="tool_button"/>
+            <text font="letterica18" align="c" vert_align="c" color="$text_dim">st_pad_latin</text>
+        </alphabet>
+        <pad_alphabet x="132.27" y="278.76" width="21.33" height="21.33"/>
+        <space x="219.02" y="267.38" width="189.16" height="44.09">
+            <shape style="tool_button"/>
+            <auto_static x="99.56" y="19.91" width="2.13" height="6.4">
+                <shape kind="box" fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="115.91" y="19.91" width="2.13" height="6.4">
+                <shape kind="box" fill="$text_dim"/>
+            </auto_static>
+            <auto_static x="99.56" y="24.18" width="18.49" height="2.13">
+                <shape kind="box" fill="$text_dim"/>
+            </auto_static>
+        </space>
+        <pad_space x="228.98" y="278.76" width="21.33" height="21.33"/>
+        <erase x="412.44" y="267.38" width="92.44" height="44.09">
+            <shape style="tool_button"/>
+            <auto_static x="50.49" y="12.09" width="19.91" height="19.91">
+                <shape kind="chevron" turn="1" fill="$text_dim" border="3"/>
+            </auto_static>
+        </erase>
+        <pad_erase x="422.4" y="278.76" width="21.33" height="21.33"/>
+        <done x="509.16" y="267.38" width="92.44" height="44.09">
+            <shape style="tool_button"/>
+            <auto_static x="50.49" y="12.09" width="19.91" height="19.91">
+                <shape kind="check" fill="$text_dim" border="2"/>
+            </auto_static>
+        </done>
+        <pad_done x="519.11" y="278.76" width="21.33" height="21.33"/>
+    </board>
+</w>

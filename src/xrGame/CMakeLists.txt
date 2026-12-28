@@ -19,6 +19,7 @@ function(xray_game_module target)
         xrNet
         xrServices
         xrImGui
+        xrInterface
         xrAICore
         xrNav
         xrUICore

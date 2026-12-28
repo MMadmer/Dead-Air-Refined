@@ -95,7 +95,7 @@ underground level keeps its indoor weather: no precipitation, drift or climate w
 closes the view to some 600 m, and blowing snow adds `10 drift^2` per km - a blizzard is a couple of hundred metres.
 
 **Snowfall and blizzard as periods.** The two skies of the climate's own are also in AtmosFear's period lists
-(Options -> Weather options -> weather by level: "Snow", "Blizzard"; `snowy` / `blizzard` in the config, the graphs
+(Options -> Weather -> weather by level: "Snow", "Blizzard"; `snowy` / `blizzard` in the config, the graphs
 `atmosfear_snowy` and `atmosfear_blizzard` of `dynamic_weather_graphs.ltx`, the metro's too). With the climate off
 they are a level's sky like any other period's; what falls is still the season's (a summer snowfall's sky rains).
 With the climate on it chooses the sky, as for every period. A settings file of an older version gets the two

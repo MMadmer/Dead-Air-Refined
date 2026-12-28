@@ -12,6 +12,7 @@ public:
 
     // CUIOptionsItem
     void SetCurrentOptValue() override; // opt->current
+    void SetDefaultOptValue() override; // default->current
     void SaveBackUpOptValue() override; // current->backup
     void SaveOptValue() override; // current->opt
     void UndoOptValue() override; // backup->current
@@ -22,7 +23,6 @@ public:
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action) override;
-    void OnMessage(LPCSTR message) override;
     // CUIWindow
     void InitTrackBar(Fvector2 pos, Fvector2 size);
     void Enable(bool status) override;
@@ -38,6 +38,8 @@ public:
     void SetOptIBounds(int imin, int imax);
     void SetOptFBounds(float fmin, float fmax);
 
+    // Moves the runner there, as the player would.
+    void SetValue(float value);
     void StepLeft();
     void StepRight();
 
@@ -51,6 +53,7 @@ protected:
     void UpdatePosRelativeToMouse();
 
     CUI3tButton* m_pSlider;
+    float m_lit{}; // the share of the scale up to the runner's middle
     bool m_b_invert;
     bool m_b_is_float;
     bool m_b_mouse_capturer;

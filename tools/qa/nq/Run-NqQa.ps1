@@ -683,7 +683,7 @@ function Invoke-ReplyKey {
         [Parameter(Mandatory)][int]$Row
     )
 
-    # Every reply line carries a digit accelerator: CUITalkDialogWnd::AddQuestion does
+    # Every reply line carries a digit accelerator: CUIQuestionItem (UITalkLines.cpp) does
     # SetAccelerator(SDL_SCANCODE_1 - 1 + number), and the list is numbered 1..9 then 0 for the
     # tenth. A keystroke needs no cursor, so it works on a hidden desktop where the engine's own
     # UI cursor cannot be positioned (CUICursor drives itself from relative motion or from the

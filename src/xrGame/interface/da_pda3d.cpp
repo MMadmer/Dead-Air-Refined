@@ -7,11 +7,11 @@
 #include "object/Level.h"
 #include "player/Actor.h"
 #include "interface/GameUI.h"
-#include "interface/ui/UIPdaWnd.h"
+#include "xrInterface/Views/Pda/UIPdaWnd.h"
 #include "interface/UITimeDilator.h"
 #include "item/player_hud.h"
 #include "object/Entity.h"
-#include "interface/UIDialogHolder.h"
+#include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrUICore/Windows/UIWindow.h"
 
@@ -54,7 +54,9 @@ bool presenter{};
 bool focused{};
 bool unzoom_request{};
 
-// What the scripts know of the screen: the charge and the interference, 0 to 1. Theirs while the device is in the hands.
+bool glass_seen{}; // on the device in the hands, or as a window of the interface
+
+// What the scripts know of the screen: the charge and the interference, 0 to 1. They are asked while the glass is seen.
 struct ScriptSource
 {
     luabind::functor<float> ask;
@@ -75,6 +77,7 @@ struct ScriptSource
 ScriptSource power;
 ScriptSource interference;
 constexpr float script_period = 0.25f;
+constexpr float dark_from = 0.41f; // the blackout of model_pda_screen.ps
 float script_at{};
 
 float level_interference{};
@@ -155,6 +158,23 @@ CUIPdaWnd* pda_wnd()
 {
     CGameUI* ui = CurrentGameUI();
     return ui ? ui->GetPdaMenuPtr() : nullptr;
+}
+
+void look_at_glass(const bool seen)
+{
+    if (std::exchange(glass_seen, seen) == seen)
+        return;
+    if (seen)
+    {
+        power.find("dead_air_x64_pda3d.get_power", 1.f);
+        interference.find("dead_air_x64_pda3d.get_interference", 0.f);
+        refresh_scripts();
+        x_smooth = wanted_interference();
+        return;
+    }
+    power = {};
+    interference = {};
+    x_smooth = 0.f;
 }
 
 enum class EDir : u8
@@ -260,6 +280,7 @@ bool show_window()
     if (!available() || !actor || !actor->g_Alive() || !actor->HUDview() || !pda || pda->IsShown())
         return false;
     on_device = true;
+    pda->SetOnDevice(true);
     CurrentGameUI()->AddDialogToRender(pda); // Show(true) is its own: the info portions once
     return true;
 }
@@ -295,18 +316,9 @@ bool toggle()
 
 void set_presenter_active(bool active)
 {
-    if (std::exchange(presenter, active) == active)
-        return;
+    presenter = active;
     if (active)
-    {
-        power.find("dead_air_x64_pda3d.get_power", 1.f);
-        interference.find("dead_air_x64_pda3d.get_interference", 0.f);
-        refresh_scripts();
-        x_smooth = wanted_interference();
-        return;
-    }
-    power = {};
-    interference = {};
+        look_at_glass(true);
 }
 bool presenter_active() { return presenter; }
 
@@ -337,6 +349,9 @@ void request_unzoom() { unzoom_request = true; }
 bool consume_unzoom_request() { return std::exchange(unzoom_request, false); }
 
 bool want_rt() { return window_shown() || g_pda3d_dbg > 0; }
+
+float torn() { return std::min(x_smooth / dark_from, 1.f); }
+bool dark() { return x_smooth >= dark_from; }
 
 void joystick_accum(float dx, float dy)
 {
@@ -410,6 +425,7 @@ void reset()
     if (std::exchange(focused, false))
         TimeDilator()->SetCurrentMode(UITimeDilator::None);
     set_presenter_active(false);
+    look_at_glass(false);
     on_device = unzoom_request = false;
     screen_on_at = -1.f;
     boot_until = -1.f;
@@ -425,7 +441,10 @@ void reset()
 void update()
 {
     bound_device();
-    if (!presenter)
+    load_cfg();
+    const CUIPdaWnd* const window = pda_wnd();
+    look_at_glass(presenter || (window && window->IsShown()));
+    if (!glass_seen)
         return;
 
     const float now = Device.fTimeGlobal;
@@ -434,6 +453,8 @@ void update()
     // It comes and goes as a wave, never at once.
     const float max_step = cfg.interference_ramp * Device.fTimeDelta;
     x_smooth += clampr(wanted_interference() - x_smooth, -max_step, max_step);
+    if (!presenter)
+        return;
 
     // The shader shows the start while `a` is set and x is past 0.08, so x is lifted there after the wave and not by it.
     const bool booting = boot_until > 0.f && now >= screen_on_at && now < boot_until;

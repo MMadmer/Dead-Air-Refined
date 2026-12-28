@@ -242,6 +242,7 @@ set(XRAY_RENDER_SCENE_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Render/TextureDescrManager.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/tss_def.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/ui_draw_list.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Render/ui_stream.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/VertexCacheOrder.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Render/VertexCacheOrder.h"
     "${CMAKE_CURRENT_LIST_DIR}/Render/VisualCheck.cpp"

@@ -30,7 +30,7 @@ void CUIListItem::InitListItem(Fvector2 pos, Fvector2 size)
 void CUIListItem::InitTexture(pcstr tex_name)
 {
     CUIButton::InitTexture(tex_name);
-    TextItemControl()->m_TextOffset.x = m_UIStaticItem.GetTextureRect().width();
+    TextItemControl()->SetTextOffset({m_UIStaticItem.GetTextureRect().width(), TextItemControl()->GetTextOffset().y});
 }
 
 bool CUIListItem::IsHighlightText()

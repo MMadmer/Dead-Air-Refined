@@ -1,18 +1,3 @@
-function install_debug_tab_factory()
-	if not (ui_debug_main and ui_debug_main.debug_ui) then
-		return
-	end
-
-	ui_debug_main.debug_ui.CreateTab = function(self, id)
-		self.tab_list[id] = true
-		self["dlg_" .. id] = ui_debug_main["debug_ui_" .. id](self, self.binds)
-		self["dlg_" .. id]:InitControls(0, 0, self.xml, self)
-		self["dlg_" .. id]:Show(false)
-		self.dialog:AttachChild(self["dlg_" .. id])
-		self.xml:InitWindow("tab_size", 0, self["dlg_" .. id])
-	end
-end
-
 function install_recursive_file_scan()
 	if not (lua_extensions) then
 		return
@@ -37,5 +22,4 @@ function install_recursive_file_scan()
 	end
 end
 
-install_debug_tab_factory()
 install_recursive_file_scan()

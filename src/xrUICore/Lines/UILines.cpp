@@ -8,6 +8,7 @@
 
 #include "pch.hpp"
 #include "UILines.h"
+#include "Windows/UIWindow.h"
 #include "XML/UIXmlInitBase.h"
 
 constexpr auto COLOR_TAG_BEGIN = "%c[";
@@ -23,30 +24,39 @@ CUILines::CUILines()
     uFlags.set(flRecognizeNewLine, true);
 }
 
+void CUILines::Changed()
+{
+    if (m_owner)
+        m_owner->Stale();
+}
+
+void CUILines::SetFlag(u8 flag, bool on)
+{
+    if (!!uFlags.test(flag) == on)
+        return;
+    uFlags.set(flag, on);
+    m_run.Reset();
+    Changed();
+}
+
 void CUILines::SetTextComplexMode(bool mode)
 {
-    uFlags.set(flComplexMode, mode);
+    SetFlag(flComplexMode, mode);
     if (mode)
-        uFlags.set(flPasswordMode, false);
-    m_run.Reset();
+        SetFlag(flPasswordMode, false);
 }
 
 void CUILines::SetPasswordMode(bool mode)
 {
-    uFlags.set(flPasswordMode, mode);
+    SetFlag(flPasswordMode, mode);
     if (mode)
-        uFlags.set(flComplexMode, false);
-    m_run.Reset();
+        SetFlag(flComplexMode, false);
 }
 
-void CUILines::SetColoringMode(bool mode) { uFlags.set(flColoringMode, mode); }
-void CUILines::SetCutWordsMode(bool mode) { uFlags.set(flCutWordsMode, mode); }
-void CUILines::SetEllipsis(bool mode)
-{
-    uFlags.set(flEllipsis, mode);
-    m_run.Reset();
-}
-void CUILines::SetUseNewLineMode(bool mode) { uFlags.set(flRecognizeNewLine, mode); }
+void CUILines::SetColoringMode(bool mode) { SetFlag(flColoringMode, mode); }
+void CUILines::SetCutWordsMode(bool mode) { SetFlag(flCutWordsMode, mode); }
+void CUILines::SetEllipsis(bool mode) { SetFlag(flEllipsis, mode); }
+void CUILines::SetUseNewLineMode(bool mode) { SetFlag(flRecognizeNewLine, mode); }
 void CUILines::SetText(const char* text)
 {
     if (!m_pFont)
@@ -59,11 +69,13 @@ void CUILines::SetText(const char* text)
         m_text = text;
         m_run.Reset();
         uFlags.set(flNeedReparse, true);
+        Changed();
     }
-    else
+    else if (!m_text.empty())
     {
         m_text = "";
         Reset();
+        Changed();
     }
 }
 void CUILines::SetTextST(LPCSTR str_id) { SetText(StringTable().translate(str_id).c_str()); }
@@ -246,12 +258,33 @@ float CUILines::GetVisibleHeight()
     }
 }
 
+float CUILines::GetVisibleWidth()
+{
+    float widest = 0.f;
+    if (uFlags.test(flComplexMode))
+    {
+        ParseText();
+        for (const CUILine& line : m_lines)
+        {
+            float width = 0.f;
+            for (const CUISubLine& part : line.m_subLines)
+                width += part.Width(m_pFont);
+            widest = std::max(widest, width);
+        }
+    }
+    else
+        widest = SimpleRun().Width();
+    UI().ClientToScreenScaledWidth(widest);
+    return widest;
+}
+
 void CUILines::SetTextColor(u32 color)
 {
     if (color == m_dwTextColor)
         return;
     uFlags.set(flNeedRefit, true);
     m_dwTextColor = color;
+    Changed();
 }
 
 void CUILines::SetFont(CGameFont* pFont)
@@ -260,6 +293,7 @@ void CUILines::SetFont(CGameFont* pFont)
         return;
     uFlags.set(flNeedReparse, true);
     m_pFont = pFont;
+    Changed();
 }
 
 const CTextRun& CUILines::SimpleRun()

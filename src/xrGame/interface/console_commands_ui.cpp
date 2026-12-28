@@ -11,19 +11,26 @@
 #include "player/Actor.h"
 #include "item/InventoryBox.h"
 #include "interface/GameUI.h"
-#include "interface/ui/UIActorMenu.h"
-#include "interface/ui/UIActorMenuHotkeys.h"
-#include "interface/ui/UIItemPicture.h"
-#include "interface/ui/UIUpdateWnd.h"
-#include "interface/ui/UIMajorUpdateWnd.h"
-#include "interface/ui/UIContentWnd.h"
-#include "interface/ui/UIMessageBoxEx.h"
-#include "interface/ui/UILoadingScreen.h"
+#include "xrInterface/Model/InventoryTools.h"
+#include "xrInterface/Model/Lessons.h"
+#include "xrInterface/Views/Hud/UIHudLook.h"
+#include "xrInterface/Views/Hud/UINotice.h"
+#include "xrInterface/Views/Inventory/UIActorMenu.h"
+#include "xrInterface/Views/Inventory/UIActorMenuHotkeys.h"
+#include "xrInterface/Views/Items/UIItemPicture.h"
+#include "xrInterface/Views/Services/UIUpdateWnd.h"
+#include "xrInterface/Views/Services/UIMajorUpdateWnd.h"
+#include "xrInterface/Views/Services/UIContentWnd.h"
+#include "xrInterface/Views/Talk/UIMessageBoxEx.h"
+#include "xrInterface/Views/Menu/UILoadingScreen.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/da_media.h"
 #include <SDL3/SDL.h>
 #include "interface/MainMenu.h"
-#include "interface/ui/UIDialogWnd.h"
+#include "xrInterface/Stage/Audit.h"
+#include "xrInterface/Stage/UIDialogWnd.h"
+#include "xrInterface/Stage/PadStage.h"
+#include "xrUICore/Paint/UICanvas.h"
 #include "xrUICore/Static/UIShape.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "creature/ai/monsters/basemonster/base_monster.h"
@@ -31,7 +38,7 @@
 #include "object/Entity.h"
 #include "object/GameObject.h"
 #include "item/InventoryOwner.h"
-#include "interface/UIDialogHolder.h"
+#include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/xr_object_list.h"
 #include "xrServices/ContentService.h"
@@ -626,10 +633,6 @@ public:
 };
 } // namespace
 
-// the order of the actor menu's item grids (UIActorMenuTools.h, EInventorySort)
-extern u32 g_inventory_sort;
-// the panel of hotkeys is up when the menu opens (UIActorMenuHotkeys.cpp)
-extern u32 g_inventory_hotkeys_panel;
 // ui_color_main, ui_color_accent #rrggbb | default: a seed of the game windows' palette (ui_theme.xml) the
 // player chose - Options -> Game -> Interface -> the interface colours -, or the theme's own.
 class CCC_UIColorSeed final : public IConsole_Command
@@ -672,6 +675,103 @@ public:
     void Info(TInfo& info) override { xr_strcpy(info, "#rrggbb | default"); }
 };
 
+// dar_ui_stats: what the interface cost since the last call, for a frame.
+class CCC_DarUiStats final : public IConsole_Command
+{
+    u32 m_frame{};
+
+public:
+    CCC_DarUiStats(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    void Execute(pcstr) override
+    {
+        const UIDrawStats s = GEnv.UIRender->TakeStats();
+        const float frames = float(_max(Device.dwFrame - std::exchange(m_frame, Device.dwFrame), 1u));
+        Msg("* interface, a frame of %.0f: surfaces drawn %.2f, commands %.1f, taken %.1f, joined %.1f, calls %.1f, bytes %.0f", frames,
+            s.opened / frames, s.commands / frames, s.taken / frames, s.joined / frames, s.calls / frames, float(double(s.bytes) / frames));
+    }
+    void Save(IWriter*) override {}
+};
+
+// dar_ui_audit [<part of a name>]: what the screens show wrong, each made anew, and the dialog on top as it stands.
+class CCC_DarUiAudit final : public IConsole_Command
+{
+public:
+    CCC_DarUiAudit(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    void Execute(pcstr args) override
+    {
+        xr_vector<xr_string> faults;
+        const size_t made = AuditScreens(args && *args ? args : nullptr, faults);
+        if (CDialogHolder* holder = CurrentDialogHolder(); holder && holder->TopInputReceiver())
+            AuditWindow(*holder->TopInputReceiver(), "open", faults);
+        for (const xr_string& fault : faults)
+            Msg("! [ui] %s", fault.c_str());
+        Msg("* interface: %zu screens, %zu faults", made, faults.size());
+    }
+    void Save(IWriter*) override {}
+};
+
+// ui_theme <name>: the palette of the interface, one of ui_themes.xml.
+class CCC_UITheme final : public IConsole_Command
+{
+public:
+    CCC_UITheme(pcstr name) : IConsole_Command(name) {}
+
+    void Execute(pcstr args) override
+    {
+        string128 name{};
+        scan(args, name);
+        UITheme::ChoosePalette(name);
+    }
+    void GetStatus(TStatus& status) override { xr_strcpy(status, UITheme::Palette().size() ? UITheme::Palette().c_str() : ""); }
+    void Info(TInfo& info) override { xr_strcpy(info, "a palette of ui_themes.xml"); }
+    void fill_tips(vecTips& tips, u32) override
+    {
+        for (const UITheme::SPalette& palette : UITheme::Palettes())
+            tips.push_back(palette.name);
+    }
+};
+
+// ui_lesson_seen <id> <n>: how often the card of a lesson was shown, or that it is learnt. A line for each in the settings.
+class CCC_UILessonSeen final : public IConsole_Command
+{
+public:
+    CCC_UILessonSeen(pcstr name) : IConsole_Command(name) {}
+
+    void Execute(pcstr args) override
+    {
+        string128 id, seen;
+        _GetItem(args, 0, id, ' ');
+        _GetItem(args, 1, seen, ' ');
+        if (_GetItemCount(args, ' ') == 2)
+            ui::lessons().Remember(id, xr_strcmp(seen, learnt) ? std::max(atoi(seen), 0) : ui::Lessons::Done);
+        else
+            InvalidSyntax();
+    }
+    void Info(TInfo& info) override { xr_strcpy(info, "a lesson of ui_lessons.xml and how often it was shown, or learnt"); }
+    void Save(IWriter* settings) override
+    {
+        for (const ui::Lessons::Memory& lesson : ui::lessons().Shown())
+        {
+            if (lesson.shown == ui::Lessons::Done)
+                settings->w_printf("%s %s %s\r\n", cName, lesson.id.c_str(), learnt);
+            else
+                settings->w_printf("%s %s %d\r\n", cName, lesson.id.c_str(), lesson.shown);
+        }
+    }
+
+private:
+    static constexpr pcstr learnt = "learnt";
+};
+
+// ui_lessons_forget: every lesson is new again.
+class CCC_UILessonsForget final : public IConsole_Command
+{
+public:
+    CCC_UILessonsForget(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
+    void Execute(pcstr) override { ui::lessons().Forget(); }
+    void Save(IWriter*) override {}
+};
+
 // dar_ui_colors: the window of the interface colours (Options -> Game -> Interface)
 class CCC_DarUiColors final : public IConsole_Command
 {
@@ -688,6 +788,13 @@ public:
 const xr_token inventory_sort_tokens[] = { { "default", 0 }, { "type", 1 }, { "name", 2 }, { "weight", 3 },
     { "price", 4 }, { "condition", 5 }, { nullptr, 0 } };
 
+// when health and stamina are seen: EHudVitals
+const xr_token hud_vitals_tokens[] = { { "st_opt_hud_always", 0 }, { "st_opt_hud_need", 1 }, { "st_opt_hud_key", 2 },
+    { "st_opt_hud_never", 3 }, { nullptr, 0 } };
+
+// what the left stick does in windows
+const xr_token pad_stick_tokens[] = { { "st_opt_pad_stick_steps", 0 }, { "st_opt_pad_stick_cursor", 1 }, { nullptr, 0 } };
+
 void register_ui_console_commands()
 {
     CMD1(CCC_DarUiOpen, "dar_ui_open");
@@ -703,6 +810,20 @@ void register_ui_console_commands()
     CMD4(CCC_Integer, "ui_inv_hotkeys", (int*)&g_inventory_hotkeys_panel, 0, 1);
     CMD4(CCC_Integer, "ui_icons_3d", &g_ui_icons_3d, 0, 1);
     CMD1(CCC_DarUiColors, "dar_ui_colors");
+    CMD1(CCC_UITheme, "ui_theme");
+    CMD4(CCC_Integer, "ui_lessons", &g_ui_lessons, 0, 1);
+    CMD1(CCC_UILessonSeen, "ui_lesson_seen");
+    CMD1(CCC_UILessonsForget, "ui_lessons_forget");
+    CMD4(CCC_Integer, "ui_captions_large", &g_ui_captions_large, 0, 1);
+    CMD4(CCC_Integer, "ui_captions_back", &g_ui_captions_back, 0, 1);
+    CMD4(CCC_Integer, "ui_scale", &g_ui_scale, 75, 150);
+    CMD3(CCC_Token, "hud_vitals", &g_hud_vitals, hud_vitals_tokens);
+    CMD4(CCC_Integer, "hud_belt", &g_hud_belt, 0, 1);
+    CMD4(CCC_Integer, "hud_safe_area", &g_hud_safe_area, 0, 10);
+    CMD1(CCC_DarUiStats, "dar_ui_stats");
+    CMD1(CCC_DarUiAudit, "dar_ui_audit");
+    CMD4(CCC_Integer, "dar_ui_compare", &g_ui_compare, 0, 1);
+    CMD3(CCC_Token, "pad_ui_stick", (u32*)&g_ui_pad_stick, pad_stick_tokens);
     CMD2(CCC_UIColorSeed, "ui_color_main", "main");
     CMD2(CCC_UIColorSeed, "ui_color_accent", "accent");
 }

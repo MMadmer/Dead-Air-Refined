@@ -30,9 +30,14 @@ CUIStatic::CUIStatic(pcstr window_name) : CUIWindow(window_name)
 {
     m_TextureOffset.set(0.0f, 0.0f);
     m_lanim_xform.set_defaults();
+    m_UIStaticItem.SetOwner(this);
 }
 
-CUIStatic::~CUIStatic() { xr_delete(m_pTextControl); }
+CUIStatic::~CUIStatic()
+{
+    CUIButtonHint::Forget(this);
+    xr_delete(m_pTextControl);
+}
 
 void CUIStatic::SetXformLightAnim(LPCSTR lanim, bool bCyclic)
 {
@@ -45,6 +50,7 @@ void CUIStatic::SetXformLightAnim(LPCSTR lanim, bool bCyclic)
 
     m_lanim_xform.m_lanimFlags.set(LA_CYCLIC, bCyclic);
     m_lanim_xform.m_origSize = GetWndSize();
+    StayAwake(m_lanim_xform.m_lanim != nullptr, awShape);
 }
 
 bool CUIStatic::InitTexture(pcstr texture, bool fatal /*= true*/)
@@ -87,6 +93,7 @@ bool CUIStatic::InitTextureEx(pcstr texture, pcstr shader, bool /*fatal = true*/
 {
     LPCSTR res_shname = GEnv.UIRender->UpdateShaderName(texture, shader);
     bool result = CUITextureMaster::InitTexture(texture, &m_UIStaticItem, res_shname);
+    TakeLookOf(texture);
 
     switch (MenuBackdrop(texture))
     {
@@ -121,8 +128,6 @@ void CUIStatic::DrawText()
         GetAbsolutePos(p);
         m_pTextControl->Draw(p.x, p.y);
     }
-    if (g_statHint->Owner() == this)
-        g_statHint->Draw_();
 }
 
 #include "Include/xrRender/UIShader.h"
@@ -285,8 +290,8 @@ void CUIStatic::Update()
         }
         else
         {
-            EnableHeading_int(m_bHeading);
             SetWndSize(m_lanim_xform.m_origSize);
+            StayAwake(false, awShape);
         }
     }
 
@@ -296,8 +301,7 @@ void CUIStatic::Update()
         g_statHint->SetHintText(this, m_stat_hint_text.c_str());
 
         Fvector2 c_pos = GetUICursor().GetCursorPosition();
-        Frect vis_rect;
-        vis_rect.set(0, 0, UI_BASE_WIDTH, UI_BASE_HEIGHT);
+        const Frect vis_rect = UI().Room();
 
         // select appropriate position
         Frect r;
@@ -315,9 +319,15 @@ void CUIStatic::Update()
 
         g_statHint->SetWndPos(r.lt);
     }
+    if (g_statHint->Owner() == this)
+        g_statHint->Draw_();
 }
 
-void CUIStatic::ResetXformAnimation(const u32 since) { m_lanim_xform.m_lanim_start_time = since / 1000.0f; }
+void CUIStatic::ResetXformAnimation(const u32 since)
+{
+    m_lanim_xform.m_lanim_start_time = since / 1000.0f;
+    StayAwake(m_lanim_xform.m_lanim != nullptr, awShape);
+}
 void CUIStatic::SetShader(const ui_shader& sh) { m_UIStaticItem.SetShader(sh); }
 
 CUILines* CUIStatic::TextItemControl()
@@ -325,6 +335,7 @@ CUILines* CUIStatic::TextItemControl()
     if (!m_pTextControl)
     {
         m_pTextControl = xr_new<CUILines>();
+        m_pTextControl->SetOwner(this);
         m_pTextControl->SetTextAlignment(CGameFont::alLeft);
     }
     return m_pTextControl;

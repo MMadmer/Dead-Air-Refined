@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\hud_layout.py: change it there. -->
+<w>
+    <!-- CUIHudAim: under the crosshair the name of the one who can be spoken with and the distance (hud_info, hud_crosshair_dist); the name moves down by the height of the distance while both are seen -->
+    <name x="352" y="403.91" width="320" height="19.91">
+        <text font="graffiti19" align="c" vert_align="c" color="$text"></text>
+    </name>
+    <distance x="458.67" y="398.22" width="106.67" height="15.64">
+        <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+    </distance>
+</w>

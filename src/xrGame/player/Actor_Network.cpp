@@ -258,8 +258,6 @@ void CActor::net_Destroy()
     processing_deactivate();
 
     m_ArtefactsOnBelt.clear();
-    if (Level().CurrentViewEntity() == this)
-        screen::show_artefacts(m_ArtefactsOnBelt);
 
     SetDefaultVisualOutfit(nullptr);
 

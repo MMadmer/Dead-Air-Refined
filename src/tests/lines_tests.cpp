@@ -3,11 +3,9 @@
 //
 // The texts of the interface (xrUICore/Lines) with the engine's fonts: where they break and where their letters stand on
 // screens of different sizes. Up to 1440 lines a font is the picture of its letters, above that their outlines.
-#include "ui_paper.h"
+#include "ui_screen.h"
 
 #include "xrEngine/GameFont.h"
-#include "xrUICore/ui_base.h"
-#include "xrUICore/FontManager/FontManager.h"
 #include "xrUICore/Lines/UILines.h"
 #include "xrUICore/Static/UIStaticItem.h"
 
@@ -15,18 +13,7 @@
 
 namespace
 {
-const std::filesystem::path& shipped_gamedata()
-{
-    static const std::filesystem::path folder =
-        std::filesystem::path(GRIZZLY_TESTS_FOLDER) / "../../packaging/dead-air-x64/compatibility/gamedata";
-    return folder;
-}
-
-std::string bytes_of(const std::filesystem::path& path)
-{
-    std::ifstream file(path, std::ios::binary);
-    return {std::istreambuf_iterator<char>(file), {}};
-}
+using tests::Screen;
 
 // The texts of the string tables the engine ships, in both languages.
 xr_vector<xr_string> shipped_texts()
@@ -34,9 +21,9 @@ xr_vector<xr_string> shipped_texts()
     constexpr std::string_view begin = "<text>", end = "</text>";
     xr_vector<xr_string> texts;
     for (const char* language : {"eng", "rus"})
-        for (const auto& entry : std::filesystem::directory_iterator(shipped_gamedata() / "configs/text" / language))
+        for (const auto& entry : std::filesystem::directory_iterator(tests::shipped_gamedata() / "configs/text" / language))
         {
-            const std::string table = bytes_of(entry.path());
+            const std::string table = tests::bytes_of(entry.path());
             for (size_t from = 0; (from = table.find(begin, from)) != table.npos;)
             {
                 from += begin.size();
@@ -51,73 +38,6 @@ xr_vector<xr_string> shipped_texts()
         }
     return texts;
 }
-
-// The interface on a screen of so many lines. Its fonts are the two the engine ships the widths of; what their picture
-// is does not matter here, so it is any file with the checksum the outlines ask for.
-class Screen
-{
-    tests::Configs m_configs;
-    std::string m_text;
-    std::unique_ptr<IReader> m_reader;
-    std::unique_ptr<CInifile> m_settings;
-
-    const CInifile* m_settings_before = pSettings;
-    const u32 m_width_before = Device.dwWidth, m_height_before = Device.dwHeight;
-    const bool m_active_before = Device.b_is_Active;
-
-    static void LayFonts(const tests::Configs& configs)
-    {
-        if (!FS.path_exist("$game_textures$"))
-        {
-            string_path data;
-            FS.update_path(data, "$game_data$", "");
-            FS.append_path("$game_textures$", data, "textures\\", true);
-        }
-        constexpr std::string_view picture = "the picture of a font";
-        const u32 checksum = crc32(picture.data(), u32(picture.size()));
-        const std::filesystem::path& shipped = shipped_gamedata();
-        for (const char* size : {"16", "18"})
-        {
-            const std::string name = std::format("lines_{}", size);
-            const std::string widths = std::format("textures/ui/ui_font_letter_{}_1600_west.ini", size);
-            tests::lay_game_file("textures\\ui\\", name + ".ini", bytes_of(shipped / widths));
-            tests::lay_game_file("textures\\ui\\", name + ".dds", picture);
-        }
-        tests::lay_game_file("fonts\\", "arial.ttf", bytes_of(shipped / "fonts/arial.ttf"));
-        configs.Lay("", "dead_air_x64_fonts.ltx",
-            std::format("[font_faces]\r\nlines_16 = arial, 19.15, 16.03, {0:08x}\r\nlines_18 = arial, 24.69, 19.16, {0:08x}\r\n",
-                checksum));
-        configs.Lay("ui\\", "color_defs.xml", "<colors>\r\n<color name=\"white\" r=\"255\" g=\"255\" b=\"255\"/>\r\n</colors>\r\n");
-    }
-
-public:
-    tests::Paper paper;
-
-    explicit Screen(u32 lines)
-    {
-        LayFonts(m_configs);
-        for (const char* section : {"hud_font_medium", "hud_font_di", "ui_font_arial_14", "ui_font_graffiti19_russian",
-                 "ui_font_graffiti22_russian", "ui_font_letterica16_russian", "ui_font_letterica18_russian", "ui_font_graff_32",
-                 "ui_font_graff_50", "ui_font_letter_25", "stat_font"})
-            m_text += std::format("[{}]\r\nshader = font\r\ntexture = ui\\lines_{}\r\n", section,
-                std::string_view(section).starts_with("ui_font_letterica18") ? "18" : "16");
-        m_reader = std::make_unique<IReader>(m_text.data(), m_text.size());
-        m_settings = std::make_unique<CInifile>(m_reader.get());
-        pSettings = m_settings.get();
-        Device.dwWidth = lines * 16 / 9;
-        Device.dwHeight = lines;
-        Device.b_is_Active = true;
-        GEnv.UI = xr_new<UICore>();
-    }
-    ~Screen()
-    {
-        xr_delete(GEnv.UI);
-        Device.b_is_Active = m_active_before;
-        Device.dwWidth = m_width_before;
-        Device.dwHeight = m_height_before;
-        pSettings = m_settings_before;
-    }
-};
 } // namespace
 
 TEST(ui, a_text_breaks_alike_on_every_screen)

@@ -15,7 +15,6 @@
 class CInventoryItem;
 
 class CActor;
-class CArtefact;
 class CGrenade;
 class CInventoryBox;
 class CInventoryOwner;
@@ -45,12 +44,11 @@ void show_hands(bool shown);
 void show_crosshair(bool shown);
 void spread_crosshair(float dispersion);
 void close_crosshair();
-// Where the harm came from is shown by the damage indicator, and not by the stock mark of a hit.
+// Where the harm came from is shown (dar_damage_indicator).
 [[nodiscard]] bool shows_damage();
 void mark_damage(const Fvector& from, float lost);
-void mark_hit(const Fvector& from);
 void mark_grenade(CGrenade& grenade);
-void turn_grenade_marks(Fvector& around);
+void turn_grenade_marks(const Fvector& around);
 
 // ---- the player's state
 enum class Gait : u8
@@ -63,8 +61,6 @@ enum class Gait : u8
     Sprint,
 };
 void show_gait(Gait gait);
-void show_artefacts(const xr_vector<const CArtefact*>& belt);
-void show_medicines(const vitals::Medicines& medicines);
 
 // ---- dialogs
 // Something takes the keys instead of the player.
@@ -99,14 +95,12 @@ void ask_crossing(const Crossing& crossing);
 
 // ---- talk
 void start_talk(bool unbreakable);
-void stop_talk();
 void refresh_questions();
 void hear_answer(const shared_str& text, pcstr speaker);
 // This one is spoken with and his voice is heard.
 [[nodiscard]] bool is_heard(const CInventoryOwner& speaker);
 
 // ---- the PDA
-void refresh_pda();
 void show_news(const GAME_NEWS_DATA& news);
 void show_contacts(bool with_sound);
 

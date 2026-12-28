@@ -78,23 +78,11 @@
     <string id="st_pad_upgrade">
         <text>Install</text>
     </string>
-    <string id="st_pad_write">
-        <text>Type</text>
+    <string id="st_pad_latin">
+        <text>EN</text>
     </string>
-    <string id="st_pad_erase">
-        <text>Erase</text>
-    </string>
-    <string id="st_pad_space">
-        <text>Space</text>
-    </string>
-    <string id="st_pad_case">
-        <text>Case</text>
-    </string>
-    <string id="st_pad_alphabet">
-        <text>Alphabet</text>
-    </string>
-    <string id="st_pad_done">
-        <text>Done</text>
+    <string id="st_pad_cyrillic">
+        <text>RU</text>
     </string>
     <string id="ui_mm_grp_gamepad">
         <text>Gamepad</text>
@@ -106,13 +94,13 @@
         <text>Horizontal speed</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_look_x">
-        <text>How fast the stick turns the camera left and right, in degrees a second at full push.</text>
+        <text>How fast the camera turns left and right, in degrees a second.</text>
     </string>
     <string id="ui_mm_pad_look_y">
         <text>Vertical speed</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_look_y">
-        <text>How fast the stick turns the camera up and down, in degrees a second at full push.</text>
+        <text>How fast the camera turns up and down, in degrees a second.</text>
     </string>
     <string id="ui_mm_pad_aim_look">
         <text>Speed while aiming</text>
@@ -121,16 +109,16 @@
         <text>Multiplier of the camera speed while aiming down sights.</text>
     </string>
     <string id="ui_mm_pad_deadzone">
-        <text>Stick dead zone</text>
+        <text>Inner dead zone</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_deadzone">
-        <text>How far a stick moves from its centre before it responds. Raise it if the camera drifts by itself.</text>
+        <text>How far a stick moves before it responds. Raise it if the camera drifts by itself.</text>
     </string>
     <string id="ui_mm_pad_curve">
         <text>Response curve</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_curve">
-        <text>1 is a linear response. Higher values make small movements of the stick more precise.</text>
+        <text>The higher the value, the more precise small movements of the stick.</text>
     </string>
     <string id="ui_mm_pad_invert_x">
         <text>Invert horizontal axis</text>
@@ -148,19 +136,19 @@
         <text>Aim assist</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_assist">
-        <text>Light slows the camera down over a target. Full also turns the weapon towards the nearest target when aiming starts. Works with a gamepad only.</text>
+        <text>Light slows the camera down over a target. Full also turns the weapon to the nearest one.</text>
     </string>
     <string id="ui_mm_pad_gyro">
         <text>Gyroscope</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_gyro">
-        <text>Turns the camera by tilting the gamepad. Requires a gamepad with a gyroscope.</text>
+        <text>Turns the camera by tilting the gamepad.</text>
     </string>
     <string id="ui_mm_pad_gyro_sens">
         <text>Gyroscope sensitivity</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_gyro_sens">
-        <text>How far the camera turns for the same turn of the gamepad. At 1 the angles are equal.</text>
+        <text>How far the camera turns with the gamepad. 1.0: by the same angle.</text>
     </string>
     <string id="ui_mm_pad_vibration">
         <text>Vibration</text>
@@ -172,19 +160,19 @@
         <text>Adaptive triggers</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_triggers">
-        <text>Resistance and recoil of the triggers that match the weapon in hand. Requires a DualSense gamepad.</text>
+        <text>The triggers resist and kick back as the weapon in hand does.</text>
     </string>
     <string id="ui_mm_pad_light">
         <text>Light bar</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_light">
-        <text>The light bar of the gamepad shows the health of the character. Requires a gamepad with a light bar.</text>
+        <text>The colour of the light bar shows health.</text>
     </string>
     <string id="ui_mm_pad_glyphs">
-        <text>Button icons</text>
+        <text>Icons</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_glyphs">
-        <text>Which gamepad the button prompts are drawn for. Automatic follows the connected gamepad.</text>
+        <text>Whose buttons the prompts show. Automatic: those of the connected gamepad.</text>
     </string>
     <string id="st_opt_gyro_aiming">
         <text>While aiming</text>

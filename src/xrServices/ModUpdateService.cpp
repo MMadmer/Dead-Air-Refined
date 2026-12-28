@@ -113,7 +113,11 @@ struct ModOffer
 
 struct ModService
 {
-    ~ModService() { stop.request_stop(); }
+    ~ModService()
+    {
+        stop.request_stop();
+        task.request_stop();
+    }
 
     std::mutex mutex;
     xr_vector<ModuleStatus> modules;
@@ -122,6 +126,7 @@ struct ModService
     xr_vector<ModuleStatus> installs;
     std::deque<xr_string> installQueue;
     xr_string activeInstall;
+    std::optional<size_t> activeUpdate;
     // console requests waiting for the check to say what is available
     xr_vector<xr_string> requestedIds;
     bool requestedAll{};
@@ -146,7 +151,8 @@ struct ModService
     xr_vector<u64> adoptSerials;
 
     bool initialized{};
-    std::stop_source stop;
+    std::stop_source stop; // of everything
+    std::stop_source task; // of what the worker does now, new for each task
     std::atomic_bool restartPrompt{};
     std::atomic<u64> progressDone{};
     std::atomic<u64> progressTotal{};
@@ -200,7 +206,8 @@ void mod_set_state(size_t index, State state, ModReason reason = {})
     });
 }
 
-bool mod_stopped() { return mod_service().stop.stop_requested(); }
+bool mod_stopped() { return mod_service().stop.stop_requested() || mod_service().task.stop_requested(); }
+std::stop_token mod_stop_token() { return mod_service().task.get_token(); }
 
 std::filesystem::path mod_utf8_path(std::string_view text)
 {
@@ -244,7 +251,7 @@ std::string mod_tagged_asset_url(const xr_string& repository, const xr_string& t
 Net::Fetch mod_fetch_text(Net::Client& client, std::string url, size_t limit, std::string& body, ModReason& reason)
 {
     std::string error;
-    const Net::Fetch fetched = Net::FetchText(client, {.url = std::move(url)}, limit, body, error, mod_service().stop.get_token());
+    const Net::Fetch fetched = Net::FetchText(client, {.url = std::move(url)}, limit, body, error, mod_stop_token());
     if (fetched == Net::Fetch::Refused || fetched == Net::Fetch::Failed)
         reason = {fetched == Net::Fetch::Refused ? Failure::Server : Failure::Network, xr_string(error)};
     return fetched;
@@ -536,7 +543,7 @@ ModCompare mod_compare_installed(const XMS::Module& module, const ModRelease::Fi
     service.progressTotal.store(total, std::memory_order_release);
     for (const auto& [entry, path] : sized)
     {
-        const std::string digest = Net::HashFile(path, service.stop.get_token());
+        const std::string digest = Net::HashFile(path, mod_stop_token());
         if (mod_stopped())
             return ModCompare::Cancelled;
         if (digest != entry->sha256.c_str() && wanted.insert(entry->sha256.c_str()).second)
@@ -614,7 +621,7 @@ void mod_run_estimate(Net::Client& client, const ModOffer& offer)
         return;
     ModuleUpdate work(mod_module_release(module, offer.descriptor, *files), DiskPath(module.root.c_str()), {},
         mod_fetched_of(module, offer.descriptor));
-    const u64 bytes = work.Estimate(service.stop.get_token());
+    const u64 bytes = work.Estimate(mod_stop_token());
     if (mod_stopped())
         return;
     mod_keep_verdict(service, module, stamp, offer.descriptor, false, bytes);
@@ -762,7 +769,7 @@ bool mod_stage(size_t moduleIndex, const XMS::Module& module,
     ModuleUpdate work(mod_module_release(module, descriptor, index), DiskPath(module.root.c_str()), payload, cache);
     const UpdateFiles::Progress progress{service.progressDone, service.progressTotal};
     std::string error;
-    if (const ModuleUpdate::Result made = work.Prepare(progress, service.stop.get_token(), error); made != ModuleUpdate::Result::Done)
+    if (const ModuleUpdate::Result made = work.Prepare(progress, mod_stop_token(), error); made != ModuleUpdate::Result::Done)
     {
         reason = {mod_failure(made), xr_string(error)};
         return false;
@@ -779,7 +786,7 @@ bool mod_stage(size_t moduleIndex, const XMS::Module& module,
     service.progressDone.store(0, std::memory_order_release);
     service.progressTotal.store(work.DownloadBytes(), std::memory_order_release);
     mod_set_state(moduleIndex, State::Downloading);
-    if (const ModuleUpdate::Result made = work.Build(progress, service.stop.get_token(), error); made != ModuleUpdate::Result::Done)
+    if (const ModuleUpdate::Result made = work.Build(progress, mod_stop_token(), error); made != ModuleUpdate::Result::Done)
     {
         reason = {mod_failure(made), xr_string(error)};
         return false;
@@ -829,6 +836,8 @@ void mod_run_update(Net::Client& client, size_t index)
     ModReason reason;
     std::string text;
     const Net::Fetch fetched = mod_fetch_descriptor(client, module, descriptor, reason, &text);
+    if (mod_stopped())
+        return;
     if (fetched != Net::Fetch::Ok)
     {
         Msg("! [mods] %s: update failed - %s", module.id.c_str(), reason.text.c_str());
@@ -865,6 +874,8 @@ void mod_run_update(Net::Client& client, size_t index)
     }
 
     XMS::DiscardStaged(module.id.c_str());
+    if (mod_stopped())
+        return;
     const bool refused = reason.failure == Failure::Rules;
     Msg("! [mods] %s: update %s - %s", module.id.c_str(), refused ? "refused" : "failed", reason.text.c_str());
     mod_set_state(index, refused ? State::Refused : State::Failed, std::move(reason));
@@ -907,6 +918,8 @@ void mod_run_install(Net::Client& client, const xr_string& id)
     ModRelease::Descriptor descriptor;
     std::string text;
     const Net::Fetch fetched = mod_fetch_descriptor(client, module, descriptor, reason, &text);
+    if (mod_stopped())
+        return;
     if (fetched != Net::Fetch::Ok)
     {
         if (fetched == Net::Fetch::NotFound)
@@ -947,6 +960,8 @@ void mod_run_install(Net::Client& client, const xr_string& id)
         return;
     }
     XMS::DiscardStaged(id.c_str());
+    if (mod_stopped())
+        return;
     const bool refused = reason.failure == Failure::Rules;
     Msg("! [mods] %s: installation %s - %s", id.c_str(), refused ? "refused" : "failed", reason.text.c_str());
     mod_set_state(ModInstallSlot, refused ? State::Refused : State::Failed, std::move(reason));
@@ -1106,7 +1121,7 @@ bool mod_local_snapshot(size_t moduleIndex, const XMS::Module& module, ModLocalS
     {
         if (!file.sha256.empty())
             continue;
-        file.sha256 = Net::HashFile(root / mod_utf8_path(file.path), service.stop.get_token());
+        file.sha256 = Net::HashFile(root / mod_utf8_path(file.path), mod_stop_token());
         if (mod_stopped())
             return false;
         // a file that cannot be read cannot be shown to be the release's
@@ -1635,6 +1650,29 @@ void mod_give_up_check(const ModReason& reason)
         }
 }
 
+// What the player stopped is as it was before he asked for it; the bytes that arrived stay for the next time.
+void mod_take_back(ModService& service, size_t update, const xr_string& install)
+{
+    // it may have been over just before
+    const auto over = [](const ModuleStatus& status)
+    {
+        return status.state != State::Queued && status.state != State::Preparing && status.state != State::Downloading &&
+            status.state != State::Failed;
+    };
+    std::lock_guard lock(service.mutex);
+    if (!install.empty())
+    {
+        std::erase_if(service.installs, [&](const ModuleStatus& status) { return status.id == install && !over(status); });
+        return;
+    }
+    ModuleStatus& status = service.modules[update];
+    if (over(status))
+        return;
+    status.state = State::Available;
+    status.failure = Failure::None;
+    status.message.clear();
+}
+
 void mod_worker()
 {
     ModService& service = mod_service();
@@ -1647,15 +1685,18 @@ void mod_worker()
         std::optional<ModOffer> offer;
         {
             std::lock_guard lock(service.mutex);
-            if (mod_stopped())
+            if (service.stop.stop_requested())
             {
                 service.workerRunning = false;
                 return;
             }
+            service.task = std::stop_source();
+            service.activeUpdate.reset();
             if (!service.queue.empty())
             {
                 update = service.queue.front();
                 service.queue.pop_front();
+                service.activeUpdate = update;
             }
             else if (!service.installQueue.empty())
             {
@@ -1710,6 +1751,8 @@ void mod_worker()
             else if (!offer)
                 mod_set_state(install.empty() ? update : ModInstallSlot, State::Failed, std::move(reason));
         }
+        if (!check && !offer && service.task.stop_requested())
+            mod_take_back(service, update, install);
     }
 }
 
@@ -1824,7 +1867,7 @@ void ModUpdateService::CatalogRefreshed()
     ModService& service = mod_service();
     std::lock_guard lock(service.mutex);
     // before the first check there is nothing to redo: that check holds every module against it
-    if (mod_stopped() || !service.initialized)
+    if (service.stop.stop_requested() || !service.initialized)
         return;
     const std::shared_ptr<const XMS::Catalog::Index> catalog = XMS::Catalog::Current();
     if (!catalog)
@@ -2001,6 +2044,31 @@ ModUpdateService::Failure ModUpdateService::StartInstall(pcstr moduleId)
     return Failure::None;
 }
 
+void ModUpdateService::StopDownload(pcstr moduleId)
+{
+    ModService& service = mod_service();
+    std::lock_guard lock(service.mutex);
+    const auto named = [moduleId](const ModuleStatus& status) { return status.id == moduleId; };
+    const auto under_way = [](const ModuleStatus& status)
+    { return status.state == State::Queued || status.state == State::Preparing || status.state == State::Downloading; };
+    if (const auto install = std::ranges::find_if(service.installs, named); install != service.installs.end())
+    {
+        if (std::erase(service.installQueue, moduleId))
+            service.installs.erase(install);
+        else if (under_way(*install) && service.activeInstall == moduleId)
+            service.task.request_stop();
+        return;
+    }
+    const auto module = std::ranges::find_if(service.modules, named);
+    if (module == service.modules.end())
+        return;
+    const size_t index = static_cast<size_t>(module - service.modules.begin());
+    if (std::erase(service.queue, index))
+        module->state = State::Available;
+    else if (under_way(*module) && service.activeUpdate == index)
+        service.task.request_stop();
+}
+
 bool ModUpdateService::StageRemoval(pcstr moduleId, xr_string& error)
 {
     ModService& service = mod_service();
@@ -2052,5 +2120,9 @@ void ModUpdateService::Shutdown()
 {
     ModService& service = mod_service();
     service.stop.request_stop();
+    {
+        std::lock_guard lock(service.mutex);
+        service.task.request_stop();
+    }
     service.worker = {};
 }

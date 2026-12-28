@@ -13,6 +13,15 @@ constexpr size_t bindings_count = kLASTACTION;
 
 static key_binding g_key_bindings[bindings_count];
 static ActionMap g_action_map; // of the bindings above: whoever changes one builds it again
+static u32 g_bindings_stamp;
+
+static void BindingsChanged()
+{
+    g_action_map.Build(g_key_bindings);
+    ++g_bindings_stamp;
+}
+
+u32 BindingsStamp() { return g_bindings_stamp; }
 
 struct action_binding_desc
 {
@@ -826,6 +835,13 @@ BOOL g_remapped = false;
 // What default_controls left bound, its file included.
 static keyboard_key* g_default_keys[bindings_count][bindtypes_count];
 
+keyboard_key* GetDefaultActionKey(EGameActions action_id, int idx)
+{
+    if (action_id >= kLASTACTION || idx < 0 || idx >= bindtypes_count)
+        return nullptr;
+    return g_default_keys[action_id][idx];
+}
+
 static bool HoldsChosenKey(const key_binding& binding, int idx, const keyboard_key* keyboard)
 {
     const auto& defaults = g_default_keys[idx];
@@ -917,7 +933,7 @@ public:
         {
             currBinding->m_keyboard[m_workIdx] = nullptr;
             TranslateBinding(*currBinding, g_action_bindings[actionId]);
-            g_action_map.Build(g_key_bindings);
+            BindingsChanged();
             return;
         }
 
@@ -945,7 +961,7 @@ public:
         }
 
         TranslateBinding(g_key_bindings[actionId], g_action_bindings[actionId]);
-        g_action_map.Build(g_key_bindings);
+        BindingsChanged();
     }
 
     void Save(IWriter* f) override
@@ -978,7 +994,18 @@ public:
             return;
         g_key_bindings[action].m_keyboard[m_workIdx] = nullptr;
         TranslateBinding(g_key_bindings[action], g_action_bindings[action]);
-        g_action_map.Build(g_key_bindings);
+        BindingsChanged();
+    }
+
+    // What stands without the key it has by default: default_controls of the file gives it back otherwise.
+    void Save(IWriter* f) override
+    {
+        for (int idx = 0; idx < static_cast<int>(bindings_count); ++idx)
+        {
+            const key_binding& binding = g_key_bindings[idx];
+            if (!binding.m_keyboard[m_workIdx] && g_default_keys[idx][m_workIdx])
+                f->w_printf("%s %s\r\n", cName, binding.m_action->action_name);
+        }
     }
 };
 
@@ -1014,7 +1041,7 @@ public:
 
             TranslateBinding(g_key_bindings[idx], g_action_bindings[idx]);
         }
-        g_action_map.Build(g_key_bindings);
+        BindingsChanged();
         g_consoleBindCmds.clear();
     }
 };
@@ -1039,7 +1066,7 @@ class CCC_DefControls : public CCC_UnBindAll
         { kINVENTORY,               { SDL_SCANCODE_I,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_RIGHTSHOULDER } },
         { kACTIVE_JOBS,             { SDL_SCANCODE_P,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_BACK } },
         { kMAP,                     { SDL_SCANCODE_M,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_TOUCHPAD } },
-        { kWEAPON_WHEEL,            { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_LEFTSHOULDER } },
+        { kWEAPON_WHEEL,            { SDL_SCANCODE_Z,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_LEFTSHOULDER } },
         { kCONTACTS,                { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_INVALID } },
 
         { kJUMP,                    { SDL_SCANCODE_SPACE,   SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_A } },
@@ -1049,7 +1076,7 @@ class CCC_DefControls : public CCC_UnBindAll
 
         { kTORCH,                   { SDL_SCANCODE_L,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_RIGHTSTICK } },
         { kSPRINT_TOGGLE,           { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_LEFTSTICK } },
-        { kSCORES,                  { SDL_SCANCODE_TAB,     SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_INVALID } },
+        { kSCORES,                  { SDL_SCANCODE_TAB,     SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_MISC1 } },
 
         { kENTER,                   { SDL_SCANCODE_RETURN,  SDL_SCANCODE_KP_ENTER,      XR_CONTROLLER_BUTTON_INVALID } },
         { kQUIT,                    { SDL_SCANCODE_ESCAPE,  SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_START } },
@@ -1156,7 +1183,7 @@ public:
 
             TranslateBinding(binding, g_action_bindings[action]);
         }
-        g_action_map.Build(g_key_bindings);
+        BindingsChanged();
 
         string_path cfg, cmd;
         FS.update_path(cfg, "$game_config$", "default_controls.ltx");

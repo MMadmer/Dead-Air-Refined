@@ -36,8 +36,6 @@ public:
     void OnFocusReceive() override;
 
     void DrawTexture() override;
-    void Update() override;
-    void Draw() override;
 
     pcstr GetDebugType() override { return "CUI3tButton"; }
 
@@ -45,6 +43,7 @@ public:
     {
         m_dwTextColor[state] = color;
         m_bUseTextColor[state] = true;
+        Stale();
     }
     u32 m_dwTextColor[4];
     bool m_bUseTextColor[4]; // note: 0 index will be ignored
@@ -53,6 +52,9 @@ public:
     bool vertical;
     CUI_IB_Static* m_background;
     CUI_IB_FrameLineWnd* m_back_frameline;
+
+protected:
+    void Restate() override;
 
 private:
     void PlaySoundH();

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Which look of the theme (ui_theme.xml) stands for which picture of the game's own windows, and the checksums the
+     game's own sheets are known by. A mod that ships its own sheet, or draws a picture from another place, keeps what
+     it drew. Written by tools/ui/stock_looks.py: a change goes there. -->
+<w>
+    <sheet name="ui\ui_actor_hint_wnd" checksums="0B1B7987"/>
+    <sheet name="ui\ui_actor_menu" checksums="1736DE52 CA68B998"/>
+    <sheet name="ui\ui_actor_mp_screen" checksums="AB88BB07"/>
+    <sheet name="ui\ui_actor_multiplayer_background" checksums="8F871E51"/>
+    <sheet name="ui\ui_actor_multiplayer_game_menu" checksums="48112F1A"/>
+    <sheet name="ui\ui_actor_pda" checksums="BA644888"/>
+    <sheet name="ui\ui_actor_sleep_screen" checksums="B3EAE8C5"/>
+    <sheet name="ui\ui_actor_widescreen_sidepanels_1" checksums="634BA0BF"/>
+    <sheet name="ui\ui_arty_interface" checksums="D6B6691C"/>
+    <sheet name="ui\ui_buy_menu" checksums="87569EBD"/>
+    <sheet name="ui\ui_common" checksums="BE26C3B3"/>
+    <sheet name="ui\ui_cooking_interface" checksums="CA07E3F9"/>
+    <sheet name="ui\ui_craft_interface" checksums="3E0BBA3B"/>
+    <sheet name="ui\ui_ingame2_common" checksums="37F0B78E"/>
+    <sheet name="ui\ui_loot_interface" checksums="4AFB0366"/>
+    <sheet name="ui\ui_pda2" checksums="B3569530"/>
+    <sheet name="ui\ui_repair_interface" checksums="8ABC92B3"/>
+    <texture name="ui_ingame2_mp_bigbuttone_e" sheet="ui\ui_common" x="0" y="470" shape="button_primary"/>
+    <texture name="ui_button_ordinary_e" sheet="ui\ui_common" x="5" y="117" shape="button_primary"/>
+    <texture name="butt_mm_new_e" sheet="ui\ui_buy_menu" x="707" y="575" shape="button_primary"/>
+    <texture name="ui_ingame2_repair_button_e" sheet="ui\ui_actor_menu" x="470" y="813" shape="button_primary"/>
+    <texture name="ui_ingame2_big_inventory_button_e" sheet="ui\ui_actor_menu" x="341" y="926" shape="button_primary"/>
+    <texture name="butt_mm_new_h" sheet="ui\ui_buy_menu" x="707" y="535" shape="button_primary"/>
+    <texture name="ui_button_main01_e" sheet="ui\ui_common" x="0" y="470" shape="button"/>
+    <texture name="ui_button_main02_e" sheet="ui\ui_common" x="0" y="662" shape="button"/>
+    <texture name="ui_button_main03_e" sheet="ui\ui_common" x="0" y="854" shape="button"/>
+    <texture name="ui_ingame2_button_e" sheet="ui\ui_actor_multiplayer_game_menu" x="319" y="562" shape="button"/>
+    <texture name="ui_ingame2_inventory_button_e" sheet="ui\ui_actor_menu" x="341" y="850" shape="button"/>
+    <texture name="ui_ingame2_opt_button_1_e" sheet="ui\ui_actor_hint_wnd" x="6" y="817" shape="tab"/>
+    <texture name="ui_ingame2_pda_button_e" sheet="ui\ui_actor_pda" x="282" y="215" shape="tab"/>
+    <texture name="ui_ingame2_pda_smallbutton_e" sheet="ui\ui_actor_pda" x="0" y="115" shape="tab"/>
+    <texture name="ui_ingame2_servers_list_button_back" sheet="ui\ui_actor_multiplayer_background" x="47" y="772" shape="tab"/>
+    <texture name="ui_ingame2_servers_list_button_e" sheet="ui\ui_actor_multiplayer_background" x="176" y="772" shape="tab"/>
+    <texture name="ui_ingame2_checkbox_e" sheet="ui\ui_actor_multiplayer_game_menu" x="832" y="160" shape="check"/>
+    <texture name="ui_checker_e" sheet="ui\ui_common" x="114" y="262" shape="check"/>
+    <texture name="ui_pda_checker_e" sheet="ui\ui_common" x="146" y="232" shape="check"/>
+    <texture name="ui_ingame2_edit_box_1_back" sheet="ui\ui_actor_multiplayer_game_menu" x="212" y="613" shape="field"/>
+    <texture name="ui_ingame2_edit_box_2_back" sheet="ui\ui_actor_multiplayer_game_menu" x="212" y="640" shape="field"/>
+    <texture name="ui_ingame2_combobox_linetext_back" sheet="ui\ui_actor_multiplayer_game_menu" x="212" y="671" shape="field"/>
+    <texture name="ui_ingame2_combobox_line_back" sheet="ui\ui_actor_multiplayer_game_menu" x="170" y="670" shape="field"/>
+    <texture name="ui_ingame2_spin_box_back" sheet="ui\ui_actor_multiplayer_game_menu" x="212" y="693" shape="field"/>
+    <texture name="ui_spiner_back" sheet="ui\ui_common" x="110" y="0" shape="field"/>
+    <texture name="ui_cb_linetext_e_back" sheet="ui\ui_common" x="974" y="0" shape="field"/>
+    <texture name="ui_cb_linetext_h_back" sheet="ui\ui_common" x="974" y="23" shape="field"/>
+    <texture name="ui_ingame2_edit_box_1_e" sheet="ui\ui_actor_multiplayer_game_menu" x="487" y="613" shape="field"/>
+    <texture name="ui_ingame2_listbox_back" sheet="ui\ui_actor_multiplayer_game_menu" x="717" y="15" shape="menu"/>
+    <texture name="ui_ingame2_combobox_back" sheet="ui\ui_actor_multiplayer_game_menu" x="212" y="674" shape="menu"/>
+    <texture name="ui_cb_listbox_back" sheet="ui\ui_common" x="733" y="87" shape="menu"/>
+    <texture name="ui_ingame2_message_box" sheet="ui\ui_actor_sleep_screen" x="0" y="0" shape="case"/>
+    <texture name="ui_frame_error" sheet="ui\ui_common" x="213" y="0" shape="case"/>
+    <texture name="ui_ingame2_screen_4" sheet="ui\ui_actor_widescreen_sidepanels_1" x="290" y="3" shape="case"/>
+    <texture name="ui_menu_options_dlg" sheet="ui\ui_common" x="164" y="232" shape="case"/>
+    <texture name="ui_ingame2_main_window" sheet="ui\ui_actor_multiplayer_game_menu" x="0" y="0" shape="case"/>
+    <texture name="ui_repair_window" sheet="ui\ui_repair_interface" x="0" y="0" shape="case"/>
+    <texture name="ui_arty_window" sheet="ui\ui_arty_interface" x="0" y="0" shape="case"/>
+    <texture name="ui_cooking_window" sheet="ui\ui_cooking_interface" x="0" y="0" shape="case"/>
+    <texture name="ui_craft_window" sheet="ui\ui_craft_interface" x="0" y="0" shape="case"/>
+    <texture name="ui_loot_window" sheet="ui\ui_loot_interface" x="0" y="0" shape="case"/>
+    <texture name="ui_ingame2_repair_panel" sheet="ui\ui_actor_menu" x="1150" y="0" shape="case"/>
+    <texture name="ui_ingame2_demo_player_main_window" sheet="ui\ui_actor_mp_screen" x="330" y="770" shape="case"/>
+    <texture name="ui_ingame2_hint_wnd_main_window_back" sheet="ui\ui_actor_hint_wnd" x="60" y="112" shape="panel"/>
+    <texture name="ui_ingame2_servers_list_frame_back" sheet="ui\ui_actor_multiplayer_background" x="1" y="787" shape="inset"/>
+    <texture name="ui_tablist_textbox_back" sheet="ui\ui_common" x="149" y="77" shape="inset"/>
+    <texture name="ui_ingame2_pda_favorite_weapon_background" sheet="ui\ui_actor_pda" x="565" y="1" shape="inset"/>
+    <texture name="ui_ingame2_opt_buttons_frame" sheet="ui\ui_actor_hint_wnd" x="17" y="772" shape="inset"/>
+    <texture name="ui_ingame2_picture_window" sheet="ui\ui_actor_multiplayer_game_menu" x="702" y="0" shape="inset"/>
+    <texture name="ui_ingame2_patroni_hud_main_window" sheet="ui\ui_actor_hint_wnd" x="782" y="14" shape="inset"/>
+    <texture name="ui_ingame2_pda_buttons_background_back" sheet="ui\ui_actor_pda" x="20" y="40" shape="card"/>
+    <texture name="ui_ingame2_pda_ranking_center_caption_back" sheet="ui\ui_actor_pda" x="200" y="1" shape="card"/>
+    <texture name="ui_ingame2_pda_missionlist_button_rightside_back" sheet="ui\ui_actor_pda" x="13" y="94" shape="card"/>
+    <texture name="ui_icons_pda_tooltips_back" sheet="ui\ui_common" x="762" y="284" shape="tooltip"/>
+    <texture name="ui_icons_pda_dialog_back" sheet="ui\ui_common" x="858" y="284" shape="tooltip"/>
+    <texture name="ui_ingame2_pda_line_horizontal_back" sheet="ui\ui_actor_pda" x="271" y="62" shape="rule"/>
+    <texture name="ui_ingame2_pda_line_vertical_back" sheet="ui\ui_actor_pda" x="267" y="29" shape="rule"/>
+    <texture name="ui_ingame2_pda_map_devider_back" sheet="ui\ui_actor_pda" x="18" y="233" shape="rule"/>
+    <texture name="ui_ingame2_pda_map_devider_line" sheet="ui\ui_actor_pda" x="37" y="233" shape="rule"/>
+    <texture name="ui_pda2_line_d_back" sheet="ui\ui_pda2" x="1010" y="770" shape="rule"/>
+    <texture name="ui_item_count_back" sheet="ui\ui_ingame2_common" x="865" y="821" shape="badge"/>
+    <texture name="ui_slider_e_back" sheet="ui\ui_common" x="65" y="65" shape="slider"/>
+    <texture name="ui_ingame2_opt_slider_bar_back" sheet="ui\ui_common" x="65" y="67" shape="slider"/>
+    <texture name="ui_slider_button_e" sheet="ui\ui_common" x="67" y="46" shape="slider_runner"/>
+    <texture name="ui_ingame2_opt_slider_box_e" sheet="ui\ui_common" x="67" y="46" shape="slider_runner"/>
+    <texture name="ui_ingame2_pda_map_scrollbar_vertical_bckgrnd_back" sheet="ui\ui_actor_pda" x="0" y="217" shape="scroll_track"/>
+    <texture name="ui_ingame2_pda_map_scrollbar_horisontal_bckgrnd_back" sheet="ui\ui_actor_pda" x="20" y="215" shape="scroll_track"/>
+    <texture name="ui_ingame2_pda_map_scrollbar_vertical_box_e_back" sheet="ui\ui_actor_pda" x="118" y="217" shape="scroll_thumb"/>
+    <texture name="ui_ingame2_pda_map_scrollbar_horisontal_box_e_back" sheet="ui\ui_actor_pda" x="98" y="215" shape="scroll_thumb"/>
+    <texture name="ui_ingame2_pda_map_scrollbar_vertical_top_arrow_e" sheet="ui\ui_actor_pda" x="244" y="215" shape="arrow_up"/>
+    <texture name="ui_ingame2_spin_box_button_top_e" sheet="ui\ui_actor_multiplayer_game_menu" x="477" y="694" shape="arrow_up"/>
+    <texture name="ui_spiner_button_t_e" sheet="ui\ui_common" x="171" y="0" shape="arrow_up"/>
+    <texture name="ui_ingame2_pda_map_scrollbar_vertical_bottom_arrow_e" sheet="ui\ui_actor_pda" x="262" y="215" shape="arrow_down"/>
+    <texture name="ui_ingame2_spin_box_button_bottom_e" sheet="ui\ui_actor_multiplayer_game_menu" x="477" y="703" shape="arrow_down"/>
+    <texture name="ui_spiner_button_b_e" sheet="ui\ui_common" x="185" y="11" shape="arrow_down"/>
+    <texture name="ui_ingame2_pda_map_scrollbar_horisontal_left_arrow_e" sheet="ui\ui_actor_pda" x="170" y="215" shape="arrow_left"/>
+    <texture name="ui_ingame2_pda_filtr_arrow_left_e" sheet="ui\ui_actor_pda" x="206" y="97" shape="arrow_left"/>
+    <texture name="ui_ingame2_pda_map_scrollbar_horisontal_right_arrow_e" sheet="ui\ui_actor_pda" x="189" y="215" shape="arrow_right"/>
+    <texture name="ui_ingame2_pda_filtr_arrow_right_e" sheet="ui\ui_actor_pda" x="238" y="97" shape="arrow_right"/>
+    <texture name="ui_ingame2_patroni_hud_red_bar" sheet="ui\ui_actor_hint_wnd" x="782" y="144" shape="bar_health"/>
+    <texture name="ui_ingame2_patroni_hud_blue_bar" sheet="ui\ui_actor_hint_wnd" x="782" y="167" shape="bar_power"/>
+    <texture name="ui_buymenu_progbar" sheet="ui\ui_common" x="302" y="206" shape="bar_power"/>
+    <texture name="ui_ingame2_demo_player_progress_bar" sheet="ui\ui_actor_mp_screen" x="330" y="861" shape="bar_power"/>
+    <texture name="ui_ingame2_hint_wnd_bar_alfa_line" sheet="ui\ui_actor_hint_wnd" x="0" y="422" shape="bar_power"/>
+</w>

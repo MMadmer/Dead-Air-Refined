@@ -2,24 +2,17 @@
 #include "interface/ui/UIScriptWnd.h"
 #include "Common/object_broker.h"
 #include "xrUICore/Callbacks/callback_info.h"
-#include "interface/GameUI.h"
-#include "interface/ui/UIMainIngameWnd.h"
-#include "xrEngine/IGame_Level.h"
+#include "xrUICore/Cursor/UICursor.h"
+#include "xrUICore/ScrollView/UIScrollView.h"
 #include "xrUICore/Windows/UIWindow.h"
+#include "xrUICore/ui_focus.h"
 
-CUIDialogWndEx::CUIDialogWndEx() : CUIDialogWnd("CUIDialogWndEx") {}
-CUIDialogWndEx::~CUIDialogWndEx() { delete_data(m_callbacks); }
-
-void CUIDialogWndEx::Draw()
+CUIDialogWndEx::CUIDialogWndEx() : CUIDialogWnd("CUIDialogWndEx")
 {
-    if (g_pGameLevel)
-    {
-        if (auto* ui = CurrentGameUI(); ui && ui->UIMainIngameWnd)
-            ui->UIMainIngameWnd->DrawMainIndicatorsForInventory();
-    }
-
-    inherited::Draw();
+    // The script may have an Update of its own, also where the window lies in another one.
+    StayAwake(true);
 }
+CUIDialogWndEx::~CUIDialogWndEx() { delete_data(m_callbacks); }
 
 void CUIDialogWndEx::Register(CUIWindow* pChild) { pChild->SetMessageTarget(this); }
 void CUIDialogWndEx::Register(CUIWindow* pChild, pcstr name)
@@ -60,4 +53,17 @@ void CUIDialogWndEx::AddCallback(pcstr control_id, s16 evt, const luabind::funct
     c->m_callback.set(functor, object);
     c->m_control_name = control_id;
     c->m_event = evt;
+}
+
+void CUIDialogWndEx::SetPadPages(CUIScrollView* list)
+{
+    AddInput({.action = kUI_CLICK_2, .with = kUI_CLICK_1, .act = [list](int way) {
+        auto& focus = UI().Focus();
+        CUIWindow* stood = focus.GetFocused();
+        list->SetScrollPos(list->GetCurrentScrollPos() + way * iFloor(list->GetHeight()));
+        if (!stood || !stood->GetWindowBeforeParent(list))
+            return;
+        if (const CUIWindow* row = focus.Nearest(UI().GetUICursor().GetCursorPosition()))
+            focus.SetFocused(row);
+    }});
 }

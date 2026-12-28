@@ -1,75 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\menu_layout.py: change it there. -->
 <w>
-	<background x="0" y="0" width="1024" height="768" stretch="1">
-		<auto_static x="0" y="0" width="1024" height="768" stretch="1">
-			<texture x="0" y="0" width="1920" height="1080">ui\ui_static_mm_back_00</texture>
-		</auto_static>
-		<auto_static x="0" y="0" width="1024" height="768" stretch="1">
-			<texture x="0" y="0" width="1920" height="1024">ui\ui_static_mm_back_02</texture>
-		</auto_static>
-	</background>
-	
-	<file_item>
-	    <main width="392" height="40"/>
-	    <fn width="286" height="40"/>
-	    <fd width="88" height="40"/>
-	</file_item>
-	
-	
-	<form x="0" y="0" width="1024" height="768" stretch="1">
-	
-		<caption x="280" y="140" width="180" height="25" complex_mode="0">
-			<text align="c" font="letterica25" r="95" g="92" b="79" a="255">ui_mm_save_game</text>
-		</caption>
-		
-	    <edit x="280" y="170" width="180" height="30" file_name_mode="1">
-		    <texture>ui_cb_listline</texture>
-		    <text x="3" font="letterica18" vert_align="c"/>
-	    </edit>
-
-		<picture x="108" y="76" width="140" height="117" stretch="1">
-		    <texture width="128" height="128">ui\ui_noise</texture>
-		</picture>
-		
-	  <list_frame x="240" y="200" width="200" height="490">
-		  <texture></texture>
-	  </list_frame>
-		
-	  <list x="280" y="210" width="196" height="390" item_height="40" can_select="1">
-		  <font y="0" font="letterica18" r="220" g="220" b="220" />
-	  </list>
-		
-		
-	  <btn_save x="108" y="244" width="157" height="39">
-		  <texture>butt_mm_new</texture>
-		  <text y="0" font="graffiti22">ui_mm_save</text>
-		  <text_color>
-			<e r="220" g="220" b="220"/>				
-			<t r="117" g="114" b="97"/>				
-			<d r="178" g="178" b="125"/>
-			<h r="220" g="220" b="220"/>
-		  </text_color>
-	  </btn_save>
-  		
-	  <btn_delete x="108" y="294" width="157" height="39">
-		  <texture>butt_mm_new</texture>
-		  <text y="0" font="graffiti22">ui_mm_delete</text>
-		  <text_color>
-			<e r="220" g="220" b="220"/>				
-			<t r="0" g="0" b="0"/>				
-			<d r="178" g="178" b="125"/>
-			<h r="220" g="220" b="220"/>
-		  </text_color>
-	  </btn_delete>
-  	
-	  <btn_cancel x="108" y="344" width="157" height="39">
-		  <texture>butt_mm_new</texture>			
-		  <text y="0" font="graffiti22">ui_mm_cancel</text>
-		  <text_color>
-			<e r="220" g="220" b="220"/>				
-			<t r="0" g="0" b="0"/>				
-			<d r="178" g="178" b="125"/>
-			<h r="220" g="220" b="220"/>
-		  </text_color>
-	  </btn_cancel>	
-	</form>
+    <background x="0" y="0" width="1024" height="768" stretch="1">
+        <auto_static x="0" y="0" width="1024" height="768" stretch="1">
+            <texture x="0" y="0" width="1920" height="1080">ui\ui_static_mm_back_00</texture>
+        </auto_static>
+        <auto_static x="0" y="0" width="1024" height="768" shape="sys_shade"/>
+    </background>
+    <!-- shot: the picture of the chosen save behind the window -->
+    <shot x="0" y="0" width="1024" height="768" quiet="1"/>
+    <!-- file_item: the sizes of a row and of its parts, for the scripts that fill it with words -->
+    <file_item>
+        <main x="0" y="0" width="327.47" height="85.33"/>
+        <fn x="0" y="0" width="231.47" height="85.33"/>
+        <fd x="0" y="0" width="90.67" height="85.33"/>
+    </file_item>
+    <save_row x="0" y="0" width="327.47" height="85.33">
+        <mark x="0" y="0" width="2.13" height="85.33">
+            <shape fill="$accent"/>
+        </mark>
+        <shot x="2.13" y="2.84" width="106.13" height="79.64"/>
+        <name x="117.87" y="14.22" width="202.13" height="27.02">
+            <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+        </name>
+        <level x="117.87" y="46.93" width="102.93" height="19.91">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim"></text>
+        </level>
+        <date x="218.67" y="46.93" width="101.33" height="19.91">
+            <text font="letterica16" align="r" vert_align="c" color="$text_dim"></text>
+        </date>
+    </save_row>
+    <form x="0" y="0" width="356.27" height="768">
+        <auto_static x="-5.87" y="-5.69" width="368" height="783.64" shape="shadow"/>
+        <auto_static x="0" y="0" width="356.27" height="768" shape="case"/>
+        <auto_static x="0" y="0" width="356.27" height="9.96" shape="post"/>
+        <auto_static x="0" y="758.04" width="356.27" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="7.47" height="768" shape="post"/>
+        <auto_static x="348.8" y="0" width="7.47" height="768" shape="post"/>
+        <caption x="0" y="0" width="0.53" height="0.71">
+            <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+        </caption>
+        <!-- what is written now: its picture and its name -->
+        <new_shot x="12.8" y="15.64" width="106.13" height="79.64"/>
+        <edit x="128.53" y="35.56" width="204.27" height="39.82" shape="field" file_name_mode="1" max_symb_count="48">
+            <text font="letterica18" align="l" vert_align="c" color="$text" x="8.53"></text>
+        </edit>
+        <list x="10.67" y="98.13" width="336" height="597.33" item_height="85.33" can_select="1" always_show_scroll="0" scroll_profile="thin">
+            <font font="letterica18" color="$text"/>
+            <item shape="list_row_chosen"/>
+        </list>
+        <auto_static x="7.47" y="698.31" width="341.33" height="5.69" shape="bar"/>
+        <btn_save x="12.8" y="711.11" width="106.67" height="39.82" accel="gpSTART">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_mm_save</text>
+        </btn_save>
+        <btn_delete x="124.8" y="711.11" width="106.67" height="39.82" accel="ui_action_1">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_mm_delete</text>
+        </btn_delete>
+        <btn_cancel x="236.8" y="711.11" width="106.67" height="39.82" accel="ui_back">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_mm_back</text>
+        </btn_cancel>
+    </form>
 </w>

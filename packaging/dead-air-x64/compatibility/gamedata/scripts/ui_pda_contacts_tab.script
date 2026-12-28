@@ -1,0 +1,89 @@
+---------------------------------
+----- Written by Darryl123 ------
+---------------------------------
+-- The page of the contacts. The engine draws it (pda_contacts.xml) and asks the functions below who is heard.
+
+local SINGLETON = nil
+function get_ui()
+	SINGLETON = SINGLETON or pda_contacts_tab()
+	return SINGLETON
+end
+
+class "pda_contacts_tab" (CUIScriptWnd)
+function pda_contacts_tab:__init() super()
+	self:InitControls()
+end
+
+function pda_contacts_tab:__finalize()
+	SINGLETON = nil
+end
+
+function pda_contacts_tab:InitControls()
+	self:SetWndRect(Frect():set(0, 0, 1024, 768))
+	self.page = CScriptXmlInit():InitPdaPage("pda_contacts", self)
+end
+
+-------------------------------------------------
+-- What the engine asks. The numbers begin with 1.
+-------------------------------------------------
+
+local choices = {
+	check_refresh = false,
+	check_show_known = true,
+}
+
+function get_choice(name)
+	return axr_main.config:r_value("pda_contacts", name, 1, choices[name]) == true
+end
+
+function set_choice(name, on)
+	axr_main.config:w_value("pda_contacts", name, on)
+	axr_main.config:save()
+end
+
+-- Traders who are no stalkers of the level.
+local traders = { "esc_m_trader", "red_tech_forester" }
+local contacts = {}
+
+function find_contacts(known_only)
+	contacts = {}
+	local radius = (system_ini():r_float_ex("device_pda", "radius") or 68) ^ 2
+	local position = db.actor:position()
+	local known = alife_storage_manager.get_state().actor_contacts or {}
+	local found = {}
+
+	local function add(npc)
+		if not (found[npc:id()]) and (position:distance_to_sqr(npc:position()) <= radius) then
+			found[npc:id()] = true
+			table.insert(contacts, npc)
+		end
+	end
+
+	for _, id in ipairs(db.OnlineStalkers) do
+		local npc = db.storage[id]
+		npc = npc and npc.object or level.object_by_id(id)
+		if (npc and IsStalker(npc) and npc:alive() and npc:relation(db.actor) ~= game_object.enemy) then
+			if (known[id] or not known_only) then
+				add(npc)
+			end
+		end
+	end
+
+	local sor = story_objects.get_story_objects_registry()
+	for _, sid in ipairs(traders) do
+		local id = sor:get(sid)
+		local npc = id and db.storage[id] and db.storage[id].object
+		if (npc) then
+			add(npc)
+		end
+	end
+	return #contacts
+end
+
+function contact_id(index)
+	return contacts[index]:id()
+end
+
+function contact_is_trader(index)
+	return contacts[index]:character_community() == "trader"
+end

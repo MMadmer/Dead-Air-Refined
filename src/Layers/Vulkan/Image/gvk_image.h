@@ -275,7 +275,7 @@ bool load_scanline(Format format, const void* source, size_t source_bytes, float
 // Block compression
 
 // Compress(BC1_Unorm, TEX_COMPRESS_DEFAULT): the picture is converted to 8-bit RGBA first; alpha is ignored
-// (a BC1 block of the opaque mode), as the engine's 128x128 gamesave thumbnail needs. `out` has the format
+// (a BC1 block of the opaque mode), as the picture of a save needs. `out` has the format
 // BC1_Unorm and the row pitch of a row of blocks.
 Result compress_bc1(const ImageView& source, Image& out);
 

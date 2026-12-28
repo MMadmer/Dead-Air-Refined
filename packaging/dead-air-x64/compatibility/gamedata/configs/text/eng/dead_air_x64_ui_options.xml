@@ -1,0 +1,513 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="ui_mm_page_picture">
+        <text>Picture</text>
+    </string>
+    <string id="ui_mm_page_weather">
+        <text>Weather</text>
+    </string>
+    <string id="ui_mm_page_hud">
+        <text>HUD</text>
+    </string>
+    <string id="ui_mm_page_interface">
+        <text>Interface</text>
+    </string>
+    <string id="ui_mm_page_gamepad">
+        <text>Gamepad</text>
+    </string>
+    <string id="ui_mm_page_other">
+        <text>Other</text>
+    </string>
+    <string id="ui_mm_grp_hdr">
+        <text>HDR</text>
+    </string>
+    <string id="ui_mm_grp_camera">
+        <text>Camera</text>
+    </string>
+    <string id="ui_mm_grp_rules">
+        <text>Rules</text>
+    </string>
+    <string id="ui_mm_grp_events">
+        <text>Events of the Zone</text>
+    </string>
+    <string id="ui_mm_grp_character">
+        <text>Character</text>
+    </string>
+    <string id="ui_mm_grp_climate">
+        <text>Climate</text>
+    </string>
+    <string id="ui_mm_grp_periods">
+        <text>Weather by location</text>
+    </string>
+    <string id="ui_mm_grp_hud">
+        <text>On screen</text>
+    </string>
+    <string id="ui_mm_grp_fight">
+        <text>In combat</text>
+    </string>
+    <string id="ui_mm_grp_messages">
+        <text>Messages</text>
+    </string>
+    <string id="ui_mm_grp_look">
+        <text>Look</text>
+    </string>
+    <string id="ui_mm_grp_marks">
+        <text>Map markers</text>
+    </string>
+    <string id="ui_mm_grp_tips">
+        <text>Tips</text>
+    </string>
+    <string id="ui_mm_grp_press">
+        <text>On press</text>
+    </string>
+    <string id="ui_mm_grp_sticks">
+        <text>Sticks</text>
+    </string>
+    <string id="ui_mm_grp_aiming">
+        <text>Aiming</text>
+    </string>
+    <string id="ui_mm_grp_recoil">
+        <text>Feedback and light</text>
+    </string>
+    <string id="ui_mm_grp_glyphs">
+        <text>Buttons</text>
+    </string>
+    <string id="ui_mm_grp_program">
+        <text>Application</text>
+    </string>
+    <string id="ui_mm_grp_menu">
+        <text>Menu and loading</text>
+    </string>
+    <string id="ui_mm_grp_kb_grp_inventory">
+        <text>Gear and PDA</text>
+    </string>
+    <string id="ui_mm_da_monitor">
+        <text>Monitor</text>
+    </string>
+    <string id="ui_mm_da_fps_limit">
+        <text>Frame rate limit</text>
+    </string>
+    <string id="ui_mm_da_vsync">
+        <text>Vertical sync</text>
+    </string>
+    <string id="ui_mm_da_fps_counter">
+        <text>Frame counter</text>
+    </string>
+    <string id="ui_mm_da_upscaler">
+        <text>Upscaling</text>
+    </string>
+    <string id="ui_mm_da_upscale_quality">
+        <text>Upscaling quality</text>
+    </string>
+    <string id="ui_mm_da_color_preset">
+        <text>Colour preset</text>
+    </string>
+    <string id="ui_mm_da_fov">
+        <text>Field of view</text>
+    </string>
+    <string id="ui_mm_da_hud_fov">
+        <text>Weapon field of view</text>
+    </string>
+    <string id="ui_mm_da_sun_shafts">
+        <text>Sun shafts</text>
+    </string>
+    <string id="ui_mm_da_bloom">
+        <text>Bloom</text>
+    </string>
+    <string id="ui_mm_da_lens_flare">
+        <text>Lens flare</text>
+    </string>
+    <string id="ui_mm_da_captions_large">
+        <text>Large letters</text>
+    </string>
+    <string id="ui_mm_da_captions_back">
+        <text>Backing</text>
+    </string>
+    <string id="ui_mm_da_mouse_sense">
+        <text>Sensitivity</text>
+    </string>
+    <string id="ui_mm_da_invert_mouse">
+        <text>Inversion</text>
+    </string>
+    <string id="ui_mm_da_aim_toggle">
+        <text>Aiming</text>
+    </string>
+    <string id="ui_mm_da_crouch_toggle">
+        <text>Crouching</text>
+    </string>
+    <string id="ui_mm_da_kb_custom3">
+        <text>Move to a point</text>
+    </string>
+    <string id="ui_mm_pad_outer">
+        <text>Outer dead zone</text>
+    </string>
+    <string id="ui_mm_pad_ui_stick">
+        <text>Left stick in windows</text>
+    </string>
+    <string id="ui_mm_da_only_campfire">
+        <text>Saving only at a campfire</text>
+    </string>
+    <string id="ui_mm_da_use_battery">
+        <text>Battery drain</text>
+    </string>
+    <string id="ui_mm_da_lootmoney">
+        <text>Money on the dead</text>
+    </string>
+    <string id="ui_mm_da_fast_travel">
+        <text>Fast travel</text>
+    </string>
+    <string id="ui_mm_da_rain_douses_fires">
+        <text>Rain puts out campfires</text>
+    </string>
+    <string id="ui_mm_da_quicksave_cnt">
+        <text>Number of quicksaves</text>
+    </string>
+    <string id="ui_mm_da_release_dropped_items">
+        <text>Removal of dropped items</text>
+    </string>
+    <string id="ui_mm_da_fallout">
+        <text>Hazardous rain</text>
+    </string>
+    <string id="ui_mm_da_multi_item_pickup">
+        <text>Hold to pick up everything</text>
+    </string>
+    <string id="ui_mm_da_unload_ammo">
+        <text>Unload picked up weapons</text>
+    </string>
+    <string id="ui_mm_da_aim_animation">
+        <text>Jolt when aiming</text>
+    </string>
+    <string id="ui_mm_da_hand_animation">
+        <text>Hand on doors and buttons</text>
+    </string>
+    <string id="ui_mm_da_first_person_death">
+        <text>First-person death</text>
+    </string>
+    <string id="ui_mm_da_season_daylight">
+        <text>Day length by season</text>
+    </string>
+    <string id="ui_mm_da_hud_draw">
+        <text>Show HUD</text>
+    </string>
+    <string id="ui_mm_da_hud_vitals">
+        <text>Player status</text>
+    </string>
+    <string id="ui_mm_da_hud_belt">
+        <text>Artefact belt</text>
+    </string>
+    <string id="ui_mm_da_mask_hud">
+        <text>Helmet and mask glass</text>
+    </string>
+    <string id="ui_mm_da_hud_safe_area">
+        <text>Screen margins</text>
+    </string>
+    <string id="ui_mm_da_crosshair">
+        <text>Crosshair</text>
+    </string>
+    <string id="ui_mm_da_dyn_crosshair">
+        <text>Dynamic crosshair</text>
+    </string>
+    <string id="ui_mm_da_tips">
+        <text>Target details</text>
+    </string>
+    <string id="ui_mm_da_enemy_health">
+        <text>Enemy health</text>
+    </string>
+    <string id="ui_mm_da_ground_items">
+        <text>Pick-up messages</text>
+    </string>
+    <string id="ui_mm_da_dynamic_news">
+        <text>News of the Zone</text>
+    </string>
+    <string id="ui_mm_da_letterbox">
+        <text>Black bars in scenes</text>
+    </string>
+    <string id="ui_mm_da_photomode">
+        <text>Distance blur</text>
+    </string>
+    <string id="ui_mm_da_radio_mod">
+        <text>Radios in camps</text>
+    </string>
+    <string id="ui_mm_da_theme">
+        <text>Theme</text>
+    </string>
+    <string id="ui_mm_da_ui_scale">
+        <text>Interface scale</text>
+    </string>
+    <string id="ui_mm_da_marks_caches">
+        <text>Stashes</text>
+    </string>
+    <string id="ui_mm_da_marks_places">
+        <text>Anomalous areas</text>
+    </string>
+    <string id="ui_mm_da_marks_side_tasks">
+        <text>Side tasks</text>
+    </string>
+    <string id="ui_mm_da_marks_people">
+        <text>Points of interest</text>
+    </string>
+    <string id="ui_mm_da_lessons">
+        <text>Tutorial tips</text>
+    </string>
+    <string id="ui_mm_da_lessons_forget">
+        <text>Tips already shown</text>
+    </string>
+    <string id="ui_mm_da_inv_hotkeys">
+        <text>Keys next to the backpack</text>
+    </string>
+    <string id="ui_mm_da_language">
+        <text>Language</text>
+    </string>
+    <string id="ui_mm_da_loading_stages">
+        <text>Loading stages</text>
+    </string>
+    <string id="ui_mm_af_task_short">
+        <text>Task</text>
+    </string>
+    <string id="ui_mm_localization_rus">
+        <text>Русский</text>
+    </string>
+    <string id="ui_mm_localization_eng">
+        <text>English</text>
+    </string>
+    <string id="ui_mm_color_preset_neutral">
+        <text>Neutral</text>
+    </string>
+    <string id="ui_mm_color_preset_dead_air">
+        <text>Dead Air</text>
+    </string>
+    <string id="ui_mm_color_preset_dead_air_098a">
+        <text>Dead Air 0.98a</text>
+    </string>
+    <string id="ui_mm_color_preset_vivid">
+        <text>Vivid</text>
+    </string>
+    <string id="ui_mm_color_preset_dull">
+        <text>Dull</text>
+    </string>
+    <string id="ui_mm_color_preset_cold">
+        <text>Cold</text>
+    </string>
+    <string id="st_opt_hdr_system">
+        <text>As in Windows</text>
+    </string>
+    <string id="st_opt_none">
+        <text>None</text>
+    </string>
+    <string id="st_opt_own_one">
+        <text>Custom</text>
+    </string>
+    <string id="st_opt_own_many">
+        <text>Custom</text>
+    </string>
+    <string id="st_opt_crosshair_strokes">
+        <text>Lines</text>
+    </string>
+    <string id="st_opt_crosshair_dot">
+        <text>Dot</text>
+    </string>
+    <string id="st_opt_lessons_again">
+        <text>Show again</text>
+    </string>
+    <string id="st_opt_pad_stick_steps">
+        <text>Moves the selection</text>
+    </string>
+    <string id="st_opt_pad_stick_cursor">
+        <text>Moves the cursor</text>
+    </string>
+    <string id="st_opt_hertz">
+        <text>Hz</text>
+    </string>
+    <string id="st_opt_decimal">
+        <text>.</text>
+    </string>
+    <string id="st_opt_defaults">
+        <text>Defaults</text>
+    </string>
+    <string id="st_opt_sample_speech">
+        <text>Stalker: Quiet. Someone is ahead.</text>
+    </string>
+    <string id="st_opt_sample_sound">
+        <text>[door creaks]</text>
+    </string>
+    <string id="st_da_key_press">
+        <text>Press…</text>
+    </string>
+    <string id="st_da_key_remove">
+        <text>Remove the key</text>
+    </string>
+    <string id="ui_mm_ask_apply">
+        <text>Apply the changes?</text>
+    </string>
+    <string id="ui_mm_ask_leave">
+        <text>Do not apply</text>
+    </string>
+    <string id="ui_mm_ask_defaults">
+        <text>Restore the default settings?</text>
+    </string>
+    <string id="ui_mm_ask_restore">
+        <text>Restore</text>
+    </string>
+    <string id="ui_mm_ask_restart">
+        <text>Restart the game?</text>
+    </string>
+    <string id="ui_mm_ask_restart_now">
+        <text>Restart</text>
+    </string>
+    <string id="ui_mm_ask_later">
+        <text>Later</text>
+    </string>
+    <string id="ui_mm_ask_keep_screen">
+        <text>Keep the changes?</text>
+    </string>
+    <string id="ui_mm_ask_keep">
+        <text>Keep</text>
+    </string>
+    <string id="st_da_x64_video_hint_monitor">
+        <text>The monitor the game opens on.</text>
+    </string>
+    <string id="st_da_x64_video_hint_fps_counter">
+        <text>The frame rate in the corner of the screen.</text>
+    </string>
+    <string id="st_da_x64_video_hint_upscaler">
+        <text>The frame is drawn smaller than the screen and reconstructed to it: more frames per second at the cost of some sharpness.</text>
+    </string>
+    <string id="st_da_x64_video_hint_upscale_quality">
+        <text>The lower the quality, the smaller the frame that is drawn and the higher the frame rate.</text>
+    </string>
+    <string id="st_da_x64_video_hint_upscale_quality_off">
+        <text>Available while upscaling is on.</text>
+    </string>
+    <string id="st_da_x64_video_hint_color_preset">
+        <text>A ready set of colours for the picture. Seen at once.</text>
+    </string>
+    <string id="st_da_x64_video_hint_lens_flare">
+        <text>Flares in the lens while the sun is in the frame.</text>
+    </string>
+    <string id="st_da_x64_sound_hint_captions_large">
+        <text>Subtitles and sound captions in large letters.</text>
+    </string>
+    <string id="st_da_x64_sound_hint_captions_back">
+        <text>A dark backing under the subtitles.</text>
+    </string>
+    <string id="st_da_x64_sound_hint_no_subtitles">
+        <text>Available while the subtitles are on.</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_outer">
+        <text>How far from the edge a push of the stick counts as full. Raise it if the stick does not reach full speed.</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_ui_stick">
+        <text>What the left stick does in windows: steps through the elements or moves the cursor.</text>
+    </string>
+    <string id="st_da_x64_controls_hint_no_gyro">
+        <text>The connected gamepad has no gyroscope.</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_gyro_off">
+        <text>Available while the gyroscope is on.</text>
+    </string>
+    <string id="st_da_x64_controls_hint_no_light">
+        <text>The connected gamepad has no light bar.</text>
+    </string>
+    <string id="st_da_x64_controls_hint_no_triggers">
+        <text>The connected gamepad has no adaptive triggers.</text>
+    </string>
+    <string id="st_da_x64_weather_hint_season_daylight">
+        <text>The day is shorter in winter and longer in summer.</text>
+    </string>
+    <string id="ui_mm_moon_phase_hint">
+        <text>The phase of the moon in the sky: it changes with the lunar cycle or stays the same.</text>
+    </string>
+    <string id="ui_mm_weather_window_hint">
+        <text>Settings of the events and the weather in a window of their own.</text>
+    </string>
+    <string id="ui_mm_rain_douses_fires_hint">
+        <text>Campfires in the open go out in the rain.</text>
+    </string>
+    <string id="ui_mm_multi_item_pickup_hint">
+        <text>While the key is held, everything nearby is picked up.</text>
+    </string>
+    <string id="ui_mm_unload_ammo_hint">
+        <text>Ammo from a picked up weapon goes to the backpack at once.</text>
+    </string>
+    <string id="ui_mm_first_person_death_hint">
+        <text>The camera stays in the character's eyes.</text>
+    </string>
+    <string id="ui_mm_hud_draw_hint">
+        <text>The readings, the map and the crosshair on the screen.</text>
+    </string>
+    <string id="ui_mm_hud_vitals_hint">
+        <text>Health, stamina and ammo. When needed: shown while they change.</text>
+    </string>
+    <string id="ui_mm_hud_belt_hint">
+        <text>The artefacts on the belt are shown on the screen.</text>
+    </string>
+    <string id="ui_mm_hud_safe_area_hint">
+        <text>How far the readings stand from the edges of the screen.</text>
+    </string>
+    <string id="ui_mm_crosshair_hint">
+        <text>The crosshair in the centre of the screen.</text>
+    </string>
+    <string id="ui_mm_no_crosshair_hint">
+        <text>Available while the crosshair is on.</text>
+    </string>
+    <string id="ui_mm_theme_hint">
+        <text>The colours of all windows. Choosing a theme resets your own colours.</text>
+    </string>
+    <string id="ui_mm_ui_scale_hint">
+        <text>The size of windows, text and readings.</text>
+    </string>
+    <string id="ui_mm_marks_caches_hint">
+        <text>The stashes you know of on the map.</text>
+    </string>
+    <string id="ui_mm_marks_places_hint">
+        <text>Anomalous areas on the map.</text>
+    </string>
+    <string id="ui_mm_marks_side_tasks_hint">
+        <text>Markers of all tasks, not only the current one.</text>
+    </string>
+    <string id="ui_mm_marks_people_hint">
+        <text>Traders, technicians, guides and other notable places on the map.</text>
+    </string>
+    <string id="ui_mm_marks_hint_off">
+        <text>Available during the game.</text>
+    </string>
+    <string id="ui_mm_lessons_hint">
+        <text>Short tips when you do something for the first time.</text>
+    </string>
+    <string id="ui_mm_lessons_forget_hint">
+        <text>All the tips will be shown again.</text>
+    </string>
+    <string id="ui_mm_inv_hotkeys_hint">
+        <text>Slots with their keys next to the backpack.</text>
+    </string>
+    <string id="ui_mm_loading_stages_hint">
+        <text>The loading screen names what is being loaded.</text>
+    </string>
+    <string id="ui_mm_zone_speed_hint_off">
+        <text>The chosen game mode sets the speed.</text>
+    </string>
+    <string id="st_da_colors_tpl_buy">
+        <text>Buy</text>
+    </string>
+    <string id="st_da_theme_ash">
+        <text>Ash</text>
+    </string>
+    <string id="st_da_theme_rust">
+        <text>Rust</text>
+    </string>
+    <string id="st_da_theme_khaki">
+        <text>Khaki</text>
+    </string>
+    <string id="st_da_theme_steel">
+        <text>Steel</text>
+    </string>
+    <string id="st_cap_af_moon_options">
+        <text>Moon</text>
+    </string>
+    <string id="st_cap_moon_phases">
+        <text>Moon phases</text>
+    </string>
+    <string id="st_opt_off">
+        <text>Off</text>
+    </string>
+</string_table>

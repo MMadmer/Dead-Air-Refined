@@ -1,48 +1,50 @@
-; Options -> Controls: how the list is laid out (ui_mm_opt_controls.script). The rules of the file
-; are the ones of every page that is one list, see dead_air_x64_option_list.script: [rows],
-; [groups], [group_<id>], [captions]. The control of row <row> is the node <control>_<row> of
-; <controls_page> in configs\ui\ui_mm_opt.xml and ui_mm_opt_16.xml; the hint of a row is the string
-; st_da_x64_controls_hint_<row>.
+; Options: the rows of the mouse, the keys and the gamepad (scripts\ui_mm_opt_controls.script). How a row is written is
+; said in scripts\dead_air_x64_option_list.script, where it lies in dead_air_x64_option_pages.ltx. The control of a row
+; that had a node before is still <kind>_<row> of <controls_page> in configs\ui\ui_mm_opt.xml and ui_mm_opt_16.xml, the
+; others are made here. The hint of a row is the string st_da_x64_controls_hint_<row>.
 ;
-; After these rows comes the key list: a subsection per group of configs\ui\ui_keybinding.xml, a row
-; per action. A key row's id is its caption id (kb_jump), its hint the string <caption id>_hint
-; (kb_jump_hint), and [captions] below renames it like any row.
+; After these rows come the keys: a section per group of configs\ui\ui_keybinding.xml, a row per action. The id of such
+; a row is the id of its caption (kb_jump), its hint the string <caption id>_hint (kb_jump_hint), and [captions] below
+; renames it like any row.
 
 [rows]
-mouse_sense  = track, mouse_sens, %.2f
-invert_mouse = check, mouse_invert
-aim_toggle   = check, wpn_aim_toggle
-keyb_default = button, btn_keyb_default
-pad_look_x   = track, gamepad_look_x, %d
-pad_look_y   = track, gamepad_look_y, %d
-pad_aim_look = track, gamepad_aim_look, %.2f
-pad_deadzone = track, gamepad_stick_inner_deadzone, %.2f
-pad_curve    = track, gamepad_look_curve, %.1f
-pad_invert_x = check, gamepad_invert_x
-pad_invert_y = check, gamepad_invert_y
-pad_assist   = list, gamepad_aim_assist
-pad_gyro     = list, gamepad_gyro
-pad_gyro_sens = track, gamepad_gyro_sens, %.1f
-pad_vibration = track, gamepad_vibration, %.2f
-pad_triggers = check, gamepad_trigger_effects
-pad_light    = check, gamepad_light
-pad_glyphs   = list, gamepad_glyphs
+mouse_sense   = track, mouse_sens, %.2f
+invert_mouse  = check, mouse_invert
+cursor_sens   = choice, ui_cursor_sens, 0.50, 0.75, 1.00, 1.25, 1.50, 2.00
+aim_toggle    = check, wpn_aim_toggle
+crouch_toggle = check, g_crouch_toggle, node=tab_gameplay:check_crouch_toggle
+keyb_default  = button, btn_keyb_default, alone=1
+pad_look_x    = track, gamepad_look_x, %.0f
+pad_look_y    = track, gamepad_look_y, %.0f
+pad_aim_look  = track, gamepad_aim_look, %.2f
+pad_deadzone  = track, gamepad_stick_inner_deadzone, %.2f
+pad_outer     = track, gamepad_stick_outer_deadzone, %.2f, step=0.01
+pad_curve     = track, gamepad_look_curve, %.1f
+pad_invert_x  = check, gamepad_invert_x
+pad_invert_y  = check, gamepad_invert_y
+pad_ui_stick  = list, pad_ui_stick
+pad_assist    = list, gamepad_aim_assist
+pad_gyro      = list, gamepad_gyro, part=gyro, off=st_da_x64_controls_hint_no_gyro
+pad_gyro_sens = track, gamepad_gyro_sens, %.1f, needs=pad_gyro, off=st_da_x64_controls_hint_pad_gyro_off
+pad_vibration = track, gamepad_vibration, percent
+pad_triggers  = check, gamepad_trigger_effects, part=triggers, off=st_da_x64_controls_hint_no_triggers
+pad_light     = check, gamepad_light, part=light, off=st_da_x64_controls_hint_no_light
+pad_glyphs    = list, gamepad_glyphs
 
+; Sections of modules: +order = <id>, [group_<id>] +rows = <row>.
 [groups]
-order = mouse, gamepad, keys
-
-[group_mouse]
-rows = mouse_sense, invert_mouse, aim_toggle
-
-[group_gamepad]
-rows = pad_look_x, pad_look_y, pad_aim_look, pad_deadzone, pad_curve, pad_invert_x, pad_invert_y, pad_assist, pad_gyro, pad_gyro_sens, pad_vibration, pad_triggers, pad_light, pad_glyphs
-
-[group_keys]
-rows = keyb_default
+order =
 
 [captions]
-keyb_default = ui_mm_da_keyb_default
-; "Reload weapon / wipe the mask" does not fit beside the key cells.
-kb_reload    = ui_mm_da_kb_reload
-; The stock Russian caption of this action misses a case ending.
+mouse_sense      = ui_mm_da_mouse_sense
+invert_mouse     = ui_mm_da_invert_mouse
+aim_toggle       = ui_mm_da_aim_toggle
+crouch_toggle    = ui_mm_da_crouch_toggle
+keyb_default     = ui_mm_da_keyb_default
+kb_reload        = ui_mm_da_kb_reload
 kb_firemode_next = ui_mm_da_kb_firemode_next
+kb_custom3       = ui_mm_da_kb_custom3
+
+[hints]
+cursor_sens   = ui_mm_cursor_sens_hint
+crouch_toggle = ui_mm_crouch_toggle_hint

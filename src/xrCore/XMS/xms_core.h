@@ -288,6 +288,7 @@ struct Module
     u16 ns{0};        // stable namespace id from the persistent registry
     u16 layer{0};     // 1-based position in the final load order (0 = base game)
     bool disabled{false};
+    bool switched_off{false}; // by the player, before this start
     xr_string disable_reason;
 };
 

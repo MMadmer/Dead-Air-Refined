@@ -31,6 +31,7 @@ public:
 
     void Update() override;
     void Draw() override;
+    void DrawText() override;
     void Show(bool status) override;
 
     void CaptureFocus(bool bCapture);

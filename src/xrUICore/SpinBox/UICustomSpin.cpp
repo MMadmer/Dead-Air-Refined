@@ -26,6 +26,7 @@ CUICustomSpin::CUICustomSpin() : CUIWindow("CUICustomSpin")
     m_pBtnUp = xr_new<CUI3tButton>();
     m_pBtnDown = xr_new<CUI3tButton>();
     m_pLines = xr_new<CUILines>();
+    m_pLines->SetOwner(this);
 
     m_pFrameLine->SetAutoDelete(true);
     m_pBtnUp->SetAutoDelete(true);
@@ -121,6 +122,11 @@ void CUICustomSpin::OnBtnUpClick() { GetMessageTarget()->SendMessage(this, BUTTO
 void CUICustomSpin::OnBtnDownClick() { GetMessageTarget()->SendMessage(this, BUTTON_CLICKED); }
 void CUICustomSpin::Draw()
 {
+    const bool enabled = IsEnabled();
+    m_pBtnUp->Enable(enabled && CanPressUp());
+    m_pBtnDown->Enable(enabled && CanPressDown());
+    m_pLines->SetTextColor(m_textColor[enabled ? 0 : 1]);
+
     CUIWindow::Draw();
     Fvector2 pos;
     GetAbsolutePos(pos);
@@ -179,21 +185,8 @@ void CUICustomSpin::Update()
         m_u_delay = 0;
         m_time_begin = 0;
     }
-
-    if (IsEnabled())
-    {
-        m_pBtnUp->Enable(CanPressUp());
-        m_pBtnDown->Enable(CanPressDown());
-        m_pLines->SetTextColor(m_textColor[0]);
-    }
-    else
-    {
-        m_pBtnUp->Enable(false);
-        m_pBtnDown->Enable(false);
-        m_pLines->SetTextColor(m_textColor[1]);
-    }
 }
 
 LPCSTR CUICustomSpin::GetText() { return m_pLines->GetText(); }
-void CUICustomSpin::SetTextColor(u32 color) { m_textColor[0] = color; }
-void CUICustomSpin::SetTextColorD(u32 color) { m_textColor[1] = color; }
+void CUICustomSpin::SetTextColor(u32 color) { Change(m_textColor[0], color); }
+void CUICustomSpin::SetTextColorD(u32 color) { Change(m_textColor[1], color); }

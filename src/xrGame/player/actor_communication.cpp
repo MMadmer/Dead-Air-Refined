@@ -26,6 +26,7 @@
 #include "base/known_infos.h"
 #include "player/PhraseDialogManager.h"
 #include "object/Screen.h"
+#include "object/dialog_definitions.h"
 #include "base/alife_space.h"
 #include "base/character_definitions.h"
 #include "base/inventory_space.h"
@@ -108,7 +109,6 @@ void CActor::LearnArticles(const InfoDefinition& info) const
             continue;
         if (const auto& listener = callback(GameObject::eArticleInfo))
             listener(lua_game_object(), article->group.c_str(), article->name.c_str(), int(article->type));
-        screen::refresh_pda();
     }
 }
 
@@ -198,6 +198,10 @@ void CActor::UpdateAvailableDialogs(CPhraseDialogManager* partner)
 
     for (const shared_str& dialog : pInvOwnerPartner->Character().actor_dialogs)
         AddAvailableDialog(dialog, partner);
+
+    // Who has taken a thing to mend gives it back, be the topic among his own or not; its condition knows who has.
+    if (const shared_str kept_things{"dm_tech_repair"}; dialog_definitions().find(kept_things))
+        AddAvailableDialog(kept_things, partner);
 
     // XMS/NQ quest topics of this partner
     xr_vector<shared_str> xms_ids;

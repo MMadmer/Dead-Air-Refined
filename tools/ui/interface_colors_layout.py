@@ -1,380 +1,279 @@
-# Writes configs\ui\ui_interface_colors.xml (4:3) and ui_interface_colors_16.xml (16:9) of the compatibility
-# overlay: the window of the interface colours (Options -> Game -> Interface; src/xrGame/interface/ui/UIInterfaceColorsWnd.cpp)
-# and the templates it previews the colours on. Lengths are screen units: 768 to the screen's height, as many
-# across as the aspect gives (1024 for 4:3, 1365.33 for 16:9), squeezed into 1024 on the way out like
-# actor_menu_layout.py does.
+# Writes ui_interface_colors.xml and ui_interface_colors_16.xml: the colours of the interface
+# (src\xrInterface\Views\Menu\UIInterfaceColorsWnd.cpp) and the samples they are seen on.
 #
 #   python tools\ui\interface_colors_layout.py
 #
-# The window itself wears the menus' palette (sys_*): the colours it sets are the game windows'. The templates
-# wear the game windows' styles and colours, and an <item section="..."> is the item's own icon.
-import os
+# A sample is a node <template> of <templates>, its name a string in caption; another one is added there. It is drawn
+# with the looks of the windows. <item section="..."> is the picture of that item: cell is the side of a cell, plate the
+# look under it, count the number on it, fit_w and fit_h a place to shrink into, turn an item that stands upright. What
+# lies over the items goes into <over>.
+import layout
+from layout import BAR, CELL, POST, STRIP, U, num
 
-ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'packaging', 'dead-air-x64', 'compatibility',
-                    'gamedata', 'configs', 'ui')
-
-CELL = 41.0  # an item grid cell, screen units
-
-
-def num(v):
-    s = ('%.2f' % v).rstrip('0').rstrip('.')
-    return '0' if s in ('-0', '') else s
+FACE = 150
+HEAD = 150
 
 
-class Layout:
-    def __init__(self, wide):
-        self.kx = 0.75 if wide else 1.0
-        self.W = 1024.0 / self.kx
-        self.out = []
-        self.frame_x = 40.0 if wide else 20.0
-        self.picker_w = 400.0 if wide else 330.0
-        self.picker_x = self.W - self.frame_x - 24.0 - self.picker_w
-        self.preview = (self.frame_x + 24.0, 120.0, self.picker_x - 24.0 - (self.frame_x + 24.0), 584.0)
+class Sample:
+    def __init__(self, p, w, h):
+        self.p, self.w, self.h = p, w, h
 
-    def rect(self, x, y, w, h):
-        return 'x="%s" y="%s" width="%s" height="%s"' % (num(x * self.kx), num(y), num(w * self.kx), num(h))
-
-    def w(self, line='', depth=1):
-        self.out.append('    ' * depth + line if line else '')
-
-    # -- the pieces a template is made of, relative to the template -------------------------------------------
-
-    def shape(self, x, y, w, h, style, depth=3, extra=''):
-        self.w('<auto_static %s shape="%s"%s/>' % (self.rect(x, y, w, h), style, extra), depth)
-
-    def shape_over(self, x, y, w, h, style, attrs, depth=3):
-        self.w('<auto_static %s><shape style="%s" %s/></auto_static>' % (self.rect(x, y, w, h), style, attrs), depth)
-
-    def glyph(self, x, y, size, kind, color, depth=3):
-        self.w('<auto_static %s><shape kind="%s" fill="%s"/></auto_static>' % (self.rect(x, y, size, size), kind, color), depth)
-
-    def text(self, x, y, w, h, string, font='letterica16', color='$text', align='l', depth=3, complex_mode=False):
-        cm = ' complex_mode="1"' if complex_mode else ''
-        self.w('<auto_static %s><text font="%s" align="%s" vert_align="c" color="%s"%s>%s</text></auto_static>'
-               % (self.rect(x, y, w, h), font, align, color, cm, string), depth)
-
-    def item(self, section, x, y, plate=None, count=None, depth=3, fit=None, turn=False):
-        attrs = ' plate="%s"' % plate if plate else ''
-        if count:
-            attrs += ' count="%s"' % count
+    def item(self, section, x, y, cell=CELL, fit=None, **attrs):
+        p = self.p
         if fit:
-            attrs += ' fit_w="%s" fit_h="%s"' % (num(fit[0] * self.kx), num(fit[1]))
-        if turn:
-            attrs += ' turn="1"'
-        self.w('<item section="%s" %s cell="%s"%s/>' % (section, self.rect(x, y, 0, 0).replace(' width="0" height="0"', ''),
-                                                       num(CELL), attrs), depth)
+            attrs.update(fit_w=num(fit[0] * U * p.kx), fit_h=num(fit[1] * U))
+        p.leaf('item', section=section, x_=num(x * U * p.kx), y_=num(y * U), cell=num(cell * U), **attrs)
 
-    def over(self, start):
-        # what floats over the items (a hint, a menu): the window builds it after them
-        self.w('<over>' if start else '</over>', 3)
+    def look(self, x, y, w, h, style, **attrs):
+        with self.p.node('auto_static', x, y, w, h):
+            self.p.leaf('shape', style=style, **attrs)
 
-    def bar(self, x, y, w, h, fraction, color, thin=False, depth=3):
-        track, fill = ('bar_thin_track', 'bar_thin_fill') if thin else ('bar_track', 'bar_fill')
-        self.shape(x, y, w, h, track, depth)
-        self.shape_over(x, y, w * fraction, h, fill, 'fill="%s"' % color, depth)
+    def say(self, x, y, w, h, words, size=20, color='text', align='l', stencil=False, **attrs):
+        self.p.text('auto_static', x, y, w, h, words, size, color, align, stencil=stencil, **attrs)
 
-    def button(self, x, y, w, h, style, caption, font='graffiti22', depth=3):
-        self.w('<auto_static %s shape="%s"><text font="%s" align="c" vert_align="c">%s</text></auto_static>'
-               % (self.rect(x, y, w, h), style, font, caption), depth)
+    def sign(self, x, y, size, kind, color='text'):
+        self.p.sign('auto_static', x, y, size, kind, color)
 
-    def tool(self, x, y, size, kind, color, style='tool_button', depth=3):
-        self.shape(x, y, size, size, style, depth)
-        self.glyph(x + size * 0.18, y + size * 0.18, size * 0.64, kind, color, depth)
+    def case(self, x, y, w, h):
+        p = self.p
+        p.plain(x, y, w, h, 'case')
+        p.plain(x, y, w, POST, 'post')
+        p.plain(x, y + h - POST, w, POST, 'post')
+        p.post(x, y, h)
+        p.post(x + w - POST, y, h)
 
-    def card(self, x, y, w, name, rows, money=None, depth=3):
-        self.shape(x, y, w, 76, 'card', depth)
-        self.text(x + 10, y + 6, w - 90, 20, name, 'letterica18', '$text', depth=depth)
-        for i, (caption, value) in enumerate(rows):
-            self.text(x + 10, y + 28 + 14 * i, w - 90, 14, caption, color='$text_dim', depth=depth)
-            self.text(x + 10, y + 28 + 14 * i, w - 96, 14, value, color='$text', align='r', depth=depth)
-        self.shape(x + w - 72, y + 9, 60, 58, 'portrait_frame', depth)
-        self.glyph(x + w - 62, y + 18, 40, 'gasmask', '$text_muted', depth)
-        if money:
-            self.text(x + 10, y + 76 - 22, w - 90, 20, money, 'graffiti22', '$text', 'r', depth)
+    def person(self, x, y, w, name, size, friend=False, face_first=False):
+        """The head of a side: a name or a sum on the punched sheet and the face."""
+        p = self.p
+        face = x if face_first else x + w - FACE
+        sheet = x + FACE + BAR if face_first else x
+        p.plain(sheet, y, w - FACE - BAR, HEAD, 'net')
+        self.look(face, y, FACE, HEAD, 'inset')
+        self.sign(face + 35, y + 35, 80, 'gasmask', 'text_muted')
+        p.plain(face, y, FACE, HEAD, 'portrait_frame')
+        p.plain(sheet + (-BAR if face_first else w - FACE - BAR), y, BAR, HEAD, 'post')
+        self.say(sheet + 26, y, w - FACE - BAR - 36, HEAD, name, size, stencil=True)
+        if friend:
+            p.plain(sheet + w - FACE - BAR - 60, y + HEAD / 2 - 8, 16, 16, 'attitude_friend')
+        p.rail(x, y + HEAD, w)
 
-    def grid(self, x, y, cols, rows, items, depth=3):
-        for r in range(rows):
-            for c in range(cols):
-                self.shape(x + c * CELL, y + r * CELL, CELL, CELL, 'cell', depth)
-        for section, c, r, plate, count in items:
-            self.item(section, x + c * CELL, y + r * CELL, plate, count, depth)
+    def scale(self, x, y, w, h, share, color, **attrs):
+        self.look(x, y, w, h, 'bar_fill', fill='$' + color, fraction=share, every=5, **attrs)
 
-    # -- the templates -------------------------------------------------------------------------------------------
+    def bag(self, x, y, w, rows, items):
+        """The cells in the middle of a side: each thing by its column, its row and what else it has."""
+        cols = int(w // CELL)
+        left = x + (w - cols * CELL) / 2
+        self.look(left, y, cols * CELL, rows * CELL, 'cell_grid', fraction=cols, every=rows)
+        for section, col, row, given in items:
+            if col < cols and row < rows:
+                self.item(section, left + col * CELL, y + row * CELL, **given)
+        return left
 
-    def tpl_inventory(self, pw, ph):
-        left = min(312.0, pw * 0.46)
-        center = pw - left - 8.0
-        tip_w = 236.0
-        # the bag
-        self.shape(0, 0, left, ph, 'panel')
-        self.card(8, 8, left - 16, 'st_da_colors_tpl_stalker', [('st_da_colors_tpl_faction', 'st_da_colors_tpl_loners')],
-                  'st_da_colors_tpl_money')
-        y = 92.0
-        self.tool(8, y, 22, 'sort', '$text_dim')
-        # the drop-down of orders, closed
-        self.shape(34, y, 96, 22, 'tool_button')
-        self.text(40, y, 70, 22, 'st_da_colors_tpl_by_type', color='$text')
-        self.w('<auto_static %s><shape kind="chevron" fill="$text" border="1.5"/></auto_static>'
-               % self.rect(34 + 96 - 18, y + 7, 9, 9), 3)
-        filters = [('grid', True), ('pistol', False), ('helmet', False), ('cutlery', False), ('medkit', False)]
-        for i, (kind, on) in enumerate(filters):
-            fx = 136 + i * 26
-            if fx + 22 > left - 8:
-                break
-            if on:
-                # the active filter: the checked look of a tab
-                self.shape_over(fx, y, 22, 22, 'tab', 'fill="$accent_soft" line="$accent"')
-                self.glyph(fx + 22 * 0.18, y + 22 * 0.18, 22 * 0.64, kind, '$accent')
-            else:
-                self.tool(fx, y, 22, kind, '$text_dim')
-        cols = int((left - 16) // CELL)
-        rows = int((ph - 124 - 52) // CELL)
-        gx = (left - cols * CELL) / 2
-        self.grid(gx, 122, cols, rows, [
-            ('wpn_ak74', 0, 0, 'cell_selected', None),
-            ('ammo_5.45x39_fmj', 0, 2, 'cell_related', '60'),
-            ('detector_simple', 2, 2, 'cell_item', None),
-            ('grenade_f1', 3, 2, 'cell_blocked', None),
-            ('medkit', 0, 3, 'cell_item', None),
-            ('bandage', 1, 3, 'cell_item', 'x3'),
-            ('bread', 2, 3, 'cell_item', None),
-            ('vodka', 3, 3, 'cell_marked', None),
-            ('antirad', 4, 3, 'cell_item', None),
+    # ---- the samples
+    def inventory(self):
+        p, h = self.p, self.h
+        bag = min(self.w, 718)
+        x = 0 if p.wide else (self.w - bag) / 2
+        self.case(x, 0, self.w if p.wide else bag, h)
+        inside, w = x + POST, bag - 2 * POST
+        self.person(inside, POST, w, 'st_da_colors_tpl_money', 40)
+        y = POST + HEAD + POST + 14
+        p.tool('auto_static', inside + 14, y, 'sort')
+        kinds = ('grid', 'pistol', 'helmet', 'cutlery', 'medkit', 'gem', 'gear')
+        for i, kind in enumerate(kinds):
+            at = inside + (w - 44 * len(kinds)) / 2 + 44 * i
+            if i:
+                p.tool('auto_static', at, y, kind)
+                continue
+            with p.node('auto_static', at, y, 42, 42):
+                p.leaf('shape', style='tool_button', fill='$button_fill', mark='low', mark_size=2.8, mark_color='$accent')
+                p.sign('auto_static', 9, 9, 24, kind, 'button_text')
+        p.tool('auto_static', inside + w - 56, y, 'keyboard')
+        self.bag(inside, y + 58, w, 9, [
+            ('wpn_ak74', 0, 0, dict(plate='cell_selected')),
+            ('ammo_5.45x39_fmj', 5, 0, dict(count=60)),
+            ('ammo_9x18_fmj', 7, 0, dict(count=50)),
+            ('wpn_toz34', 0, 2, {}),
+            ('grenade_f1', 6, 2, dict(count=2)),
+            ('medkit', 7, 2, {}),
+            ('bandage', 8, 2, dict(count=3)),
+            ('novice_outfit', 0, 4, {}),
+            ('helm_respirator', 2, 4, {}),
+            ('bread', 4, 4, {}),
+            ('conserva', 5, 4, dict(count=2)),
+            ('kolbasa', 6, 4, {}),
+            ('vodka', 7, 4, dict(plate='cell_marked')),
+            ('antirad', 8, 4, {}),
+            ('detector_simple', 4, 5, {}),
+            ('energy_drink', 5, 5, dict(count=4)),
         ])
-        # the load
-        self.text(8, ph - 46, left - 16, 16, 'st_da_colors_tpl_weight', color='$text_dim', align='r')
-        self.shape(12, ph - 22, left - 24, 4, 'load_track')
-        self.shape_over(12, ph - 22, (left - 24) * 0.42, 4, 'load_fill', 'fill="$good"')
-        self.shape(12 + (left - 24) * 0.8, ph - 26, 1.5, 12, 'load_mark')
+        y = h - POST - 50
+        self.sign(inside + 14, y, 26, 'weight')
+        self.say(inside + 50, y - 2, 130, 30, 'st_da_colors_tpl_weight', 26, stencil=True)
+        self.look(inside + 184, y + 5, w - 200, 16, 'load_fill', fill='$tip_bar', fraction=.64)
+        p.plain(inside + 184 + (w - 200) * .67, y - 1, 2, 28, 'load_mark')
+        if p.wide:
+            self.worn(x + bag, self.w - bag - POST)
 
-        # the equipment
-        cx = left + 8
-        self.shape(cx, 0, center, ph, 'panel')
-        sw = (center - 32) / 3
-        self.shape(cx + 8, 8, sw, 44, 'slot')
-        self.shape(cx + 16 + sw, 8, sw, 44, 'slot')
-        self.glyph(cx + 16 + sw + sw / 2 - 14, 16, 28, 'trefoil', '$text#1F')
-        self.shape(cx + 24 + 2 * sw, 8, sw, 44, 'slot')
-        self.item('detector_simple', cx + 24 + 2 * sw + 4, 10, fit=(sw - 8, 40))
-        tall = 214.0
-        # the long ones stand upright in their slots, as the game shows them
-        self.shape(cx + 8, 60, sw, tall, 'slot')
-        self.item('wpn_toz34', cx + 8 + 6, 66, fit=(sw - 12, tall - 20), turn=True)
-        self.shape(cx + 16 + sw, 60, sw, 140, 'slot')
-        self.item('novice_outfit', cx + 16 + sw + 6, 66, fit=(sw - 12, 140 - 20))
-        self.shape(cx + 24 + 2 * sw, 60, sw, tall, 'slot_highlight')
-        self.item('wpn_ak74', cx + 24 + 2 * sw + 6, 66, fit=(sw - 12, tall - 20), turn=True)
-        for i in range(3):
-            self.shape(cx + 8 + i * (sw + 8), 60 + tall - 8 if i != 1 else 60 + 140 - 8, sw, 3, 'bar_thin_track')
-            self.shape_over(cx + 8 + i * (sw + 8), 60 + tall - 8 if i != 1 else 60 + 140 - 8, sw * (0.9 - 0.2 * i), 3,
-                            'bar_thin_fill', 'fill="$good"')
-        # the quick slots
-        qy = 60 + tall + 10
-        qw = (center - 16 - 3 * 6) / 4
-        for i, section in enumerate(['medkit', 'bandage', 'antirad', 'energy_drink']):
-            qx = cx + 8 + i * (qw + 6)
-            self.shape(qx, qy, qw, 50, 'inset')
-            self.item(section, qx + 4, qy + 3, fit=(qw - 8, 44))
-            self.text(qx + 4, qy + 34, 30, 14, 'st_da_colors_tpl_f%d' % (i + 1), color='$text_muted')
-        # the state
-        sy = qy + 60
-        sh = ph - sy - 52
-        self.shape(cx + 8, sy, center - 16, sh, 'card')
-        self.glyph(cx + 16, sy + 9, 13, 'heart', '$health')
-        self.bar(cx + 36, sy + 10, center - 60, 11, 0.92, '$health')
-        self.glyph(cx + 16, sy + 28, 13, 'cutlery', '$satiety')
-        self.bar(cx + 36, sy + 32, center - 60, 5, 0.7, '$satiety', thin=True)
-        self.shape(cx + 16, sy + 46, center - 32, 1, 'rule')
-        for i, (kind, value) in enumerate([('trefoil', 0.6), ('biohazard', 0.75), ('bolt', 0.4), ('flame', 0.55)]):
-            ry = sy + 54 + i * 18
-            if ry + 14 > sy + sh:
-                break
-            self.glyph(cx + 16, ry, 13, kind, '$text_dim')
-            self.bar(cx + 36, ry + 3, center - 60, 7, value, '$protection')
-        self.button(cx + 8, ph - 42, center - 16, 34, 'button', 'st_da_colors_tpl_exit')
+    def worn(self, x, w):
+        p, h = self.p, self.h
+        p.post(x - POST, 0, h)
+        top = POST + 34
+        p.plain(x + 14, top, w - 28, 300, 'tooltip')
+        self.say(x + 36, top + 14, 200, 40, 'st_da_colors_tpl_ak', 28, stencil=True)
+        self.sign(x + w - 150, top + 22, 24, 'weight', 'text_dim')
+        self.say(x + w - 146, top + 14, 110, 40, 'st_da_colors_tpl_ak_weight', 22, align='r', stencil=True)
+        p.rule(x + 36, top + 66, w - 72)
+        half = (w - 72 - 24) / 2
+        for i, (kind, share, color) in enumerate((('wrench', .7, 'warn'), ('gear', .6, 'tip_bar'), ('crosshair', .74, 'tip_bar'),
+                                                  ('hand', .68, 'tip_bar'), ('burst', .5, 'tip_bar'), ('gauge', .62, 'tip_bar'))):
+            at, y = x + 36 + i % 2 * (half + 24), top + 86 + i // 2 * 42
+            self.sign(at, y, 24, kind, 'text_dim')
+            self.scale(at + 36, y + 3, half - 36, 18, share, color)
+        self.say(x + 36, top + 216, w - 72, 60, 'st_da_colors_tpl_ak_text', 20, 'text_dim', wrap=True)
 
-        # the hint of the chosen item, over the bag's free cells
-        self.over(True)
-        tx = (left - tip_w) / 2
-        ty = 122 + 4 * CELL + 8
-        th = 226
-        self.shape(tx, ty, tip_w, th, 'tooltip')
-        self.text(tx + 10, ty + 8, tip_w - 20, 20, 'st_da_colors_tpl_ak', 'letterica18', '$text')
-        self.text(tx + 10, ty + 8, tip_w - 20, 20, 'st_da_colors_tpl_ak_weight', color='$text_dim', align='r')
-        self.shape(tx + 10, ty + 32, tip_w - 20, 1, 'tooltip_rule')
-        self.text(tx + 10, ty + 38, tip_w - 20, 48, 'st_da_colors_tpl_ak_text', color='$text_dim', complex_mode=True)
-        for i, caption in enumerate(['st_da_colors_tpl_accuracy', 'st_da_colors_tpl_handling', 'st_da_colors_tpl_damage',
-                                     'st_da_colors_tpl_rate']):
-            ry = ty + 96 + i * 22
-            self.text(tx + 10, ry, 100, 16, caption, color='$text_dim')
-            self.shape(tx + 112, ry + 4, tip_w - 122, 8, 'tip_bar_track')
-            self.shape(tx + 112, ry + 4, (tip_w - 122) * (0.8 - 0.12 * i), 8, 'tip_bar_fill')
-        self.shape(tx + 10, ty + th - 40, tip_w - 20, 1, 'tooltip_rule')
-        self.text(tx + 10, ty + th - 32, tip_w - 20, 22, 'st_da_colors_tpl_ak_price', 'graffiti22', '$text', 'r')
-        self.over(False)
+        top = POST + 370
+        p.bar(x, top, w)
+        step = (w + BAR) / 4
+        for i, section in enumerate(('bandage', 'medkit', 'conserva', None)):
+            if i:
+                p.plain(x + i * step - BAR, top + BAR, BAR, 84, 'post')
+            if section:
+                self.item(section, x + i * step + 6, top + BAR + 6, fit=(step - BAR - 12, 72))
+            self.say(x + i * step + 8, top + BAR + 58, 40, 22, 'st_da_colors_tpl_f%d' % (i + 1), 18, 'text_muted')
+        p.bar(x, top + BAR + 84, w)
+        y = top + 130
+        for kind, share, color, tall in (('heart', .78, 'health', 28), ('cutlery', .62, 'satiety', 18)):
+            self.sign(x + 16, y, 28, kind, color)
+            self.scale(x + 58, y + (28 - tall) / 2, w - 74, tall, share, color)
+            y += 44
+        half = (w - 56) / 2
+        for i, (kind, share) in enumerate((('trefoil', .2), ('psi', .05), ('biohazard', .27), ('claw', .34), ('bolt', .3), ('shield', .48),
+                                           ('flame', .27), ('impact', .54))):
+            at = x + 16 + i % 2 * (half + 24)
+            self.sign(at, y + 12 + i // 2 * 38, 24, kind, 'text_dim')
+            self.scale(at + 34, y + 15 + i // 2 * 38, half - 34, 18, share, 'protection')
 
-    def tpl_trade(self, pw, ph):
-        half = (pw - 8) / 2
-        for side, (x, name, money) in enumerate([(0, 'st_da_colors_tpl_stalker', 'st_da_colors_tpl_money'),
-                                                (half + 8, 'st_da_colors_tpl_trader', 'st_da_colors_tpl_trader_money')]):
-            self.shape(x, 0, half, ph, 'panel')
-            self.card(x + 8, 8, half - 16, name, [('st_da_colors_tpl_faction', 'st_da_colors_tpl_loners')], money)
-            cols = int((half - 16) // CELL)
-            gx = x + (half - cols * CELL) / 2
-            # the table, then the bag
-            self.shape(x + 8, 92, half - 16, 2 * CELL + 8, 'inset')
-            self.grid(gx, 96, cols, 2, [('ammo_9x18_fmj', 0, 0, 'cell_item', '50')] if side == 0 else
-                      [('wpn_pm', 0, 0, 'cell_item', None)])
-            self.shape(x + 8, 96 + 2 * CELL + 10, half - 16, 30, 'inset')
-            self.text(x + 16, 96 + 2 * CELL + 14, half - 32, 22, 'st_da_colors_tpl_sum%d' % side, 'letterica18', '$text', 'r')
-            rows = int((ph - (96 + 2 * CELL + 48) - 56) // CELL)
-            self.grid(gx, 96 + 2 * CELL + 48, cols, rows,
-                      [('wpn_ak74', 0, 0, 'cell_item', None), ('medkit', 5 if cols > 5 else 0, 0 if cols > 5 else 2,
-                                                                  'cell_selected', None),
-                       ('kolbasa', 0, 2, 'cell_item', None), ('conserva', 1, 2, 'cell_item', None),
-                       ('bandage', 2, 2, 'cell_item', 'x5')] if side == 0 else
-                      [('wpn_mosin', 0, 0, 'cell_item', None), ('stalker_outfit', 0, 2 if cols > 5 else 3,
-                                                                  'cell_item', None),
-                       ('ammo_12x70_buck', 3, 2, 'cell_related', '20'), ('helm_respirator', 5 if cols > 6 else 3,
-                                                                          0 if cols > 6 else 4, 'cell_item', None)])
-        self.button(8, ph - 44, half - 16, 34, 'button_primary', 'st_da_colors_tpl_trade_button')
-        self.button(half + 16, ph - 44, half - 16, 34, 'button', 'st_da_colors_tpl_exit')
-        # a menu over an item
-        self.over(True)
-        mx, my, mw = 8 + CELL * 2, 96 + 2 * CELL + 48 + CELL, 150.0
-        self.shape(mx, my, mw, 4 * 22 + 8, 'menu')
-        for i, caption in enumerate(['st_da_colors_tpl_sell', 'st_da_colors_tpl_describe', 'st_da_colors_tpl_attach',
-                                     'st_da_colors_tpl_drop']):
-            ry = my + 4 + i * 22
-            if i == 1:
-                self.shape_over(mx + 4, ry, mw - 8, 22, 'menu_row', 'fill="$accent"')
-                self.text(mx + 12, ry, mw - 20, 22, caption, color='$text_dark')
-            else:
-                self.text(mx + 12, ry, mw - 20, 22, caption, color='$text_dim')
-        self.over(False)
+    def trade(self):
+        p, w, h = self.p, self.w, self.h
+        self.case(0, 0, w, h)
+        half = (w - 3 * POST) / 2
+        p.post(POST + half, 0, h)
+        sides = (('st_da_colors_tpl_money', 40, False, 'st_da_colors_tpl_sell', 'st_da_colors_tpl_sum0', [('ammo_9x18_fmj', 0, 0, dict(count=50))], [
+                    ('wpn_ak74', 0, 0, {}), ('medkit', 5, 0, dict(plate='cell_selected')), ('bandage', 6, 0, dict(count=5)),
+                    ('wpn_toz34', 0, 2, {}), ('kolbasa', 5, 2, {}), ('conserva', 6, 2, dict(count=2)), ('grenade_f1', 5, 3, dict(count=2)),
+                    ('energy_drink', 6, 3, {})]),
+                 ('st_da_colors_tpl_trader', 30, True, 'st_da_colors_tpl_buy', 'st_da_colors_tpl_sum1', [('wpn_pm', 0, 0, {})], [
+                    ('wpn_mosin', 0, 0, {}), ('ammo_12x70_buck', 5, 1, dict(count=20)), ('stalker_outfit', 0, 2, {}),
+                    ('helm_respirator', 3, 2, {}), ('vodka', 5, 2, {}), ('antirad', 6, 2, {}), ('bread', 5, 3, {})]))
+        for i, (name, size, friend, act, total, table, rest) in enumerate(sides):
+            x = POST + i * (half + POST)
+            self.person(x, POST, half, name, size, friend)
+            y = POST + HEAD + POST
+            self.p.well(x + 6, y + 6, half - 12, 2 * CELL + 12)
+            self.bag(x, y + 12, half - 12, 2, table)
+            y += 2 * CELL + 24
+            p.rail(x, y, half)
+            with p.node('auto_static', x + 6, y + 20, half - 12, 54):
+                p.leaf('shape', style='button_primary')
+                p.leaf('text', text=act, font=p.font(24, True), align='c', vert_align='c')
+            self.say(x + half / 2, y + 20, half / 2 - 24, 54, total, 24, 'button_text', 'r', True)
+            p.rail(x, y + 80, half)
+            y += 80 + POST + 12
+            self.bag(x, y, half, int((h - POST - y - 6) // CELL), rest)
 
-    def tpl_dialog(self, pw, ph):
-        w = min(465.0, pw - 16)
-        x = (pw - w) / 2
-        self.shape(x, 0, w, ph, 'talk_panel')
-        self.card(x + 9, 10, w - 18, 'st_da_colors_tpl_trader', [('st_da_colors_tpl_faction', 'st_da_colors_tpl_traders'),
-                                                               ('st_da_colors_tpl_relation', 'st_da_colors_tpl_neutral')])
-        top = 94.0
-        bottom_h = 150.0
-        log_h = ph - top - bottom_h - 8 - 52
-        self.shape(x + 9, top, w - 18, log_h, 'talk_inset')
-        lines = [('st_da_colors_tpl_trader', '$accent', 'st_da_colors_tpl_line1', '$text'),
-                 ('st_da_colors_tpl_stalker', '$text_dim', 'st_da_colors_tpl_line2', '$text_dim'),
-                 ('st_da_colors_tpl_trader', '$accent', 'st_da_colors_tpl_line3', '$text')]
-        y = top + 8
-        for name, ncolor, line, lcolor in lines:
-            if y + 58 > top + log_h:
-                break
-            self.text(x + 15, y, w - 30, 20, name, 'graffiti22', ncolor)
-            self.text(x + 31, y + 22, w - 46, 32, line, 'letterica18', lcolor, complex_mode=True)
-            y += 62
-        by = top + log_h + 8
-        self.shape(x + 9, by, w - 18, bottom_h, 'talk_inset')
-        for i, (caption, color) in enumerate([('st_da_colors_tpl_ask1', '$text'), ('st_da_colors_tpl_ask2', '$accent'),
-                                              ('st_da_colors_tpl_ask3', '$text'), ('st_da_colors_tpl_ask4', '$text_muted')]):
-            ry = by + 8 + i * 24
-            self.text(x + 15, ry, 14, 22, 'st_da_colors_tpl_n%d' % (i + 1), 'letterica18', '$text_muted')
-            self.text(x + 31, ry, w - 46, 22, caption, 'letterica18', color)
-        self.button(pw / 2 - 90, ph - 44, 180, 34, 'button_primary', 'st_da_colors_tpl_trade_button')
-
-    # -- the window ----------------------------------------------------------------------------------------------
-
-    def build(self):
-        W = self.W
-        self.w('<?xml version="1.0" encoding="utf-8"?>', 0)
-        self.w('<!-- The interface colours (CUIInterfaceColorsWnd), written by tools\\ui\\interface_colors_layout.py: the', 0)
-        self.w('     window in the menus\' palette, a picker after Unreal\'s, and the templates the game windows\' colours are', 0)
-        self.w('     previewed on (their styles and colours are ui_theme.xml\'s; <item section> is the item\'s own icon,', 0)
-        self.w('     plate= the look of its cells, count= the number on it). -->', 0)
-        self.w('<w>', 0)
-        self.w('<backdrop %s shape="sys_shade"/>' % self.rect(0, 0, W, 768))
-        fx = self.frame_x
-        self.w('<frame %s shape="sys_panel"/>' % self.rect(fx, 40, W - 2 * fx, 688))
-        self.w('<title %s><text font="graffiti22" align="l" vert_align="c" color="$sys_text">st_da_colors_title</text></title>'
-               % self.rect(fx + 24, 52, 600, 28))
-        self.w('<subtitle %s><text font="letterica16" align="l" vert_align="c" color="$sys_muted">st_da_colors_subtitle</text></subtitle>'
-               % self.rect(fx + 24, 80, W - 2 * fx - 48, 20))
-        px, py, pw, ph = self.preview
-        self.w('<template_caption %s><text font="letterica16" align="l" vert_align="c" color="$sys_muted">st_da_colors_template</text></template_caption>'
-               % self.rect(self.picker_x, 640, 120, 22))
-        self.w('<template %s list_length="6"><list_font font="letterica16" color="$sys_text"/></template>'
-               % self.rect(self.picker_x + 124, 640, self.picker_w - 124, 22))
-        self.w('<preview %s shape="sys_inset"/>' % self.rect(px - 6, py - 6, pw + 12, ph + 12))
-
-        x, P = self.picker_x, self.picker_w
-        half = (P - 8) / 2
-        for i, (node, caption) in enumerate([('target_main', 'st_da_colors_main'), ('target_accent', 'st_da_colors_accent')]):
-            bx = x + i * (half + 8)
-            self.w('<%s %s shape="sys_button"><text font="letterica18" align="c" vert_align="c">%s</text></%s>'
-                   % (node, self.rect(bx, 120, half, 30), caption, node))
-            self.w('<%s_swatch %s/>' % (node, self.rect(bx + 8, 128, 14, 14)))
-
-        S = 180.0 if self.kx < 1 else 150.0
-        top = 162.0
-        self.w('<picker %s>' % self.rect(x, top, P, 464))
-        self.w('<wheel %s/>' % self.rect(0, 0, S, S), 2)
-        self.w('<saturation %s/>' % self.rect(S + 12, 0, 16, S), 2)
-        self.w('<value %s/>' % self.rect(S + 36, 0, 16, S), 2)
-        sx = S + 66
-        sw = P - sx
-        self.w('<old_caption %s><text font="letterica16" align="l" vert_align="c" color="$sys_muted">st_da_colors_old</text></old_caption>'
-               % self.rect(sx, 0, sw, 16), 2)
-        self.w('<old %s/>' % self.rect(sx, 18, sw, 36), 2)
-        self.w('<new_caption %s><text font="letterica16" align="l" vert_align="c" color="$sys_muted">st_da_colors_new</text></new_caption>'
-               % self.rect(sx, 62, sw, 16), 2)
-        self.w('<new %s/>' % self.rect(sx, 80, sw, 36), 2)
-        ry = S + 18
-        for i, label in enumerate(['R', 'G', 'B', 'H', 'S', 'V']):
-            y = ry + i * 28
-            self.w('<row_%s>' % label.lower(), 2)
-            self.w('<caption %s><text font="letterica16" align="l" vert_align="c" color="$sys_text">st_da_colors_%s</text></caption>'
-                   % (self.rect(0, y, 22, 22), label.lower()), 3)
-            self.w('<track %s/>' % self.rect(28, y + 6, P - 28 - 96, 10), 3)
-            self.w('<field %s max_symb_count="10"><shape style="sys_field"/><text x="4" font="letterica16" align="l" vert_align="c" color="$sys_text"/></field>'
-                   % self.rect(P - 88, y, 88, 22), 3)
-            self.w('</row_%s>' % label.lower(), 2)
-        hy = ry + 6 * 28 + 8
-        for i, (node, caption) in enumerate([('hex_linear', 'st_da_colors_hex_linear'), ('hex_srgb', 'st_da_colors_hex_srgb')]):
-            y = hy + i * 28
-            self.w('<%s>' % node, 2)
-            self.w('<caption %s><text font="letterica16" align="l" vert_align="c" color="$sys_text">%s</text></caption>'
-                   % (self.rect(0, y, 100, 22), caption), 3)
-            self.w('<field %s max_symb_count="10"><shape style="sys_field"/><text x="4" font="letterica16" align="l" vert_align="c" color="$sys_text"/></field>'
-                   % self.rect(104, y, P - 104, 22), 3)
-            self.w('</%s>' % node, 2)
-        self.w('</picker>')
-
-        by = 672.0
-        bw = (P - 16) / 3
-        for i, (node, style, caption) in enumerate([('btn_reset', 'sys_button', 'st_da_colors_reset'),
-                                                   ('btn_cancel', 'sys_button', 'st_da_colors_cancel'),
-                                                   ('btn_ok', 'sys_button_primary', 'st_da_colors_ok')]):
-            self.w('<%s %s shape="%s"><text font="letterica18" align="c" vert_align="c">%s</text></%s>'
-                   % (node, self.rect(x + i * (bw + 8), by, bw, 32), style, caption, node))
-
-        self.w('<templates %s>' % self.rect(px, py, pw, ph))
-        for tid, caption, fn in [('inventory', 'st_da_colors_tpl_inventory', self.tpl_inventory),
-                                 ('trade', 'st_da_colors_tpl_trade', self.tpl_trade),
-                                 ('dialog', 'st_da_colors_tpl_dialog', self.tpl_dialog)]:
-            self.w('<template id="%s" caption="%s" %s>' % (tid, caption, self.rect(0, 0, pw, ph)), 2)
-            fn(pw, ph)
-            self.w('</template>', 2)
-        self.w('</templates>')
-        self.w('</w>', 0)
-        return '\n'.join(self.out) + '\n'
+    def dialog(self):
+        p = self.p
+        w, h = min(self.w, 858), 792
+        x, y = (self.w - w) / 2, (self.h - h) / 2
+        self.case(x, y, w, h)
+        inside, iw = x + POST, w - 2 * POST
+        self.person(inside, y + POST, iw, 'st_da_colors_tpl_trader', 40, True, True)
+        log = y + POST + HEAD + POST
+        for i, (words, answer) in enumerate((('st_da_colors_tpl_line1', False), ('st_da_colors_tpl_line2', True), ('st_da_colors_tpl_line3', False))):
+            self.say(inside + (160 if answer else 28), log + 24 + i * 54, iw - 190, 34, words, 21, 'text_dim' if answer else 'text')
+        rows = y + h - POST - 314
+        p.rail(inside, rows, iw)
+        for i in range(4):
+            self.say(inside + 36, rows + 34 + i * 54, iw - 72, 34, 'st_da_colors_tpl_ask%d' % (i + 1), 21, 'text_dim')
+        with p.node('auto_static', inside + 8, y + h - POST - 60, iw - 16, 52):
+            p.leaf('shape', style='button_primary')
+            p.leaf('text', text='st_da_colors_tpl_trade', font=p.font(24, True), align='c', vert_align='c')
 
 
-def main():
-    for wide, name in ((False, 'ui_interface_colors.xml'), (True, 'ui_interface_colors_16.xml')):
-        with open(os.path.join(ROOT, name), 'w', encoding='utf-8', newline='\n') as f:
-            f.write(Layout(wide).build())
-        print('wrote', name)
+SAMPLES = (('inventory', Sample.inventory), ('trade', Sample.trade), ('dialog', Sample.dialog))
+ROWS = (('h', 518), ('s', 570), ('v', 622), ('r', 690), ('g', 742), ('b', 794))
+
+
+def field(p, x, y, w, h):
+    with p.node('field', x, y, w, h, max_symb_count=10):
+        p.leaf('shape', style='field')
+        p.leaf('text', font=p.font(20, False), align='c', vert_align='c', color='$text')
+
+
+def window(p):
+    left = 562 if p.wide else 480     # the pane of the choice
+    foot = p.H - POST - STRIP - BAR
+    edge = left - 16                  # where its rows end
+    with p.node('main', 0, 0, p.W, p.H):
+        p.plain(0, 0, p.W, p.H, 'case')
+        p.plain(POST, p.H - POST - STRIP, p.W - 2 * POST, STRIP, 'strip')
+        p.bar(0, foot, p.W)
+        p.post(POST + left, POST, foot - POST)
+        p.rail(POST, 315, left)
+        p.plain(0, 0, p.W, POST, 'post')
+        p.plain(0, p.H - POST, p.W, POST, 'post')
+        p.post(0, 0, p.H)
+        p.post(p.W - POST, 0, p.H)
+    p.leaf('hint_strip', POST, p.H - POST - STRIP, p.W - 2 * POST, STRIP)
+
+    p.comment('The palettes of ui_themes.xml: a row each, the two colours it grows from and its name.')
+    p.leaf('palettes', 28, 34, left - 30, 272, always_show_scroll=0, vert_interval=num(6 * U), scroll_profile='thin')
+    with p.node('palette', 0, 0, left - 30, 62):
+        p.leaf('shape', style='list_row_chosen', mark='left', mark_size=num(4 * U), mark_color='$accent')
+        p.leaf('text', x_=num(194 * U * p.kx), font=p.font(21, False), align='l', vert_align='c')
+        p.leaf('main', 14, 10, 78, 42, line='$panel_edge', border=.7)
+        p.leaf('accent', 92, 10, 78, 42, line='$panel_edge', border=.7)
+
+    each = (edge - 40 - 84) / 2
+    for i, name in enumerate(('main', 'accent')):
+        x = 84 + i * each
+        with p.node('target_' + name, x, 350, each, 46):
+            p.leaf('shape', style='tab')
+            p.leaf('text', text='st_da_colors_' + name, x_=num(16 * U * p.kx), font=p.font(24, True), align='c', vert_align='c')
+        p.leaf('target_%s_swatch' % name, x + 12, 363, 20, 20, line='$panel_edge', border=.7)
+
+    p.comment('The scales, the numbers and the two hexes set the same colour; the left half of the plate is the colour it was.')
+    with p.node('picker', 0, 0, 14 + left, foot):
+        half = (edge - 42) / 2
+        p.leaf('old', 42, 414, half, 60, line='$panel_edge', border=.7)
+        p.leaf('new', 42 + half, 414, half, 60, line='$panel_edge', border=.7)
+        for name, middle in ROWS:
+            with p.node('row_' + name):
+                p.text('caption', 42, middle - 17, 146, 34, 'st_da_colors_' + name, 21)
+                p.leaf('track', 190, middle - 14, edge - 84 - 16 - 190, 28)
+                field(p, edge - 84, middle - 17, 84, 34)
+        wide = 142 if p.wide else 106
+        second = edge - wide
+        for name, x, at in (('hex_srgb', 42, 42 + (94 if p.wide else 88)), ('hex_linear', second - (100 if p.wide else 96), second)):
+            with p.node(name):
+                p.text('caption', x, 844, at - x - 6, 36, 'st_da_colors_' + name, 18, 'text_muted')
+                field(p, at, 844, wide, 36)
+
+    x = POST + left + POST + (43 if p.wide else 22)
+    w = p.W - x - (60 if p.wide else 36)
+    with p.node('template', x, 38, 300, 42, list_length=8, always_show_scroll=0):
+        p.leaf('list_font', font=p.font(20, False), color='$text')
+    p.leaf('preview', x, 110, w, 880)
+    with p.node('templates'):
+        for name, draw in SAMPLES:
+            with p.node('template', 0, 0, w, 880, id=name, caption='st_da_colors_tpl_' + name):
+                draw(Sample(p, w, 880))
 
 
 if __name__ == '__main__':
-    main()
+    layout.write('ui_interface_colors.xml', window, keeps=['main', 'hint_strip', 'preview', 'template', 'templates:template', 'palettes', 'palette:main',
+        'palette:accent', 'target_main', 'target_main_swatch', 'target_accent', 'target_accent_swatch', 'picker:old', 'picker:new',
+        'picker:hex_srgb:caption', 'picker:hex_srgb:field', 'picker:hex_linear:caption', 'picker:hex_linear:field'] +
+        ['picker:row_%s:%s' % (name, part) for name, _ in ROWS for part in ('caption', 'track', 'field')])

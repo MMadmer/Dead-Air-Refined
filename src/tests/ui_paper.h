@@ -16,6 +16,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <map>
 
 namespace tests
 {
@@ -109,15 +110,80 @@ public:
 
     void DrawQuads(IUIShader&, std::span<const UIVertex> quads, ePointType) override
     {
-        corners.insert(corners.end(), quads.begin(), quads.end());
+        xr_vector<UIVertex>& into = m_open ? m_now.corners : corners;
+        into.insert(into.end(), quads.begin(), quads.end());
+        ++m_now.commands;
     }
     void DrawLines(IUIShader&, std::span<const UIVertex>, ePointType) override {}
-    void DrawShapes(IUIShader&, std::span<const UIShapeQuad>) override {}
+    void DrawShapes(IUIShader&, std::span<const UIShapeQuad> quads) override
+    {
+        m_now.shapes.insert(m_now.shapes.end(), quads.begin(), quads.end());
+        ++m_now.commands;
+    }
     void CreateUIGeom() override {}
     void DestroyUIGeom() override {}
+
+    // Surfaces as the renderer keeps them, of quads and shapes alone.
+    struct Surface
+    {
+        xr_vector<UIVertex> corners;
+        xr_vector<UIShapeQuad> shapes;
+        u32 commands{};
+        bool operator==(const Surface& other) const
+        {
+            const auto same = [](const auto& a, const auto& b)
+            { return a.size() == b.size() && (a.empty() || !std::memcmp(a.data(), b.data(), a.size() * sizeof(a[0]))); };
+            return commands == other.commands && same(corners, other.corners) && same(shapes, other.shapes);
+        }
+    };
+    std::map<u32, Surface> surfaces;
+    u32 opened{}, shown{}; // so far
+    UIMark Mark() const override { return {m_now.commands, u32(m_now.corners.size()), u32(m_now.shapes.size())}; }
+    u32 MakeSurface() override { return ++m_numbers; }
+    void DropSurface(u32 surface) override { surfaces.erase(surface); }
+    bool OpenSurface(u32 surface) override
+    {
+        ++opened;
+        m_open = surface;
+        const auto it = surfaces.find(surface);
+        m_held = it != surfaces.end() ? std::move(it->second) : Surface{};
+        m_now = {};
+        return it != surfaces.end();
+    }
+    void CloseSurface() override { surfaces[std::exchange(m_open, 0)] = std::move(m_now); }
+    void Take(const UIMark& from, const UIMark& to) override
+    {
+        m_now.corners.insert(m_now.corners.end(), m_held.corners.begin() + from.corner, m_held.corners.begin() + to.corner);
+        m_now.shapes.insert(m_now.shapes.end(), m_held.shapes.begin() + from.shape, m_held.shapes.begin() + to.shape);
+        m_now.commands += to.command - from.command;
+    }
+    bool ShowSurface(u32 surface) override
+    {
+        const auto it = surfaces.find(surface);
+        if (it == surfaces.end())
+            return false;
+        ++shown;
+        corners.insert(corners.end(), it->second.corners.begin(), it->second.corners.end());
+        return true;
+    }
+    u32 SurfaceDiffers(u32 surface) const override
+    {
+        const auto it = surfaces.find(surface);
+        return it != surfaces.end() && it->second == m_held ? u32(-1) : 0;
+    }
+    u32 MakeMotion() override { return ++m_numbers; }
+    void DropMotion(u32) override {}
+    void SetMotion(u32, const UIMotion&) override {}
+    void BeginMotion(u32) override {}
+    void EndMotion() override {}
+    UIDrawStats TakeStats() override { return {}; }
     void SetScissor(const Irect*) override {}
     void SetWorld(const Fmatrix&) override {}
     pcstr UpdateShaderName(pcstr, pcstr shader) override { return shader; }
+
+private:
+    Surface m_now, m_held;
+    u32 m_open{}, m_numbers{};
 };
 
 // Writes gamedata\<folder><name> of this run.

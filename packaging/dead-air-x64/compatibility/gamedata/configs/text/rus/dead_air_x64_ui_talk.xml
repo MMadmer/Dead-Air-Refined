@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_repair_hours_forms">
+        <text>час,часа,часов</text>
+    </string>
+    <string id="st_repair_minutes_forms">
+        <text>минуту,минуты,минут</text>
+    </string>
+    <string id="st_travel_surge">
+        <text>Небезопасно перемещаться во время катаклизма</text>
+    </string>
+    <string id="st_travel_bleeding">
+        <text>Нельзя отправиться в путь: опасное кровотечение</text>
+    </string>
+    <string id="st_travel_irradiated">
+        <text>Нельзя отправиться в путь: высокий уровень облучения</text>
+    </string>
+</string_table>

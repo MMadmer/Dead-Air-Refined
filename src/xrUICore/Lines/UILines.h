@@ -11,12 +11,17 @@
 #include "xrUICore/Lines/UILine.h"
 #include "xrUICore/uiabstract.h"
 
+class CUIWindow;
+
 class CUILines final : public CDeviceResetNotifier
 {
     friend class CUICustomEdit;
 
 public:
     CUILines();
+
+    // The window that shows the text: it is stale when the text changes.
+    void SetOwner(CUIWindow* owner) { m_owner = owner; }
 
     void SetText(LPCSTR text);
     void SetTextST(LPCSTR text);
@@ -28,11 +33,17 @@ public:
     CGameFont* GetFont() { return m_pFont; }
     void SetTextAlignment(ETextAlignment al)
     {
-        if (std::exchange(m_eTextAlign, al) != al)
-            uFlags.set(flNeedReparse, true);
+        if (std::exchange(m_eTextAlign, al) == al)
+            return;
+        uFlags.set(flNeedReparse, true);
+        Changed();
     }
     ETextAlignment GetTextAlignment() { return m_eTextAlign; }
-    void SetVTextAlignment(EVTextAlignment al) { m_eVTextAlign = al; }
+    void SetVTextAlignment(EVTextAlignment al)
+    {
+        if (std::exchange(m_eVTextAlign, al) != al)
+            Changed();
+    }
     EVTextAlignment GetVTextAlignment() { return m_eVTextAlign; }
     void SetTextComplexMode(bool mode = true);
     void SetPasswordMode(bool mode = true);
@@ -51,15 +62,29 @@ public:
     void Reset();
     void ParseText(bool force = false);
     float GetVisibleHeight();
+    // Of the widest line.
+    float GetVisibleWidth();
+    // What does not fit is left out in its own way.
+    [[nodiscard]] bool Cuts() const { return uFlags.test(flEllipsis); }
     // The text as ParseText broke it.
     const xr_vector<CUILine>& Lines() const { return m_lines; }
     float GetIndentByAlign() const;
 
-    Fvector2 m_TextOffset{};
+    const Fvector2& GetTextOffset() const { return m_TextOffset; }
+    void SetTextOffset(const Fvector2& offset)
+    {
+        if (m_TextOffset.x == offset.x && m_TextOffset.y == offset.y)
+            return;
+        m_TextOffset = offset;
+        Changed();
+    }
+
     Fvector2 m_wndSize{};
     Fvector2 m_wndPos{};
 
 protected:
+    void Changed();
+    void SetFlag(u8 flag, bool on);
     // %c[255,255,255,255]
     // Nothing: the text's own.
     std::optional<u32> GetColorFromText(const xr_string& str) const;
@@ -85,6 +110,8 @@ protected:
         flNeedRefit = (1 << 7) // to be parsed again if the width is another one than it was parsed for
     };
 
+    CUIWindow* m_owner{};
+    Fvector2 m_TextOffset{};
     Flags8 uFlags{};
     ETextAlignment m_eTextAlign{ CGameFont::alLeft };
     EVTextAlignment m_eVTextAlign{ valTop };

@@ -48,7 +48,7 @@ Code, one implementation per job:
 | `src/xrNet/*` | What the core asks the network and the system for: requests, ranges, hashes. Compiled into the same places. |
 | `src/xrCore/Content/ContentPin.{h,cpp}` | The mount gate. Lives in xrCore because it runs inside `CLocatorAPI::_initialize`, before the game DLL exists. |
 | `src/xrServices/ContentService.{h,cpp}` | Verification, repair, the play gate's answer, the console commands. |
-| `src/xrGame/interface/ui/UIContentWnd.{h,cpp}` | The download dialog. |
+| `src/xrInterface/Views/Services/UIContentWnd.{h,cpp}` | The download dialog. |
 | `packaging/dead-air-x64/installer/DeadAirUpdater.cpp` | `--content-plan`, `--content-fetch`, `--content-commit`. The same binary is shipped as `DeadAirContent.exe` to the installer. |
 | `tools/package/dead_air_x64_content_bundles.ps1` | The bundle builder and manifest writer. |
 | `tools/package/game_files.py` | The list, the assets and the publishing of the game's own files. |
@@ -659,8 +659,8 @@ report, which still get every problem line. While a repair runs it names the sta
 preparing, the download in mebibytes over a bar, installing); a repair that stopped says what
 the player can do about it - check the connection, free the disk space it names - next to
 **Try again**; a finished one asks for the restart. `CMainMenu::CheckContentDialog` sits above `CheckCrashReportDialog` in the
-`OnFrame` precedence chain, and `DrawContentNotice` keeps a persistent banner
-(`ui_mm_content_incomplete`) while play is blocked. Strings live in
+`OnFrame` precedence chain, and the main menu holds a line about it (`ui_mm_content_incomplete`, given by
+`MenuSource.cpp`) while play is blocked. Strings live in
 `configs/text/rus/dead_air_x64.xml` as `st_content_*` - every word the window shows,
 including the repair stages and the failure kinds. The service reports a stage and a failure
 kind (`ContentService::Stage`, `ContentService::Failure`) rather than text, and the window looks

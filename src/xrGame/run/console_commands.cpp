@@ -9,7 +9,8 @@
 #include "alife/xms_world.h"
 #include "level/xms_level_dress.h"
 #include "interface/xms_menu_world.h"
-#include "interface/xms_screens.h"
+#include "xrInterface/Model/xms_screens.h"
+#include "xrInterface/Views/Menu/UILoadingScreen.h"
 #include "alife/xms_game.h"
 #include "xrCore/Text/CodePage.h"
 #include "xrMaterialSystem/GameMtlLib.h"
@@ -45,14 +46,14 @@
 #include "base/date_time.h"
 #include "base/mt_config.h"
 #include "interface/GameUI.h"
-#include "interface/ui/UIActorMenu.h"
-#include "interface/ui/UIDebugMenuWnd.h"
+#include "xrInterface/Views/Inventory/UIActorMenu.h"
+#include "xrInterface/Views/Debug/UIDebugMenuWnd.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrServices/ContentService.h"
 #include "xrServices/ModUpdateService.h"
 #include "xrServices/UpdateService.h"
 #include "xrServices/ModCatalog.h"
-#include "interface/ui/UIModsWnd.h"
+#include "xrInterface/Views/Services/UIModsWnd.h"
 #include "level/map_manager.h"
 #include "alife/map_location.h"
 #include "xrCore/XMS/xms_catalog.h"
@@ -60,7 +61,7 @@
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/ui_styles.h"
 #include "interface/MainMenu.h"
-#include "interface/ui/UISaveIndicator.h"
+#include "xrInterface/Views/Hud/UISaveIndicator.h"
 #include "alife/saved_game_wrapper.h"
 #include "xrAICore/Navigation/level_graph.h"
 #include "xrCore/Debug/CrashReport.h"
@@ -110,7 +111,7 @@ string_path g_last_saved_game;
 extern int g_dar_major_update_notice;
 extern int g_mods_any_game_version;
 extern int g_dar_community_links;
-// ui/UIDamageIndicator.cpp - the side a hit came from, round the crosshair
+// UIDangers.cpp - the side a hit came from, round the crosshair
 extern int g_dar_damage_indicator;
 // GameUI.cpp - open the inventory without waiting out the backpack scene.
 extern int g_dar_instant_inventory;
@@ -151,7 +152,7 @@ extern float g_console_sensitive;
 
 //Alundaio
 extern BOOL g_ai_die_in_anomaly;
-int g_inv_highlight_equipped = 0;
+extern int g_inv_highlight_equipped;
 //-Alundaio
 
 int g_first_person_death = 0;
@@ -276,7 +277,11 @@ class CCC_DebugMenuOpen final : public IConsole_Command
 {
 public:
     CCC_DebugMenuOpen(pcstr name) : IConsole_Command(name) { bEmptyArgsHandled = true; }
-    void Execute(pcstr) override { CUIDebugMenuWnd::Toggle(); }
+    void Execute(pcstr) override
+    {
+        if (CGameUI* gameUI = CurrentGameUI())
+            gameUI->ToggleDebugMenu();
+    }
     void Save(IWriter*) override {}
 };
 
@@ -1975,7 +1980,8 @@ public:
     void Execute(LPCSTR) override
     {
         CGameUI* gameUi = g_pGameLevel ? CurrentGameUI() : nullptr;
-        if (PIItem item = gameUi ? gameUi->GetActorMenu().get_upgrade_item() : nullptr)
+        IGameObject* const object = gameUi ? Level().Objects.net_Find(gameUi->GetActorMenu().get_upgrade_item()) : nullptr;
+        if (auto* const item = smart_cast<CInventoryItem*>(object))
             upgrades::log(*item);
         else
             Msg("- No item is open in the window of upgrades");
@@ -3318,7 +3324,7 @@ void CCC_RegisterCommands()
     // Updates within the installed major line are not gated on anything.
     CMD4(CCC_Integer, "dar_major_update_notice", &g_dar_major_update_notice, 0, 1);
     CMD4(CCC_Integer, "mods_any_game_version", &g_mods_any_game_version, 0, 1);
-    // the community panel of the main menu and the pause menu (ui/UICommunityPanel)
+    // the links of the main menu (UICommunityPanel)
     CMD4(CCC_Integer, "dar_community_links", &g_dar_community_links, 0, 1);
     CMD4(CCC_Integer, "dar_damage_indicator", &g_dar_damage_indicator, 0, 1);
     CMD1(CCC_DebugMenu, "dar_debug_menu");
@@ -3505,7 +3511,7 @@ void CCC_RegisterCommands()
     CMD3(CCC_Mask, "g_autopickup", &psActorFlags, AF_AUTOPICKUP);
     CMD3(CCC_Mask, "g_dynamic_music", &psActorFlags, AF_DYNAMIC_MUSIC);
     CMD3(CCC_Mask, "g_important_save", &psActorFlags, AF_IMPORTANT_SAVE);
-    CMD3(CCC_Mask, "g_loading_stages", &psActorFlags, AF_LOADING_STAGES);
+    CMD3(CCC_Mask, "g_loading_stages", &UILoadingScreen::s_options, UILoadingScreen::flStages);
     CMD3(CCC_Mask, "g_use_tracers", &psActorFlags, AF_USE_TRACERS);
     CMD3(CCC_Mask, "g_open_scopes", &psActorFlags, AF_OPEN_SCOPES);
     // Keep the legacy finite command and the positive UI option synchronized.

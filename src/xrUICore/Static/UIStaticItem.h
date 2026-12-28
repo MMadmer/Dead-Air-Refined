@@ -3,6 +3,7 @@
 #include "xrCore/_flags.h"
 #include "xrCore/_vector2.h"
 
+class CUIWindow;
 class UIQuads;
 
 enum class EUIMirroring : u8
@@ -15,6 +16,18 @@ enum class EUIMirroring : u8
 
 class CUIStaticItem
 {
+    CUIWindow* m_owner{};
+
+    void Changed();
+    template <class Field>
+    void Change(Field& field, const Field& value)
+    {
+        if (!memcmp(&field, &value, sizeof(Field)))
+            return;
+        field = value;
+        Changed();
+    }
+
 public:
     enum : u8
     {
@@ -40,14 +53,20 @@ public:
     // what CreateShader made it of (empty for a shader set as it is)
     const shared_str& TextureName() const { return m_texture; }
     const shared_str& ShaderName() const { return m_shader; }
-    void SetShader(const ui_shader& sh) { hShader = sh; };
+    void SetShader(const ui_shader& sh)
+    {
+        hShader = sh;
+        Changed();
+    }
+    // The window that shows the item: it is stale when the item changes.
+    void SetOwner(CUIWindow* owner) { m_owner = owner; }
     void Render();
     void Render(float angle);
 
-    IC void SetPos(float left, float top) { vPos.set(left, top); }
+    IC void SetPos(float left, float top) { Change(vPos, Fvector2{left, top}); }
     IC float GetPosX() const { return vPos.x; }
     IC float GetPosY() const { return vPos.y; }
-    IC void SetTextureColor(u32 clr) { dwColor = clr; }
+    IC void SetTextureColor(u32 clr) { Change(dwColor, clr); }
     IC u32 GetTextureColor() const { return dwColor; }
     ui_shader& GetShader() { return hShader; }
 
@@ -55,12 +74,12 @@ public:
     CUIStaticItem();
     IC void SetSize(const Fvector2& sz)
     {
-        vSize.set(sz);
+        Change(vSize, sz);
         uFlags.set(flValidSize, true);
     }
     void SetTextureRect(const Frect& r)
     {
-        TextureRect = r;
+        Change(TextureRect, r);
         uFlags.set(flValidTextureRect, true);
     }
     const Frect& GetTextureRect() const { return TextureRect; };
@@ -69,7 +88,7 @@ public:
     void ResetHeadingPivot();
     IC bool GetFixedLTWhileHeading() const { return uFlags.test(flFixedLTWhileHeading); }
     Fvector2 GetHeadingPivot() const { return vHeadingPivot; }
-    IC void SetMirrorMode(EUIMirroring m) { eMirrorMode = m; }
+    IC void SetMirrorMode(EUIMirroring m) { Change(eMirrorMode, m); }
     IC EUIMirroring GetMirrorMode() const { return eMirrorMode; }
 
 private:

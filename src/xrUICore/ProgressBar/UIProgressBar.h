@@ -40,6 +40,8 @@ protected:
 
 protected:
     void UpdateProgressBar();
+    void ShowTicks(float share);
+    bool m_ticks{};
 
 public:
     CUIStatic m_UIProgressItem;
@@ -71,7 +73,11 @@ public:
     bool IsShownBackground() const { return m_UIBackgroundItem.GetVisible(); }
     void ShowBackground(bool status) { m_UIBackgroundItem.SetVisible(status); }
 
-    void UseGradient(bool status) { m_bUseGradient = status; }
+    void UseGradient(bool status)
+    {
+        m_bUseGradient = status;
+        UpdateProgressBar();
+    }
 
     // How Draw cuts and tints the fill, for the loading screen's own presenter (da_loading_presenter.h): the
     // orientation, and the tint by the progress where the bar has one (false: none).

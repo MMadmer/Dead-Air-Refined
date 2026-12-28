@@ -6,6 +6,27 @@ end
 function opt_gameplay:__finalize()
 end
 
+-- The rows of the game, of its weather, its screen and its windows, from configs\dead_air_x64_gameplay_options.ltx
+-- (dead_air_x64_option_list.script); the options window lays them on its pages. The rows others put into
+-- handler.gameplay_options come besides, on whichever page they belong to.
+local GAMEPLAY_LAYOUT = "dead_air_x64_gameplay_options.ltx"
+
+-- An add-on may have put an older script in place of the game's atmosfear_options.script, which knows no rows here: its own
+-- window stays the way to them.
+local function weather_window()
+	return atmosfear_options and not atmosfear_options.accept and atmosfear_options.af_options_dialog or nil
+end
+
+local function open_weather(handler)
+	if (handler.weather == nil) then
+		handler.weather = weather_window()()
+		handler.weather.owner = handler
+	end
+	handler.weather:SetCurrentValues()
+	handler.weather:ShowDialog(true)
+	handler:HideDialog()
+end
+
 function opt_gameplay:InitControls(x, y, xml, handler)
 	self:SetWndPos(vector2():set(x,y))
 	self:SetWndSize(vector2():set(738,416))
@@ -13,18 +34,16 @@ function opt_gameplay:InitControls(x, y, xml, handler)
 
 	self.scroll_v = xml:InitScrollView("tab_gameplay:scroll_v", self)
 	handler.gameplay_scroll_v = self.scroll_v
-	
-	--handler.gameplay_options["difficulty"] 			= {typ="list", tag="tab_gameplay:list_difficulty"}
 
-	handler.gameplay_options["tips"] 				= {typ="check", tag="tab_gameplay:check_tips"}
-	handler.gameplay_options["show_crosshair"] 		= {typ="check", tag="tab_gameplay:check_crosshair"}
-	handler.gameplay_options["dyn_crosshair"] 		= {typ="check", tag="tab_gameplay:check_dyn_crosshair"}
-	handler.gameplay_options["show_weapon"]			= {typ="check", tag="tab_gameplay:check_show_weapon"}
-	handler.gameplay_options["crosshair_distance"]	= {typ="check", tag="tab_gameplay:check_dist"}
-	handler.gameplay_options["important_save"]		= {typ="check", tag="tab_gameplay:check_important_save"}
-	handler.gameplay_options["crouch_toggle"]		= {typ="check", tag="tab_gameplay:check_crouch_toggle"}
-	handler.gameplay_options["hud_draw_info"]		= {typ="check", tag="tab_gameplay:check_hud_draw"}
-	handler.gameplay_options["hud_draw_map"]		= {typ="check", tag="tab_gameplay:check_map_draw"}
-	handler.gameplay_options["auto_continue_on_load"] = {typ="check", tag="tab_gameplay:check_auto_continue_on_load"}
-	handler.gameplay_options["show_tracers"]		= {typ="check", tag="tab_gameplay:check_show_tracers"}
+	self.apart, self.list = handler.lays_pages, self.scroll_v
+	self.layout = ini_file(GAMEPLAY_LAYOUT)
+	dead_air_x64_option_list.build(self, xml, handler, self.layout, "tab_gameplay", "mm_opt_gameplay", "ui_mm_%s_hint",
+		function(id) return id ~= "weather_window" or weather_window() ~= nil end)
+	if (self.rows.weather_window) then
+		handler:AddCallback("btn_weather_window", ui_events.BUTTON_CLICKED, function() open_weather(handler) end)
+	end
+end
+
+function opt_gameplay:Refresh()
+	dead_air_x64_option_list.refresh(self)
 end

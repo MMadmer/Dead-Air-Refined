@@ -32,10 +32,10 @@
 		<text>Action effects</text>
 	</string>
 	<string id="ui_mm_auto_continue_on_load">
-		<text>Continue after loading</text>
+		<text>Start right after loading</text>
 	</string>
 	<string id="ui_mm_auto_continue_on_load_hint">
-		<text>Starts the game as soon as loading finishes, without waiting for a key press.</text>
+		<text>The game starts without a key press.</text>
 	</string>
 	<string id="ui_mm_infinite_bolts">
 		<text>Infinite bolts</text>
@@ -53,7 +53,7 @@
 		<text>Weapon reacts to walls</text>
 	</string>
 	<string id="ui_mm_wall_reaction_hint">
-		<text>Close to a wall or another obstacle, the weapon is drawn back and its barrel is raised. While aiming, the weapon stays on the line of sight.</text>
+		<text>Close to a wall the weapon is drawn back and up.</text>
 	</string>
 	<string id="ui_mm_crosshair_dot">
 		<text>Dot crosshair</text>
@@ -65,7 +65,7 @@
 		<text>Pause in background</text>
 	</string>
 	<string id="ui_mm_instant_inventory">
-		<text>Instant inventory</text>
+		<text>Backpack without animation</text>
 	</string>
 	<string id="ui_mm_major_update_notice">
 		<text>Notify about major versions</text>
@@ -74,13 +74,13 @@
 		<text>Cursor speed</text>
 	</string>
 	<string id="ui_mm_cursor_sens_hint">
-		<text>Cursor speed in menus and the inventory. 1.00 matches the system cursor.</text>
+		<text>Cursor speed in windows. 1.00 is that of the system cursor.</text>
 	</string>
 	<string id="ui_mm_important_save_hint">
 		<text>The game saves itself at key moments of the story and of tasks.</text>
 	</string>
 	<string id="ui_mm_only_campfire_hint">
-		<text>You can save only next to a burning campfire - both quicksaves and saves from the menu.</text>
+		<text>Only quicksaves, and only at a burning campfire, which goes out after it.</text>
 	</string>
 	<string id="ui_mm_quicksave_cnt_hint">
 		<text>How many quicksaves are kept. When all are taken, a new one replaces the oldest.</text>
@@ -92,10 +92,10 @@
 		<text>How many mutants live in the Zone. After a change their number settles over several days of the game.</text>
 	</string>
 	<string id="ui_mm_heli_spawn_hint">
-		<text>Military helicopters appear in the Zone.</text>
+		<text>Military helicopters fly over the Zone. Takes effect after a save is loaded.</text>
 	</string>
 	<string id="ui_mm_fast_travel_hint">
-		<text>Fast travel to discovered points from the map spot menu of the PDA.</text>
+		<text>Travel to discovered points from the map of the PDA. Takes effect after a save is loaded.</text>
 	</string>
 	<string id="ui_mm_dynamic_news_hint">
 		<text>Stalkers post about events in the Zone to the common PDA channel: fights, finds, deaths of comrades.</text>
@@ -104,7 +104,7 @@
 		<text>Dead stalkers can carry money.</text>
 	</string>
 	<string id="ui_mm_release_dropped_items_hint">
-		<text>Removes dropped items and weapons over time, so the world does not fill up with junk and lose performance.</text>
+		<text>Dropped items disappear after a day, yours included.</text>
 	</string>
 	<string id="ui_mm_sleep_deprived_hint">
 		<text>Without sleep the character gets tired, and the longer he stays awake, the worse he feels. Regular sleep is needed.</text>
@@ -122,10 +122,10 @@
 		<text>The crosshair spreads while moving and shooting, showing the current dispersion of the weapon.</text>
 	</string>
 	<string id="ui_mm_crosshair_distance_hint">
-		<text>Shows the distance to whatever the crosshair points at.</text>
+		<text>The distance to the target under the crosshair.</text>
 	</string>
 	<string id="ui_mm_tips_hint">
-		<text>The crosshair is coloured by your relation to the target (enemy, neutral, friend); below it are the name and faction of a character, and up close the name of an item.</text>
+		<text>The name, faction and attitude of whoever the crosshair is on, and the name of an item nearby.</text>
 	</string>
 	<string id="ui_mm_hud_draw_info_hint">
 		<text>On-screen indicators: health, stamina, weapon and ammo.</text>
@@ -152,16 +152,16 @@
 		<text>Black bars at the top and bottom of the screen, as in a film.</text>
 	</string>
 	<string id="ui_mm_photomode_hint">
-		<text>Keeps the far background blurred, like a camera lens. Works with Depth of field switched on in the graphics settings.</text>
+		<text>Always blurs the far background. Works with Depth of field.</text>
 	</string>
 	<string id="ui_mm_extra_animations_hint">
-		<text>Dead Air scenes for actions that have no animation of their own - repairing gear, cleaning a weapon, lighting a campfire: fade, camera sway and sound.</text>
+		<text>A fade and a sound for actions without an animation of their own: repair, cleaning, lighting a campfire.</text>
 	</string>
 	<string id="ui_mm_hand_animation_hint">
 		<text>A short hand movement when you open a door or press a button.</text>
 	</string>
 	<string id="ui_mm_instant_inventory_hint">
-		<text>The inventory opens the moment the key is pressed, without waiting for the backpack to come off. The backpack scene still plays behind the window.</text>
+		<text>The backpack opens at once, without waiting for the animation.</text>
 	</string>
 	<string id="ui_mm_radio_mod_hint">
 		<text>Radios in camps play music.</text>
@@ -173,49 +173,49 @@
 		<text>A sound and a slight camera jolt when you raise the weapon to aim and lower it.</text>
 	</string>
 	<string id="ui_mm_crouch_toggle_hint">
-		<text>A press toggles crouching instead of holding it while the key is down.</text>
+		<text>A press crouches, another one stands up.</text>
 	</string>
 	<string id="ui_mm_pause_in_background_hint">
 		<text>The game pauses when its window loses focus, for example on Alt+Tab.</text>
 	</string>
 	<string id="ui_mm_localization_hint">
-		<text>Language of the game texts; takes effect after a restart. Only installed translations are listed.</text>
+		<text>Language of the texts. Changes after a restart.</text>
 	</string>
 	<string id="ui_mm_major_update_notice_hint">
-		<text>Tell when a new major version of the mod is out. Updates within the current version are always checked.</text>
+		<text>Tell about a new major version. Updates of the current one are always checked.</text>
 	</string>
 	<string id="ui_mm_debug_hud_hint">
 		<text>Debug information on screen. Available only in developer mode.</text>
 	</string>
 	<string id="ui_mm_damage_indicator">
-		<text>Damage direction indicator</text>
+		<text>Damage direction</text>
 	</string>
 	<string id="ui_mm_damage_indicator_hint">
-		<text>When you take damage, an arc appears around the crosshair on the side the hit came from. The more of your maximum health it takes, the brighter it is and the longer it stays.</text>
+		<text>An arc around the crosshair on the side the hit came from.</text>
 	</string>
 	<string id="ui_mm_community_links">
 		<text>Mod communities in the menu</text>
 	</string>
 	<string id="ui_mm_community_links_hint">
-		<text>Shows the icons of the mod's communities in the main menu and the pause menu. A click on an icon opens the page in the browser.</text>
+		<text>Icons of the mod's communities in the main menu and the pause menu.</text>
 	</string>
 	<string id="ui_mm_item_icons_3d">
 		<text>3D Item Icons</text>
 	</string>
 	<string id="ui_mm_item_icons_3d_hint">
-		<text>Items in the inventory, trade, loot and upgrade windows are shown by their models with the attachments they carry. Items without a model of their own keep the drawn icon.</text>
+		<text>Items in the windows are shown as their models with the attachments on them.</text>
 	</string>
 	<string id="ui_mm_seasonal_screens">
 		<text>Seasonal Screens</text>
 	</string>
 	<string id="ui_mm_seasonal_screens_hint">
-		<text>Holiday and seasonal backgrounds of the main menu, the pause menu and the loading screen on their dates.</text>
+		<text>Holiday and seasonal backgrounds of the menu and of loading.</text>
 	</string>
 	<string id="ui_mm_dialog_position">
 		<text>Dialog window</text>
 	</string>
 	<string id="ui_mm_dialog_position_hint">
-		<text>Where the conversation window stands on the screen: at the left edge, in the middle or at the right edge.</text>
+		<text>Where the conversation window stands.</text>
 	</string>
 	<string id="ui_mm_dialog_position_left">
 		<text>Left</text>

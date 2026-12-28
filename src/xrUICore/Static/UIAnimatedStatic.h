@@ -25,6 +25,8 @@ struct CUIFrames
 
 class CUIAnimatedStatic final : public CUIStatic
 {
+    using inherited = CUIStatic;
+
     CUIFrames m_frames;
     u32 m_frame{};
     u32 m_elapsed{}; // since the first frame, in milliseconds

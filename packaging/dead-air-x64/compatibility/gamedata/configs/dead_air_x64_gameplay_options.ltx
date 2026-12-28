@@ -1,51 +1,79 @@
-; Options -> Game: how the list is laid out (ui_mm_opt_main.script, BuildGameplayList).
+; Options: the rows of the game, its weather, its screen and its windows (scripts\ui_mm_opt_gameplay.script). How a row
+; is written is said in scripts\dead_air_x64_option_list.script, where it lies in dead_air_x64_option_pages.ltx. The
+; hint of a row is the string ui_mm_<row>_hint.
 ;
-; The rows come from whoever adds them to the options dialog: the engine's switches, the base game,
-; add-ons, XMS modules. The code knows none of them by name; this file only says where they go. A
-; key that nothing added is skipped silently, so the file may describe more than is installed.
-;
-; A row finds its subsection, first match wins:
-;   1. the option's own `group` field - an add-on can set it when it adds the option;
-;   2. the rows lists of the [group_<id>] sections below;
-;   3. the prefix of its caption, "Prefix: Name" - that prefix becomes a subsection of its own;
-;   4. the last subsection of [groups].
-; The caption is shown without such a prefix. The header of a subsection is the string
-; ui_mm_grp_<id>; the hint of a row is the string ui_mm_<option>_hint, or the option's `hint` field.
+; Besides these rows there are those which the base game, add-ons and modules put into gameplay_options of the options
+; dialog (the script callback opt_menu_on_init). Nobody here knows them by name; one with the name of a row below
+; takes its place. Such a row finds its section, first match wins:
+;   1. the option's own field `group`: a section of dead_air_x64_option_pages.ltx or a new one;
+;   2. the lists of dead_air_x64_option_pages.ltx;
+;   3. the prefix of its caption, "Prefix: Name": it becomes a section of its own;
+;   4. the section "misc".
+; Its hint is the field `hint` or the string ui_mm_<option>_hint.
 
-; Subsections, in this order. Lists rather than one key per line: the engine hands the lines of a
-; section back sorted, and a module's .ltxp can append to a list (+order = ...).
+[rows]
+; how the game is played
+infinite_bolts      = check, g_infinite_bolts
+rain_douses_fires   = check, dar_rain_douses_fires
+important_save      = check, g_important_save, node=tab_gameplay:check_important_save
+zone_speed          = own
+blowout             = own
+psi_storm           = own
+fallout             = own
+multi_item_pickup   = check, g_multi_item_pickup
+unload_ammo         = check, g_unload_ammo_after_pick_up
+left_handed         = check, hud_left_handed
+wall_reaction       = check, hud_wall_reaction
+first_person_death  = check, g_first_person_death
+; the weather
+season              = choice, r__season, calendar:ui_mm_season_calendar, game:ui_mm_season_game, january:ui_mm_season_january, february:ui_mm_season_february, march:ui_mm_season_march, april:ui_mm_season_april, may:ui_mm_season_may, june:ui_mm_season_june, july:ui_mm_season_july, august:ui_mm_season_august, september:ui_mm_season_september, october:ui_mm_season_october, november:ui_mm_season_november, december:ui_mm_season_december
+season_day          = own, r__season_day
+season_daylight     = check, r__season_daylight
+season_weather      = check, r__season_weather
+moon_phase          = own
+period              = own
+; There only while an add-on's own window of the weather takes the place of the rows above.
+weather_window      = button, btn_weather_window, text=st_da_colors_open
+; the screen of the game
+hud_draw            = check, hud_draw
+hud_vitals          = own, hud_vitals
+hud_draw_map        = check, hud_draw_map, node=tab_gameplay:check_map_draw
+hud_belt            = check, hud_belt
+hud_safe_area       = track, hud_safe_area, percent, int=1, step=1
+crosshair           = own, hud_crosshair
+dyn_crosshair       = check, cl_dynamiccrosshair, node=tab_gameplay:check_dyn_crosshair, needs=crosshair, off=ui_mm_no_crosshair_hint
+tips                = check, hud_info, node=tab_gameplay:check_tips, needs=crosshair, off=ui_mm_no_crosshair_hint
+crosshair_distance  = check, hud_crosshair_dist, node=tab_gameplay:check_dist, needs=crosshair, off=ui_mm_no_crosshair_hint
+damage_indicator    = check, dar_damage_indicator
+show_tracers        = check, g_use_tracers, node=tab_gameplay:check_show_tracers
+; the windows
+theme               = own, ui_theme
+interface_colors    = button, btn_interface_colors, text=st_da_colors_open, run=dar_ui_colors
+ui_scale            = track, ui_scale, percent, int=1, step=5
+dialog_position     = choice, dar_dialog_position, 0:ui_mm_dialog_position_left, 1:ui_mm_dialog_position_center, 2:ui_mm_dialog_position_right
+item_icons_3d       = check, ui_icons_3d
+instant_inventory   = check, dar_instant_inventory
+marks_caches        = own
+marks_places        = own
+marks_side_tasks    = own
+marks_people        = own
+lessons             = check, ui_lessons
+lessons_forget      = button, btn_lessons_forget, text=st_opt_lessons_again, run=ui_lessons_forget, once=1
+inv_hotkeys         = check, ui_inv_hotkeys
+; the program and its menu
+pause_in_background = check, g_pause_in_background
+major_update_notice = check, dar_major_update_notice
+debug_menu          = check, dar_debug_menu
+auto_continue_on_load = check, auto_continue_on_load, node=tab_gameplay:check_auto_continue_on_load
+loading_stages      = check, g_loading_stages
+seasonal_screens    = check, xms_seasonal_screens
+community_links     = check, dar_community_links
+
+; Sections of modules: +order = <id>, [group_<id>] +rows = <row>.
 [groups]
-order = saves, world, survival, crosshair, interface, animations, sound, controls, misc
+order =
 
-; Rows of each subsection, in this order. Rows not listed come after them, alphabetically.
-[group_saves]
-rows = important_save, only_campfire, quicksave_cnt, auto_continue_on_load
-
-[group_world]
-rows = zone_speed, alife_stalker_pop, alife_mutant_pop, heli_spawn, fast_travel, dynamic_news, lootmoney_option, release_dropped_items
-
-[group_survival]
-rows = sleep_deprived, use_battery, mechanic_feature, infinite_bolts
-
-[group_crosshair]
-rows = show_crosshair, dyn_crosshair, crosshair_dot, crosshair_distance, tips
-
-[group_interface]
-rows = interface_colors, item_icons_3d, hud_draw_info, hud_draw_map, mask_hud, show_enemy_health, damage_indicator, show_tracers, ground_items, show_weapon, dialog_position, letterbox, photomode, community_links, seasonal_screens
-
-[group_animations]
-rows = extra_animations, hand_animation, left_handed, wall_reaction, instant_inventory
-
-[group_sound]
-rows = radio_mod, heli_engine_sound, aim_animation
-
-[group_controls]
-rows = crouch_toggle, cursor_sens, pause_in_background
-
-[group_misc]
-rows = localization, major_update_notice, debug_menu
-
-; Rows that do nothing in this game; they are taken out of the options.
+; Switches of gameplay_options that are not shown, <option> = [<the value it is given for good>].
 [hidden]
 ; Revolution II (DAR2): "NPCs rob stashes" - nothing reads the switch, the stash thieves run anyway.
 npc_steal_box
@@ -55,16 +83,74 @@ consumable_animation
 ; Fights far from the player: the life of the Zone has one simulation, which fights them by itself. The
 ; key enable_offline_battles of axr_options.ltx stays readable for scripts.
 offline_battles
+; A helicopter always sounds; how loud, the volume of the sounds says.
+heli_engine_sound = true
 
 ; List options that pick the language of the texts. They offer only the translations actually
 ; installed, and are left out when there is one.
 [language_lists]
 localization
 
-; Captions that read wrong once the rows around them change. <option> = string id of the caption.
+; Names of rows and of options of others; without a line here ui_mm_<row>.
 [captions]
-; Its pair, "Animations: new", is gone (see [hidden]); what is left is the stock scenes of actions.
-extra_animations = ui_mm_da_extra_animations
-; The numbers of people and mutants act during the whole game now, not at its start alone.
-alife_stalker_pop = ui_mm_zone_people
-alife_mutant_pop = ui_mm_zone_mutants
+only_campfire         = ui_mm_da_only_campfire
+use_battery           = ui_mm_da_use_battery
+lootmoney_option      = ui_mm_da_lootmoney
+fast_travel           = ui_mm_da_fast_travel
+rain_douses_fires     = ui_mm_da_rain_douses_fires
+quicksave_cnt         = ui_mm_da_quicksave_cnt
+alife_stalker_pop     = ui_mm_zone_people
+alife_mutant_pop      = ui_mm_zone_mutants
+release_dropped_items = ui_mm_da_release_dropped_items
+blowout               = st_cap_af_blowout
+psi_storm             = st_cap_af_psi_storm
+fallout               = ui_mm_da_fallout
+multi_item_pickup     = ui_mm_da_multi_item_pickup
+unload_ammo           = ui_mm_da_unload_ammo
+aim_animation         = ui_mm_da_aim_animation
+extra_animations      = ui_mm_da_extra_animations
+hand_animation        = ui_mm_da_hand_animation
+first_person_death    = ui_mm_da_first_person_death
+season                = ui_mm_grp_af_season
+season_day            = ui_mm_af_season_day
+season_daylight       = ui_mm_da_season_daylight
+season_weather        = ui_mm_af_season_weather
+moon_phase            = st_cap_moon_phases
+period                = ui_mm_grp_af_periods
+weather_window        = ui_mm_page_weather
+hud_draw              = ui_mm_da_hud_draw
+hud_vitals            = ui_mm_da_hud_vitals
+hud_belt              = ui_mm_da_hud_belt
+mask_hud              = ui_mm_da_mask_hud
+hud_safe_area         = ui_mm_da_hud_safe_area
+crosshair             = ui_mm_da_crosshair
+dyn_crosshair         = ui_mm_da_dyn_crosshair
+tips                  = ui_mm_da_tips
+show_enemy_health     = ui_mm_da_enemy_health
+ground_items          = ui_mm_da_ground_items
+dynamic_news          = ui_mm_da_dynamic_news
+letterbox             = ui_mm_da_letterbox
+photomode             = ui_mm_da_photomode
+radio_mod             = ui_mm_da_radio_mod
+theme                 = ui_mm_da_theme
+ui_scale              = ui_mm_da_ui_scale
+marks_caches          = ui_mm_da_marks_caches
+marks_places          = ui_mm_da_marks_places
+marks_side_tasks      = ui_mm_da_marks_side_tasks
+marks_people          = ui_mm_da_marks_people
+lessons               = ui_mm_da_lessons
+lessons_forget        = ui_mm_da_lessons_forget
+inv_hotkeys           = ui_mm_da_inv_hotkeys
+localization          = ui_mm_da_language
+loading_stages        = ui_mm_da_loading_stages
+
+; The weather's hints are shared with its own window.
+[hints]
+blowout          = st_da_x64_weather_hint_enable_blowout
+psi_storm        = st_da_x64_weather_hint_enable_psi_storm
+fallout          = st_da_x64_weather_hint_enable_fallout
+season           = st_da_x64_weather_hint_season
+season_day       = st_da_x64_weather_hint_season_day
+season_daylight  = st_da_x64_weather_hint_season_daylight
+season_weather   = st_da_x64_weather_hint_season_weather
+period           = st_da_x64_weather_hint_period

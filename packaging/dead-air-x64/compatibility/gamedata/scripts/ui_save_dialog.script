@@ -1,0 +1,348 @@
+-- File:        UI_SAVE_DIALOG.SCRIPT
+-- Description: Save Dialog for STALKER
+-- Created:     27.9.2004
+-- Author:      Serhiy Vynnychenko (narrator@gsc-game.kiev.ua)
+-- Copyright:   2004 GSC Game World
+-- Version:     1.0
+-- Modified:    Serhiy Pryshchepa (peacemaker@gsc-game.kiev.ua)
+local saved_game_extension = ui_load_dialog.saved_game_extension
+
+-- what a name of a save may not hold, as patterns
+local illegal = { [[/]],[[%.]],[[\]],[[%%]],[[%?]],[[%*]],[[:]],[[|]],[["]],[[<]],[[>]],"%^","%(","%)","%[","%]" }
+
+class "save_item" (CUIListBoxItem)
+
+function save_item:__init(height) super(height)
+	self:SetTextColor	(GetARGB(255, 170, 170, 170))
+	self.fn				= self:GetTextItem()
+	self.fn:SetFont		(GetFontLetterica18Russian())
+	self.fn:SetEllipsis	(true)
+end
+
+class "save_dialog" (CUIScriptWnd)
+
+function save_dialog:__init() super()
+	self:InitControls	()
+	self:InitCallBacks	()
+end
+
+function save_dialog:__finalize()
+
+end
+
+function save_dialog:FillList()
+	self.list_box:RemoveAll()
+	local flist = getFS():file_list_open_ex("$game_saves$",bit_or(FS.FS_ListFiles,FS.FS_RootOnly),"*"..saved_game_extension)
+	local f_cnt = flist:Size()
+
+	flist:Sort(FS.FS_sort_by_modif_down)
+
+	for	it=0, f_cnt-1 	do
+		local file		=	flist:GetAt(it)
+		local file_name = string.sub(file:NameFull(), 0, (string.len(file:NameFull()) - string.len(saved_game_extension)))
+		local date_time = "[" .. file:ModifDigitOnly() .. "]"
+		self:AddItemToList(file_name, date_time)
+	end
+
+	self.taken = nil
+	self:ShowTaken()
+	self.editbox:SetText(ready_name())
+	if self.new_shot then
+		self.new_shot:SetFrame()
+	end
+	self:BackToName()
+end
+
+-- Where the actor is and the time of the day, for a player who has no name of his own to give.
+function ready_name()
+	local hour = level.get_time_hours()
+	local part = hour < 5 and "night" or hour < 11 and "morning" or hour < 18 and "day" or hour < 22 and "evening" or "night"
+	local name = game.translate_string(level.name()) .. ", " .. game.translate_string("st_dax64_save_" .. part)
+	for i=1,#illegal do
+		name = string.gsub(name, illegal[i], "")
+	end
+
+	local free, number = name, 1
+	while getFS():exist("$game_saves$", free .. saved_game_extension) do
+		number = number + 1
+		free = name .. " " .. number
+	end
+	return free
+end
+
+-- The player begins with the name; the gamepad stands on it, a keyboard writes at once.
+function save_dialog:BackToName()
+	self:SetPadEntry(self.editbox)
+	if not gamepad_in_use() then
+		self.editbox:CaptureFocus(true)
+	end
+end
+
+function save_dialog:InitControls()
+	self:SetWndRect(Frect():set(0,0,1024,768))
+
+	self.list_file_font = GetFontMedium()
+	self.list_date_font = GetFontMedium()
+
+	local xml = CScriptXmlInit()
+	xml:ParseFile("ui_mm_save_dlg.xml")
+	self.xml = xml
+
+	local ctrl
+
+	-- A layout with a row for a save shows its picture there, that of the save whose name is taken behind the window, and beside
+	-- the name what is saved now.
+	self.pictured					= xml:NodeExist("save_row") and xml:NodeExist("shot")
+	if self.pictured then
+		xml:InitStatic				("background", self)
+		self.shot					= xml:InitSaveShot("shot", self)
+	else
+		xml:InitWindow				("background", 0, self)
+	end
+
+	ctrl							= CUIWindow()
+	xml:InitWindow					("file_item:main", 0, ctrl)
+
+	self.file_item_main_sz			= vector2():set(ctrl:GetWidth(),ctrl:GetHeight())
+
+	xml:InitWindow					("file_item:fn",0,ctrl)
+	self.file_item_fn_sz			= vector2():set(ctrl:GetWidth(),ctrl:GetHeight())
+
+	xml:InitWindow					("file_item:fd",0,ctrl)
+	self.file_item_fd_sz			= vector2():set(ctrl:GetWidth(),ctrl:GetHeight())
+
+
+	self.form = xml:InitStatic		("form", self)
+
+	xml:InitTextWnd					("form:caption", self.form)
+
+	if xml:NodeExist("form:new_shot") then
+		self.new_shot				= xml:InitSaveShot("form:new_shot", self.form)
+	end
+
+	self.editbox					= xml:InitEditBox("form:edit", self.form)
+	self:Register					(self.editbox, "edit_filename")
+
+	self.list_box = xml:InitListBox	("form:list", self.form)
+	self.list_box:ShowSelectedItem	(true)
+	self:Register					(self.list_box, "list_window")
+	self:SetPadPages				(self.list_box)
+
+	ctrl = xml:Init3tButton			("form:btn_save", self.form)
+	self:Register					(ctrl, "button_ok")
+
+	self.btn_del = xml:Init3tButton	("form:btn_delete",	self.form)
+	self:Register					(self.btn_del, "button_del")
+
+	ctrl = xml:Init3tButton			("form:btn_cancel",	self.form)
+	self:Register					(ctrl, "button_cancel")
+
+	self.message_box				= CUIMessageBoxEx()
+	self:Register					(self.message_box,"message_box")
+
+	self.mbox_mode					= 0
+end
+
+function save_dialog:InitCallBacks()
+    -- main frame buttons
+	self:AddCallback("button_ok",     ui_events.BUTTON_CLICKED, 			self.OnButton_ok_clicked,		self)
+	self:AddCallback("button_cancel", ui_events.BUTTON_CLICKED, 			self.OnButton_cancel_clicked,	self)
+	self:AddCallback("button_del",	  ui_events.BUTTON_CLICKED,             self.OnButton_del_clicked,	self)
+
+	self:AddCallback("message_box", ui_events.MESSAGE_BOX_YES_CLICKED,		self.OnMsgYes,					self)
+	self:AddCallback("message_box", ui_events.MESSAGE_BOX_NO_CLICKED,		self.OnMsgNo,					self)
+	self:AddCallback("message_box", ui_events.MESSAGE_BOX_OK_CLICKED,		self.OnMsgNo,					self)
+	self:AddCallback("list_window", ui_events.LIST_ITEM_SELECT, 			self.ShowTaken,					self)
+	self:AddCallback("list_window", ui_events.LIST_ITEM_CLICKED, 			self.OnListItemClicked,			self)
+end
+
+function save_dialog:Chosen()
+	if self.list_box:GetSize() > 0 then
+		return self.list_box:GetSelectedItem()
+	end
+end
+
+-- A click or A takes the name of a save: it is the one that is written over or deleted.
+function save_dialog:OnListItemClicked()
+	local item = self:Chosen()
+	if item == nil then return end
+
+	self.taken = item.fn:GetText()
+	self.editbox:SetText(self.taken)
+	self:ShowTaken()
+end
+
+function save_dialog:ShowTaken()
+	local item = self:Chosen()
+	local taken = item ~= nil and item.fn:GetText() == self.taken
+	self.btn_del:Enable(taken)
+	if self.pictured then
+		self.shot:SetSave(taken and self.taken or "")
+	end
+end
+
+-- The save a question is about.
+function save_dialog:Mark(name)
+	for i=0,self.list_box:GetSize()-1 do
+		local item = self.list_box:GetItemByIndex(i)
+		if item.row then
+			item.row:SetMarked(item.fn:GetText() == name)
+		end
+	end
+end
+
+function save_dialog:OnMsgYes()
+	self:Mark(nil)
+	if self.mbox_mode == 1 then
+		self:SaveFile(self.new_save)
+		self:Leave()
+	elseif self.mbox_mode == 2 then
+		self:delete_selected_file()
+	end
+	self.mbox_mode = 0
+end
+
+function save_dialog:OnMsgNo()
+	self:Mark(nil)
+	if self.mbox_mode ~= 2 then
+		self:BackToName()
+	end
+	self.mbox_mode = 0
+end
+
+function save_dialog:OnButton_del_clicked()
+	local item = self:Chosen()
+	if item == nil or item.fn:GetText() ~= self.taken then return end
+
+	self.mbox_mode = 2
+	self:Mark(self.taken)
+	ui_load_dialog.ask_beside(self.form, self.message_box, "message_box_delete_file_name")
+end
+
+function save_dialog:delete_selected_file()
+	local item = self:Chosen()
+	if item == nil then return end
+
+	local index = self.list_box:GetSelectedIndex()
+	ui_load_dialog.delete_save_game(item.fn:GetText())
+
+	self.list_box:RemoveItem(item)
+	if self.list_box:GetSize() > 0 then
+		self.list_box:SetSelectedIndex(math.min(index, self.list_box:GetSize() - 1))
+	end
+	self.taken = nil
+	self.editbox:SetText(ready_name())
+	self:ShowTaken()
+end
+
+function save_dialog:OnButton_ok_clicked()
+	-- Get file name
+	self.new_save		= self.editbox:GetText()
+
+	for i=1,#illegal do
+		if (string.find(self.new_save,illegal[i])) then
+			self.mbox_mode = 0
+			ui_load_dialog.ask_beside(self.form, self.message_box, "message_box_illegal_file_name")
+			return
+		end
+	end
+
+	-- check for empty name
+	if string.len(self.new_save) == 0 then
+		self.mbox_mode = 0
+		ui_load_dialog.ask_beside(self.form, self.message_box, "message_box_empty_file_name")
+		return
+	end
+
+	-- check for match name
+	if getFS():exist("$game_saves$", self.new_save .. saved_game_extension ) ~= nil then
+		self.mbox_mode = 1
+		self:Mark(self.new_save)
+		ui_load_dialog.ask_beside(self.form, self.message_box, "message_box_file_already_exist")
+		return
+	end
+
+	self:SaveFile(self.new_save)
+	self:Leave()
+end
+
+function save_dialog:OnButton_cancel_clicked()
+	self:Leave()
+end
+
+function save_dialog:Leave()
+	self.editbox:CaptureFocus(false)
+	self.owner:ShowDialog(true)
+	self:HideDialog()
+	self.owner:Show(true)
+	-- the pictures are let go with the rows
+	self.list_box:RemoveAll()
+	self:ShowTaken()
+end
+
+function save_dialog:OnKeyboard(dik, keyboard_action)  --virtual function
+	if (keyboard_action == ui_events.WINDOW_KEY_PRESSED) then
+		-- These are the window's own while a name is written, too.
+		if (dik == DIK_keys.DIK_ESCAPE) then
+			self:OnButton_cancel_clicked()
+			return true
+		elseif (dik == DIK_keys.DIK_RETURN) then
+			self.editbox:CaptureFocus(false)
+			self:OnButton_ok_clicked()
+			return true
+		elseif (dik == DIK_keys.DIK_UP) or (dik == DIK_keys.DIK_DOWN) then
+			if ui_load_dialog.step_list(self.list_box, dik == DIK_keys.DIK_UP and -1 or 1) then
+				self:OnListItemClicked()
+			end
+			return true
+		end
+	end
+
+	if CUIScriptWnd.OnKeyboard(self,dik,keyboard_action) then
+		return true
+	end
+	if (keyboard_action ~= ui_events.WINDOW_KEY_PRESSED) then
+		return false
+	end
+
+	if dik_to_bind(dik) == key_bindings.kQUIT then
+		self:OnButton_cancel_clicked()
+	elseif (dik == DIK_keys.DIK_DELETE) then
+		self:OnButton_del_clicked()
+	else
+		return false
+	end
+	return true
+end
+
+function save_dialog:AddItemToList(file_name, date_time)
+	local _itm			= save_item(self.file_item_main_sz.y)
+	_itm:SetWndSize		(self.file_item_main_sz)
+
+	_itm.fn:SetWndPos	(vector2():set(0,0))
+	_itm.fn:SetWndSize	(self.file_item_fn_sz)
+	_itm.fn:SetText		(file_name)
+
+	_itm.fage			= _itm:AddTextField(date_time, self.file_item_fd_sz.x)
+	_itm.fage:SetFont	(GetFontLetterica16Russian())
+	_itm.fage:SetWndPos	(vector2():set(self.file_item_fn_sz.x+4, 0))
+
+	-- The words stay the row's name for the scripts.
+	if self.pictured then
+		_itm.fn:Show	(false)
+		_itm.fage:Show	(false)
+		_itm.row		= self.xml:InitSaveRow("save_row", _itm)
+		_itm.row:SetSave(file_name)
+	end
+
+	self.list_box:AddExistingItem(_itm)
+end
+
+function save_dialog:SaveFile(fileName)
+	if nil~= fileName then
+		-- clear excess corpses everytime player saves
+		--release_body_manager.get_release_body_manager():clear(nil,nil,true)
+		local console = get_console()
+		console:execute("save " .. fileName)
+	end
+end

@@ -1,36 +1,36 @@
--- The options pages that are one list - Video, Sound, Controls, and the pages of the weather dialog
--- (atmosfear_options.script) - built alike: a subsection header per group, a row per setting with the
--- caption on the left and the control in one column on the right (a slider's number beside it), a
--- hover hint on every row. Which rows there are, in which subsection and order, is data - a layout
--- ltx per page:
+-- The rows of the options: a name on the left, a control in one column on the right. The pages of the options window
+-- (dead_air_x64_option_pages.script puts the rows on them) and the pages of the weather window (atmosfear_options.script)
+-- are made of them. Which rows there are is data, a layout ltx per source of rows:
 --
---   [rows]             <row> = <control>, <command>[, <third>]
---                        list, check, track - the page's node <control>_<row>, whose options_item
---                          binds it to <command>; a track with a <third> (a format) shows its value
---                          beside it. A row whose command the game lacks is left out: a combo bound
---                          to a missing command stops the game.
---                        button - the node button_<row>, registered with the dialog as <command>,
---                          the name its click callback listens to.
---                        script - a control another script builds on this page, the dialog's member
---                          <command>; <third> names the member holding its own caption, which is
---                          hidden. The node place_<row> places it in its row and gives the row's
---                          height. It joins the list when the dialog calls adopt_script_rows, after
---                          the rows built here: keep such rows in the last subsections.
---   [groups] order     subsections in this order; the header is the string ui_mm_grp_<id>.
---   [group_<id>] rows  rows of a subsection in this order. A row of [rows] that no subsection lists
---                      goes to the end of the last one.
---   [captions]         <row> = caption string id; a row without a line here uses ui_mm_<row>.
+--   [rows]             <row> = <kind>, <what it changes>[, <format>][, <field>=<value>, ...]
+--                        list, check, track - a console command. The control is the node <kind>_<row> of the source's
+--                          node in the xml, or the node of the field node=, whose options_item binds it to the command;
+--                          without such a node it is made from the template <kind> of the node option_list and bound
+--                          here. A row whose command the game lacks is left out. The <format> of a track is how its
+--                          number is written: string.format's, or "percent" (of 1; of 100 with int=1).
+--                        choice - a console command too, a list of the values the row names: <value>:<string id>, ...
+--                        button - with run=<console command>, else registered with the dialog under the second word,
+--                          the name its click callback listens to. text=<string id> is written on it.
+--                        script - a control another script builds on the page, the dialog's member of the second word;
+--                          the third names the member with its own caption, which is hidden. The node place_<row>
+--                          places it in its row.
+--                        own - a row dead_air_x64_option_rows.script knows by its id.
+--                      Fields: depend= what a change needs (vid, snd, ui, restart, runtime); step=, min=, max=, int=1 of
+--                        a track; zero=<string id> written in place of its 0; needs=<row> closes the row while that one
+--                        is off, part=gyro, triggers or light while the gamepad has none, off=<string id> says why;
+--                        behind=<row> hides it: that row sets it; tokens=<n> leaves out a list with fewer values;
+--                        stays=1: the defaults of the page leave it as it is; default= of a script row, a number;
+--                        once=1 closes a button that was pressed; alone=1: only where the source is a page of its own.
+--   [captions]         <row> = string id of its name; without a line here ui_mm_<row>.
+--   [hints]            <row> = string id of what is said about it; without a line here the source's own rule.
+--   [groups] order, [group_<id>] rows   sections of the source's own, besides those of dead_air_x64_option_pages.ltx.
 --
--- Lists rather than one key per line: the engine hands the lines of a section back sorted, and a
--- module's .ltxp can append to a list (+order = ..., +rows = ...). The hint of a row is the string
--- <page's hint prefix><row>. The headers, rows, captions and numbers are the templates of the node
--- option_list of the dialog's xml (ui_mm_opt*.xml, ui_mm_atmosfear_options*.xml); the controls are
--- nodes of the page's own node. A page whose controls are not bound to console commands builds its
--- rows itself with init, groups, add_header, new_row and commit_row.
+-- Lists rather than one key per line: the engine hands the lines of a section back sorted, and a module's .ltxp can
+-- append to a list (+order = ..., +rows = ...).
 --
--- A page built here holds list (the scroll list), rows (<row> -> { id, wnd, caption, ctrl, kind,
--- group, hint, shown_hint, enabled, readout }), order (row ids top to bottom), headers (group ids
--- top to bottom), readouts, specs and captions (the layout's [rows] and [captions]).
+-- A source holds rows (<row> -> { id, wnd, caption, ctrl, kind, group, hint, shown_hint, enabled, readout, spec }), order
+-- (row ids top to bottom), specs, captions and hints. With page.apart its rows lie in no list: whoever asked for them
+-- puts them where they belong. A page that builds its rows itself uses init, add_header, new_row and commit_row.
 
 local TEMPLATES = "option_list"
 
@@ -57,7 +57,7 @@ function ini_map(ini, section)
 	return map
 end
 
--- translate_string answers a missing id with the id itself. Asked every frame for greyed rows.
+-- translate_string answers a missing id with the id itself.
 local known_strings = {}
 function has_string(id)
 	if (known_strings[id] == nil) then
@@ -67,205 +67,380 @@ function has_string(id)
 	return known_strings[id]
 end
 
--- A subsection header at the end of the list; the rows committed after it belong to it.
-function add_header(page, xml, group_id, title)
+-- "Prefix: Name" -> "Prefix", "Name". Names of rows carry such a prefix to say where they belong; under a header of their
+-- own it is noise. Only a short head counts as one.
+function split_caption(text)
+	local prefix, name = string.match(text, "^([^:]+):%s+(.+)$")
+	if (prefix and string.len(prefix) <= 24) then
+		return prefix, name
+	end
+	return nil, text
+end
+
+-- A number as the language of the texts writes it.
+function said_number(text)
+	return (string.gsub(tostring(text), "%.", game.translate_string("st_opt_decimal")))
+end
+
+-- "track, fov, %.0f, step=1" -> { kind = "track", command = "fov", third = "%.0f", step = "1", fields = { ... } }
+function spec_of(value)
+	local spec = { fields = {} }
+	for field in string.gmatch(value .. ",", "%s*([^,]-)%s*,") do
+		local key, said = string.match(field, "^(%l+)=(.*)$")
+		if (key) then
+			spec[key] = said
+		elseif (field ~= "") then
+			spec.fields[#spec.fields + 1] = field
+		end
+	end
+	spec.kind, spec.command, spec.third = spec.fields[1], spec.fields[2], spec.fields[3]
+	return spec
+end
+
+-- A header not yet in a list: the name of a section and the steel line after it.
+function header_window(xml, title)
 	local header = xml:InitStatic(TEMPLATES .. ":templ_header", nil)
-	xml:InitStatic(TEMPLATES .. ":cap_header", header):TextControl():SetText(game.translate_string(title or ("ui_mm_grp_" .. group_id)))
+	local caption = xml:InitStatic(TEMPLATES .. ":cap_header", header)
+	caption:TextControl():SetText(game.translate_string(title))
+	if (xml:NodeExist(TEMPLATES .. ":rule_header")) then
+		caption:AdjustWidthToText()
+		local rule = xml:InitStatic(TEMPLATES .. ":rule_header", header)
+		local from = caption:GetWndPos().x * 1.4 + caption:GetWidth()
+		rule:SetWndPos(vector2():set(from, rule:GetWndPos().y))
+		rule:SetWndSize(vector2():set(math.max(header:GetWidth() - from, 0), rule:GetHeight()))
+	end
+	return header
+end
+
+-- A section's header at the end of the list; the rows committed after it belong to it.
+function add_header(page, xml, group_id, title)
+	local header = header_window(xml, title or ("ui_mm_grp_" .. group_id))
 	page.list:AddWindow(header, true)
 	page.headers[#page.headers + 1] = group_id
 	page.current_group = group_id
 	return header
 end
 
--- A row not yet in the list: its window, caption and hint. The control goes into row.wnd before
--- commit_row, so a taller control can still make the row taller. caption_node and row_node replace
--- the templates' caption and row, for a row laid out differently.
+-- A row not yet in the list: its window, name and hint. The control goes into row.wnd before commit_row. caption_node and
+-- row_node replace the templates' name and row, for a row laid out differently. The name may be a string id or a text.
 function new_row(page, xml, id, group_id, caption, hint, caption_node, row_node)
-	local wnd = xml:InitStatic(row_node or (TEMPLATES .. ":templ_item"), nil)
-	local cap = xml:InitStatic(caption_node or (TEMPLATES .. ":cap_item"), wnd)
+	local wnd = xml:InitOptionRow(row_node or (TEMPLATES .. ":templ_item"), caption_node or (TEMPLATES .. ":cap_item"), nil)
+	local cap = wnd:Caption()
 	cap:TextControl():SetText(game.translate_string(caption))
 
-	local row = { id = id, wnd = wnd, caption = cap, group = group_id, enabled = true }
+	-- A name of two lines makes the row higher; its controls go down with the middle.
+	local height = wnd:GetHeight()
+	cap:AdjustHeightToText()
+	local text, down = cap:GetHeight(), 0
+	if (text > height * 0.8) then
+		wnd:SetHeight(text + height * 0.5)
+		down = (wnd:GetHeight() - height) * 0.5
+	end
+	cap:SetHeight(wnd:GetHeight() - 2 * cap:GetWndPos().y)
+
+	local row = { id = id, wnd = wnd, caption = cap, group = group_id, enabled = true, down = down, apart = page.apart }
 	row.hint = has_string(hint) and hint or ""
 	row.shown_hint = row.hint
-	wnd:SetHint(row.hint)
+	if not (page.apart) then
+		wnd:SetHint(row.hint)
+	end
 	return row
 end
 
--- Puts a row at the end of the list, under its subsection's header.
-function commit_row(page, xml, row)
-	if (page.current_group ~= row.group) then
-		add_header(page, xml, row.group)
+-- A control made in the row stands on its middle line.
+function settle(row, ctrl)
+	if (row.down ~= 0) then
+		local pos = ctrl:GetWndPos()
+		ctrl:SetWndPos(vector2():set(pos.x, pos.y + row.down))
 	end
-	page.list:AddWindow(row.wnd, true)
+	return ctrl
+end
+
+-- Puts a row at the end of the list, under its section's header.
+function commit_row(page, xml, row)
+	if not (page.apart) then
+		if (page.current_group ~= row.group) then
+			add_header(page, xml, row.group)
+		end
+		page.list:AddWindow(row.wnd, true)
+	end
 	page.rows[row.id] = row
 	page.order[#page.order + 1] = row.id
 end
 
+local function build_track(xml, node, row, spec, group, own_node)
+	local track = xml:InitTrackBar(node, row.wnd)
+	row.integer = spec.int == "1"
+	if not (own_node) then
+		local opt, step = COptionsManager(), tonumber(spec.step) or 0.1
+		if (spec.min and spec.max) then
+			opt:Range(track, row.integer, step, tonumber(spec.min), tonumber(spec.max))
+		else
+			opt:Range(track, row.integer, step)
+		end
+		opt:Bind(track, spec.command, group, spec.depend or "")
+	end
+	if (spec.third) then
+		row.readout = settle(row, xml:InitStatic(TEMPLATES .. ":readout", row.wnd))
+	end
+	return track
+end
+
 local function build_control(page, xml, handler, row, spec)
-	local node = page.node .. ":" .. spec.kind .. "_" .. row.id
+	local node = spec.node or (page.node .. ":" .. spec.kind .. "_" .. row.id)
+	local own_node = xml:NodeExist(node)
+	if not (own_node) then
+		node = TEMPLATES .. ":" .. spec.kind
+	end
+
 	local ctrl
 	if (spec.kind == "list") then
 		ctrl = xml:InitComboBox(node, row.wnd)
 	elseif (spec.kind == "check") then
 		ctrl = xml:InitCheck(node, row.wnd)
 	elseif (spec.kind == "track") then
-		ctrl = xml:InitTrackBar(node, row.wnd)
-		if (spec.third) then
-			row.readout = xml:InitStatic(TEMPLATES .. ":readout", row.wnd)
-			page.readouts[#page.readouts + 1] = { track = ctrl, wnd = row.readout, format = spec.third }
-		end
+		ctrl = build_track(xml, node, row, spec, page.group, own_node)
 	else
 		ctrl = xml:Init3tButton(node, row.wnd)
+		if (spec.text) then
+			ctrl:TextControl():SetText(game.translate_string(spec.text))
+		end
 		handler:Register(ctrl, spec.command)
-	end
-	row.ctrl, row.kind = ctrl, spec.kind
-end
-
--- An empty list on the page. node: the xml node of the page's controls; hints: the prefix of its row
--- hints.
-function init(page, xml, node, hints)
-	-- Not handler.scroll_v: the stock ui_mm_opt_main clears that one on every refresh.
-	page.list = xml:InitScrollView(TEMPLATES .. ":scroll_v", page)
-	page.rows, page.order, page.headers, page.readouts = {}, {}, {}, {}
-	page.node, page.hint_prefix = node, hints
-end
-
--- The layout's subsections in order, { id = <group>, rows = { <row>, ... } } each; a row of [rows]
--- that none of them lists joins the last one.
-function groups(ini)
-	local list, placed = {}, {}
-	for _, group_id in ipairs(ini_list(ini, "groups", "order")) do
-		local group = { id = group_id, rows = ini_list(ini, "group_" .. group_id, "rows") }
-		list[#list + 1] = group
-		for _, id in ipairs(group.rows) do
-			placed[id] = true
+		if (spec.run) then
+			handler:AddCallback(spec.command, ui_events.BUTTON_CLICKED, function()
+				get_console():execute(spec.run)
+				row.pressed = spec.once ~= nil
+			end)
 		end
 	end
-	if (#list > 0) then
-		local rest = {}
-		for id in pairs(ini_map(ini, "rows")) do
-			if not (placed[id]) then
-				rest[#rest + 1] = id
+	if not (own_node) and (spec.kind == "list" or spec.kind == "check") then
+		COptionsManager():Bind(ctrl, spec.command, page.group, spec.depend or "")
+	end
+	row.ctrl, row.kind, row.bound = settle(row, ctrl), spec.kind, spec.kind ~= "button"
+end
+
+-- What a control another script has made shows now.
+local function value_of_script(ctrl)
+	if (ctrl.GetCheck) then
+		return ctrl:GetCheck() and 1 or 0
+	elseif (ctrl.GetCurrentIdx) then
+		return ctrl:GetCurrentIdx()
+	elseif (ctrl.GetActiveId) then
+		return ctrl:GetActiveId()
+	end
+end
+
+-- What a row shows now: 0 or 1 of a check, the token of a list, the number of a track, the text of an option's list. nil:
+-- it holds none of these.
+function value_of(row)
+	if (row.cells) then
+		return row.cells[1].value()
+	elseif (row.kind == "script") then
+		return value_of_script(row.ctrl)
+	elseif (row.option and row.kind == "list") then
+		return row.option.ctrl:GetText()
+	elseif (row.kind == "check") then
+		return row.ctrl:GetCheck() and 1 or 0
+	elseif (row.kind == "list") then
+		return row.ctrl:CurrentID()
+	elseif (row.kind == "track") then
+		return row.integer and row.ctrl:GetIValue() or row.ctrl:GetFValue()
+	end
+end
+
+local OFF = { [0] = true, ["0"] = true, [false] = true, none = true, off = true }
+function is_on(row)
+	return row ~= nil and not OFF[value_of(row)]
+end
+
+-- The number of a track in words.
+function said_value(row)
+	local value, spec = value_of(row), row.spec
+	if (spec.zero and value == 0) then
+		return game.translate_string(spec.zero)
+	elseif (spec.third == "percent") then
+		return string.format("%d %%", row.integer and value or math.floor(value * 100 + 0.5))
+	end
+	return said_number(string.format(spec.third, value))
+end
+
+-- An empty list on the page, none for one whose rows lie apart. node: the xml node of the page's controls; hints: the
+-- prefix of the hints of its rows, or the whole with %s for the row.
+function init(page, xml, node, hints)
+	if not (page.apart) then
+		-- Not handler.scroll_v: the stock ui_mm_opt_main clears that one on every refresh.
+		page.list = page.list or xml:InitScrollView(TEMPLATES .. ":scroll_v", page)
+	end
+	page.rows, page.order, page.headers = {}, {}, {}
+	page.captions, page.hints = page.captions or {}, page.hints or {}
+	page.node, page.hint_rule = node, string.find(hints, "%s", 1, true) and hints or (hints .. "%s")
+end
+
+function caption_of(page, id)
+	local caption = game.translate_string(page.captions[id] or ("ui_mm_" .. id))
+	local _, name = split_caption(caption)
+	return page.whole_captions and caption or name
+end
+
+function hint_of(page, id)
+	return page.hints[id] or string.format(page.hint_rule, id)
+end
+
+-- The sections of the options and what each holds, { { id = <group>, rows = { <row>, ... } }, ... }: those of the pages'
+-- file first, then the source's own. A row of [rows] that nobody lists goes to the section "misc".
+function groups(ini)
+	local list, by_id, placed = {}, {}, {}
+	local function add(id, rows)
+		if not (by_id[id]) then
+			by_id[id] = { id = id, rows = {} }
+			list[#list + 1] = by_id[id]
+		end
+		for _, row in ipairs(rows) do
+			if not (placed[row]) then
+				placed[row] = true
+				table.insert(by_id[id].rows, row)
 			end
 		end
-		table.sort(rest)
-		for _, id in ipairs(rest) do
-			table.insert(list[#list].rows, id)
+	end
+
+	for _, group in ipairs(dead_air_x64_option_pages.sections()) do
+		add(group.id, group.rows)
+		add(group.id, ini_list(ini, "group_" .. group.id, "rows"))
+	end
+	for _, id in ipairs(ini_list(ini, "groups", "order")) do
+		add(dead_air_x64_option_pages.section(id), ini_list(ini, "group_" .. id, "rows"))
+	end
+	for id, joined in pairs(dead_air_x64_option_pages.joined()) do
+		add(joined, ini_list(ini, "group_" .. id, "rows"))
+	end
+
+	local rest = {}
+	for id in pairs(ini_map(ini, "rows")) do
+		if not (placed[id]) then
+			rest[#rest + 1] = id
 		end
 	end
+	table.sort(rest)
+	add("misc", rest)
 	return list
 end
 
--- Builds the page's list from its layout (an ini_file). node: the xml node of the page's controls;
--- hints: the prefix of its row hints; shown: optional, shown(id, spec) == false leaves a row out.
-function build(page, xml, handler, ini, node, hints, shown)
+-- Builds the rows of a source from its layout (an ini_file). node: the xml node of its controls; group: the options group
+-- of the controls made from the templates; hints: see init; shown: optional, shown(id, spec) == false leaves a row out.
+-- Rows of the kinds script, choice and own wait: page.waiting holds them for whoever lays the pages.
+function build(page, xml, handler, ini, node, group, hints, shown)
+	page.captions, page.hints = ini_map(ini, "captions"), ini_map(ini, "hints")
 	init(page, xml, node, hints)
-
-	local specs = {}
+	page.group, page.waiting, page.specs = group, {}, {}
 	for id, value in pairs(ini_map(ini, "rows")) do
-		local fields = {}
-		for field in string.gmatch(value, "[^,%s]+") do
-			fields[#fields + 1] = field
-		end
-		specs[id] = { kind = fields[1], command = fields[2], third = fields[3] }
+		page.specs[id] = spec_of(value)
 	end
-	page.specs, page.captions = specs, ini_map(ini, "captions")
 	page.groups = groups(ini)
 
 	local console = get_console()
-	local function wanted(id)
-		local spec = specs[id]
-		if not (spec and spec.command) then
+	local function wanted(id, spec)
+		if (spec.alone and page.apart) then
 			return false
-		end
-		-- A mod's xml may be older than the row.
-		if (spec.kind ~= "script" and xml.NodeExist and not xml:NodeExist(node .. ":" .. spec.kind .. "_" .. id)) then
-			return false
-		end
-		if (spec.kind == "list" or spec.kind == "check" or spec.kind == "track") then
+		elseif (spec.kind == "list" or spec.kind == "check" or spec.kind == "track") then
 			if (console:get_string(spec.command) == nil) then
 				return false
 			end
-		elseif (spec.kind ~= "button") then
+		elseif (spec.kind == "choice" or spec.kind == "own") then
+			if not (page.apart) or (spec.command and console:get_string(spec.command) == nil) then
+				return false
+			end
+		elseif not (spec.command) then
 			return false
 		end
 		return (shown == nil) or shown(id, spec)
 	end
 
-	for _, group in ipairs(page.groups) do
-		for _, id in ipairs(group.rows) do
-			if (not page.rows[id]) and wanted(id) then
-				local row = new_row(page, xml, id, group.id, page.captions[id] or ("ui_mm_" .. id), hints .. id)
-				build_control(page, xml, handler, row, specs[id])
-				commit_row(page, xml, row)
-			end
-		end
-	end
-end
-
--- The layout's script rows whose control the dialog now holds: each control moves off the page into
--- a row of the list and its old caption hides. The node place_<row> of the page's node gives the
--- control's place in the row and the row's height (a radio group needs more than one row); the
--- control keeps its size.
-function adopt_script_rows(page, xml, handler)
-	for _, group in ipairs(page.groups or {}) do
-		for _, id in ipairs(group.rows) do
+	for _, section in ipairs(page.groups) do
+		for _, id in ipairs(section.rows) do
 			local spec = page.specs[id]
-			local ctrl = spec and spec.kind == "script" and spec.command and handler[spec.command]
-			if (ctrl and not page.rows[id]) then
-				local old_caption = spec.third and handler[spec.third]
-				if (old_caption) then
-					old_caption:Show(false)
+			if (spec and not page.rows[id] and wanted(id, spec)) then
+				if (spec.kind == "script" or spec.kind == "choice" or spec.kind == "own") then
+					page.waiting[#page.waiting + 1] = { id = id, group = section.id, spec = spec }
+				else
+					local row = new_row(page, xml, id, section.id, caption_of(page, id), hint_of(page, id))
+					row.spec = spec
+					build_control(page, xml, handler, row, spec)
+					commit_row(page, xml, row)
 				end
-
-				local row = new_row(page, xml, id, group.id, page.captions[id] or ("ui_mm_" .. id), page.hint_prefix .. id)
-				-- Detached from the page without being deleted, then owned by the row.
-				ctrl:SetAutoDelete(false)
-				page:DetachChild(ctrl)
-				row.wnd:AttachChild(ctrl)
-				ctrl:SetAutoDelete(true)
-
-				local place = CUIWindow()
-				xml:InitWindow(page.node .. ":place_" .. id, 0, place)
-				ctrl:SetWndPos(place:GetWndPos())
-				if (place:GetHeight() > row.wnd:GetHeight()) then
-					row.wnd:SetHeight(place:GetHeight())
-				end
-				row.ctrl, row.kind = ctrl, "script"
-				commit_row(page, xml, row)
 			end
 		end
 	end
 end
 
--- A row greyed out shows why in its hint; off_hint falls back to the row's own.
-function set_state(page, id, enabled, off_hint)
-	local row = page.rows[id]
-	if not (row) then
-		return
+-- The rows whose control another script has put on the page: each control moves into a row and its old name hides. The node
+-- place_<row> of the source gives its place in the row and the row's height; the control keeps its size.
+function adopt_script_rows(page, xml, handler)
+	for _, waits in ipairs(page.waiting or {}) do
+		local id, spec = waits.id, waits.spec
+		local ctrl = spec.kind == "script" and handler[spec.command]
+		if (ctrl and not page.rows[id]) then
+			local old_caption = spec.third and handler[spec.third]
+			if (old_caption) then
+				old_caption:Show(false)
+			end
+
+			local row = new_row(page, xml, id, waits.group, caption_of(page, id), hint_of(page, id))
+			-- Detached from the page without being deleted, then owned by the row.
+			ctrl:SetAutoDelete(false)
+			page:DetachChild(ctrl)
+			row.wnd:AttachChild(ctrl)
+			ctrl:SetAutoDelete(true)
+
+			local place = CUIWindow()
+			xml:InitWindow(page.node .. ":place_" .. id, 0, place)
+			ctrl:SetWndPos(place:GetWndPos())
+			if (place:GetHeight() > row.wnd:GetHeight()) then
+				row.wnd:SetHeight(place:GetHeight())
+			end
+			row.ctrl, row.kind, row.spec = settle(row, ctrl), "script", spec
+			commit_row(page, xml, row)
+		end
 	end
+end
+
+-- Opens a row or closes it; a closed one says why, off_hint, or its own hint without one.
+function set_row_state(row, enabled, off_hint)
 	if (row.enabled ~= enabled) then
 		row.enabled = enabled
-		row.ctrl:Enable(enabled)
+		row.wnd:SetClosed(not enabled)
+		for _, ctrl in ipairs(row.controls or { row.ctrl }) do
+			ctrl:Enable(enabled)
+		end
 	end
-	local hint = row.hint
-	if not (enabled) and off_hint and has_string(off_hint) then
-		hint = off_hint
-	end
+	local hint = (not enabled and off_hint and has_string(off_hint)) and off_hint or row.hint
 	if (row.shown_hint ~= hint) then
 		row.shown_hint = hint
-		row.wnd:SetHint(hint)
+		if not (row.apart) then
+			row.wnd:SetHint(hint)
+		end
 	end
 end
 
--- The numbers beside the sliders; the dialog calls a page's Refresh every frame.
+function set_state(page, id, enabled, off_hint)
+	local row = page.rows[id]
+	if (row) then
+		set_row_state(row, enabled, off_hint)
+	end
+end
+
+-- The numbers beside the sliders of a page that is one list.
 function refresh(page)
-	for _, readout in ipairs(page.readouts or {}) do
-		local text = string.format(readout.format, readout.track:GetFValue())
-		if (text ~= readout.text) then
-			readout.text = text
-			readout.wnd:TextControl():SetText(text)
+	for _, id in ipairs(page.order or {}) do
+		show_number(page.rows[id])
+	end
+end
+
+function show_number(row)
+	if (row.readout) then
+		local text = said_value(row)
+		if (text ~= row.said) then
+			row.said = text
+			row.readout:TextControl():SetText(text)
 		end
 	end
 end

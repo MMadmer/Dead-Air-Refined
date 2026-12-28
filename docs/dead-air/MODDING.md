@@ -33,7 +33,9 @@ Spawn ids: every module holds a range of ids for the objects its spawn layers ad
   **/*.storyasset    ; stories people write to each other over their PDAs, new ones
                      ; and changes of the game's (STORIES.md)
   patch/*.xmlp       ; XML DOM patches: <xms-patch target="ui\file.xml">
-                     ; <append into="a:b"/>, <set-attr/>, <replace/>, <remove/>
+                     ; <append into="a:b"/>, <set-attr/>, <replace/>, <remove/>;
+                     ; <xms-patch unless="a:b"> is made only for a file without
+                     ; that node: a layout of another mod, or one that has it
   spawn/*.xspawn     ; additive spawn ops:
                      ;   [obj:my_guard]  op=add section=... level=... position=x,y,z
                      ;   [obj:base:<level>/<name>]  op=modify|remove ...
@@ -585,10 +587,12 @@ title = Моя кампания      ; what the player reads, not a string id
 such an entry is ignored with a line in the log, 1.6.6)
 
 shows up on that screen through Refined's **module-mode dropdown**: one shared
-combo in the band between the loadout section and the modes/options block
-(`dead_air_x64_mode_select.script`; geometry in
-`dead_air_x64_mode_exclusive.ltx` `[module_mode_bar]`; drawn only when at
-least one module registered, so a module-less screen stays stock). The manifest is all of it: the engine's bootstrap calls
+combo in the band of the modules (`dead_air_x64_mode_select.script`). The game's own
+layout has a node for the band (`main_dialog:module_band` of `ui_mm_faction_select.xml`); a
+layout without it, a mod's own among them, gets the band between the loadout section and the
+modes/options block, with the geometry of `[module_mode_bar]` in
+`dead_air_x64_mode_exclusive.ltx`. The band is drawn only when at least one module registered
+something, so a module-less screen stays stock. The manifest is all of it: the engine's bootstrap calls
 `dead_air_x64_mode_select.add_mode(<id>, <title>)` for every declared mode
 (`xms.offer_modes`), and that script also writes `new_game_<id>_mode` on start;
 picking a module campaign clears the checkbox campaigns and ticking a checkbox
@@ -1776,6 +1780,11 @@ layout = pda\app.pdaasset     ; a .pdaasset inside the module
   (`[module] mode`), so a mod's own mode gets its PDA and the plain game keeps the stock
   one. Two applying modules with a layout: the later one in the load order wins, the
   other is a conflict in `xms_report.json` and the log.
+- `tab = <text>` of the layout makes it one page of the PDA, behind a tab of its own beside the game's; without it the
+  layout takes the whole glass. `look` of an item and `row_look` of a list name a look of the interface's theme
+  (`ui_theme.xml`) in place of plain colours, so a page follows the theme the player chose.
+- Optional nodes of `pda.xml` itself: `clock_date_wnd` (the date in numbers beside the clock), `module_page` (where a page
+  behind a tab lies), `hint_strip`, `map_wnd:level_name`; `margin` of `map_hint_item`.
 - A layout with an error (`E3xx`) is not shown: the log names the problems and the stock
   PDA stays. Warnings (`W3xx`) are logged.
 - `pda` is the format's version. A layout made for a newer game is not shown, with one line
@@ -2304,13 +2313,9 @@ What follows from that, for anyone shipping a preset file or a menu page of thei
   nothing: the options manager writes back only what the player changed. The video tab keeps
   its list under its own name (`self.list`), never `handler.scroll_v`, which the stock refresh
   would empty.
-- The video tab is grouped like the game tab since 1.5.0: subsections, their order and their rows
-  come from `configs\dead_air_x64_video_options.ltx` (`[rows]`, `[groups]`, `[group_<id>]`,
-  `[captions]`, `[caps]`; lists, so a module's `.ltxp` can append with `+rows = ...`), the header
-  of a subsection is the string `ui_mm_grp_<id>`, and the control of every row is still a node
-  `<control>_<row>` of `video_page` in the xml, because only a node can bind a console command. A
-  row whose command the running renderer lacks is left out, and a `[caps]` row only shows where
-  `r__caps` reports its key (the DLSS row on NVIDIA RTX, for example).
+- The rows of the picture come from `configs\dead_air_x64_video_options.ltx` (see
+  [The options window](#the-options-window-ten-pages-from-data)). A row whose command the running renderer lacks is left
+  out, and a `[caps]` row only shows where `r__caps` reports its key (the DLSS row on NVIDIA RTX, for example).
 - The renderer is no choice since 1.7.0: Vulkan (`renderer_r6`) is the only one. The `renderer`
   command is fixed to `renderer_r6` and never saved, a `renderer` line of an older `user.ltx`
   changes nothing, and `-r1` to `-r6` on the command line are ignored. Scripts that compare the
@@ -4655,121 +4660,79 @@ acceptance probe: a weapon drawn, the rig swapped to the PDA's and back three ti
 draws and holsters on the far side of each swap.
 
 
-## Options -> Game: subsections from data
+## The options window: ten pages from data
 
-The Game tab is one scroll list of subsections - Saving, World, Survival, Crosshair, Interface,
-Animations, Sound, Controls, Other - each with its rows under a header, every row with a hover hint.
-The rows are whoever put themselves into the options dialog's `gameplay_options`: the engine's own
-switches, the base game, add-ons, XMS modules. **No option is known to the code by name**; the layout
-is data, `configs\dead_air_x64_gameplay_options.ltx`, and a key that nothing added is skipped, so the
-file may describe more than is installed.
+The options are one window of ten pages - Video, Picture, Sound, Game, Weather, HUD, Interface, Controls, Gamepad, Other -
+and an eleventh, Mods, for rows nobody gave a place. Each is one scrolling list: a header per section, a row per setting
+with its name on the left and its control in one column on the right. What a row does is said in the pane beside the list,
+where the level is seen through, or a thing is drawn: the crosshair, the stick, the gamepad, the scale of the interface.
 
-A row finds its subsection, first match wins:
+**No option is known to the code by name.** Three kinds of files say everything:
 
-1. its own `group` field - `menu.gameplay_options["my_switch"] = { typ = "check", default = true, group = "world" }`;
-2. the `rows` list of a `[group_<id>]` section of the file;
-3. the prefix of its caption: "Prefix: Name" makes "Prefix" a subsection of its own, placed before
-   the last one, which is how an add-on that labels its rows the old way still lands somewhere sane;
-4. the last subsection of `[groups] order`.
+| File | What it says |
+| --- | --- |
+| `configs\dead_air_x64_option_pages.ltx` | the pages, the sections of each, the rows of each section, what is drawn beside a row |
+| `configs\dead_air_x64_video_options.ltx`, `..._sound_options.ltx`, `..._controls_options.ltx` | rows that change a console command, and rows of the engine's own |
+| `configs\dead_air_x64_gameplay_options.ltx` | what is hidden and renamed of the rows that scripts put into `gameplay_options` |
 
-The caption is shown without such a prefix. A header is the string `ui_mm_grp_<id>`. A row's hint is
-the string `ui_mm_<option>_hint`, or its own `hint` field (a string id); a row without either simply
-has none. Captions that read wrong once their neighbours changed are renamed in `[captions]`
-(`<option> = <string id>`) instead of redefining somebody else's string.
+All of them are comma lists rather than a key per line (the engine hands the lines of a section back sorted), so a module's
+`.ltxp` appends: `+order = my_page`, `+groups = my_group`, `+rows = my_row`. A name nothing answers to is skipped, and a page
+or a section without a row is not shown.
 
-**Order is a list, not the order of lines.** The engine hands back the lines of a section sorted, so
-`[groups] order = saves, world, ...` and `[group_<id>] rows = a, b, c` are comma lists. A module's
-`.ltxp` appends to them like to any list: `+order = my_group`, `+rows = my_switch`.
+**A row of a console command** is a line of `[rows]`: `<row> = <kind>, <command>[, <format>][, <field>=<value>, ...]`.
 
-Two more sections: `[hidden]` takes rows out of the table altogether - not just off the screen,
-because the accept and refresh handlers walk the table and would index a control that was never
-built. What is hidden and why: DAR2's "NPCs rob stashes" (nothing reads the switch) and "Animations:
-new" (see the section on the hands above). `[language_lists]` names list options that pick the
-language of the texts: they offer only the translations actually installed - a `text\<lang>` folder
-with at least half as many files as the fullest one; a folder holding a handful of add-on strings is
-not a translation - and are left out when there is just one.
+| Kind | What it is |
+| --- | --- |
+| `list`, `check`, `track` | the values of the command itself. The control is the node `<kind>_<row>` of the file's page in `ui_mm_opt.xml` when there is one, else it is made from the template of the node `option_list` |
+| `choice` | a list of the values the row names: `<value>:<string id>, ...` |
+| `button` | `run=<console command>`, or a callback of the dialog under the second word |
+| `script` | a control another script builds on the page: the dialog's member of the second word; the third names the member with its old caption, which is hidden |
+| `own` | a row `dead_air_x64_option_rows.script` makes itself |
 
-The row template, headers and control column live in `ui_mm_opt.xml` / `ui_mm_opt_16.xml`,
-`tab_gameplay`: `templ_header`, `cap_header`, `templ_item`, `cap_check_axr`, `check_axr`, `list_axr`.
-Every checkbox of the tab, including the engine-bound ones with an `options_item`, sits in one column,
-so a caption never runs into its control. `CUIStatic:SetHint(id)` / `GetHint()` are script exports
-now: the same hover hint the xml `hint` attribute sets, a string id translated when shown.
+| Field | What it does |
+| --- | --- |
+| `depend` | what a change needs: `vid`, `snd`, `ui`, `restart`, `runtime` |
+| `step`, `min`, `max`, `int`, `zero` | of a slider; `zero` is the string written in place of its 0 |
+| `needs`, `off` | the row that has to be on, and the string that says why this one is closed |
+| `part` | `gyro`, `triggers` or `light`: closed while the gamepad has none |
+| `behind`, `tokens`, `once`, `stays`, `alone` | hides a row another one sets; leaves out a list with fewer values; closes a button once pressed; keeps the row out of the defaults of its page; shows it only where the file is a page of its own |
 
+The name of a row is the string `ui_mm_<row>` or the one `[captions]` gives, the words beside it are
+`st_da_x64_<page>_hint_<row>` or what `[hints]` gives, the header of a section is `ui_mm_grp_<id>`.
+`[color_presets]` of the video file lists the presets of the colours: a name and the values of the rows of the section.
+Changing any of them by hand makes the preset "Custom".
 
-## Options -> Video, Sound, Controls, and the weather dialog: pages that are one list
+**A row of a script** is put into the table the game always had, in the callback `opt_menu_on_init`:
 
-Video, Sound and Controls are built alike, by `dead_air_x64_option_list.script`: one scroll list,
-a subsection header per group (`ui_mm_grp_<id>`, the Game tab's look), a row per setting with the
-caption on the left and the control in one column on the right, a slider's number beside it, and a
-hover hint on every row. The dialog is the same from the main menu and from the pause menu. What a
-page shows is data, `configs\dead_air_x64_<page>_options.ltx` (`video`, `sound`, `controls`), with
-the rules at the top of the list script:
+```lua
+menu.gameplay_options["my_switch"] = { typ = "check", default = true, group = "world" }
+```
 
-- `[rows]` - `<row> = <control>, <command>[, <third>]`. `list`, `check` and `track` are the page's
-  node `<control>_<row>` in `ui_mm_opt.xml` / `ui_mm_opt_16.xml` (`video_page`, `sound_page`,
-  `controls_page`), whose `options_item` binds it to the console command and its options group -
-  so Accept, Cancel and the default buttons of `ui_mm_opt_main.script` treat it as before; a track
-  with a format as `<third>` shows its value. A row whose command the game lacks is left out.
-  `button` is the node `button_<row>`, registered with the dialog under `<command>`, the name its
-  click callback listens to (Controls' `keyb_default` -> `btn_keyb_default`). `script` is a control
-  another script builds on the page: the dialog's member `<command>`, its old caption the member
-  `<third>`, which is hidden.
-- `[groups] order` and `[group_<id>] rows` - comma lists, so a module's `.ltxp` appends
-  (`+rows = ...`); `[captions]` - `<row> = <string id>`, else `ui_mm_<row>`.
-- The hint of a row is `st_da_x64_<page>_hint_<row>`; the video page's greyed-out rows have their
-  own (`..._aa_upscaler`, `..._framegen_unsupported`, ...). The shared templates (list, header, row,
-  caption, number) are the node `option_list`.
+It finds its section by its own `group`, by the `rows` of a section, by the prefix of its caption ("Prefix: Name" makes a
+section "Prefix"), and lands on the page Mods when none of them answers. Its hint is `ui_mm_<option>_hint` or its field
+`hint`. The callbacks `opt_menu_on_set_values` and `opt_menu_on_accept` are called as before. `[hidden]` of the gameplay file
+takes rows out of the table altogether, because the handlers walk it and would index a control that was never built;
+`[language_lists]` names lists that pick the language of the texts: they offer only the translations that are installed.
 
-Script rows are how the subtitles got onto the Sound page: `closecaption.script` builds its radio
-group and check on the page during `opt_menu_on_init`, from `tab_sound`, and right after that
-callback `ui_mm_opt_main.script` asks every page to adopt its script rows - each control moves into
-a row of the list (placed by the node `place_<row>`, the row as tall as the control needs) and its
-old caption hides. They join after the rows built beforehand, so their subsection is the last one.
-`closecaption.script` keeps reading and writing them through the same members.
+- "Defaults" sets the page that is open, "Apply" writes what was changed: a question names what needs the sound or the
+  screen anew, and a new screen mode goes back by itself when nobody confirms it.
+- The page Controls ends with the keys: a section per group of `ui_keybinding.xml`, a row per action with the key and the
+  alternative. A mod that adds an action there adds its hint as `<caption id>_hint`. Keys a layout of the keyboard does not
+  name are shown by the string `st_key_<key>`.
+- The weather is a page of the same window; `ui_mm_atmosfear_options.xml` and the window it lays out stay for add-ons that
+  bring their own `atmosfear_options.script`, and that window opens from the page.
+- An add-on with its own `ui_mm_opt_main.script` still works: it gets the old pages, one list each, without the rows of the
+  kinds `own` and `choice`. The nodes its scripts ask for (`tab_video`, `video_adv`, `tab_sound`, `tab_controls`,
+  `tab_gameplay`) stay in the layout.
 
-The Controls page ends with the key list, as rows of the same list: a subsection per group of
-`ui_keybinding.xml` with the column captions in its header, a row per action with the key and the
-alternative. The engine supplies both halves - `key_binding_actions()` (the groups and actions of the
-file, the PDA map added when the file lacks it, unknown actions left out) and `xml:InitKeyBind(node,
-parent, action, primary)` (one key cell, saving into the `key_binding` group like the stock list's;
-a cell now follows keyboard layout changes itself). A key row's id is its caption id, `[captions]`
-can rename it like any row (`kb_reload`, too long beside two cells), and its hint is the string
-`<caption id>_hint` (`kb_jump_hint`, `ui_mm_save_game_hint`), so a mod that adds an action to
-`ui_keybinding.xml` adds its hint the same way. Keys a keyboard layout does not name - mouse and
-gamepad buttons - are shown by the string `st_key_<key>` where the text files have one (`st_key_mouse1`
-is "ЛКМ" / "LMB"; the engine's `grizzly.xml` carries the mouse ones), by the engine's English name
-otherwise; the same names appear wherever the game prints a binding. The stock `CUIKeyBinding` list follows the same rule
-for addons that ship the stock page script; its rows offer their hints only while the cursor is over
-the visible part of the list, since a row scrolled out of sight still lies under the cursor somewhere
-on the tab and, never drawn, would hold the one static hint the page has.
+For scripts: `COptionsManager:Bind`, `Range`, `SetDefault` and `IsChanged` tie a control to a command without a node;
+`get_console():get_default(command)` and `:execute_deferred(command)`; `ui_options` has `palettes`, `palette`, `map_marks`,
+`set_map_marks`, `pad_button`, `pad_has`, `key_waits` and `restart_game`; `CScriptXmlInit` has `InitOptionsView` and
+`InitOptionRow` (`Caption`, `SetClosed`); `dialog.pages:row(id)` is a row of the open window.
 
-The main menu's weather dialog (`atmosfear_options.script`, "Опции погоды") is built the same way:
-its two pages are lists over the templates `option_list` of `ui_mm_atmosfear_options.xml` and
-`ui_mm_atmosfear_options_16.xml`, from `init`, `add_header`, `new_row` and `commit_row` of the list
-script, because its controls are not console-bound. The events page is a subsection per event
-(`EVENTS` of the script: blowout, psi storm, fallout) with its enable check and its frequency and
-shelter-task lists; the periods page is one subsection whose header carries the column captions, and
-a row per level AtmosFear runs - by name, a Latin name after the Cyrillic ones - with the weather of
-its good and its bad period side by side (one line on 4:3, two on 16:9, from the nodes of
-`weather_page`). Every control is still the dialog's `check_<name>` / `list_<name>`, so what it
-saves and when it applies it did not change. The hint of a row is `st_da_x64_weather_hint_<row>`,
-and one hint, `..._period`, serves every level. The stock nodes `event_dialog` and `weather_dialog`
-stay for addons that ship the stock script, and the seasons page is added to whichever
-`atmosfear_options.script` the game runs (`dead_air_x64_season_page.script`); the 4:3 file now has the `weather_dialog:cap_name` that
-script asks for, whose absence stopped the game on a 4:3 screen.
-
-The stock nodes `tab_video`, `video_adv`, `tab_sound` and `tab_controls` stay for addons that ship the
-stock page scripts. The strings of all of these pages - headers, renamed captions, every hint - and
-the English the game never had for them (the Game rows, the dialogs' tabs, buttons and questions,
-the quality presets, the weather dialog's lists and the levels it names) are in
-`text\<lang>\dead_air_x64_option_pages.xml`; the Russian and English hints use a plain hyphen, since
-the 4:3 hint font draws no em dash. `tools\qa\Check-OptionHints.py` walks every source of a hint in
-both dialogs (the three layouts, the key list, the Game options of every script, the weather
-dialog's rows, the `hint` attributes of the xml) and everything the pages show - captions, headers,
-node texts, the questions, the entries of the video lists as the combo box looks them up
-(`st_opt_<token>`, else the token) - and fails on one without Russian or English text;
-`tools\qa\water\options_tab.lua` asserts the same in the running game and shoots all four tabs and
-the weather dialog's pages.
+The layouts are written by `tools\ui\options_layout.py`. `tools\qa\Check-OptionHints.py` walks every source of a row and
+fails on a name, a value or a hint without Russian or English text; `tools\qa\water\options_tab.lua` asserts the same in the
+running game.
 
 
 ## An item icon from a texture of its own (`icons_texture`)
@@ -4943,18 +4906,17 @@ so a partly used one read as worn out (an empty bar, refused by traders).
 
 ## The interface drawn by the shader: themes, skins, pictograms
 
-Every window built from an XML layout can be drawn by the `xms_ui_shape` shader instead of its texture:
-rounded panels, borders, buttons with a look per state, segmented bars, item grids and pictograms,
-all computed per pixel at the screen's own resolution, so nothing blurs at 1440p or 4K. The actor
-menu (inventory, trade, loot, upgrade), its item hint, its context menu, the carcass window
-(`ui_mutant_loot`), the dialog window (`talk.xml`) and the save indicator (`ui_save_indicator.xml`: a gas mask on
-a disc at the middle of the right edge, an arc running round it while the game saves, the ring closing ash-white
-with a tick or red with a cross; `dar_save_indicator_demo <saving|done|failed>` shows it without a save) are drawn
-this way; item icons
-and portraits stay textures.
+Every window is drawn by the `xms_ui_shape` shader: the glass and the steel of a window, buttons with a look per state,
+scales, item grids and pictograms, all computed per pixel at the screen's own resolution, so nothing blurs at 1440p or 4K.
+Item icons, portraits, the map with its marks and screenshots are pictures. How the windows work inside, and what they
+cost, is in [`INTERFACE.md`](INTERFACE.md).
 
 A layout is read once, with the `.xmlp` patches of the modules, and shared by all the windows made of it. A file edited
 while the game runs is read after `ui_restart` in the console.
+
+**An old window needs nothing.** A layout or a script that names a picture of the game's own sheets - a frame, a button,
+a line, a scroll bar - gets the look `ui_looks.xml` has for it. A module that ships its own sheet of that name, or
+gives the name another place, keeps its picture: a sheet is known by its checksum.
 
 **A node takes a skin** with a `shape` attribute naming a look of the theme, a `<shape>` child, or
 both (the child's attributes go over the named look):
@@ -4979,9 +4941,11 @@ draws no texture; its tick is a look of its own, `<mark shape="..."/>` under the
 square at its left end while it is on. A text field's skin is highlighted under the cursor and
 `checked` while it takes the keys.
 
-Attributes of a look: `kind` (`box`, the default, or a pictogram), `fill`, `line` (the border; a
+Attributes of a look: `kind` (`box`, the default, a material or a pictogram), `fill`, `line` (the border; a
 pictogram's glow), `border`, `radius`, `soft` (a soft edge, a shadow), `segment` and `gap` (a box cut
-into the segments of Dead Air's bars, measured from its left edge), `text` (the caption's colour).
+into segments, measured from its left edge), `text` (the caption's colour), `frame` and `frame_out` (the frame
+sprayed round what the cursor or the gamepad stands on, and how far outside it lies). A material has `grain` (how worn
+it is), `depth` (how far the shade of its edges reaches inside) and `soot` (how dark it is).
 Lengths are in the 768-line units of every layout; colours are `#rrggbb`, `#rrggbbaa` or `$name`. A
 button's states are children: `<highlight/>`, `<pushed/>`, `<checked/>` (a switch that is on: a
 filter, a tab, a selected row), `<disabled/>`; a state sets only what changes, everything else follows
@@ -4992,16 +4956,40 @@ the normal look - exactly like a CSS rule over its parent's.
 `color="..."` of a text node - may name a colour of the theme as `$name`. A mod restyles the whole
 interface without touching the file: it ships `configs\ui\ui_theme_<anything>.xml`; those files are
 read after `ui_theme.xml`, in name order, and a colour or a look they define replaces the one of the
-same name. Changing `$accent` and `$panel` alone recolours every window.
+same name.
+
+Nearly every colour follows one of two seeds, `main` (the ground) and `accent` (the letters and signs), so a theme is two
+colours. `configs\ui\ui_themes.xml` holds those the player chooses from (Options -> Interface, `ui_theme <name>`), and a
+module adds one by a patch of the file or by its own `ui_themes_<anything>.xml`:
+
+```xml
+<w>
+    <theme name="night" title="st_my_theme_night">
+        <seed name="main" value="#0B0D14"/>
+        <seed name="accent" value="#8FA0D8"/>
+        <color name="text" value="#D8DCE8"/> <!-- a colour that must not follow -->
+    </theme>
+</w>
+```
+
+The two colours the player sets himself (`ui_color_main`, `ui_color_accent`) stand over the theme's. `ui_theme_<anything>.xml`
+of a module is read last, whatever theme is chosen.
+
+**Materials** (`kind=`): `glass` (the scratched pane a window is), `well` (a sunken pane: a field, a list), `plate` (a quiet
+button, an empty slot), `slab` and `pressed` (the metal of a button), `rail` (the steel between panes, along its longer side,
+with collars `ends` long), `net` (the punched sheet behind a name), `raster` (the glass of a device), `scan` (lines over a
+portrait), `stencil` (the sprayed frame), `torn` (a strip torn at its `sides`: `l`, `t`, `r`, `b`), `ticks` (the scale of every
+quantity: ticks `segment` apart, those up to `fraction` of the length in the fill, each `every`-th taller).
 
 **Pictograms** (`kind=`): `trefoil`, `grid`, `pistol`, `helmet`, `cutlery`, `medkit`, `gem`, `gear`,
 `sort`, `biohazard`, `bolt`, `flame`, `psi`, `claw`, `bullet`, `impact`, `burst`, `heart`, `drop`,
 `runner`, `weight`, `clock`, `wrench`, `crosshair`, `hand`, `gauge`, `shield`, `cartridge`, `moon`,
-`upgrade`, `pin`, `keyboard`, `scales`, `gasmask`, the parts of a gamepad's signs `dpad`, `pad_circle`, `pad_square`, `pad_triangle`, `pad_cross`,
+`upgrade`, `pin`, `keyboard`, `scales`, `gasmask`, `globe`, `again`, `warning`, `bin`, `stand`, `crouch`, `paw`, `exit`,
+`stash`, `swords`, `grenade`, `lamp`, `goggles`, `pack`, `sound`, `radio`, `rifle`, `knife`, `binocular`, `lock`, `door`, `steer`, `bed`, `talk`,
+`drag`, `disk`, `flask`, `void`, the parts of a gamepad's signs `dpad`, `pad_circle`, `pad_square`, `pad_triangle`, `pad_cross`,
 `pad_stick`, `pad_menu`, `pad_view`, `pad_touch`, and the stroke glyphs `search`, `check`, `cross`, `chevron`, `star`.
 They are solid shapes in the fill colour, square on screen whatever the node's aspect; a `line` with a
-`border` gives them a glow. A property icon of the item hint that the engine would swap for a "minus"
-texture is coloured instead: the property's negative colour for an artefact, `$negative` for a drug.
+`border` gives them a glow.
 
 **Item grids** draw their cells as shapes when the list node has a `<cells>` child:
 
@@ -5020,7 +5008,13 @@ ammunition and addons of the selected weapon; `blocked` for what a trade or a sc
 stock select mode 3); `drop` is the area a dragged item would land on. A grid without `<cells>` keeps
 the `ui_grid` texture. Two more looks lie over the icons of every grid, textured or not: `picked`, an
 item picked for a comparison, and `dim`, an item that cannot join it (`<picked/>` and `<dim/>` under
-`<cells>`; a grid without them takes the theme's `cell_picked` and `cell_dim`).
+`<cells>`; a grid without them takes the theme's `cell_picked` and `cell_dim`). The tick in the corner of a picked
+item is the theme's `cell_tick` with `cell_tick_sign` on it.
+
+What a cell shows over the picture - the number of a stack (`cell_item_text`), the sign of an upgrade
+(`cell_item_upgrade`), the comb of wear (`condition_progress_bar`) - is `actor_menu_cell.xml`, written by
+`tools\ui\cells_layout.py`. A node of the same name in a mod's own `actor_menu_item.xml`, where Dead Air kept them
+(there the comb is `condition_progess_bar`), is taken first.
 
 **Scroll bars**: `scroll_profile="name"` on a list, a scroll view or a grid looks the profile up in
 `scroll_bar.xml` and, failing that, in `scroll_bar_<name>.xml` - a mod adds a bar without replacing
@@ -5037,16 +5031,47 @@ full bar, the full overload under which movement slows (`overweight_slowdown_*` 
 without them), `zone_tint` the strength of the tint, `hint_delay` the delay of its hint, which gives
 the weight and both limits in kilograms (`st_da_weight_hint`).
 
-The layouts of the actor menu, the carcass window and the dialog window are written by
-`tools\ui\actor_menu_layout.py`, `tools\ui\mutant_loot_layout.py` and `tools\ui\talk_layout.py` from one
-geometry for 4:3 and 16:9; the item hint
-(`actor_menu_item`, `af_params`, `booster_params`) by `tools\ui\item_info_from_da.py` from Dead Air's
-own files, node for node. The XML they write is what a mod edits; XMS module XML patches apply to it as
-to any other layout.
+Every layout of the game is written by a script of `tools\ui` from one description for 4:3 and 16:9
+([`INTERFACE.md`](INTERFACE.md)). The XML is what a mod edits; XMS module XML patches apply to it as to any other layout,
+and a layout a mod brings whole works too: a part whose node it lacks is not shown.
+
+Nodes of `actor_menu.xml` that were not there before 1.7.0, each of them optional:
+
+| Node | What it is |
+| --- | --- |
+| `other_frame` | the plate of the partner's side |
+| `box_name`, `box_picture` | the name and the picture of the box being searched |
+| `takeall_button:partner_weight` | the weight of everything the button takes |
+| `partner_ch_info:attitude_sign`, attribute `alone_y` of `partner_ch_info:name_static` | a sign of the attitude; where the name stands without a faction under it |
+| `workshop:frame`, `workshop:dragdrop_bag`, `workshop:inventory_tools` | the bench of a technician: its plate, the bag beside it, the row of tools on a narrow screen |
+| `hint_strip_wide` | the strip of keys while the window takes the whole width |
+| `<cells><empty kind=.../></cells>` of a list | the pictogram of an empty slot |
+
+The bench itself lies in `inventory_bench.xml`: the picture of the thing, the tree with any number of columns and cells, the
+card of an upgrade, the question before it. The points on the picture come from `inventory_upgrade.xml` as before. Two
+functions of `inventory_upgrades.script` may say more: `missing_tools(section)` - the section of the kit an upgrade lacks, or
+"" - and `install_note(section)` - a string id shown in the question, or "".
+
+The windows of crafting, repair, cooking, the artefact container and the stash of a rucksack have layouts of their own,
+`ui_workshop_{craft,repair,cooking,container,stash}.xml`. The scripts of these windows are the game's: only what they show is
+replaced, and only in the versions known by their checksum. A window a mod rewrote, or whose `ui_itm_main.xml` it replaced,
+stays the mod's.
 
 The dialog window (`talk.xml`, the partner's card `talk_character.xml`) is see-through like Dead Air's own:
-its looks are the theme's `talk_panel`, `talk_card` and `talk_inset`, so a `ui_theme_<anything>.xml`
-changes how much of the world shows behind it. The player chooses where it stands in Options -> Game ->
+its looks are the theme's `talk_panel`, `talk_card`, `talk_inset` and `talk_answer`, so a `ui_theme_<anything>.xml`
+changes how much of the world shows behind it. What it understands besides the nodes of the game's own `talk.xml`:
+
+| Node or attribute | What it does |
+| --- | --- |
+| `pane`, `rail_head`, `rail_replies` | the plate and its steel; it is as high as the replies need, between `min_height` and `max_height` |
+| `scroll_room` | the room kept for the scroll bar |
+| `key_sign`, `text_keys`, `text_right`, `text_air` | the sign of the key before a reply, the shift of its text for it, and the margins |
+| `voice_low`, `voice_air` | the smallest height of a turn and the space between two |
+| `icon_none`, `attitude_sign`, `faction_name`, `name_rise` | the figure without a portrait, the sign of the attitude, the faction, how much higher the name stands with it |
+
+The window of sleep (`ui_sleep_dialog.xml`) takes `sleep_hour`, `sleep_minutes`, `hours_static` and
+`static_cover:night_static`; the window of a choice (`ui_dyn_msg_box.xml`) takes `multi_choice:shade`. Without them both work
+as the game's own. The player chooses where it stands in Options -> Game ->
 Interface -> "Dialog window": at the left edge, in the middle (the default) or at the right edge
 (`dar_dialog_position 0|1|2`, saved). The engine moves the whole window, so a mod's own `talk.xml` -
 laid out wherever its author put it - moves the same way: "in the middle" means "where the layout has it".
@@ -5064,7 +5089,50 @@ level, wherever it stands):
 | `dar_ui_key <key>` | a key pressed and let go in the top window (`V`, `kBACK`, `kESCAPE`...) |
 | `ui_inv_sort default\|type\|name\|weight\|price\|condition` | the order of the item grids (saved) |
 | `ui_inv_hotkeys 0\|1` | the panel of hotkeys is up whenever the menu opens (saved) |
+| `dar_ui_audit [<part of a name>]` | opens every window of the engine in turn and says which text is cut or has no string, what lies outside the screen; then asks the window on top |
+| `dar_ui_stats` | what the interface cost a frame since the last call: surfaces drawn, commands, calls, bytes |
+| `dar_ui_compare 0\|1` | draws the windows anew now and then and names one that changed without telling |
+| `ui_theme <name>` | the theme (saved) |
 | `ui_icons_3d 0\|1` | the items are shown by their models (saved; "3D item icons") |
+
+## The HUD
+
+The layouts keep the names of all their nodes; a layout of the original looks and works as before, and a node it has no
+place for is simply not there. What is new is asked for by attributes and by nodes of their own.
+
+`maingame.xml`:
+
+| Node | Attributes |
+|---|---|
+| `main` | `boosters_right`, `boosters_step`: the signs of medicines that work (`indicator_booster_*`) stand together, the last of them at this edge |
+| `indicator_bleeding` | `clean`: the picture lies over the whole window, its middle is free of it up to this part of the way to an edge |
+| `static_health`, `static_stamina` of `hud_states` | `fade`: seen for so many seconds after a change and while less than a half is left; `faded`: what stays of it afterwards; `opacity`. The scale and the child `sign` belong to the group, the coordinates of the scale are counted from it |
+| `static_weapon` | `whole="1"`: everything about the weapon lies in this group and is counted from it |
+| `static_wpn_icon` | `cell`: how large a cell of the picture is; `gap`: to what stands beside it. The right edge stays, what stands beside moves |
+| `static_fire_mode` | `signs="1"`: cartridges in place of a number |
+| `artefact_panel` | `by_option="1"`: shown by the option `hud_belt` |
+| `quick_action` | The key and the pictogram of what the key of use does; `key`, `gap`, `apart`: sizes. A layout without it shows the words of `quick_info` for everything |
+| `tasks_main`, `tasks_side` | The tasks while their key is held. Children `sign`, `about` (the words of a task without steps) and `step` with a `sign` of its own: a row is as high as `step`. Without them `main_task` and `secondary_task` of `ui_custom_msgs.xml` are used |
+
+`maingame_pda_msg.xml`: `one_line="1"` of `msg_static` makes a piece of news one line: a picture, the words, `sign_static` for
+what has become of a task, `mark_static` for the mark of the map. `zone_map.xml`: `rim` and `opacity` of `level_frame` melt the
+edge of a round map and make it lighter, `radius` of `compass` sends its letter round the map. `ui_hud_aim.xml`: the name and
+the distance under the crosshair.
+
+A script tells of a thing by its section, and the news shows its own picture and counts things of one kind together:
+
+```lua
+db.actor:give_game_news(caption, text, texture, delay, show_time, "medkit", 2) -- less than 0: given away
+```
+
+News with the captions the game has for tasks, money and stashes (`general_new_task`, `general_in_money`,
+`st_found_new_treasure` and the like) get their signs whichever script tells them.
+
+| Console | What it does |
+|---|---|
+| `hud_vitals` | Health and strength: `st_opt_hud_always`, `st_opt_hud_need`, `st_opt_hud_key`, `st_opt_hud_never` |
+| `hud_belt` | The artefacts on the belt |
+| `hud_safe_area` | How much of the screen stays free along its edges, in per cent |
 
 ## The gamepad
 
@@ -5079,8 +5147,9 @@ the action it was pressed for until it is released, whatever the player does mea
 steers, and the triggers are the pedals.
 `bind_to_dik(action, 2)` is the button bound to an action, `dik_to_bind(key, context)` the action of a button.
 
-**Windows.** The left stick and the touchpad move the cursor, the directional pad steps to the nearest thing that can be
-chosen, the right stick scrolls, A clicks, X is the right button of the mouse, B is Escape, LB and RB turn a tab control.
+**Windows.** The directional pad and the left stick step to the nearest thing that can be chosen, the right stick scrolls,
+the touchpad moves the cursor, A clicks, X is the right button of the mouse, B is Escape, LB and RB turn a tab control. With
+`pad_ui_stick st_opt_pad_stick_cursor` (Options -> Gamepad) the left stick moves the cursor instead.
 A script window needs nothing for it. `window:SetPadHint(key_bindings.kUI_ACTION_2, "my_string")` adds a hint to the bar at
 the bottom of the screen (an empty string takes it away); a button of the window with an accelerator that a gamepad has
 shows its sign by itself. An edit box brings up a keyboard on the screen.
@@ -5092,7 +5161,7 @@ what Options -> Controls says -, in the theme's colours `pad_fill`, `pad_line`, 
 
 **The weapon wheel** (`weapon_wheel`; held, it opens, tapped, it takes the previous weapon) is laid out by
 `ui_weapon_wheel.xml`. An item in it is the inventory's own cell, so an icon, its layers and its attachments are the ones
-the inventory shows.
+the inventory shows. A place always holds the same thing; an empty one shows a pale sign.
 
 **Functions.**
 
@@ -5108,6 +5177,30 @@ assist_off|assist_light|assist_full`, `gamepad_gyro off|gyro_aiming|gyro_always`
 `gamepad_trigger_effects`, `gamepad_light`, `gamepad_glyphs glyphs_auto|glyphs_xbox|glyphs_playstation|glyphs_nintendo`.
 `dar_pad` plays a gamepad that is not there, for a check without one: `dar_pad connect xbox`, `dar_pad a 1`, `dar_pad a 0`,
 `dar_pad leftx 0.5`, `dar_pad disconnect`.
+
+## Lessons and notices
+
+**A lesson** is a card with a button and a few words that comes at the moment it is of use and is over for good once the
+player has done it. The lessons lie in `ui_lessons.xml`, whose head tells every attribute; a module adds its own in
+`ui_lessons_<name>.xml`, where a row of the same id replaces the game's. What calls for a lesson and what ends it is a fact
+of the engine or a function of a script. What was shown is kept with the settings of the player, not in a save.
+
+| | What it does |
+|---|---|
+| `ui_lessons.show(id)` | shows the lesson at the next calm moment; false: there is none, or it is learnt |
+| `ui_lessons.learn(id)`, `ui_lessons.is_learnt(id)` | ends it for good; whether it is learnt |
+| console `ui_lessons 0\|1`, `ui_lessons_forget` | whether lessons come at all; every lesson is new again |
+
+**A notice** is a node of `ui_custom_msgs.xml` that `AddCustomStatic` puts over the world. With `notice="1"` its pieces lie
+about its words: `shade` and `back` behind them, `sign` before them, `large` is the font of large captions. With
+`caption="1"` it is what somebody says: the last line stands in its place, the one before it above.
+
+| | What it does |
+|---|---|
+| `ui_notices.answer(name)` | shows the node `answer_<name>`, a sign for a second and a half in place of the answer before it; false: there is no such node |
+| `ui_notices.color(name)` | a colour of `ui_theme.xml` |
+| `dead_air_x64_notices.set_sign(string_id, name)` | from now on `SetHudMsg` with these words shows the answer in place of them |
+| console `ui_captions_large 0\|1`, `ui_captions_back 0\|1` | larger captions; a dark strip under them |
 
 ## A vehicle's trunk
 
@@ -5181,10 +5274,11 @@ Items are picked with the middle button or C + click (a frame over the icon; eve
 kind dims) and compared with the scales button of the toolbar or V; Backspace clears the picks, and a
 window change too. Only items of one kind are compared: firearms, knives, suits, helmets, rucksacks,
 artefacts, ammunition, grenades, weapon addons, devices, food, medicine, everything else. The window
-has a column per item (up to `max_items`, 8), a row per parameter with the best of the row green and
-the worst red, each row's share of the score, the score and the winner, every item against every
-other, and the parameters the winner gained most on. Two profiles weigh the same rows differently:
-the item to keep and the item to sell (Q/E switch them).
+has a column per item (up to `max_items`, 8), the best one lit, with its score as a ruler, and a row per
+parameter with a scale in each column, the best of the row green; the row under the cursor or the focus of a
+gamepad tells its numbers. A parameter that weighs nothing for the purpose or is the same for every item is left
+out; the rows stand in the order of their weight, and what does not fit scrolls. Two profiles weigh the
+same rows differently: the item to keep and the item to sell (two tabs, Q/E or LB/RB).
 
 The score is not a count of won rows. Every row puts each item against the best of the row on the
 scale of the row's biggest value (a ratio for positive values, sound for signed ones such as an
@@ -5212,12 +5306,20 @@ A row is `<weight to keep>, <weight to sell> [| <source> | <better: high or low>
 <format> | <scale>]`; `rows=` orders a kind's rows. The sources the engine reads from the item itself
 (its upgrades and condition in) are listed at the top of the file; `key:<line>` reads a number of the
 item's section, `script:<module>.<function>` gets the item's game object and returns a number. The
-window's place and looks are the `compare_window` node of the actor menu layout, or
-`actor_menu_compare.xml`.
+window's place and looks are the `compare_window` node of the actor menu layout (one with a `board` in
+it), or `actor_menu_compare.xml`.
 
-**The item as new**: while Ctrl is held over an item that wears, a second hint beside the first shows
-it at full condition, without faults or fouling (and at the price a trader would pay for it so),
-titled `(100%)`. The weapon, the suit or the artefact is not changed: its condition and faults are
+**The card of an item** (`actor_menu_item.xml`): its name, weight and price, a scale for each value with the
+difference from what is worn, the rounds it fires and its magazine, what it does in numbers, its upgrades and its
+description. A part whose node a layout does not have is not shown, so a layout of Dead Air's nodes
+works as it did. The parts are `wpn_params`, `outfit_info`, `condition_params`, `af_params`,
+`booster_params`, `upgrade_info:properties` and `story`; a child of the first five is one row, named
+after the value. With `columns` in a block of scales and `flow="1"` in a block of numbers the rows flow and stretch with
+the card; without them each stands where its node puts it. The headings of a description that has lists (`SOME
+CAPITALS:` and lines after it) become signs: the strings `st_item_heads_*` say which heading has which.
+
+**The item as new**: while Ctrl is held over an item that wears, its card shows it at full condition,
+without faults or fouling, against what it is now. The weapon, the suit or the artefact is not changed: its condition and faults are
 set aside for the one read of the hint (`CInventoryItem::BeginPristineView`/`EndPristineView`, a
 weapon's override takes the fault mask and the fouling too).
 
@@ -5227,17 +5329,39 @@ one), `picked_count()`, `clear_picks()`, `open_comparison()` and `show_hotkeys(b
 
 ## The carcass of a mutant
 
-`ui_mutant_loot.script` is one script for both script layers: the window, the loot table it shows and
-everything the game keeps about a carcass are as before (`itms_manager.loot_mutant` rolls the parts
-once, `loot`/`se_loot` keep them, `looted` marks an emptied carcass, every cut wears the knife and
-closes the window, Revolution II's harvest animation plays where its option is on). A carcass that an
-older save left without either store comes up empty instead of rolling again (`loot_generated`). The
-FDDA harvest scene still wraps `ui_mutant_loot.loot_ui`; `ui_mutant_loot.open_by_id(id)` opens the
-window straight away (the `dar_ui_open mutant` command uses it). Its layout is `ui_mutant_loot.xml`.
-A click marks a part or takes the mark off (the row tinted, a bar at its edge; `file_item:mark` and
-`mark_bar` of the layout); Take cuts every marked part whole, or one of the selected part when none is
-marked, as a double click always does. The sprint key takes every part at once, as Take All does -
-the same key takes everything in a search.
+`ui_mutant_loot.script` is one script for both script layers: the loot table and everything the game keeps about a carcass
+are as before (`itms_manager.loot_mutant` rolls the parts once, `loot` and `se_loot` keep them, `looted` marks an emptied
+carcass, every cut wears the knife and closes the window, the harvest animation plays where its option is on). A carcass that
+an older save left without either store comes up empty instead of rolling again (`loot_generated`). A scene that wraps
+`ui_mutant_loot.loot_ui` still does; `ui_mutant_loot.open_by_id(id)` opens the window straight away (`dar_ui_open mutant`).
+
+The parts lie as pictures in cells, in one row, in two or in a list that scrolls, whichever number there is
+(`loot:cell` of `ui_mutant_loot.xml`), beside the picture of the beast. A click marks a part or takes the mark off; Take cuts
+every marked part whole, or the one under the cursor when none is marked, as a double click does. The sprint key takes every
+part at once, as it does in a search. A layout of a mod without `loot:cell` gets the rows of words it was made for.
+
+## What scripts have for the windows
+
+Beside the classes the game always had. Everything is drawn again only when what it shows changes, so setting the same value
+every frame costs a comparison.
+
+| Name | What it does |
+|---|---|
+| `CScriptXmlInit:InitThingCell(path, parent)` | a `CUIThingCell`: a thing with its picture, wear, number and gain by the nodes `picture`, `wear`, `count`, `gain`; `ShowObject(id)`, `ShowSection(section)` (false: there is no such thing), `Clear()`, `SetCount(n)`, `SetGain(percent)`, `SetDim(bool)` |
+| `CScriptXmlInit:InitItemIcon(path, parent)`, `:ShowItem(icon, section)` | the picture of a thing as the inventory shows it, with its layers and at the largest size that fits; false when the thing has none |
+| `CScriptXmlInit:InitHintStrip(path, window)` | the strip of buttons at the bottom of a script's window, by the node of its own layout |
+| `CScriptXmlInit:InitSaveRow(path, parent)` | a `CUISaveRow`, a save in a list by the nodes `shot`, `name`, `level`, `date`, `mark`: `SetSave(name)`, `Damaged()`, `SetMarked(bool)`; it reads the file when it is seen |
+| `CScriptXmlInit:InitSaveShot(path, parent)` | a `CUISaveShot`, the picture of a save: `SetSave(name)`; `SetFrame()` shows the frame the game stands at |
+| `CUIScriptWnd:AddInput(action, with, key, words, function, object)` | a row of the gamepad and of the keyboard: `action` is a button (`key_bindings.kUI_...`, or -1), `with` the other one of a pair or -1, `key` a `DIK_keys` or 0, `words` the string id shown in the strip. The function is called as `function(object, way)`, `way` -1 or 1 of a pair and 0 of one alone. `RemoveInput(action)` takes it back |
+| `CUIScriptWnd:SetPadEntry(control)`, `:SetPadPages(list)` | what the gamepad begins with; the list its triggers turn page by page |
+| `CUIMMShniaga:EnableLine(name, bool)` | a line of the menu with nothing to do now is dim and is passed by |
+| `CUIComboBox:IsOpen()` | whether its list is open over the window |
+| `CConsole:get_default(command)` | the value a command has in a new `user.ltx` |
+| `FS:file_checksum(path, name, from)` | the checksum of a text file from the first place of `from` on, without its spaces and lines; 0 when there is no such file or place |
+
+The scripts of the menus have places for a mod: `ui_mm_faction_select.modes` and `.options` are the two columns of the new
+game's switches (`{ field, node }`), and `ui_load_dialog.ask_beside(form, box, template)` puts a question beside the list it is
+about instead of over it.
 
 ## The radiation sign of the actor menu
 
@@ -5254,11 +5378,29 @@ are short game descriptions (`st_da_state_*`, `st_da_measured_dose_hint`). The h
 bars change by whole sticks and only once the value has moved most of a stick, so the last stick no
 longer blinks at full health under a little radiation.
 
+## The pages of the PDA
+
+The pages of the tasks, the ranks, the relations, the contacts, the encyclopaedia and the journal are drawn by the engine.
+Their layouts (`pda_tasks`, `pda_ranking`, `pda_relations`, `pda_contacts`, `pda_encyclopedia`, `pda_logs`) are written by
+`tools\ui\pda_layout.py` and `tools\ui\pda_pages_layout.py`; the XML is what a mod edits.
+
+- Every list takes any number of rows, factions, companions and articles: only the rows in sight are windows. A list has
+  `columns`, `gap`, `row_height`, `margin`, `bar_width` and the looks `<track shape=""/>` and `<thumb shape=""/>`; a row is a
+  node of its own (`logs_item`, `contact_item`, `tab:row`), and a node it leaves out is a part that is not shown.
+- Under a task of the list stand its steps with a title that are not hidden (`second_task_wnd:step_item`): done, failed,
+  in progress, ahead.
+- The relations, the contacts and the encyclopaedia lie in the windows of the scripts `ui_pda_relations_tab`,
+  `ui_pda_contacts_tab` and `ui_pda_encyclopedia_tab`, which make them by `CScriptXmlInit():InitPdaPage(name, parent)`. What
+  only scripts know - who follows the player, who is heard, which articles are open - the engine asks of the functions of
+  these files; a script that replaces one keeps its functions.
+- `configs\plugins\encyclopedia_pictures.ltx` gives an article its pictures (`[pictures]`, up to as many as
+  `pda_encyclopedia.xml` has places) and the item it was read from (`[finds]`).
+
 ## The game's own windows over the menus
 
 The update (`ui_update.xml`), the new major version (`ui_update_major.xml`), the bug report
 (`ui_bug_report.xml`), the content repair (`ui_content.xml`) and the question about a crash are drawn
-in the palette of the Mods window, not the warm one of the inventory: the theme's `$sys_*` colours
+in the same steel as the others, by names of their own in the theme: the `$sys_*` colours
 (`sys_text`, `sys_muted`, `sys_dim`, `sys_dark`, `sys_accent`, `sys_good`, `sys_warn`, `sys_bad`) and
 `sys_*` looks (`sys_shade`, `sys_shadow`, `sys_panel`, `sys_rule`, `sys_inset`, `sys_button`,
 `sys_button_primary`, `sys_field`, `sys_check`, `sys_check_mark`, `sys_bar_track`, `sys_bar_fill`), the
@@ -5267,10 +5409,13 @@ written by `tools\ui\system_windows_layout.py`; the plates, shades and separator
 `auto_static` nodes under its `main` node, drawn under everything else.
 
 **A message box from a file of its own**: `CUIMessageBox` looks a template up in `message_box.xml`
-and, where that file lacks it, in `<template>.xml`. The crash question uses `message_box_sys_yes_no`
-and the report's result `message_box_sys_ok` this way, so the game's `message_box.xml`, which mods
-replace, stays the one they ship; where neither is there, the window falls back to the stock
+and, where that file lacks it, in `<template>.xml`. The crash question uses `message_box_sys_yes_no`,
+the report's result `message_box_sys_ok` and the options `message_box_options_*` this way, so a mod may
+replace `message_box.xml` whole; where neither is there, the window falls back to
 `message_box_yes_no` and `message_box_ok`. A mod adds a box template the same way.
+`message_box.xml` itself holds every template of the original file. Two attributes of a template are new:
+`refuse_first="1"` - the gamepad and the keyboard begin at the answer that changes nothing - and
+`grows="1"` - a text longer than its place makes the box higher.
 
 The windows' strings are in `text\rus` and `text\eng` (`dead_air_x64.xml`). For working on them,
 `dar_ui_dialog` opens each; the update and the content repair come over a made-up state instead of

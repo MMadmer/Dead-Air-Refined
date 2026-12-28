@@ -199,6 +199,9 @@ u32 apply_patch(XMLDocument& doc, pcstr target, const PatchRef& ref)
     XmlNode* root = doc.GetRoot();
     if (!root)
         return 0;
+    // unless="a:b": the patch is made for the files without this node.
+    if (pcstr unless = ref.patch_root->Attribute("unless"); unless && *unless && resolve_path(root, unless))
+        return 0;
     u32 applied = 0;
     for (XmlNode* op = ref.patch_root->FirstElement(); op; op = op->NextElement())
     {

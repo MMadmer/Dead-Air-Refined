@@ -10,7 +10,7 @@
 #include "script/ScriptXMLInit.h"
 #include "base/game_base_space.h"
 #include "base/xrMessages.h"
-#include "interface/ui/UIXmlInit.h"
+#include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/Windows/UIWindow.h"
 #include "xrUICore/XML/UIXmlInitBase.h"
 

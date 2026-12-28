@@ -12,8 +12,9 @@
 
 #include "alife/life_facts.h"
 #include "interface/GameUI.h"
-#include "interface/ui/UIActorMenu.h"
+#include "xrInterface/Views/Inventory/UIActorMenu.h"
 #include "item/InventoryOwner.h"
+#include "object/Level.h"
 #include "xrLife/Names.h"
 
 #include <charconv>
@@ -720,7 +721,8 @@ void look_at_search()
         CUIActorMenu& menu = ui->GetActorMenu();
         if (menu.IsShown() && menu.GetMenuMode() == mmDeadBodySearch)
         {
-            if (CInventoryOwner* const owner = menu.GetPartner(); owner && !owner->is_alive())
+            auto* const owner = smart_cast<CInventoryOwner*>(Level().Objects.net_Find(menu.GetPartner()));
+            if (owner && !owner->is_alive())
                 searched = owner->object_id();
         }
     }

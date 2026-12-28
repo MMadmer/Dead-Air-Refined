@@ -190,7 +190,7 @@ enum EGameActions : u32
     kTALK_LOG_SCROLL_DOWN,
 
     kWPN_8,
-    // the debug menu (xrGame/interface/ui/UIDebugMenuWnd.h), after the numbered ones scripts and addons know
+    // the debug menu (xrInterface/Views/Debug/UIDebugMenuWnd.h), after the numbered ones scripts and addons know
     kDEBUG_MENU,
 
     kWEAPON_WHEEL, // held: the wheel of weapons and devices; tapped: the weapon before this one
@@ -277,8 +277,12 @@ keyboard_key* DikToPtr(int dik, bool silent);
 
 bool IsBinded(EGameActions action_id, int dik, EKeyContext context = EKeyContext::Undefined);
 int GetActionDik(EGameActions action_id, int idx = -1);
+// How many times the bindings were changed.
+u32 BindingsStamp();
 // The key of one of the action's bindings: the first, the second or the gamepad's.
 keyboard_key* GetActionKey(EGameActions action_id, int idx);
+// The one it has after default_controls.
+keyboard_key* GetDefaultActionKey(EGameActions action_id, int idx);
 EGameActions GetBindedAction(int dik, EKeyContext context = EKeyContext::Undefined);
 
 pcstr GetActionBinding(EGameActions action);

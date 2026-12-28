@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_ui_decimal_mark">
+        <text>,</text>
+    </string>
+    <string id="st_item_kcal">
+        <text>ккал</text>
+    </string>
+    <string id="st_item_note_absent">
+        <text>отсутствует</text>
+    </string>
+    <string id="st_item_heads_rifle">
+        <text>НАВЕСНОЕ ОБОРУДОВАНИЕ|ДОПОЛНИТЕЛЬНЫЕ ПОДДЕРЖИВАЕМЫЕ ПРИНАДЛЕЖНОСТИ</text>
+    </string>
+    <string id="st_item_heads_pistol">
+        <text>СОВМЕСТИМОСТИ</text>
+    </string>
+    <string id="st_item_heads_shield">
+        <text>КЛАСС БРОНЕЗАЩИТЫ</text>
+    </string>
+    <string id="st_item_heads_gear">
+        <text>КОМПОНЕНТЫ</text>
+    </string>
+    <string id="st_item_heads_warning">
+        <text>ВНИМАНИЕ|ВАЖНО</text>
+    </string>
+</string_table>

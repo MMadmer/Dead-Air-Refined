@@ -128,7 +128,7 @@ public:
     };
 
     IC BOOL in(T x, T y) const { return (x >= lt.x) && (x <= rb.x) && (y >= lt.y) && (y <= rb.y); };
-    IC BOOL in(Tvector& p) const { return (p.x >= lt.x) && (p.x <= rb.x) && (p.y >= lt.y) && (p.y <= rb.y); };
+    IC BOOL in(const Tvector& p) const { return (p.x >= lt.x) && (p.x <= rb.x) && (p.y >= lt.y) && (p.y <= rb.y); };
     IC BOOL cmp(_rect<int>& r) { return lt.x == r.lt.x && lt.y == r.lt.y && rb.x == r.rb.x && rb.y == r.rb.y; };
     IC BOOL cmp(_rect<float>& r)
     {

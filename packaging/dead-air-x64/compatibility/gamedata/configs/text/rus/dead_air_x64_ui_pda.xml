@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_pda_zoom">
+        <text>Масштаб</text>
+    </string>
+    <string id="st_pda_change_spot_hint">
+        <text>Переименовать метку</text>
+    </string>
+    <string id="st_pda_delete_spot">
+        <text>Удалить метку</text>
+    </string>
+    <string id="st_pda_mark_accept">
+        <text>Сохранить</text>
+    </string>
+    <string id="st_pda_mark_cancel">
+        <text>Отмена</text>
+    </string>
+    <string id="st_pda_legend_anomaly">
+        <text>Аномальная зона</text>
+    </string>
+    <string id="st_pda_legend_way">
+        <text>Переход</text>
+    </string>
+</string_table>

@@ -88,6 +88,28 @@ pcstr CConsole::GetString(pcstr cmd) const
 }
 
 pcstr CConsole::GetToken(pcstr cmd) const { return GetString(cmd); }
+
+void CConsole::KeepDefaults()
+{
+    m_defaults.clear();
+    for (const auto& [name, command] : Commands)
+    {
+        // a list that is not there yet has no name for its value
+        if (CCC_Token* token = smart_cast<CCC_Token*>(command); token && !token->GetToken())
+            continue;
+        IConsole_Command::TStatus status{};
+        command->GetStatus(status);
+        if (*status)
+            m_defaults.emplace(name, status);
+    }
+}
+
+pcstr CConsole::GetDefault(pcstr cmd) const
+{
+    const auto found = m_defaults.find(cmd);
+    return found == m_defaults.end() ? nullptr : found->second.c_str();
+}
+
 bool CConsole::GetTokenValue(pcstr cmd, u32& value) const
 {
     CCC_Token* token = smart_cast<CCC_Token*>(GetCommand(cmd));

@@ -22,10 +22,13 @@ public:
     virtual ~CUIOptionsItem();
     virtual void AssignProps(const shared_str& entry, const shared_str& group);
     void SetSystemDepends(ESystemDepends val) { m_dep = val; }
+    // By its name in a layout: vid, snd, ui, restart, runtime. False: there is no such.
+    bool SetSystemDepends(pcstr name);
     static CUIOptionsManager* GetOptionsManager() { return &m_optionsManager; }
     virtual void OnMessage(LPCSTR message);
 
     virtual void SetCurrentOptValue() {} // opt->current
+    virtual void SetDefaultOptValue() {} // default->current
     virtual void SaveBackUpOptValue() {} // current->backup
     virtual void SaveOptValue(); // current->opt
     virtual void UndoOptValue(); // backup->current
@@ -34,6 +37,9 @@ public:
 
 protected:
     void SendMessage2Group(pcstr group, pcstr message);
+
+    // The value of the command before the player's settings were read; none: it has no such.
+    pcstr GetOptDefault() const;
 
     // string
     pcstr GetOptStringValue() const;

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\pda_pages_layout.py: change it there. -->
+<w>
+    <main_wnd x="0" y="49.78" width="977.07" height="630.04"/>
+    <background x="0" y="0" width="977.07" height="36.98" shape="net"/>
+    <center_background x="0" y="36.98" width="977.07" height="593.07">
+        <auto_static x="0" y="0" width="977.07" height="5.69" shape="bar"/>
+    </center_background>
+    <filter_news x="12.8" y="8.53" width="154.67" height="19.91">
+        <shape style="check"/>
+        <text font="letterica18" align="l" vert_align="c" color="$text">pda_filter_news</text>
+    </filter_news>
+    <filter_talk x="176" y="8.53" width="154.67" height="19.91">
+        <shape style="check"/>
+        <text font="letterica18" align="l" vert_align="c" color="$text">pda_filter_talk</text>
+    </filter_talk>
+    <btn_prev_period x="833.07" y="3.56" width="22.4" height="29.87">
+        <shape style="tool_button"/>
+        <auto_static x="6.93" y="9.24" width="8.53" height="11.38">
+            <shape kind="chevron" fill="$text" border="2.6" turn="1"/>
+        </auto_static>
+    </btn_prev_period>
+    <btn_next_period x="945.07" y="3.56" width="22.4" height="29.87">
+        <shape style="tool_button"/>
+        <auto_static x="6.93" y="9.24" width="8.53" height="11.38">
+            <shape kind="chevron" fill="$text" border="2.6" turn="3"/>
+        </auto_static>
+    </btn_next_period>
+    <period x="857.6" y="0" width="85.33" height="36.98">
+        <text font="graffiti19" align="c" vert_align="c" color="$screen_ink"></text>
+    </period>
+    <logs_list x="3.2" y="45.51" width="971.73" height="581.69" columns="1" row_height="83.1" gap="0" margin="7.47" bar_width="7.11">
+        <track shape="scroll_track"/>
+        <thumb shape="scroll_thumb"/>
+    </logs_list>
+    <logs_item x="0" y="0" width="964.27" height="83.1" shape="list_row_marks">
+        <image x="6.4" y="5.69" width="94.93" height="71.72" stretch="1">
+            <auto_static x="0" y="0" width="94.93" height="71.72" shape="portrait_frame"/>
+        </image>
+        <caption_static x="114.13" y="14.53" width="743.47" height="22.76">
+            <text font="letterica18" align="l" vert_align="c" color="$screen_ink"></text>
+        </caption_static>
+        <faction x="0" y="14.53" width="17.07" height="22.76" stretch="1">
+        </faction>
+        <date_static x="896" y="15.95" width="53.33" height="19.91">
+            <text font="letterica16" align="r" vert_align="c" color="$screen_dim"></text>
+        </date_static>
+        <text_static x="114.13" y="42.97" width="818.13" height="19.91">
+            <text font="letterica18" align="l" vert_align="t" color="$screen_dim" complex_mode="1"></text>
+        </text_static>
+        <rule x="6.4" y="81.68" width="945.07" height="1.07" shape="rule"/>
+    </logs_item>
+</w>

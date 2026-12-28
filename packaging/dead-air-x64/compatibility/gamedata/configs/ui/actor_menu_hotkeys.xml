@@ -1,19 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The panel of inventory hotkeys. Written by tools\ui\actor_menu_layout.py with actor_menu.xml; the
-     engine reads this file only when the actor_menu layout has no node of this name. -->
+<!-- Written by tools\ui\actor_menu_hotkeys_layout.py: change it there. -->
 <w>
-    <!-- the panel of hotkeys (the keyboard button of the toolbar, or H); its rows are inventory_hotkeys.xml -->
-    <hotkeys_panel x="352" y="430" width="320" height="284" shape="panel" row_height="22" keys_width="128" chip_gap="3" chip_padding="5">
-        <title x="12" y="6" width="266" height="24">
-            <text font="letterica18" align="l" vert_align="c" color="$accent">st_da_hk_title</text>
-        </title>
-        <close x="286" y="7" width="22" height="22" shape="tool_button" cross="$text_dim"/>
-        <auto_static x="10" y="34" width="300" height="1" shape="rule"/>
-        <list x="10" y="38" width="304" height="238" always_show_scroll="0" scroll_profile="thin" right_ident="4" left_ident="0" top_indent="0" bottom_indent="2" vert_interval="0"/>
-        <chip shape="key_chip"><text font="letterica16" color="$text"/></chip>
-        <plus><text font="letterica16" color="$text_muted"/></plus>
-        <caption><text font="letterica16" color="$text_dim"/></caption>
-        <rule shape="rule"/>
-    </hotkeys_panel>
+    <!-- The panel of the hotkeys (the keyboard button of the row over the bag); its lines are inventory_hotkeys.xml. The engine
+         reads this file only when the actor_menu layout has no node of this name.
 
+         x, y, width, height  - its place; a node place_inventory, place_trade, place_loot or place_upgrade gives it another
+                                in that window, and what lies in such a node is drawn round the panel there
+         row_height, group_gap - the height of a line, the space before a line of another group
+         keys_width           - what the keys take before the words begin
+         chip_height, chip_padding, chip_gap - the plate of a key, the space at both sides of its name and after a sign
+         plus_width, slash_width - the space of the sign between two keys and of the one between two ways
+         list, chip, plus, caption - the list, the look and the words of a key, the words of the signs, those of the deed
+         title, close, rule   - a name, a button with a cross, a line under every row: none of them is needed -->
+    <hotkeys_panel x="348.44" y="9.96" width="328.53" height="713.96" shape="case" row_height="41.24" group_gap="18.49" keys_width="156.44" chip_height="25.6" chip_padding="7.82" chip_gap="0" plus_width="15.64" slash_width="21.33">
+        <place_inventory x="686.93" y="9.96" width="327.11" height="713.96">
+            <auto_static x="0" y="-9.96" width="337.07" height="768" shape="case"/>
+            <auto_static x="0" y="719.64" width="327.11" height="28.44" shape="strip"/>
+            <auto_static x="0" y="713.96" width="327.11" height="5.69" shape="bar"/>
+            <auto_static x="-9.96" y="-9.96" width="347.02" height="9.96" shape="post"/>
+            <auto_static x="-9.96" y="748.09" width="347.02" height="9.96" shape="post"/>
+            <auto_static x="-9.96" y="0" width="9.96" height="713.96" shape="post"/>
+            <auto_static x="327.11" y="-9.96" width="9.96" height="768" shape="post"/>
+        </place_inventory>
+        <list x="15.64" y="7.82" width="307.2" height="698.31" always_show_scroll="0" scroll_profile="thin" right_ident="0" left_ident="0" top_indent="0" bottom_indent="0" vert_interval="0"/>
+        <chip shape="key_chip">
+            <text font="letterica16" color="$text"></text>
+        </chip>
+        <plus>
+            <text font="letterica16" color="$text_muted"></text>
+        </plus>
+        <caption>
+            <text font="letterica18" color="$text"></text>
+        </caption>
+    </hotkeys_panel>
 </w>

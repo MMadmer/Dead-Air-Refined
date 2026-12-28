@@ -32,7 +32,7 @@ void CUIScrollView::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
     case CHILD_CHANGED_SIZE:
     {
         if (m_pad->IsChild(pWnd))
-            m_flags.set(eNeedRecalc, true);
+            Recalc();
         break;
     }
     case WINDOW_FOCUS_RECEIVED:
@@ -53,7 +53,7 @@ void CUIScrollView::SendMessage(CUIWindow* pWnd, s16 msg, void* pData)
     } // switch (msg)
 }
 
-void CUIScrollView::ForceUpdate() { m_flags.set(eNeedRecalc, true); }
+void CUIScrollView::ForceUpdate() { Recalc(); }
 void CUIScrollView::InitScrollView()
 {
     if (!m_pad)
@@ -109,19 +109,19 @@ void CUIScrollView::AddWindow(CUIWindow* pWnd, bool auto_delete)
         pWnd->SetAutoDelete(true);
 
     m_pad->AttachChild(pWnd);
-    m_flags.set(eNeedRecalc, true);
+    Recalc();
 }
 
 void CUIScrollView::RemoveWindow(CUIWindow* pWnd)
 {
     m_pad->DetachChild(pWnd);
-    m_flags.set(eNeedRecalc, true);
+    Recalc();
 }
 
 void CUIScrollView::Clear()
 {
     m_pad->DetachAll();
-    m_flags.set(eNeedRecalc, true);
+    Recalc();
     ScrollToBegin();
 }
 
@@ -190,6 +190,27 @@ void CUIScrollView::RecalcSize()
             pad_size.x = _max(pad_size.x, (*it)->GetWndSize().x);
         }
     }
+    else if (m_columns > 1)
+    {
+        // Rows of as many windows as there are columns; the highest one says how high its row is.
+        const float step = GetDesiredChildWidth();
+        float row = 0.f;
+        u32 column = 0;
+        for (auto* it : m_pad->GetChildWndList())
+        {
+            if (column == m_columns)
+            {
+                item_pos.y += row + m_vertInterval;
+                pad_size.y += row + m_vertInterval;
+                row = 0.f;
+                column = 0;
+            }
+            it->SetWndPos({item_pos.x + step * float(column), item_pos.y});
+            row = _max(row, it->GetWndSize().y);
+            pad_size.x = _max(pad_size.x, step * float(++column));
+        }
+        pad_size.y += row + m_vertInterval;
+    }
     else
     {
         for (auto* it : m_pad->GetChildWndList())
@@ -218,6 +239,8 @@ void CUIScrollView::UpdateScroll()
 {
     const Fvector2 w_pos = m_pad->GetWndPos();
     m_VScrollBar->SetHeight(GetHeight());
+    m_VScrollBar->SetWndPos({GetWidth() - m_VScrollBar->GetWidth(), m_VScrollBar->GetWndPos().y});
+    m_VScrollBar->SetPageSize(iFloor(GetHeight()));
     m_VScrollBar->SetRange(0, iFloor(m_pad->GetHeight() * Scroll2ViewV()));
 
     m_VScrollBar->SetScrollPos(iFloor(-w_pos.y));
@@ -240,6 +263,7 @@ void CUIScrollView::Draw()
     visible_rect.lt.y += m_upIndent;
     visible_rect.rb.y -= m_downIndent;
     UI().PushScissor(visible_rect);
+    m_pad->Painted();
 
     auto it = m_pad->GetChildWndList().begin();
 
@@ -251,7 +275,7 @@ void CUIScrollView::Draw()
             VERIFY(smart_cast<CUIScrollView*>(*it) == nullptr);
 
             if ((*it)->GetVisible())
-                (*it)->Draw();
+                (*it)->Paint();
         }
     }
     else
@@ -267,7 +291,7 @@ void CUIScrollView::Draw()
                 m_visible_rgn.y = idx;
 
                 if ((*it)->GetVisible())
-                    (*it)->Draw();
+                    (*it)->Paint();
             }
             else if (m_visible_rgn.x != -1)
                 break;
@@ -275,7 +299,7 @@ void CUIScrollView::Draw()
     UI().PopScissor();
 
     if (NeedShowScrollBar())
-        m_VScrollBar->Draw();
+        m_VScrollBar->Paint();
 }
 
 bool CUIScrollView::NeedShowScrollBar() const
@@ -381,28 +405,42 @@ void CUIScrollView::ScrollToWindow(CUIWindow* pWnd, float center_y_ratio /*= 0.5
     SetScrollPos(pos);
 }
 
+void CUIScrollView::Reveal(const CUIWindow& inner)
+{
+    if (m_flags.test(eNeedRecalc))
+        RecalcSize();
+
+    Frect own, its;
+    GetAbsoluteRect(own);
+    inner.GetAbsoluteRect(its);
+    const float by = its.lt.y < own.lt.y || its.height() > own.height() ? its.lt.y - own.lt.y - m_upIndent
+                                                                        : _max(its.rb.y - own.rb.y + m_downIndent, 0.f);
+    if (!fis_zero(by))
+        SetScrollPos(GetCurrentScrollPos() + (by < 0.f ? iFloor(by) : iCeil(by)));
+}
+
 void CUIScrollView::SetRightIndention(float val)
 {
     m_rightIndent = val;
-    m_flags.set(eNeedRecalc, true);
+    Recalc();
 }
 
 void CUIScrollView::SetLeftIndention(float val)
 {
     m_leftIndent = val;
-    m_flags.set(eNeedRecalc, true);
+    Recalc();
 }
 
 void CUIScrollView::SetUpIndention(float val)
 {
     m_upIndent = val;
-    m_flags.set(eNeedRecalc, true);
+    Recalc();
 }
 
 void CUIScrollView::SetDownIndention(float val)
 {
     m_downIndent = val;
-    m_flags.set(eNeedRecalc, true);
+    Recalc();
 }
 
 u32 CUIScrollView::GetSize() const { return u32(m_pad->GetChildNum()); }
@@ -419,10 +457,9 @@ CUIWindow* CUIScrollView::GetItem(u32 idx)
 
 float CUIScrollView::GetDesiredChildWidth() const
 {
-    if (NeedShowScrollBar())
-        return GetWidth() - m_VScrollBar->GetWidth() - m_rightIndent - m_leftIndent;
-    else
-        return GetWidth() - m_rightIndent - m_leftIndent;
+    // Columns keep their width whether the bar is shown or not.
+    const float bar = m_columns > 1 || NeedShowScrollBar() ? m_VScrollBar->GetWidth() : 0.f;
+    return (GetWidth() - bar - m_rightIndent - m_leftIndent) / float(m_columns);
 }
 
 float CUIScrollView::GetHorizIndent() const { return m_rightIndent + m_leftIndent; }
@@ -495,7 +532,7 @@ void CUIScrollView::FillDebugInfo()
     ImGui::Text("Flags:");
 
     if (ImGui::Button("Recalculate"))
-        m_flags.set(eNeedRecalc, true);
+        Recalc();
 
     const auto addFlag = [this](pcstr text, u16 flag)
     {

@@ -6,6 +6,7 @@
 #include "xrCore/Platform/System.h"
 #include "xrCore/Threading/TaskManager.hpp"
 
+#include <array>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -21,7 +22,7 @@ img::Format to_image_format(gvk::Format format) { return static_cast<img::Format
 
 enum class PictureKind : u8
 {
-    Thumbnail, // of a save, reduced already (CRenderTarget::phase_save_picture): DDS, BC1
+    Thumbnail, // of a save, reduced already (CRenderTarget::phase_save_picture): DDS, BC1 with mips
     Photo,     // JPEG
     Footage,   // JPEG for an editor of films: near-lossless, full chroma
     Lossless,  // TGA
@@ -34,11 +35,25 @@ img::Result encode(const img::ImageView& picture, PictureKind kind, std::vector<
     {
     case PictureKind::Thumbnail:
     {
-        img::Image blocks;
-        if (const img::Result compressed = img::compress_bc1(picture, blocks); !compressed)
-            return compressed;
-        const img::DdsWriteInfo info{ blocks.format, img::Dimension::Tex2D, blocks.width, blocks.height };
-        return img::write_dds(info, { blocks.view() }, img::DdsHeaderStyle::LegacyOnly, file);
+        // The whole screen shows it, and a row of a list a sixth of its width: the levels down to that go with it.
+        constexpr u32 levels = 4;
+        std::array<img::Image, levels> blocks;
+        std::vector<img::ImageView> views;
+        for (u32 level = 0; level < levels; ++level)
+        {
+            img::Image smaller;
+            if (level)
+            {
+                if (const img::Result resized = img::resize_box(picture, picture.width >> level, picture.height >> level, smaller); !resized)
+                    return resized;
+            }
+            if (const img::Result compressed = img::compress_bc1(level ? smaller.view() : picture, blocks[level]); !compressed)
+                return compressed;
+            views.push_back(blocks[level].view());
+        }
+        const img::DdsWriteInfo info{
+            .format = views[0].format, .width = picture.width, .height = picture.height, .mip_count = levels};
+        return img::write_dds(info, views, img::DdsHeaderStyle::LegacyOnly, file);
     }
     case PictureKind::Photo: return img::write_jpeg(picture, {}, file);
     case PictureKind::Footage: return img::write_jpeg(picture, { 0.96f, true }, file);

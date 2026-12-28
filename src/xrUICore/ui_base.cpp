@@ -2,10 +2,14 @@
 #include "ui_base.h"
 #include "Static/UIShape.h"
 #include "Cursor/UICursor.h"
+#include "Paint/UICanvas.h"
+#include "Windows/UIWindow.h"
 #include "xrCore/XML/XMLDocument.hpp"
 #include "XML/UIXmlInitBase.h"
 #include "XML/UITextureMaster.h"
 #include "xrCore/Text/PathParts.h"
+
+int g_ui_scale = 100;
 
 CUICursor& GetUICursor() { return GEnv.UI->GetUICursor(); }
 UICore& UI() { return *GEnv.UI; }
@@ -218,12 +222,30 @@ UICore::UICore()
 void UICore::OnDeviceReset()
 {
     m_scale_.set(float(Device.dwWidth) / UI_BASE_WIDTH, float(Device.dwHeight) / UI_BASE_HEIGHT);
+    m_narrow_scale.set(m_scale_.y, m_scale_.y);
 
     m_2DFrustum.CreateFromRect(Frect().set(0.0f, 0.0f, float(Device.dwWidth), float(Device.dwHeight)));
+    UICanvas::Restyle();
+}
+
+u32 UICore::CursorStamp()
+{
+    const bool shown = m_pUICursor->IsVisible();
+    const Fvector2 at = shown ? m_pUICursor->GetCursorPosition() : m_cursor_at;
+    const u32 arrangement = shown ? CUIWindow::Arrangement() : m_cursor_arrangement;
+    if (shown != m_cursor_shown || at.x != m_cursor_at.x || at.y != m_cursor_at.y || arrangement != m_cursor_arrangement)
+    {
+        m_cursor_shown = shown;
+        m_cursor_at = at;
+        m_cursor_arrangement = arrangement;
+        ++m_cursor_stamp;
+    }
+    return m_cursor_stamp;
 }
 
 void UICore::OnUIReset()
 {
+    UICanvas::Restyle();
     // The windows are told of a reset after this object, so they are made of files that are read anew.
     CUIXml::ForgetLayouts();
     UITheme::Reset();
@@ -291,6 +313,18 @@ void UICore::ReadTextureInfo()
     }
 }
 
+UISpace UICore::SpaceOf(const Frect& window)
+{
+    if (g_ui_scale == 100)
+        return {};
+    const float wide = std::max(window.width(), 1.f), high = std::max(window.height(), 1.f);
+    // The point of the window that stands as far across it as the window stands across the room it leaves.
+    const auto keep = [](float from, float size, float screen)
+    { return from + size * (size < screen - 1.f ? clampr(from / (screen - size), 0.f, 1.f) : 0.5f); };
+    return {std::min({g_ui_scale * 0.01f, std::max(UI_BASE_WIDTH / wide, 1.f), std::max(UI_BASE_HEIGHT / high, 1.f)}),
+        {keep(window.lt.x, wide, UI_BASE_WIDTH), keep(window.lt.y, high, UI_BASE_HEIGHT)}};
+}
+
 void UICore::pp_start()
 {
     m_bPostprocess = true;
@@ -314,13 +348,25 @@ void UICore::RenderFont()
     Font().Render();
 }
 
+bool UICore::SetNarrow(const bool narrow)
+{
+    const bool before = std::exchange(s_narrow, false);
+    s_narrow = narrow && is_widescreen();
+    m_current_scale = s_narrow ? &m_narrow_scale : m_bPostprocess ? &m_pp_scale_ : &m_scale_;
+    return before;
+}
+
 bool UICore::is_widescreen()
 {
+    if (s_narrow)
+        return false;
     return (Device.dwWidth) / float(Device.dwHeight) > (UI_BASE_WIDTH / UI_BASE_HEIGHT + 0.01f);
 }
 
 float UICore::get_current_kx()
 {
+    if (s_narrow)
+        return 1.f;
     float h = float(Device.dwHeight);
     float w = float(Device.dwWidth);
 

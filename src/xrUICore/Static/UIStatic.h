@@ -33,7 +33,7 @@ class CUIStatic : public CUIWindow, public ITextureOwner, public CUILightAnimCol
 private:
     using inherited = CUIWindow;
     lanim_cont_xf m_lanim_xform;
-    void EnableHeading_int(bool b) { m_bHeading = b; }
+    void EnableHeading_int(bool b) { Change(m_bHeading, b); }
 
 public:
     CUIStatic(pcstr window_name);
@@ -57,11 +57,7 @@ public:
     void SetVTextAlignment(EVTextAlignment al) { TextItemControl()->SetVTextAlignment(al); }
     void SetEllipsis(bool mode) { TextItemControl()->SetEllipsis(mode); }
     void SetCutWordsMode(bool mode) { TextItemControl()->SetCutWordsMode(mode); }
-    void SetTextOffset(float x, float y)
-    {
-        TextItemControl()->m_TextOffset.x = x;
-        TextItemControl()->m_TextOffset.y = y;
-    }
+    void SetTextOffset(float x, float y) { TextItemControl()->SetTextOffset({x, y}); }
 
     virtual void CreateShader(LPCSTR tex, LPCSTR sh = "hud" DELIMITER "default");
     ui_shader& GetShader() { return m_UIStaticItem.GetShader(); };
@@ -75,7 +71,7 @@ public:
     // Corner radius in screen pixels. A UI overlay can only paint over the corners, never cut
     // them, so anything that needs the background to show through has to drop the quad and
     // rasterise a rounded outline instead. Zero keeps the plain quad path.
-    void SetTextureRounding(float radius) { m_textureRounding = radius; }
+    void SetTextureRounding(float radius) { Change(m_textureRounding, radius); }
     float GetTextureRounding() const { return m_textureRounding; }
     void SetTextureRect_script(Frect* pr) { m_UIStaticItem.SetTextureRect(*pr); }
     const Frect* GetTextureRect_script() { return &m_UIStaticItem.GetTextureRect(); }
@@ -84,12 +80,16 @@ public:
         m_UIStaticItem.SetHeadingPivot(p, offset, fixedLT);
     }
     void ResetHeadingPivot() { m_UIStaticItem.ResetHeadingPivot(); }
-    virtual void SetTextureOffset(float x, float y) { m_TextureOffset.set(x, y); }
+    virtual void SetTextureOffset(float x, float y)
+    {
+        Change(m_TextureOffset.x, x);
+        Change(m_TextureOffset.y, y);
+    }
     Fvector2 GetTextureOffeset() const { return m_TextureOffset; }
     // Stands under a menu: gives way to a module's screen while g_ui_backdrop_replaced says so.
     void MarkBackdrop() { m_bBackdrop = true; }
-    void TextureOn() { m_bTextureEnable = true; }
-    void TextureOff() { m_bTextureEnable = false; }
+    void TextureOn() { Change(m_bTextureEnable, true); }
+    void TextureOff() { Change(m_bTextureEnable, false); }
     // own
     void SetXformLightAnim(LPCSTR lanim, bool bCyclic);
     void ResetXformAnimation(u32 since = Device.dwTimeContinual);
@@ -102,12 +102,12 @@ public:
 
     void SetShader(const ui_shader& sh);
     CUIStaticItem& GetUIStaticItem() { return m_UIStaticItem; }
-    void SetStretchTexture(bool stretch_texture) override { m_bStretchTexture = stretch_texture; }
+    void SetStretchTexture(bool stretch_texture) override { Change(m_bStretchTexture, stretch_texture); }
     bool GetStretchTexture() override { return m_bStretchTexture; }
-    void SetHeading(float f) { m_fHeading = f; };
+    void SetHeading(float f) { Change(m_fHeading, f); }
     float GetHeading() { return m_fHeading; }
     bool Heading() { return m_bHeading; }
-    void EnableHeading(bool b) { m_bHeading = b; }
+    void EnableHeading(bool b) { Change(m_bHeading, b); }
     void SetConstHeading(bool b) { m_bConstHeading = b; };
     bool GetConstHeading() { return m_bConstHeading; }
     void ColorAnimationSetTextureColor(u32 color, bool only_alpha) override;
@@ -117,6 +117,7 @@ public:
     void FillDebugInfo() override;
 
 protected:
+    void ColorAnimationPlays(bool plays) override { StayAwake(plays, awColor); }
     u32 ShapeTint() const override { return GetTextureColor(); }
 
     CUILines* m_pTextControl{};

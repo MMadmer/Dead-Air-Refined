@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\pda_layout.py: change it there. -->
+<w>
+    <escape x="344.08" y="22.76" width="335.84" height="722.49" stretch="1">
+        <texture>map_escape</texture>
+    </escape>
+    <marsh x="241.07" y="22.76" width="541.87" height="722.49" stretch="1">
+        <texture>map_marsh</texture>
+    </marsh>
+    <red_forest x="308.8" y="22.76" width="406.4" height="722.49" stretch="1">
+        <texture>map_red_forest</texture>
+    </red_forest>
+</w>

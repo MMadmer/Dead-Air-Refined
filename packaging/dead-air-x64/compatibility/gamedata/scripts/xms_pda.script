@@ -173,7 +173,7 @@ function build(mod_id, rel)
 	layout, module_id = lay, mod_id
 
 	local out = { id = lay.id, title = to_cp1251(lay.title), canvas = lay.canvas, start = lay.start,
-		keys = lay.keys, device = lay.device, vars = {}, pages = {} }
+		tab = to_cp1251(lay.tab), keys = lay.keys, device = lay.device, vars = {}, pages = {} }
 	for k, v in pairs(lay.vars) do out.vars[k] = to_cp1251(v) end
 	for i, p in ipairs(lay.pages) do out.pages[i] = { id = p.id, title = to_cp1251(p.title), stock = p.stock } end
 	out.items = engine_items(lay.items)

@@ -44,6 +44,16 @@ class CUIFocusSystem : public CUIDebuggable
     const CUIWindow* m_current_focused{};
     const CUIWindow* m_focus_locker{};
 
+    // What the lists were sorted for: nothing of it changed, they hold.
+    const CUIWindow* m_root{};
+    const CUIWindow* m_sorted_locker{};
+    u32 m_arrangement{ u32(-1) };
+    // The cursor as the last step left it: while it stands so, the focus goes where its window goes.
+    Fvector2 m_stepped{ -1.f, -1.f };
+
+    void Focus(const CUIWindow* window);
+    void Sort(const CUIWindow* root);
+
 public:
     virtual ~CUIFocusSystem() = default;
 
@@ -62,11 +72,18 @@ public:
     auto GetLocker() const { return const_cast<CUIWindow*>(m_focus_locker); }
 
     auto GetFocused() const { return const_cast<CUIWindow*>(m_current_focused);}
+    // The cursor steps onto the window, whatever scrolls it brings it into sight.
     void SetFocused(const CUIWindow* window);
+    // The player steps from one thing to another; no cursor is drawn.
+    bool Stepping() const;
     // what can be chosen under the cursor
     const CUIWindow* Hovered() const;
 
     std::pair<CUIWindow*, CUIWindow*> FindClosestFocusable(const Fvector2& from, FocusDirection direction) const;
+    // Where a window is entered: the topmost of what can be chosen, of a row the leftmost.
+    CUIWindow* First() const;
+    CUIWindow* Nearest(const Fvector2& from) const;
+    bool Empty() const { return m_valuable.empty(); }
 
     pcstr GetDebugType() override { return "CUIFocusSystem"; }
     bool FillDebugTree(const CUIDebugState& debugState) override;

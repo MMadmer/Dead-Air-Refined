@@ -2,6 +2,7 @@
 
 #include "interface/ui/UIScriptWnd.h"
 #include "xrScriptEngine/script_call.hpp"
+#include "xrScriptEngine/script_callback_ex.h"
 
 #include "xrUICore/ListWnd/UIListWnd.h"
 #include "xrUICore/TabControl/UITabControl.h"
@@ -10,7 +11,7 @@
 #include "xrUICore/MessageBox/UIMessageBox.h"
 #include "xrUICore/PropertiesBox/UIPropertiesBox.h"
 #include "object/script_game_object.h"
-#include "interface/ui/UIDialogWnd.h"
+#include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrScriptEngine/script_method.hpp"
 #include "xrUICore/Buttons/UIButton.h"
 #include "xrUICore/EditBox/UIEditBox.h"
@@ -246,6 +247,22 @@ void CUIDialogWndEx::script_register(lua_State* luaState)
             .def("Load",            &BaseType::Load)
             // A gamepad's button and what it does in this window, a string id: shown at the bottom of the screen.
             .def("SetPadHint",      +[](BaseType* self, int action, pcstr words) { self->SetPadHint(EGameActions(action), words); })
+            // act(self, way) for a button of the gamepad (kUI_... or -1), the other one of a pair or -1, and a key of the keyboard
+            // or 0, said in the strip by the words. way: -1 and 1 of a pair, 0 of one alone.
+            .def("AddInput",        +[](BaseType* self, int action, int with, int key, pcstr words, const luabind::functor<void>& act, const luabind::object& object)
+            {
+                auto callback = std::make_shared<CScriptCallbackEx<void>>();
+                callback->set(act, object);
+                self->AddInput({ .action = action < 0 ? kNOTBINDED : EGameActions(action),
+                    .with = with < 0 ? kNOTBINDED : EGameActions(with), .key = key, .words = words,
+                    .act = [callback](int way) { (*callback)(way); } });
+            })
+            .def("RemoveInput",     +[](BaseType* self, int action) { self->RemoveInput(EGameActions(action)); })
+
+            // The control the gamepad begins with when it comes to the window and what it stood on before is gone.
+            .def("SetPadEntry",     &BaseType::SetPadEntry)
+            // The list the triggers of the gamepad turn page by page.
+            .def("SetPadPages",     &BaseType::SetPadPages)
 
             .def("NeedCursor",      &BaseType::NeedCursor, &WrapType::NeedCursor_static)
 

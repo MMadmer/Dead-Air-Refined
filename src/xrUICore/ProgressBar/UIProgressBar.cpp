@@ -1,5 +1,6 @@
 #include "pch.hpp"
 #include "UIProgressBar.h"
+#include "Static/UIShapeStyle.h"
 
 #include "xrEngine/editor_helper.h"
 
@@ -28,6 +29,7 @@ void CUIProgressBar::UpdateProgressBar()
     float progressbar_unit = 1 / (m_MaxPos - m_MinPos);
 
     float fCurrentLength = m_ProgressPos.x * progressbar_unit;
+    const float before = m_CurrentLength;
 
     switch (m_orient_mode)
     {
@@ -44,6 +46,9 @@ void CUIProgressBar::UpdateProgressBar()
     default:
         m_CurrentLength = 0.0f;
     }
+    if (before != m_CurrentLength)
+        Stale();
+    ShowTicks(fCurrentLength);
 
     if (m_bUseColor)
     {
@@ -61,10 +66,30 @@ void CUIProgressBar::UpdateProgressBar()
     }
 }
 
+// A scale of ticks is one shape that knows which of them are lit; it is never cut.
+void CUIProgressBar::ShowTicks(float share)
+{
+    SUIShapeSkin* skin = m_UIProgressItem.GetShapeSkin();
+    m_ticks = skin && skin->looks[SUIShapeSkin::Normal].kind == SUIShapeStyle::Kind::Ticks;
+    if (!m_ticks)
+        return;
+    SUIShapeStyle& look = skin->looks[SUIShapeSkin::Normal];
+    const bool from_end = m_orient_mode == om_back || m_orient_mode == om_down;
+    const bool from_centre = m_orient_mode == om_fromcenter || m_orient_mode == om_vfromcenter;
+    const float from = from_end ? 1.f - share : from_centre ? 0.5f - share : 0.f;
+    const float to = from_end ? 1.f : from_centre ? 0.5f + share : share;
+    if (look.from == from && look.fraction == to)
+        return;
+    look.from = from;
+    look.fraction = to;
+    m_UIProgressItem.Stale();
+}
+
 void CUIProgressBar::SetProgressPos(float pos)
 {
     m_ProgressPos.y = pos;
     clamp(m_ProgressPos.y, m_MinPos, m_MaxPos);
+    StayAwake(!fsimilar(m_ProgressPos.x, m_ProgressPos.y));
     UpdateProgressBar();
 }
 
@@ -93,6 +118,8 @@ void CUIProgressBar::Update()
         m_ProgressPos.x += _val;
         UpdateProgressBar();
     }
+    else
+        StayAwake(false);
 }
 
 void CUIProgressBar::Draw()
@@ -103,7 +130,7 @@ void CUIProgressBar::Draw()
     if (IsShownBackground())
     {
         UI().PushScissor(rect);
-        m_UIBackgroundItem.Draw();
+        m_UIBackgroundItem.Paint();
         UI().PopScissor();
     }
 
@@ -130,10 +157,12 @@ void CUIProgressBar::Draw()
     default: NODEFAULT; break;
     }
 
-    if (m_bFillWhole)
+    if (m_ticks)
+        m_UIProgressItem.Paint();
+    else if (m_bFillWhole)
     {
         UI().PushScissor(rect);
-        m_UIProgressItem.Draw();
+        m_UIProgressItem.Paint();
         UI().PopScissor();
     }
     else if (m_CurrentLength > 0)
@@ -142,7 +171,7 @@ void CUIProgressBar::Draw()
         progress_rect.add(rect.lt.x + pos.x, rect.lt.y + pos.y);
 
         UI().PushScissor(progress_rect);
-        m_UIProgressItem.Draw();
+        m_UIProgressItem.Paint();
         UI().PopScissor();
     }
 }

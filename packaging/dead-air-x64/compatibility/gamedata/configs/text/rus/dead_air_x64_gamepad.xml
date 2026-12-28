@@ -78,23 +78,11 @@
     <string id="st_pad_upgrade">
         <text>Установить</text>
     </string>
-    <string id="st_pad_write">
-        <text>Ввести</text>
+    <string id="st_pad_latin">
+        <text>EN</text>
     </string>
-    <string id="st_pad_erase">
-        <text>Стереть</text>
-    </string>
-    <string id="st_pad_space">
-        <text>Пробел</text>
-    </string>
-    <string id="st_pad_case">
-        <text>Регистр</text>
-    </string>
-    <string id="st_pad_alphabet">
-        <text>Алфавит</text>
-    </string>
-    <string id="st_pad_done">
-        <text>Готово</text>
+    <string id="st_pad_cyrillic">
+        <text>РУ</text>
     </string>
     <string id="ui_mm_grp_gamepad">
         <text>Геймпад</text>
@@ -106,13 +94,13 @@
         <text>Скорость по горизонтали</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_look_x">
-        <text>Скорость поворота камеры стиком влево и вправо: градусов в секунду при полном отклонении.</text>
+        <text>Скорость поворота камеры влево и вправо, градусов в секунду.</text>
     </string>
     <string id="ui_mm_pad_look_y">
         <text>Скорость по вертикали</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_look_y">
-        <text>Скорость поворота камеры стиком вверх и вниз: градусов в секунду при полном отклонении.</text>
+        <text>Скорость поворота камеры вверх и вниз, градусов в секунду.</text>
     </string>
     <string id="ui_mm_pad_aim_look">
         <text>Скорость при прицеливании</text>
@@ -121,16 +109,16 @@
         <text>Множитель скорости камеры при прицеливании.</text>
     </string>
     <string id="ui_mm_pad_deadzone">
-        <text>Мёртвая зона стиков</text>
+        <text>Мёртвая зона у центра</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_deadzone">
-        <text>Отклонение от центра, с которого стик начинает действовать. Увеличьте значение, если камера смещается сама.</text>
+        <text>С какого отклонения стик действует. Увеличьте, если камера смещается сама.</text>
     </string>
     <string id="ui_mm_pad_curve">
         <text>Кривая отклика</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_curve">
-        <text>Значение 1 - линейный отклик. Чем выше значение, тем точнее малые отклонения стика.</text>
+        <text>Чем выше значение, тем точнее малые отклонения стика.</text>
     </string>
     <string id="ui_mm_pad_invert_x">
         <text>Инверсия по горизонтали</text>
@@ -148,43 +136,43 @@
         <text>Помощь в прицеливании</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_assist">
-        <text>«Лёгкая» замедляет камеру, когда прицел наведён на цель. «Полная» также поворачивает оружие к ближайшей цели в начале прицеливания. Действует только с геймпадом.</text>
+        <text>«Лёгкая» замедляет камеру на цели. «Полная» также доводит оружие до ближайшей цели.</text>
     </string>
     <string id="ui_mm_pad_gyro">
         <text>Гироскоп</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_gyro">
-        <text>Поворот камеры наклоном геймпада. Требуется геймпад с гироскопом.</text>
+        <text>Поворот камеры наклоном геймпада.</text>
     </string>
     <string id="ui_mm_pad_gyro_sens">
         <text>Чувствительность гироскопа</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_gyro_sens">
-        <text>Отношение поворота камеры к повороту геймпада. При значении 1 углы равны.</text>
+        <text>Насколько камера поворачивается при повороте геймпада. 1,0: на тот же угол.</text>
     </string>
     <string id="ui_mm_pad_vibration">
         <text>Вибрация</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_vibration">
-        <text>Сила вибрации. Значение 0 отключает её.</text>
+        <text>Сила вибрации. 0 отключает её.</text>
     </string>
     <string id="ui_mm_pad_triggers">
         <text>Адаптивные триггеры</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_triggers">
-        <text>Сопротивление и отдача триггеров в соответствии с оружием в руках. Требуется геймпад DualSense.</text>
+        <text>Триггеры сопротивляются и отдают в палец по оружию в руках.</text>
     </string>
     <string id="ui_mm_pad_light">
         <text>Световая панель</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_light">
-        <text>Цвет световой панели показывает состояние здоровья персонажа. Требуется геймпад со световой панелью.</text>
+        <text>Цвет световой панели показывает здоровье.</text>
     </string>
     <string id="ui_mm_pad_glyphs">
-        <text>Значки кнопок</text>
+        <text>Значки</text>
     </string>
     <string id="st_da_x64_controls_hint_pad_glyphs">
-        <text>Вид кнопок в подсказках. «Автоматически» - по подключённому геймпаду.</text>
+        <text>Чьи кнопки показаны в подсказках. «Автоматически»: подключённого геймпада.</text>
     </string>
     <string id="st_opt_gyro_aiming">
         <text>При прицеливании</text>
@@ -217,7 +205,7 @@
         <text>При прицеливании</text>
     </string>
     <string id="kb_grp_driving">
-        <text>Вождение</text>
+        <text>За рулём</text>
     </string>
     <string id="kb_crouch_toggle">
         <text>Присесть / встать</text>

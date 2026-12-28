@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="st_services_fail_space">
+		<text>Недостаточно места на диске: требуется %.1f ГБ, свободно %.1f ГБ</text>
+	</string>
+	<string id="st_services_mod_requires">
+		<text>Требуется мод «%s»</text>
+	</string>
+	<string id="st_services_mod_conflicts">
+		<text>Несовместим с модом «%s»</text>
+	</string>
+	<string id="st_services_votes">
+		<text>оценок: %u</text>
+	</string>
+	<string id="st_services_sort_load">
+		<text>По порядку загрузки</text>
+	</string>
+	<string id="st_services_search">
+		<text>Поиск</text>
+	</string>
+	<string id="st_services_tags">
+		<text>Теги</text>
+	</string>
+	<string id="st_services_untag">
+		<text>Снять теги</text>
+	</string>
+	<string id="st_services_any_version">
+		<text>Другие версии игры</text>
+	</string>
+	<string id="st_services_no_net">
+		<text>Нет связи с браузером модов</text>
+	</string>
+	<string id="st_services_virustotal">
+		<text>VirusTotal</text>
+	</string>
+	<string id="st_services_name">
+		<text>Имя</text>
+	</string>
+	<string id="st_services_major_warning">
+		<text>Сохранения и моды версии %s с ней не работают</text>
+	</string>
+	<string id="st_services_content_installing">
+		<text>Установка файлов</text>
+	</string>
+	<string id="st_services_content_lost">
+		<text>Переустановите мод в ту же папку</text>
+	</string>
+	<string id="st_services_report_title">
+		<text>Заголовок</text>
+	</string>
+	<string id="st_services_report_text">
+		<text>Описание</text>
+	</string>
+</string_table>

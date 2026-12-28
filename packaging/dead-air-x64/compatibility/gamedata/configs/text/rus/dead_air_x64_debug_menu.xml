@@ -1,29 +1,8 @@
 <?xml version="1.0" encoding="windows-1251"?>
 <!-- The debug menu (UIDebugMenuWnd, dead_air_x64_debug_menu.script). -->
 <string_table>
-	<string id="st_dbg_caption">
-		<text>Отладочное меню</text>
-	</string>
-	<string id="st_dbg_close">
-		<text>Закрыть</text>
-	</string>
-	<string id="st_dbg_categories">
-		<text>Категории</text>
-	</string>
-	<string id="st_dbg_search_hint">
-		<text>Поиск по названию или секции</text>
-	</string>
-	<string id="st_dbg_count">
-		<text>Количество</text>
-	</string>
-	<string id="st_dbg_pick_hint">
-		<text>Выберите запись в списке</text>
-	</string>
 	<string id="st_dbg_all">
 		<text>Все</text>
-	</string>
-	<string id="st_dbg_count_fmt">
-		<text>Показано: %u из %u</text>
 	</string>
 	<string id="st_dbg_empty">
 		<text>Список пуст</text>
@@ -34,23 +13,11 @@
 	<string id="st_dbg_failed">
 		<text>Действие не выполнено</text>
 	</string>
-	<string id="st_dbg_hotkey_fmt">
-		<text>%s - закрыть меню</text>
-	</string>
 	<string id="st_dbg_done">
 		<text>Готово</text>
 	</string>
 	<string id="st_dbg_apply">
 		<text>Применить</text>
-	</string>
-	<string id="st_dbg_now">
-		<text>сейчас</text>
-	</string>
-	<string id="st_dbg_on">
-		<text>вкл.</text>
-	</string>
-	<string id="st_dbg_off">
-		<text>выкл.</text>
 	</string>
 	<string id="st_dbg_tab_items">
 		<text>Предметы</text>
@@ -103,20 +70,8 @@
 	<string id="st_dbg_cat_other">
 		<text>Прочее</text>
 	</string>
-	<string id="st_dbg_note_cost">
-		<text>%.0f руб.</text>
-	</string>
-	<string id="st_dbg_param_weight">
-		<text>Вес: %.2f кг</text>
-	</string>
-	<string id="st_dbg_param_cost">
-		<text>Цена: %.0f руб.</text>
-	</string>
 	<string id="st_dbg_param_box">
 		<text>В пачке: %.0f</text>
-	</string>
-	<string id="st_dbg_param_ammo">
-		<text>Боеприпасы:</text>
 	</string>
 	<string id="st_dbg_into_inventory">
 		<text>В инвентарь</text>
@@ -157,15 +112,6 @@
 	<string id="st_dbg_squad_of">
 		<text>Отряд:</text>
 	</string>
-	<string id="st_dbg_note_members">
-		<text>состав %s</text>
-	</string>
-	<string id="st_dbg_param_faction">
-		<text>Группировка:</text>
-	</string>
-	<string id="st_dbg_param_members">
-		<text>Состав:</text>
-	</string>
 	<string id="st_dbg_spawn_in_front">
 		<text>Создать впереди</text>
 	</string>
@@ -175,23 +121,8 @@
 	<string id="st_dbg_spawned_npc_fmt">
 		<text>Создано персонажей: %d</text>
 	</string>
-	<string id="st_dbg_note_smart">
-		<text>точка</text>
-	</string>
-	<string id="st_dbg_note_transition">
-		<text>переход</text>
-	</string>
-	<string id="st_dbg_transition_fmt">
-		<text>Переход: %s</text>
-	</string>
 	<string id="st_dbg_teleport">
 		<text>Переместиться</text>
-	</string>
-	<string id="st_dbg_teleport_here_level">
-		<text>Перемещение в пределах текущей локации.</text>
-	</string>
-	<string id="st_dbg_teleport_other_level">
-		<text>Перемещение на другую локацию с её загрузкой.</text>
 	</string>
 	<string id="st_dbg_teleported">
 		<text>Перемещение выполнено</text>
@@ -352,14 +283,8 @@
 	<string id="st_dbg_cat_undeclared">
 		<text>Без описания</text>
 	</string>
-	<string id="st_dbg_has">
-		<text>есть</text>
-	</string>
 	<string id="st_dbg_has_info">
 		<text>Получен игроком</text>
-	</string>
-	<string id="st_dbg_no_info">
-		<text>Не получен</text>
 	</string>
 	<string id="st_dbg_story_hint">
 		<text>Сюжетная отметка (инфопоршень). Выдача и снятие сразу влияют на диалоги, задания и сценарии.</text>
@@ -379,9 +304,6 @@
 	<string id="st_dbg_cat_other_objects">
 		<text>Прочие объекты</text>
 	</string>
-	<string id="st_dbg_dead">
-		<text>мёртв</text>
-	</string>
 	<string id="st_dbg_gone">
 		<text>Объект больше не существует</text>
 	</string>
@@ -398,13 +320,13 @@
 		<text>Режим отладки</text>
 	</string>
 	<string id="ui_mm_debug_menu_hint">
-		<text>Включает инструменты отладки: окно отладки по клавише из раздела «Управление» (создание предметов, персонажей и наборов экипировки, телепорт, режимы игрока, время и погода, сюжетные отметки), консоль, редактор и команды консоли, назначенные на клавиши. Выключенным эти клавиши не действуют.</text>
+		<text>Отладочное меню, консоль и её команды на клавишах.</text>
 	</string>
 	<string id="kb_debug_menu">
 		<text>Отладочное меню</text>
 	</string>
 	<string id="kb_debug_menu_hint">
-		<text>Открывает и закрывает отладочное меню. Работает, когда меню включено в разделе «Игра».</text>
+		<text>Открыть или закрыть отладочное меню.</text>
 	</string>
 	<string id="st_dbg_tab_loadouts">
 		<text>Наборы</text>
@@ -443,13 +365,7 @@
 		<text>Снова показывает стандартные наборы, удалённые из списка. Ваши изменения в них не возвращаются.</text>
 	</string>
 	<string id="st_dbg_lo_missing">
-		<text>нет в игре</text>
-	</string>
-	<string id="st_dbg_lo_ammo_fmt">
-		<text>Пачек патронов к оружию без своих: %d</text>
-	</string>
-	<string id="st_dbg_lo_hint">
-		<text>«Выдать» кладёт набор в инвентарь и надевает из него всё, что можно надеть, снимая надетое. «Заменить» сначала убирает из инвентаря всё, кроме базового снаряжения и сюжетных предметов.</text>
+		<text>Нет в игре</text>
 	</string>
 	<string id="st_dbg_lo_give">
 		<text>Выдать</text>
@@ -506,7 +422,7 @@
 		<text>Новый пустой набор</text>
 	</string>
 	<string id="st_dbg_lo_empty_hint">
-		<text>Создаёт пустой набор и сразу открывает его состав для правки: предметы добавляются из каталога кнопкой «+ Добавить».</text>
+		<text>Создаёт пустой набор и сразу открывает его состав для правки: предметы добавляются из каталога кнопкой «Добавить».</text>
 	</string>
 	<string id="st_dbg_lo_own_name_fmt">
 		<text>Набор %d</text>
@@ -533,10 +449,10 @@
 		<text>Задать количество</text>
 	</string>
 	<string id="st_dbg_lo_add">
-		<text>+ Добавить</text>
+		<text>Добавить</text>
 	</string>
 	<string id="st_dbg_lo_remove">
-		<text>- Убрать</text>
+		<text>Убрать</text>
 	</string>
 	<string id="st_dbg_lo_in_set_fmt">
 		<text>В наборе: %d шт.</text>
@@ -555,5 +471,17 @@
 	</string>
 	<string id="st_dbg_lo_editing">
 		<text>Правка состава набора</text>
+	</string>
+	<string id="st_dbg_money_fmt">
+		<text>%s RU</text>
+	</string>
+	<string id="st_dbg_metres_fmt">
+		<text>%.0f м</text>
+	</string>
+	<string id="st_dbg_weight_fmt">
+		<text>%s кг</text>
+	</string>
+	<string id="st_dbg_search_clear">
+		<text>Очистить поиск</text>
 	</string>
 </string_table>

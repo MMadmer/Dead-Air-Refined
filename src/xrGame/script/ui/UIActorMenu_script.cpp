@@ -1,165 +1,82 @@
-////////////////////////////////////////////////////////////////////////////
-//	Module 		: UIActorMenu_script.cpp
-//	Created 	: 18.04.2008
-//	Author		: Evgeniy Sokolov
-//	Description : UI ActorMenu script implementation
-////////////////////////////////////////////////////////////////////////////
+// The window of things, of the PDA and of the HUD for scripts. Scripts pass objects, the windows know them by number.
 
 #include "pch_script.h"
-#include "interface/ui/UIActorMenu.h"
-#include "interface/ui/UIActorStateInfo.h"
-#include "interface/ui/UIPdaWnd.h"
-#include "item/inventory_item.h"
+#include "xrInterface/Views/Inventory/UIActorMenu.h"
+
+#include "interface/GameUI.h"
+#include "interface/sources/HudSource.h"
 #include "item/InventoryBox.h"
-#include "interface/ui/UICellItem.h"
+#include "item/InventoryOwner.h"
+#include "item/inventory_item.h"
+#include "object/GameObject.h"
+#include "object/Level.h"
 #include "object/script_game_object.h"
+#include "xrInterface/Views/Hud/UIMainIngameWnd.h"
+#include "xrInterface/Views/Pda/UIPdaWnd.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrUICore/TabControl/UITabControl.h"
-#include "interface/ui/UIMainIngameWnd.h"
-#include "item/eatable_item.h"
-#include "item/Weapon.h"
-#include "item/attachment_owner.h"
-#include "object/GameObject.h"
-#include "interface/GameUI.h"
-#include "item/InventoryOwner.h"
-#include "interface/ui/UIDialogWnd.h"
-#include "object/character_info.h"
-#include "base/inventory_space.h"
-#include "xrUICore/Windows/UIWindow.h"
 
-namespace
-{
-constexpr u32 weaponConditionMagazineRemoved = 1u << 26;
-
-u32 get_weapon_condition(PIItem item)
-{
-    CWeapon* weapon = smart_cast<CWeapon*>(item);
-    return weapon ? weapon->GetConditionType() : 0;
-}
-}
-
-void CUIActorMenu::TryRepairItem(CUIWindow* w, void* d)
-{
-    PIItem item = get_upgrade_item();
-    if (!item)
-    {
-        return;
-    }
-    const u32 conditionType = get_weapon_condition(item);
-    const u32 repairableCondition = conditionType & ~weaponConditionMagazineRemoved;
-    if (item->GetCondition() > 0.99f && repairableCondition == 0)
-    {
-        return;
-    }
-    LPCSTR item_name = item->m_section_id.c_str();
-
-    CEatableItem* EItm = smart_cast<CEatableItem*>(item);
-    if (EItm)
-    {
-        bool allow_repair = !!READ_IF_EXISTS(pSettings, r_bool, item_name, "allow_repair", false);
-        if (!allow_repair)
-            return;
-    }
-
-    LPCSTR partner = m_pPartnerInvOwner->CharacterInfo().Profile().c_str();
-
-    luabind::functor<bool> funct;
-    R_ASSERT2(GEnv.ScriptEngine->functor("inventory_upgrades.can_repair_item", funct),
-        make_string("Failed to get functor <inventory_upgrades.can_repair_item>, item = %s", item_name));
-    bool can_repair = funct(item_name, item->GetCondition(), conditionType, partner);
-
-    luabind::functor<LPCSTR> funct2;
-    R_ASSERT2(GEnv.ScriptEngine->functor("inventory_upgrades.question_repair_item", funct2),
-        make_string("Failed to get functor <inventory_upgrades.question_repair_item>, item = %s", item_name));
-    LPCSTR question = funct2(item_name, item->GetCondition(), conditionType, can_repair, partner);
-
-    if (can_repair)
-    {
-        m_repair_mode = true;
-        CallMessageBoxYesNo(question);
-    }
-    else
-        CallMessageBoxOK(question);
-}
-
-void CUIActorMenu::RepairEffect_CurItem()
-{
-    PIItem item = CurrentIItem();
-    if (!item)
-    {
-        return;
-    }
-    LPCSTR item_name = item->m_section_id.c_str();
-
-    luabind::functor<void> funct;
-    if (GEnv.ScriptEngine->functor("inventory_upgrades.effect_repair_item", funct))
-        funct(item_name, item->GetCondition());
-
-    item->SetCondition(1.0f);
-    SeparateUpgradeItem();
-    CUICellItem* itm = CurrentItem();
-    if (itm)
-        itm->UpdateConditionProgressBar();
-}
-
-bool CUIActorMenu::CanUpgradeItem(PIItem item)
-{
-    VERIFY(item && m_pPartnerInvOwner);
-    LPCSTR item_name = item->m_section_id.c_str();
-    LPCSTR partner = m_pPartnerInvOwner->CharacterInfo().Profile().c_str();
-
-    luabind::functor<bool> funct;
-    R_ASSERT2(GEnv.ScriptEngine->functor("inventory_upgrades.can_upgrade_item", funct),
-        make_string("Failed to get functor <inventory_upgrades.can_upgrade_item>, item = %s, mechanic = %s", item_name,
-            partner));
-
-    return funct(item_name, partner);
-}
-
-void CUIActorMenu::CurModeToScript()
-{
-    int mode = (int)m_currMenuMode;
-    luabind::functor<void> funct;
-    if (GEnv.ScriptEngine->functor("actor_menu.actor_menu_mode", funct))
-        funct(mode);
-}
-
-template<class T>
+template <class T>
 class enum_dummy {};
 
 namespace
 {
-CScriptGameObject* GetActorMenuPartner(CUIActorMenu* menu)
+CScriptGameObject* object_of(u16 id)
 {
-    const auto partner = menu->GetPartner();
-    if (!partner)
+    if (id == ui::ItemView::NoObject)
         return nullptr;
-
-    const auto object = partner->cast_game_object();
+    auto* const object = smart_cast<CGameObject*>(Level().Objects.net_Find(id));
     return object ? object->lua_game_object() : nullptr;
 }
 
-CScriptGameObject* GetActorMenuInventoryBox(CUIActorMenu* menu)
+// Of one who has things: a man, a trader.
+u16 owner_number(CScriptGameObject* object)
 {
-    const auto box = menu->GetInvBox();
-    return box ? box->lua_game_object() : nullptr;
+    return object && object->object().cast_inventory_owner() ? object->ID() : ui::PersonView::Nobody;
 }
 
-void SetActorMenuPartner(CUIActorMenu* menu, CScriptGameObject* object)
+u16 box_number(CScriptGameObject* object)
 {
-    menu->SetPartner(object ? object->object().cast_inventory_owner() : nullptr);
+    return object && smart_cast<CInventoryBox*>(&object->object()) ? object->ID() : ui::PersonView::Nobody;
 }
 
-void SetActorMenuInventoryBox(CUIActorMenu* menu, CScriptGameObject* object)
+// A thing of the bag as the window shows it: not one that is worn or lies on the table of a trade.
+bool in_bag(CScriptGameObject* object)
 {
-    menu->SetInvBox(object ? smart_cast<CInventoryBox*>(&object->object()) : nullptr);
+    return object && ui::inventory().bag.Find(object->ID());
 }
 
-void SetActorMenuActor(CUIActorMenu* menu, CScriptGameObject* object)
+bool to_slot(CUIActorMenu*, CScriptGameObject* object, bool in_place, u16 slot)
 {
-    menu->SetActor(object ? object->object().cast_inventory_owner() : nullptr);
+    return in_bag(object) && !ui::inventory().wear(object->ID(), slot, in_place);
 }
+
+bool to_belt(CUIActorMenu*, CScriptGameObject* object, bool /*under the cursor*/)
+{
+    if (!in_bag(object))
+        return false;
+    ui::inventory().move(object->ID(), iActorBelt, ui::places::Own);
+    return true;
 }
+
+void highlight_section(CUIActorMenu* menu, pcstr section, EDDListType list, u16 slot)
+{
+    menu->HighlightInSlot(list, slot,
+        [wanted = shared_str(section)](const ui::ItemView& item) { return item.section == wanted; });
+}
+
+void highlight_each(CUIActorMenu* menu, const luabind::functor<bool>& wanted, EDDListType list, u16 slot)
+{
+    if (!wanted)
+        return;
+    menu->HighlightInSlot(list, slot,
+        [&wanted](const ui::ItemView& item)
+        {
+            CScriptGameObject* const object = object_of(item.id);
+            return object && wanted(object);
+        });
+}
+} // namespace
 
 void CUIActorMenu::script_register(lua_State* luaState)
 {
@@ -184,26 +101,29 @@ void CUIActorMenu::script_register(lua_State* luaState)
 
         class_<CUIActorMenu, CUIDialogWnd>("CUIActorMenu")
             .def(constructor<>())
-            .def("get_drag_item", &CUIActorMenu::GetCurrentItemAsGameObject)
-            .def("highlight_section_in_slot", &CUIActorMenu::HighlightSectionInSlot)
-            .def("highlight_for_each_in_slot", &CUIActorMenu::HighlightForEachInSlot)
-            .def("refresh_current_cell_item", &CUIActorMenu::RefreshCurrentItemCell)
+            .def("get_drag_item", +[](CUIActorMenu* self) { return object_of(self->CurrentId()); })
+            .def("highlight_section_in_slot", &highlight_section)
+            .def("highlight_for_each_in_slot", &highlight_each)
+            .def("refresh_current_cell_item", +[](CUIActorMenu*) { ui::inventory().Expire(); })
             .def("IsShown", &CUIActorMenu::IsShown)
             .def("ShowDialog", &CUIActorMenu::ShowDialog)
             .def("HideDialog", &CUIActorMenu::HideDialog)
-            .def("ToSlot", &CUIActorMenu::ToSlotScript)
-            .def("ToBelt", &CUIActorMenu::ToBeltScript)
+            .def("ToSlot", &to_slot)
+            .def("ToBelt", &to_belt)
             .def("SetMenuMode", &CUIActorMenu::SetMenuMode)
             .def("GetMenuMode", &CUIActorMenu::GetMenuMode)
-            .def("GetPartner", &GetActorMenuPartner)
-            .def("GetInvBox", &GetActorMenuInventoryBox)
-            .def("SetPartner", &SetActorMenuPartner)
-            .def("SetInvBox", &SetActorMenuInventoryBox)
-            .def("SetActor", &SetActorMenuActor)
+            .def("GetPartner", +[](CUIActorMenu* self) { return object_of(self->GetPartner()); })
+            .def("GetInvBox", +[](CUIActorMenu* self) { return object_of(self->GetInvBox()); })
+            .def("SetPartner",
+                +[](CUIActorMenu* self, CScriptGameObject* object) { self->SetPartner(owner_number(object)); })
+            .def("SetInvBox",
+                +[](CUIActorMenu* self, CScriptGameObject* object) { self->SetInvBox(box_number(object)); })
+            .def("SetActor",
+                +[](CUIActorMenu* self, CScriptGameObject* object) { self->SetActor(owner_number(object)); })
             // The sort and filter row: pane 0 player, 1 loot, 2 trader; category 0 all .. 6 misc.
             .def("sort_items", +[](CUIActorMenu* self, int pane)
             {
-                return pane >= 0 && pane <= int(EInventoryPane::Trader) && self->SortInventoryPane(EInventoryPane(pane));
+                return pane >= 0 && pane < int(EInventoryPane::Count) && self->SortInventoryPane(EInventoryPane(pane));
             })
             .def("set_item_filter", +[](CUIActorMenu* self, int category)
             {
@@ -216,7 +136,7 @@ void CUIActorMenu::script_register(lua_State* luaState)
             {
                 if (self->GetMenuMode() != mmDeadBodySearch)
                     return false;
-                self->TakeAllFromPartner(nullptr, nullptr);
+                self->TakeAllFromPartner();
                 return true;
             })
             // The hotkeys and the comparison: an action of inventory_hotkeys.xml on the item under the
@@ -224,7 +144,7 @@ void CUIActorMenu::script_register(lua_State* luaState)
             .def("run_hotkey_action", +[](CUIActorMenu* self, pcstr action) { return self->RunHotkeyAction(action); })
             .def("pick_item", +[](CUIActorMenu* self, CScriptGameObject* object)
             {
-                return object && self->PickItem(smart_cast<CInventoryItem*>(&object->object()));
+                return object && smart_cast<CInventoryItem*>(&object->object()) && self->PickItem(object->ID());
             })
             .def("picked_count", +[](CUIActorMenu* self) { return self->PickedCount(); })
             .def("clear_picks", +[](CUIActorMenu* self) { self->ClearComparison(); })

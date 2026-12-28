@@ -16,6 +16,18 @@ using ui_shader = FactoryPtr<IUIShader>;
 constexpr float UI_BASE_WIDTH = 1024.0f;
 constexpr float UI_BASE_HEIGHT = 768.0f;
 
+// The place of a layout that is shown larger or smaller than it was made (ui_scale): the point that stays where it is, in
+// units of the interface, and how many times everything stands further from it.
+struct UISpace
+{
+    float scale{1.f};
+    Fvector2 about{};
+
+    // A place of the screen as the layout counts it, and back.
+    Fvector2 In(const Fvector2& at) const { return Fvector2(at).sub(about).div(scale).add(about); }
+    Fvector2 Out(const Fvector2& at) const { return Fvector2(at).sub(about).mul(scale).add(about); }
+};
+
 enum EUIItemAlign
 {
     alNone = 0x0000,

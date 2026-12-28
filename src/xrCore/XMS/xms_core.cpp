@@ -1735,7 +1735,7 @@ void InitializeAndMount()
             for (const xr_string& id : off)
                 if (m.id == id)
                 {
-                    m.disabled = true;
+                    m.disabled = m.switched_off = true;
                     m.disable_reason = "switched off in disabled.ltx";
                     break;
                 }

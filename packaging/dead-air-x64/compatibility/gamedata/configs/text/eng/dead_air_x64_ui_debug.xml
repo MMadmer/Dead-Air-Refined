@@ -1,0 +1,453 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <!-- The code lock -->
+    <string id="st_lock_enter">
+        <text>Enter</text>
+    </string>
+    <string id="st_lock_erase">
+        <text>Erase a digit</text>
+    </string>
+    <string id="st_lock_refused">
+        <text>Wrong code</text>
+    </string>
+    <!-- The points of a level (ui_ami_position) -->
+    <string id="st_points">
+        <text>Coordinates and points</text>
+    </string>
+    <string id="st_points_kind_1">
+        <text>Coordinates</text>
+    </string>
+    <string id="st_points_kind_2">
+        <text>Inventory stashes</text>
+    </string>
+    <string id="st_points_kind_3">
+        <text>Breakable stashes</text>
+    </string>
+    <string id="st_points_kind_4">
+        <text>Squads and smart terrains</text>
+    </string>
+    <string id="st_points_kind_5">
+        <text>Anomalies</text>
+    </string>
+    <string id="st_points_kind_6">
+        <text>Ammunition</text>
+    </string>
+    <string id="st_points_kind_7">
+        <text>Weapons</text>
+    </string>
+    <string id="st_points_kind_8">
+        <text>Outfits</text>
+    </string>
+    <string id="st_points_kind_9">
+        <text>Artefacts</text>
+    </string>
+    <string id="st_points_kind_10">
+        <text>Vehicles</text>
+    </string>
+    <string id="st_points_kind_11">
+        <text>Items</text>
+    </string>
+    <string id="st_points_kind_12">
+        <text>Physical objects</text>
+    </string>
+    <string id="st_points_kind_13">
+        <text>Restrictors</text>
+    </string>
+    <string id="st_points_addons">
+        <text>Attachments</text>
+    </string>
+    <string id="st_points_monsters">
+        <text>Mutants</text>
+    </string>
+    <string id="st_points_section">
+        <text>Section</text>
+    </string>
+    <string id="st_points_name">
+        <text>Name</text>
+    </string>
+    <string id="st_points_model">
+        <text>Model</text>
+    </string>
+    <string id="st_points_logic">
+        <text>Logic</text>
+    </string>
+    <string id="st_points_profile">
+        <text>Profile</text>
+    </string>
+    <string id="st_points_health">
+        <text>Health</text>
+    </string>
+    <string id="st_points_radius">
+        <text>Radius</text>
+    </string>
+    <string id="st_points_mass">
+        <text>Mass</text>
+    </string>
+    <string id="st_points_money">
+        <text>Money</text>
+    </string>
+    <string id="st_points_offset">
+        <text>Offset</text>
+    </string>
+    <string id="st_points_count">
+        <text>Records</text>
+    </string>
+    <string id="st_points_read">
+        <text>Read the model</text>
+    </string>
+    <string id="st_points_position">
+        <text>Position</text>
+    </string>
+    <string id="st_points_direction">
+        <text>Direction</text>
+    </string>
+    <string id="st_points_level">
+        <text>Level</text>
+    </string>
+    <string id="st_points_game_vertex">
+        <text>Game vertex</text>
+    </string>
+    <string id="st_points_level_vertex">
+        <text>Level vertex</text>
+    </string>
+    <string id="st_points_sections">
+        <text>Sections and names</text>
+    </string>
+    <string id="st_points_models">
+        <text>Models</text>
+    </string>
+    <string id="st_points_save">
+        <text>Save</text>
+    </string>
+    <string id="st_points_saved">
+        <text>Point saved</text>
+    </string>
+    <string id="st_points_saved_fmt">
+        <text>Points saved: %d</text>
+    </string>
+    <string id="st_points_no_game">
+        <text>No game is loaded</text>
+    </string>
+    <string id="st_points_no_section">
+        <text>No such section</text>
+    </string>
+    <string id="st_points_no_file">
+        <text>The file cannot be written</text>
+    </string>
+    <string id="st_points_gravi_weak">
+        <text>Gravitational, weak</text>
+    </string>
+    <string id="st_points_gravi_average">
+        <text>Gravitational, average</text>
+    </string>
+    <string id="st_points_gravi_strong">
+        <text>Gravitational, strong</text>
+    </string>
+    <string id="st_points_chemical">
+        <text>Chemical</text>
+    </string>
+    <string id="st_points_acidic">
+        <text>Acidic</text>
+    </string>
+    <string id="st_points_electric">
+        <text>Electric</text>
+    </string>
+    <string id="st_points_thermal">
+        <text>Thermal</text>
+    </string>
+    <string id="st_points_box_generic">
+        <text>Ordinary box</text>
+    </string>
+    <string id="st_points_box_arsenal">
+        <text>Arsenal box</text>
+    </string>
+    <string id="st_points_box_dungeons">
+        <text>Underground box</text>
+    </string>
+    <string id="st_points_box_science">
+        <text>Scientists' box</text>
+    </string>
+    <string id="st_points_box_ussr">
+        <text>Soviet box</text>
+    </string>
+    <string id="st_points_box_nato">
+        <text>NATO box</text>
+    </string>
+    <string id="st_points_stash_green_box">
+        <text>Green box</text>
+    </string>
+    <string id="st_points_stash_blue_box">
+        <text>Blue box</text>
+    </string>
+    <string id="st_points_stash_case">
+        <text>Case</text>
+    </string>
+    <string id="st_points_stash_sumka1">
+        <text>Bag 1</text>
+    </string>
+    <string id="st_points_stash_sumka2">
+        <text>Bag 2</text>
+    </string>
+    <string id="st_points_stash_sumka3">
+        <text>Bag 3</text>
+    </string>
+    <string id="st_points_stash_sumka4">
+        <text>Bag 4</text>
+    </string>
+    <string id="st_points_stash_sumka5">
+        <text>Bag 5</text>
+    </string>
+    <string id="st_points_stash_sumka6">
+        <text>Bag 6</text>
+    </string>
+    <string id="st_points_stash_sumka7">
+        <text>Bag 7</text>
+    </string>
+    <string id="st_points_stash_item_rukzak">
+        <text>Backpack</text>
+    </string>
+    <!-- The window of the developer (ui_debug_main) -->
+    <string id="st_dev_tab_create">
+        <text>Creation</text>
+    </string>
+    <string id="st_dev_tab_icons">
+        <text>Icons</text>
+    </string>
+    <string id="st_dev_tab_object">
+        <text>Object</text>
+    </string>
+    <string id="st_dev_tab_more">
+        <text>Advanced</text>
+    </string>
+    <string id="st_dev_command">
+        <text>Command</text>
+    </string>
+    <string id="st_dev_help">
+        <text>help: the list of commands</text>
+    </string>
+    <string id="st_dev_no_command">
+        <text>Command %s is not found</text>
+    </string>
+    <string id="st_dev_metres_fmt">
+        <text>%d m</text>
+    </string>
+    <string id="st_dev_to_actor">
+        <text>Straight into the backpack</text>
+    </string>
+    <string id="st_dev_sections">
+        <text>Sections</text>
+    </string>
+    <string id="st_dev_create">
+        <text>Create</text>
+    </string>
+    <string id="st_dev_squad">
+        <text>Squad</text>
+    </string>
+    <string id="st_dev_place">
+        <text>Place</text>
+    </string>
+    <string id="st_dev_place_actor">
+        <text>Near the player</text>
+    </string>
+    <string id="st_dev_create_squad">
+        <text>Create the squad</text>
+    </string>
+    <string id="st_dev_created">
+        <text>Created %s, number %s</text>
+    </string>
+    <string id="st_dev_not_created">
+        <text>%s was not created</text>
+    </string>
+    <string id="st_dev_squad_created">
+        <text>Squad %s created, number %s</text>
+    </string>
+    <string id="st_dev_no_section">
+        <text>There is no section %s</text>
+    </string>
+    <string id="st_dev_nothing_chosen">
+        <text>No section is chosen</text>
+    </string>
+    <string id="st_dev_spawn_here">
+        <text>New objects will appear at this place; spawn reset undoes it</text>
+    </string>
+    <string id="st_dev_column">
+        <text>Column</text>
+    </string>
+    <string id="st_dev_row">
+        <text>Row</text>
+    </string>
+    <string id="st_dev_width">
+        <text>Width</text>
+    </string>
+    <string id="st_dev_height">
+        <text>Height</text>
+    </string>
+    <string id="st_dev_no_addon">
+        <text>No attachment</text>
+    </string>
+    <string id="st_dev_right">
+        <text>Offset to the right</text>
+    </string>
+    <string id="st_dev_down">
+        <text>Offset down</text>
+    </string>
+    <string id="st_dev_save">
+        <text>Save</text>
+    </string>
+    <string id="st_dev_saved">
+        <text>Saved</text>
+    </string>
+    <string id="st_dev_not_saved">
+        <text>The file of the section is not unpacked</text>
+    </string>
+    <string id="st_dev_find">
+        <text>Name, section or class</text>
+    </string>
+    <string id="st_dev_find_nearest">
+        <text>Find the nearest</text>
+    </string>
+    <string id="st_dev_found">
+        <text>%s, number %s, found %d m away</text>
+    </string>
+    <string id="st_dev_not_found">
+        <text>The object is not found</text>
+    </string>
+    <string id="st_dev_number">
+        <text>Number</text>
+    </string>
+    <string id="st_dev_section">
+        <text>Current section</text>
+    </string>
+    <string id="st_dev_logic">
+        <text>Logic section</text>
+    </string>
+    <string id="st_dev_logic_file">
+        <text>Logic file</text>
+    </string>
+    <string id="st_dev_reload">
+        <text>Read the file again</text>
+    </string>
+    <string id="st_dev_set">
+        <text>Set</text>
+    </string>
+    <string id="st_dev_revert">
+        <text>Restore the former</text>
+    </string>
+    <string id="st_dev_logic_set">
+        <text>Logic set: %s</text>
+    </string>
+    <string id="st_dev_logic_reverted">
+        <text>Former logic restored: %s</text>
+    </string>
+    <string id="st_dev_logic_reloaded">
+        <text>Logic file read again: %s</text>
+    </string>
+    <string id="st_dev_no_scheme">
+        <text>There is no scheme for section %s</text>
+    </string>
+    <string id="st_dev_script">
+        <text>Line of script</text>
+    </string>
+    <string id="st_dev_run">
+        <text>Run</text>
+    </string>
+    <string id="st_dev_done">
+        <text>Done</text>
+    </string>
+    <string id="st_dev_effects">
+        <text>Effects</text>
+    </string>
+    <string id="st_dev_effects_over">
+        <text>Effects over the game</text>
+    </string>
+    <string id="st_dev_to_camera">
+        <text>Go to the camera</text>
+    </string>
+    <string id="st_dev_in_hands">
+        <text>Item in the hands</text>
+    </string>
+    <string id="st_dev_screen">
+        <text>Screen of the device</text>
+    </string>
+    <string id="st_dev_offset">
+        <text>Offset</text>
+    </string>
+    <string id="st_dev_turn">
+        <text>Rotation</text>
+    </string>
+    <string id="st_dev_size">
+        <text>Size</text>
+    </string>
+    <string id="st_dev_attach">
+        <text>Attach</text>
+    </string>
+    <string id="st_dev_group_1">
+        <text>Artefacts</text>
+    </string>
+    <string id="st_dev_group_2">
+        <text>Artefacts in containers</text>
+    </string>
+    <string id="st_dev_group_3">
+        <text>Other artefacts</text>
+    </string>
+    <string id="st_dev_group_4">
+        <text>Consumables</text>
+    </string>
+    <string id="st_dev_group_5">
+        <text>Repair items</text>
+    </string>
+    <string id="st_dev_group_6">
+        <text>Other items</text>
+    </string>
+    <string id="st_dev_group_7">
+        <text>Quest items</text>
+    </string>
+    <string id="st_dev_group_8">
+        <text>Mutant parts</text>
+    </string>
+    <string id="st_dev_group_9">
+        <text>Junk</text>
+    </string>
+    <string id="st_dev_group_10">
+        <text>Outfits</text>
+    </string>
+    <string id="st_dev_group_11">
+        <text>Ammunition</text>
+    </string>
+    <string id="st_dev_group_12">
+        <text>Attachments</text>
+    </string>
+    <string id="st_dev_group_13">
+        <text>Other weapons</text>
+    </string>
+    <string id="st_dev_group_14">
+        <text>Pistols</text>
+    </string>
+    <string id="st_dev_group_15">
+        <text>Rifles</text>
+    </string>
+    <string id="st_dev_group_16">
+        <text>Mutants</text>
+    </string>
+    <string id="st_dev_group_17">
+        <text>Stalkers</text>
+    </string>
+    <string id="st_dev_group_18">
+        <text>Physical objects</text>
+    </string>
+    <string id="st_dev_group_19">
+        <text>Mutant squads</text>
+    </string>
+    <string id="st_dev_group_20">
+        <text>Stalker squads</text>
+    </string>
+    <string id="st_dev_group_21">
+        <text>Vehicles</text>
+    </string>
+    <string id="st_dev_group_22">
+        <text>Anomalies</text>
+    </string>
+    <string id="st_dev_group_23">
+        <text>Phantoms</text>
+    </string>
+</string_table>

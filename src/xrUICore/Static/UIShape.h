@@ -20,8 +20,9 @@ void Draw(const Frect& rect, const SUIShapeStyle& style);
 // absolute, in layout units; `colors` (ARGB, one per centre) replace the style's fill when given.
 void DrawBatch(const Fvector2& size, const xr_vector<Fvector2>& centres, const xr_vector<u32>* colors,
     const SUIShapeStyle& style);
-// fill="#rrggbb[aa]|$name" line border radius soft fraction segment gap kind="box|star|...|trefoil|..."
-// of the node; what the node leaves out keeps its value.
+// fill="#rrggbb[aa]|$name" line border radius soft fraction segment gap kind="box|star|...|trefoil|...|glass|..." grain
+// depth soot ends from every sides="lrtb" mark="low|left|top" mark_color mark_size frame="#rrggbb[aa]|$name" frame_out of
+// the node; what the node leaves out keeps its value.
 void Read(const CUIXml& xml, pcstr path, size_t index, SUIShapeStyle& style);
 // "#rrggbb", "#rrggbbaa" or "$name", a colour of the theme (ui_theme.xml), "$name#aa" with an alpha of its own. No text is
 // `fallback`; so is any other text, and the log names it once.
@@ -54,9 +55,24 @@ void ReadLooks(
 namespace UITheme
 {
 const SUIShapeSkin* Skin(pcstr name);
+// The look that stands for a picture of the game's own (ui_looks.xml), by the described texture a window draws of it: a
+// static's own, a button's `_e`, a frame's `_back`. Null when the table does not name it, or when it is not the game's own
+// any more: a mod draws it from another place or ships its own sheet, and what the mod drew is shown.
+const SUIShapeSkin* Picture(pcstr piece);
 bool Color(pcstr name, u32& color);
 // read again on the next use: the UI is being rebuilt
 void Reset();
+
+// The palettes the player chooses from (ui_themes.xml): the seeds of each and, where they do not say enough, colours of its
+// own. The first is in use until another is chosen.
+struct SPalette
+{
+    shared_str name, title; // the title is the id of a string
+    xr_map<shared_str, u32> seeds, colors;
+};
+const xr_vector<SPalette>& Palettes();
+shared_str Palette();
+void ChoosePalette(pcstr name);
 
 // The seeds of the palette (<seed> of ui_theme.xml): the colours a <color follow="seed"> turns with. The
 // player may choose others (Options -> Game -> Interface); a chosen seed holds until it is reset, and the
@@ -74,7 +90,7 @@ class CUIShape final : public CUIWindow
 public:
     CUIShape() : CUIWindow("CUIShape") {}
 
-    SUIShapeStyle style;
+    UIShown<SUIShapeStyle> style{this};
 
     void Draw() override;
     pcstr GetDebugType() override { return "CUIShape"; }
@@ -90,7 +106,7 @@ class CUIShapeScrollView final : public CUIScrollView
 public:
     SUIShapeStyle track;
     SUIShapeStyle thumb;
-    float barWidth{2.f}; // in 768-line units
+    float barWidth{4.f}; // in 768-line units
 
     void Draw() override;
     // the scroll view's own attributes, then <track/> and <thumb/> and bar_width
@@ -121,9 +137,9 @@ public:
     SUIShapeStyle looks[lookCount];
     u32 textColors[lookCount]{};
     // a glyph drawn at the left of the caption, in the caption's colour; Kind::Box is none
-    SUIShapeStyle::Kind icon{SUIShapeStyle::Kind::Box};
+    UIShown<SUIShapeStyle::Kind> icon{this, SUIShapeStyle::Kind::Box};
     float iconSize{};
-    bool checked{};
+    UIShown<bool> checked{this};
 
     void Draw() override;
     // UIShape::ReadLooks, and icon="search" icon_size="12" on the button's own node
@@ -144,7 +160,7 @@ public:
 
     SUIShapeStyle looks[UIShape::LookCount];
     CUIShape* back{};
-    bool selected{};
+    UIShown<bool> selected{this};
 
     void Draw() override;
     void InitLooks(const CUIXml& xml, pcstr path, size_t index);

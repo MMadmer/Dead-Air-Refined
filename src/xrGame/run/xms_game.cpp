@@ -4,10 +4,10 @@
 #include "pch_script.h"
 
 #include "alife/xms_game.h"
-#include "interface/ui/UIModsWnd.h"
+#include "xrInterface/Views/Services/UIModsWnd.h"
 #include "alife/xms_world.h"
 #include "interface/xms_pda.h"
-#include "interface/xms_screens.h"
+#include "xrInterface/Model/xms_screens.h"
 #include "level/xms_sound_event.h"
 #include "alife/save_extension_gameplay.h"
 #include "base/save_extension_chunk_ids.h"

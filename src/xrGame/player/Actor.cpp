@@ -461,7 +461,7 @@ void CActor::Hit(SHit* pHDS)
         if (!is_special_burn_hit_2_self)
             m_movement.StopSprint();
     }
-    // the stock hit mark is the damage indicator's when that is on
+    // the damage indicator shows the side by itself
     if (!m_disabled_hitmarks && !screen::shows_damage())
     {
         bool b_fireWound = (pHDS->hit_type == ALife::eHitTypeFireWound || pHDS->hit_type == ALife::eHitTypeWound_2);
@@ -527,8 +527,6 @@ void CActor::HitMark(float P, Fvector dir, IGameObject* who_object, s16 element,
     if (/*(hit_type==ALife::eHitTypeFireWound||hit_type==ALife::eHitTypeWound_2) && */
         g_Alive() && (Level().CurrentEntity() == this))
     {
-        screen::mark_hit(dir);
-
         CEffectorCam* ce = Cameras().GetCamEffector((ECamEffectorType)effFireHit);
         if (ce)
             return;
@@ -1460,8 +1458,6 @@ void CActor::MoveArtefactBelt(const CArtefact* artefact, bool on_belt)
         VERIFY(it != m_ArtefactsOnBelt.end());
         m_ArtefactsOnBelt.erase(it);
     }
-    if (Level().CurrentViewEntity() && Level().CurrentViewEntity() == this)
-        screen::show_artefacts(m_ArtefactsOnBelt);
 }
 
 void CActor::UpdateArtefactsOnBeltAndOutfit()

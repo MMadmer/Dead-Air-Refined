@@ -99,8 +99,9 @@ public:
     // were traced from. `texture`: under gamedata\textures, without an extension.
     SizedFace OfAtlas(pcstr texture);
 
-    // Null for a letter that has nothing to draw or is not drawn yet; one that is not drawn goes before all asked ahead.
-    const LetterPicture* Picture(FontFace& face, char16_t character)
+    // Null for a letter that has nothing to draw or is not drawn yet, `coming` then; one that is not drawn goes before all
+    // asked ahead.
+    const LetterPicture* Picture(FontFace& face, char16_t character, bool& coming)
     {
         const FontFace::Letter& letter = face.At(character);
         if (letter.state == FontFace::State::Drawn)
@@ -110,12 +111,21 @@ public:
         }
         if (letter.state <= FontFace::State::Ahead)
             Miss(face, character);
+        coming = letter.state == FontFace::State::Missed;
         return nullptr;
     }
     // Asks for a letter before a text needs it.
     void Want(FontFace& face, char16_t character);
     // Puts what is drawn into the pages, and has what was asked for since drawn. `frame`: the number of this one.
     void Update(u32 frame);
+    // The same, once a frame.
+    void Begin(u32 frame)
+    {
+        if (frame != m_frame)
+            Update(frame);
+    }
+    // How many times a page was filled anew: what was drawn before and is still shown reads other letters from it.
+    static u32 Refilled() { return s_refilled; }
     // Draws every letter the texts so far lacked, before it returns: for a picture of a text that is made once and kept.
     // False when they lacked none and the picture is whole as it is.
     bool Finish();
@@ -140,6 +150,8 @@ private:
         float size, baseline;
         u32 checksum;
     };
+
+    static inline u32 s_refilled{};
 
     void Miss(FontFace& face, char16_t character);
     bool Place(const DrawnLetter& drawn);

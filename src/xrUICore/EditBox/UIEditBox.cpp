@@ -4,6 +4,7 @@
 
 #include "pch.hpp"
 #include "UIEditBox.h"
+#include "Static/UIShapeStyle.h"
 #include "Windows/UIFrameLineWnd.h"
 
 CUIEditBox::CUIEditBox() : m_frameLine(nullptr) {}
@@ -28,6 +29,10 @@ bool CUIEditBox::InitTextureEx(pcstr texture, pcstr shader, bool fatal /*= true*
     const bool result = m_frameLine->InitTextureEx(texture, shader, fatal);
     m_frameLine->SetWndPos(Fvector2().set(0, 0));
     m_frameLine->SetWndSize(GetWndSize());
+    // The look of a field answers to the cursor and to typing: it is the box's own, the picture's line only brought it.
+    if (const SUIShapeSkin* skin = m_frameLine->GetShapeSkin(); skin && !GetShapeSkin())
+        SetShapeSkin(std::make_unique<SUIShapeSkin>(*skin));
+    m_frameLine->Show(!GetShapeSkin());
     return result;
 }
 

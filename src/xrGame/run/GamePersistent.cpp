@@ -8,6 +8,7 @@
 #include "xrMaterialSystem/GameMtlLib.h"
 #include "Include/xrRender/Kinematics.h"
 #include "interface/MainMenu.h"
+#include "interface/sources/Sources.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "object/Level.h"
 #include "object/ParticlesObject.h"
@@ -21,12 +22,12 @@
 #include "object/seats/Seat.h"
 #include "alife/xrServer_Objects_ALife_Monsters.h"
 #include "alife/xrServer_Object_Base.h"
-#include "interface/ui/UIGameTutorial.h"
+#include "xrInterface/Views/Lessons/UIGameTutorial.h"
 #include "xrEngine/GameFont.h"
 #include "xrEngine/PerformanceAlert.hpp"
 #include "xrSound/MaterialSounds.h"
 #include "xrEngine/xr_input.h"
-#include "interface/ui/UILoadingScreen.h"
+#include "xrInterface/Views/Menu/UILoadingScreen.h"
 #include "alife/alife_storage_manager.h"
 #include "alife/saved_game_wrapper.h"
 #include "xrCore/Threading/TaskManager.hpp"
@@ -120,6 +121,7 @@ void CGamePersistent::OnAppStart()
 
     GEnv.UI = xr_new<UICore>();
     GEnv.UI->Focus().RegisterDebuggable();
+    sources::attach_tutorials();
     m_pMainMenu = xr_new<CMainMenu>();
     m_pLoadingScreen = xr_new<UILoadingScreen>();
     StartupProfileCheckpoint("the interface and the main menu");
@@ -517,8 +519,8 @@ void CGamePersistent::UpdateAmbience()
 #include "alife/game_sv_base.h"
 #include "alife/xrServer.h"
 #include "interface/GameUI.h"
-#include "interface/ui/UIMainIngameWnd.h"
-#include "interface/ui/UIPdaWnd.h"
+#include "xrInterface/Model/Hud.h"
+#include "xrInterface/Views/Pda/UIPdaWnd.h"
 #include "level/ground_water_game.h"
 #include "level/voxel_terrain_game.h"
 
@@ -534,7 +536,7 @@ void CGamePersistent::OnEvent(EVENT E, u64 P1, u64 P2)
         if (CurrentGameUI())
         {
             CurrentGameUI()->HideShownDialogs();
-            CurrentGameUI()->UIMainIngameWnd->reset_ui();
+            ui::hud().ForgetSeen();
             CurrentGameUI()->GetPdaMenu().Reset();
         }
 
@@ -695,7 +697,7 @@ void CGamePersistent::OnSectorChanged(IRender_Sector::sector_id_t sector)
 {
     // a level drawn under the main menu has no game and no HUD
     if (g_pGameLevel && CurrentGameUI())
-        CurrentGameUI()->UIMainIngameWnd->OnSectorChanged(sector);
+        ui::hud().sector = u32(sector);
 }
 
 void CGamePersistent::OnAssetsChanged()

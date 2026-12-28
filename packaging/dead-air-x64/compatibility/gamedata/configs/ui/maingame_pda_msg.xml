@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\hud_layout.py: change it there. -->
+<w>
+    <!-- A piece of news. one_line of the words: a picture, a sign on it, one line; otherwise time_static, caption_static and all the words. back_static: as wide as it is here behind the end of the words; mark_static: a mark of the map in place of the sign -->
+    <back_static x="-21.33" y="-4.27" width="64" height="38.4" shape="hud_news"/>
+    <icon_static x="31.29" y="0" width="51.2" height="29.87" stretch="1"/>
+    <sign_static x="71.82" y="17.78" width="14.22" height="14.22"/>
+    <mark_static x="67.56" y="12.8" width="21.33" height="21.33" stretch="1"/>
+    <msg_static x="95.29" y="0" width="369.78" height="29.87" one_line="1">
+        <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+    </msg_static>
+</w>

@@ -476,6 +476,15 @@ void set_state(UpdateService::State state, std::string_view message = {})
     service().state.store(state, std::memory_order_release);
 }
 
+// How a task ends. One that was stopped says nothing: who stopped it has said it.
+void finish_task(const std::stop_token& stop, UpdateService::State state, std::string_view message = {})
+{
+    change_texts([&](UpdateService::Texts& texts) { texts.message = message; });
+    std::lock_guard lock(service().mutex);
+    if (!stop.stop_requested())
+        service().state.store(state, std::memory_order_release);
+}
+
 std::filesystem::path update_cache(const std::filesystem::path& root) { return root / L".dead-air-x64" / L"update-cache"; }
 
 // What earlier updates left: the finish stage leaves a folder a scanner would not let go of, and a
@@ -794,6 +803,7 @@ void prefetch_content(const std::stop_token& stop, const std::filesystem::path& 
     // Marked before the first byte lands. Nothing here mutates database\, but the cache now
     // holds bytes for a version that is not installed, and a crash between here and the commit
     // must not read as a healthy installation.
+    const bool marked = ContentState::LatchPresent(paths.Latch());
     ContentState::WriteLatch(paths.Latch(), manifest.version, ContentState::Reason::UpdateCommit);
 
     Msg("* Update: fetching %llu byte(s) of content for %s",
@@ -815,6 +825,13 @@ void prefetch_content(const std::stop_token& stop, const std::filesystem::path& 
     };
 
     const ContentDownload::Result result = ContentDownload::Fetch(plan, paths, download);
+    if (stop.stop_requested())
+    {
+        // No update follows: the installation is what it was. The bytes stay for the next time.
+        if (!marked)
+            ContentState::ClearLatch(paths.Latch());
+        return;
+    }
     if (!result.ok)
     {
         // The update still goes ahead. Whatever arrived stays in the cache, so the repair the
@@ -833,10 +850,11 @@ void download_worker(const std::stop_token& stop)
     const std::string version(current_texts()->version);
     const u64 contentBytes = instance.contentBytes;
     EngineUpdate& engine = *instance.engine;
-    const auto failed = [](const std::string& reason)
+    const auto failed = [&stop](const std::string& reason)
     {
-        Msg("! Update download failed: %s", reason.c_str());
-        set_state(UpdateService::State::DownloadFailed, reason);
+        if (!stop.stop_requested())
+            Msg("! Update download failed: %s", reason.c_str());
+        finish_task(stop, UpdateService::State::DownloadFailed, reason);
     };
     // Asked before the first byte: a disk that is full half way costs the player the whole wait.
     const auto fits = [&](const u64 required)
@@ -852,6 +870,7 @@ void download_worker(const std::stop_token& stop)
 
     // What an interrupted download had fetched is here, so a retry has less to do.
     const bool delta = instance.payload.load(std::memory_order_acquire) == UpdateService::Payload::Delta;
+    instance.downloadedBytes.store(0, std::memory_order_release);
     instance.totalBytes.store((delta ? engine.DownloadBytes() : engine.WholeBytes()) + contentBytes, std::memory_order_release);
 
     if (delta && !fits(engine.SpaceNeeded()))
@@ -865,7 +884,7 @@ void download_worker(const std::stop_token& stop)
     const EngineUpdate::Result result = delta ?
         engine.Build(DeadAirRefined::Version, archive, built, {instance.downloadedBytes, instance.totalBytes}, stop, reason) :
         EngineUpdate::Result::Failed;
-    if (result == EngineUpdate::Result::Interrupted)
+    if (result == EngineUpdate::Result::Interrupted || stop.stop_requested())
     {
         failed(reason);
         return;
@@ -900,13 +919,15 @@ void download_worker(const std::stop_token& stop)
     // as ready so the player takes one restart, not a restart and then a download.
     prefetch_content(stop, root, instance.contentManifest, version,
         instance.downloadedBytes.load(std::memory_order_acquire));
+    if (stop.stop_requested())
+        return;
 
     instance.archivePath = archive;
     instance.digest = digest;
     // Whatever the estimate said, the bar ends full.
     instance.totalBytes.store(instance.downloadedBytes.load(std::memory_order_acquire), std::memory_order_release);
     Msg("* Update download ready: %s", version.c_str());
-    set_state(UpdateService::State::Ready);
+    finish_task(stop, UpdateService::State::Ready);
 }
 
 // One task after another, until there is none.
@@ -926,18 +947,17 @@ void run_tasks()
             instance.next.reset();
             instance.stop = std::stop_source();
             stop = instance.stop.get_token();
+            instance.state.store(task.working, std::memory_order_release);
         }
-        instance.state.store(task.working, std::memory_order_release);
         try
         {
             task.work(stop);
         }
         catch (const std::exception& error)
         {
-            // A failed update, not the end of the process; a task that was stopped says nothing of the next one.
+            // A failed update, not the end of the process.
             Msg("! Update: %s", error.what());
-            if (!stop.stop_requested())
-                set_state(task.failed, error.what());
+            finish_task(stop, task.failed, error.what());
         }
     }
 }
@@ -1007,6 +1027,18 @@ bool UpdateService::StartDownload()
     // (The check may still be measuring the content; the download measures it again anyway.)
     start_task({download_worker, State::Downloading, State::DownloadFailed});
     return true;
+}
+
+void UpdateService::StopDownload()
+{
+    ServiceState& instance = service();
+    std::lock_guard lock(instance.mutex);
+    if (instance.state.load(std::memory_order_acquire) != State::Downloading)
+        return;
+    instance.next.reset();
+    instance.stop.request_stop();
+    instance.state.store(State::Available, std::memory_order_release);
+    Msg("* Update download stopped");
 }
 
 bool UpdateService::RestartAndApply()

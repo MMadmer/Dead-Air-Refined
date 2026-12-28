@@ -7,13 +7,10 @@ function opt_video:__finalize()
 
 end
 
--- Options -> Video, one list like Sound, Controls and Game (dead_air_x64_option_list.script builds
--- it): a subsection header per group, a row per setting, a hint on every row. Which rows there are
--- and where they go is data, see the rules in the file below and in the list script; each control
--- is still a node of its own in ui_mm_opt*.xml (<video_page>, <control>_<row>), because the node's
--- options_item is what binds it to its console command. On top of the shared layout the file has
--- [caps] (<row> = <key>: shown only where r__caps reports <key>=1); the hint of a row is the string
--- st_da_x64_video_hint_<row>.
+-- The rows of the screen and of the picture, from the file below (dead_air_x64_option_list.script); the options window lays
+-- them on its pages. On top of the shared layout the file has [caps] (<row> = <key>: shown only where r__caps reports
+-- <key>=1) and the sets of colours of dead_air_x64_option_rows.script. What this script knows is which row stands in the
+-- way of which: what the card cannot do, and what another row does instead.
 local VIDEO_LAYOUT = "dead_air_x64_video_options.ltx"
 
 local FRAMEGEN_FSR = 1
@@ -21,6 +18,8 @@ local FRAMEGEN_FSR = 1
 local FRAMEGEN_DLSS_FIRST, FRAMEGEN_DLSS_LAST = 2, 6
 -- The low latency mode's last token: on with boost, NVIDIA Reflex alone.
 local LOW_LATENCY_BOOST = 2
+-- The antialiasing (r__aa) that the sharpness works with.
+local AA_TAA = 3
 -- The quality preset's tokens (_preset); the grass distance selector's tiers have the same ids.
 local PRESET_IDS = { Minimum = 0, Low = 1, Default = 2, High = 3, Extreme = 4 }
 
@@ -58,9 +57,9 @@ function opt_video:InitControls(x, y, xml, handler)
 
 	self.caps = read_caps()
 	local list = dead_air_x64_option_list
-	local ini = ini_file(VIDEO_LAYOUT)
-	local required = list.ini_map(ini, "caps")
-	list.build(self, xml, handler, ini, "video_page", "st_da_x64_video_hint_", function(id)
+	self.apart, self.layout = handler.lays_pages, ini_file(VIDEO_LAYOUT)
+	local required = list.ini_map(self.layout, "caps")
+	list.build(self, xml, handler, self.layout, "video_page", "mm_opt_video", "st_da_x64_video_hint_", function(id)
 		return (required[id] == nil) or (self.caps[required[id]] == 1)
 	end)
 
@@ -71,7 +70,7 @@ function opt_video:InitControls(x, y, xml, handler)
 		end
 
 		-- The dialog's own name for the combo it has a callback for.
-		if (id == "preset") then
+		if (id == "preset_list") then
 			handler.combo_preset = row.ctrl
 			handler:Register(row.ctrl, "combo_preset")
 		elseif (UPSCALER_IDS[id]) then
@@ -253,7 +252,7 @@ function opt_video:Refresh()
 	-- A new quality preset brings its own grass distance (the same tiers, the same token ids); the player may
 	-- move it after. The engine does the same on Accept (CCC_Preset). Only a pick not yet accepted counts: the
 	-- dialog reading its groups again (a reopen after Cancel) moves the combo back without a pick.
-	local preset, distance = self.rows.preset, self.rows.grass_distance
+	local preset, distance = self.rows.preset_list, self.rows.grass_distance
 	if (preset and distance) then
 		local current = preset.ctrl:CurrentID()
 		local accepted = PRESET_IDS[get_console():get_token("_preset")]
@@ -263,11 +262,15 @@ function opt_video:Refresh()
 		preset.seen_id = current
 	end
 
-	dead_air_x64_option_list.refresh(self)
+	if not (self.apart) then
+		dead_air_x64_option_list.refresh(self)
+	end
 
-	-- While an upscaler is on it does the antialiasing; FSR and DLSS sharpen on their own, XeSS has no sharpening.
-	local sharpening = self:IsOn("fsr") or self:IsOn("dlss")
-	self:SetState("aa", not (sharpening or self:IsOn("xess")), "st_da_x64_video_hint_aa_upscaler")
+	-- While an upscaler is on it does the antialiasing; AMD FSR and TAA have a sharpening, the others none.
+	local upscaling = self:IsOn("fsr") or self:IsOn("dlss") or self:IsOn("xess")
+	local aa = self.rows.aa
+	local sharpening = self:IsOn("fsr") or (not upscaling and aa ~= nil and aa.ctrl:CurrentID() == AA_TAA)
+	self:SetState("aa", not upscaling, "st_da_x64_video_hint_aa_upscaler")
 	self:SetState("upscale_sharpness", sharpening, "st_da_x64_video_hint_upscale_sharpness_off")
 	self:SetState("dlss_model", self:IsOn("dlss"), "st_da_x64_video_hint_dlss_model_off")
 	-- XeSS where it cannot run on this card: greyed with the reason (InitStates).

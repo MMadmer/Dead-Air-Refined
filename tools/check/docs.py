@@ -33,7 +33,7 @@ CAMEL = re.compile(r"[A-Z]+[a-z0-9]+(?:[A-Z][A-Za-z0-9]*)+|[a-z]+(?:[A-Z][a-z0-9
 FIELD = re.compile(r"[usf](?:8|16|32|64)|stringZ")
 # Documents that tell of other programs, or of what was found, compared and decided once: what they name need not be here.
 TALES = tuple(f"docs/dead-air/{name}" for name in (
-    "history/", "ANIMATION_STUDY.md", "DEPENDENCIES.md", "INTERFACE_PLAN.md",
+    "history/", "ANIMATION_STUDY.md", "DEPENDENCIES.md",
     "OPTIMIZATION_PLAN.md", "TEST_RECORD.md", "UPSTREAM.md", "VEGETATION_GOT.md",
     "vulkan-native/DOOM_STUDY.md", "vulkan-native/IMAGES.md", "vulkan-native/MATH.md", "vulkan-native/PERF_DESIGN.md",
     "vulkan-native/SHADERS.md"))

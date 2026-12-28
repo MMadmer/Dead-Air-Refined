@@ -1,0 +1,725 @@
+-- The pages of the options: takes the rows of every source - the layouts of the video, the sound, the controls and the game
+-- (dead_air_x64_option_list.script), the rows no single command makes (dead_air_x64_option_rows.script) and what the game,
+-- add-ons and modules have put into the dialog's gameplay_options -, puts them in their sections and the sections on their
+-- pages, and looks after them while the window is open: which row is under the cursor, what the pane beside says and shows
+-- of it, which rows are closed, what has been changed, what stands by default.
+--
+-- Where everything goes is data, dead_air_x64_option_pages.ltx:
+--   [pages] order          the pages, by the ids of the buttons of the tab main_dialog:tab.
+--   [page_<id>] groups     the sections of a page.
+--   [group_<id>] rows      the rows of a section, of whichever source. The header is the string ui_mm_grp_<id>.
+--   [joined]               <old section> = <the one it is part of now>: rows of modules that name the old one find it.
+--   [views]                <row> or <section> = what the pane shows: crosshair, stick, pad, scale, safe, subtitle. Others
+--                          have the level behind the window.
+-- A row finds its section: a field `group` of its own, then the lists of the sections, then the prefix of its name,
+-- "Prefix: Name", which makes a section of its own. What belongs nowhere, and every section no page names, stands on the
+-- last page.
+
+local LAYOUT = "dead_air_x64_option_pages.ltx"
+local GROUPS = { "mm_opt_video_preset", "mm_opt_video", "mm_opt_video_adv", "mm_opt_gameplay", "mm_opt_sound", "mm_opt_controls",
+	"key_binding" }
+local OPTION_HINT = "ui_mm_%s_hint"
+
+local list, own = dead_air_x64_option_list, dead_air_x64_option_rows
+
+-- ---- the layout
+
+local layout
+
+local function read_layout()
+	if (layout) then
+		return layout
+	end
+	local ini = ini_file(LAYOUT)
+	layout = { pages = {}, sections = {}, joined = list.ini_map(ini, "joined"), views = list.ini_map(ini, "views") }
+	for _, page_id in ipairs(list.ini_list(ini, "pages", "order")) do
+		local page = { id = page_id, groups = list.ini_list(ini, "page_" .. page_id, "groups") }
+		layout.pages[#layout.pages + 1] = page
+		for _, id in ipairs(page.groups) do
+			layout.sections[#layout.sections + 1] = { id = id, rows = list.ini_list(ini, "group_" .. id, "rows") }
+		end
+	end
+	return layout
+end
+
+function sections()
+	return read_layout().sections
+end
+
+function joined()
+	return read_layout().joined
+end
+
+function section(id)
+	return joined()[id] or id
+end
+
+-- ---- the rows of gameplay_options
+
+-- Languages that are actually installed. A text folder counts when it holds at least half as many files as the fullest one:
+-- a handful of add-on strings is not a translation, and switching to it leaves nearly every text in the game as a raw id.
+local function installed_languages()
+	local fs = getFS()
+	local counts, fullest = {}, 0
+	local folders = fs:file_list_open("$game_config$", "text\\", bit_or(FS.FS_ListFolders, FS.FS_RootOnly))
+	for i = 0, folders:Size() - 1 do
+		local language = string.gsub(folders:GetAt(i), "[\\/]+$", "")
+		local files = fs:file_list_open("$game_config$", "text\\" .. language .. "\\", bit_or(FS.FS_ListFiles, FS.FS_RootOnly))
+		counts[language] = files:Size()
+		fullest = math.max(fullest, counts[language])
+		files:Free()
+	end
+	folders:Free()
+
+	local languages = {}
+	for language, count in pairs(counts) do
+		if (count * 2 >= fullest) then
+			languages[#languages + 1] = language
+		end
+	end
+	table.sort(languages)
+	return languages
+end
+
+-- What the maker of an option gets for its list. He reads and writes the values he gave, while the list shows a language by
+-- its name and a number as the language of the texts writes it; and a value written is a line chosen, not a text alone.
+local function values_of_list(ctrl, values, texts)
+	local other
+	local facade = {}
+	function facade:GetText()
+		return values[ctrl:GetCurrentIdx() + 1] or other or ""
+	end
+	function facade:SetText(value)
+		value = tostring(value)
+		for i, known in ipairs(values) do
+			if (known == value or (tonumber(known) and tonumber(known) == tonumber(value))) then
+				other = nil
+				ctrl:SetCurrentID(i - 1)
+				return
+			end
+		end
+		other = value
+		ctrl:SetCurrentIdx(-1)
+		ctrl:SetText(tonumber(value) and list.said_number(value) or value)
+	end
+	return setmetatable(facade, { __index = function(_, method)
+		return function(_, ...)
+			return ctrl[method](ctrl, ...)
+		end
+	end })
+end
+
+local function option_list(dialog, key, option, row)
+	local ctrl = list.settle(row, dialog.xml:InitComboBox(option.tag or "option_list:list", row.wnd))
+	if not (option.list) then
+		option.ctrl = ctrl
+		return ctrl
+	end
+	local values = {}
+	for i, value in ipairs(option.list) do
+		values[i] = tostring(value)
+		local named = "ui_mm_" .. key .. "_" .. values[i]
+		ctrl:AddItem(list.has_string(named) and game.translate_string(named) or
+			(tonumber(values[i]) and list.said_number(values[i]) or values[i]), i - 1)
+	end
+	option.ctrl = values_of_list(ctrl, values)
+	if (option.default ~= nil) then
+		dialog:Register(ctrl, "lst_" .. key)
+		if (option.on_list_item_select) then
+			dialog:AddCallback("lst_" .. key, ui_events.LIST_ITEM_SELECT, function(handler)
+				option.on_list_item_select(handler or dialog, option.ctrl)
+			end, dialog)
+		end
+	end
+	return ctrl
+end
+
+local OPTION_CONTROLS = {
+	list = option_list,
+	check = function(dialog, key, option, row)
+		local ctrl = list.settle(row, dialog.xml:InitCheck(option.tag or "option_list:check", row.wnd))
+		if (option.default ~= nil) then
+			dialog:Register(ctrl, "ck_" .. key)
+		end
+		option.ctrl = ctrl
+		return ctrl
+	end,
+	-- A row that opens a window of its own: option.on_click, its words option.button.
+	button = function(dialog, key, option, row)
+		local ctrl = list.settle(row, dialog.xml:Init3tButton(option.tag or "option_list:button", row.wnd))
+		ctrl:TextControl():SetText(game.translate_string(option.button or ""))
+		if (option.on_click) then
+			dialog:Register(ctrl, "btn_" .. key)
+			dialog:AddCallback("btn_" .. key, ui_events.BUTTON_CLICKED, function() option.on_click() end, dialog)
+		end
+		option.ctrl = ctrl
+		return ctrl
+	end,
+}
+
+-- ---- the pages
+
+local Pages = {}
+Pages.__index = Pages
+
+function Pages:row(id)
+	return self.rows[id]
+end
+
+function Pages:add(row, section_id, title)
+	local id = section(section_id or row.group)
+	local known = self.sections[id]
+	if not (known) then
+		known = { id = id, rows = {}, title = title }
+		self.sections[id] = known
+		self.section_order[#self.section_order + 1] = id
+	end
+	row.place = self.places[row.id] and self.places[row.id].section == id and self.places[row.id].order or 1000 + #known.rows
+	row.section = id
+	self.rows[row.id] = row
+	known.rows[#known.rows + 1] = row
+end
+
+-- The switches a layout says nothing works by are taken out of the table, not just off the screen: whoever accepts the
+-- options walks the table. A value beside the switch is written for good: the row that was it is gone.
+function Pages:hide_options(ini)
+	local options, config, wrote = self.dialog.gameplay_options, axr_main.config, false
+	for key, value in pairs(list.ini_map(ini, "hidden")) do
+		if (options[key] and value ~= "" and config:r_value("mm_options", "enable_" .. key, 1) ~= (value == "true")) then
+			config:w_value("mm_options", "enable_" .. key, value == "true")
+			wrote = true
+		end
+		options[key] = nil
+	end
+	if (wrote) then
+		config:save()
+	end
+
+	-- A language switch lists the installed translations; with one installed it switches nothing.
+	for key in pairs(list.ini_map(ini, "language_lists")) do
+		if (options[key] and options[key].typ == "list") then
+			local languages = installed_languages()
+			options[key].list = languages
+			if (#languages < 2) then
+				options[key] = nil
+			end
+		end
+	end
+end
+
+function Pages:add_options(source)
+	local dialog, captions, keys = self.dialog, source.captions or {}, {}
+	for key in pairs(dialog.gameplay_options) do
+		keys[#keys + 1] = key
+	end
+	local prefixes, names = {}, {}
+	for _, key in ipairs(keys) do
+		local option = dialog.gameplay_options[key]
+		prefixes[key], names[key] = list.split_caption(game.translate_string(option.caption or captions[key] or ("ui_mm_" .. key)))
+	end
+	table.sort(keys, function(a, b) return names[a] < names[b] end)
+
+	for _, key in ipairs(keys) do
+		local option = dialog.gameplay_options[key]
+		if (OPTION_CONTROLS[option.typ] and not option.disabled) then
+			local place, group, title = self.places[key], option.group, nil
+			if not (group) then
+				if (place) then
+					group = place.section
+				elseif (prefixes[key]) then
+					group, title = "prefix:" .. prefixes[key], prefixes[key]
+				end
+			end
+			local row = list.new_row(source, dialog.xml, key, group or "misc", names[key],
+				option.hint or (source.hints and source.hints[key]) or string.format(OPTION_HINT, key))
+			row.kind, row.option, row.spec = option.typ, option, {}
+			row.ctrl = OPTION_CONTROLS[option.typ](dialog, key, option, row)
+			-- An option that is a switch of the engine too: its node says of which command. One with neither a node nor a
+			-- default is written by its own script.
+			row.bound = option.default == nil and option.tag ~= nil and option.typ ~= "button"
+			self:add(row, nil, title)
+		end
+	end
+end
+
+function Pages:gather()
+	local dialog = self.dialog
+	local sources = {}
+	for _, source in ipairs({ dialog.dlg_video, dialog.dlg_sound, dialog.dlg_controls, dialog.dlg_gameplay }) do
+		if (source.apart and source.rows) then
+			sources[#sources + 1] = source
+			list.adopt_script_rows(source, dialog.xml, dialog)
+		end
+	end
+
+	-- Whoever put a row into gameplay_options put it in place of the layout's.
+	local game_page = dialog.dlg_gameplay
+	if (game_page.apart) then
+		self:hide_options(game_page.layout)
+	end
+	for _, source in ipairs(sources) do
+		for _, id in ipairs(source.order) do
+			if not (dialog.gameplay_options[id]) then
+				self:add(source.rows[id])
+			end
+		end
+	end
+	self:add_options(game_page.apart and game_page or { apart = true })
+
+	for _, source in ipairs(sources) do
+		for _, waits in ipairs(source.waiting) do
+			if (waits.spec.kind ~= "script" and not dialog.gameplay_options[waits.id]) then
+				for _, row in ipairs(own.make(self, source, dialog.xml, waits)) do
+					self:add(row)
+				end
+			end
+		end
+	end
+end
+
+-- The words over the columns of a section, by the kind of its rows.
+local COLUMNS = {
+	key = { "controls_page:cap_key_primary", "controls_page:cap_key_secondary", "controls_page:cap_key_pad" },
+	pad = { "controls_page:cap_key_pad" },
+	pair = { "option_list:cap_first", "option_list:cap_second" },
+	event = { "option_list:cap_event" },
+}
+
+local function columns_of(rows)
+	local kind = rows[1].kind
+	if (kind == "key") then
+		kind = "pad"
+		for _, row in ipairs(rows) do
+			if not (row.pad_only) then
+				kind = "key"
+			end
+		end
+	end
+	return COLUMNS[kind] or {}
+end
+
+-- Hidden: another row stands for it, or it has nothing to choose from.
+local function lies_behind(row)
+	if (row.spec.tokens) then
+		row.ctrl:SetCurrentOptValue()
+		if (row.ctrl:GetTextOf(tonumber(row.spec.tokens) - 1) == "") then
+			return true
+		end
+	end
+	return row.spec.behind ~= nil
+end
+
+function Pages:lay_section(page, known)
+	local xml = self.dialog.xml
+	table.sort(known.rows, function(a, b) return a.place < b.place end)
+	local header
+	for _, row in ipairs(known.rows) do
+		row.page = page.id
+		if (lies_behind(row)) then
+			self.store:AttachChild(row.wnd)
+			page.behind[#page.behind + 1] = row
+		else
+			if not (header) then
+				local id = "ui_mm_grp_" .. known.id
+				header = list.header_window(xml, known.title or (list.has_string(id) and id or known.id))
+				for _, node in ipairs(columns_of(known.rows)) do
+					xml:InitStatic(node, header)
+				end
+				page.list:AddWindow(header, true)
+			end
+			page.list:AddWindow(row.wnd, true)
+			page.rows[#page.rows + 1] = row
+			if (row.readout) then
+				row.readout:Show(false)
+			end
+		end
+	end
+end
+
+function Pages:lay()
+	local dialog = self.dialog
+	local xml, tab = dialog.xml, dialog.tab
+	self.store = CUIWindow()
+	self.store:SetAutoDelete(true)
+	self.store:Show(false)
+	dialog.dialog:AttachChild(self.store)
+
+	-- The keys an add-on's file of actions groups by itself are keys still; the last page takes the rest.
+	local described, page_of = read_layout(), {}
+	for _, page in ipairs(described.pages) do
+		for _, id in ipairs(page.groups) do
+			page_of[id] = page.id
+		end
+	end
+	local last = described.pages[#described.pages]
+	local more = {}
+	for _, id in ipairs(self.section_order) do
+		if not (page_of[id]) then
+			local rows = self.sections[id].rows
+			page_of[id] = rows[1].kind == "key" and page_of.kb_grp_common or last.id
+			more[page_of[id]] = more[page_of[id]] or {}
+			table.insert(more[page_of[id]], id)
+		end
+	end
+
+	local windows = { video = dialog.dlg_video, sound = dialog.dlg_sound, gameplay = dialog.dlg_gameplay, controls = dialog.dlg_controls }
+	for _, about in ipairs(described.pages) do
+		local page = { id = about.id, rows = {}, behind = {}, window = windows[about.id] }
+		if not (page.window) then
+			page.window = CUIWindow()
+			page.window:SetAutoDelete(true)
+			page.window:Show(false)
+			dialog.dialog:AttachChild(page.window)
+			xml:InitWindow("tab_size", 0, page.window)
+		end
+		-- A page an add-on's script builds as the stock ones do is shown whole.
+		page.whole = windows[about.id] ~= nil and not page.window.apart
+		if not (page.whole) then
+			-- The page of the game has its own: others may add to it.
+			page.list = page.window.scroll_v or xml:InitScrollView("option_list:scroll_v", page.window)
+			-- On the last page the sections of others stand before the one of rows without any.
+			local first, second = about.groups, more[about.id] or {}
+			if (about == last) then
+				first, second = second, first
+			end
+			for _, ids in ipairs({ first, second }) do
+				for _, id in ipairs(ids) do
+					if (self.sections[id]) then
+						self:lay_section(page, self.sections[id])
+					end
+				end
+			end
+		end
+		if (page.whole or #page.rows > 0) then
+			self.pages[page.id] = page
+		else
+			tab:RemoveItemById(page.id)
+		end
+	end
+
+	-- The buttons stand from the top of their column and share it when there are many.
+	local count = tab:GetTabsCount()
+	local first, second = tab:GetButtonByIndex(0), tab:GetButtonByIndex(1)
+	if (first and second) then
+		local step = second:GetWndPos().y - first:GetWndPos().y
+		local tight = math.min(1, tab:GetHeight() / (count * step))
+		local top = first:GetWndPos().y
+		for i = 0, count - 1 do
+			local button = tab:GetButtonByIndex(i)
+			button:SetWndPos(vector2():set(button:GetWndPos().x, top + i * step * tight))
+			button:SetWndSize(vector2():set(button:GetWidth(), button:GetHeight() * tight))
+		end
+	end
+end
+
+function lay(dialog)
+	local pages = setmetatable({ dialog = dialog, rows = {}, sections = {}, section_order = {}, places = {}, pages = {} }, Pages)
+	for _, known in ipairs(sections()) do
+		for order, id in ipairs(known.rows) do
+			pages.places[id] = { section = known.id, order = order }
+		end
+	end
+	pages:gather()
+	pages:lay()
+
+	local xml = dialog.xml
+	pages.view = xml:InitOptionsView("main_dialog:view", dialog.dialog)
+	pages.words = xml:InitStatic("main_dialog:view_words", dialog.dialog)
+	pages.text = xml:InitStatic("main_dialog:view_words_text", pages.words)
+	pages.bottom = pages.words:GetWndPos().y + pages.words:GetHeight()
+	pages.words:Show(false)
+	return pages
+end
+
+function Pages:each(act)
+	for _, page in pairs(self.pages) do
+		for _, rows in ipairs({ page.rows, page.behind }) do
+			for _, row in ipairs(rows) do
+				if (act(row)) then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- ---- the values
+
+-- Everything as it stands in the game; from here on it is counted what the player has changed.
+function Pages:pull()
+	local opt = COptionsManager()
+	for _, group in ipairs(GROUPS) do
+		opt:SetCurrentValues(group)
+		opt:SaveBackupValues(group)
+	end
+	SendScriptCallback("opt_menu_on_set_values", self.dialog, opt)
+
+	-- The live rows last: they show what the others hold.
+	for _, live in ipairs({ false, true }) do
+		self:each(function(row)
+			if (row.cells and (row.live == true) == live) then
+				own.pull(row)
+			elseif (not live and (row.kind == "script" or (row.option and not row.bound and row.kind ~= "button"))) then
+				row.base = list.value_of(row)
+			end
+		end)
+	end
+	self.is_changed, self.count_at = false, 0
+end
+
+function Pages:row_changed(id)
+	local row = self.rows[id]
+	if not (row) then
+		return false
+	elseif (row.cells) then
+		return own.changed(row)
+	elseif (row.bound) then
+		return COptionsManager():IsChanged(row.ctrl)
+	end
+	return row.base ~= nil and row.base ~= list.value_of(row)
+end
+
+function Pages:changed()
+	local opt = COptionsManager()
+	for _, group in ipairs(GROUPS) do
+		if (opt:IsGroupChanged(group)) then
+			return true
+		end
+	end
+	return self:each(function(row)
+		return not row.bound and row.kind ~= "key" and self:row_changed(row.id)
+	end)
+end
+
+-- What an own row has for the files of the weather. anew: the sky is to be chosen again.
+function Pages:keep_weather(values, anew)
+	self.weather = self.weather or {}
+	for name, value in pairs(values) do
+		self.weather[name] = value
+	end
+	self.weather_anew = self.weather_anew or anew
+end
+
+function Pages:push()
+	local dialog, opt = self.dialog, COptionsManager()
+	for _, id in ipairs({ "season", "season_day", "season_weather", "season_daylight" }) do
+		self.weather_anew = self.weather_anew or self:row_changed(id)
+	end
+
+	-- A quality of the picture first: what the player has set beside it stands over it.
+	if (self.rows.preset and self.rows.preset.cells) then
+		own.push(self.rows.preset)
+	end
+	for _, group in ipairs(GROUPS) do
+		opt:SaveValues(group)
+	end
+	SendScriptCallback("opt_menu_on_accept", dialog, opt, get_console())
+	self:each(function(row)
+		if (row.cells) then
+			own.push(row)
+		end
+	end)
+
+	if (self.weather) then
+		atmosfear_options.accept(self.weather)
+	end
+	if (self.weather_anew and atmosfear_options and atmosfear_options.choose_weather) then
+		atmosfear_options.choose_weather()
+	end
+	self.weather, self.weather_anew = nil, nil
+end
+
+-- Takes back what was heard or seen at once and what was not applied.
+function Pages:undo()
+	local opt = COptionsManager()
+	for _, group in ipairs(GROUPS) do
+		opt:UndoGroup(group)
+	end
+end
+
+-- What the page is by default, shown; nothing is applied yet.
+function Pages:reset(page_id)
+	local page, opt = self.pages[page_id], COptionsManager()
+	for _, rows in ipairs({ page.rows, page.behind }) do
+		for _, row in ipairs(rows) do
+			local option = row.option
+			if (row.kind == "key") then
+				for _, key in ipairs(row.keys) do
+					opt:SetDefault(key)
+				end
+			elseif (row.spec.stays) then
+			elseif (row.cells) then
+				own.reset(row)
+			elseif (row.bound) then
+				opt:SetDefault(row.ctrl)
+			elseif (option and option.default ~= nil) then
+				if (row.kind == "check") then
+					option.ctrl:SetCheck(option.default == true)
+				else
+					option.ctrl:SetText(option.default)
+				end
+			elseif (row.kind == "script" and row.spec.default) then
+				local value = tonumber(row.spec.default)
+				if (row.ctrl.SetCheck) then
+					row.ctrl:SetCheck(value == 1)
+				else
+					row.ctrl:SetCurrentID(value)
+				end
+			end
+		end
+	end
+end
+
+-- ---- while the window is open
+
+function Pages:show(page_id)
+	for id, page in pairs(self.pages) do
+		page.window:Show(id == page_id)
+	end
+	self.shown = page_id
+	self:stand_on(self.pages[page_id] and self.pages[page_id].rows[1])
+end
+
+function Pages:stand_on(row)
+	if (self.hot and self.hot.readout) then
+		self.hot.readout:Show(false)
+	end
+	self.hot = row
+	if (row and row.readout) then
+		row.readout:Show(true)
+	end
+end
+
+local function holds_the_cursor(row)
+	for _, ctrl in ipairs(row.controls or { row.kind == "list" and row.ctrl or nil }) do
+		if (ctrl.IsOpen and ctrl:IsOpen()) then
+			return true
+		end
+	end
+	for _, key in ipairs(row.keys or {}) do
+		if (ui_options.key_waits(key)) then
+			return true
+		end
+	end
+	return false
+end
+
+function Pages:find_the_row(page)
+	if (self.hot and holds_the_cursor(self.hot)) or not (page.list:IsCursorOverWindow()) then
+		return
+	end
+	for _, row in ipairs(page.rows) do
+		if (row.wnd:IsCursorOverWindow()) then
+			if (row ~= self.hot) then
+				self:stand_on(row)
+			end
+			return
+		end
+	end
+end
+
+-- Rows closed by the value of another one, by what they are, or by the gamepad that is there.
+function Pages:see_what_is_closed(page)
+	for _, row in ipairs(page.rows) do
+		local spec, reason = row.spec, nil
+		local needed = spec.needs and self.rows[spec.needs]
+		if (row.closed) then
+			reason = row.closed(row)
+		elseif (needed and not needed.enabled) then
+			reason = needed.shown_hint
+		elseif ((spec.needs and not list.is_on(needed)) or (spec.part and not ui_options.pad_has(spec.part)) or row.pressed) then
+			reason = spec.off or row.hint
+		end
+		if (reason or row.shut) then
+			row.shut = reason ~= nil
+			list.set_row_state(row, reason == nil, reason)
+		end
+	end
+end
+
+local function value(pages, id, otherwise)
+	local row = pages:row(id)
+	return row and list.value_of(row) or otherwise
+end
+
+-- The numbers the things in the pane are drawn with.
+local VIEWS = {
+	crosshair = function(pages)
+		local kind = value(pages, "crosshair")
+		return { strokes = kind == "strokes" and 1 or 0, dot = kind == "dot" and 1 or 0 }
+	end,
+	stick = function(pages)
+		return { inner = value(pages, "pad_deadzone", 0), outer = value(pages, "pad_outer", 1), curve = value(pages, "pad_curve", 1) }
+	end,
+	pad = function(pages, row)
+		return { lit = row.action and ui_options.pad_button(row.action) or 0 }
+	end,
+	scale = function(pages)
+		return { percent = value(pages, "ui_scale", 100) }
+	end,
+	safe = function(pages)
+		return { percent = value(pages, "hud_safe_area", 0) }
+	end,
+	subtitle = function(pages)
+		return { speech = value(pages, "cc_captioning", "none") ~= "none" and 1 or 0, sounds = value(pages, "cc_icc", 0),
+			large = value(pages, "captions_large", 0), back = value(pages, "captions_back", 0) }
+	end,
+}
+
+-- A picture, and a sentence under it where the name of the row does not say all. A closed row has the reason there.
+function Pages:show_beside(row)
+	local views = read_layout().views
+	local kind = row and (views[row.id] or views[row.section]) or "world"
+	if (kind ~= self.view_kind) then
+		self.view_kind = kind
+		self.view:Look(kind)
+	end
+	if (VIEWS[kind]) then
+		for name, number in pairs(VIEWS[kind](self, row)) do
+			self.view:Set(name, number)
+		end
+	end
+
+	local hint = row and row.shown_hint or ""
+	if (hint == self.said) then
+		return
+	end
+	self.said = hint
+	local place, height = self.view:GetWndPos(), 0
+	if (hint ~= "") then
+		self.text:TextControl():SetText(game.translate_string(hint))
+		self.text:AdjustHeightToText()
+		height = self.text:GetHeight() + 2 * self.text:GetWndPos().y
+		self.words:SetWndPos(vector2():set(self.words:GetWndPos().x, self.bottom - height))
+		self.words:SetHeight(height)
+	end
+	self.words:Show(hint ~= "")
+	self.view:SetHeight(self.bottom - height - place.y)
+end
+
+-- Once a frame. Whether there is something to apply is counted a few times a second: Pages.is_changed.
+function Pages:update()
+	local page = self.pages[self.shown]
+	if not (page) or page.whole then
+		self:show_beside(nil)
+	else
+		for _, row in ipairs(page.rows) do
+			if (row.cells) then
+				own.tick(row)
+			end
+		end
+		self:see_what_is_closed(page)
+		self:find_the_row(page)
+		if (self.hot) then
+			list.show_number(self.hot)
+		end
+		self:show_beside(self.hot)
+	end
+
+	local now = time_global_async()
+	if (now >= (self.count_at or 0)) then
+		self.count_at = now + 200
+		self.is_changed = self:changed()
+	end
+end

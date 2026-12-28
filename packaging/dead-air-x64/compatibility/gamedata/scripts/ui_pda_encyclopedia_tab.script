@@ -1,0 +1,148 @@
+---------------------------------
+----- Written by Darryl123 ------
+---------------------------------
+-- The page of the encyclopaedia. The engine draws it (pda_encyclopedia.xml); the chapters, the articles and what is open
+-- of them are here.
+
+-- Used by pda.script and dxr_encyclopedia.script.
+local SINGLETON = nil
+function get_ui()
+	SINGLETON = SINGLETON or pda_encyclopedia_tab()
+	return SINGLETON
+end
+
+class "pda_encyclopedia_tab" (CUIScriptWnd)
+function pda_encyclopedia_tab:__init() super()
+	self.categories = {}
+	self.locked = {}
+	self.plugin = "plugins\\encyclopedia.ltx"
+	self.section = "encyclopedia"
+	-- What is open, and how many times it has changed.
+	self.category = 0
+	self.article = 0
+	self.revision = 0
+
+	self:InitPlugin()
+	self:InitControls()
+	self:SelectCategory(1)
+end
+
+function pda_encyclopedia_tab:__finalize()
+	SINGLETON = nil
+end
+
+function pda_encyclopedia_tab:InitControls()
+	self:SetWndRect(Frect():set(0, 0, 1024, 768))
+	self.page = CScriptXmlInit():InitPdaPage("pda_encyclopedia", self)
+end
+
+function pda_encyclopedia_tab:IsLocked(section)
+	if (has_alife_info("unlocked_guide")) then
+		return false
+	end
+	for _, locked in ipairs(self.locked) do
+		if (section == locked) then
+			return true
+		end
+	end
+	return false
+end
+
+function pda_encyclopedia_tab:SelectArticle(index1, index2)
+	index1 = index1 or self.category
+	local category = self.categories[index1]
+	local section = category and category.articles[index2 or self.article]
+	if not (section) then return end
+	self.category = index1
+	self.article = index2 or self.article
+	self.revision = self.revision + 1
+end
+
+-- A chapter opens with its first article that can be read.
+function pda_encyclopedia_tab:SelectCategory(index)
+	index = index or self.category
+	local category = self.categories[index]
+	if not (category) then return end
+	self.category = index
+	self.article = 0
+	for i, section in ipairs(category.articles) do
+		if not (self:IsLocked(section)) then
+			self.article = i
+			break
+		end
+	end
+	self.revision = self.revision + 1
+end
+
+function pda_encyclopedia_tab:InitPlugin()
+	local ini = ini_file(self.plugin)
+	if not (ini:section_exist(self.section)) then
+		printf("Encyclopedia section \"" .. self.section .. "\" does not exist.")
+		return
+	end
+
+	for i = 0, (ini:line_count(self.section) or 0) - 1 do
+		local _, section = ini:r_line(self.section, i, "", "")
+		self.categories[i + 1] = { section = section }
+	end
+
+	local unlocked_articles = xr_statistic.actor_statistic.guide_articles
+	local all = has_alife_info("unlocked_guide")
+	for _, category in ipairs(self.categories) do
+		category.articles = {}
+		if (ini:section_exist(category.section)) then
+			for k = 0, (ini:line_count(category.section) or 0) - 1 do
+				local _, section, value = ini:r_line(category.section, k, "", "")
+				-- What was ever open stays open.
+				if (all or value == "unlocked") then
+					unlocked_articles[section] = true
+				end
+				if not (unlocked_articles[section]) then
+					table.insert(self.locked, section)
+				end
+				table.insert(category.articles, section)
+			end
+		else
+			printf("Encyclopedia category \"" .. category.section .. "\" does not exist.")
+		end
+	end
+end
+
+-------------------------------------------------
+-- What the engine asks. The numbers begin with 1.
+-------------------------------------------------
+
+-- Another number: something of the page has changed.
+function get_revision()
+	return get_ui().revision * 2 + (has_alife_info("unlocked_guide") and 1 or 0)
+end
+
+function get_chapter(index)
+	local category = get_ui().categories[index]
+	return category and category.section or ""
+end
+
+function get_open_chapter()
+	return get_ui().category
+end
+
+function get_article(index)
+	local category = get_ui().categories[get_ui().category]
+	return category and category.articles[index] or ""
+end
+
+function get_open_article()
+	return get_ui().article
+end
+
+function is_locked(section)
+	return get_ui():IsLocked(section)
+end
+
+function open_chapter(index)
+	get_ui():SelectCategory(index)
+end
+
+function open_article(index)
+	get_ui():SelectArticle(nil, index)
+end

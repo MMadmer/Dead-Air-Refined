@@ -493,7 +493,8 @@ struct resptrcode_sound : public resptr_base<CSound>
     {
         if (auto* feedback = _feedback())
             feedback->stop(false);
-        _set(GEnv.Sound->create(name, sound_type, game_type));
+        // Without a sound engine, as in a test of windows, every sound is silent.
+        _set(GEnv.Sound ? GEnv.Sound->create(name, sound_type, game_type) : nullptr);
         return _get();
     }
 

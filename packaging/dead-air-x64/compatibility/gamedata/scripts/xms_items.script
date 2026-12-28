@@ -133,6 +133,11 @@ end
 local PART_ROW_Y = { 90, 175, 260, 345 }
 
 function show_recipe(wnd, rec)
+	-- the window of pictures (dead_air_x64_workshop) shows any parts itself
+	if (wnd.ShowMaterials) then
+		wnd.can_craft, wnd.xms_parts = wnd:ShowMaterials(rec.parts)
+		return
+	end
 	local ini = system_ini()
 	local read = alun_utils.read_from_ini
 	local tmp_x, tmp_y, size_k = 120, 25, 0.7
@@ -187,6 +192,7 @@ function craft_recipe(wnd, rec)
 		actor_effects.use_item("toolkit_u_dummy")
 	end
 	wnd:HideDialog()
+	if (wnd.ShowMaterials) then news_manager.relocate_item(a, "in", result, num) end
 end
 
 function install_craft()
@@ -213,6 +219,7 @@ function install_craft()
 		for _, rec in ipairs(recipes) do
 			self:AddItemToList(rec.result, list, rec.count)
 		end
+		if (self.ShowFirst) then self:ShowFirst() end
 	end
 	cls.OnPartsListItemClicked = function(self, ...)
 		reset_part_textures(self)
@@ -338,11 +345,12 @@ local function kit_by_section(name)
 	return nil
 end
 
--- what the description pane shows for a kit: its points, its own text, then what it gives
-function kit_text(kit)
+-- what the description pane shows for a kit: its points, unless the pane has a place of their own for them, its own text,
+-- then what it gives
+function kit_text(kit, no_points)
 	local gs = game.translate_string
 	local ini = system_ini()
-	local out = gs("st_loadout_points") .. " " .. kit.cost .. "\n \n"
+	local out = no_points and "" or gs("st_loadout_points") .. " " .. kit.cost .. "\n \n"
 	if (kit.descr) then out = out .. gs(kit.descr) .. "\n \n" end
 	for _, row in ipairs(kit.rows) do
 		local names = {}
@@ -357,7 +365,7 @@ end
 local function show_kit_text(wnd, kit)
 	local desc, scroll = wnd.loadout_desc_text, wnd.loadout_scroll_v
 	if not (desc and scroll) then return end
-	desc:SetText(kit_text(kit))
+	desc:SetText(kit_text(kit, wnd.loadout_cost ~= nil))
 	desc:AdjustHeightToText()
 	desc:SetWndSize(vector2():set(desc:GetWidth(), desc:GetHeight()))
 	scroll:Clear()

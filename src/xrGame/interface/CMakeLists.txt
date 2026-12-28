@@ -1,237 +1,33 @@
 xray_game_module(xrGameInterface
     console_commands_ui.cpp
     da_pda3d.cpp
+    FactionState.cpp
+    FactionState.h
     game_cl_base.cpp
     GametaskManager.cpp
     GameUI.cpp
     GameUI.h
-    HitMarker.cpp
-    HitMarker.h
-    HUDCrosshair.cpp
-    HUDCrosshair.h
     HUDManager.cpp
     HUDManager.h
-    HUDTarget.cpp
-    HUDTarget.h
     InfoDocument.cpp
     InfoDocument.h
     MainMenu.cpp
     MainMenu.h
     map_script.cpp
     map_script.h
-    map_spot.cpp
-    map_spot.h
-    map_spot_style.cpp
+    MapSpotsFile.cpp
+    MapSpotsFile.h
     player_hud_tune.cpp
     Screen.cpp
-    UIDialogHolder.cpp
-    UIDialogHolder.h
+    ui/UIInventoryUtilities.cpp
+    ui/UIInventoryUtilities.h
+    ui/UIScriptWnd.cpp
+    ui/UIScriptWnd.h
     UITimeDilator.cpp
     UITimeDilator.h
-    UIZoneMap.cpp
-    UIZoneMap.h
     xms_menu_world.cpp
     xms_menu_world.h
     xms_pda.cpp
     xms_pda.h
-    xms_screens.cpp
-    xms_screens.h
-    Platform/HtmlPainter.h
-    ui/CommunityHtmlCanvas.cpp
-    ui/CommunityHtmlCanvas.h
-    ui/FactionState.cpp
-    ui/FactionState.h
-    ui/FactionState_inline.h
-    ui/FractionState.cpp
-    ui/FractionState.h
-    ui/FractionState_inline.h
-    ui/map_hint.cpp
-    ui/map_hint.h
-    ui/MMSound.cpp
-    ui/MMSound.h
-    ui/ModSearch.cpp
-    ui/ModSearch.h
-    ui/PdaButton.h
-    ui/ui_af_params.cpp
-    ui/ui_af_params.h
-    ui/UIAchievements.cpp
-    ui/UIAchievements.h
-    ui/UIActorInfo.cpp
-    ui/UIActorInfo.h
-    ui/UIActorMenu.cpp
-    ui/UIActorMenu.h
-    ui/UIActorMenu_action.cpp
-    ui/UIActorMenuDeadBodySearch.cpp
-    ui/UIActorMenuHotkeys.cpp
-    ui/UIActorMenuHotkeys.h
-    ui/UIActorMenuInitialize.cpp
-    ui/UIActorMenuInventory.cpp
-    ui/UIActorMenuTools.cpp
-    ui/UIActorMenuTools.h
-    ui/UIActorMenuTrade.cpp
-    ui/UIActorMenuUpgrade.cpp
-    ui/UIActorStateInfo.cpp
-    ui/UIActorStateInfo.h
-    ui/UIArtefactPanel.cpp
-    ui/UIArtefactPanel.h
-    ui/UIBoosterInfo.cpp
-    ui/UIBoosterInfo.h
-    ui/UIBugReportWnd.cpp
-    ui/UIBugReportWnd.h
-    ui/UICellCustomItems.cpp
-    ui/UICellCustomItems.h
-    ui/UICellItem.cpp
-    ui/UICellItem.h
-    ui/UICellItemFactory.cpp
-    ui/UICellItemFactory.h
-    ui/UICharacterInfo.cpp
-    ui/UICharacterInfo.h
-    ui/UIColorPicker.cpp
-    ui/UIColorPicker.h
-    ui/UICommunityPanel.cpp
-    ui/UICommunityPanel.h
-    ui/UIContentWnd.cpp
-    ui/UIContentWnd.h
-    ui/UIDamageIndicator.cpp
-    ui/UIDamageIndicator.h
-    ui/UIDebugMenuWnd.cpp
-    ui/UIDebugMenuWnd.h
-    ui/UIDialogWnd.cpp
-    ui/UIDialogWnd.h
-    ui/UIDragDropListEx.cpp
-    ui/UIDragDropListEx.h
-    ui/UIDragDropReferenceList.cpp
-    ui/UIDragDropReferenceList.h
-    ui/UIEditKeyBind.cpp
-    ui/UIEditKeyBind.h
-    ui/UIFactionWarWnd.cpp
-    ui/UIFactionWarWnd.h
-    ui/UIGameLog.cpp
-    ui/UIGameLog.h
-    ui/UIGameTutorial.cpp
-    ui/UIGameTutorial.h
-    ui/UIGameTutorialSimpleItem.cpp
-    ui/UIGameTutorialVideoItem.cpp
-    ui/UIHelper.cpp
-    ui/UIHelper.h
-    ui/UIHudStatesWnd.cpp
-    ui/UIHudStatesWnd.h
-    ui/UIInterfaceColorsWnd.cpp
-    ui/UIInterfaceColorsWnd.h
-    ui/UIInventoryUpgradeWnd.cpp
-    ui/UIInventoryUpgradeWnd.h
-    ui/UIInventoryUpgradeWnd_add.cpp
-    ui/UIInventoryUtilities.cpp
-    ui/UIInventoryUtilities.h
-    ui/UIInvUpgrade.cpp
-    ui/UIInvUpgrade.h
-    ui/UIInvUpgradeInfo.cpp
-    ui/UIInvUpgradeInfo.h
-    ui/UIInvUpgradeProperty.cpp
-    ui/UIInvUpgradeProperty.h
-    ui/UIItemCompare.cpp
-    ui/UIItemCompare.h
-    ui/UIItemInfo.cpp
-    ui/UIItemInfo.h
-    ui/UIItemPicture.cpp
-    ui/UIItemPicture.h
-    ui/UIKeyBinding.cpp
-    ui/UIKeyBinding.h
-    ui/UILoadingScreen.cpp
-    ui/UILoadingScreen.h
-    ui/UILoadingScreenHardcoded.h
-    ui/UILogsWnd.cpp
-    ui/UILogsWnd.h
-    ui/UIMainIngameWnd.cpp
-    ui/UIMainIngameWnd.h
-    ui/UIMajorUpdateWnd.cpp
-    ui/UIMajorUpdateWnd.h
-    ui/UIMap.cpp
-    ui/UIMap.h
-    ui/UIMapFilters.cpp
-    ui/UIMapFilters.h
-    ui/UIMapLegend.cpp
-    ui/UIMapLegend.h
-    ui/UIMapSpots.cpp
-    ui/UIMapSpots.h
-    ui/UIMapWnd.cpp
-    ui/UIMapWnd.h
-    ui/UIMapWnd2.cpp
-    ui/UIMapWndActions.cpp
-    ui/UIMapWndActions.h
-    ui/UIMapWndActionsSpace.h
-    ui/UIMessageBoxEx.cpp
-    ui/UIMessageBoxEx.h
-    ui/UIMessagesWindow.cpp
-    ui/UIMessagesWindow.h
-    ui/UIMMShniaga.cpp
-    ui/UIMMShniaga.h
-    ui/UIModsDialogs.cpp
-    ui/UIModsDialogs.h
-    ui/UIModsWnd.cpp
-    ui/UIModsWnd.h
-    ui/UIMotionIcon.cpp
-    ui/UIMotionIcon.h
-    ui/UINewsItemWnd.cpp
-    ui/UINewsItemWnd.h
-    ui/UIOutfitInfo.cpp
-    ui/UIOutfitInfo.h
-    ui/UIPadKeyboard.cpp
-    ui/UIPadKeyboard.h
-    ui/UIPdaLayout.cpp
-    ui/UIPdaLayout.h
-    ui/UIPdaMsgListItem.cpp
-    ui/UIPdaMsgListItem.h
-    ui/UIPdaWnd.cpp
-    ui/UIPdaWnd.h
-    ui/UIRankFaction.cpp
-    ui/UIRankFaction.h
-    ui/UIRankingsCoC.cpp
-    ui/UIRankingsCoC.h
-    ui/UIRankingWnd.cpp
-    ui/UIRankingWnd.h
-    ui/UISaveIndicator.cpp
-    ui/UISaveIndicator.h
-    ui/UIScriptWnd.cpp
-    ui/UIScriptWnd.h
-    ui/UISecondTaskWnd.cpp
-    ui/UISecondTaskWnd.h
-    ui/UISleepStatic.cpp
-    ui/UISleepStatic.h
-    ui/UITalkDialogWnd.cpp
-    ui/UITalkDialogWnd.h
-    ui/UITalkWnd.cpp
-    ui/UITalkWnd.h
-    ui/UITaskWnd.cpp
-    ui/UITaskWnd.h
-    ui/UITradeBar.cpp
-    ui/UITradeBar.h
-    ui/UIUpdateWnd.cpp
-    ui/UIUpdateWnd.h
-    ui/UIWarState.cpp
-    ui/UIWarState.h
-    ui/UIWeaponWheel.cpp
-    ui/UIWeaponWheel.h
-    ui/UIWeightBar.cpp
-    ui/UIWeightBar.h
-    ui/UIWpnParams.cpp
-    ui/UIWpnParams.h
-    ui/UIXmlInit.cpp
-    ui/UIXmlInit.h
-    ui/UIXmsScreenLayers.cpp
-    ui/UIXmsScreenLayers.h
 )
-
-if (WIN32)
-    set(_painter Platform/Windows/HtmlPainter.cpp)
-    target_link_libraries(xrGameInterface PRIVATE d2d1 dwrite windowscodecs)
-else()
-    set(_painter Platform/Linux/HtmlPainter.cpp)
-    find_package(PkgConfig REQUIRED)
-    pkg_check_modules(PangoCairo REQUIRED IMPORTED_TARGET pangocairo)
-    target_link_libraries(xrGameInterface PRIVATE PkgConfig::PangoCairo)
-endif()
-target_sources(xrGameInterface PRIVATE ${_painter})
-target_link_libraries(xrGameInterface PRIVATE litehtml)
-# The words of the systems' headers stay in the file that takes them.
-set_source_files_properties(${_painter} PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON)
+add_subdirectory(sources)

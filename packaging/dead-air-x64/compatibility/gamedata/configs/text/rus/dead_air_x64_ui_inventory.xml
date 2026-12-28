@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="ui_st_box">
+        <text>Ящик</text>
+    </string>
+    <string id="st_pad_store_all">
+        <text>Сложить всё</text>
+    </string>
+</string_table>

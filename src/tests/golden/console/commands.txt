@@ -74,8 +74,10 @@ dar_save_indicator_demo		(no arguments)
 dar_scheduler		(no arguments)
 dar_story_state		writes to the log what the simulation remembers, its size in a save and how often the tasks are asked
 dar_trace		frames, 1 to 120
+dar_ui_audit		(no arguments)
 dar_ui_click		(no arguments)
 dar_ui_colors		(no arguments)
+dar_ui_compare	0	integer value in range [0,1]
 dar_ui_cursor		(no arguments)
 dar_ui_cursor_item		(no arguments)
 dar_ui_dialog		(no arguments)
@@ -83,6 +85,7 @@ dar_ui_hold		(no arguments)
 dar_ui_key		(no arguments)
 dar_ui_media		(no arguments)
 dar_ui_open	inventory|trade|talk|upgrade|loot|stash|mutant	(no arguments)
+dar_ui_stats		(no arguments)
 dar_update		download | install | state of the offered update
 dar_watchdog	1	integer value in range [0,1]
 dbg_cleanup_tasks		(no arguments)
@@ -143,6 +146,7 @@ gamepad_trigger_effects	on	'on/off' or '1/0'
 gamepad_vibration	1.	float value in range [0.000,1.000]
 help		(no arguments)
 hide		hide console
+hud_belt	0	integer value in range [0,1]
 hud_crosshair	on	'on/off' or '1/0'
 hud_crosshair_dist	off	'on/off' or '1/0'
 hud_crosshair_dot	off	'on/off' or '1/0'
@@ -156,6 +160,7 @@ hud_draw_map	on	'on/off' or '1/0'
 hud_fov	0.375	float value in range [0.100,1.000]
 hud_info	on	'on/off' or '1/0'
 hud_left_handed	off	'on/off' or '1/0'
+hud_safe_area	0	integer value in range [0,10]
 hud_scene_dbg	0	integer value in range [0,1]
 hud_scene_item_dump		(no arguments)
 hud_scene_item_pos	(0.000000, 0.000000, 0.000000)	vector3 in range [-2.000000e+00,-2.000000e+00,-2.000000e+00]-[2.000000e+00,2.000000e+00,2.000000e+00]
@@ -163,6 +168,7 @@ hud_scene_item_rot	(0.000000, 0.000000, 0.000000)	vector3 in range [-3.600000e+0
 hud_scene_item_scale	1.	float value in range [0.050,20.000]
 hud_scene_seat_in	2.5	float value in range [0.500,20.000]
 hud_scene_seat_out	9.	float value in range [0.500,40.000]
+hud_vitals	st_opt_hud_need	st_opt_hud_always/st_opt_hud_need/st_opt_hud_key/st_opt_hud_never
 hud_wall_reaction	1	integer value in range [0,1]
 hud_weapon	on	'on/off' or '1/0'
 input_exclusive_mode		(no arguments)
@@ -172,6 +178,16 @@ inv_upgrades_hierarchy		the section of an item, or nothing for all items
 inv_upgrades_log	0	integer value in range [0,1]
 jump_to_level		(no arguments)
 keypress_on_start	1	has no effect
+life_check		holds the state of the life against its invariants
+life_days		<1..365>: lets so many days pass (debug mode only)
+life_decisions		who holds which decision about the life, and what a frame costs
+life_faction		[community]: its people, places, war and relations; without it all of them
+life_facts		<file> | off: records the world and what the game tells it, beside the log
+life_map		the life over the map of the PDA, on and off
+life_place		[terrain]: what a place holds; without it the one the player is at
+life_stories		reads the files of the stories again and says what is wrong with them
+life_who		[object | #serial | name]: who somebody is; without it whoever is looked at
+life_why		[object | #serial | name | squad]: why he goes there and what his frame closed
 list_actions		(no arguments)
 load		(no arguments)
 load_last_save		(no arguments)
@@ -207,6 +223,7 @@ mt_sound_player	on	'on/off' or '1/0'
 net_dbg_dump_export_obj		has no effect
 net_dbg_dump_import_obj		has no effect
 nq		NQ quest-graph runtime console; `nq help` lists subcommands
+pad_ui_stick	st_opt_pad_stick_steps	st_opt_pad_stick_steps/st_opt_pad_stick_cursor
 pda3d_dbg	0	integer value in range [0,2]
 ph_frequency	100.	float value in range [50.000,200.000]
 ph_ik_dist	0.	float value in range [0.000,300.000]
@@ -537,6 +554,7 @@ r__particle_dist	150	integer value in range [0,1000]
 r__particle_light	1	integer value in range [0,3]
 r__pbr_metal	0.5	float value in range [0.000,1.000]
 r__pieces_stream	1	integer value in range [0,1]
+r__preset_kept	1	(no arguments)
 r__puddle_fill	1	integer value in range [0,1]
 r__puddles	1	integer value in range [0,1]
 r__puddles_buildup	90.	float value in range [5.000,600.000]
@@ -718,14 +736,21 @@ time_dilation_inventory	off	'on/off' or '1/0'
 time_dilation_pda	off	'on/off' or '1/0'
 time_factor	1.000000	[0.001 - 1000.0]
 time_factor_single	10.	float value in range [0.000,1000.000]
+ui_captions_back	0	integer value in range [0,1]
+ui_captions_large	0	integer value in range [0,1]
 ui_color_accent	default	#rrggbb | default
 ui_color_main	default	#rrggbb | default
 ui_cursor_sens	1.	float value in range [0.100,10.000]
 ui_icons_3d	1	integer value in range [0,1]
 ui_inv_hotkeys	0	integer value in range [0,1]
 ui_inv_sort	default	default/type/name/weight/price/condition
+ui_lesson_seen		a lesson of ui_lessons.xml and how often it was shown, or learnt
+ui_lessons	1	integer value in range [0,1]
+ui_lessons_forget		(no arguments)
 ui_restart		(no arguments)
+ui_scale	100	integer value in range [75,150]
 ui_style	(asks the machine or the running game)	
+ui_theme		a palette of ui_themes.xml
 ui_time_factor	1.000000	[0.001 - 1.0]
 unbind		(no arguments)
 unbind_console		(no arguments)

@@ -630,10 +630,10 @@ void CUIStatic::script_register(lua_State* luaState)
             .def("GetText", &CUIStatic::GetText)
 
             .def("SetTextOffset", &CUIStatic::SetTextOffset)
-            .def("SetTextX", +[](CUIStatic* self, float x) { self->TextItemControl()->m_TextOffset.x = x; })
-            .def("SetTextY", +[](CUIStatic* self, float y) { self->TextItemControl()->m_TextOffset.y = y; })
-            .def("GetTextX", +[](CUIStatic* self) { return self->TextItemControl()->m_TextOffset.x; })
-            .def("GetTextY", +[](CUIStatic* self) { return self->TextItemControl()->m_TextOffset.y; })
+            .def("SetTextX", +[](CUIStatic* self, float x) { self->TextItemControl()->SetTextOffset({x, self->TextItemControl()->GetTextOffset().y}); })
+            .def("SetTextY", +[](CUIStatic* self, float y) { self->TextItemControl()->SetTextOffset({self->TextItemControl()->GetTextOffset().x, y}); })
+            .def("GetTextX", +[](CUIStatic* self) { return self->TextItemControl()->GetTextOffset().x; })
+            .def("GetTextY", +[](CUIStatic* self) { return self->TextItemControl()->GetTextOffset().y; })
 
             .def("SetColor", &CUIStatic::SetTextureColor)
             .def("GetColor", &CUIStatic::GetTextureColor)
@@ -791,6 +791,7 @@ void CUIButton::script_register(lua_State* luaState)
             .def("SetCheck", &CUITrackBar::SetCheck)
             .def("GetIValue", &CUITrackBar::GetIValue)
             .def("GetFValue", &CUITrackBar::GetFValue)
+            .def("SetValue", &CUITrackBar::SetValue)
             .def("SetOptIBounds", &CUITrackBar::SetOptIBounds)
             .def("SetOptFBounds", &CUITrackBar::SetOptFBounds)
             .def("SetCurrentValue", &CUITrackBar::SetCurrentOptValue)
@@ -848,6 +849,7 @@ void CUIComboBox::script_register(lua_State* luaState)
             .def("disable_id", &CUIComboBox::disable_id)
             .def("enable_id", &CUIComboBox::enable_id)
             .def("AddItem", &CUIComboBox::AddItem_)
+            .def("IsOpen", &CUIComboBox::IsOpen)
             .def("GetText", &CUIComboBox::GetText)
             .def("GetTextOf", &CUIComboBox::GetTextOf)
             .def("SetText", &CUIComboBox::SetText)
@@ -976,6 +978,42 @@ void CUIOptionsManager::script_register(lua_State* luaState)
         {
             return CUIOptionsItem::GetOptionsManager()->IsGroupChanged(group);
         }
+        // A control made without <options_item>: the command it holds, its group and what a change of it needs (vid, snd,
+        // ui, restart, runtime or nothing).
+        static void Bind(CUIWindow* control, pcstr command, pcstr group, pcstr depends)
+        {
+            if (auto* item = dynamic_cast<CUIOptionsItem*>(control))
+            {
+                item->AssignProps(command, group);
+                if (depends && *depends)
+                    item->SetSystemDepends(depends);
+            }
+        }
+        // Before Bind. A slider asks its command for the limits unless it is given its own.
+        static void Range(CUITrackBar* track, bool of_integers, float step)
+        {
+            track->SetType(!of_integers);
+            track->SetStep(step);
+        }
+        static void RangeWithin(CUITrackBar* track, bool of_integers, float step, float least, float most)
+        {
+            Range(track, of_integers, step);
+            if (of_integers)
+                track->SetOptIBounds(iFloor(least), iFloor(most));
+            else
+                track->SetOptFBounds(least, most);
+            track->SetBoundReady(true);
+        }
+        static void SetDefault(CUIWindow* control)
+        {
+            if (auto* item = dynamic_cast<CUIOptionsItem*>(control))
+                item->SetDefaultOptValue();
+        }
+        static bool IsChanged(CUIWindow* control)
+        {
+            const auto* item = dynamic_cast<const CUIOptionsItem*>(control);
+            return item && item->IsChangedOptValue();
+        }
     };
 
     module(luaState)
@@ -991,5 +1029,19 @@ void CUIOptionsManager::script_register(lua_State* luaState)
             .def("NeedSystemRestart", &CUIOptionsManagerScript::NeedSystemRestart)
             .def("NeedVidRestart", &CUIOptionsManagerScript::NeedVidRestart)
             .def("IsGroupChanged", &CUIOptionsManagerScript::IsGroupChanged)
+            .def("Bind", +[](CUIOptionsManagerScript*, CUIWindow* control, pcstr command, pcstr group, pcstr depends)
+            {
+                CUIOptionsManagerScript::Bind(control, command, group, depends);
+            })
+            .def("Range", +[](CUIOptionsManagerScript*, CUITrackBar* track, bool of_integers, float step)
+            {
+                CUIOptionsManagerScript::Range(track, of_integers, step);
+            })
+            .def("Range", +[](CUIOptionsManagerScript*, CUITrackBar* track, bool of_integers, float step, float least, float most)
+            {
+                CUIOptionsManagerScript::RangeWithin(track, of_integers, step, least, most);
+            })
+            .def("SetDefault", +[](CUIOptionsManagerScript*, CUIWindow* control) { CUIOptionsManagerScript::SetDefault(control); })
+            .def("IsChanged", +[](CUIOptionsManagerScript*, CUIWindow* control) { return CUIOptionsManagerScript::IsChanged(control); })
     ];
 }

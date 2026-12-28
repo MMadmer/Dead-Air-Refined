@@ -7,10 +7,10 @@
 #include "alife/life_view.h"
 #include "interface/GameUI.h"
 #include "interface/HUDManager.h"
-#include "interface/ui/UIMapWnd.h"
-#include "interface/ui/UIMap.h"
-#include "interface/ui/UIPdaWnd.h"
-#include "interface/ui/UITaskWnd.h"
+#include "xrInterface/Views/Pda/UIMapWnd.h"
+#include "xrInterface/Views/Pda/UIMap.h"
+#include "xrInterface/Views/Pda/UIPdaWnd.h"
+#include "xrInterface/Views/Pda/UITaskWnd.h"
 #include "object/Level.h"
 #include "run/life_decisions.h"
 #include "run/life_game.h"
@@ -22,6 +22,7 @@
 #include "xrLife/Names.h"
 #include "xrLife/World.h"
 #include "xrScriptEngine/script_engine.hpp"
+#include "xrUICore/Paint/UICanvas.h"
 #include "xrUICore/UIQuads.h"
 #include "xrUICore/ui_base.h"
 
@@ -584,11 +585,11 @@ class Overlay final : public CUIWindow
     ui_shader m_shader;
     CUIMapWnd& m_window;
     xr_vector<UIVertex> m_lines;
-    xr_vector<CUICustomMap*> m_maps; // of Map::levels; null for one the map has not
+    xr_vector<CUILevelMap*> m_maps; // of Map::levels; null for one the map has not
 
     [[nodiscard]] bool to_screen(const Index level, const float x, const float z, Fvector2& at) const
     {
-        CUICustomMap* const map = level < m_maps.size() ? m_maps[level] : nullptr;
+        CUILevelMap* const map = level < m_maps.size() ? m_maps[level] : nullptr;
         if (!map)
             return false;
         Fvector2 corner;
@@ -713,6 +714,7 @@ public:
 
     void Draw() override
     {
+        UICanvas::Unsure();
         const World& world = LifeView::Now();
         if (!world)
             return;

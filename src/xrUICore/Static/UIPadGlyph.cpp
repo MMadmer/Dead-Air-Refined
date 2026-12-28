@@ -162,25 +162,66 @@ bool Draw(int key, const Fvector2& centre, float size, float alpha)
     return true;
 }
 
-float HintWidth(pcstr text, float size)
+namespace
+{
+bool of_pad(int key) { return key > XR_CONTROLLER_BUTTON_INVALID && key < XR_CONTROLLER_AXIS_MAX; }
+
+shared_str name_of(int key)
+{
+    string64 name{};
+    pInput->GetKeyName(key, name, sizeof(name));
+    return name;
+}
+
+float words_width(pcstr text)
 {
     float words = UI().Font().pFontLetterica18Russian->SizeOf_(text);
     UI().ClientToScreenScaledWidth(words); // from pixels to layout units, whatever it is called
-    return size * 1.3f * UI().get_current_kx() + words;
+    return words;
+}
+
+void write(pcstr text, const Fvector2& left, u32 c, float alpha)
+{
+    CGameFont* font = UI().Font().pFontLetterica18Russian;
+    font->SetColor(subst_alpha(c, iFloor(color_get_A(c) * alpha + 0.5f)));
+    font->SetAligment(CGameFont::alLeft);
+    font->Out(UI().ClientToScreenScaledX(left.x), UI().ClientToScreenScaledY(left.y) - font->CurrentHeight_() * 0.5f, "%s", text);
+}
+
+void chip(int key, const Fvector2& left, float size, float alpha)
+{
+    const float kx = UI().get_current_kx();
+    if (const SUIShapeSkin* skin = UITheme::Skin("key_chip"))
+    {
+        SUIShapeStyle plate = skin->looks[0];
+        plate.fill = subst_alpha(plate.fill, iFloor(color_get_A(plate.fill) * alpha));
+        plate.line = subst_alpha(plate.line, iFloor(color_get_A(plate.line) * alpha));
+        UIShape::Draw(Frect().set(left.x, left.y - size * 0.5f, left.x + Width(key, size), left.y + size * 0.5f), plate);
+    }
+    write(name_of(key).c_str(), {left.x + size * 0.3f * kx, left.y}, color("pad_sign", 0xFFE2E0DA), alpha);
+}
+} // namespace
+
+float Width(int key, float size)
+{
+    const float kx = UI().get_current_kx();
+    return of_pad(key) ? size * kx : _max(words_width(name_of(key).c_str()) + size * 0.6f * kx, size * kx);
+}
+
+float HintWidth(int key, pcstr text, float size)
+{
+    return Width(key, size) + size * 0.3f * UI().get_current_kx() + words_width(text);
 }
 
 float DrawHint(int key, pcstr text, const Fvector2& left, float size, float alpha)
 {
-    const float kx = UI().get_current_kx();
-    Draw(key, { left.x + size * 0.5f * kx, left.y }, size, alpha);
-
-    CGameFont* font = UI().Font().pFontLetterica18Russian;
-    const u32 text_color = color("pad_sign", 0xFFE2E0DA);
-    font->SetColor(subst_alpha(text_color, iFloor(color_get_A(text_color) * alpha + 0.5f)));
-    font->SetAligment(CGameFont::alLeft);
-    font->Out(UI().ClientToScreenScaledX(left.x + size * 1.3f * kx),
-        UI().ClientToScreenScaledY(left.y) - font->CurrentHeight_() * 0.5f, "%s", text);
-    return HintWidth(text, size);
+    const float width = Width(key, size);
+    if (of_pad(key))
+        Draw(key, {left.x + width * 0.5f, left.y}, size, alpha);
+    else
+        chip(key, left, size, alpha);
+    write(text, {left.x + width + size * 0.3f * UI().get_current_kx(), left.y}, color("pad_words", color("pad_sign", 0xFFE2E0DA)), alpha);
+    return HintWidth(key, text, size);
 }
 
 bool DrawInPlaceOf(CUIWindow& label, int key)

@@ -12,7 +12,6 @@
 #include "alife/alife_registry_wrapper.h"
 #include "base/definitions.h"
 #include "item/InventoryOwner.h"
-#include "object/Screen.h"
 #include "base/task_definitions.h"
 
 TASK_ID g_active_task_id[eTaskTypeCount];
@@ -154,9 +153,6 @@ CGameTask* CGameTaskManager::GiveGameTaskToActor(CGameTask* t, u32 timeToComplet
         }
     }
 
-    //установить флажок необходимости прочтения тасков в PDA
-    screen::refresh_pda();
-
     t->ChangeStateCallback();
 
     return t;
@@ -183,8 +179,6 @@ void CGameTaskManager::SetTaskState(CGameTask* task, ETaskState state, TASK_OBJE
     { // not last objective
         task->SetActiveObjective(objective_id + 1);
     }
-
-    screen::refresh_pda();
 }
 
 void CGameTaskManager::SetTaskState(const TASK_ID& id, ETaskState state, TASK_OBJECTIVE_ID objective_id /*= ROOT_TASK_OBJECTIVE*/)

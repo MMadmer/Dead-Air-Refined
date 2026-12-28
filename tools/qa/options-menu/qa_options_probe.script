@@ -1,6 +1,6 @@
 -- Options menu probe for a QA clone: builds the real options dialog - ui_mm_opt_main.script and
--- the video pages the installation has - and walks every path that touches the video tab and the
--- shell that is left of the advanced page.
+-- the page scripts the installation has - and walks every path that touches the pages of the screen
+-- and of the picture and the shell that is left of the advanced page.
 --
 -- Copy it into the clone's gamedata\scripts for the run and remove it afterwards. The dialog is
 -- kept in a global on purpose: a collected CUIScriptWnd takes its controls with it while the
@@ -53,32 +53,31 @@ local function probe()
 	-- The advanced page is an empty shell: no rows for the stock refresh to fill its list with.
 	say("renderer_id=" .. tostring(dlg.combo_renderer:CurrentID()) .. " adv_rows=" .. tostring(#dlg.m_preconditions))
 
-	-- The video tab: subsections and rows as the layout file and the renderer's capabilities make
-	-- them; the renderer combo is hidden and holds Vulkan alone.
+	-- The pages: the rows the files of rows and the renderer's capabilities make; the renderer combo is hidden and holds
+	-- Vulkan alone. A sentence for every row, a number for every slider.
 	local console = get_console()
 	say("caps=" .. tostring(console:get_string("r__caps")) ..
 		" renderer=" .. tostring(console:get_token("renderer")) ..
 		" renderer_shown=" .. tostring(dlg.combo_renderer:IsShown()) ..
-		" renderer_row=" .. tostring(page.rows.renderer ~= nil))
-	say("groups (" .. #page.headers .. "): " .. table.concat(page.headers, " "))
-	say("rows (" .. #page.order .. "): " .. table.concat(page.order, " "))
-	say("scroll=" .. tostring(page.list:GetMinScrollPos()) .. ".." .. tostring(page.list:GetMaxScrollPos()))
-
-	-- A hint on every row and a number beside every slider (the HUD FOV one used to stay empty).
-	local no_hint, no_number = {}, {}
-	for _, id in ipairs(page.order) do
-		if (page.rows[id].hint == "") then
-			no_hint[#no_hint + 1] = id
+		" renderer_row=" .. tostring(dlg.pages.rows.renderer ~= nil))
+	for id, laid in pairs(dlg.pages.pages) do
+		local names, no_hint, no_number = {}, {}, {}
+		for _, row in ipairs(laid.rows) do
+			names[#names + 1] = row.id
+			if (row.hint == "") then
+				no_hint[#no_hint + 1] = row.id
+			end
+			if (row.readout) then
+				dead_air_x64_option_list.show_number(row)
+				if (row.readout:TextControl():GetText() == "") then
+					no_number[#no_number + 1] = row.id
+				end
+			end
 		end
+		say(id .. " (" .. #names .. "): " .. table.concat(names, " ") .. " | without_hint=" .. table.concat(no_hint, " ") ..
+			" without_number=" .. table.concat(no_number, " "))
 	end
-	for _, readout in ipairs(page.readouts) do
-		if (readout.wnd:TextControl():GetText() == "") then
-			no_number[#no_number + 1] = readout.format
-		end
-	end
-	say("rows_without_hint=" .. #no_hint .. " " .. table.concat(no_hint, " ") ..
-		" readouts=" .. #page.readouts .. " empty=" .. #no_number ..
-		" hud_fov=" .. tostring(page.hud_fov_value and page.hud_fov_value:TextControl():GetText()))
+	say("changed=" .. tostring(dlg.pages:changed()))
 
 	-- The three controls the stock main script calls by name on every refresh. A page that
 	-- dropped them would die here, which is the whole reason they still exist.
@@ -92,11 +91,11 @@ local function probe()
 
 	dlg.tab:SetActiveTab("video")
 	dlg:OnTabChange()
-	say("refresh passed, video shown=" .. tostring(page:IsShown()) ..
+	say("refresh passed, video shown=" .. tostring(dlg.pages.shown == "video" and page:IsShown()) ..
 		" adv shown=" .. tostring(dlg.dlg_video_adv:IsShown()))
 
-	-- The live rules of the anti-aliasing subsection, before Accept: an upscaler greys out the
-	-- AA row and lights the sharpness row, and AMD FSR and NVIDIA DLSS switch each other off.
+	-- The live rules of the anti-aliasing section, before Accept: an upscaler closes the AA row and
+	-- opens the sharpness row, and AMD FSR and NVIDIA DLSS switch each other off.
 	local function state()
 		local function id(row) return page.rows[row] and tostring(page.rows[row].ctrl:CurrentID()) or "-" end
 		local function on(row) return page.rows[row] and tostring(page.rows[row].ctrl:IsEnabled()) or "-" end

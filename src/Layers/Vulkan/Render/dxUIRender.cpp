@@ -26,14 +26,18 @@ constexpr u32 kShapeFormat = gvk::FVF_XYZRHW | gvk::FVF_DIFFUSE | gvk::FVF_SPECU
 // The quads one call of the shared index buffer reaches (CRenderBase::CreateQuadIB).
 constexpr u32 kQuadsACall = 4 * 1024;
 
-FVF::TL* write(FVF::TL* to, const UIVertex* from, u32 count)
+// A surface not shown for so long gives its memory back.
+constexpr u32 kForgetMs = 60'000;
+
+// The elements of a stream as vertices, moved and tinted as their command is.
+FVF::TL* write(FVF::TL* to, const UIVertex* from, u32 count, const UIMotion& by)
 {
     for (const UIVertex* end = from + count; from != end; ++from, ++to)
-        to->set(from->x, from->y, from->color, from->u, from->v);
+        to->set(from->x * by.scale + by.offset.x, from->y * by.scale + by.offset.y, ui_tinted(from->color, by.tint), from->u, from->v);
     return to;
 }
 
-FVF::LIT* write(FVF::LIT* to, const UIVertex* from, u32 count)
+FVF::LIT* write(FVF::LIT* to, const UIVertex* from, u32 count, const UIMotion&)
 {
     static_assert(sizeof(FVF::LIT) == sizeof(UIVertex) && offsetof(FVF::LIT, color) == offsetof(UIVertex, color) &&
         offsetof(FVF::LIT, t) == offsetof(UIVertex, u));
@@ -41,18 +45,51 @@ FVF::LIT* write(FVF::LIT* to, const UIVertex* from, u32 count)
     return to + count;
 }
 
-ShapeVertex* write(ShapeVertex* to, const UIShapeQuad* from, u32 count)
+// The shape where its motion puts it. One of another size is drawn as if it was given so: its edges stand on whole pixels
+// and its lines are never thinner than one.
+UIShapeQuad moved(UIShapeQuad s, const UIMotion& by)
+{
+    if (by.scale == 1.f)
+    {
+        s.x += by.offset.x;
+        s.y += by.offset.y;
+        return s;
+    }
+    const auto line = [&](float width) { return width > 0.f ? std::max(width * by.scale, std::min(width, 1.f)) : width; };
+    const auto edge = [&](float at, float offset) { return std::round(at * by.scale + offset); };
+    const float left = edge(s.x - s.half_x, by.offset.x), right = std::max(edge(s.x + s.half_x, by.offset.x), left + 1.f);
+    const float top = edge(s.y - s.half_y, by.offset.y), bottom = std::max(edge(s.y + s.half_y, by.offset.y), top + 1.f);
+    // A box of segments counts them in pixels: there are as many as there were.
+    if (s.mode[0] == 0.f && s.mode[1] > 0.5f)
+    {
+        s.mode[1] *= (right - left) / (s.half_x * 2.f);
+        s.mode[3] = line(s.mode[3]);
+    }
+    s.x = (left + right) * 0.5f;
+    s.y = (top + bottom) * 0.5f;
+    s.half_x = (right - left) * 0.5f;
+    s.half_y = (bottom - top) * 0.5f;
+    s.margin = line(s.margin);
+    s.radius *= by.scale;
+    s.border = line(s.border);
+    if (s.mode[2] > 1.f)
+        s.mode[2] = line(s.mode[2]);
+    return s;
+}
+
+ShapeVertex* write(ShapeVertex* to, const UIShapeQuad* from, u32 count, const UIMotion& by)
 {
     for (const UIShapeQuad* end = from + count; from != end; ++from)
     {
-        const UIShapeQuad& s = *from;
+        const UIShapeQuad s = moved(*from, by);
         const float x = s.half_x + s.margin, y = s.half_y + s.margin;
+        const u32 fill = ui_tinted(s.fill, by.tint), line = ui_tinted(s.line, by.tint);
         for (const auto& [side, level] : {std::pair{-x, y}, std::pair{-x, -y}, std::pair{x, y}, std::pair{x, -y}})
         {
             // Half a pixel back, which the vertex shader adds again: a pixel's middle reads x + 0.5 of `at`.
             to->p.set(s.x + side - 0.5f, s.y + level - 0.5f, .0001f, .9999f);
-            to->fill = s.fill;
-            to->line = s.line;
+            to->fill = fill;
+            to->line = line;
             to->at.set(side, level, s.half_x, s.half_y);
             to->corner.set(s.radius, s.border);
             to->mode.set(s.mode[0], s.mode[1], s.mode[2], s.mode[3]);
@@ -60,6 +97,60 @@ ShapeVertex* write(ShapeVertex* to, const UIShapeQuad* from, u32 count)
         }
     }
     return to;
+}
+
+// Walks the elements of a call, as many at a time as there is room for.
+class Pieces
+{
+    const UIStream& m_stream;
+    const UIMotions& m_motions;
+    const UIOrder::Piece* m_piece;
+    u32 m_taken{};
+    u32 m_row{};
+    UIMotion m_motion;
+
+public:
+    Pieces(const UIStream& stream, const UIMotions& motions, const UIOrder::Piece* first)
+        : m_stream(stream), m_motions(motions), m_piece(first)
+    {
+    }
+
+    template <class Vertex>
+    Vertex* Write(Vertex* to, u32 count)
+    {
+        while (count)
+        {
+            if (m_taken == m_piece->count)
+            {
+                ++m_piece;
+                m_taken = 0;
+            }
+            if (const u32 row = m_stream.commands[m_piece->command].motion; row != m_row)
+                m_motion = m_motions.Whole(m_row = row);
+            const u32 part = std::min(count, m_piece->count - m_taken), first = m_piece->first + m_taken;
+            if constexpr (std::is_same_v<Vertex, ShapeVertex>)
+                to = write(to, m_stream.shapes.data() + first, part, m_motion);
+            else
+                to = write(to, m_stream.corners.data() + first, part, m_motion);
+            m_taken += part;
+            count -= part;
+        }
+        return to;
+    }
+};
+
+// Vertices that lie in the bound buffer from `base` on, as many calls as they need.
+void call_card(UIDrawList::Kind kind, u32 base, u32 count, u32& calls)
+{
+    const u32 vertices = kind == UIDrawList::Kind::Shapes ? count * 4 : count;
+    for (u32 done = 0; done < vertices; done += kQuadsACall * 4, ++calls)
+    {
+        const u32 part = std::min(vertices - done, kQuadsACall * 4);
+        if (kind == UIDrawList::Kind::Lines)
+            RCache.Render(gvk::PT_LINELIST, base + done, part / 2);
+        else
+            RCache.Render(gvk::PT_TRIANGLELIST, base + done, 0, part, 0, part / 2);
+    }
 }
 } // namespace
 
@@ -73,8 +164,14 @@ void dxUIRender::CreateUIGeom()
 
 void dxUIRender::DestroyUIGeom()
 {
-    m_list.Clear();
-    m_states.clear();
+    VERIFY(!m_open);
+    for (const auto& surface : m_surfaces)
+        Empty(*surface);
+    m_loose.Clear();
+    m_loose_order.Clear();
+    m_loose_shaders.Clear();
+    m_layers.clear();
+    m_loose_given = 0;
     for (Pages& pages : m_pages)
     {
         pages.texture = nullptr;
@@ -91,6 +188,7 @@ void dxUIRender::SetScissor(const Irect* rect)
     m_clipped = rect != nullptr;
     if (rect)
         m_scissor = *rect;
+    m_cut_motion = m_motion;
 }
 
 void dxUIRender::SetWorld(const Fmatrix& M)
@@ -109,54 +207,97 @@ LPCSTR dxUIRender::UpdateShaderName(LPCSTR tex_name, LPCSTR sh_name)
         return sh_name;
 }
 
-void dxUIRender::Record(
-    const dxUIShader& shader, UIDrawList::Key key, const UIDrawList::Bounds& bounds, u32 first, u32 count)
+const void* dxUIRender::Shaders::Hold(const ref_shader& shader)
 {
-    key.shader = shader.Get()._get();
-    key.alone = shader.Windowed();
-    const u32 run = m_list.Add(key, bounds, first, count);
-    if (run == m_states.size())
-        m_states.push_back({shader.Get(), g_da_ui_shader.rect, g_da_ui_shader.uv});
+    const void* const key = shader._get();
+    if (key != m_last)
+    {
+        m_held.try_emplace(key, shader);
+        m_last = key;
+    }
+    return key;
+}
+
+void dxUIRender::Shaders::Thin(const UIStream& stream)
+{
+    if (m_held.size() <= m_limit)
+        return;
+    xr_unordered_map<const void*, ref_shader> named;
+    for (const UICommand& command : stream.commands)
+        if (const auto it = m_held.find(command.shader); it != m_held.end())
+            named.try_emplace(command.shader, it->second);
+    m_held = std::move(named);
+    m_last = nullptr;
+    m_limit = std::max<size_t>(64, m_held.size() * 2);
+}
+
+void dxUIRender::Shaders::Clear()
+{
+    m_held.clear();
+    m_last = nullptr;
+}
+
+UICommand dxUIRender::Command(const dxUIShader& shader, UIDrawList::Kind kind)
+{
+    Shaders& shaders = m_open ? m_surfaces[m_open - 1]->shaders : m_loose_shaders;
+    UICommand command{.shader = shaders.Hold(shader.Get()), .kind = kind, .in_place = shader.InPlace(),
+        .windowed = shader.Windowed(), .motion = m_motion};
+    if (command.windowed)
+    {
+        command.rect = g_da_ui_shader.rect;
+        command.uv = g_da_ui_shader.uv;
+    }
+    return command;
+}
+
+bool dxUIRender::Cut(UICommand& command, const UIDrawList::Bounds& bounds) const
+{
+    command.clipped = m_clipped;
+    if (!m_clipped)
+        return true;
+    command.scissor = m_scissor;
+    command.cut_motion = m_cut_motion;
+    // What moves with its scissor is cut once for good.
+    if (m_cut_motion != m_motion)
+        return true;
+    const UIDrawList::Cut cut = UIDrawList::Clip(bounds, m_scissor);
+    command.clipped = cut == UIDrawList::Cut::Part;
+    return cut != UIDrawList::Cut::Nothing;
 }
 
 void dxUIRender::DrawVertices(
-    const dxUIShader& shader, std::span<const UIVertex> vertices, UIDrawList::Kind kind, ePointType type)
+    const dxUIShader& shader, std::span<const UIVertex> vertices, UIDrawList::Kind kind, ePointType type, u32 picture)
 {
     VERIFY(shader.Get());
     if (vertices.empty())
         return;
 
-    UIDrawList::Key key;
-    key.kind = kind;
-    UIDrawList::Bounds bounds = UIDrawList::Bounds::all();
+    UICommand command = Command(shader, kind);
+    command.picture = picture;
+    command.bounds = UIDrawList::Bounds::all();
     if (type == pttLIT)
     {
-        VERIFY(!m_planes.empty());
-        key.world = u32(m_planes.size());
+        VERIFY(!m_planes.empty() && !m_open);
+        command.world = u32(m_planes.size());
+        command.in_place = false;
     }
-    else if (shader.InPlace())
+    else if (command.in_place)
     {
         // The vertex shader adds half a pixel; a line covers the pixels beside it.
         const float grow = kind == UIDrawList::Kind::Lines ? 1.f : 0.f;
-        bounds = UIDrawList::Bounds::none();
+        command.bounds = UIDrawList::Bounds::none();
         for (const UIVertex& v : vertices)
-            bounds.add(v.x + 0.5f - grow, v.y + 0.5f - grow, v.x + 0.5f + grow, v.y + 0.5f + grow);
+            command.bounds.add(v.x + 0.5f - grow, v.y + 0.5f - grow, v.x + 0.5f + grow, v.y + 0.5f + grow);
     }
-    if (m_clipped)
-    {
-        const UIDrawList::Cut cut = UIDrawList::Clip(bounds, m_scissor);
-        if (cut == UIDrawList::Cut::Nothing)
-            return;
-        if (cut == UIDrawList::Cut::Part)
-        {
-            key.clipped = true;
-            key.scissor = m_scissor;
-        }
-    }
+    if (!Cut(command, command.bounds))
+        return;
 
-    const u32 first = u32(m_vertices.size());
-    m_vertices.insert(m_vertices.end(), vertices.begin(), vertices.end());
-    Record(shader, key, bounds, first, u32(vertices.size()));
+    UIStream& stream = Stream();
+    command.first = u32(stream.corners.size());
+    command.count = u32(vertices.size());
+    stream.corners.insert(stream.corners.end(), vertices.begin(), vertices.end());
+    stream.commands.push_back(command);
+    ++m_stats.commands;
 }
 
 void dxUIRender::DrawQuads(IUIShader& shader, std::span<const UIVertex> corners, ePointType type)
@@ -175,36 +316,33 @@ void dxUIRender::DrawShapes(IUIShader& shader, std::span<const UIShapeQuad> shap
 {
     const dxUIShader& own = static_cast<dxUIShader&>(shader);
     VERIFY(own.Get());
+    if (shapes.empty())
+        return;
 
-    // Each on its own: a list of them may lie half inside the scissor.
+    UIDrawList::Bounds bounds = UIDrawList::Bounds::none();
     for (const UIShapeQuad& s : shapes)
     {
         const float x = s.half_x + s.margin, y = s.half_y + s.margin;
-        const UIDrawList::Bounds bounds{s.x - x, s.y - y, s.x + x, s.y + y};
-        UIDrawList::Key key;
-        key.kind = UIDrawList::Kind::Shapes;
-        if (m_clipped)
-        {
-            const UIDrawList::Cut cut = UIDrawList::Clip(bounds, m_scissor);
-            if (cut == UIDrawList::Cut::Nothing)
-                continue;
-            if (cut == UIDrawList::Cut::Part)
-            {
-                key.clipped = true;
-                key.scissor = m_scissor;
-            }
-        }
-        m_shapes.push_back(s);
-        Record(own, key, bounds, u32(m_shapes.size() - 1), 1);
+        bounds.add(s.x - x, s.y - y, s.x + x, s.y + y);
     }
+    UICommand command = Command(own, UIDrawList::Kind::Shapes);
+    if (!Cut(command, bounds))
+        return;
+
+    UIStream& stream = Stream();
+    command.first = u32(stream.shapes.size());
+    command.count = u32(shapes.size());
+    stream.shapes.insert(stream.shapes.end(), shapes.begin(), shapes.end());
+    stream.commands.push_back(command);
+    ++m_stats.commands;
 }
 
-bool dxUIRender::DrawModelPicture(const UIModelPicture& model, const Irect& rect, bool upright, u32 color)
+IUIRender::Picture dxUIRender::DrawModelPicture(const UIModelPicture& model, const Irect& rect, bool upright, u32 color)
 {
     const u32 w = u32(std::max(rect.width(), 0)), h = u32(std::max(rect.height(), 0));
-    const dxUIShader* shader = upright ? da_item_picture(model, h, w) : da_item_picture(model, w, h);
-    if (!shader)
-        return false;
+    const ItemPictureAnswer picture = upright ? da_item_picture(model, h, w) : da_item_picture(model, w, h);
+    if (!picture.shader)
+        return picture.coming ? Picture::Coming : Picture::None;
 
     const float x1 = float(rect.lt.x) - 0.5f, y1 = float(rect.lt.y) - 0.5f;
     const float x2 = float(rect.rb.x) - 0.5f, y2 = float(rect.rb.y) - 0.5f;
@@ -213,8 +351,118 @@ bool dxUIRender::DrawModelPicture(const UIModelPicture& model, const Irect& rect
     // The picture's left top lies at the rectangle's left bottom.
     const UIVertex turned[4] = {{x1, y2, 0.f, color, 0.f, 0.f}, {x1, y1, 0.f, color, 1.f, 0.f},
         {x2, y2, 0.f, color, 0.f, 1.f}, {x2, y1, 0.f, color, 1.f, 1.f}};
-    DrawVertices(*shader, upright ? turned : across, UIDrawList::Kind::Quads, pttTL);
+    DrawVertices(*picture.shader, upright ? turned : across, UIDrawList::Kind::Quads, pttTL, picture.number);
+    return Picture::Drawn;
+}
+
+u32 dxUIRender::MakeSurface()
+{
+    u32 at = 0;
+    while (at < m_surfaces.size() && m_surfaces[at]->taken)
+        ++at;
+    if (at == m_surfaces.size())
+        m_surfaces.push_back(std::make_unique<Surface>());
+    m_surfaces[at]->taken = true;
+    return at + 1;
+}
+
+void dxUIRender::DropSurface(u32 surface)
+{
+    if (!surface)
+        return;
+    VERIFY(surface != m_open);
+    std::erase_if(m_layers, [surface](const Layer& layer) { return layer.surface == surface; });
+    Empty(*m_surfaces[surface - 1]);
+    m_surfaces[surface - 1]->taken = false;
+}
+
+void dxUIRender::Empty(Surface& surface)
+{
+    surface.drawn = {};
+    surface.held = {};
+    surface.order.Clear();
+    surface.shaders.Clear();
+    surface.corners.Release();
+    surface.shapes.Release();
+    for (const u32 picture : surface.pictures)
+        da_item_picture_hold(picture, false);
+    surface.pictures.clear();
+    surface.motions.clear();
+    surface.whole = surface.changed = false;
+}
+
+bool dxUIRender::OpenSurface(u32 surface)
+{
+    VERIFY(!m_open);
+    m_open = surface;
+    Surface& own = *m_surfaces[surface - 1];
+    std::swap(own.drawn, own.held);
+    own.drawn.Clear();
+    ++m_stats.opened;
+    return own.whole;
+}
+
+void dxUIRender::CloseSurface()
+{
+    VERIFY(m_open && m_around.empty());
+    Surface& own = *m_surfaces[m_open - 1];
+    own.shaders.Thin(own.drawn);
+    own.whole = own.changed = true;
+    m_open = 0;
+}
+
+UIMark dxUIRender::Mark() const { return m_open ? m_surfaces[m_open - 1]->drawn.End() : m_loose.End(); }
+
+void dxUIRender::Take(const UIMark& from, const UIMark& to)
+{
+    VERIFY(m_open);
+    Surface& own = *m_surfaces[m_open - 1];
+    own.drawn.Append(own.held, from, to);
+    m_stats.taken += to.command - from.command;
+}
+
+void dxUIRender::EndLoose()
+{
+    if (const u32 end = u32(m_loose.commands.size()); end != m_loose_given)
+        m_layers.push_back({0, std::exchange(m_loose_given, end), end});
+}
+
+bool dxUIRender::ShowSurface(u32 surface)
+{
+    VERIFY(!m_open);
+    Surface& own = *m_surfaces[surface - 1];
+    if (!own.whole)
+        return false;
+    EndLoose();
+    m_layers.push_back({surface, 0, 0});
+    own.shown_ms = Device.dwTimeContinual;
     return true;
+}
+
+u32 dxUIRender::SurfaceDiffers(u32 surface) const
+{
+    const Surface& own = *m_surfaces[surface - 1];
+    const u32 at = own.drawn.Differs(own.held);
+    return at == own.drawn.commands.size() && at == own.held.commands.size() ? u32(-1) : at;
+}
+
+void dxUIRender::ForgetSurfaces()
+{
+    for (const auto& surface : m_surfaces)
+        if (surface->whole && Device.dwTimeContinual - surface->shown_ms > kForgetMs)
+            Empty(*surface);
+}
+
+void dxUIRender::BeginMotion(u32 motion)
+{
+    m_motions.Put(motion, m_motion);
+    m_around.push_back(std::exchange(m_motion, motion));
+}
+
+void dxUIRender::EndMotion()
+{
+    m_motion = m_around.back();
+    m_around.pop_back();
 }
 
 bool dxUIRender::MakePages(pcstr name, u32 side, u32 count)
@@ -261,126 +509,212 @@ void dxUIRender::UpdatePage(pcstr name, u32 page, const Irect& rect, std::span<c
     HW.get_context(CHW::IMM_CTX_ID)->UpdateSubresource(it->surface, page, &box, texels.data(), rect.width() * sizeof(u32), 0);
 }
 
-void dxUIRender::DrawRun(const UIDrawList::Run& run)
+template <class Vertex>
+Vertex* dxUIRender::Vertices::Write(u32 count, u32 format)
 {
-    // Copies the run's elements into the stream, as many a call as one call draws.
-    const auto draw = [&run, this]<class Vertex, class Element>(
-                          ref_geom& geom, const Element* elements, u32 vertices_an_element, u32 elements_a_call, auto&& call)
+    const u32 bytes = count * sizeof(Vertex);
+    if (room < bytes)
     {
-        RCache.set_Geometry(geom);
-        const UIDrawList::Primitive* primitive = &m_list.At(run.first);
-        u32 taken = 0;
-        for (u32 left = run.count; left;)
+        Release();
+        room = std::max(bytes + bytes / 2, 4096u);
+        gvk::BufferDesc desc{};
+        desc.ByteWidth = room;
+        desc.Usage = gvk::USAGE_DYNAMIC;
+        desc.BindFlags = gvk::BIND_VERTEX_BUFFER;
+        desc.CPUAccessFlags = gvk::CPU_ACCESS_WRITE;
+        if (gvk::Failed(HW.pDevice->CreateBuffer(&desc, nullptr, &buffer)))
         {
-            const u32 count = std::min(left, elements_a_call);
+            Msg("! [ui] no memory for the vertices of a surface: %u KB", room >> 10);
+            room = 0;
+            return nullptr;
+        }
+        geometry.create(format, buffer, RImplementation.QuadIB);
+    }
+    gvk::MappedSubresource mapped{};
+    if (gvk::Failed(HW.get_context(CHW::IMM_CTX_ID)->Map(buffer, 0, gvk::MAP_WRITE_DISCARD, 0, &mapped)))
+        return nullptr;
+    return static_cast<Vertex*>(mapped.pData);
+}
+
+void dxUIRender::Vertices::Done() { HW.get_context(CHW::IMM_CTX_ID)->Unmap(buffer, 0); }
+
+void dxUIRender::Vertices::Release()
+{
+    geometry = nullptr;
+    _RELEASE(buffer);
+    room = 0;
+}
+
+void dxUIRender::Join(Surface& surface)
+{
+    if (!surface.changed)
+    {
+        if (surface.joined == m_motions.Changes() || std::ranges::none_of(surface.motions, [&](u32 row) {
+                return m_motions.ChangedAt(row) > surface.joined;
+            }))
+            return;
+    }
+    else
+    {
+        // What the commands name, once a change of theirs.
+        surface.motions.clear();
+        xr_vector<u32> pictures;
+        for (const UICommand& command : surface.drawn.commands)
+        {
+            for (const u32 row : {command.motion, command.cut_motion})
+                if (row && std::ranges::find(surface.motions, row) == surface.motions.end())
+                    surface.motions.push_back(row);
+            if (command.picture)
+                pictures.push_back(command.picture);
+        }
+        for (const u32 picture : pictures)
+            da_item_picture_hold(picture, true);
+        for (const u32 picture : surface.pictures)
+            da_item_picture_hold(picture, false);
+        surface.pictures = std::move(pictures);
+    }
+    surface.changed = false;
+    surface.joined = m_motions.Changes();
+
+    UIOrder& order = surface.order;
+    order.Make(surface.drawn, 0, u32(surface.drawn.commands.size()), m_motions);
+    ++m_stats.joined;
+
+    const auto fill = [&]<class Vertex>(Vertices& vertices, u32 count, u32 format, bool shapes)
+    {
+        if (!count)
+            return true;
+        Vertex* to = vertices.Write<Vertex>(count, format);
+        if (!to)
+            return false;
+        for (const UIOrder::Call& call : order.Calls())
+            if ((call.kind == UIDrawList::Kind::Shapes) == shapes)
+                to = Pieces(surface.drawn, m_motions, order.Pieces().data() + call.piece).Write(to, call.count);
+        vertices.Done();
+        m_stats.bytes += u64(count) * sizeof(Vertex);
+        return true;
+    };
+    if (!fill.operator()<FVF::TL>(surface.corners, order.Corners(), FVF::F_TL, false) ||
+        !fill.operator()<ShapeVertex>(surface.shapes, order.Shapes() * 4, kShapeFormat, true))
+    {
+        order.Clear();
+        surface.changed = true;
+    }
+}
+
+struct dxUIRender::State
+{
+    Fmatrix view, project;
+    bool clipped{};
+    u32 world{};
+};
+
+void dxUIRender::Prepare(State& state, const UIStream& stream, const UIOrder::Call& call)
+{
+    const UICommand& command = stream.commands[call.command];
+    if (call.clipped || state.clipped)
+    {
+        state.clipped = call.clipped;
+        RCache.set_Scissor(call.clipped ? &call.scissor : nullptr);
+        RCache.StateManager.OverrideScissoring(call.clipped, TRUE);
+    }
+    if (command.world && command.world != state.world)
+    {
+        state.world = command.world;
+        const Plane& plane = m_planes[command.world - 1];
+        RCache.set_xform_world(plane.world);
+        RCache.set_xform_view(plane.view);
+        RCache.set_xform_project(plane.project);
+    }
+    RCache.set_Shader(const_cast<Shader*>(static_cast<const Shader*>(command.shader)));
+    if (command.windowed)
+    {
+        const UIMotion by = m_motions.Whole(command.motion);
+        const Fvector4& r = command.rect;
+        RCache.set_c(kUiRect, Fvector4{r.x * by.scale + by.offset.x, r.y * by.scale + by.offset.y, r.z * by.scale + by.offset.x,
+            r.w * by.scale + by.offset.y});
+        RCache.set_c(kUiUv, command.uv);
+    }
+}
+
+void dxUIRender::DrawSurface(State& state, Surface& surface)
+{
+    for (const UIOrder::Call& call : surface.order.Calls())
+    {
+        Prepare(state, surface.drawn, call);
+        const bool shapes = call.kind == UIDrawList::Kind::Shapes;
+        RCache.set_Geometry((shapes ? surface.shapes : surface.corners).geometry);
+        call_card(call.kind, shapes ? call.first * 4 : call.first, call.count, m_stats.calls);
+    }
+}
+
+void dxUIRender::DrawLoose(State& state, u32 from, u32 to)
+{
+    m_loose_order.Make(m_loose, from, to, m_motions);
+    const auto draw = [&]<class Vertex>(const UIOrder::Call& call, ref_geom& geometry, u32 vertices_an_element)
+    {
+        RCache.set_Geometry(geometry);
+        Pieces pieces(m_loose, m_motions, m_loose_order.Pieces().data() + call.piece);
+        for (u32 left = call.count; left;)
+        {
+            const u32 count = std::min(left, kQuadsACall * 4 / vertices_an_element), vertices = count * vertices_an_element;
             u32 offset;
-            auto* to = static_cast<Vertex*>(
-                RImplementation.Vertex.Lock(count * vertices_an_element, sizeof(Vertex), offset));
-            for (u32 room = count; room;)
-            {
-                if (taken == primitive->count)
-                {
-                    primitive = &m_list.At(primitive->next);
-                    taken = 0;
-                }
-                const u32 part = std::min(room, primitive->count - taken);
-                to = write(to, elements + primitive->first + taken, part);
-                taken += part;
-                room -= part;
-            }
-            RImplementation.Vertex.Unlock(count * vertices_an_element, sizeof(Vertex));
-            call(offset, count);
+            pieces.Write(static_cast<Vertex*>(RImplementation.Vertex.Lock(vertices, sizeof(Vertex), offset)), count);
+            RImplementation.Vertex.Unlock(vertices, sizeof(Vertex));
+            m_stats.bytes += u64(vertices) * sizeof(Vertex);
+            call_card(call.kind, offset, count, m_stats.calls);
             left -= count;
         }
     };
-    const auto quads = [](u32 offset, u32 count)
-    { RCache.Render(gvk::PT_TRIANGLELIST, offset, 0, count, 0, count / 2); };
-
-    switch (run.key.kind)
+    for (const UIOrder::Call& call : m_loose_order.Calls())
     {
-    case UIDrawList::Kind::Quads:
-        if (run.key.world)
-            draw.operator()<FVF::LIT>(hGeom_LIT, m_vertices.data(), 1, kQuadsACall * 4, quads);
+        Prepare(state, m_loose, call);
+        if (call.kind == UIDrawList::Kind::Shapes)
+            draw.operator()<ShapeVertex>(call, hGeom_Shape, 4);
+        else if (m_loose.commands[call.command].world)
+            draw.operator()<FVF::LIT>(call, hGeom_LIT, 1);
         else
-            draw.operator()<FVF::TL>(hGeom_TL, m_vertices.data(), 1, kQuadsACall * 4, quads);
-        break;
-    case UIDrawList::Kind::Lines:
-    {
-        const auto lines = [](u32 offset, u32 count) { RCache.Render(gvk::PT_LINELIST, offset, count / 2); };
-        if (run.key.world)
-            draw.operator()<FVF::LIT>(hGeom_LIT, m_vertices.data(), 1, kQuadsACall * 4, lines);
-        else
-            draw.operator()<FVF::TL>(hGeom_TL, m_vertices.data(), 1, kQuadsACall * 4, lines);
-        break;
-    }
-    case UIDrawList::Kind::Shapes:
-        draw.operator()<ShapeVertex>(
-            hGeom_Shape, m_shapes.data(), 4, kQuadsACall, [&quads](u32 offset, u32 count) { quads(offset, count * 4); });
-        break;
+            draw.operator()<FVF::TL>(call, hGeom_TL, 1);
     }
 }
 
 void dxUIRender::Flush()
 {
+    VERIFY(!m_open);
+    EndLoose();
+    if (!m_layers.empty())
+    {
+        PIX_EVENT(ui_draw_list);
+        State state{.view = RCache.get_xform_view(), .project = RCache.get_xform_project()};
+        for (const Layer& layer : m_layers)
+        {
+            if (!layer.surface)
+            {
+                DrawLoose(state, layer.from, layer.to);
+                continue;
+            }
+            Surface& surface = *m_surfaces[layer.surface - 1];
+            Join(surface);
+            DrawSurface(state, surface);
+        }
+        if (state.clipped)
+        {
+            RCache.set_Scissor(nullptr);
+            RCache.StateManager.OverrideScissoring(false, TRUE);
+        }
+        if (state.world)
+        {
+            RCache.set_xform_view(state.view);
+            RCache.set_xform_project(state.project);
+        }
+        m_layers.clear();
+        m_loose.Clear();
+        m_loose_order.Clear();
+        m_loose_shaders.Clear();
+        m_loose_given = 0;
+    }
     // The last plane stays for what is drawn on it after this.
-    const auto forget = [this]
-    {
-        if (m_planes.size() > 1)
-            m_planes.erase(m_planes.begin(), m_planes.end() - 1);
-    };
-    if (m_list.Empty())
-    {
-        forget();
-        return;
-    }
-
-    PIX_EVENT(ui_draw_list);
-    const Fmatrix view = RCache.get_xform_view(), project = RCache.get_xform_project();
-    bool clipped = false;
-    u32 world = 0;
-    const auto& runs = m_list.Runs();
-    for (u32 r = 0; r < runs.size(); ++r)
-    {
-        const UIDrawList::Run& run = runs[r];
-        const RunState& state = m_states[r];
-
-        if (run.key.clipped || clipped)
-        {
-            clipped = run.key.clipped;
-            RCache.set_Scissor(clipped ? &run.key.scissor : nullptr);
-            RCache.StateManager.OverrideScissoring(clipped, TRUE);
-        }
-        if (run.key.world && run.key.world != world)
-        {
-            world = run.key.world;
-            const Plane& plane = m_planes[world - 1];
-            RCache.set_xform_world(plane.world);
-            RCache.set_xform_view(plane.view);
-            RCache.set_xform_project(plane.project);
-        }
-        RCache.set_Shader(state.shader._get());
-        if (run.key.alone)
-        {
-            RCache.set_c(kUiRect, state.rect);
-            RCache.set_c(kUiUv, state.uv);
-        }
-        DrawRun(run);
-    }
-    if (clipped)
-    {
-        RCache.set_Scissor(nullptr);
-        RCache.StateManager.OverrideScissoring(false, TRUE);
-    }
-    if (world)
-    {
-        RCache.set_xform_view(view);
-        RCache.set_xform_project(project);
-    }
-
-    m_list.Clear();
-    m_states.clear();
-    m_vertices.clear();
-    m_shapes.clear();
-    forget();
+    if (m_planes.size() > 1)
+        m_planes.erase(m_planes.begin(), m_planes.end() - 1);
 }
 } // namespace xray::render

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+	<string id="st_services_fail_space">
+		<text>Not enough disk space: %.1f GB needed, %.1f GB free</text>
+	</string>
+	<string id="st_services_mod_requires">
+		<text>Requires the mod "%s"</text>
+	</string>
+	<string id="st_services_mod_conflicts">
+		<text>Not compatible with the mod "%s"</text>
+	</string>
+	<string id="st_services_votes">
+		<text>ratings: %u</text>
+	</string>
+	<string id="st_services_sort_load">
+		<text>By load order</text>
+	</string>
+	<string id="st_services_search">
+		<text>Search</text>
+	</string>
+	<string id="st_services_tags">
+		<text>Tags</text>
+	</string>
+	<string id="st_services_untag">
+		<text>Clear tags</text>
+	</string>
+	<string id="st_services_any_version">
+		<text>Other game versions</text>
+	</string>
+	<string id="st_services_no_net">
+		<text>No connection to the Mod Browser</text>
+	</string>
+	<string id="st_services_virustotal">
+		<text>VirusTotal</text>
+	</string>
+	<string id="st_services_name">
+		<text>Name</text>
+	</string>
+	<string id="st_services_major_warning">
+		<text>Saves and mods of version %s do not work with it</text>
+	</string>
+	<string id="st_services_content_installing">
+		<text>Installing files</text>
+	</string>
+	<string id="st_services_content_lost">
+		<text>Reinstall the mod into the same folder</text>
+	</string>
+	<string id="st_services_report_title">
+		<text>Title</text>
+	</string>
+	<string id="st_services_report_text">
+		<text>Description</text>
+	</string>
+</string_table>

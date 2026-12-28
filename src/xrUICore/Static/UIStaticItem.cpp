@@ -1,6 +1,7 @@
 #include "pch.hpp"
 #include "UIStaticItem.h"
 #include "UIQuads.h"
+#include "Windows/UIWindow.h"
 
 #include "xrEngine/da_media.h"
 
@@ -14,16 +15,26 @@ CUIStaticItem::CUIStaticItem()
     dwColor = 0xffffffff;
 }
 
+void CUIStaticItem::Changed()
+{
+    if (m_owner)
+        m_owner->Stale();
+}
+
 void CUIStaticItem::ResetHeadingPivot()
 {
+    if (uFlags.test(flValidHeadingPivot | flFixedLTWhileHeading))
+        Changed();
     uFlags.set(flValidHeadingPivot, FALSE);
     uFlags.set(flFixedLTWhileHeading, FALSE);
 }
 
 void CUIStaticItem::SetHeadingPivot(const Fvector2& p, const Fvector2& offset, bool fixedLT)
 {
-    vHeadingPivot = p;
-    vHeadingOffset = offset;
+    Change(vHeadingPivot, p);
+    Change(vHeadingOffset, offset);
+    if (!uFlags.test(flValidHeadingPivot) || !!uFlags.test(flFixedLTWhileHeading) != fixedLT)
+        Changed();
     uFlags.set(flValidHeadingPivot, TRUE);
     if (fixedLT)
         uFlags.set(flFixedLTWhileHeading, TRUE);
@@ -88,6 +99,8 @@ void CUIStaticItem::RenderInternal(const Fvector2& in_pos, UIQuads& quads)
     // clip poly
     sPoly2D S;
     S.resize(4);
+    // What is kept is cut where it is shown: a motion may bring it in.
+    const bool kept = UICanvas::Recording();
 
     LTp.x += offset;
     LTp.y += offset;
@@ -102,7 +115,9 @@ void CUIStaticItem::RenderInternal(const Fvector2& in_pos, UIQuads& quads)
     sPoly2D D;
     sPoly2D* R = nullptr;
 
-    if (UI().m_currentPointType != IUIRender::pttLIT)
+    if (kept)
+        R = &S;
+    else if (UI().m_currentPointType != IUIRender::pttLIT)
         R = UI().ScreenFrustum().ClipPoly(S, D);
     else
     {
@@ -171,7 +186,7 @@ void CUIStaticItem::RenderInternal(float angle, UIQuads& quads)
         UI().ClientToScreenScaled(S[i].pt);
 
     sPoly2D D;
-    sPoly2D* R = UI().ScreenFrustum().ClipPoly(S, D);
+    sPoly2D* R = UICanvas::Recording() ? &S : UI().ScreenFrustum().ClipPoly(S, D);
     if (R)
         quads.Poly(*R, dwColor);
 }
@@ -201,4 +216,5 @@ void CUIStaticItem::CreateShader(LPCSTR tex, LPCSTR sh)
     hShader->create(sh, tex);
     uFlags.set(flValidSize, FALSE);
     uFlags.set(flValidTextureRect, FALSE);
+    Changed();
 }

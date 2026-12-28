@@ -27,6 +27,14 @@ function codepad:use_callback(obj, who)
     numpad:ShowDialog(true)
 end
 
+-- The numpad asks before it closes: a wrong code leaves it open.
+function codepad:CodeFits(text)
+    if self.st.code then
+        return tonumber(text) == self.st.code
+    end
+    return self.st.on_check_code[text] ~= nil
+end
+
 function codepad:OnNumberReceive(text)
     if self.st.code then
         if tonumber(text) == self.st.code then

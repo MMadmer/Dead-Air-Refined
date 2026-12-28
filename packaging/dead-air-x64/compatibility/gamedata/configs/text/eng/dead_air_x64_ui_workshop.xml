@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_workshop_done">
+        <text>Done</text>
+    </string>
+    <string id="st_workshop_no_repair">
+        <text>This cannot be repaired.</text>
+    </string>
+    <string id="st_workshop_split">
+        <text>Split</text>
+    </string>
+    <string id="st_workshop_stays">
+        <text>The technician will keep it for at least half an hour.</text>
+    </string>
+    <string id="st_workshop_thing">
+        <text>Item</text>
+    </string>
+</string_table>

@@ -424,6 +424,21 @@ void fs_registrator::script_register(lua_State* luaState)
                     return -1;
                 return fs->file_length(path);
             })
+            // Of a text of the game from the first place of `from` on, with no regard to its spaces and lines: whether
+            // it is the one that is known. 0: there is no such file or no such place in it.
+            .def("file_checksum", +[](CLocatorAPI* fs, LPCSTR path, LPCSTR nm, LPCSTR from) -> u32
+            {
+                string_path full;
+                IReader* file = fs->exist(full, path, nm) ? fs->r_open(full) : nullptr;
+                if (!file)
+                    return 0;
+                const std::string_view text{ static_cast<pcstr>(file->pointer()), size_t(file->length()) };
+                xr_string kept;
+                if (const size_t at = text.find(from); at != std::string_view::npos)
+                    std::ranges::copy_if(text.substr(at), std::back_inserter(kept), [](char c) { return u8(c) > ' '; });
+                fs->r_close(file);
+                return kept.empty() ? 0 : crc32(kept.data(), u32(kept.size()));
+            })
             .def("file_copy", +[](CLocatorAPI* fs, LPCSTR src, LPCSTR dest)
             {
                 const xr_string from = fs_physical(fs, nullptr, src), to = fs_physical(fs, nullptr, dest);

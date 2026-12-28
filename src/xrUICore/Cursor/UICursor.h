@@ -42,6 +42,7 @@ public:
     void WarpToWindow(const CUIWindow* wnd, bool center = false);
     void UpdateCursorPosition(Fvector2 pos);
 
+    // Places are told in the space of the window the player works with (UICore::Space).
     void SetUICursorPosition(Fvector2 pos);
 
     [[nodiscard]]

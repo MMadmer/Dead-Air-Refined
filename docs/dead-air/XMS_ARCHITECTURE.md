@@ -261,7 +261,7 @@ Derived deterministically from `ns`:
   refuses never mounts, so it never reaches the ledger either; it is reported through the content
   service instead (`dar_content_state`).
 * A repaired bundle is not mounted into the running session: the file index was built without it, so
-  repair always ends in a mandatory relaunch (`src/xrGame/interface/ui/UIContentWnd.cpp`).
+  repair always ends in a mandatory relaunch (`src/xrInterface/Views/Services/UIContentWnd.cpp`).
 
 The engine answers "why does my mod not work" with the `xms_conflicts` console command and
 `xms_report.json`.
@@ -487,8 +487,8 @@ area. The contract is MODDING.md "World rules".
 applying module that declares one (the others are conflicts). `CUIPdaWnd::Init` asks
 `xms_pda.build` for the layout - `xms_nq_load.parse` reads it in the sandbox,
 `xms_pda_layout.normalize` (pure Lua, shared with the authoring tool) turns it into a flat item
-list - and `CUIPdaLayout` builds a window per item under `UIMainPdaFrame`, so the 3D
-PDA's screen UV and the stock sections keep working unchanged. The map slot is a
+list - and `CUIPdaLayout` builds a window per item in the glass of the PDA, or on a page of its own
+behind a tab (`tab`), so the 3D PDA's screen UV and the stock sections keep working unchanged. The map slot is a
 second `CUIMapWnd` (`InitFromXml` from a generated description); every map window has
 windows of its own for the map locations (`MapSpotsView`) and knows a location by its name
 (`MapLocationId`), which finds nothing once the location is gone. Run-time vars ride the save as the engine blob `0x584DFF03`.

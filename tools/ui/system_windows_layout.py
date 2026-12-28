@@ -1,226 +1,442 @@
-# Writes the layouts of the game's own windows over the menus - the update (ui_update.xml), the major
-# release (ui_update_major.xml), the bug report (ui_bug_report.xml) and the download of missing
-# content (ui_content.xml) - each for 4:3 and as its _16 twin, from one geometry. They wear the palette of
-# the Mods window (the sys_* looks and colours of ui_theme.xml), not the in-game one. Lengths are
-# screen units, as in actor_menu_layout.py: 768 to the screen's height, x squeezed by 0.75 into a
-# 16:9 file.
-#
-#   python tools\ui\system_windows_layout.py
-#
-# The node names are the windows' own (UIUpdateWnd.cpp, UIMajorUpdateWnd.cpp, UIBugReportWnd.cpp,
-# UIContentWnd.cpp); auto_static nodes under main are decorations a mod may add to or take away.
+# Writes the layouts of the game's own windows that stand over the menus: the mods (ui_mods.xml), the update
+# (ui_update.xml), a major release (ui_update_major.xml), the download of the files of the mod (ui_content.xml), the report
+# of an error (ui_bug_report.xml), the questions over them (message_box_sys_*.xml) and the sign of a saving
+# (ui_save_indicator.xml).
 import os
 
-ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'packaging', 'dead-air-x64', 'compatibility',
-                    'gamedata', 'configs', 'ui')
+import layout
+from layout import BAR, CHECK, FIELD, HEAD, POST, SCROLL, TOOL, U, num
+
+NET = 62           # the sheet behind the head of the window of the mods
+SIDE = POST + 22   # from the edge of a question to its text
+GAP = 10           # between buttons in a row
+BIG = 48           # their height
 
 
-def num(v):
-    s = ('%.2f' % v).rstrip('0').rstrip('.')
-    return '0' if s in ('-0', '') else s
+def across(p, v):
+    return num(v * U * p.kx)
 
 
-class Dialog:
-    def __init__(self, wide, w, h, comment):
-        self.kx = 0.75 if wide else 1.0
-        self.screen_w = 1024.0 / self.kx
-        self.w_, self.h_ = w, h
-        self.x0 = (self.screen_w - w) / 2
-        self.y0 = (768.0 - h) / 2
-        self.out = ['<?xml version="1.0" encoding="utf-8"?>', '<!-- %s Written by tools\\ui\\system_windows_layout.py' % comment,
-                    '     for 4:3 and 16:9 in the palette of the Mods window (sys_* of ui_theme.xml). -->', '<w>',
-                    '    <main x="0" y="0" width="1024" height="768">']
-        # the menu under it fades back, the window stands on a soft shadow
-        self.auto(-self.x0, -self.y0, self.screen_w, 768, 'sys_shade')
-        self.auto(-8, -6, w + 16, h + 16, 'sys_shadow')
-        self.auto(0, 0, w, h, 'sys_panel')
-        # the window's own background node stays empty: the panel is a decoration, so rules lie over it
-        self.line('<background %s/>' % self.rect(0, 0, w, h))
+def down(v):
+    return num(v * U)
 
-    # x and width relative to the window, in screen units; squeezed on the way out
-    def rect(self, x, y, w, h):
-        return 'x="%s" y="%s" width="%s" height="%s"' % (num((self.x0 + x) * self.kx), num(self.y0 + y), num(w * self.kx), num(h))
 
-    def line(self, text):
-        self.out.append('        ' + text)
+def picture(p, x, y, w, h, texture):
+    """A view of the game behind the scan lines of its little screen."""
+    with p.node('auto_static', x, y, w, h, stretch=1):
+        p.leaf('texture', text=texture)
+    p.plain(x, y, w, h, 'portrait_frame')
 
-    def auto(self, x, y, w, h, shape):
-        self.line('<auto_static %s shape="%s"/>' % (self.rect(x, y, w, h), shape))
 
-    def text(self, node, x, y, w, h, font='letterica16', align='l', valign='c', color='$sys_text', caption='', complex_mode=False):
-        cm = ' complex_mode="1"' if complex_mode else ''
-        self.line('<%s %s>' % (node, self.rect(x, y, w, h)))
-        self.line('    <text font="%s" align="%s" vert_align="%s" color="%s"%s>%s</text>' % (font, align, valign, color, cm, caption))
-        self.line('</%s>' % node)
+def scale(p, tag, x, y, w, h, **attrs):
+    with p.node(tag, x, y, w, h, horz=1, min=0, max=100, pos=0, **attrs):
+        p.leaf('progress', shape='sys_bar_fill')
+        p.leaf('background', shape='sys_bar_track')
 
-    def caption(self, text):
-        w = self.w_
-        self.text('caption', 24, 14, w - 48, 34, font='graffiti22', caption=text)
-        self.auto(24, 54, w - 48, 1, 'sys_rule')
 
-    def button(self, node, x, y, w, h, caption, style):
-        self.line('<%s %s>' % (node, self.rect(x, y, w, h)))
-        self.line('    <shape style="%s"/>' % style)
-        self.line('    <text font="letterica16" align="c" vert_align="c">%s</text>' % caption)
-        self.line('</%s>' % node)
+def scroll(p, tag, x, y, w, h, gap=0, **attrs):
+    p.leaf(tag, x, y, w, h, always_show_scroll=0, scroll_profile='thin', vert_interval=down(gap), **attrs)
 
-    def buttons(self, primary, primary_caption, secondary, secondary_caption, primary_w=230, secondary_w=150):
-        w, h = self.w_, self.h_
-        self.auto(24, h - 70, w - 48, 1, 'sys_rule')
-        self.button(secondary, w - 24 - secondary_w, h - 54, secondary_w, 32, secondary_caption, 'sys_button')
-        self.button(primary, w - 24 - secondary_w - 12 - primary_w, h - 54, primary_w, 32, primary_caption, 'sys_button_primary')
 
-    def check(self, node, x, y, side):
-        self.line('<%s %s>' % (node, self.rect(x, y, side, side)))
-        self.line('    <shape style="sys_check"/>')
-        self.line('    <mark shape="sys_check_mark"/>')
-        self.line('</%s>' % node)
-
-    def edit(self, node, x, y, w, h, max_symbols, multiline=False):
-        ml = ' multiline="1"' if multiline else ''
-        self.line('<%s %s max_symb_count="%d"%s>' % (node, self.rect(x, y, w, h), max_symbols, ml))
-        self.line('    <shape style="sys_field"/>')
-        if multiline:
-            self.line('    <text x="%s" y="6" width="%s" height="%s" font="letterica16" align="l" vert_align="t" complex_mode="1" color="$sys_text"/>'
-                      % (num(8 * self.kx), num((w - 16) * self.kx), num(h - 12)))
+def field(p, tag, x, y, w, h, most, lines=False, frame=True, **attrs):
+    with p.node(tag, x, y, w, h, max_symb_count=most, multiline=1 if lines else None, **attrs):
+        if frame:
+            p.leaf('shape', style='field')
+        if lines:
+            p.leaf('text', text='', x_=across(p, 14), y_=down(9), font='letterica16', align='l', vert_align='t', complex_mode=1,
+                   color='$text')
         else:
-            self.line('    <text x="%s" y="0" font="letterica16" align="l" vert_align="c" color="$sys_text"/>' % num(8 * self.kx))
-        self.line('</%s>' % node)
-
-    def scroll_list(self, node, text_node, y, h):
-        """A list of text on an inset of its own: it hides with the list."""
-        w = self.w_
-        self.line('<%s %s shape="sys_inset" always_show_scroll="0" scroll_profile="sys" vert_interval="4"'
-                  ' right_ident="8" left_ident="10" top_indent="8" bottom_indent="8"/>' % (node, self.rect(24, y, w - 48, h)))
-        self.line('<%s x="0" y="0" width="%s" height="16">' % (text_node, num((w - 48 - 26) * self.kx)))
-        self.line('    <text font="letterica16" align="l" vert_align="t" complex_mode="1" color="$sys_muted"/>')
-        self.line('</%s>' % text_node)
-
-    def progress(self, y):
-        w = self.w_
-        self.line('<progress %s horz="1" min="0" max="100" pos="0">' % self.rect(60, y, w - 120, 4))
-        self.line('    <progress shape="sys_bar_fill"/>')
-        self.line('    <background shape="sys_bar_track"/>')
-        self.line('</progress>')
-
-    def finish(self):
-        self.out += ['    </main>', '</w>']
-        return '\n'.join(self.out) + '\n'
+            p.leaf('text', text='', x_=across(p, 14 if frame else 2), y_=0, font='letterica16', align='l', vert_align='c', color='$text')
 
 
-def update(wide):
-    d = Dialog(wide, 560, 480, 'The update of the game (UIUpdateWnd).')
-    w = d.w_
-    d.caption('st_update_available_caption')
-    d.text('message', 24, 62, w - 48, 46, complex_mode=True)
-    d.text('size', 24, 110, w - 48, 22, color='$sys_muted')
-    d.text('theme', 24, 134, w - 48, 26, font='graffiti19', color='$sys_accent', complex_mode=True)
-    d.scroll_list('changes', 'changes_text', 166, 230)
-    # the download in place of the changes
-    d.text('progress_text', 24, 222, w - 48, 24, align='c', color='$sys_muted')
-    d.progress(256)
-    d.text('error', 24, 272, w - 48, 70, align='c', color='$sys_bad', complex_mode=True)
-    d.buttons('action', 'st_update_download', 'cancel', 'ui_mm_cancel')
-    return d.finish()
+def said(p, tag, x, y, w, h, kind, colour, size=21, words='', edge=False):
+    """A line with a sign before it: what went wrong, what to look out for. The words wrap in their own node, the sign stands
+    to the left of it. edge: thin steel under the line."""
+    back = size + 22
+    room = h - (BAR if edge else 0)
+    with p.node(tag, x + back, y, w - back, h):
+        p.sign('auto_static', -back, (room - size - 3) / 2, size + 3, kind, colour)
+        if edge:
+            p.bar(-back - 24, room, w + 48)
+        p.leaf('text', text=words, font=p.font(size, False), align='l', vert_align='c', y_=down(-BAR / 2) if edge else None,
+               complex_mode=1, color='$' + ('text' if colour == 'negative' else colour))
 
 
-def update_major(wide):
-    d = Dialog(wide, 560, 500, 'The release that needs a new installer (UIMajorUpdateWnd).')
-    w = d.w_
-    d.caption('st_update_major_caption')
-    d.text('message', 24, 62, w - 48, 44, complex_mode=True)
-    d.text('folder_hint', 24, 108, w - 48, 88, valign='t', color='$sys_muted', complex_mode=True, caption='st_update_major_folder')
-    d.text('theme', 24, 198, w - 48, 26, font='graffiti19', color='$sys_accent', complex_mode=True)
-    d.scroll_list('changes', 'changes_text', 228, 150)
-    d.check('disable_checks', 24, 392, 18)
-    d.text('disable_checks_label', 52, 389, w - 76, 24, color='$sys_muted', caption='st_update_major_disable')
-    d.buttons('action', 'st_update_major_open', 'cancel', 'st_update_major_close')
-    return d.finish()
+def middle(p, tag, x, y, w, h, size, colour='text', words=''):
+    """Words that wrap, in the middle of their place."""
+    with p.node(tag, x, y, w, h):
+        p.leaf('text', text=words, font=p.font(size, False), align='c', vert_align='c', complex_mode=1, color='$' + colour)
 
 
-def bug_report(wide):
-    d = Dialog(wide, 470, 480, 'The bug and crash report (UIBugReportWnd).')
-    w = d.w_
-    d.caption('st_bug_report_caption')
-    d.text('title_label', 24, 66, w - 148, 20, color='$sys_muted', caption='st_bug_report_title')
-    d.text('title_counter', w - 124, 66, 100, 20, align='r', color='$sys_dim', caption='0/200')
-    d.edit('title', 24, 88, w - 48, 30, 200)
-    d.text('description_label', 24, 130, w - 148, 20, color='$sys_muted', caption='st_bug_report_description')
-    d.text('description_counter', w - 124, 130, 100, 20, align='r', color='$sys_dim', caption='0/10000')
-    d.edit('description', 24, 152, w - 48, 160, 10000, multiline=True)
-    d.check('attach_dump', 24, 327, 18)
-    d.text('attach_label', 52, 324, w - 76, 24, color='$sys_muted', caption='st_bug_report_attach_dump')
-    d.text('server_status_label', 24, 356, 120, 22, color='$sys_muted', caption='st_bug_report_server_status')
-    d.text('server_status', 144, 356, w - 168, 22, caption='st_bug_report_server_checking')
-    d.text('status', 24, 380, w - 48, 22, align='c')
-    d.buttons('submit', 'st_bug_report_submit', 'cancel', 'ui_mm_cancel', primary_w=200, secondary_w=130)
-    return d.finish()
+def changes(p, x, y, w, h):
+    """The list of what is new: the scroll, the look of its words, the mark before each."""
+    scroll(p, 'changes', x, y, w, h, 11)
+    p.text('changes_text', 22, 0, w - 22 - SCROLL, 20, '', 20, wrap=True)
+    with p.node('changes_mark', 0, 6, 8, 15):
+        p.leaf('shape', kind='ticks', fill='$accent_dim', segment=down(5), gap=down(2), fraction=1)
 
 
-def content(wide):
-    d = Dialog(wide, 560, 250, 'The download of the mod\'s missing files (UIContentWnd).')
-    w = d.w_
-    d.caption('st_content_caption')
-    d.text('message', 24, 64, w - 48, 48, valign='t', complex_mode=True)
-    d.text('size', 24, 114, w - 48, 22, color='$sys_muted')
-    # the download under the message, where the size was; the reason a download stopped under the
-    # size - never both at once
-    d.text('progress_text', 24, 118, w - 48, 24, align='c', color='$sys_muted')
-    d.progress(150)
-    d.text('error', 24, 138, w - 48, 38, align='c', color='$sys_bad', complex_mode=True)
-    d.buttons('action', 'st_content_repair', 'exit', 'st_content_exit', primary_w=220, secondary_w=180)
-    return d.finish()
+# ---- the update and a major release
+def release(p, h, texture, warning):
+    w, sw = 1180, 372
+    with p.window('main', w, h, 'st_update_major_caption' if warning else '', posts=[POST + sw], hints=False, shade='sys_shade'):
+        top, deep = POST + HEAD + BAR, h - 2 * POST - HEAD - BAR
+        p.tool('cancel' if warning else 'close', w - POST - 52, POST + (HEAD - TOOL) / 2, 'cross')
+        # what it is, at the left
+        foot = top + deep - 60
+        seen = deep - 60 - 104 - 24 - (0 if warning else 46)
+        picture(p, POST, top, sw, seen, texture)
+        p.text('installed', POST + 24, top + seen + 10, sw - 48, 28, '', 22, 'text_muted')
+        p.text('version', POST + 22, top + seen + 34, sw - 44, 76, '', 70, stencil=True)
+        if not warning:
+            p.text('size', POST + 22, top + seen + 70, sw - 44, 34, '', 26, 'text_dim', align='r', stencil=True)
+            scale(p, 'progress', POST + 12, foot - 38, sw - 24, 24)
+        p.button('action', POST + 12, foot, sw - 24, 'st_update_major_open' if warning else 'st_update_download', BIG,
+                 'button_primary')
+        if not warning:
+            p.button('cancel', POST + 12, foot, sw - 24, 'st_mods_cancel', BIG)
+        # what it brings, at the right
+        x, wide = 2 * POST + sw + 24, w - 3 * POST - sw - 48
+        line = 78 + BAR
+        said(p, 'warning' if warning else 'error', x, top, wide, line, 'warning' if warning else 'cross', 'warn' if warning else 'negative',
+             22, edge=True)
+        at = top + (line if warning else 0)
+        end = top + deep - (62 if warning else 14)
+        p.head('theme', x, at + 14, wide, 36, '', 26)
+        changes(p, x, at + 60, wide + 14, end - at - 60)
+        if warning:
+            p.check('disable_checks', x, top + deep - 46, wide, 'st_update_major_disable')
 
 
-def message_box(wide, kind):
-    """message_box_sys_yes_no / _ok: the game's questions over these windows (the crash report's),
-    each in a file of its own name - the engine looks there for a template message_box.xml lacks."""
-    kx = 0.75 if wide else 1.0
-    w, h = 440.0, 200.0
-    x0, y0 = (1024.0 / kx - w) / 2, (768.0 - h) / 2
-
-    def r(x, y, ww, hh):
-        return 'x="%s" y="%s" width="%s" height="%s"' % (num(x * kx), num(y), num(ww * kx), num(hh))
-
-    node = 'message_box_sys_' + kind
-    out = ['<?xml version="1.0" encoding="utf-8"?>',
-           '<!-- A question of the game\'s own windows over the menus, in the palette of the Mods window. Written by',
-           '     tools\\ui\\system_windows_layout.py; CUIMessageBox reads a template message_box.xml lacks from the',
-           '     file of its name. -->', '<w>',
-           '    <%s type="%s" %s shape="sys_panel">' % (node, 'yes_no' if kind == 'yes_no' else 'ok', r(x0, y0, w, h)),
-           '        <message_text %s complex_mode="1">' % r(20, 18, w - 40, 112),
-           '            <text align="c" vert_align="c" font="letterica18" color="$sys_text">a</text>',
-           '        </message_text>']
-    if kind == 'yes_no':
-        buttons = (('button_yes', 'Btn_Yes', w - 20 - 130 - 12 - 130, 130, 'sys_button_primary'),
-                   ('button_no', 'Btn_No', w - 20 - 130, 130, 'sys_button'))
-    else:
-        buttons = (('button_ok', 'Btn_OK', (w - 140) / 2, 140, 'sys_button_primary'),)
-    for name, caption, x, bw, style in buttons:
-        out += ['        <%s %s check_mode="0">' % (name, r(x, h - 52, bw, 32)),
-                '            <window_name>%s</window_name>' % name,
-                '            <shape style="%s"/>' % style,
-                '            <text font="letterica16" align="c" vert_align="c">%s</text>' % caption,
-                '        </%s>' % name]
-    out += ['    </%s>' % node, '</w>']
-    return '\n'.join(out) + '\n'
+def update(p):
+    release(p, 748, 'ui\\ui_sys_update', False)
 
 
-def main():
-    for build, base in ((update, 'ui_update'), (update_major, 'ui_update_major'), (bug_report, 'ui_bug_report'),
-                        (content, 'ui_content')):
-        for wide, suffix in ((False, ''), (True, '_16')):
-            name = base + suffix + '.xml'
-            with open(os.path.join(ROOT, name), 'w', encoding='utf-8', newline='\n') as f:
-                f.write(build(wide))
-            print('wrote', name)
-    for kind in ('yes_no', 'ok'):
-        for wide, suffix in ((False, ''), (True, '_16')):
-            name = 'message_box_sys_' + kind + suffix + '.xml'
-            with open(os.path.join(ROOT, name), 'w', encoding='utf-8', newline='\n') as f:
-                f.write(message_box(wide, kind))
-            print('wrote', name)
+def major(p):
+    release(p, 500, 'ui\\ui_sys_update_major', True)
+
+
+# ---- the files of the mod
+def content(p):
+    w, view = 860, 400
+    x, wide = SIDE, w - 2 * SIDE
+    top = POST + HEAD + BAR + 22
+    line = top + view + 16
+    comb = line + 44
+    foot = comb + 58
+    with p.window('main', w, foot + BIG + 20 + POST, 'st_content_caption', hints=False, shade='sys_shade'):
+        with p.node('picture', x, top, wide, view + 16):
+            picture(p, 0, 0, wide, view, 'ui\\ui_sys_content')
+        p.text('size', x, line, wide, 28, '', 21)
+        said(p, 'error', x, line, wide, 28, 'cross', 'negative', 20)
+        scale(p, 'progress', x, comb, wide, 34)
+        half = (wide + 4 - GAP) / 2
+        p.button('action', x - 2, foot, half, 'st_content_repair', BIG, 'button_primary')
+        p.button('exit', x - 2 + half + GAP, foot, half, 'st_content_exit', BIG)
+
+
+# ---- the report of an error
+def report(p):
+    w = 860
+    x, wide = SIDE, w - 2 * SIDE
+    y = POST + HEAD + BAR + 18
+    with p.window('main', w, y + 542, 'st_bug_report_caption', hints=False, shade='sys_shade'):
+        p.text('title_label', x, y, wide, 28, 'st_services_report_title', 19, 'text_dim')
+        field(p, 'title', x, y + 30, wide, FIELD, 200)
+        scale(p, 'title_scale', x, y + 77, wide, 8)
+        p.text('description_label', x, y + 92, wide, 28, 'st_services_report_text', 19, 'text_dim')
+        field(p, 'description', x, y + 122, wide, 260, 10000, lines=True)
+        scale(p, 'description_scale', x, y + 387, wide, 8)
+        at = y + 408
+        with p.node('attach_dump', x, at, CHECK, CHECK):
+            p.leaf('shape', style='check')
+        p.text('attach_label', x + 42, at, wide - 90, CHECK, 'st_bug_report_attach_dump', 20)
+        said(p, 'status', x, at - 11, wide - 44, 50, 'cross', 'negative', 20)
+        p.sign('server_sign', x + wide - 30, at, 28, 'globe', 'text_muted')
+        scale(p, 'progress', x, at, wide, 28)
+        half = (wide + 4 - GAP) / 2
+        p.button('submit', x - 2, at + 52, half, 'st_bug_report_submit', BIG, 'button_primary')
+        p.button('cancel', x - 2 + half + GAP, at + 52, half, 'ui_mm_cancel', BIG)
+
+
+# ---- a question of the game over these windows
+def message(p, kind):
+    w, h = 700, 236
+    ask = kind == 'yes_no'
+    with p.node('message_box_sys_' + kind, (p.W - w) / 2, (p.H - h) / 2, w, h, type=kind, shape='case', grows=1):
+        p.plain(0, 0, w, POST, 'post')
+        p.plain(0, h - POST, w, POST, 'post')
+        p.post(0, 0, h)
+        p.post(w - POST, 0, h)
+        middle(p, 'message_text', SIDE, POST + 12, w - 2 * SIDE, h - 2 * POST - BIG - 44, 22, words='a')
+        y = h - POST - 20 - BIG
+        half = (w - 2 * POST - 40 - GAP) / 2
+        rows = [('button_yes', 'Btn_Yes', POST + 20, half, 'button_primary'), ('button_no', 'Btn_No', POST + 20 + half + GAP, half, 'button')]
+        for tag, words, x, wide, style in rows if ask else [('button_ok', 'Btn_OK', (w - half) / 2, half, 'button_primary')]:
+            with p.node(tag, x, y, wide, BIG, check_mode=0):
+                p.leaf('window_name', text=tag)
+                p.leaf('shape', style=style)
+                p.leaf('text', text=words, font=p.font(24, True), align='c', vert_align='c')
+
+
+# ---- the mods
+def chip(p, tag, x, y, w, words='', kind=None, h=32, look='tool_button', name=None, at=9, size=18, **attrs):
+    """A small slab: a link, a filter. kind: the sign before the words."""
+    with p.node(tag, x, y, w, h, **attrs):
+        p.leaf('shape', style=look)
+        if words is not None:
+            p.leaf('text', text=words, x_=across(p, 34) if kind else None, font='letterica16', align='l' if kind else 'c', vert_align='c')
+        if kind:
+            p.sign(name or 'auto_static', at, (h - size) / 2, size, kind, 'text_dim')
+
+
+def star(p, x, y, size, gap, colour):
+    with p.node('star', x, y, size, size, step=across(p, size + gap)):
+        p.leaf('shape', kind='star', fill='$' + colour, line='$tick_off')
+
+
+def card(p, w, h, gap):
+    """One mod of the grid: its place is counted by the window, the rest lies in it."""
+    cap = 60
+    ph = h - cap
+    with p.node('row', 0, 0, w, h, gap=down(gap)):
+        p.leaf('thumb_frame', 0, 0, w, ph, shape='slot')
+        p.leaf('thumb', 0, 0, w, ph, stretch=1)
+        p.head('initial', 0, 0, w, ph, '', 70, color='text_dim', align='c')
+        p.leaf('scan', 0, 0, w, ph, shape='portrait_frame')
+        with p.node('off', 0, 0, w, ph):
+            p.leaf('shape', kind='box', fill='#0000009E')
+        p.plain(0, ph, w, cap, 'slot')
+        p.text('name', 10, ph + 5, w - 18, 26, '', 21)
+        p.text('meta', 10, ph + 30, w - 56, 24, '', 18, 'text_muted')
+        with p.node('star', w - 58, ph + 34, 15, 15):
+            p.leaf('shape', kind='star', fill='$text_dim')
+        p.text('rating', w - 44, ph + 29, 34, 26, '', 19, 'text_dim', align='r')
+        p.sign('sign', w - 40, 10, 30, 'shield', 'good')
+        scale(p, 'progress', 10, ph + 36, w - 20, 12)
+        p.check('check', w - 38, ph + 27, CHECK)
+        with p.node('chosen', 0, 0, w, h):
+            p.leaf('shape', kind='box', fill='#00000000', line='$accent', border=1.4)
+        with p.node('low', 0, h - 4, w, 4):
+            p.leaf('shape', kind='box', fill='$accent')
+        p.leaf('focus', -6, -6, w + 12, h + 12, shape='focus')
+
+
+def page(p, x, y, w, h):
+    """The page of the chosen mod: the window lays its lines one under another, here are their looks and their left edges."""
+    side, pic = 24, 300
+    with p.node('details', x, y, w, h, gap=down(4), block=down(14)):
+        p.leaf('thumb_frame', 0, 0, pic, pic, shape='slot')
+        p.leaf('thumb', 0, 0, pic, pic, stretch=1)
+        p.head('initial', 0, 0, pic, pic, '', 70, color='text_dim', align='c')
+        p.leaf('scan', 0, 0, pic, pic, shape='portrait_frame')
+        tx = pic + side
+        tw = w - tx - 20
+        p.head('name', tx, 12, tw, 44, '', 30, wrap=True)
+        p.text('author', tx, 0, tw, 26, '', 20, 'text_dim')
+        p.text('version', tx, 0, tw, 26, '', 20)
+        p.sign('news_sign', tx, 0, 18, 'upgrade', 'accent')
+        p.text('news', tx, 0, 160, 26, '', 20, 'accent')
+        p.text('status', tx, 0, tw, 26, '', 20, wrap=True)
+        p.text('vt', tx, 0, tw, 26, '', 18, wrap=True)
+        p.text('mode', tx, 0, tw, 26, '', 19, 'text_dim', wrap=True)
+        p.text('tags', tx, 0, tw, 24, '', 18, 'text_muted', wrap=True)
+        with p.node('network', tx, 0, tw, 26):
+            p.sign('auto_static', 0, 2, 22, 'globe', 'warn')
+            p.leaf('text', text='st_mods_network', x_=across(p, 32), font='letterica16', align='l', vert_align='c', color='$warn')
+        star(p, tx, 0, 22, 4, 'text')
+        p.text('rating', tx + 140, 0, 60, 28, '', 22)
+        p.text('votes', tx, 0, tw, 26, '', 18, 'text_muted', align='r')
+        # the row of buttons shares its width among those that are there
+        third = (w - 2 * side - 2 * GAP) / 3
+        p.button('primary', side, 0, third, '', BIG, 'button_primary')
+        p.button('toggle', side + third + GAP, 0, third, '', BIG)
+        p.button('remove', side + 2 * (third + GAP), 0, third, 'st_mods_remove', BIG)
+        scale(p, 'progress', side, 0, w - 2 * side - TOOL - GAP, 26)
+        p.tool('stop', w - side - TOOL, 0, 'cross', hint='st_mods_cancel')
+        chip(p, 'vt_report', side, 0, 132, 'st_services_virustotal', 'shield', name='shield', hint='st_mods_vt_report')
+        chip(p, 'vt_check', side, 0, 34, None, 'again', size=16, hint='st_mods_vt_check')
+        chip(p, 'link', side, 0, 80, '', gap=down(6), padding=across(p, 12))
+        p.leaf('body_rule', 0, 0, w, BAR, shape='bar')
+        inner = w - side - 14
+        scroll(p, 'body', side, 0, inner, 100, 14, top_indent=down(14), bottom_indent=down(14))
+        p.text('body_text', 0, 0, inner - SCROLL, 28, '', 20, wrap=True)
+        p.text('body_note', 0, 0, inner - SCROLL, 26, '', 19, 'text_muted', wrap=True)
+        with p.node('reviews_head', 0, 0, inner - SCROLL, 40):
+            p.text('title', 0, 0, 240, 40, 'st_mods_reviews', 22)
+            p.button('write', -230, 1, 226, 'st_mods_write_review', 38)
+        with p.node('review', 0, 0, inner - SCROLL, 60):
+            star(p, 0, 5, 15, 3, 'text')
+            p.text('head', 100, 0, inner - 110, 24, '', 18, 'text_muted')
+            p.text('text', 0, 26, inner - SCROLL, 26, '', 19, 'text_dim', wrap=True)
+
+
+def question(p):
+    """The box of every question of the window: a part a question has no use for folds away."""
+    w, side = 700, 190
+    x, wide = SIDE, w - 2 * SIDE
+    top = POST + HEAD + BAR + 22
+    text = top + side + 16
+    entry = text + 76 + 16
+    foot = entry + FIELD + 19 + 38
+    h = foot + BIG + 20 + POST
+    with p.window('prompt', w, h, '', hints=False, shade='sys_shade'):
+        step = side + GAP
+        p.leaf('picture', x, top, side, side, stretch=1, step=across(p, step), most=2)
+        p.head('picture_initial', x, top, side, side, '', 70, color='text_dim', align='c')
+        p.leaf('picture_scan', x, top, side, side, shape='portrait_frame')
+        p.sign('picture_sign', x + side - 46, top + 10, 36, 'shield', 'good')
+        lx = x + side + 22
+        lw = w - SIDE - lx
+        p.text('note', lx, top + 4, lw, 28, '', 22, gap=down(12), wrap=True)
+        p.head('size', lx, top + 4, lw, 38, '', 30)
+        for tag, kind in (('network', 'globe'), ('doubt', 'shield')):
+            with p.node(tag, lx + 36, top + 4, lw - 36, 30):
+                p.sign('auto_static', -36, 0, 24, kind, 'warn')
+                p.leaf('text', text='st_mods_network' if tag == 'network' else '', font='letterica16', align='l', vert_align='t',
+                       complex_mode=1, color='$warn')
+        p.text('text', x, text, wide, 76, '', 20, 'text_dim', wrap=True)
+        field(p, 'input', x, entry, wide, FIELD, 128, password=1)
+        scale(p, 'input_scale', x, entry + FIELD + 8, wide, 8)
+        p.text('error', x, entry + FIELD + 20, wide, 26, '', 18, 'bad')
+        half = (wide + 4 - GAP) / 2
+        p.button('accept', x - 2, foot, half, '', BIG, 'button_primary')
+        p.button('cancel', x - 2 + half + GAP, foot, half, 'st_mods_cancel', BIG)
+
+
+def review(p):
+    w = 700
+    x, wide = SIDE, w - 2 * SIDE
+    y = POST + HEAD + BAR + 20
+    with p.window('review', w, y + 414, '', hints=False, shade='sys_shade'):
+        size, gap = 52, 18
+        left = x + (wide - 5 * size - 4 * gap) / 2
+        with p.node('star', left, y, size, size, step=across(p, size + gap)):
+            p.leaf('normal', kind='star', fill='$tick_off', line='$tick_off')
+            p.leaf('highlight', kind='star', fill='$accent', line='$accent', frame='$text', frame_out=down(8))
+            p.leaf('pushed', kind='star', fill='$accent', line='$accent')
+            p.leaf('checked', kind='star', fill='$accent', line='$accent')
+            p.leaf('disabled', kind='star', fill='$tick_off', line='$tick_off')
+        p.text('name_label', x, y + 62, wide, 28, 'st_services_name', 19, 'text_dim')
+        field(p, 'name', x, y + 92, wide, FIELD, 32)
+        field(p, 'text', x, y + 150, wide, 150, 2000, lines=True)
+        scale(p, 'scale', x, y + 306, wide, 8)
+        said(p, 'status', x, y + 302, wide, 24, 'cross', 'negative', 18)
+        half = (wide + 4 - GAP) / 2
+        p.button('send', x - 2, y + 332, half, 'st_mods_review_send', BIG, 'button_primary')
+        p.button('cancel', x - 2 + half + GAP, y + 332, half, 'st_mods_cancel', BIG)
+
+
+def mods(p):
+    list_w = 1164 if p.wide else 694
+    page_x = 2 * POST + list_w
+    page_w = p.W - POST - page_x
+    top = POST + NET + POST
+    with p.window('main', p.W, p.H, None, hints=True, whole=True) as room:
+        foot = room.bottom
+        deep = foot - top
+        p.plain(POST, POST, p.W - 2 * POST, NET, 'net')
+        p.rail(POST, POST + NET, p.W - 2 * POST)
+        # the head: the two lists, the modes, the way out
+        x, tab = POST + 46, 220
+        for tag, words in (('tab_installed', 'st_mods_tab_installed'), ('tab_browser', 'st_mods_tab_browser')):
+            p.button(tag, x, POST + 7, tab, words, BIG, 'tab', 22)
+            x += tab + 2
+        if p.wide:
+            p.button('update_all', POST + list_w - 252, POST + 10, 240, 'st_mods_update_all', TOOL)
+        else:
+            p.tool('update_all', POST + list_w - TOOL - 8, POST + 10, 'upgrade', hint='st_mods_update_all')
+        p.check('protect', page_x + 22, POST + 17, 250, 'st_mods_protect_caption')
+        p.check('versions', page_x + 292, POST + 17, 270, 'st_services_any_version')
+        p.tool('back', p.W - POST - 52, POST + 10, 'cross')
+        # the search, the order and the tags over the pictures
+        with p.node('toolbar', POST, top, list_w, 66):
+            wide, y = list_w - 534 if p.wide else list_w - 448, 12
+            sort_w, tags_w = (270, 220) if p.wide else (244, 160)
+            p.leaf('search_back', 12, y, wide, FIELD, shape='field')
+            p.sign('search_icon', 24, y + 11, 20, 'search', 'text_dim')
+            p.text('search_hint', 58, y, wide - 60, FIELD, 'st_services_search', 20, 'text_muted')
+            field(p, 'search', 56, y, wide - 116, FIELD, 64, frame=False)
+            with p.node('search_clear', 12 + wide - 34, y + 9, 24, 24):
+                p.leaf('normal', kind='cross', fill='$text_dim', border=1.5)
+                p.leaf('highlight', kind='cross', fill='$text', border=1.5, frame='$text', frame_out=down(3))
+                p.leaf('pushed', kind='cross', fill='$accent', border=1.5)
+            with p.node('stored', 12 + wide - 64, y + 10, 22, 22, hint='st_services_no_net'):
+                p.leaf('shape', kind='globe', fill='$bad')
+            with p.node('sort', list_w - 12 - tags_w - 10 - sort_w, y, sort_w, FIELD, list_length=5):
+                p.leaf('list_font', font='letterica16', color='$text')
+            with p.node('tags_button', list_w - 12 - tags_w, y, tags_w, FIELD):
+                p.leaf('shape', style='field')
+                p.leaf('text', text='st_services_tags', x_=across(p, 14), font='letterica16', align='l', vert_align='c')
+                p.plain(tags_w - 32, 13, 16, 16, 'arrow_down')
+        # the grid
+        gap, side = 12, 14
+        columns = max(2, round(list_w / 232))
+        w = (list_w - 44 - gap * (columns - 1)) / columns
+        h = (deep - 68 - 14 - 2 * gap) / 3
+        inner = columns * (w + gap) - gap
+        p.leaf('list', POST + side - 6, top + 62, list_w - side + 2, deep - 62 - 6, always_show_scroll=0, scroll_profile='thin',
+               left_ident=across(p, 6), top_indent=down(6), bottom_indent=down(6),
+               right_ident=across(p, list_w - side + 2 - 6 - SCROLL - inner - 2))
+        middle(p, 'list_status', POST + 80, top + 70, list_w - 160, deep - 140, 22, 'text_dim')
+        card(p, w, h, gap)
+        page(p, page_x, top, page_w, deep)
+        with p.node('pane', page_x - POST, top - POST, POST, deep + POST):
+            p.post(0, 0, deep + POST)
+        # in place of both panes: no catalog yet, or none at all
+        with p.node('catalog', POST, top, p.W - 2 * POST, deep):
+            m = (p.W - 2 * POST) / 2
+            p.sign('globe', m - 110, 180, 220, 'globe', 'text_muted')
+            p.sign('cross', m + 48, 338, 72, 'cross', 'negative')
+            p.head('text', 0, 446, p.W - 2 * POST, 50, 'st_services_no_net', 40, align='c')
+            scale(p, 'progress', m - 260, 460, 520, 40)
+            p.button('retry', m - 170, 530, 340, 'st_mods_retry', 56, 'button_primary')
+        # the open list of tags
+        tags_w = 220
+        tags_h = 12 * 40 + 16
+        with p.node('tag_list', POST + list_w - 12 - tags_w, top + 58, tags_w, tags_h, shape='menu'):
+            scroll(p, 'list', 12, 8, tags_w - 16, tags_h - 16, 0)
+            with p.node('row', 0, 0, tags_w - 16 - SCROLL, 40):
+                p.leaf('shape', style='check')
+                p.leaf('text', text='', font='letterica16', align='l', vert_align='c', color='$text_dim')
+
+
+def windows(p):
+    mods(p)
+    question(p)
+    review(p)
+
+
+def indicator(p):
+    p.comment('CUISaveIndicator: a gas mask in a ring of ticks, the style hud_save of the theme. right, y, size and slide: the gap to '
+              'the edge of the screen, the middle of the sign (384 when it is not given), its size and how far it slides in, of 768 '
+              'lines. mask, badge: the mask and the tick as shares of the sign; arc: the running part of the ring, radians; the rest '
+              'are seconds')
+    p.leaf('save_indicator', right=24.18, size=39.82, slide=24, mask=0.56, badge=0.4, arc=2.2, enter=0.25, spin=1.1, close=0.25,
+           badge_in=0.3, shake=0.45, hold=1.6, hold_failed=3, exit=0.4)
+
+
+def under(root, names):
+    return [root] + ['%s:%s' % (root, name) for name in names.split()]
 
 
 if __name__ == '__main__':
-    main()
+    released = under('main', 'caption installed version theme changes changes_text action cancel')
+    layout.write('ui_update.xml', update, keeps=released + under('main', 'size progress error'))
+    layout.write('ui_update_major.xml', major, keeps=released + ['main:disable_checks'])
+    layout.write('ui_content.xml', content, keeps=under('main', 'caption size progress error action exit'))
+    layout.write('ui_bug_report.xml', report, keeps=under(
+        'main', 'caption title description title_label description_label attach_dump attach_label submit cancel status progress'))
+    for kind, buttons in (('yes_no', 'button_yes button_no'), ('ok', 'button_ok')):
+        layout.write('message_box_sys_%s.xml' % kind, message, kind=kind, keeps=under('message_box_sys_' + kind, 'message_text ' + buttons))
+    layout.write('ui_mods.xml', windows, keeps=under(
+        'main', 'tab_installed tab_browser protect versions update_all toolbar toolbar:search toolbar:search_hint toolbar:sort list '
+        'list_status row row:thumb row:initial row:name row:meta row:star row:rating details details:thumb details:initial details:name '
+        'details:author details:tags details:star details:rating details:status details:vt details:vt_check details:vt_report '
+        'details:primary details:toggle details:remove details:link details:network details:body details:body_text details:body_note '
+        'details:reviews_head:title details:reviews_head:write details:review:star details:review:head details:review:text '
+        'details:body_rule back') +
+        under('prompt', 'caption text input cancel accept') + under('review', 'caption star name text status cancel send'))
+    # it is measured from the edge of the screen: one file for every format
+    with open(os.path.join(layout.ROOT, 'ui_save_indicator.xml'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write(layout.build(indicator, False))

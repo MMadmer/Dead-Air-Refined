@@ -4,7 +4,7 @@
 		<text>Degradation of the Zone</text>
 	</string>
 	<string id="ui_mm_zone_speed_hint">
-		<text>How fast the Zone grows more dangerous: more mutants and stronger anomalies, fewer people and supplies. The choice belongs to the save and can be changed at any moment. In the main menu it sets the speed for new games.</text>
+		<text>How fast the Zone grows more dangerous: more mutants, fewer people and supplies. In the main menu it is set for new games.</text>
 	</string>
 	<string id="ui_mm_zone_speed_1">
 		<text>Stopped</text>

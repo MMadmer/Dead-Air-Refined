@@ -1,40 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The download of the mod's missing files (UIContentWnd). Written by tools\ui\system_windows_layout.py
-     for 4:3 and 16:9 in the palette of the Mods window (sys_* of ui_theme.xml). -->
+<!-- Written by tools\ui\system_windows_layout.py: change it there. -->
 <w>
-    <main x="0" y="0" width="1024" height="768">
-        <auto_static x="0" y="0" width="1024" height="768" shape="sys_shade"/>
-        <auto_static x="224" y="253" width="576" height="266" shape="sys_shadow"/>
-        <auto_static x="232" y="259" width="560" height="250" shape="sys_panel"/>
-        <background x="232" y="259" width="560" height="250"/>
-        <caption x="256" y="273" width="512" height="34">
-            <text font="graffiti22" align="l" vert_align="c" color="$sys_text">st_content_caption</text>
+    <main x="206.22" y="134.4" width="611.56" height="499.2">
+        <auto_static x="-206.22" y="-134.4" width="1024" height="768" shape="sys_shade"/>
+        <auto_static x="-7.82" y="-5.69" width="627.2" height="514.84" shape="shadow"/>
+        <auto_static x="0" y="0" width="611.56" height="499.2" shape="case"/>
+        <auto_static x="9.96" y="9.96" width="591.64" height="41.24" shape="net"/>
+        <caption x="25.6" y="9.96" width="560.36" height="41.24">
+            <text font="graffiti22" align="l" vert_align="c" color="$text">st_content_caption</text>
         </caption>
-        <auto_static x="256" y="313" width="512" height="1" shape="sys_rule"/>
-        <message x="256" y="323" width="512" height="48">
-            <text font="letterica16" align="l" vert_align="t" color="$sys_text" complex_mode="1"></text>
-        </message>
-        <size x="256" y="373" width="512" height="22">
-            <text font="letterica16" align="l" vert_align="c" color="$sys_muted"></text>
+        <auto_static x="9.96" y="51.2" width="591.64" height="5.69" shape="bar"/>
+        <auto_static x="0" y="0" width="611.56" height="9.96" shape="post"/>
+        <auto_static x="0" y="489.24" width="611.56" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="9.96" height="499.2" shape="post"/>
+        <auto_static x="601.6" y="0" width="9.96" height="499.2" shape="post"/>
+        <picture x="25.6" y="72.53" width="560.36" height="295.82">
+            <auto_static x="0" y="0" width="560.36" height="284.44" stretch="1">
+                <texture>ui\ui_sys_content</texture>
+            </auto_static>
+            <auto_static x="0" y="0" width="560.36" height="284.44" shape="portrait_frame"/>
+        </picture>
+        <size x="25.6" y="368.36" width="560.36" height="19.91">
+            <text font="letterica18" align="l" vert_align="c" color="$text"></text>
         </size>
-        <progress_text x="256" y="377" width="512" height="24">
-            <text font="letterica16" align="c" vert_align="c" color="$sys_muted"></text>
-        </progress_text>
-        <progress x="292" y="409" width="440" height="4" horz="1" min="0" max="100" pos="0">
+        <error x="55.47" y="368.36" width="530.49" height="19.91">
+            <auto_static x="-29.87" y="1.78" width="16.36" height="16.36">
+                <shape kind="cross" fill="$negative" border="2"/>
+            </auto_static>
+            <text font="letterica16" align="l" vert_align="c" complex_mode="1" color="$text"></text>
+        </error>
+        <progress x="25.6" y="399.64" width="560.36" height="24.18" horz="1" min="0" max="100" pos="0">
             <progress shape="sys_bar_fill"/>
             <background shape="sys_bar_track"/>
         </progress>
-        <error x="256" y="397" width="512" height="38">
-            <text font="letterica16" align="c" vert_align="c" color="$sys_bad" complex_mode="1"></text>
-        </error>
-        <auto_static x="256" y="439" width="512" height="1" shape="sys_rule"/>
-        <exit x="588" y="455" width="180" height="32">
-            <shape style="sys_button"/>
-            <text font="letterica16" align="c" vert_align="c">st_content_exit</text>
-        </exit>
-        <action x="356" y="455" width="220" height="32">
-            <shape style="sys_button_primary"/>
-            <text font="letterica16" align="c" vert_align="c">st_content_repair</text>
+        <action x="24.18" y="440.89" width="278.04" height="34.13">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">st_content_repair</text>
         </action>
+        <exit x="309.33" y="440.89" width="278.04" height="34.13">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">st_content_exit</text>
+        </exit>
     </main>
 </w>

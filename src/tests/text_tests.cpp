@@ -150,7 +150,11 @@ public:
     }
 
     void Want(u32 letter) { faces.Want(*face, char16_t(first + letter)); }
-    const LetterPicture* Picture(u32 letter) { return faces.Picture(*face, char16_t(first + letter)); }
+    const LetterPicture* Picture(u32 letter)
+    {
+        bool coming{};
+        return faces.Picture(*face, char16_t(first + letter), coming);
+    }
 
     // Draws these and letter 0 every frame until all are there; false when they do not come.
     bool Show(u32 from, u32 to)

@@ -316,6 +316,8 @@ public:
 
     // Of the gamepad in use; the one that was plugged in first while none is.
     GamepadFamily GetGamepadFamily() const;
+    // Of the one that is connected; false without one.
+    bool GamepadHas(GamepadPart part) const;
 
     // What holds until it is set again; a gamepad without such triggers or a light has nothing to do.
     void SetTriggerEffects(GamepadTriggerEffect left, GamepadTriggerEffect right);

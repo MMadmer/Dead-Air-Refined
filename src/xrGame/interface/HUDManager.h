@@ -1,25 +1,25 @@
 #pragma once
 
 #include "xrEngine/CustomHUD.h"
-#include "interface/HitMarker.h"
-#include "interface/ui/UIDamageIndicator.h"
 #include "object/Level.h"
+#include "xrUICore/Paint/UICanvas.h"
 #include "xrEngine/IGame_Level.h"
 
-class CGrenade;
 class CUIStatic;
 
-class CHUDTarget;
 class CGameUI;
 namespace collide { struct rq_result; }
 
 class CHUDManager final : public CCustomHUD
 {
     CGameUI* pUIGame{};
-    CHitMarker HitMarker;
-    CDamageIndicator m_damageIndicator;
-    CHUDTarget* m_pHUDTarget;
     class CUIStatic* m_pda_rt_dbg{}; // 3D PDA: lazy fullscreen blit of $user$ui (pda3d_dbg 2)
+    // The device in the player's hands: what its window drew, and what its screen was last drawn from.
+    UISurface m_pda_surface;
+    u32 m_pda_look{}, m_pda_moves{};
+    Fvector2 m_pda_cursor{};
+    bool m_pda_over{}; // a hint or an open list lay over the window
+
     bool b_online{};
     SceneParts m_body_parts, m_hands_parts; // of this frame
 
@@ -39,18 +39,9 @@ public:
 
     CGameUI* GetGameUI() { return pUIGame; }
     void UpdateGameUI();
-    void HitMarked(const Fvector& dir);
-    // a hit that took `lost` of the health came from the world direction `from`
-    void DamageMarked(const Fvector& from, float lost) { m_damageIndicator.Add(from, lost); }
-    bool AddGrenade_ForMark(CGrenade* grn);
-    void Update_GrenadeView(Fvector& pos_actor);
 
     // What the player's crosshair points at (InteractionFocus): of this frame once his camera is set.
     collide::rq_result GetCurrentRayQuery() const;
-
-    //устанвка внешнего вида прицела в зависимости от текущей дисперсии
-    void SetCrosshairDisp(float dispf, float disps = 0.f);
-    void ShowCrosshair(bool show);
 
     void OnUIReset() override;
 

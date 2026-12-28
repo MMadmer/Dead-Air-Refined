@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_pda_zoom">
+        <text>Zoom</text>
+    </string>
+    <string id="st_pda_change_spot_hint">
+        <text>Rename the mark</text>
+    </string>
+    <string id="st_pda_delete_spot">
+        <text>Delete the mark</text>
+    </string>
+    <string id="st_pda_mark_accept">
+        <text>Save</text>
+    </string>
+    <string id="st_pda_mark_cancel">
+        <text>Cancel</text>
+    </string>
+    <string id="st_pda_legend_anomaly">
+        <text>Anomalous zone</text>
+    </string>
+    <string id="st_pda_legend_way">
+        <text>Way to another place</text>
+    </string>
+</string_table>

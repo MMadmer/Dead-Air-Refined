@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\options_layout.py: change it there. -->
+<w>
+    <message_box_options_restart x="221.16" y="301.51" width="581.69" height="164.98" type="yes_no" shape="case" refuse_first="1">
+        <auto_static x="0" y="0" width="581.69" height="9.96" shape="post"/>
+        <auto_static x="0" y="155.02" width="581.69" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="9.96" height="164.98" shape="post"/>
+        <auto_static x="571.73" y="0" width="9.96" height="164.98" shape="post"/>
+        <message_text x="25.6" y="18.49" width="530.49" height="73.96" complex_mode="1">
+            <text font="letterica18" align="c" vert_align="c" color="$text">ui_mm_ask_restart</text>
+        </message_text>
+        <button_yes x="24.18" y="100.98" width="263.11" height="39.82" check_mode="0">
+            <window_name>button_yes</window_name>
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_mm_ask_restart_now</text>
+        </button_yes>
+        <button_no x="294.4" y="100.98" width="263.11" height="39.82" check_mode="0">
+            <window_name>button_no</window_name>
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_mm_ask_later</text>
+        </button_no>
+    </message_box_options_restart>
+</w>

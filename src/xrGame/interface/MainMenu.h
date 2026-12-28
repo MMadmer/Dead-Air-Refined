@@ -1,6 +1,6 @@
 #pragma once
 
-#include "interface/ui/UIDialogWnd.h"
+#include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrCore/Events/Notifier.h"
 #include "xrUICore/Windows/UIWindow.h"
 
@@ -16,12 +16,11 @@ class CUIUpdateWnd;
 class CUIMajorUpdateWnd;
 class CUIContentWnd;
 class CUISaveIndicator;
-class CUICommunityPanel;
 class CUIXmsScreenLayers;
 
 #include "xrEngine/IInputReceiver.h"
 #include "xrEngine/IGame_Persistent.h"
-#include "interface/UIDialogHolder.h"
+#include "xrInterface/Stage/UIDialogHolder.h"
 #include "xrUICore/Callbacks/UIWndCallback.h"
 #include "xrUICore/ui_base.h"
 
@@ -53,6 +52,7 @@ class CMainMenu : public IMainMenu,
     u32 m_frameCaptureFrame{};
 
     xr_vector<CUIWindow*> m_pp_draw_wnds;
+    UISurface m_layers_surface;
 
 public:
     // the gas mask at the right edge while a save is in flight; it lives as long as the menu
@@ -65,10 +65,9 @@ protected:
     CUIUpdateWnd* m_updateDialog{};
     CUIMajorUpdateWnd* m_majorUpdateDialog{};
     CUIContentWnd* m_contentDialog{};
+    bool m_shows_level{}; // behind the hole of the options (ui::Options::sees_level)
     std::unique_ptr<CUISaveIndicator> m_saveIndicator;
     std::unique_ptr<CUIXmsScreenLayers> m_screenLayers;
-    std::unique_ptr<CUICommunityPanel> m_communityPanel;
-    bool m_communityPress{}; // the left button went down on the panel: its release is the panel's too
     bool m_contentDialogFailed{};
     bool m_crashReportChecked{};
     bool ReloadUI();
@@ -84,7 +83,8 @@ public:
     bool IsActive() const override;
     bool CanSkipSceneRendering() override;
     bool ShowsWorld() const override;
-    // The frame being drawn is the one a module's screen stands on: the game's interface keeps out of it.
+    // The frame being drawn is the one a module's screen stands on, or is seen behind the options: the game's interface
+    // keeps out of it.
     bool TakesCleanFrame() const;
 
     bool IgnorePause() override { return true; }
@@ -116,7 +116,7 @@ public:
     void OnRender() override;
     void OnFrame(void) override;
 
-    bool UseIndicators() override { return false; }
+    void OnTakesOver(bool stop_moves) override;
     void OnDeviceCreate();
 
     void Screenshot(IRender::ScreenshotMode mode = IRender::SM_NORMAL, LPCSTR name = 0);
@@ -143,15 +143,9 @@ private:
     bool CheckCrashReportDialog();
     bool CheckContentDialog();
     void CheckUpdateDialog();
-    void DrawProductVersion();
-    // the community panel, on the menu's own screen only (not under its dialogs)
-    bool CommunityPanelShown();
-    void DrawCommunityPanel();
     void ChooseScreen();
     void ForgetScreen();
     void DrawScreen();
-    void DrawModOptOutNotice();
-    void DrawContentNotice();
     DECLARE_SCRIPT_REGISTER_FUNCTION(CDialogHolder, CUIDialogWnd, CUIWindow);
 };
 

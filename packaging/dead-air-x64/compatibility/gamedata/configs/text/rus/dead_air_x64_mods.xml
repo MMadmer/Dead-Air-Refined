@@ -24,21 +24,6 @@
     <string id="st_mods_versions_off">
         <text>Другие версии игры: выкл.</text>
     </string>
-    <string id="st_mods_summary">
-        <text>Установлено модов: %u</text>
-    </string>
-    <string id="st_mods_summary_updates">
-        <text>Доступно обновлений: %u</text>
-    </string>
-    <string id="st_mods_summary_current">
-        <text>Всё обновлено</text>
-    </string>
-    <string id="st_mods_summary_protected">
-        <text>Защищённый режим включён: скрипты модов не могут запускать программы и писать за пределами игры.</text>
-    </string>
-    <string id="st_mods_summary_unprotected">
-        <text>Защищённый режим выключен: скрипты модов работают с полным доступом к компьютеру.</text>
-    </string>
     <string id="st_mods_search_hint">
         <text>Поиск по названию, автору, тегу или описанию</text>
     </string>
@@ -53,12 +38,6 @@
     </string>
     <string id="st_mods_sort_name">
         <text>По названию</text>
-    </string>
-    <string id="st_mods_count">
-        <text>Найдено: %u</text>
-    </string>
-    <string id="st_mods_catalog_offline">
-        <text> · сохранённая копия</text>
     </string>
     <string id="st_mods_catalog_loading">
         <text>Загрузка браузера модов...</text>
@@ -123,9 +102,6 @@
     <string id="st_mods_badge_official">
         <text>ОФИЦИАЛЬНЫЙ</text>
     </string>
-    <string id="st_mods_official">
-        <text>Официальный</text>
-    </string>
     <string id="st_mods_badge_installed">
         <text>УСТАНОВЛЕН</text>
     </string>
@@ -143,12 +119,6 @@
     </string>
     <string id="st_mods_badge_failed">
         <text>ОШИБКА</text>
-    </string>
-    <string id="st_mods_version_short">
-        <text>v%s</text>
-    </string>
-    <string id="st_mods_author">
-        <text>Автор: %s</text>
     </string>
     <string id="st_mods_version">
         <text>Версия: %s</text>
@@ -176,9 +146,6 @@
     </string>
     <string id="st_mods_rating_unlisted">
         <text>Нет в браузере модов</text>
-    </string>
-    <string id="st_mods_no_description">
-        <text>Описание отсутствует.</text>
     </string>
     <string id="st_mods_reviews">
         <text>Отзывы</text>
@@ -223,13 +190,13 @@
         <text>Доступна версия %s, к загрузке около %s</text>
     </string>
     <string id="st_mods_status_available_other">
-        <text>Доступна версия %s, к загрузке около %s. Она сделана для Dead Air: Refined %s и может не работать на этой</text>
+        <text>Доступна версия %s, к загрузке около %s. Она сделана для Dead Air: Refined %s и может не работать на этой версии</text>
     </string>
     <string id="st_mods_status_reissue">
         <text>Автор исправил версию %s, к загрузке около %s</text>
     </string>
     <string id="st_mods_status_blocked">
-        <text>Версия %s требует Dead Air: Refined %s. Включите вверху "Другие версии игры", чтобы установить её всё равно</text>
+        <text>Версия %s требует Dead Air: Refined %s. Включите вверху «Другие версии игры», чтобы установить её всё равно</text>
     </string>
     <string id="st_mods_status_blocked_schema">
         <text>Для обновления нужна новая версия игры</text>
@@ -336,9 +303,6 @@
     <string id="st_mods_vt_check">
         <text>Проверить</text>
     </string>
-    <string id="st_mods_vt_warn_prompt">
-        <text>VirusTotal считает этот пакет подозрительным (%s). Устанавливайте, только если доверяете автору.</text>
-    </string>
     <string id="st_mods_vt_report">
         <text>Отчёт</text>
     </string>
@@ -356,15 +320,6 @@
     </string>
     <string id="st_mods_network">
         <text>Доступ в сеть</text>
-    </string>
-    <string id="st_mods_network_note">
-        <text>Мод обращается к сети: его скрипты могут отправлять и получать данные через интернет.</text>
-    </string>
-    <string id="st_mods_network_prompt">
-        <text>Внимание: скрипты этого мода обращаются к сети - они могут отправлять и получать данные через интернет.</text>
-    </string>
-    <string id="st_mods_website">
-        <text>На сайт</text>
     </string>
     <string id="st_mods_disable">
         <text>Выключить</text>
@@ -406,7 +361,7 @@
         <text>Моды созданы сторонними авторами. Автор Dead Air: Refined не несёт ответственности за скачиваемые сторонние моды. Меры безопасности приняты, но 100% гарантии надёжности нет.</text>
     </string>
     <string id="st_mods_install_caption">
-        <text>Установить %s?</text>
+        <text>Установить «%s»?</text>
     </string>
     <string id="st_mods_install_text">
         <text>Версия %s, к загрузке около %s. Мод будет установлен при следующем запуске игры.</text>
@@ -415,7 +370,7 @@
         <text>Мод нельзя установить. %s</text>
     </string>
     <string id="st_mods_update_caption">
-        <text>Обновить %s?</text>
+        <text>Обновить «%s»?</text>
     </string>
     <string id="st_mods_update_text">
         <text>Версия %s, к загрузке около %s. Обновление будет установлено при следующем запуске игры.</text>
@@ -424,7 +379,7 @@
         <text>Обновить моды (%u)?</text>
     </string>
     <string id="st_mods_remove_caption">
-        <text>Удалить %s?</text>
+        <text>Удалить «%s»?</text>
     </string>
     <string id="st_mods_remove_text">
         <text>Папка modules/%s будет удалена безвозвратно при следующем запуске игры. До этого удаление можно отменить кнопкой «Оставить».</text>
@@ -439,37 +394,34 @@
         <text>Включить защищённый режим?</text>
     </string>
     <string id="st_mods_protect_on_text">
-        <text>Со следующего запуска скрипты модов не смогут запускать программы, подгружать машинный код и писать файлы за пределами игры и её папки данных. Моды из браузера модов всегда работают так.</text>
+        <text>При следующем запуске скрипты модов потеряют доступ к программам и файлам за пределами игры.</text>
     </string>
     <string id="st_mods_protect_off_caption">
         <text>Выключить защищённый режим?</text>
     </string>
     <string id="st_mods_protect_off_text">
-        <text>Со следующего запуска скрипты модов снова получат полный доступ к компьютеру. Выключайте его, только если мод, которому вы доверяете, иначе не работает.</text>
+        <text>При следующем запуске скрипты модов получат полный доступ к компьютеру. Отключайте защиту только ради мода, которому доверяете.</text>
     </string>
     <string id="st_mods_vt_key_caption">
-        <text>Ключ VirusTotal</text>
+        <text>Ключ из профиля VirusTotal</text>
     </string>
     <string id="st_mods_vt_key_text">
         <text>Для самостоятельной проверки мода нужен бесплатный API-ключ VirusTotal: зарегистрируйтесь на virustotal.com и скопируйте ключ из профиля. Ключ хранится в диспетчере учётных данных Windows и больше ни для чего не используется.</text>
     </string>
-    <string id="st_mods_vt_key_refused">
-        <text>Ключ не сохранён. %s</text>
-    </string>
     <string id="st_mods_vt_key_malformed">
-        <text>Ключ состоит из 64 символов: цифр и букв от a до f. Скопируйте его из профиля VirusTotal.</text>
+        <text>Ключ неверен: в нём 64 знака, цифры и буквы от a до f.</text>
     </string>
     <string id="st_mods_vt_key_not_stored">
-        <text>Хранилище ключей системы его не приняло. Перезапустите игру и повторите попытку.</text>
+        <text>Хранилище ключей системы его не приняло. Повторите попытку.</text>
     </string>
     <string id="st_mods_restart_caption">
         <text>Обновления загружены</text>
     </string>
     <string id="st_mods_restart_prompt">
-        <text>Перезапустить игру сейчас, чтобы установить их? Иначе они будут установлены при следующем запуске.</text>
+        <text>Перезапустить игру сейчас? Иначе они установятся при следующем запуске.</text>
     </string>
     <string id="st_mods_review_caption">
-        <text>Отзыв о %s</text>
+        <text>Отзыв о моде «%s»</text>
     </string>
     <string id="st_mods_review_stars">
         <text>Ваша оценка</text>
@@ -491,9 +443,6 @@
     </string>
     <string id="st_mods_review_sending">
         <text>Отправка...</text>
-    </string>
-    <string id="st_mods_review_failed">
-        <text>Отзыв не отправлен. %s</text>
     </string>
     <string id="st_mods_review_fail_closed">
         <text>Отзывы на этот мод не принимаются.</text>

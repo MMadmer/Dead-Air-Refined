@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\custom_msgs_layout.py: change it there. -->
+<window>
+    <!-- the bar of cs_enemy_health of ui_custom_msgs.xml, counted from its corner -->
+    <enemy_health x="0" y="22.76" width="256" height="5.69" horz="1" min="0" max="100">
+        <progress shape="bar_health"/>
+    </enemy_health>
+</window>

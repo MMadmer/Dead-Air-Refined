@@ -1,7 +1,7 @@
 #include "pch_script.h"
 
 #include "script/ScriptXMLInit.h"
-#include "interface/ui/UIXmlInit.h"
+#include "xrInterface/Views/Kit/UIXmlInit.h"
 #include "xrUICore/XML/UITextureMaster.h"
 #include "xrUICore/Buttons/UICheckButton.h"
 #include "xrUICore/SpinBox/UISpinNum.h"
@@ -10,13 +10,21 @@
 #include "xrUICore/TabControl/UITabControl.h"
 #include "xrUICore/Windows/UIFrameWindow.h"
 #include "xrUICore/Hint/UIHint.h"
-#include "interface/ui/UIKeyBinding.h"
-#include "interface/ui/UIEditKeyBind.h"
+#include "xrInterface/Views/Menu/UIKeyBinding.h"
+#include "xrInterface/Views/Menu/UIEditKeyBind.h"
 #include "xrUICore/EditBox/UIEditBox.h"
 #include "xrUICore/Static/UIAnimatedStatic.h"
-#include "interface/ui/UISleepStatic.h"
+#include "xrInterface/Views/Talk/UISleepStatic.h"
 #include "xrUICore/TrackBar/UITrackBar.h"
-#include "interface/ui/UIMMShniaga.h"
+#include "xrInterface/Views/Menu/UIMMShniaga.h"
+#include "xrInterface/Views/Menu/UISaveRow.h"
+#include "xrInterface/Views/Menu/UISaveShot.h"
+#include "xrInterface/Views/Menu/UIOptionRow.h"
+#include "xrInterface/Views/Menu/UIOptionsView.h"
+#include "xrInterface/Views/Pda/UIPdaPage.h"
+#include "xrInterface/Views/Inventory/UIThingCell.h"
+#include "xrInterface/Views/Items/UIItemPicture.h"
+#include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrUICore/ScrollView/UIScrollView.h"
 #include "xrUICore/ListWnd/UIListWnd.h"
 #include "xrUICore/ProgressBar/UIProgressBar.h"
@@ -228,6 +236,14 @@ CUIProgressBar* CScriptXmlInit::InitProgressBar(LPCSTR path, CUIWindow* parent)
     return pWnd;
 }
 
+CUIWindow* CScriptXmlInit::InitPdaPage(const pcstr name, CUIWindow* const parent)
+{
+    CUIWindow* const page = pda::make_page(name);
+    if (page)
+        _attach_child(page, parent);
+    return page;
+}
+
 void CScriptXmlInit::script_register(lua_State* luaState)
 {
     using namespace luabind;
@@ -295,6 +311,67 @@ void CScriptXmlInit::script_register(lua_State* luaState)
                 return pWnd;
             })
             .def("InitMMShniaga", &CScriptXmlInit::InitMMShniaga)
+            // What a list says of a save, and its picture alone.
+            .def("InitSaveRow", +[](CScriptXmlInit* self, pcstr path, CUIWindow* parent)
+            {
+                auto* row = xr_new<CUISaveRow>();
+                row->InitFromXml(self->m_xml, path);
+                _attach_child(row, parent);
+                return row;
+            })
+            .def("InitSaveShot", +[](CScriptXmlInit* self, pcstr path, CUIWindow* parent)
+            {
+                auto* shot = xr_new<CUISaveShot>();
+                shot->InitFromXml(self->m_xml, path);
+                _attach_child(shot, parent);
+                return shot;
+            })
+            // A row of the options and its name.
+            .def("InitOptionRow", +[](CScriptXmlInit* self, pcstr path, pcstr caption, CUIWindow* parent)
+            {
+                auto* row = xr_new<CUIOptionRow>();
+                CUIXmlInit::InitStatic(self->m_xml, path, 0, row);
+                auto* name = xr_new<CUIStatic>("Caption");
+                CUIXmlInit::InitStatic(self->m_xml, caption, 0, name);
+                _attach_child(name, row);
+                row->SetCaption(name);
+                _attach_child(row, parent);
+                return row;
+            })
+            // The pane beside the rows of the options.
+            .def("InitOptionsView", +[](CScriptXmlInit* self, pcstr path, CUIWindow* parent)
+            {
+                CUIOptionsView* pWnd = xr_new<CUIOptionsView>();
+                CUIXmlInit::InitWindow(self->m_xml, path, 0, pWnd);
+                _attach_child(pWnd, parent);
+                return pWnd;
+            })
+            // The picture of an item, and what it shows; false: the section has none.
+            .def("InitItemIcon", +[](CScriptXmlInit* self, pcstr path, CUIWindow* parent) -> CUIStatic*
+            {
+                auto* icon = xr_new<CUIItemIcon>("Item");
+                CUIXmlInit::InitStatic(self->m_xml, path, 0, icon);
+                _attach_child(icon, parent);
+                return icon;
+            })
+            .def("ShowItem", +[](CScriptXmlInit*, CUIStatic* window, pcstr section) -> bool
+            {
+                auto* icon = smart_cast<CUIItemIcon*>(window);
+                const auto view = icon ? ui::items().of_section(section) : std::nullopt;
+                if (view)
+                    icon->Show(*view);
+                return view.has_value();
+            })
+            // The picture of a thing with its wear, its number and what it adds.
+            .def("InitThingCell", +[](CScriptXmlInit* self, pcstr path, CUIWindow* parent)
+            {
+                auto* cell = xr_new<CUIThingCell>();
+                cell->Init(self->m_xml, path);
+                _attach_child(cell, parent);
+                return cell;
+            })
+            // The strip a window says in what its buttons do (CUIScriptWnd::AddInput).
+            .def("InitHintStrip", +[](CScriptXmlInit* self, pcstr path, CUIDialogWnd* window) { window->InitHintStrip(self->m_xml, path); })
             .def("InitScrollView", &CScriptXmlInit::InitScrollView)
             .def("InitList", &CScriptXmlInit::InitListWnd)
             .def("InitListBox", &CScriptXmlInit::InitListBox)
@@ -303,5 +380,6 @@ void CScriptXmlInit::script_register(lua_State* luaState)
                 CUIXmlInit::InitAutoStaticGroup(self->m_xml, path, 0, pWnd);
             })
             .def("InitProgressBar", &CScriptXmlInit::InitProgressBar)
+            .def("InitPdaPage", &CScriptXmlInit::InitPdaPage)
     ];
 }

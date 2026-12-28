@@ -16,7 +16,7 @@ public:
     const Frect& GetTextureRect() const override { return m_tex_rect[fmBK]; }
     void SetWndSize(const Fvector2& size) override;
 
-    void SetTextureColor(u32 color) override { m_texture_color = color; }
+    void SetTextureColor(u32 color) override { Change(m_texture_color, color); }
     u32 GetTextureColor() const override { return m_texture_color; }
     u32 ShapeTint() const override { return GetTextureColor(); }
     bool InitTexture(pcstr texture, bool fatal = true) override;

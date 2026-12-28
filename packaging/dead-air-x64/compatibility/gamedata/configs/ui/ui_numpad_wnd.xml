@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\numpad_layout.py: change it there. -->
+<w>
+    <main x="298.67" y="100.27" width="426.67" height="567.47"/>
+    <background x="0" y="0" width="426.67" height="567.47">
+        <auto_static x="-7.82" y="-5.69" width="442.31" height="583.11" shape="shadow"/>
+        <auto_static x="0" y="0" width="426.67" height="567.47" shape="case"/>
+        <auto_static x="9.96" y="529.07" width="406.76" height="28.44" shape="strip"/>
+        <hint_strip x="9.96" y="529.07" width="406.76" height="28.44"/>
+        <auto_static x="0" y="523.38" width="426.67" height="5.69" shape="bar"/>
+        <auto_static x="0" y="0" width="426.67" height="9.96" shape="post"/>
+        <auto_static x="0" y="557.51" width="426.67" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="9.96" height="567.47" shape="post"/>
+        <auto_static x="416.71" y="0" width="9.96" height="567.47" shape="post"/>
+        <auto_static x="9.96" y="9.96" width="406.76" height="92.44" shape="screen"/>
+        <auto_static x="9.96" y="102.4" width="406.76" height="9.96" shape="rail"/>
+        <auto_static x="141.75" y="112.36" width="5.69" height="347.02" shape="post"/>
+        <auto_static x="279.23" y="112.36" width="5.69" height="347.02" shape="post"/>
+        <auto_static x="9.96" y="194.84" width="406.76" height="5.69" shape="bar"/>
+        <auto_static x="9.96" y="283.02" width="406.76" height="5.69" shape="bar"/>
+        <auto_static x="9.96" y="371.2" width="406.76" height="5.69" shape="bar"/>
+        <auto_static x="9.96" y="459.38" width="406.76" height="9.96" shape="rail"/>
+    </background>
+    <edit_box x="27.02" y="9.96" width="372.62" height="92.44">
+        <text font="graffiti50" align="r" vert_align="c" color="$screen_ink"></text>
+    </edit_box>
+    <refusal x="27.02" y="9.96" width="372.62" height="92.44">
+        <text font="graffiti32" align="r" vert_align="c" color="$bad">st_lock_refused</text>
+    </refusal>
+    <btn_7 x="14.22" y="116.62" width="123.26" height="73.96">
+        <shape style="button"/>
+        <text font="graffiti50" align="c" vert_align="c">7</text>
+    </btn_7>
+    <btn_8 x="151.7" y="116.62" width="123.26" height="73.96">
+        <shape style="button"/>
+        <text font="graffiti50" align="c" vert_align="c">8</text>
+    </btn_8>
+    <btn_9 x="289.19" y="116.62" width="123.26" height="73.96">
+        <shape style="button"/>
+        <text font="graffiti50" align="c" vert_align="c">9</text>
+    </btn_9>
+    <btn_4 x="14.22" y="204.8" width="123.26" height="73.96">
+        <shape style="button"/>
+        <text font="graffiti50" align="c" vert_align="c">4</text>
+    </btn_4>
+    <btn_5 x="151.7" y="204.8" width="123.26" height="73.96">
+        <shape style="button"/>
+        <text font="graffiti50" align="c" vert_align="c">5</text>
+    </btn_5>
+    <btn_6 x="289.19" y="204.8" width="123.26" height="73.96">
+        <shape style="button"/>
+        <text font="graffiti50" align="c" vert_align="c">6</text>
+    </btn_6>
+    <btn_1 x="14.22" y="292.98" width="123.26" height="73.96">
+        <shape style="button"/>
+        <text font="graffiti50" align="c" vert_align="c">1</text>
+    </btn_1>
+    <btn_2 x="151.7" y="292.98" width="123.26" height="73.96">
+        <shape style="button"/>
+        <text font="graffiti50" align="c" vert_align="c">2</text>
+    </btn_2>
+    <btn_3 x="289.19" y="292.98" width="123.26" height="73.96">
+        <shape style="button"/>
+        <text font="graffiti50" align="c" vert_align="c">3</text>
+    </btn_3>
+    <btn_0 x="14.22" y="381.16" width="123.26" height="73.96">
+        <shape style="button"/>
+        <text font="graffiti50" align="c" vert_align="c">0</text>
+    </btn_0>
+    <btn_c x="151.7" y="381.16" width="123.26" height="73.96">
+        <shape style="button"/>
+        <text font="graffiti50" align="c" vert_align="c">C</text>
+    </btn_c>
+    <btn_backspase x="289.19" y="381.16" width="123.26" height="73.96" hint="st_lock_erase" accel="ui_action_1">
+        <shape style="button"/>
+        <auto_static x="50.96" y="26.31" width="21.33" height="21.33">
+            <shape kind="chevron" turn="1" fill="$text" border="3"/>
+        </auto_static>
+    </btn_backspase>
+    <btn_enter x="17.07" y="476.44" width="345.6" height="39.82" accel="gpSTART">
+        <shape style="button_primary"/>
+        <text font="graffiti19" align="c" vert_align="c">st_lock_enter</text>
+    </btn_enter>
+    <btn_cancel x="369.78" y="476.44" width="39.82" height="39.82" hint="st_pad_back">
+        <shape style="tool_button"/>
+        <auto_static x="8.76" y="8.76" width="22.3" height="22.3">
+            <shape kind="cross" fill="$text" border="2"/>
+        </auto_static>
+    </btn_cancel>
+</w>

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="st_pda_day">
+        <text>День</text>
+    </string>
+    <string id="st_pda_metres">
+        <text>м</text>
+    </string>
+    <string id="st_pda_numbers">
+        <text>Числа</text>
+    </string>
+    <string id="st_pda_signs">
+        <text>Знаки</text>
+    </string>
+    <string id="st_pda_order_to_all">
+        <text>Команда всем</text>
+    </string>
+    <string id="st_pda_deed_1">
+        <text>Время в Зоне</text>
+    </string>
+    <string id="st_pda_deed_2">
+        <text>Пережито выбросов</text>
+    </string>
+    <string id="st_pda_deed_3">
+        <text>Выполнено заданий</text>
+    </string>
+    <string id="st_pda_deed_4">
+        <text>Убито мутантов</text>
+    </string>
+    <string id="st_pda_deed_5">
+        <text>Убито сталкеров</text>
+    </string>
+    <string id="st_pda_deed_6">
+        <text>Разбито ящиков</text>
+    </string>
+    <string id="st_pda_deed_7">
+        <text>Найдено тайников</text>
+    </string>
+    <string id="st_pda_deed_8">
+        <text>Пережито пси-штормов</text>
+    </string>
+    <string id="st_pda_deed_9">
+        <text>Продано КПК</text>
+    </string>
+    <string id="st_pda_deed_10">
+        <text>Сбито вертолётов</text>
+    </string>
+    <string id="st_pda_deed_11">
+        <text>Найдено артефактов</text>
+    </string>
+    <string id="st_pda_deed_12">
+        <text>Вылечено раненых</text>
+    </string>
+    <string id="st_pda_deed_13">
+        <text>Переходов по локациям</text>
+    </string>
+    <string id="st_pda_deed_14">
+        <text>Взято заложников</text>
+    </string>
+    <string id="st_pda_deed_15">
+        <text>Взято частей мутантов</text>
+    </string>
+    <string id="st_pda_deed_16">
+        <text>Любимое оружие</text>
+    </string>
+    <string id="st_pda_deed_18">
+        <text>Посещено локаций</text>
+    </string>
+</string_table>

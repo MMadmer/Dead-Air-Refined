@@ -1,60 +1,67 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The bug and crash report (UIBugReportWnd). Written by tools\ui\system_windows_layout.py
-     for 4:3 and 16:9 in the palette of the Mods window (sys_* of ui_theme.xml). -->
+<!-- Written by tools\ui\system_windows_layout.py: change it there. -->
 <w>
-    <main x="0" y="0" width="1024" height="768">
-        <auto_static x="0" y="0" width="1024" height="768" shape="sys_shade"/>
-        <auto_static x="269" y="138" width="486" height="496" shape="sys_shadow"/>
-        <auto_static x="277" y="144" width="470" height="480" shape="sys_panel"/>
-        <background x="277" y="144" width="470" height="480"/>
-        <caption x="301" y="158" width="422" height="34">
-            <text font="graffiti22" align="l" vert_align="c" color="$sys_text">st_bug_report_caption</text>
+    <main x="206.22" y="156.44" width="611.56" height="455.11">
+        <auto_static x="-206.22" y="-156.44" width="1024" height="768" shape="sys_shade"/>
+        <auto_static x="-7.82" y="-5.69" width="627.2" height="470.76" shape="shadow"/>
+        <auto_static x="0" y="0" width="611.56" height="455.11" shape="case"/>
+        <auto_static x="9.96" y="9.96" width="591.64" height="41.24" shape="net"/>
+        <caption x="25.6" y="9.96" width="560.36" height="41.24">
+            <text font="graffiti22" align="l" vert_align="c" color="$text">st_bug_report_caption</text>
         </caption>
-        <auto_static x="301" y="198" width="422" height="1" shape="sys_rule"/>
-        <title_label x="301" y="210" width="322" height="20">
-            <text font="letterica16" align="l" vert_align="c" color="$sys_muted">st_bug_report_title</text>
+        <auto_static x="9.96" y="51.2" width="591.64" height="5.69" shape="bar"/>
+        <auto_static x="0" y="0" width="611.56" height="9.96" shape="post"/>
+        <auto_static x="0" y="445.16" width="611.56" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="9.96" height="455.11" shape="post"/>
+        <auto_static x="601.6" y="0" width="9.96" height="455.11" shape="post"/>
+        <title_label x="25.6" y="69.69" width="560.36" height="19.91">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_services_report_title</text>
         </title_label>
-        <title_counter x="623" y="210" width="100" height="20">
-            <text font="letterica16" align="r" vert_align="c" color="$sys_dim">0/200</text>
-        </title_counter>
-        <title x="301" y="232" width="422" height="30" max_symb_count="200">
-            <shape style="sys_field"/>
-            <text x="8" y="0" font="letterica16" align="l" vert_align="c" color="$sys_text"/>
+        <title x="25.6" y="91.02" width="560.36" height="29.87" max_symb_count="200">
+            <shape style="field"/>
+            <text x="9.96" y="0" font="letterica16" align="l" vert_align="c" color="$text"></text>
         </title>
-        <description_label x="301" y="274" width="322" height="20">
-            <text font="letterica16" align="l" vert_align="c" color="$sys_muted">st_bug_report_description</text>
+        <title_scale x="25.6" y="124.44" width="560.36" height="5.69" horz="1" min="0" max="100" pos="0">
+            <progress shape="sys_bar_fill"/>
+            <background shape="sys_bar_track"/>
+        </title_scale>
+        <description_label x="25.6" y="135.11" width="560.36" height="19.91">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_services_report_text</text>
         </description_label>
-        <description_counter x="623" y="274" width="100" height="20">
-            <text font="letterica16" align="r" vert_align="c" color="$sys_dim">0/10000</text>
-        </description_counter>
-        <description x="301" y="296" width="422" height="160" max_symb_count="10000" multiline="1">
-            <shape style="sys_field"/>
-            <text x="8" y="6" width="406" height="148" font="letterica16" align="l" vert_align="t" complex_mode="1" color="$sys_text"/>
+        <description x="25.6" y="156.44" width="560.36" height="184.89" max_symb_count="10000" multiline="1">
+            <shape style="field"/>
+            <text x="9.96" y="6.4" font="letterica16" align="l" vert_align="t" complex_mode="1" color="$text"></text>
         </description>
-        <attach_dump x="301" y="471" width="18" height="18">
-            <shape style="sys_check"/>
-            <mark shape="sys_check_mark"/>
+        <description_scale x="25.6" y="344.89" width="560.36" height="5.69" horz="1" min="0" max="100" pos="0">
+            <progress shape="sys_bar_fill"/>
+            <background shape="sys_bar_track"/>
+        </description_scale>
+        <attach_dump x="25.6" y="359.82" width="19.91" height="19.91">
+            <shape style="check"/>
         </attach_dump>
-        <attach_label x="329" y="468" width="394" height="24">
-            <text font="letterica16" align="l" vert_align="c" color="$sys_muted">st_bug_report_attach_dump</text>
+        <attach_label x="55.47" y="359.82" width="496.36" height="19.91">
+            <text font="letterica16" align="l" vert_align="c" color="$text">st_bug_report_attach_dump</text>
         </attach_label>
-        <server_status_label x="301" y="500" width="120" height="22">
-            <text font="letterica16" align="l" vert_align="c" color="$sys_muted">st_bug_report_server_status</text>
-        </server_status_label>
-        <server_status x="421" y="500" width="302" height="22">
-            <text font="letterica16" align="l" vert_align="c" color="$sys_text">st_bug_report_server_checking</text>
-        </server_status>
-        <status x="301" y="524" width="422" height="22">
-            <text font="letterica16" align="c" vert_align="c" color="$sys_text"></text>
+        <status x="55.47" y="352" width="499.2" height="35.56">
+            <auto_static x="-29.87" y="9.6" width="16.36" height="16.36">
+                <shape kind="cross" fill="$negative" border="2"/>
+            </auto_static>
+            <text font="letterica16" align="l" vert_align="c" complex_mode="1" color="$text"></text>
         </status>
-        <auto_static x="301" y="554" width="422" height="1" shape="sys_rule"/>
-        <cancel x="593" y="570" width="130" height="32">
-            <shape style="sys_button"/>
-            <text font="letterica16" align="c" vert_align="c">ui_mm_cancel</text>
-        </cancel>
-        <submit x="381" y="570" width="200" height="32">
-            <shape style="sys_button_primary"/>
-            <text font="letterica16" align="c" vert_align="c">st_bug_report_submit</text>
+        <server_sign x="564.62" y="359.82" width="19.91" height="19.91">
+            <shape kind="globe" fill="$text_muted"/>
+        </server_sign>
+        <progress x="25.6" y="359.82" width="560.36" height="19.91" horz="1" min="0" max="100" pos="0">
+            <progress shape="sys_bar_fill"/>
+            <background shape="sys_bar_track"/>
+        </progress>
+        <submit x="24.18" y="396.8" width="278.04" height="34.13">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">st_bug_report_submit</text>
         </submit>
+        <cancel x="309.33" y="396.8" width="278.04" height="34.13">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_mm_cancel</text>
+        </cancel>
     </main>
 </w>

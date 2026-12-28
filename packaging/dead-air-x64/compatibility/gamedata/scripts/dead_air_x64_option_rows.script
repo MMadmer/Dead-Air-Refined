@@ -1,0 +1,642 @@
+-- Rows of the options that no single control of a console command can be: a choice that sets several things, one whose
+-- values come from the game's files or its save, two controls side by side. The layouts name them by the kind "own" (and
+-- "choice", a list of named values of one command, which is made here too); dead_air_x64_option_pages.script lays them,
+-- asks them for their values and gives them back.
+--
+-- ROWS[<row>] = function(pages, spec) gives nil when the game has no such thing now, else
+--   { form = "list", "check", "pair" (two lists) or "event" (a list and a check), "list" by default,
+--     cells = { { items = { { value =, text = }, ... }, read =, write =, default =, words =, picked = }, ... },
+--     live = the row stands for other controls of the options: what is chosen goes to them at once,
+--     follows = another window may change it while the options are open,
+--     closed = function(row) the string id of the reason why it cannot be changed now, or nil,
+--     written = function(values) after a cell of the row was written }
+-- A cell: read() what stands, write(value) makes it so, default() what it is by default; words(value) what is said of a value
+-- that is not among the items; picked(value) is told of a choice that is not applied yet. pages:row(<id>) is another row.
+
+local list = dead_air_x64_option_list
+
+local function text_of(id)
+	return list.has_string(id) and game.translate_string(id) or id
+end
+
+local function run(command, value)
+	get_console():execute(command .. " " .. tostring(value))
+end
+
+local function default_bool(command)
+	local value = get_console():get_default(command)
+	return value == "1" or value == "on"
+end
+
+-- ---- the controls of a row
+
+local function list_cell(ctrl, cell)
+	cell.ctrl = ctrl
+	function cell.fill(items)
+		cell.items = items
+		ctrl:ClearList()
+		for i, item in ipairs(items) do
+			ctrl:AddItem(item.text, i - 1)
+		end
+	end
+	function cell.value()
+		local item = cell.items[ctrl:GetCurrentIdx() + 1]
+		if (item) then
+			return item.value
+		end
+		return cell.other
+	end
+	function cell.show(value)
+		for i, item in ipairs(cell.items) do
+			if (item.value == value) then
+				cell.other = nil
+				ctrl:SetCurrentID(i - 1)
+				return
+			end
+		end
+		cell.other = value
+		ctrl:SetCurrentIdx(-1)
+		ctrl:SetText(cell.words and cell.words(value) or "")
+	end
+	cell.fill(cell.items)
+end
+
+local function check_cell(ctrl, cell)
+	cell.ctrl = ctrl
+	function cell.value()
+		return ctrl:GetCheck()
+	end
+	function cell.show(value)
+		ctrl:SetCheck(value == true)
+	end
+end
+
+local FORMS = {
+	list = { { node = "list", cell = list_cell } },
+	check = { { node = "check", cell = check_cell } },
+	pair = { { node = "list_first", cell = list_cell }, { node = "list_second", cell = list_cell } },
+	event = { { node = "list_event", cell = list_cell }, { node = "check_event", cell = check_cell } },
+}
+
+-- ---- a list of the values of a command
+
+local function choice(spec)
+	local console, items = get_console(), {}
+	for i = 3, #spec.fields do
+		local value, id = string.match(spec.fields[i], "^([^:]+):?(.*)$")
+		items[#items + 1] = { value = value, text = id ~= "" and text_of(id) or list.said_number(value) }
+	end
+
+	-- The item that says the same, else the nearest number.
+	local function named(value)
+		local best, distance
+		for _, item in ipairs(items) do
+			if (item.value == value) then
+				return value
+			end
+			local off = tonumber(item.value) and tonumber(value) and math.abs(tonumber(item.value) - tonumber(value))
+			if (off and (not distance or off < distance)) then
+				best, distance = item.value, off
+			end
+		end
+		return best or value
+	end
+	return { cells = { {
+		items = items,
+		read = function() return named(console:get_string(spec.command)) end,
+		write = function(value) run(spec.command, value) end,
+		default = function() return named(console:get_default(spec.command)) end,
+		words = function(value) return value end,
+	} } }
+end
+
+-- ---- the picture
+
+ROWS = {}
+
+-- One list over the commands of the makers, which switch each other off; their own lists are kept behind it.
+local UPSCALERS = { "fsr", "dlss", "xess" }
+
+local function upscaler_on(pages)
+	for _, id in ipairs(UPSCALERS) do
+		if (list.is_on(pages:row(id))) then
+			return id
+		end
+	end
+	return "off"
+end
+
+local function texts_of(combo, from)
+	local texts, i = {}, from
+	while (combo:GetTextOf(i) ~= "") do
+		texts[#texts + 1] = combo:GetTextOf(i)
+		i = i + 1
+	end
+	return texts
+end
+
+ROWS.upscaler = function(pages)
+	local items = { { value = "off", text = text_of("st_opt_off") } }
+	for _, id in ipairs(UPSCALERS) do
+		if (pages:row(id) and pages:row(id).enabled) then
+			items[#items + 1] = { value = id, text = text_of("ui_mm_da_" .. id) }
+		end
+	end
+	if (#items < 2) then
+		return nil
+	end
+	-- The quality each begins with, by the place in its list.
+	local quality = { fsr = 2, dlss = 2, xess = 4 }
+	return { live = true, cells = { {
+		items = items,
+		read = function() return upscaler_on(pages) end,
+		write = function(value)
+			for _, id in ipairs(UPSCALERS) do
+				local row = pages:row(id)
+				if (row) then
+					row.ctrl:SetCurrentID(id == value and quality[id] or 0)
+				end
+			end
+		end,
+	} } }
+end
+
+ROWS.upscale_quality = function(pages)
+	local filled
+	local cell
+	cell = {
+		items = {},
+		read = function()
+			local id = upscaler_on(pages)
+			if (id ~= filled) then
+				filled = id
+				local items = {}
+				for i, text in ipairs(id ~= "off" and texts_of(pages:row(id).ctrl, 1) or {}) do
+					items[i] = { value = i, text = text }
+				end
+				cell.fill(items)
+			end
+			return id ~= "off" and pages:row(id).ctrl:GetCurrentIdx() or nil
+		end,
+		write = function(value)
+			local row = pages:row(upscaler_on(pages))
+			if (row and value) then
+				row.ctrl:SetCurrentID(value)
+			end
+		end,
+		words = function() return text_of("st_opt_none") end,
+	}
+	return { live = true, cells = { cell }, closed = function()
+		return upscaler_on(pages) == "off" and "st_da_x64_video_hint_upscale_quality_off" or nil
+	end }
+end
+
+-- The colours of the picture at once: [color_presets] order and [color_preset_<id>] <row> = <number> of the video layout.
+-- It keeps nothing itself: the list names the set whose numbers the sliders show.
+ROWS.color_preset = function(pages)
+	local ini, items, sets = pages.dialog.dlg_video.layout, {}, {}
+	for _, id in ipairs(list.ini_list(ini, "color_presets", "order")) do
+		sets[id] = {}
+		for row, number in pairs(list.ini_map(ini, "color_preset_" .. id)) do
+			sets[id][row] = tonumber(number)
+		end
+		items[#items + 1] = { value = id, text = text_of("ui_mm_color_preset_" .. id) }
+	end
+	if (#items == 0) then
+		return nil
+	end
+
+	local function stands(set)
+		for id, number in pairs(set) do
+			local row = pages:row(id)
+			if (row and math.abs(list.value_of(row) - number) > 0.006) then
+				return false
+			end
+		end
+		return true
+	end
+	return { live = true, cells = { {
+		items = items,
+		read = function()
+			for _, item in ipairs(items) do
+				if (stands(sets[item.value])) then
+					return item.value
+				end
+			end
+		end,
+		write = function(value)
+			for id, number in pairs(sets[value] or {}) do
+				local row = pages:row(id)
+				if (row) then
+					row.ctrl:SetValue(number)
+				end
+			end
+		end,
+		words = function() return text_of("st_opt_own_one") end,
+	} } }
+end
+
+-- The quality of the picture at once. The engine says whether the numbers of the one that was chosen still stand
+-- (r__preset_kept).
+local PRESETS = { "Minimum", "Low", "Default", "High", "Extreme" }
+
+ROWS.preset = function(pages)
+	local console, items = get_console(), {}
+	pages.dialog.combo_preset:SetCurrentOptValue()
+	for i, text in ipairs(texts_of(pages.dialog.combo_preset, 0)) do
+		items[i] = { value = PRESETS[i], text = text }
+	end
+	return { cells = { {
+		items = items,
+		read = function()
+			return console:get_string("r__preset_kept") ~= "0" and console:get_token("_preset") or "own"
+		end,
+		write = function(value)
+			run("_preset", value)
+			pages.dialog.b__require_restart = true
+		end,
+		default = function() return PRESETS[3] end,
+		words = function() return text_of("st_opt_own_many") end,
+		-- It brings its own distance of the grass, which the player may move after.
+		picked = function(value)
+			local grass = pages:row("grass_distance")
+			for i, preset in ipairs(PRESETS) do
+				if (grass and preset == value) then
+					grass.ctrl:SetCurrentID(i - 1)
+				end
+			end
+		end,
+	} } }
+end
+
+-- disable_lens_flare says the opposite of the row.
+ROWS.lens_flare = function()
+	local console = get_console()
+	return { form = "check", cells = { {
+		read = function() return not console:get_bool("disable_lens_flare") end,
+		write = function(value) run("disable_lens_flare", value and 0 or 1) end,
+		default = function() return not default_bool("disable_lens_flare") end,
+	} } }
+end
+
+-- ---- the screen of the game and its windows
+
+-- When the vitals are seen. A game set up before there was a choice may have them switched off for good (hud_draw_info).
+ROWS.hud_vitals = function()
+	local console, items = get_console(), {}
+	for i, token in ipairs({ "st_opt_hud_always", "st_opt_hud_need", "st_opt_hud_key", "st_opt_hud_never" }) do
+		items[i] = { value = token, text = text_of(token) }
+	end
+	return { cells = { {
+		items = items,
+		read = function() return console:get_bool("hud_draw_info") and console:get_token("hud_vitals") or "st_opt_hud_never" end,
+		write = function(value)
+			run("hud_draw_info", 1)
+			run("hud_vitals", value)
+		end,
+		default = function() return console:get_default("hud_vitals") end,
+	} } }
+end
+
+ROWS.crosshair = function()
+	local console = get_console()
+	local function kind(shown, dot)
+		return not shown and "none" or dot and "dot" or "strokes"
+	end
+	return { cells = { {
+		items = {
+			{ value = "none", text = text_of("st_opt_none") },
+			{ value = "strokes", text = text_of("st_opt_crosshair_strokes") },
+			{ value = "dot", text = text_of("st_opt_crosshair_dot") },
+		},
+		read = function() return kind(console:get_bool("hud_crosshair"), console:get_bool("hud_crosshair_dot")) end,
+		write = function(value)
+			run("hud_crosshair", value ~= "none" and 1 or 0)
+			run("hud_crosshair_dot", value == "dot" and 1 or 0)
+		end,
+		default = function() return kind(default_bool("hud_crosshair"), default_bool("hud_crosshair_dot")) end,
+	} } }
+end
+
+-- Choosing a palette takes away the player's own colours over it.
+ROWS.theme = function(pages)
+	local console, items = get_console(), {}
+	for _, palette in ipairs(ui_options.palettes()) do
+		items[#items + 1] = { value = palette.name, text = text_of(palette.title) }
+	end
+	if (#items == 0) then
+		return nil
+	end
+	local function own(command)
+		return console:get_string(command) ~= console:get_default(command)
+	end
+	return { follows = true, cells = { {
+		items = items,
+		read = function() return (own("ui_color_main") or own("ui_color_accent")) and "own" or ui_options.palette() end,
+		write = function(value)
+			run("ui_theme", value)
+			run("ui_color_main", "default")
+			run("ui_color_accent", "default")
+			pages.dialog.windows_anew = true
+		end,
+		default = function() return items[1].value end,
+		words = function() return text_of("st_opt_own_many") end,
+	} } }
+end
+
+-- The marks of the maps are kept in the save of the game.
+local function mark(name)
+	return function()
+		return { form = "check", cells = { {
+			read = function()
+				local marks = ui_options.map_marks()
+				return marks ~= nil and marks[name]
+			end,
+			write = function(value)
+				local marks = ui_options.map_marks()
+				if (marks) then
+					marks[name] = value
+					ui_options.set_map_marks(marks.caches, marks.people, marks.side_tasks, marks.places)
+				end
+			end,
+			default = function() return ui_options.map_marks() ~= nil end,
+		} }, closed = function()
+			return ui_options.map_marks() == nil and "ui_mm_marks_hint_off" or nil
+		end }
+	end
+end
+ROWS.marks_caches = mark("caches")
+ROWS.marks_places = mark("places")
+ROWS.marks_side_tasks = mark("side_tasks")
+ROWS.marks_people = mark("people")
+
+-- The control of closecaption.script, three buttons in a column, lies behind this list.
+ROWS.cc_captioning = function(pages)
+	local tab = pages.dialog.tab_captioning
+	if not (tab) then
+		return nil
+	end
+	pages.dialog.cap_captioning:Show(false)
+	tab:Show(false)
+	local items = {}
+	for i, id in ipairs({ "none", "storyonly", "all" }) do
+		items[i] = { value = id, text = text_of("ui_mm_cc_" .. id) }
+	end
+	return { live = true, cells = { {
+		items = items,
+		read = function() return tab:GetActiveId() end,
+		write = function(value) tab:SetActiveTab(value) end,
+		default = function() return "storyonly" end,
+	} } }
+end
+
+-- ---- the Zone
+
+-- In a game its own speed, which lies in the save; in the main menu what the screen of a new game offers first.
+ROWS.zone_speed = function()
+	local zone, items = dead_air_x64_life_zone, {}
+	for i, text in ipairs(zone.speed_captions()) do
+		items[i] = { value = zone.SPEEDS[i], text = text }
+	end
+	return { cells = { {
+		items = items,
+		read = function() return zone.speed() >= 0 and zone.speed() or zone.speed_of_new_games() end,
+		write = function(value)
+			if (zone.speed() >= 0) then
+				zone.set_speed(value)
+			elseif not (level.present()) then
+				axr_main.config:w_value("mm_options", "zone_speed", value)
+				axr_main.config:save()
+			end
+		end,
+		default = function() return 1000 end,
+		-- A speed that a module has set may lie between the offered ones.
+		words = function(value) return "x" .. list.said_number(value / 1000) end,
+	} }, closed = function()
+		return zone.speed_owner() ~= nil and "ui_mm_zone_speed_hint_off" or nil
+	end }
+end
+
+-- The files of the weather, unless an add-on has put an older script of its window in place of the game's own.
+local function weather()
+	return atmosfear_options and atmosfear_options.accept and atmosfear_options or nil
+end
+
+local function choices(section, first)
+	local items = { first }
+	for _, choice in ipairs(weather().choices(section)) do
+		items[#items + 1] = { value = choice.value, text = game.translate_string(choice.text) }
+	end
+	return items
+end
+
+-- An event: how often, or none at all, and whether it gives the task to find a shelter.
+local function event(name)
+	return function(pages)
+		if not (weather()) then
+			return nil
+		end
+		local function pace(read)
+			return tonumber(read("enable_" .. name)) == 1 and read(name .. "_freq") or "none"
+		end
+		local function task(read)
+			return read(name .. "_task") == "give"
+		end
+		return { form = "event", cells = { {
+			items = choices("list_" .. name .. "_freq", { value = "none", text = text_of("st_opt_none") }),
+			read = function() return pace(weather().current) end,
+			default = function() return pace(weather().default_of) end,
+		}, {
+			read = function() return task(weather().current) end,
+			default = function() return task(weather().default_of) end,
+		} }, closed = function(row)
+			-- Without the event the box beside it does nothing.
+			row.cells[2].ctrl:Enable(row.cells[1].value() ~= "none")
+		end, written = function(values)
+			local on = values[1] ~= "none"
+			pages:keep_weather({
+				["enable_" .. name] = on and 1 or 0,
+				[name .. "_freq"] = on and values[1] or nil,
+				[name .. "_task"] = values[2] and "give" or "dontgive",
+			})
+		end }
+	end
+end
+ROWS.blowout = event("blowout")
+ROWS.psi_storm = event("psi_storm")
+ROWS.fallout = event("fallout")
+
+ROWS.moon_phase = function(pages)
+	if not (weather()) then
+		return nil
+	end
+	local items = {
+		{ value = "8days", text = text_of("st_cap_moon_cycle_length_8") },
+		{ value = "28days", text = text_of("st_cap_moon_cycle_length_28") },
+	}
+	for i = 0, 7 do
+		items[#items + 1] = { value = "moon" .. i, text = text_of("st_cap_moon_phase_" .. i) }
+	end
+	return { cells = { {
+		items = items,
+		read = function() return weather().current("moon_phase") end,
+		write = function(value) pages:keep_weather({ moon_phase = value }, true) end,
+		default = function() return weather().default_of("moon_phase") end,
+	} } }
+end
+
+-- The day of the chosen month; under a calendar it is the calendar's.
+local MONTHS = { january = 31, february = 28, march = 31, april = 30, may = 31, june = 30,
+	july = 31, august = 31, september = 30, october = 31, november = 30, december = 31 }
+
+local function days(count)
+	local items = {}
+	for i = 1, count do
+		items[i] = { value = i, text = tostring(i) }
+	end
+	return items
+end
+
+ROWS.season_day = function(pages)
+	local console = get_console()
+	return { cells = { {
+		items = days(31),
+		read = function() return console:get_integer("r__season_day") end,
+		write = function(value) run("r__season_day", value) end,
+		default = function() return tonumber(console:get_default("r__season_day")) or 1 end,
+	} }, closed = function(row)
+		local season = pages:row("season")
+		local count, cell = MONTHS[season and list.value_of(season)], row.cells[1]
+		if (count and count ~= #cell.items) then
+			local day = math.min(cell.value() or 1, count)
+			cell.fill(days(count))
+			cell.show(day)
+		end
+		return not count and "st_da_x64_weather_hint_season_day_calendar" or nil
+	end }
+end
+
+-- A row for every level whose weather AtmosFear runs: the weather of its good and of its bad period.
+local function period(pages, level_id)
+	local cells = {}
+	for i, kind in ipairs({ "good", "bad" }) do
+		local name = level_id .. "_period_" .. kind
+		cells[i] = {
+			items = choices("list_periods"),
+			read = function() return weather().current(name) end,
+			write = function(value) pages:keep_weather({ [name] = value }, true) end,
+			default = function() return weather().default_of(name) end,
+			words = function(value) return value end,
+		}
+	end
+	return { form = "pair", cells = cells, closed = function()
+		return list.is_on(pages:row("season_weather")) and "st_da_x64_weather_hint_period_climate" or nil
+	end }
+end
+
+-- ---- the making and the values
+
+-- The rows an entry of a layout stands for, { <row>, ... }: one, none when the game has no such thing, or one for every level.
+function make(pages, page, xml, waits)
+	local function row_of(id, caption, made)
+		if not (made) then
+			return nil
+		end
+		local form = FORMS[made.form or "list"]
+		local row = list.new_row(page, xml, id, waits.group, caption, list.hint_of(page, waits.id), nil,
+			#form > 1 and "option_list:templ_item_many" or nil)
+		row.spec, row.kind, row.cells, row.controls = waits.spec, made.form or "list", made.cells, {}
+		row.live, row.follows, row.closed, row.written = made.live, made.follows, made.closed, made.written
+		for i, part in ipairs(form) do
+			local node = "option_list:" .. part.node
+			local is_list = part.cell == list_cell
+			local ctrl = list.settle(row, is_list and xml:InitComboBox(node, row.wnd) or xml:InitCheck(node, row.wnd))
+			part.cell(ctrl, row.cells[i])
+			row.controls[i] = ctrl
+		end
+		row.ctrl = row.controls[1]
+		return row
+	end
+
+	local rows = {}
+	if (waits.spec.kind == "choice") then
+		rows[1] = row_of(waits.id, list.caption_of(page, waits.id), choice(waits.spec))
+	elseif (waits.id == "period") then
+		for _, level_id in ipairs(weather() and weather().level_names() or {}) do
+			rows[#rows + 1] = row_of(level_id, level_id, period(pages, level_id))
+		end
+	elseif (ROWS[waits.id]) then
+		rows[1] = row_of(waits.id, list.caption_of(page, waits.id), ROWS[waits.id](pages, waits.spec))
+	end
+	return rows
+end
+
+-- What stands in the game, shown; from here on it is counted what the player has changed.
+function pull(row)
+	for _, cell in ipairs(row.cells) do
+		local value = cell.read()
+		cell.show(value)
+		cell.base, cell.seen = value, value
+	end
+end
+
+function changed(row)
+	for _, cell in ipairs(row.cells) do
+		if (cell.value() ~= cell.base) then
+			return true
+		end
+	end
+	return false
+end
+
+function push(row)
+	if (row.live or not changed(row)) then
+		return
+	end
+	local values = {}
+	for i, cell in ipairs(row.cells) do
+		values[i] = cell.value()
+		if (cell.write and values[i] ~= cell.base) then
+			cell.write(values[i])
+		end
+		cell.base = values[i]
+	end
+	if (row.written) then
+		row.written(values)
+	end
+end
+
+function reset(row)
+	for _, cell in ipairs(row.cells) do
+		if (cell.default) then
+			cell.show(cell.default())
+		end
+	end
+end
+
+-- Every frame: a choice goes on at once where the row is live or somebody is told of it, and a live row follows what it
+-- stands for. The lists themselves send no word of a choice made by the keyboard.
+function tick(row)
+	if (row.follows and not changed(row) and row.cells[1].read() ~= row.cells[1].base) then
+		pull(row)
+	end
+	for _, cell in ipairs(row.cells) do
+		local value = cell.value()
+		if (value ~= cell.seen) then
+			cell.seen = value
+			if (row.live) then
+				cell.write(value)
+			end
+			if (cell.picked) then
+				cell.picked(value)
+			end
+		elseif (row.live) then
+			-- Reading may fill the list anew.
+			local stands = cell.read()
+			if (stands ~= cell.value()) then
+				cell.show(stands)
+				cell.seen = stands
+			end
+		end
+	end
+end

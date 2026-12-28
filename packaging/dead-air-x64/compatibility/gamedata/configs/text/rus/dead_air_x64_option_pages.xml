@@ -11,19 +11,19 @@
 		<text>Субтитры</text>
 	</string>
 	<string id="ui_mm_grp_mouse">
-		<text>Мышь и прицеливание</text>
+		<text>Мышь</text>
 	</string>
 	<string id="ui_mm_grp_keys">
 		<text>Клавиши</text>
 	</string>
 	<string id="ui_mm_da_volume_sounds">
-		<text>Звуки</text>
+		<text>Все звуки</text>
 	</string>
 	<string id="ui_mm_da_volume_music">
 		<text>Музыка</text>
 	</string>
 	<string id="ui_mm_da_eax">
-		<text>Эффекты окружения (EAX)</text>
+		<text>Эхо и отражения</text>
 	</string>
 	<string id="ui_mm_da_subtitles">
 		<text>Субтитры к речи</text>
@@ -54,10 +54,10 @@
 		<text>Устройство, через которое играет звук.</text>
 	</string>
 	<string id="ui_mm_da_headphones">
-		<text>Наушники</text>
+		<text>Объёмный звук в наушниках</text>
 	</string>
 	<string id="st_da_x64_sound_hint_snd_headphones">
-		<text>Объёмный звук для наушников: каждый звук слышен со своей стороны, в том числе сверху и сзади. В автоматическом режиме включается, когда система сообщает о наушниках.</text>
+		<text>Каждый звук слышен со своей стороны, в том числе сверху и сзади.</text>
 	</string>
 	<string id="st_opt_headphones_auto">
 		<text>Автоматически</text>
@@ -96,7 +96,7 @@
 		<text>Динамический диапазон</text>
 	</string>
 	<string id="st_da_x64_sound_hint_dynamic_range">
-		<text>Разница между тихими и громкими звуками. Ночной режим приглушает громкие звуки и усиливает тихие. В автоматическом режиме выбирается по устройству вывода.</text>
+		<text>Разница между тихими и громкими звуками. Ночной режим приглушает громкие и усиливает тихие.</text>
 	</string>
 	<string id="st_opt_range_auto">
 		<text>Автоматически</text>
@@ -111,20 +111,20 @@
 		<text>Ночной режим</text>
 	</string>
 	<string id="st_da_x64_sound_hint_eax">
-		<text>Эхо и отражения звука по месту: в помещении, в тоннеле и под открытым небом звук разный.</text>
+		<text>Звук меняется по месту: в помещении, в тоннеле, под открытым небом.</text>
 	</string>
 	<string id="st_da_x64_sound_hint_dynamic_music">
 		<text>В перестрелке с людьми играет боевая музыка, обычная на это время стихает.</text>
 	</string>
 	<string id="st_da_x64_sound_hint_cc_captioning">
-		<text>Субтитры к речи: без них, только к сюжетным репликам или ко всем репликам персонажей.</text>
+		<text>Субтитры к сюжетным репликам или ко всему, что говорят.</text>
 	</string>
 	<string id="st_da_x64_sound_hint_cc_icc">
-		<text>Подписи к звукам, например к скрипу двери. Работают, когда включены субтитры к речи.</text>
+		<text>Подписи к звукам, например к скрипу двери.</text>
 	</string>
 	<!-- Options -> Sound, the music rows: the streamer mode and the radio station (xms_radio.script), its header and its entries. -->
 	<string id="ui_mm_grp_music">
-		<text>Музыка</text>
+		<text>Музыка и радио</text>
 	</string>
 	<string id="ui_mm_da_streamer_mode">
 		<text>Режим стримера</text>
@@ -133,10 +133,10 @@
 		<text>Радиостанция</text>
 	</string>
 	<string id="st_da_x64_sound_hint_streamer_mode">
-		<text>Музыка под авторским правом не звучит ни на локациях, ни на радио: играет замена, а без неё трек пропускается. Для стримов и видео.</text>
+		<text>Музыка под авторским правом не звучит. Для трансляций и видео.</text>
 	</string>
 	<string id="st_da_x64_sound_hint_radio_station">
-		<text>Что играют радиоприёмники в мире: вся музыка игры и модулей, только музыка игры или один плейлист модуля.</text>
+		<text>Что играют радиоприёмники.</text>
 	</string>
 	<string id="st_da_x64_radio_all">
 		<text>Вся музыка</text>
@@ -149,13 +149,13 @@
 		<text>Скорость поворота камеры мышью.</text>
 	</string>
 	<string id="st_da_x64_controls_hint_invert_mouse">
-		<text>Движение мыши вперёд опускает взгляд, назад - поднимает.</text>
+		<text>Мышь вперёд опускает взгляд, назад поднимает.</text>
 	</string>
 	<string id="st_da_x64_controls_hint_aim_toggle">
-		<text>Прицеливание переключается нажатием, а не держится, пока зажата клавиша.</text>
+		<text>Нажатие включает прицеливание, повторное отключает.</text>
 	</string>
 	<string id="st_da_x64_controls_hint_keyb_default">
-		<text>Сразу возвращает всем действиям стандартные клавиши, а ячейкам быстрого доступа - стандартные предметы.</text>
+		<text>Возвращает действиям стандартные клавиши, а ячейкам быстрого доступа стандартные предметы.</text>
 	</string>
 	<!-- Options -> Controls, the key list: the hint of an action row is its caption id plus _hint. -->
 	<string id="kb_forward_hint">
@@ -174,7 +174,7 @@
 		<text>Прыжок. Зажмите у уступа, чтобы забраться, и при жёстком приземлении, чтобы перекатиться.</text>
 	</string>
 	<string id="kb_crouch_hint">
-		<text>Присесть; вместе с «Шагом» - пригнуться ниже. Удержание или нажатие выбирается на вкладке «Игра».</text>
+		<text>Присесть. Вместе с «Шагом» пригнуться ниже.</text>
 	</string>
 	<string id="kb_always_run_hint">
 		<text>Идти медленно и тихо, пока клавиша зажата.</text>
@@ -349,10 +349,10 @@
 		<text>Давать ли задание найти укрытие, когда начинаются осадки.</text>
 	</string>
 	<string id="st_da_x64_weather_hint_period">
-		<text>Погода на локации: слева - в хороший период, справа - в плохой. Периоды сменяют друг друга.</text>
+		<text>Погода на локации: слева в хороший период, справа в плохой. Периоды сменяют друг друга.</text>
 	</string>
 	<string id="st_da_x64_weather_hint_period_climate">
-		<text>Погодой управляет климат Зоны отчуждения («Погода по климату ЧЗО» во вкладке «Времена года»): периоды локаций не действуют. Локация, у которой оба периода - «Сильный туман», сохраняет свой туман.</text>
+		<text>Погодой управляет климат. Отключите «Погоду по климату ЧЗО», чтобы выбрать её здесь.</text>
 	</string>
 	<!-- The seasons page of the weather dialog: the time of year the world shows (r__season), the
 	     computer's calendar or the 15th of a month. -->
@@ -408,7 +408,7 @@
 		<text>Декабрь</text>
 	</string>
 	<string id="st_da_x64_weather_hint_season">
-		<text>Время года в Зоне: трава, снег, деревья и земля. «По календарю ПК» идёт за датой этого компьютера, «По игровому календарю» - за датой в игре.</text>
+		<text>Трава, листва и снег в Зоне. По дате этого компьютера, по дате в игре или один месяц.</text>
 	</string>
 	<string id="ui_mm_af_season_day">
 		<text>День</text>
@@ -417,14 +417,14 @@
 		<text>День выбранного месяца.</text>
 	</string>
 	<string id="st_da_x64_weather_hint_season_day_calendar">
-		<text>День выбранного месяца. При времени года по календарю день берётся из него.</text>
+		<text>День берётся из календаря. Выбирается, когда выбран месяц.</text>
 	</string>
 	<!-- The seasons page: the climate's weather (r__season_weather, docs/dead-air/WEATHER.md). -->
 	<string id="ui_mm_af_season_weather">
 		<text>Погода по климату ЧЗО</text>
 	</string>
 	<string id="st_da_x64_weather_hint_season_weather">
-		<text>Небо, осадки, ветер, снежный покров и лёд следуют климату Зоны отчуждения в выбранное время года: долгота дня, снегопады, метели, оттепели, туманы и грозы с их настоящей частотой; снег копится только в снегопад, лёд нарастает в морозы. Если выключено, погоду выбирает AtmosFear по периодам локаций.</text>
+		<text>Небо, осадки, ветер, снег и лёд следуют климату Зоны в выбранное время года. Без этого погоду задают периоды локаций.</text>
 	</string>
 	<!-- the climate's snowfall and blizzard as AtmosFear periods (atmosfear_options.script) -->
 	<string id="st_list_periods_snowy">

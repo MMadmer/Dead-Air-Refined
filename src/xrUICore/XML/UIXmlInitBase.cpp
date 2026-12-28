@@ -116,22 +116,8 @@ bool CUIXmlInitBase::InitOptionsItem(const CUIXml& xml_doc, pcstr path, int inde
 
         if (cpcstr depends = xml_doc.ReadAttrib(buf, index, "depend", nullptr))
         {
-            CUIOptionsItem::ESystemDepends d = CUIOptionsItem::sdNothing;
-
-            if (0 == xr_stricmp(depends, "vid"))
-                d = CUIOptionsItem::sdVidRestart;
-            else if (0 == xr_stricmp(depends, "snd"))
-                d = CUIOptionsItem::sdSndRestart;
-            else if (0 == xr_stricmp(depends, "ui"))
-                d = CUIOptionsItem::sdUIRestart;
-            else if (0 == xr_stricmp(depends, "restart"))
-                d = CUIOptionsItem::sdSystemRestart;
-            else if (0 == xr_stricmp(depends, "runtime"))
-                d = CUIOptionsItem::sdApplyOnChange;
-            else
+            if (!pWnd->SetSystemDepends(depends))
                 Msg("! unknown param [%s] in optionsItem [%s]", depends, entry);
-
-            pWnd->SetSystemDepends(d);
         }
         return true;
     }
@@ -332,10 +318,10 @@ bool CUIXmlInitBase::InitText(CUIXml& xml_doc, pcstr path, int index, CUILines* 
     // Text coordinates
     // m_TextOffset can be already set during parent element creation (e.g. 3tButton)
     // so reuse it as default.
-    const float text_x = xml_doc.ReadAttribFlt(path, index, "x", pLines->m_TextOffset.x);
-    const float text_y = xml_doc.ReadAttribFlt(path, index, "y", pLines->m_TextOffset.y);
+    const float text_x = xml_doc.ReadAttribFlt(path, index, "x", pLines->GetTextOffset().x);
+    const float text_y = xml_doc.ReadAttribFlt(path, index, "y", pLines->GetTextOffset().y);
 
-    pLines->m_TextOffset = { text_x, text_y };
+    pLines->SetTextOffset({ text_x, text_y });
 
     if (cpcstr text = xml_doc.Read(path, index, nullptr))
         pLines->SetText(StringTable().translate(text).c_str());
@@ -566,6 +552,8 @@ bool CUIXmlInitBase::InitProgressBar(CUIXml& xml_doc, pcstr path, int index, CUI
         pWnd->ShowBackground(true);
         pWnd->m_UIBackgroundItem.SetWndSize(pWnd->GetWndSize());
     }
+    // the scale of ticks is known only now
+    pWnd->SetProgressPos(ppos);
 
     strconcat(buf, path, ":min_color");
 
@@ -1168,6 +1156,8 @@ bool CUIXmlInitBase::InitScrollView(CUIXml& xml_doc, pcstr path, int index, CUIS
     b = (1 == xml_doc.ReadAttribInt(path, index, "can_select", 0));
 
     pWnd->m_flags.set(CUIScrollView::eItemsSelectabe, b);
+    pWnd->m_flags.set(CUIScrollView::eChosenByPress, !xr_strcmp(xml_doc.ReadAttrib(path, index, "choose", ""), "press"));
+    pWnd->m_columns = u32(std::max(xml_doc.ReadAttribInt(path, index, "columns", 1), 1));
 
     /////////////////////////////////////////////////////////////////////
     const int tabsCount = xml_doc.GetNodesNum(path, index, "text");

@@ -15,7 +15,6 @@ class CUIListWnd final : public CUIWindow
 {
 private:
     using inherited = CUIWindow;
-    friend class CUIGameLog;
 
     shared_str m_scrollbar_profile;
     void DrawActiveBackFrame(const Frect& rect, CUIListItem* itm);
@@ -93,7 +92,7 @@ public:
     void SetFocusedItem(int iNewFocusedItem);
     int GetFocusedItem() { return m_iFocusedItem; }
     int GetSelectedItem() { return m_iSelectedItem; }
-    void SetSelectedItem(int sel) { m_iSelectedItem = sel; }
+    void SetSelectedItem(int sel) { Change(m_iSelectedItem, sel); }
     void ShowSelectedItem(bool show = true);
 
     void ResetFocusCapture() { m_bForceFocusedItem = false; }

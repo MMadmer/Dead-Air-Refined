@@ -104,26 +104,15 @@ void CUIPropertiesBox::RemoveItemByTAG(u32 tag) { m_UIListWnd.RemoveWindow(m_UIL
 void CUIPropertiesBox::RemoveAll() { m_UIListWnd.Clear(); }
 void CUIPropertiesBox::Show(const Frect& parent_rect, const Fvector2& point)
 {
-    Fvector2 prop_pos;
-    Fvector2 prop_size = GetWndSize();
+    // To the right of the point and down; at the edges of the parent, back into it.
+    const Fvector2 size = GetWndSize();
     m_last_show_rect = parent_rect;
-
-    if (point.x - prop_size.x > parent_rect.lt.x && point.y + prop_size.y < parent_rect.rb.y)
-    {
-        prop_pos.set(point.x - prop_size.x, point.y);
-    }
-    else if (point.x - prop_size.x > parent_rect.lt.x && point.y - prop_size.y > parent_rect.lt.y)
-    {
-        prop_pos.set(point.x - prop_size.x, point.y - prop_size.y);
-    }
-    else if (point.x + prop_size.x < parent_rect.rb.x && point.y - prop_size.y > parent_rect.lt.y)
-    {
-        prop_pos.set(point.x, point.y - prop_size.y);
-    }
-    else
-        prop_pos.set(point.x, point.y);
-
-    SetWndPos(prop_pos);
+    Fvector2 at = point;
+    if (point.y + size.y > parent_rect.rb.y)
+        at.y = point.y - size.y >= parent_rect.lt.y ? point.y - size.y : parent_rect.rb.y - size.y;
+    at.x = std::max(std::min(at.x, parent_rect.rb.x - size.x), parent_rect.lt.x);
+    at.y = std::max(at.y, parent_rect.lt.y);
+    SetWndPos(at);
 
     inherited::Show(true);
     inherited::Enable(true);
@@ -185,7 +174,8 @@ bool CUIPropertiesBox::OnMouseAction(float x, float y, EUIMessages mouse_action)
 void CUIPropertiesBox::AutoUpdateSize()
 {
     Fvector2 sz = GetWndSize();
-    sz.y = m_UIListWnd.GetItemHeight() * m_UIListWnd.GetSize() + m_UIListWnd.GetVertIndent();
+    // a list higher than the screen turns
+    sz.y = std::min(m_UIListWnd.GetItemHeight() * m_UIListWnd.GetSize() + m_UIListWnd.GetVertIndent(), UI_BASE_HEIGHT);
     sz.x = float(m_UIListWnd.GetLongestLength() + m_UIListWnd.GetHorizIndent()) + 2;
     SetWndSize(sz);
     m_UIListWnd.SetWndSize(GetWndSize());
@@ -193,8 +183,6 @@ void CUIPropertiesBox::AutoUpdateSize()
 }
 
 CUIListBoxItem* CUIPropertiesBox::GetClickedItem() { return m_UIListWnd.GetSelectedItem(); }
-void CUIPropertiesBox::Update() { inherited::Update(); }
-void CUIPropertiesBox::Draw() { inherited::Draw(); }
 bool CUIPropertiesBox::OnKeyboardAction(int dik, EUIMessages keyboard_action)
 {
     if (inherited::OnKeyboardAction(dik, keyboard_action))

@@ -384,7 +384,7 @@ void CHudItem::GiveKeptPress()
 void CHudItem::render_item_3d_ui()
 {
     if (m_hud_ui)
-        m_hud_ui->Draw();
+        m_hud_ui->Paint();
 }
 
 bool CHudItem::render_item_3d_ui_query() { return m_hud_ui; }

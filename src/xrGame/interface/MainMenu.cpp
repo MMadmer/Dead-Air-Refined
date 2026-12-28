@@ -1,15 +1,17 @@
 #include "StdAfx.h"
 #include "interface/MainMenu.h"
+#include "interface/GameUI.h"
+#include "interface/sources/Sources.h"
 #include "item/da_gamepad_feedback.h"
 #include "interface/xms_menu_world.h"
-#include "interface/ui/UIBugReportWnd.h"
-#include "interface/ui/UIUpdateWnd.h"
-#include "interface/ui/UIMajorUpdateWnd.h"
+#include "xrInterface/Views/Services/UIBugReportWnd.h"
+#include "xrInterface/Views/Services/UIUpdateWnd.h"
+#include "xrInterface/Views/Services/UIMajorUpdateWnd.h"
 #include "xrServices/UpdateService.h"
-#include "interface/ui/UIContentWnd.h"
+#include "xrInterface/Views/Services/UIContentWnd.h"
 #include "xrServices/ContentService.h"
-#include "interface/ui/UIModsWnd.h"
-#include "interface/ui/UISaveIndicator.h"
+#include "xrInterface/Views/Services/UIModsWnd.h"
+#include "xrInterface/Views/Hud/UISaveIndicator.h"
 #include "xrServices/ModUpdateService.h"
 #include "xrServices/ModCatalog.h"
 #include "xrEngine/XR_IOConsole.h"
@@ -22,11 +24,10 @@
 #include "xrUICore/Buttons/UIBtnHint.h"
 #include "xrUICore/Cursor/UICursor.h"
 #include "xrCore/Debug/CrashReport.h"
-#include "xrCore/ProductVersion.h"
 #include "xrScriptEngine/script_engine.hpp"
 #include "xrServices/ModOptOut.h"
-#include "interface/ui/UIXmsScreenLayers.h"
-#include "interface/xms_screens.h"
+#include "xrInterface/Views/Menu/UIXmsScreenLayers.h"
+#include "xrInterface/Model/xms_screens.h"
 #include "level/xms_net.h"
 #include "xrCore/XMS/xms_catalog.h"
 
@@ -35,11 +36,11 @@
 #include "xrEngine/xr_input.h"
 #include "xrEngine/da_media.h"
 #include "xrServices/RemoteConfig.h"
-#include "interface/ui/UICommunityPanel.h"
-#include "interface/ui/UIInterfaceColorsWnd.h"
+#include "xrInterface/Model/Options.h"
+#include "xrInterface/Views/Menu/UIInterfaceColorsWnd.h"
+#include "xrInterface/Views/Menu/UIMenuCorner.h"
 #include "xrUICore/ComboBox/UIComboBox.h"
 #include "base/ai_space.h"
-#include "xrUICore/FontManager/FontManager.h"
 #include "xrUICore/Static/UIStatic.h"
 #include "xrUICore/ui_base.h"
 #include "xrUICore/ui_debug.h"
@@ -66,9 +67,8 @@ CMainMenu::CMainMenu()
     // starts on menu activation and the menu buttons are built on the first page load.
     ModOptOut::LoadFromConfig(ModsDisplayText);
     m_saveIndicator = std::make_unique<CUISaveIndicator>();
-    // the community panel and the services' addresses come from the mod's repository
+    // the links of the menu and the services' addresses come from the mod's repository
     RemoteConfig::Start();
-    m_communityPanel = std::make_unique<CUICommunityPanel>();
 
     CUIWindow::SetPPModeHandler(&SetWindowPPMode);
 
@@ -100,10 +100,14 @@ CMainMenu::CMainMenu()
 
     g_btnHint = xr_new<CUIButtonHint>();
     g_statHint = xr_new<CUIButtonHint>();
+    sources::attach_menu();
+    sources::attach_options();
 }
 
 CMainMenu::~CMainMenu()
 {
+    sources::detach_options();
+    sources::detach_menu();
     XmsMenuWorld::Hide();
     GEnv.Sound->stop_music(this);
 
@@ -211,6 +215,7 @@ void CMainMenu::Activate(bool bActivate)
             m_startDialog->HideDialog();
 
         CleanInternals();
+        m_shows_level = false;
         if (g_pGameLevel)
         {
             g_pGameLevel->SetUpdates(true);
@@ -269,6 +274,12 @@ bool CMainMenu::ReloadUI()
         return false;
     }
     m_startDialog->m_bWorkInPause = true;
+    if (!g_pGameLevel)
+    {
+        auto* corner = xr_new<CUIMenuCorner>();
+        corner->SetAutoDelete(true);
+        m_startDialog->AttachChild(corner);
+    }
     m_startDialog->ShowDialog(true);
     return true;
 }
@@ -276,13 +287,15 @@ bool CMainMenu::ReloadUI()
 bool CMainMenu::IsActive() const { return m_Flags.test(flActive); }
 bool CMainMenu::CanSkipSceneRendering()
 {
-    return IsActive() && !m_Flags.test(flGameSaveScreenshot) && !m_Flags.test(flFrameCapture) && !XmsMenuWorld::Shown();
+    return IsActive() && !m_Flags.test(flGameSaveScreenshot) && !m_Flags.test(flFrameCapture) && !ShowsWorld();
 }
 
-bool CMainMenu::ShowsWorld() const { return IsActive() && XmsMenuWorld::Shown(); }
+bool CMainMenu::ShowsWorld() const { return IsActive() && (m_shows_level || XmsMenuWorld::Shown()); }
 
 bool CMainMenu::TakesCleanFrame() const
 {
+    if (m_shows_level)
+        return true;
     const XmsScreens::Choice& choice = XmsScreens::CurrentMenu();
     return m_Flags.test(flFrameCapture) && choice.screen && choice.screen->game_frame;
 }
@@ -295,10 +308,6 @@ void CMainMenu::IR_OnActivate()
 void CMainMenu::IR_OnDeactivate()
 {
     MarkForemost(false);
-    // a release that will not come here: the panel forgets its press
-    m_communityPress = false;
-    if (m_communityPanel)
-        m_communityPanel->Hide();
 }
 
 // IInputReceiver
@@ -307,12 +316,6 @@ void CMainMenu::IR_OnMousePress(int btn)
     if (!IsActive())
         return;
 
-    // a link of the community panel is the panel's click, not the menu's
-    if (btn == MOUSE_1 && CommunityPanelShown() && m_communityPanel->OnMousePress())
-    {
-        m_communityPress = true;
-        return;
-    }
     IR_OnKeyboardPress(btn);
 };
 
@@ -321,12 +324,6 @@ void CMainMenu::IR_OnMouseRelease(int btn)
     if (!IsActive())
         return;
 
-    if (btn == MOUSE_1 && m_communityPress)
-    {
-        m_communityPress = false;
-        m_communityPanel->OnMouseRelease();
-        return;
-    }
     IR_OnKeyboardRelease(btn);
 };
 
@@ -467,15 +464,23 @@ void CMainMenu::IR_OnControllerTouch(Fvector2 move)
 bool CMainMenu::OnRenderPPUI_query()
 {
     return IsActive() && !m_Flags.test(flGameSaveScreenshot) && !m_Flags.test(flFrameCapture) && b_shniaganeed_pp &&
-        !XmsMenuWorld::Wanted();
+        !m_shows_level && !XmsMenuWorld::Wanted();
 }
+
+static void ReplaceBackdrop(bool replaced)
+{
+    if (std::exchange(g_ui_backdrop_replaced, replaced) != replaced)
+        UICanvas::Restyle();
+}
+
+void CMainMenu::OnTakesOver(bool stop_moves) { let_go_of_hands(stop_moves); }
 
 // Which screen and music this opening of the menu gets; the windows the menu makes next ask for it.
 void CMainMenu::ChooseScreen()
 {
     XmsScreens::Choice& choice = XmsScreens::CurrentMenu();
     choice = XmsScreens::Choose(g_pGameLevel ? XMS::ScreenPause : XMS::ScreenMenu, g_pGameLevel ? g_pGameLevel->name().c_str() : nullptr);
-    g_ui_backdrop_replaced = choice.module != nullptr;
+    ReplaceBackdrop(choice.module != nullptr);
     Msg("* [screens] %s: %s.%s, %u track(s)%s", g_pGameLevel ? "pause" : "menu", choice.module ? choice.module->id.c_str() : "game",
         choice.screen ? choice.screen->id.c_str() : "own", u32(choice.music.tracks.size()), choice.music.in_order ? ", in order" : "");
     if (!choice.module)
@@ -498,7 +503,7 @@ void CMainMenu::ForgetScreen()
     // drawn only under the menu, and a game's level takes its place (CGamePersistent::CreateLevel).
     if (g_pGameLevel)
         XmsMenuWorld::Hide();
-    g_ui_backdrop_replaced = false;
+    ReplaceBackdrop(false);
     if (m_screenLayers)
         m_screenLayers->Clear();
     // So does the music go on under the credits, till a game's level is made.
@@ -508,10 +513,10 @@ void CMainMenu::ForgetScreen()
 
 void CMainMenu::DrawScreen()
 {
-    if (!m_screenLayers || !m_screenLayers->Built())
+    if (m_shows_level || !m_screenLayers || !m_screenLayers->Built())
         return;
     m_screenLayers->FollowDisplay();
-    m_screenLayers->Draw();
+    m_layers_surface.Show(*m_screenLayers);
 }
 
 void CMainMenu::OnRender()
@@ -527,15 +532,13 @@ void CMainMenu::OnRender()
         return;
     }
     // Over a world the menu draws straight onto the frame the world was drawn into.
-    if (!XmsMenuWorld::Shown())
+    if (!ShowsWorld())
         GEnv.Render->RenderMenu();
     StartupProfileMenuRendered();
     if (!OnRenderPPUI_query())
     {
         DrawScreen();
         DoRenderDialogs();
-        DrawCommunityPanel();
-        DrawProductVersion();
         UI().RenderFont();
         m_saveIndicator->Render();
     }
@@ -555,8 +558,6 @@ void CMainMenu::OnRenderPPUI_main()
     {
         DrawScreen();
         DoRenderDialogs();
-        DrawCommunityPanel();
-        DrawProductVersion();
         UI().RenderFont();
         m_saveIndicator->Render();
     }
@@ -576,7 +577,7 @@ void CMainMenu::OnRenderPPUI_PP()
     UI().pp_start();
 
     for (auto& window : m_pp_draw_wnds)
-        window->Draw();
+        window->Paint();
 
     UI().pp_stop();
     StartupProfileMenuRendered();
@@ -597,8 +598,15 @@ void CMainMenu::OnFrame()
     // let go once a world is there and no game is: the world would stand still, its camera where the last one was.
     if (IsActive() && !g_pGameLevel && XmsMenuWorld::Shown() && Device.Paused())
         Device.Pause(FALSE, TRUE, FALSE, "menu world");
-    // A window over the main menu (the options, a new game, the mods, ...) has the level under it blurred.
-    if (IsActive() && XmsMenuWorld::Shown() && TopInputReceiver() && TopInputReceiver() != m_startDialog)
+    if (const bool level = IsActive() && g_pGameLevel && ui::options().sees_level; level != m_shows_level)
+    {
+        m_shows_level = level;
+        if (g_pGameLevel)
+            g_pGameLevel->SetDrawn(level);
+    }
+    // A window over the main menu (the options, a new game, the mods, ...) has the level under it blurred, unless it is
+    // looked at.
+    if (IsActive() && XmsMenuWorld::Shown() && !ui::options().sees_level && TopInputReceiver() && TopInputReceiver() != m_startDialog)
         g_pGamePersistent->AskBackdropBlur(Device.dwFrame);
     CDialogHolder::OnFrame();
 
@@ -895,96 +903,6 @@ void CMainMenu::CheckUpdateDialog()
         Msg("* Update notification shown");
         m_updateDialog->ShowDialog(true);
     }
-}
-
-bool CMainMenu::CommunityPanelShown()
-{
-    return m_communityPanel && g_dar_community_links && m_startDialog && TopInputReceiver() == m_startDialog;
-}
-
-void CMainMenu::DrawCommunityPanel()
-{
-    if (CommunityPanelShown())
-        m_communityPanel->Draw();
-    else if (m_communityPanel)
-        m_communityPanel->Hide();
-}
-
-void CMainMenu::DrawProductVersion()
-{
-    CGameFont* font = UI().Font().pFontGraffiti19Russian;
-    if (!font)
-        return;
-
-    font->SetAligment(CGameFont::alRight);
-    font->SetColor(color_rgba(135, 123, 116, 255));
-    font->OutI(0.97f, 0.927f, "%s v%s", DeadAirRefined::ProductName, DeadAirRefined::Version);
-
-    DrawModOptOutNotice();
-    DrawContentNotice();
-}
-
-void CMainMenu::DrawModOptOutNotice()
-{
-    if (!ModOptOut::AutoUpdateDisabled())
-        return;
-
-    CGameFont* font = UI().Font().pFontGraffiti19Russian;
-    if (!font)
-        return;
-
-    // Built once: the list only changes when a mod declares itself, which happens before
-    // the menu is on screen.
-    static shared_str cached_names;
-    static size_t cached_count = 0;
-    const auto& mods = ModOptOut::DisablingMods();
-    if (cached_count != mods.size())
-    {
-        cached_count = mods.size();
-        string4096 names{};
-        for (size_t i = 0; i < mods.size(); ++i)
-        {
-            if (i)
-                xr_strcat(names, ", ");
-            xr_strcat(names, mods[i].c_str());
-        }
-        cached_names = names;
-    }
-
-    // Bottom centre, below the version line, in red - the player must see that this
-    // installation no longer updates itself and why.
-    font->SetAligment(CGameFont::alCenter);
-    font->SetColor(color_rgba(220, 60, 50, 255));
-    font->OutI(0.0f, 0.965f, "%s %s", CStringTable().translate("ui_mm_auto_update_disabled").c_str(),
-        cached_names.c_str());
-    font->SetAligment(CGameFont::alRight);
-}
-
-void CMainMenu::DrawContentNotice()
-{
-    // The window says it all while it is up; the banner is for the menu behind other windows.
-    if (!ContentService::PlayBlocked() || (m_contentDialog && m_contentDialog->IsShown()))
-        return;
-
-    CGameFont* font = UI().Font().pFontGraffiti19Russian;
-    if (!font)
-        return;
-
-    // Above the version line, not below it. OutI maps y from [-1,1] onto the full height, so
-    // the three bottom lines sit 0.927 / 0.965 for version and mod opt-out; a fourth wedged
-    // between them would overlap the version glyph by most of its height. This one goes above.
-    font->SetAligment(CGameFont::alCenter);
-    font->SetColor(color_rgba(220, 60, 50, 255));
-    const ContentService::Snapshot snapshot = ContentService::GetSnapshot();
-    pcstr text = "ui_mm_content_incomplete";
-    if (snapshot.state == ContentService::State::Recovery || !snapshot.repairable)
-        text = "ui_mm_content_reinstall";
-    else if (snapshot.state == ContentService::State::Repairing)
-        text = "ui_mm_content_downloading";
-    else if (snapshot.state == ContentService::State::Repaired)
-        text = "ui_mm_content_restart";
-    font->OutI(0.0f, 0.870f, "%s", CStringTable().translate(text).c_str());
-    font->SetAligment(CGameFont::alRight);
 }
 
 void CMainMenu::DestroyInternal(bool bForce)

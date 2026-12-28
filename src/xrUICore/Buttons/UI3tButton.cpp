@@ -121,6 +121,7 @@ bool CUI3tButton::InitTexture(pcstr tex_name, bool fatal /*= true*/)
     xr_strcpy(tex_highlighted, tex_name);
     xr_strcat(tex_highlighted, "_h");
 
+    TakeLookOf(tex_enabled);
     return InitTexture(tex_enabled, tex_disabled, tex_touched, tex_highlighted, fatal);
 }
 
@@ -154,7 +155,6 @@ void CUI3tButton::SetTextureOffset(float x, float y)
     }
 }
 
-void CUI3tButton::Draw() { inherited::Draw(); }
 void CUI3tButton::DrawTexture()
 {
     // m_bTextureEnable only says the button has textures (InitTexture); a skin stands in for them
@@ -166,86 +166,26 @@ void CUI3tButton::DrawTexture()
         if (m_background)
         {
             m_background->SetStretchTexture(true);
-            m_background->Draw();
+            m_background->Paint();
         }
         else if (m_back_frameline)
-        {
-            m_back_frameline->Draw();
-        }
+            m_back_frameline->Paint();
     }
 }
 
-void CUI3tButton::Update()
+void CUI3tButton::Restate()
 {
-    inherited::Update();
+    const IBState state = !m_bIsEnabled ? S_Disabled :
+        GetButtonState() == BUTTON_PUSHED ? S_Touched : m_bCursorOverWindow ? S_Highlighted : S_Enabled;
 
     if (m_bTextureEnable)
     {
-        if (!m_bIsEnabled)
-        {
-            if (m_background)
-            {
-                m_background->SetCurrentState(S_Disabled);
-            }
-            else if (m_back_frameline)
-            {
-                m_back_frameline->SetCurrentState(S_Disabled);
-            }
-        }
-        else if (CUIButton::BUTTON_PUSHED == GetButtonState())
-        {
-            if (m_background)
-            {
-                m_background->SetCurrentState(S_Touched);
-            }
-            else if (m_back_frameline)
-            {
-                m_back_frameline->SetCurrentState(S_Touched);
-            }
-        }
-        else if (m_bCursorOverWindow)
-        {
-            if (m_background)
-            {
-                m_background->SetCurrentState(S_Highlighted);
-            }
-            else if (m_back_frameline)
-            {
-                m_back_frameline->SetCurrentState(S_Highlighted);
-            }
-        }
-        else
-        {
-            if (m_background)
-            {
-                m_background->SetCurrentState(S_Enabled);
-            }
-            else if (m_back_frameline)
-            {
-                m_back_frameline->SetCurrentState(S_Enabled);
-            }
-        }
+        if (m_background)
+            m_background->SetCurrentState(state);
+        else if (m_back_frameline)
+            m_back_frameline->SetCurrentState(state);
     }
-
-    u32 textColor;
-
-    if (!m_bIsEnabled)
-    {
-        textColor = m_bUseTextColor[S_Disabled] ? m_dwTextColor[S_Disabled] : m_dwTextColor[S_Enabled];
-    }
-    else if (CUIButton::BUTTON_PUSHED == GetButtonState())
-    {
-        textColor = m_bUseTextColor[S_Touched] ? m_dwTextColor[S_Touched] : m_dwTextColor[S_Enabled];
-    }
-    else if (m_bCursorOverWindow)
-    {
-        textColor = m_bUseTextColor[S_Highlighted] ? m_dwTextColor[S_Highlighted] : m_dwTextColor[S_Enabled];
-    }
-    else
-    {
-        textColor = m_dwTextColor[S_Enabled];
-    }
-
-    TextItemControl()->SetTextColor(textColor);
+    const bool own = state != S_Enabled && m_bUseTextColor[state];
+    TextItemControl()->SetTextColor(m_dwTextColor[own ? state : S_Enabled]);
     ApplySkinTextColor(false);
 }

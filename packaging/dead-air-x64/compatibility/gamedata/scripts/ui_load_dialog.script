@@ -1,0 +1,490 @@
+saved_game_extension	= ".scop"
+
+class "load_item" (CUIListBoxItem)
+function load_item:__init(height) super(height)
+	self.file_name		= "filename"
+
+	self:SetTextColor(GetARGB(255, 170, 170, 170))
+
+	self.fn = self:GetTextItem()
+	self.fn:SetFont(GetFontLetterica18Russian())
+	self.fn:SetEllipsis(true)
+end
+
+function load_item:__finalize()
+end
+
+class "load_dialog" (CUIScriptWnd)
+function load_dialog:__init() super()
+	self:InitControls()
+	self:InitCallBacks()
+end
+
+function load_dialog:__finalize()
+end
+
+function load_dialog:FillList()
+	self.list_box:RemoveAll()
+	local f		= getFS()
+	local flist = f:file_list_open_ex("$game_saves$",bit_or(FS.FS_ListFiles,FS.FS_RootOnly),"*"..saved_game_extension)
+	local f_cnt = flist:Size()
+
+	flist:Sort(FS.FS_sort_by_modif_down)
+
+	for	it=0, f_cnt-1 	do
+		local file		=	flist:GetAt(it)
+		local file_name = string.sub(file:NameFull(), 0, (string.len(file:NameFull()) - string.len(saved_game_extension)))
+		local date_time = "[" .. file:ModifDigitOnly() .. "]"
+		self:AddItemToList(file_name, date_time)
+	end
+
+	self:Choose(0)
+end
+
+-- The row by its number; past the last one the last is taken.
+function load_dialog:Choose(index)
+	local size = self.list_box:GetSize()
+	if size > 0 then
+		self.list_box:SetSelectedIndex(math.min(index, size - 1))
+	end
+	self:SetPadEntry(size > 0 and self.list_box:GetSelectedItem() or self.btn_back)
+	self:OnListItemSelected()
+end
+
+function load_dialog:InitControls()
+	self:SetWndRect			(Frect():set(0,0,1024,768))
+
+	local xml				= CScriptXmlInit()
+	local ctrl
+	xml:ParseFile			("ui_mm_load_dlg.xml")
+	self.xml				= xml
+
+	xml:InitStatic			("background",self)
+	-- A layout with a row for a save shows its picture there and behind the window; one without them, as the game's own once
+	-- was, tells of the chosen save beside the list.
+	self.pictured			= xml:NodeExist("save_row") and xml:NodeExist("shot")
+	if self.pictured then
+		self.shot			= xml:InitSaveShot("shot",self)
+	end
+
+	ctrl					= CUIWindow()
+	xml:InitWindow			("file_item:main",0,ctrl)
+
+	self.file_item_main_sz	= vector2():set(ctrl:GetWidth(),ctrl:GetHeight())
+
+	xml:InitWindow			("file_item:fn",0,ctrl)
+	self.file_item_fn_sz	= vector2():set(ctrl:GetWidth(),ctrl:GetHeight())
+
+	xml:InitWindow			("file_item:fd",0,ctrl)
+	self.file_item_fd_sz	= vector2():set(ctrl:GetWidth(),ctrl:GetHeight())
+
+	self.form				= xml:InitStatic("form",self)
+
+	xml:InitStatic			("form:caption",self.form)
+
+	self.picture			= xml:InitStatic("form:picture",self.form)
+	self.file_caption 		= xml:InitTextWnd("form:file_caption",self.form)
+	self.file_data			= xml:InitTextWnd("form:file_data",self.form)
+	self.picture:Show		(not self.pictured)
+	self.file_caption:Show	(not self.pictured)
+	self.file_data:Show		(not self.pictured)
+
+	self.list_box			= xml:InitListBox("form:list",self.form)
+
+	self.list_box:ShowSelectedItem	(true)
+	self:Register			(self.list_box, "list_window")
+	self:SetPadPages		(self.list_box)
+
+	self.btn_load			= xml:Init3tButton("form:btn_load",	self.form)
+	self:Register			(self.btn_load, "button_load")
+
+	self.btn_del			= xml:Init3tButton("form:btn_delete",	self.form)
+	self:Register			(self.btn_del, "button_del")
+
+	self.btn_back			= xml:Init3tButton("form:btn_cancel",	self.form)
+	self:Register			(self.btn_back, "button_back")
+
+	self.message_box		= CUIMessageBoxEx()
+	self:Register			(self.message_box,"message_box")
+end
+
+function load_dialog:InitCallBacks()
+	self:AddCallback("button_load",		ui_events.BUTTON_CLICKED,             self.OnButton_load_clicked,	self)
+	self:AddCallback("button_back",		ui_events.BUTTON_CLICKED,             self.OnButton_back_clicked,	self)
+	self:AddCallback("button_del",		ui_events.BUTTON_CLICKED,             self.OnButton_del_clicked,	self)
+	self:AddCallback("message_box",		ui_events.MESSAGE_BOX_YES_CLICKED,    self.OnMsgYes,				self)
+	self:AddCallback("message_box",		ui_events.MESSAGE_BOX_OK_CLICKED,	  self.OnMsgYes,				self)
+	self:AddCallback("message_box",		ui_events.MESSAGE_BOX_NO_CLICKED,	  self.OnMsgNo,					self)
+	self:AddCallback("message_box",		ui_events.MESSAGE_BOX_CANCEL_CLICKED, self.OnMsgNo,					self)
+
+	self:AddCallback("list_window", ui_events.LIST_ITEM_SELECT, 			  self.OnListItemSelected,		self)
+	self:AddCallback("list_window", ui_events.LIST_ITEM_CLICKED, 			  self.OnListItemClicked,		self)
+	self:AddCallback("list_window", ui_events.WINDOW_LBUTTON_DB_CLICK,		  self.OnListItemDbClicked,		self)
+end
+
+function file_exist(fname)
+	local f = getFS();
+	local flist = f:file_list_open_ex("$game_saves$",bit_or(FS.FS_ListFiles,FS.FS_RootOnly) , fname)
+	local f_cnt = flist:Size()
+
+	if f_cnt > 0 then
+		return true
+	else
+		return false
+	end
+end
+
+function delete_save_game(filename)
+
+	local save_file		= filename .. saved_game_extension
+	local dds_file		= filename .. ".dds"
+
+	local f = getFS()
+
+	f:file_delete("$game_saves$",save_file)
+
+	if file_exist(dds_file) then
+		f:file_delete("$game_saves$", dds_file)
+	end
+
+	if (file_exist(filename..".scoc")) then
+		f:file_delete("$game_saves$",filename..".scoc")
+	end
+end
+
+function AddTimeDigit(str, dig)
+	if (dig > 9) then
+		str = str .. dig
+	else
+		str = str .. "0" .. dig
+	end
+
+	return str
+
+end
+
+function file_data(fname)
+	local f = getFS();
+	local flist = f:file_list_open_ex("$game_saves$",bit_or(FS.FS_ListFiles,FS.FS_RootOnly) , fname .. saved_game_extension)
+	local f_cnt = flist:Size()
+
+	if f_cnt > 0 then
+		local file		=	flist:GetAt(0)
+		local sg = CSavedGameWrapper(fname)
+
+		local y,m,d,h,min,sec,ms = 0,0,0,0,0,0,0
+		y,m,d,h,min,sec,ms = sg:game_time():get(y,m,d,h,min,sec,ms)
+
+
+		local date_time = ""
+
+		date_time = AddTimeDigit(date_time, h)
+		date_time = date_time .. ":"
+		date_time = AddTimeDigit(date_time, min)
+		date_time = date_time .. " "
+		date_time = AddTimeDigit(date_time, m)
+		date_time = date_time .. "/"
+		date_time = AddTimeDigit(date_time, d)
+		date_time = date_time .. "/"
+
+		date_time = date_time .. y
+
+
+		--string.format("[%d/%d/%d %d]",m,d,h,min,y)
+		local health = string.format("\\n%s %d%s", game.translate_string("st_ui_health_sensor"),sg:actor_health()*100,"%")
+
+		return game.translate_string("st_level") .. ": " .. game.translate_string(sg:level_name()) .. "\\n" .. game.translate_string("ui_inv_time")..": " .. date_time .. health
+	else
+		return "no file data"
+	end
+end
+
+-- What is chosen stands behind the window; the mouse, the keyboard and the gamepad choose alike.
+function load_dialog:OnListItemSelected()
+	local item = self:Chosen()
+	if self.pictured then
+		self.shot:SetSave(item and item.fn:GetText() or "")
+	else
+		self:TellOfChosen(item)
+	end
+	self:DimButtons()
+end
+
+function load_dialog:Chosen()
+	if self.list_box:GetSize() > 0 then
+		return self.list_box:GetSelectedItem()
+	end
+end
+
+-- What a save begins with is read while the list already stands: a damaged one shows itself a moment later.
+function load_dialog:DimButtons()
+	local item = self:Chosen()
+	self.btn_load:Enable(item ~= nil and not (item.row and item.row:Damaged()))
+	self.btn_del:Enable(item ~= nil)
+end
+
+function load_dialog:Update()
+	CUIScriptWnd.Update(self)
+	if self.pictured then
+		self:DimButtons()
+	end
+end
+
+function load_dialog:TellOfChosen(item)
+	local r = self.picture:GetTextureRect()
+	if item == nil then
+		self.file_caption:SetText	("")
+		self.file_data:SetText		("")
+		self.picture:InitTexture	("ui\\ui_noise")
+	else
+		local item_text				= item.fn:GetText()
+		self.file_caption:SetText	(item_text)
+		self.file_caption:SetEllipsis(true)
+		self.file_data:SetText		(file_data(item_text))
+		self.picture:InitTexture	(file_exist(item_text .. ".dds") and item_text or "ui\\ui_noise")
+	end
+	self.picture:SetTextureRect(Frect():set(r.x1,r.y1,r.x2,r.y2))
+end
+
+function load_dialog:OnListItemClicked()
+	local item = self:Chosen()
+	if item == nil then return end
+
+	local item_text = item.fn:GetText()
+	if file_exist(item_text .. saved_game_extension) ~= true then
+		self:Forget(item)
+		return
+	end
+
+	if (__show_scoc_debug) then
+		__show_scoc_debug = nil
+		write_scoc_as_text(item_text)
+		return
+	end
+
+	-- A stands for the double click.
+	if gamepad_in_use() then
+		self:OnButton_load_clicked()
+	end
+end
+
+-- Its row leaves the list, and the next one is chosen.
+function load_dialog:Forget(item)
+	local index = self.list_box:GetSelectedIndex()
+	self.list_box:RemoveItem(item)
+	self:Choose(index)
+end
+
+function write_scoc_as_text(name)
+	local fname = name .. ".scoc"
+	if not file_exist(fname) then
+		return
+	end 
+
+	local path = getFS():update_path('$game_saves$', '')
+	local f = io.open(path..fname,"rb")
+	if not (f) then 
+		return
+	end
+	local data = f:read("*all")
+	f:close()
+	if (data) then 
+		local m_data = marshal.decode(data)
+		local output = io.open(path..name..".lua","wb")
+		if (output) then 
+			output:write(alun_utils.print_table(m_data,nil,true) or "")
+			output:close()
+			local msg = strformat("%s.scoc has be converted to *.lua",name)
+			ui_dyn_msg_box.msg_box_ui("message_box_ok",true,msg)
+		end 
+	end
+end
+
+function load_dialog:OnListItemDbClicked()
+	self:OnButton_load_clicked()
+end
+
+function load_dialog:OnMsgYes()
+	self:Mark(false)
+
+	local item = self:Chosen()
+	if item == nil then return end
+
+	if self.msgbox_id == 1 then
+		delete_save_game(item.fn:GetText())
+		self:Forget(item)
+	elseif self.msgbox_id == 2 then
+		self:load_game_internal()
+	end
+
+	self.msgbox_id = 0
+end
+
+function load_dialog:OnMsgNo()
+	self:Mark(false)
+	self.msgbox_id = 0
+end
+
+-- The save a question is about.
+function load_dialog:Mark(marked)
+	local item = self:Chosen()
+	if item and item.row then
+		item.row:SetMarked(marked)
+	end
+end
+
+-- Asks beside the list: what the question is about stays in view.
+function ask_beside(form, box, template)
+	box:InitMessageBox(template)
+	local left = form:GetWndPos().x + form:GetWidth()
+	if left + box:GetWidth() <= 1024 then
+		box:SetWndPos(vector2():set((left + 1024 - box:GetWidth()) / 2, box:GetWndPos().y))
+	end
+	box:ShowDialog(true)
+end
+
+function load_dialog:load_game_internal()
+	local console = get_console()
+
+	if self.list_box:GetSize()==0 then return end
+
+	local index = self.list_box:GetSelectedIndex()
+
+	if index == -1 then return end
+
+	local item  = self.list_box:GetItemByIndex(index)
+
+	local fname = item.fn:GetText()
+
+	if (alife() == nil) then
+		console:execute	("disconnect")
+		console:execute	("start server(" .. fname .. "/single/alife/load) client(localhost)")
+	else
+		console:execute	("load " .. fname)
+	end
+end
+
+function load_dialog:OnButton_load_clicked()
+	local item		= self:Chosen()
+	if item == nil or (item.row and item.row:Damaged()) then
+		return
+	end
+
+	if ( not valid_saved_game(item.fn:GetText()) ) then
+		self.msgbox_id						= 0
+		ask_beside							(self.form, self.message_box, "message_box_invalid_saved_game")
+		return
+	end
+
+	if (alife() == nil) then
+		self:load_game_internal				()
+		return
+	end
+
+	if ( (db.actor ~= nil) and (db.actor:alive() == false) ) then
+		self:load_game_internal				()
+		return
+	end
+
+	self.msgbox_id							= 2
+	ask_beside								(self.form, self.message_box, "message_box_confirm_load_save")
+end
+
+function load_dialog:OnButton_back_clicked()
+	self.owner:ShowDialog(true)
+	self:HideDialog()
+	self.owner:Show						(true)
+	-- the pictures are let go with the rows
+	self.list_box:RemoveAll				()
+	self:OnListItemSelected				()
+end
+
+function load_dialog:OnButton_del_clicked()
+	if self:Chosen() == nil then return end
+
+	self.msgbox_id = 1
+	self:Mark(true)
+	ask_beside(self.form, self.message_box, "message_box_delete_file_name")
+end
+
+-- One row up or down, kept in view.
+function step_list(list, way)
+	local index = list:GetSelectedIndex() + way
+	if index < 0 or index >= list:GetSize() then
+		return false
+	end
+	list:SetSelectedIndex(index)
+
+	local high = list:GetItemHeight()
+	local top, at = index * high, list:GetCurrentScrollPos()
+	if top < at then
+		list:SetScrollPos(top)
+	elseif top + high > at + list:GetHeight() then
+		list:SetScrollPos(top + high - list:GetHeight())
+	end
+	return true
+end
+
+function load_dialog:OnKeyboard(dik, keyboard_action)  --virtual function
+	local pressed = keyboard_action == ui_events.WINDOW_KEY_PRESSED
+	-- A over the other buttons is theirs, though it stands for loading elsewhere: what is not taken here the game presses itself.
+	if pressed and gamepad_in_use() and dik_to_bind(dik, key_bindings_context.ui) == key_bindings.kUI_ACCEPT
+		and (self.btn_del:IsCursorOverWindow() or self.btn_back:IsCursorOverWindow()) then
+		return false
+	end
+	if (DEV_DEBUG) and (dik == DIK_keys.DIK_LCONTROL) then
+		if pressed then
+			__show_scoc_debug = true
+		elseif keyboard_action == ui_events.WINDOW_KEY_RELEASED then
+			__show_scoc_debug = nil
+		end
+	end
+
+	if CUIScriptWnd.OnKeyboard(self,dik,keyboard_action) then
+		return true
+	end
+	if not pressed then
+		return false
+	end
+
+	if dik_to_bind(dik) == key_bindings.kQUIT then
+		self:OnButton_back_clicked()
+	elseif (dik == DIK_keys.DIK_RETURN) then
+		self:OnButton_load_clicked()
+	elseif (dik == DIK_keys.DIK_DELETE) then
+		self:OnButton_del_clicked()
+	elseif (dik == DIK_keys.DIK_UP) or (dik == DIK_keys.DIK_DOWN) then
+		if step_list(self.list_box, dik == DIK_keys.DIK_UP and -1 or 1) then
+			self:OnListItemSelected()
+		end
+	else
+		return false
+	end
+	return true
+end
+
+function load_dialog:AddItemToList(file_name, date_time)
+
+	local _itm			= load_item(self.file_item_main_sz.y)
+
+	_itm:SetWndSize		(self.file_item_main_sz)
+
+	_itm.fn:SetWndPos	(vector2():set(0,0))
+	_itm.fn:SetWndSize	(self.file_item_fn_sz)
+	_itm.fn:SetText		(file_name)
+
+	_itm.fage			= _itm:AddTextField(date_time, self.file_item_fd_sz.x)
+	_itm.fage:SetFont	(GetFontLetterica16Russian())
+	_itm.fage:SetWndPos	(vector2():set(self.file_item_fn_sz.x+4, 0))
+	_itm.fage:SetWndSize(self.file_item_fd_sz)
+
+	-- The words stay the row's name for the scripts.
+	if self.pictured then
+		_itm.fn:Show	(false)
+		_itm.fage:Show	(false)
+		_itm.row		= self.xml:InitSaveRow("save_row", _itm)
+		_itm.row:SetSave(file_name)
+	end
+
+	self.list_box:AddExistingItem(_itm)
+end

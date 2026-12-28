@@ -1,0 +1,507 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="ui_mm_page_picture">
+        <text>Изображение</text>
+    </string>
+    <string id="ui_mm_page_weather">
+        <text>Погода</text>
+    </string>
+    <string id="ui_mm_page_hud">
+        <text>HUD</text>
+    </string>
+    <string id="ui_mm_page_interface">
+        <text>Интерфейс</text>
+    </string>
+    <string id="ui_mm_page_gamepad">
+        <text>Геймпад</text>
+    </string>
+    <string id="ui_mm_page_other">
+        <text>Прочее</text>
+    </string>
+    <string id="ui_mm_grp_hdr">
+        <text>HDR</text>
+    </string>
+    <string id="ui_mm_grp_camera">
+        <text>Камера</text>
+    </string>
+    <string id="ui_mm_grp_rules">
+        <text>Правила</text>
+    </string>
+    <string id="ui_mm_grp_events">
+        <text>События Зоны</text>
+    </string>
+    <string id="ui_mm_grp_character">
+        <text>Персонаж</text>
+    </string>
+    <string id="ui_mm_grp_climate">
+        <text>Климат</text>
+    </string>
+    <string id="ui_mm_grp_periods">
+        <text>Погода по локациям</text>
+    </string>
+    <string id="ui_mm_grp_hud">
+        <text>На экране</text>
+    </string>
+    <string id="ui_mm_grp_fight">
+        <text>В бою</text>
+    </string>
+    <string id="ui_mm_grp_messages">
+        <text>Сообщения</text>
+    </string>
+    <string id="ui_mm_grp_look">
+        <text>Оформление</text>
+    </string>
+    <string id="ui_mm_grp_marks">
+        <text>Значки на карте</text>
+    </string>
+    <string id="ui_mm_grp_tips">
+        <text>Подсказки</text>
+    </string>
+    <string id="ui_mm_grp_press">
+        <text>По нажатию</text>
+    </string>
+    <string id="ui_mm_grp_sticks">
+        <text>Стики</text>
+    </string>
+    <string id="ui_mm_grp_aiming">
+        <text>Прицеливание</text>
+    </string>
+    <string id="ui_mm_grp_recoil">
+        <text>Отдача и свет</text>
+    </string>
+    <string id="ui_mm_grp_glyphs">
+        <text>Кнопки</text>
+    </string>
+    <string id="ui_mm_grp_program">
+        <text>Программа</text>
+    </string>
+    <string id="ui_mm_grp_menu">
+        <text>Меню и загрузка</text>
+    </string>
+    <string id="ui_mm_grp_kb_grp_inventory">
+        <text>Снаряжение и КПК</text>
+    </string>
+    <string id="ui_mm_da_monitor">
+        <text>Монитор</text>
+    </string>
+    <string id="ui_mm_da_fps_limit">
+        <text>Ограничение частоты кадров</text>
+    </string>
+    <string id="ui_mm_da_vsync">
+        <text>Вертикальная синхронизация</text>
+    </string>
+    <string id="ui_mm_da_fps_counter">
+        <text>Счётчик кадров</text>
+    </string>
+    <string id="ui_mm_da_upscaler">
+        <text>Масштабирование</text>
+    </string>
+    <string id="ui_mm_da_upscale_quality">
+        <text>Качество масштабирования</text>
+    </string>
+    <string id="ui_mm_da_color_preset">
+        <text>Пресет цвета</text>
+    </string>
+    <string id="ui_mm_da_fov">
+        <text>Угол обзора</text>
+    </string>
+    <string id="ui_mm_da_hud_fov">
+        <text>Угол обзора оружия</text>
+    </string>
+    <string id="ui_mm_da_sun_shafts">
+        <text>Солнечные лучи</text>
+    </string>
+    <string id="ui_mm_da_bloom">
+        <text>Свечение</text>
+    </string>
+    <string id="ui_mm_da_lens_flare">
+        <text>Блики солнца</text>
+    </string>
+    <string id="ui_mm_da_captions_large">
+        <text>Крупные буквы</text>
+    </string>
+    <string id="ui_mm_da_captions_back">
+        <text>Подложка</text>
+    </string>
+    <string id="ui_mm_da_mouse_sense">
+        <text>Чувствительность</text>
+    </string>
+    <string id="ui_mm_da_invert_mouse">
+        <text>Инверсия</text>
+    </string>
+    <string id="ui_mm_da_aim_toggle">
+        <text>Прицеливание</text>
+    </string>
+    <string id="ui_mm_da_crouch_toggle">
+        <text>Приседание</text>
+    </string>
+    <string id="ui_mm_da_kb_custom3">
+        <text>Следовать к точке</text>
+    </string>
+    <string id="ui_mm_pad_outer">
+        <text>Мёртвая зона у края</text>
+    </string>
+    <string id="ui_mm_pad_ui_stick">
+        <text>Левый стик в окнах</text>
+    </string>
+    <string id="ui_mm_da_only_campfire">
+        <text>Сохранение только у костра</text>
+    </string>
+    <string id="ui_mm_da_use_battery">
+        <text>Расход батарей</text>
+    </string>
+    <string id="ui_mm_da_lootmoney">
+        <text>Деньги с убитых</text>
+    </string>
+    <string id="ui_mm_da_fast_travel">
+        <text>Быстрые переходы</text>
+    </string>
+    <string id="ui_mm_da_rain_douses_fires">
+        <text>Дождь гасит костры</text>
+    </string>
+    <string id="ui_mm_da_quicksave_cnt">
+        <text>Число быстрых сохранений</text>
+    </string>
+    <string id="ui_mm_da_release_dropped_items">
+        <text>Уборка брошенных вещей</text>
+    </string>
+    <string id="ui_mm_da_fallout">
+        <text>Опасные осадки</text>
+    </string>
+    <string id="ui_mm_da_multi_item_pickup">
+        <text>Подбор удержанием клавиши</text>
+    </string>
+    <string id="ui_mm_da_unload_ammo">
+        <text>Разряжать подобранное оружие</text>
+    </string>
+    <string id="ui_mm_da_aim_animation">
+        <text>Толчок при вскидывании</text>
+    </string>
+    <string id="ui_mm_da_hand_animation">
+        <text>Рука на дверях и кнопках</text>
+    </string>
+    <string id="ui_mm_da_first_person_death">
+        <text>Смерть от первого лица</text>
+    </string>
+    <string id="ui_mm_da_season_daylight">
+        <text>Длина дня по сезону</text>
+    </string>
+    <string id="ui_mm_da_hud_draw">
+        <text>Показывать HUD</text>
+    </string>
+    <string id="ui_mm_da_hud_vitals">
+        <text>Состояние игрока</text>
+    </string>
+    <string id="ui_mm_da_hud_belt">
+        <text>Пояс артефактов</text>
+    </string>
+    <string id="ui_mm_da_mask_hud">
+        <text>Стекло шлема и маски</text>
+    </string>
+    <string id="ui_mm_da_hud_safe_area">
+        <text>Поля экрана</text>
+    </string>
+    <string id="ui_mm_da_crosshair">
+        <text>Вид прицела</text>
+    </string>
+    <string id="ui_mm_da_dyn_crosshair">
+        <text>Динамический прицел</text>
+    </string>
+    <string id="ui_mm_da_tips">
+        <text>Сведения о цели</text>
+    </string>
+    <string id="ui_mm_da_enemy_health">
+        <text>Здоровье противника</text>
+    </string>
+    <string id="ui_mm_da_ground_items">
+        <text>Сообщения о подборе</text>
+    </string>
+    <string id="ui_mm_da_dynamic_news">
+        <text>Новости Зоны</text>
+    </string>
+    <string id="ui_mm_da_letterbox">
+        <text>Чёрные полосы в сценах</text>
+    </string>
+    <string id="ui_mm_da_photomode">
+        <text>Размытие дали</text>
+    </string>
+    <string id="ui_mm_da_radio_mod">
+        <text>Радиоприёмники в лагерях</text>
+    </string>
+    <string id="ui_mm_da_theme">
+        <text>Тема</text>
+    </string>
+    <string id="ui_mm_da_ui_scale">
+        <text>Масштаб интерфейса</text>
+    </string>
+    <string id="ui_mm_da_marks_caches">
+        <text>Тайники</text>
+    </string>
+    <string id="ui_mm_da_marks_places">
+        <text>Аномальные зоны</text>
+    </string>
+    <string id="ui_mm_da_marks_side_tasks">
+        <text>Попутные задания</text>
+    </string>
+    <string id="ui_mm_da_marks_people">
+        <text>Важные объекты</text>
+    </string>
+    <string id="ui_mm_da_lessons">
+        <text>Подсказки обучения</text>
+    </string>
+    <string id="ui_mm_da_lessons_forget">
+        <text>Показанные подсказки</text>
+    </string>
+    <string id="ui_mm_da_inv_hotkeys">
+        <text>Клавиши рядом с рюкзаком</text>
+    </string>
+    <string id="ui_mm_da_language">
+        <text>Язык</text>
+    </string>
+    <string id="ui_mm_da_loading_stages">
+        <text>Этапы загрузки</text>
+    </string>
+    <string id="ui_mm_af_task_short">
+        <text>Задание</text>
+    </string>
+    <string id="ui_mm_localization_rus">
+        <text>Русский</text>
+    </string>
+    <string id="ui_mm_localization_eng">
+        <text>English</text>
+    </string>
+    <string id="ui_mm_color_preset_neutral">
+        <text>Нейтральный</text>
+    </string>
+    <string id="ui_mm_color_preset_dead_air">
+        <text>Dead Air</text>
+    </string>
+    <string id="ui_mm_color_preset_dead_air_098a">
+        <text>Dead Air 0.98a</text>
+    </string>
+    <string id="ui_mm_color_preset_vivid">
+        <text>Насыщенный</text>
+    </string>
+    <string id="ui_mm_color_preset_dull">
+        <text>Тусклый</text>
+    </string>
+    <string id="ui_mm_color_preset_cold">
+        <text>Холодный</text>
+    </string>
+    <string id="st_opt_hdr_system">
+        <text>Как в Windows</text>
+    </string>
+    <string id="st_opt_none">
+        <text>Нет</text>
+    </string>
+    <string id="st_opt_own_one">
+        <text>Свой</text>
+    </string>
+    <string id="st_opt_own_many">
+        <text>Свои</text>
+    </string>
+    <string id="st_opt_crosshair_strokes">
+        <text>Штрихи</text>
+    </string>
+    <string id="st_opt_crosshair_dot">
+        <text>Точка</text>
+    </string>
+    <string id="st_opt_lessons_again">
+        <text>Повторить</text>
+    </string>
+    <string id="st_opt_pad_stick_steps">
+        <text>По элементам</text>
+    </string>
+    <string id="st_opt_pad_stick_cursor">
+        <text>Курсор</text>
+    </string>
+    <string id="st_opt_hertz">
+        <text>Гц</text>
+    </string>
+    <string id="st_opt_decimal">
+        <text>,</text>
+    </string>
+    <string id="st_opt_defaults">
+        <text>По умолчанию</text>
+    </string>
+    <string id="st_opt_sample_speech">
+        <text>Сталкер: Тихо. Впереди кто-то есть.</text>
+    </string>
+    <string id="st_opt_sample_sound">
+        <text>[скрип двери]</text>
+    </string>
+    <string id="st_da_key_press">
+        <text>Нажмите…</text>
+    </string>
+    <string id="st_da_key_remove">
+        <text>Убрать клавишу</text>
+    </string>
+    <string id="ui_mm_ask_apply">
+        <text>Применить изменения?</text>
+    </string>
+    <string id="ui_mm_ask_leave">
+        <text>Не применять</text>
+    </string>
+    <string id="ui_mm_ask_defaults">
+        <text>Вернуть настройки по умолчанию?</text>
+    </string>
+    <string id="ui_mm_ask_restore">
+        <text>Вернуть</text>
+    </string>
+    <string id="ui_mm_ask_restart">
+        <text>Перезапустить игру?</text>
+    </string>
+    <string id="ui_mm_ask_restart_now">
+        <text>Перезапустить</text>
+    </string>
+    <string id="ui_mm_ask_later">
+        <text>Позже</text>
+    </string>
+    <string id="ui_mm_ask_keep_screen">
+        <text>Сохранить изменения?</text>
+    </string>
+    <string id="ui_mm_ask_keep">
+        <text>Сохранить</text>
+    </string>
+    <string id="st_da_x64_video_hint_monitor">
+        <text>Монитор, на котором открывается игра.</text>
+    </string>
+    <string id="st_da_x64_video_hint_fps_counter">
+        <text>Частота кадров в углу экрана.</text>
+    </string>
+    <string id="st_da_x64_video_hint_upscaler">
+        <text>Кадр рисуется мельче экрана и достраивается до него: больше кадров в секунду ценой части чёткости.</text>
+    </string>
+    <string id="st_da_x64_video_hint_upscale_quality">
+        <text>Чем ниже качество, тем мельче рисуется кадр и выше частота кадров.</text>
+    </string>
+    <string id="st_da_x64_video_hint_upscale_quality_off">
+        <text>Доступно, когда включено масштабирование.</text>
+    </string>
+    <string id="st_da_x64_video_hint_color_preset">
+        <text>Готовый набор цветов изображения. Виден сразу.</text>
+    </string>
+    <string id="st_da_x64_video_hint_lens_flare">
+        <text>Блики в объективе, когда солнце в кадре.</text>
+    </string>
+    <string id="st_da_x64_sound_hint_captions_large">
+        <text>Субтитры и подписи к звукам крупными буквами.</text>
+    </string>
+    <string id="st_da_x64_sound_hint_captions_back">
+        <text>Тёмная подложка под субтитрами.</text>
+    </string>
+    <string id="st_da_x64_sound_hint_no_subtitles">
+        <text>Доступно, когда включены субтитры.</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_outer">
+        <text>За сколько до края отклонение стика считается полным. Увеличьте, если стик не доходит до полной скорости.</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_ui_stick">
+        <text>Что делает левый стик в окнах: переходит по элементам или ведёт курсор.</text>
+    </string>
+    <string id="st_da_x64_controls_hint_no_gyro">
+        <text>В подключённом геймпаде нет гироскопа.</text>
+    </string>
+    <string id="st_da_x64_controls_hint_pad_gyro_off">
+        <text>Доступно, когда включён гироскоп.</text>
+    </string>
+    <string id="st_da_x64_controls_hint_no_light">
+        <text>В подключённом геймпаде нет световой панели.</text>
+    </string>
+    <string id="st_da_x64_controls_hint_no_triggers">
+        <text>В подключённом геймпаде нет адаптивных триггеров.</text>
+    </string>
+    <string id="st_da_x64_weather_hint_season_daylight">
+        <text>Зимой день короче, летом длиннее.</text>
+    </string>
+    <string id="ui_mm_moon_phase_hint">
+        <text>Фаза луны на небе: сменяется по лунному циклу или всегда одна.</text>
+    </string>
+    <string id="ui_mm_weather_window_hint">
+        <text>Настройки событий и погоды в отдельном окне.</text>
+    </string>
+    <string id="ui_mm_rain_douses_fires_hint">
+        <text>Костры под открытым небом гаснут в дождь.</text>
+    </string>
+    <string id="ui_mm_multi_item_pickup_hint">
+        <text>Пока клавиша зажата, подбирается всё, что рядом.</text>
+    </string>
+    <string id="ui_mm_unload_ammo_hint">
+        <text>Патроны из подобранного оружия сразу попадают в рюкзак.</text>
+    </string>
+    <string id="ui_mm_first_person_death_hint">
+        <text>Камера остаётся в глазах персонажа.</text>
+    </string>
+    <string id="ui_mm_hud_draw_hint">
+        <text>Показатели, карта и прицел на экране.</text>
+    </string>
+    <string id="ui_mm_hud_vitals_hint">
+        <text>Здоровье, выносливость и патроны. «При необходимости»: видны, когда меняются.</text>
+    </string>
+    <string id="ui_mm_hud_belt_hint">
+        <text>Артефакты на поясе видны на экране.</text>
+    </string>
+    <string id="ui_mm_hud_safe_area_hint">
+        <text>Отступ показателей от краёв экрана.</text>
+    </string>
+    <string id="ui_mm_crosshair_hint">
+        <text>Прицел в центре экрана.</text>
+    </string>
+    <string id="ui_mm_no_crosshair_hint">
+        <text>Доступно, когда прицел включён.</text>
+    </string>
+    <string id="ui_mm_theme_hint">
+        <text>Цвета всех окон. Собственные цвета при выборе темы сбрасываются.</text>
+    </string>
+    <string id="ui_mm_ui_scale_hint">
+        <text>Размер окон, надписей и показателей.</text>
+    </string>
+    <string id="ui_mm_marks_caches_hint">
+        <text>Известные вам тайники на карте.</text>
+    </string>
+    <string id="ui_mm_marks_places_hint">
+        <text>Аномальные зоны на карте.</text>
+    </string>
+    <string id="ui_mm_marks_side_tasks_hint">
+        <text>Метки всех заданий, а не только текущего.</text>
+    </string>
+    <string id="ui_mm_marks_people_hint">
+        <text>Торговцы, техники, проводники и другие важные места на карте.</text>
+    </string>
+    <string id="ui_mm_marks_hint_off">
+        <text>Доступно во время игры.</text>
+    </string>
+    <string id="ui_mm_lessons_hint">
+        <text>Короткие подсказки, когда вы делаете что-то впервые.</text>
+    </string>
+    <string id="ui_mm_lessons_forget_hint">
+        <text>Все подсказки появятся снова.</text>
+    </string>
+    <string id="ui_mm_inv_hotkeys_hint">
+        <text>Ячейки с назначенными клавишами рядом с рюкзаком.</text>
+    </string>
+    <string id="ui_mm_loading_stages_hint">
+        <text>Экран загрузки называет, что загружается.</text>
+    </string>
+    <string id="ui_mm_zone_speed_hint_off">
+        <text>Скорость задаёт выбранный режим игры.</text>
+    </string>
+    <string id="st_da_colors_tpl_buy">
+        <text>Купить</text>
+    </string>
+    <string id="st_da_theme_ash">
+        <text>Пепел</text>
+    </string>
+    <string id="st_da_theme_rust">
+        <text>Ржавчина</text>
+    </string>
+    <string id="st_da_theme_khaki">
+        <text>Хаки</text>
+    </string>
+    <string id="st_da_theme_steel">
+        <text>Сталь</text>
+    </string>
+    <string id="st_cap_af_moon_options">
+        <text>Луна</text>
+    </string>
+</string_table>

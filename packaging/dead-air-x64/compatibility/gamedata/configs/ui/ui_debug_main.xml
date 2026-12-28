@@ -1,0 +1,479 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\developer_layout.py: change it there. -->
+<w>
+    <background x="0" y="0" width="1024" height="768">
+        <auto_static x="-7.82" y="-5.69" width="1039.64" height="783.64" shape="shadow"/>
+        <auto_static x="0" y="0" width="1024" height="768" shape="case"/>
+        <auto_static x="9.96" y="729.6" width="1004.09" height="28.44" shape="strip"/>
+        <hint_strip x="9.96" y="729.6" width="1004.09" height="28.44"/>
+        <auto_static x="0" y="723.91" width="1024" height="5.69" shape="bar"/>
+        <auto_static x="0" y="0" width="1024" height="9.96" shape="post"/>
+        <auto_static x="0" y="758.04" width="1024" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="9.96" height="768" shape="post"/>
+        <auto_static x="1014.04" y="0" width="9.96" height="768" shape="post"/>
+        <auto_static x="9.96" y="9.96" width="1004.09" height="44.09" shape="net"/>
+        <auto_static x="9.96" y="54.04" width="1004.09" height="9.96" shape="rail"/>
+        <auto_static x="331.38" y="64" width="9.96" height="659.91" shape="post"/>
+    </background>
+    <main_dialog>
+        <dialog x="0" y="0" width="1024" height="768"/>
+        <tab x="381.16" y="19.91" width="540.44" height="34.13" accelerators="1">
+            <button x="0" y="0" width="135.11" height="34.13" id="spawner">
+                <shape style="tab"/>
+                <text font="graffiti19" align="c" vert_align="c">st_dev_tab_create</text>
+            </button>
+            <button x="135.11" y="0" width="135.11" height="34.13" id="editor">
+                <shape style="tab"/>
+                <text font="graffiti19" align="c" vert_align="c">st_dev_tab_icons</text>
+            </button>
+            <button x="270.22" y="0" width="135.11" height="34.13" id="object">
+                <shape style="tab"/>
+                <text font="graffiti19" align="c" vert_align="c">st_dev_tab_object</text>
+            </button>
+            <button x="405.33" y="0" width="135.11" height="34.13" id="advanced">
+                <shape style="tab"/>
+                <text font="graffiti19" align="c" vert_align="c">st_dev_tab_more</text>
+            </button>
+        </tab>
+        <btn_quit x="977.07" y="17.07" width="29.87" height="29.87" hint="st_pad_back">
+            <shape style="tool_button"/>
+            <auto_static x="6.57" y="6.57" width="16.73" height="16.73">
+                <shape kind="cross" fill="$text" border="2"/>
+            </auto_static>
+        </btn_quit>
+        <btn_anim_onHud x="349.87" y="682.67" width="316.44" height="32.71">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">st_dev_effects_over</text>
+        </btn_anim_onHud>
+        <btn_tp x="691.91" y="682.67" width="313.6" height="32.71">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">st_dev_to_camera</text>
+        </btn_tp>
+        <cap_focus_id x="24.18" y="12.44" width="17.07" height="17.07">
+            <shape kind="crosshair" fill="$text_dim"/>
+        </cap_focus_id>
+        <cap_near_id x="24.18" y="34.49" width="17.07" height="17.07">
+            <shape kind="pin" fill="$text_dim"/>
+        </cap_near_id>
+        <form x="0" y="0" width="1024" height="64">
+            <focus_name x="49.78" y="9.96" width="278.76" height="22.04">
+                <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+            </focus_name>
+            <txt_focus x="49.78" y="9.96" width="278.76" height="22.04">
+                <text font="letterica16" align="l" vert_align="c" color="$text_dim"></text>
+            </txt_focus>
+            <near_name x="49.78" y="32" width="278.76" height="22.04">
+                <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+            </near_name>
+            <txt_near x="49.78" y="32" width="278.76" height="22.04">
+                <text font="letterica16" align="l" vert_align="c" color="$text_dim"></text>
+            </txt_near>
+        </form>
+    </main_dialog>
+    <console x="9.96" y="64" width="321.42" height="659.91">
+        <auto_static x="0" y="608.71" width="321.42" height="5.69" shape="bar"/>
+        <ln x="14.22" y="11.38" width="292.98" height="22.76">
+            <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+        </ln>
+        <input x="18.49" y="684.09" width="304.36" height="31.29" shape="field" max_symb_count="512">
+            <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+        </input>
+    </console>
+    <ui_icon_equipment_back x="17.07" y="73.96" width="307.2" height="640" shape="cell_grid"/>
+    <ui_icon_equipment x="17.07" y="73.96" width="307.2" height="640" stretch="1"/>
+    <square x="17.07" y="73.96" width="25.6" height="25.6" shape="cell_selected"/>
+    <tab_size x="341.33" y="64" width="672.71" height="659.91"/>
+    <tab_spawner>
+        <list_frame x="0" y="0" width="308.62" height="659.91">
+            <auto_static x="298.67" y="0" width="9.96" height="659.91" shape="post"/>
+        </list_frame>
+        <list_sections x="11.38" y="9.96" width="275.91" height="31.29" list_length="14">
+            <list_font font="letterica16" color="$text"/>
+        </list_sections>
+        <list x="0" y="48.36" width="295.82" height="607.29" item_height="42.67" always_show_scroll="0" scroll_profile="thin">
+            <font font="letterica16" color="$text"/>
+            <item shape="row"/>
+        </list>
+        <picture x="8.53" y="4.27" width="65.42" height="34.13"/>
+        <words x="82.49" y="0" width="199.11" height="42.67"/>
+        <auto_static x="322.84" y="9.96" width="335.64" height="267.38" shape="inset"/>
+        <item x="334.22" y="21.33" width="312.89" height="244.62"/>
+        <check_own_to_actor x="322.84" y="294.4" width="335.64" height="19.91">
+            <shape style="check"/>
+            <text font="letterica16" align="l" vert_align="c" color="$text">st_dev_to_actor</text>
+        </check_own_to_actor>
+        <cap_spawn x="322.84" y="327.11" width="335.64" height="18.49">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_sections</text>
+        </cap_spawn>
+        <fld_spawn x="322.84" y="347.02" width="335.64" height="31.29" shape="field" max_symb_count="256">
+            <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+        </fld_spawn>
+        <btn_spawn x="322.84" y="392.53" width="335.64" height="35.56">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">st_dev_create</text>
+        </btn_spawn>
+        <auto_static x="308.62" y="448" width="364.09" height="5.69" shape="bar"/>
+        <cap_spawn_squad x="322.84" y="465.07" width="335.64" height="18.49">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_squad</text>
+        </cap_spawn_squad>
+        <fld_spawn_squad x="322.84" y="484.98" width="335.64" height="31.29" shape="field" max_symb_count="256">
+            <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+        </fld_spawn_squad>
+        <cap_smarts x="322.84" y="529.07" width="335.64" height="18.49">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_place</text>
+        </cap_smarts>
+        <list_smarts x="322.84" y="548.98" width="335.64" height="31.29" list_length="6">
+            <list_font font="letterica16" color="$text"/>
+        </list_smarts>
+        <btn_spawn_squad x="322.84" y="603.02" width="335.64" height="35.56">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">st_dev_create_squad</text>
+        </btn_spawn_squad>
+        <!-- The original's -->
+        <cap_spawn_smart x="322.84" y="529.07" width="335.64" height="18.49">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_place</text>
+        </cap_spawn_smart>
+        <fld_spawn_smart x="322.84" y="548.98" width="335.64" height="31.29" shape="field" max_symb_count="256">
+            <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+        </fld_spawn_smart>
+    </tab_spawner>
+    <tab_editor>
+        <list_frame x="0" y="0" width="308.62" height="659.91">
+            <auto_static x="298.67" y="0" width="9.96" height="659.91" shape="post"/>
+        </list_frame>
+        <list_sections x="11.38" y="9.96" width="275.91" height="31.29" list_length="14">
+            <list_font font="letterica16" color="$text"/>
+        </list_sections>
+        <list x="0" y="48.36" width="295.82" height="607.29" item_height="42.67" always_show_scroll="0" scroll_profile="thin">
+            <font font="letterica16" color="$text"/>
+            <item shape="row"/>
+        </list>
+        <picture x="8.53" y="4.27" width="65.42" height="34.13"/>
+        <words x="82.49" y="0" width="199.11" height="42.67"/>
+        <icon_back x="322.84" y="9.96" width="335.64" height="234.67" shape="inset"/>
+        <icon x="322.84" y="9.96" width="62.58" height="62.58" stretch="1"/>
+        <icon_addon x="322.84" y="9.96" width="62.58" height="62.58" stretch="1"/>
+        <cap_x x="322.84" y="260.27" width="163.56" height="31.29">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_column</text>
+        </cap_x>
+        <less_x x="494.93" y="260.27" width="35.56" height="31.29">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">-</text>
+        </less_x>
+        <fld_x x="534.76" y="260.27" width="83.91" height="31.29" shape="field" max_symb_count="6">
+            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+        </fld_x>
+        <more_x x="622.93" y="260.27" width="35.56" height="31.29">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">+</text>
+        </more_x>
+        <cap_y x="322.84" y="297.24" width="163.56" height="31.29">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_row</text>
+        </cap_y>
+        <less_y x="494.93" y="297.24" width="35.56" height="31.29">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">-</text>
+        </less_y>
+        <fld_y x="534.76" y="297.24" width="83.91" height="31.29" shape="field" max_symb_count="6">
+            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+        </fld_y>
+        <more_y x="622.93" y="297.24" width="35.56" height="31.29">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">+</text>
+        </more_y>
+        <cap_w x="322.84" y="334.22" width="163.56" height="31.29">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_width</text>
+        </cap_w>
+        <less_w x="494.93" y="334.22" width="35.56" height="31.29">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">-</text>
+        </less_w>
+        <fld_w x="534.76" y="334.22" width="83.91" height="31.29" shape="field" max_symb_count="6">
+            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+        </fld_w>
+        <more_w x="622.93" y="334.22" width="35.56" height="31.29">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">+</text>
+        </more_w>
+        <cap_h x="322.84" y="371.2" width="163.56" height="31.29">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_height</text>
+        </cap_h>
+        <less_h x="494.93" y="371.2" width="35.56" height="31.29">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">-</text>
+        </less_h>
+        <fld_h x="534.76" y="371.2" width="83.91" height="31.29" shape="field" max_symb_count="6">
+            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+        </fld_h>
+        <more_h x="622.93" y="371.2" width="35.56" height="31.29">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">+</text>
+        </more_h>
+        <auto_static x="308.62" y="419.56" width="364.09" height="5.69" shape="bar"/>
+        <list_addon x="322.84" y="438.04" width="335.64" height="31.29" list_length="6">
+            <list_font font="letterica16" color="$text"/>
+        </list_addon>
+        <cap_addon_x x="322.84" y="480.71" width="163.56" height="31.29">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_right</text>
+        </cap_addon_x>
+        <less_addon_x x="494.93" y="480.71" width="35.56" height="31.29">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">-</text>
+        </less_addon_x>
+        <fld_addon_x x="534.76" y="480.71" width="83.91" height="31.29" shape="field" max_symb_count="6">
+            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+        </fld_addon_x>
+        <more_addon_x x="622.93" y="480.71" width="35.56" height="31.29">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">+</text>
+        </more_addon_x>
+        <cap_addon_y x="322.84" y="517.69" width="163.56" height="31.29">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_down</text>
+        </cap_addon_y>
+        <less_addon_y x="494.93" y="517.69" width="35.56" height="31.29">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">-</text>
+        </less_addon_y>
+        <fld_addon_y x="534.76" y="517.69" width="83.91" height="31.29" shape="field" max_symb_count="6">
+            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+        </fld_addon_y>
+        <more_addon_y x="622.93" y="517.69" width="35.56" height="31.29">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">+</text>
+        </more_addon_y>
+        <said x="322.84" y="573.16" width="335.64" height="19.91">
+            <auto_static x="0" y="3.56" width="12.8" height="12.8">
+                <shape kind="check" fill="$good" border="2"/>
+            </auto_static>
+            <text font="letterica16" align="l" vert_align="c" color="$good" x="18.49">st_dev_saved</text>
+        </said>
+        <refused x="322.84" y="573.16" width="335.64" height="19.91">
+            <auto_static x="0" y="3.56" width="12.8" height="12.8">
+                <shape kind="cross" fill="$negative" border="2"/>
+            </auto_static>
+            <text font="letterica16" align="l" vert_align="c" color="$negative" x="18.49">st_dev_not_saved</text>
+        </refused>
+        <btn_save x="322.84" y="603.02" width="335.64" height="35.56">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">st_dev_save</text>
+        </btn_save>
+    </tab_editor>
+    <tab_object>
+        <cap_find x="17.07" y="9.96" width="442.31" height="18.49">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_find</text>
+        </cap_find>
+        <fld_find x="17.07" y="29.87" width="442.31" height="31.29" shape="field" max_symb_count="256">
+            <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+        </fld_find>
+        <btn_find x="470.76" y="29.87" width="184.89" height="31.29" accel="ui_action_2">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">st_dev_find_nearest</text>
+        </btn_find>
+        <auto_static x="0" y="78.22" width="672.71" height="5.69" shape="bar"/>
+        <face_back x="17.07" y="100.98" width="305.78" height="384" shape="portrait_frame"/>
+        <face x="19.2" y="103.11" width="301.51" height="379.73" stretch="1"/>
+        <cap_id x="339.91" y="98.13" width="315.73" height="18.49">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_number</text>
+        </cap_id>
+        <fld_id x="339.91" y="118.04" width="315.73" height="31.29" shape="field" max_symb_count="256">
+            <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+        </fld_id>
+        <cap_section x="339.91" y="177.78" width="315.73" height="18.49">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_section</text>
+        </cap_section>
+        <fld_section x="339.91" y="197.69" width="315.73" height="31.29" shape="field" max_symb_count="256">
+            <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+        </fld_section>
+        <cap_logic x="339.91" y="257.42" width="315.73" height="18.49">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_logic</text>
+        </cap_logic>
+        <fld_logic x="339.91" y="277.33" width="315.73" height="31.29" shape="field" max_symb_count="256">
+            <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+        </fld_logic>
+        <cap_filename x="339.91" y="337.07" width="315.73" height="18.49">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_logic_file</text>
+        </cap_filename>
+        <fld_filename x="339.91" y="356.98" width="315.73" height="31.29" shape="field" max_symb_count="256">
+            <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+        </fld_filename>
+        <btn_reload x="339.91" y="449.42" width="315.73" height="35.56">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">st_dev_reload</text>
+        </btn_reload>
+        <btn_set x="17.07" y="512" width="313.6" height="38.4">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">st_dev_set</text>
+        </btn_set>
+        <btn_revert x="342.04" y="512" width="313.6" height="38.4">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">st_dev_revert</text>
+        </btn_revert>
+        <!-- The original's -->
+        <cap_reload x="339.91" y="405.33" width="315.73" height="5.69"/>
+        <fld_reload x="339.91" y="413.87" width="315.73" height="31.29" shape="field" max_symb_count="256">
+            <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+        </fld_reload>
+    </tab_object>
+    <tab_advanced>
+        <cap_execute_string x="17.07" y="9.96" width="470.76" height="18.49">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_script</text>
+        </cap_execute_string>
+        <fld_execute_string x="17.07" y="29.87" width="470.76" height="31.29" shape="field" max_symb_count="256">
+            <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+        </fld_execute_string>
+        <btn_execute_string x="499.2" y="29.87" width="156.44" height="31.29">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">st_dev_run</text>
+        </btn_execute_string>
+        <auto_static x="0" y="78.22" width="672.71" height="5.69" shape="bar"/>
+        <anim_frame x="0" y="78.22" width="336.36" height="581.69">
+            <auto_static x="332.09" y="0" width="5.69" height="581.69" shape="post"/>
+        </anim_frame>
+        <anim_list x="0" y="89.6" width="329.24" height="513.42" item_height="31.29" always_show_scroll="0" scroll_profile="thin">
+            <font font="letterica16" color="$text"/>
+            <item shape="row"/>
+        </anim_list>
+        <list_frame x="336.36" y="78.22" width="336.36" height="5.69"/>
+        <list x="340.62" y="89.6" width="329.24" height="513.42" item_height="31.29" always_show_scroll="0" scroll_profile="thin">
+            <font font="letterica16" color="$text"/>
+            <item shape="row"/>
+        </list>
+        <auto_static x="0" y="605.87" width="672.71" height="5.69" shape="bar"/>
+        <!-- The original's -->
+        <cap_anim x="0" y="78.22" width="336.36" height="5.69"/>
+        <cap_jump_level x="336.36" y="78.22" width="336.36" height="5.69"/>
+    </tab_advanced>
+    <tab_hud>
+        <cap_focus x="17.07" y="9.96" width="442.31" height="18.49">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim">st_dev_number</text>
+        </cap_focus>
+        <fld_focus x="17.07" y="29.87" width="442.31" height="31.29" shape="field" max_symb_count="256">
+            <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+        </fld_focus>
+        <btn_focus x="470.76" y="29.87" width="184.89" height="31.29">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">st_dev_set</text>
+        </btn_focus>
+    </tab_hud>
+    <wnd_attach_editor>
+        <file_item>
+            <main x="0" y="0" width="1024" height="768"/>
+        </file_item>
+        <form x="611.56" y="42.67" width="369.78" height="398.22">
+            <auto_static x="-7.82" y="-5.69" width="385.42" height="413.87" shape="shadow"/>
+            <auto_static x="0" y="0" width="369.78" height="398.22" shape="case"/>
+            <auto_static x="9.96" y="9.96" width="349.87" height="41.24" shape="net"/>
+            <caption x="25.6" y="9.96" width="318.58" height="41.24">
+                <text font="graffiti22" align="l" vert_align="c" color="$text">st_dev_in_hands</text>
+            </caption>
+            <auto_static x="9.96" y="51.2" width="349.87" height="5.69" shape="bar"/>
+            <auto_static x="0" y="0" width="369.78" height="9.96" shape="post"/>
+            <auto_static x="0" y="388.27" width="369.78" height="9.96" shape="post"/>
+            <auto_static x="0" y="0" width="9.96" height="398.22" shape="post"/>
+            <auto_static x="359.82" y="0" width="9.96" height="398.22" shape="post"/>
+            <list_attach x="24.18" y="65.42" width="321.42" height="31.29" list_length="14">
+                <list_font font="letterica16" color="$text"/>
+            </list_attach>
+            <list_states x="24.18" y="105.24" width="321.42" height="31.29" list_length="14">
+                <list_font font="letterica16" color="$text"/>
+            </list_states>
+            <cap_pos x="24.18" y="150.76" width="321.42" height="21.33">
+                <text font="graffiti19" align="l" vert_align="c" color="$text">st_dev_offset</text>
+            </cap_pos>
+            <cap_x x="24.18" y="174.93" width="14.22" height="31.29">
+                <text font="letterica16" align="l" vert_align="c" color="$text_dim">X</text>
+            </cap_x>
+            <fld_x x="41.24" y="174.93" width="84.39" height="31.29" shape="field" max_symb_count="16">
+                <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+            </fld_x>
+            <cap_y x="134.16" y="174.93" width="14.22" height="31.29">
+                <text font="letterica16" align="l" vert_align="c" color="$text_dim">Y</text>
+            </cap_y>
+            <fld_y x="151.23" y="174.93" width="84.39" height="31.29" shape="field" max_symb_count="16">
+                <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+            </fld_y>
+            <cap_z x="244.15" y="174.93" width="14.22" height="31.29">
+                <text font="letterica16" align="l" vert_align="c" color="$text_dim">Z</text>
+            </cap_z>
+            <fld_z x="261.21" y="174.93" width="84.39" height="31.29" shape="field" max_symb_count="16">
+                <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+            </fld_z>
+            <cap_angle x="24.18" y="237.51" width="321.42" height="21.33">
+                <text font="graffiti19" align="l" vert_align="c" color="$text">st_dev_turn</text>
+            </cap_angle>
+            <cap_rot_x x="24.18" y="261.69" width="14.22" height="31.29">
+                <text font="letterica16" align="l" vert_align="c" color="$text_dim">X</text>
+            </cap_rot_x>
+            <fld_rot_x x="41.24" y="261.69" width="84.39" height="31.29" shape="field" max_symb_count="16">
+                <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+            </fld_rot_x>
+            <cap_rot_y x="134.16" y="261.69" width="14.22" height="31.29">
+                <text font="letterica16" align="l" vert_align="c" color="$text_dim">Y</text>
+            </cap_rot_y>
+            <fld_rot_y x="151.23" y="261.69" width="84.39" height="31.29" shape="field" max_symb_count="16">
+                <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+            </fld_rot_y>
+            <cap_rot_z x="244.15" y="261.69" width="14.22" height="31.29">
+                <text font="letterica16" align="l" vert_align="c" color="$text_dim">Z</text>
+            </cap_rot_z>
+            <fld_rot_z x="261.21" y="261.69" width="84.39" height="31.29" shape="field" max_symb_count="16">
+                <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+            </fld_rot_z>
+            <cap_size x="24.18" y="65.42" width="321.42" height="21.33">
+                <text font="graffiti19" align="l" vert_align="c" color="$text">st_dev_size</text>
+            </cap_size>
+            <cap_size_x x="24.18" y="89.6" width="14.22" height="31.29">
+                <text font="letterica16" align="l" vert_align="c" color="$text_dim">X</text>
+            </cap_size_x>
+            <fld_size_x x="41.24" y="89.6" width="84.39" height="31.29" shape="field" max_symb_count="16">
+                <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+            </fld_size_x>
+            <cap_size_y x="134.16" y="89.6" width="14.22" height="31.29">
+                <text font="letterica16" align="l" vert_align="c" color="$text_dim">Y</text>
+            </cap_size_y>
+            <fld_size_y x="151.23" y="89.6" width="84.39" height="31.29" shape="field" max_symb_count="16">
+                <text font="letterica16" align="l" vert_align="c" color="$text" x="8.53"></text>
+            </fld_size_y>
+            <btn_attach x="24.18" y="332.8" width="321.42" height="34.13">
+                <shape style="button_primary"/>
+                <text font="graffiti19" align="c" vert_align="c">st_dev_attach</text>
+            </btn_attach>
+            <btn_save x="24.18" y="332.8" width="321.42" height="34.13">
+                <shape style="button_primary"/>
+                <text font="graffiti19" align="c" vert_align="c">st_dev_save</text>
+            </btn_save>
+            <!-- The original's -->
+            <list_frame x="9.96" y="9.96" width="8.53" height="8.53"/>
+            <list_weapons x="24.18" y="65.42" width="321.42" height="31.29" list_length="14">
+                <list_font font="letterica16" color="$text"/>
+            </list_weapons>
+        </form>
+    </wnd_attach_editor>
+    <anim_frame x="739.56" y="0" width="284.44" height="768">
+        <auto_static x="-7.82" y="-5.69" width="300.09" height="783.64" shape="shadow"/>
+        <auto_static x="0" y="0" width="284.44" height="768" shape="case"/>
+        <auto_static x="9.96" y="9.96" width="264.53" height="44.09" shape="net"/>
+        <auto_static x="25.6" y="9.96" width="233.24" height="44.09">
+            <text font="graffiti22" align="l" vert_align="c" color="$text">st_dev_effects</text>
+        </auto_static>
+        <auto_static x="9.96" y="54.04" width="264.53" height="5.69" shape="bar"/>
+        <auto_static x="9.96" y="729.6" width="264.53" height="28.44" shape="strip"/>
+        <hint_strip x="9.96" y="729.6" width="264.53" height="28.44"/>
+        <auto_static x="0" y="723.91" width="284.44" height="5.69" shape="bar"/>
+        <auto_static x="0" y="0" width="284.44" height="9.96" shape="post"/>
+        <auto_static x="0" y="758.04" width="284.44" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="9.96" height="768" shape="post"/>
+        <auto_static x="274.49" y="0" width="9.96" height="768" shape="post"/>
+    </anim_frame>
+    <anim_list x="749.51" y="65.42" width="261.69" height="655.64" item_height="31.29" always_show_scroll="0" scroll_profile="thin">
+        <font font="letterica16" color="$text"/>
+        <item shape="row"/>
+    </anim_list>
+    <!-- The original's -->
+    <msg_wnd>
+        <background x="0" y="56.89" width="1024" height="42.67" shape="panel"/>
+        <text x="0" y="0" width="1024" height="28.44">
+            <text font="letterica16" align="c" vert_align="c" color="$text"></text>
+        </text>
+    </msg_wnd>
+</w>

@@ -32,7 +32,7 @@
 #include "xrCore/DiskFiles.h"
 #include "xrCore/Hitches.h"
 #include "interface/MainMenu.h"
-#include "interface/ui/UISaveIndicator.h"
+#include "xrInterface/Views/Hud/UISaveIndicator.h"
 
 #include <array>
 #include <condition_variable>

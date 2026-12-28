@@ -1,48 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\menu_layout.py: change it there. -->
 <w>
-  	<background x="0" y="0" width="1024" height="768">
-		<auto_static x="0" y="0" width="1024" height="768" stretch="1">
-			<texture x="0" y="0" width="1920" height="1080">ui\ui_background_new</texture>
-		</auto_static>
-	</background>
-	<file_item>
-	    <main width="392" height="18"/>
-	    <fn width="286" height="18"/>
-	    <fd width="88" height="18"/>
-	</file_item>
-    <form x="282" y="200" width="460" height="411" stretch="1">
-        <texture>ui_inGame2_screen_4</texture>
-	    <caption x="10" y="6" width="86" height="24" stretch="1">
-		    <text r="170" g="170" b="170" font="graffiti22" align="c" vert_align="c">ui_mm_load_game</text>
-	    </caption>
-	    <picture x="25" y="83" width="120" height="100" stretch="1">
-		    <texture width="128" height="128">ui\ui_noise</texture>
-	    </picture>
-		<auto_static x="24" y="82" width="122" height="102" stretch="1">
-			<texture>ui_inGame2_picture_window</texture>
-		</auto_static>
-	    <file_caption x="27" y="40" width="417" height="24">
-		    <text font="letterica18" vert_align="c"/>
-	    </file_caption>
-	    <file_data x="150" y="84" width="192" height="50" complex_mode="1">
-		    <text font="letterica18"/>
-	    </file_data>
-	    <list_frame x="24" y="186" width="419" height="187">
-		    <texture>ui_inGame2_servers_list_frame</texture>
-	    </list_frame>
-	    <list x="27" y="186" width="417" height="187" item_height="18" can_select="1">
-		    <font font="letterica18"/>
-	    </list>
-	    <btn_load x="101" y="382" width="86" height="24" stretch="1">
-	        <texture>ui_inGame2_button</texture>
-	        <text font="letterica18">ui_mm_load</text>
-	    </btn_load>
-	    <btn_delete x="189" y="382" width="86" height="24" stretch="1">
-	        <texture>ui_inGame2_button</texture>
-	        <text font="letterica18">ui_mm_delete</text>
-	    </btn_delete>
-	    <btn_cancel x="277" y="382" width="86" height="24" stretch="1">
-	        <texture>ui_inGame2_button</texture>
-	        <text font="letterica18">ui_mm_cancel</text>
-	    </btn_cancel>
-	</form>
+    <background x="0" y="0" width="1024" height="768" stretch="1">
+        <auto_static x="0" y="0" width="1024" height="768" stretch="1">
+            <texture x="240" y="0" width="1440" height="1080">ui\ui_static_mm_back_00</texture>
+        </auto_static>
+        <auto_static x="0" y="0" width="1024" height="768" shape="sys_shade"/>
+    </background>
+    <!-- shot: the picture of the chosen save behind the window -->
+    <shot x="0" y="0" width="1024" height="768" quiet="1"/>
+    <!-- file_item: the sizes of a row and of its parts, for the scripts that fill it with words -->
+    <file_item>
+        <main x="0" y="0" width="436.62" height="85.33"/>
+        <fn x="0" y="0" width="308.62" height="85.33"/>
+        <fd x="0" y="0" width="120.89" height="85.33"/>
+    </file_item>
+    <save_row x="0" y="0" width="436.62" height="85.33">
+        <mark x="0" y="0" width="2.84" height="85.33">
+            <shape fill="$accent"/>
+        </mark>
+        <shot x="2.84" y="2.84" width="141.51" height="79.64"/>
+        <name x="157.16" y="14.22" width="269.51" height="27.02">
+            <text font="graffiti19" align="l" vert_align="c" color="$text"></text>
+        </name>
+        <level x="157.16" y="46.93" width="137.24" height="19.91">
+            <text font="letterica16" align="l" vert_align="c" color="$text_dim"></text>
+        </level>
+        <date x="291.56" y="46.93" width="135.11" height="19.91">
+            <text font="letterica16" align="r" vert_align="c" color="$text_dim"></text>
+        </date>
+    </save_row>
+    <form x="0" y="0" width="475.02" height="768">
+        <auto_static x="-7.82" y="-5.69" width="490.67" height="783.64" shape="shadow"/>
+        <auto_static x="0" y="0" width="475.02" height="768" shape="case"/>
+        <auto_static x="0" y="0" width="475.02" height="9.96" shape="post"/>
+        <auto_static x="0" y="758.04" width="475.02" height="9.96" shape="post"/>
+        <auto_static x="0" y="0" width="9.96" height="768" shape="post"/>
+        <auto_static x="465.07" y="0" width="9.96" height="768" shape="post"/>
+        <caption x="0" y="0" width="0.71" height="0.71">
+            <text font="letterica16" align="l" vert_align="c" color="$text"></text>
+        </caption>
+        <!-- picture, file_caption, file_data: for the scripts that show the chosen save beside the list -->
+        <picture x="489.24" y="237.6" width="520.53" height="292.8" stretch="1"/>
+        <file_caption x="489.24" y="538.93" width="520.53" height="24.18">
+            <text font="letterica18" align="c" vert_align="c" color="$text"></text>
+        </file_caption>
+        <file_data x="489.24" y="565.96" width="520.53" height="71.11">
+            <text font="letterica16" align="c" vert_align="t" color="$text_dim" complex_mode="1"></text>
+        </file_data>
+        <list x="14.22" y="12.8" width="448" height="682.67" item_height="85.33" can_select="1" always_show_scroll="0" scroll_profile="thin">
+            <font font="letterica18" color="$text"/>
+            <item shape="list_row_chosen"/>
+        </list>
+        <auto_static x="9.96" y="698.31" width="455.11" height="5.69" shape="bar"/>
+        <btn_load x="17.07" y="711.11" width="142.22" height="39.82" accel="ui_accept">
+            <shape style="button_primary"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_mm_load</text>
+        </btn_load>
+        <btn_delete x="166.4" y="711.11" width="142.22" height="39.82" accel="ui_action_1">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_mm_delete</text>
+        </btn_delete>
+        <btn_cancel x="315.73" y="711.11" width="142.22" height="39.82" accel="ui_back">
+            <shape style="button"/>
+            <text font="graffiti19" align="c" vert_align="c">ui_mm_back</text>
+        </btn_cancel>
+    </form>
 </w>

@@ -1,0 +1,398 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\inventory_bench_layout.py: change it there. -->
+<w>
+    <bench x="384" y="9.96" width="632.53" height="713.96">
+        <!-- An empty bench: what may be laid on it, only just seen. -->
+        <open x="0" y="0" width="632.53" height="713.96">
+            <thing x="21.33" y="42.67" width="330.67" height="184.89" section="wpn_ak74" color="#FFFFFF21"/>
+            <thing x="32" y="320" width="565.33" height="327.11" section="stalker_outfit" color="#FFFFFF21"/>
+        </open>
+        <!-- A thing without upgrades: the thing and its wear. -->
+        <plain x="0" y="0" width="632.53" height="713.96">
+            <picture x="12.8" y="230.4" width="606.93" height="392.53" cell="167.82"/>
+            <name x="11.73" y="8.53" width="341.33" height="32">
+                <text font="graffiti32" align="l" vert_align="c" color="$text"></text>
+            </name>
+            <work x="0" y="630.04" width="632.53" height="83.91">
+                <auto_static x="0" y="0" width="632.53" height="9.96" shape="rail"/>
+                <wrench x="11.73" y="32.71" width="21.33" height="28.44" kind="wrench" fill="$text_dim" broken="$warn"/>
+                <scale x="44.8" y="33.42" width="427.73" height="27.02" kind="ticks" fill="$good" line="$tick_off" every="5" segment="2.84" gap="2.13"/>
+                <btn_repair x="491.73" y="27.02" width="132.27" height="39.82" accel="ui_action_1">
+                    <shape style="button"/>
+                    <text font="graffiti19" align="c" vert_align="c">ui_inv_repair</text>
+                </btn_repair>
+            </work>
+        </plain>
+        <!-- The thing above its tree. `least`, `most` and `room` are heights of the pane of the picture. -->
+        <thing x="0" y="0" width="361.6" height="713.96">
+            <picture x="10.13" y="8.53" width="341.33" height="173.51" cell="86.76" head="42.67" low="8.53" least="140.8" room="190.58" most="327.11"/>
+            <name x="11.73" y="8.53" width="341.33" height="32">
+                <text font="graffiti32" align="l" vert_align="c" color="$text"></text>
+            </name>
+            <rail x="0" y="190.58" width="361.6" height="9.96" shape="rail"/>
+            <lamp fill="$good" looked="$accent" line="#000000" border="1.42" radius="6.4" size="12.8"/>
+            <tree x="0" y="200.53" width="361.6" height="513.42" side="14.22" margin="11.38" pair="5.69" gap_least="4.27" gap="9.24" gap_most="78.22" link_room="28.44" scroll_step="64.71">
+                <link shape="post" thickness="5.69"/>
+                <thread thickness="1.42">
+                    <shape fill="$accent"/>
+                </thread>
+                <focus shape="focus" out="4.27"/>
+                <node x="0" y="0" width="87.47" height="55.47">
+                    <back>
+                        <shape fill="#000000"/>
+                    </back>
+                    <post x="0" y="0" width="7.47" height="55.47" shape="post"/>
+                    <lamp x="2.13" y="5.69" width="3.2" height="44.09">
+                        <shape fill="$inset" line="#000000" border="0.71"/>
+                    </lamp>
+                    <lamp_on>
+                        <shape fill="$good" line="#000000" border="0.71"/>
+                    </lamp_on>
+                    <picture x="7.47" y="0" width="80" height="55.47" cut_left="0.111" cut="0.02" installed="#FFFFFF" free="#CCCCCC" closed="#575757" taken="#2E2E2E" tools="#424242" money="#575757" refused="#424242" unknown="#424242"/>
+                    <cross x="38.4" y="15.64" width="18.13" height="24.18">
+                        <shape kind="cross" fill="$text_dim" border="2.84"/>
+                    </cross>
+                    <wrench>
+                        <shape kind="wrench" fill="$text"/>
+                    </wrench>
+                    <kit x="26.13" y="13.51" width="42.67" height="28.44"/>
+                    <money x="7.47" y="0" width="80" height="55.47">
+                        <text font="graffiti22" align="c" vert_align="c" color="$negative"></text>
+                    </money>
+                </node>
+            </tree>
+        </thing>
+        <technician x="369.07" y="0" width="263.47" height="213.33">
+            <portrait x="0" y="0" width="263.47" height="213.33" stretch="1"/>
+            <glass x="0" y="0" width="263.47" height="213.33" shape="portrait_frame"/>
+            <name x="10.67" y="172.09" width="202.67" height="32">
+                <text font="graffiti32" align="l" vert_align="c" color="$text"></text>
+            </name>
+            <attitude x="224" y="182.04" width="9.6" height="12.8" kind="box" fill="$warn" none="$text_dim" friend="$good" neutral="$warn" enemy="$negative" worst="$bad" radius="6.4"/>
+            <faction x="215.47" y="149.33" width="40.53" height="54.04" stretch="1"/>
+        </technician>
+        <work x="369.07" y="213.33" width="263.47" height="128">
+            <auto_static x="0" y="0" width="263.47" height="9.96" shape="rail"/>
+            <wrench x="9.6" y="22.76" width="21.33" height="28.44" kind="wrench" fill="$text_dim" broken="$warn"/>
+            <scale x="39.47" y="24.18" width="214.4" height="25.6" kind="ticks" fill="$good" line="$tick_off" every="5" segment="2.84" gap="2.13"/>
+            <btn_repair x="8.53" y="71.11" width="246.4" height="39.82" accel="ui_action_1">
+                <shape style="button"/>
+                <text font="graffiti19" align="c" vert_align="c">ui_inv_repair</text>
+            </btn_repair>
+            <auto_static x="0" y="122.31" width="263.47" height="5.69" shape="bar"/>
+        </work>
+        <card x="369.07" y="352.71" width="263.47" height="290.13" gap_name="5.69" gap_words="9.96">
+            <rows x="9.6" y="0" width="248.53" height="290.13" bar_width="4.27" vert_interval="0" right_ident="0" left_ident="0">
+                <track fill="$panel_edge#66"/>
+                <thumb fill="$accent_dim"/>
+            </rows>
+            <name x="0" y="0" width="241.07" height="28.44">
+                <text font="graffiti22" align="l" vert_align="t" color="$text" complex_mode="1"></text>
+            </name>
+            <description x="0" y="0" width="241.07" height="19.2">
+                <text font="letterica16" align="l" vert_align="t" color="$text_dim" complex_mode="1"></text>
+            </description>
+            <refusal x="0" y="0" width="241.07" height="19.2">
+                <text font="letterica16" align="l" vert_align="t" color="$negative" complex_mode="1"></text>
+            </refusal>
+            <effect x="0" y="0" width="241.07" height="59.73">
+                <good color="$good"/>
+                <bad color="$bad"/>
+                <plain color="$text"/>
+                <icon x="0" y="0" width="34.13" height="45.51" stretch="1"/>
+                <more x="46.93" y="9.96" width="21.33" height="28.44" kind="upgrade" fill="$text"/>
+                <less x="46.93" y="9.96" width="21.33" height="28.44" kind="upgrade" fill="$text" turn="2"/>
+                <comb x="83.2" y="2.13" width="157.87" height="41.24" kind="ticks" line="$tick_off" most="50" every="5" segment="4.27" gap="5.69"/>
+                <value x="83.2" y="0" width="157.87" height="45.51">
+                    <text font="graffiti32" align="l" vert_align="c" color="$text"></text>
+                </value>
+                <words x="46.93" y="0" width="194.13" height="45.51" complex_mode="1">
+                    <text font="letterica18" align="l" vert_align="c" color="$text"></text>
+                </words>
+            </effect>
+            <signs>
+                <!-- A node is named by its property (upgrades_properties.ltx) and holds any shapes. -->
+                <prop_recoil x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="8.53" width="19.2" height="28.44">
+                        <shape kind="chevron" turn="1" fill="$text" border="4.98"/>
+                    </auto_static>
+                    <auto_static x="8.53" y="8.53" width="19.2" height="28.44">
+                        <shape kind="chevron" turn="1" fill="$text" border="4.98"/>
+                    </auto_static>
+                    <auto_static x="23.47" y="17.78" width="10.67" height="9.96">
+                        <shape fill="$text"/>
+                    </auto_static>
+                </prop_recoil>
+                <prop_weight x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="weight" fill="$text"/>
+                    </auto_static>
+                </prop_weight>
+                <prop_weightoutfit x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="weight" fill="$text"/>
+                    </auto_static>
+                </prop_weightoutfit>
+                <prop_reliability x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="gear" fill="$text"/>
+                    </auto_static>
+                </prop_reliability>
+                <prop_bullet_speed x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="bullet" fill="$text"/>
+                    </auto_static>
+                </prop_bullet_speed>
+                <prop_ammo_size x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="cartridge" fill="$text"/>
+                    </auto_static>
+                </prop_ammo_size>
+                <prop_rpm x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="gauge" fill="$text"/>
+                    </auto_static>
+                </prop_rpm>
+                <prop_autofire x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="burst" fill="$text"/>
+                    </auto_static>
+                </prop_autofire>
+                <prop_3xfire x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="burst" fill="$text"/>
+                    </auto_static>
+                </prop_3xfire>
+                <prop_dispersion x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="crosshair" fill="$text"/>
+                    </auto_static>
+                </prop_dispersion>
+                <prop_inertion x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="hand" fill="$text"/>
+                    </auto_static>
+                </prop_inertion>
+                <prop_grenade_launcher x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="grenade" fill="$text"/>
+                    </auto_static>
+                </prop_grenade_launcher>
+                <prop_underbarrel_slot x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="grenade" fill="$text"/>
+                    </auto_static>
+                </prop_underbarrel_slot>
+                <prop_scope x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="crosshair" fill="$text"/>
+                    </auto_static>
+                </prop_scope>
+                <prop_contrast x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="crosshair" fill="$text"/>
+                    </auto_static>
+                </prop_contrast>
+                <prop_autolockscope x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="crosshair" fill="$text"/>
+                    </auto_static>
+                </prop_autolockscope>
+                <prop_autolock x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="crosshair" fill="$text"/>
+                    </auto_static>
+                </prop_autolock>
+                <prop_nightvision x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="goggles" fill="$text"/>
+                    </auto_static>
+                </prop_nightvision>
+                <prop_night_vision x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="goggles" fill="$text"/>
+                    </auto_static>
+                </prop_night_vision>
+                <prop_night_vision_2 x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="goggles" fill="$text"/>
+                    </auto_static>
+                </prop_night_vision_2>
+                <prop_night_vision_3 x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="goggles" fill="$text"/>
+                    </auto_static>
+                </prop_night_vision_3>
+                <prop_armor x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="shield" fill="$text"/>
+                    </auto_static>
+                </prop_armor>
+                <prop_damage x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="claw" fill="$text"/>
+                    </auto_static>
+                </prop_damage>
+                <prop_durability x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="gear" fill="$text"/>
+                    </auto_static>
+                </prop_durability>
+                <prop_restore_bleeding x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="drop" fill="$text"/>
+                    </auto_static>
+                </prop_restore_bleeding>
+                <prop_restore_health x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="heart" fill="$text"/>
+                    </auto_static>
+                </prop_restore_health>
+                <prop_power x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="runner" fill="$text"/>
+                    </auto_static>
+                </prop_power>
+                <prop_sprint x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="runner" fill="$text"/>
+                    </auto_static>
+                </prop_sprint>
+                <prop_tonnage x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="pack" fill="$text"/>
+                    </auto_static>
+                </prop_tonnage>
+                <prop_electro x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="bolt" fill="$text"/>
+                    </auto_static>
+                </prop_electro>
+                <prop_thermo x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="flame" fill="$text"/>
+                    </auto_static>
+                </prop_thermo>
+                <prop_radio x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="trefoil" fill="$text"/>
+                    </auto_static>
+                </prop_radio>
+                <prop_chem x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="biohazard" fill="$text"/>
+                    </auto_static>
+                </prop_chem>
+                <prop_psy x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="psi" fill="$text"/>
+                    </auto_static>
+                </prop_psy>
+                <prop_artefact x="0" y="0" width="34.13" height="45.51">
+                    <auto_static x="0" y="0" width="34.13" height="45.51">
+                        <shape kind="gem" fill="$text"/>
+                    </auto_static>
+                </prop_artefact>
+            </signs>
+        </card>
+        <foot x="369.07" y="648.53" width="263.47" height="65.42">
+            <auto_static x="0" y="0" width="263.47" height="9.96" shape="rail"/>
+            <price x="9.6" y="9.96" width="108.8" height="55.47" enough="$text" short="$negative">
+                <text font="graffiti32" align="l" vert_align="c" color="$text"></text>
+            </price>
+            <btn_install x="122.67" y="17.07" width="132.27" height="39.82">
+                <shape style="button_primary"/>
+                <text font="graffiti19" align="c" vert_align="c">st_pad_upgrade</text>
+            </btn_install>
+        </foot>
+        <steel_whole x="0" y="0" width="632.53" height="713.96">
+            <auto_static x="361.6" y="0" width="7.47" height="713.96" shape="post"/>
+        </steel_whole>
+        <steel_joined x="0" y="0" width="632.53" height="713.96">
+            <auto_static x="361.6" y="0" width="7.47" height="223.29" shape="post"/>
+            <auto_static x="369.07" y="213.33" width="263.47" height="9.96" shape="rail"/>
+        </steel_joined>
+    </bench>
+    <question x="0" y="0" width="1024" height="768">
+        <auto_static x="0" y="0" width="1024" height="768" shape="blocker"/>
+        <install x="346.67" y="234.67" width="330.67" height="298.67" gap="7.11" foot_room="73.96">
+            <shadow x="-5.87" y="-5.69" width="342.4" height="314.31" shape="shadow"/>
+            <case x="0" y="0" width="330.67" height="298.67" shape="case"/>
+            <head x="0" y="0" width="330.67" height="9.96" shape="post"/>
+            <foot x="0" y="288.71" width="330.67" height="9.96" shape="post"/>
+            <left x="0" y="0" width="7.47" height="298.67" shape="post"/>
+            <right x="323.2" y="0" width="7.47" height="298.67" shape="post"/>
+            <picture x="90.13" y="25.6" width="150.4" height="106.67" stretch="1"/>
+            <words x="17.07" y="145.07" width="296.53" height="21.33">
+                <text font="letterica18" align="c" vert_align="t" color="$text_dim" complex_mode="1"></text>
+            </words>
+            <name x="17.07" y="170.67" width="296.53" height="29.87">
+                <text font="graffiti22" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+            </name>
+            <note x="17.07" y="206.22" width="296.53" height="19.2">
+                <text font="letterica16" align="c" vert_align="t" color="$text_dim" complex_mode="1"></text>
+            </note>
+            <price x="17.07" y="227.56" width="296.53" height="25.6">
+                <text font="graffiti22" align="c" vert_align="c" color="$text_dim"></text>
+            </price>
+            <btn_yes x="20.27" y="234.67" width="142.4" height="39.82">
+                <shape style="button"/>
+                <text font="graffiti19" align="c" vert_align="c">Btn_Yes</text>
+            </btn_yes>
+            <btn_no x="168" y="234.67" width="142.4" height="39.82" accel="ui_back">
+                <shape style="button"/>
+                <text font="graffiti19" align="c" vert_align="c">Btn_No</text>
+            </btn_no>
+            <btn_ok x="107.73" y="234.67" width="115.2" height="39.82" accel="ui_back">
+                <shape style="button"/>
+                <text font="graffiti19" align="c" vert_align="c">Btn_OK</text>
+            </btn_ok>
+        </install>
+        <repair x="373.33" y="234.67" width="277.33" height="298.67" gap="7.11" foot_room="73.96">
+            <shadow x="-5.87" y="-5.69" width="289.07" height="314.31" shape="shadow"/>
+            <case x="0" y="0" width="277.33" height="298.67" shape="case"/>
+            <head x="0" y="0" width="277.33" height="9.96" shape="post"/>
+            <foot x="0" y="288.71" width="277.33" height="9.96" shape="post"/>
+            <left x="0" y="0" width="7.47" height="298.67" shape="post"/>
+            <right x="269.87" y="0" width="7.47" height="298.67" shape="post"/>
+            <thing x="17.07" y="22.76" width="243.2" height="116.62"/>
+            <words x="17.07" y="152.18" width="243.2" height="29.87">
+                <text font="graffiti22" align="c" vert_align="t" color="$text" complex_mode="1"></text>
+            </words>
+            <note x="17.07" y="206.22" width="243.2" height="19.2">
+                <text font="letterica16" align="c" vert_align="t" color="$text_dim" complex_mode="1"></text>
+            </note>
+            <price x="17.07" y="227.56" width="243.2" height="25.6">
+                <text font="graffiti22" align="c" vert_align="c" color="$text_dim"></text>
+            </price>
+            <btn_yes x="20.27" y="234.67" width="115.73" height="39.82">
+                <shape style="button"/>
+                <text font="graffiti19" align="c" vert_align="c">Btn_Yes</text>
+            </btn_yes>
+            <btn_no x="141.33" y="234.67" width="115.73" height="39.82" accel="ui_back">
+                <shape style="button"/>
+                <text font="graffiti19" align="c" vert_align="c">Btn_No</text>
+            </btn_no>
+            <btn_ok x="81.07" y="234.67" width="115.2" height="39.82" accel="ui_back">
+                <shape style="button"/>
+                <text font="graffiti19" align="c" vert_align="c">Btn_OK</text>
+            </btn_ok>
+        </repair>
+    </question>
+    <!-- Large pictures of things whose own settings name none, by their sections, in pixels of the sheet. -->
+    <pictures>
+        <thing section="dolg_heavy_outfit" sheet="ui\ui_actor_armor" x="0" y="0" width="301" height="157"/>
+        <thing section="stalker_outfit" sheet="ui\ui_actor_armor" x="317" y="0" width="302" height="130"/>
+        <thing section="dolg_outfit" sheet="ui\ui_actor_armor" x="0" y="161" width="302" height="130"/>
+        <thing section="specops_outfit" sheet="ui\ui_actor_armor" x="318" y="163" width="303" height="126"/>
+        <thing section="scientific_outfit" sheet="ui\ui_actor_armor" x="646" y="172" width="285" height="159"/>
+        <thing section="cs_outfit" sheet="ui\ui_actor_armor" x="4" y="304" width="305" height="131"/>
+        <thing section="svoboda_heavy_outfit" sheet="ui\ui_actor_armor" x="317" y="308" width="303" height="127"/>
+        <thing section="military_outfit" sheet="ui\ui_actor_armor" x="648" y="353" width="280" height="145"/>
+        <thing section="svoboda_light_outfit" sheet="ui\ui_actor_armor" x="6" y="455" width="302" height="117"/>
+        <thing section="exo_outfit" sheet="ui\ui_actor_armor" x="334" y="450" width="303" height="159"/>
+        <thing section="helm_respirator" sheet="ui\ui_actor_armor" x="20" y="619" width="106" height="149"/>
+        <thing section="helm_tactic" sheet="ui\ui_actor_armor" x="325" y="619" width="136" height="143"/>
+        <thing section="helm_hardhat" sheet="ui\ui_actor_armor" x="474" y="619" width="149" height="143"/>
+    </pictures>
+</w>

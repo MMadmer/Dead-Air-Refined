@@ -271,6 +271,7 @@ bool FontFaces::NextPage()
         return false;
     for (const LetterWish& letter : oldest->letters)
         letter.face->At(letter.character).state = FontFace::State::Unknown;
+    ++s_refilled;
     m_filling = u32(oldest - m_pages.begin());
     oldest->letters.clear();
     oldest->shelf_top = oldest->shelf_height = oldest->shelf_end = 0;

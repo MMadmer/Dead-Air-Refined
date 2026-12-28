@@ -13,9 +13,11 @@ namespace UIPadGlyph
 // In a square of `size` round `centre`, absolute, in layout units. False when `key` is no button of a gamepad.
 bool Draw(int key, const Fvector2& centre, float size, float alpha = 1.f);
 
-// "glyph text": the sign, a gap and the words, from `left` on. Answers the width taken.
+// Of the sign, in layout units: a key of the keyboard is a chip with its name.
+float Width(int key, float size);
+// "glyph text": the sign, a gap and the words, from `left` on. Answers the width taken. A key of the keyboard is drawn too.
 float DrawHint(int key, pcstr text, const Fvector2& left, float size, float alpha = 1.f);
-float HintWidth(pcstr text, float size);
+float HintWidth(int key, pcstr text, float size);
 
 // In place of a caption that names a key: from the left edge of `label`.
 bool DrawInPlaceOf(CUIWindow& label, int key);

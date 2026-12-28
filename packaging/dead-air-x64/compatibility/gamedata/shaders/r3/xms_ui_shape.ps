@@ -1,12 +1,13 @@
 #pragma hlsl 2021
-// XMS UI shapes (xrUICore UIShape): boxes, stars, stroke glyphs and solid pictograms computed per
-// pixel from signed distances, at the screen's own resolution. Nothing is sampled from a texture,
-// so a border stays one sharp pixel and a corner stays round at any size.
+// XMS UI shapes (xrUICore UIShape): boxes, stars, stroke glyphs, solid pictograms and the materials of the
+// windows computed per pixel, most from signed distances, at the screen's own resolution: a border stays one
+// sharp pixel and a corner stays round at any size. Only the wear of the materials is sampled, from one tile.
 //
 // The shape comes with its corners (xms_ui_shape_io.h), so any number of them is one draw. The output is
 // premultiplied (xms_ui_shape.s blends ONE, INVSRCALPHA).
 #include "common.h"
 #include "xms_ui_glyphs.h"
+#include "xms_ui_materials.h"
 #include "xms_ui_shape_io.h"
 
 float sd_box(float2 p, float2 b, float r)
@@ -100,6 +101,9 @@ float4 main(xms_ui_shape I) : SV_Target
 	float4 fill = premultiplied(I.Fill);
 	float4 edge = premultiplied(I.Line);
 
+	if (kind > 104.5)
+		return ui_material(int(kind + 0.5), p, half_size, I.Corner, I.Mode, I.Fill, I.Line);
+
 	if (kind > 99.5)
 	{
 		// The colour picker's paints in a box of the corner radius: 100 the hue round a disc and the saturation
@@ -132,7 +136,7 @@ float4 main(xms_ui_shape I) : SV_Target
 		else if (kind > 102.5)
 		{
 			// a hit's arc: on the ring inscribed in the box, round the angle Mode.y (0 up, clockwise), as wide as
-			// Mode.w: a band `border` thick, and a glow from it into the screen towards the centre
+			// Mode.w: a band `border` thick, and a glow from it into the screen towards the centre; or ticks
 			float thick = max(border, 1.0);
 			float r = min(half_size.x, half_size.y) - thick;
 			float a = atan2(p.x, -p.y);
@@ -140,6 +144,18 @@ float4 main(xms_ui_shape I) : SV_Target
 			float spread = max(I.Mode.w, 0.05) * 0.5;
 			float along = exp(-da * da / (2.0 * spread * spread));
 			float out_r = length(p) - r;
+			if (radius > 0.0)
+			{
+				// cut into ticks `radius` apart, the longest in the middle, over a shade of the border colour
+				float tick = round(da * r / radius) * radius;
+				float2 at = float2(tick, da * r) / (r * spread);
+				float2 tall = thick * (0.25 + 0.75 * saturate(1.0 - at * at)) * 0.5;
+				float cut = max(max(abs(da * r - tick) - radius * 0.32, abs(out_r) - tall.x), (abs(at.x) - 1.0) * r * spread);
+				float past = max((abs(at.y) - 1.0) * r * spread, abs(out_r) - tall.y);
+				float shade = saturate(1.0 - past / (thick * 0.4));
+				float4 ink = fill * saturate(0.5 - cut);
+				return ink + edge * shade * shade * (1.0 - ink.a);
+			}
 			float band = saturate(0.5 - (abs(out_r) - thick * 0.5) / soft);
 			float glow = saturate(1.0 + (out_r + thick * 0.5) / (thick * 3.0));
 			c = float4(I.Fill.rgb, I.Fill.a * along * max(band, 0.4 * glow * glow * step(out_r, 0.0)));
@@ -183,6 +199,10 @@ float4 main(xms_ui_shape I) : SV_Target
 		float filled = saturate(I.Mode.y * 2.0 * half_size.x - (p.x + half_size.x) + 0.5);
 		return lerp(edge, fill, filled) * coverage;
 	}
+
+	// quarters of a turn, clockwise; a gas mask keeps its badge's scale there
+	if (I.Mode.w > 0.5 && (kind < 5.5 || kind > 6.5))
+		p = I.Mode.w < 1.5 ? float2(p.y, -p.x) : I.Mode.w < 2.5 ? -p : float2(-p.y, p.x);
 
 	if (kind > 5.5)
 	{

@@ -13,6 +13,7 @@ public:
     ~CUIListBoxItem() override;
 
     void Draw() override;
+    void SetSelected(bool selected) override { Change(m_bSelected, selected); }
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     bool OnMouseDown(int mouse_btn) override;
     void OnFocusReceive() override;

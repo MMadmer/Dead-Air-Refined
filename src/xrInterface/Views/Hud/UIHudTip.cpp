@@ -1,0 +1,232 @@
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+
+#include "pch.hpp"
+#include "xrInterface/Views/Hud/UIHudTip.h"
+
+#include "xrEngine/TextSigns.h"
+#include "xrInterface/Views/Hud/UIHudLook.h"
+#include "xrInterface/Views/Items/UIItemPicture.h"
+#include "xrInterface/Views/Kit/Icons.h"
+#include "xrInterface/Views/Kit/UIHelper.h"
+#include "xrInterface/Views/Kit/UIXmlInit.h"
+#include "xrUICore/Static/UIPadGlyph.h"
+#include "xrUICore/XML/xrUIXmlParser.h"
+
+namespace
+{
+using Kind = SUIShapeStyle::Kind;
+
+struct SActSign
+{
+    Kind kind;
+    bool crossed; // it is the thing that is missing
+};
+constexpr SActSign act_signs[] = {
+    {Kind::Hand, false},   // None: words tell it
+    {Kind::Hand, false},   // Take
+    {Kind::Search, false}, // Search
+    {Kind::Talk, false},   // Talk
+    {Kind::Door, false},   // Door
+    {Kind::Lock, false},   // Locked
+    {Kind::Paw, false},    // Skin
+    {Kind::Knife, true},   // NoKnife
+    {Kind::Steer, false},  // Drive
+    {Kind::Bed, false},    // Sleep
+    {Kind::Flame, false},  // Fire
+    {Kind::Lamp, false},   // Switch
+};
+static_assert(std::size(act_signs) == size_t(ui::HudAct::Switch) + 1);
+
+// CActor::ActorUse asks the keyboard for it: with the key of use it carries a thing away instead.
+constexpr int tip_carry_key = SDL_SCANCODE_LSHIFT;
+} // namespace
+
+// The keys and the signs, round the middle of the window. As high as the sign.
+class CUIHudTip::Action final : public CUIWindow
+{
+public:
+    Action(CUIXml& xml, pcstr path) : CUIWindow(path)
+    {
+        CUIXmlInit::InitWindow(xml, path, 0, this);
+        m_key = xml.ReadAttribFlt(path, 0, "key", GetHeight());
+        m_gap = xml.ReadAttribFlt(path, 0, "gap", 10.f);
+        m_apart = xml.ReadAttribFlt(path, 0, "apart", 24.f);
+        Show(false);
+    }
+
+    void Tell(const ui::HudTip& tip, float words)
+    {
+        Change(m_tip, tip);
+        Change(m_words, words);
+    }
+    void Hold(float share) { Change(m_held, share); }
+    // What the key takes of the row it makes with the words beside it.
+    float KeyRoom() const
+    {
+        const int key = Key();
+        return key ? UIPadGlyph::Width(key, m_key) + m_gap : 0.f;
+    }
+
+    void Draw() override
+    {
+        const float kx = UICore::get_current_kx();
+        const float sign = GetHeight();
+        const bool words = m_tip.act == ui::HudAct::None;
+        // What is carried away needs the other key as well, or the same one held on a gamepad.
+        const bool pad = UIPadGlyph::InUse();
+        const int use = Key(), with = m_tip.drag && !pad ? tip_carry_key : 0;
+        const auto wide = [&](int key) { return key ? UIPadGlyph::Width(key, m_key) + m_gap : 0.f; };
+
+        float width = wide(use) + (words ? m_words : sign * kx);
+        if (m_tip.drag)
+            width += m_apart + wide(with) + wide(use) + sign * kx;
+
+        Fvector2 at = GetAbsoluteCenterPos();
+        at.x -= width * 0.5f;
+
+        const auto draw_key = [&](int key, bool held)
+        {
+            if (!key)
+                return;
+            const float across = UIPadGlyph::Width(key, m_key);
+            if (held)
+                DrawHeld({at.x + across * 0.5f, at.y});
+            UIPadGlyph::DrawHint(key, "", at, m_key);
+            at.x += across + m_gap;
+        };
+        const auto draw_sign = [&](Kind kind, u32 color)
+        {
+            UIShape::Draw(ui::hud_look::Square({at.x + sign * kx * 0.5f, at.y}, sign), ui::hud_look::Sign(kind, color));
+            at.x += sign * kx;
+        };
+
+        draw_key(use, false);
+        if (words)
+            return;
+        const SActSign& act = act_signs[size_t(m_tip.act)];
+        const u32 plain = ui::hud_look::Color("text"), bad = ui::hud_look::Color("bad");
+        if (act.crossed)
+        {
+            draw_sign(act.kind, plain);
+            at.x -= sign * kx;
+            draw_sign(Kind::Cross, bad);
+        }
+        else
+            draw_sign(act.kind, m_tip.refused ? bad : plain);
+
+        if (m_tip.drag)
+        {
+            at.x += m_apart;
+            draw_key(with, false);
+            draw_key(use, pad);
+            draw_sign(Kind::Drag, plain);
+        }
+    }
+
+    pcstr GetDebugType() override { return "CUIHudTip::Action"; }
+
+private:
+    int Key() const
+    {
+        // Words with the sign of a key in them need no key beside them.
+        if (m_tip.refused || (m_tip.act == ui::HudAct::None && strchr(m_tip.text.c_str(), GAME_ACTION_MARK)))
+            return 0;
+        const int key = GetActionDik(kUSE, UIPadGlyph::InUse() ? 2 : 0);
+        return key == SDL_SCANCODE_UNKNOWN ? 0 : key;
+    }
+
+    // The ring of a key that is held fills up while it is.
+    void DrawHeld(const Fvector2& centre) const
+    {
+        const SUIShapeSkin* const skin = UITheme::Skin("hud_hold");
+        if (!skin)
+            return;
+        const Frect place = ui::hud_look::Square(centre, m_key * 1.55f);
+        SUIShapeStyle ring = skin->looks[SUIShapeSkin::Normal];
+        ring.fraction = 0.f;
+        ring.gap = PI_MUL_2;
+        const u32 color = ring.fill;
+        ring.fill = ui::hud_look::Faded(color, 0.35f);
+        UIShape::Draw(place, ring);
+        if (m_held > 0.f)
+        {
+            ring.fill = color;
+            ring.fraction = m_held * PI;
+            ring.gap = m_held * PI_MUL_2;
+            UIShape::Draw(place, ring);
+        }
+    }
+
+    ui::HudTip m_tip;
+    float m_words{}, m_held{};
+    float m_key{}, m_gap{}, m_apart{};
+};
+
+CUIHudTip::CUIHudTip(CUIXml& xml) : CUIWindow("CUIHudTip")
+{
+    SetWndRect(Frect{{0.f, 0.f}, {UI_BASE_WIDTH, UI_BASE_HEIGHT}});
+    SetAutoDelete(true);
+    StayAwake(true);
+
+    m_thing = xr_new<CUIItemIcon>("pick_up_item");
+    m_thing->SetAutoDelete(true);
+    CUIXmlInit::InitStatic(xml, "pick_up_item", 0, m_thing);
+    m_thing->SetTextureColor(color_rgba(255, 255, 255, 192));
+    AttachChild(m_thing);
+
+    if (xml.NavigateToNode("quick_action", 0))
+    {
+        m_action = xr_new<Action>(xml, "quick_action");
+        m_action->SetAutoDelete(true);
+        AttachChild(m_action);
+        m_words = xr_new<CUIHudText>("quick_info");
+        m_words->SetAutoDelete(true);
+        CUIXmlInit::InitStatic(xml, "quick_info", 0, m_words);
+        AttachChild(m_words);
+    }
+    else
+        m_words = UIHelper::CreateStatic(xml, "quick_info", this);
+
+    ui::Hud& hud = ui::hud();
+    m_binder.Bind(hud.tip, this, &CUIHudTip::ShowTip);
+    m_binder.Bind(hud.pointed, [this](const std::optional<ui::ItemView>&) { ShowThing(); });
+    m_binder.Bind(hud.told, [this](bool) { ShowThing(); });
+    m_binder.Bind(hud.holding, [this](float share)
+    {
+        if (m_action)
+            m_action->Hold(share);
+    });
+}
+
+void CUIHudTip::ShowTip(const ui::HudTip& tip)
+{
+    const bool any = tip.text.size() != 0;
+    const bool words = any && (!m_action || tip.act == ui::HudAct::None);
+    m_words->Show(words);
+    m_words->SetText(words ? tip.text.c_str() : "");
+    if (std::exchange(m_object, tip.object) != tip.object)
+        m_words->ResetColorAnimation();
+    if (!m_action)
+        return;
+    m_action->Show(any);
+    m_action->Tell(tip, words ? ui::hud_look::WidthOf(*m_words) : 0.f);
+    // The words stand in the middle, a half of the key's room to the right.
+    if (words)
+        m_words->SetTextOffset(m_action->KeyRoom() * 0.5f, m_words->TextItemControl()->GetTextOffset().y);
+}
+
+void CUIHudTip::ShowThing()
+{
+    const std::optional<ui::ItemView>& thing = ui::hud().pointed;
+    m_thing->Show(thing && ui::hud().told);
+    // As large as its place allows, never larger than its own pixels.
+    if (thing)
+        m_thing->Show(*thing, false, INV_GRID_HEIGHT);
+}
+
+void CUIHudTip::Update()
+{
+    m_binder.Show(ui::hud());
+    CUIWindow::Update();
+}

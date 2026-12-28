@@ -575,8 +575,9 @@ the time of its file do. It is no part of any file: every save, of whatever game
 The level's name is the one of the game graph in the spawn file the save names; the graph of the running game is taken when
 it is of that file, and knows the levels of the modules too.
 
-The picture beside a save is a DDS of 128x128 in BC1. The finished frame is reduced to it on the graphics card
-(`CRenderTarget::phase_save_picture`): 64 KB come back in place of the frame, and a worker packs and writes them.
+The picture beside a save is a DDS of 1280x720 in BC1, about 600 KB. The finished frame is reduced to it on the graphics
+card (`CRenderTarget::phase_save_picture`), and a worker packs and writes what comes back. Pictures of older saves, 128x128,
+are shown as they are.
 
 The suite `save_files` holds the first part of a world to the whole of it, files that were cut or changed among them, and
 what a load is given to the files of one save.

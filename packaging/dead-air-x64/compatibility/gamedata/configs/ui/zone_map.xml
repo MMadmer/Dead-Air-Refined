@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools\ui\hud_layout.py: change it there. -->
+<window>
+    <!-- CUIZoneMap. Places and sizes of level_frame and background are shares of the height of the screen, places inside of the background shares of its size. rim: how much of the way to the middle the edge of the map melts over; opacity: of the map; radius of the compass: how far from the middle its letter goes round -->
+    <minimap>
+        <level_frame x="0.12037" y="0.11667" width="0.15926" height="0.15926" stretch="1" alignment="c" rim="0.22" opacity="0.75"/>
+        <background width="0.27037" height="0.27037" alignment="c"/>
+        <clock_wnd x="0.5" y="0.85274" width="56.89" height="15.64" alignment="c">
+            <text font="letterica16" color="$text" align="c" vert_align="c"></text>
+        </clock_wnd>
+        <compass x="0.5" y="0.5" width="17.07" height="17.07" alignment="c" radius="54.76">
+            <text font="letterica16" color="$text" align="c" vert_align="c">st_hud_north</text>
+        </compass>
+        <!-- the player: the middle is where he is -->
+        <center width="4" height="4" alignment="c" stretch="1"><texture a="0">ui_minimap_point</texture></center>
+        <!-- how many people are near: the map shows them -->
+        <static_counter x="0.5" y="4.60959" width="17.07" height="15.64" alignment="c">
+            <text_static width="24" height="22"><text align="c" font="letterica16" color="$text"/></text_static>
+        </static_counter>
+    </minimap>
+</window>

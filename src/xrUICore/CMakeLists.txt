@@ -68,6 +68,8 @@ target_sources(xrUICore PRIVATE
     ListWnd/UIListWnd_inline.h
     MessageBox/UIMessageBox.cpp
     MessageBox/UIMessageBox.h
+    Paint/UICanvas.cpp
+    Paint/UICanvas.h
     Options/UIOptionsItem.cpp
     Options/UIOptionsItem.h
     Options/UIOptionsManager.cpp

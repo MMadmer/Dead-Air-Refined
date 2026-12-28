@@ -342,6 +342,9 @@ public:
 
     void GiveGameNews(LPCSTR caption, LPCSTR news, LPCSTR texture_name, int delay, int show_time);
     void GiveGameNews(LPCSTR caption, LPCSTR news, LPCSTR texture_name, int delay, int show_time, int type);
+    // Of a thing or, with an empty section, of money: `count` came to him, or left him when it is less than 0.
+    void GiveGameNews(
+        pcstr caption, pcstr news, pcstr texture_name, int delay, int show_time, pcstr thing, int count);
     void ClearGameNews() const;
 
     void AddIconedTalkMessage_old(LPCSTR text, LPCSTR texture_name, LPCSTR templ_name){}
