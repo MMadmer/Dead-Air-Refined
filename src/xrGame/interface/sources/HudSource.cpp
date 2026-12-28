@@ -43,9 +43,11 @@
 #include "player/InteractionFocus.h"
 #include "player/hazard_sense.h"
 #include "Include/xrRender/Kinematics.h"
+#include "xrEngine/Accessibility.h"
 #include "xrEngine/CustomHUD.h"
 #include "xrEngine/IGame_Level.h"
 #include "xrEngine/ObjectRef.h"
+#include "xrInterface/Stage/Narrator.h"
 
 namespace
 {
@@ -614,7 +616,7 @@ void sources::tell_news(const GAME_NEWS_DATA& news)
     told.text = words(news.news_text);
     told.texture = news.texture_name;
     told.time = InventoryUtilities::GetTimeAsString(news.receive_time, InventoryUtilities::etpTimeToMinutes);
-    told.seconds = float(news.show_time) * 0.001f;
+    told.seconds = float(news.show_time) * 0.001f * g_accessibility.message_time;
     told.count = news.count;
     if (news.thing.size())
     {
@@ -623,6 +625,7 @@ void sources::tell_news(const GAME_NEWS_DATA& news)
     }
     else
         told.kind = hud_news_kind(news.news_caption, told.caption);
+    ui::narrator().Tell(told.caption.c_str(), told.text.c_str());
     ui::hud().Tell(std::move(told));
 }
 
@@ -675,6 +678,7 @@ void sources::attach_hud()
     hud.ForgetSeen();
     hud.news.Clear();
     hud.hits.Clear();
+    hud.sounds.Clear();
     hud.grenades.Clear();
     hud.quick.Clear();
     hud.belt.Clear();

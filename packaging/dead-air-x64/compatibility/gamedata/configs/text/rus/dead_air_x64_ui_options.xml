@@ -112,7 +112,7 @@
         <text>Блики солнца</text>
     </string>
     <string id="ui_mm_da_captions_large">
-        <text>Крупные буквы</text>
+        <text>Размер субтитров</text>
     </string>
     <string id="ui_mm_da_captions_back">
         <text>Подложка</text>
@@ -124,10 +124,10 @@
         <text>Инверсия</text>
     </string>
     <string id="ui_mm_da_aim_toggle">
-        <text>Прицеливание</text>
+        <text>Прицел по нажатию</text>
     </string>
     <string id="ui_mm_da_crouch_toggle">
-        <text>Приседание</text>
+        <text>Присед по нажатию</text>
     </string>
     <string id="ui_mm_da_kb_custom3">
         <text>Следовать к точке</text>
@@ -379,7 +379,7 @@
         <text>Блики в объективе, когда солнце в кадре.</text>
     </string>
     <string id="st_da_x64_sound_hint_captions_large">
-        <text>Субтитры и подписи к звукам крупными буквами.</text>
+        <text>Размер букв в субтитрах.</text>
     </string>
     <string id="st_da_x64_sound_hint_captions_back">
         <text>Тёмная подложка под субтитрами.</text>
@@ -497,5 +497,368 @@
     </string>
     <string id="st_cap_af_moon_options">
         <text>Луна</text>
+    </string>
+    <string id="ui_mm_page_access">
+        <text>Доступность</text>
+    </string>
+    <string id="ui_mm_grp_access_sets">
+        <text>Ограничения</text>
+    </string>
+    <string id="ui_mm_grp_access_sight">
+        <text>Зрение</text>
+    </string>
+    <string id="ui_mm_grp_access_hearing">
+        <text>Слух</text>
+    </string>
+    <string id="ui_mm_grp_access_motion">
+        <text>Светочувствительность и укачивание</text>
+    </string>
+    <string id="ui_mm_grp_access_hands">
+        <text>Подвижность рук</text>
+    </string>
+    <string id="ui_mm_set_sight">
+        <text>Слабое зрение</text>
+    </string>
+    <string id="ui_mm_set_sight_hint">
+        <text>Высокий контраст, крупные окна и субтитры, выделение людей, мутантов и вещей.</text>
+    </string>
+    <string id="ui_mm_set_hearing">
+        <text>Нарушения слуха</text>
+    </string>
+    <string id="ui_mm_set_hearing_hint">
+        <text>Субтитры для всей речи, подписи звуков и знаки, с какой стороны звук.</text>
+    </string>
+    <string id="ui_mm_set_hands">
+        <text>Ограниченная подвижность рук</text>
+    </string>
+    <string id="ui_mm_set_hands_hint">
+        <text>Нажатия вместо удержаний, ровный прицел, помощь в наведении, медленное время в рюкзаке и КПК.</text>
+    </string>
+    <string id="ui_mm_set_motion">
+        <text>Укачивание</text>
+    </string>
+    <string id="ui_mm_set_motion_hint">
+        <text>Без тряски, качания и размытия, с точкой в центре экрана.</text>
+    </string>
+    <string id="ui_mm_acc_sight">
+        <text>Цветовое зрение</text>
+    </string>
+    <string id="ui_mm_acc_sight_hint">
+        <text>Неразличимые цвета смещаются к различимым. Протанопия и дейтеранопия: красный и зелёный. Тританопия: синий и жёлтый.</text>
+    </string>
+    <string id="st_acc_sight_usual">
+        <text>Обычное</text>
+    </string>
+    <string id="st_acc_sight_protanopia">
+        <text>Протанопия</text>
+    </string>
+    <string id="st_acc_sight_deuteranopia">
+        <text>Дейтеранопия</text>
+    </string>
+    <string id="st_acc_sight_tritanopia">
+        <text>Тританопия</text>
+    </string>
+    <string id="ui_mm_acc_sight_strength">
+        <text>Сила коррекции</text>
+    </string>
+    <string id="ui_mm_acc_sight_strength_hint">
+        <text>Насколько смещаются цвета.</text>
+    </string>
+    <string id="ui_mm_acc_sight_off_hint">
+        <text>Доступно, когда выбрано цветовое зрение.</text>
+    </string>
+    <string id="ui_mm_acc_marks">
+        <text>Выделение цветом</text>
+    </string>
+    <string id="ui_mm_acc_marks_hint">
+        <text>Враги оранжевые, нейтральные белые, друзья голубые, вещи и ящики жёлтые. Сквозь стены не видно.</text>
+    </string>
+    <string id="st_acc_marks_colored">
+        <text>Включено</text>
+    </string>
+    <string id="st_acc_marks_world_muted">
+        <text>Мир серый</text>
+    </string>
+    <string id="ui_mm_acc_narrator">
+        <text>Диктор</text>
+    </string>
+    <string id="ui_mm_acc_narrator_hint">
+        <text>Читает вслух то, что выбрано. Во время игры по клавише «Что вокруг» называет здоровье, патроны и всех, кто виден рядом.</text>
+    </string>
+    <string id="st_acc_narrator_menus">
+        <text>Окна</text>
+    </string>
+    <string id="st_acc_narrator_all">
+        <text>Окна и сообщения</text>
+    </string>
+    <string id="ui_mm_acc_narrator_speed">
+        <text>Скорость речи</text>
+    </string>
+    <string id="ui_mm_acc_narrator_speed_hint">
+        <text>Ноль: обычная скорость голоса.</text>
+    </string>
+    <string id="ui_mm_acc_narrator_volume">
+        <text>Громкость диктора</text>
+    </string>
+    <string id="ui_mm_acc_narrator_volume_hint">
+        <text>Не зависит от громкости игры.</text>
+    </string>
+    <string id="ui_mm_acc_narrator_off_hint">
+        <text>Доступно, когда диктор включён.</text>
+    </string>
+    <string id="ui_mm_acc_sounds">
+        <text>Знаки звуков</text>
+    </string>
+    <string id="ui_mm_acc_sounds_hint">
+        <text>Знаки вокруг прицела с той стороны, откуда звук. Опасные: выстрелы, взрывы, пули рядом и мутанты.</text>
+    </string>
+    <string id="st_acc_sounds_dangerous">
+        <text>Опасные</text>
+    </string>
+    <string id="st_acc_sounds_all">
+        <text>Все</text>
+    </string>
+    <string id="ui_mm_snd_mono">
+        <text>Моно</text>
+    </string>
+    <string id="st_da_x64_sound_hint_snd_mono">
+        <text>Оба уха слышат одно и то же.</text>
+    </string>
+    <string id="ui_mm_acc_deafening">
+        <text>Оглушение от взрыва</text>
+    </string>
+    <string id="ui_mm_acc_deafening_hint">
+        <text>Звон в ушах и глухота после близкого взрыва.</text>
+    </string>
+    <string id="ui_mm_acc_camera_shake">
+        <text>Тряска камеры</text>
+    </string>
+    <string id="ui_mm_acc_camera_shake_hint">
+        <text>От взрывов, ударов и попаданий.</text>
+    </string>
+    <string id="ui_mm_acc_head_bob">
+        <text>Качание при ходьбе</text>
+    </string>
+    <string id="ui_mm_acc_head_bob_hint">
+        <text>Движение камеры в такт шагам.</text>
+    </string>
+    <string id="ui_mm_acc_hands_sway">
+        <text>Качание рук</text>
+    </string>
+    <string id="ui_mm_acc_hands_sway_hint">
+        <text>Движение рук и оружия вслед за взглядом.</text>
+    </string>
+    <string id="ui_mm_acc_screen_effects">
+        <text>Эффекты на экране</text>
+    </string>
+    <string id="ui_mm_acc_screen_effects_hint">
+        <text>Двоение, помехи и окраска картинки от ранений, радиации и пси-излучения.</text>
+    </string>
+    <string id="ui_mm_acc_calm_lights">
+        <text>Без ярких вспышек</text>
+    </string>
+    <string id="ui_mm_acc_calm_lights_hint">
+        <text>Молнии, выстрелы и взрывы светят слабее, лампы не мигают.</text>
+    </string>
+    <string id="ui_mm_acc_middle_dot">
+        <text>Точка в центре</text>
+    </string>
+    <string id="ui_mm_acc_middle_dot_hint">
+        <text>Всегда на экране, даже без прицела. Уменьшает укачивание.</text>
+    </string>
+    <string id="ui_mm_acc_lean_toggle">
+        <text>Наклон по нажатию</text>
+    </string>
+    <string id="ui_mm_acc_lean_toggle_hint">
+        <text>Первое нажатие наклоняет, второе выпрямляет.</text>
+    </string>
+    <string id="ui_mm_acc_aim_sway">
+        <text>Дрожание прицела</text>
+    </string>
+    <string id="ui_mm_acc_aim_sway_hint">
+        <text>Насколько прицел уходит сам по себе.</text>
+    </string>
+    <string id="ui_mm_acc_game_speed">
+        <text>Скорость игры</text>
+    </string>
+    <string id="ui_mm_acc_game_speed_hint">
+        <text>Замедляет всё, что происходит в Зоне.</text>
+    </string>
+    <string id="ui_mm_acc_slow_windows">
+        <text>Время в рюкзаке и КПК</text>
+    </string>
+    <string id="ui_mm_acc_slow_windows_hint">
+        <text>С какой скоростью идёт игра, пока открыто окно.</text>
+    </string>
+    <string id="st_acc_time_usual">
+        <text>Обычное</text>
+    </string>
+    <string id="ui_mm_acc_damage_taken">
+        <text>Получаемый урон</text>
+    </string>
+    <string id="ui_mm_acc_damage_taken_hint">
+        <text>Какая часть урона достаётся персонажу. Для тех, кому трудно быстро реагировать.</text>
+    </string>
+    <string id="ui_mm_acc_message_time">
+        <text>Время сообщений</text>
+    </string>
+    <string id="ui_mm_acc_message_time_hint">
+        <text>Во сколько раз дольше сообщения остаются на экране.</text>
+    </string>
+    <string id="st_acc_size_usual">
+        <text>Обычный</text>
+    </string>
+    <string id="st_acc_size_large">
+        <text>Крупный</text>
+    </string>
+    <string id="st_acc_size_huge">
+        <text>Очень крупный</text>
+    </string>
+    <string id="st_narrator_on">
+        <text>включено</text>
+    </string>
+    <string id="st_narrator_off">
+        <text>выключено</text>
+    </string>
+    <string id="kb_auto_walk">
+        <text>Автоходьба</text>
+    </string>
+    <string id="kb_auto_walk_hint">
+        <text>Персонаж идёт вперёд сам, пока не нажать ещё раз или не двинуться.</text>
+    </string>
+    <string id="ui_mm_grp_access_mind">
+        <text>Внимание и реакция</text>
+    </string>
+    <string id="ui_mm_set_light">
+        <text>Светочувствительность</text>
+    </string>
+    <string id="ui_mm_set_light_hint">
+        <text>Вспышки слабее, лампы не мигают, эффекты на экране приглушены. Полностью вспышки не исчезают.</text>
+    </string>
+    <string id="ui_mm_acc_contrast">
+        <text>Высокий контраст</text>
+    </string>
+    <string id="ui_mm_acc_contrast_hint">
+        <text>Чёрные окна, белый текст, жёлтые выделения. Выбранная тема сохраняется.</text>
+    </string>
+    <string id="kb_tell_around">
+        <text>Что вокруг</text>
+    </string>
+    <string id="kb_tell_around_hint">
+        <text>Диктор называет здоровье, патроны, людей, мутантов, аномалии и вещи рядом и сторону, где цель. Работает при включённом дикторе.</text>
+    </string>
+    <string id="st_say_ahead">
+        <text>впереди</text>
+    </string>
+    <string id="st_say_ahead_right">
+        <text>впереди справа</text>
+    </string>
+    <string id="st_say_right">
+        <text>справа</text>
+    </string>
+    <string id="st_say_behind_right">
+        <text>сзади справа</text>
+    </string>
+    <string id="st_say_behind">
+        <text>сзади</text>
+    </string>
+    <string id="st_say_behind_left">
+        <text>сзади слева</text>
+    </string>
+    <string id="st_say_left">
+        <text>слева</text>
+    </string>
+    <string id="st_say_ahead_left">
+        <text>впереди слева</text>
+    </string>
+    <string id="st_say_metres">
+        <text>метров</text>
+    </string>
+    <string id="st_say_near">
+        <text>рядом</text>
+    </string>
+    <string id="st_say_health">
+        <text>Здоровье</text>
+    </string>
+    <string id="st_say_bleeding">
+        <text>Кровотечение</text>
+    </string>
+    <string id="st_say_in_reserve">
+        <text>в запасе</text>
+    </string>
+    <string id="st_say_enemy">
+        <text>Враг</text>
+    </string>
+    <string id="st_say_friend">
+        <text>Друг</text>
+    </string>
+    <string id="st_say_neutral">
+        <text>Человек</text>
+    </string>
+    <string id="st_say_body">
+        <text>Тело</text>
+    </string>
+    <string id="st_say_mutant">
+        <text>Мутант</text>
+    </string>
+    <string id="st_say_anomaly">
+        <text>Аномалия</text>
+    </string>
+    <string id="st_say_box">
+        <text>Ящик</text>
+    </string>
+    <string id="st_say_task">
+        <text>Цель</text>
+    </string>
+    <string id="st_say_boar">
+        <text>Кабан</text>
+    </string>
+    <string id="st_say_flesh">
+        <text>Плоть</text>
+    </string>
+    <string id="st_say_dog">
+        <text>Слепой пёс</text>
+    </string>
+    <string id="st_say_pseudodog">
+        <text>Псевдособака</text>
+    </string>
+    <string id="st_say_psy_dog">
+        <text>Пси-собака</text>
+    </string>
+    <string id="st_say_cat">
+        <text>Кот</text>
+    </string>
+    <string id="st_say_tushkano">
+        <text>Тушканчик</text>
+    </string>
+    <string id="st_say_snork">
+        <text>Снорк</text>
+    </string>
+    <string id="st_say_bloodsucker">
+        <text>Кровосос</text>
+    </string>
+    <string id="st_say_chimera">
+        <text>Химера</text>
+    </string>
+    <string id="st_say_pseudogigant">
+        <text>Псевдогигант</text>
+    </string>
+    <string id="st_say_poltergeist">
+        <text>Полтергейст</text>
+    </string>
+    <string id="st_say_burer">
+        <text>Бюрер</text>
+    </string>
+    <string id="st_say_controller">
+        <text>Контролёр</text>
+    </string>
+    <string id="st_say_zombie">
+        <text>Зомби</text>
+    </string>
+    <string id="st_say_fracture">
+        <text>Излом</text>
+    </string>
+    <string id="st_say_rat">
+        <text>Крыса</text>
     </string>
 </string_table>

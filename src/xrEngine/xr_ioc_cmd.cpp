@@ -20,6 +20,7 @@
 #include "xr_object_list.h"
 #include "xrEffects/Play/Inspect.h"
 #include "da_loading_presenter.h"
+#include "Accessibility.h"
 
 extern xr_vector<xr_token> vid_monitor_token;
 extern xr_map<u32, xr_vector<xr_token>> vid_mode_token;
@@ -946,6 +947,7 @@ void CCC_Register()
     CMD2(CCC_Float, "snd_volume_radio", &psSoundVRadio);
     CMD1(CCC_SND_Restart, "snd_restart");
     CMD3(CCC_Token, "snd_headphones", &psSoundHeadphones, snd_headphones_token);
+    CMD4(CCC_Integer, "snd_mono", (int*)&psSoundMono, 0, 1);
     CMD3(CCC_Token, "snd_dynamic_range", &psSoundRange, snd_dynamic_range_token);
     CMD3(CCC_Mask, "snd_efx", &psSoundFlags, ss_EFX);
     CMD4(CCC_RuntimeInteger, "snd_geom_reverb", &psSoundGeomReverb, 0, 2);
@@ -986,6 +988,8 @@ void CCC_Register()
     CMD2(CCC_Float, "cam_slide_inert", &psCamSlideInert);
 
     CMD1(CCC_renderer, "renderer");
+
+    register_accessibility_commands();
 
     CMD1(CCC_soundDevice, "snd_device");
 

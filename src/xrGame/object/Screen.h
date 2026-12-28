@@ -48,6 +48,8 @@ void close_crosshair();
 [[nodiscard]] bool shows_damage();
 void mark_damage(const Fvector& from, float lost);
 void mark_grenade(CGrenade& grenade);
+// A sound of `type` (ESoundTypes) that is heard within `range`: a sign of it for a player who asked for them.
+void mark_sound(u32 type, const Fvector& place, float range, const IGameObject* owner);
 void turn_grenade_marks(const Fvector& around);
 
 // ---- the player's state
@@ -61,6 +63,9 @@ enum class Gait : u8
     Sprint,
 };
 void show_gait(Gait gait);
+
+// For a player who does not see: the narrator says how he is and who and what is round him.
+void tell_surroundings();
 
 // ---- dialogs
 // Something takes the keys instead of the player.

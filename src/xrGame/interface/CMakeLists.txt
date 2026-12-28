@@ -19,6 +19,8 @@ xray_game_module(xrGameInterface
     MapSpotsFile.h
     player_hud_tune.cpp
     Screen.cpp
+    Surroundings.cpp
+    Surroundings.h
     ui/UIInventoryUtilities.cpp
     ui/UIInventoryUtilities.h
     ui/UIScriptWnd.cpp

@@ -24,6 +24,8 @@ public:
     void SetDepthStencilState(gvk::DepthStencilState* state) { m_depth.set(state); }
     void SetBlendState(gvk::BlendState* state) { m_blend.set(state); }
     void SetStencilRef(u32 ref);
+    // Bits that go into the reference of whatever is drawn, over the pass's own (CBackend::set_StencilMark).
+    void SetStencilMark(u32 mark);
     void SetAlphaRef(u32 ref);
 
     void BindAlphaRef(R_constant* C);
@@ -62,6 +64,7 @@ private:
     EditedState<gvk::BlendState, gvk::BlendDesc, Device> m_blend;
 
     u32 m_uiStencilRef{};
+    u32 m_stencil_mark{};
     u32 m_uiAlphaRef{};
     R_constant* m_cAlphaRef{};
 

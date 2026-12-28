@@ -43,6 +43,7 @@ public:
     void Update() override;
     void OnFocusLost() override;
 
+    xr_string Spoken() const override;
     virtual pcstr GetText() const { return const_cast<CUIStatic*>(this)->TextItemControl()->GetText(); }
     virtual void SetText(pcstr txt) { TextItemControl()->SetText(txt); }
     virtual void SetTextST(pcstr txt) { TextItemControl()->SetTextST(txt); }

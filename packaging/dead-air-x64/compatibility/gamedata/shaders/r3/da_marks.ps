@@ -1,0 +1,13 @@
+#pragma hlsl 2021
+// Copyright (c) 2026 Grizzly
+// Released under the MIT licence, see License.txt
+//
+// One mark for the pixels the stencil lets through (CRenderTarget::phase_marks).
+#include "common.h"
+
+uniform float4 da_mark;
+
+float4 main(float2 tc : TEXCOORD0) : SV_Target
+{
+	return da_mark.xxxx;
+}

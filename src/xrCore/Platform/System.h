@@ -29,6 +29,14 @@ void stop();
 // Russian, and in English to everybody else.
 [[nodiscard]] bool reads_russian() noexcept;
 
+// What the user has asked of his system for the sake of his sight: a program that reads the screen aloud runs, everything is
+// shown in high contrast. False as well where the system has no such setting.
+struct Assistance
+{
+    bool screen_reader{}, high_contrast{};
+};
+[[nodiscard]] Assistance assistance();
+
 // What tells this computer from every other: the number of its board and the one of its installed system, empty where the system
 // says none.
 struct Machine

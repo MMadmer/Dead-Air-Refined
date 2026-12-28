@@ -12,7 +12,7 @@ Texture2D<float2> s_blue_noise;
 float4 main(float2 tc : TEXCOORD0, float4 pos : SV_Position) : SV_Target
 {
 	const float3 code = s_image.Load(int3(pos.xy, 0)).rgb;
-	const float3 nits = min(da_display_light(code) * da_output.y, da_output.z);
+	const float3 nits = min(da_sight(da_display_light(code)) * da_output.y, da_output.z);
 	[branch] if (da_output.w > 0.5f)
 		return float4(nits / 80.0f, 1.0f);
 	const float2 noise = s_blue_noise.Load(int3(uint2(pos.xy) & 127u, 0));

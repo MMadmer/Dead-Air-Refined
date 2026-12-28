@@ -8,6 +8,7 @@
 #include "Include/xrRender/Kinematics.h"
 #include "xrCDB/Frustum.h"
 #include "xrEngine/xr_object.h"
+#include "xrEngine/Accessibility.h"
 #include "xrEngine/LightAnimLibrary.h"
 
 namespace
@@ -161,7 +162,8 @@ Fcolor LightFixture::own_color() const
 {
     if (!m_track)
         return m_color;
-    Fcolor color = share_of(m_track->Calculate(Device.fTimeGlobal), m_brightness);
+    // A light that flickers or blinks is even for a player who has asked for calm ones.
+    Fcolor color = share_of(g_accessibility.calm_lights ? m_track->Steady() : m_track->Calculate(Device.fTimeGlobal), m_brightness);
     color.a = 1.f;
     return color;
 }

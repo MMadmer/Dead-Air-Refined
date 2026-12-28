@@ -56,6 +56,7 @@ public:
     void SetPadSign(EGameActions action) { Change(m_pad_sign, std::optional{action}); }
 
     shared_str m_hint_text;
+    xr_string Spoken() const override;
 
     pcstr GetDebugType() override { return "CUIButton"; }
 

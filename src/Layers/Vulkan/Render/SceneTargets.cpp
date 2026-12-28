@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "SceneTargets.h"
 #include "da_temporal.h"
+#include "xrEngine/Accessibility.h"
 
 namespace xray::render
 {
@@ -84,6 +85,7 @@ void SceneTargets::phase_scene_begin_parallel(CBackend& cmd_list, bool velocity)
     else
         u_setrt(cmd_list, rt_Position, rt_Color, rt_Render_Depth);
     cmd_list.xforms.m_motion_pass = velocity;
+    cmd_list.marks_objects = g_accessibility.marks != 0;
     RImplementation.rmNormal(cmd_list);
     cmd_list.set_Stencil(
         TRUE, gvk::CMP_ALWAYS, 0x01, 0xff, 0x7f, gvk::LEGACY_STENCILOP_KEEP, gvk::LEGACY_STENCILOP_REPLACE, gvk::LEGACY_STENCILOP_KEEP);

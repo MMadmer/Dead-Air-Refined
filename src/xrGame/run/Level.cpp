@@ -13,6 +13,7 @@
 #include "level/crowd_level.h"
 #include "level/small_animals.h"
 #include "run/life_far.h"
+#include "run/SceneMarks.h"
 #include "script/effects_script.h"
 #include "level/level_air.h"
 #include "level/level_roads.h"
@@ -55,6 +56,8 @@
 #include "base/game_event.h"
 #include "object/GameObject.h"
 #include "object/script_binder.h"
+#include "object/Screen.h"
+#include "xrEngine/Accessibility.h"
 #include "xrEngine/env/Weather.h"
 #include "xrEngine/Frame/WorkQueue.h"
 #include "xrEngine/xr_object_list.h"
@@ -107,6 +110,7 @@ CLevel::~CLevel()
     m_StaticParticles.clear();
     xr_delete(m_ModuleDress);
     m_SmallAnimals.reset();
+    m_scene_marks.reset();
     // Unload sounds
     // unload prefetched sounds
     sound_registry.clear();
@@ -180,10 +184,12 @@ void CLevel::cl_Process_Event(const GameEvent& event)
 
 void CLevel::OnTerrainChanged(const Fbox& box) { VoxelGame::OnChanged(box); }
 
-void CLevel::OnSoundMade(const u32 type, const Fvector& place, const float range)
+void CLevel::OnSoundMade(const u32 type, const Fvector& place, const float range, const IGameObject* owner)
 {
     if (m_SmallAnimals)
         m_SmallAnimals->Hear(type, place, range);
+    if (g_accessibility.sounds)
+        screen::mark_sound(type, place, range, owner);
 }
 
 void CLevel::OnFrame()
@@ -223,6 +229,8 @@ void CLevel::OnFrame()
     CrowdLevel::TellBodies();
     if (m_SmallAnimals)
         m_SmallAnimals->Update();
+    if (m_scene_marks)
+        m_scene_marks->Update();
     FarLifeGame::Tell();
     env::services().weather.SetClock(GetEnvironmentGameDayTimeSec(), game->GetGameTimeFactor());
 }

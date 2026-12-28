@@ -6,6 +6,7 @@
 
 #include "base/actor_defs.h"
 #include "Common/world/ControlIntent.h"
+#include "xrEngine/Accessibility.h"
 
 using namespace ACTOR_DEFS;
 
@@ -62,6 +63,13 @@ void PlayerCommand::Press(EGameActions action, float depth)
     m_down[action] = depth;
     m_asked[action] = depth;
     m_pressed.set(action);
+
+    if (action == kL_LOOKOUT || action == kR_LOOKOUT)
+        m_leans = m_leans == action || !g_accessibility.lean_toggle ? kNOTBINDED : action;
+    else if (action == kAUTO_WALK)
+        m_walks = !m_walks;
+    else if (action == kFWD || action == kBACK)
+        m_walks = false;
 }
 
 void PlayerCommand::Hold(EGameActions action, float depth)
@@ -71,6 +79,13 @@ void PlayerCommand::Hold(EGameActions action, float depth)
     m_asked[action] = depth;
     if (m_down[action] > 0.f)
         m_down[action] = depth;
+}
+
+void PlayerCommand::Walk(const ControllerAxisState& stick)
+{
+    m_stick = stick;
+    if (stick.magnitude > EPS)
+        m_walks = false;
 }
 
 void PlayerCommand::Release(EGameActions action)
@@ -91,9 +106,12 @@ u32 PlayerCommand::BodyWish(u32 state, bool crouch_is_held) const
     u32 wish = 0;
     for (const auto& [action, bit] : body_keys)
     {
-        if (Asked(action))
+        const bool leans = action == kL_LOOKOUT || action == kR_LOOKOUT;
+        if (leans && g_accessibility.lean_toggle ? m_leans == action : Asked(action))
             wish |= bit;
     }
+    if (m_walks)
+        wish |= mcFwd;
     if (crouch_is_held && Asked(kCROUCH))
         wish |= mcCrouch;
     if (Down(kJUMP))

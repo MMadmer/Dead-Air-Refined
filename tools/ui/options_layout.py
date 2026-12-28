@@ -15,7 +15,8 @@ TEXT = 30           # from the edge of a row to its name
 GAP = 8             # between two controls of a row
 TASK = 62           # the column of the box beside a list
 PAGES = [('video', 'ui_mm_page_video'), ('sound', 'ui_mm_sound'), ('gameplay', 'ui_mm_gameplay'), ('interface', 'ui_mm_page_interface'),
-         ('controls', 'ui_mm_controls'), ('gamepad', 'ui_mm_page_gamepad'), ('other', 'ui_mm_page_other')]
+         ('controls', 'ui_mm_controls'), ('gamepad', 'ui_mm_page_gamepad'), ('access', 'ui_mm_page_access'),
+         ('other', 'ui_mm_page_other')]
 VIDEO, ADVANCED, PRESET = 'mm_opt_video', 'mm_opt_video_adv', 'mm_opt_video_preset'
 SOUND, CONTROLS, GAME = 'mm_opt_sound', 'mm_opt_controls', 'mm_opt_gameplay'
 

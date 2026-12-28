@@ -2,6 +2,7 @@
 
 #include "xrCore/PostProcess/PPInfo.hpp"
 
+#include "xrEngine/Accessibility.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrEngine/GameFont.h"
@@ -416,6 +417,16 @@ static class cl_da_ssr : public R_draw_setup
     }
 } binder_da_ssr;
 
+// People, mutants and things in colours of their own (da_marks.h): x = the way, AccessibilityOptions::Marks.
+static class cl_da_marks : public R_draw_setup
+{
+    void setup(CBackend& cmd_list, R_constant* C) override
+    {
+        const bool ready = frame_target() && frame_target()->marks_ready();
+        cmd_list.set_c(C, ready ? float(g_accessibility.marks) : 0.f, 0.f, 0.f, 0.f);
+    }
+} binder_da_marks;
+
 // Colour grade after the tonemap: saturation, the extra factor for greens, the olive pull and
 // the contrast. Consumed by da_grade() in da_tone.h; a zero constant is a no-op.
 static class cl_da_grade_params : public R_frame_setup
@@ -617,6 +628,7 @@ void CRender::create()
     da_light_grid_register(*Resources);
     EffectPainter::Register(*Resources);
     Resources->RegisterConstantSetup("da_ssr", &binder_da_ssr);
+    Resources->RegisterConstantSetup("da_marks", &binder_da_marks);
     Resources->RegisterConstantSetup("da_grade_params", &binder_da_grade_params);
     scene_output::register_constants(*Resources);
     Resources->RegisterConstantSetup("da_gamma", &binder_da_gamma);

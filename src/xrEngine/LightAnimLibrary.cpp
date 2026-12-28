@@ -59,6 +59,15 @@ void CLAItem::Bake(float fps, u32 frames, const KeyMap& keys)
         const bool jumps = frame + 1 == int(m_frames.size()) || (keys.contains(frame) && keys.contains(frame + 1));
         m_frames[frame].next = m_frames[jumps ? frame : frame + 1].color;
     }
+
+    m_steady.set(0.f, 0.f, 0.f, 0.f);
+    for (const Frame& frame : m_frames)
+    {
+        const Fcolor color(frame.color);
+        m_steady.set(m_steady.r + color.r, m_steady.g + color.g, m_steady.b + color.b, m_steady.a + color.a);
+    }
+    const float share = 1.f / float(m_frames.size());
+    m_steady.set(m_steady.r * share, m_steady.g * share, m_steady.b * share, m_steady.a * share);
 }
 
 float CLAItem::FrameAt(float seconds) const { return fmodf(std::max(seconds, 0.f), Length_sec()) * m_fps; }

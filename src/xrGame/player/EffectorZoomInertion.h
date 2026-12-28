@@ -40,6 +40,7 @@ public:
     void SetParams(float disp);
 
     bool ProcessCam(CameraPose& view) override;
+    float Strength() const override { return g_accessibility.aim_sway; }
     virtual void SetRndSeed(s32 Seed) { m_Random.seed(Seed); };
     // By the word of what is held to the eye, where it says anything.
     void Init(const shared_str& section);

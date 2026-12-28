@@ -1,4 +1,6 @@
 xray_game_module(xrGamePlayer
+    Acquaintance.cpp
+    Acquaintance.h
     Actor.cpp
     Actor.h
     actor_communication.cpp

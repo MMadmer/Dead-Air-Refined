@@ -467,6 +467,12 @@ ICF void CBackend::set_CullMode(u32 _mode)
     StateManager.SetCullMode(_mode);
 }
 
+IC void CBackend::set_StencilMark(u8 mark)
+{
+    draws.flush();
+    StateManager.SetStencilMark(u32(mark) << k_stencil_mark_shift);
+}
+
 ICF void CBackend::set_WindingFlip(bool flip)
 {
     if (StateManager.FrontCCWOverridden() == flip)

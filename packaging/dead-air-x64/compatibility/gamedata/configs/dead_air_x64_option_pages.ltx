@@ -6,10 +6,13 @@
 ;   [group_<id>] rows  the rows of a section, whichever file or script they come from. The header is the
 ;                      string ui_mm_grp_<id>. A name that nothing answers to is skipped, so the lists may
 ;                      hold more than is installed. Rows not listed come after them, alphabetically.
+;                      @<row> is a guest: the row has its place in another section and stands here too.
 ;   [advanced]         rows and whole groups that a page shows only once "More" at its end is pressed.
 ;   [joined]           <old section> = <section>: where the rows go that a module puts in a section of old.
 ;   [views]            <row> or <section> = what is drawn in the pane beside the rows: crosshair, stick,
 ;                      pad, scale, safe, subtitle. Without a line here the level is seen there.
+;   [access_set_<need>] <row> = <value>  what the switch of that need on the page of accessibility puts on at
+;                      once: 0 or 1, a number, the name of an item, the number of a list of the engine.
 ;
 ; What a row is - its control, its command, its caption - is said where the row comes from:
 ; dead_air_x64_video_options.ltx, dead_air_x64_sound_options.ltx, dead_air_x64_controls_options.ltx and
@@ -19,7 +22,7 @@
 ; .ltxp can append to a list (+groups = ..., +rows = ...).
 
 [pages]
-order = video, sound, gameplay, interface, controls, gamepad, other
+order = video, sound, gameplay, interface, controls, gamepad, access, other
 
 [page_video]
 groups = screen, aa, quality, rtx, camera, color, effects
@@ -129,6 +132,63 @@ rows = pad_vibration, pad_triggers, pad_light
 
 [group_glyphs]
 rows = pad_glyphs
+
+; What a player with a limitation cannot play without, a section for each of them and nothing that is a matter of taste. What
+; serves others as well is at home on its own page and is a guest here.
+[page_access]
+groups = access_sets, access_sight, access_hearing, access_hands, access_motion, access_mind
+
+[group_access_sets]
+rows = set_sight, set_hearing, set_hands, set_light, set_motion
+
+[group_access_sight]
+rows = acc_narrator, acc_narrator_speed, acc_narrator_volume, acc_contrast, @ui_scale, acc_marks, acc_sight, acc_sight_strength
+
+[group_access_hearing]
+rows = @cc_captioning, @cc_icc, @captions_large, @captions_back, acc_sounds, @damage_indicator, snd_mono, acc_deafening
+
+[group_access_hands]
+rows = @aim_toggle, @crouch_toggle, acc_lean_toggle, acc_aim_sway, @pad_assist
+
+[group_access_motion]
+rows = acc_calm_lights, acc_screen_effects, acc_camera_shake, acc_head_bob, acc_hands_sway, @motion_blur, acc_middle_dot
+
+[group_access_mind]
+rows = acc_game_speed, acc_slow_windows, acc_message_time, acc_damage_taken
+
+[access_set_sight]
+acc_contrast   = 1
+ui_scale       = 125
+acc_marks      = colored
+captions_large = 2
+captions_back  = 1
+acc_middle_dot = 1
+
+[access_set_hearing]
+cc_captioning    = all
+cc_icc           = 1
+captions_back    = 1
+acc_sounds       = all
+damage_indicator = 1
+
+[access_set_hands]
+aim_toggle       = 1
+crouch_toggle    = 1
+acc_lean_toggle  = 1
+acc_aim_sway     = 0.3
+pad_assist       = 2
+acc_slow_windows = 0.25
+
+[access_set_light]
+acc_calm_lights    = 1
+acc_screen_effects = 0.4
+
+[access_set_motion]
+acc_camera_shake = 0
+acc_head_bob     = 0
+acc_hands_sway   = 0.2
+motion_blur      = 0
+acc_middle_dot   = 1
 
 ; The last page: the sections no page names, those of modules among them, come before its last one, which holds the rows
 ; without any.

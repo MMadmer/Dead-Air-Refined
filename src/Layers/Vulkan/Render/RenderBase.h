@@ -73,6 +73,7 @@ public:
         // A G-buffer pass on this context (the parallel grass) left it drawing motion vectors;
         // shadow passes must not advance the skinned models' previous poses.
         contexts_pool[id].cmd_list.xforms.m_motion_pass = false;
+        contexts_pool[id].cmd_list.marks_objects = false;
         contexts_pool[id].context_id = id;
         return id;
     }

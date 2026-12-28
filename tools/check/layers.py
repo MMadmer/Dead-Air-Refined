@@ -109,10 +109,11 @@ class Rule:
 
 LANES = "src/xrCore/Simd/Lanes.h"
 
-# The shader compiler's interface is COM, the films are read by the system's own decoder and the pages of modules drawn by its
-# painter.
+# The shader compiler's interface is COM, the films are read by the system's own decoder, the narrator speaks with its voice and
+# the pages of modules are drawn by its painter.
 NOT_DIRECTX = [
-    VULKAN + "Shader/gvk_shader_compile.cpp", "src/xrCore/Platform/Windows/VideoFile.cpp", "src/xrInterface/Platform/Windows/HtmlPainter.cpp"]
+    VULKAN + "Shader/gvk_shader_compile.cpp", "src/xrCore/Platform/Windows/Speech.cpp", "src/xrCore/Platform/Windows/VideoFile.cpp",
+    "src/xrInterface/Platform/Windows/HtmlPainter.cpp"]
 
 # Headers of the system, in small letters.
 HEADERS = [

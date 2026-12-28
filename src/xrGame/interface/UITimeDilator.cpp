@@ -2,24 +2,10 @@
 
 #include "interface/UITimeDilator.h"
 
-UITimeDilator* time_dilator;
-
 UITimeDilator* TimeDilator()
 {
-    if (!time_dilator)
-    {
-        time_dilator = xr_new<UITimeDilator>();
-    }
-
-    return time_dilator;
-}
-
-void CloseTimeDilator()
-{
-    if (time_dilator)
-    {
-        xr_delete(time_dilator);
-    }
+    static UITimeDilator dilator;
+    return &dilator;
 }
 
 void UITimeDilator::SetUiTimeFactor(float timeFactor)
@@ -72,6 +58,22 @@ void UITimeDilator::HoldBack(float share, float slowest)
     Device.time_factor(held_pace);
 }
 
+void UITimeDilator::Keep(const float speed)
+{
+    const float now = Device.time_factor();
+    const bool own = fsimilar(now, usual) || fsimilar(now, 1.f);
+    if (!held_share && own && !fsimilar(now, speed))
+        Device.time_factor(speed);
+    usual = speed;
+}
+
+void UITimeDilator::Rest()
+{
+    HoldBack(0.f, 1.f);
+    currMode = None;
+    Keep(1.f);
+}
+
 void UITimeDilator::startTimeDilation()
 {
     if (enabledModes.is(currMode) && currMode != None)
@@ -80,5 +82,5 @@ void UITimeDilator::startTimeDilation()
 
 void UITimeDilator::stopTimeDilation()
 {
-    Device.time_factor(1.0f);
+    Device.time_factor(usual);
 }

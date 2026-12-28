@@ -740,6 +740,21 @@ public:
     }
 };
 
+// acc_contrast 0|1: the windows in the colours of <contrast> of ui_themes.xml, whatever palette is chosen.
+class CCC_Contrast final : public CCC_Integer
+{
+public:
+    CCC_Contrast(pcstr name) : CCC_Integer(name, reinterpret_cast<int*>(&g_accessibility.contrast), 0, 1) {}
+
+    void Execute(pcstr args) override
+    {
+        const u32 before = g_accessibility.contrast;
+        CCC_Integer::Execute(args);
+        if (g_accessibility.contrast != before)
+            UITheme::Reset();
+    }
+};
+
 // ui_lesson_seen <id> <n>: how often the card of a lesson was shown, or that it is learnt. A line for each in the settings.
 class CCC_UILessonSeen final : public IConsole_Command
 {
@@ -819,10 +834,11 @@ void register_ui_console_commands()
     CMD4(CCC_Integer, "ui_inv_hotkeys", (int*)&g_inventory_hotkeys_panel, 0, 1);
     CMD1(CCC_DarUiColors, "dar_ui_colors");
     CMD1(CCC_UITheme, "ui_theme");
+    CMD1(CCC_Contrast, "acc_contrast");
     CMD4(CCC_Integer, "ui_lessons", &g_ui_lessons, 0, 1);
     CMD1(CCC_UILessonSeen, "ui_lesson_seen");
     CMD1(CCC_UILessonsForget, "ui_lessons_forget");
-    CMD4(CCC_Integer, "ui_captions_large", &g_ui_captions_large, 0, 1);
+    CMD4(CCC_Integer, "ui_captions_large", &g_ui_captions_large, 0, 2);
     CMD4(CCC_Integer, "ui_captions_back", &g_ui_captions_back, 0, 1);
     CMD4(CCC_Integer, "ui_scale", &g_ui_scale, 75, 150);
     CMD3(CCC_Token, "hud_vitals", &g_hud_vitals, hud_vitals_tokens);

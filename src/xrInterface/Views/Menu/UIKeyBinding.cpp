@@ -184,10 +184,12 @@ luabind::object key_binding_actions(lua_State* L)
     struct { pcstr group, caption, action; bool pad_only; } static constexpr missing[] =
     {
         { "kb_grp_movement", "kb_crouch_toggle", "crouch_toggle", false },
+        { "kb_grp_movement", "kb_auto_walk", "auto_walk", false },
         { "kb_grp_movement", "kb_move_around", "move_around", true },
         { "kb_grp_movement", "kb_look_around", "look_around", true },
         { "kb_grp_weapons", "kb_weapon_wheel", "weapon_wheel", false },
         { "kb_grp_inventory", "kb_map", "map", false },
+        { "kb_grp_common", "kb_tell_around", "tell_around", false },
         { "kb_grp_common", "kb_debug_menu", "debug_menu", false },
         { "kb_grp_aiming", "kb_aim_lean_left", "aim_lean_left", true },
         { "kb_grp_aiming", "kb_aim_lean_right", "aim_lean_right", true },

@@ -185,6 +185,8 @@ target_sources_grouped(
     CameraBase.cpp
     CameraBase.h
     CameraDefs.h
+    Accessibility.cpp
+    Accessibility.h
     camera/CameraPose.cpp
     camera/CameraPose.h
     camera/CameraRig.cpp

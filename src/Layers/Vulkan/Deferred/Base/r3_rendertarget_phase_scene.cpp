@@ -1,5 +1,7 @@
 #include "stdafx.h"
 
+#include "xrEngine/Accessibility.h"
+
 namespace xray::render
 {
 // startup
@@ -40,6 +42,7 @@ void CRenderTarget::phase_scene_begin()
         u_setrt(RCache, rt_Position, rt_Color, rt_Render_Depth);
     // Movers report their previous transforms only while the vectors are drawn.
     RCache.xforms.m_motion_pass = velocity;
+    RCache.marks_objects = g_accessibility.marks != 0;
 
     // Stencil - write 0x1 at pixel pos
     RCache.set_Stencil(
@@ -59,6 +62,11 @@ void CRenderTarget::phase_scene_end()
     {
         RCache.set_RT(nullptr, 2);
         RCache.xforms.m_motion_pass = false;
+    }
+    if (RCache.marks_objects)
+    {
+        RCache.marks_objects = false;
+        phase_marks();
     }
 }
 } // namespace xray::render

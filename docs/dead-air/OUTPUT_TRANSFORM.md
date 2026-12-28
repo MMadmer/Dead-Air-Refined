@@ -153,6 +153,13 @@ its 10 bits.
 - **Frame generation** gets the frame without the interface in the same codes as the swap chain's buffer
   (`CRenderTarget::copy_output`) and is told the curve and the peak.
 
+**A player who does not tell some colours apart** (`acc_sight`, `acc_sight_strength`) sees the picture through a matrix over
+its light, `I + strength * M * (I - S)`: `S` is what an eye without one kind of cones sees (Machado, Oliveira, Fernandes
+2009), and `M` moves what it loses into the colours it does tell apart. White stays white. It is the last thing done, over the
+interface as over the scene: in `da_output.ps` with an HDR output, else in `da_output_sight.ps` over a copy of the back
+buffer, which is made only then. Frame generation gets its frame without the interface through the same matrix; what is kept
+is not changed.
+
 **What is kept is sRGB**: screenshots, the saves' pictures, `r__capture`, `r__screenshot_every` and the taskbar's preview take
 `CRenderTarget::sdr_picture()`, with an HDR output an 8-bit copy in which whatever is brighter than the paper white is white.
 

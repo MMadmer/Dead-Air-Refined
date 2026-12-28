@@ -318,6 +318,7 @@ set(XRAY_RENDER_FRAME_SOURCES
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/r4_rendertarget_phase_gtao.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/r4_rendertarget_phase_hud_shadow.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/r4_rendertarget_phase_output.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/Deferred/r4_rendertarget_phase_marks.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/r4_rendertarget_phase_rt.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/r4_rendertarget_phase_save_picture.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/Deferred/r4_rendertarget_phase_scene_display.cpp"

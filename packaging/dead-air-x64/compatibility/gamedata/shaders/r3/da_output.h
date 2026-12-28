@@ -19,6 +19,12 @@ static const float4 da_output = da_frame.da_output;
 // of ACESFilm(t) ^ 2.2 at t = 1 (the same number in DisplayOutput.cpp).
 #define DA_DISPLAY_JOIN 0.3585f
 
+// The rows of the matrix a player sees the light through (r4_rendertarget_phase_output.cpp); one of none by default.
+uniform float4 da_sight_r;
+uniform float4 da_sight_g;
+uniform float4 da_sight_b;
+float3 da_sight(float3 light) { return max(float3(dot(light, da_sight_r.rgb), dot(light, da_sight_g.rgb), dot(light, da_sight_b.rgb)), 0.0f); }
+
 float3 da_display_light(float3 code) { return pow(max(code, 0.0f), DA_DISPLAY_GAMMA); }
 float3 da_display_code(float3 light) { return pow(max(light, 0.0f), 1.0f / DA_DISPLAY_GAMMA); }
 

@@ -106,8 +106,9 @@ public:
     virtual void OnViewed();
     // The voxel terrain changed within `box` (an edit of the running game, a save's): the collision is the new one already.
     virtual void OnTerrainChanged(const Fbox&) {}
-    // Creatures within `range` of the place may hear a sound of this type (ESoundTypes): it has begun, or goes on.
-    virtual void OnSoundMade(u32 /*type*/, const Fvector& /*place*/, float /*range*/) {}
+    // Creatures within `range` of the place may hear a sound of this type (ESoundTypes): it has begun, or goes on. `owner`
+    // is who makes it; none: the world, or somebody who is no more.
+    virtual void OnSoundMade(u32 /*type*/, const Fvector& /*place*/, float /*range*/, const IGameObject* /*owner*/) {}
     virtual void OnRender();
     virtual void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert);
 

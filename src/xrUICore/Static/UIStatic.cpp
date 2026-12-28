@@ -400,3 +400,12 @@ void CUIStatic::OnFocusLost()
     if (g_statHint->Owner() == this)
         g_statHint->Discard();
 }
+
+xr_string CUIStatic::Spoken() const
+{
+    const pcstr text = m_pTextControl ? m_pTextControl->GetText() : nullptr;
+    if (text && *text)
+        return text;
+    // A button that is a picture is called by its hint.
+    return m_stat_hint_text.size() ? StringTable().translate(m_stat_hint_text).c_str() : "";
+}

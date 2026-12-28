@@ -59,6 +59,33 @@ marks_people        = own
 lessons             = check, ui_lessons
 lessons_forget      = button, btn_lessons_forget, text=st_opt_lessons_again, run=ui_lessons_forget, once=1
 inv_hotkeys         = check, ui_inv_hotkeys
+; accessibility
+set_sight           = own
+set_hearing         = own
+set_hands           = own
+set_light           = own
+set_motion          = own
+acc_contrast        = own, acc_contrast
+acc_sight           = choice, acc_sight, off:st_acc_sight_usual, protanopia:st_acc_sight_protanopia, deuteranopia:st_acc_sight_deuteranopia, tritanopia:st_acc_sight_tritanopia
+acc_sight_strength  = track, acc_sight_strength, percent, step=0.05, needs=acc_sight, off=ui_mm_acc_sight_off_hint
+acc_marks           = choice, acc_marks, off:st_opt_off, colored:st_acc_marks_colored, world_muted:st_acc_marks_world_muted
+acc_narrator        = choice, acc_narrator, off:st_opt_off, menus:st_acc_narrator_menus, menus_and_messages:st_acc_narrator_all
+acc_narrator_speed  = track, acc_narrator_speed, %.1f, needs=acc_narrator, off=ui_mm_acc_narrator_off_hint
+acc_narrator_volume = track, acc_narrator_volume, percent, step=0.05, needs=acc_narrator, off=ui_mm_acc_narrator_off_hint
+acc_sounds          = choice, acc_sounds, off:st_opt_off, dangerous:st_acc_sounds_dangerous, all:st_acc_sounds_all
+acc_deafening       = check, acc_deafening
+acc_camera_shake    = track, acc_camera_shake, percent, zero=st_opt_off
+acc_head_bob        = track, acc_head_bob, percent, zero=st_opt_off
+acc_hands_sway      = track, acc_hands_sway, percent, zero=st_opt_off
+acc_screen_effects  = track, acc_screen_effects, percent, zero=st_opt_off
+acc_calm_lights     = check, acc_calm_lights
+acc_middle_dot      = check, acc_middle_dot
+acc_lean_toggle     = check, acc_lean_toggle
+acc_aim_sway        = track, acc_aim_sway, percent, zero=st_opt_off
+acc_game_speed      = track, acc_game_speed, percent, step=0.05
+acc_slow_windows    = own
+acc_damage_taken    = track, acc_damage_taken, percent, step=0.05
+acc_message_time    = choice, acc_message_time, 1:st_acc_time_usual, 1.5, 2, 3
 ; the program and its menu
 pause_in_background = check, g_pause_in_background
 major_update_notice = check, dar_major_update_notice

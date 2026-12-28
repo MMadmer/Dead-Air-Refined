@@ -84,6 +84,7 @@ def caption(p, tag, kind=None):
     with p.node(tag, (p.W - w) / 2, CAPTION_FOOT - h, w, h, caption=1):
         p.words('', 22, 'text', 'c', 'b', complex_mode=1)
         p.leaf('large', **p.font(30, False))
+        p.leaf('huge', **p.font(40, False))
         under(p, 14 if kind is None else 40)
         with p.node('back', -22 if kind is None else -46, -8, 44 if kind is None else 68, 16):
             p.leaf('shape', fill='#000000D1', radius=2)
@@ -106,7 +107,7 @@ def answer(p, name, kind, outcome):
 
 def messages(p):
     p.comment('What is put over the world by its name: AddCustomStatic(name) of a script, a quest, the engine. notice, caption, '
-              'captions_down and the nodes shade, back, sign and large are told of in src\\xrInterface\\Views\\Hud\\UINotice.h. ttl: '
+              'captions_down and the nodes shade, back, sign, large and huge are told of in src\\xrInterface\\Views\\Hud\\UINotice.h. ttl: '
               'seconds.')
     p.comment('the lines of the game: SetHudMsg writes into not_enough_money_mine')
     told(p, 'not_enough_money_mine', 141, h=132, text='st_not_enough_money')

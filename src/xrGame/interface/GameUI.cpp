@@ -24,6 +24,7 @@
 #include "base/ai_space.h"
 
 #include "xrScriptEngine/script_engine.hpp"
+#include "xrEngine/Accessibility.h"
 #include "xrEngine/xr_input.h"
 #include "xrEngine/xr_level_controller.h"
 #include "xrEngine/XR_IOConsole.h"
@@ -104,7 +105,7 @@ CGameUI::~CGameUI()
     xr_delete(DebugMenu);
     delete_data(TalkMenu);
     delete_data(UIChangeLevelWnd);
-    CloseTimeDilator();
+    TimeDilator()->Rest();
 
     ai().Unsubscribe(m_script_reset_cid, CAI_Space::EVENT_SCRIPT_ENGINE_RESET);
     InventoryUtilities::DestroyShaders();
@@ -147,6 +148,7 @@ void scale_pieces(CUIWindow& hud, int depth = 1)
 void CGameUI::OnFrame()
 {
     CDialogHolder::OnFrame();
+    TimeDilator()->Keep(g_accessibility.game_speed);
     if (Wheel)
     {
         Wheel->Update();
@@ -234,7 +236,7 @@ void CGameUI::Render()
         {
             if (GameIndicatorsShown())
                 m_hud_surface.Show(*UIMainIngameWnd);
-            if (psHUD_Flags.is(HUD_CROSSHAIR | HUD_CROSSHAIR_RT | HUD_CROSSHAIR_RT2))
+            if (g_accessibility.middle_dot || psHUD_Flags.is(HUD_CROSSHAIR | HUD_CROSSHAIR_RT | HUD_CROSSHAIR_RT2))
                 m_aim_surface.Show(*Aim);
         }
     }

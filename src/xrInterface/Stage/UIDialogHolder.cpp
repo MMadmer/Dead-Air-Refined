@@ -1,5 +1,6 @@
 #include "pch.hpp"
 #include "xrInterface/Stage/UIDialogHolder.h"
+#include "xrInterface/Stage/Narrator.h"
 
 #include "xrEngine/CustomHUD.h"
 #include "xrEngine/xr_input.h"
@@ -465,6 +466,7 @@ void CDialogHolder::OnFrame()
         UI().SetSpace(top && Shown(top) ? scale_window(*top) : UISpace{});
         m_pad.Frame(top);
         ShowHints();
+        ui::narrator().Follow(top);
     }
 
     m_b_in_update = false;

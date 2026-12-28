@@ -39,6 +39,7 @@ public:
     bool IsChangedOptValue() const override; // backup!=current
 
     LPCSTR GetText() const;
+    xr_string SpokenValue() const override { return GetText(); }
     LPCSTR GetTextOf(int index);
     void SetText(LPCSTR text);
 

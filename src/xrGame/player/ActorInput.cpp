@@ -158,6 +158,7 @@ void CActor::PressAction(EGameActions action, float depth)
             SwitchNightVision();
         break;
     }
+    case kTELL_AROUND: screen::tell_surroundings(); break;
     case kTORCH:
     {
         luabind::functor<void> scriptedTorch;

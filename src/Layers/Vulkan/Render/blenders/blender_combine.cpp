@@ -127,6 +127,7 @@ void CBlender_combine::Compile(CBlender_Compile& C)
         C.r_dx11Texture("s_rt_gloss", r2_RT_rt_gloss);
         C.r_dx11Texture("s_rt_gi", r2_RT_rt_gi);
         C.r_dx11Texture("s_ssr", da_ssr_rt);
+        C.r_dx11Texture("s_marks", r2_RT_marks);
 
         jitter(C);
 

@@ -217,6 +217,10 @@ public:
 
     virtual bool OnControllerAction(int axis, const ControllerAxisState& state, EUIMessages controller_action);
 
+    // What a narrator calls it, and what it is set to; empty: its pieces say it.
+    virtual xr_string Spoken() const { return {}; }
+    virtual xr_string SpokenValue() const { return {}; }
+
     virtual void OnFocusReceive();
     virtual void OnFocusLost();
 

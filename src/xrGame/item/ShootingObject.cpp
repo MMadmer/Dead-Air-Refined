@@ -13,6 +13,7 @@
 #include "object/Level.h"
 #include "level/Level_Bullet_Manager.h"
 #include "base/Cartridge.h"
+#include "xrEngine/Accessibility.h"
 
 #define HIT_POWER_EPSILON 0.05f
 #define WALLMARK_SIZE 0.04f
@@ -62,12 +63,13 @@ void CShootingObject::Light_Start()
 void CShootingObject::Light_Render(const Fvector& P)
 {
     ScopeLock lock{ &render_lock };
-    float light_scale = light_time / m_muzzle.flash.time;
+    const float light_scale = light_time / m_muzzle.flash.time;
+    const float light_share = light_scale * g_accessibility.flash();
     R_ASSERT(light_render);
 
     light_render->set_position(P);
     light_render->set_color(
-        light_build_color.r * light_scale, light_build_color.g * light_scale, light_build_color.b * light_scale);
+        light_build_color.r * light_share, light_build_color.g * light_share, light_build_color.b * light_share);
     light_render->set_range(light_build_range * light_scale);
 
     if (!light_render->get_active())

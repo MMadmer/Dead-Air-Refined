@@ -141,6 +141,7 @@ public:
 
     u32 context_id{ CHW::IMM_CTX_ID };
     bool detailRendering{};
+    bool marks_objects{};
 
 public:
     CTexture* get_ActiveTexture(u32 id)
@@ -250,6 +251,10 @@ public:
     // The other winding faces front from here on, every pass's own cull mode kept: a world matrix with a negative
     // determinant turns its triangles over.
     IC void set_WindingFlip(bool flip);
+    // Who the object is that is drawn (SceneMark), for the pixels of the G-buffer while marks_objects: three bits of the
+    // stencil over those of k_stencil_surface, until CRenderTarget::phase_marks takes them.
+    static constexpr u32 k_stencil_mark_shift = 4;
+    IC void set_StencilMark(u8 mark);
     IC void set_Scissor(const Irect* rect = nullptr);
     IC void SetViewport(const RenderViewport& viewport);
 

@@ -12,6 +12,7 @@
 #include "alife/IPlayedLevel.h"
 
 class SmallAnimals;
+class SceneMarks;
 class XmsLevelDress;
 struct GameEvent;
 
@@ -135,6 +136,7 @@ public:
     Carrion m_Carrion;
     // Flocks of crows, rats and what the modules add; none before the level is loaded.
     xr_unique_ptr<SmallAnimals> m_SmallAnimals;
+    xr_unique_ptr<SceneMarks> m_scene_marks;
     game_cl_GameState* game = nullptr;
     xrServer* Server = nullptr;
     GlobalFeelTouch m_feel_deny;
@@ -188,7 +190,7 @@ public:
     void OnFrame() override;
     void OnViewed() override;
     void OnTerrainChanged(const Fbox& box) override;
-    void OnSoundMade(u32 type, const Fvector& place, float range) override;
+    void OnSoundMade(u32 type, const Fvector& place, float range, const IGameObject* owner) override;
     void OnRender() override;
     void DumpStatistics(class IGameFont& font, class IPerformanceAlert* alert) override;
     void cl_Process_Event(const GameEvent& event);

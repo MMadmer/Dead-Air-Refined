@@ -393,6 +393,129 @@ ROWS.cc_captioning = function(pages)
 	} } }
 end
 
+-- ---- accessibility
+
+-- The value of a row as a layout writes it: 0 or 1, a number, the name of an item, the number of one of the engine's lists.
+local function stands(row, value)
+	local now = list.value_of(row)
+	if (type(now) == "boolean") then
+		return now == (value == "1")
+	elseif (type(now) == "number" and tonumber(value)) then
+		return math.abs(now - tonumber(value)) < 0.006
+	end
+	return tostring(now) == value
+end
+
+local function put(row, value)
+	local ctrl = row.option and row.option.ctrl or row.ctrl
+	if (row.cells) then
+		if (row.kind == "check") then
+			row.cells[1].show(value == "1")
+		else
+			row.cells[1].show(value)
+		end
+	elseif (ctrl.SetCheck and row.kind ~= "track") then
+		ctrl:SetCheck(value == "1")
+	elseif (row.kind == "track") then
+		ctrl:SetValue(tonumber(value))
+	elseif (row.option) then
+		ctrl:SetText(value)
+	else
+		ctrl:SetCurrentID(tonumber(value))
+	end
+end
+
+-- What helps one need, put on at once: [access_set_<need>] <row> = <value> of dead_air_x64_option_pages.ltx. It is on while
+-- all of that stands. Taken off, the rows are again what they were, or what they are by default.
+local function access_set(need)
+	return function(pages)
+		local wanted, before = list.ini_map(ini_file("dead_air_x64_option_pages.ltx"), "access_set_" .. need), {}
+		local function each(act)
+			for id, value in pairs(wanted) do
+				local row = pages:row(id)
+				if (row) then
+					act(row, value)
+				end
+			end
+		end
+		return { form = "check", live = true, cells = { {
+			read = function()
+				local all = next(wanted) ~= nil
+				each(function(row, value) all = all and stands(row, value) end)
+				return all
+			end,
+			write = function(on)
+				each(function(row, value)
+					if (on) then
+						before[row.id] = tostring(list.value_of(row))
+						put(row, value)
+					elseif (before[row.id]) then
+						local was = before[row.id]
+						put(row, was == "true" and "1" or was == "false" and "0" or was)
+					else
+						pages:reset_row(row)
+					end
+				end)
+				if not (on) then
+					before = {}
+				end
+			end,
+		} } }
+	end
+end
+ROWS.set_sight = access_set("sight")
+ROWS.set_hearing = access_set("hearing")
+ROWS.set_hands = access_set("hands")
+ROWS.set_light = access_set("light")
+ROWS.set_motion = access_set("motion")
+
+-- The windows are laid anew in their colours; the palette the player has chosen stays his.
+ROWS.acc_contrast = function(pages)
+	return { form = "check", cells = { {
+		read = function() return get_console():get_string("acc_contrast") == "1" end,
+		write = function(on)
+			run("acc_contrast", on and 1 or 0)
+			pages.dialog.windows_anew = true
+		end,
+		default = function() return default_bool("acc_contrast") end,
+	} } }
+end
+
+-- The pace of the game while the backpack or the PDA is open, one list over three commands.
+ROWS.acc_slow_windows = function()
+	local console, items = get_console(), { { value = "off", text = text_of("st_acc_time_usual") } }
+	for _, share in ipairs({ 0.5, 0.25, 0.1 }) do
+		items[#items + 1] = { value = tostring(share), text = string.format("%d %%", share * 100) }
+	end
+	local MODES = { "time_dilation_inventory", "time_dilation_pda" }
+	return { cells = { {
+		items = items,
+		read = function()
+			local on = false
+			for _, mode in ipairs(MODES) do
+				on = on or console:get_string(mode) == "on"
+			end
+			local pace = tonumber(console:get_string("ui_time_factor")) or 1
+			for _, item in ipairs(items) do
+				if (on and tonumber(item.value) and math.abs(tonumber(item.value) - pace) < 0.006) then
+					return item.value
+				end
+			end
+			return on and pace < 1 and tostring(pace) or "off"
+		end,
+		write = function(value)
+			for _, mode in ipairs(MODES) do
+				run(mode, value == "off" and "off" or "on")
+			end
+			if (value ~= "off") then
+				run("ui_time_factor", value)
+			end
+		end,
+		default = function() return "off" end,
+		words = function(value) return string.format("%d %%", (tonumber(value) or 1) * 100) end,
+	} } }
+end
+
 -- ---- the Zone
 
 -- In a game its own speed, which lies in the save; in the main menu what the screen of a new game offers first.

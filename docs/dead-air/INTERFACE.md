@@ -194,6 +194,28 @@ Esc goes back.
 - `pad_ui_stick` lets the left stick move a cursor instead. A window that points freely, as the map, has the cursor always.
 - The device is taken up and laid down on the fly: the hints change with the first press.
 
+### For who sees, hears or moves otherwise
+
+The page "Accessibility" of the options is for them: a section for each limitation, and nothing on it is a matter of taste.
+What serves others as well has its place on another page and is a guest here. The switches are `acc_*` of the console,
+`AccessibilityOptions` in the code (`xrEngine/Accessibility.h`); as they come the game is what it was made, except that a
+system with a screen reader or a high contrast of its own (`Platform::assistance`) gives the defaults of the narrator and of
+the contrast. Those of the interface:
+
+- **The narrator** (`acc_narrator`, `Stage/Narrator.h`) reads what the focus or the mouse comes to in the system's own voice
+  (`Platform::Speech`: SAPI of Windows, Speech Dispatcher of Linux). A control says its name by `CUIWindow::Spoken` and its
+  value by `SpokenValue`; one that says nothing is read by the texts of its pieces, a row of the options by its caption. A
+  window of a mod needs nothing for it. A button that is a picture is called by its hint. `-log_narrator` writes what is said
+  to the log.
+- **What is around** (`kTELL_AROUND`, Home): the narrator says the health, the ammunition, who and what is in sight and on which
+  side, and where the task leads (`interface/Surroundings.h`). Nothing behind a wall is told.
+- **The contrast** (`acc_contrast`) puts `<contrast>` of `ui_themes.xml` over the chosen theme and the player's own colours, which
+  come back with it off.
+- **The signs of sounds** (`acc_sounds`) stand round the crosshair on the side of a sound: `ui::Hud::Hear`, drawn by
+  `CUIDangers`.
+- **The dot in the middle** (`acc_middle_dot`) stays without a crosshair as well.
+- **Subtitles** have three sizes (`ui_captions_large`): the nodes `large` and `huge` of a caption.
+
 ## 8. Layouts
 
 A window has two files, `name.xml` for 4:3 and `name_16.xml` for 16:9, for mods replace and patch them by these names. Both

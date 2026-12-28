@@ -80,6 +80,7 @@ public:
     virtual void Show(const ui::ItemView& view);
     [[nodiscard]] const ui::ItemView& view() const { return m_view; }
     [[nodiscard]] u16 id() const { return m_view.id; }
+    xr_string Spoken() const override;
 
     bool OnKeyboardAction(int dik, EUIMessages keyboard_action) override;
     bool OnMouseAction(float x, float y, EUIMessages mouse_action) override;

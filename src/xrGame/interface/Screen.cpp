@@ -7,15 +7,19 @@
 #include "player/Actor.h"
 #include "interface/GameUI.h"
 #include "interface/HUDManager.h"
+#include "interface/Surroundings.h"
+#include "xrInterface/Stage/Narrator.h"
 #include "interface/sources/HudSource.h"
 #include "interface/sources/TalkSource.h"
 #include "xrInterface/Model/Hud.h"
 #include "xrInterface/Model/Inventory.h"
 #include "xrInterface/Model/Talk.h"
+#include "xrEngine/Accessibility.h"
 #include "xrEngine/CustomHUD.h"
 #include "item/InventoryOwner.h"
 #include "alife/game_news.h"
 #include "xrInterface/Views/Inventory/UIActorMenu.h"
+#include "xrSound/SoundTypes.h"
 #include "xrInterface/Stage/UIDialogWnd.h"
 #include "xrInterface/Views/Pda/UIPdaWnd.h"
 #include "xrInterface/Views/Pda/UITaskWnd.h"
@@ -79,6 +83,48 @@ void close_crosshair()
 bool shows_damage() { return g_dar_damage_indicator; }
 void mark_damage(const Fvector& from, const float lost) { ui::hud().Hit(from, lost); }
 void mark_grenade(CGrenade& grenade) { sources::mark_grenade(grenade); }
+
+void mark_sound(const u32 type, const Fvector& place, const float range, const IGameObject* owner)
+{
+    const float metres = Device.vCameraPosition.distance_to(place);
+    const CActor* const player = Actor();
+    // His own noise is no news to him.
+    if (metres > range || !player || (owner && owner->H_Root() == player))
+        return;
+
+    const auto is = [type](u32 kind) { return (type & kind) != 0; };
+    ui::HudSoundKind kind;
+    if (is(SOUND_TYPE_OBJECT_EXPLODING))
+        kind = ui::HudSoundKind::Blast;
+    else if (is(SOUND_TYPE_SHOOTING))
+        kind = ui::HudSoundKind::Shot;
+    else if (is(SOUND_TYPE_BULLET_HIT))
+        kind = ui::HudSoundKind::Bullet;
+    else if (is(SOUND_TYPE_MONSTER))
+    {
+        // The people of the Zone make the sounds of monsters as well.
+        if (const auto* const object = smart_cast<const CGameObject*>(owner); object && const_cast<CGameObject*>(object)->cast_base_monster())
+            kind = ui::HudSoundKind::Beast;
+        else
+            kind = is(SOUND_TYPE_STEP) ? ui::HudSoundKind::Step : ui::HudSoundKind::Voice;
+    }
+    else if (is(SOUND_TYPE_WEAPON | SOUND_TYPE_ITEM | SOUND_TYPE_WORLD) && !is(SOUND_TYPE_AMBIENT | SOUND_TYPE_IDLE))
+        kind = ui::HudSoundKind::Thing;
+    else
+        return;
+    // A bullet that strikes far away threatens nobody.
+    constexpr float close = 12.f;
+    if (kind == ui::HudSoundKind::Bullet && metres > close)
+        return;
+    if (g_accessibility.sounds < u32(AccessibilityOptions::Sounds::All) && kind > ui::HudSoundKind::LastDangerous)
+        return;
+    ui::hud().Hear(kind, place, 1.f - metres / range);
+}
+void tell_surroundings()
+{
+    if (ui::narrator().Reads())
+        ui::narrator().Answer(::tell_surroundings());
+}
 void turn_grenade_marks(const Fvector& around) { sources::turn_grenade_marks(around); }
 
 void show_gait(const Gait gait)

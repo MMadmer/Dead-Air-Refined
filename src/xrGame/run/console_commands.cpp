@@ -2001,7 +2001,7 @@ public:
 class CCC_UI_Time_Dilation_Mode : public IConsole_Command
 {
     UITimeDilator::UIMode mode;
-    bool isEnable;
+    bool isEnable{};
 
 public:
     CCC_UI_Time_Dilation_Mode(pcstr name, UITimeDilator::UIMode mode) : IConsole_Command(name), mode(mode) {};

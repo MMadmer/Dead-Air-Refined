@@ -19,4 +19,29 @@
 		<seed name="main" value="#0C0F12"/>
 		<seed name="accent" value="#9DB4C4"/>
 	</theme>
+	<!-- For who does not see well (acc_contrast): black, white and a bright yellow. -->
+	<contrast>
+		<seed name="main" value="#070707"/>
+		<seed name="accent" value="#FFD60A"/>
+		<color name="text" value="#FFFFFF"/>
+		<color name="text_dim" value="#F2F2F2"/>
+		<color name="text_muted" value="#D9D9D9"/>
+		<color name="button_text" value="#FFFFFF"/>
+		<color name="panel_edge" value="#8C8C8C"/>
+		<color name="inset_edge" value="#8C8C8C"/>
+		<color name="rule" value="#A6A6A6"/>
+		<color name="button_line" value="#BFBFBF"/>
+		<color name="tool_line" value="#BFBFBF"/>
+		<color name="plate_hover" value="#4D4D4D"/>
+		<color name="tool_hover" value="#4D4D4D"/>
+		<color name="tick_off" value="#6E6E6E"/>
+		<color name="screen_ink" value="#FFFFFF"/>
+		<color name="screen_dim" value="#E0E0E0"/>
+		<color name="good" value="#6BE36B"/>
+		<color name="warn" value="#FFC21A"/>
+		<color name="bad" value="#FF6B57"/>
+		<color name="negative" value="#FF8A78"/>
+		<color name="health" value="#FF4A3A"/>
+		<color name="damage" value="#FF4A3A"/>
+	</contrast>
 </w>

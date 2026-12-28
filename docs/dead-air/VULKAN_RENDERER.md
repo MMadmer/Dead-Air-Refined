@@ -1042,7 +1042,9 @@ the copy of its depth, before the wet and the snow passes.
   bones' blended matrix and the body's own transform carry it. It is drawn in the frames its visual is, and goes with
   it. `r__wallmarks_on_skeleton` lets creatures take bullet marks; things always take them, blood and scorch with them.
 - **What takes it.** The stencil says what a pixel shows (`uber_deffer.h`): 1 the level, 3 a model, 5 grass, the lights'
-  markers from 7. The level's marks are drawn on 1, a body's on 3, grass takes none, the first-person hands none by their
+  markers from 7. While people and things are shown in colours of their own (`acc_marks`), bits 4 to 6 hold who an object is
+  (`RenderData::mark`) during the G-buffer; `phase_marks` moves them into `$user$marks`, which `combine_1.ps` reads, and
+  clears them before anything else is drawn. The level's marks are drawn on 1, a body's on 3, grass takes none, the first-person hands none by their
   slice of the depth. A mark never climbs from the ground onto the body lying on it.
 - **Panes.** The glass of a window is drawn in the forward pass and is not in the G-buffer. A mark made on one is drawn a
   second time, as the middle plane of its box (`da_decal_pane.ps`): against the scene's depth, into the albedo of what is

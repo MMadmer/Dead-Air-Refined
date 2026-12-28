@@ -478,3 +478,5 @@ void CUITrackBar::SetOptFBounds(float fmin, float fmax)
     clamp(m_f.val, m_f.min, m_f.max);
     UpdatePos();
 }
+
+xr_string CUITrackBar::SpokenValue() const { return m_static->IsEnabled() ? m_static->Spoken() : xr_string{}; }

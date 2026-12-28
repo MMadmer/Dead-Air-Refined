@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Hud/UIDangers.h"
 
+#include "xrEngine/Accessibility.h"
 #include "xrInterface/Views/Hud/UIHudLook.h"
 
 int g_dar_damage_indicator = 1;
@@ -17,6 +18,20 @@ constexpr float danger_grenade = 20.f;
 constexpr float danger_merge = 0.45f; // radians
 constexpr size_t danger_marks = 8;
 
+constexpr float sound_ring = 206.f;
+constexpr float sound_sign = 22.f;
+constexpr float sound_life = 1.6f; // seconds
+
+float sound_age(const ui::HudSound& sound) { return float(Device.dwTimeContinual - sound.told) * 0.001f; }
+
+SUIShapeStyle::Kind sound_look(ui::HudSoundKind kind)
+{
+    using Kind = SUIShapeStyle::Kind;
+    static constexpr Kind looks[] = {Kind::Crosshair, Kind::Burst, Kind::Bullet, Kind::Paw, Kind::Talk, Kind::Runner, Kind::Sound};
+    static_assert(std::size(looks) == size_t(ui::HudSoundKind::Count));
+    return looks[size_t(kind)];
+}
+
 // A scratch reads faint and quick, a quarter of the health bright and lasting.
 float danger_strength(float lost) { return clampr(0.4f + lost * 2.5f, 0.f, 1.f); }
 } // namespace
@@ -28,6 +43,7 @@ CUIDangers::CUIDangers() : CUIWindow("CUIDangers")
     if (!hud.hits.Empty())
         m_last = hud.hits[hud.hits.Size() - 1].number;
     m_binder.Watch(hud.grenades, [this] { Stale(); });
+    m_binder.Watch(hud.sounds, [this] { Stale(); });
     m_binder.Watch(hud.hits, [this, &hud]
     {
         for (const auto& row : hud.hits.Rows())
@@ -77,9 +93,11 @@ void CUIDangers::Update()
     std::erase_if(m_marks, [](const SMark& mark) { return Device.fTimeGlobal - mark.start >= mark.life; });
 
     // They turn with the look, and a mark goes with the time.
-    const bool any = !m_marks.empty() || !ui::hud().grenades.Empty();
+    const auto& sounds = ui::hud().sounds.Rows();
+    const bool heard = g_accessibility.sounds && std::ranges::any_of(sounds, [](const auto& row) { return sound_age(row.value) < sound_life; });
+    const bool any = !m_marks.empty() || heard || !ui::hud().grenades.Empty();
     const Fvector2 look{Device.vCameraDirection.x, Device.vCameraDirection.z};
-    if (any != m_any || (any && !look.similar(m_look)) || (!m_marks.empty() && Device.fTimeGlobal != m_time))
+    if (any != m_any || (any && !look.similar(m_look)) || ((!m_marks.empty() || heard) && Device.fTimeGlobal != m_time))
         Stale();
     m_any = any;
     m_look = look;
@@ -96,6 +114,8 @@ void CUIDangers::Draw()
     const Fvector2 right{forward.y, -forward.x};
     DrawArcs(forward, right);
     DrawGrenades(forward, right);
+    if (g_accessibility.sounds)
+        DrawSounds(forward, right);
 }
 
 void CUIDangers::DrawArcs(const Fvector2& forward, const Fvector2& right) const
@@ -139,5 +159,28 @@ void CUIDangers::DrawGrenades(const Fvector2& forward, const Fvector2& right) co
         const Fvector2 centre{UI_BASE_WIDTH * 0.5f + danger_ring * to.dotproduct(right) * UICore::get_current_kx(),
             UI_BASE_HEIGHT * 0.5f - danger_ring * to.dotproduct(forward)};
         UIShape::Draw(ui::hud_look::Square(centre, danger_grenade), sign);
+    }
+}
+
+void CUIDangers::DrawSounds(const Fvector2& forward, const Fvector2& right) const
+{
+    for (const auto& row : ui::hud().sounds.Rows())
+    {
+        const ui::HudSound& sound = row.value;
+        const float left = 1.f - sound_age(sound) / sound_life;
+        Fvector2 to{sound.place.x - Device.vCameraPosition.x, sound.place.z - Device.vCameraPosition.z};
+        const float away = to.magnitude();
+        if (left <= 0.f || away < EPS_L)
+            continue;
+        to.div(away);
+
+        // A nearer one is larger and brighter; it goes softly.
+        const float near_by = 0.55f + 0.45f * sound.loud;
+        const float opacity = near_by * std::min(left * 1.6f, 1.f);
+        const bool dangerous = sound.kind <= ui::HudSoundKind::LastDangerous;
+        const Fvector2 centre{UI_BASE_WIDTH * 0.5f + sound_ring * to.dotproduct(right) * UICore::get_current_kx(),
+            UI_BASE_HEIGHT * 0.5f - sound_ring * to.dotproduct(forward)};
+        UIShape::Draw(ui::hud_look::Square(centre, sound_sign * near_by),
+            ui::hud_look::Sign(sound_look(sound.kind), ui::hud_look::Color(dangerous ? "warn" : "text"), opacity));
     }
 }

@@ -65,6 +65,11 @@ SoundDevice::Attributes SoundDevice::attributes() const
         ALC_STEREO_SOURCES, STEREO_SOURCES,
         ALC_MAX_AUXILIARY_SENDS, SENDS,
     };
+    if (m_headphones == Headphones::Mono)
+    {
+        list[10] = ALC_OUTPUT_MODE_SOFT;
+        list[11] = ALC_MONO_SOFT;
+    }
     if (is_offline())
     {
         const ALCint output[] = {

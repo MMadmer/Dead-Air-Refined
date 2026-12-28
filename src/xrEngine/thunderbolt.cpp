@@ -1,5 +1,6 @@
 #include "stdafx.h"
 
+#include "Accessibility.h"
 #include "Render.h"
 #include "thunderbolt.h"
 #include "da_snow_field.h"
@@ -289,13 +290,14 @@ env::LightningFrame CEffect_Thunderbolt::Light(const env::WeatherFrame& weather)
     flash.number = m_number;
     flash.direction = m_discharge.direction;
     flash.deck = m_discharge.deck;
-    flash.color = m_color;
+    const Fvector color = Fvector(m_color).mul(g_accessibility.flash());
+    flash.color = color;
     // (The sky's colour is a colour of the picture: white is the most of it.)
     const auto sky_share = [this](float light, float sky) { return std::min(light * p_sky_color, std::max(1.f - sky, 0.f)); };
-    flash.sky.set(sky_share(m_color.x, weather.sky_color.x), sky_share(m_color.y, weather.sky_color.y),
-        sky_share(m_color.z, weather.sky_color.z));
-    flash.fog.mul(m_color, p_fog_color);
-    flash.sun.mul(m_color, p_sun_color);
+    flash.sky.set(sky_share(color.x, weather.sky_color.x), sky_share(color.y, weather.sky_color.y),
+        sky_share(color.z, weather.sky_color.z));
+    flash.fog.mul(color, p_fog_color);
+    flash.sun.mul(color, p_sun_color);
     return flash;
 }
 

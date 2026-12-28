@@ -38,6 +38,8 @@ xray_game_module(xrGameRun
     life_stories.h
     life_squads.cpp
     life_word.cpp
+    SceneMarks.cpp
+    SceneMarks.h
     life_zone.cpp
     object_factory.cpp
     object_factory_register.cpp

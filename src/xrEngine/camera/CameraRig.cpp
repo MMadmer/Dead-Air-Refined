@@ -5,6 +5,7 @@
 
 #include "Common/math/Damp.h"
 #include "xrCore/_vector3d_ext.h"
+#include "xrEngine/Accessibility.h"
 #include "xrEngine/CameraBase.h"
 #include "xrEngine/Effector.h"
 #include "xrEngine/EffectorPP.h"
@@ -307,6 +308,15 @@ void CameraRig::run(size_t number, CameraPose& view, CameraPose& hands)
             effect->ProcessIfInvalid(view);
     }
 
+    // What owns the view or the matrices is no movement of the head.
+    if (const float strength = effect->Strength(); strength < 1.f && effect->GetType() != cefDemo && !effect->AbsolutePositioning())
+    {
+        const CameraPose whole = view;
+        view.position = before.position;
+        view.rotation = before.rotation;
+        view.approach(whole, strength);
+    }
+
     if (effect->GetHudAffect())
         hands.carry(before, view);
 
@@ -370,6 +380,23 @@ bool CameraRig::run_demo(CameraPose& view, bool& device_is_set)
     return false;
 }
 
+// The effects on the picture with a share of them left. How dark it is stays: a script hides behind the dark what is not to
+// be seen, and nobody is hurt by it.
+static SPPInfo calmed(const SPPInfo& whole, float share)
+{
+    SPPInfo from = pp_identity;
+    const float usual = std::max({ from.color_base.r, from.color_base.g, from.color_base.b, EPS_S });
+    const float dark = clampr(std::max({ whole.color_base.r, whole.color_base.g, whole.color_base.b }) / usual, 0.f, 1.f);
+    from.color_base.set(from.color_base.r * dark, from.color_base.g * dark, from.color_base.b * dark);
+    from.color_add.set(std::min(from.color_add.r, whole.color_add.r), std::min(from.color_add.g, whole.color_add.g),
+        std::min(from.color_add.b, whole.color_add.b));
+
+    SPPInfo left = pp_zero;
+    left.lerp(from, whole, share);
+    left.noise.intensity = whole.noise.intensity * share;
+    return left;
+}
+
 void CameraRig::run_picture()
 {
     pp_identity.color_base.set(ps_r__color_base_r, ps_r__color_base_g, ps_r__color_base_b);
@@ -407,7 +434,11 @@ void CameraRig::run_picture()
     --m_walks;
 
     if (any)
+    {
+        if (g_accessibility.screen_effects < 1.f)
+            m_picture = calmed(m_picture, g_accessibility.screen_effects);
         m_picture.normalize();
+    }
     if (!positive(m_picture.noise.grain))
         m_picture.noise.grain = pp_identity.noise.grain;
     m_picture.validate("after applying pp");

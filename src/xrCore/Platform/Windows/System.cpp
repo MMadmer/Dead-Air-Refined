@@ -116,6 +116,19 @@ Machine this_machine()
     return machine;
 }
 
+Assistance assistance()
+{
+    BOOL reader = FALSE;
+    SystemParametersInfoW(SPI_GETSCREENREADER, 0, &reader, 0);
+    // The one that comes with the system does not say so there.
+    DWORD narrator = 0, size = static_cast<DWORD>(sizeof(narrator));
+    RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Narrator\\NoRoam", L"RunningState", RRF_RT_REG_DWORD, nullptr, &narrator, &size);
+
+    HIGHCONTRASTW contrast{.cbSize = static_cast<UINT>(sizeof(contrast))};
+    SystemParametersInfoW(SPI_GETHIGHCONTRAST, contrast.cbSize, &contrast, 0);
+    return {.screen_reader = reader || narrator, .high_contrast = (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0};
+}
+
 std::tm local_time(const std::time_t time)
 {
     std::tm local{};

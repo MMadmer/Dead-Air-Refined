@@ -308,12 +308,13 @@ void CUIOptionsView::DrawSafe() const
     }
 }
 
-// speech, sounds: 0 or 1; large, back.
+// speech, sounds, back: 0 or 1; large: 0 to 2.
 void CUIOptionsView::DrawSubtitle() const
 {
     // those of the captions, ui_custom_msgs.xml
-    CGameFont* font = UI().Font().Find("letterica18", Value("large", 0.f) > 0.f ? 21.33f : 15.64f);
-    const float line = Value("large", 0.f) > 0.f ? 34.f : 22.f;
+    static constexpr std::pair<float, float> sizes[] = { { 15.64f, 22.f }, { 21.33f, 34.f }, { 28.44f, 44.f } };
+    const auto& [letters, line] = sizes[std::clamp(int(Value("large", 0.f)), 0, 2)];
+    CGameFont* font = UI().Font().Find("letterica18", letters);
     const auto say = [&](float y, pcstr words, pcstr colour)
     {
         if (Value("back", 0.f) > 0.f)

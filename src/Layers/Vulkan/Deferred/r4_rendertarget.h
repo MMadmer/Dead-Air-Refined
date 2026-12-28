@@ -24,6 +24,10 @@ public:
 
     ref_rt rt_Output;
     ref_rt rt_OutputSdr; // made by the first capture
+    ref_rt rt_Sight; // the picture phase_output takes its colours from, once the player has asked for other ones
+    ref_rt rt_Marks; // phase_marks
+    ref_shader s_marks;
+    u32 m_marks_frame{ u32(-1) };
 
     // MRT-path
     ref_rt rt_Depth; // Z-buffer like - initial depth
@@ -233,7 +237,7 @@ public:
     ref_shader s_postprocess;
     ref_shader s_postprocess_display; // phase_pp reading rt_PostDisplay
     ref_geom g_postprocess;
-    ref_shader s_output; // da_output.s, with an HDR output
+    ref_shader s_output; // da_output.s, with an HDR output or a helped sight
     ref_shader s_menu;
     ref_shader s_menu_display; // the menu over the display-size targets (upscaling)
     ref_geom g_menu;
@@ -438,6 +442,9 @@ public:
     // The picture as the display takes it (r4_rendertarget_phase_output.cpp): into the swap chain's buffer at the frame's
     // end, into a target of that buffer's size and format, and with 8 bits a channel in sRGB for whatever keeps it.
     void phase_output();
+    // The marks of the objects out of the stencil, which the lights need, into a target combine_1 reads.
+    void phase_marks();
+    bool marks_ready() const { return m_marks_frame == Device.dwFrame; }
     void copy_output(const ref_rt& target);
     const ref_rt& sdr_picture();
     void output_pass(const ref_rt& target, u32 element);

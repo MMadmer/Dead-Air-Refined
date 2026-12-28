@@ -74,6 +74,8 @@ public:
     ~CCameraShotEffector() override;
 
     bool ProcessCam(CameraPose& view) override;
+    // The recoil is where the next shot goes, not a shake.
+    float Strength() const override { return 1.f; }
     virtual void SetActor(CActor* actor)
     {
         m_pActor = actor;

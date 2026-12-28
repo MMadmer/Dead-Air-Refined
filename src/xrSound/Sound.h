@@ -91,6 +91,8 @@ extern int psSoundCacheSizeMB; // for the decoded short sounds
 // Which of CSoundManager::GetDevicesList, and whether it is a pair of headphones: 0 as the system says, 1 yes, 2 no.
 extern u32 snd_device_id;
 extern u32 psSoundHeadphones;
+// Both ears hear everything.
+extern u32 psSoundMono;
 
 extern ISoundScene* DefaultSoundScene;
 

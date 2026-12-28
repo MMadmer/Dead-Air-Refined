@@ -11,6 +11,7 @@
 #include "xrUICore/XML/UITextureMaster.h"
 #include "xrUICore/XML/xrUIXmlParser.h"
 #include "xrCore/Text/PathParts.h"
+#include "xrEngine/Accessibility.h"
 #include "xrEngine/XR_IOConsole.h"
 
 namespace
@@ -161,6 +162,7 @@ struct STheme
     xr_map<shared_str, u32> seeds; // of the look the colours were written for
     xr_vector<UITheme::SPalette> palettes;
     const UITheme::SPalette* palette{};
+    UITheme::SPalette contrast; // for who does not see well, over whatever is chosen
     bool loaded{};
 };
 
@@ -251,12 +253,16 @@ u32 follow(u32 value, u32 seed_default, u32 seed_now, Follow how)
     return from_hsv(out, color_get_A(value));
 }
 
+bool in_contrast(const STheme& t) { return g_accessibility.contrast && t.contrast.seeds.size(); }
+
+const UITheme::SPalette* palette_in_use(const STheme& t) { return in_contrast(t) ? &t.contrast : t.palette; }
+
 // Of the palette in use, before the player's own.
 u32 palette_seed(const STheme& t, const shared_str& name)
 {
-    if (t.palette)
+    if (const UITheme::SPalette* const palette = palette_in_use(t))
     {
-        if (const auto it = t.palette->seeds.find(name); it != t.palette->seeds.end())
+        if (const auto it = palette->seeds.find(name); it != palette->seeds.end())
             return it->second;
     }
     const auto it = t.seeds.find(name);
@@ -266,19 +272,32 @@ u32 palette_seed(const STheme& t, const shared_str& name)
 u32 effective_seed(const STheme& t, const shared_str& name)
 {
     const auto& overrides = seed_overrides();
-    if (const auto it = overrides.find(name); it != overrides.end())
+    if (const auto it = overrides.find(name); it != overrides.end() && !in_contrast(t))
         return it->second;
     return palette_seed(t, name);
 }
 
 // ui_themes.xml: the palettes the player chooses from, each with its seeds and with colours of its own where the seeds do
-// not say enough. A module adds its palettes by a patch or by a file ui_themes_<name>.xml.
+// not say enough; <contrast> is the one of the high contrast. A module adds its palettes by a patch or by a file
+// ui_themes_<name>.xml.
 void load_palettes(STheme& t)
 {
     t.palettes.clear();
-    const auto read = [&t](CUIXml& xml)
+    t.contrast = {};
+    const auto read_colors = [](const CUIXml& xml, const XML_NODE node, UITheme::SPalette& palette)
+    {
+        for (const auto& [kind, into] : {std::pair("seed", &palette.seeds), std::pair("color", &palette.colors)})
+        {
+            for (int i = 0, colors = xml.GetNodesNum(node, kind); i < colors; ++i)
+                (*into)[xml.ReadAttrib(node, kind, i, "name", "")] =
+                    UIShape::ParseColor(xml.ReadAttrib(node, kind, i, "value", nullptr), 0xFFFFFFFF);
+        }
+    };
+    const auto read = [&t, &read_colors](CUIXml& xml)
     {
         const XML_NODE root = xml.GetRoot();
+        if (const XML_NODE node = xml.NavigateToNode(root, "contrast", 0))
+            read_colors(xml, node, t.contrast);
         for (int i = 0, count = xml.GetNodesNum(root, "theme"); i < count; ++i)
         {
             const XML_NODE node = xml.NavigateToNode(root, "theme", i);
@@ -287,12 +306,7 @@ void load_palettes(STheme& t)
             UITheme::SPalette& palette = it != t.palettes.end() ? *it : t.palettes.emplace_back();
             palette.name = name;
             palette.title = xml.ReadAttrib(root, "theme", i, "title", name.c_str());
-            for (const auto& [kind, into] : {std::pair("seed", &palette.seeds), std::pair("color", &palette.colors)})
-            {
-                for (int j = 0, colors = xml.GetNodesNum(node, kind); j < colors; ++j)
-                    (*into)[xml.ReadAttrib(node, kind, j, "name", "")] =
-                        UIShape::ParseColor(xml.ReadAttrib(node, kind, j, "value", nullptr), 0xFFFFFFFF);
-            }
+            read_colors(xml, node, palette);
         }
     };
     CUIXml own;
@@ -338,9 +352,9 @@ void load_theme_file(CUIXml& xml)
             else
                 Msg("! [ui] theme colour [%s] in [%s] follows an unknown seed [%s]", name.c_str(), xml.m_xml_file_name, seed);
         }
-        if (t.palette && !seed_overrides().size())
+        if (const UITheme::SPalette* const palette = palette_in_use(t); palette && (in_contrast(t) || !seed_overrides().size()))
         {
-            if (const auto it = t.palette->colors.find(name); it != t.palette->colors.end())
+            if (const auto it = palette->colors.find(name); it != palette->colors.end())
                 value = it->second;
         }
         t.colors[name] = value;

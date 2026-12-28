@@ -26,6 +26,9 @@ float psSoundVFactor = 1.0f;
 float psSoundVMusic = 1.f;
 int psSoundCacheSizeMB = 96;
 u32 psSoundHeadphones = 0;
+u32 psSoundMono = 0;
+
+static u32 chosen_headphones() { return psSoundMono ? u32(SoundDevice::Headphones::Mono) : psSoundHeadphones; }
 
 CSoundRender_Core* SoundRender = nullptr;
 
@@ -66,7 +69,7 @@ void CSoundRender_Core::open(pcstr device, pcstr catalog)
         m_catalog.open(catalog, FS.update_path(sounds, "$game_sounds$", ""));
     }
     m_device_choice = snd_device_id;
-    m_headphones = psSoundHeadphones;
+    m_headphones = chosen_headphones();
     bPresent = opened(m_mixer.open(device, SoundDevice::Headphones(m_headphones)));
 }
 
@@ -578,10 +581,10 @@ void CSoundRender_Core::follow_choice()
 {
     if (xr_vector<xr_string> names; m_mixer.take_device_names(names))
         Parent.UpdateDevices(names);
-    if (m_device_choice == snd_device_id && m_headphones == psSoundHeadphones)
+    if (m_device_choice == snd_device_id && m_headphones == chosen_headphones())
         return;
     m_device_choice = snd_device_id;
-    m_headphones = psSoundHeadphones;
+    m_headphones = chosen_headphones();
     m_mixer.choose_device(Parent.DeviceName(m_device_choice), SoundDevice::Headphones(m_headphones));
 }
 

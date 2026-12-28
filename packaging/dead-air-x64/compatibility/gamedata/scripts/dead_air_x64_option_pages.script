@@ -8,6 +8,7 @@
 --   [pages] order          the pages, by the ids of the buttons of the tab main_dialog:tab.
 --   [page_<id>] groups     the sections of a page.
 --   [group_<id>] rows      the rows of a section, of whichever source. The header is the string ui_mm_grp_<id>.
+--                          One written @<row> is a guest: it has its place elsewhere and comes here while the page is shown.
 --   [advanced] rows, groups  what a page shows only once "More" at its end is pressed.
 --   [joined]               <old section> = <the one it is part of now>: rows of modules that name the old one find it.
 --   [views]                <row> or <section> = what the pane shows: crosshair, stick, pad, scale, safe, subtitle. Others
@@ -44,7 +45,16 @@ local function read_layout()
 		local page = { id = page_id, groups = list.ini_list(ini, "page_" .. page_id, "groups") }
 		layout.pages[#layout.pages + 1] = page
 		for _, id in ipairs(page.groups) do
-			layout.sections[#layout.sections + 1] = { id = id, rows = list.ini_list(ini, "group_" .. id, "rows") }
+			local known = { id = id, rows = {}, order = {}, guests = {} }
+			for order, row_id in ipairs(list.ini_list(ini, "group_" .. id, "rows")) do
+				local guest = string.match(row_id, "^@(.+)$")
+				if (guest) then
+					known.guests[#known.guests + 1] = { id = guest, order = order }
+				else
+					known.rows[#known.rows + 1], known.order[row_id] = row_id, order
+				end
+			end
+			layout.sections[#layout.sections + 1] = known
 		end
 	end
 	return layout
@@ -184,6 +194,7 @@ function Pages:add(row, section_id, title)
 	end
 	row.place = self.places[row.id] and self.places[row.id].section == id and self.places[row.id].order or 1000 + #known.rows
 	row.section = id
+	row.line = { wnd = row.wnd }
 	self.rows[row.id] = row
 	known.rows[#known.rows + 1] = row
 end
@@ -276,6 +287,16 @@ function Pages:gather()
 			end
 		end
 	end
+
+	for _, about in ipairs(sections()) do
+		local known = self.sections[about.id] or { id = about.id, rows = {} }
+		known.guests = about.guests
+		for _, guest in ipairs(about.guests) do
+			if (self.rows[guest.id]) then
+				self.sections[about.id] = known
+			end
+		end
+	end
 end
 
 -- The words over the columns of a section, by the kind of its rows.
@@ -313,44 +334,102 @@ end
 -- Which pages the player has opened whole: the window is made anew by some of the changes applied.
 local opened = {}
 
--- What stands at the end of a page and is not there before "More" is pressed waits in the store.
-function Pages:put(page, wnd, rare)
-	if (rare) then
-		wnd:SetAutoDelete(true)
-		self.store:AttachChild(wnd)
-		page.rest[#page.rest + 1] = wnd
-	else
-		page.list:AddWindow(wnd, true)
+-- A line is a window of a page's list: a header, a row, the button of the rare rows. line.at is the page it stands on now;
+-- what stands nowhere waits in the store.
+function Pages:store_line(line)
+	if (line.at) then
+		-- A window taken out of its place goes for good unless it is told to stay.
+		line.wnd:SetAutoDelete(false)
+		line.at.list:RemoveWindow(line.wnd)
+	end
+	line.at, line.stored = nil, true
+	self.store:AttachChild(line.wnd)
+	line.wnd:SetAutoDelete(true)
+end
+
+function Pages:place_line(line, page)
+	if (line.at) then
+		self:store_line(line)
+	end
+	if (line.stored) then
+		line.wnd:SetAutoDelete(false)
+		self.store:DetachChild(line.wnd)
+		line.stored = nil
+	end
+	page.list:AddWindow(line.wnd, true)
+	line.at = page
+end
+
+-- Every line of the page in its order. A guest is taken from the page it is at home on, and goes back when that one is shown.
+function Pages:fill(page, without_guests)
+	local wanted = {}
+	for _, line in ipairs(page.common) do
+		if not (without_guests and line.home ~= page.id) then
+			wanted[#wanted + 1] = line
+		end
+	end
+	wanted[#wanted + 1] = page.more_line
+	if (page.opened) then
+		for _, line in ipairs(page.rest) do
+			wanted[#wanted + 1] = line
+		end
+	end
+
+	-- The list only takes a window to its end: all from the first line that is not in its place is laid anew.
+	local placed, same = page.placed, 0
+	while (wanted[same + 1] and placed[same + 1] == wanted[same + 1] and wanted[same + 1].at == page) do
+		same = same + 1
+	end
+	for i = #placed, same + 1, -1 do
+		if (placed[i].at == page) then
+			self:store_line(placed[i])
+		end
+		placed[i] = nil
+	end
+	for i = same + 1, #wanted do
+		self:place_line(wanted[i], page)
+		placed[i] = wanted[i]
 	end
 end
 
--- The rows of a section, either those everybody meets or the rare ones.
+-- The rows of a section, either those everybody meets or the rare ones. A guest is never rare.
 function Pages:lay_section(page, known, rare)
 	local xml, described = self.dialog.xml, read_layout()
-	table.sort(known.rows, function(a, b) return a.place < b.place end)
-	local header
+	local entries = {}
 	for _, row in ipairs(known.rows) do
 		if ((described.rare_groups[known.id] or described.rare_rows[row.id] or false) == rare) then
-			row.page = page.id
-			row.rare = rare
+			row.page, row.line.home = page.id, page.id
 			if (lies_behind(row)) then
 				self.store:AttachChild(row.wnd)
 				page.behind[#page.behind + 1] = row
 			else
-				if not (header) then
-					local id = "ui_mm_grp_" .. known.id
-					header = list.header_window(xml, known.title or (list.has_string(id) and id or known.id))
-					for _, node in ipairs(columns_of(known.rows)) do
-						xml:InitStatic(node, header)
-					end
-					self:put(page, header, rare)
-				end
-				self:put(page, row.wnd, rare)
-				page.rows[#page.rows + 1] = row
-				if (row.readout) then
-					row.readout:Show(false)
-				end
+				entries[#entries + 1] = { row = row, place = row.place }
 			end
+		end
+	end
+	for _, guest in ipairs(not rare and known.guests or {}) do
+		local row = self.rows[guest.id]
+		if (row and not lies_behind(row)) then
+			entries[#entries + 1] = { row = row, place = guest.order }
+		end
+	end
+	if (#entries == 0) then
+		return
+	end
+	table.sort(entries, function(a, b) return a.place < b.place end)
+
+	local id = "ui_mm_grp_" .. known.id
+	local header = list.header_window(xml, known.title or (list.has_string(id) and id or known.id))
+	for _, node in ipairs(#known.rows > 0 and columns_of(known.rows) or {}) do
+		xml:InitStatic(node, header)
+	end
+	local lines = rare and page.rest or page.common
+	lines[#lines + 1] = { wnd = header, home = page.id }
+	for _, entry in ipairs(entries) do
+		lines[#lines + 1] = entry.row.line
+		page.rows[#page.rows + 1] = entry.row
+		if (entry.row.readout) then
+			entry.row.readout:Show(false)
 		end
 	end
 end
@@ -360,15 +439,13 @@ function Pages:lay_more(page)
 	local dialog = self.dialog
 	local line = dialog.xml:InitStatic("option_list:templ_more", nil)
 	page.more = dialog.xml:Init3tButton("option_list:more", line)
-	page.list:AddWindow(line, true)
+	page.more_line = { wnd = line, home = page.id }
 	dialog:Register(page.more, "btn_more_" .. page.id)
 	dialog:AddCallback("btn_more_" .. page.id, ui_events.BUTTON_CLICKED, function()
 		self.turned = page
 	end, dialog)
+	page.opened = opened[page.id]
 	self:name_more(page)
-	if (opened[page.id]) then
-		self:show_rest(page, true)
-	end
 end
 
 function Pages:name_more(page)
@@ -378,18 +455,7 @@ end
 function Pages:show_rest(page, shown)
 	page.opened, opened[page.id] = shown, shown
 	self:name_more(page)
-	for _, wnd in ipairs(page.rest) do
-		-- A window taken out of its place goes for good unless it is told to stay.
-		wnd:SetAutoDelete(false)
-		if (shown) then
-			self.store:DetachChild(wnd)
-			page.list:AddWindow(wnd, true)
-		else
-			page.list:RemoveWindow(wnd)
-			self.store:AttachChild(wnd)
-			wnd:SetAutoDelete(true)
-		end
-	end
+	self:fill(page)
 end
 
 function Pages:lay()
@@ -420,7 +486,7 @@ function Pages:lay()
 
 	local windows = { video = dialog.dlg_video, sound = dialog.dlg_sound, gameplay = dialog.dlg_gameplay, controls = dialog.dlg_controls }
 	for _, about in ipairs(described.pages) do
-		local page = { id = about.id, rows = {}, behind = {}, rest = {}, window = windows[about.id] }
+		local page = { id = about.id, rows = {}, behind = {}, common = {}, rest = {}, placed = {}, window = windows[about.id] }
 		if not (page.window) then
 			page.window = CUIWindow()
 			page.window:SetAutoDelete(true)
@@ -457,6 +523,12 @@ function Pages:lay()
 			if (#page.rest > 0) then
 				self:lay_more(page)
 			end
+			self:fill(page, true)
+			if not (page.opened) then
+				for _, line in ipairs(page.rest) do
+					self:store_line(line)
+				end
+			end
 		end
 		if (page.whole or #page.rows > 0) then
 			self.pages[page.id] = page
@@ -483,8 +555,8 @@ end
 function lay(dialog)
 	local pages = setmetatable({ dialog = dialog, rows = {}, sections = {}, section_order = {}, places = {}, pages = {} }, Pages)
 	for _, known in ipairs(sections()) do
-		for order, id in ipairs(known.rows) do
-			pages.places[id] = { section = known.id, order = order }
+		for _, id in ipairs(known.rows) do
+			pages.places[id] = { section = known.id, order = known.order[id] }
 		end
 	end
 	pages:gather()
@@ -503,7 +575,7 @@ function Pages:each(act)
 	for _, page in pairs(self.pages) do
 		for _, rows in ipairs({ page.rows, page.behind }) do
 			for _, row in ipairs(rows) do
-				if (act(row)) then
+				if (row.page == page.id and act(row)) then
 					return true
 				end
 			end
@@ -606,35 +678,39 @@ function Pages:undo()
 	end
 end
 
--- What the page is by default, shown; nothing is applied yet.
+-- What the row is by default, shown; nothing is applied yet.
+function Pages:reset_row(row)
+	local option, opt = row.option, COptionsManager()
+	if (row.kind == "key") then
+		for _, key in ipairs(row.keys) do
+			opt:SetDefault(key)
+		end
+	elseif (row.spec.stays) then
+	elseif (row.cells) then
+		own.reset(row)
+	elseif (row.bound) then
+		opt:SetDefault(row.ctrl)
+	elseif (option and option.default ~= nil) then
+		if (row.kind == "check") then
+			option.ctrl:SetCheck(option.default == true)
+		else
+			option.ctrl:SetText(option.default)
+		end
+	elseif (row.kind == "script" and row.spec.default) then
+		local value = tonumber(row.spec.default)
+		if (row.ctrl.SetCheck) then
+			row.ctrl:SetCheck(value == 1)
+		else
+			row.ctrl:SetCurrentID(value)
+		end
+	end
+end
+
 function Pages:reset(page_id)
-	local page, opt = self.pages[page_id], COptionsManager()
+	local page = self.pages[page_id]
 	for _, rows in ipairs({ page.rows, page.behind }) do
 		for _, row in ipairs(rows) do
-			local option = row.option
-			if (row.kind == "key") then
-				for _, key in ipairs(row.keys) do
-					opt:SetDefault(key)
-				end
-			elseif (row.spec.stays) then
-			elseif (row.cells) then
-				own.reset(row)
-			elseif (row.bound) then
-				opt:SetDefault(row.ctrl)
-			elseif (option and option.default ~= nil) then
-				if (row.kind == "check") then
-					option.ctrl:SetCheck(option.default == true)
-				else
-					option.ctrl:SetText(option.default)
-				end
-			elseif (row.kind == "script" and row.spec.default) then
-				local value = tonumber(row.spec.default)
-				if (row.ctrl.SetCheck) then
-					row.ctrl:SetCheck(value == 1)
-				else
-					row.ctrl:SetCurrentID(value)
-				end
-			end
+			self:reset_row(row)
 		end
 	end
 end
@@ -646,7 +722,11 @@ function Pages:show(page_id)
 		page.window:Show(id == page_id)
 	end
 	self.shown = page_id
-	self:stand_on(self.pages[page_id] and self.pages[page_id].rows[1])
+	local page = self.pages[page_id]
+	if (page and not page.whole) then
+		self:fill(page)
+	end
+	self:stand_on(page and page.rows[1])
 end
 
 function Pages:stand_on(row)
@@ -678,7 +758,7 @@ function Pages:find_the_row(page)
 		return
 	end
 	for _, row in ipairs(page.rows) do
-		if ((page.opened or not row.rare) and row.wnd:IsCursorOverWindow()) then
+		if (row.line.at == page and row.wnd:IsCursorOverWindow()) then
 			if (row ~= self.hot) then
 				self:stand_on(row)
 			end
@@ -731,7 +811,7 @@ local VIEWS = {
 	end,
 	subtitle = function(pages)
 		return { speech = value(pages, "cc_captioning", "none") ~= "none" and 1 or 0, sounds = value(pages, "cc_icc", 0),
-			large = value(pages, "captions_large", 0), back = value(pages, "captions_back", 0) }
+			large = tonumber(value(pages, "captions_large", 0)), back = value(pages, "captions_back", 0) }
 	end,
 }
 

@@ -31,5 +31,7 @@ private:
     // From the middle to a stroke, in units; less than 0: there is no crosshair.
     float m_radius{-1.f};
     bool m_dot{}, m_ring{};
+    bool m_middle{}; // a dot that is always there (AccessibilityOptions::middle_dot)
+    bool m_whole{};  // the player has the crosshair on
     ui::Binder m_binder;
 };

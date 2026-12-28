@@ -11,6 +11,7 @@
 #include "item/ActorEffector.h"
 #include "player/EffectorZoomInertion.h"
 #include "xrEngine/camera/CameraRig.h"
+#include "xrEngine/Accessibility.h"
 #include "item/CustomOutfit.h"
 #include "player/ActorCondition.h"
 #include "xrPhysics/matrix_utils.h"
@@ -398,6 +399,7 @@ void CActor::Hit(SHit* pHDS)
     pHDS->aim_bullet = false;
 
     SHit& HDS = *pHDS;
+    HDS.power *= g_accessibility.damage_taken;
     if (HDS.hit_type < ALife::eHitTypeBurn || HDS.hit_type >= ALife::eHitTypeMax)
     {
         string256 err;
@@ -421,7 +423,7 @@ void CActor::Hit(SHit* pHDS)
             if (this == Level().CurrentEntity())
             {
                 S.set_volume(10.0f);
-                if (!m_sndShockEffector)
+                if (g_accessibility.deafening && !m_sndShockEffector)
                 {
                     m_sndShockEffector = xr_new<SndShockEffector>();
                     m_sndShockEffector->Start(this, float(S.get_length_sec() * 1000.0f), HDS.damage());

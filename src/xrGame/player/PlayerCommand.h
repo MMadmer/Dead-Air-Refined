@@ -19,7 +19,7 @@ public:
     void Press(EGameActions action, float depth = 1.f);
     void Hold(EGameActions action, float depth = 1.f);
     void Release(EGameActions action);
-    void Walk(const ControllerAxisState& stick) { m_stick = stick; }
+    void Walk(const ControllerAxisState& stick);
     void Look(float right, float down) { m_look.add({right, down}); } // radians
 
     // Pressed or held since the last update: a key that was let go of again counts for one update all the same.
@@ -47,4 +47,6 @@ private:
     std::bitset<kLASTACTION> m_released;
     ControllerAxisState m_stick{};
     Fvector2 m_look{};
+    EGameActions m_leans{ kNOTBINDED }; // leant out by a press, until the next one (AccessibilityOptions::lean_toggle)
+    bool m_walks{}; // kAUTO_WALK: on by himself, until he is told to go somewhere
 };

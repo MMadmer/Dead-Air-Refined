@@ -15,7 +15,7 @@ extern int g_ui_captions_large, g_ui_captions_back;
 //   <shade>  a shape behind the words: its place counts from their upper left corner, its size is added to theirs
 //   <back>   the same, in place of the shade while ui_captions_back is on
 //   <sign>   its place counts from the same corner; as_words="1": it has the colour of the words
-//   <large>  the font of the words while ui_captions_large is on
+//   <large>  the font of the words while ui_captions_large is 1, <huge> while it is 2
 // caption="1": what somebody says. The last one said stands in its place, the one before it above, paler; there are no
 // more than two.
 // captions_down="..": while this one is on the screen the captions stand that much lower.

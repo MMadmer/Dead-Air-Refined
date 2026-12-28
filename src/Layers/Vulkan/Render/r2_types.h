@@ -7,6 +7,8 @@ namespace xray::render
 #define     r2_RT_base_depth    "$user$base_depth"
 #define     r2_RT_output        "$user$output_"     // an HDR output: the swap chain's buffer
 #define     r2_RT_output_sdr    "$user$output_sdr"  // an HDR output: the picture as the captures keep it
+#define     r2_RT_sight         "$user$sight"       // the finished picture before the colours are told apart for a player
+#define     r2_RT_marks         "$user$marks"       // who a pixel of the G-buffer is (SceneMark), R8, render size
 #define     r2_RT_save_picture  "$user$da_save_picture"
 
 // r3xx code-path (MRT)

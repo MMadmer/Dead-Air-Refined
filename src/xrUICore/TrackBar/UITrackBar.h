@@ -26,6 +26,7 @@ public:
     // CUIWindow
     void InitTrackBar(Fvector2 pos, Fvector2 size);
     void Enable(bool status) override;
+    xr_string SpokenValue() const override;
     void SetInvert(bool v) { m_b_invert = v; }
     bool GetInvert() const { return m_b_invert; };
     void SetStep(float step);

@@ -1,4 +1,24 @@
 _preset	Default	Minimum/Low/Default/High/Extreme
+acc_aim_sway	1.	float value in range [0.000,1.000]
+acc_calm_lights	0	integer value in range [0,1]
+acc_camera_shake	1.	float value in range [0.000,1.000]
+acc_contrast	0	integer value in range [0,1]
+acc_damage_taken	1.	float value in range [0.100,1.000]
+acc_deafening	1	integer value in range [0,1]
+acc_game_speed	1.	float value in range [0.500,1.000]
+acc_hands_sway	1.	float value in range [0.000,1.000]
+acc_head_bob	1.	float value in range [0.000,1.000]
+acc_lean_toggle	0	integer value in range [0,1]
+acc_marks	off	off/colored/world_muted
+acc_message_time	1.	float value in range [1.000,3.000]
+acc_middle_dot	0	integer value in range [0,1]
+acc_narrator	off	off/menus/menus_and_messages
+acc_narrator_speed	0.	float value in range [-1.000,1.000]
+acc_narrator_volume	1.	float value in range [0.000,1.000]
+acc_screen_effects	1.	float value in range [0.000,1.000]
+acc_sight	off	off/protanopia/deuteranopia/tritanopia
+acc_sight_strength	1.	float value in range [0.000,1.000]
+acc_sounds	off	off/dangerous/all
 ai_aim_max_angle	0.7854	float value in range [0.000,31.416]
 ai_aim_min_angle	0.19635	float value in range [0.000,31.416]
 ai_aim_min_speed	0.24	float value in range [0.000,31.416]
@@ -713,6 +733,7 @@ snd_dynamic_range	range_auto	range_auto/range_headphones/range_speakers/range_ni
 snd_efx	on	'on/off' or '1/0'
 snd_geom_reverb	1	integer value in range [0,2]
 snd_headphones	headphones_auto	headphones_auto/headphones_on/headphones_off
+snd_mono	0	integer value in range [0,1]
 snd_occlusion_hf	2000.	float value in range [0.000,6000.000]
 snd_precache_all		has no effect
 snd_restart		(no arguments)
@@ -737,7 +758,7 @@ time_dilation_pda	off	'on/off' or '1/0'
 time_factor	1.000000	[0.001 - 1000.0]
 time_factor_single	10.	float value in range [0.000,1000.000]
 ui_captions_back	0	integer value in range [0,1]
-ui_captions_large	0	integer value in range [0,1]
+ui_captions_large	0	integer value in range [0,2]
 ui_color_accent	default	#rrggbb | default
 ui_color_main	default	#rrggbb | default
 ui_cursor_sens	1.	float value in range [0.100,10.000]

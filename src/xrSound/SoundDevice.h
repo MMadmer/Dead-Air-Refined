@@ -27,12 +27,14 @@
 class SoundDevice final : Noncopyable
 {
 public:
-    // What the player hears with: `Auto` asks the system whether the device is a pair of headphones.
+    // What the player hears with: `Auto` asks the system whether the device is a pair of headphones, `Mono` gives every
+    // ear and speaker the same.
     enum class Headphones : u32
     {
         Auto,
         On,
         Off,
+        Mono,
     };
 
     static constexpr ALCint MONO_SOURCES = 272;

@@ -212,6 +212,9 @@ enum EGameActions : u32
     kVEHICLE_ENGINE,
     kVEHICLE_CAMERA, // the next view of the vehicle
     kVEHICLE_NEXT_SEAT, // over to the next empty seat of the vehicle
+
+    kAUTO_WALK, // pressed: walks on by himself until pressed again or told to go somewhere
+    kTELL_AROUND, // the narrator says how the player is and who and what is round him
     kLASTACTION,
     kNOTBINDED
 };

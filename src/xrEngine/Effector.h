@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Accessibility.h"
 #include "CameraDefs.h"
 #include "camera/CameraPose.h"
 
@@ -43,6 +44,8 @@ public:
     virtual bool AllowProcessingIfInvalid() { return false; }
     // The effect owns the view: it says where the view is instead of moving it.
     virtual bool AbsolutePositioning() { return false; }
+    // How much of its movement the player has left.
+    virtual float Strength() const { return g_accessibility.camera_shake; }
     // The effect has set the device's matrices itself in this frame.
     virtual bool SetsDevice() const { return false; }
 };

@@ -16,13 +16,14 @@ music_volume     = track, snd_volume_music, percent
 snd_device       = list, snd_device, stays=1
 snd_headphones   = list, snd_headphones
 dynamic_range    = list, snd_dynamic_range
+snd_mono         = check, snd_mono
 eax              = check, snd_efx
 dynamic_music    = check, g_dynamic_music
 radio_station    = script, xms_radio_station, default=0
 streamer_mode    = check, snd_streamer_mode
 cc_captioning    = own
 cc_icc           = script, check_closedcaptions, cap_closedcaptions, default=0, needs=cc_captioning, off=st_da_x64_sound_hint_no_subtitles
-captions_large   = check, ui_captions_large, needs=cc_captioning, off=st_da_x64_sound_hint_no_subtitles
+captions_large   = choice, ui_captions_large, 0:st_acc_size_usual, 1:st_acc_size_large, 2:st_acc_size_huge, needs=cc_captioning, off=st_da_x64_sound_hint_no_subtitles
 captions_back    = check, ui_captions_back, needs=cc_captioning, off=st_da_x64_sound_hint_no_subtitles
 
 ; Sections of modules: +order = <id>, [group_<id>] +rows = <row>.
@@ -38,6 +39,7 @@ interface_volume = ui_mm_da_volume_interface
 music_volume     = ui_mm_da_volume_music
 snd_headphones   = ui_mm_da_headphones
 dynamic_range    = ui_mm_da_dynamic_range
+snd_mono         = ui_mm_snd_mono
 eax              = ui_mm_da_eax
 radio_station    = ui_mm_da_radio_station
 streamer_mode    = ui_mm_da_streamer_mode

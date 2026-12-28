@@ -238,6 +238,7 @@ target_sources_grouped(
     Platform/Sampler.cpp
     Platform/Sampler.h
     Platform/Shortcuts.h
+    Platform/Speech.h
     Platform/System.h
     Platform/Thread.h
     Platform/VideoFile.h
@@ -264,6 +265,7 @@ if (WIN32)
         Platform/Windows/Report/Threads.cpp
         Platform/Windows/Sampler.cpp
         Platform/Windows/Shortcuts.cpp
+        Platform/Windows/Speech.cpp
         Platform/Windows/StackTrace.cpp
         Platform/Windows/Symbols.h
         Platform/Windows/System.cpp
@@ -294,6 +296,7 @@ else()
         Platform/Linux/Sampler.cpp
         Platform/Linux/ScriptFiles.cpp
         Platform/Linux/Shortcuts.cpp
+        Platform/Linux/Speech.cpp
         Platform/Linux/StackTrace.cpp
         Platform/Linux/System.cpp
         Platform/Linux/Thread.cpp

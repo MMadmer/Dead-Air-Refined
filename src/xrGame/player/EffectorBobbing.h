@@ -32,6 +32,7 @@ public:
     CEffectorBobbing();
     ~CEffectorBobbing() override;
     bool ProcessCam(CameraPose& view) override;
+    float Strength() const override { return g_accessibility.head_bob; }
     void SetState(u32 st, bool limping, bool ZoomMode);
 
     // The step the camera is in: a stride is 2 PI, a foot lands at 0 and at PI; the amplitude is 0 at a standstill.

@@ -284,3 +284,9 @@ bool CUIButton::IsAccelerator(int iAccel) const
     }
     return false;
 }
+
+xr_string CUIButton::Spoken() const
+{
+    const xr_string words = CUIStatic::Spoken();
+    return words.empty() && m_hint_text.size() ? xr_string(StringTable().translate(m_hint_text).c_str()) : words;
+}

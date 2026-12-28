@@ -366,6 +366,8 @@ xr_vector<mapMatrix_T::value_type*> g_matrix_passes[SHADER_PASSES_MAX];
 void draw_matrix_item(CBackend& cmd, const _MatrixItem& item, bool fade, bool mirror, bool use_fast_geo)
 {
     cmd.set_xform_world(item.Matrix);
+    if (cmd.marks_objects)
+        cmd.set_StencilMark(item.pObject ? item.pObject->GetRenderData().mark : 0);
     RImplementation.apply_object(cmd, item.pObject);
     cmd.apply_lmaterial();
     if (mirror)
@@ -401,6 +403,8 @@ void render_matrix_items(CBackend& cmd, const mapMatrix_T::value_type& pass, boo
         }
         draw_matrix_item(cmd, item, fade, mirror, use_fast_geo);
     }
+    if (bound && cmd.marks_objects)
+        cmd.set_StencilMark(0);
 }
 
 void record_matrix_chunk(CBackend& cmd, u32 chunk, u32 chunks, bool fade, bool mirror)

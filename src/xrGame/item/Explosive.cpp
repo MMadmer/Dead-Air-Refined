@@ -24,6 +24,7 @@
 #include "xrPhysics/IActivationShape.h"
 #include "xrPhysics/IPHWorld.h"
 #include "xrEngine/Environment.h"
+#include "xrEngine/Accessibility.h"
 #include "xrEngine/IGame_Persistent.h"
 #include "xrCDB/xr_collide_defs.h"
 #include "level/da_water_impact.h"
@@ -385,8 +386,9 @@ void CExplosive::UpdateCL()
         {
             if (m_fExplodeDuration > (m_fExplodeDurationMax - m_fLightTime))
             {
-                float scale = (m_fExplodeDuration - (m_fExplodeDurationMax - m_fLightTime)) / m_fLightTime;
-                m_pLight->set_color(m_LightColor.r * scale, m_LightColor.g * scale, m_LightColor.b * scale);
+                const float scale = (m_fExplodeDuration - (m_fExplodeDurationMax - m_fLightTime)) / m_fLightTime;
+                const float share = scale * g_accessibility.flash();
+                m_pLight->set_color(m_LightColor.r * share, m_LightColor.g * share, m_LightColor.b * share);
                 m_pLight->set_range(m_fLightRange * scale);
             }
             else
@@ -498,7 +500,8 @@ void CExplosive::StartLight()
         //		VERIFY					(!m_pLight);
         LightCreate();
 
-        m_pLight->set_color(m_LightColor.r, m_LightColor.g, m_LightColor.b);
+        const float share = g_accessibility.flash();
+        m_pLight->set_color(m_LightColor.r * share, m_LightColor.g * share, m_LightColor.b * share);
         m_pLight->set_range(m_fLightRange);
         m_pLight->set_position(m_vExplodePos);
         m_pLight->set_active(true);

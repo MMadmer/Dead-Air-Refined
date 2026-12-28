@@ -12,6 +12,7 @@ void CStateManager::Reset()
     m_blend.forget();
 
     m_uiStencilRef = 0;
+    m_stencil_mark = 0;
     m_uiAlphaRef = 0;
 
     m_bOverrideScissoring = false;
@@ -34,7 +35,7 @@ void CStateManager::Apply()
     if (gvk::RasterizerState* raster; m_raster.take(raster))
         context->RSSetState(raster);
     if (gvk::DepthStencilState* depth; m_depth.take(depth))
-        context->OMSetDepthStencilState(depth, m_uiStencilRef);
+        context->OMSetDepthStencilState(depth, m_uiStencilRef | m_stencil_mark);
     if (gvk::BlendState* blend; m_blend.take(blend))
     {
         static constexpr float kBlendFactor[4]{};
@@ -59,6 +60,14 @@ void CStateManager::SetStencilRef(u32 ref)
     if (m_uiStencilRef == ref)
         return;
     m_uiStencilRef = ref;
+    m_depth.touch();
+}
+
+void CStateManager::SetStencilMark(u32 mark)
+{
+    if (m_stencil_mark == mark)
+        return;
+    m_stencil_mark = mark;
     m_depth.touch();
 }
 

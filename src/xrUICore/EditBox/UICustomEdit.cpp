@@ -439,3 +439,9 @@ u8 CUICustomEdit::ShapeLook() const
         return SUIShapeSkin::Checked;
     return m_bCursorOverWindow ? SUIShapeSkin::Highlight : SUIShapeSkin::Normal;
 }
+
+xr_string CUICustomEdit::SpokenValue() const
+{
+    const pcstr text = m_pTextControl && !m_pTextControl->IsPasswordMode() ? m_pTextControl->GetText() : nullptr;
+    return text ? text : "";
+}

@@ -171,6 +171,30 @@ struct HudHit
     [[nodiscard]] u32 key() const { return number; }
     bool operator==(const HudHit& other) const { return number == other.number; }
 };
+// A sound of the world, for who does not hear it (AccessibilityOptions::sounds). The dangerous ones stand first.
+enum class HudSoundKind : u8
+{
+    Shot,
+    Blast,
+    Bullet, // strikes near by
+    Beast,
+    LastDangerous = Beast,
+    Voice,
+    Step,
+    Thing,
+    Count
+};
+struct HudSound
+{
+    u32 number{}; // grows
+    HudSoundKind kind{};
+    Fvector place{};
+    float loud{}; // 0 to 1
+    u32 told{};   // of dwTimeContinual
+
+    [[nodiscard]] u32 key() const { return number; }
+    bool operator==(const HudSound& other) const { return number == other.number; }
+};
 struct HudGrenade
 {
     u16 id{};
@@ -263,11 +287,14 @@ struct Hud final : Model
 
     List<HudNews> news{*this};
     List<HudHit> hits{*this};
+    List<HudSound> sounds{*this};
     List<HudGrenade> grenades{*this};
 
     // Things, and money, of one kind that are still on the screen are counted together.
     void Tell(HudNews&& news);
     void Hit(const Fvector& from, float lost);
+    // One that goes on in about the same place is told of a few times a second.
+    void Hear(HudSoundKind kind, const Fvector& place, float loud);
 
     // Those who see the player, and how well: 0 to 1. The one who sees him best counts.
     void SeenBy(u16 who, float how_well);

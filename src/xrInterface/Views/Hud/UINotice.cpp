@@ -47,7 +47,7 @@ CUIStatic* CUINotice::Create(CUIXml& xml, pcstr node)
     CUIXmlInit::InitStatic(xml, node, 0, notice);
 
     string256 path;
-    if (caption && g_ui_captions_large && xml.NavigateToNode(strconcat(path, node, ":large")))
+    if (caption && g_ui_captions_large && xml.NavigateToNode(strconcat(path, node, g_ui_captions_large > 1 ? ":huge" : ":large")))
     {
         u32 color;
         CGameFont* font = nullptr;

@@ -44,6 +44,9 @@ public:
     void ClearText();
     void SetText(LPCSTR str) override;
     LPCSTR GetText() const override;
+    // What a password holds is nobody's to hear.
+    xr_string Spoken() const override { return {}; }
+    xr_string SpokenValue() const override;
 
     void Enable(bool status) override;
 

@@ -43,7 +43,11 @@
                 <shape style="option_page"/>
                 <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_gamepad</text>
             </button>
-            <button x="0" y="375.47" width="150.76" height="56.89" id="other">
+            <button x="0" y="375.47" width="150.76" height="56.89" id="access">
+                <shape style="option_page"/>
+                <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_access</text>
+            </button>
+            <button x="0" y="438.04" width="150.76" height="56.89" id="other">
                 <shape style="option_page"/>
                 <text x="14.22" font="graffiti19" font_size="18.49" align="l" vert_align="c">ui_mm_page_other</text>
             </button>

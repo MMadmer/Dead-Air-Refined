@@ -2,6 +2,8 @@ target_sources(xrInterface PRIVATE
     Audit.cpp
     Audit.h
     InputRow.h
+    Narrator.cpp
+    Narrator.h
     PadStage.cpp
     PadStage.h
     Screens.cpp

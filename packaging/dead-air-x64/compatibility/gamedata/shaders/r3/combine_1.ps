@@ -7,6 +7,7 @@
 
 #include "da_fog_common.h"	// the haze, one for the scene and the forward passes
 #include "da_rt_consumer.h"	// the ray traced buffers (RTX)
+#include "da_marks.h"		// people, mutants and things in colours of their own
 
 // The screen-space glossy reflections (da_ssr.h) where the traced ones do not run: linear rgb premultiplied by a.
 Texture2D s_ssr;
@@ -256,6 +257,7 @@ _out main ( _input I )
 	// (da_pbr.h).
 	[branch] if ( da_spec.x > 3.5f )
 		o.low.rgb = da_scene_from_display( da_px_set > 0.5f ? float3( da_px_metal, 1.0f, 0.0f ) : float3( da_pbr.x * da_code_metal( mtl ), 0.0f, 0.0f ) );
+	o.low.rgb = da_marked( o.low.rgb, I.pos2d.xy, gbd.N, gbd.P );
                         o.low.a         = skyblend	;
 //		o.low	= skyblend;
 

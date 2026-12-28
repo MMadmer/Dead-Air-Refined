@@ -4709,6 +4709,10 @@ The name of a row is the string `ui_mm_<row>` or the one `[captions]` gives, the
 `[color_presets]` of the video file lists the presets of the colours: a name and the values of the rows of the section.
 Changing any of them by hand makes the preset "Custom".
 
+**A row on two pages.** `@<row>` in the list of a section is a guest: the row keeps its place on its own page and stands here
+too while this one is open. The page Accessibility is made of its own rows and of guests, and its sets, `[access_set_<need>]`
+`<row> = <value>`, put several of them on at once; a module adds its rows to both by a `.ltxp`.
+
 **A row of a script** is put into the table the game always had, in the callback `opt_menu_on_init`:
 
 ```lua
@@ -5186,7 +5190,7 @@ about its words: `shade` and `back` behind them, `sign` before them, `large` is 
 | `ui_notices.answer(name)` | shows the node `answer_<name>`, a sign for a second and a half in place of the answer before it; false: there is no such node |
 | `ui_notices.color(name)` | a colour of `ui_theme.xml` |
 | `dead_air_x64_notices.set_sign(string_id, name)` | from now on `SetHudMsg` with these words shows the answer in place of them |
-| console `ui_captions_large 0\|1`, `ui_captions_back 0\|1` | larger captions; a dark strip under them |
+| console `ui_captions_large 0\|1\|2`, `ui_captions_back 0\|1` | larger captions, by the nodes `<large>` and `<huge>`; a dark strip under them |
 
 ## A vehicle's trunk
 

@@ -75,6 +75,7 @@ public:
     IRenderVisual* visual{};
     IRender_ObjectSpecific* pROS{};
     bool pROS_Allowed{ true };
+    u8 mark{}; // SceneMark (Accessibility.h): the colour of its own it is drawn in, when the player has asked for them
     SceneProxy proxy;
 
     RenderData() = default;

@@ -243,6 +243,9 @@ game_action actions[] =
     { "vehicle_camera",         kVEHICLE_CAMERA, EKeyContext::Vehicle },
     { "vehicle_next_seat",      kVEHICLE_NEXT_SEAT, EKeyContext::Vehicle },
 
+    { "auto_walk",              kAUTO_WALK },
+    { "tell_around",            kTELL_AROUND },
+
     { nullptr,                  kLASTACTION }
 };
 
@@ -1077,6 +1080,7 @@ class CCC_DefControls : public CCC_UnBindAll
         { kTORCH,                   { SDL_SCANCODE_L,       SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_RIGHTSTICK } },
         { kSPRINT_TOGGLE,           { SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_LEFTSTICK } },
         { kSCORES,                  { SDL_SCANCODE_TAB,     SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_MISC1 } },
+        { kTELL_AROUND,             { SDL_SCANCODE_HOME,    SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_INVALID } },
 
         { kENTER,                   { SDL_SCANCODE_RETURN,  SDL_SCANCODE_KP_ENTER,      XR_CONTROLLER_BUTTON_INVALID } },
         { kQUIT,                    { SDL_SCANCODE_ESCAPE,  SDL_SCANCODE_UNKNOWN,       XR_CONTROLLER_BUTTON_START } },

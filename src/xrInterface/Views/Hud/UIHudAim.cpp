@@ -4,6 +4,7 @@
 #include "pch.hpp"
 #include "xrInterface/Views/Hud/UIHudAim.h"
 
+#include "xrEngine/Accessibility.h"
 #include "xrEngine/CustomHUD.h"
 #include "xrInterface/Views/Hud/UIHudLook.h"
 #include "xrInterface/Views/Kit/UIXmlInit.h"
@@ -103,6 +104,8 @@ void CUIHudAim::Update()
     Change(m_radius, radius);
     Change(m_dot, !!psHUD_Flags.test(HUD_CROSSHAIR_DOT));
     Change(m_ring, !!psHUD_Flags.test(HUD_CROSSHAIR_DYNAMIC));
+    Change(m_middle, g_accessibility.middle_dot && ui::hud().alive);
+    Change(m_whole, !!psHUD_Flags.is(HUD_CROSSHAIR | HUD_CROSSHAIR_RT | HUD_CROSSHAIR_RT2));
     CUIWindow::Update();
 }
 
@@ -131,7 +134,12 @@ void CUIHudAim::DrawDot(float ring) const
 
 void CUIHudAim::Draw()
 {
-    if (m_radius >= 0.f)
+    const bool crosshair = m_whole && m_radius >= 0.f;
+    if (m_middle && !(crosshair && m_dot))
+        DrawDot(0.f);
+    if (!m_whole)
+        return;
+    if (crosshair)
     {
         if (m_dot)
             DrawDot(m_radius);

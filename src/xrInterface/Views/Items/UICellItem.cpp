@@ -566,3 +566,11 @@ Fvector2 CUIDragItem::GetFirstCell() const
 }
 
 Fvector2 CUIDragItem::GetPosition() const { return Fvector2().add(m_pos_offset, GetUICursor().GetCursorPosition()); }
+
+xr_string CUICellItem::Spoken() const
+{
+    xr_string words = m_view.name.size() ? m_view.name.c_str() : "";
+    if (const u32 count = ChildsCount() + 1; count > 1)
+        words += ", " + xr_string(std::to_string(count).c_str());
+    return words;
+}

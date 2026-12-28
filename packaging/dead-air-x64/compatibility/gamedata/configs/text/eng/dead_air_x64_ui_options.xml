@@ -112,7 +112,7 @@
         <text>Lens flare</text>
     </string>
     <string id="ui_mm_da_captions_large">
-        <text>Large letters</text>
+        <text>Subtitle size</text>
     </string>
     <string id="ui_mm_da_captions_back">
         <text>Backing</text>
@@ -124,10 +124,10 @@
         <text>Inversion</text>
     </string>
     <string id="ui_mm_da_aim_toggle">
-        <text>Aiming</text>
+        <text>Toggle aim</text>
     </string>
     <string id="ui_mm_da_crouch_toggle">
-        <text>Crouching</text>
+        <text>Toggle crouch</text>
     </string>
     <string id="ui_mm_da_kb_custom3">
         <text>Move to a point</text>
@@ -379,7 +379,7 @@
         <text>Flares in the lens while the sun is in the frame.</text>
     </string>
     <string id="st_da_x64_sound_hint_captions_large">
-        <text>Subtitles and sound captions in large letters.</text>
+        <text>The size of the letters of the subtitles.</text>
     </string>
     <string id="st_da_x64_sound_hint_captions_back">
         <text>A dark backing under the subtitles.</text>
@@ -503,5 +503,368 @@
     </string>
     <string id="st_opt_off">
         <text>Off</text>
+    </string>
+    <string id="ui_mm_page_access">
+        <text>Accessibility</text>
+    </string>
+    <string id="ui_mm_grp_access_sets">
+        <text>Needs</text>
+    </string>
+    <string id="ui_mm_grp_access_sight">
+        <text>Vision</text>
+    </string>
+    <string id="ui_mm_grp_access_hearing">
+        <text>Hearing</text>
+    </string>
+    <string id="ui_mm_grp_access_motion">
+        <text>Photosensitivity and motion sickness</text>
+    </string>
+    <string id="ui_mm_grp_access_hands">
+        <text>Mobility</text>
+    </string>
+    <string id="ui_mm_set_sight">
+        <text>Low vision</text>
+    </string>
+    <string id="ui_mm_set_sight_hint">
+        <text>High contrast, larger windows and subtitles, highlights for people, mutants and items.</text>
+    </string>
+    <string id="ui_mm_set_hearing">
+        <text>Hearing loss</text>
+    </string>
+    <string id="ui_mm_set_hearing_hint">
+        <text>Subtitles for all speech, sound captions and signs that show where a sound comes from.</text>
+    </string>
+    <string id="ui_mm_set_hands">
+        <text>Limited hand mobility</text>
+    </string>
+    <string id="ui_mm_set_hands_hint">
+        <text>Presses instead of holds, a steady aim, aim assist, slow time in the backpack and the PDA.</text>
+    </string>
+    <string id="ui_mm_set_motion">
+        <text>Motion sickness</text>
+    </string>
+    <string id="ui_mm_set_motion_hint">
+        <text>No shake, bobbing or blur, with a dot in the center of the screen.</text>
+    </string>
+    <string id="ui_mm_acc_sight">
+        <text>Color vision</text>
+    </string>
+    <string id="ui_mm_acc_sight_hint">
+        <text>Colors that look alike are shifted apart. Protanopia and deuteranopia: red and green. Tritanopia: blue and yellow.</text>
+    </string>
+    <string id="st_acc_sight_usual">
+        <text>Normal</text>
+    </string>
+    <string id="st_acc_sight_protanopia">
+        <text>Protanopia</text>
+    </string>
+    <string id="st_acc_sight_deuteranopia">
+        <text>Deuteranopia</text>
+    </string>
+    <string id="st_acc_sight_tritanopia">
+        <text>Tritanopia</text>
+    </string>
+    <string id="ui_mm_acc_sight_strength">
+        <text>Correction strength</text>
+    </string>
+    <string id="ui_mm_acc_sight_strength_hint">
+        <text>How far the colors are shifted.</text>
+    </string>
+    <string id="ui_mm_acc_sight_off_hint">
+        <text>Available once a type of color vision is chosen.</text>
+    </string>
+    <string id="ui_mm_acc_marks">
+        <text>Color highlights</text>
+    </string>
+    <string id="ui_mm_acc_marks_hint">
+        <text>Enemies are orange, neutrals white, friends blue, items and boxes yellow. Nothing shows through walls.</text>
+    </string>
+    <string id="st_acc_marks_colored">
+        <text>On</text>
+    </string>
+    <string id="st_acc_marks_world_muted">
+        <text>Grey world</text>
+    </string>
+    <string id="ui_mm_acc_narrator">
+        <text>Narrator</text>
+    </string>
+    <string id="ui_mm_acc_narrator_hint">
+        <text>Reads aloud what is selected. During the game the "Surroundings" key tells the health, the ammunition and everyone in sight.</text>
+    </string>
+    <string id="st_acc_narrator_menus">
+        <text>Windows</text>
+    </string>
+    <string id="st_acc_narrator_all">
+        <text>Windows and messages</text>
+    </string>
+    <string id="ui_mm_acc_narrator_speed">
+        <text>Speech rate</text>
+    </string>
+    <string id="ui_mm_acc_narrator_speed_hint">
+        <text>Zero is the usual rate of the voice.</text>
+    </string>
+    <string id="ui_mm_acc_narrator_volume">
+        <text>Narrator volume</text>
+    </string>
+    <string id="ui_mm_acc_narrator_volume_hint">
+        <text>Independent of the volume of the game.</text>
+    </string>
+    <string id="ui_mm_acc_narrator_off_hint">
+        <text>Available while the narrator is on.</text>
+    </string>
+    <string id="ui_mm_acc_sounds">
+        <text>Sound indicators</text>
+    </string>
+    <string id="ui_mm_acc_sounds_hint">
+        <text>Signs around the crosshair on the side of the sound. Dangerous: shots, explosions, nearby bullets and mutants.</text>
+    </string>
+    <string id="st_acc_sounds_dangerous">
+        <text>Dangerous</text>
+    </string>
+    <string id="st_acc_sounds_all">
+        <text>All</text>
+    </string>
+    <string id="ui_mm_snd_mono">
+        <text>Mono audio</text>
+    </string>
+    <string id="st_da_x64_sound_hint_snd_mono">
+        <text>Both ears hear the same.</text>
+    </string>
+    <string id="ui_mm_acc_deafening">
+        <text>Explosion deafness</text>
+    </string>
+    <string id="ui_mm_acc_deafening_hint">
+        <text>Ringing ears and muffled sound after a close explosion.</text>
+    </string>
+    <string id="ui_mm_acc_camera_shake">
+        <text>Camera shake</text>
+    </string>
+    <string id="ui_mm_acc_camera_shake_hint">
+        <text>From explosions, blows and hits.</text>
+    </string>
+    <string id="ui_mm_acc_head_bob">
+        <text>Head bobbing</text>
+    </string>
+    <string id="ui_mm_acc_head_bob_hint">
+        <text>Camera movement in step with the walk.</text>
+    </string>
+    <string id="ui_mm_acc_hands_sway">
+        <text>Weapon sway</text>
+    </string>
+    <string id="ui_mm_acc_hands_sway_hint">
+        <text>Movement of the hands and the weapon after the view.</text>
+    </string>
+    <string id="ui_mm_acc_screen_effects">
+        <text>Screen effects</text>
+    </string>
+    <string id="ui_mm_acc_screen_effects_hint">
+        <text>Double vision, noise and tints from wounds, radiation and psi emission.</text>
+    </string>
+    <string id="ui_mm_acc_calm_lights">
+        <text>Reduced flashes</text>
+    </string>
+    <string id="ui_mm_acc_calm_lights_hint">
+        <text>Lightning, shots and explosions are dimmer, lamps do not flicker.</text>
+    </string>
+    <string id="ui_mm_acc_middle_dot">
+        <text>Center dot</text>
+    </string>
+    <string id="ui_mm_acc_middle_dot_hint">
+        <text>Always on the screen, even without a crosshair. Eases motion sickness.</text>
+    </string>
+    <string id="ui_mm_acc_lean_toggle">
+        <text>Toggle lean</text>
+    </string>
+    <string id="ui_mm_acc_lean_toggle_hint">
+        <text>One press leans, another straightens up.</text>
+    </string>
+    <string id="ui_mm_acc_aim_sway">
+        <text>Aim sway</text>
+    </string>
+    <string id="ui_mm_acc_aim_sway_hint">
+        <text>How far the aim drifts on its own.</text>
+    </string>
+    <string id="ui_mm_acc_game_speed">
+        <text>Game speed</text>
+    </string>
+    <string id="ui_mm_acc_game_speed_hint">
+        <text>Slows down everything in the Zone.</text>
+    </string>
+    <string id="ui_mm_acc_slow_windows">
+        <text>Time in the backpack and the PDA</text>
+    </string>
+    <string id="ui_mm_acc_slow_windows_hint">
+        <text>The pace of the game while a window is open.</text>
+    </string>
+    <string id="st_acc_time_usual">
+        <text>Normal</text>
+    </string>
+    <string id="ui_mm_acc_damage_taken">
+        <text>Damage taken</text>
+    </string>
+    <string id="ui_mm_acc_damage_taken_hint">
+        <text>The share of the damage the character takes. For those who find it hard to react quickly.</text>
+    </string>
+    <string id="ui_mm_acc_message_time">
+        <text>Message time</text>
+    </string>
+    <string id="ui_mm_acc_message_time_hint">
+        <text>How many times longer messages stay on the screen.</text>
+    </string>
+    <string id="st_acc_size_usual">
+        <text>Normal</text>
+    </string>
+    <string id="st_acc_size_large">
+        <text>Large</text>
+    </string>
+    <string id="st_acc_size_huge">
+        <text>Very large</text>
+    </string>
+    <string id="st_narrator_on">
+        <text>on</text>
+    </string>
+    <string id="st_narrator_off">
+        <text>off</text>
+    </string>
+    <string id="kb_auto_walk">
+        <text>Auto-walk</text>
+    </string>
+    <string id="kb_auto_walk_hint">
+        <text>Walks forward until pressed again or moved.</text>
+    </string>
+    <string id="ui_mm_grp_access_mind">
+        <text>Attention and reaction</text>
+    </string>
+    <string id="ui_mm_set_light">
+        <text>Photosensitivity</text>
+    </string>
+    <string id="ui_mm_set_light_hint">
+        <text>Dimmer flashes, no flickering lamps, softer screen effects. Flashes are not removed entirely.</text>
+    </string>
+    <string id="ui_mm_acc_contrast">
+        <text>High contrast</text>
+    </string>
+    <string id="ui_mm_acc_contrast_hint">
+        <text>Black windows, white text, yellow highlights. The chosen theme is kept.</text>
+    </string>
+    <string id="kb_tell_around">
+        <text>Surroundings</text>
+    </string>
+    <string id="kb_tell_around_hint">
+        <text>The narrator tells the health, the ammunition, the people, mutants, anomalies and items nearby and the way to the objective. Needs the narrator.</text>
+    </string>
+    <string id="st_say_ahead">
+        <text>ahead</text>
+    </string>
+    <string id="st_say_ahead_right">
+        <text>ahead on the right</text>
+    </string>
+    <string id="st_say_right">
+        <text>on the right</text>
+    </string>
+    <string id="st_say_behind_right">
+        <text>behind on the right</text>
+    </string>
+    <string id="st_say_behind">
+        <text>behind</text>
+    </string>
+    <string id="st_say_behind_left">
+        <text>behind on the left</text>
+    </string>
+    <string id="st_say_left">
+        <text>on the left</text>
+    </string>
+    <string id="st_say_ahead_left">
+        <text>ahead on the left</text>
+    </string>
+    <string id="st_say_metres">
+        <text>metres</text>
+    </string>
+    <string id="st_say_near">
+        <text>close</text>
+    </string>
+    <string id="st_say_health">
+        <text>Health</text>
+    </string>
+    <string id="st_say_bleeding">
+        <text>Bleeding</text>
+    </string>
+    <string id="st_say_in_reserve">
+        <text>in reserve</text>
+    </string>
+    <string id="st_say_enemy">
+        <text>Enemy</text>
+    </string>
+    <string id="st_say_friend">
+        <text>Friend</text>
+    </string>
+    <string id="st_say_neutral">
+        <text>Neutral person</text>
+    </string>
+    <string id="st_say_body">
+        <text>Body</text>
+    </string>
+    <string id="st_say_mutant">
+        <text>Mutant</text>
+    </string>
+    <string id="st_say_anomaly">
+        <text>Anomaly</text>
+    </string>
+    <string id="st_say_box">
+        <text>Box</text>
+    </string>
+    <string id="st_say_task">
+        <text>Objective</text>
+    </string>
+    <string id="st_say_boar">
+        <text>Boar</text>
+    </string>
+    <string id="st_say_flesh">
+        <text>Flesh</text>
+    </string>
+    <string id="st_say_dog">
+        <text>Blind dog</text>
+    </string>
+    <string id="st_say_pseudodog">
+        <text>Pseudodog</text>
+    </string>
+    <string id="st_say_psy_dog">
+        <text>Psy-dog</text>
+    </string>
+    <string id="st_say_cat">
+        <text>Cat</text>
+    </string>
+    <string id="st_say_tushkano">
+        <text>Jerboa</text>
+    </string>
+    <string id="st_say_snork">
+        <text>Snork</text>
+    </string>
+    <string id="st_say_bloodsucker">
+        <text>Bloodsucker</text>
+    </string>
+    <string id="st_say_chimera">
+        <text>Chimera</text>
+    </string>
+    <string id="st_say_pseudogigant">
+        <text>Pseudogiant</text>
+    </string>
+    <string id="st_say_poltergeist">
+        <text>Poltergeist</text>
+    </string>
+    <string id="st_say_burer">
+        <text>Burer</text>
+    </string>
+    <string id="st_say_controller">
+        <text>Controller</text>
+    </string>
+    <string id="st_say_zombie">
+        <text>Zombie</text>
+    </string>
+    <string id="st_say_fracture">
+        <text>Fracture</text>
+    </string>
+    <string id="st_say_rat">
+        <text>Rat</text>
     </string>
 </string_table>

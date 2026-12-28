@@ -4,6 +4,7 @@
 #include "interface/sources/Sources.h"
 #include "item/da_gamepad_feedback.h"
 #include "interface/xms_menu_world.h"
+#include "xrInterface/Stage/Narrator.h"
 #include "xrInterface/Views/Services/UIBugReportWnd.h"
 #include "xrInterface/Views/Services/UIUpdateWnd.h"
 #include "xrInterface/Views/Services/UIMajorUpdateWnd.h"
@@ -108,6 +109,7 @@ CMainMenu::~CMainMenu()
 {
     sources::detach_options();
     sources::detach_menu();
+    ui::narrator().Rest();
     XmsMenuWorld::Hide();
     GEnv.Sound->stop_music(this);
 

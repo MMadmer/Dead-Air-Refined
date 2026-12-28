@@ -4,6 +4,7 @@
 #include "xrCore/Platform/System.h"
 
 #include "Names.h"
+#include "xrCore/Platform/Library.h"
 
 #include <SDL3/SDL_messagebox.h>
 
@@ -84,6 +85,47 @@ Machine this_machine()
         return line;
     };
     return {said("/sys/class/dmi/id/product_uuid"), said("/etc/machine-id")};
+}
+
+Assistance assistance()
+{
+    // GSettings, where GNOME and the desktops made of it keep it. A schema that is not installed ends the program that asks for
+    // it, so it is looked up first.
+    struct Source;
+    struct Schema;
+    struct Settings;
+    const Library gio{ "libgio-2.0.so.0" };
+    if (!gio)
+        return {};
+    const auto sources = gio.find<Source* (*)()>("g_settings_schema_source_get_default");
+    const auto look_up = gio.find<Schema* (*)(Source*, const char*, int)>("g_settings_schema_source_lookup");
+    const auto has_key = gio.find<int (*)(Schema*, const char*)>("g_settings_schema_has_key");
+    const auto forget = gio.find<void (*)(Schema*)>("g_settings_schema_unref");
+    const auto open = gio.find<Settings* (*)(const char*)>("g_settings_new");
+    const auto read = gio.find<int (*)(Settings*, const char*)>("g_settings_get_boolean");
+    const auto close = gio.find<void (*)(void*)>("g_object_unref");
+    Source* const source = sources ? sources() : nullptr;
+    if (!source || !look_up || !has_key || !forget || !open || !read || !close)
+        return {};
+    // Its thread goes on after this.
+    gio.stay_loaded();
+
+    const auto asked = [&](const char* id, const char* key)
+    {
+        Schema* const schema = look_up(source, id, 1);
+        if (!schema)
+            return false;
+        const bool known = has_key(schema, key);
+        forget(schema);
+        if (!known)
+            return false;
+        Settings* const settings = open(id);
+        const bool value = read(settings, key);
+        close(settings);
+        return value;
+    };
+    return {.screen_reader = asked("org.gnome.desktop.a11y.applications", "screen-reader-enabled"),
+        .high_contrast = asked("org.gnome.desktop.a11y.interface", "high-contrast")};
 }
 
 std::tm local_time(const std::time_t time)

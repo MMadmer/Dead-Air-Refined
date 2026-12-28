@@ -20,6 +20,8 @@ public:
     // The colour at a moment of the endless cycle, and the same in bytes.
     Fcolor Calculate(float seconds) const { return Blend(FrameAt(seconds)); }
     u32 CalculateRGB(float seconds) const { return Bytes(FrameAt(seconds)); }
+    // The middle colour of the cycle.
+    const Fcolor& Steady() const { return m_steady; }
     // The colour at a share, 0..1, of a single play.
     u32 CalculateShare(float share) const { return Bytes(share * float(m_frames.size())); }
 
@@ -35,6 +37,7 @@ private:
     u32 Bytes(float frame) const;
 
     xr_vector<Frame> m_frames{Frame{}};
+    Fcolor m_steady{};
     float m_fps{15.f};
 };
 

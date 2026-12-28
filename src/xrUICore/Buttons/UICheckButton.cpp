@@ -139,3 +139,8 @@ bool CUICheckButton::OnMouseAction(float x, float y, EUIMessages mouse_action)
 {
     return CUIWindow::OnMouseAction(x, y, mouse_action);
 }
+
+xr_string CUICheckButton::SpokenValue() const
+{
+    return StringTable().translate(GetCheck() ? "st_narrator_on" : "st_narrator_off").c_str();
+}

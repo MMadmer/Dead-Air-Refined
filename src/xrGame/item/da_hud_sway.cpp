@@ -3,6 +3,7 @@
 
 #include "StdAfx.h"
 #include "item/da_hud_sway.h"
+#include "xrEngine/Accessibility.h"
 
 #include <numbers>
 #include <utility>
@@ -106,11 +107,15 @@ void hud_sway::step(const hud_sources& sources, const hud_offset& rest)
 hud_offset hud_sway::offset(const float aim) const
 {
     const float sights = clampr(aim, 0.f, 1.f), hip = 1.f - sights;
-    const Fvector swung = Fvector().sub(m_place.value, m_rest.place);
+    // The player may have asked for less of it, or for none.
+    const float left = g_accessibility.hands_sway;
+    const Fvector swung = Fvector().sub(m_place.value, m_rest.place).mul(left);
+    const Fvector place = Fvector().add(m_rest.place, swung);
+    const Fvector turn = Fvector().sub(m_turn.value, m_rest.turn).mul(left).add(m_rest.turn);
 
     hud_offset moved;
-    moved.place.set(m_place.value.x * hip, m_place.value.y * hip, swung.z + m_rest.place.z * hip);
-    moved.turn.mul(m_turn.value, hip);
+    moved.place.set(place.x * hip, place.y * hip, swung.z + m_rest.place.z * hip);
+    moved.turn.mul(turn, hip);
     moved.turn.x -= swung.y / sights_reach * sights;
     moved.turn.y += swung.x / sights_reach * sights;
     return moved;

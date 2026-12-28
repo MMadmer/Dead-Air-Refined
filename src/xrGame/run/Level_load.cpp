@@ -12,6 +12,7 @@
 #include "xrPhysics/PhysicsCommon.h"
 #include "level/level_sounds.h"
 #include "level/small_animals.h"
+#include "run/SceneMarks.h"
 #include "xrEngine/Rain.h"
 #include "xrEngine/Environment.h"
 #include "xrEngine/VoxelTerrain.h"
@@ -1033,6 +1034,7 @@ void CLevel::LoadThings()
     m_ModuleDress = xr_new<XmsLevelDress>();
     m_ModuleDress->Load(things);
     m_SmallAnimals = xr_make_unique<SmallAnimals>();
+    m_scene_marks = xr_make_unique<SceneMarks>();
     LevelAir::set_perches(things.links);
 
     // loading static sounds
