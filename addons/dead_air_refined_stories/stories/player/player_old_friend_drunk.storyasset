@@ -1,0 +1,98 @@
+-- An old friend writes to the player at night, drunk, and then begs him not to read the first message.
+return {
+    story = 1,
+    to_player = true,
+    loud = 40,
+    when = { hour = {22, 3} },
+    cast = { friend = { knows_player = 28 } },
+    lines = {
+        {
+            rus = {
+                "$player.first, $player.first, ты чего молчишь? Молчишь, молчишь, а я тут сижу. Я ж тебе не кто-нибудь, а.",
+                "$player.first... Слушай, $player.first. Я вот сижу и думаю. А ты где? А я вот тут. Вот такие дела. Ты только не смейся.",
+                "$player.first, у меня тут бутылка. Не для меня, для друга... то есть для тебя. А тебя нету. $player.first, ну где ты?",
+            },
+            eng = {
+                "$player.first, $player.first, why don't you say something? You don't, you don't, and I'm sitting here. I'm not just anybody to you, am I?",
+                "$player.first... Listen, $player.first. I'm sitting here thinking. Where are you? And I'm right here. That's how it is. Just don't laugh.",
+                "$player.first, I've got a bottle here. It's not for me, it's for a friend... for you, I mean. And you're not here. $player.first, where are you?",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "$player, ты человек. Я не шучу. Вот тут сидят, а они не люди. Я не про кого-то, я вообще. Ты человек, понял?",
+                        "Ты ушёл, а я тут с ними. Не скажу кто. Ты человек, я это ещё тогда знал. Ну вот.",
+                    },
+                    eng = {
+                        "$player, you're a human being. I'm not joking. This lot sitting here, they're not people. I don't mean anyone, I mean in general. You're a human being, got it?",
+                        "You left, and I'm stuck here with them. I won't say who. You're a human being, I knew it even back then. Anyway.",
+                    } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "$player, я тихо пишу, потому что за стеной старшина. Я тормозухи выпил, если честно. Ты это, не говори никому, ладно?",
+                      "За стеной офицер, так что шёпотом. Выпил какой-то дряни из гидравлики, кажется. Ты хороший мужик, $player. Всё, молчу.",
+                  },
+                  eng = {
+                      "$player, I'm writing quietly because the sergeant major's behind the wall. I drank brake fluid, to be honest. Listen, don't tell anyone, okay?",
+                      "There's an officer behind the wall, so I'm whispering. Drank some crap out of the hydraulics, I think. You're a good man, $player. All right, shutting up.",
+                  } },
+                { as = { faction = {"dolg"} },
+                    rus = "$player, я не пью, ты знаешь. Это от простуды. Три раза по чуть-чуть, для горла. А теперь в глазах двоится. Ты никому не говори.",
+                    eng = "$player, I don't drink, you know that. This is for my cold. Three times, just a drop, for my throat. Now I'm seeing double. Don't tell anyone." },
+                { as = { faction = {"freedom"} },
+                    rus = "$player, я не шучу. Сижу вот и понимаю, что не шучу. И мне не по себе, если честно.",
+                    eng = "$player, I'm not joking. I'm sitting here and I realize I'm not joking. And it's giving me the creeps, honestly." },
+                { as = { faction = {"ecolog"} },
+                    rus = "$player, коллега, я принял лабораторный этанол в пределах, которые считал допустимыми, но пределы оказались... не там. В общем, я рад, что ты есть.",
+                    eng = "$player, colleague, I took laboratory ethanol within limits I considered acceptable, but the limits turned out to be... elsewhere. Anyway, I am glad you exist." },
+                { as = { rank = {"veteran", "master"} },
+                  rus = "$player, я тебе налил. Стоит. Пью за тебя.",
+                  eng = "$player, I poured you one. It's standing here. I'm drinking to you." },
+            },
+        },
+        { after = {"3m", "10m"},
+          rus = {
+              "Это я тогда колбасу съел. Не собака. Собака на меня смотрела, а её прогнали. До сих пор мне из-за неё хуже, чем из-за колбасы.",
+              "Помнишь колбасу? Это не пёс. Я. А он смотрел так, что я до сих пор не могу. Его же из-за меня выгнали.",
+              "Ту колбасу я взял. Пёс не виноват. Он смотрел, понимаешь? А его прогнали палкой. Я хуже пса, $player.",
+          },
+          eng = {
+              "I ate that sausage back then. Not the dog. The dog looked at me, and they drove it off. I still feel worse about the dog than about the sausage.",
+              "Remember the sausage? It wasn't the dog. It was me. And he looked at me so, I still can't take it. They threw him out because of me.",
+              "I took that sausage. The dog didn't do it. He looked at me, you see? And they chased him off with a stick. I'm worse than that dog, $player.",
+          } },
+        { after = {"1m", "4m"},
+            rus = {
+                "Не читай первое. И второе тоже не читай. Вот это читай.",
+                "Сотри предыдущие два. Это одно читай, и всё.",
+            },
+            eng = {
+                "Don't read the first one. Don't read the second one either. Read this one.",
+                "Erase the last two. Just read this one, that's all.",
+            } },
+        {
+            {   -- a talker tries to wriggle out of it
+                after = {"7h", "11h"}, when = { friend = { company = 5 } },
+                rus = {
+                    "Слушай, связь ночью была никакая. Не дошло ведь ничего? Если что про собаку пришло, то это не я. Мало ли кто.",
+                    "Вчера сеть легла, я ничего не отправлял. Если там про пса всплыло, так это не с моего КПК. Спроси кого хочешь.",
+                },
+                eng = {
+                    "Listen, the connection was rubbish last night. Nothing got through, right? If something about a dog came in, it wasn't me. Could've been anyone.",
+                    "The net went down last night, I didn't send anything. If something about a dog turned up, it wasn't from my PDA. Ask anyone.",
+                },
+            },
+            {   -- a silent one does not
+                after = {"8h", "12h"},
+                rus = {
+                    "Голова трещит, лежу пластом, но за колбасу я тебе верну, не думай, что забыл.",
+                    "Очнулся с квадратной головой, а про колбасу помню, верну обязательно. Ты только скажи, много я вчера наговорил?",
+                },
+                eng = {
+                    "My head is splitting and I can't get up, but I'll pay you back for that sausage, don't think I forgot.",
+                    "Woke up with a head like a brick. I do remember the sausage, I'll pay you back. Just tell me, did I say a lot last night?",
+                },
+            },
+        },
+    },
+}

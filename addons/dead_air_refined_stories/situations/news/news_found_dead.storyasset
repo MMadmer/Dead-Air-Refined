@@ -1,4 +1,4 @@
--- One who did not come home has been found, too late.
+-- One who did not come home has been found, too late; the compass he had with him is the one his friend had called him a thief for.
 return {
     story = 1,
     edit = "news_found_dead",
@@ -11,17 +11,394 @@ return {
         friend = { later = true, tie = { victim = 15 } },
     },
 
+    parts = {
+        in_person = {
+            rus = {
+                "Да что тут скажешь. Нашли, и ладно, других вообще не находят. Ты его знал?",
+                "Нашли его, да. Больше и рассказать нечего. А ты его знал, что ли?",
+                "Ну, читал, значит. Нашёлся человек, только поздно. Ты с ним знаком был?",
+            },
+            eng = {
+                "What can I say. They found him, some never get found at all. Did you know him?",
+                "Yes, they found him. There's nothing more to tell. Did you know him, then?",
+                "So you read it. They found the man, only too late. Were you a friend of his?",
+            },
+            bandit = {
+            rus = {
+                "Про такое стоя не говорят. Вон ящик, садись, если есть время.",
+                "Он нам не чужой был. На ходу про такое не разговаривают. Садись, если не торопишься.",
+            },
+            eng = {
+                "You don't talk about that standing up. There's a crate over there, sit down if you've got time.",
+                "He was no stranger to us. That's not talk for standing about. Sit down if you're in no hurry.",
+            } },
+            army = {
+            rus = {
+                "Слушай, не при всех. Нашли, и хорошо. Ты оттуда идёшь? Дорога там как, тихая?",
+                "Про это лучше не тут. Ты с той стороны пришёл? Там сейчас спокойно?",
+            },
+            eng = {
+                "Listen, not in front of everyone. They found him, that's something. Did you come from there? Is the road quiet?",
+                "Better not talk about it here. Did you come from that side? Is it calm there now?",
+            } },
+            dolg = {
+            rus = {
+                "Нашли, да. У нас ещё несколько человек не вернулись. Вы по дороге никого не встречали?",
+                "Он не один такой, ещё люди не вернулись. Если кого увидите, напишите мне, в любое время.",
+            },
+            eng = {
+                "Yes, he's been found. We've got several more who haven't come back. Did you meet anyone on your way?",
+                "He's not the only one, more people haven't come back. If you see anyone, write to me, any time.",
+            } },
+            freedom = {
+            rus = {
+                "Слушай, не сейчас, ладно? Закуришь? Бери, бери.",
+                "Давай потом, чувак. Сигарету хочешь? У меня ещё есть.",
+            },
+            eng = {
+                "Listen, not now, okay? Want a smoke? Go on, take one.",
+                "Let's do it later, man. Want a cigarette? I've got more.",
+            } },
+            ecolog = {
+            rus = {
+                "Да, его нашли. Я, простите, не знаю, что в таких случаях говорят. Вы были знакомы?",
+                "Видите ли, я не умею об этом говорить. Его нашли, вот и всё. Вы его знали?",
+            },
+            eng = {
+                "Yes, he's been found. Forgive me, I don't know what one says in such cases. Were you acquainted?",
+                "You see, I'm no good at talking about this. He's been found, that's all. Did you know him?",
+            } },
+        },
+    },
+
     lines = {
         {
             rus = "Найден $victim, $place. Мёртв.",
             eng = "$victim was found $place. Dead.",
+            voices = {
+                { as = { tie = { victim = 30 } },
+                  rus = {
+                      "Нашли его. $victim, $place. Мёртвый. Весной он мне колодец чистить помогал, сам напросился.",
+                      "$victim нашёлся, $place. Мёртвый он. Я с ним весной колодец чистил, он сам вызвался.",
+                  },
+                  eng = {
+                      "They found him. $victim, $place. Dead. He helped me clean out a well in spring, he offered himself.",
+                      "$victim's been found, $place. He's dead. We cleaned out a well together in spring, it was his own idea.",
+                  } },
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                  rus = {
+                      "Слышьте, пацаны, $victim нашёлся, $place. Холодный уже. Кто старшим скажет? Я в прошлый раз ходил.",
+                      "Короче, нашли. $victim лежит $place, мёртвый. Кто к старшим пойдёт? Я не пойду, я уже ходил.",
+                  },
+                  eng = {
+                      "Listen, boys, they found $victim, $place. Cold already. Who's telling the elders? I went last time.",
+                      "So, they found him. $victim's lying $place, dead. Who's going to the elders? Not me, I've been already.",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "$victim лежит $place. Нету больше человека. Вещи его никто не трогал, за это отвечаю.",
+                      "$victim нашёлся, $place. Мёртвый. Вещей его не трогали, я спросил с кого надо.",
+                  },
+                  eng = {
+                      "$victim's lying $place. We've lost a man. Nobody touched his things, I answer for that.",
+                      "$victim's been found, $place. Dead. Nobody touched his things, I've asked the right people.",
+                  } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "$victim найден, $place. Мёртв. Кто его людей знает, передайте. Пусть пришлют кого-нибудь.",
+                      "Нашли, $place. $victim, мёртвый. Сообщите его людям, кто знает. Забрать его надо.",
+                  },
+                  eng = {
+                      "$victim's been found, $place. Dead. If you know his people, tell them. Have them send someone.",
+                      "Found, $place. $victim, dead. Tell his people, if you know them. Someone has to collect him.",
+                  } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "$victim найден мёртвым, $place. Поиски прекращены. Кто с ним служил или ходил, отзовитесь.",
+                      "Докладываю: $victim найден, $place. Мёртв. Больше не ищем. Кто его знал, отзовитесь.",
+                  },
+                  eng = {
+                      "$victim has been found dead, $place. The search is over. If you served or walked with him, come forward.",
+                      "Reporting: $victim found, $place. Dead. We're not searching any more. If you knew him, come forward.",
+                  } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Нашли, народ. $victim лежит $place, мёртвый. Всё, можно не искать.",
+                      "Чуваки, $victim $place лежит. Мёртвый. Не ищите больше, ладно? Домой идите.",
+                  },
+                  eng = {
+                      "They found him, people. $victim's lying $place, dead. That's it, you can stop looking.",
+                      "Dudes, $victim's lying $place. Dead. Stop looking, okay? Go home.",
+                  } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "$victim, $place. Мёртв. Кому платили за поиск, можете сворачиваться.",
+                        "Найден $victim, $place. Мёртв. Кого наняли искать, больше не ищите.",
+                    },
+                    eng = {
+                        "$victim, $place. Dead. If you were paid to look for him, you can pack up.",
+                        "$victim's been found, $place. Dead. If you were hired to look for him, you can stop.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Вынужден сообщить: $victim найден, $place. К сожалению, мёртвым. Кого, простите, полагается извещать?",
+                      "Коллеги, $victim найден, $place. Он мёртв. Простите, я не знаю, кому об этом пишут.",
+                  },
+                  eng = {
+                      "I must inform you that $victim has been found, $place. Dead, I'm sorry to say. Whom does one notify?",
+                      "Colleagues, $victim has been found, $place. He's dead. Forgive me, I don't know whom one writes to.",
+                  } },
+                { as = { faction = {"csky"} },
+                    rus = {
+                        "Нашли его. $victim, $place. Неживой. Я его и вчера вечером вызывал, думал, связи нет.",
+                        "$victim нашёлся, $place. Мёртвый. А я его каждый вечер вызывал, думал, просто не отвечает.",
+                    },
+                    eng = {
+                        "They found him. $victim, $place. Not alive. I was calling him last night too, thought he had no signal.",
+                        "$victim's been found, $place. Dead. And I called him every evening, thought he just wasn't answering.",
+                    } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "Мужики, там $victim... его нашли $place, мёртвого. Я же с ним на днях разговаривал. Ни о чём.",
+                      "Тут... $victim мёртвый, $place нашли. Я с ним недавно говорил, про ерунду какую-то. Как же так?",
+                  },
+                  eng = {
+                      "Guys, it's $victim... they found him $place, dead. I talked to him just the other day. About nothing.",
+                      "It's... $victim's dead, they found him $place. I was talking to him not long ago, about some nonsense. How can that be?",
+                  } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "$victim лежит $place, накрыли его. Кто в ту сторону пойдёт, возьмите лопату.",
+                      "Нашли. $victim, $place. Накрыли пока, чем было. Кто мимо пойдёт, лопату захватите.",
+                  },
+                  eng = {
+                      "$victim's lying $place, they've covered him up. If you're going that way, take a spade.",
+                      "Found. $victim, $place. They covered him with what they had. If you're passing, bring a spade.",
+                  } },
+            },
             tells = true,
         },
         {
             who = "friend", to = "finder", after = {"5m", "1h"},
-            rus = { "Значит, всё-таки он. Спасибо, что написал.", "До последнего думал, что у него просто КПК сел.", "Хоть будем знать." },
-            eng = { "So it is him after all. Thank you for writing.", "Until now I kept thinking his PDA had just run flat.", "At least we know." },
+            rus = {
+                "Значит, правда. А я всем говорил, что $victim.last домой ушёл. При нём было что-нибудь?",
+                "Погоди. Он же домой ушёл, я сам всем рассказывал. А вещи какие-нибудь при нём были?",
+                "Как же так... Я всем говорил, что $victim.last домой ушёл. Что у него с собой было?",
+            },
+            eng = {
+                "So it's true. And I've been telling everyone $victim.last went home. Did he have anything on him?",
+                "Wait. He went home, I told everyone so myself. Did he have any things with him?",
+                "I don't get it... I told everyone $victim.last had gone home. What did he have with him?",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "А у нас думали, $victim.last домой ушёл. За его здоровье пили. Что при нём было, скажи.",
+                      "Да ну. Он же домой ушёл, мы за него стакан поднимали. А при нём что было?",
+                  },
+                  eng = {
+                      "And we thought $victim.last had gone home. We drank to his health. What did he have on him, tell me.",
+                      "That can't be. He went home, we raised a glass to him. So what did he have on him?",
+                  } },
+                { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "Я его записал как убывшего домой. Теперь переделывать. Что при нём было, список есть?",
+                      "У меня в докладе $victim.last убыл домой. Сам так написал. Что при нём нашли? Можно списком.",
+                  },
+                  eng = {
+                      "I put him down as gone home. Now I've got to redo it. What did he have on him, is there a list?",
+                      "In my report $victim.last left for home. I wrote it myself. What was found on him? A list will do.",
+                  } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Вот блин. А я всем говорил, что он дома уже, щи ест. Ещё завидовал. Что у него с собой было?",
+                      "Не, погоди, он же домой свалил. Я сам всем так говорил, завидовал даже. А вещи его где?",
+                  },
+                  eng = {
+                      "Oh man. And I told everyone he was home by now, eating cabbage soup. I even envied him. What did he have with him?",
+                      "No, wait, he went home. I told everyone so myself, I was even jealous. So where are his things?",
+                  } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "Как мёртвый? Он же домой ушёл, я всем так сказал. Это точно он? Что у него с собой было?",
+                      "Может, вы перепутали? $victim.last домой ушёл, я всем говорил. А что при нём нашли?",
+                  },
+                  eng = {
+                      "What do you mean, dead? He went home, I told everyone. Is it really him? What did he have with him?",
+                      "Maybe you've mixed him up? $victim.last went home, I told everyone. What did they find on him?",
+                  } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Не дошёл, значит, до дома. А я всем сказал, что дошёл. Что при нём из вещей было?",
+                        "Выходит, зря я людям говорил, что $victim.last дома. Ладно. Вещи при нём какие?",
+                    },
+                    eng = {
+                        "So he never got home. And I told everyone he had. What things did he have on him?",
+                        "So I was wrong to tell people $victim.last was home. All right. What things did he have?",
+                    } },
+            },
             does = { {"tie", "friend", "finder", 8} },
+            lines = {
+                {
+                    {   -- he has seen the body
+                        to = "friend", after = {"3m", "20m"}, when = { finder = { part = {"did", "saw"} } },
+                        rus = {
+                            "Нож, блокнот мокрый, компас с треснутым стеклом. Всё у меня лежит. Забирай, мне оно ни к чему.",
+                            "Сейчас гляну. Нож, блокнот, размок весь. И компас, стекло треснутое. Придёшь, заберёшь?",
+                            "Да немного. Компас, стекло на нём треснутое, нож и блокнот мокрый. Забирай, пока не растащили.",
+                        },
+                        eng = {
+                            "A knife, a wet notebook, a compass with cracked glass. I've got it all here. Take it, it's no use to me.",
+                            "Let me look. A knife, a notebook, soaked through. And a compass, the glass is cracked. Will you come and get it?",
+                            "Not much. A compass with cracked glass, a knife and a wet notebook. Take it before someone else does.",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Всё цело, никто не брал. Компас сверху лежит, стекло треснутое. Остальное сам посмотришь, приходи.",
+                                  "Не трогали мы ничего. Вижу компас, стекло на нём треснутое. А в карманах сам посмотришь, когда придёшь.",
+                              },
+                              eng = {
+                                  "It's all there, nobody took anything. There's a compass on top, cracked glass. The rest you can see for yourself, come over.",
+                                  "We didn't touch anything. I can see a compass, the glass on it is cracked. You can check the pockets yourself when you come.",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                              rus = {
+                                  "По описи: нож, ремень, компас, стекло треснуто. Выдам под подпись. Кто получать будет?",
+                                  "Нож, ремень, компас с треснутым стеклом. Больше ничего нет. Приходите сами, выдам под подпись.",
+                              },
+                              eng = {
+                                  "By the list: a knife, a belt, a compass, glass cracked. I'll hand it over against a signature. Who's collecting?",
+                                  "A knife, a belt, a compass with cracked glass. Nothing else. Come yourself, you'll have to sign for it.",
+                              } },
+                            { as = { rank = "novice" },
+                              rus = {
+                                  "Я в рюкзак не лазил, честно. Сбоку компас висел, стекло треснутое. Мне его у себя подержать?",
+                                  "Не знаю, я рюкзак не открывал. Там компас сбоку болтался, с треснутым стеклом. Вам его оставить?",
+                              },
+                              eng = {
+                                  "I didn't look in the pack, honest. There was a compass hanging on the side, cracked glass. Should I keep it for you?",
+                                  "I don't know, I didn't open the pack. There was a compass dangling on the side, the glass was cracked. Shall I put it aside for you?",
+                              } },
+                        },
+                        lines = {
+                            {
+                                who = "friend", to = "finder", after = {"6m", "50m"},
+                                rus = {
+                                    "Компас мой. Я его вором за него назвал, при всех. Приду, заберу. Как к вам лучше пройти?",
+                                    "Треснутое стекло, да, это мой. Я на него наорал, что украл. Сегодня приду. Как к вам идти?",
+                                    "Компас не трогай, это мой. Я думал, он его стащил, так ему и сказал. Приду сегодня. Где у вас пройти можно?",
+                                },
+                                eng = {
+                                    "The compass is mine. I called him a thief over it, in front of everyone. I'll come and get it. What's the best way to you?",
+                                    "Cracked glass, yes, that's mine. I yelled at him that he'd stolen it. I'll come today. How do I get to you?",
+                                    "Don't touch the compass, it's mine. I thought he'd pinched it, and I told him so. I'll come today. Which way can I get through?",
+                                },
+                                voices = {
+                                    { as = { faction = {"bandit"} },
+                                      rus = {
+                                          "Компас этот мой. Я на человека из-за него при всех наехал. Сам приду, никому не отдавай.",
+                                          "Это мой компас. Я ему за него предъявил, при пацанах. Ладно. Сам зайду, пусть пока у тебя лежит.",
+                                      },
+                                      eng = {
+                                          "That compass is mine. I went for the man over it in front of everyone. I'll come myself, don't give it to anyone.",
+                                          "That's my compass. I accused him over it, in front of the boys. All right. I'll come by myself, let it stay with you for now.",
+                                      } },
+                                    { as = { faction = {"army", "dolg"} },
+                                      rus = {
+                                          "Компас в список не пишите, он мой. Я на него рапорт подавал, о краже. Выхожу к вам.",
+                                          "Компас мой, не вносите его никуда, пожалуйста. Рапорт о краже тоже я писал. Сегодня буду у вас.",
+                                      },
+                                      eng = {
+                                          "Don't put the compass on the list, it's mine. I filed a report on him, for theft. I'm on my way to you.",
+                                          "The compass is mine, please don't put it down anywhere. The report about the theft was mine too. I'll be there today.",
+                                      } },
+                                    { as = { rank = {"veteran", "master"} },
+                                      rus = {
+                                          "Компас мой. Пусть при нём останется. Я приду, копать помогу.",
+                                          "Оставь ему компас. Мой он, я ему за него наговорил всякого. Приду сегодня, лопату возьму.",
+                                      },
+                                      eng = {
+                                          "The compass is mine. Let it stay with him. I'll come, I'll help dig.",
+                                          "Leave him the compass. It's mine, I said all sorts to him over it. I'll come today, I'll bring a spade.",
+                                      } },
+                                },
+                                does = { {"visit", "friend", "finder"} },
+                            },
+                        },
+                    },
+                    {   -- he has it from others
+                        to = "friend", after = {"3m", "20m"},
+                        rus = {
+                            "Я только передал, что сказали, сам не видел. Компас вроде при нём был, с треснутым стеклом. Больше не знаю.",
+                            "Слушай, меня там не было. Говорили про какой-то компас, стекло треснутое. А что ещё, не знаю.",
+                            "Мне самому рассказали. Компас поминали, стекло на нём треснутое. Про остальное я не спрашивал.",
+                        },
+                        eng = {
+                            "I'm only passing on what they said, I didn't see him. There was a compass on him, I think, with cracked glass. That's all I know.",
+                            "Listen, I wasn't there. They talked about some compass, cracked glass. What else, I don't know.",
+                            "I was told about it myself. They mentioned a compass, the glass on it cracked. I didn't ask about the rest.",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Меня там не было, люди рассказали. Компас при нём лежал, стекло треснутое. Чужого там не возьмут, не думай.",
+                                  "Сам не видел, говорю со слов. Был компас, стекло треснутое. Всё на месте, люди там правильные.",
+                              },
+                              eng = {
+                                  "I wasn't there, people told me. There was a compass on him, cracked glass. They won't take what's not theirs, don't worry.",
+                                  "I didn't see it, I'm going by what I heard. There was a compass, cracked glass. It's all there, they're the right sort of people.",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                              rus = {
+                                  "Описи мне не передавали. На словах сказали, что был компас, стекло треснутое. Других сведений нет.",
+                                  "Списка у меня нет, я там не был. Говорят, компас при нём, с треснутым стеклом. Узнать подробнее?",
+                              },
+                              eng = {
+                                  "No list was passed on to me. I was only told there was a compass, cracked glass. No other information.",
+                                  "I've got no list, I wasn't there. They say he had a compass on him, with cracked glass. Should I find out more?",
+                              } },
+                        },
+                        lines = {
+                            {
+                                who = "friend", to = "finder", after = {"6m", "50m"},
+                                rus = {
+                                    "Компас мой. Я его вором за него назвал, при всех. Ты узнай, у кого он теперь, ладно?",
+                                    "Это мой, с треснутым стеклом. Я на него наорал, что украл. Спроси там, кто его нашёл. Я сам схожу.",
+                                    "Так это мой компас. Я думал, он его стащил, так ему и сказал. Кто его нашёл, не знаешь? Я бы сходил.",
+                                },
+                                eng = {
+                                    "The compass is mine. I called him a thief over it, in front of everyone. Find out who's got it now, will you?",
+                                    "That's mine, with the cracked glass. I yelled at him that he'd stolen it. Ask who found him. I'll go there myself.",
+                                    "Then that's my compass. I thought he'd pinched it, and I told him so. You don't know who found him? I'd go there.",
+                                },
+                                voices = {
+                                    { as = { faction = {"bandit"} },
+                                      rus = {
+                                          "Мой это компас. Я ему за него предъявил, при пацанах. Узнай, у кого лежит, я сам за ним схожу.",
+                                          "Компас этот мой. Наехал я на человека из-за него, при всех. Спроси, кто нашёл, а? Я схожу.",
+                                      },
+                                      eng = {
+                                          "That's my compass. I accused him over it, in front of the boys. Find out who's got it, I'll go and get it myself.",
+                                          "That compass is mine. I went for the man over it, in front of everyone. Ask who found him, eh? I'll go there.",
+                                      } },
+                                    { as = { faction = {"army", "dolg"} },
+                                      rus = {
+                                          "Это мой компас. Я на него рапорт подавал, о краже. Узнайте, пожалуйста, кто его нашёл.",
+                                          "Компас мой. И рапорт о краже я писал. Кто там был, назовите, я сам с ними свяжусь.",
+                                      },
+                                      eng = {
+                                          "That's my compass. I filed a report on him, for theft. Please find out who found him.",
+                                          "The compass is mine. And I wrote the report about the theft. Tell me who was there, I'll contact them myself.",
+                                      } },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
         },
     },
+
+    face = { rus = "$in_person", eng = "$in_person" },
 }

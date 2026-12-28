@@ -1,0 +1,63 @@
+-- Two loners discover that the same trader pays them differently for the same thing.
+return {
+    story = 1,
+    loud = 40,
+    cast = {
+        lucky = { faction = {"stalker"}, rank = {"novice", "experienced"}, days = {0, 60} },
+        sore = { faction = {"stalker"}, rank = {"veteran", "master"} },
+    },
+    lines = {
+        {
+            rus = "Мужики, девятьсот за одну Медузу! Самую обычную. Барыга мне ещё и руку пожал. Вот куда сдавать надо, а вы всё жалуетесь.",
+            eng = "Guys, nine hundred for one Jellyfish! Just a plain one. The trader even shook my hand. That's where you want to sell, and you lot keep complaining.",
+          stirs = { {"trade", chance = 20, most = 2, reach = "8h"} } },
+        { who = "sore", to = "lucky", after = {"3m", "10m"},
+          rus = "Это у которого весы на прилавке кривые? За Медузу? Девятьсот?",
+          eng = "The one with the crooked scales on the counter? For a Jellyfish? Nine hundred?" },
+        { to = "sore", after = {"1m", "3m"},
+            rus = "Он самый. Нормальный мужик, даже чаю налил. А другим он сколько даёт?",
+            eng = "That's him. Decent guy, he even poured me some tea. How much does he give everybody else?" },
+        { who = "sore", to = "lucky", after = {"2m", "7m"},
+            rus = "Шестьсот. И чаю не наливает. Ты бы поменьше сочинял, это вся сеть читает.",
+            eng = "Six hundred. And no tea. I'd go easy on the tall tales if I were you, the whole net reads this." },
+        { to = "sore", after = {"1m", "4m"},
+          rus = "Да вот они, деньги, у меня в руке. Может, ты ему хлам носишь? Или торговаться не умеешь.",
+          eng = "I've got the money right here in my hand. Maybe it's junk you bring him? Or you just don't know how to haggle." },
+        { who = "sore", to = "lucky", after = {"8m", "25m"},
+          rus = "Вспомнил я. У меня первая тоже за девятьсот ушла. И чай был, с сахаром. А у тебя это которая по счёту?",
+          eng = "Now I remember. My first one went for nine hundred too. And there was tea, with sugar. Which one was this for you, counting from the start?" },
+        { to = "sore", after = {"2m", "6m"},
+            rus = "Вторая. Погоди, ты к чему это? Меньше будет, что ли?",
+            eng = "The second. Wait, what are you getting at? Is it going to be less?" },
+        {
+            {   -- the old one sees a profit
+                who = "sore", to = "lucky", after = {"2m", "8m"}, when = { sore = { greed = 15 } },
+                rus = "К четвёртой будет семьсот. А пока неси ему и мои, как свои. Десятую часть себе оставишь, за беготню.",
+                eng = "By the fourth it'll be seven hundred. Till then take him mine as well, say they're yours. You keep a tenth for your trouble.",
+                lines = {
+                    { to = "sore", after = {"3m", "9m"},
+                      rus = "Треть. А если он спросит, откуда у меня столько?",
+                      eng = "A third. And what if he asks where I'm getting so many?" },
+                    { who = "sore", to = "lucky", after = {"2m", "6m"},
+                      rus = "Пятую. Скажешь, нашёл, откуда ещё. Я с мешком зайду. А переписку эту сотри, если умеешь.",
+                      eng = "A fifth. Say you found them, what else. I'll come by with a bag. And wipe this chat, if you know how.",
+                      does = { {"visit", "sore", "lucky"}, {"tie", "lucky", "sore", 6}, {"remember", "dealt", "sore", "lucky"} } },
+                },
+            },
+            {   -- the old one only warns him
+                who = "sore", to = "lucky", after = {"2m", "8m"},
+                rus = "К четвёртой будет семьсот, к десятой шестьсот. Неси на этой неделе всё, что есть. И чай его пей, пока наливает.",
+                eng = "By the fourth it'll be seven hundred, by the tenth it's six. Take him everything you've got this week. And drink his tea while he's pouring.",
+                does = { {"tie", "lucky", "sore", 12} },
+                lines = {
+                    { to = "sore", after = {"4m", "12m"},
+                      rus = "А сам-то ты чего к нему столько лет ходишь?",
+                      eng = "So why have you been going to him all these years?" },
+                    { who = "sore", to = "lucky", after = {"3m", "15m"},
+                        rus = "Так близко же. И весы эти я уже знаю, привык.",
+                        eng = "It's close, that's why. And I know those scales by now, I'm used to them." },
+                },
+            },
+        },
+    },
+}

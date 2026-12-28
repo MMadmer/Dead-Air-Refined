@@ -1,0 +1,66 @@
+-- A man divides three tins between two people for four days, and every time more comes out for himself.
+return {
+    story = 1,
+    loud = 36,
+    cast = {
+        counter = { faction = {"stalker"}, greed = 10 },
+        mate = { faction = {"stalker"}, tie = { counter = -15 } },
+    },
+    lines = {
+        { to = "mate",
+            rus = "Разложил на завтра. Три банки, четверо суток, двое. Первый день по половине. Второй я доедаю, ты чай. Третий по половине. Четвёртый я доедаю, ты чай. Всё сходится.",
+            eng = "Laid out the food for tomorrow. Three tins, four days, two men. Day one, half each. Day two I finish mine, you have tea. Day three half each. Day four I finish mine, you have tea. It all adds up." },
+        { who = "mate", to = "counter", after = {"3m", "9m"},
+          rus = "Перечитал два раза. Почему у меня во второй день чай, и в четвёртый опять чай?",
+          eng = "Read it twice. Why do I get tea on the second day, and tea again on the fourth?" },
+        { to = "mate", after = {"1m", "3m"},
+          rus = "Я тяжелее, котелок опять же несу. Большое тело тепло быстрее теряет, любой медик скажет.",
+          eng = "I'm heavier, and I carry the pot. A big body loses warmth faster, any medic will tell you." },
+        {
+            who = "mate", to = "counter", after = {"1m", "3m"},
+            rus = "Пересчитай-ка по-честному, поровну, а то у меня по твоей раскладке одни чаи выходят.",
+            eng = "Reckon it again fair and even, will you, because on your list I'm getting nothing but tea.",
+            voices = {
+                { as = { tie = { counter = 25 } },
+                    rus = "Это брюхо я знаю, раз уже выносил его из ходки. Пересчитай давай.",
+                    eng = "I know that belly, I've carried it out of a walk once already. Reckon it again." },
+                { as = { rank = "novice" },
+                    rus = "Может, я в счёте путаюсь, но можно ещё раз? Пожалуйста.",
+                    eng = "Maybe I'm bad at sums, but could we count it again? Please." },
+            },
+        },
+        { to = "mate", after = {"5m", "16m"},
+          rus = "Пересчитал. Теперь всё честно. Два дня по половине, а последнюю банку пополам: на третий день я половину и на четвёртый. Ну что?",
+          eng = "Reckoned it. Now it's all fair. Two days half each, and the last tin goes in half: I have one half on day three and the other on day four. Well?" },
+        { who = "mate", to = "counter", after = {"4m", "12m"},
+          rus = "Выложил спичками. Вот твоя сторона: две банки. Вот моя: одна. Спичка тут не потерялась?",
+          eng = "Laid it out with matches. That's your side: two tins. That's mine: one. Has a match gone missing here?" },
+        { to = "mate", after = {"1m", "4m"},
+          rus = "Я и хлеб посчитал. Полбуханки у тебя в рюкзаке, под свитером.",
+          eng = "I counted the bread too. Half a loaf in your pack, under the jumper." },
+        {
+            {   -- caught, he puts it on the table
+                who = "mate", to = "counter", after = {"4m", "14m"}, when = { mate = { loyalty = 0 } },
+                rus = "Ладно. Хлеб общий, и банки общие. По полторы каждому. Я сам порежу.",
+                eng = "All right. The bread's common, and the tins are common. A tin and a half each. I'll cut them myself.",
+                does = { {"tie", "counter", "mate", 6}, {"tie", "mate", "counter", 3} },
+                lines = {
+                    { to = "mate", after = {"2m", "7m"},
+                        rus = "Согласен. Только режет один, а выбирает другой. И выбираю я.",
+                        eng = "Agreed. Only one cuts and the other chooses. And I'm the one choosing." },
+                },
+            },
+            {   -- caught, he takes offence
+                who = "mate", to = "counter", after = {"4m", "14m"},
+                rus = "Так ты и в рюкзак мой уже залез? Ну хорошо. Я этот хлеб только что съел. Весь. Теперь считай.",
+                eng = "So you've been through my pack as well? Good. I've just eaten that bread. All of it. Now do your sums.",
+                does = { {"tie", "mate", "counter", -12}, {"tie", "counter", "mate", -8} },
+                lines = {
+                    { to = "mate", after = {"6m", "20m"},
+                        rus = "Ладно, посчитал. Пойдём на три дня. Первый день: по половине банки каждому.",
+                        eng = "Fine, I've reckoned it. We'll go for three days. Day one: half a tin each." },
+                },
+            },
+        },
+    },
+}

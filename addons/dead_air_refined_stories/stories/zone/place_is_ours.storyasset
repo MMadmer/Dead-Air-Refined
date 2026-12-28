@@ -1,0 +1,190 @@
+-- A place has new masters; they cannot light its stove, and only a stranger who once wintered there knows how.
+return {
+    story = 1,
+    on = "place_taken",
+    loud = 40,
+    rest = "3d",
+    cast = {
+        settler = { fellow = "doer", part = {"saw", "heard"} },
+        tenant = { faction = {"stalker"}, days = 15 },
+        doer = {},
+    },
+    lines = {
+        { tells = true,
+          rus = {
+              "Мужики, мы теперь $place живём. Печь топили, а дым весь в комнату. Кто тут раньше зимовал, как её правильно раскочегарить?",
+              "Народ, кто знает эту хату? Живём $place, но печка дымит так, что глаза режет. Может, тут есть какой секрет?",
+              "Стоим $place, печь есть, а толку ноль, дым в избу и всё. Кто раньше тут жил, отзовитесь, подскажите, как топить.",
+          },
+          eng = {
+              "Lads, we live $place now. Tried the stove, all the smoke goes into the room. Anyone wintered here, how do you get it going?",
+              "Hey, anyone know this house? We live $place now, but the stove smokes so bad it stings. Is there a trick to it?",
+              "We're $place, stove is here, but the smoke just fills the room. Whoever lived here before, tell us how to heat it.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Слышь, народ. Мы теперь $place хозяйничаем, поняли? А печка, сука, дымит в комнату. Кто тут жил раньше, как её топить?",
+                      "Мужики, $place теперь мы стоим. Только дым весь внутрь идёт, хоть нос зажимай. Кто знает эту печь, говорите.",
+                      "Теперь эта хата наша, $place. Печь дымит, глаза ест. Кто раньше тут жил, как её разжигать? Да побыстрее.",
+                  },
+                  eng = {
+                      "Listen up. We run things $place now, got it? And the damn stove is smoking us out. Who lived here before, how do you light it?",
+                      "Yeah, we're $place now. Only all the smoke comes inside. Someone must know this stove. Speak up.",
+                      "This house is ours now, $place. Stove smokes, eyes sting. Who lived here before, how do you get it going? And quick.",
+                  } },
+              { as = { faction = {"dolg"} },
+                  rus = {
+                      "Объект занят, жильё $place под контролем. Отопление не работает, дым в помещении. Кто знаком с печью, доложите порядок растопки.",
+                      "Здание $place принято под контроль. С печью проблема, дым идёт внутрь. Кто тут жил раньше, как её топить по правилам?",
+                  },
+                  eng = {
+                      "Object taken, shelter $place under control. Heating is not. Smoke in the room. Anyone familiar with the stove, report the procedure.",
+                      "Building $place secured. The stove is a problem, smoke indoors. Who lived here before, how is it lit by the book?",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "Ну что, соседи, $place у нас новоселье! Только печь дымит, весь дом в дыму. Советов все надают, а дров никто не принесёт. Кто её раньше топил?",
+                      "Обжились $place, да? Печка дымит, а мы тут все стратеги. Кто реально знает, как её топить, а не руками махать?",
+                  },
+                  eng = {
+                      "Well, neighbours, it's a housewarming $place! Shame the stove fills the house with smoke. Everyone gives advice, nobody fetches wood. Who used to light it?",
+                      "Settled in $place, eh? Stove smokes and we're all strategists. Who actually knows how to light it, not just wave arms?",
+                  } },
+              { as = { faction = {"army"} },
+                  rus = {
+                      "Печь $place должна быть горячей к двадцати ноль-ноль. Сейчас дым в комнату, а в отделении трое городских, один печь вообще не видел. Кто подскажет, как топить?",
+                      "Мужики, стоим $place, приказано к вечеру тепло. У нас дым в казарму и трое городских у печи. Кто знает эту хату, как её растопить?",
+                  },
+                  eng = {
+                      "Stove $place is to be warm by twenty hundred. Right now smoke fills the room, and the three city lads in the squad have never seen one. Advice?",
+                      "We're $place, order says warm by evening. We have smoke inside and three city boys at the stove. Anyone know this house, how to light it?",
+                  } },
+              { as = { rank = "novice" },
+                  rus = {
+                      "Мы теперь $place. Я сказал, что печь осилю, теперь все на меня смотрят. А дым в комнату. Кто тут жил раньше, подскажите, как её топить?",
+                      "Заселились $place, ну я и сказал, что разберусь с печкой. Она дымит в комнату, а все стоят и смотрят. Кто знает, как её правильно?",
+                  },
+                  eng = {
+                      "We're $place now. I said I'd handle the stove, now everyone's watching me. And smoke's going in the room. Anyone wintered here, how do you do it?",
+                      "We moved in $place and I told them I could get the stove going. It's smoking us out and they're all staring. Any idea how it works?",
+                  } },
+          } },
+        { who = "doer", to = "settler", after = {"2m", "7m"},
+          rus = {
+              "Ты печь топить поставлен, а это на всю сеть? Я читаю. Кто сейчас на воротах, пока все у печки?",
+              "Я это вижу. Зачем в общую сеть? Кто у ворот, если все возле печи?",
+          },
+          eng = {
+              "You were put on the stove, and this is on the open net? I'm reading it. Who's at the gate while everyone's at the stove?",
+              "I can see this. Why on the common net? Who is at the gate if everyone is by the stove?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Тихо, мужик. Зачем всей Зоне знать, что мы тут мёрзнем? Кто на воротах стоит?",
+                      "Ты зачем это в общий эфир? Я читаю. Кто ворота держит, пока ты дымом всех смешишь?",
+                  },
+                  eng = {
+                      "Easy, pal. Why does the whole Zone need to know we're cold? Who's standing at the gate?",
+                      "Why put that on the open net? I'm reading it. Who's holding the gate while you choke everyone with smoke?",
+                  } },
+              { as = { faction = {"dolg", "army"} },
+                  rus = {
+                      "Общая сеть не для бытовых вопросов. Доложи, кто стоит на постах, а с печью разберёмся на месте.",
+                      "Прекратить писать про печку в эфир. Кто у ворот? Доложите по постам.",
+                  },
+                  eng = {
+                      "The common net is not for housekeeping. Report who is on the posts, and we'll deal with the stove on site.",
+                      "Stop writing about the stove on the air. Who is at the gate? Report your posts.",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "Ха-ха, ну вы даёте. Печка дымит, все у печки, а ворота опять пустые?",
+                      "Хорошо хоть печь не взорвалась. Кто-нибудь на ворота встанет или так и будем у дыма греться?",
+                  },
+                  eng = {
+                      "Ha, you lot. Stove smokes, everyone's by the stove, and the gate's empty again?",
+                      "At least the stove hasn't blown up. Is anyone taking the gate or are we warming up in smoke all night?",
+                  } },
+          } },
+        { to = "doer", after = {"1m", "4m"},
+            rus = {
+                "У ворот мужик стоит. Правда, он тоже греться заходит. А у нас печь никак не разгорится.",
+                "На входе человек есть. Говорит, погреться забежал на минуту. Пустил его, а у нас дым один.",
+                "У ворот стоит один. Заходил сейчас погреться. Тепла нет, печь дымит.",
+            },
+            eng = {
+                "There's a man at the gate. Only he comes in to warm up too. And our stove still won't go.",
+                "There's a man on the entrance. Says he only popped in to get warm. I let him, and we've got smoke and no heat.",
+                "There's one at the gate. He came in just now to warm up. There's no warmth, the stove's smoking.",
+            } },
+        {
+            {
+                who = "tenant", to = "settler", after = {"4m", "20m"}, when = { tenant = { company = 0 } },
+                rus = {
+                    "Я тут зимовал. В дымоходе кирпич выпадает, за печкой. Его надо повернуть на четверть, и тяга пойдёт. И пилу мою отложи, ладно?",
+                    "Жил я в этой хате. Кирпич в дымоходе болтается, за печью. Поверни его ребром, тогда дым вверх пойдёт. Пилу мою прибери, если найдёшь.",
+                    "Зимовал тут однажды. В дымоходе за печкой есть свободный кирпич, его надо повернуть, иначе всё в комнату. И ножовку мою не троньте, положите отдельно.",
+                },
+                eng = {
+                    "I wintered here. There's a loose brick in the flue, behind the stove. Turn it a quarter and it'll draw. And put my hacksaw aside, will you?",
+                    "I stayed here one winter. A brick in the flue behind the stove is loose. Turn it edgeways and the smoke goes up. And don't touch my hacksaw.",
+                    "Wintered here once. Behind the stove in the flue there's a loose brick, turn it or the smoke stays in. And lay my saw somewhere, please.",
+                },
+                does = { {"tie", "settler", "tenant", 12} },
+                lines = {
+                    { who = "settler", to = "tenant", after = {"15m", "50m"},
+                      rus = {
+                          "Горит, спасибо. Пила за печкой лежит, только без полотна. Она такая и была, честно, мы не снимали.",
+                          "Тяга пошла, дым вверх ушёл. Ножовка тут, без лезвия. Так и было до нас, клянусь.",
+                          "Затопилось. Пилу нашёл, но она без полотна, ржавая. До нас уже такая лежала, мы ничего не трогали.",
+                      },
+                      eng = {
+                          "It's burning, thanks. The saw's behind the stove, but there's no blade. It was like that before us, honest.",
+                          "Draw's working, smoke's going up. Hacksaw's here without a blade. It was already like that, swear.",
+                          "It's lit. Found the saw, no blade, rusted. It was lying like that before we came, we didn't touch it.",
+                      } },
+                },
+            },
+            {
+                who = "tenant", to = "settler", after = {"4m", "20m"},
+                rus = {
+                    "Да вы просто дверцу пошире откройте и заслонку не трогайте. Сырых дров побольше, оно само потянет. Погодите, не лезьте только.",
+                    "Совет простой: заслонку закройте, дверцу настежь, дров сырых накидайте. Пусть стоит и дымит, потом само вытянет. Не трогайте ничего.",
+                    "Откройте все вьюшки, поддувало прикройте, сырых дров полную топку. Ждите и не трогайте, оно прогреется. Главное сейчас не суетиться.",
+                },
+                eng = {
+                    "Just open the door wide and leave the damper alone. More damp wood, it'll draw by itself. Wait, don't touch anything.",
+                    "Simple: close the damper, open the door, throw on wet wood. Let it smoke, it'll sort itself. Don't touch it.",
+                    "Open all the vents, close the ash door, fill it with wet wood. Wait and don't poke around. Main thing, don't fuss.",
+                },
+                lines = {
+                    { who = "settler", to = "tenant", after = {"15m", "50m"},
+                      rus = {
+                          "Мы все во дворе стоим, и старший тоже. Дым коромыслом. Ну, что этот советчик скажет, когда его найдём?",
+                          "Старший во дворе, все на улице, печь дымит. Я бы этому умнику не советовал под руку попадаться. Что он там говорил?",
+                          "Все стоим во дворе, начальник злой. Если этот добрый советчик попадётся, ему мало не покажется. Пусть лучше на глаза не лезет.",
+                      },
+                      eng = {
+                          "We're all in the yard, the leader too. Smoke everywhere. What's this adviser going to say when we find him?",
+                          "Leader's outside, everyone's outside, stove's smoking. That clever bastard had better not run into me. What did he say?",
+                          "All standing in the yard, boss is angry. If that helpful adviser turns up, he'll regret it. Better keep out of sight.",
+                      },
+                      does = { {"tie", "settler", "tenant", -16} } },
+                    { who = "tenant", to = "settler", after = {"5m", "30m"},
+                      rus = {
+                          "Ищите, я не прячусь. А трубу всё-таки почистите. Я в том доме две зимы прожил, пока вы не пришли.",
+                          "Да приходите, поговорим. Мой это был дом, если кто не понял. В трубу посмотрите, там всё и лежит.",
+                          "Не извиняюсь. Мне оттуда матрас вынести не дали. Дымоход проверьте, больше ничего не скажу.",
+                      },
+                      eng = {
+                          "Go ahead and look, I'm not hiding. And do sweep the chimney. I lived in that house for two winters till you came.",
+                          "Come over, we'll talk. That was my house, in case you didn't get it. Look in the chimney, it's all in there.",
+                          "No apologies. You lot wouldn't even let me take my mattress. Check the flue, that's all I'll say.",
+                      } },
+                },
+            },
+        },
+    },
+}

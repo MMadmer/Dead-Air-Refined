@@ -1,0 +1,150 @@
+-- Somebody who owes the player a trifle explains at great length why not yet.
+return {
+    story = 1,
+    to_player = true,
+    loud = 30,
+    cast = { debtor = { knows_player = 8, days = 5 } },
+    lines = {
+        {
+            rus = {
+                "$player, у меня крыша течёт, третий день тазик подставляю. И кашель. Да ты и так понял, о чём я. Две пачки сигарет и бинт, да?",
+                "Не спится, кашель донимает. Ты, наверно, давно забыл, а я нет. $player, за мной две пачки и бинт. Помню.",
+            },
+            eng = {
+                "$player, my roof's leaking, third day with a bucket under it. And this cough. You know what I'm on about anyway. Two packs of smokes and a bandage, yeah?",
+                "Can't sleep, this cough won't let up. You've probably forgotten long ago, but I haven't. $player, I owe you two packs and a bandage. I remember.",
+            },
+            voices = {
+                { as = { faction = {"bandit"}, rank = {"veteran", "master"} },
+                  rus = "Мил человек, не суетись. Две пачки и бинт я помню. Не прячусь, отдам. Дай срок, по-людски, как получу с одного человечка, так и занесу.",
+                  eng = "Easy, friend. I remember the two packs and the bandage. I'm not hiding, I'll pay. Give me time, like decent folk do, soon as one fellow pays me back I'll bring it." },
+                { as = { faction = {"bandit"} },
+                    rus = "Ты чё, я не прячусь! Помню про две пачки и бинт. Тут тема одна нарисовалась, дел по горло. Отдам, чё ты. Мне б неделю эту кашу разгрести, и всё.",
+                    eng = "What, you think I'm hiding? I remember the two packs and the bandage. Got a bit of business going, busy as hell. I'll pay, relax. Just give me a week to clear this mess, that's all." },
+                { as = { faction = {"army"} },
+                    rus = "Слушай, у нас опять деньги задержали. Прапор говорит, в конце недели. Я про две пачки и бинт помню, честно. Как дадут, сразу.",
+                    eng = "Look, they held our pay again. The Sergeant Major says end of the week. I remember the two packs and the bandage, honest. Soon as they pay out, it's yours." },
+                { as = { faction = {"dolg"} },
+                    rus = "Должен. Для бойца это позор, а я не юлю. Две пачки и бинт за мной. Отдам не позже пятницы, можешь доложить.",
+                    eng = "I owe you. For a fighter that's a disgrace, and I won't wriggle. Two packs and a bandage. I'll pay by Friday, you can report it." },
+                { as = { faction = {"freedom"} },
+                    rus = "Здорово! Как сам, живой ещё? Слушай, ну какие там две пачки и бинт между своими. Я помню, конечно, отдам, но ты же не считаешь?",
+                    eng = "Hey, how are you, still breathing? Come on, two packs and a bandage between friends, right? I remember, I'll pay, you're not keeping count, are you?" },
+                { as = { faction = {"ecolog"} },
+                    rus = "Добрый день. Вынужден признать, что за мной числится известная сумма и перевязочный материал. Мне крайне неловко. Прошу отсрочку до конца недели.",
+                    eng = "Good day. I must acknowledge a certain sum outstanding, along with dressing material. I am thoroughly ashamed. I ask for an extension until the end of the week." },
+                { as = { faction = {"killer"} },
+                    rus = "Две пачки сигарет и бинт висят у меня открытой строкой. Мне это мешает. Закрою в течение недели, раньше не выйдет.",
+                    eng = "Two packs of cigarettes and a bandage are still an open item in my ledger. I dislike that. I'll close it within the week, it can't be sooner." },
+                { as = { rank = "novice" },
+                    rus = "Извини, что так вышло. Я правда собирался, но всё как-то... Прости. Две пачки и бинт, да? Я отдам, только не сегодня.",
+                    eng = "Sorry it turned out like this. I meant to, but everything... Sorry. Two packs and a bandage, right? I'll pay, just not today." },
+            },
+        },
+        {
+            after = {"4m", "12m"},
+            rus = {
+                "Тут сначала ботинки порвались, потом сосед с температурой свалился, я за ним ходил. Потом разменял сотню, а она липовая. В общем, не до тебя было, но я помню.",
+                "Сначала подошва отвалилась. Потом Мотыль свалился с животом, его караулил. Вчера сдачу дали липовую, у себя разглядел. Ну вот так как-то.",
+            },
+            eng = {
+                "First my boots fell apart, then a neighbour came down with a fever and I had to sit with him. Then the change turned out fake. So I wasn't thinking about you, but I remember.",
+                "First the sole came off. Then Motyl went down with his belly, I had to watch him. Yesterday they gave me fake change, only saw it back at my place. Well, that's how it's been.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = "Да я было собрал, но закинул в общак, а оттуда попробуй вытащи. Там же всё под старшими. Пока эти две пачки и бинт за мной, да?",
+                    eng = "Yeah, I had it, but put it into the common pot, and try getting it back out. The older guys decide. So the two packs and bandage are still on me, yeah?" },
+                { as = { faction = {"army"} },
+                    rus = "У прапорщика мои деньги. Он за потерянную лопату вычел, теперь я в минусе. Как рассчитают, отдам тебе две пачки и бинт, я помню.",
+                    eng = "The Sergeant Major's holding my money. He docked me for a lost spade, so I'm in the red. Soon as they settle it, I'll bring the two packs and the bandage, I remember." },
+                { as = { faction = {"ecolog"} },
+                    rus = "По бухгалтерии задержка: на бумаге не хватает двух подписей, без них выплату не проводят. Как оформят, я тотчас принесу вам две пачки и бинт. Простите.",
+                    eng = "Accounts delay: a document is short two signatures, and no payment goes through without them. Once it's processed, I'll bring you the two packs and the bandage at once. Apologies." },
+            },
+        },
+        {
+            {   -- he has a conscience
+                after = {"3h", "9h"}, when = { debtor = { loyalty = 25 } },
+                rus = {
+                    "Слушай, я тебе триста рублей отложил, в коробке из-под спичек лежат. Не приходи, я сам принесу, как будет удобно. Только не сейчас.",
+                    "Триста рублей лежат, в спичечном коробке, отдельно, чтобы не потратить. Я принесу сам, только не заходи пока. Ну правда, неохота мне...",
+                },
+                eng = {
+                    "Look, I've put aside three hundred roubles for you, in a matchbox. Don't come for it, I'll bring it myself when it suits. Just not now.",
+                    "Three hundred roubles are set aside in a matchbox, separate, so I don't spend them. I'll bring it myself, just don't come round for now. I really don't want to...",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "Триста рублей я всё же отложил, не дожидаясь подписей. Лежат в спичечном коробке. Только не приходите, пожалуйста, я сам принесу.",
+                        eng = "I've put three hundred roubles aside after all, without waiting for the signatures. They're in a matchbox. Only please don't come for it, I'll bring it myself." },
+                },
+                does = { {"dream", "debtor", "debt"} },
+            },
+            {   -- he has goods instead
+                after = {"15m", "50m"}, when = { debtor = { greed = 20 } },
+                rus = {
+                    "Слушай, вместо тех двух пачек и бинта возьми фонарь. Ему цена втрое больше. Он рабочий, почти. Ну, иногда не светит, но это контакт.",
+                    "У меня есть фонарик, за него на барахолке триста дают, а то и больше. Возьми вместо долга. Корпус крепкий, только вот не светит, батарейки нет.",
+                },
+                eng = {
+                    "Listen, take a torch instead of those two packs and the bandage. It's worth three times as much. It works, mostly. Well, sometimes it doesn't shine, but it's the contacts.",
+                    "I've got a torch, they'd give three hundred for it at the market, maybe more. Take it instead. The body's solid, only it doesn't shine, no battery.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "Не согласитесь ли вы взять взамен фонарь? Он втрое дороже, и корпус герметичный. Должен, правда, признаться, что он не светит.",
+                        eng = "Would you consider taking a torch instead? It's worth three times as much, and the casing is watertight. I must admit, though, that it doesn't shine." },
+                },
+            },
+            {   -- he has neither
+                after = {"5m", "20m"},
+                rus = {
+                    "Слушай, раз уж разговор зашёл, дай ещё пачку до пятницы. Я не требую, просто спрашиваю. Отдам вместе с теми.",
+                    "Кстати, у тебя ещё пачка не завалялась? До пятницы. Я не настаиваю, ты не подумай, просто спросил.",
+                },
+                eng = {
+                    "Since we're talking anyway, could you spare one more pack till Friday? I'm not demanding, just asking. I'll give it back with the rest.",
+                    "By the way, you don't have another pack lying around, do you? Till Friday. I'm not pushing, don't think that, just asking.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "Раз уж я вам пишу... Не найдётся ли у вас ещё одной пачки, до пятницы? Верну всё вместе. Если это неудобно, забудьте.",
+                        eng = "Since I'm writing to you anyway... Could you possibly spare one more pack, until Friday? I'd return it all together. If it's inconvenient, forget I asked." },
+                },
+                lines = {
+                    { after = {"10m", "40m"},
+                        rus = {
+                            "Ну и молчи. Я бы тебе дал, если б ты попросил. Всё, не бери в голову.",
+                            "Ладно, понял. Не хочешь, не отвечай. Я бы дал, между прочим, если б меня попросили. Всё, проехали.",
+                        },
+                        eng = {
+                            "Yeah, silent. I'd have given you one if you'd asked me. All right, forget it, I'm not forcing it.",
+                            "Fine, got it. Don't want to, don't answer. I'd have lent it, by the way, if I'd been asked. Forget it.",
+                        },
+                      voices = {
+                          { as = { faction = {"ecolog"} },
+                              rus = "Вы не отвечаете, и я вас понимаю. Хотя сам я бы, признаться, одолжил. Давайте считать, что я не спрашивал.",
+                              eng = "You're not answering, and I understand. Though I would have lent you one, I admit. Let's say I never asked." },
+                      } },
+                },
+            },
+        },
+    },
+    parts = {
+        greeting = {
+        rus = {
+            "О, здорово! Слушай, а дорога сейчас как, не размыло? Я вот тут всё по укрытиям. Дождь вроде собирается, да? Холодно.",
+            "А, это ты. Я как раз шёл, чуть под обвал не попал, представляешь? Ветер поднялся, аж глаза залепило. Ты как вообще, живой?",
+        },
+        eng = {
+            "Oh, hey! Listen, how's the road, not washed out? I've been keeping to cover. Rain's coming, isn't it? Cold.",
+            "Ah, it's you. I was just walking, nearly got caught in a slide, imagine that? The wind came up, right in my eyes. How are you, still alive?",
+        },
+            ecolog = {
+            rus = "А, здравствуйте! Как дорога, не размыло? Я тут за барометром слежу, давление падает. Дождь, наверное, будет. Вы не промокли?",
+            eng = "Ah, hello! How's the road, not washed out? I'm watching the barometer here, the pressure's dropping. Rain, probably. You didn't get wet?" },
+        },
+    },
+    face = { rus = "$greeting", eng = "$greeting" },
+}

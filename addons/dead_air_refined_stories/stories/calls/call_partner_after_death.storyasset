@@ -1,0 +1,425 @@
+-- He looks for a second man; somebody asks him lightly where the last one is.
+return {
+    story = 1,
+    call = "comrades",
+    loud = 55,
+    rest = "6d",
+    cast = {
+        asker = { after = { killed = "15d" } },
+        curious = { later = true, fellow = "asker", rank = {"novice", "experienced"} },
+    },
+    lines = {
+        {
+            rus = {
+                "Нужен второй. Всё пополам, дежурим по очереди. Разговорчивых не надо. Я $place.",
+                "Ищу человека в пару, хабар поровну, ночью сторожим через раз. Повар не нужен, проводник тоже. Сижу $place.",
+                "Возьму напарника. Делим честно, на дежурство по четыре часа. Песен не надо. Нахожусь $place.",
+                "Требуется второй, что найдём, пополам. Чтоб в свою смену не спал, и хватит. Пьющих не зову. Я $place.",
+            },
+            eng = {
+                "Need a second man. Halves on everything, we take turns on watch. No talkers. I'm $place.",
+                "Looking for a man to pair up, equal shares, we watch every other shift. Don't need a cook, don't need a guide. I'm $place.",
+                "I'll take a partner. We split it fair, four hours each on watch. No singing. I'm $place.",
+                "Second man wanted, halves on what we find. Just don't sleep on your watch, that's all. I'm not asking drinkers. I'm $place.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Нужен человек за спиной, чтоб не болтал. Что возьмём, пополам. Я $place, подходи, кто серьёзный.",
+                        "Ищу, с кем ходить. Балаболов не надо. Навар ровно на двоих, сторожим по очереди. Сижу $place.",
+                        "Слышь, кто один ходит? Мне спину прикрыть некому. Делим по-честному, без базара. Я $place.",
+                    },
+                    eng = {
+                        "Need a man at my back who don't chatter. Whatever we make, halves. I'm $place, come by if you're serious.",
+                        "Looking for someone to go with. No loudmouths. The take gets split in two, we watch by turns. I'm $place.",
+                        "Hey, who's walking alone? I've got nobody covering my back. Fair split, no arguments. I'm $place.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Пара у меня неполная. Кто пойдёт? С командиром сам договорюсь. Дежурства поровну, я $place.",
+                        "Мужики, нужен второй, что найдём, пополам. Офицеру я сам скажу, это моя забота. Нахожусь $place.",
+                    },
+                    eng = {
+                        "I'm one short in my pair. Who'll come? I'll fix it with the officer. We split the watches, I'm $place.",
+                        "Lads, I need a second man, halves on what we find. I'll tell the officer, that's my problem. I'm $place.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "В моей паре свободно место. Нужен доброволец, дежурство посменно. Без шутников. Нахожусь $place.",
+                        "Ищу второго. Добровольно, по приказу никого не беру. Смена четыре часа, что найдём, поровну. Я $place.",
+                    },
+                    eng = {
+                        "There's a vacant place in my pair. I need a volunteer, watches in shifts. No jokers. I'm $place.",
+                        "Looking for a second man. Volunteers, I won't take anyone on orders. Four-hour shifts, finds shared. I'm $place.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Нужен кто-нибудь, чтоб ходить вдвоём. Всё пополам. Я $place.",
+                        "Ищу человека в пару. Сторожим по очереди, делим поровну. Сижу $place, больше сказать нечего.",
+                    },
+                    eng = {
+                        "I need someone to walk with. Halves on everything. I'm $place.",
+                        "Looking for a man to pair up with. We take turns on watch, we share even. I'm $place, that's all I've got.",
+                    } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "Нужен второй, на какое-то время. Доли равные, ночью смены. Нахожусь $place.",
+                        "Ищу напарника, срок обсудим. Половина каждому. Лишних вопросов не надо. Я $place.",
+                    },
+                    eng = {
+                        "Second man needed, for a while. Equal shares, shifts at night. I'm $place.",
+                        "Looking for a partner, we'll discuss how long. Half each. No unnecessary questions. I'm $place.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Ищу напарника, а то ночью одному... В смысле, дежурить неудобно. Делим пополам. Я $place.",
+                        "Хочет кто-нибудь со мной ходить? Одному не спится. Ну, то есть смены надо делить. Всё поровну, сижу $place.",
+                        "Нужен второй, всё поровну. Костёр одному жечь невыгодно, дрова те же. Нахожусь $place, можно прямо сегодня.",
+                    },
+                    eng = {
+                        "Looking for a partner, because at night, alone... I mean, it's hard to keep watch. We go halves. I'm $place.",
+                        "Does anyone want to walk with me? I can't sleep alone. I mean, someone has to share the shifts. Equal split, I'm $place.",
+                        "Need a second man, equal shares. It's a waste keeping a fire for one, takes the same wood. I'm $place, today would be fine.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Ищу напарника. Лет семь таких объявлений не писал. Всё пополам, дежурим по очереди. Я $place.",
+                        "Нужен второй. Давно никого не искал, не приходилось. Делим поровну, остальное на месте. Сижу $place.",
+                    },
+                    eng = {
+                        "Looking for a partner. Haven't written one of these in seven years or so. Halves, we take turns on watch. I'm $place.",
+                        "Need a second man. Haven't looked for anyone in a long time, never had to. Even split, the rest when you get here. I'm $place.",
+                    } },
+            },
+        },
+        {
+            who = "curious", to = "asker", after = {"5m", "20m"},
+            rus = {
+                "А прошлый где? Сбежал от тебя, что ли? Или хабар не поделили?",
+                "Погоди, ты ж не один ходил. Куда второго дел? Храпел, поди, выгнал?",
+                "Ого, место освободилось. А старый чего, уволился? Кормил ты его, небось, плохо.",
+                "Что, сбежал твой? Много он тебе должен остался? Я бы тоже от тебя сбежал, с такими дежурствами.",
+            },
+            eng = {
+                "So where's the last one? Ran off on you, did he? Or couldn't you agree on the loot?",
+                "Hang on, you weren't walking alone. What did you do with the other one? Snored, so you kicked him out?",
+                "Oh, there's an opening. What about the old one, did he quit? You fed him badly, I bet.",
+                "What, yours ran off? Does he owe you much? I'd run too, with shifts like that.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "А прошлый-то свою половину получил? Или до сих пор тебя ищет?",
+                        "Пополам, говоришь. И с тем пополам было, да? Куда он делся-то, с половиной своей?",
+                    },
+                    eng = {
+                        "And did the last one get his half? Or is he still looking for you?",
+                        "Halves, you say. And it was halves with the other one too, right? So where'd he get to, with that half of his?",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "А прежнего куда? Перевели или сам рапорт подал?",
+                        "Место, значит, освободилось. Второй твой сам попросился или начальство пожалело человека?",
+                    },
+                    eng = {
+                        "What about the previous one? Transferred, or did he put in for it himself?",
+                        "So there's a vacancy. Did your second man ask to go, or did command take pity on him?",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Чувак, ты прошлого до смерти занудил, что ли? Признавайся.",
+                        "А старый где? Помер со скуки? С тобой это запросто, мэн.",
+                    },
+                    eng = {
+                        "Dude, did you bore the last one to death or what? Own up.",
+                        "Where's the old one? Died of boredom? That's easily done around you, man.",
+                    } },
+            },
+        },
+        {
+            {   -- once he has begun he cannot stop
+                to = "curious", after = {"10m", "40m"}, when = { curious = { dead = false }, asker = { company = 10 } },
+                rus = {
+                    "Убили его. Недавно. Я всё на двоих варю, никак не привыкну. Вчера полкотелка вылил.",
+                    "Нет его, убили не так давно. Ложка его у меня в рюкзаке лежит, звякает. Выложить надо, всё забываю.",
+                    "Его убили, недавно совсем. Он соль сыпал не глядя, я ругался. Теперь сам варю, и сколько её сыпать, не знаю.",
+                    "Недавно убили. Я чай завариваю на две кружки, потом одна стоит до утра. Кружки одинаковые, он их где-то выменял.",
+                },
+                eng = {
+                    "He was killed. Not long ago. I keep cooking for two, can't get used to it. Poured half a pot out yesterday.",
+                    "He's gone, got killed not long ago. His spoon's in my pack, it rattles. I ought to take it out, I keep forgetting.",
+                    "He was killed, not long ago at all. He never measured the salt and I used to swear at him. Now I cook, and I don't know how much goes in.",
+                    "Killed, not long ago. I make tea for two mugs, then one stands there till morning. They're a pair, he traded something for them.",
+                },
+            },
+            {   -- he answers what he was asked
+                to = "curious", after = {"10m", "40m"}, when = { curious = { dead = false } },
+                rus = {
+                    "Убили его, недавно. Ещё вопросы есть? Или, может, пойти кто хочет?",
+                    "Его убили. Мне человек нужен в пару, я про это писал. Есть кто?",
+                    "Убит он, недавно. Кто пойдёт вторым, пишите. Остальное не надо.",
+                    "Недавно убили моего второго. Спрашивай ещё, если надо. А лучше бы кто пришёл, дежурить не с кем.",
+                },
+                eng = {
+                    "He was killed, not long ago. Any more questions? Or maybe someone wants to come?",
+                    "He was killed. I need a man to pair up with, that's what I wrote about. Is there anybody?",
+                    "He's dead, killed, not long ago. If you want to be the second man, write. The rest I don't need.",
+                    "My second man got killed not long ago. Ask some more if you have to. Better if somebody came, I've no one to share the watch.",
+                },
+                does = { {"tie", "asker", "curious", -5} },
+            },
+            {
+                after = {"30m", "2h"},
+                rus = {
+                    "Забыл написать. Вперёд меня не бегать. И когда зову, отвечать сразу, хоть матом.",
+                    "Ещё одно условие. Окликну, голос подай, даже если занят. И вперёд не лезть.",
+                    "Добавлю. Кто придёт, идёт рядом, вперёд не забегает. Позвал, откликнись. Больше ничего не надо.",
+                },
+                eng = {
+                    "Forgot to write this. No running ahead of me. And when I call, answer right away, swear at me if you like.",
+                    "One more condition. If I call out, let me hear you, even if you're busy. And don't go on ahead.",
+                    "I'll add this. Whoever comes walks next to me and doesn't run ahead. I call, you answer. I don't need anything else.",
+                },
+            },
+        },
+        {
+            {   -- he does not run away from it
+                who = "curious", to = "asker", after = {"5m", "30m"}, when = { curious = { courage = 5 } },
+                rus = {
+                    "Извини, не знал я, честно. Дурак. У тебя поесть-то есть? На одного хоть?",
+                    "Вот я ляпнул... Не слышал я про него. Ты скажи, тебе чего-нибудь надо? Еда есть у тебя?",
+                    "Прости, мужик. Я думал, вы просто разошлись. Ты там ешь хоть? А то могу банку передать.",
+                },
+                eng = {
+                    "I'm sorry, I didn't know, honest. Stupid of me. Have you got food there? For one, at least?",
+                    "Me and my mouth... I hadn't heard about him. Tell me, do you need anything? Have you got food?",
+                    "Sorry, man. I thought you two just split up. Are you eating at all? I could send you a tin.",
+                },
+                does = { {"tie", "asker", "curious", 10}, {"tie", "curious", "asker", 6} },
+            },
+            {   -- he does
+                who = "curious", to = "asker", after = {"5m", "30m"}, when = { curious = { dead = false } },
+                rus = {
+                    "А, понял. Да это я не для себя, знакомый один интересовался. Ладно, мне ещё дрова таскать.",
+                    "Я просто спросил, меня просили узнать. Всё, передам. Побежал, у меня вода кипит.",
+                    "Ясно, ясно. Это приятель мой хотел в пару. Он уже, кажется, нашёл кого-то. Ну, бывай, дел полно.",
+                },
+                eng = {
+                    "Oh, right. It wasn't for me, someone I know was curious. Anyway, I've got wood to carry.",
+                    "I was only asking, someone wanted to know. Okay, I'll tell him. Gotta run, my water's boiling.",
+                    "I see, I see. It's a friend of mine who wanted to pair up. I think he's found someone already. Well, take care, I've got loads to do.",
+                },
+                does = { {"tie", "asker", "curious", -6} },
+            },
+        },
+    },
+    coming = {
+        {   -- he has read how it stands
+            to = "asker", when = { curious = { dead = false } },
+            rus = {
+                "Иду. Взять что-нибудь надо? И чья сегодня первая смена?",
+                "Выхожу к тебе. Спальник свой, кружка своя. Дежурить мне первому или тебе?",
+                "Приду. Хлеб у меня есть, воды набрать? Первую смену могу взять, я поздно ложусь.",
+                "Собираюсь. Скажи, что прихватить, чтоб лишнего не тащить. И кто первый сторожит.",
+            },
+            eng = {
+                "Coming. Anything I should bring? And who's got first watch today?",
+                "On my way to you. Got my own sleeping bag, my own mug. Am I on first watch or are you?",
+                "I'll come. I've got bread, should I bring water? I can take the first watch, I'm up late anyway.",
+                "Getting ready. Tell me what to bring, so I don't haul stuff for nothing. And who's first on watch.",
+            },
+        },
+        {
+            to = "asker",
+            rus = {
+                "Подойду. Стреляю средне, хожу тихо, вперёд не бегаю. Дежурить умею.",
+                "Мне подходит. Костёр разведу, перевязать могу, вперёд не лезу. Скоро буду.",
+                "Иду к тебе. Умею немного, карту вот читаю. Вперёд соваться не люблю, хватит с меня.",
+                "Возьми меня. Повар я плохой, а ночью сижу нормально. Вперёд не побегу, если что.",
+            },
+            eng = {
+                "I'll come by. I'm an average shot, I walk quiet, I don't run ahead. I can keep watch.",
+                "Suits me. I can make a fire and dress a wound, and I don't push ahead. I'll be there soon.",
+                "On my way. I can't do much, I read a map. I don't like going first, had enough of that.",
+                "Take me. I'm a bad cook, but I'm all right on night watch. I won't go running ahead, if that matters.",
+            },
+            voices = {
+                { as = { tie = { asker = 25 } },
+                    rus = {
+                        "Слышал я про него. Написать хотел и не написал, не знал что. Жди, я иду.",
+                        "Давно надо было тебе написать, стыдно. Никого не бери, я сам приду.",
+                        "Мне ещё когда сказали, а я всё тянул. Выхожу сейчас. Дождись, ладно?",
+                    },
+                    eng = {
+                        "I heard about him. Meant to write and didn't, I didn't know what to say. Wait there, I'm coming.",
+                        "I should have written to you ages ago, I'm ashamed. Don't take anyone, I'll come myself.",
+                        "They told me a good while back and I kept putting it off. I'm leaving now. Wait for me, okay?",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Иду. Бумаг не пишем, на месте перетрём, что кому.",
+                        "Подойду, поговорим. Такие вещи в сети не решают. Место у костра держи.",
+                    },
+                    eng = {
+                        "Coming. Nothing on paper, we'll talk over who gets what when I'm there.",
+                        "I'll come by and we'll talk. You don't settle that kind of thing on the net. Keep me a spot by the fire.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Я буду отзываться! Каждый раз, хоть сто раз зови. Уже вышел.",
+                        "Можно меня? Если позовёшь, я сразу крикну, что здесь. И рядом пойду. Я уже в дороге.",
+                    },
+                    eng = {
+                        "I'll answer! Every time, call me a hundred times if you like. I've already set out.",
+                        "Can it be me? If you call I'll shout right back that I'm here. And I'll stay close. I'm on the road already.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Я с весны один хожу, моего тоже нет. Возьму смену под утро, я рано встаю. Иду.",
+                        "Сам с весны без напарника. Староват я, но ночью сплю мало, тебе как раз. Выхожу.",
+                    },
+                    eng = {
+                        "I've been on my own since spring, mine's gone too. I'll take the watch before dawn, I'm up early. Coming.",
+                        "I've had no partner since spring myself. I'm a bit old, but I don't sleep much at night, that'll suit you. Heading out.",
+                    } },
+            },
+        },
+    },
+    met = {
+        {   -- a young one has come
+            when = { helper = { rank = "novice" } },
+            rus = {
+                "Нас двое теперь. Он про каждый куст спрашивает, что это и кусается ли. И я, главное, отвечаю.",
+                "Взял молодого. Идём, а он: а это что, а там кто? Я уже охрип.",
+                "Ходим вдвоём. Он мне за утро вопросов сорок задал, про крапиву тоже. Рассказываю, куда деваться.",
+            },
+            eng = {
+                "There's two of us now. He asks about every bush, what it is and does it bite. And the thing is, I answer him.",
+                "Took a young one. We're walking and he goes, what's that, who's over there? I've gone hoarse already.",
+                "We walk as a pair. He asked me forty questions this morning, one was about nettles. I tell him, what else can I do.",
+            },
+            does = { {"tie", "asker", "helper", 6} },
+        },
+        {
+            rus = {
+                "Нас двое. Спал шесть часов подряд. Чай он заваривает неправильно, одну воду.",
+                "Всё, место занято. Выспался, шесть часов. А чай у него как из тряпки, завтра сам заварю.",
+                "Ходим вдвоём. Он вторую смену за меня отсидел, я шесть часов проспал. Чай, правда, кипятит в котелке из-под рыбы.",
+                "Есть второй. Ночью спал, шесть часов, даже не верится. Заварку он кидает в холодную воду, кто так делает?",
+            },
+            eng = {
+                "There's two of us. I slept six hours straight. He makes tea wrong, it's just water.",
+                "Okay, the place is taken. Got my sleep, six hours. His tea tastes like a rag, I'll make it myself tomorrow.",
+                "We walk as a pair. He sat out my watch for me and I slept six hours. Boils his tea in the fish pot, though.",
+                "I've got a second man. Slept last night, six hours, can't believe it. He puts the tea in cold water, who does that?",
+            },
+            does = { {"tie", "asker", "helper", 6} },
+        },
+    },
+    late = {
+    rus = {
+        "Кто-нибудь видел человека, который ко мне шёл? Он уже должен быть здесь. Никто не видел? Ну хоть кто?",
+        "Второго моего нет до сих пор. Кто его встречал? Давно? Ответьте, кто по дороге ходил.",
+        "Он сказал, что выходит, и нет его. Не видел никто? Я спрашиваю, не видел никто?",
+    },
+    eng = {
+        "Has anyone seen the man who was coming to me? He should be here by now. Nobody's seen him? Anyone at all?",
+        "My second man's still not here. Who's met him? How long ago? Answer me, anyone who was on that road.",
+        "He said he was setting out and he's not here. Has nobody seen him? I'm asking, has nobody seen him?",
+    } },
+    nobody = {
+    rus = {
+        "Никто не пришёл. Ладно, пойду один. Вторую миску отдал, нести меньше.",
+        "Хватит, не ищу больше, сам похожу. Миска лишняя была, отдал тут одному.",
+        "Не нашлось никого, выхожу один. Второй миски в рюкзаке тоже нет, отдал. Легче стало, на полкило.",
+    },
+    eng = {
+        "Nobody came. Fine, I'll go alone. Gave the second bowl away, less to carry.",
+        "Enough, I'm not looking anymore, I'll go by myself. Had a spare bowl, gave it to some fellow here.",
+        "Found nobody, I'm setting out alone. The second bowl's not in the pack either, I gave it away. That's half a kilo less.",
+    } },
+    stranger = {
+    rus = {
+        "$player теперь мой второй. Пишу, чтобы кто-нибудь знал, с кем я ушёл.",
+        "Мы теперь вдвоём ходим, $player и я. Запомните кто-нибудь, на всякий случай.",
+        "Ушёл не один, со мной $player. Если что, спрашивайте у него. Или про него у меня.",
+    },
+    eng = {
+        "$player's my second man now. I'm writing this so someone knows who I went with.",
+        "There's two of us walking now, $player and me. Someone remember that, just in case.",
+        "I didn't leave alone, I've got $player with me. If anything happens, ask him. Or ask me about him.",
+    } },
+    dead = { who = "curious",
+    rus = {
+        "Его тоже больше нет. Я к нему собирался, между прочим, рюкзак даже собрал. А потом разобрал.",
+        "И этот умер. А я всё думал, сходить к нему, не сходить. Там идти-то было полдня.",
+        "Он мёртвый, мне сказали. Я хотел к нему пойти, правда, на той неделе ещё. Ну, не пошёл.",
+    },
+    eng = {
+        "He's gone as well now. I was going to go to him, you know, I even packed. Then I unpacked.",
+        "Now he's dead too. And I kept thinking, should I go to him or not. It was only half a day's walk.",
+        "He's dead, they told me. I did want to go to him, really, back last week. Well, I didn't.",
+    } },
+    parts = {
+        hail = {
+        rus = {
+            "Ствол покажи, как держишь. Ага. А ночью шорох услышал, что делаешь?",
+            "Ты в пару? Палец с крючка убери. Вот скажи, ночь, что-то хрустнуло, ты на смене. Твои действия?",
+            "Садись. Оружие нормально держишь. Если ночью кто ходит, ты меня будишь или сам идёшь смотреть?",
+        },
+        eng = {
+            "Show me how you hold that rifle. Right. And if you hear a noise at night, what do you do?",
+            "Here to pair up? Take your finger off the trigger. Tell me, it's night, something cracks, you're on watch. What do you do?",
+            "Sit down. You hold it all right. If somebody's walking about at night, do you wake me or go and look yourself?",
+        },
+            bandit = {
+            rus = {
+                "С кем раньше ходил? И где они сейчас? Ты не обижайся, мне знать надо.",
+                "Проходи. С кем до меня был? Те живы?",
+            },
+            eng = {
+                "Who'd you walk with before? And where are they now? No offence, I need to know.",
+                "Come in. Who were you with before me? They alive?",
+            } },
+            army = {
+            rus = {
+                "Сколько отслужил? Год? Два? А, ладно, какая разница. Вон там твоё место.",
+                "Срок службы какой? Хотя чего я, не в военкомате. Вещи туда клади.",
+            },
+            eng = {
+                "How long have you served? One year? Two? Ah, forget it, what's the difference. That's your spot over there.",
+                "Length of service? What am I saying, this isn't the recruiting office. Put your stuff over there.",
+            } },
+            dolg = {
+            rus = {
+                "Вещи к осмотру. Фляга, нож, бинты... Ладно, убирай. Вижу, что всё есть.",
+                "Показывай снаряжение. Фонарь, так. Батареи. Ремень подтяни... Да хватит, потом. Есть будешь?",
+            },
+            eng = {
+                "Kit out for inspection. Flask, knife, bandages... All right, put it away. I can see it's all there.",
+                "Show me your gear. Torch, right. Batteries. Tighten that strap... That'll do, later. You want to eat?",
+            } },
+            freedom = {
+            rus = {
+                "О, здорово, чувак. Падай куда хочешь. Я уже налил, вот, обе полные.",
+                "Привет. Чай с сахаром пьёшь? Я на двоих сделал. Ну, я всегда на двоих делаю. Короче, пей.",
+            },
+            eng = {
+                "Oh, hey, man. Drop down anywhere. I've poured already, look, both of them full.",
+                "Hi. You take sugar in your tea? I made it for two. Well, I always make it for two. Anyway, drink.",
+            } },
+        },
+    },
+    face = { rus = "$hail", eng = "$hail" },
+    thanks = {
+    rus = {
+        "Всё, можем идти. Одна просьба, отходишь, говори. Хоть на минуту.",
+        "Пошли. Только если в кусты или ещё куда, ты скажи сначала, ладно? Искать я не люблю.",
+        "Рюкзак взял, идём. И молча не отходи. Скажи, я отошёл, и отходи сколько надо.",
+    },
+    eng = {
+        "Right, we can go. One request, if you step away, say so. Even for a minute.",
+        "Let's go. Only if you're off to the bushes or somewhere, tell me first, okay? I don't like searching.",
+        "Got my pack, let's go. And don't wander off without a word. Say you're stepping away, then step away all you like.",
+    } },
+}

@@ -1,4 +1,4 @@
--- An emission, an anomaly or old wounds took somebody.
+-- An emission, an anomaly or old wounds took somebody, and another one was waiting for him to take over the watch tonight.
 return {
     story = 1,
     edit = "news_lost",
@@ -11,32 +11,545 @@ return {
         friend = { later = true, tie = { victim = 15 } },
     },
 
+    parts = {
+        in_person = {
+            rus = {
+                "Вечером человек есть, утром уже нет. Слушай, а ты как, ночью на посту не засыпаешь?",
+                "Что тут скажешь. Был, и нету. А ты ночью стоять умеешь? Людей не хватает.",
+                "Да, такие дела. Ты сегодня ночью занят чем-нибудь? Нам бы человека на пост.",
+            },
+            eng = {
+                "In the evening the man's there, in the morning he isn't. Listen, what about you, do you fall asleep on watch?",
+                "What can you say. He was here and now he isn't. Are you any good at night? We're short of men.",
+                "Yeah, that's how it goes. Are you doing anything tonight? We could use a man for the post.",
+            },
+            bandit = {
+            rus = {
+                "Никто не виноват, вот что паршиво. Был бы виноватый, я бы хоть знал, куда идти.",
+                "Тут и предъявить некому. Другой раз пошли бы, поговорили с человеком. А так и идти не к кому.",
+            },
+            eng = {
+                "It's nobody's fault, that's the rotten part. If it was someone's, I'd know where to go.",
+                "There's nobody to take it up with. Any other time we'd go and talk to the man. Now there's nobody to go to.",
+            } },
+            army = {
+            rus = {
+                "Небоевые потери. Отдельная графа есть, она у нас самая длинная. Писарь уже второй лист подклеил.",
+                "Запишут в небоевые. Там у писаря строчки кончились, на полях пишет. А ты по какому делу?",
+            },
+            eng = {
+                "Non-combat losses. There's a separate column for that, it's our longest. The clerk's already glued on a second sheet.",
+                "They'll put him down as non-combat. The clerk's run out of lines, he writes in the margin. What did you come about?",
+            } },
+            dolg = {
+            rus = {
+                "Список караулов переписали. На, посмотри. В прошлом месяце на один лист не помещался.",
+                "Вот новый график. Видишь, сколько места осталось? Я теперь через сутки хожу.",
+            },
+            eng = {
+                "They've rewritten the watch list. Here, take a look. Last month it didn't fit on one sheet.",
+                "Here's the new roster. See how much room there is? I'm on every other day now.",
+            } },
+            freedom = {
+            rus = {
+                "Да нечего говорить. Он, кстати, гитару брал и струну порвал, неделю молчал. Потом новую принёс, представляешь?",
+                "Что говорить-то, чувак. Храпел он так, что стёкла дрожали. Кашу один раз сварил, есть невозможно было. Мы ели.",
+            },
+            eng = {
+                "There's nothing to say. He borrowed a guitar once and broke a string, kept quiet for a week. Then he brought a new one, can you imagine?",
+                "What's there to say, man. He snored so the windows shook. He cooked porridge once, you couldn't eat it. We ate it.",
+            } },
+            ecolog = {
+            rus = {
+                "Я на днях собирался его кое о чём спросить. Отложил на завтра. Теперь уже и не помню, о чём.",
+                "У меня к нему был вопрос, совершенно пустяковый, по маршруту. Всё откладывал. Вы, случайно, те места не знаете?",
+            },
+            eng = {
+                "I meant to ask him something the other day. I put it off till tomorrow. Now I can't even recall what it was.",
+                "I had a question for him, a perfectly trifling one, about a route. I kept putting it off. You don't know those parts, do you?",
+            } },
+        },
+    },
+
     lines = {
         {
             {
                 when = { by = {"hazard"} },
                 rus = "Найден $victim, $place. Не успел в укрытие.",
                 eng = "$victim was found $place. Did not reach shelter in time.",
+                voices = {
+                    { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                      rus = {
+                          "Пацаны, $victim до крыши не добежал, $place. Шагов двадцать, говорят. Я-то за минуту долетел, с мешком ещё.",
+                          "$victim всё, накрыло $place. Двадцати шагов не хватило. Я сам бежал, чуть шапку не потерял. Видели, как я бежал?",
+                      },
+                      eng = {
+                          "Boys, $victim didn't make it to a roof, $place. Twenty steps short, they say. Me, I got there in a minute, with a sack too.",
+                          "$victim's done, it caught him $place. Twenty steps short. I ran too, nearly lost my cap. Did you see me run?",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Нашли человека. $victim, $place. Погода его прибрала. Скажите тем, с кем он жил.",
+                          "$victim лежит $place, не успел под крышу. Винить некого. Кто знает его людей, передайте.",
+                      },
+                      eng = {
+                          "They've found a man. $victim, $place. The weather took him. Tell the ones he lived with.",
+                          "$victim's lying $place, didn't get under a roof. There's no one to blame. If you know his people, tell them.",
+                      } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "$victim, $place, до укрытия не дошёл. А сирена, между прочим, со вторника не работает. Я докладывал.",
+                          "Накрыло человека $place. $victim. Сирены никто не слышал, она сломана. Кто чинить должен, не знаете?",
+                      },
+                      eng = {
+                          "$victim, $place, didn't get to cover. And the siren's been out of order since Tuesday, by the way. I reported it.",
+                          "It caught a man $place. $victim. Nobody heard the siren because it's broken. Who's supposed to fix it, do you know?",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "$victim обнаружен $place, вне укрытия. На перекличке числился присутствующим. Кто за него ответил?",
+                          "Найден $victim, $place. До укрытия не дошёл. А мне доложили, что внутри все. Кто считал?",
+                      },
+                      eng = {
+                          "$victim has been found $place, outside the shelter. At the roll call he was marked present. Who answered for him?",
+                          "$victim found, $place. He didn't get to the shelter. And I was told everyone was inside. Who did the counting?",
+                      } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "Нашли. $victim лежит $place. Он всегда говорил, успеем, не гони. Ну вот.",
+                            "$victim не успел, $place. Он всегда последний заходил. Ещё чайник снимал, помните?",
+                        },
+                        eng = {
+                            "They found him. $victim's lying $place. He always said there's still time, don't rush. Well.",
+                            "$victim didn't make it, $place. He was always the last one in. He'd take the kettle off first, remember?",
+                        } },
+                    { as = { faction = {"killer"} },
+                      rus = {
+                          "$victim, $place, застало на открытом месте. Кто с ним договаривался, считайте, отменено.",
+                          "Не дошёл до укрытия $victim, $place. У кого с ним были расчёты, закрывайте без него.",
+                      },
+                      eng = {
+                          "$victim, $place, caught in the open. If you had an arrangement with him, consider it off.",
+                          "$victim didn't reach shelter, $place. If you had accounts with him, you'll have to close them on your own.",
+                      } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "Найден $victim, $place. Предупреждение ушло вовремя, я сам отправлял. Проверил по журналу. Три раза проверил.",
+                          "$victim не успел в укрытие, $place. Я дал оповещение за сорок минут, у меня записано. Неужели не дошло?",
+                      },
+                      eng = {
+                          "$victim has been found, $place. The warning went out in time, I sent it myself. I checked the log. I checked three times.",
+                          "$victim didn't reach shelter, $place. I gave the warning forty minutes ahead, it's written down. Could it have not arrived?",
+                      } },
+                    { as = { faction = {"csky"} },
+                      rus = {
+                          "$victim до укрытия не дошёл, $place. Остальные на перекличку ответили все. Я ещё раз по списку пройдусь.",
+                          "Одного нет: $victim, $place. Прочие отозвались. Кто мокрый пришёл, сушитесь у печки, место есть.",
+                      },
+                      eng = {
+                          "$victim didn't get to shelter, $place. The others have all answered the call. I'll go through the list once more.",
+                          "One's missing: $victim, $place. The rest have answered. If you came in wet, dry off by the stove, there's room.",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Там $victim лежит, $place, не успел. А далеко до укрытия должно быть? Сколько вообще времени есть, минут десять?",
+                          "$victim не добежал, $place. Мужики, а если я не услышу, меня разбудит кто-нибудь?",
+                      },
+                      eng = {
+                          "$victim's lying $place, he didn't make it. How far is the shelter supposed to be? How much time do you get, ten minutes?",
+                          "$victim didn't make it, $place. Guys, what if I don't hear it, will someone wake me?",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "$victim лежит $place, не дошёл. У кого подвал хламом завален, разгребите, пока спокойно.",
+                          "Не успел $victim, $place. Подвалы почистите, мужики. В прошлый раз мы там на банках сидели.",
+                      },
+                      eng = {
+                          "$victim's lying $place, didn't get there. If your cellar's full of junk, clear it out while it's calm.",
+                          "$victim didn't make it, $place. Clean out your cellars, guys. Last time we were sitting on tins in there.",
+                      } },
+                },
                 tells = true,
             },
             {
                 when = { by = {"field"} },
                 rus = "Погиб $victim, $place. Аномалия.",
                 eng = "$victim died $place. An anomaly.",
+                voices = {
+                    { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                      rus = {
+                          "$victim $place влетел, раз, и нету. Пацаны теперь болты кидают, даже когда в сортир идут.",
+                          "Короче, $victim в аномалию вляпался, $place. Секунда, и всё. Я себе полный карман гаек набрал. Кому отсыпать?",
+                      },
+                      eng = {
+                          "$victim walked into it $place, zap, gone. The boys throw bolts now even on the way to the privy.",
+                          "So, $victim stepped in an anomaly, $place. One second and that was it. I've filled my pocket with nuts. Who wants some?",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "$victim погиб, $place, аномалия. Хоронить нечего. Помяните, каким был.",
+                          "Аномалия человека взяла, $place. $victim. В землю класть нечего. Вы хоть имя не забывайте.",
+                      },
+                      eng = {
+                          "$victim's dead, $place, an anomaly. There's nothing to bury. Remember him the way he was.",
+                          "An anomaly took a man, $place. $victim. There's nothing to put in the ground. At least don't forget the name.",
+                      } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "$victim погиб $place, в аномалии. Там флажки стояли. Потом их к приезду полковника сняли, дорожку украшать.",
+                          "Аномалия $place, насмерть. $victim. Место размечали, я сам втыкал. Флажки-то куда делись, кто брал?",
+                      },
+                      eng = {
+                          "$victim died $place, in an anomaly. There were flags there. Then they took them to pretty up the path for the colonel.",
+                          "Anomaly $place, a dead man. $victim. That spot was marked, I put the flags in myself. So where did they go, who took them?",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "$victim погиб $place, аномалия. Проход закрыт. Завтра поставим там человека, до этого не соваться.",
+                          "$place аномалия, погиб $victim. Проход перекрыть. Сегодня ставить некого, так что обходите сами.",
+                      },
+                      eng = {
+                          "$victim has died $place, an anomaly. The passage is closed. We'll put a man there tomorrow, keep out till then.",
+                          "An anomaly $place, $victim is dead. The passage is to be blocked. I've nobody to put there today, so go round it.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "$victim в аномалию зашёл, $place. Детектор у него выключен был. Батарейки берёг.",
+                          "Чуваки, $victim погиб, $place. Аномалия. Детектор при нём, исправный, просто выключенный. Батарейки экономил, что ли?",
+                      },
+                      eng = {
+                          "$victim walked into an anomaly, $place. His detector was off. He was saving the batteries.",
+                          "Dudes, $victim's dead, $place. An anomaly. He had his detector, it worked, it was just off. Was he saving batteries or what?",
+                      } },
+                    { as = { faction = {"killer"} },
+                        rus = {
+                            "$victim, $place, аномалия. Старая карта маршрутов больше не годится. Новой пока нет.",
+                            "Аномалия $place, погиб $victim. По старой схеме не ходите. Кто составит новую, куплю.",
+                        },
+                        eng = {
+                            "$victim, $place, an anomaly. The old route map is no good any more. There's no new one yet.",
+                            "Anomaly $place, $victim is dead. Don't walk by the old chart. If somebody draws a new one, I'll buy it.",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "$victim погиб $place, в аномалии. Она сместилась, метров на шесть. Прошу всех поправить карты.",
+                          "Коллеги, $place аномалия уже не там, где на схеме. $victim погиб. Исправьте у себя, пожалуйста, сегодня же.",
+                      },
+                      eng = {
+                          "$victim has died $place, in an anomaly. It has moved, by some six metres. I ask everybody to correct their maps.",
+                          "Colleagues, $place the anomaly is no longer where the chart has it. $victim is dead. Please correct yours, today.",
+                      } },
+                    { as = { faction = {"csky"} },
+                      rus = {
+                          "$victim погиб $place, аномалия. Там годами ходили, и ничего. Я сам на днях проходил.",
+                          "В аномалию попал $victim, $place. Тропа старая, её никто и не проверял уже. Давайте теперь проверять.",
+                      },
+                      eng = {
+                          "$victim's dead $place, an anomaly. People walked there for years and nothing happened. I passed there myself the other day.",
+                          "$victim got into an anomaly, $place. It's an old path, nobody checked it any more. Let's check it from now on.",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "$victim в аномалию наступил, $place. А их что, совсем не видно? Или он просто не смотрел?",
+                          "Мужики, $victim погиб, аномалия, $place. А как вы их видите вообще? Мне сказали, воздух дрожит. Он у меня везде дрожит.",
+                      },
+                      eng = {
+                          "$victim stepped into an anomaly, $place. Can't you see them at all? Or did he just not look?",
+                          "Guys, $victim's dead, an anomaly, $place. How do you even see them? They told me the air trembles. For me it trembles everywhere.",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "$victim, $place, аномалия. Осенью её там не было. Кидайте болт, и на тропе тоже.",
+                          "Погиб $victim. $place аномалия, свежая. Болтов не жалейте, кидайте, потом подберёте.",
+                      },
+                      eng = {
+                          "$victim, $place, an anomaly. It wasn't there in the autumn. Throw a bolt, on the path too.",
+                          "$victim's dead. There's an anomaly $place, a fresh one. Don't spare the bolts, throw them, you can pick them up after.",
+                      } },
+                },
                 tells = true,
                 stirs = { { "avoid", chance = 40, most = 5 } },
             },
             {
                 rus = "Погиб $victim, $place. Кровопотеря.",
                 eng = "$victim died $place. Blood loss.",
+                voices = {
+                    { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                      rus = {
+                          "$victim не дотянул, $place. Пацаны его тащили, ржали с ним всю дорогу. Он тоже ржал.",
+                          "Короче, $victim всё, $place. Его несли, Хорёк анекдот рассказывал, про зайца. Думал, не смешно, раз молчит.",
+                      },
+                      eng = {
+                          "$victim didn't last, $place. The boys were dragging him and joking with him all the way. He was laughing too.",
+                          "So, $victim's gone, $place. They were carrying him, Ferret was telling a joke about a hare. He thought it wasn't funny, since he kept quiet.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "$victim кровью истёк, $place. Одного бинта не хватило. Загляните в сумки, уважаемые, у кого что лежит.",
+                          "Помер $victim, $place. Бинт нужен был, один. У всех потом нашлись. Проверьте свои мешки сейчас.",
+                      },
+                      eng = {
+                          "$victim bled to death, $place. They were one bandage short. Look into your bags, gentlemen, see what you've got.",
+                          "$victim's dead, $place. It took a bandage, just one. Everybody found one afterwards. Check your sacks now.",
+                      } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "$victim умер от ран, $place. Машину с медиком на утро обещали. Она, кстати, до сих пор не приехала.",
+                          "Умер $victim, $place. Раны. Медика ждали, машину дали, бензина к ней не дали. Кому жаловаться?",
+                      },
+                      eng = {
+                          "$victim died of his wounds, $place. They promised a truck with a medic for the morning. It still isn't here, by the way.",
+                          "$victim's dead, $place. Wounds. We waited for the medic, they gave us a truck and no petrol. Who do I complain to?",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "$victim скончался от ран, $place. Доложил, что годен, никто не проверил. Всем показаться медику сегодня.",
+                          "От ран умер $victim, $place. Сам сказал, что царапина. Кто его осматривал? Никто, я уже спросил.",
+                      },
+                      eng = {
+                          "$victim has died of his wounds, $place. He reported himself fit, nobody checked. Everyone sees the medic today.",
+                          "$victim died of his wounds, $place. He said it was a scratch. Who examined him? Nobody, I've asked already.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "$victim умер, $place. Старая рана. Он всем говорил, ерунда, само заживёт.",
+                          "Чуваки, $victim помер, $place, от той ещё раны. Говорил же, что фигня. А мы и поверили.",
+                      },
+                      eng = {
+                          "$victim's dead, $place. It was the old wound. He told everyone it was nothing, it'd heal by itself.",
+                          "Dudes, $victim's died, $place, of that same old wound. He did say it was nothing. And we believed him.",
+                      } },
+                    { as = { faction = {"killer"} },
+                      rus = {
+                          "$victim, $place, кровопотеря. О ранении не сообщил. Так не работают.",
+                          "Умер $victim, $place, потеря крови. Молчал до последнего, что задет. Напарнику его соболезную, мог и он лечь.",
+                      },
+                      eng = {
+                          "$victim, $place, loss of blood. He didn't report the wound. That's not how you work.",
+                          "$victim is dead, $place, loss of blood. He kept quiet to the end about being hit. His partner could've gone down with him.",
+                      } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "$victim скончался, $place, кровопотеря. Два пакета плазмы, и он бы жил. Плазмы у нас нет с осени.",
+                          "К сожалению, $victim умер, $place. Большая потеря крови. Я трижды подавал заявку на плазму. Копии у меня есть.",
+                      },
+                      eng = {
+                          "$victim has died, $place, loss of blood. Two bags of plasma and he'd have lived. We've had none since autumn.",
+                          "I'm sorry to say $victim has died, $place. Heavy loss of blood. I applied for plasma three times. I have the copies.",
+                      } },
+                    { as = { faction = {"csky"} },
+                      rus = {
+                          "$victim умер от ран, $place. Лодку искали. Нашли, только поздно уже было.",
+                          "Не довезли его. $victim, $place. Пока лодку отчерпали, пока вёсла искали. Вёсла кладите на место, я прошу.",
+                      },
+                      eng = {
+                          "$victim died of his wounds, $place. They were looking for a boat. They found one, but it was too late.",
+                          "They didn't get him there. $victim, $place. First they bailed the boat, then they looked for the oars. Put the oars back, please.",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "$victim умер, $place, кровь не остановили. А как её правильно останавливать? Объясните кто-нибудь, только по-простому.",
+                          "Мужики, $victim кровью истёк, $place. А жгут выше раны или ниже? Я серьёзно, я не помню.",
+                      },
+                      eng = {
+                          "$victim's dead, $place, they couldn't stop the blood. How do you stop it properly? Someone explain, in simple words.",
+                          "Guys, $victim bled to death, $place. Does the tourniquet go above the wound or below? Seriously, I can't remember.",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "$victim умер, $place. Кровь. А бинт у него в кармане лежал, берёг.",
+                          "Истёк кровью $victim, $place. Перевязка при нём была, целая, в бумажке. На потом берёг.",
+                      },
+                      eng = {
+                          "$victim's dead, $place. Blood loss. He had a bandage in his pocket, he was saving it.",
+                          "$victim bled to death, $place. He had a dressing on him, still in its paper. Saving it for later.",
+                      } },
+                },
                 tells = true,
             },
         },
         {
             who = "friend", to = "witness", after = {"5m", "1h"},
-            rus = { "Знал его. Жаль.", "Сколько раз я ему говорил не спешить.", "Зона забрала. Как всех." },
-            eng = { "I knew him. A pity.", "How many times did I tell him not to hurry.", "The Zone took him. Like everybody." },
+            rus = {
+                "Погодите, он же меня сегодня меняет. В четыре. У меня записано.",
+                "Как это? Ему сегодня в четыре заступать, после меня. Он сам сказал, приду. Вы точно ничего не напутали?",
+                "Тут ошибка какая-то. $victim.last в четыре на пост идёт, меня сменить. Мы же договорились.",
+            },
+            eng = {
+                "Wait, he's relieving me tonight. At four. I've got it written down.",
+                "How do you mean? He goes on at four tonight, after me. He said himself he'd come. Are you sure you haven't mixed it up?",
+                "There's some mistake. $victim.last goes on post at four, to relieve me. We agreed on it.",
+            },
+            voices = {
+                { as = { tie = { victim = 50 } },
+                  rus = {
+                      "Я ему термос приготовил, на четыре часа. Он сменить меня должен был. Куда мне его теперь?",
+                      "Он в четыре меня меняет... Я и термос ему уже на лавку выставил. Что мне с ним делать-то?",
+                  },
+                  eng = {
+                      "I've got a thermos ready for him, for four o'clock. He was supposed to relieve me. Where do I put it now?",
+                      "He's relieving me at four... I've put a thermos out on the bench for him already. What am I supposed to do with it?",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Ему сегодня в четыре на дверях стоять, после меня. Ну... И кто теперь встанет?",
+                      "Так он меня в четыре менять должен. На дверях. Людей больше нет. Кого ставить-то?",
+                  },
+                  eng = {
+                      "He's got the door at four tonight, after me. Well... So who's gonna stand there now?",
+                      "But he's supposed to take over from me at four. On the door. There's nobody else. Who do we put there?",
+                  } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "По графику в четыре заступает $victim.last. Кого мне вписывать вместо него?",
+                        "У меня в ведомости на четыре часа стоит $victim.last. Сменить больше некому. Что мне там писать?",
+                    },
+                    eng = {
+                        "By the roster $victim.last takes over at four. Whom do I put down in his place?",
+                        "My list has $victim.last down for four o'clock. There's nobody else to relieve me. What do I write there?",
+                    } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Он же сменить меня обещал, в четыре. Первый раз в жизни сам вызвался. Вот чёрт.",
+                      "Не, погоди. Он сегодня в четыре мой пост берёт. Слово дал, я ещё не поверил.",
+                  },
+                  eng = {
+                      "But he promised to relieve me, at four. First time in his life he offered himself. Oh hell.",
+                      "No, wait. He's taking my post at four tonight. Gave me his word, I didn't even believe him.",
+                  } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "А меня кто сменит? Он в четыре должен был прийти. Я теперь что, до утра один стою?",
+                      "Но он же в четыре меня сменяет. Я с полуночи стою, а потом он, так договорились. Мне теперь до утра одному?",
+                  },
+                  eng = {
+                      "And who's going to relieve me? He was supposed to come at four. So do I stand here alone till morning now?",
+                      "But he relieves me at four. I do from midnight and then it's him, we agreed on that. So now I'm alone till morning?",
+                  } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "В четыре он меня сменить должен был. Ну что ж. Достою сам.",
+                      "Ему сегодня в четыре заступать после меня. Ладно. Постою и за него, не впервой.",
+                  },
+                  eng = {
+                      "He was to relieve me at four. Well then. I'll stand it through myself.",
+                      "He goes on at four tonight, after me. All right. I'll do his too, it won't be the first time.",
+                  } },
+            },
             does = { {"tie", "friend", "witness", 5} },
+            lines = {
+                {
+                    {   -- comes
+                        to = "friend", after = {"5m", "35m"}, when = { witness = { loyalty = 15 } },
+                        rus = {
+                            "Я приду к четырём. Где у вас пост? Печка там есть?",
+                            "Давай я. В четыре буду. Объясни только, как найти. Дрова у вас свои или нести?",
+                            "В четыре? Успею. Расскажи, где пост стоит, я там не был. Топите хоть?",
+                        },
+                        eng = {
+                            "I'll be there by four. Where's your post? Is there a stove?",
+                            "Let me do it. I'll be there at four. Just tell me how to find you. Have you got firewood, or do I bring some?",
+                            "At four? I can make it. Tell me where the post is, I've never been there. Do you have it heated at least?",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Одному на дверях стоять не дело. Загляну к четырём. Предупреди своих, чтоб не пальнули.",
+                                  "Ладно, подойду в четыре, постою. Только не шмаляйте с перепугу. Договорились?",
+                              },
+                              eng = {
+                                  "A man shouldn't stand at a door alone. I'll drop in by four. Tell your people not to shoot.",
+                                  "Fine, I'll come at four and stand there. Just don't blaze away in a fright. Deal?",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                              rus = {
+                                  "В четыре заступлю я. В график не вноси, это я от себя.",
+                                  "Сменю тебя в четыре. Вписывать не надо. Кто спросит, скажи, сам попросился.",
+                              },
+                              eng = {
+                                  "I'll take over at four. Don't put it in the roster, I'm doing it on my own account.",
+                                  "I'll relieve you at four. No need to write it down. If anyone asks, say I volunteered.",
+                              } },
+                            { as = { rank = "novice" },
+                              rus = {
+                                  "Я могу прийти, если надо. На посту ни разу не стоял, но я ночью не засыпаю вообще.",
+                                  "А меня возьмёте? Я никогда не дежурил. Зато я тут ещё ни одной ночи толком не спал.",
+                              },
+                              eng = {
+                                  "I could come, if that's any good. I've never stood on a watch, but I don't fall asleep at night at all.",
+                                  "Would you take me? I've never been on duty. But I haven't had one proper night's sleep here yet anyway.",
+                              } },
+                        },
+                        does = { {"visit", "witness", "friend"}, {"tie", "friend", "witness", 9} },
+                        lines = {
+                            {
+                                who = "friend", to = "witness", after = {"2m", "15m"},
+                                rus = {
+                                    "Стучи по трубе, в дверь не надо, там заедает. Ты с сахаром пьёшь? Сахара, правда, нет.",
+                                    "Только в дверь не стучи, стукни по трубе два раза. Пить будешь с сахаром? Спросил тоже, его нету.",
+                                    "Труба там справа, по ней и постучи. Дверь не трогай. Сахар тебе класть? А, нет сахара, забыл.",
+                                },
+                                eng = {
+                                    "Knock on the pipe, leave the door, it sticks. Do you take sugar? There isn't any, mind you.",
+                                    "Just don't knock on the door, hit the pipe twice. You want sugar in it? Listen to me, there's none left.",
+                                    "There's a pipe on the right, knock on that. Leave the door alone. Do I put sugar in yours? Oh, no sugar, I forgot.",
+                                },
+                            },
+                        },
+                    },
+                    {   -- does not
+                        to = "friend", after = {"4m", "30m"},
+                        rus = {
+                            "Тяжело, понимаю. Я бы пришёл, да мои не отпустят, и дорога плохая, и нога ещё. Поближе никого нет?",
+                            "Да, беда. Я б с радостью, но у нас самих народу нет, и идти далеко. Ты по соседям спроси, а?",
+                            "Сочувствую, правда. Сам не могу, подвернул ногу на той неделе. Неужели рядом никого нету?",
+                        },
+                        eng = {
+                            "That's hard, I know. I'd come, but my people won't let me, and the road's bad, and then my foot. Is there nobody closer?",
+                            "Yeah, that's bad. I'd love to, but we're short ourselves and it's a long way. Ask next door, will you?",
+                            "I'm sorry, really. I can't do it, I twisted my foot last week. Is there really nobody near you?",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "На каждой двери свои люди. Сходи к старшему, он кого-нибудь найдёт.",
+                                  "Это ты у старшего спроси, кого поставить. Я бы помог, да у нас у самих дверь.",
+                              },
+                              eng = {
+                                  "Every door's got its own people. Go and see your boss, he'll find someone.",
+                                  "Ask your boss who to put there. I'd help you out, but we've got a door of our own.",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                              rus = {
+                                  "Это решайте со своим начальством. Могу передать, если скажешь, кому. Больше ничего не могу.",
+                                  "Без приказа не могу. Доложу дежурному, он доложит дальше. К четырём, боюсь, не успеют.",
+                              },
+                              eng = {
+                                  "Settle that with your own superiors. I can pass it on if you tell me to whom. That's all I can do.",
+                                  "I can't without orders. I'll report to the duty officer and he'll report it further. By four, hardly.",
+                              } },
+                        },
+                        lines = {
+                            {
+                                who = "friend", to = "witness", after = {"3m", "20m"},
+                                rus = {
+                                    "Ладно, сам достою. Ты мне хоть напиши в четыре. Что угодно, а то я засну.",
+                                    "Понял. Тогда в четыре черкни мне чего-нибудь, ладно? Хоть ругнись. Я под утро носом клюю.",
+                                    "Ну, один так один. Можешь мне в четыре написать? Просто чтоб пикнуло. Засыпаю я там.",
+                                },
+                                eng = {
+                                    "Fine, I'll stand it alone. Write to me at four at least. Anything, or I'll doze off.",
+                                    "Got it. Then drop me a line at four, okay? Swear at me if you like. I start nodding off towards morning.",
+                                    "Well, alone it is. Could you write to me at four? Just so the thing beeps. I fall asleep there.",
+                                },
+                                does = { {"tie", "friend", "witness", -6} },
+                            },
+                        },
+                    },
+                },
+            },
         },
     },
+
+    face = { rus = "$in_person", eng = "$in_person" },
 }

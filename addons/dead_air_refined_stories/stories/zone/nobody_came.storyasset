@@ -1,0 +1,176 @@
+-- A man who called in vain calls it off, and one who heard him explains why neither he nor his neighbour went.
+return {
+    story = 1,
+    on = "unanswered",
+    loud = 45,
+    rest = "2d",
+    cast = {
+        caller = { part = {"suffered"} },
+        heard = { no = { with = "caller" }, tie = { caller = {-20, 100} } },
+    },
+    lines = {
+        {
+            rus = {
+                "Мужики, отбой, я сам справился. Полдня прошло, но вдруг кто ещё собирается. Идти уже не надо.",
+                "Кто ко мне шёл, возвращайтесь. Я полдня подождал и сам разобрался. Всё равно спасибо.",
+                "Помощь больше не нужна, сам выбрался. Полдня ждал. Если кто ещё в дороге, поворачивайте назад.",
+            },
+            eng = {
+                "Guys, call it off, I managed by myself. It's been half a day, but maybe someone's still getting ready. No need to come now.",
+                "Whoever was coming to me, go back. I waited half a day and sorted it out myself. Thanks all the same.",
+                "I don't need help any more, I got out by myself. I waited half a day. If anyone's still on the road, turn back.",
+            },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Всё, братва, сам выбрался. Полдня ждал, и ни у кого времени не нашлось. Я не в обиде, у всех дела.",
+                    "Можете не спешить, пацаны, я уже разобрался. За полдня никто не подошёл. Понимаю, все заняты.",
+                },
+                eng = {
+                    "That's it, boys, I got out by myself. I waited half a day and nobody had the time. I'm not offended, everyone's got things to do.",
+                    "No need to hurry, boys, I've dealt with it already. Nobody came over in half a day. I understand, everyone's busy.",
+                } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "Заявку на помощь снимаю, справился сам. Прошло полдня. Все, наверное, в наряде были?",
+                    "Помощь отставить, дальше я сам. Полдня прождал. Дежурный эту сеть вообще слушает?",
+                },
+                eng = {
+                    "I'm withdrawing my request for help, I managed myself. Half a day has gone by. I suppose everyone was on duty?",
+                    "Cancel the help, I'll do the rest myself. I waited half a day. Does the duty man listen to this net at all?",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "Вызов снимаю. Справился своими силами, за полдня. Вопросов нет.",
+                    "Помощь не требуется. Ждал полдня, справился своими силами. Всё.",
+                },
+                eng = {
+                    "I withdraw the call. Dealt with it on my own, in half a day. No questions.",
+                    "Help is not required. I waited half a day and managed on my own. That is all.",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "Расслабьтесь, народ, можете и дальше не идти. Я полдня полежал и сам выполз. Всем спасибо.",
+                    "Всё, чуваки, отбой, я сам выбрался. Полдня вас ждал, все свои анекдоты вспомнил. У вас там все живы?",
+                },
+                eng = {
+                    "Relax, people, you can carry on not coming. I lay there for half a day and crawled out by myself. Thanks, everyone.",
+                    "That's it, dudes, call it off, I got out by myself. I waited half a day and went through all my jokes. Is everyone alive over there?",
+                } },
+              { as = { rank = "novice" },
+                rus = {
+                    "Извините, что всех побеспокоил. Уже всё нормально, я сам справился. Полдня прошло, а моё сообщение вообще дошло?",
+                    "Идти не надо, я справился. Простите, что шум поднял. Просто полдня никто не отвечал, и я не знал, читает меня кто-нибудь или нет.",
+                },
+                eng = {
+                    "Sorry for troubling everyone. It's all right now, I managed myself. It's been half a day, did my message get through at all?",
+                    "You don't have to come, I managed. Sorry for making a fuss. It's just that nobody answered for half a day, and I didn't know if anyone was reading.",
+                } },
+          } },
+        { who = "heard", to = "caller", after = {"4m", "20m"},
+          rus = {
+              "Ну слава богу. Я уже рюкзак надел, а сосед говорит, что он идёт. Двоим там делать нечего.",
+              "О, живой! Я уже с рюкзаком стоял. Только сосед к тебе собрался, и я решил, что двоих будет много.",
+              "Вот и хорошо, а то я переживал. Рюкзак собрал, но сосед первый вызвался. Я и не стал мешать.",
+          },
+          eng = {
+              "Well, thank God. I'd already put my pack on, and then my neighbour says he's going. There's nothing for two men to do there.",
+              "Oh, you're alive! I was standing there with my pack on. Only my neighbour got ready to go to you, and I decided two would be too many.",
+              "That's good, I was worried. I packed my bag, but my neighbour offered first. So I didn't get in his way.",
+          },
+          voices = {
+              { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Я к выходу был готов. Мне сказали, что к тебе уже идёт сосед, с которым я сижу. Двоих с места снимать не стали.",
+                    "Я уже и старшему доложил. А мне говорят, что сосед пошёл. Вот я и остался, зачем там двое?",
+                },
+                eng = {
+                    "I was ready to move out. They told me the man I sit with was already going to you. They didn't want to take two men off their places.",
+                    "I'd already reported to the senior man. And they tell me my neighbour's gone. So I stayed, why would you need two?",
+                } },
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Матерью клянусь, я одной ногой уже на улице был. Но сосед сказал, что сам пойдёт. Не спорить же с ним.",
+                    "Да я уже ствол взял. А сосед говорит, я иду, я первый сказал. Ну я и уступил.",
+                },
+                eng = {
+                    "I swear on my mother, I had one foot outside already. But my neighbour said he'd go himself. I wasn't going to argue with him.",
+                    "I'd already taken my gun. And my neighbour says, I'm going, I said it first. So I let him.",
+                } },
+              { as = { rank = "novice" },
+                rus = {
+                    "Я хотел пойти, честно! Но сосед опытный, и он сказал, что сам пойдёт. Я подумал, что только помешаю.",
+                    "Я правда собирался. Просто сосед тут давно, а я дорогу плохо знаю, вот он и вызвался. Ты не обиделся?",
+                },
+                eng = {
+                    "I wanted to go, honest! But my neighbour's experienced, and he said he'd go himself. I thought I'd only be in the way.",
+                    "I really was going to. It's just that my neighbour's been here a long time and I don't know the road well, so he offered. You're not offended?",
+                } },
+          } },
+        { to = "heard", after = {"2m", "9m"},
+          rus = {
+              "А сосед твой вернулся? До меня никто не дошёл.",
+              "Понятно. А сосед-то сам цел? Здесь его не было. Может, его искать надо?",
+              "Вот оно что. А давно он вышел? Я никого не видел, теперь за него волнуюсь.",
+          },
+          eng = {
+              "And is your neighbour back? Nobody got as far as me.",
+              "I see. Is your neighbour all right himself? He never got here. Maybe someone should look for him?",
+              "So that's it. Did he leave long ago? I haven't seen anyone, now I'm worried about him.",
+          } },
+        { who = "heard", to = "caller", after = {"5m", "25m"},
+          rus = {
+              "Да он, в общем, и не уходил. Вон сидит, карты сдаёт. Он, оказывается, думал, что иду я.",
+              "Никуда он не выходил. Мы в карты играем, я его сейчас спросил. Говорит, идти собирался я, вот он и остался.",
+              "Сейчас спрошу, он напротив сидит, карты сдаёт. Говорит, думал, что я пойду, и мешать не стал. Неудобно вышло.",
+          },
+          eng = {
+              "Well, he never actually left. He's sitting right there, dealing the cards. It turns out he thought I was the one going.",
+              "He didn't go anywhere. We're playing cards, I've just asked him. He says I was the one getting ready, so he stayed.",
+              "I'll ask him now, he's sitting across from me, dealing the cards. He says he thought I'd go and didn't want to get in the way. It's come out awkward.",
+          } },
+        {
+            {   -- he would rather have help than be right
+                to = "heard", after = {"4m", "20m"}, when = { caller = { company = 0 } },
+                rus = {
+                    "Раз вы оба свободны, мне бы одного человека. Крыша просела, а у меня рука не поднимается. Сыграйте, кому идти.",
+                    "Так вы ещё играете? Тогда сыграйте на то, кто ко мне пойдёт. Крышу надо подпереть, а одной рукой я не могу.",
+                    "Карты у вас есть, вот и разыграйте. Кто проиграет, идёт ко мне крышу держать. У меня одна рука не работает.",
+                },
+                eng = {
+                    "Since you're both free, I could use one man. The roof's sagged and I can't lift my arm. Play for which of you goes.",
+                    "So you're still playing? Then play for who comes to me. The roof needs propping up, and I can't do it with one hand.",
+                    "You've got the cards, so play for it. Whoever loses comes here to hold up my roof. One of my arms doesn't work.",
+                },
+                lines = {
+                    { who = "heard", to = "caller", after = {"5m", "25m"},
+                      rus = {
+                          "Я проиграл. Выхожу, теперь точно. Что с собой взять?",
+                          "Всё, проиграл я. Уже вышел, правда вышел. Гвозди у тебя есть?",
+                          "Сосед выиграл, он туза придержал. Скоро буду. Доски у тебя есть или с собой нести?",
+                      },
+                      eng = {
+                          "I lost. I'm leaving now, this time for certain. What should I bring?",
+                          "That's it, I lost. I'm on my way, I really am. Have you got nails?",
+                          "My neighbour won, he was holding back an ace. I'll be there soon. Have you got boards, or should I bring some?",
+                      },
+                      does = { {"visit", "heard", "caller"}, {"tie", "caller", "heard", 5} } },
+                },
+            },
+            {   -- he keeps it in mind
+                to = "heard", after = {"4m", "20m"},
+                rus = {
+                    "А кто выигрывает?",
+                    "Понятно. И кто из вас выигрывает?",
+                    "Ясно. А счёт у вас какой?",
+                },
+                eng = {
+                    "And who's winning?",
+                    "I see. And which of you is winning?",
+                    "Right. And what's the score?",
+                },
+                does = { {"tie", "caller", "heard", -18} },
+            },
+        },
+    },
+}

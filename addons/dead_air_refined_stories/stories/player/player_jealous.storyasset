@@ -1,0 +1,91 @@
+-- A loner who kills more beasts than anybody is vexed that everybody talks only of the player.
+return {
+    story = 1,
+    to_player = true,
+    on = "hunted",
+    loud = 35,
+    rest = "25d",
+    cast = {
+        jealous = { faction = {"stalker"}, counts = { beasts = 4 } },
+        doer = { player = true },
+    },
+    lines = {
+        {
+            rus = {
+                "Весь вечер только: $player завалил $beasts.whom_one, $player то, $player сё. А я этих тварей тоже не по одной перебил, только никто не спрашивает.",
+                "Слышал, у костра уже все уши прожужжали: $player $beasts.whom_one прибил. И всё, все ахают. А у меня свой счёт, и он не короткий.",
+                "Ну да, $player $beasts.whom_one завалил. Все прямо ахнули. У меня, между прочим, свои записаны, и не одна штука, и не надо мне тут.",
+                "С утра до ночи: $player да $player, $beasts.whom_one он прибил. Я вообще-то тоже каждый день на охоту хожу, просто не трублю об этом.",
+            },
+            eng = {
+                "All evening it's $player killed $beasts.whom_one, $player this, $player that. I've killed my share of beasts too, nobody ever asks me.",
+                "Heard them at the fire going on and on: $player killed $beasts.whom_one. And that's it, everyone gasps. I keep my own count, and it's not short.",
+                "Yeah, $player killed $beasts.whom_one. Everyone gasped. I've got my own written down, mind you, and more than one, so none of that.",
+                "Morning to night it's $player this and $player that, $player killed $beasts.whom_one. I go hunting every day too, I just don't blow my own horn.",
+            },
+            voices = {
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "$player, говорят, $beasts.whom_one завалил. Меня у костра уже спрашивали, слыхал ли. Слыхал.",
+                      "Спрашивают у костра: правда, что $player $beasts.whom_one прибил? Правда. Ну, прибил и прибил.",
+                      "Спросили, слыхал ли я, что $player $beasts.whom_one завалил. Слыхал. Ну и что.",
+                  },
+                  eng = {
+                      "$player, they say, killed $beasts.whom_one. They already asked me at the fire if I'd heard. I have.",
+                      "They ask at the fire: is it true $player killed $beasts.whom_one? It's true. So he killed it, fine.",
+                      "They asked if I'd heard that $player killed $beasts.whom_one. I had. So what.",
+                  } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "Про твою охоту весь вечер разговор. Я тоже одного завалил, маленького. Рассказал, а они мне соль передали, будто я и не говорил.",
+                      "Я вчера одного прибил, так себе, мелкий был. Начал рассказывать, а они соль по кругу передают, только про тебя и слышно.",
+                  },
+                  eng = {
+                      "All evening it's your hunt they talk about. I killed one too, a small one. Told them, and they passed me the salt like I hadn't said a thing.",
+                      "I killed one yesterday, nothing special, a small one. Started telling it, and they just pass the salt round, you're all they talk about.",
+                  } },
+            },
+        },
+        { after = {"3m", "12m"},
+          rus = {
+              "Сколько костюм-то стоил? Сам скажу: пятьдесят штук, не меньше. Пятьдесят! Вот оно, значит, в чём дело. Костюм.",
+              "А костюм у тебя сколько стоил? Я прикинул, тысяч сорок. Сорок тысяч! Нет, значит, точно костюм.",
+              "Так, сколько там за комбез отдал? Тыщ тридцать, поди. Тридцать тыщ! Всё ясно, костюмчик.",
+          },
+          eng = {
+              "How much did the suit cost? I'll tell you myself: fifty grand, no less. Fifty! There it is, then. The suit.",
+              "And that suit of yours, how much was it? I reckon forty grand. Forty thousand! No, it's definitely the suit.",
+              "So how much did you pay for the suit? Thirty grand, I bet. Thirty grand! Well, there you have it, it's the suit.",
+          } },
+        {
+            {   -- an honest one ends by teaching him the trade
+                after = {"30m", "3h"}, when = { jealous = { loyalty = 5 } },
+                rus = {
+                    "Ладно, слушай. В другой раз срежь с туши что срежется, за это платят. Это я тебе могу сказать, а большего не проси.",
+                    "Тушу целиком не бросай, с неё кое-что покупают. На этом всё.",
+                    "Подарю совет: срезай с твари, что можно, за это деньги дают. Больше от меня ничего не жди.",
+                },
+                eng = {
+                    "All right, listen. Next time cut what you can off the carcass, people pay for it. That much I can tell you, don't ask for more.",
+                    "Don't leave the whole carcass lying, there are buyers for bits of it. That's all.",
+                    "Here's a tip: cut what you can off a beast, there's money in it. Don't expect anything more from me.",
+                },
+                does = { {"tie", "jealous", "doer", 7} },
+            },
+            {   -- another one helps himself to the glory
+                after = {"2h", "8h"},
+                rus = {
+                    "Я им сказал, что тоже там был. На левом фланге стоял, подсвечивал. Если спросят, так и говори: стоял слева.",
+                    "Рассказал у костра, что мы вместе ходили. Я, мол, слева стоял и фонарь держал. Запомни: стоял слева.",
+                    "Я уже сказал, что участвовал. Стоял слева, держал свет. Если кто спросит, так и скажи, что слева.",
+                },
+                eng = {
+                    "I told them I was there too. Stood on the left flank, held the light. If they ask, say it just like that: stood on the left.",
+                    "Told them at the fire we went together. I, like, stood on the left and held the lamp. Remember: stood on the left.",
+                    "I already said I was in on it. Stood on the left, held the light. If anyone asks, say just that, on the left.",
+                },
+                does = { {"tie", "jealous", "doer", 3} },
+            },
+        },
+    },
+}

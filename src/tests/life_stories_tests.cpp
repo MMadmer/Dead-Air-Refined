@@ -246,6 +246,46 @@ TEST(life_stories, a_line_leads_to_lines_of_its_own)
     CHECK(faults.size() == 1, "a line that ends the story and goes on");
 }
 
+// One line in the words of whoever says it: what it does is the same, and its own words are for all the others.
+TEST(life_stories, a_line_has_voices)
+{
+    const auto file = [](const xr_string& voices) {
+        return R"(return { story = 1, cast = { a = {}, b = { no = { with = "a" } } }, lines = {
+            { to = "b", eng = "Hello", does = { "tie", "a", "b", 5 }, voices = { )" + voices + R"( } },
+            { who = "b", eng = "Bye", when = { chance = 50 } } } })";
+    };
+    xr_vector<xr_string> faults;
+    const life::Rules rules = read_all({{{}, "stories/voices.storyasset",
+        file(R"({ as = { rank = "novice", tie = { b = 20 } }, eng = { "Hi", "Hey, $b" } },
+            { when = { b = { wounded = true }, hour = {22, 5} }, eng = "Quiet" })")}}, faults);
+    CHECK(faults.empty(), "%s", faults.empty() ? "" : faults[0].c_str());
+    const life::Story* const story = named(rules, "voices");
+    CHECK(story);
+    if (!story)
+        return;
+    const life::Remark& line = rules.remarks[story->first_remark];
+    CHECK(line.voices == 2 && line.words.count == 1 && line.effects == 1 && !line.terms);
+    const auto voice = [&](const u32 i) -> const life::Voice& { return rules.voices[line.first_voice + i]; };
+    CHECK(voice(0).terms == 2 && voice(0).words.count == 2 && voice(1).terms == 2 && voice(1).words.count == 1);
+    const auto asks = [&](const u32 i, const u32 term) { return rules.terms[voice(i).first_term + term]; };
+    // one rank is that rank alone
+    CHECK(asks(0, 0).what == life::Ask::Step && !asks(0, 0).a && !asks(0, 0).least && !asks(0, 0).most);
+    CHECK(asks(0, 1).what == life::Ask::Tie);
+    CHECK(asks(1, 0).what == life::Ask::Wounded && asks(1, 0).a == 1);
+    CHECK(LifeStories::Text(rules.texts[voice(0).words.first + 1], "eng") == "Hey, $b");
+    CHECK(LifeStories::Text(rules.texts[voice(1).words.first], "eng") == "Quiet");
+    const life::Remark& last = rules.remarks[story->first_remark + 1];
+    CHECK(!last.voices && last.terms == 1 && rules.terms[last.first_term].what == life::Ask::Chance);
+
+    for (const pcstr wrong : {R"({ eng = "Whose?" })", R"({ as = {}, eng = "Whose?" })", R"({ as = { rank = "novice" } })",
+             R"({ as = { rank = "novice" }, to = "b", eng = "To whom?" })", R"("Hello")"})
+    {
+        faults.clear();
+        read_all({{{}, "stories/voices.storyasset", file(wrong)}}, faults);
+        CHECK(faults.size() == 1, "%s", wrong);
+    }
+}
+
 // What happens again is told again; what nothing caused, and what goes on for days, is lived through once in a game.
 TEST(life_stories, a_story_of_its_own_is_told_once)
 {

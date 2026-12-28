@@ -1,0 +1,239 @@
+-- A man who helped and was not paid warns everybody, and the one who did not pay explains himself.
+return {
+    story = 1,
+    on = "cheated",
+    loud = 50,
+    rest = "3d",
+    cast = {
+        unpaid = { part = {"suffered"} },
+        doer = { no = { player = true } },
+        burnt = { later = true, tie = { doer = {-100, -5} } },
+    },
+    lines = {
+        {
+            rus = {
+                "Мужики, если вас $doer.last позовёт, берите вперёд. Я свои $money рублей до сих пор жду.",
+                "Народ, к сведению. $doer.last обещал за помощь $money рублей. Я всё сделал, а его и не видно.",
+                "Если $doer.last зовёт и обещает заплатить, спросите сперва деньги. У меня $money рублей так и зависли.",
+            },
+            eng = {
+                "Lads, if $doer.last calls for you, get the money first. I'm still waiting for my $money roubles.",
+                "For your information. $doer.last promised $money roubles for help. I did it all, and there's no sign of him.",
+                "If $doer.last calls and says he'll pay, ask for the cash first. My $money roubles are still up in the air.",
+            }, tells = true,
+          voices = {
+              { as = { faction = {"bandit"}, rank = {"veteran", "master"} },
+                rus = {
+                    "Я не жалуюсь, я рассказываю. $doer.last мне слово дал на $money рублей и пропал. Заболел, может?",
+                    "Кто увидит, поклон передайте. $doer.last обещал мне $money рублей, я по его просьбе ходил. Чтоб люди знали.",
+                },
+                eng = {
+                    "I'm not complaining, I'm just telling. $doer.last gave me his word for $money roubles and vanished. Maybe he's ill?",
+                    "If you see him, give him my regards. $doer.last promised me $money roubles, I went because he asked. Just so people know.",
+                } },
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Пацаны, меня кинули, прикиньте. $doer.last обещал $money рублей и морозится. Я с него спрошу, он у меня... увидит, короче.",
+                    "Слышь, $doer.last, ты кого на $money рублей кинул? Ты хоть знаешь, с кем я хожу?",
+                },
+                eng = {
+                    "Guys, I got stiffed, can you believe it? $doer.last promised $money roubles and he's playing dead. I'm gonna... he'll see.",
+                    "Hey, $doer.last, who'd you think you stiffed for $money roubles? You know who I run with?",
+                } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "$doer.last мне $money рублей должен и в ус не дует. Знает, что рапорт я не напишу, меня там вообще не было.",
+                    "Помог, называется. $money рублей обещал $doer.last, а я в это время на складе числился. Кому жаловаться, прапору?",
+                },
+                eng = {
+                    "$doer.last owes me $money roubles and couldn't care less. He knows I can't report it, officially I was never there.",
+                    "That's me helping people. $doer.last promised $money roubles, and I was down as being in the stores. Who do I complain to?",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "$doer.last не отдал $money рублей. Они шли в отрядный котёл, я их уже вписал. Теперь вычёркивать?",
+                    "Довожу до всех: $doer.last за помощь не рассчитался. $money рублей, на кухню отряда. Мне за них завтра отвечать.",
+                },
+                eng = {
+                    "$doer.last hasn't paid the $money roubles. They were for the squad kitchen, I've already entered them. Cross them out now?",
+                    "Notice to all: $doer.last hasn't settled for the help. $money roubles, for the squad kitchen. I answer for them tomorrow.",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "Я не бухгалтер, но $money рублей это $money рублей. $doer.last, чувак, так не делается.",
+                    "Нормальный был чувак $doer.last, пока платить не пришлось. $money рублей, мэн. Я ж не луну с неба прошу.",
+                },
+                eng = {
+                    "I'm no accountant, but $money roubles is $money roubles. $doer.last, dude, that's not how it's done.",
+                    "$doer.last was a nice enough dude till it was time to pay. $money roubles, man. I'm not asking for the moon.",
+                } },
+              { as = { rank = "novice" },
+                rus = {
+                    "Извините, а тут всегда платят не сразу? $doer.last обещал $money рублей, я всё сделал. Может, он просто забыл?",
+                    "А как напомнить, чтоб не обиделся? $doer.last мне $money рублей должен. Я ему писал уже, он, наверное, занят.",
+                },
+                eng = {
+                    "Sorry, is it normal here that they don't pay right away? $doer.last promised me $money roubles. Maybe he just forgot?",
+                    "How do you remind somebody so he doesn't get upset? $doer.last owes me $money roubles. I wrote, he's probably busy.",
+                } },
+          } },
+        {
+            {   -- he has nothing
+                who = "doer", to = "unpaid", after = {"10m", "1h"}, when = { doer = { purse = {0, 400} } },
+                rus = {
+                    "Не было у меня денег. И когда звал, не было. Написал бы, что пустой, ты бы пришёл?",
+                    "Да читаю я, читаю. Пустой я, с самого начала был. Думал, без денег никто и с места не встанет.",
+                    "Ладно, твоя правда. Когда звал, у меня в кармане одиннадцать рублей лежало. Побоялся написать.",
+                },
+                eng = {
+                    "I didn't have the money. Not when I called, either. If I'd written that I was broke, would you have come?",
+                    "I'm reading, I'm reading. I'm broke, I was broke from the start. Figured nobody would get up for free.",
+                    "All right, you've got me. I had eleven roubles in my pocket when I called. I was scared to write that.",
+                },
+                voices = {
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Я отдам! Сейчас нету, и тогда не было. Думал, заработаю, пока ты спросишь, а ты сразу.",
+                          "Извини, пожалуйста. Я пустой был, хотел хабар сдать, а хабара не нашёл. Ты сильно злишься?",
+                      },
+                      eng = {
+                          "I'll pay you back! I haven't got it, I didn't then either. I thought I'd earn it before you asked, and you asked right away.",
+                          "I'm sorry, okay? I was broke, I was going to sell some loot, only I didn't find any. Are you very angry?",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Чего сразу на всю сеть-то. Ну нет у меня, ни копейки, и не было. Мог бы в сторонке спросить.",
+                          "Пустой я, доволен? Как звал, так и был пустой. Только ты это потише, пацаны читают.",
+                      },
+                      eng = {
+                          "Did you have to tell the whole net? Fine, I haven't got a kopeck, never did. You could've asked me on the side.",
+                          "I'm broke, happy now? I was broke when I called you, too. Just keep it down, the boys are reading this.",
+                      } },
+                },
+                lines = {
+                    { to = "doer", after = {"5m", "30m"},
+                      rus = {
+                          "Так и сказал бы, я б всё равно пришёл. Ты руками что умеешь? У меня палатка с осени течёт.",
+                          "Сказать не мог? Ладно. Ты шить умеешь? У меня палатка по шву разошлась, с осени тазик ставлю.",
+                          "Хрен с ними, с деньгами, сказал бы сразу. Ты руками что-нибудь можешь? У меня палатка с осени течёт.",
+                      },
+                      eng = {
+                          "You could've said so, I'd have come anyway. What can you do with your hands? My tent's been leaking since autumn.",
+                          "Couldn't you say so? Fine. Can you sew? My tent's split along the seam, I've had a basin under it since autumn.",
+                          "To hell with the money, you could've told me. Any good with your hands? My tent's been leaking since autumn.",
+                      } },
+                    { who = "doer", to = "unpaid", after = {"2m", "15m"},
+                      rus = {
+                          "Шить могу, только криво. Сейчас приду. Иголка у тебя есть?",
+                          "Ну, пуговицы пришивал. Палатку тоже осилю, только красиво не жди. Иду. Иголка найдётся?",
+                          "Зашью, но кривовато будет. Выхожу уже. Иголка есть у тебя? Я свою сломал.",
+                      },
+                      eng = {
+                          "I can sew, just not straight. I'm coming over. Have you got a needle?",
+                          "Well, I've sewn on buttons. I'll manage a tent, just don't expect it to be pretty. On my way. Is there a needle?",
+                          "I'll sew it up, but it'll be crooked. I'm heading out now. Have you got a needle? I broke mine.",
+                      },
+                      does = { {"visit", "doer", "unpaid"}, {"tie", "unpaid", "doer", 10} } },
+                },
+            },
+            {   -- he keeps accounts
+                who = "doer", to = "unpaid", after = {"10m", "1h"}, when = { doer = { greed = 20 } },
+                rus = {
+                    "А давай посчитаем. Банку тушёнки съел, шесть сигарет выкурил, батарейки мне посадил. С тебя сорок рублей.",
+                    "Какие деньги? Ты полбуханки умял, курил моё, батарейки мои сжёг. Это ты мне сорок рублей должен.",
+                    "У меня всё записано. Еда, курево, две батарейки. Остаётся за тобой сорок рублей. Когда занесёшь?",
+                },
+                eng = {
+                    "Let's add it up. You ate a can of my stew, smoked six of my cigarettes and killed my batteries. You owe me forty roubles.",
+                    "What money? You put away half a loaf, smoked mine and burned up my batteries. It's you who owes me forty roubles.",
+                    "I've got it all written down. Food, smokes, two batteries. That leaves you forty roubles short. When can you drop it off?",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "Позвольте, я подвёл баланс. Питание, одиннадцать сигарет, комплект батареек. За вами остаётся сорок рублей.",
+                          "Видите ли, вы забыли о расходах. Вы ели, курили и израсходовали мои батарейки. Итого сорок рублей в мою пользу.",
+                      },
+                      eng = {
+                          "If I may, I have drawn up the balance. Meals, eleven cigarettes, a set of batteries. You still owe forty roubles.",
+                          "You see, you have forgotten the expenses. You ate, smoked and used up my batteries. Forty roubles in my favour.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Ты за чьим столом ел, мил человек? Чьё курил, чьи батарейки жёг? За тобой сорок рублей, я не тороплю.",
+                          "Слышь, ты у меня хавал, дымил и батарейки спалил. По-честному с тебя сорок рублей. Так кто кого кинул?",
+                      },
+                      eng = {
+                          "Whose table did you eat at, my friend? Whose smokes, whose batteries? You're forty roubles short. No rush.",
+                          "Hey, you ate my grub, smoked my smokes and killed my batteries. You owe forty roubles. So who stiffed who?",
+                      } },
+                },
+                lines = {
+                    { to = "doer", after = {"2m", "12m"},
+                      rus = {
+                          "Сорок рублей. Ну-ну. Запомнил.",
+                          "Два раза перечитал. Сорок рублей я тебе занесу, не переживай. Лично.",
+                          "С меня сорок, значит. Хорошо. Ты их прямо в руки хочешь?",
+                      },
+                      eng = {
+                          "Forty roubles. Right. I'll remember that.",
+                          "Read it twice. You'll get your forty roubles, don't worry. I'll bring them myself.",
+                          "So I owe you forty. Fine. You want it right in your hand?",
+                      },
+                      does = { {"bond", "unpaid", "doer", "foe"} } },
+                    { who = "burnt", to = "unpaid", after = {"5m", "40m"},
+                      rus = {
+                          "Мне он такой же счёт выставил, там ещё чайная ложка была. Ты всего-то сколько потерял?",
+                          "О, знакомо. Я у него, оказалось, чайную ложку износил. А у тебя на сколько вышло, вместе с сорока?",
+                          "И ты тоже? У меня в счёте чайная ложка стояла, отдельной строкой. На сколько он тебя всего нагрел?",
+                      },
+                      eng = {
+                          "He gave me a bill like that, there was a teaspoon on it. How much are you down altogether?",
+                          "I know that one. Turned out I'd worn out his teaspoon. What does yours come to, with the forty on top?",
+                          "You too? Mine had a teaspoon on it, on a line of its own. How much did he do you for, all in all?",
+                      },
+                      does = { {"tie", "burnt", "unpaid", 10}, {"tie", "unpaid", "burnt", 6} } },
+                },
+            },
+            {   -- he hoped it would pass
+                who = "doer", to = "unpaid", after = {"15m", "2h"},
+                rus = {
+                    "Да отдал бы я, отдал. Зачем при людях-то? Вот часть, остальное потом, а объявление своё убери.",
+                    "Я как раз собирался, а ты на всю Зону ославил. Лови пока часть. И напиши, что всё нормально.",
+                    "Красиво ты меня. Подойти не мог, спросить по-тихому? Держи, сколько есть. Только возьми назад, что написал.",
+                },
+                eng = {
+                    "I would've paid, I would've. Why in front of people? Here's part of it, the rest later, and take that notice down.",
+                    "I was just about to, and you shame me before the whole Zone. Here's some of it for now. And write that it's all fine.",
+                    "Nice work, thanks. Couldn't you ask me quietly? Here's what I've got. Just take back what you wrote.",
+                },
+                voices = {
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "Довольствие задержали, потому и тянул. Часть отправил. Сними объявление, мои эту сеть читают.",
+                          "Я выплаты жду, третью неделю обещают. Вот часть. Убери, пожалуйста, запись, мне уже от своих проходу нет.",
+                      },
+                      eng = {
+                          "Pay's late, that's why I dragged it out. Sent you part. Take the notice down, my people read this net.",
+                          "I'm waiting for my pay, it's been three weeks. Here's part of it. Please take that down, my own lot won't leave me alone.",
+                      } },
+                },
+                does = { {"pay", "doer", "unpaid", 300} },
+                lines = {
+                    { after = {"5m", "40m"},
+                      rus = {
+                          "Беру слова назад. $doer.last заплатил. Не всё, и после того, как я на всю сеть написал, но заплатил.",
+                          "Мужики, поправка. $doer.last деньги прислал, правда, не все. Если напомнить, он отдаёт.",
+                          "По просьбе пишу: $doer.last рассчитался. Частично. Остальное обещал, объявление считайте снятым.",
+                      },
+                      eng = {
+                          "I take it back. $doer.last paid. Not all of it, and only after I told the whole net, but he paid.",
+                          "Correction, lads. $doer.last sent the money, though not all of it. He pays if you remind him.",
+                          "I've been asked to write this. $doer.last has settled up. In part. The rest is promised, so consider the notice withdrawn.",
+                      },
+                      does = { {"tie", "doer", "unpaid", -8} } },
+                },
+            },
+        },
+    },
+}

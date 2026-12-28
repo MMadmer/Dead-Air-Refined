@@ -1,0 +1,290 @@
+-- A man has died of an anomaly or of his wounds, and the one who asks loudest who sent him there did it himself.
+return {
+    story = 1,
+    on = "lost",
+    loud = 50,
+    rest = "3d",
+    when = { by = {"field", "wound"} },
+    cast = {
+        teller = { part = {"saw", "heard", "told"} },
+        asker = { tie = { victim = 10 }, no = { with = "victim" } },
+        victim = {},
+    },
+    lines = {
+        {
+            {
+                when = { by = {"field"} }, tells = true,
+                rus = {
+                    "Мужики, $victim мёртв. Аномалия, $place. Вот рюкзак его, кружка к лямке привязана. Кто заберёт?",
+                    "Мужики, $victim не дошёл. Аномалия, $place. Рюкзак вот, кружка на лямке. Чья теперь?",
+                    "$victim мёртв. $place его аномалия взяла. Рюкзак здесь, кружка привязана. Забирайте, я с ним ходить не буду.",
+                },
+                eng = {
+                    "$victim is dead. An anomaly, $place. I've got his pack here, mug tied to it. Who's taking it?",
+                    "$victim didn't make it. Anomaly, $place. Pack's here, mug on the strap. Whose is it now?",
+                    "$victim is dead. An anomaly got him, $place. Pack's here, mug tied. Take it, I'm not carrying it.",
+                },
+                voices = {
+                    { as = { tie = { victim = 30 } },
+                      rus = {
+                          "У меня тут рюкзак. $victim погиб, $place. Кружка его, эмалированная, к лямке привязана. Он её привязывал, чтоб не потерять.",
+                          "Не могу я про это. $victim погиб, $place. Рюкзак вот. Кружка на лямке болтается. Он её всё берёг, дурак.",
+                      },
+                      eng = {
+                          "I've got a pack here. $victim is dead, $place. That's his mug, the enamel one, tied to the strap. He tied it on so he wouldn't lose it.",
+                          "I can't talk about it. $victim is dead, $place. Here's the pack. Mug's dangling off the strap. He looked after that mug, the fool.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "$victim погиб, сам в поле влез, $place. Мы рюкзак не трогали, вот он, кружка на месте. Хоть проверьте.",
+                          "Никто его не слал, $victim сам попёр. Так и лежит $place. Рюкзак не открывали, кружка как была привязана, так и есть.",
+                      },
+                      eng = {
+                          "$victim is dead, walked into a field on his own, $place. We didn't touch the pack, it's right here, mug still on it. Check if you like.",
+                          "Nobody sent him, $victim went in on his own. He's still lying $place. We didn't open the pack, the mug's tied on same as it was.",
+                      } },
+                    { as = { faction = {"army"} },
+                        rus = {
+                            "Докладываю: $victim погиб, $place. Рюкзак на месте, кружка при нём. Кто матери писать будет?",
+                            "$victim погиб, $place. Имущество на месте, рюкзак с кружкой. В штаб кто напишет? Мать-то...",
+                        },
+                        eng = {
+                            "Reporting: $victim is dead, $place. His pack is here, mug with it. Who's writing to his mother?",
+                            "$victim is dead, $place. Belongings accounted for, pack and mug. Who'll write to headquarters? He's got a mother...",
+                        } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "$victim погиб, $place. Рюкзак описан, кружка на лямке. Так... кто ему матери напишет?",
+                          "Записал: $victim, $place, погиб. Рюкзак на учёте, кружка на месте. Хреново всё это, мужики.",
+                      },
+                      eng = {
+                          "$victim is dead, $place. Pack logged, mug on the strap. Right... who's writing to his mother?",
+                          "Noted: $victim, $place, dead. Pack accounted for, mug here. This is bad, lads.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "Не до шуток нынче. $victim погиб, $place. Рюкзак его тут, кружка привязана. Не знаю, как про такое писать.",
+                            "Мужики, $victim погиб, $place. Аномалия. Рюкзак вот. Я не умею такое сообщать, если честно.",
+                        },
+                        eng = {
+                            "Not joking today. $victim is dead, $place. His pack's here, mug tied on. I don't know how you write this.",
+                            "$victim is dead, $place. Anomaly. Pack's here. I honestly don't know how to say it.",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "Прискорбно сообщить: $victim погиб, $place. Поле на карте было отмечено на метр в сторону. Мне очень стыдно.",
+                          "С прискорбием: $victim мёртв, $place. Это аномальное поле. Оно на карте отмечено с ошибкой в метр. Я понимаю, звучит ужасно.",
+                      },
+                      eng = {
+                          "I regret to report that $victim is dead, $place. The field was marked a metre off on the map. I'm deeply ashamed.",
+                          "With regret: $victim is dead, $place. It's an anomaly field. It was mapped a metre wrong. I know how awful it sounds.",
+                      } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "Мужики, $victim мёртв, $place. Я первый раз такое вижу. Что делать-то? С ним сидеть надо, пока кто-нибудь не придёт?",
+                            "Я тут... $victim погиб, $place. Его аномалия. Я рядом был. Мне с ним оставаться или бежать?",
+                        },
+                        eng = {
+                            "$victim is dead, $place. I've never seen one before. What do I do? Do I have to sit with him till somebody comes?",
+                            "I was there... $victim was killed, $place. An anomaly. Do I stay with him or run?",
+                        } },
+                },
+            },
+            {
+                tells = true,
+                rus = {
+                    "$victim умер от ран, $place. Говорил, царапина. Вот рюкзак его, кружка привязана.",
+                    "$victim не выжил, $place. Всё говорил, что ничего страшного. Рюкзак здесь.",
+                    "$victim умер, $place. Царапина, говорил. Кружка на рюкзаке его болтается.",
+                },
+                eng = {
+                    "$victim died of his wounds, $place. Said it was a scratch. Here's his pack, mug tied on.",
+                    "$victim didn't make it, $place. Kept saying it was nothing. Pack's here.",
+                    "$victim died, $place. A scratch, he said. His mug's knocking about on the pack.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                        rus = {
+                            "$victim не дотянул, $place. Кто у него тут ближний был? Рюкзак не трогали, кружка на месте.",
+                            "Не выжил $victim, $place. Он с кем ходил-то? Рюкзак целый, мы не лазили.",
+                        },
+                        eng = {
+                            "$victim didn't hold out, $place. Who was close to him here? Nobody touched the pack, mug's still there.",
+                            "$victim didn't make it, $place. Who did he go around with? Pack's all there, we didn't go through it.",
+                        } },
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "$victim до медика не дожил, $place. Сколько можно было ждать, а? Рюкзак при нём.",
+                          "До своих не дотащили, умер $victim, $place. Пока возились... Рюкзак вот, кружка на лямке.",
+                      },
+                      eng = {
+                          "$victim didn't last till the medic, $place. How long were we supposed to wait, eh? His pack's with him.",
+                          "Couldn't get him back to our lot, $victim died, $place. All that messing about... Pack's here, mug on the strap.",
+                      } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "Мне сказали с ним говорить, чтоб не отключался. Я час говорил. А $victim всё равно умер, $place.",
+                            "Я ему про всё рассказывал, чтоб в сознании держался. Час говорил. Он умер, $place. Рюкзак его вот.",
+                        },
+                        eng = {
+                            "They told me to keep talking so he'd stay awake. I talked for an hour. $victim died anyway, $place.",
+                            "I told him all sorts to keep him conscious. An hour of it. He died, $place. Here's his pack.",
+                        } },
+                },
+            },
+        },
+        {
+            who = "asker", to = "teller", after = {"3m", "15m"},
+            rus = {
+                "Кто его туда послал? Кто?! Мне имя нужно, а не «погиб». Ну!",
+                "Кто сказал ему лезть? Я спрашиваю, кто. Что молчишь? Имя давай.",
+                "Так, кто его отправил? Мне не надо про то, как вышло, мне надо кто посоветовал. Есть такой?",
+            },
+            eng = {
+                "Who sent him there? Who? I want a name, not 'he's dead'. Come on!",
+                "Who told him to go? I'm asking you, who. Why so quiet? Give me a name.",
+                "Right, who sent him? I don't need to hear how it happened, I need to hear who advised him. Is there a man like that?",
+            },
+            voices = {
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "По чьему приказу он туда пошёл? Кто разрешил одному? Мне нужна фамилия, а не вот это всё.",
+                        "Кто выпустил его одного? Доложить. Я требую имя, слышите?",
+                    },
+                    eng = {
+                        "By whose order did he go there? Who let him go alone? I want a surname, not all this.",
+                        "Who let him out alone? Report. I demand a name, you hear?",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Кто его подбил туда идти? Тот и ответит. Сдай мне имя, и разойдёмся.",
+                        "Ну и кто ему это место насоветовал? Мы с этим человеком отдельно поговорим. Имя.",
+                    },
+                    eng = {
+                        "Who put him up to it? That man will answer. Give me the name and we're done.",
+                        "And who told him the place was fine? We'll have a separate word with him. Name.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Какого хрена? Кто ему сказал туда идти? Вот пусть этот умник теперь сам и сходит.",
+                        "Блин, кто его туда направил? Я этого советчика... короче, имя давай.",
+                    },
+                    eng = {
+                        "What the hell? Who told him to go there? Let that clever bastard go and take a walk there himself.",
+                        "Damn it, who sent him there? I'll have that adviser... just give me the name.",
+                    } },
+            },
+        },
+        {
+            to = "asker", after = {"2m", "8m"},
+            rus = {
+                "Один мужик, он место знает, сказал, что там тихо. Имени его не знаю, он не назвался. Рюкзак заберёшь?",
+                "Ему сказали, что там тихо. Кто именно, он не говорил. Мужик, который это место знает. Рюкзак-то куда?",
+                "Сам он сказал, что какой-то знающий человек обещал тишину. Имени не было. Ты рюкзак берёшь или нет?",
+            },
+            eng = {
+                "A man who knows the place said it was quiet there. I don't know his name, he didn't give it. You taking the pack?",
+                "He was told it was quiet. Who exactly, he didn't say. A man who knows the place. What about the pack?",
+                "He said some man who knows the place swore it was quiet. There was no name. You taking the pack or not?",
+            },
+            voices = {
+                { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "Приказа не было. Он пошёл по слову одного человека, который место знает. В бумагах имени нет.",
+                      "Никто не приказывал. Сказали, мол, там тихо. Кто сказал, не записано.",
+                  },
+                  eng = {
+                      "No order was given. He went on the word of a man who knows the place. No name in the papers.",
+                      "Nobody ordered it. Somebody told him it was quiet there. Who it was isn't written down.",
+                  } },
+            },
+        },
+        {
+            {   -- it does not let him go
+                who = "asker", to = "teller", after = {"10m", "50m"}, when = { asker = { loyalty = 0 } },
+                does = { {"tie", "teller", "asker", 5}, {"visit", "asker", "teller"} },
+                rus = {
+                    "Это я ему сказал. За чаем. Сам слышал от других, не проверил. Рюкзак я заберу, приду.",
+                    "Мужики... это я. Сказал, что там тихо, чай пили. А знал только с чужих слов. Рюкзак я сам заберу.",
+                    "Я скажу... Это я его туда. За чаем. Мне сказали, я и передал. Рюкзак я сам заберу.",
+                },
+                eng = {
+                    "It was me. I told him. Over tea. I heard it from others, didn't check. I'll take the pack, I'll come.",
+                    "Lads... it was me. I said it was quiet, we were having tea. I only knew from hearsay. I'll take the pack myself.",
+                    "I'll say it... I'm the one who sent him. Over tea. Somebody told me, I passed it on. I'll come for the pack myself.",
+                },
+                voices = {
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "Я ему сказал до выхода. Приказа не было. Не проверил. Так и запишу: виноват.",
+                          "Сказал ему, что тихо, перед тем как он пошёл. Сам не проверил. В рапорте напишу как есть.",
+                      },
+                      eng = {
+                          "I told him before he went out. There was no order. I didn't check. I'll write it down: my fault.",
+                          "Told him it was quiet before he went. Didn't check myself. I'll put it in the report as it is.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                        rus = {
+                            "Тише. Это я языком ляпнул. Рюкзак отнесу кому положено, сам.",
+                            "Это я сболтнул, да. Рюкзак оставь, я сам его отнесу, куда надо.",
+                        },
+                        eng = {
+                            "Keep it down. That was me and my big mouth. I'll take the pack to whoever it's due to, myself.",
+                            "That was me talking, yeah. Leave the pack, I'll take it where it should go myself.",
+                        } },
+                },
+                lines = {
+                    { to = "asker", after = {"2m", "12m"},
+                      rus = {
+                          "Не сокрушайся, толку нет. Часа через два приходи. Поесть принеси, я со вчера не жрал. Кружку заберёшь.",
+                          "Приходи засветло. Хлеба возьми, если есть. Кружка его так и болтается на лямке.",
+                          "Завтра с утра. И поесть захвати. Кружка тут, на рюкзаке, я её не снимал.",
+                      },
+                      eng = {
+                          "Don't beat yourself up, it's no use. Come in a couple of hours. Bring some food, I haven't eaten since yesterday. You can take the mug.",
+                          "Come while it's light. Bring bread if you've got any. His mug's still knocking about on the strap.",
+                          "Tomorrow morning. And bring something to eat. The mug's here, on the pack, I didn't take it off.",
+                      } },
+                },
+            },
+            {   -- it does, he thinks
+                who = "asker", to = "teller", after = {"10m", "50m"},
+                does = { {"tie", "teller", "asker", -10} },
+                rus = {
+                    "Ладно. Мало ли кто чего говорит. Он имени не называл? Хоть как выглядел тот мужик?",
+                    "Ясно. Болтают всякое. Он тебе имя не сказал? Может, приметы какие?",
+                    "Ну да, всякое говорят. Он вообще кого-нибудь называл? Как тот человек выглядел?",
+                },
+                eng = {
+                    "Right. People say all sorts. He didn't give a name? Or say what the man looked like, at least?",
+                    "I see. People say all sorts. He didn't tell you a name? Any description?",
+                    "Sure, people talk. Did he mention anyone at all? What did the man look like?",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Тогда не будем мутить. Только скажи, он кому-нибудь ещё это имя называл? Хоть кому?",
+                          "Ладно, замнём. Ты только одно скажи: он других не называл, когда про это говорил?",
+                      },
+                      eng = {
+                          "Then let's not stir it up. Just tell me, did he give that name to anybody else? Anybody at all?",
+                          "Fine, we drop it. Only one thing: did he name others when he spoke about it?",
+                      } },
+                },
+                lines = {
+                    { to = "asker", after = {"3m", "20m"},
+                      rus = {
+                          "Никого он не называл. Как выглядел, тоже не говорил. Рюкзак подождёт, пусть стоит.",
+                          "Нет. Ни имени, ни примет, я бы сказал. Рюкзак пока здесь полежит.",
+                          "Не называл. Просто сказал, что там тихо. Рюкзак потом заберут, не твоя забота.",
+                      },
+                      eng = {
+                          "He named nobody. Never said what the man looked like either. The pack can wait, leave it.",
+                          "No. No name, and he never said what he looked like, I would've told you. Pack stays here for now.",
+                          "Nobody. Just said it was quiet there. The pack'll be picked up later, not your business.",
+                      } },
+                },
+            },
+        },
+    },
+}

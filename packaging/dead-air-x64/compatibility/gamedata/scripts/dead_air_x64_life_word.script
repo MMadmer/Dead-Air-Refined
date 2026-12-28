@@ -5,7 +5,9 @@
 --
 -- Here what the journal, the people and their needs hold becomes sentences: news over the radio, talk with a person,
 -- tasks out of needs, the PDA of a dead man. Every text is a row of the string tables; it may have more wordings (<id>,
--- <id>_2, <id>_3, ...), and one is taken only when all the words it asks for are known.
+-- <id>_2, <id>_3, ...), and one is taken only when all the words it asks for are known. What somebody says may have rows
+-- in the words of his faction beside it (<id>_bandit, <id>_bandit_2, ...) and of such a man of it (<id>_bandit_novice:
+-- friend, cold, novice, veteran, timid, greedy, sullen, talker); `manners` of [life] lets them be used.
 
 local TEXT = "st_dead_air_x64_life_word_"
 local SPOT, BLINK = "secondary_task_location", "ui_secondary_task_blink"
@@ -85,8 +87,7 @@ end
 
 -- The wordings that say the most of what is known; which of them follows from the number, so that the same thing is
 -- always said in the same way. Nil when none can be filled.
-local function say(id, words, number)
-	if not (id) then return nil end
+local function filled(id, words, number)
 	local best, most = {}, -1
 	for _, row in ipairs(wordings_of(id)) do
 		local known, used = true, 0
@@ -102,8 +103,29 @@ local function say(id, words, number)
 	return best[(number or 0) % math.max(#best, 1) + 1]
 end
 
+-- The text; `person`, a row of the engine: who says it, in the words of such a man of his faction, of his faction, or
+-- of anybody.
+function say(id, words, number, person)
+	if not (id) then return nil end
+	local manners = person and person.manners
+	if (manners) then
+		local of_faction, ways = id .. "_" .. person.community, {}
+		for _, manner in ipairs(manners) do
+			ways[#ways + 1] = filled(of_faction .. "_" .. manner, words, number)
+		end
+		local text = ways[person.serial % math.max(#ways, 1) + 1] or filled(of_faction, words, number)
+		if (text) then return text end
+	end
+	return filled(id, words, number)
+end
+
 local function own(id, words, number)
 	return say(TEXT .. id, words, number)
+end
+
+-- What the one the player talks with says.
+local function his(id, words, number)
+	return say(TEXT .. id, words, number, talk and talk.speaker)
 end
 
 -- An object of the server, or a table with its place on the graph: "where", as the news of the game say it.
@@ -157,18 +179,18 @@ local function words_of(entry)
 end
 
 -- A kind may have words of its own for goods, for a number above nothing and for a cause.
-local function put_in_words(id, entry, words)
-	return entry.good and say(id .. "_goods", words, entry.number)
-		or entry.amount > 0 and say(id .. "_counted", words, entry.number)
-		or say(id .. "_by_" .. entry.cause, words, entry.number) or say(id, words, entry.number)
+local function put_in_words(id, entry, words, person)
+	return entry.good and say(id .. "_goods", words, entry.number, person)
+		or entry.amount > 0 and say(id .. "_counted", words, entry.number, person)
+		or say(id .. "_by_" .. entry.cause, words, entry.number, person) or say(id, words, entry.number, person)
 end
 
 -- An entry in the words of the one with this number: his own deed, what was done to him, or what he saw or heard of.
--- `to_player`: said to his face, and what he had a part in himself is said so.
-local function story(entry, serial, to_player)
+-- `person`: who says it to the player's face, and what the player had a part in himself is said so.
+local function story(entry, serial, person)
 	if (entry.told) then return say(entry.told, words_of(entry), entry.number) or game.translate_string(entry.told) end
 	local words = words_of(entry)
-	if (to_player and (entry.who == true or entry.whom == true)) then
+	if (person and (entry.who == true or entry.whom == true)) then
 		-- The player and a third, or the player and the one who speaks.
 		local side
 		if (entry.who == true) then
@@ -176,11 +198,11 @@ local function story(entry, serial, to_player)
 		else
 			side = entry.who_serial == serial and "me_you_" or "you_met_"
 		end
-		return put_in_words(TEXT .. side .. entry.kind, entry, words)
+		return put_in_words(TEXT .. side .. entry.kind, entry, words, person)
 	end
-	if (entry.who_serial == serial) then return put_in_words(TEXT .. "own_" .. entry.kind, entry, words) end
-	if (entry.whom_serial == serial) then return put_in_words(TEXT .. "met_" .. entry.kind, entry, words) end
-	return entry.text and put_in_words(entry.text, entry, words)
+	if (entry.who_serial == serial) then return put_in_words(TEXT .. "own_" .. entry.kind, entry, words, person) end
+	if (entry.whom_serial == serial) then return put_in_words(TEXT .. "met_" .. entry.kind, entry, words, person) end
+	return entry.text and put_in_words(entry.text, entry, words, person)
 end
 
 local function when(ago)
@@ -544,9 +566,10 @@ function offer_over(key)
 	local offer = life_engine.word_offer(key)
 	if not (offer) then return end
 	local why = WHY_GONE[offer.kind](offer)
+	local giver = { serial = offer.giver, community = offer.giver_community, manners = offer.giver_manners }
 	data.gone[key] = {
 		giver = offer.giver, at = life_engine.word_now(),
-		text = why and own(why, words_of_need(offer)) or own("gone"),
+		text = say(TEXT .. (why or "gone"), words_of_need(offer), offer.key, giver) or own("gone"),
 	}
 end
 
@@ -634,14 +657,14 @@ local function greeting(npc, person, before)
 	local words = { who = person.name, place = place_of(person.home) }
 	put_about(words, { community = person.community })
 	if not (before) then
-		return own(person.tie >= 20 and "greet_friend" or "greet_first", words, person.serial), false
+		return his(person.tie >= 20 and "greet_friend" or "greet_first", words, person.serial), false
 	end
 	local changed = before.community ~= person.community and "greet_joined"
 		or person.step > before.step and "greet_rose"
 		or before.home ~= person.home and person.home and "greet_moved"
 		or has_news(npc, before) and "greet_news"
-	local text = changed and own(changed, words, person.serial)
-	return text or own("greet_again", words, person.serial), changed ~= false
+	local text = changed and his(changed, words, person.serial)
+	return text or his("greet_again", words, person.serial), changed ~= false
 end
 
 function greet(first, second)
@@ -649,15 +672,16 @@ function greet(first, second)
 	local person = life_engine.word_person(npc:id())
 	if (talk and person and talk.serial == person.serial and time_global() < talk.at + 120000) then
 		talk.at = time_global()
-		talk.answer = own("listens")
+		talk.times = (talk.times or 0) + 1
+		talk.answer = his("listens", nil, person.serial + talk.times)
 		return
 	end
-	talk = { at = time_global(), told = {}, serial = person and person.serial }
+	talk = { at = time_global(), told = {}, serial = person and person.serial, speaker = person }
 	if not (person) then return end
 	talk.before = data.met[person.serial]
 	local changed
 	talk.answer, changed = greeting(npc, person, talk.before)
-	if (person.wounded) then talk.answer = own("greet_wounded") end
+	if (person.wounded) then talk.answer = his("greet_wounded", nil, person.serial) end
 	count(talk.before and "people_met_again" or "people_met")
 	if (talk.before and changed) then count("people_changed") end
 	remember(person)
@@ -665,7 +689,7 @@ end
 
 -- What he says now: the phrase asks for it more than once.
 function answer()
-	return talk and talk.answer or own("listens")
+	return talk and talk.answer or his("listens")
 end
 
 local function answer_with(...)
@@ -675,7 +699,7 @@ local function answer_with(...)
 		if (text) then sentences[#sentences + 1] = text end
 	end
 	talk = talk or { at = time_global(), told = {} }
-	talk.answer = #sentences > 0 and table.concat(sentences, " ") or own("knows_nothing")
+	talk.answer = #sentences > 0 and table.concat(sentences, " ") or his("knows_nothing")
 end
 
 function may_ask_of_himself(first, second)
@@ -688,21 +712,22 @@ function ask_who(first, second)
 	if not (person) then return answer_with() end
 	local words = put_about({ who = person.name }, { community = person.community })
 	if (person.days > 0) then words.amount = person.days end
-	answer_with(own("who", words), say(person.origin, { place = place_of(person.came_by) }, person.serial),
-		own("who_home", { place = place_of(person.home) }))
+	answer_with(his("who", words, person.serial), say(person.origin, { place = place_of(person.came_by) }, person.serial, person),
+		his("who_home", { place = place_of(person.home) }, person.serial))
 end
 
 function ask_where(first, second)
 	local person = person_of(first, second)
 	if not (person) then return answer_with() end
-	if (person.held) then return answer_with(own("where_ordered")) end
-	if (person.secret or person.seeks == true) then return answer_with(own("where_secret")) end
-	if (person.seeks) then return answer_with(own("where_seeks", { whom = person.seeks })) end
+	if (person.held) then return answer_with(his("where_ordered", nil, person.serial)) end
+	if (person.secret or person.seeks == true) then return answer_with(his("where_secret", nil, person.serial)) end
+	if (person.seeks) then return answer_with(his("where_seeks", { whom = person.seeks }, person.serial)) end
 	local words = { whom = name_of(person.goal_whom), place = place_of(person.goal) }
 	put_about(words, { community = person.goal_community })
-	local going = say(person.purpose, words, person.serial) or person.outing and own("where_to", words)
-	local reason = person.outing and person.reason and own("reason_" .. person.reason)
-	answer_with(going or own("where_stays", words), reason)
+	local going = say(person.purpose, words, person.serial, person)
+		or person.outing and his("where_to", words, person.serial)
+	local reason = person.outing and person.reason and his("reason_" .. person.reason, nil, person.serial)
+	answer_with(going or his("where_stays", words, person.serial), reason)
 end
 
 -- One story at a time: what is new since the last meeting, then the heaviest.
@@ -718,15 +743,15 @@ function ask_seen(first, second)
 			if (is_new == new_ones and not talk.told[one.number]) then
 				talk.told[one.number] = true
 				local entry = life_engine.word_entry(one.number)
-				local text = entry and story(entry, person.serial, true)
+				local text = entry and story(entry, person.serial, person)
 				if (text) then
-					if (one.part == "heard") then text = own("heard", { story = text }, one.number) end
+					if (one.part == "heard") then text = his("heard", { story = text }, one.number) end
 					return answer_with(text, when(entry.ago))
 				end
 			end
 		end
 	end
-	answer_with(own(next(talk.told) and "seen_all" or "seen_nothing"))
+	answer_with(his(next(talk.told) and "seen_all" or "seen_nothing", nil, person.serial))
 end
 
 function ask_dream(first, second)
@@ -737,7 +762,7 @@ function ask_dream(first, second)
 	if (person.dream_region) then
 		words.place = own("at_level", { place = game.translate_string(person.dream_region) })
 	end
-	answer_with(say(person.dream, words, person.serial) or own("dream_none"))
+	answer_with(say(person.dream, words, person.serial, person) or his("dream_none", nil, person.serial))
 end
 
 -- ---------------------------------------------------------------------------- needs
@@ -757,10 +782,10 @@ local function tell_need(npc, after)
 	end
 	talk = talk or { at = time_global(), told = {} }
 	talk.need = chosen and chosen.key
-	if not (chosen) then return answer_with(own("gone")) end
+	if not (chosen) then return answer_with(his("gone")) end
 	data.heard[chosen.key] = true
-	answer_with(own("offer_" .. chosen.kind, words_of_need(chosen), chosen.key),
-		own("offer_pay", { amount = pay_of(chosen) }))
+	answer_with(his("offer_" .. chosen.kind, words_of_need(chosen), chosen.key),
+		his("offer_pay", { amount = pay_of(chosen) }, chosen.key))
 end
 
 function ask_need(first, second)
@@ -773,11 +798,11 @@ end
 
 function accept_need()
 	local taken = talk and talk.need and take(talk.need)
-	answer_with(own(taken and "need_accepted" or "gone"))
+	answer_with(his(taken and "need_accepted" or "gone", nil, talk and talk.need))
 end
 
 function refuse_need()
-	answer_with(own("need_refused"))
+	answer_with(his("need_refused", nil, talk and talk.need))
 end
 
 function has_gone(first, second)
@@ -805,7 +830,7 @@ function report(first, second)
 	local t = person and task_with(person, is_done)
 	if not (t) then return answer_with() end
 	finish(t)
-	answer_with(own("done_" .. t.kind, words_of_need(t)))
+	answer_with(his("done_" .. t.kind, words_of_need(t), t.key))
 end
 
 function may_hand_over(first, second)
@@ -820,7 +845,7 @@ function hand_over_goods(first, second)
 	if not (things) then return answer_with() end
 	hand_over(things, partner(first, second))
 	finish(t)
-	answer_with(own("done_goods", words_of_need(t)))
+	answer_with(his("done_goods", words_of_need(t), t.key))
 end
 
 function may_give_up(first, second)
@@ -835,7 +860,7 @@ function give_up(first, second)
 	fail(t, "given_up")
 	xr_statistic.inc_counter("tasks_cancelled")
 	count("tasks_given_up")
-	answer_with(own("need_given_up"))
+	answer_with(his("need_given_up", nil, t.key))
 end
 
 -- ============================================================================ the PDA of a dead man

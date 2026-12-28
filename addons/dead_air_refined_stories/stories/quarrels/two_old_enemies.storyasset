@@ -1,0 +1,58 @@
+-- A Duty veteran asks over the net why his enemy from Freedom has been silent for two days.
+return {
+    story = 1,
+    loud = 55,
+    when = { hour = {19, 23} },
+    cast = {
+        asker = { faction = {"dolg"}, rank = {"veteran", "master"} },
+        foe = { faction = {"freedom"}, rank = {"veteran", "master"}, tie = { asker = {-100, 5} } },
+    },
+    lines = {
+        {
+            rus = "По общему каналу, для порядка: боец «Свободы» $foe.last не выходит в сеть вторые сутки. Прошу разъяснений.",
+            eng = "Over the open channel, for the record: $foe.last of Freedom has not been on the air for two days. I request clarification." },
+        { after = {"15m", "45m"},
+          rus = "Никакого личного интереса. Он мне каждое утро в семь пишет всякую дрянь, у меня смена с этого начинается. Привык.",
+          eng = "No personal interest here. He writes me filth at seven every morning, my watch starts with it. Habit." },
+        { who = "foe", to = "asker", after = {"10m", "40m"},
+          rus = "Живой, зуб разболелся, щека в шлем не влезает. А с каких это пор «Долг» мои дни считает?",
+          eng = "I'm alive. A tooth, my cheek won't fit in the helmet. Since when does Duty count my days?" },
+        { to = "foe", after = {"1m", "4m"},
+            rus = "Щипцы возьми. Я бы пришёл голову подержать, с удовольствием.",
+            eng = "Get yourself pliers. I'd come hold your head, with pleasure." },
+        { who = "foe", to = "asker", after = {"2m", "7m"},
+          rus = "Придёшь ты. Как в тот раз, когда яма уже засыпана была, а копал её один человек.",
+          eng = "Sure you'll come. Like last time, when the hole was already filled in and one man had dug it." },
+        { to = "foe", after = {"8m", "25m"},
+          rus = "Тогда я с температурой сорок лежал, четыре дня. Тоже молчал. Кто обо мне спрашивал?",
+          eng = "I lay with a fever of forty back then, four days. Quiet too. Who asked about me?" },
+        {
+            {   -- somebody had asked
+                who = "foe", to = "asker", after = {"20m", "50m"}, when = { foe = { loyalty = 0 } },
+                rus = "Я спрашивал. Медика. Он сказал, что ты выживешь. Чего было писать.",
+                eng = "I did. The medic. He said you'd live. So what was there to write.",
+                does = { {"tie", "asker", "foe", 14} },
+                lines = {
+                    { who = "asker", to = "foe", after = {"4m", "15m"},
+                      rus = "С какой стороны зуб? У меня есть кое-что из лекарств, передам. Только не говори никому, от кого.",
+                      eng = "Which side is the tooth? I've got some medicine, I'll have it passed on. Just don't tell anyone who from.",
+                      does = { {"give", "asker", "foe", "dressings", 1}, {"tie", "foe", "asker", 10} } },
+                    { who = "foe", to = "asker", after = {"9h", "11h"},
+                      rus = "Ботинки у тебя блестят, как у курсанта. Уставом подтираешься, служивый?",
+                      eng = "Your boots shine like a cadet's. Wiping your arse with the regulations, soldier?" },
+                },
+            },
+            {   -- nobody had
+                who = "foe", to = "asker", after = {"3m", "12m"},
+                rus = "Не спрашивал. Копал. Потом пил. Потом уже поздно было спрашивать.",
+                eng = "I didn't ask. I was digging. Then I was drinking. Then it was too late to ask.",
+                does = { {"tie", "asker", "foe", -10} },
+                lines = {
+                    { who = "asker", after = {"5m", "20m"},
+                        rus = "По каналу: человек найден, вопрос закрыт.",
+                        eng = "Over the channel: the man has been found, the question is closed." },
+                },
+            },
+        },
+    },
+}

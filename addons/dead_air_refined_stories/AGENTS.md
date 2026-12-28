@@ -5,7 +5,7 @@ edit them directly. An editor that has the project open follows every change.
 
 - Project file: `dead_air_refined_stories.grizzly` (id `e5d16539-9199-4335-b10a-de9d733c8c0d`).
 - Module manifest: `mod.ltx` - module `dead_air_refined_stories` (LTX, read by the game).
-- Stories: 346 `.storyasset` files, one story each (`Grizzly-Cmd.exe reference story`; the format is told in full by
+- Stories: 359 `.storyasset` files, one story each (`Grizzly-Cmd.exe reference story`; the format is told in full by
   `docs/dead-air/STORIES.md` of the game).
 
 ## The stories
@@ -19,6 +19,15 @@ edit them directly. An editor that has the project open follows every change.
 - `stories/roads/` - what happens on the way: a lost road, a companion, a night far from home.
 - `stories/long/` - stories that go on for days and weeks between the same people.
 - `stories/player/` - what is written to the player himself.
+
+A line with `voices` is said differently by different people: by faction, rank, character and by what the speaker is to the
+other. The first voice whose conditions fit speaks, the plain `rus`/`eng` of the line is for everybody else. A line without
+voices belongs to one certain person of the cast.
+
+What people say to the player face to face is `gamedata/configs/text/<rus|eng>/dead_air_refined_stories_voices.xml`: the
+id of a line of the game with the faction (`..._bandit`) or with the faction and the manner of the man
+(`..._bandit_friend`: friend, cold, novice, veteran, timid, greedy, sullen, talker), `_2`, `_3` for more wordings. A line that is not there
+is said in the words of the game.
 
 How often they are told is `patch/dead_air_refined_stories.ltxp`: the time between two stories that nothing has caused,
 the number of long ones and of talks that go on at once. The base game keeps to one or two stories a day.

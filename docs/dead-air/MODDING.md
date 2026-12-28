@@ -5800,6 +5800,21 @@ while it runs, the date it asks for is the one that belongs to the age. A listed
 What people write to each other over their PDAs are `.storyasset` files: [`STORIES.md`](STORIES.md). They too are told in
 the games their module is made for.
 
+**What they say face to face** are rows of the string tables: `st_dead_air_x64_life_word_*` (greetings, what somebody has
+seen, where he goes, what he asks for), `_life_air_*` (whoever wrote and is met), `_life_outing_*`, `_activity_*`, `_dream_*`,
+`_origin_*`, and the tolls `st_da_x64_life_toll_*`. A row may have more wordings, `<id>_2`, `<id>_3` and so on; `$words` in them are filled in, and of
+the wordings whose words are all known the one that says the most is taken. With `manners = yes` of `[life]` they speak in
+the words of their kind where a module has any, looked for in this order:
+
+| Row | Said by |
+|---|---|
+| `<id>_<faction>_<manner>` | such a man of the faction; of several manners that fit him one is his for good |
+| `<id>_<faction>` | anybody of the faction: `<id>_bandit`, `<id>_bandit_2` |
+| `<id>` | everybody |
+
+The manners: `friend` and `cold` (what he thinks of the player), `novice` and `veteran` (his rank), `timid`, `greedy`, `sullen` and
+`talker` (his character).
+
 ### Keys on what a module already has
 
 All of them are optional, inherited like any key, and patchable. The game derives each from the rest of the data when it

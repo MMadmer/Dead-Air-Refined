@@ -1,0 +1,75 @@
+-- A man makes fun of a novice's kit in front of everybody and learns that the novice is wearing his own old joke.
+return {
+    story = 1,
+    loud = 50,
+    cast = {
+        joker = { faction = {"stalker", "bandit", "freedom"}, rank = "experienced" },
+        novice = { faction = {"stalker"}, rank = "novice", days = {2, 25} },
+        veteran = { fellow = "joker", rank = {"veteran", "master"}, later = true },
+    },
+    lines = {
+        {
+            rus = "$novice.last опять прошёл мимо. Крышка от кастрюли под курткой, в ботинках проволока вместо шнурков. Вот это подготовка!",
+            eng = "$novice.last just walked past. Saucepan lid under his jacket, wire in his boots. Now that's what I call kit.",
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = "Пацаны, вы видели? $novice.last только что прошёл. Крышка под курткой, проволока в ботинках. Даже обирать жалко.",
+                    eng = "Lads, $novice.last just went by. Saucepan lid under his jacket, wire in his boots. I'd feel bad even robbing him." },
+                { as = { faction = {"freedom"} },
+                    rus = "$novice.last прошёл, зацените. Крышка под курткой, проволока в ботинках. Ставлю ящик тушёнки, что суп он в ней и варит.",
+                    eng = "$novice.last went past, check him out. Saucepan lid under his jacket, wire in his boots. I bet a crate of stew he cooks soup in that lid." },
+            },
+        },
+        { who = "novice", to = "joker", after = {"3m", "10m"},
+          rus = "Вы же сами в первый вечер сказали, что так все начинают. Я пять дней ношу. Спасибо, кстати.",
+          eng = "But you told me yourself on my first evening that's how everyone starts. I've worn it five days. Thanks, by the way." },
+        {
+            who = "joker", to = "novice", after = {"1m", "4m"},
+            rus = "Ты что, правда поверил? Ха... Ну ты даёшь. Я же пошутил.",
+            eng = "You actually believed that? Ha... Well, you're something. I was joking.",
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = "Ха-ха, и он поверил! Мужик, голову тоже с собой носить надо.",
+                    eng = "Ha, and he believed it! Pal, you need to carry your head with you too." },
+            },
+        },
+        { who = "novice", to = "joker", after = {"2m", "6m"},
+          rus = "А проволоку тоже? И спать, говорили, надо с ботинками под головой? Я всё записываю, чтобы не забыть.",
+          eng = "And the wire too? And you said to sleep with your boots under your head? I'm writing it all down so I don't forget." },
+        {
+            who = "veteran", to = "joker", after = {"2m", "8m"},
+            rus = "Напомни, в чём ты сам пришёл. Пакеты на носках, скотчем обмотаны. И чьи ботинки ты тогда получил?",
+            eng = "Remind me what you came in. Plastic bags over your socks, taped up. And whose boots did you get then?",
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = "Уважаемый, напомни людям, в чём сам сюда пришёл. А то смешно выходит.",
+                    eng = "My good man, remind the people what you arrived in yourself. It makes for a funny picture." },
+            },
+            does = { {"tie", "veteran", "joker", -4} },
+        },
+        {
+            {   -- he does not grudge it
+                who = "joker", to = "novice", after = {"6m", "25m"}, when = { joker = { greed = {-100, 5} } },
+                rus = "Ладно. Зайди ко мне, куртка лежит, рукава коротковаты, но сойдёт. И крышку эту сними.",
+                eng = "Alright. Come round, there's a jacket lying about, sleeves are short but it'll do. And take that lid off.",
+                does = { {"tie", "novice", "joker", 14}, {"visit", "novice", "joker"} },
+                lines = {
+                    { who = "novice", to = "joker", after = {"1m", "3m"},
+                      rus = "Ой, спасибо большое, я приду обязательно, принесу, что смогу. А крышку приносить? Она от чьей-то кастрюли.",
+                      eng = "Oh, thank you very much, I'll come for sure, I'll bring what I can. Should I bring the lid? It belongs to somebody's saucepan." },
+                },
+            },
+            {   -- he does
+                who = "joker", to = "novice", after = {"2m", "8m"},
+                rus = "Оставь крышку, тебе идёт. Шутки понимать надо, или к мамке домой.",
+                eng = "Keep the lid, it suits you. You have to understand a joke here, or go home to your mum.",
+                does = { {"tie", "novice", "joker", -16} },
+                lines = {
+                    { who = "novice", after = {"10m", "40m"},
+                      rus = "Кто-нибудь знает точно, йод в чай добавляют? Это правда или тоже шутка?",
+                      eng = "Does anyone know for certain, do they add iodine to tea? Is that true or was it a joke too?" },
+                },
+            },
+        },
+    },
+}

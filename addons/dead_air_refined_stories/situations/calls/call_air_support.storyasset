@@ -10,6 +10,7 @@ return {
     cast = {
         asker = {},
         base = { later = true, fellow = "asker", home = true, no = { with = "asker" } },
+        near = { later = true, within = { asker = "1h" }, no = { fellow = "asker" } },
     },
 
     lines = {
@@ -30,6 +31,50 @@ return {
                         "Requesting air support $place. We are fighting $faction.",
                         "Enemy $place. Our squad is attacked by $faction.by.",
                         "Ground to Air, help needed $place. We are attacked by $faction.by!" },
+                voices = {
+                    { as = { faction = {"army"}, rank = "novice" },
+                      rus = {
+                          "Воздух, я Земля, тут $faction $place. Дальше по форме не помню. Пришлите вертолёт, а? Любой.",
+                          "Запрашиваю поддержку, координаты... Какие координаты, я $place лежу. Обстрелян $faction.by.",
+                          "Прошу вертолёт. Я $place, меня $faction прижали. В учебке говорили, что лететь три минуты. Это правда?",
+                      },
+                      eng = {
+                          "Air, this is Ground, $faction $place. I forgot the rest of the form. Can you send a helicopter? Any one will do.",
+                          "Requesting support, coordinates... What coordinates, I'm lying $place. Shot at by $faction.by.",
+                          "I need a helicopter. I'm $place, $faction have me pinned. In training they said it's three minutes to fly. Is that true?",
+                      } },
+                    { as = { faction = {"army"}, rank = {"veteran", "master"} },
+                      rus = {
+                          "Прошу вертолёт $place. Атакован $faction.by. Свои лежат вдоль канавы, по канаве не работать.",
+                          "Нужна поддержка с воздуха. Атакованы $faction.by $place. Мои все у стены. Сколько вас ждать?",
+                          "Вертолёт $place, срочно. Зажаты $faction.by. Мы у самой дороги, всё, что дальше, чужое.",
+                      },
+                      eng = {
+                          "Requesting a helicopter $place. Attacked by $faction.by. My men are along the ditch, do not fire on the ditch.",
+                          "Air support needed. Attacked by $faction.by $place. My people are all by the wall. How long do we wait?",
+                          "Helicopter $place, urgent. Pinned by $faction.by. We're right by the road, everything beyond it isn't ours.",
+                      } },
+                    { as = { faction = {"army"} }, when = { chance = 60 },
+                      rus = {
+                          "Запрашиваю вертушку, мля. Тут $faction $place, головы не поднять. Сколько вас ждать, час?",
+                          "Атакованы $faction.by $place. Где там ваш вертолёт, опять в ремонте? Давайте его сюда.",
+                          "Воздух, приём, мы $place, тут $faction. Патронов два магазина. Вылетели уже или только обуваетесь?",
+                      },
+                      eng = {
+                          "I need a chopper, damn it. $faction $place, can't lift my head. How long's it going to be, an hour?",
+                          "Attacked by $faction.by $place. Where's that helicopter of yours, in the shop again? Get it over here.",
+                          "Air, come in, we're $place, it's $faction. Two magazines left. Are you up yet or still lacing your boots?",
+                      } },
+                    { as = { faction = {"monolith"} },
+                        rus = {
+                            "Братья, нужна машина с воздуха $place. Здесь $faction, они подошли близко. Торопитесь.",
+                            "$faction $place. Мы держим, братья. Поднимайте вертолёт, только скорее.",
+                        },
+                        eng = {
+                            "Brothers, send the machine from the air $place. $faction are here, they've come close. Hurry.",
+                            "$faction $place. We're holding, brothers. Get the helicopter up, and be quick.",
+                        } },
+                },
             },
             {
                 when = { by = {"beast"} },
@@ -41,6 +86,50 @@ return {
                         "Air, this is Ground, we need support as soon as possible!",
                         "Requesting air support $place. We are fighting $beasts.",
                         "Ground to Air, help needed $place. We are attacked by $beasts.by!" },
+                voices = {
+                    { as = { faction = {"army"}, rank = "novice" },
+                      rus = {
+                          "Воздух, это... это я, $place. Тут $beasts, кругом ходят. Пришлите вертолёт, по форме я потом напишу.",
+                          "Запрашиваю вертолёт в данный сектор. Какой сектор, не знаю, я $place. Атакован $beasts.by. Можно побыстрее?",
+                          "Тащ капитан, тут $beasts $place. Я стрелял, а они не уходят. Вертолёт можно? Или хоть прапорщика.",
+                      },
+                      eng = {
+                          "Air, this is... it's me, $place. There are $beasts all round. Send a helicopter, I'll do it by the form later.",
+                          "Requesting a helicopter to this sector. Don't know which sector, I'm $place. Attacked by $beasts.by. Can it be quick?",
+                          "Captain, sir, there are $beasts $place. I shot and they won't go. Can I have a helicopter? Or the warrant officer at least.",
+                      } },
+                    { as = { faction = {"army"}, rank = {"veteran", "master"} },
+                      rus = {
+                          "Прошу вертолёт $place. Атакованы $beasts.by. Мои на крыше, всё, что на земле, можно бить.",
+                          "Нужна поддержка с воздуха, $beasts $place. Мои все у бетонного забора, забор не трогать.",
+                          "Окружены $beasts.by $place. Вертолёт нужен сейчас. Мы в середине, бейте по краям.",
+                      },
+                      eng = {
+                          "Requesting a helicopter $place. Attacked by $beasts.by. My men are on the roof, anything on the ground you can hit.",
+                          "Air support needed, $beasts $place. My people are all by the concrete fence, leave the fence alone.",
+                          "Surrounded by $beasts.by $place. Need the helicopter now. We're in the middle, hit the edges.",
+                      } },
+                    { as = { faction = {"army"} }, when = { chance = 60 },
+                      rus = {
+                          "Вертушку сюда, $place. $beasts лезут, сука, откуда их столько. Долго вас ждать-то?",
+                          "Атакованы $beasts.by $place. Пулемёт заклинило. Скажите по-честному, летит кто или нет?",
+                          "Воздух, ответьте, мать вашу. Тут $beasts $place. Мне прапор обещал, что здесь тихо. Сколько минут до вас?",
+                      },
+                      eng = {
+                          "Chopper over here, $place. $beasts keep coming, where the hell do they all come from. How long do we wait?",
+                          "Attacked by $beasts.by $place. The machine gun's jammed. Tell me straight, is anyone flying or not?",
+                          "Air, answer, damn you. $beasts $place. The warrant officer promised me it was quiet here. How many minutes?",
+                      } },
+                    { as = { faction = {"monolith"} },
+                        rus = {
+                            "Братья, $beasts $place. Их больше, чем у нас патронов. Нужен вертолёт, поспешите.",
+                            "Стоим $place, пришли $beasts. Поднимайте машину, братья. Мы её ждём.",
+                        },
+                        eng = {
+                            "Brothers, $beasts $place. More of them than we have rounds. We need the helicopter, make haste.",
+                            "We stand $place, $beasts have come. Raise the machine, brothers. We're waiting for it.",
+                        } },
+                },
             },
             {
                 rus = { "Запрашиваю поддержку с воздуха. Противник $place.",
@@ -51,13 +140,275 @@ return {
                         "Requesting a helicopter to this sector; we need reinforcements!",
                         "I see the enemy $place. Air support needed, over.",
                         "Air, this is Ground, we need support as soon as possible!" },
+                voices = {
+                    { as = { faction = {"army"}, rank = "novice" },
+                      rus = {
+                          "Тут кто-то стреляет $place, я не вижу кто. Можно вертолёт? Или самолёт, что есть, то и давайте.",
+                          "Запрашиваю поддержку. Противник... не знаю, какой противник, он в кустах. Я $place. Пришлите хоть кого.",
+                          "Я $place, в меня стреляют, а кто, не разглядел. Вертолёт сюда можно вызвать или это только офицерам?",
+                      },
+                      eng = {
+                          "Someone's shooting here $place, I can't see who. Can I get a helicopter? Or a plane, whatever you've got.",
+                          "Requesting support. The enemy is... I don't know what enemy, he's in the bushes. I'm $place. Send anyone.",
+                          "I'm $place, I'm being shot at, couldn't see who by. Can I call the helicopter or is that only for officers?",
+                      } },
+                    { as = { faction = {"army"}, rank = {"veteran", "master"} },
+                      rus = {
+                          "Контакт $place. Противник не установлен, бьёт прицельно. Прошу вертолёт, мои лежат цепью у дороги.",
+                          "Нужен вертолёт $place. Кто работает, пока не вижу, работают с двух сторон. Мы посередине, учтите.",
+                          "Прошу поддержку с воздуха $place. Ведём огонь по вспышкам, противника не видно. Когда будете?",
+                      },
+                      eng = {
+                          "Contact $place. Enemy not identified, aimed fire. Requesting a helicopter, my men are lying in a line by the road.",
+                          "Need a helicopter $place. Can't see yet who's firing, it comes from two sides. We're in the middle, bear that in mind.",
+                          "Requesting air support $place. We're firing at the flashes, can't see the enemy. When will you be here?",
+                      } },
+                    { as = { faction = {"army"} }, when = { chance = 60 },
+                      rus = {
+                          "Вертушку давайте $place, по нам лупит кто-то. Кто, потом разберёмся. Вылетели уже?",
+                          "Воздух, мы $place, нас тут кто-то обрабатывает. Я землю ем, мне не до разглядываний. Долго лететь?",
+                          "Обстреляли $place, сука, прямо на перекуре. Кто такие, не видно. Где вертолёт, вы его хоть заправили?",
+                      },
+                      eng = {
+                          "Get a chopper here $place, someone's hammering us. We'll find out who later. Are you in the air yet?",
+                          "Air, we're $place, someone's working us over. I'm eating dirt here, can't look who. Is it a long flight?",
+                          "Got shot at $place, right in the middle of a smoke. Can't see who. Where's the helicopter, did you at least fuel it?",
+                      } },
+                },
             },
         },
         {
-            who = "base", to = "asker", after = {"1m", "4m"},
-            rus = { "Принято, «Земля». Борт поднят, держитесь.", "Принято. Обозначьте себя, чтобы по своим не отработали." },
-            eng = { "Copy that, Ground. The bird is up, hold on.", "Copy that. Mark your position so that we do not hit our own." },
-            does = { {"tie", "asker", "base", 4} },
+            {   -- the man at the radio knows him well
+                who = "base", to = "asker", after = {"1m", "4m"}, when = { base = { tie = { asker = 15 } } },
+                rus = {
+                    "$asker.last, ты сам-то целый? Вертолёт поднялся. Лежи и не высовывайся, слышишь, даже посмотреть.",
+                    "Да бог с ними, с позывными, это я. Машина в воздухе, я сам в окно видел. Тебя не зацепило?",
+                    "Вылетели они, вылетели. Ты там живой? Заройся куда-нибудь и сиди, пока не отработают.",
+                },
+                eng = {
+                    "$asker.last, are you in one piece yourself? The helicopter's up. Stay down and don't stick your head out, not even to look.",
+                    "Never mind the callsigns, it's me. It's in the air, I saw it from the window. You're not hit, are you?",
+                    "They've taken off, they have. Are you alive there? Dig in somewhere and sit till they're done.",
+                },
+                does = { {"tie", "asker", "base", 4} },
+            },
+            {   -- in the dark one cannot tell one's own from above
+                who = "base", to = "asker", after = {"1m", "4m"}, when = { hour = {22, 5} },
+                rus = {
+                    "Вертолёт вышел. Ночью им сверху ничего не видно. Зажги что-нибудь и напиши, где зажёг.",
+                    "Поднялись. Экипаж просит огонь на земле. Ракета есть? Пускай и скажи, с какой стороны от неё сидишь.",
+                    "Летят. Обозначь себя огнём и пиши, где горит. Без огня они прошлый раз мимо прошли.",
+                },
+                eng = {
+                    "The helicopter's out. At night they can't see anything from up there. Light something and write where it is.",
+                    "They're up. The crew wants a light on the ground. Got a flare? Fire it and tell me which side of it you're on.",
+                    "They're on the way. Mark yourself with a light and say where. Last time there was no light and they flew right past.",
+                },
+                does = { {"tie", "asker", "base", 4} },
+            },
+            {
+                who = "base", to = "asker", after = {"1m", "4m"},
+                rus = {
+                    "Принято, вертолёт поднят. Теперь медленно: где лежишь ты и кто рядом свой? Сверху вы все одинаковые.",
+                    "Принято, пошли к тебе. Повтори, где свои, а где нет. Стрелок у них молодой, бьёт по всему подряд.",
+                    "Вертолёт ушёл к тебе. Рядом с тобой кто-нибудь из своих есть? Где именно? Пиши точно, второй раз не спросят.",
+                },
+                eng = {
+                    "Copy, helicopter's up. Now slowly: where are you, and who near you is ours? You all look the same from up there.",
+                    "Copy, they're heading to you. Say again where ours are and where they aren't. Their gunner's young, he fires at everything.",
+                    "Helicopter's on its way to you. Is anyone of ours near you? Where exactly? Be precise, they won't ask twice.",
+                },
+                does = { {"tie", "asker", "base", 4} },
+                voices = {
+                    { as = { faction = {"army"}, rank = {"veteran", "master"} },
+                      rus = {
+                          "Принял. Борт поднят. Обозначьте себя дымом, немедленно. Мне уже из штаба звонят, спрашивают про керосин.",
+                          "Вертолёт вышел. Позицию обозначить, доложить чем. И долго его не держите, за топливо спросят с меня.",
+                      },
+                      eng = {
+                          "Copy. Aircraft's up. Mark yourselves with smoke, immediately. Headquarters is already ringing me about the fuel.",
+                          "Helicopter's out. Mark your position, report what with. And don't keep it long, I'm the one who'll answer for the fuel.",
+                      } },
+                    { as = { faction = {"army"}, rank = "novice" },
+                      rus = {
+                          "Принял... кажется. Вертолёт вроде полетел, шумит. Я тут один остался. Если чего не то сказал, вы скажите.",
+                          "Передал, они побежали к вертолёту. Там ещё что-то надо было спросить. Где вы лежите, это, наверное?",
+                      },
+                      eng = {
+                          "Copy... I think. The helicopter's gone, I believe, it's noisy. I'm alone here. If I've said something wrong, tell me.",
+                          "Passed it on, they ran to the helicopter. I was supposed to ask something else. Where you're lying, maybe that?",
+                      } },
+                },
+            },
+        },
+        {
+            who = "near", after = {"2m", "9m"}, when = { chance = 65 },
+            rus = {
+                "Мужики, вертолёт идёт, слышите? Кто в поле, уходите под деревья. Им сверху что ты, что бандит.",
+                "Сейчас летать будут. Костры тушите и под крышу. В прошлый раз мне палатку прострелили, хорошо, я до ветру вышел.",
+                "Кто рядом, уйдите с открытого. Вертолёт вызвали, я сам читал. Сверху куртки у всех одного цвета.",
+            },
+            eng = {
+                "Guys, there's a helicopter coming, hear it? Anyone in the open, get under the trees. You or a bandit, it's the same to them.",
+                "They'll be flying in a minute. Put out your fires, get under a roof. Last time they shot up my tent, good thing I'd gone for a leak.",
+                "Anyone around, get off the open ground. They've called a helicopter, I read it myself. From above every jacket's the same colour.",
+            },
+            stirs = { { "avoid", chance = 35, most = 4 } },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Пацаны, костёр залить и все под крышу. Вертушка идёт. Они с прошлого лета на нас зуб имеют.",
+                      "Кто у костра, гаси живо. Летит та самая падла, что нам сарай разнесла. Сидим тихо, пока не уйдёт.",
+                  },
+                  eng = {
+                      "Boys, drown the fire and everyone under a roof. Chopper's coming. They've had it in for us since last summer.",
+                      "You lot by the fire, put it out, quick. It's the same bastard that blew up our shed. We sit quiet till it's gone.",
+                  } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "Посту сидеть в укрытии, пока не улетит. По вертолёту не стрелять. Знаю, что хочется, всё равно не стрелять.",
+                      "Вниманию поста: идёт вертолёт. Наблюдать из укрытия, оружие на предохранитель. Сидорин, тебя особенно касается.",
+                  },
+                  eng = {
+                      "Post, stay in cover till it's gone. Don't shoot at the helicopter. I know you want to, don't shoot anyway.",
+                      "Attention, post: helicopter coming in. Watch from cover, weapons on safe. Sidorin, that means you especially.",
+                  } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Чуваки, все внутрь, вертушка летит. А мы только бельё развесили. Мои штаны кто-нибудь снимет?",
+                        "Ну вот, только постирались. Бросайте всё и под крышу, пипл. Простыню мою не трогайте, пусть висит как белый флаг.",
+                    },
+                    eng = {
+                        "Dudes, everyone inside, chopper's coming. And we'd just hung the washing out. Is someone getting my trousers?",
+                        "Great, and we'd just done the laundry. Drop it and get under a roof, people. Leave my sheet, let it hang there as a white flag.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Уважаемые военные, позвольте напомнить, что внизу есть и безоружные. Мы в белых халатах, нас хорошо видно.",
+                      "Прошу экипаж учесть, что рядом научная группа. У нас прибор на треноге, на пулемёт похож. Вы меня слышите?",
+                  },
+                  eng = {
+                      "Gentlemen of the army, may I remind you that not everyone down here is armed. We wear white coats, we're easy to see.",
+                      "I ask the crew to note there's a research group nearby. Our instrument on a tripod looks like a machine gun. Do you hear me?",
+                  } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "А они по всем стреляют или только по тем, из-за кого вызвали? Я тут недалеко просто. Мне куда деваться?",
+                        "Извините, а вертолёт своих как-то отличает? Я просто за водой шёл. Лечь или лучше руками помахать?",
+                    },
+                    eng = {
+                        "Do they shoot at everyone or only at the ones they were called for? I'm not far, that's all. Where do I go?",
+                        "Sorry, but can the helicopter tell who's who? I was only going for water. Do I lie down or wave my arms?",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Кто рядом, сядьте в подвал или в трубу и сидите час. Они обычно второй раз заходят.",
+                      "Полчаса никому не ходить. Под бетон, если есть, и от окон подальше. Как стихнет, подождите ещё столько же.",
+                  },
+                  eng = {
+                      "Whoever's near, get in a cellar or a pipe and sit there an hour. They usually come round twice.",
+                      "Nobody walks for half an hour. Under concrete if you've got it, away from windows. When it goes quiet, wait the same again.",
+                  } },
+            },
+        },
+        {
+            {   -- the shooting is over, he is hurt
+                who = "asker", to = "base", after = {"15m", "50m"},
+                when = { base = { dead = false }, asker = { wounded = true } },
+                rus = {
+                    "Стихло. Меня в ногу задело, ерунда, но сам не дойду. Пришлите кого-нибудь.",
+                    "Всё, улетели. Я тут немножко дырявый, плечо. Есть кому помочь дойти?",
+                    "Тихо теперь. Я встал и сразу сел, бок мокрый. Есть кому за мной прийти?",
+                },
+                eng = {
+                    "It's gone quiet. Got me in the leg, nothing much, but I won't walk it. Send someone.",
+                    "That's it, they've gone. I've got a bit of a hole in my shoulder. Anyone to help me walk?",
+                    "Quiet now. I got up and sat right back down, my side's wet. Anyone to come and fetch me?",
+                },
+                does = { {"tie", "asker", "base", 3} },
+            },
+            {
+                who = "asker", to = "base", after = {"15m", "50m"}, when = { base = { dead = false } },
+                rus = {
+                    "Тихо стало. Стою на ногах, целый. Шесть магазинов ушло, один остался.",
+                    "Всё, отстрелялись, я целый. Только пустой совсем, отходить не с чем.",
+                    "Живой, тишина. Патроны посчитал, осталось девять. Вертолёт пусть уходит.",
+                },
+                eng = {
+                    "Quiet now. I'm on my feet, all in one piece. Six magazines gone, one left.",
+                    "That's it, over, I'm in one piece. Only I'm completely dry, nothing to pull back with.",
+                    "Alive, all quiet. Counted my rounds, nine left. The helicopter can go.",
+                },
+                does = { {"tie", "asker", "base", 3} },
+                voices = {
+                    { as = { faction = {"army"}, rank = "novice" },
+                      rus = {
+                          "Я живой! На правое ухо не слышу, но живой. Он так низко прошёл, каску сдуло. А маме сообщать обязательно?",
+                          "Всё кончилось, я целый. В ухе звенит. Лежал и считал, до трёхсот досчитал. Вы матери не пишите только, ладно?",
+                      },
+                      eng = {
+                          "I'm alive! Can't hear with the right ear, but alive. It came so low it blew my helmet off. Do they have to tell my mum?",
+                          "It's over, I'm in one piece. One ear's ringing. I lay there counting, got to three hundred. Just don't write to my mother, all right?",
+                      } },
+                    { as = { faction = {"army"}, rank = {"veteran", "master"} },
+                      rus = {
+                          "Тихо. Израсходовано сто сорок, остаток двенадцать. Прошу машину. И спасибо, что быстро.",
+                          "Бой окончен. Точную цифру по патронам дам утром. Нужна машина. Посиди на связи, пока едет.",
+                      },
+                      eng = {
+                          "Quiet. A hundred and forty expended, twelve left. Requesting a truck. And thanks for being quick.",
+                          "Fight's over. Exact figure for the rounds in the morning. I need a truck. Stay on the line while it's coming, will you.",
+                      } },
+                },
+            },
+        },
+    },
+
+    dead = {
+        who = "base",
+        rus = {
+            "Мне сказали, $asker.last убит. Кто это видел сам? Мне время надо поставить, хотя бы примерно.",
+            "$asker.last погиб, так передали. Кто рядом был? В журнале графа есть, в котором часу, а я не знаю, что писать.",
+            "Говорят, $asker.last всё. Вертолёт же вылетел, я сам отправлял. В котором часу это случилось?",
+        },
+        eng = {
+            "I'm told $asker.last is dead. Who saw it himself? I have to put the time down, roughly at least.",
+            "$asker.last has been killed, so they say. Who was near? The log has a column for the hour and I don't know what to put.",
+            "They say $asker.last is gone. But the helicopter took off, I sent it myself. What time did it happen?",
+        },
+        voices = {
+            { as = { faction = {"army"}, rank = {"veteran", "master"} },
+              rus = {
+                  "$asker.last убит. Письмо родным на мне. Второе за неделю, и конверты кончились.",
+                  "$asker.last погиб. Кому писать, матери или жене, кто знает? Одно письмо я на этой неделе уже отправил.",
+              },
+              eng = {
+                  "$asker.last has been killed. The letter to the family is mine to write. Second one this week, and I'm out of envelopes.",
+                  "$asker.last was killed. Who do I write to, the mother or the wife, does anyone know? I've already sent one letter this week.",
+              } },
+            { as = { faction = {"army"}, rank = "novice" },
+              rus = {
+                  "А $asker.last мне только что сам говорил... Сказали, его убили. Я же всё правильно передал? Слово в слово.",
+                  "Говорят, $asker.last убит. Он же только что на связи был. Может, я место не так записал? Гляньте кто-нибудь.",
+              },
+              eng = {
+                  "But $asker.last was talking to me just now... They say he's been killed. I passed it all on right, didn't I? Word for word.",
+                  "They say $asker.last is dead. He was on the line just now. Maybe I took the place down wrong? Somebody have a look.",
+              } },
+        },
+    },
+
+    silence = {
+        who = "base",
+        rus = {
+            "$asker.last, приём. Третий раз вызываю. Батарея, что ли, села? Кто там рядом, гляньте на него.",
+            "$asker.last, ответь базе. Третий вызов, между прочим. Вечно батарейки не меняет. Кто мимо идёт, проверьте, а?",
+            "Третий раз вызываю, $asker.last молчит. Опять аккумулятор на холоде сел. Может, сходит кто посмотрит?",
+        },
+        eng = {
+            "$asker.last, come in. Third time I'm calling. Battery dead, is it? Whoever's near, have a look at him.",
+            "$asker.last, answer the base. Third call, by the way. Never changes his batteries. If anyone's passing, check on him, will you?",
+            "Third call and $asker.last says nothing. Battery's gone in the cold again. Could someone go and look?",
         },
     },
 }

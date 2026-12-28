@@ -45,6 +45,7 @@ constexpr u32 waits_most = 150000;     // then a line goes to the log
 constexpr u32 calm = 240000;           // after so much silence whatever is written is worth a look
 constexpr s32 worth_now = 100, worth_calm = 15; // what a line must be worth right after another one, and after the calm
 constexpr life::Time remembered = life::day;    // who wrote may be asked of it that long
+constexpr u32 same_talk = 90000;                 // so long the player waits for the next line of what he is reading
 
 struct Line
 {
@@ -146,7 +147,19 @@ LifeStories::Ear ear_of(const LifeView::World& world)
 
 // ---- what is worth the player's eye ---------------------------------------------------------------------------------
 
-// Enemies are not on the frequencies he listens to.
+bool is_enemy(const LifeView::World& world, const life::Serial serial)
+{
+    const life::State& s = *world.state;
+    const Index who = s.person(serial);
+    const size_t all = world.rules->communities.size();
+    if (who == none || s.people[who].community >= all || s.player.community >= all)
+        return false;
+    const size_t pair = s.people[who].community * all + s.player.community;
+    return pair < s.relations.size() && s.relations[pair].value < world.rules->limit.hostile_below;
+}
+
+// What enemies write to everybody he reads where the game lets him (`air_enemies`); who of them calls for help and
+// where he lies, never.
 bool is_for_player(const LifeView::World& world, const life::Said& said)
 {
     const life::State& s = *world.state;
@@ -154,12 +167,11 @@ bool is_for_player(const LifeView::World& world, const life::Said& said)
         return true;
     if (said.channel != none8)
         return false;
-    const Index who = s.person(said.who);
-    const size_t all = world.rules->communities.size();
-    if (who == none || s.people[who].community >= all || s.player.community >= all)
-        return true;
-    const size_t pair = s.people[who].community * all + s.player.community;
-    return pair >= s.relations.size() || s.relations[pair].value >= world.rules->limit.hostile_below;
+    const life::Talk* const talk = talk_of(s, said.talk);
+    const bool calls = talk && talk->call != life::CallKind::None;
+    if (calls && is_enemy(world, talk->cast[0]))
+        return false;
+    return world.rules->limit.air_enemies || !is_enemy(world, said.who);
 }
 
 s32 worth_of(const LifeView::World& world, const life::Said& said)
@@ -186,9 +198,11 @@ s32 worth_of(const LifeView::World& world, const life::Said& said)
     return worth;
 }
 
-// The longer it was quiet, the less a line needs to be worth.
-s32 worth_asked(const u32 now)
+// The longer it was quiet, the less a line needs to be worth. A talk he is reading goes on before his eyes.
+s32 worth_asked(const u32 now, const u32 talk)
 {
+    if (!s_followed.empty() && s_followed.back() == talk && now - s_last_shown < same_talk)
+        return worth_calm;
     const u32 quiet = std::min(now - s_last_shown, calm);
     return worth_now - s32(u64(worth_now - worth_calm) * quiet / calm);
 }
@@ -289,7 +303,10 @@ void turn(const LifeView::World& world, const u32 now)
         if (!waits && (!best || line.worth > best->worth))
             best = &line;
     }
-    if (!best || (!best->direct && best->worth < worth_asked(now)))
+    if (!best)
+        return;
+    const life::Said* const chosen = line_of(s, best->number);
+    if (!best->direct && best->worth < worth_asked(now, chosen ? chosen->talk : 0))
         return;
     const u32 number = best->number;
     std::erase_if(s_waiting, [number](const Line& line) { return line.number == number; });

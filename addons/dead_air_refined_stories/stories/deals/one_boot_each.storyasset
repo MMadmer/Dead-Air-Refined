@@ -1,0 +1,71 @@
+-- Two men have paid for one pair of boots and have got one boot each.
+return {
+    story = 1,
+    loud = 45,
+    cast = {
+        left = { faction = {"stalker"}, rank = {"novice", "experienced"} },
+        right = { faction = {"stalker"}, no = { with = "left" } },
+    },
+    lines = {
+        {
+            rus = "Мужики, никто ботинок не покупал на днях? Один. У меня левый, новый, сорок третий. Ищу правый.",
+            eng = "Anyone buy a boot lately? Just the one. I've got a left, brand new, forty-three. Looking for the right." },
+        { who = "right", to = "left", after = {"10m", "50m"},
+            rus = "А шнурки в нём какие? И на пятке царапина есть?",
+            eng = "What kind of laces has it got? And is there a scratch on the heel?" },
+        { to = "right", after = {"1m", "2m"},
+            rus = "Коричневые. И царапина есть! Он, точно он. Где правый? Прямо сейчас заберу, говори цену.",
+            eng = "Brown. And there's a scratch! That's it, that's the one. Where's the right? I'll take it right now, name your price." },
+        { who = "right", to = "left", after = {"3m", "9m"},
+            rus = "А чего это я продавать должен? Я бы и левый взял. Тебе он один зачем?",
+            eng = "Why should I be the one selling? I'd take the left off you just as well. What good's one boot to you?" },
+        { to = "right", after = {"1m", "4m"},
+            rus = "Я первый заплатил. Триста, с утра ещё. И хожу на картонке, вчера в луже размокла.",
+            eng = "I paid first. Three hundred, that was in the morning. And I'm walking on cardboard, it went to mush in a puddle yesterday." },
+        { who = "right", to = "left", after = {"2m", "7m"},
+          rus = "Я тоже триста отдал, после обеда. Мои проволокой замотаны. Снегирь, сволочь, и мне сказал, что второй завтра. Ушёл он, на юг.",
+          eng = "I paid three hundred too, after dinner. Mine are tied up with wire. That swine Snegir told me the same, the other one tomorrow. He's gone off south." },
+        {
+            {   -- he names a price
+                who = "right", to = "left", after = {"5m", "20m"}, when = { right = { greed = 20 } },
+                rus = "Ладно, уговорил. Триста пятьдесят. Это без стельки, стелька новая, я её отдельно покупал.",
+                eng = "All right, you've talked me into it. Three fifty. That's without the insole, the insole's new, I bought it separately.",
+                lines = {
+                    { to = "right", after = {"4m", "15m"},
+                      rus = "Грабёж. Шестьсот пятьдесят за одну пару выходит. На, отправил. Стельку себе оставь.",
+                      eng = "That's robbery. It comes to six fifty for one pair. There, I've sent it. Keep your insole.",
+                      does = { {"pay", "left", "right", 350}, {"tie", "left", "right", -6} } },
+                    { to = "right", after = {"1h", "3h"},
+                        rus = "Померил. Правый сорок первый. Ты же знал, да?",
+                        eng = "I tried it on. The right one's a forty-one. You knew, didn't you?",
+                      does = { {"tie", "left", "right", -10} } },
+                },
+            },
+            {   -- he would rather play for it
+                who = "right", to = "left", after = {"5m", "20m"}, when = { right = { company = 0 } },
+                rus = "Приходи со своим ботинком, в карты сыграем. На пару. Кто проиграет, тому моя проволока.",
+                eng = "Come over and bring your boot, we'll play cards. For the pair. Loser gets my wire.",
+                does = { {"visit", "left", "right"}, {"tie", "right", "left", 5} },
+                lines = {
+                    { to = "right", after = {"3m", "10m"},
+                        rus = "Иду. Только колода моя будет, твоей я не верю. Играем до трёх?",
+                        eng = "I'm coming. Only we use my deck, I don't trust yours. Best of three?" },
+                    { who = "right", to = "left", after = {"1m", "4m"},
+                        rus = "Ну бери свою. И пожевать захвати чего-нибудь, у меня пусто.",
+                        eng = "Bring yours, then. And grab something to eat, I've got nothing here." },
+                },
+            },
+            {   -- there is nothing to share any more
+                who = "right", to = "left", after = {"8m", "30m"},
+                rus = "Тут такое дело. Я от него вчера верх отрезал, на ножны. Куда он мне был, один-то? Подошва целая, если что.",
+                eng = "It's like this. I cut the top off mine yesterday, for a knife sheath. What was I going to do with just one? The sole's in one piece, if that helps.",
+                does = { {"tie", "left", "right", -12} },
+                lines = {
+                    { to = "right", after = {"3m", "12m"},
+                        rus = "Ты... Новый ботинок. На ножны. Ладно, за подошву сколько хочешь?",
+                        eng = "You... A new boot. For a sheath. Fine, how much do you want for the sole?" },
+                },
+            },
+        },
+    },
+}

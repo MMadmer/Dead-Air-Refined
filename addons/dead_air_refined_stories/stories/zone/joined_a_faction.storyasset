@@ -1,0 +1,207 @@
+-- A loner has joined a faction and has to tell the friend with whom he shared a tent.
+return {
+    story = 1,
+    on = "joined",
+    loud = 45,
+    rest = "2d",
+    cast = {
+        recruit = { part = {"did"}, faction = {"dolg", "freedom", "bandit", "csky", "army", "killer"}, rank = {"novice", "experienced"} },
+        friend = { faction = {"stalker"}, tie = { recruit = 10 } },
+    },
+    lines = {
+        { to = "friend",
+          rus = {
+              "Слушай, палатку забирай целиком. Я теперь не приду туда спать, мне место дали. Считай, твоя.",
+              "Палатку оставляй себе. Я на новом месте устроился, с койкой. Теперь не приду.",
+          },
+          eng = {
+              "Listen, keep the tent, all of it. I won't be coming back to sleep there, they gave me a place. It's yours.",
+              "Keep the tent. I've got a place now, with a bunk. Won't be coming back.",
+          },
+          voices = {
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "Слушай, палатку забирай. Я теперь не приду, мне койку дали. Подъём, правда, в шесть, но это ничего.",
+                    "Палатка твоя. У меня теперь своё место, койка. Только вставать в шесть, уже попробовал.",
+                    "Забирай палатку. Я устроился, место есть. Ты не думай, всё нормально, просто подъём в шесть и всё по часам.",
+                },
+                eng = {
+                    "Listen, keep the tent. I won't be coming back, they gave me a bunk. Reveille at six, found out already.",
+                    "The tent's yours, all of it. I've got my own place now, a bunk. Only you have to get up at six, that's the trouble.",
+                    "Take the tent, I'm settled now. Got a bunk. Don't worry, it's fine, just six o'clock and everything on the dot.",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "Палатку забирай, мне теперь койка положена. Тут тепло, никто спать не заставляет. Я в «Свободу» вступил, короче.",
+                    "Слушай, палатка твоя. У меня теперь место есть. Не ложимся рано вообще. Я теперь в «Свободе», вот.",
+                    "Забирай палатку целиком. Мне теперь койка. Тут народ до утра сидит. Я, в общем, со «Свободой» теперь.",
+                },
+                eng = {
+                    "Keep the tent, I get a bunk now. It's warm here and nobody makes you go to bed. I've joined Freedom, anyway.",
+                    "Listen, the tent's yours. I've got a place now. Nobody goes to bed early at all. I'm with Freedom now, there it is.",
+                    "Take the whole tent. Got a bunk now. People sit up all night here. I'm with Freedom these days, in short.",
+                } },
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Слушай, палатка твоя. Я теперь с пацанами, у них и койка есть. Только не трепись пока, ладно?",
+                    "Забирай палатку. Я прибился к одной бригаде, место обещали. Ты пока не распространяйся.",
+                    "Палатку оставляй себе. Я нашёл своих, у них теперь буду. Только про это пока по сети не пиши.",
+                },
+                eng = {
+                    "Listen, the tent is yours. I'm with the lads now, they've got a bunk for me. Just don't spread it around yet, all right?",
+                    "Take the tent. I've joined a crew, they promised me a place. Don't talk about it for now.",
+                    "Keep the tent for yourself. I found my own people, I'll be with them. Just don't write about it on the net yet.",
+                } },
+              { as = { faction = {"army"} },
+                  rus = {
+                      "Палатку забирай. Я теперь служу, у меня койка и три раза в день кормят. Бумага уже с моим именем.",
+                      "Палатка твоя. Я теперь по контракту. Жратва три раза в день, и бумажка с моей фамилией.",
+                  },
+                  eng = {
+                      "Keep the tent. I'm serving now, got a bunk and three meals a day. The paper's got my name on it already.",
+                      "The tent is yours. I'm on contract now. Three meals a day and a piece of paper with my name.",
+                  } },
+          } },
+        { who = "friend", to = "recruit", after = {"5m", "30m"},
+          rus = {
+              "Значит, ты теперь с $recruit.faction.by. Понятно. Тогда это вы, выходит, мне сумку и будете трясти на дороге.",
+              "Ага, с $recruit.faction.by. Ну вот и начальство определилось. Значит, кто теперь будет мой рюкзак трясти?",
+              "Ясно. Ты теперь с $recruit.faction.by. Вот и проверять меня на дороге будешь, да?",
+          },
+          eng = {
+              "So you're with $recruit.faction.by now. I see. So it'll be you lot turning out my bag on the road.",
+              "Ah, with $recruit.faction.by. So that's where you've landed. And who's going to shake down my rucksack now?",
+              "Right. You're with $recruit.faction.by now. So you'll be checking me on the road, will you?",
+          },
+          voices = {
+              { when = { recruit = { faction = {"bandit"} } },
+                rus = {
+                    "А пацанам сколько мне теперь за проход выкладывать? Или для старых друзей скидка?",
+                    "Погоди, а за дорогу сколько теперь платить? Или мне как старому другу бесплатно?",
+                    "А дань с меня брать начнут? Я ж с тобой спиной к спине стоял, может, скидка.",
+                },
+                eng = {
+                    "And how much do I pay your lads for passage now? Or is there a discount for old friends?",
+                    "Wait, how much is the road tax now? Or do I get it free as an old friend?",
+                    "So you'll be taking a cut off me now? I used to watch your back, maybe I get a discount.",
+                } },
+              { when = { recruit = { faction = {"killer"} } },
+                rus = {
+                    "Ты смотри, а если за меня однажды заплатят, ты мне скажешь заранее? Или как у вас принято?",
+                    "Ладно. Если кто за меня заплатит, хоть предупреди. Или нельзя?",
+                },
+                eng = {
+                    "Look, if somebody pays for me one day, will you tell me beforehand? Or how do you people work?",
+                    "Fine. If anyone puts a price on me, at least warn me. Or is that not allowed?",
+                } },
+              { when = { recruit = { faction = {"csky"} } },
+                rus = {
+                    "Значит, будешь комаров кормить. И это, плавать-то ты не умеешь, им сказал, или как?",
+                    "О, болото. Ты ж плавать не умеешь. Ты им про это сказал или постеснялся?",
+                },
+                eng = {
+                    "So you'll be feeding the mosquitoes. And you can't swim, have you told them that or what?",
+                    "Oh, the swamps. You can't swim, you know. Did you tell them or were you too shy?",
+                } },
+              { when = { recruit = { faction = {"freedom"} } },
+                rus = {
+                    "Свобода, значит. Ну, теперь тебя на посту спать приучат. Ты и раньше мог. Скажи, кто теперь по мне стрелять будет?",
+                    "Ну, эти тебя спать на посту научат, чему ещё. Ты и так умел. Кто теперь в меня палить будет, а?",
+                    "Понятно, свобода. Научат тебя стоять до утра, а я кто теперь вам? Мишень?",
+                },
+                eng = {
+                    "Freedom, is it. They'll teach you to sleep on watch, then. You could do that already. And who shoots at me now?",
+                    "These people will teach you to sleep on sentry, what else. You knew how already. Who's going to be shooting at me now?",
+                    "Freedom. Right. They'll teach you to stand till morning, and what am I now, a target?",
+                } },
+          } },
+        { to = "friend", after = {"3m", "15m"},
+          rus = {
+              "Не начинай. Я потому и пошёл. Ночью рядом кто-то дышит, и он не спит. Вот и всё.",
+              "Не шути так. Здесь просто ночью есть кто-то рядом, кто не спит. Вот за этим и пошёл.",
+          },
+          eng = {
+              "Don't start. That's why I went. At night there's somebody next to you breathing, and he's awake. That's all.",
+              "Don't joke. It's just that at night there's someone beside you who doesn't sleep. That's what I went for.",
+          },
+          voices = {
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "Сумку посмотрю, как у всех, я подписался. Но не торопясь, чтобы ты успел стороной обойти. Так что не дёргайся.",
+                    "Посмотрю, конечно, я за это подписался. Только потихоньку, чтобы ты обойти успел. Ты не суетись.",
+                },
+                eng = {
+                    "I'll look in the bag like anybody else's, I signed for it. But slowly, so you've time to go round. Don't fuss.",
+                    "Of course I'll look, I signed for that. Only nice and slow, so you've time to go round. Don't get jumpy.",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "У нас никто не командует. Просто свет в глаза больше не бьёт и не дёргают. А то слушать ночью было уже невмоготу.",
+                    "Да никто тут не приказывает. И, знаешь, я просто устал ночью слушать, кто там дышит.",
+                },
+                eng = {
+                    "Nobody orders us about. It's just the light isn't in your eyes and nobody jerks you awake. I'd had enough of listening at night.",
+                    "Nobody gives orders here. And, you know, I just got tired of listening at night to who's breathing.",
+                } },
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Я про тебя сказал, что трогать не надо. Как они там решат, не знаю. Ты всё-таки по сторонам смотри.",
+                    "Я сказал, что ты мой знакомый, не трогать. Но кто их знает, у них память короткая.",
+                },
+                eng = {
+                    "I told them not to touch you. How they decide there, I don't know. Keep looking around, though.",
+                    "I said you were a friend of mine, leave him be. But who knows with them, their memory is short.",
+                } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "Тебя пропустят, только не когда капитан в наряде. И жратва тут горячая, если успеешь к раздаче.",
+                    "Пропущу, если не при капитане. Ты приходи до обеда, тогда и я свободнее, и еда ещё тёплая.",
+                },
+                eng = {
+                    "You'll get through, just not when the captain's on duty. And the food's hot, if you make it for serving.",
+                    "I'll pass you, if the captain's not about. Come before lunch, then I've more room and the food's still warm.",
+                } },
+          } },
+        {
+            { who = "friend", to = "recruit", after = {"4m", "25m"}, when = { friend = { loyalty = 5 } },
+              rus = {
+                  "Ладно, чёрт с тобой. Вторую половину пока никому не сдаю. Надоест там, сам знаешь где меня искать.",
+                  "Да живи. Пока никого в твою половину не пускаю. Если совсем прижмёт, придёшь, куда ты денешься.",
+                  "Брось. Стоит твоя половина пустая. Если там надоест, возвращайся, место найдётся.",
+              },
+              eng = {
+                  "All right, damn you. I'm not letting anybody into the other half for now. When you've had enough there, you know where I am.",
+                  "Go on, live there. Nobody's going in your half yet. If it gets too much, you'll come back, where else would you go?",
+                  "Drop it. Your half is standing empty. If you get sick of it there, come back, there's room.",
+              },
+              does = { {"tie", "friend", "recruit", 9}, {"tie", "recruit", "friend", 9} } },
+            {
+                who = "friend", to = "recruit", after = {"4m", "25m"},
+                rus = {
+                    "Тогда так: четыреста за твою половину. Переведу тебе за палатку, и всё, никто никому ничего не должен.",
+                    "Давай по-честному. Половина твоя, четыреста рублей. Скину сейчас, и разошлись.",
+                    "Вот тебе четыреста за палатку. Твоя половина, я выкупаю. Всё, долгов нет.",
+                },
+                eng = {
+                    "Then here's how it is: four hundred for your half. I'll send it to you for the tent, and nobody owes anybody.",
+                    "Let's be square. Half's yours, four hundred roubles. I'll send it now, and that's that.",
+                    "Here's your four hundred for the tent. I'm buying your half. Done, no debts.",
+                },
+                does = { {"pay", "friend", "recruit", 400}, {"tie", "friend", "recruit", -14} },
+                lines = {
+                    { to = "friend", after = {"10m", "50m"},
+                      rus = {
+                          "Пришли. Да я не так хотел. Ладно. Ты лучше скажи, кого на вторую половину думаешь пустить?",
+                          "Деньги пришли. Слушай, я не в обиде, но зря ты так. Кого теперь к себе возьмёшь?",
+                          "Получил. Да не надо было так. Ладно, проехали. Кого на вторую половину найдёшь?",
+                      },
+                      eng = {
+                          "It came through. I didn't mean it like that. Never mind. Who are you thinking of putting in the other half?",
+                          "Money's in. Look, I'm not sore, but you didn't have to. Who'll you take in now?",
+                          "Got it. You didn't have to do that. All right, forget it. Who'll you find for the other half?",
+                      } },
+                },
+            },
+        },
+    },
+}

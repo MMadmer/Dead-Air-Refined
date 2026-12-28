@@ -1,0 +1,218 @@
+-- Two men have run from beasts, and they do not agree on who ran first or who let go of the pot.
+return {
+    story = 1,
+    on = "fled",
+    loud = 35,
+    rest = "2d",
+    when = { amount = {0, 0} },
+    cast = {
+        mate = { part = {"saw"}, with = "doer" },
+        passer = { fellow = "doer", later = true, no = { with = "doer" } },
+        doer = { no = { player = true } },
+    },
+    lines = {
+        {
+            tells = true,
+            stirs = { {"avoid", chance = 35, most = 3, reach = "6h"},
+                      {"hunt", chance = 20, most = 1, reach = "8h", when = { reader = { calling = "hunter" } }} },
+            rus = {
+                "Народ, $beasts $place. Не суйтесь туда. Мы отошли, все целы.",
+                "Мужики, $place $beasts. Обходите стороной. Мы отступили, никто не пострадал.",
+                "$beasts $place. Не ходите туда. Мы ушли организованно, все живые.",
+            },
+            eng = {
+                "Everybody, there are $beasts $place. Keep out of there. We pulled back, all in one piece.",
+                "Lads, $beasts $place. Go round. We withdrew, nobody hurt.",
+                "$beasts $place. Stay away. We left in good order, all alive.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Слышьте, $beasts $place. Мы не бежали. Мы просто пошли покурить в другое место. Быстро.",
+                      "$beasts $place. Пацаны не драпали, пацаны отошли покурить. Просто быстро.",
+                  },
+                  eng = {
+                      "Listen, $beasts $place. We didn't run. We just went to have a smoke somewhere else. Quickly.",
+                      "$beasts $place. The boys didn't run, the boys stepped away for a smoke. Just quickly.",
+                  } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Докладываю: $place $beasts. Отход на запасную позицию выполнен, потерь нет.",
+                        "$place $beasts. Подразделение отошло на выгодную позицию, личный состав цел.",
+                    },
+                    eng = {
+                        "Reporting: $beasts $place. Withdrawal to the reserve position complete, no losses.",
+                        "There are $beasts $place. The unit has moved to a better position, all personnel intact.",
+                    } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "$place $beasts, превосходят числом. Отряд отошёл организованно. Прошу учесть, отход был в порядке.",
+                      "$place скопление: $beasts. Сил мало. Отряд отошёл, порядок не нарушен.",
+                  },
+                  eng = {
+                      "$beasts $place, in superior numbers. The squad has withdrawn in good order. Please note, it was orderly.",
+                      "A large number of $beasts $place. We were too few. The squad withdrew, order was kept.",
+                  } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "$beasts $place. Мы с ними не сошлись во взглядах. Оставили им место, разошлись мирно.",
+                      "$place $beasts. Решили не спорить. Уступили территорию без драки.",
+                  },
+                  eng = {
+                      "$beasts $place. We didn't see eye to eye. Left them the place, parted peacefully.",
+                      "There are $beasts $place. Decided not to argue. Gave up the ground without a fight.",
+                  } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "$place $beasts. Наблюдали с близкого расстояния. Наблюдение пришлось прервать по причине нехватки времени.",
+                      "$place зафиксированы $beasts. Контакт был близкий. Исследование свернули, времени не хватило.",
+                  },
+                  eng = {
+                      "Observed $beasts $place. At close range. Observation had to be broken off due to lack of time.",
+                      "$beasts recorded $place. Contact was close. The study had to be cut short, we ran out of time.",
+                  } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "$beasts $place, целая куча. Я не считал толком. И я не первый побежал, сразу говорю.",
+                      "Там, $place, эти, $beasts. Много. Сколько, не знаю. Я не первый, честно.",
+                  },
+                  eng = {
+                      "$beasts $place, a whole crowd. I didn't really count. And I wasn't the first to run, I'm telling you right now.",
+                      "They're there, $place, those $beasts. A lot. How many, I don't know. I wasn't first, honest.",
+                  } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "$beasts $place. Мы ноги в руки и бегом. Вам туда тоже не надо.",
+                      "$place $beasts. Ушли, как умели. Хвастаться нечем, но все целы.",
+                  },
+                  eng = {
+                      "$beasts $place. We took to our heels. You don't need to go there either.",
+                      "There are $beasts $place. We got out as best we could. Nothing to brag about, but we're all in one piece.",
+                  } },
+            },
+        },
+        {
+            who = "doer", to = "mate", after = {"2m", "9m"},
+            rus = {
+                "Ну-ну. Я твою спину видел, она уже маленькая была. Ты меня у первого куста обогнал.",
+                "Да, отошёл ты красиво. Только мелькала спина. У первого куста я тебя догнать не смог.",
+                "Спину твою я видел, и то недолго. Ты так припустил, что уже за кустом был, пока я поворачивался.",
+            },
+            eng = {
+                "Sure, sure. I saw your back, it was already small. You overtook me at the first bush.",
+                "Yes, you withdrew beautifully. All I saw was a back. I couldn't catch up with you at the first bush.",
+                "I saw your back, and not for long. You took off so fast you were behind the bush while I was still turning.",
+            },
+            voices = {
+                { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "Я приказа отходить ещё не давал. По чьей команде ты уже на дороге оказался?",
+                      "Команды на отход ещё не было, а ты уже драпал. Кто велел? Доложить.",
+                  },
+                  eng = {
+                      "I hadn't given the order to withdraw yet. By whose command were you already on the road?",
+                      "There was no order to withdraw yet, and you were already bolting. Who told you to? Report.",
+                  } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Если бы на папиросы бегали, я бы на тебя ставил.",
+                        "За пачку сигарет ты бы первый пришёл, я видел.",
+                    },
+                    eng = {
+                        "If we were racing for cigarettes, I'd put my money on you.",
+                        "For a pack of cigarettes you'd have come in first, I saw you.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Я тоже бежал, а куда деваться. Ты просто быстрее. Намного.",
+                        "Да я не спорю. Я тоже свалил. Ты просто быстрее бегаешь.",
+                    },
+                    eng = {
+                        "I ran too, what else could I do. You're just faster. Much faster.",
+                        "I'm not arguing. I legged it too. You just run better.",
+                    } },
+            },
+        },
+        {
+            to = "doer", after = {"1m", "6m"},
+            rus = {
+                "Я бежал, чтобы дорогу держать. А котёл кто бросил, можно спросить? Суп ещё тёплый был.",
+                "Я не пятки тебе показывал, я путь держал свободным. Только котёл-то кто выпустил? Суп тёплый.",
+                "Я отходил, чтобы проход не закрыли. И всё-таки, кто котёл бросил? Суп тёплый ещё был.",
+            },
+            eng = {
+                "I ran to keep the way open. And who dropped the pot, may I ask? The soup was still warm.",
+                "I wasn't showing you my heels, I was keeping the way clear. Only who let go of the pot? The soup was warm.",
+                "I was pulling back so the passage wouldn't close. And still, who dropped the pot? The soup was still warm.",
+            },
+        },
+        {
+            { who = "doer", to = "mate", after = {"3m", "15m"}, when = { doer = { courage = 5 } },
+              does = { {"tie", "mate", "doer", 6} },
+              rus = {
+                  "Да, это я его бросил. Завтра чуть свет пойдём за котлом, вдвоём. Ты впереди, ты же умеешь.",
+                  "Ладно, я бросил. Утром пойдём и заберём. Ты первый, у тебя выходит быстро.",
+                  "Бросил я, чего там. Завтра на рассвете идём оба. Ты впереди, раз умеешь.",
+              },
+              eng = {
+                  "Yes, I dropped it. Tomorrow at first light we go for the pot, both of us. You in front, you know how.",
+                  "All right, I dropped it. In the morning we'll go and get it. You first, you're quick.",
+                  "I dropped it, fine. Tomorrow at dawn we both go. You in front, since you're good at it.",
+              } },
+            { who = "doer", to = "mate", after = {"3m", "15m"},
+              does = { {"tie", "mate", "doer", -6} },
+              rus = {
+                  "Да что тот котёл, суп всё равно жидкий был. И колено у меня. Давай скинемся на новый. И вообще, что там на ужин?",
+                  "Котёл старый был, толку с него ноль. И колено ноет. Скинемся, купим новый. Хватит про это.",
+                  "Суп был так себе. Да и колено. Соберём на новый котёл, и всё. Ты лучше скажи, жрать есть?",
+              },
+              eng = {
+                  "Who cares about that pot, the soup was thin anyway. And there's my knee. Let's chip in for a new one. What's for supper, by the way?",
+                  "The pot was old, it was no good. And my knee aches. We'll chip in and buy a new one. Enough about it.",
+                  "The soup wasn't much. And there's my knee. We'll get the money together for a new pot, and that's it. You tell me, is there anything to eat?",
+              } },
+        },
+        {
+            who = "passer", to = "doer", after = {"4m", "30m"},
+            rus = {
+                "Всё прочитал. Где точно котёл стоит? Могу принести. Сколько дадите? И суп с мясом?",
+                "Так, где котёл? Я бы сходил. Что за это будет? Мясо в супе есть?",
+                "Котёл, говорите. Где именно? Могу забрать. Сколько заплатите? И он с мясом или так?",
+            },
+            eng = {
+                "Read it all. Where is that pot exactly? I could bring it. What'll you give me? And is there meat in the soup?",
+                "So, where's the pot? I'd go. What's in it for me? Is there meat?",
+                "A pot, you say. Where exactly? I can fetch it. How much will you pay? And has it got meat or is it just soup?",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Так котёл теперь ничей, что ли? Своим пацанам я бы принёс. За пачку сигарет.",
+                      "Бросили котёл, значит. Своим я бы принёс, только суп мой.",
+                  },
+                  eng = {
+                      "So that pot's nobody's now, is it? I'd bring it for my lads. For a pack of cigarettes.",
+                      "Dropped the pot, then. I'd bring it to our own, only the soup's mine.",
+                  } },
+                { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "А котёл по списку чей? Если списан, я знаю, кому нужен.",
+                      "Чей котёл-то? Если уже списали, у меня есть человек, которому он нужен.",
+                  },
+                  eng = {
+                      "Whose pot is it on the list? If it's written off, I know somebody who needs one.",
+                      "Whose pot was it? If it's already written off, I know a man who needs one.",
+                  } },
+                { as = { calling = "hunter" },
+                    rus = {
+                        "Котёл подождёт. Сколько их было? Ветер в какую сторону дул, когда они подошли?",
+                        "Потом котёл. Сколько тварей? Ветер в какую сторону был, они откуда зашли?",
+                    },
+                    eng = {
+                        "The pot can wait. How many were there? Which way was the wind when they came in?",
+                        "Pot later. How many beasts? Which way was the wind, where did they come in from?",
+                    } },
+            },
+        },
+    },
+}

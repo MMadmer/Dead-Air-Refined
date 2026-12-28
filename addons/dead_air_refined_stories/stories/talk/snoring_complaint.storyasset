@@ -1,0 +1,59 @@
+-- A man has moved to another camp because his neighbour snores, and swears that it was the draught.
+return {
+    story = 1,
+    loud = 35,
+    cast = {
+        snorer = { faction = {"stalker"}, rank = {"experienced", "master"} },
+        runaway = { faction = {"stalker"}, no = { with = "snorer" } },
+        neighbour = { faction = {"stalker"}, with = "snorer", later = true },
+    },
+    lines = {
+        { to = "runaway",
+            rus = "Я вернулся с водой, а твоё место пустое, и спальника нет. Ты где? Случилось что?",
+            eng = "I brought the water back and your spot's empty, sleeping bag gone too. Where are you? Something happen?" },
+        { who = "runaway", to = "snorer", after = {"4m", "15m"},
+          rus = "Да всё нормально. Просто у стены дует, спину ломит. Поживу пока у ребят.",
+          eng = "No, nothing. It's just the draught by the wall, my back's killing me. I'll stay with the lads for a bit." },
+        { to = "runaway", after = {"1m", "4m"},
+            rus = "Так это ж просто! Поменяемся, я к стене. Мне всё равно.",
+            eng = "Oh, that's easy! We'll swap, I'll take the wall. I don't mind." },
+        { who = "runaway", to = "snorer", after = {"2m", "6m"},
+            rus = "Там ещё печка дымит. И до воды отсюда ближе. Я не насовсем, ты не подумай.",
+            eng = "The stove smokes over there too. And it's closer to the water from here. I'm not gone for good, don't think that." },
+        { who = "neighbour", to = "runaway", after = {"1m", "5m"},
+          rus = "Да скажи ты прямо. Он же не дурак. Я в шапке с ушами сплю уже неделю.",
+          eng = "Just say it straight. He's not stupid. I've been sleeping in a hat with ear flaps for a week." },
+        { to = "runaway", after = {"5m", "20m"},
+          rus = "Слушай... Это из-за храпа, да? На прошлом месте со мной так же было.",
+          eng = "Listen... Is it because I snore? It was the same at my last place." },
+        {
+            {   -- he is ashamed and comes back
+                who = "runaway", to = "snorer", after = {"25m", "55m"}, when = { runaway = { loyalty = 0 } },
+                rus = "Я это... вату достал. Возвращаюсь. Только ты дай мне заснуть первым, ладно?",
+                eng = "I... got some cotton wool. I'm coming back. Just let me fall asleep first, all right?",
+                voices = {
+                    { as = { tie = { snorer = 25 } },
+                        rus = "Всё, вату достал, возвращаюсь. Храпишь ты как трактор, конечно. Только не захрапи раньше, чем я усну, а?",
+                        eng = "Got the cotton wool, I'm coming back. You snore like a tractor, obviously. Just don't start snoring before I'm out, yeah?" },
+                },
+                does = { {"visit", "runaway", "snorer"}, {"tie", "snorer", "runaway", 12} },
+                lines = {
+                    { to = "runaway", after = {"1m", "3m"},
+                        rus = "Я не лягу, пока ты не уснёшь. Мне всё равно сапог латать.",
+                        eng = "I'll wait till you're asleep. I've got a boot to patch anyway." },
+                },
+            },
+            {   -- he sticks to the draught
+                who = "runaway", to = "snorer", after = {"15m", "40m"},
+                rus = "Ты что, не выдумывай. Я не замечал никакого храпа. Спина вот... Как полегчает, вернусь.",
+                eng = "What are you on about, no such thing. I never noticed any snoring. It's just my back... I'll come back when it's better.",
+                does = { {"tie", "snorer", "runaway", -10} },
+                lines = {
+                    { after = {"30m", "1h"},
+                      rus = "Кому надо, у печки есть место, сухо. Только дымом иногда тянет.",
+                      eng = "If anyone needs it, there's a dry spot by the stove. Just that it smokes sometimes." },
+                },
+            },
+        },
+    },
+}

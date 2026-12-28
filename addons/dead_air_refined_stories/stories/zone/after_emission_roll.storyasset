@@ -1,0 +1,210 @@
+-- After an emission everybody answers the roll but one; the man with the list gives him up and takes his chair; he was asleep.
+return {
+    story = 1,
+    on = "emission",
+    loud = 50,
+    rest = "2d",
+    when = { amount = {0, 6}, ago = {"5m", "6h"} },
+    cast = {
+        caller = { home = true, company = -10 },
+        sleeper = { no = { with = "caller" }, tie = { caller = {-30, 100} } },
+    },
+    lines = {
+        {
+            rus = {
+                "Всё, отгремело. По списку все отметились, кроме одного. $sleeper.last, ты где? Кто его видел последний?",
+                "Выброс кончился, ставлю галочки. Одной не хватает. $sleeper.last, ответь, а то нервы уже.",
+                "Живые, отзовитесь. Эти есть, эти есть... $sleeper.last молчит. Его кто-нибудь видел перед выбросом?",
+            },
+            eng = {
+                "Right, it's over. Everybody on my list has checked in but one. $sleeper.last, where are you? Who saw him last?",
+                "The emission's over, I'm ticking people off. One is missing. $sleeper.last, answer, I'm getting nervous.",
+                "Whoever's alive, answer. This one's here, this one's here... $sleeper.last is quiet. Did anyone see him before the emission?",
+            },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Братва, я посчитал, все на месте. Один $sleeper.last молчит. Нехорошо молчать, когда люди спрашивают.",
+                    "Наши все живы, пересчитал. $sleeper.last, а ты чего в молчанку играешь? Пацаны, с кем он был-то?",
+                },
+                eng = {
+                    "I've counted, boys, everyone's here. Only $sleeper.last is quiet. It's not nice to keep quiet when people are asking.",
+                    "Our lot's all alive, I counted. $sleeper.last, what's with the silent treatment? Who was he with, lads?",
+                } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "Перекличка. Доложились все, кроме одного. $sleeper.last, ты где, мля? Мне через десять минут наверх докладывать.",
+                    "Все живы, один не отвечает. $sleeper.last, отзовись. Мне наверх докладывать через десять минут.",
+                },
+                eng = {
+                    "Roll call. Everyone's reported but one. $sleeper.last, where the hell are you? I report upstairs in ten minutes.",
+                    "Everyone's alive, one's not answering. $sleeper.last, come in. I report to the brass in ten minutes.",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "Проверка людей после выброса. $sleeper.last на вызовы не отвечает. Кто располагает сведениями, доложите.",
+                    "Выброс закончен, провожу сверку. Не отвечает один, $sleeper.last. Кто был с ним рядом, когда началось?",
+                },
+                eng = {
+                    "Checking those present after the emission. $sleeper.last isn't answering calls. Anyone with information, report to me.",
+                    "The emission is over, I'm checking the list. One man isn't answering, $sleeper.last. Who was near him when it started?",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "Народ, все целы? $sleeper.last, скажи что-нибудь. Чувак, это не смешно, я уже третий раз спрашиваю.",
+                    "Пипл, все вылезли? $sleeper.last, мэн, не молчи. Хоть матом пошли, но ответь.",
+                },
+                eng = {
+                    "Everybody in one piece? $sleeper.last, say something. Dude, this isn't funny, I'm asking for the third time.",
+                    "Did everyone crawl out, people? $sleeper.last, man, talk to me. Tell me to go to hell if you like.",
+                } },
+              { as = { faction = {"ecolog"} },
+                rus = {
+                    "Коллеги, подтвердите, пожалуйста, ещё раз, что вы в порядке. $sleeper.last отметки не имеет, и я беспокоюсь.",
+                    "Простите за настойчивость, но список не сходится. $sleeper.last не отвечает. Может быть, кто-то был рядом?",
+                },
+                eng = {
+                    "Colleagues, please confirm once more that you are well. $sleeper.last has no mark by his name, and I am worried.",
+                    "Forgive me for insisting, but my list is one short. $sleeper.last does not answer. Perhaps somebody was near him?",
+                } },
+              { as = { rank = "novice" },
+                rus = {
+                    "А никто не знает, где $sleeper.last? Я ему четыре раза написал. Может, у него батарея села?",
+                    "Мужики, $sleeper.last не отвечает. Я четыре сообщения отправил, последнее с ошибками. Он занят, да?",
+                },
+                eng = {
+                    "Does anyone know where $sleeper.last is? I've written to him four times. Maybe his battery died?",
+                    "Guys, $sleeper.last isn't answering. I've sent four messages, the last one's full of typos. He's just busy, right?",
+                } },
+          } },
+        { after = {"8m", "25m"},
+          rus = {
+              "Говорят, он с одеялом в какой-то подвал полез, когда началось. Кто рядом, постучите по люку.",
+              "Мне сказали, его с одеялом видели, в подвал спускался. В какой, не помнят. Гляньте, кто поблизости, а?",
+              "Он взял одеяло и ушёл в подвал, больше ничего не известно. Может, дверь завалило? Сходите постучите.",
+          },
+          eng = {
+              "They say he took a blanket and climbed down into some cellar when it started. If you're near there, knock on the hatch.",
+              "I'm told he was seen with a blanket, going down into a cellar. Nobody remembers which. Take a look if you're close, will you?",
+              "He took a blanket and went to a cellar, that's all anybody knows. Maybe the door's blocked? Go and knock, if it's not far.",
+          } },
+        { after = {"40m", "90m"},
+          rus = {
+              "Всё, вычёркиваю, жалко мужика. И складной стул, рыбацкий, он мне обещал, раз зашла речь. Люди слышали.",
+              "Ну, видно, не дождёмся. Хороший был человек. Стул складной, на котором он рыбачил, мне обещан, при свидетелях.",
+              "Убираю из списка. Эх. Складной стул рыбацкий он мне обещал, люди слышали. Это чтоб потом не спорить.",
+          },
+          eng = {
+              "That's it, I'm crossing him off, poor man. By the way, he promised me that folding fishing chair. People heard.",
+              "Well, looks like that's it. Good man. The folding chair he fished from is promised to me, there were witnesses.",
+              "I'm taking him off the list. Damn. That folding fishing chair, he promised it to me, people heard. So nobody argues.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Правильный был мужик. Стул его складной, рыбацкий, у меня остаётся, как договаривались. Никто не трогает.",
+                    "Всё, пацаны, не ждём. Нормальный был человек. Стульчик складной, рыбацкий, за мной. Кто против?",
+                },
+                eng = {
+                    "He was a decent man. His folding fishing chair stays with me, like we agreed. Nobody touches it.",
+                    "That's it, boys, no more waiting. He was all right. The folding fishing chair's mine. Anyone against?",
+                } },
+              { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Вношу в список пропавших. Из имущества стул складной, рыбацкий. Беру на хранение, расписался.",
+                    "Записываю пропавшим. Стул складной, рыбацкий, забираю пока к себе, под роспись. До выяснения.",
+                },
+                eng = {
+                    "I'm putting him on the list of the missing. Property: one folding fishing chair. I'm taking it into storage, signed for.",
+                    "I'm putting him down as missing. The folding fishing chair I'm taking to my place for now, signed for. Until things are clear.",
+                } },
+          } },
+        { who = "sleeper", after = {"5m", "30m"},
+          rus = {
+              "Здорово. Спал я, тепло там, одеяло хорошее. А чего вы понаписали-то столько? Погоди, читаю.",
+              "Чего орёте, я в подвале заснул. Угрелся и всё. Ого, сколько тут. Сейчас, с начала прочту...",
+              "Тут я. Придавил малость, там тепло и не дует. А почему меня все ищут? Так, стоп, какой ещё...",
+          },
+          eng = {
+              "Hi. I was asleep, it's warm in there, good blanket. What have you all been writing so much for? Hang on, I'm reading.",
+              "What's all the shouting, I fell asleep in the cellar. It was warm. There's a lot here, wait, from the top...",
+              "I'm here. Dozed off, it's warm in there and there's no draft. Why's everyone looking for me? Wait, what do you mean...",
+          },
+          voices = {
+              { as = { rank = {"veteran", "master"} },
+                rus = {
+                    "Спал. А что ещё в подвале делать? Кто умер-то, столько понаписали.",
+                    "Я тут. Заснул под одеялом, годы такие. Вижу, пишете много. Хоронят кого?",
+                },
+                eng = {
+                    "I was asleep. What else do you do in a cellar? Who died, there's so much written here.",
+                    "I'm here. Dropped off under the blanket, it's my age. That's a lot of writing, are we burying someone?",
+                } },
+              { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "На связи. Заснул в укрытии, виноват. А что там про стул, не понял?",
+                    "Жив, находился в подвале, спал. Вину признаю. А стул мой тут при чём?",
+                },
+                eng = {
+                    "Present. Fell asleep in the shelter, my fault. What's that about a chair?",
+                    "Alive, was in the cellar, asleep. I take the blame. What's my chair got to do with it?",
+                } },
+          } },
+        {
+            {   -- he can laugh about it
+                who = "sleeper", to = "caller", after = {"3m", "15m"}, when = { sleeper = { tie = { caller = 5 } } },
+                rus = {
+                    "Дочитал до стула. Ладно, бери. Тысяча, и он твой.",
+                    "Стул, значит. Раз обещал, отдам. За тысячу, он почти новый.",
+                    "А, вот и про стул. Могу продать, чего уж. Тысячу давай, и забирай.",
+                },
+                eng = {
+                    "I've read as far as the chair. All right, take it. A thousand and it's yours.",
+                    "The chair, then. If I promised it, you'll get it. For a thousand, it's almost new.",
+                    "Ah, here's the bit about the chair. I can sell it, why not. Give me a thousand and take it.",
+                },
+                does = { {"tie", "sleeper", "caller", 6} },
+                lines = {
+                    { to = "sleeper", after = {"2m", "10m"},
+                      rus = {
+                          "Живой, чёрт! Всё, галочку поставил. Но за стул ты загнул, он двести стоит.",
+                          "Ох, слава богу. Обратно тебя вписал. А скинуть никак? Он же старый.",
+                          "Вернул тебя в список. Рад, честно. Но тысяча за стул, это ты зря. Давай за двести.",
+                      },
+                      eng = {
+                          "You're alive, damn you! There, I've put in your tick. But that's too much for the chair, it's worth two hundred.",
+                          "Oh, thank God. I've put you back on the list. Can't you take something off? It's an old chair.",
+                          "You're back on the list. I'm glad, honest. But a thousand for a chair is too much. Let's say two hundred.",
+                      } },
+                },
+            },
+            {   -- he cannot
+                who = "sleeper", to = "caller", after = {"3m", "15m"},
+                rus = {
+                    "Дочитал. Что ещё моё поделили, пока я спал? Несите назад, всё несите.",
+                    "Быстро вы управились. Кроме стула, чего ещё забрали? Чтоб сегодня же всё на месте лежало.",
+                    "Я всё прочитал, до последней строчки. Рюкзак мой тоже тебе достался? Давай обратно, и стул.",
+                },
+                eng = {
+                    "I've read it. What else of mine did you share out while I was asleep? Bring it back, all of it.",
+                    "That was quick work. What else did you take besides the chair? I want it all back in its place today.",
+                    "I read the whole thing, down to the last line. Did you get my pack, too? Hand it back, and the chair.",
+                },
+                does = { {"tie", "sleeper", "caller", -14} },
+                lines = {
+                    { to = "sleeper", after = {"5m", "25m"},
+                      rus = {
+                          "Только стул и лопату. Лопата вообще моя была. А ты в следующий раз отвечай, когда зовут.",
+                          "Да никто ничего не делил. Стул, ну и лопата, так она моя, ты её весной брал. Ответить трудно было?",
+                          "Верну я твой стул. Лопату не верну, она с самого начала моя. И не спи больше, пока перекличка.",
+                      },
+                      eng = {
+                          "Just the chair and a spade. The spade was mine anyway. And next time you answer when you're called.",
+                          "Nobody shared out anything. The chair, and the spade, but that's mine, you borrowed it. Was it so hard to answer?",
+                          "You'll get your chair back. Not the spade, that was always mine. And no more sleeping during roll call.",
+                      } },
+                },
+            },
+        },
+    },
+}

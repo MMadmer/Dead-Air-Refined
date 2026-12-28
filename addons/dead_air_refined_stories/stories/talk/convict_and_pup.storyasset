@@ -1,0 +1,42 @@
+-- An old convict brings a loud young bandit to his senses.
+return {
+    story = 1,
+    loud = 45,
+    cast = {
+        pup = { faction = {"bandit"}, rank = {"novice", "experienced"}, company = 0 },
+        elder = { faction = {"bandit"}, rank = {"veteran", "master"} },
+    },
+    lines = {
+        {
+            rus = "Пацаны, слыхали? Обтрясли тут одного торгового человечка. Всё забрали, до последней зажигалки. Кому интересно, подходи, покажу, как надо.",
+            eng = "You hear about that? Me and the boys shook down a trader's man. Took everything, down to the last lighter. If you wanna learn how, come find me." },
+        { to = "elder", who = "pup", after = {"2m", "8m"},
+            rus = "Что-то все притихли. Старшой, а старшой? Скажи хоть ты, что мы молодцы.",
+            eng = "Why's everyone gone quiet? Hey, old-timer? You tell me at least that we did good." },
+        { who = "elder", to = "pup", after = {"3m", "10m"},
+            rus = "Ты не горячись, мил человек. Ты мне лучше скажи, будь добр: тот человек, которого вы вчера обобрали, он чей был? Ты у него спрашивал?",
+            eng = "Now don't get worked up, friend. Just tell me, if you would: that man you and your boys relieved of his bag last night, whose man was he? Did you ask him?" },
+        { who = "pup", to = "elder", after = {"1m", "3m"},
+            rus = "Да какой-то тюфяк с сумкой. Никто. Кто за него впрягаться-то станет?",
+            eng = "Some nobody with a bag. Nobody. Who's gonna stand up for a guy like that?" },
+        { who = "elder", to = "pup", after = {"1m", "4m"},
+            rus = "Ко мне утром двое приходили. Не кричали, чаю не взяли. Спросили только: кто у их человека сумку взял. Я сказал, что узнаю и к вечеру отвечу.",
+            eng = "Two men came by this morning. Didn't shout, didn't take tea. Just asked who took their man's bag. I told them I'd find out and answer by evening." },
+        { who = "pup", to = "elder", after = {"2m", "9m"},
+            rus = "Так, погоди. А чего ты мне сразу-то... Я там не один был, я вообще с краю стоял. Кузнец всё затеял, Стёпа сумку нёс.",
+            eng = "Wait, now. Why are you telling me this... I wasn't even in the middle of it. Kuznets started it, Styopa carried the bag. I was just standing to the side." },
+        { who = "elder", to = "pup", after = {"1m", "3m"},
+            rus = "Не суетись, я ж не кричу. Собери у ребят всё до последней зажигалки, отнеси их человеку. Поклонись, скажи: был неправ, вот ваше. И что ты один, ребята ни при чём.",
+            eng = "Easy, I'm not shouting. Gather everything from the boys, down to the last lighter, and take it to their man. Be respectful, say you were wrong, here it all is. And that you were alone, the boys had nothing to do with it." },
+        {
+            { who = "pup", to = "elder", after = {"2m", "9m"}, when = { pup = { courage = {-100, 10} } },
+              rus = "Я... я один не пойду. Не могу. Пойдём со мной, а? Я как скажешь, так и скажу, слово в слово. Только ты рядом.",
+              eng = "I... I can't go alone. I can't. Come with me, will you? I'll say it just like you told me, word for word. Just stand next to me.",
+              does = { {"tie", "pup", "elder", 15}, {"visit", "pup", "elder"} } },
+            { who = "pup", to = "elder", after = {"2m", "9m"},
+              rus = "Ладно, отнесу, скажу как надо. Слушай, а если Стёпа зажигалку уже потерял, мне новую покупать? Шучу. Шучу я.",
+              eng = "Fine, I'll take it, I'll say what you told me. Hey, if Styopa's already lost that lighter, do I buy a new one? Joking. I'm joking.",
+              does = { {"tie", "elder", "pup", -6} } },
+        },
+    },
+}

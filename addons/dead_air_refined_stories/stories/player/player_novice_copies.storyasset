@@ -1,0 +1,116 @@
+-- A novice does everything as the player does, has bought the same knife and asks whether that is all right.
+return {
+    story = 1,
+    to_player = true,
+    loud = 30,
+    cast = { novice = { rank = "novice", knows_player = 5 } },
+    lines = {
+        {
+            rus = {
+                "Слушай, я нож такой же взял, как у тебя. Только у меня он с другой стороны висит. Так можно вообще? А то я не спросил ни у кого",
+                "Здорово. Я себе нож купил, точь-в-точь как твой. Он же не хуже? Ты скажи, если что не так, я перевешу на другую сторону",
+                "Мужик, я такой же нож купил, как у тебя. Висит с другой стороны. Так ведь можно? Ты только скажи, я не хочу как-то не так",
+            },
+            eng = {
+                "Listen, I bought the same knife as yours. Is it okay if I carry it on the other side? Nobody told me anything",
+                "Hi. I got myself a knife, exactly like yours. It's not worse, is it? Tell me if I should hang it on the other side",
+                "Hey, I bought the same knife as you have. It's hanging on the other side. That's okay, right? Just tell me, I don't want to do it wrong",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Слышь, у меня теперь такой же нож, как у тебя. Я его ещё до тебя заприметил. Чё, нормальный нож же? Чё тут такого-то",
+                      "Чё ты, думаешь, у тебя одного такой? Я такой же купил. Ещё раньше твоего высмотрел, так что я у тебя не слизывал",
+                  },
+                  eng = {
+                      "Oi, I got the same knife as you now. I had my eye on it before you even got yours. What, it's a good knife, isn't it? Nothing wrong with that",
+                      "What, you think you're the only one? I bought the same one. Spotted it before you did, so don't go saying I copied you",
+                  } },
+                { as = { faction = {"army"} },
+                    rus = "Здорово, у меня теперь тоже такой нож. Я за него ремень с бляхой сменщику отдал. В сапоге ношу, прапор чтоб не видел. А ты свой где носишь?",
+                    eng = "Hey, I've got the same knife as you. Gave my relief a belt with a buckle for it. Keeping it in my boot so the sergeant doesn't see. Where do you carry yours?" },
+                { as = { faction = {"dolg"} },
+                  rus = "У меня теперь такой же нож. Только он не по форме, мне уже бумагу писать велели. Объяснительную. Думаешь, поверят, что для консервов?",
+                  eng = "I've got the same knife now. It's not the issued pattern, they've already made me write an explanation. Reckon they'll believe it's for opening tins?" },
+                { as = { faction = {"freedom"} },
+                    rus = "Чувак, я такой же нож себе взял. Теперь мы как бы того, братья по ножу, а? Ты не против? Я просто спросил",
+                    eng = "Dude, I got myself the same knife as you. So we're sort of brothers now, knife brothers, yeah? You don't mind? I'm just asking" },
+                { as = { faction = {"ecolog"} },
+                    rus = "Коллега, я себе такой же нож приобрёл, как у вас. Режу им колбасу и пробы грунта соскабливаю. Или вы для этого два ножа держите?",
+                    eng = "Colleague, I've acquired the same knife as yours. I cut sausage with it and scrape soil samples too. Or do you keep two knives for that?" },
+            },
+        },
+        { after = {"1m", "4m"},
+          rus = {
+              "И ещё. Ты перед выходом левый карман трогаешь. Я тоже стал трогать, а там пусто. Я сухарик туда положу, можно?",
+              "Слушай, я заметил, ты всегда левый карман трогаешь. Ну и я начал. Только у меня там ничего нет. Я туда печенье положил. Так правильно?",
+              "А ты заметил, что перед ходкой карман трогаешь? Я тоже. У меня в кармане пусто, я туда сухарь положил, чтобы не просто так было. Не против?",
+          },
+          eng = {
+              "And another thing. You touch your left pocket before you set out. I've started doing it too, but there's nothing in mine. I put a biscuit there. Is that allowed?",
+              "Listen, I noticed you always touch your left pocket. So I began too. Only mine's empty. I put a biscuit in it. Am I doing it right?",
+              "You know you touch your pocket before you head out? I do it too. Mine's empty, so I put a rusk in it. You don't mind?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Из-за тебя я теперь за левый карман хватаюсь перед выходом. Ты хватаешься, и я как дурак. А там пусто. Я туда сухарь положил, чтоб не зря",
+                      "А чё у тебя в левом кармане? Ты его перед выходом всегда трогаешь. Я теперь тоже трогаю, привязалось. У меня там сухарь, если чё",
+                  },
+                  eng = {
+                      "It's your fault I grab my left pocket now before I go out. You do it, so I do it, like an idiot. And it's empty. I put a rusk in there so it's not for nothing",
+                      "What have you got in your left pocket? You always touch it before you go. Now I touch mine too, can't get rid of it. I've got a rusk in there, if you want to know",
+                  } },
+              { as = { faction = {"ecolog"} },
+                  rus = "И ещё одно. Вы перед выходом трогаете левый карман. Я тоже начал, но у меня там пусто. Я положил туда сухарик, это ничего?",
+                  eng = "And one more thing. You touch your left pocket before you set out. I've started doing it too, but mine's empty. I put a rusk in there, is that all right?" },
+          } },
+        {
+            {   -- he has spent everything on it
+                after = {"3h", "9h"}, when = { novice = { purse = {0, 400} } },
+                rus = {
+                    "Нож хороший, только резать им нечего. Денег нет, пока чего-нибудь не продам, на хлеб не хватает. Я не ною, ты не подумай",
+                    "Всё на нож ушло, теперь на хлеб нету, пока чего-нибудь не продам. Ничего, перебьюсь. Ты только не подумай, что я клянчу",
+                },
+                eng = {
+                    "The knife's good, but there's nothing to cut. No money till I find something to sell, can't even afford bread. I'm not whining, don't think that",
+                    "Spent everything on it, now there's no bread money till I find something to sell. I'll get by. Just don't think I'm begging",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "Нож отличный, только резать им нечего. До конца недели я без денег, даже на хлеб нет. Вы не подумайте, я не прошу",
+                        eng = "It's an excellent knife, only there's nothing to cut. I'm out of money till the end of the week, not even enough for bread. Please don't think I'm asking" },
+                },
+                does = { {"dream", "novice", "kit"} },
+            },
+            {   -- a bold one has tried it out
+                after = {"2h", "7h"}, when = { novice = { courage = 10 } },
+                rus = {
+                    "Я ножом банку открывал и порезался, сильно. Ты ведь тоже так один раз? Я у тебя шрам видел, кажется. У меня теперь такой же",
+                    "Слушай, я этой штукой банку вскрывал и палец распорол, сильно. У тебя же есть шрам похожий, да? Я видел. Вот и у меня теперь будет",
+                },
+                eng = {
+                    "I cut myself bad opening a tin with it. You've got a scar like that too, don't you? I think I saw one. Now I've got the same",
+                    "Listen, I was opening a tin with this thing and cut my finger, badly. You've got a scar like that, right? I saw it. Well, now I'll have one too",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "Я этим ножом открывал банку и довольно сильно порезался. У вас ведь похожий шрам, я, кажется, видел? Теперь и у меня такой будет",
+                        eng = "I was opening a tin with that knife and cut myself rather badly. You've got a scar like that, haven't you, I think I saw it? Now I'll have one too" },
+                },
+                does = { {"dream", "novice", "kit"} },
+            },
+            {   -- a shy one has been laughed at
+                after = {"1h", "5h"},
+                rus = {
+                    "Про карман они заметили. Теперь все делают так, когда я мимо иду. Смеются. Я нож убрал, но продавать не буду",
+                    "Из-за этого кармана весь лагерь уже ржёт. Проходят и себя по карману хлопают. Я нож спрятал, а продавать не стал, жалко",
+                },
+                eng = {
+                    "They noticed the pocket. Now they all do it when I walk past. Laughing. I put the knife away, but I'm not selling it",
+                    "Because of that pocket the whole camp's laughing. They walk by and slap their own. I hid the knife, didn't sell it though. Can't bring myself",
+                },
+            },
+        },
+    },
+}

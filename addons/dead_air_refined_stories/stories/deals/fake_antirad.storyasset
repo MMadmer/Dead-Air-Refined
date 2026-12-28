@@ -1,0 +1,86 @@
+-- A man learns what the anti-radiation tablets were that his partner has swallowed.
+return {
+    story = 1,
+    loud = 50,
+    cast = {
+        buyer = { faction = {"stalker"}, days = 4 },
+        seller = { faction = {"stalker", "bandit"}, greed = 5, no = { with = "buyer" } },
+        doc = { calling = {"medic", "scientist"}, later = true },
+    },
+    lines = {
+        { to = "seller",
+            rus = "Ты что за таблетки мне продал? Жёлтые, сладкие, без коробки. Отвечай давай, время идёт.",
+            eng = "What were those tablets you sold me? Yellow, sweet, no box. Answer me, time's going." },
+        {
+            who = "seller", to = "buyer", after = {"1m", "4m"},
+            rus = "Антирад импортный, лучше не бывает. Сам такой пью. А что с ними не так?",
+            eng = "Imported antirad, the best there is. I take it myself. What's wrong with them?",
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = "Солидный товар, прямо оттуда. Люди спасибо говорят. Ты меня обидеть хочешь?",
+                    eng = "Respectable goods, straight from over there. People say thank you. Do you want to insult me?" },
+            },
+        },
+        { to = "seller", after = {"1m", "2m"},
+          rus = "Напарник из горячего места вылез и съел все десять разом. Красный весь, чешется и в кусты бегает. Что в них?",
+          eng = "My partner got out of a hot spot and ate all ten at once. He's red all over, he itches and keeps running to the bushes. What's in them?" },
+        { who = "seller", to = "buyer", after = {"1m", "2m"},
+          rus = "Как десять? Их же по одной пьют. Он дышит вообще? Говорит что-нибудь?",
+          eng = "What do you mean, ten? You take them one at a time. Is he breathing? Is he saying anything?" },
+        { to = "seller", after = {"1m", "2m"},
+            rus = "Дышит. И говорит, про тебя говорит. В последний раз спрашиваю, говори, что продал.",
+            eng = "He's breathing. And he's talking, about you. I'm asking for the last time, say what you sold me." },
+        {
+            who = "seller", to = "buyer", after = {"1m", "4m"},
+            rus = "Витамины это, детские. Мне их самому как антирад продали. Никто от них не умирал, почешется и пройдёт.",
+            eng = "They're vitamins, for children. I was sold them as antirad myself. Nobody's died of them, he'll itch and it'll pass.",
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = "Ну витамины. Они полезные, их детям дают. А чего он их горстью-то, как семечки?",
+                    eng = "Well, vitamins. They're good for you, children get them. Why did he eat them by the handful, like seeds?" },
+            },
+        },
+        { to = "seller", after = {"2m", "6m"},
+          rus = "Значит, не отрава. Ладно. Так он же три часа у горячей трубы сидел. А от радиации он что тогда выпил, ничего?",
+          eng = "So it's not poison. All right. But he sat by a hot pipe for three hours. What did he take for the radiation, then, nothing?" },
+        {
+            who = "doc", to = "buyer", after = {"2m", "8m"},
+            rus = "Одежду долой и мыть, с мылом, два раза. Воды давать побольше, водки не давать. Если рвать начнёт, сразу мне пиши.",
+            eng = "Clothes off and wash him, with soap, twice. Give him plenty of water, no vodka. If he starts throwing up, write to me at once.",
+            voices = {
+                { as = { calling = {"scientist"} },
+                  rus = "Простите, что вмешиваюсь. Хорошо бы знать дозу, хотя бы примерно. Но сначала вымойте его, пожалуйста, а одежду сожгите.",
+                  eng = "Forgive me for interrupting. It would be good to know the dose, if only roughly. But first wash him, please, and burn the clothes." },
+            },
+        },
+        {
+            {   -- he makes it good
+                who = "seller", to = "buyer", after = {"4m", "15m"}, when = { seller = { loyalty = 0 } },
+                rus = "Есть у меня один настоящий, для себя держал. Несу. Больше ему ничего не давайте, даже если просить будет.",
+                eng = "I've got one real one, I kept it for myself. I'm bringing it. Don't give him anything else, even if he asks.",
+                does = { {"give", "seller", "buyer", "dressings", 1}, {"visit", "seller", "buyer"}, {"tie", "buyer", "seller", -4} },
+                lines = {
+                    { to = "seller", after = {"2m", "9m"},
+                      rus = "Только быстро. И сладких возьми, если остались. Он просит, понравились ему.",
+                      eng = "Only be quick. And bring some of the sweet ones, if there are any. He's asking, he liked them." },
+                },
+            },
+            {   -- he buys himself off
+                who = "seller", to = "buyer", after = {"4m", "15m"},
+                rus = "Сто пятьдесят верну, половину. Вторую половину он всё-таки съел. И не пиши ты про это в общую, договоримся.",
+                eng = "I'll give you back a hundred and fifty, half of it. The other half he did eat. And don't write about it here, we'll settle it.",
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = "Полторы сотни обратно, из уважения к больному. И чтобы разговоров среди людей не было. Лады?",
+                      eng = "A hundred and fifty back, out of respect for the patient. And no talk about it among people. Agreed?" },
+                },
+                does = { {"pay", "seller", "buyer", 150}, {"tie", "buyer", "seller", -25}, {"bond", "buyer", "seller", "foe"} },
+                lines = {
+                    { who = "buyer", after = {"1m", "6m"},
+                      rus = "Деньгами его лечить, что ли? Народ, у кого антирад есть? Настоящий, в коробке.",
+                      eng = "What do I do, treat him with money? Has anyone got antirad? A real one, in a box." },
+                },
+            },
+        },
+    },
+}

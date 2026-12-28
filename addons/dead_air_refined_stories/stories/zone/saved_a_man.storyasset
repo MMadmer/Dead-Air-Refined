@@ -1,0 +1,256 @@
+-- Somebody wants his dressing back, and it is on a man whose life it has saved.
+return {
+    story = 1,
+    on = "saved",
+    loud = 35,
+    rest = "2d",
+    cast = {
+        owner = { fellow = "doer", no = { with = "doer" } },
+        doer = { tie = { victim = 0 } },
+        victim = { wounded = true },
+    },
+    lines = {
+        {
+            to = "doer",
+            rus = {
+                "$doer.last, утро прошло. Где бинт? Я дал на время, не подарил. Мне-то чем палец заматывать?",
+                "$doer.last, ты бинт вернёшь? Я его не дарил. У меня палец порезан, а бинта нет.",
+                "$doer.last, уже день. Где мой бинт? Хороший, в упаковке. Я не насовсем давал.",
+            },
+            eng = {
+                "$doer.last, morning's gone. Where's my dressing? I lent it, I didn't give it away. What am I supposed to wrap my finger with?",
+                "$doer.last, are you giving that dressing back? It wasn't a present. My finger's cut and I've got nothing to put on it.",
+                "$doer.last, it's daytime already. Where's my dressing? A good one, in its wrapper. I didn't give it to you for good.",
+            },
+            voices = {
+                { as = { tie = { doer = 25 } },
+                  rus = {
+                      "$doer.last, у тебя всё так: дал - считай, нет. Бинт верни. И ложку, которую ты летом брал, тоже.",
+                      "С тобой как: дал бинт, потерял. Ложку хоть помнишь? Верни бинт.",
+                  },
+                  eng = {
+                      "$doer.last, it's always like this with you, I lend something and it's gone. Bring the dressing back. And the spoon you took in summer, too.",
+                      "It's always the same with you: I lend you a dressing, you lose it. Remember the spoon, at least? Bring the dressing back.",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "$doer.last, уговор был до утра. Мне за этот бинт тоже перед людьми отвечать. Верни.",
+                      "$doer.last, мы так не договаривались. Утро прошло, бинт за тобой. Где он?",
+                  },
+                  eng = {
+                      "$doer.last, the deal was till morning. I've got people to answer to for that dressing, too. Bring it back.",
+                      "$doer.last, that's not what we agreed. Morning's gone and you still owe me a dressing. Where is it?",
+                  } },
+                { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "$doer.last, бинт записан на меня, проверка будет. Сдай, не тяни.",
+                      "По списку бинт на мне. При проверке спросят. $doer.last, верни, пожалуйста.",
+                  },
+                  eng = {
+                      "$doer.last, that dressing's down in my name, there's a check coming. Hand it in, don't drag it out.",
+                      "According to the list the dressing's mine. They'll ask at inspection. $doer.last, return it, please.",
+                  } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "$doer.last, не хочу занудствовать, но бинт верни. Он у меня последний, в упаковке был.",
+                      "$doer.last, я бы не доставал, но тот бинт у меня один такой. Верни, а?",
+                  },
+                  eng = {
+                      "$doer.last, don't want to be a bore, but bring the dressing back. It was my last one, in a wrapper.",
+                      "$doer.last, I wouldn't bug you, but that dressing's my only one. Bring it back, eh?",
+                  } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Коллега, я хотел бы получить стерильный бинт обратно, как договаривались. Я порезался о пробирку.",
+                      "$doer.last, верните, пожалуйста, бинт. Я поранился о стекло, а другого стерильного нет.",
+                  },
+                  eng = {
+                      "Colleague, I'd like the sterile dressing back, as agreed. I cut myself on a test tube.",
+                      "$doer.last, please return the dressing. I cut myself on glass and there's no other sterile one.",
+                  } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Извини, что напоминаю. У меня бинт один был, хороший. Верни, пожалуйста.",
+                        "$doer.last, прости, что достаю. Тот бинт у меня единственный нормальный.",
+                    },
+                    eng = {
+                        "Sorry to remind you. I had only one dressing, a good one. Bring it back, please.",
+                        "$doer.last, sorry to bother you. That's the only proper dressing I have.",
+                    } },
+            },
+        },
+        {
+            who = "doer", to = "owner", after = {"3m", "20m"}, tells = true,
+            rus = {
+                "Бинт не потерял. $victim раненый лежал $place. Я его перевязал, бинт пока на нём. Верну, как сниму.",
+                "Бинт в деле. $victim лежал $place, пришлось перевязать. Я не думал, что так выйдет.",
+                "Не потерялся. $victim у нас раненый, лежал $place. Я его бинтом и обмотал. Отдам, когда можно будет снять.",
+            },
+            eng = {
+                "I didn't lose it. It's on a wounded man, $victim was lying $place. I bandaged him, it's still on him. You'll get it back when it comes off.",
+                "The dressing's in use. $victim was lying $place, had to bandage him. Didn't think it'd turn out like this.",
+                "Not lost. $victim is wounded, was lying $place. I wrapped him with it. I'll give it back when it can come off.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "$victim раненый, лежал $place. Я его бинтом перевязал. Только не делайте из меня святого.",
+                      "$victim лежал $place, пришлось перевязать. Всё, не раздувайте.",
+                  },
+                  eng = {
+                      "$victim is wounded, was lying $place. I bandaged him. Just don't make me a saint in front of the lads.",
+                      "$victim was lying $place, I had to bandage him. That's all, don't make a thing of it.",
+                  } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "$victim лежал $place, я его перевязал. Первый раз в жизни, по картинке на упаковке.",
+                      "Бинт на раненом. $victim лежал $place. Я по рисунку на пакете заматывал, первый раз.",
+                  },
+                  eng = {
+                      "$victim was lying $place, I bandaged him. First time in my life, I went by the picture on the wrapper.",
+                      "The dressing's on a wounded man. $victim was lying $place. I wrapped him by the drawing on the packet, first time.",
+                  } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "$victim лежал $place, перевязал. Нужен бинт, сам приди и размотай.",
+                        "$victim лежал $place, перевязал его. Сам подойди и сними, если надо.",
+                    },
+                    eng = {
+                        "$victim was lying $place, I bandaged him. You want it, come and unwind it yourself.",
+                        "$victim was lying $place, I bandaged him. Come over and take it off him, if you need it.",
+                    } },
+            },
+        },
+        {
+            who = "victim", to = "doer", after = {"4m", "25m"},
+            rus = {
+                "Прочитал. Слушай, ты узлы как затягиваешь? Кровь уже не идёт, но рука немеет. И это... спасибо.",
+                "Узлы у тебя, конечно... кто так вяжет? Перетянул. Но вообще спасибо, да.",
+                "Читаю. Ты бы хоть научился узлы вязать, а то рука не гнётся. Спасибо, в общем.",
+            },
+            eng = {
+                "Read it. Listen, how do you tie your knots? The bleeding's stopped, but my arm's going numb. And... thanks.",
+                "Your knots, honestly... who ties like that? Too tight. But thanks anyway, yes.",
+                "I'm reading this. You could at least learn to tie a knot, my arm won't bend. Thanks, anyway.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Такое я запоминаю, да. Туго только очень. А про то, как я на узлы орал, никому не рассказывай.",
+                      "Я добро помню. Узлы вот тугие, а кто тут давеча на них ругался, сам знаешь.",
+                  },
+                  eng = {
+                      "I remember things like that, yeah. It's just very tight. And don't tell anybody how I yelled about the knots.",
+                      "I remember a kindness. The knots are tight, though, and who was yelling at them here, you know yourself.",
+                  } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Хочу выразить благодарность по всей форме. ...И это, ты узлы вяжешь ужасно.",
+                        "По форме положено благодарить. Спасибо. Но узлы, конечно, кошмар.",
+                    },
+                    eng = {
+                        "I wish to express my gratitude in due form. ...And, well, your knots are terrible.",
+                        "By the book I'm supposed to thank you. Thank you. But those knots are a nightmare.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Ну ты даёшь! Я думал, руку отрежешь, пока завяжешь. Ты бы видел эти узлы! ...Спасибо, короче.",
+                        "Слушай, я чуть не заорал, пока ты там вязал. Узел на узел! Но вытащил, да. Спасибо.",
+                    },
+                    eng = {
+                        "Man, you're something! I thought you'd have my arm off before you got it tied. You should've seen those knots! ...Thanks, okay.",
+                        "Listen, I nearly yelled while you were tying. Knot on knot! But you got me out. Thanks.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "По всем руководствам узел не должен пережимать кровоток. У вас пережимает. Тем не менее я вам крайне благодарен.",
+                        "Должен заметить, ваши узлы противоречат всем наставлениям. Но я вам очень признателен, правда.",
+                    },
+                    eng = {
+                        "According to every manual the knot shouldn't cut off circulation. Yours does. Nevertheless, I'm extremely grateful.",
+                        "I must note your knots contradict every instruction. But I'm very grateful to you, really.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Спасибо! Спасибо большое! Туго только. И извините, что кровью вам рукав испачкал. Правда, спасибо.",
+                        "Ой, спасибо. Туговато, но я терплю. И простите за рукав, я не хотел. Спасибо ещё раз.",
+                    },
+                    eng = {
+                        "Thank you! Thank you very much! It's a bit tight, though. And sorry about your sleeve, I got blood on it. Really, thanks.",
+                        "Oh, thank you. It's tight, but I can stand it. And sorry about the sleeve, I didn't mean to. Thanks again.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Узлы пришлось перевязать. Жив, и ладно.",
+                      "Перетянул, распутал, заново завязал. Живой, и хватит.",
+                  },
+                  eng = {
+                      "Had to redo the knots. I'm alive, so that's fine.",
+                      "Too tight, undid it, tied it again. I'm alive, that'll do.",
+                  } },
+            },
+        },
+        {
+            who = "doer", to = "victim", after = {"5m", "40m"},
+            rus = {
+                "Так и должно быть, туго. Не мочи только. Слушай... а у тебя другого бинта нет? Надо вернуть.",
+                "Туго - это правильно, не развязывай. И это... бинт-то надо отдать. У тебя другого нет?",
+                "Не трогай, пусть так. Слушай, а у тебя ещё бинта нет? Мне этот вернуть надо.",
+            },
+            eng = {
+                "It's meant to be tight, don't wet it. Listen... have you got another dressing? I have to return this one.",
+                "Tight is how it should be, don't undo it. And... the dressing has to go back. You haven't got another?",
+                "Leave it, it's fine. Listen, have you got another dressing? I need to return this one.",
+            },
+            voices = {
+                { as = { greed = 35 },
+                    rus = {
+                        "Спасибо это хорошо. Только бинт денег стоит, а мне ещё перед хозяином отвечать. У тебя своего нет?",
+                        "Ладно, не за что. Но бинт не бесплатный, хозяин мне теперь весь мозг выест. Другой у тебя найдётся?",
+                    },
+                    eng = {
+                        "Thanks is nice. Only a dressing costs money, and I've still got the owner to answer to. Haven't you got one of your own?",
+                        "Fine, you're welcome. But dressings aren't free, the owner's going to nag me to death now. Could you find another one?",
+                    } },
+            },
+        },
+        {
+            { who = "victim", to = "doer", after = {"3m", "15m"}, when = { victim = { has = { dressings = 1 } } },
+              does = { {"give", "victim", "doer", "dressings", 1}, {"tie", "doer", "victim", 8} },
+              rus = {
+                  "У меня свой есть, в кармане. Забыл совсем. Вот, возьми, он ещё в упаковке.",
+                  "Слушай, у меня же свой бинт. Вон, в кармане лежал. Возьми, новый совсем.",
+                  "Погоди, у меня был запасной. Вот. Не открывал даже.",
+              },
+              eng = {
+                  "I've got one of my own, in my pocket. Forgot. Here, take it, it's still in its wrapper.",
+                  "Listen, I've got a dressing of my own. It was in my pocket all along. Take it, it's brand new.",
+                  "Wait, I had a spare. Here. Never even opened it.",
+              } },
+            { who = "victim", to = "doer", after = {"3m", "15m"}, when = { victim = { purse = 400 } },
+              does = { {"pay", "victim", "doer", 150}, {"tie", "doer", "victim", 4} },
+              rus = {
+                  "Бинта нет. Вот тебе деньги, купи. Сто пятьдесят. Больше они вроде не стоят.",
+                  "Бинта у меня нет. Возьми сто пятьдесят, у торговца купишь. А рука уже почти не болит.",
+                  "Бинта нету. Держи сто пятьдесят, купишь. Блин, как будто я от тебя откупаюсь. Не то я хотел сказать.",
+              },
+              eng = {
+                  "I haven't got one. Here's money, buy one. A hundred and fifty. They don't cost more than that, I think.",
+                  "I've got no dressing. Take a hundred and fifty, the trader will have one. My arm hardly hurts now, by the way.",
+                  "No dressing. Here's a hundred and fifty, buy one. Damn, it's like I'm buying you off. That's not what I meant.",
+              } },
+            { who = "victim", to = "doer", after = {"3m", "15m"},
+              does = { {"tie", "doer", "victim", 3} },
+              rus = {
+                  "Нету ни бинта, ни денег. Я его, когда снимешь, постираю и верну. Я серьёзно.",
+                  "Бинта нет и денег нет. Давай я его потом выполоскаю, как снимешь. Не издеваюсь.",
+                  "Ни бинта, ни денег. Если можно, я его постираю. Он вон какой, но отстирается.",
+              },
+              eng = {
+                  "No dressing, no money. When you take it off, I'll wash it and give it back. I'm serious.",
+                  "No dressing and no money. Let me rinse it out later, when you take it off. I'm not making fun of you.",
+                  "No dressing, no money. If it's all right, I'll wash it. It looks awful, but it'll come clean.",
+              } },
+        },
+    },
+}

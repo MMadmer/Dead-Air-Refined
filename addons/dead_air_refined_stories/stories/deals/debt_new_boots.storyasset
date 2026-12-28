@@ -1,0 +1,51 @@
+-- A lender asks for his money and is told about boots.
+return {
+    story = 1,
+    loud = 30,
+    cast = {
+        lender = { faction = {"stalker"}, days = 8 },
+        debtor = { faction = {"stalker"}, no = { with = "lender" } },
+    },
+    lines = {
+        { to = "debtor",
+            rus = "Ты с прошлого раза так и не занёс. Четыре тысячи, если что. Я не тороплю, просто спрашиваю",
+            eng = "You still haven't brought the money from last time. Four thousand, just so we're clear. I'm not rushing you, just asking" },
+        { who = "debtor", to = "lender", after = {"2m", "9m"},
+            rus = "О, здорово! Я как раз тебе писать собирался. Тут вчера одного чуть собаки не сожрали, мы его отбивали, потом сидели до ночи",
+            eng = "Oh, good to hear from you! I was just about to write. Yesterday some dogs almost got a guy, we fought them off and then sat up till night" },
+        { to = "debtor", after = {"1m", "3m"},
+            rus = "Ага. В новых ботинках отбивал?",
+            eng = "Uh-huh. Fighting dogs in your new boots?" },
+        { who = "debtor", to = "lender", after = {"2m", "6m"},
+            rus = "Это не просто ботинки. Старые мне в луже развалились, я три дня хромал. Эти хоть ноги держат",
+            eng = "These aren't just boots. My old ones fell apart in a puddle, I limped for three days. At least these keep my feet dry" },
+        {
+            {   -- he has some conscience
+                who = "debtor", to = "lender", after = {"3m", "12m"}, when = { debtor = { loyalty = 0, purse = 300 } },
+                rus = "Я не отказываюсь, честно. Двести сейчас, остальное в пятницу. Ну, двести, больше нет",
+                eng = "I'm not refusing, honest. Two hundred now, the rest Friday. Well, two hundred, that's all I've got",
+                does = { {"pay", "debtor", "lender", 200}, {"tie", "lender", "debtor", 4} },
+                lines = {
+                    { to = "debtor", after = {"1m", "5m"},
+                        rus = "Двести. Ладно. Только в пятницу чтобы всё, а не как с ботинками",
+                        eng = "Two hundred. Fine. But Friday I want the rest, not like with those boots" },
+                },
+            },
+            {   -- he has none
+                who = "debtor", to = "lender", after = {"3m", "12m"},
+                rus = "Слушай, у меня батарея садится, я тебя не слышу. Завтра напишу, ладно?",
+                eng = "Listen, my battery's dying, I can't hear you. I'll write tomorrow, okay?",
+                does = { {"tie", "lender", "debtor", -18} },
+                lines = {
+                    { to = "debtor", after = {"2m", "8m"},
+                        rus = "Батарея у тебя с прошлого раза садится. Ладно. Я на старом месте буду, завтра к вечеру жду",
+                        eng = "Your battery's been dying since last time. Fine. I'll be at the usual place, waiting tomorrow evening" },
+                    { after = {"2h", "9h"},
+                        rus = "Мужики, один человек в новых ботинках любит занимать. Мне он так и не вернул. Имейте в виду",
+                        eng = "Guys, a certain man in new boots likes to borrow. He still hasn't paid me back. Keep it in mind",
+                      does = { {"bond", "lender", "debtor", "foe"} } },
+                },
+            },
+        },
+    },
+}

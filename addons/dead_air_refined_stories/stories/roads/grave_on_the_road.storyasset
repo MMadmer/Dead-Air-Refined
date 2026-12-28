@@ -1,0 +1,73 @@
+-- A traveller passes a grave with a name he knows; the man who dug it put a wrong date on the board.
+return {
+    story = 1,
+    loud = 45,
+    cast = {
+        passer = { faction = {"stalker"}, days = 8, home = false },
+        digger = { faction = {"stalker"}, days = 20, no = { with = "passer" } },
+    },
+    lines = {
+        {
+            rus = "Мужики, тут у дороги дощечка прибита, на ней «Шплинт». Это который с горелым ухом, в карты мухлевал? Кто ставил?",
+            eng = "Guys, there's a board by the road here, says 'Shplint'. Is that the one with the burnt ear who cheated at cards? Who put it up?" },
+        { who = "digger", to = "passer", after = {"12m", "45m"},
+            rus = "Он самый. Ну, я ставил. А что, покосилось?",
+            eng = "That's him. I put it up. Why, is it leaning?" },
+        { to = "digger", after = {"2m", "6m"},
+          rus = "Да нет, стоит ровно. Число только не то, там третье. А мы с ним десятого в очко играли, у меня на руках девятнадцать было, я помню.",
+          eng = "No, it's standing fine. Only the date's wrong, it says the third. We played cards on the tenth, he was dealing. I had nineteen, I remember." },
+        { who = "digger", to = "passer", after = {"5m", "15m"},
+            rus = "Ну, попозже, значит. А что, родня нашлась, жалуется?",
+            eng = "A bit later, then. Why, has some family turned up to complain?" },
+        { to = "digger", after = {"2m", "7m"},
+            rus = "Да какая у него родня. Третье-то ты откуда взял? С потолка такое не пишут.",
+            eng = "What family, he had nobody. Where did you get the third from, though? You don't just make a thing like that up." },
+        { who = "digger", to = "passer", after = {"15m", "50m"},
+            rus = "День рождения у меня третьего. Руки замёрзли, еле гвоздь держал, а число какое-то надо. Больше ничего в голову не пришло.",
+            eng = "The third's my birthday. My hands were frozen, I could hardly hold the nail, and there had to be some date. Nothing else came into my head." },
+        {
+            {   -- he puts it right
+                to = "digger", after = {"10m", "30m"}, when = { passer = { diligence = 0 } },
+                rus = "Соскоблил я ножом, теперь четырнадцатое. Так оно поближе будет. Ещё чего надо, пока я тут? Земля осела малость.",
+                eng = "I scraped it off with my knife, it's the fourteenth now. That'll be closer. Anything else need doing while I'm here? The ground's sunk a bit.",
+                does = { {"tie", "digger", "passer", 10}, {"tie", "passer", "digger", 5} },
+                lines = {
+                    { who = "digger", to = "passer", after = {"3m", "10m"},
+                      rus = "Там банка должна быть, из-под горошка. Я ему сигарет кладу, когда мимо иду. Глянь, стоит?",
+                      eng = "There should be a tin there, a pea tin. I leave him cigarettes when I'm passing. Have a look, is it there?" },
+                    { to = "digger", after = {"1m", "4m"},
+                        rus = "Стоит, дождя в неё набралось. А сигарет нету, один фильтр плавает.",
+                        eng = "It's here, full of rainwater. No cigarettes, though, just one filter floating in it." },
+                    { who = "digger", to = "passer", after = {"4m", "20m"},
+                        rus = "Каждый раз кто-то выкуривает. Ты банку не забирай, пусть будет. Воду только вылей.",
+                        eng = "Someone smokes them every time. Don't take the tin, let it stay. Just pour the water out." },
+                },
+            },
+            {   -- he leaves it, and somebody has read about the money
+                to = "digger", after = {"5m", "20m"}, when = { digger = { greed = 25 } },
+                rus = "Ну и пусть третье остаётся. Я ему с того вечера двести рублей должен. Под камень положил, пускай лежат.",
+                eng = "Let it be the third, then. I still owe him two hundred from that evening. I've put it under the stone, it can lie there.",
+                lines = {
+                    { who = "digger", to = "passer", after = {"3m", "10m"},
+                      rus = "Под какой камень-то? Их там три. Я чего спрашиваю, народ там всякий ходит.",
+                      eng = "Which stone? There's three of them there. I'm only asking because all sorts walk past.",
+                      does = { {"tie", "passer", "digger", -12} } },
+                    { to = "digger", after = {"2m", "6m"},
+                        rus = "Знаешь, я их лучше с собой заберу. Выпью за него, где нальют. Он бы их тоже пропил.",
+                        eng = "You know what, I'd better take it with me. I'll drink to him wherever they pour. He'd have drunk it himself." },
+                },
+            },
+            {   -- he leaves it
+                to = "digger", after = {"5m", "20m"},
+                rus = "Тогда не трогаю, пусть третье. Заодно буду знать, когда у тебя день рождения. Двести я ему проиграл и не отдал, под камень кладу.",
+                eng = "Then I'll leave it, the third it is. At least I'll know when your birthday is. I lost him two hundred and never paid, it's going under the stone.",
+                does = { {"tie", "digger", "passer", 7} },
+                lines = {
+                    { who = "digger", to = "passer", after = {"6m", "25m"},
+                      rus = "Поглубже пихай, там всякие ходят. Я ему тоже сотню не отдал. Он и тебе снизу сдавал?",
+                      eng = "Push it in deeper, all sorts walk there. I never paid him my hundred either. Did he deal you from the bottom of the deck too?" },
+                },
+            },
+        },
+    },
+}

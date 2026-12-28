@@ -1,0 +1,206 @@
+-- A war is over; two of the rank and file settle between themselves who will bury whom.
+return {
+    story = 1,
+    on = "campaign_over",
+    loud = 60,
+    rest = "2d",
+    cast = {
+        mover = { fellow = "doer", part = {"saw", "heard", "told"} },
+        digger = { fellow = "victim" },
+        doer = {},
+        victim = {},
+    },
+    lines = {
+        {
+            {   -- they have got what they came for
+                when = { amount = 1 }, tells = true,
+                rus = {
+                    "Всё, кончилось. Сидим $place, теперь это наше. Крыша течёт, ворота я проволокой подвязал, не закрываются.",
+                    "Отвоевались. $place теперь мы. За что воевали, не знаю, крыша дырявая и ворота на одной петле.",
+                    "Ну вот, теперь $place наши стоят. Ворота не закрываются, с потолка на нары капает. Есть у кого лист железа?",
+                },
+                eng = {
+                    "That's it, it's over. We're $place, it's ours now. Roof leaks, gate won't shut, I tied it up with wire.",
+                    "Done fighting. It's us $place now. Don't know what for, the roof's full of holes and the gate's on one hinge.",
+                    "Well, it's our lot $place now. Gate won't shut, ceiling drips on the bunks. Has anyone got a sheet of iron?",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                        rus = {
+                            "Всё, пацаны, $place теперь наша хата. Старшие делили до ночи, мне достался чайник без ручки. И крыша течёт.",
+                            "Взяли мы их, $place теперь по-нашему. Только делить нечего. Два ящика, и те бугор унёс, а ворота не закрываются.",
+                        },
+                        eng = {
+                            "That's it, lads, we own the house $place now. The elders were dividing till night, I got a kettle with no handle. And the roof leaks.",
+                            "We took them, it goes our way $place now. Only there's nothing to divide. Two crates, the boss had those, and the gate won't shut.",
+                        } },
+                    { as = { faction = {"dolg", "army"} },
+                      rus = {
+                          "Задача выполнена, $place закрепились. Крыша течёт. Нас семеро, и кто этот сарай охранять будет, непонятно.",
+                          "Докладываю: бой окончен, $place наши. Ворота не закрываются. Сколько человек на пост и когда меня сменят?",
+                      },
+                      eng = {
+                          "Task fulfilled, we're dug in $place. Roof leaks. There's seven of us, and who's to guard this shed isn't clear.",
+                          "Reporting: fighting over, our men are $place. The gate won't close. How many on post, and when do I get relieved?",
+                      } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "Победа, ура. $place теперь мы, крыша только течёт. Достал бутылку, а пить не с кем. Стоит открытая.",
+                            "Ну всё, чуваки, победили. Сидим $place, ворота не закрываются. Я думал, отмечать будем, а все по углам разошлись.",
+                        },
+                        eng = {
+                            "Victory, hooray. It's us $place now, only the roof leaks. I got a bottle out and there's nobody to drink with.",
+                            "Well, dudes, we won. We're $place, gate won't shut. I thought we'd celebrate, and they've all gone off to a corner.",
+                        } },
+                },
+            },
+            {   -- they have not
+                tells = true,
+                rus = {
+                    "Всё, кончилось, идём обратно. Ящики те же, ямы те же. Только на ящик теперь по двое, а было по четверо.",
+                    "Отвоевались, домой идём. Груз весь обратно несём, даже не открывали. Народу меньше, меняться не с кем.",
+                    "Отошли мы. Те же ящики, та же дорога, яма у поворота на месте. Туда нас больше шло.",
+                },
+                eng = {
+                    "It's over, we're going back. Same crates, same potholes. Only it's two men to a crate now, it used to be four.",
+                    "Done fighting, going home. Carrying the whole load back, never opened it. Fewer of us, nobody to swap with.",
+                    "We've pulled back. Same crates, same road, that pothole by the turn's still there. There were more of us going out.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Старшие помирились, руки пожали. А за моих пацанов кто ответит? Я пока просто спрашиваю.",
+                          "Сказали, отбой, бугры договорились. А за пацанов мне теперь с кого получить? С этих, выходит, нельзя?",
+                      },
+                      eng = {
+                          "The bosses made up, shook hands on it. And who answers for my lads? I'm only asking for now.",
+                          "They said stand down, the bosses settled it. So who pays me for my lads now? Not this lot any more, is that it?",
+                      } },
+                    { as = { faction = {"dolg", "army"} },
+                        rus = {
+                            "Приказано отойти. В рапорте написали, что отход плановый. Я плана не видел, но подпись моя там стоит.",
+                            "Вернулись на исходную. По бумагам отошли планово. Про людей там отдельный лист, его ещё не заполнили.",
+                        },
+                        eng = {
+                            "Ordered to withdraw. The report says it was planned. I never saw a plan, but my signature's on it.",
+                            "Back at the start line. On paper it was a planned withdrawal. There's a separate sheet for the men, not filled in yet.",
+                        } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "Ну, погуляли, пришли домой. Война закончилась, можно... Не, не смешно. Откройте кто-нибудь, нас тут мало.",
+                            "Сходили прогуляться, называется. Хотел пошутить что-нибудь, а не выходит. Кто сегодня дежурный?",
+                        },
+                        eng = {
+                            "Well, we went for a walk, we came home. War's over, now we can... no, not funny. Somebody open up.",
+                            "Some walk that was, man. I wanted to make a joke and it won't come. Who's on duty today?",
+                        } },
+                },
+            },
+        },
+        { who = "digger", to = "mover", after = {"4m", "15m"},
+          rus = {
+              "Раз кончилось, слушай. Трое ваших у канавы, на нашей стороне. Земля сегодня мягкая. Придёте или нам копать?",
+              "Ты скажи, что с вашими делать. Трое у канавы, с нашей стороны. Копать сами будете или мы? Земля сегодня мягкая.",
+              "Вы там своих считали? Трое у нашей канавы. Пахнет уже. Сегодня земля мягкая, сами придёте или как?",
+          },
+          eng = {
+              "If it's over, listen. Three of yours are by the ditch, our side. Ground's soft today. You coming or do we dig?",
+              "Tell me what to do with yours. Three by the ditch, our side. Will you dig or do we? The ground's soft today.",
+              "Did you count your people? Three by our ditch. It smells already. Ground's soft today, are you coming or what?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Э, вояки. Трое ваших у канавы, на нашей стороне. Я чужих бесплатно закапывать не нанимался. Земля мягкая, придёте?",
+                      "Тут трое ваших, у канавы. Сами придёте или мы? Земля мягкая, но спина у меня своя, это денег стоит.",
+                  },
+                  eng = {
+                      "Hey, soldier boys. Three of yours by the ditch, our side. I don't bury strangers for free. Ground's soft, you coming?",
+                      "Three of yours here, by the ditch. You coming or do we do it? Ground's soft, but it's my back and that costs.",
+                  } },
+              { as = { faction = {"dolg", "army"} },
+                  rus = {
+                      "Сообщаю: у канавы, на нашей стороне, трое ваших. Грунт мягкий, срок до вечера. Придёте или хороним сами?",
+                      "Уведомляю официально. Трое ваших, у канавы. До вечера можете прийти. Потом копаем сами, пока земля мягкая.",
+                  },
+                  eng = {
+                      "For your information: three of yours by the ditch, our side. Ground is soft, you have until evening. Coming, or do we bury them?",
+                      "Official notice. Three of yours, by the ditch. You may come until evening. After that we dig, while the ground is soft.",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "Чувак, трое ваших у нашей канавы. Одну яму я уже выкопал, все руки в мозолях. Вы придёте или мне дальше копать?",
+                      "Трое ваших тут, у канавы. Земля мягкая, а лопата дрянь, я руки стёр. Вы идёте или опять я?",
+                  },
+                  eng = {
+                      "Dude, three of yours by our ditch. I dug one hole already, my hands are all blisters. You coming or do I keep digging?",
+                      "Three of yours here, by the ditch. Ground's soft, but the spade's garbage and my hands are raw. You coming, or me again?",
+                  } },
+          } },
+        { to = "digger", after = {"5m", "25m"},
+          rus = {
+              "Там длинного среди них нет? С верёвкой вместо ремня. Мужики просили узнать.",
+              "А один высокий был, верёвкой подпоясан? Это не мне, у нас тут спрашивают.",
+              "Меня просили уточнить. Один из трёх не длинный такой, вместо ремня верёвка? Сосед чей-то по нарам.",
+          },
+          eng = {
+              "There isn't a tall one with them, is there? Rope for a belt. The lads asked me to find out.",
+              "Was one of them tall, with a rope round his waist? It's not for me, people here are asking.",
+              "I was asked to check. One of the three, is he tall, rope instead of a belt? Someone's bunk neighbour.",
+          } },
+        { who = "digger", to = "mover", after = {"2m", "10m"},
+          rus = {
+              "Был такой. Его вчера закопали, отдельно, где повыше. Кепка на палке висит. Двое ещё там.",
+              "Длинный? Этого вчера похоронили, не со всеми. Палку воткнули, кепку повесили. Двое пока у канавы.",
+              "С верёвкой, да. Ему вчера отдельную яму сделали, длинный больно. Кепка на палке. Двоих ещё не трогали.",
+          },
+          eng = {
+              "There was. We buried him yesterday, on his own, higher up. His cap's on a stick. The other two are still there.",
+              "The tall one? Buried him yesterday, apart. Put a stick in and hung his cap on it. Two are still by the ditch.",
+              "With the rope, yeah. He got his own hole yesterday, he was that long. Cap's on a stick. The two others we haven't touched.",
+          } },
+        {
+            {
+                to = "digger", after = {"3m", "20m"}, when = { mover = { loyalty = 5 } },
+                rus = {
+                    "Я приду. Один, со своей лопатой. Двоих тоже закопаю. Ты там скажи своим, чтоб не стреляли.",
+                    "Сам подойду, не копайте. Лопата есть, тех двоих тоже уложу. Только пусть ваши не палят, я один.",
+                    "Ладно, сейчас выйду. Один, лопату возьму. И остальных сделаю, раз уж иду. Стрелять не будете?",
+                },
+                eng = {
+                    "I'll come. On my own, with my own spade. I'll bury the other two as well. Tell your people not to shoot.",
+                    "I'll come myself, don't dig. I've got a spade, I'll see to those two as well. Just don't let your lot open up.",
+                    "All right, I'm setting out. Just me and a spade. I'll do the others too, since I'm coming. You won't shoot?",
+                },
+                does = { {"visit", "mover", "digger"}, {"tie", "mover", "digger", 12} },
+                lines = {
+                    { who = "digger", to = "mover", after = {"1m", "6m"},
+                      rus = {
+                          "Иди со стороны дороги, кустами не надо. Лопату над головой держи. Часовому я сказал.",
+                          "Заходи снизу, вдоль канавы. Тряпку белую на лопату намотай. У нас часовой молодой, нервный.",
+                          "От дороги иди, там тебя видно. Лопату в правую руку и вверх. Я сам у канавы постою.",
+                      },
+                      eng = {
+                          "Come from the road, don't use the bushes. Hold the spade over your head. I've told the sentry.",
+                          "Come up from below, along the ditch. Tie a white rag round the spade. Our sentry's young, he's jumpy.",
+                          "Come from the road, we can see you there. Spade in your right hand and up. I'll stand by the ditch myself.",
+                      } },
+                },
+            },
+            {
+                to = "digger", after = {"3m", "20m"},
+                rus = {
+                    "Это к командирам, я не решаю. Послать мне некого. Палку только не убирайте, ладно?",
+                    "Не знаю, у нас никого свободного. Пусть старшие договорятся. А палку с кепкой оставьте как есть.",
+                    "Мне людей не дадут, пусть начальство решает. Копайте сами. И палку ту не трогайте, я передам, кто спрашивал.",
+                },
+                eng = {
+                    "That's for the commanders, I don't decide. I've got nobody to send. Just don't take the stick away, all right?",
+                    "I don't know, nobody's free here. Let the bosses sort it out. And leave the stick with the cap how it is.",
+                    "They won't give me men, let the brass decide. You dig. And don't touch that stick, I'll tell the ones who asked.",
+                },
+                does = { {"tie", "digger", "mover", -8} },
+            },
+        },
+    },
+}

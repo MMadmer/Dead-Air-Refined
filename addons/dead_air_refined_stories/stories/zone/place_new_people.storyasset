@@ -1,0 +1,209 @@
+-- People have settled in an empty place; a neighbour asks who they are, because his potatoes are buried behind their fence.
+return {
+    story = 1,
+    on = "place_settled",
+    loud = 35,
+    rest = "2d",
+    cast = {
+        neighbour = { part = {"saw", "heard", "told"}, no = { fellow = "doer" } },
+        doer = {},
+    },
+    lines = {
+        { to = "doer", tells = true, stirs = { {"trade", chance = 20, most = 2, reach = "8h"} },
+          rus = {
+              "Смотрю, $place опять дым из трубы. Кто там поселился? Надолго? Они вообще спрашивают перед тем, как стрелять?",
+              "Утром дым увидел $place. Кто там теперь? Надолго встали? И как у них насчёт сначала спросить, потом стрелять?",
+              "Опять $place дымок. Кто такие, сколько их, и стреляют они сразу или сначала спрашивают?",
+          },
+          eng = {
+              "I see smoke from the chimney $place again. Who's moved in? For long? Do they ask before they shoot?",
+              "Saw smoke $place this morning. Who's there now? Staying long? And do they ask first or shoot first?",
+              "Smoke again $place. Who are they, how many, and do they shoot first or ask?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "С кем имею честь, кто это $place поселился? Это я так, по-доброму. И вы ни с кем не говорили перед тем, как туда зайти?",
+                    "Кто такие будете? И прежде чем встали $place, с кем-то советовались или сами решили?",
+                    "Интересно, кто к нам пожаловал. Вы, прежде чем $place селиться, у кого-то спрашивали?",
+                },
+                eng = {
+                    "And who do I have the honour of addressing $place? Just asking nicely. And did you speak to anyone before moving in?",
+                    "Who are you then? Before you settled $place, did you clear it with anyone or just decide?",
+                    "Interesting, who's moved in. Did you ask anyone before settling $place?",
+                } },
+              { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "Кто $place стоит, назовитесь. Сколько вас, чем вооружены. Отвечать быстро.",
+                      "Кто такие $place, сколько человек, какое оружие? Доложите коротко, без воды.",
+                  },
+                  eng = {
+                      "You men $place, identify yourselves. How many, what weapons. Answer quickly.",
+                      "Who are you $place, how many men, what weapons? Report briefly, no chatter.",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "О, $place соседи! С новосельем. Вы как вообще, весёлые или скучные?",
+                      "Ну, привет. Заселились $place, значит. А вы там не заскучаете, народ?",
+                  },
+                  eng = {
+                      "Oh, neighbours $place! Happy housewarming. Are you fun or a boring lot?",
+                      "Hey. Settled in $place, then. You lot going to be any fun?",
+                  } },
+              { as = { rank = "novice" },
+                  rus = {
+                      "Это вы $place теперь? Я там просто мимо хожу, иногда. Редко совсем. Ничего, что я рядом появляюсь?",
+                      "Я не лезу, только мимо. Вы не против, если я $place изредка проходить буду?",
+                  },
+                  eng = {
+                      "Is that you $place now? I just walk past there now and then. Very rarely. That's all right, me being around?",
+                      "I don't come in, only pass by. You don't mind if I'm $place once in a while?",
+                  } },
+              { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Вы там $place ставни не жгите, под крыльцом дрова лежат. И кто будете?",
+                      "Вижу, $place люди. Под крыльцом дрова, не сжигайте на растопку ставни. А сами-то кто?",
+                  },
+                  eng = {
+                      "You lot $place, don't burn the shutters, there's wood under the porch. And who are you?",
+                      "I see there's people $place. Wood under the porch, don't use the shutters for kindling. And who might you be?",
+                  } },
+          } },
+        { who = "doer", to = "neighbour", after = {"3m", "15m"},
+          rus = {
+              "Обычные люди, зимовать думаем. А тебе что с этого?",
+              "Мы тут просто живём, если до весны дотянем. Чего хотел-то?",
+              "Да так, свои. Пока поживём. Ты что-то спрашивал?",
+          },
+          eng = {
+              "Ordinary people, hoping to winter here. What's it to you?",
+              "We just live here, if we last till spring. What do you want?",
+              "Just folk. We'll stay for now. Did you want something?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Люди серьёзные, отдыхаем. А что уважаемый так беспокоится?",
+                      "Мы люди скромные, сидим тихо. Чего тебе, папаша?",
+                      "Отдыхающие мы. Что тебя так заинтересовало, добрый человек?",
+                  },
+                  eng = {
+                      "Respectable people, resting. Why's the good man so worried?",
+                      "Quiet folk, sitting still. What's your problem, grandad?",
+                      "We're resting. Why so interested, friend?",
+                  } },
+              { as = { faction = {"dolg"} },
+                  rus = {
+                      "Пост «Долга». Первое предупреждение, потом стреляем. Говори, что надо.",
+                      "Это пост «Долга». Стой и докладывай, зачем пришёл. Стреляем после окрика.",
+                  },
+                  eng = {
+                      "Duty post. First warning, then we shoot. Say what you want.",
+                      "This is a Duty post. Stop and report your business. We shoot after the warning.",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "Стреляем только если будят. Ну, что там у тебя?",
+                      "Да расслабься. Мы не злые, пока спим. Чего хотел?",
+                  },
+                  eng = {
+                      "We only shoot if woken up. So what is it?",
+                      "Relax. We're no trouble while we're asleep. What do you need?",
+                  } },
+              { as = { faction = {"army"} },
+                  rus = {
+                      "Военный объект. Кто спрашивает и с какой целью?",
+                      "Здесь военнослужащие. Назови себя и причину обращения.",
+                  },
+                  eng = {
+                      "Military object. Who is asking and for what purpose?",
+                      "Soldiers posted here. State your name and reason for approaching.",
+                  } },
+              { as = { faction = {"killer"} },
+                  rus = {
+                      "Рабочие люди, никого не трогаем. Какие вопросы?",
+                      "Мы делаем свою работу. Что надо?",
+                  },
+                  eng = {
+                      "Working people, bothering nobody. What's the question?",
+                      "We're doing a job. What do you want?",
+                  } },
+              { as = { faction = {"ecolog", "csky"} },
+                  rus = {
+                      "Мы тут тихо, с приборами. Сколько нас, не скажу. У вас что-то срочное?",
+                      "Люди с инструментами, живём потихоньку. Сколько нас, не спрашивайте. Что вам нужно?",
+                  },
+                  eng = {
+                      "We're quiet here, with instruments. How many we are, I won't say. Is it urgent?",
+                      "People with tools, living quietly. Don't ask how many. What do you need?",
+                  } },
+          } },
+        { to = "doer", after = {"2m", "9m"},
+          rus = {
+              "Да я к тому, у меня яма с картошкой за вашим забором. Три ведра. Я до рассвета прихожу. Не примите за кого другого.",
+              "Тут такое дело, за забором моя яма. Три ведра картошки. Я затемно прихожу. Только не подумайте лишнего.",
+              "Я рано подхожу, до солнца. У меня за вашим забором яма, три ведра. Я не вор, не подумайте.",
+          },
+          eng = {
+              "The thing is, my potato pit is behind your fence. Three buckets. I come before dawn. Don't take me for someone else.",
+              "Look, behind your fence is my pit. Three buckets of potatoes. I come before light. Don't think the wrong thing.",
+              "I come early, before sunrise. My potato pit is behind your fence, three buckets. I'm no thief, don't think that.",
+          } },
+        {
+            {
+                who = "doer", to = "neighbour", after = {"3m", "20m"}, when = { doer = { greed = 15 } },
+                rus = {
+                    "За забором теперь наше. Спасибо, что сказал, где. Половину можешь взять, остальное мы сами.",
+                    "Если за забором, значит, наше. Покажу ребятам. Половину разрешаю взять, не больше.",
+                    "Теперь это наша территория. Половину ямы забирай, остальное нам. Ещё спасибо, что дорогу показал.",
+                },
+                eng = {
+                    "Behind the fence is ours now. Thanks for telling us where. You can take half, the rest is ours.",
+                    "If it's behind the fence, it's ours. I'll tell the lads. Half is all you take, no more.",
+                    "This is our ground now. Take half the pit, the rest is ours. Thanks for showing us the way.",
+                },
+                does = { {"tie", "neighbour", "doer", -14} },
+                lines = {
+                    { who = "neighbour", to = "doer", after = {"2m", "10m"},
+                      rus = {
+                          "Одно ведро из трёх, не половину. И сам себя ругаю, что вообще сказал.",
+                          "Ведро отдам, а не половину. Дурак я, что язык распустил.",
+                          "Одно ведро вам, и то много. Зачем я только про яму заикнулся.",
+                      },
+                      eng = {
+                          "One bucket out of three, not half. And I curse myself for saying anything.",
+                          "A bucket goes, not half. Idiot that I am for opening my mouth.",
+                          "One bucket for you, and that's generous. Why did I even mention the pit?",
+                      } },
+                },
+            },
+            {
+                who = "doer", to = "neighbour", after = {"3m", "20m"},
+                rus = {
+                    "Скажу часовому, чтобы открыл. Ты у угла кашляй погромче, чтобы не подстрелили. Картошка хоть хорошая?",
+                    "Часовому передам, будешь заходить. Угол обходи и кашляни. Картошка-то не гнилая?",
+                    "Ладно, предупрежу на воротах. Только у угла не молчи, кашляни. Картошка у тебя как, нормальная?",
+                },
+                eng = {
+                    "I'll tell the sentry to let you in. Cough loud at the corner so you don't get shot. Potatoes any good?",
+                    "Telling the guard to expect you. Go round the corner, give a cough. Potatoes not rotten?",
+                    "Fine, I'll warn the gate. Only don't go quiet round the corner, cough. How are the potatoes?",
+                },
+                does = { {"tie", "neighbour", "doer", 10} },
+                lines = {
+                    { who = "neighbour", to = "doer", after = {"2m", "12m"},
+                      rus = {
+                          "Подмороженная малость. А вам на заметку: из колодца не пейте, те, кто до вас были, неделю животом мучились.",
+                          "Чуть прихватило морозом. И учтите: воду из колодца не пейте, прежние хозяева с неё неделю болели.",
+                          "Немного подмёрзла. Заодно: в колодец не лезьте, до вас от него двое неделю не вставали.",
+                      },
+                      eng = {
+                          "A bit frostbitten. And don't drink from the well, those before you had stomach trouble for a week.",
+                          "Caught a little frost. And mind you, don't drink from the well, the last lot were sick a week from it.",
+                          "Some are frozen. Also, stay off the well, two before you couldn't get up for a week after it.",
+                      } },
+                },
+            },
+        },
+    },
+}

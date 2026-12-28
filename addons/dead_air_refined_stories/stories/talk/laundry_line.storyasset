@@ -1,0 +1,59 @@
+-- A novice hung his washing on the alarm wire, and it turns out who was standing there when the shots were fired.
+return {
+    story = 1,
+    loud = 50,
+    cast = {
+        old = { faction = {"stalker"}, rank = {"experienced", "veteran"} },
+        novice = { faction = {"stalker"}, rank = "novice", no = { with = "old" } },
+    },
+    lines = {
+        {
+            rus = "Мужики, кто вчера ночевал, признавайтесь: чьи длинные подштанники на проволоке висят, синие, с заплаткой?",
+            eng = "Lads, anyone who slept here last night, own up: whose long johns are those on the wire, the blue ones with the patch?" },
+        { who = "novice", to = "old", after = {"2m", "6m"},
+            rus = "Мои! О, нашлись. А второй носок там рядом не висит? Я его тоже туда вешал.",
+            eng = "Mine! Oh, they turned up. Is the other sock hanging there too? I hung it there as well." },
+        { to = "novice", after = {"1m", "4m"},
+            rus = "А как думаешь, проволока эта зачем и банки пустые на ней?",
+            eng = "And what do you reckon the wire is for, and the empty tins on it?" },
+        { who = "novice", to = "old", after = {"1m", "3m"},
+            rus = "Так это... бельё сушить? А банки, я думал, от птиц.",
+            eng = "For drying clothes? The tins I thought were for birds." },
+        { to = "novice", after = {"1m", "4m"},
+          rus = "Ну вот. А в три ночи из-за твоих подштанников одиннадцать мужиков на полу лежали, повар в золу зарылся.",
+          eng = "There we are. And at three in the morning eleven men lay down on the floor because of your long johns, and the cook dived into the ash." },
+        { who = "novice", to = "old", after = {"2m", "5m"},
+          rus = "Ой... да, в три начало капать, я выскочил снять, а тут стрельба. Я остальное и бросил, простите.",
+          eng = "Oh... yeah, it started dripping at three, I ran out to take it in, and then there was shooting. I left the rest and bolted, sorry." },
+        { to = "novice", after = {"6m", "20m"},
+            rus = "Так, хорош. Ты когда к проволоке выскочил, с какой стороны столба был?",
+            eng = "Right, that's enough. When you ran out to the wire, which side of the post were you on?" },
+        { who = "novice", to = "old", after = {"1m", "3m"},
+          rus = "У самой проволоки, рубашку белую снимал. А чего? В ней вот две дыры теперь. Моль, что ли?",
+          eng = "Right by the wire, with the white shirt in my hands. Why? Look, it's got two holes in it now. Have you got moths here or what?" },
+        {
+            {   -- he says it
+                to = "novice", after = {"8m", "25m"}, when = { old = { loyalty = 0 } },
+                rus = "Рубаха... это я в неё два раза и пальнул. Белое в темноте показалось. Я тебе рубаху должен.",
+                eng = "That shirt... I put two rounds in it. It looked white in the dark. I owe you a shirt.",
+                does = { {"tie", "old", "novice", 14}, {"visit", "old", "novice"} },
+                lines = {
+                    { who = "novice", to = "old", after = {"5m", "15m"},
+                      rus = "Ого... ну хоть не в меня. Слушай, а второй носок так и не нашёлся?",
+                      eng = "Oh... well, at least it wasn't me. Listen, did that other sock ever turn up?" },
+                },
+            },
+            {   -- he does not
+                to = "novice", after = {"8m", "25m"},
+                rus = "Моль, да. В общем, так: к проволоке ночью больше не подходишь, ни на какой стоянке. Понял? Верёвки три метра тебе отрежу.",
+                eng = "Moths, yes. Right, here's the thing: you don't go near a wire at night again, at any camp. Understood? I'll cut you three metres of rope.",
+                does = { {"tie", "novice", "old", 8} },
+                lines = {
+                    { who = "novice", to = "old", after = {"1m", "3m"},
+                        rus = "Спасибо за верёвку, правда! А с молью тут как борются? Ну, чтобы больше такого.",
+                        eng = "Thanks for the rope, really! So how do you deal with moths here? Just so it doesn't happen again." },
+                },
+            },
+        },
+    },
+}

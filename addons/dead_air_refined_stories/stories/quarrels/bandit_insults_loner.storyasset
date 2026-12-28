@@ -1,0 +1,62 @@
+-- A bored young bandit insults the loners at their fires, and one of them remembers him from the queue at the medic's.
+return {
+    story = 1,
+    loud = 50,
+    cast = {
+        pup = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+        loner = { faction = {"stalker"}, rank = {"experienced", "master"} },
+        buddy = { faction = {"bandit"}, rank = {"novice", "experienced"}, later = true },
+    },
+    lines = {
+        {
+            rus = "Чё расселись у костров? Тушёнкой вашей за версту несёт. Кто-нибудь тут вообще разговаривает?",
+            eng = "What are you all sitting round the fires for, eh? Can smell your stewed meat from miles off. Anybody here actually talk?" },
+        { to = "loner", after = {"4m", "12m"},
+            rus = "Э, $loner.last! Штаны с помойки снял? Тебе ж под пятьдесят, а всё по кустам шаришься.",
+            eng = "Hey, $loner.last! Where'd you get those trousers, off a tip? You're what, fifty, and still crawling round the bushes?" },
+        { who = "loner", to = "pup", after = {"3m", "9m"},
+            rus = "Как рука-то? Швы держат?",
+            eng = "How's the hand? Stitches holding?" },
+        { to = "loner", after = {"1m", "2m"},
+            rus = "Какая рука? Ты меня с кем-то путаешь. Я к медику вообще не заходил.",
+            eng = "What hand? You've got the wrong man. I never went to any medic." },
+        { who = "loner", to = "pup", after = {"1m", "4m"},
+          rus = "У медика на лавке. Ты за рукав меня держал. Не стыдись, все воют, когда зашивают.",
+          eng = "On the bench at the medic's. You held onto my sleeve. Nothing to be ashamed of, everybody howls when they stitch you." },
+        { to = "loner", after = {"4m", "12m"},
+            rus = "Ты же обещал.",
+            eng = "You promised." },
+        { who = "buddy", to = "pup", after = {"1m", "4m"},
+            rus = "Так ты, выходит, зубы сцепил? А четверо с ножами где были? Расскажи, как ты их раскидал.",
+            eng = "So you did grit your teeth then? And where were the four with knives, eh? Go on, tell us how you took them.",
+          does = { {"tie", "pup", "buddy", -8} } },
+        {
+            {   -- the loner is ashamed
+                who = "loner", after = {"2m", "8m"}, when = { loner = { loyalty = 0 } },
+                rus = "Не, мужики, обознался я. То другой пацан был, рыжий. Света там мало, не разглядел.",
+                eng = "No, lads, my mistake. It was another kid, a ginger one. It was dark there, couldn't see right.",
+                does = { {"tie", "pup", "loner", 10} },
+                lines = {
+                    { who = "pup", to = "loner", after = {"30m", "2h"},
+                        rus = "И чего тебе за это надо? Сколько?",
+                        eng = "What do you want for that, then? How much?" },
+                    { who = "loner", to = "pup", after = {"2m", "9m"},
+                      rus = "Ничего не надо. В четверг швы снимать, сам не дёргай.",
+                      eng = "Nothing. Stitches come out Thursday. Don't pull at them yourself." },
+                },
+            },
+            {   -- the loner has had enough
+                who = "loner", to = "pup", after = {"1m", "4m"},
+                rus = "Я обещал пацану, который сидел тихо. А ты, когда шили, мамку звал.",
+                eng = "I promised a kid who sat quiet. You were yelling for your mum while they sewed you.",
+                does = { {"bond", "pup", "loner", "foe"}, {"tie", "pup", "loner", -20} },
+                lines = {
+                    { who = "pup", to = "loner", after = {"1h", "5h"},
+                      rus = "Ты где ночуешь обычно?",
+                      eng = "Where do you usually sleep?",
+                      does = { {"remember", "threat", "pup", "loner"} } },
+                },
+            },
+        },
+    },
+}

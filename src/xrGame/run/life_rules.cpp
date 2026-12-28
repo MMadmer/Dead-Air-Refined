@@ -698,6 +698,8 @@ void read_limits(Reader& reader)
         {"party_most", &limit.party_most}, {"air_stories", &limit.air_stories}, {"air_talks", &limit.air_talks}};
     for (const auto& [key, value] : counts)
         row.count(key, *value, 0, many);
+    row.flag("air_enemies", limit.air_enemies);
+    row.flag("manners", limit.manners);
     row.count("entries_kept", limit.entries_kept, 0, Limits::entries);
     row.count("caravan_people", limit.caravan_people, 1, many);
     row.count("hostile_below", limit.hostile_below, -many, many);

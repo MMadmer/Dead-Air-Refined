@@ -1,0 +1,193 @@
+-- In a storm a man cried out that he had burnt his neighbour's letters, and now the neighbour wants to know about it.
+return {
+    story = 1,
+    on = "storm",
+    loud = 50,
+    rest = "3d",
+    when = { ago = {"5m", "10h"} },
+    cast = {
+        ear = { days = 30 },
+        raver = { with = "ear", days = 30 },
+    },
+    lines = {
+        { to = "raver",
+          rus = {
+              "У меня тоже башка раскалывается. Но ты мне скажи, что это было про письма? Ты там на полу кричал.",
+              "Отпустило вроде? Меня тоже. Слушай, а про какие письма ты орал, пока нас корёжило?",
+              "Лежи, не вставай, я тоже лежу. Один вопрос. Ты там про письма чего-то кричал, это ты про что?",
+          },
+          eng = {
+              "My head's splitting too. But what was that about letters? You were shouting it, down on the floor.",
+              "Has it let go of you? Same here. What letters were you yelling about while it had us?",
+              "Stay down, I'm lying here too. One question. You were shouting something about letters, what was that?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "В шторм чего только не скажешь, за это не спрашивают. А вот про письма повтори. Я, может, не расслышал.",
+                    "Кричали все, я без предъяв. Только ты там письма помянул, пачку целую. Повтори-ка, будь добр.",
+                },
+                eng = {
+                    "A man says all sorts in a storm, it doesn't count. But say the bit about the letters again. Maybe I misheard.",
+                    "Everyone was shouting, no quarrel. Only you mentioned some letters, a whole packet. Say that again for me, be so kind.",
+                } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "Ладно, спишем на контузию, все орали. Но про письма я чётко слышал. Это какие письма?",
+                    "После такого спроса нет. Только про письма ты орал на всю комнату. Чьи письма-то?",
+                },
+                eng = {
+                    "Fine, put it down to concussion, everyone was yelling. But I heard the part about the letters loud and clear. What letters?",
+                    "Nobody's to blame after a thing like that. But you were yelling about letters for the whole room. Whose letters?",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "Кто что кричал, я докладывать не буду. Спрашиваю по-товарищески. Что там было про письма?",
+                    "В рапорт это не пойдёт, слово даю. Но ты кричал про письма, и я услышал. Объяснишь?",
+                },
+                eng = {
+                    "I won't be reporting who shouted what. I'm asking as a comrade. What was that about the letters?",
+                    "This isn't going in any report, you have my word. But you were shouting about letters and I heard it. Care to explain?",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "Чувак, мы сегодня все красавцы были. Я, говорят, маму звал. Но письма твои у меня из головы не идут, это ты о чём?",
+                    "Мэн, без обид, орали все. Только ты про письма орал, и я теперь лежу и думаю. Что за письма?",
+                },
+                eng = {
+                    "Dude, we were all beautiful today. They say I called for my mum. But those letters, man, what was that about?",
+                    "No offence, man, everyone was yelling. Only you yelled about letters, and now I'm lying here thinking. What letters?",
+                } },
+              { as = { tie = { raver = 30 } },
+                rus = {
+                    "Сейчас воды тебе принесу, лежи. Ты только скажи сначала, что это было про письма?",
+                    "Живой? Кружку найду и приду, встать пока не могу. Слушай, а письма какие? Ты про них раза три крикнул.",
+                },
+                eng = {
+                    "I'll bring you water in a minute, stay down. Just tell me first, what was that about the letters?",
+                    "You alive? I'll find a mug and come over, can't stand up yet. What letters, though? You shouted it three times.",
+                } },
+          } },
+        { who = "raver", to = "ear", after = {"4m", "20m"},
+          rus = {
+              "Какие письма, у меня в ушах звенит. Все орали. Я вон какую-то Лену звал, а у меня Лены сроду не было.",
+              "Не помню ничего, хоть режь. В ушах звон. Лену, говорят, какую-то звал. Кто такая, понятия не имею.",
+              "Да мало ли кто что орал. Голова гудит, в ушах свист. Я там и Лену какую-то звал, и ничего.",
+          },
+          eng = {
+              "What letters, my ears are ringing. Everyone was yelling. I called for some Lena, and I've never known a Lena.",
+              "I don't remember a thing. My ears are ringing. They say I was calling for some Lena. No idea who that is.",
+              "Who cares what anybody yelled. My head's humming. I was shouting for some Lena too, and so what.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "С человека за бред не спрашивают, сам знаешь. Я там Лену какую-то звал. Мне теперь и за Лену ответить?",
+                    "Ты за слова в шторм предъявить хочешь? Нехорошо. Я и Лену какую-то кричал, спроси ещё, кто такая.",
+                },
+                eng = {
+                    "You don't ask a man about his ravings, you know that. I was calling for some Lena. Do I have to answer for Lena as well?",
+                    "You want to hold me to what I said in a storm? That's not nice. I was yelling for some Lena too, ask me who she is.",
+                } },
+              { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Был не в себе, не помню. Говорят, Лену какую-то звал. Предлагаю вопрос закрыть.",
+                    "За то, что в шторм кричал, не отвечаю. Я и Лену какую-то звал, а жена у меня Вера. Давай закроем, а?",
+                },
+                eng = {
+                    "I wasn't myself, I don't remember. They tell me I was calling for some Lena. I suggest we close the matter.",
+                    "I don't answer for what I shout in a storm. I called for some Lena, and my wife's Vera. Let's drop it, okay?",
+                } },
+          } },
+        { to = "raver", after = {"2m", "9m"},
+          rus = {
+              "Остальные чушь несли. А ты по порядку рассказывал. Пачка, верёвочка, дрова сырые, печка.",
+              "Лена Леной. Только ты подробно говорил. Что дрова сырые были, что верёвочку развязал и всю пачку в печку.",
+              "Другие просто выли. Ты сказал, дрова сырые, пачка верёвочкой перевязана, печка. Откуда ты про верёвочку знаешь?",
+          },
+          eng = {
+              "The others were talking rubbish. You told it in order. A packet, a bit of string, wet wood, the stove.",
+              "Never mind Lena. You went into detail. The wood was wet, you undid the string, and the packet went in the stove.",
+              "The others just howled. You said wet wood, a packet tied with string, the stove. How do you know about the string?",
+          } },
+        { who = "raver", to = "ear", after = {"2m", "9m"},
+          rus = {
+              "Погаси экран, а? Глаза режет, сил нет. Потом про письма поговорим, когда голова пройдёт.",
+              "Слушай, убери ты свет этот, мне прямо в глаз светит. Давай завтра, я сейчас двух слов не свяжу.",
+              "Выключи, пожалуйста, экран. Меня сейчас вывернет. Отлежимся, тогда и спросишь.",
+          },
+          eng = {
+              "Put that screen out, will you? It's cutting my eyes. We'll talk about the letters when my head's better.",
+              "Listen, take that light away, it's right in my eye. Let's do it tomorrow, I can't put two words together.",
+              "Switch the screen off, please. I'm going to be sick. Let me lie here a while, then you can ask.",
+          } },
+        {
+            {   -- he cannot keep it up
+                who = "raver", to = "ear", after = {"15m", "1h"}, when = { raver = { loyalty = 0 } },
+                rus = {
+                    "Тогда холода стояли, помнишь? Сухого ничего не было, мужики синие лежали. Я сверху по одному брал и совал.",
+                    "Ладно. Я их взял, в холода ещё. Дрова не разгорались, двое у нас уже не отвечали. Думал, пары штук хватит.",
+                    "Я сжёг. В холода, когда дрова мокрые привезли. Все синие сидели, и ты тоже синий был. Сверху брал, по одному.",
+                },
+                eng = {
+                    "It was freezing then, remember? There was nothing dry, the lads were lying there blue. I took them off the top, one at a time.",
+                    "All right. I took them, back in the cold. The wood wouldn't catch, two of us weren't answering. I thought a couple would do.",
+                    "I burned them. In the cold, when they brought us wet wood. Everyone was blue, you were blue too. Took them from the top, one by one.",
+                },
+                does = { {"tie", "ear", "raver", -15} },
+                lines = {
+                    { to = "raver", after = {"5m", "30m"},
+                      rus = {
+                          "Там одно было с рисунком. Домик нарисован. Его тоже?",
+                          "А с домиком? Там на одном листе домик был, карандашом. Он где в пачке лежал?",
+                          "Мне одно скажи. Рисунок там был детский, дом с трубой. Тоже в печку?",
+                      },
+                      eng = {
+                          "There was one with a drawing. A little house. That one too?",
+                          "And the one with the house? One sheet had a little house on it, in pencil. Where was it in the packet?",
+                          "Just tell me one thing. There was a kid's drawing, a house with a chimney. Did that go in the stove?",
+                      } },
+                    { who = "raver", to = "ear", after = {"1m", "4m"},
+                      rus = {
+                          "Этот у меня. В полевой сумке лежит. Я не знал, как его отдать, ты бы сразу про остальные спросил.",
+                          "Домик целый. Не смог я его. В полевой сумке ношу с тех пор, отдать-то его без остальных как?",
+                          "Он у меня, в полевой сумке, за картой. Сто раз хотел тебе сунуть. А что бы я сказал?",
+                      },
+                      eng = {
+                          "I've got that one. It's in my map case. I didn't know how to give it to you, you'd have asked about the rest.",
+                          "The house is safe, I couldn't do it. It's been in my map case ever since. How do I give it back without the others?",
+                          "It's with me, in the map case, behind the map. I wanted to slip it to you a hundred times. What would I have said?",
+                      },
+                      does = { {"tie", "ear", "raver", 5} } },
+                },
+            },
+            {   -- he can
+                who = "raver", to = "ear", after = {"5m", "25m"},
+                rus = {
+                    "Это шторм за меня говорил. Потерялись они при переезде, я ж объяснял. И домик тот всё равно кривой был.",
+                    "Сколько повторять, при переезде посеяли твою пачку. Чего ты убиваешься, там дом-то нарисован какой-то косой.",
+                    "Не брал я ничего. Когда переезжали, тогда и пропали, я говорил. Тебе писем жалко или домика этого кривого?",
+                },
+                eng = {
+                    "That was the storm talking. They got lost in the move, I already told you. And that house was crooked anyway.",
+                    "How many times do I have to say it, your packet got lost when we moved. It was just some lopsided house drawn there.",
+                    "I didn't take anything, they got lost when we moved. Is it the letters you're sorry for, or that crooked little house?",
+                },
+                lines = {
+                    { to = "raver", after = {"3m", "12m"},
+                      rus = {
+                          "А про домик я никому не говорил.",
+                          "Я про рисунок никому не рассказывал. Ни тебе, ни другим.",
+                          "Погоди. Откуда ты знаешь, что там был домик? Я его никому не показывал.",
+                      },
+                      eng = {
+                          "I never told anybody about the house.",
+                          "I never told anyone there was a drawing. Not you, not the others.",
+                          "Wait. How do you know there was a house in there? I never showed it to anyone.",
+                      },
+                      does = { {"bond", "ear", "raver", "foe"}, {"tie", "ear", "raver", -20} } },
+                },
+            },
+        },
+    },
+}

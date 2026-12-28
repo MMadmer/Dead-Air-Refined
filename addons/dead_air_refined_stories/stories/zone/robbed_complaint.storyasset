@@ -1,0 +1,266 @@
+-- A robbed man complains; he is asked how much, then where, and then the robber joins in.
+return {
+    story = 1,
+    on = "robbed",
+    loud = 45,
+    rest = "2d",
+    cast = {
+        nosy = { fellow = "victim", no = { with = "victim" } },
+        victim = { no = { faction = {"army", "killer"} } },
+        doer = {},
+    },
+    lines = {
+        {
+            to = "victim",
+            rus = {
+                "Говорят, $victim.last сегодня без всего остался. Сколько сняли? И цел ли сам?",
+                "$victim.last, слышал, тебя обчистили. На сколько? И без синяков обошлось?",
+                "Слыхал, $victim.last под стволом постоял. Сколько взяли-то? Ты сам-то цел?",
+            },
+            eng = {
+                "They say $victim.last got cleaned out today. How much did they take? And is he in one piece?",
+                "$victim.last, I heard you got robbed. How much? And you got off without bruises?",
+                "Heard $victim.last got to look down a barrel. How much did they take? You all right yourself?",
+            },
+            voices = {
+                { as = { tie = { victim = 25 } },
+                  rus = {
+                      "Опять ты, $victim.last. Ну сколько на этот раз? Я же говорил, возьми кого-нибудь с собой.",
+                      "$victim.last, ну сколько? Я тебе говорил, одному не ходить. Теперь опять.",
+                  },
+                  eng = {
+                      "You again, $victim.last. Well, how much this time? I told you to take somebody with you.",
+                      "$victim.last, so how much? I told you not to go alone. And here we are again.",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Не верю. $victim.last, тебя и вдруг обчистили? Сколько унесли? И ты сказал, чей ты человек?",
+                      "Кто угодно, только не ты, $victim.last. Как это так? Сколько взяли? Ты хоть сказал, под кем ходишь?",
+                  },
+                  eng = {
+                      "I don't believe it. $victim.last, you, robbed? How much did they get? And did you tell them whose man you are?",
+                      "Anybody but you, $victim.last. How come? How much did they take? Did you at least say who you answer to?",
+                  } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "$victim.last, напиши список, что пропало. И сумму отдельно, первой строкой.",
+                        "Список нужен. И сумма. $victim.last, всё по порядку: сколько, что, когда.",
+                    },
+                    eng = {
+                        "$victim.last, write a list of what's missing. And the sum separately, on the first line.",
+                        "I need a list. And the amount. $victim.last, in order: how much, what, when.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Сочувствую, $victim.last, честно. Ну и сколько там было-то?",
+                        "Обидно, $victim.last. Сколько хоть потерял, если не секрет?",
+                    },
+                    eng = {
+                        "I'm sorry, $victim.last, honestly. So how much was in there?",
+                        "That's rough, $victim.last. How much did you lose, if it's no secret?",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Надеюсь, приборы не пропали. $victim.last, какая сумма? Мне для отчёта.",
+                        "$victim.last, скажите, инструменты не унесли? И на какую сумму всё потянуло?",
+                    },
+                    eng = {
+                        "I hope the instruments weren't among it. $victim.last, what's the sum? For my report.",
+                        "$victim.last, tell me, were the instruments taken? And what's the total?",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "$victim.last, у тебя правда всё взяли? А сколько там всего было?",
+                        "Слышал, тебя всего обнесли. $victim.last, а сколько у тебя вообще было с собой?",
+                    },
+                    eng = {
+                        "$victim.last, did they really take everything? And how much was everything?",
+                        "Heard they cleaned you right out. $victim.last, how much did you have on you anyway?",
+                    } },
+            },
+        },
+        {
+            who = "victim", after = {"3m", "15m"}, tells = true,
+            stirs = { {"avoid", chance = 30, most = 3, reach = "6h"} },
+            rus = {
+                "Да, $place. Всё, что было. Сумму не скажу, не ваше дело. И ключ от квартиры забрали. На кой он им?",
+                "$place, да. Всё сняли. Сколько было, не спрашивайте. И ключ домашний унесли, вот это злит.",
+                "Всё верно, $place. Пустой остался. Сумму я не называл и не назову. А ключ от квартиры им зачем?",
+            },
+            eng = {
+                "Yes, $place. Everything I had. I won't name the sum, none of your business. And they took the key to my flat. What do they want it for?",
+                "$place, yes. Took everything. Don't ask how much. And the flat key's gone, that's what gets me.",
+                "That's right, $place. Left with nothing. I didn't name a sum and I won't. And what do they want with a flat key?",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "$place. Даже не поинтересовались, чей я человек. Сколько было, не скажу. Ключ от квартиры им зачем?",
+                      "Прямо $place. Не спросили даже, кто я такой. Сумму при себе оставлю. А ключ от квартиры, зачем?",
+                  },
+                  eng = {
+                      "$place. They didn't even ask whose man I am. How much, I'm not saying. What do they want with the key to my flat?",
+                      "Right $place. Never even asked who I was. I'll keep the sum to myself. But the key to my flat, what for?",
+                  } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "Стыдно говорить. $place. Не успел ружьё поднять. Сумму в рапорт, а ключ от квартиры им зачем-то понадобился.",
+                      "Меня $place остановили. Я и ствол-то достать не успел. Сумму напишу. Но что они будут делать с квартирным ключом?",
+                  },
+                  eng = {
+                      "I'm ashamed to say. $place. Didn't get my gun up in time. The sum goes in the report, but for some reason they wanted the key to my flat.",
+                      "They stopped me $place. I didn't even get my gun out. I'll write down the sum. But what are they going to do with a flat key?",
+                  } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Это возмутительно. Представьте, $place! Сумму я бы предпочёл не называть. Но ключ от квартиры, зачем?",
+                      "Как это так? $place, при моей должности! О сумме не буду. Но ключ от квартиры, какой в нём смысл?",
+                  },
+                  eng = {
+                      "It's outrageous. Imagine, $place! I'd rather not name the sum. But the key to my flat, whatever for?",
+                      "How can this be? $place, a man in my position! I won't discuss the sum. But the key to my flat, what sense is there in that?",
+                  } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "$place. Раздели до носков. Сколько было, не важно. Ключ от маминой квартиры был.",
+                      "Всё забрали, $place, до последнего. Сумму не скажу. И ключ от квартиры, он от матери остался.",
+                  },
+                  eng = {
+                      "$place. They left me in my socks. How much there was doesn't matter. The key was to my mum's flat.",
+                      "They took the lot, $place, down to the last thing. I won't say how much. And the key to the flat, my mother left it to me.",
+                  } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "$place, как пацана. Сколько было, мне хватало. А ключ от квартиры я годами носил.",
+                      "Да, $place. Старый стал, не услышал. Денег было нормально. Ключ от квартиры жалко, он со мной с самого начала.",
+                  },
+                  eng = {
+                      "$place, like a schoolboy. What I had was enough for me. But I'd carried that flat key for years.",
+                      "Yes, $place. I'm getting old, didn't hear them. The money was all right. Shame about the flat key, I've had it from the start.",
+                  } },
+            },
+        },
+        {
+            to = "victim", after = {"2m", "8m"},
+            rus = {
+                "Ключ это ерунда. Где именно стоят? В какой час? Сколько их? Мне завтра туда идти.",
+                "Ну ключ, допустим, дело десятое. Место, время и сколько их. Я завтра туда собираюсь.",
+                "Понятно. Где точно? Когда они там? И сколько человек? Мне завтра груз везти мимо.",
+            },
+            eng = {
+                "Never mind the key. Where are they standing exactly? What time? How many? I've got to go there tomorrow.",
+                "The key, let's say, can wait. The place, the time and how many of them. I'm heading there tomorrow.",
+                "Understood. Where exactly? When are they there? And how many? I've got a load to take past tomorrow.",
+            },
+        },
+        {
+            {   -- a robber with some order in him
+                who = "doer", to = "victim", after = {"4m", "25m"},
+                when = { doer = { loyalty = 0, no = { player = true, faction = {"army", "killer"} } } },
+                does = { {"tie", "victim", "doer", 8} },
+                rus = {
+                    "Ключ мне не нужен, он на ветке у дороги висит. И деньги в ботинки больше не прячь, туда все смотрят.",
+                    "Ключ твой на ветке, у поворота. Забери. А деньги в сапог прятать глупо, их оттуда достают первым делом.",
+                    "Забери ключ, он у дороги на ветке. И не держи деньги в ботинке. Все знают, куда лезть.",
+                },
+                eng = {
+                    "I don't need the key, it's hanging on a branch by the road. And don't keep money in your boot, that's the first place people look.",
+                    "Your key's on a branch at the turn. Take it. And hiding money in your boot is stupid, that's the first place they go.",
+                    "Take your key, it's on a branch by the road. And don't keep money in your boot. Everyone knows where to look.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"}, rank = {"veteran", "master"} },
+                      rus = {
+                          "Ты не суетись, мил человек. Дом у каждого быть должен. Ключ на ветке у дороги висит. А деньги в ботинке держать не надо, туда всякий смотрит.",
+                          "Уважаемый, я тебе добра желаю. Ключ твой на ветке. Дом есть дом. А в сапоге деньги носить, так это первым делом и смотрят.",
+                      },
+                      eng = {
+                          "Don't fuss, my good man. A man should have a home. Your key's on a branch by the road. And don't keep money in your boot, everyone looks there.",
+                          "Dear fellow, I wish you well. Your key's on a branch. A home is a home. But money in a boot, that's the first place anyone looks.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Мы не звери. Ключ на ветке у дороги. Забирай. А деньги в ботинке, ну это ты дал, конечно.",
+                          "Ключ твой никто не тронет, висит на ветке. А вот деньги в ботинке, это ты зря. Мы аж посмеялись.",
+                      },
+                      eng = {
+                          "We're not animals. The key's on a branch by the road. Take it. But money in your boot, well, that was a good one.",
+                          "Nobody's touching your key, it's on a branch. But money in your boot, that was a mistake. We had a good laugh.",
+                      } },
+                },
+                lines = {
+                    { who = "victim", to = "doer", after = {"3m", "15m"},
+                      rus = {
+                          "Спасибо, блин. Ограбил, а теперь учит. На какой стороне дороги ветка?",
+                          "Хорош ты, нечего сказать. Спасибо ему ещё говори. С какой стороны искать?",
+                          "Да пошёл ты со своей заботой. Ключ где, у какой ветки? С какой стороны?",
+                      },
+                      eng = {
+                          "Thanks a lot. Robs me and then gives me lessons. Which side of the road is that branch?",
+                          "You're a fine one. And I'm supposed to say thanks. Which side do I look on?",
+                          "Go to hell, you and your kindness. Where's the key, which branch? Which side?",
+                      } },
+                },
+            },
+            {   -- one without
+                who = "doer", to = "nosy", after = {"4m", "25m"},
+                when = { doer = { no = { player = true, faction = {"army", "killer"} } } },
+                does = { {"tie", "nosy", "victim", -14} },
+                rus = {
+                    "Он не говорил, что у него в сапоге. Он чужой схрон предлагал. Чей, сам догадайся.",
+                    "Ключ, ключ. Он нам не ключ предлагал. Сказал, что покажет чужой схрон. Ты его знаешь.",
+                    "Заплатить хотел тем, что чужой хабар покажет. Схрон одного человека. Ну, ты понял.",
+                },
+                eng = {
+                    "He never said what he had in his boot. He offered us somebody else's stash. Whose, guess for yourself.",
+                    "The key, the key. It wasn't a key he offered us. He said he'd show us somebody's stash. You know the one.",
+                    "He wanted to pay by showing us another man's loot. A certain man's stash. Well, you get it.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Он нам пел про схрон одного своего друга. А друг тут сидит и переживает, сколько у него было.",
+                          "Он про чужой схрон рассказывал, песни пел. А тот, чей схрон, теперь тут сидит и про цифры спрашивает. Смешно.",
+                      },
+                      eng = {
+                          "He was singing to us about a friend's stash. And the friend's sitting right here, worrying how much he lost.",
+                          "He told us about somebody's stash, sang like a bird. And the man whose stash it is sits here asking about figures. Funny.",
+                      } },
+                },
+                lines = {
+                    { to = "victim", after = {"2m", "10m"},
+                        rus = {
+                            "А ну помолчи. Какой схрон? Сейчас напишешь, какой.",
+                            "Тихо. Ты про какой схрон говорил? Напиши.",
+                        },
+                        eng = {
+                            "Now you be quiet. What stash? You're going to write which one.",
+                            "Quiet. What stash were you telling them about? Write it.",
+                        } },
+                    { who = "victim", to = "nosy", after = {"5m", "40m"},
+                      rus = {
+                          "Врут они. Я ничего такого не говорил. А у тебя там сейчас есть что ценное? Перенёс бы всё равно.",
+                          "Не было этого. Пусть заливают. Ты если там что держишь, перепрячь, на всякий случай.",
+                          "Брехня. Я не предлагал. Но ты всё равно убери оттуда, что есть. Мало ли.",
+                      },
+                      eng = {
+                          "They're lying. I never said anything like that. Have you got anything valuable there right now? I'd move it anyway.",
+                          "Never happened. Let them talk. If you keep anything there, move it somewhere, just in case.",
+                          "Rubbish. I never offered. But take whatever you've got out of there anyway. You never know.",
+                      } },
+                },
+            },
+            {   -- nobody answers for it
+                who = "victim", after = {"10m", "1h"}, does = { {"tie", "victim", "nosy", -5} },
+                rus = {
+                    "Иди сам у них спроси. Мне больше нечего сказать. А ключ пусть оставят, где взяли.",
+                    "Сам их найди и спроси. А ключ, если у кого он, пусть бросит там же, где отняли.",
+                },
+                eng = {
+                    "Go and ask them yourself. I've got nothing more to say. And they can leave the key where they took it.",
+                    "Find them yourself and ask. And whoever's got the key can drop it where he took it off me.",
+                },
+            },
+        },
+    },
+}

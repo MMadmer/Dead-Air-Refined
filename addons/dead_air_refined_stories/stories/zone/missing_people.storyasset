@@ -1,0 +1,212 @@
+-- Somebody should have been back yesterday; a calm voice finds one reason after another not to worry, and has a reason for it.
+return {
+    story = 1,
+    on = "missing",
+    loud = 55,
+    rest = "2d",
+    cast = {
+        waiting = { part = {"saw", "heard", "told"} },
+        calm = { days = 5 },
+        victim = {},
+    },
+    lines = {
+        { tells = true,
+          rus = {
+              "$victim.last вчера до темноты должен был вернуться. Последний раз $place видели. Кто встречал, напишите.",
+              "Мужики, $victim.last не у вас? Обещал вчера засветло прийти, и нет его. Был $place, дальше никто не знает.",
+              "$victim.last вчера сказал, до темноты буду. $place его видели, а потом всё. Может, мимо кого проходил?",
+          },
+          eng = {
+              "$victim.last was due back yesterday before dark. He was last seen $place. If you've met him, write.",
+              "Lads, is $victim.last with any of you? He said he'd be back yesterday before dark. He was $place, that's all anyone knows.",
+              "$victim.last said yesterday he'd be back before dark. They saw him $place and then nothing. Did he go past any of you?",
+          },
+          voices = {
+              { as = { tie = { victim = 25 } },
+                rus = {
+                    "Придёт $victim.last, я ему шею сверну. Вчера до темноты обещал, я на двоих сварил. $place его никто не встречал?",
+                    "$victim.last, если читаешь, ты скотина. Вчера засветло должен был быть. Кто его $place видел, пните домой.",
+                    "Вот всегда он так. Сказал, до темноты вернусь, я всю ночь дверь не запирал. $victim.last $place был, не видели?",
+                },
+                eng = {
+                    "When $victim.last gets back I'll wring his neck. Yesterday before dark, he said, I cooked for two. Anyone met him $place?",
+                    "$victim.last, if you're reading this, you're a swine. You were due yesterday before dark. Whoever saw him $place, kick him home.",
+                    "That's him all over. Back before dark, he said, and I left the door open all night. $victim.last was $place, seen him?",
+                } },
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "$victim.last вчера до темноты должен был прийти, а был он $place. Если его кто держит, так и скажите, поговорим.",
+                      "Пропал у нас человек, $victim.last. Вчера засветло ждали, $place его видели. Кто взял, отзовитесь, решим без шума.",
+                  },
+                  eng = {
+                      "$victim.last was due yesterday before dark, and he was $place. If someone's holding him, say so and we'll talk.",
+                      "One of ours is missing, $victim.last. Due yesterday before dark, seen $place. Whoever's got him, speak up, we'll settle it quietly.",
+                  } },
+              { as = { faction = {"army"} },
+                  rus = {
+                      "$victim.last, ты где? Вчера до темноты обещал. На поверке мы за тебя крикнули, второй раз не прокатит. Кто его $place видел?",
+                      "Мужики, гляньте $place, а? $victim.last ещё вчера засветло должен был прийти. На поверке за него ответили, а сегодня капитан сам считает.",
+                  },
+                  eng = {
+                      "$victim.last, where are you? Before dark, you said, yesterday. We answered roll-call for you, it won't work twice. Who saw him $place?",
+                      "Lads, have a look $place, eh? $victim.last was due yesterday before dark. We covered at roll-call, but today the captain counts himself.",
+                  } },
+              { as = { faction = {"dolg"} },
+                  rus = {
+                      "$victim.last не вышел на связь в срок, вчера до темноты. Последняя отметка $place. Прошу ответить всех, кто был на той дороге.",
+                      "Не вернулся $victim.last, срок был вчера, до темноты. Видели его $place. Прошу откликнуться любого, нашивка не важна.",
+                  },
+                  eng = {
+                      "$victim.last did not report at the set time, yesterday before dark. Last position $place. Everyone who was on that road, please answer.",
+                      "$victim.last has not returned, he was due yesterday before dark. Seen $place. Anyone may answer, I don't care what patch you wear.",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "$victim.last вечно опаздывает, но не на ночь же. Вчера до темноты обещал, был $place. Кто его видел?",
+                      "$victim.last у нас всегда последний, мы привыкли. Но он ещё вчера засветло должен был. $place никому не попадался?",
+                  },
+                  eng = {
+                      "$victim.last is always late, but not a whole night late. Before dark, he said, yesterday. He was $place. Who's seen him?",
+                      "$victim.last is always the last one in, we're used to it, man. But he was due yesterday before dark. Anyone run into him $place?",
+                  } },
+              { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Простите, $victim.last несколько задерживается. Ожидался вчера до темноты, видели его $place. Вам он не встречался?",
+                      "Видите ли, $victim.last должен был вернуться вчера засветло. В журнале я пишу, что это задержка. Кто был $place, ответьте, пожалуйста.",
+                  },
+                  eng = {
+                      "Forgive me, $victim.last is somewhat delayed. We expected him yesterday before dark, he was seen $place. Have you come across him?",
+                      "You see, $victim.last was to return yesterday before dark. In the log I call it a delay. If you were $place, please answer.",
+                  } },
+              { as = { rank = "novice" },
+                  rus = {
+                      "$victim.last сказал мне сидеть и ждать, он до темноты вернётся. Это вчера было, он $place быть собирался. А сколько обычно ждут?",
+                      "Я жду, как велели. $victim.last вчера до темноты обещал прийти, он где-то $place. Мне дальше сидеть или как?",
+                  },
+                  eng = {
+                      "$victim.last told me to sit and wait, he'd be back before dark. That was yesterday, he was going to be $place. How long do people usually wait?",
+                      "I'm waiting like I was told. $victim.last said he'd be back yesterday before dark, he's somewhere $place. Do I keep sitting here?",
+                  } },
+          } },
+        { who = "calm", to = "waiting", after = {"1m", "5m"},
+          rus = {
+              "Да батарейки у него сели, вот и молчит. У всех бывает. Придёт, сам расскажет.",
+              "Не шуми раньше времени. Батарейки сели, обычное дело, у меня на той неделе так же было.",
+              "Это батарейки, точно тебе говорю. Сидит где-нибудь и злится, что написать не может.",
+          },
+          eng = {
+              "His batteries went, that's why he's quiet. Happens to everyone. He'll come and tell you himself.",
+              "Don't make a fuss yet. Batteries ran down, it's nothing, I had the same thing last week.",
+              "It's the batteries, I'm telling you. He's sitting somewhere cursing because he can't write.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Батарейки у него сдохли, чего ты. Зачем на всю сеть-то орать? Люди читают, подумают не то.",
+                      "Да сели у него батарейки. Ты потише, а? Сейчас всякие набегут помогать.",
+                  },
+                  eng = {
+                      "His batteries died, come on. What are you yelling on the open net for? People read it, they'll get ideas.",
+                      "His batteries ran down, that's all. Keep it down, eh? You'll have all sorts running in to help.",
+                  } },
+              { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "Связь потеряна из-за батарей, рядовое явление. Оснований для тревоги пока нет.",
+                      "Скорее всего, батареи сели. По связи это самая частая причина. Тревогу поднимать рано.",
+                  },
+                  eng = {
+                      "Contact lost because of the batteries, a routine matter. No grounds for an alarm at present.",
+                      "Most likely the batteries. It's the commonest cause of lost contact. Too early to raise the alarm.",
+                  } },
+          } },
+        { to = "calm", after = {"2m", "9m"},
+            rus = {
+                "У него запасные были. Он при мне новые вставил, я ещё фольгу за ним убрал.",
+                "Какие батарейки, он их перед выходом поменял, я рядом стоял. Второй комплект в кармане.",
+                "Не могли сесть. Он вечером при мне запасные поставил, старые вон на столе лежат.",
+            },
+            eng = {
+                "He had spares. He put new ones in while I was there, I cleaned up the foil after him.",
+                "What batteries, he changed them before he left, I was standing there. Second set's in his pocket.",
+                "They can't have. He put his spares in that evening in front of me, the old ones are still on the table.",
+            } },
+        {
+            { who = "calm", to = "waiting", after = {"1m", "6m"}, when = { after_emission = "1d" },
+              rus = {
+                  "Ну, значит, в подвале выброс пересидел и спит. После такого сутки спят, я сам спал.",
+                  "Тогда выброс. Залез куда-нибудь вниз и дрыхнет. Я после одного полтора суток встать не мог.",
+                  "Выброс же был. Сидит в погребе, отсыпается, башка у всех после него чугунная. К вечеру придёт.",
+              },
+              eng = {
+                  "Then he sat out the emission in some cellar and he's asleep. You sleep a whole day after that, I have.",
+                  "The emission, then. Crawled down somewhere and he's out cold. I couldn't get up for a day and a half after one.",
+                  "There was an emission, wasn't there. He's sleeping it off in a cellar, everyone's head is like lead. He'll be in by evening.",
+              } },
+            { who = "calm", to = "waiting", after = {"1m", "6m"},
+              rus = {
+                  "Значит, нашёл что-то и тащит. С грузом медленно идёшь, с остановками. Чего ты, придёт.",
+                  "Тогда встретил кого-нибудь. Сидят, пьют, про время забыли. Он за бутылкой посидеть любит.",
+                  "Ну, хабар нашёл, вот и идёт долго. Там если повезёт, рюкзак не поднимешь. Подожди до вечера.",
+              },
+              eng = {
+                  "Then he's found something and he's hauling it. You go slow with a load, you stop a lot. He'll come, don't worry.",
+                  "Then he's met someone. They're sitting there drinking, forgot the time. He does like to sit over a bottle.",
+                  "So he's found some loot, that's why he's slow. If you're lucky there you can't lift your pack. Wait till evening.",
+              } },
+        },
+        { to = "calm", after = {"3m", "15m"},
+            rus = {
+                "Воды он взял на день. На один. А ты откуда так хорошо знаешь, почему его нет?",
+                "У него воды одна фляга, на день. Слушай, а тебе-то откуда знать, где он и что делает?",
+                "Воды у него на день было, я сам наливал. А ты чего такой спокойный? На каждое слово у тебя готово.",
+            },
+            eng = {
+                "He took water for a day. One day. And how come you know so well why he's not here?",
+                "He's got one flask of water, enough for a day. Listen, how would you know where he is and what he's doing?",
+                "He had water for one day, I filled it myself. Why are you so calm, anyway? You've got an answer for everything.",
+            } },
+        {
+            {
+                who = "calm", to = "waiting", after = {"8m", "40m"}, when = { calm = { loyalty = 0 } },
+                rus = {
+                    "Это я ему про то место сказал. И дорогу нарисовал. Говорил, пусто там. Я сейчас к тебе приду.",
+                    "Ладно. Я его туда послал. Сказал, что пусто там, на листке всё начертил. А сам я там год не был. Выхожу к тебе.",
+                    "Он у меня спрашивал, куда сходить, я ему дорогу нарисовал. Сказал, никого там нет, мне так передавали. Жди, я иду.",
+                },
+                eng = {
+                    "I told him about that place. I drew him the way, too. Said it was empty there. I'm coming over to you now.",
+                    "All right. I sent him there. Told him it was empty, drew it all on a bit of paper. I haven't been there for a year. I'm on my way.",
+                    "He asked me where to go, so I drew him the way. I said there was nobody there, that's what I'd been told. Wait, I'm coming.",
+                },
+                does = { {"visit", "calm", "waiting"}, {"tie", "waiting", "calm", -10} },
+                lines = {
+                    { to = "calm", after = {"3m", "20m"},
+                      rus = {
+                          "Что ты ему нарисовал? Вспоминай, пока идёшь, каждый поворот. Фонарь возьми и верёвку.",
+                          "Приходи. Фонарь бери, верёвку метров двадцать. И мне нарисуешь то же самое, что ему.",
+                          "Потом поговорим. С какой стороны ты ему заходить нарисовал? Верёвку захвати и фонарь, мой слабый.",
+                      },
+                      eng = {
+                          "What did you draw him? Think while you walk, every turn. Bring a lamp and a rope.",
+                          "Come on, then. Bring a lamp and twenty metres of rope. And you'll draw me the same thing you drew him.",
+                          "We'll talk later. Which side did you draw him going in from? Bring a rope, and a lamp, mine's weak.",
+                      } },
+                },
+            },
+            {
+                who = "calm", to = "waiting", after = {"8m", "40m"},
+                rus = {
+                    "Да откуда мне знать. Я помочь хотел, чтоб ты не дёргался. Всё, у меня дела тут.",
+                    "Ничего я не знаю, просто говорю, как бывает. Помог, называется. Мне идти надо.",
+                    "Чего ты ко мне прицепился? Я по-доброму написал. Ищи, раз ищешь, а мне печку топить надо.",
+                },
+                eng = {
+                    "How should I know? I wanted to help, stop you fretting. That's it, I've got things to do.",
+                    "I don't know anything, I'm only saying what happens. That's what you get for helping. I've got to go.",
+                    "What are you picking on me for? I meant well. Go on looking, if you're looking, I've got a stove to see to.",
+                },
+                does = { {"tie", "waiting", "calm", -15} },
+            },
+        },
+    },
+}

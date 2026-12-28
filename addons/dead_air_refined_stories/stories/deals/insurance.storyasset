@@ -1,0 +1,112 @@
+-- A beginner is sold an insurance against emissions a few days after he has sat through one.
+return {
+    story = 1,
+    loud = 50,
+    when = { after_emission = {"2h", "4d"} },
+    cast = {
+        seller = { faction = {"freedom", "bandit"}, rank = {"experienced", "veteran"} },
+        novice = { faction = {"stalker"}, rank = "novice", purse = 150 },
+    },
+    lines = {
+        {
+            to = "novice",
+            rus = "Привет, чувак. Как ты последний выброс пересидел? Говорят, он у тебя первый был.",
+            eng = "Hey, man. How'd you get through the last emission? They say it was your first.",
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = "Здорово, малой. За тобой вообще кто-нибудь стоит? Ну, случись чего, выброс опять, допустим.",
+                  eng = "Hey there, kid. Is there anyone behind you at all? Say something happens, another emission, for instance." },
+            },
+        },
+        { who = "novice", to = "seller", after = {"2m", "7m"},
+          rus = "Здравствуйте. Да я один. В бетонной трубе сидел, колени у ушей, до трёх тысяч досчитал. А почему вы спрашиваете?",
+          eng = "Hello. No, it's just me. I sat in a concrete pipe with my knees by my ears and counted to three thousand. Why do you ask?" },
+        {
+            to = "novice", after = {"1m", "4m"},
+            rus = "Да тут страховка появилась, от выброса. Сто пятьдесят в неделю, а накроет, пять тысяч твои. Все, кто в теме, давно взяли.",
+            eng = "There's insurance now, against emissions. Hundred and fifty a week, and if one gets you, five thousand. Everyone in the know has it.",
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = "Серьёзные люди страхуются. Сто пятьдесят в неделю, а если что, пять тысяч. Без обмана, я за слово отвечаю.",
+                  eng = "Serious people get insured. Hundred and fifty a week, and if anything happens, five thousand. No tricks, I answer for my word." },
+            },
+        },
+        { who = "novice", to = "seller", after = {"2m", "6m"},
+            rus = "А если накроет, кому пять тысяч? Меня же не будет. И если только руку, это как считается?",
+            eng = "If it gets me, who gets the five thousand? I won't be there. And what if it's only an arm, how does that count?" },
+        { to = "novice", after = {"3m", "9m"},
+            rus = "Кому... Кого впишешь, тому и отдадим. Маме твоей. А за руку половина, две с половиной. Левая, правая, без разницы.",
+            eng = "Who... Whoever you put down. Your mum. And an arm's half, that's two and a half. Left, right, same thing.",
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = "Хм. Матери, в руки, слово даю. А рука, ну, рука по суставам идёт. До локтя одно, до плеча другое.",
+                eng = "Hm. Your mother, into her hands, you have my word. An arm, well, an arm goes by the joint. Up to the elbow's one thing, up to the shoulder's another." },
+          } },
+        {
+            {   -- the novice thinks it through
+                who = "novice", to = "seller", after = {"4m", "12m"}, when = { novice = { greed = 5 } },
+                rus = "Я посчитал. Вам выгодно, чтобы я живой был, да? Тогда найдите мне нормальный подвал. В трубу я больше не хочу.",
+                eng = "I've worked it out. It pays you if I stay alive, right? Then find me a decent cellar. I don't want the pipe again.",
+                lines = {
+                    { to = "novice", after = {"1m", "4m"},
+                        rus = "Не, чувак, подвал не входит. Это страховка, я тебя усыновлять не обещал.",
+                        eng = "No, man, a cellar's not included. This is insurance, I never promised to adopt you.",
+                      voices = {
+                          { as = { faction = {"bandit"} },
+                            rus = "Подвал это уже другая услуга. Я людей прикрываю, сопли не вытираю. За подвал отдельно берут.",
+                            eng = "A cellar's a different service. I cover people, I don't wipe noses. A cellar costs extra." },
+                      } },
+                    { who = "novice", to = "seller", after = {"2m", "6m"},
+                      rus = "Тогда сто, раз без подвала. И я вам буду писать каждый раз, когда небо цвет поменяет. Сто отправил.",
+                      eng = "A hundred, then, if there's no cellar. And I'll write to you every time the sky changes colour. I've sent it.",
+                      does = { {"pay", "novice", "seller", 100}, {"tie", "novice", "seller", 8} } },
+                    { to = "novice", after = {"3m", "10m"},
+                      rus = "Ладно, приходи, покажу тебе подвал. Один раз. Только ночью мне про небо не пиши, я сплю.",
+                      eng = "Fine, come over, I'll show you a cellar. Once. Just don't write to me about the sky at night, I sleep then.",
+                      voices = {
+                          { as = { faction = {"bandit"} },
+                            rus = "Приходи, покажу один, с дверью. Пацанам только ни слова, засмеют. И ночью не пиши.",
+                            eng = "Come over, I'll show you one, it's got a door. Not a word to the lads though, they'd laugh at me. And don't write at night." },
+                      },
+                      does = { {"visit", "novice", "seller"} } },
+                },
+            },
+            {   -- the novice pays
+                who = "novice", to = "seller", after = {"4m", "12m"},
+                rus = "Отправил сто пятьдесят. Мама живёт в Берёзовке, третий дом от магазина. Вы её только не пугайте, скажите, что это зарплата.",
+                eng = "I've sent a hundred and fifty. My mum lives in Beryozovka, third house from the shop. Don't scare her, tell her it's my wages.",
+                does = { {"pay", "novice", "seller", 150} },
+                lines = {
+                    {
+                        { to = "novice", after = {"20m", "1h"}, when = { seller = { loyalty = 0 } },
+                          rus = "Забирай обратно свои сто пятьдесят, контора закрылась. И подвал себе найди, с железной дверью. Хватит по трубам сидеть.",
+                          eng = "Take your hundred and fifty back, the office is closed. And find yourself a cellar with an iron door. That's enough sitting in pipes.",
+                          voices = {
+                              { as = { faction = {"bandit"} },
+                                rus = "Деньги назад отправил. У меня мать тоже в деревне. Подвал найди, чтоб дверь железная, понял? И про страховку забудь.",
+                                eng = "I've sent the money back. I've got a mother in a village too. Find a cellar with an iron door, got it? And forget the insurance." },
+                          },
+                          does = { {"pay", "seller", "novice", 150}, {"tie", "novice", "seller", 10} },
+                          lines = {
+                              { who = "novice", to = "seller", after = {"3m", "12m"},
+                                rus = "А я маме уже написал, что застрахован. Что мне ей теперь писать? Она же спросит, в какой конторе.",
+                                eng = "But I've already written to my mum that I'm insured. What do I write to her now? She's going to ask what company." },
+                          } },
+                        { to = "novice", after = {"20m", "1h"},
+                          rus = "Всё, полис выписан. Ещё от собак есть, пятьдесят сверху. Вместе дешевле выходит, подумай.",
+                          eng = "There, your policy's written out. There's one for dogs too, fifty on top. Cheaper together, think about it.",
+                          voices = {
+                              { as = { faction = {"bandit"} },
+                                rus = "Записал куда надо. От собак тоже есть, полтинник сверху, и можешь про них не думать. Берёшь?",
+                                eng = "It's written down where it should be. There's dogs as well, fifty on top and you can stop thinking about them. You want it?" },
+                          },
+                          does = { {"tie", "novice", "seller", 4} } },
+                    },
+                    { who = "novice", to = "seller", after = {"3m", "12m"},
+                      rus = "А слепые псы считаются или только обычные? Это я на будущее. У меня денег на два дня осталось.",
+                      eng = "Do blind dogs count, or only ordinary ones? That's for the future. I've got money for two days." },
+                },
+            },
+        },
+    },
+}

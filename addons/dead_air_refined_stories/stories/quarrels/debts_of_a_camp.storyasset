@@ -1,0 +1,72 @@
+-- The head of a camp stops filling the common box because everybody takes and nobody puts in, and is reminded who took most.
+return {
+    story = 1,
+    loud = 45,
+    cast = {
+        chief = { faction = {"stalker"}, leads = true },
+        young = { faction = {"stalker"}, rank = {"novice", "experienced"}, with = "chief" },
+        third = { faction = {"stalker"}, with = "chief", later = true },
+    },
+    lines = {
+        {
+            rus = "Всем в доме. В ящик у двери я больше ничего не кладу. Кому интересно почему, там крышка поднимается.",
+            eng = "To everyone in the house. I'm not putting anything else in the box by the door. If you want to know why, the lid lifts up." },
+        { after = {"5m", "15m"},
+          rus = "Молчим. Тогда я зачитаю. Огарок, один. Бинт, один. Банка из-под огурцов, пустая, и крышка закручена. Аккуратно так закручена.",
+          eng = "Nobody. Then I'll read it out. One candle end. One bandage. One pickle jar, empty, with the lid screwed back on. Nice and tight." },
+        { who = "third", to = "chief", after = {"1m", "4m"},
+            rus = "А огарок, получается, ничей? Я бы взял, мне штаны зашить, ни хрена не видно.",
+            eng = "So the candle end's going spare? I could use it, I'm sewing up my trousers and I can't see a damn thing." },
+        { who = "young", to = "chief", after = {"2m", "6m"},
+            rus = "Я только чай брал. И батарейку, одну. А банку пустую ставить это вообще свинство! Кто так делает?",
+            eng = "All I took was tea. And a battery, one. But putting an empty jar back, that's just disgusting! Who does that?" },
+        { to = "young", after = {"1m", "4m"},
+          rus = "Я знаю, кто у нас огурцы любит. А положил кто чего за месяц? Кто-нибудь? Я вам не столовая и не мамка.",
+          eng = "I know who likes pickles around here. And who's put anything in this month? Anyone? I'm not your canteen and I'm not your mother." },
+        { who = "young", to = "chief", after = {"12m", "30m"},
+          rus = "Не хотел говорить. Девять бинтов на ногу твою ушло. Девять. Я тебе менял и в печке жёг, чтоб ты не считал.",
+          eng = "I didn't want to say it. Nine bandages went on that leg of yours. Nine. I changed them and burned them in the stove so you wouldn't count." },
+        { to = "young", after = {"10m", "25m"},
+          rus = "Нога тут ни при чём. Ты мне ногу не приплетай... Ладно. С каждого по одной вещи. У тебя что есть?",
+          eng = "The leg's got nothing to do with it. Don't you bring my leg into it... Fine. One thing from each man. What have you got?" },
+        {
+            {   -- he has something
+                who = "young", to = "chief", after = {"4m", "12m"}, when = { young = { has = { meals = 3 } } },
+                rus = "Три банки тушёнки, под койкой. Две положу.",
+                eng = "Three tins of meat, under my bunk. I'll put in two.",
+                does = { {"give", "young", "chief", "meals", 2}, {"tie", "chief", "young", 10} },
+                lines = {
+                    { to = "young", after = {"2m", "8m"},
+                        rus = "А третья куда?",
+                        eng = "And the third?" },
+                    { who = "young", to = "chief", after = {"3m", "9m"},
+                        rus = "В дорогу. Да не завтра. Так, вообще.",
+                        eng = "For the road. Not tomorrow. Just, you know, some time." },
+                },
+            },
+            {   -- he has only his nerve
+                who = "young", to = "chief", after = {"4m", "12m"}, when = { young = { courage = 0 } },
+                rus = "Ничего нету, честно. Могу на рассвете за мясом сходить. Патронов бы только кто дал, у меня три штуки.",
+                eng = "I've got nothing, honest. I could go out at dawn and get some meat. If someone gives me rounds, I'm down to three.",
+                does = { {"tie", "chief", "young", 6} },
+                lines = {
+                    { to = "young", after = {"5m", "15m"},
+                      rus = "В куртке у меня, левый карман. Возьми десять. Что останется, вернёшь.",
+                      eng = "In my jacket, left pocket. Take ten. Bring back what's left.",
+                      does = { {"give", "chief", "young", "rounds", 10} } },
+                },
+            },
+            {   -- he has nothing
+                who = "young", after = {"4m", "12m"},
+                rus = "Ничего. Ну и пойду я тогда, на один рот меньше. А банка моя была, если что.",
+                eng = "Nothing. I'll be going, then, that's one less mouth. The jar was me, by the way.",
+                does = { {"leave", "young"}, {"tie", "young", "chief", -10} },
+                lines = {
+                    { to = "young", after = {"20m", "1h"},
+                        rus = "Ты перчатки забыл, на гвозде висят. А ящик без замка стоит, там сроду замка не было.",
+                        eng = "You forgot your gloves, they're on the nail. And there's no lock on the box, you know. Never has been." },
+                },
+            },
+        },
+    },
+}

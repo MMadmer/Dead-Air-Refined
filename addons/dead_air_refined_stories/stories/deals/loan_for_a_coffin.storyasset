@@ -1,0 +1,62 @@
+-- A man has been killed, an older friend of his collects money for the widow, and the loudest doubter has his own reason.
+return {
+    story = 1,
+    on = "killed",
+    loud = 60,
+    rest = "never",
+    when = { ago = {"1h", "13h"} },
+    cast = {
+        collector = { faction = {"stalker"}, rank = {"experienced", "master"}, tie = { victim = 8 } },
+        victim = { faction = {"stalker"}, days = 5 },
+        doubter = { faction = {"stalker"}, purse = 300 },
+    },
+    lines = {
+        {
+            rus = "$victim.last погиб, $place. У него жена осталась, за периметром, в маленьком городе. Собираю, чтобы ей написать и денег передать.",
+            eng = "$victim.last is dead, $place. He had a wife, outside the perimeter, in a small town. I'm collecting, to send her word and some money.", tells = true },
+        { who = "doubter", to = "collector", after = {"4m", "20m"},
+          rus = "Какая жена? Она его выгнала, он сам её последними словами крыл. И кто проверит, куда деньги уйдут?",
+          eng = "What wife? She threw him out, he cursed her up and down himself. And who's going to check where the money goes?" },
+        { to = "doubter", after = {"3m", "10m"},
+          rus = "Знаю, что выгнала, пять лет назад. Деньги у меня в тетради, каждый рубль, приходи и смотри. А ты его хорошо знал?",
+          eng = "I know she did, five years ago. It's all in a notebook, every rouble, come and look. How well did you know him?" },
+        { who = "doubter", to = "collector", after = {"2m", "8m"},
+          rus = "Да так, немного. У одной печки как-то ночевали. Я его с месяц не видел уже. А отправлять с кем будешь?",
+          eng = "So-so, not much. Spent a night by the same stove once. I hadn't seen him for a month. Who are you going to send it with?" },
+        { to = "doubter", after = {"4m", "15m"},
+          rus = "Найду с кем. У него в вещах письма ей лежали, целая пачка, ни одного не отправил. Вместе с деньгами и отдам. Никого не заставляю.",
+          eng = "I'll find someone. There were letters to her in his things, a whole bundle, never sent. They'll go with the money. Nobody has to give." },
+        {
+            {   -- it comes out
+                who = "doubter", to = "collector", after = {"10m", "40m"}, when = { doubter = { loyalty = -10 } },
+                rus = "Отправил триста. Я ему столько и был должен. Месяц от него прятался, на другую сторону переходил. Не пиши, от кого.",
+                eng = "I've sent three hundred. That's what I owed him. I hid from him for a month, used to cross the road. Don't write down who it's from.",
+                does = { {"pay", "doubter", "collector", 300}, {"tie", "collector", "doubter", 8} },
+                lines = {
+                    { to = "doubter", after = {"3m", "12m"},
+                      rus = "Запишу «от одного человека». Он про эти триста говорил как-то. Не ругался даже.",
+                      eng = "I'll put 'from one man'. He did mention that three hundred once. Wasn't even swearing." },
+                    { who = "doubter", to = "collector", after = {"10m", "50m"},
+                      rus = "А как письмо домой начинают, если три года не писал? Сразу здравствуйте или сначала извиниться надо?",
+                      eng = "How do you start a letter home when you haven't written in three years? Say hello, or say sorry first?",
+                      does = { {"dream", "doubter", "family"} } },
+                },
+            },
+            {   -- he goes one better
+                who = "doubter", to = "collector", after = {"5m", "20m"},
+                rus = "Раз уж по-честному. Он мне двести остался должен, за приёмник. Их бы сначала вычесть, остальное жене.",
+                eng = "Since we're being honest. He still owed me two hundred, for a radio. Take that out first, and the rest can go to the wife.",
+                does = { {"tie", "collector", "doubter", -16} },
+                lines = {
+                    { to = "doubter", after = {"4m", "15m"},
+                      rus = "Отправил тебе двести, свои. Из жениных не возьму. И больше мне не пиши.",
+                      eng = "I've sent you two hundred, out of my own pocket. I'm not taking it from hers. And don't write to me any more.",
+                      does = { {"pay", "collector", "doubter", 200}, {"tie", "collector", "doubter", -10} } },
+                    { after = {"1h", "4h"},
+                      rus = "Мужики, кто на этой неделе к периметру идёт? Посылка маленькая, письма и деньги. За дорогу заплачу.",
+                      eng = "Lads, anyone going out to the perimeter this week? It's a small parcel, letters and money. I'll pay." },
+                },
+            },
+        },
+    },
+}

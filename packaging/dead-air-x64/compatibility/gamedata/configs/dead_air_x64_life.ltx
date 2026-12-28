@@ -79,9 +79,13 @@ air_pause           = 3h        ; between two matters of what happens and what i
 air_story           = 16h       ; between two stories nothing caused: talk, quarrels, long ones
 air_stories         = 3         ; long ones that go on at once
 air_talks           = 24
+air_enemies         = no        ; whether the player reads what his enemies write to everybody, but for their calls
 air_person          = 10h       ; of one who has written
 air_news            = 14h       ; an entry is worth a line; longer than air_person, or whoever has written cannot tell the end
 answer_chance       = 0.6
+; Whether everybody talks to the player in the words of his kind where there are any: <id of a text>_<faction> and
+; <id of a text>_<faction>_<manner> beside <id of a text> in the string tables.
+manners             = no
 ; Terrains where nobody attacks anybody, and those no campaign has for a stake.
 neutral             = jup_a6, zat_stalker_base_smart
 never_falls         = bar_visitors, bar_dolg_general, bar_dolg_bunker, esc_smart_terrain_2_12, yan_smart_terrain_6_4, jup_b41

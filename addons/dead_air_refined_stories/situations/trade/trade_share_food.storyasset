@@ -1,27 +1,320 @@
--- Somebody has food to spare and remembers who is starving next to him.
+-- Somebody has food to spare and remembers who is starving next to him; a third man reads it, too.
 return {
     story = 1,
     edit = "trade_share_food",
     event = "found_food",
     loud = 25,
     rest = "1d",
-
     cast = {
         finder = { greed = {-100, 0}, no = { needs = { food = 40 } } },
         hungry = { needs = { food = 60 }, within = { finder = "1h" }, no = { with = "finder" } },
+        third = { later = true, needs = { food = 40 }, within = { finder = "2h" }, no = { with = "finder" } },
     },
-
     lines = {
         {
             to = "hungry",
             rus = "Эй, кто там недавно с голоду помирал? $thing подойдёт?",
             eng = "Hey, who was starving to death there just now? Will $thing do?",
+            voices = {
+                { as = { tie = { hungry = 22 } },
+                  rus = {
+                      "$hungry.last, ты там живой ещё или уже ремень доел? У меня $thing. Иди сюда.",
+                      "$hungry.last, хорош ныть. Есть $thing, одна порция, твоя. Ложку бери, я тут рядом.",
+                      "$hungry.last, живот твой отсюда слышно. $thing подойдёт? Давай, подтягивайся.",
+                  },
+                  eng = {
+                      "$hungry.last, you still alive over there or have you eaten your belt? I've got $thing. Come here.",
+                      "$hungry.last, quit whining. There's $thing, one portion, yours. Bring a spoon, I'm right nearby.",
+                      "$hungry.last, I can hear your belly from here. Will $thing do? Come on, get over here.",
+                  } },
+                { as = { tie = { hungry = {-100, -8} } },
+                    rus = {
+                        "Разговаривать мы с тобой не будем. Но вот $thing, забери, а то сдохнешь под боком. Кто тебя таскать будет?",
+                        "Это ты, что ли, от голода помираешь? $thing, забирай и уходи. Не хватало ещё, чтобы ты у меня тут окочурился.",
+                    },
+                    eng = {
+                        "You and I aren't going to talk. But here's $thing, take it, or you'll croak right next to me. Who's going to drag you off?",
+                        "Is that you starving over there? $thing, take it and go. That's all I need, you dropping dead on my doorstep.",
+                    } },
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                  rus = {
+                      "Кто там ныл насчёт жрачки? Есть $thing. Сегодня бесплатно, завтра передумаю, так что шевелись.",
+                      "Эй, голодающий, дуй сюда. $thing, одна порция. Денег не надо, я сегодня добрый.",
+                  },
+                  eng = {
+                      "Who was whining about grub? There's $thing. It's free today, tomorrow I'll change my mind, so move it.",
+                      "Hey, starving guy, get over here. $thing, one portion. No money, I'm in a good mood today.",
+                  } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "С голодным делятся, так у нас заведено. $thing, подходи, кто там не ел. Должен ничего не будешь.",
+                        "Слышу, человек рядом голодный сидит. Не дело это. У меня $thing, приходи, ешь спокойно.",
+                    },
+                    eng = {
+                        "You share with a hungry man, that's how we do it. $thing, come over, whoever hasn't eaten. You won't owe me.",
+                        "I hear there's a hungry man sitting nearby. That's not right. I've got $thing, come and eat in peace.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Кто без пайка остался? Ко мне бегом, у меня $thing. Быстро только, пока сержант первый не унюхал.",
+                        "Кому пайки не хватило, отзовись. $thing, одна порция. Сержант обход начал, так что лучше прямо сейчас.",
+                    },
+                    eng = {
+                        "Who missed out on rations? Get over here, I've got $thing. Quick, before the sergeant smells it.",
+                        "Whoever didn't get his rations, speak up. $thing, one portion. The sergeant's on his round, so make it now.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Кто докладывал, что не кормлен? К выдаче $thing, одна порция. Есть на месте, с собой не дам.",
+                        "Боец, который не ел, подойди. $thing. Съешь при мне, а то опять отдашь кому-нибудь.",
+                    },
+                    eng = {
+                        "Who was it that reported he hadn't been fed? For issue, $thing, one portion. To be eaten here, not taken away.",
+                        "The man who hasn't eaten, come here. $thing. You'll eat it in front of me, or you'll give it away again.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Кто там пел песню голодного? Артисту $thing, прямо у моего костра. Подгребай.",
+                        "Чувак, который животом играет, концерт окончен. $thing тебе за выступление. Приходи.",
+                        "Маэстро, я про тебя, который есть хотел. Гонорар готов, $thing. Петь больше не надо, правда.",
+                    },
+                    eng = {
+                        "Who was singing the hunger blues there? $thing for the artist, right here by my fire. Come on over.",
+                        "Dude playing the empty stomach, the concert's over. $thing for your performance. Come and get it.",
+                        "Maestro, yeah, you, the hungry one. Your fee's ready, $thing. No more singing, man, please.",
+                    } },
+                { as = { faction = {"killer", "csky"} },
+                    rus = {
+                        "Прочитал, что кому-то есть нечего. У меня лишнее, $thing. Подходи.",
+                        "Кто тут рядом без еды? Есть $thing, одна порция. Мне хватает.",
+                    },
+                    eng = {
+                        "Read that someone has nothing to eat. I've got $thing to spare. Come over.",
+                        "Who's nearby without food? There's $thing, one portion. I have enough.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Господа, кто из вас упоминал, что не ел? У меня имеется лишнее, $thing. Устроит ли вас?",
+                        "Простите, это вы писали, что давно не ели? У меня $thing, порция одна. Заходите, если не побрезгуете.",
+                    },
+                    eng = {
+                        "Gentlemen, which of you mentioned not having eaten? I have something to spare, $thing. Would that be acceptable?",
+                        "Pardon me, was it you who wrote that you hadn't eaten? I have $thing, one portion. Do come, if you don't mind it.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Меня на той неделе чужие накормили, теперь моя очередь. $thing, кто тут голодный был? Этого хватит?",
+                        "Кто есть хотел, идите сюда! Вот, $thing. Мало, наверное? Мне самому в прошлый раз и меньшего хватило.",
+                    },
+                    eng = {
+                        "Some strangers fed me last week, now it's my turn. $thing, who was hungry here? Is that enough?",
+                        "Whoever wanted to eat, come here! Look, $thing. It's not much, is it? I got by on less last time.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Голодный, ты где там? $thing, иди сюда. Сначала поешь, разговоры потом.",
+                        "Тут рядом кто-то с голоду пишет. Хватит писать, приходи. $thing, одна порция, как раз тебе.",
+                    },
+                    eng = {
+                        "Hey, hungry one, where are you? $thing, come here. You eat first, we talk after.",
+                        "Someone nearby is writing that he's starving. Stop writing and come over. $thing, one portion, just right for you.",
+                    } },
+            },
             does = { {"visit", "hungry", "finder"}, {"give", "finder", "hungry", "meals", 1}, {"tie", "hungry", "finder", 12} },
         },
         {
-            who = "hungry", to = "finder", after = {"1m", "10m"},
-            rus = { "Подойдёт. Спасибо тебе.", "Иду. Ложка своя." },
-            eng = { "It will do. Thank you.", "Coming. I have my own spoon." },
+            {   -- the first good meal of a beginner
+                who = "hungry", to = "finder", after = {"1m", "10m"}, when = { hungry = { rank = "novice" } },
+                rus = {
+                    "Бегу, спасибо! Мне с собой что-нибудь взять? Ложка у меня есть. Спасибо большое.",
+                    "Это же я голодный. Уже иду, спасибо. Может, дров принести? Или воды? Спасибо ещё раз.",
+                    "Спасибо, я сейчас, только рюкзак закрою. Ложка своя, кружка тоже. Правда спасибо, честно.",
+                    "Правда можно? Я рядом, две минуты. Ложку взял, а больше у меня нет ничего. Спасибо, спасибо.",
+                },
+                eng = {
+                    "Running, thanks! Should I bring anything? I've got a spoon. Thank you so much.",
+                    "That's me, I'm the hungry one. On my way, thanks. Should I bring firewood? Or water? Thanks again.",
+                    "Thanks, I'm coming, just closing my pack. Got my own spoon, and a mug. Really, thank you, honest.",
+                    "Really, can I? I'm close, two minutes. I've got my spoon, I haven't got anything else. Thanks, thank you.",
+                },
+            },
+            {   -- it is not the food that hurts
+                who = "hungry", to = "finder", after = {"1m", "10m"}, when = { hungry = { courage = 20 } },
+                rus = {
+                    "Никто не помирал, не сочиняй. Мог бы и мне одному написать, без всей Зоны. Ладно, ставь греть, иду.",
+                    "С голоду, тоже скажешь. Я просто к слову сказал. А чего на всю сеть-то? Грей давай, сейчас буду.",
+                    "Теперь всю неделю спрашивать будут, не помер ли. Лично написать нельзя было? На огонь поставь, я подойду.",
+                    "Я один раз сказал, что не ел. Один. Ну ставь уже на огонь, раз раззвонил, приду.",
+                },
+                eng = {
+                    "Nobody was dying, don't make things up. You could've written to me alone, not the whole Zone. Fine, heat it up, I'm coming.",
+                    "Starving, you say. I only mentioned it in passing. Why on the common net? Go on, warm it up, I'll be right there.",
+                    "Now they'll be asking me all week if I'm dead yet. Couldn't you write to me in private? Put it on the fire, I'll come.",
+                    "I said once that I hadn't eaten. Once. Well, put it on the fire now you've told everyone, I'm coming.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Я в общем смысле говорил. Народ теперь не то подумает. Но зайду, из уважения.",
+                          "Ты это, не так понял. Я за всех голодных говорил. А раз зовёшь, отказать неудобно, иду.",
+                      },
+                      eng = {
+                          "I was speaking in general. Now people will get the wrong idea. But I'll drop by, out of respect.",
+                          "You, uh, got me wrong. I was speaking for all the hungry. But since you're asking, it'd be rude to refuse, I'm coming.",
+                      } },
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "Голода не было, была задержка подвоза. Прошу не преувеличивать. Буду через минуту.",
+                          "Поправка: перебои со снабжением, временные. Никто не голодает. Сейчас подойду, не убирай.",
+                      },
+                      eng = {
+                          "There was no hunger, there was a delay in supply. Please don't exaggerate. I'll be there in a minute.",
+                          "Correction: a supply problem, temporary. Nobody is starving. I'm coming over now, don't put it away.",
+                      } },
+                },
+            },
+            {
+                who = "hungry", to = "finder", after = {"1m", "10m"},
+                rus = {
+                    "Подойдёт, мне сейчас всё подойдёт. Уже иду. Без меня не начинай.",
+                    "Да хоть что. Я рядом, сейчас буду. Не съешь там, пока иду, ладно?",
+                    "Беру, конечно. Минут пять мне идти. Ты там без меня не приступай.",
+                    "Это про меня, да. Сойдёт, я не разборчивый. Выхожу, только дождись.",
+                },
+                eng = {
+                    "It'll do, anything will do right now. I'm on my way. Don't start without me.",
+                    "Whatever it is. I'm close, be right there. Don't eat it while I'm walking, okay?",
+                    "Sure, I'll take it. It's five minutes for me. Don't you dig in without me.",
+                    "Yeah, that's me. It'll do, I'm not picky. Heading out, just wait for me.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                        rus = {
+                            "Не забуду тебе этого. Чай у меня с собой, крепкий, на двоих хватит. Иду.",
+                            "По-людски, уважаю. Я с чаем приду, со своим, нормальным. Ты воду поставь.",
+                        },
+                        eng = {
+                            "I won't forget this. I've got tea on me, strong, enough for two. I'm coming.",
+                            "That's decent of you, respect. I'll bring tea, my own, the real stuff. You put the water on.",
+                        } },
+                    { as = { faction = {"army", "dolg"} },
+                        rus = {
+                            "Принял, выдвигаюсь. Ложка своя, кружка своя. Скоро буду.",
+                            "Понял, иду. Посуда у меня с собой, ложка и кружка, так что не ищи.",
+                        },
+                        eng = {
+                            "Got it, moving out. Own spoon, own mug. Be there shortly.",
+                            "Understood, on my way. I've got my own spoon and mug, so don't go looking for any.",
+                        } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "Лечу, чувак! С меня хорошее настроение и пол-луковицы. Настроение, правда, тоже с луком.",
+                            "О, спаситель. Иду уже, несу половину луковицы и анекдот. Анекдот старый, лук вроде ничего.",
+                        },
+                        eng = {
+                            "Flying, dude! I'm bringing good spirits and half an onion. The spirits smell of onion too, though.",
+                            "Oh man, my savior. Coming, with half an onion and a joke. The joke's old, the onion's not too bad.",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                        rus = {
+                            "Премного обязан, я уже одеваюсь. Скажите только, ту большую лужу с какой стороны обходить?",
+                            "Благодарю вас, с удовольствием. А лужа у вас там слева мельче или справа? В прошлый раз я выбрал неудачно.",
+                        },
+                        eng = {
+                            "Much obliged, I'm putting my coat on. Only tell me, on which side does one go round that big puddle?",
+                            "Thank you, with pleasure. And that puddle of yours, is it shallower on the left or the right? I chose badly last time.",
+                        } },
+                },
+            },
+        },
+        {
+            who = "third", to = "finder", after = {"3m", "15m"}, when = { chance = 55 },
+            rus = {
+                "А порция большая? Я просто спрашиваю. Я тут недалеко, и корка хлеба у меня есть.",
+                "Не хотел писать. Но раз уж зашла речь, я тоже рядом. Хлеба корка есть, своя. Много там?",
+                "Там на двоих не растянется, случайно? Я близко совсем. И корка хлеба при мне.",
+                "Молчал, молчал, да живот против. Корка хлеба есть. Большая там порция-то?",
+            },
+            eng = {
+                "Is it a big portion? Just asking. I'm not far, and I've got a crust of bread.",
+                "I didn't want to write. But since it's come up, I'm nearby too. Got a crust of bread, my own. Is there much of it?",
+                "It wouldn't stretch to two, by any chance? I'm really close. And I've got a crust of bread on me.",
+                "I kept quiet and kept quiet, but my stomach's against it. I've got a crust of bread. How big is that portion?",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "А кормят у нас только тех, кто громче плачет? Тут один тихий сидит, с коркой хлеба. Рядом, между прочим.",
+                      "Интересно получается. Кто ноет, тому еда, а я молчу тут с коркой хлеба. Подойти можно?",
+                  },
+                  eng = {
+                      "So we only feed the ones who cry loudest? There's a quiet one here with a crust of bread. Nearby, by the way.",
+                      "Funny how that works. Whine and you get fed, and I sit here quiet with a crust of bread. Can I come over?",
+                  } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Уточняю: второй едок предусмотрен? Хлеб свой, корка. Нахожусь поблизости.",
+                        "Разрешите вопрос. Там на второго не останется? Хлеб у меня есть, правда, одна корка.",
+                    },
+                    eng = {
+                        "Just to clarify: is a second eater provided for? I have my own bread, a crust. I am close by.",
+                        "Permission to ask. Would there be some left for a second man? I have bread, well, a crust.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Чувак, я отсюда чую. Корка хлеба у меня, компания хорошая, то есть я. Возьмёте третьим?",
+                        "Ветер в мою сторону, мэн, это жестоко. Приду с коркой и с разговорами. Можно без разговоров.",
+                    },
+                    eng = {
+                        "Dude, I can smell it from here. I've got a crust of bread and good company, meaning me. Got room for a third?",
+                        "The wind's blowing my way, man, that's cruel. I'll bring a crust and conversation. I can skip the conversation.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "А мне можно? Только если останется. У меня корка хлеба есть. А нет, так ничего.",
+                        "Извините, а если там вдруг лишнее будет... Я рядом, у меня корка своя. Нет, не надо, всё нормально.",
+                    },
+                    eng = {
+                        "Can I come too? Only if there's some left. I've got a crust of bread. If not, that's okay.",
+                        "Sorry, but if there happens to be any left over... I'm close, I've got my own crust. No, never mind, it's all right.",
+                    } },
+            },
+            lines = {
+                {
+                    {   -- he cannot say no
+                        who = "finder", to = "third", after = {"2m", "10m"}, when = { finder = { greed = {-100, -20} } },
+                        rus = {
+                            "Тьфу. Иди и ты, с коркой своей. На троих поделим. И больше никого, все прочитали?",
+                            "Ну что с вами делать. Приходи, корку давай сюда. Делим на троих, и чтоб четвёртого не было, слышите там?",
+                            "Ладно. Неси корку, в общую кучу пойдёт. Тебе треть, ему треть. Остальных прошу не писать.",
+                            "Так я и знал. Подходи, поделим, каждому понемногу. Кто ещё это читает, у меня больше нет, честно.",
+                        },
+                        eng = {
+                            "Damn it. You come too, with your crust. We'll split it three ways. And nobody else, did everyone read that?",
+                            "What am I to do with you people. Come on, hand over the crust. Three ways, and no fourth man, you hear me?",
+                            "All right. Bring the crust, it goes in with the rest. A third for you, a third for him. Everyone else, don't write.",
+                            "I knew it. Come over, we'll split it, a little each. Anyone else reading this, I've got no more, honest.",
+                        },
+                        does = { {"visit", "third", "finder"}, {"give", "finder", "third", "meals", 1}, {"tie", "third", "finder", 9} },
+                    },
+                    {   -- it was meant for one
+                        who = "finder", to = "third", after = {"2m", "10m"},
+                        rus = {
+                            "Там одна порция, я не полевая кухня. Раньше надо было говорить. Извини.",
+                            "Не могу, мужик. Одному еле хватит. Чего ж ты раньше молчал?",
+                            "Порция одна, я её уже обещал. Неудобно, понимаю. В следующий раз сразу пиши, ладно?",
+                            "Да там на двоих и делить нечего. У тебя хоть корка есть. Сказал бы пораньше, а?",
+                        },
+                        eng = {
+                            "It's one portion, I'm not a field kitchen. You should've said so earlier. Sorry.",
+                            "I can't, man. It's barely enough for one. Why'd you keep quiet till now?",
+                            "There's one portion and I've promised it. It's awkward, I know. Next time write straight away, okay?",
+                            "There's nothing there to split. At least you've got a crust. Why didn't you say so sooner?",
+                        },
+                        does = { {"tie", "third", "finder", -4} },
+                    },
+                },
+            },
         },
     },
 }

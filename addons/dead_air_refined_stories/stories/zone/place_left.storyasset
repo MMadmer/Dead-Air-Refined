@@ -1,0 +1,169 @@
+-- A place has been given up without a shot; a novice is glad of the free roof until he asks why they left.
+return {
+    story = 1,
+    on = "place_given",
+    loud = 40,
+    rest = "3d",
+    cast = {
+        passer = { part = {"saw", "heard", "told"} },
+        novice = { faction = {"stalker"}, rank = {"novice", "experienced"} },
+    },
+    lines = {
+        { tells = true, stirs = { {"search", chance = 20, most = 2, reach = "8h"} },
+          rus = {
+              "Хозяева ушли, $place теперь пусто. Дверь проволокой замотали, дрова сложили, на столе список оставили.",
+              "Снялись люди, $place никого. Дверь связана проволокой, дров на два дня, бумажка на столе.",
+              "Люди ушли, $place пусто. Дверь замотана, дрова аккуратно сложены, на столе список для тех, кто придёт.",
+          },
+          eng = {
+              "The owners left, it's empty $place now. Door tied with wire, wood stacked, a list left on the table.",
+              "They've pulled out, nobody $place. Door wired shut, wood for two days, a note on the table.",
+              "People gone, nobody $place. Door wrapped in wire, wood neat, list on the table for whoever comes.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Был я $place, там никого. Брать нечего, лук да дрова, даже пол подмели. Вот это меня и злит.",
+                      "Заглянул, $place никого. Брать нечего, полы вымыты. Зря только крюк сделал.",
+                  },
+                  eng = {
+                      "Had a look, there's nobody $place. Nothing worth taking, onions and wood, and they even swept the floor. That's what annoys me.",
+                      "Looked in, nobody $place. Nothing to take, floors washed. I went out of my way for nothing.",
+                  } },
+              { as = { faction = {"army"} },
+                  rus = {
+                      "Пост напротив пустой, $place никого. Собрались и ушли. Я бы тоже ушёл, если бы разрешили.",
+                      "У них $place теперь пусто. Им можно было уйти, а нам стоять.",
+                  },
+                  eng = {
+                      "The post opposite is empty, nobody $place. They just left. I'd go too, if they let me.",
+                      "It's empty $place now. They were allowed to go, we stand here.",
+                  } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "Ушли по описи, $place никого. Всё сложено, дверь завязана. Порядок соблюдён, это я отмечу.",
+                    "Снялись организованно, $place никого. Имущество сложили, список оставили. Дрова отдельно, лук отдельно.",
+                },
+                eng = {
+                    "Handed over by the book, nobody $place. All stacked, door tied. Order kept, I'll note that.",
+                    "Pulled out properly, nobody $place. Stores stacked, list left. Wood in one place, onions in another.",
+                } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "Ушли, $place никого. Там даже веник в углу стоит. Кто же подметает, когда уходит навсегда?",
+                      "Ушли, $place никого, а полы чистые, веник на месте. Вот это меня удивило, если честно.",
+                  },
+                  eng = {
+                      "They're gone, nobody $place. There's even a broom in the corner. Who sweeps the floor when leaving forever?",
+                      "Gone, nobody $place, floors clean, broom in place. That surprised me, honestly.",
+                  } },
+              { as = { faction = {"csky"} },
+                  rus = {
+                      "Ушли, $place никого. Сухо там, стены хорошие. Если кто пойдёт, проветривайте хоть иногда, а то сырость заведётся.",
+                      "Дом $place пустой теперь, а сам крепкий. Кто там окажется, откройте окна хоть ненадолго.",
+                  },
+                  eng = {
+                      "They've left, nobody $place. Dry there, good walls. If anyone goes, air it out now and then, or damp will set in.",
+                      "The house $place is empty now, a solid one too. Whoever ends up there, open the windows once in a while.",
+                  } },
+          } },
+        { who = "novice", to = "passer", after = {"3m", "12m"},
+          rus = {
+              "Так туда можно просто прийти и жить? Сколько там нар? Крыша не течёт?",
+              "Серьёзно, можно заселиться? Сколько коек? Крыша нормальная или дырявая?",
+              "Я могу там жить? Нар много? И крыша как, не капает?",
+          },
+          eng = {
+              "So you can just go and live there? How many bunks? Does the roof leak?",
+              "Seriously, can I move in? How many beds? Roof okay or full of holes?",
+              "Can I live there? How many bunks? And the roof, does it drip?",
+          } },
+        { to = "novice", after = {"2m", "8m"},
+            rus = {
+                "Можно. Коек одиннадцать, лучшая у стены. Лука полмешка, дров дня на два.",
+                "Заселяйся. Нар одиннадцать, место у стены лучшее. Полмешка лука, дров на два дня.",
+                "Живи, никто не против. Коек одиннадцать, бери у стены. Лука полмешка, дров два дня, потом сам думай.",
+            },
+            eng = {
+                "You can. Eleven bunks, best by the wall. Half a sack of onions, wood for two days.",
+                "Move in. Eleven bunks, spot by the wall is best. Half a sack of onions, two days of wood.",
+                "Live there, nobody minds. Eleven bunks, take the one by the wall. Onions, half a sack, wood for two days, then it's your problem.",
+            } },
+        { who = "novice", to = "passer", after = {"1m", "6m"},
+          rus = {
+              "Я уже мысленно там живу. Слушай, а чего они ушли, если всё есть?",
+              "Уже представил себя на койке у стены. А почему ушли-то, если лука полмешка и дрова есть?",
+              "Здорово. Только зачем ушли, если место хорошее?",
+          },
+          eng = {
+              "I'm already living there in my head. Listen, why did they leave if there's all that?",
+              "I can see myself on that bunk already. Why did they go, if there's half a sack of onions and wood?",
+              "Great. But why did they leave if the place is good?",
+          } },
+        { to = "novice", after = {"4m", "20m"},
+          rus = {
+              "Четверо их осталось. Кто-то должен у окна ночевать, каждую ночь. Лук, кстати, не гнилой, я проверял.",
+              "Их всего четверо было. А у окна кто-то должен сидеть каждую ночь. Лук ешь, он нормальный.",
+              "Четверо их осталось, вот и ушли. Ночью кто-то у окна должен стоять, всегда. Лук там хороший.",
+          },
+          eng = {
+              "Four of them were left. Someone has to sit at the window every night. Onions are fine, by the way, I checked.",
+              "Only four of them stayed. And someone must watch the window every night. Eat the onions, they're good.",
+              "Four left, that's why they went. Someone has to stand at the window every night, always. Onions are decent.",
+          },
+          voices = {
+              { as = { company = {-100, -20} },
+                  rus = {
+                      "Четверо их было, на одиннадцать коек.",
+                      "Их там четверо осталось.",
+                  },
+                  eng = {
+                      "Four of them, for eleven bunks.",
+                      "There were four of them left.",
+                  } },
+          } },
+        {
+            {
+                who = "novice", to = "passer", after = {"3m", "15m"}, when = { hour = {5, 15} },
+                rus = {
+                    "Пойду посмотрю, пока светло. Только гляну. Сначала к тебе зайду, дорогу спрошу.",
+                    "Сейчас схожу, светлого времени хватит. Сначала дорогу у тебя спрошу. Подскажи, как к тебе подойти?",
+                    "Днём сбегаю, гляну одним глазом. Зайду к тебе сначала, узнаю, где искать.",
+                },
+                eng = {
+                    "I'll go and look while it's light. Just a look. I'll stop by you first, ask the way.",
+                    "I'll go now, there's enough daylight. I'll ask you the way first. How do I get to you?",
+                    "I'll run over in daylight, just a quick look. I'll come to you first, find out where it is.",
+                },
+                does = { {"visit", "novice", "passer"}, {"tie", "novice", "passer", 8} },
+            },
+            {
+                who = "novice", to = "passer", after = {"3m", "15m"},
+                rus = {
+                    "По темноте я туда не пойду. Слушай, а ты сам не хочешь там жить? Вдвоём бы по очереди у окна.",
+                    "Поздно уже. А ты сам что, не хочешь туда? Вдвоём бы ночь пополам поделили.",
+                    "Сегодня не сунусь. Может, ты со мной? Вдвоём всё веселее, по очереди бы сидели.",
+                },
+                eng = {
+                    "I'm not going there in the dark. Listen, don't you want to live there? Two of us could take turns at the window.",
+                    "Too late now. Don't you want it yourself? We could split the night watch.",
+                    "Not going today. Want to come with me? It'd be easier with two, we could take turns.",
+                },
+                does = { {"tie", "novice", "passer", 8} },
+                lines = {
+                    { who = "passer", to = "novice", after = {"5m", "30m"},
+                      rus = {
+                          "Вдвоём ты всё равно не поспишь. Приводи третьего и четвёртого, тогда посмотрим.",
+                          "Вдвоём там одно мучение. Найди ещё двоих, тогда и поговорим.",
+                          "Вдвоём только глаза друг другу мозолить. Бери ещё двоих, тогда решим.",
+                      },
+                      eng = {
+                          "Two of you won't sleep anyway. Bring a third and a fourth, then we'll see.",
+                          "With two it's just misery. Find two more, then we'll talk.",
+                          "Two of you will just stare at each other. Bring two more, then we'll decide.",
+                      } },
+                },
+            },
+        },
+    },
+}

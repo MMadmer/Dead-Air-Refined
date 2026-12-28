@@ -1,0 +1,246 @@
+-- A newcomer greets the whole Zone; an old inhabitant scolds him and then offers everybody a bet on how long he will last.
+return {
+    story = 1,
+    on = "came_in",
+    loud = 45,
+    rest = "1d",
+    cast = {
+        newcomer = { part = {"did"}, rank = {"novice", "experienced"}, no = { faction = {"killer"} } },
+        old = { rank = {"experienced", "master"}, days = 10, no = { with = "newcomer" } },
+    },
+    lines = {
+        {
+            rus = {
+                "Всем доброго дня. Меня зовут $newcomer, я $place с сегодняшнего утра. Подскажите, за водой куда идти и почему все костры в стороне от палаток?",
+                "Здравствуйте. Я $newcomer, я $place с сегодня. Извините, что спрашиваю сразу, но где здесь воду берут и почему на входе все с оружием?",
+                "Привет всем. Я $newcomer, я $place с утра. Никто не знает, где можно переночевать первую ночь и у кого тут покупают патроны?",
+                "Доброго всем. Меня зовут $newcomer, я $place с сегодня. Скажите, тут есть кто-нибудь, кто ходит вглубь и может взять с собой? И где у вас туалет?",
+            },
+            eng = {
+                "Hello, everyone. Name's $newcomer, I've been $place since this morning. Where do you get water here, and why are all the fires kept away from the tents?",
+                "Hello. I'm $newcomer, I got here today, I'm $place. Sorry for asking right away, but where do you get water here, and why is everybody carrying guns?",
+                "Hi all. I'm $newcomer, I've been $place since this morning. Does anybody know where to sleep the first night and who sells ammo here?",
+                "Good day to everyone. My name is $newcomer, I got in today, I'm $place. Is there somebody here who goes deeper and can take me along? And where's the toilet?",
+            },
+          voices = {
+              { as = { faction = {"army"} },
+                  rus = {
+                      "Я тут с группой, сказали стоять два месяца, не больше. А в столовой всегда так кормят, или это только по праздникам?",
+                      "Всем привет. Прибыл в расположение, сказали два месяца и домой. Мужики, в столовке всегда такой суп или мне просто повезло?",
+                  },
+                  eng = {
+                      "I'm here with a group, they said two months and no more. Is the canteen always like this or only on holidays?",
+                      "Hi all. Just reported in, they said two months and home. Lads, is the soup always like that or did I just get lucky?",
+                  } },
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Здорово, пацаны. Я $newcomer. Скажите, к кому тут вообще подходить, если с Большой земли кое-кого знаешь?",
+                      "Здорово, пацаны. Я $newcomer. Слышал, тут смотрящие есть. Кому тут первым делом представиться?",
+                      "Всем привет. Я $newcomer. У меня брат на Большой земле по мокрому делу сидел, может, кто знает. И кому тут вообще докладывать?",
+                  },
+                  eng = {
+                      "Evening, lads. I'm $newcomer. Who does a man talk to here if he knows a few people on the Big Land?",
+                      "Evening, lads. $newcomer here. Heard there are people in charge. Who do I report to first?",
+                      "Hi all. I'm $newcomer. My brother did time on the Big Land, maybe somebody knows him. And who do I check in with here?",
+                  } },
+              { as = { faction = {"dolg"} },
+                  rus = {
+                      "Разрешите обратиться. Я $newcomer, прибыл на службу в «Долг». Можно задать вопрос по размещению?",
+                      "Прибыл для службы. $newcomer. Разрешите уточнить, к кому подходить по прибытии и где здесь получают форму?",
+                  },
+                  eng = {
+                      "Permission to speak. I'm $newcomer, arrived for service. Can I ask about quarters?",
+                      "$newcomer, reporting for duty. Could you tell me who to see on arrival and where I get my kit?",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "Всем привет, я $newcomer. Принёс с собой гитару, так что вечером могу сыграть. Только скажите, где тут лампу зарядить?",
+                      "Народ, всем привет, $newcomer. Гитару приволок, струны целые. Где у вас розетка или что тут вместо неё?",
+                  },
+                  eng = {
+                      "Hi everyone, I'm $newcomer. Brought a guitar, I can play tonight. Just tell me where to charge a lamp here?",
+                      "Hey all, $newcomer. Dragged a guitar along, strings are good. Where's the socket, or whatever you've got instead?",
+                  } },
+              { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Добрый день. Я $newcomer, прикомандирован к экспедиции на полгода. Подскажите, кому передать сопроводительное письмо?",
+                      "Здравствуйте. $newcomer, стажёр. Прибыл на полгода. К кому обратиться с бумагами и где у вас тут научный руководитель?",
+                  },
+                  eng = {
+                      "Good afternoon. I'm $newcomer, seconded to the expedition for six months. Who do I give my covering letter to?",
+                      "Hello. $newcomer, trainee. Here for half a year. Who do I see about papers, and where's your research supervisor?",
+                  } },
+          } },
+        { who = "old", to = "newcomer", after = {"3m", "12m"},
+          rus = {
+              "Сколько воды с собой принёс? Считай и говори. И половину того, что в рюкзаке, выбрось прямо сейчас, нечего тащить.",
+              "Вопросов у тебя много, а воды сколько? Вытряхивай мешок, половину оставляй, где стоишь, до вечера всё равно бросишь.",
+              "Сперва скажи, воды у тебя сколько. И выкинь половину груза, а то до второго поворота не дойдёшь.",
+          },
+          eng = {
+              "How much water have you got? Count it. And throw out half of what's in the bag, right now.",
+              "You've got lots of questions, and how much water? Dump the pack, leave half of it where you stand, you'll be dropping it by evening anyway.",
+              "First tell me how much water you've got. And throw out half your load or you won't make the second turn.",
+          },
+          voices = {
+              { as = { company = {-100, -20} },
+                  rus = {
+                      "Не пиши всем, кто ты и где сидишь. Нечего по общей сети адрес разносить.",
+                      "Ты зачем по всей сети раззвонил, кто ты и где? Кто тебя за язык тянул.",
+                      "Здесь не надо писать, кто ты и где находишься. Это не доска объявлений, тут слушают.",
+                  },
+                  eng = {
+                      "Don't write to everybody who you are and where. No need to give your address on the open net.",
+                      "Why did you tell the whole net who you are and where? Who asked you to open your mouth?",
+                      "You don't write who and where you are here. This isn't a notice board, people listen.",
+                  } },
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Да ты не суетись, родной. Столько про себя выложил сразу, а хорошие люди читают. Мало ли кому оно надо.",
+                      "Слышь, парень, ты потише с такими подробностями. Тут добрые люди слушают, а потом спрашивают.",
+                  },
+                  eng = {
+                      "Easy, pal. That's an awful lot about yourself at once, and good people are reading. Never know who needs it.",
+                      "Hey, kid, keep it down with the details. Good people listen, then they ask questions.",
+                  } },
+              { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Это рабочая сеть, тут не болтают зря. О прибытии старшему докладывают, а всем подряд не пишут.",
+                    "Здесь рабочая сеть. Прибыл, и сиди тихо, тут не только свои читают.",
+                },
+                eng = {
+                    "This is a working net, no idle chatter. You report your arrival to your senior, you don't write it to everybody.",
+                    "Working net here. You've arrived, so sit quiet, it's not only friends who read this.",
+                } },
+          } },
+        { who = "newcomer", to = "old", after = {"1m", "5m"},
+          rus = {
+              "Спасибо большое! Правда, спасибо. Я всё сделаю как сказали. У меня с собой банка сгущёнки и колода карт, могу поделиться, если кому надо.",
+              "Спасибо вам! Я всё понял, так и сделаю. Может, кому нужны носки новые, я взял шесть пар. И сгущёнка есть.",
+              "Огромное спасибо за совет. Сделаю всё как вы сказали. У меня ещё есть тушёнка домашняя и шампунь, могу дать, если надо.",
+          },
+          eng = {
+              "Thank you! Really, thank you. I'll do everything you said. I've got a tin of condensed milk and a pack of cards, happy to share.",
+              "Thanks! Understood, will do. Anybody need new socks? I brought six pairs. And there's condensed milk.",
+              "Thank you so much for the advice. I'll do as you said. I've also got home-made stew and a bottle of shampoo, if anyone needs.",
+          },
+          voices = {
+              { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Так точно, понял. Спасибо. Разрешите ещё вопрос: у меня бумага из части, а дежурный не взял, сказал, не к нему. Может, вы возьмёте?",
+                    "Есть, понял. Извините, ещё одно. У меня направление с печатью лежит, никто не принимает. Вам случайно не нужно?",
+                },
+                eng = {
+                    "Understood, sir. Thank you. One more question: I've got a paper from my unit, and the duty man wouldn't take it, said it's not for him. Maybe you'd take it?",
+                    "Got it. Sorry, one more thing. I have my posting order with a stamp and nobody will accept it. Would you take it?",
+                } },
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Да я всё знаю, не учи. Тут же по понятиям, да? А кто тут за старшего, чтобы ему доложить?",
+                    "Да понял я, не маленький. Просто скажи, к кому подойти, чтобы отметиться.",
+                },
+                eng = {
+                    "I know all that, don't teach me. It's all by the rules here, right? So who's the man in charge to report to?",
+                    "I get it, I'm not a child. Just tell me who to see to check in.",
+                } },
+          } },
+        { who = "old", after = {"2m", "9m"},
+          rus = {
+              "Ставлю пачку: через неделю этого здесь уже не будет. Кто против?",
+              "Ставлю пачку сигарет, что через неделю он здесь уже не стоит. Есть желающие против?",
+              "Пачка на кону. Через семь дней этого парня тут не будет. Кто ставит против?",
+          },
+          eng = {
+              "A pack says this one won't be here in a week. Who'll take it?",
+              "A pack of cigarettes says in a week he's gone. Any takers?",
+              "One pack on the table. In seven days this lad won't be here. Who's betting against?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Ставлю пачку, что недели он не протянет. Только помогать ему в этом нельзя, пацаны. Кто поможет, тот ставку и платит.",
+                      "Пачка на то, что через неделю его тут нет. И уговор: самим его не гнать. Кто погонит, с того две пачки.",
+                  },
+                  eng = {
+                      "A pack says he won't last the week. Only no helping him along, lads. Whoever helps pays the bet.",
+                      "A pack says he's gone in a week. And agreed: nobody chases him out. Whoever does owes two packs.",
+                  } },
+              { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "Ставлю пачку, что через неделю его тут нет. И никто этого не читал. Всем всё ясно?",
+                      "Ставлю пачку, что за неделю он сбежит. Только это не по службе, и я ничего не писал.",
+                  },
+                  eng = {
+                      "I'll put a pack on him being gone in a week. And nobody has read this. Everybody clear?",
+                      "A pack says he runs within a week. Only this is off duty, and I never wrote it.",
+                  } },
+          } },
+        {
+            {
+                who = "newcomer", to = "old", after = {"2m", "9m"}, when = { newcomer = { courage = 10 } },
+                rus = {
+                    "Я, кстати, тоже читать умею. Ставлю такую же пачку против вашей. У меня своя есть.",
+                    "Читать я умею. И ставку принимаю: пачка на неделю, моя против вашей.",
+                    "Я тоже читать умею. Ставлю свою пачку, что через неделю всё ещё буду здесь. Кто против?",
+                },
+                eng = {
+                    "I can read too, by the way. I'll put my own pack against yours. I've got one.",
+                    "I can read. And I take the bet: a pack on a week, mine against yours.",
+                    "I can read too. I'm betting my own pack that in a week I'm still here. Who's against?",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                        rus = {
+                            "Э, я тут вообще-то всё читаю. Ставлю пачку, что никуда не денусь. Моя против твоей.",
+                            "Ты думал, я читать не умею? Пачка у меня есть. Спорим, что через неделю я ещё здесь.",
+                        },
+                        eng = {
+                            "Hey, I'm reading all this, by the way. A pack says I'm not going anywhere. Mine against yours.",
+                            "You thought I can't read? I've got a pack. I bet you I'm still here in a week.",
+                        } },
+                },
+                does = { {"tie", "old", "newcomer", 12} },
+                lines = {
+                    { who = "old", to = "newcomer", after = {"1m", "6m"},
+                      rus = {
+                          "Принимаю. Только с кого мне забирать, если я выиграю? Пачку оставь кому-нибудь сразу, а то ищи тебя потом.",
+                          "Хорошо, идёт. Если проиграю, получишь. Только свою отдай кому-нибудь на хранение сейчас.",
+                          "Согласен. Но пачку оставь здесь кому-нибудь, чтобы я не бегал за тобой по Зоне.",
+                      },
+                      eng = {
+                          "Taken. Only who do I collect from if I win? Leave the pack with somebody now or you'll be hard to find.",
+                          "Fine, you're on. If I lose, you get mine. Just give yours to somebody to hold now.",
+                          "Agreed. But leave the pack with somebody here, so I don't have to chase you across the Zone.",
+                      } },
+                },
+            },
+            {
+                who = "newcomer", to = "old", after = {"2m", "9m"},
+                rus = {
+                    "Это вы сейчас про меня? А что за неделя, почему неделя? Что со мной за неделю должно случиться?",
+                    "Погодите, это что, про меня? Что значит через неделю меня тут не будет? Куда я денусь?",
+                    "Так, стоп. Это вы про меня написали? Почему именно неделя? Я чего-то не знаю?",
+                },
+                eng = {
+                    "Is that about me? What week, why a week? What's supposed to happen to me in a week?",
+                    "Hold on, is that about me? What do you mean I won't be here in a week? Where would I go?",
+                    "Wait. Are you writing about me? Why a week exactly? Is there something I don't know?",
+                },
+                lines = {
+                    { who = "old", to = "newcomer", after = {"1m", "7m"},
+                      rus = {
+                          "Ничего не случится. Ляг и поспи, только не у двери. Утром напиши, что живой.",
+                          "Да ничего. Ложись, место не у входа выбирай. С утра черкни, что встал.",
+                          "Ничего плохого. Спи, только не на проходе. Утром отпишись, что проснулся.",
+                      },
+                      eng = {
+                          "Nothing's going to happen. Lie down and sleep, just not by the door. Write in the morning that you're alive.",
+                          "Nothing. Go to bed, don't take the spot by the entrance. Drop a line in the morning that you're up.",
+                          "Nothing bad. Sleep, just not in the passage. Report in the morning that you woke up.",
+                      },
+                      does = { {"tie", "newcomer", "old", 14} } },
+                },
+            },
+        },
+    },
+}

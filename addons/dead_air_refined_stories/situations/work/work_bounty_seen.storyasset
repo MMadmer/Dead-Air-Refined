@@ -9,6 +9,7 @@ return {
     cast = {
         teller = { no = { with = "other", fellow = "other" } },
         other = {},
+        pal = { later = true, tie = { other = 20 }, no = { with = "teller" } },
     },
 
     lines = {
@@ -19,18 +20,435 @@ return {
                         "Кто-то знает что с этим парнем по имени $other? Он сейчас ошивается $place. Похоже, будто он от кого-то прячется." },
                 eng = { "Just saw a dude called $other $place. I heard somebody offers a decent reward for his head.",
                         "Anybody know what is up with this guy called $other? He is hanging around $place. Looks like he is hiding from somebody." },
+                voices = {
+                    { as = { faction = {"bandit"}, rank = "novice" },
+                      rus = {
+                          "Пацаны, про которого спрашивали, $other, он $place. Я его по куртке узнал, там заплата на локте.",
+                          "$other $place сидит, точно говорю! Куртка та самая, рыжая. Никто не заметил, а я заметил.",
+                      },
+                      eng = {
+                          "Boys, the one they were asking about, $other, he's $place. I knew him by the jacket, there's a patch on the elbow.",
+                          "$other's sitting $place, I'm telling you! It's that jacket, the ginger one. Nobody noticed, and I did.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "$other $place сидит, будто так и надо. Кто его ищет, далеко не ходите.",
+                          "Вон он, $other, $place, семечки лузгает. А кто-то за ним, говорят, третий день ходит. Зря ноги бьёте.",
+                      },
+                      eng = {
+                          "$other's sitting $place as if nothing's the matter. If you're looking for him, no need to go far.",
+                          "There he is, $other, $place, cracking sunflower seeds. And somebody's been after him three days, they say. Save your legs.",
+                      } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "В бинокль видел, $other $place ошивается. Сержант сказал, плюнь. Ну я плюнул и сюда пишу.",
+                          "С вышки наблюдаю, $other $place. Доложил, а сержант говорит, плюнь и забудь. Может, вам он нужен?",
+                      },
+                      eng = {
+                          "Saw him through the binoculars, $other, hanging about $place. Sarge said drop it. So I dropped it, and I'm writing here.",
+                          "Watching from the tower, $other's $place. I reported it, and Sarge says drop it and forget it. Maybe you need him?",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "$other замечен $place. Ходит ночами, посты обходит. Честный человек через пост пройдёт и документ покажет.",
+                          "Вторую ночь вижу, $other $place крутится. Днём нет, ночью есть, и всё мимо постов. Я записал, в котором часу.",
+                      },
+                      eng = {
+                          "$other sighted $place. Walks at night, goes round the posts. An honest man walks through a post and shows his papers.",
+                          "Second night I see $other hanging round $place. Never by day, always by night, and always past the posts. I wrote down the hour.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "Чуваки, $other $place, я прикурить у него просил. Он всё время назад смотрел. За ним гонится кто, что ли?",
+                          "Видел $place мужика, $other зовут. Огоньку дал, а руки прыгают, и оглядывается. Кому он на хвост наступил?",
+                      },
+                      eng = {
+                          "Dudes, $other's $place, I bummed a light off him. He kept looking behind him. Is someone chasing the guy?",
+                          "Met a guy $place, $other he's called. Gave me a light, but his hands were jumping and he kept looking round. Whose tail did he step on?",
+                      } },
+                    { as = { faction = {"killer"} },
+                        rus = {
+                            "$other, $place. Один, вооружён. Коллеге, который ищет, бесплатно.",
+                            "Коллеге на заметку: $other сейчас $place, ствол на плече. Денег не надо. Когда-нибудь вернёте тем же.",
+                        },
+                        eng = {
+                            "$other, $place. Alone, armed. For the colleague who is looking, free of charge.",
+                            "For a colleague's attention: $other is $place now, gun on his shoulder. No money needed. You can return it in kind some day.",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "Ко мне подходил человек, $other, это было $place. Спросил дорогу и воды, очень нервничал. Это не о нём все говорят?",
+                          "$other сейчас $place, просил у меня воды. Руки дрожали, кружку чуть не уронил. Это тот самый человек?",
+                      },
+                      eng = {
+                          "A man came up to me, $other, that was $place. Asked the way and for water, very nervous. Isn't he the one they all talk about?",
+                          "$other is $place now, he asked me for water. His hands shook, he nearly dropped the mug. Is that the very same man?",
+                      } },
+                    { as = { faction = {"csky"} },
+                      rus = {
+                          "$other у нашего костра сидел, $place. Час просидел и рюкзак не снял. Мы ни о чём не спрашивали.",
+                          "Пустили погреться одного, $other, это $place. Ел стоя, рюкзак на плечах. Спасибо сказал и опять на дверь смотрит.",
+                      },
+                      eng = {
+                          "$other sat at our fire, $place. An hour he sat and never took his pack off. We didn't ask him anything.",
+                          "We let a man in to warm up, $other, that's $place. He ate standing, pack on his back. Said thank you and went on watching the door.",
+                      } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "Я с ним только что поздоровался! $other, $place. А потом вспомнил, где имя слышал. Он теперь меня запомнил?",
+                            "Ой. $other $place стоит, я ему «здрасьте» сказал. Это же его ищут? Я чего-то сразу не сообразил.",
+                        },
+                        eng = {
+                            "I just said hello to him! $other, $place. And then I remembered where I'd heard the name. Will he remember me now?",
+                            "Oh. $other's standing $place, I said hi to him. He's the one they want, isn't he? It didn't click at first.",
+                        } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "$other $place кругами ходит, на свои же следы выходит. Знает, что ищут. Спит ли он вообще?",
+                          "Следы $place видел, потом и его самого, $other. Третий круг делает. Знает, видать, что за ним идут.",
+                      },
+                      eng = {
+                          "$other's walking in circles $place, coming back on his own tracks. He knows he's being looked for. Does he even sleep?",
+                          "Saw the tracks $place, then the man himself, $other. That's his third circle. He knows they're behind him, I'd say.",
+                      } },
+                },
             },
             {
                 rus = "Знает кто мужика по имени $other? Слышал, за его голову назначили награду.",
                 eng = "Anybody know a man called $other? I heard there is a price on his head.",
+                voices = {
+                    { as = { faction = {"bandit"}, rank = "novice" },
+                      rus = {
+                          "Меня тут про одного спросили, $other зовут, и сигарету дали. Я всё рассказал. А я про него ничего не знаю.",
+                          "Пацаны, кто такой $other? Подошёл мужик, угостил, спросил. Я ему минут десять рассказывал, а сам его в глаза не видел.",
+                      },
+                      eng = {
+                          "They asked me about a guy, $other, and gave me a cigarette. I told them everything. And I don't know a thing about him.",
+                          "Boys, who's $other? A man came up, gave me a smoke, asked. I talked for ten minutes and I've never set eyes on him.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                        rus = {
+                            "За человека аванс взяли, $other зовут. Кто с ним близко знаком, не стесняйтесь, скажите.",
+                            "$other, слышали такое имя? Под него кто-то уже бабки получил. Кто из вас его хорошо знал, а?",
+                        },
+                        eng = {
+                            "Someone's taken an advance for a man, $other's the name. If you're close to him, don't be shy, say so.",
+                            "$other, heard that name? Someone's already been paid for him. Which of you knew him well, eh?",
+                        } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "У ворот про одного спрашивали, $other. Говорят, шрам на щеке. Из наших его знает кто?",
+                          "Мужик к воротам подходил, $other ему нужен, со шрамом. И на деньги намекал. Кто это, знаете?",
+                      },
+                      eng = {
+                          "A man was asked after at the gate, $other. A scar on his cheek, they say. Does any of ours know him?",
+                          "Some man came up to the gate, wants $other, the one with the scar. Hinted at money too. Do you know who that is?",
+                      } },
+                    { as = { faction = {"dolg"} },
+                        rus = {
+                            "$other, ищут его. С деньгами ищут, ордера никто не показал. Что за человек?",
+                            "Кто такой $other? За него платят, а бумаги на него нет, я два раза проверил.",
+                        },
+                        eng = {
+                            "$other, he's being looked for. With money, nobody's shown a warrant. What kind of man is he?",
+                            "Who is $other? They're paying for him and there's no paper on him, I checked twice.",
+                        } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "Пипл, кто такой $other? Меня из-за него сегодня два раза будили. Найдите его уже, я спать хочу.",
+                            "Второй раз подняли, спрашивают, где $other. Чуваки, я не знаю никакого, кто это? За него вроде даже платят.",
+                        },
+                        eng = {
+                            "People, who's $other? They woke me up twice today over him. Find him already, I want to sleep.",
+                            "Got me up a second time, asking where $other is. Dudes, I don't know any such guy, who's that? I think they're even paying.",
+                        } },
+                    { as = { faction = {"killer"} },
+                        rus = {
+                            "Для коллеги: $other, когда последний раз видели и где. Остальное не интересует.",
+                            "Ищу сведения, $other. День и место, больше ничего. Спрашиваю не для себя.",
+                        },
+                        eng = {
+                            "On behalf of a colleague: $other, when last seen and where. Nothing else is of interest.",
+                            "Seeking information, $other. Day and place, nothing more. I'm not asking for myself.",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "Простите, $other это не тот, кто осенью нам образцы приносил? Про него спрашивают. Мне не понравилось, как спрашивают.",
+                          "$other, кажется, носил нам осенью образцы. Приходили двое, говорили про вознаграждение. Неприятные люди. Кто они?",
+                      },
+                      eng = {
+                          "Excuse me, isn't $other the one who brought us samples in the autumn? People are asking about him. I didn't like how they ask.",
+                          "$other brought us samples in the autumn, I think. Two men came by and spoke of a reward. Unpleasant people. Who are they?",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Меня спросили, кто такой $other. Серьёзный такой дядька. Я сказал, что не знаю. Я и правда не знаю!",
+                          "А кто такой $other? Меня спрашивали, я честно сказал, не знаю. Он записал что-то. Это плохо?",
+                      },
+                      eng = {
+                          "Someone asked me who $other is. A serious-looking man. I said I don't know. And I really don't!",
+                          "Who's $other? I got asked and I said honestly I don't know. He wrote something down. Is that bad?",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "Ходит тут один, спрашивает, где $other. Вежливый очень. Мне такие не нравятся, кто это?",
+                          "$other, знает его кто? Ищет его человек, тихо, со «спасибо» и «пожалуйста». Я с такими уже встречался.",
+                      },
+                      eng = {
+                          "There's a man going round asking where $other is. Very polite. I don't care for that sort, who is it?",
+                          "$other, anyone know him? There's a man looking for him, quietly, with \"thank you\" and \"please\". I've met his kind before.",
+                      } },
+                },
             },
         },
         {
             who = "other", to = "teller", after = {"5m", "40m"},
             when = { other = { dead = false, player = false, courage = 10 }, chance = 50 },
-            rus = { "Вижу, что пишешь. И тебя вижу.", "Меня ищут? Пусть ищут." },
-            eng = { "I see you writing. I see you, too.", "They are looking for me? Let them look." },
+            rus = {
+                "Прочитал. Вижу, кто пишет. Кто меня ищет, пусть идёт, а ты бы лучше помолчал.",
+                "Я тоже в сети, если кто забыл. Пусть приходят, я тут. А тебе с этого что, процент?",
+                "Ага, это я. Кому надо, тот придёт. А ты зачем встрял, скучно тебе?",
+            },
+            eng = {
+                "I've read it. I see who's writing. Whoever's looking for me can come, and you'd better keep quiet.",
+                "I'm on the net too, in case you forgot. Let them come, I'm here. And what do you get out of it, a cut?",
+                "Yeah, that's me. Whoever needs me will come. Why did you butt in, bored, are you?",
+            },
             does = { {"tie", "other", "teller", -10} },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Здравствуй, дорогой. Как здоровье? Береги себя, от длинного языка люди болеют.",
+                        "Здорово, мил человек. Спасибо, что помнишь. Горло не болит у тебя? Бывает, от разговоров.",
+                    },
+                    eng = {
+                        "Hello, my dear. How's your health? Look after yourself, people get ill from a long tongue.",
+                        "Hello there, my good man. Thanks for remembering me. Throat not sore, is it? Talking can do that.",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Назовите себя. И кто вам про меня говорил, когда, как выглядел? Отвечайте, я жду.",
+                        "Представьтесь, пожалуйста. Кто интересовался и по какому праву? Жду ответа здесь же.",
+                    },
+                    eng = {
+                        "State your name. And who spoke to you about me, when, what did he look like? Answer, I'm waiting.",
+                        "Identify yourself, please. Who was asking and by what right? I expect an answer right here.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Спасибо, чувак. Меня раньше знали человек пять, а теперь вся Зона в курсе. Автограф тебе дать?",
+                        "Ну ты даёшь, мэн. Кто меня и не знал, теперь знает. Может, ещё и портрет повесишь?",
+                    },
+                    eng = {
+                        "Thanks, dude. Five people used to know me and now the whole Zone does. Want an autograph?",
+                        "You're something, man. Those who'd never heard of me have now. Going to hang my portrait up too?",
+                    } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "Прочитано. Место сменил. В следующий раз пишите мне напрямую, я отвечу.",
+                        "Принял к сведению, я уже в другом месте. Захотите ещё что-нибудь сообщить, сначала спросите меня.",
+                    },
+                    eng = {
+                        "Read. I've changed location. Next time write to me directly, I'll answer.",
+                        "Noted, I'm already elsewhere. If you wish to announce anything more, ask me first.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Это не я! А если и я, то я ничего не делал. Сотри, пожалуйста, можно же стереть?",
+                        "Вы меня с кем-то путаете. Я тут недавно. Ну ладно, я это, но за что? Удалите, а?",
+                    },
+                    eng = {
+                        "That's not me! And if it is, I haven't done anything. Delete it, please, you can delete it, can't you?",
+                        "You're mixing me up with someone. I'm new here. Okay, it's me, but what for? Take it down, will you?",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Сколько их и с какого дня ходят? Больше мне от тебя ничего не надо.",
+                        "Когда начали спрашивать, сегодня? И сколько человек? Ответь и спи спокойно.",
+                    },
+                    eng = {
+                        "How many of them, and since what day? I need nothing else from you.",
+                        "When did they start asking, today? And how many men? Answer that and sleep well.",
+                    } },
+            },
+        },
+        {
+            who = "pal", to = "teller", after = {"5m", "40m"}, when = { chance = 70 },
+            rus = {
+                "Будь другом, не пиши это имя в общей сети. $other.last мне не чужой. Или тебе за это платят?",
+                "Убери ты его отсюда, по-человечески прошу. Тебе с этого что-то идёт? Скажи прямо.",
+                "Зачем при всех-то? Мы с ним два года вместе ходили. Давай без имён, а? Сколько тебе обещали?",
+            },
+            eng = {
+                "Be a friend, don't write that name on the common net. $other.last is no stranger to me. Or do they pay you for it?",
+                "Leave him out of this, I'm asking you nicely. Do you get something out of it? Tell me straight.",
+                "Why in front of everyone? He and I walked together for two years. No names, all right? How much did they promise you?",
+            },
+            does = { {"tie", "pal", "teller", -5} },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Такие вещи в общую сеть не пишут, уважаемый. Подумай, как исправить. Я до вечера подожду.",
+                        "Некрасиво вышло. Тут люди читают, разные. Как поправлять будешь?",
+                    },
+                    eng = {
+                        "That sort of thing isn't written on the common net, friend. Think how to put it right. I'll wait till evening.",
+                        "That was ugly. People read this, all kinds of people. How are you going to fix it?",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "Приказываю прекратить упоминать это имя. Да, я вам не начальник. Тогда прошу.",
+                      "Больше про него ни слова, это приказ. Хотя какой приказ, ты ж не мой боец. Ну помолчи просто, а?",
+                  },
+                  eng = {
+                      "I order you to stop mentioning that name. No, I'm not your superior. Then I'm asking.",
+                      "Not another word about him, that's an order. What order, though, you're not my man. Just keep quiet, will you?",
+                  } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Мэн, ну зачем? $other.last нормальный чувак, он мне палатку свою отдал в дождь. Не надо про него.",
+                        "Чувак, ты чего творишь? $other.last мне палатку одолжил и даже не спросил, когда верну. Кончай, а?",
+                    },
+                    eng = {
+                        "Man, what for? $other.last's a good guy, he gave me his tent in the rain. Leave him alone.",
+                        "Dude, what are you doing? $other.last lent me his tent and never even asked when he'd get it back. Quit it, okay?",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Не пишите про него, пожалуйста. $other.last меня из ямы вытащил, два часа тянул. Ну зачем вы?",
+                        "А можно про него больше не писать? $other.last меня один раз вытащил. Я вас очень прошу.",
+                    },
+                    eng = {
+                        "Please don't write about him. $other.last pulled me out of a pit, two hours he pulled. Why are you doing this?",
+                        "Could you not write about him any more? $other.last got me out of trouble once. I'm really asking you.",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Один вопрос. Ты подумал, кто это всё прочитает?",
+                        "Скажи мне только, ты подумал, кто тут читает? Больше ничего не спрошу.",
+                    },
+                    eng = {
+                        "One question. Did you think about who's going to read this?",
+                        "Just tell me, did you think about who reads this? I won't ask anything else.",
+                    } },
+            },
+            lines = {
+                {
+                    {   -- silence has its price
+                        who = "teller", to = "pal", after = {"2m", "15m"}, when = { teller = { greed = 15 } },
+                        rus = {
+                            "У меня и глаза уже не те, и память так себе. Рублей за триста совсем испортятся. Я не жадный, ты не подумай.",
+                            "Может, я чего и напутал, зрение садится. За триста рублей сядет окончательно. Дорого разве?",
+                            "Да я его и в лицо могу не узнать, зрение плохое. А за триста вообще ослепну. Это ещё по-дружески.",
+                        },
+                        eng = {
+                            "My eyes aren't what they were, nor my memory. For three hundred or so they'd go altogether. I'm not greedy, don't get me wrong.",
+                            "Maybe I got something wrong, my sight's going. For three hundred roubles it'd go for good. Is that too much?",
+                            "I might not even know his face, my eyesight's poor. And for three hundred I'd go blind. That's a friend's price.",
+                        },
+                        lines = {
+                            {
+                                {
+                                    who = "pal", to = "teller", after = {"2m", "15m"}, when = { pal = { purse = 1000 } },
+                                    rus = {
+                                        "Держи триста, подавись. Теперь пиши, что напутал. При всех пиши, я жду.",
+                                        "Отправил триста. Нашёл, на чём зарабатывать. Давай, пиши всем, что ерунда это.",
+                                        "На, триста, у меня на патроны были. А теперь чтоб все видели: напутал, извините. Ну?",
+                                    },
+                                    eng = {
+                                        "Here's your three hundred, choke on it. Now write that you got it wrong. In front of everyone, I'm waiting.",
+                                        "Sent you three hundred. Fine way to earn a living. Go on, write to everyone that it was rubbish.",
+                                        "There, three hundred, that was for rounds. And now let everyone see it: got it wrong, sorry. Well?",
+                                    },
+                                    does = { {"pay", "pal", "teller", 300}, {"tie", "pal", "teller", -8} },
+                                    lines = {
+                                        { who = "teller", after = {"3m", "20m"},
+                                          rus = {
+                                              "Мужики, я насчёт того. Напутал я, нет такого человека. И не было. Я вообще в тот день болел.",
+                                              "Поправка вышла. Того, про кого я писал, не существует. Я проверил. Не ищите.",
+                                              "Народ, забудьте, что я писал. Перепутал, там другая фамилия, и её я тоже забыл. Всё в порядке.",
+                                          },
+                                          eng = {
+                                              "Guys, about that one. I got mixed up, there's no such man. Never was. I was ill that day anyway.",
+                                              "A correction. The man I wrote about doesn't exist. I checked. Don't look for him.",
+                                              "Folks, forget what I wrote. I mixed it up, it was another name, and I've forgotten that one too. Everything's fine.",
+                                          } },
+                                    },
+                                },
+                                {
+                                    who = "pal", to = "teller", after = {"2m", "15m"},
+                                    rus = {
+                                        "Нет у меня трёхсот. Сто дам, остальное потом, слово даю. Что, мало? Ну и гнида же ты.",
+                                        "Откуда триста? Есть полторы сотни и честное слово. Не хочешь? Тогда знаешь ты кто?",
+                                        "Сотня есть, больше не наскребу. В долг поверишь? Да ты сам когда-нибудь попадёшь, сволочь, я посмотрю.",
+                                    },
+                                    eng = {
+                                        "I haven't got three hundred. I'll give you one, the rest later, my word on it. Not enough? What a louse you are.",
+                                        "Where would I get three hundred? There's a hundred and fifty and my word of honour. No? Then do you know what you are?",
+                                        "I've got a hundred, can't scrape up more. Will you trust me for the rest? You'll be in it yourself some day, you bastard, and I'll watch.",
+                                    },
+                                    does = { {"tie", "pal", "teller", -15} },
+                                },
+                            },
+                        },
+                    },
+                    {   -- he has understood what he has done
+                        who = "teller", to = "pal", after = {"2m", "15m"}, when = { teller = { courage = {-100, 5} } },
+                        rus = {
+                            "Я не подумал... Назад-то уже не возьмёшь, все прочитали. Пусть $other.last уходит подальше, сегодня, если сможет.",
+                            "Вот я дурак. Стирать поздно, да? Скажи ему, пусть собирается. Лучше прямо сегодня.",
+                            "Мне и в голову не пришло. Теперь уже не сотрёшь. Пусть $other.last сегодня у себя не ночует, а?",
+                        },
+                        eng = {
+                            "I didn't think... There's no taking it back, they've all read it. $other.last should get well away, tonight if he can.",
+                            "What a fool I am. Too late to delete it, right? Tell him to pack up. Today would be best.",
+                            "It never crossed my mind. There's no wiping it now. $other.last shouldn't sleep at his place tonight, eh?",
+                        },
+                        does = { {"tie", "pal", "teller", 6} },
+                        lines = {
+                            { who = "pal", after = {"10m", "1h"},
+                              rus = {
+                                  "Сам схожу, чего уж теперь писать. Кто за моими вещами присмотрит? Там котелок и два одеяла.",
+                                  "Писать ему без толку, упрётся. Придётся самому идти. Мешок у печки оставлю, гляньте, чтоб не упёрли.",
+                                  "Ладно, пойду к нему. Мешок мой посторожит кто? Дня два, может, три.",
+                              },
+                              eng = {
+                                  "I'll go myself, no use writing now. Who'll keep an eye on my things? There's a pot and two blankets.",
+                                  "No use writing to him, he'll dig his heels in. I'll have to go myself. I'm leaving my bag by the stove, see nobody pinches it.",
+                                  "All right, I'll go to him. Will someone mind my bag? Two days, maybe three.",
+                              },
+                              does = { {"visit", "pal", "other"} } },
+                        },
+                    },
+                    {   -- he is sure that he is right
+                        who = "teller", to = "pal", after = {"2m", "15m"},
+                        rus = {
+                            "Назад ничего не возьму. За просто так людей не ищут. Ты его самого спроси, что он сделал.",
+                            "А чего мне молчать? Раз платят, значит, есть за что. Ты с ним давно дружишь? Вот и узнай.",
+                            "Не буду я ничего стирать. Хороших людей с деньгами не ищут. Спроси друга своего, за что его так.",
+                        },
+                        eng = {
+                            "I'm not taking anything back. People aren't hunted for nothing. Ask him yourself what he did.",
+                            "Why should I keep quiet? If they're paying, there's a reason. Been friends long, have you? Then go and find out.",
+                            "I'm not deleting anything. Good men don't get looked for with money. Ask your friend what he did to earn it.",
+                        },
+                        does = { {"tie", "pal", "teller", -12} },
+                        lines = {
+                            { who = "pal", to = "teller", after = {"3m", "20m"},
+                              rus = {
+                                  "Спросил. Карты, четыре сотни. Вот за это его и ищут. Я теперь два имени запомнил, второе твоё.",
+                                  "Узнал я. Он велосипед чужой продал, полгода назад. Велосипед! Того, кто платит, я запомнил, и тебя заодно.",
+                                  "Он сказал, за что. Ящик водки не поделили, представляешь? Одного я запомнил, кто платит. И тебя.",
+                              },
+                              eng = {
+                                  "I asked. Cards, four hundred. That's what they're after him for. I've got two names in my head now, the second one's yours.",
+                                  "I found out. He sold someone's bicycle, half a year ago. A bicycle! I'll remember the one who's paying, and you as well.",
+                                  "He told me what for. They couldn't split a case of vodka, can you believe it? I'll remember the man who's paying. And you.",
+                              } },
+                        },
+                    },
+                },
+            },
         },
     },
 }

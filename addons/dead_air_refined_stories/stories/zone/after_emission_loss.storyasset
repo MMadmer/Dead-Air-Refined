@@ -1,0 +1,178 @@
+-- After an emission that has caught many, one collects people with spades and another asks after a lad with a bandaged ear.
+return {
+    story = 1,
+    on = "emission",
+    loud = 60,
+    rest = "3d",
+    when = { amount = 7, ago = {"5m", "8h"} },
+    cast = {
+        caller = { home = true },
+        asks = { no = { with = "caller" }, within = { caller = "12h" } },
+    },
+    lines = {
+        {
+            rus = {
+                "По сети уже $count насчитали. Тут у нас тоже лежат. Кто рядом и с лопатой, подходите, земля каменистая.",
+                "Пишут, $count по всей Зоне. Кто недалеко, помогите копать. Лопата одна, и та гнётся, сплошной камень.",
+                "Насчитали $count, и это ещё не все отозвались. Нужны лопаты, земля как щебёнка. Кто может подойти?",
+            },
+            eng = {
+                "The net says $count so far. We've got some here too. If you're near and you have a spade, come over, the ground's stony.",
+                "They're writing $count for the whole Zone. If you're not far, help us dig. We've got one spade and it's bending, it's all rock.",
+                "$count counted, and not everybody's answered yet. We need spades, the ground's like gravel. Who can come?",
+            },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Всего $count, наши и не наши. Тут в ряд лежат, не разбирали, кто чей. Лопаты нужны. И руки.",
+                    "Пацаны, $count уже. Здесь все вперемешку, и свои, и чужие. У кого лопата есть, идите, никто не тронет.",
+                },
+                eng = {
+                    "$count in all, ours and not ours. They're lying in a row here, we didn't sort out who's whose. We need spades. And hands.",
+                    "$count already, boys. They're all mixed up here, ours and the others. Got a spade, come on over, nobody'll touch you.",
+                } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "Потери по всем секторам $count. Нужны люди в похоронную, инструмент, рукавицы. Это не приказ, я прошу.",
+                    "По секторам $count. У меня копать некому, трое на весь участок. Лопаты, перчатки у кого есть? Придёте?",
+                },
+                eng = {
+                    "Losses over all sectors, $count. I need men for the burial detail, tools, gloves. It's not an order, I'm asking.",
+                    "$count over the sectors. I've got nobody to dig, three men in all. Any spades, gloves? Will you come?",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "По последним данным $count. Хороним сегодня. Помощь приму от любого, на нашивку смотреть не буду.",
+                    "На этот час $count. Захоронение сегодня. Людей не хватает. Кто готов помочь, откуда вы, не спрошу.",
+                },
+                eng = {
+                    "$count by the latest count. We bury them today. I'll take help from anyone, I won't be looking at patches.",
+                    "$count as of this hour. Burial is today. We're short of people. Anyone who'll help, I won't ask where from.",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "Народ, $count. Я не знаю, чего ещё написать. У кого есть лопата, приходите.",
+                    "Всё, пипл, не до шуток. $count уже, и у нас тут лежат. Есть у кого лопаты? Просто приходите.",
+                },
+                eng = {
+                    "$count, people. I don't know what else to write. If you've got a spade, come.",
+                    "No jokes left, people. It's $count now, and there's some lying here. Anyone got spades? Just come.",
+                } },
+              { as = { faction = {"csky"} },
+                rus = {
+                    "У меня записано $count, как стихло, так и пишу. Земля мокрая, края плывут. Нужны лопаты с длинным черенком.",
+                    "$count на этот час. Я записываю, если кто знает имена, скажите. Копать сыро. Есть у кого длинная лопата?",
+                },
+                eng = {
+                    "I have $count written down so far. The ground's wet, the sides keep sliding. We need spades with long handles.",
+                    "$count as of now. I'm writing them down, tell me any names you know. It's wet here. Has anyone got a long spade?",
+                } },
+              { as = { rank = "novice" },
+                rus = {
+                    "Говорят, $count всего. Тут трое. Я не знаю, как это делается, придите кто-нибудь, кто знает.",
+                    "Пишут, что $count. У нас трое лежат, я их накрыл. А дальше что надо? Может кто-нибудь прийти?",
+                },
+                eng = {
+                    "They say $count altogether. There's three here. I don't know how it's done, somebody come who knows.",
+                    "They're writing $count. There's three lying here with us, I covered them up. What do I do next? Can someone come?",
+                } },
+          },
+          stirs = { {"home", chance = 10, most = 4} } },
+        { who = "asks", to = "caller", after = {"3m", "15m"},
+          rus = {
+              "А молодого там нет, с перевязанным ухом? Он за водой ушёл перед самым началом. Мы с ним в одной палатке.",
+              "Погляди, пожалуйста. Парень молодой, ухо забинтовано. Он только за водой вышел. Мы из одной палатки.",
+              "У вас нет такого, с повязкой на ухе? За водой пошёл, а тут началось. Мы с ним палатку делим.",
+          },
+          eng = {
+              "There isn't a young one there, with a bandaged ear? He went for water just before it started. We share a tent.",
+              "Take a look, please. Young lad, his ear's bandaged. He only went out for water. We've got one tent between us.",
+              "Have you got one with a bandage on his ear? He went for water and then it started. I share a tent with him.",
+          },
+          voices = {
+              { as = { rank = {"veteran", "master"} },
+                rus = {
+                    "Парень с забинтованным ухом. За водой ушёл. Есть у вас такой?",
+                    "Ищу соседа по палатке. Молодой, ухо перевязано, за водой ходил. Он там?",
+                },
+                eng = {
+                    "A lad with a bandaged ear. Went for water. Have you got him there?",
+                    "Looking for the lad from my tent. Young, ear's bandaged, he went for water. Is he there?",
+                } },
+              { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "Разыскиваю соседа по палатке. Примета, повязка на ухе. Был отправлен за водой до выброса. У вас есть такой?",
+                    "Ищу человека, жили в одной палатке. Ухо забинтовано. Послали за водой, не вернулся. Посмотрите у себя?",
+                },
+                eng = {
+                    "I'm looking for my tent neighbour. A bandage on the ear. He was sent for water before the emission. Is he with you?",
+                    "Looking for a man, we had one tent. Ear's bandaged. He was sent for water and didn't come back. Could you check on your side?",
+                } },
+          } },
+        { who = "caller", to = "asks", after = {"2m", "10m"},
+          rus = {
+              "Не знаю, я ещё не каждого смотрел. Какое ухо?",
+              "Подожди, один лицом вниз лежит. Ухо какое, правое, левое?",
+              "Пока не видел, но я и не приглядывался. Перчатки кончились. Которое ухо?",
+          },
+          eng = {
+              "I don't know, I haven't looked at each of them yet. Which ear?",
+              "Wait, one's lying face down. Which ear is it, right or left?",
+              "Haven't seen him, but I didn't look that close. I'm out of gloves. Which ear?",
+          } },
+        { who = "asks", to = "caller", after = {"1m", "3m"},
+          rus = {
+              "Левое. Я сам утром бинтовал. Бинт ещё криво лёг, он смеялся.",
+              "Левое. Утром ему повязку менял, чистую.",
+              "Левое, левое. Сам завязывал утром, узел сзади. На два раза.",
+          },
+          eng = {
+              "The left. I bandaged it myself this morning. It came out crooked, he laughed at it.",
+              "The left. I changed the bandage this morning, put a clean one on.",
+              "Left, the left. I tied it myself this morning, the knot's at the back. I tied it twice.",
+          } },
+        {
+            {   -- he is there
+                who = "caller", to = "asks", after = {"15m", "50m"}, when = { chance = 50 },
+                rus = {
+                    "Есть такой. Приходи. До тебя никто трогать не будет, можешь не торопиться.",
+                    "Один с повязкой есть. Я его в сторону положил, накрыл. Без тебя не начнём, приходи, как сможешь.",
+                    "Есть. Ты приходи, спешить некуда, никто его не тронет. Рядом с ним две фляги, полные.",
+                },
+                eng = {
+                    "There's one like that. Come over. Nobody will touch him till you're here, you don't have to hurry.",
+                    "There's one with a bandage. I've laid him to one side and covered him. We won't start without you, come when you can.",
+                    "He's here. Come over, there's no rush, nobody will touch him. There are two flasks next to him, full ones.",
+                },
+                does = { {"visit", "asks", "caller"}, {"tie", "asks", "caller", 8} },
+            },
+            {   -- he is not
+                who = "caller", to = "asks", after = {"15m", "50m"},
+                rus = {
+                    "Нет такого. Я два раза посмотрел. С перевязанным ухом никого.",
+                    "Всех перевернул, потом ещё раз прошёл. С повязкой тут нету. Ты в других местах не спрашивал?",
+                    "Тут его нет. Проверил дважды, и под брезентом тоже.",
+                },
+                eng = {
+                    "Nobody like that here. I looked twice. None of them's got a bandaged ear.",
+                    "I turned everyone over, then I went round again. There's none with a bandage here. Have you asked in other places?",
+                    "He isn't here. I checked twice, under the tarp as well.",
+                },
+                lines = {
+                    { who = "asks", to = "caller", after = {"4m", "20m"},
+                      rus = {
+                          "Спасибо. Я всё равно приду, лопата есть. Ботинки уже надел.",
+                          "Понял, спасибо. Выхожу к вам. Лопата у меня нормальная, штыковая, и ботинки я уже обул.",
+                          "Хорошо. Спасибо, что посмотрел. Я с лопатой приду, раз уж обулся. Рукавицы брать?",
+                      },
+                      eng = {
+                          "Thanks. I'm coming anyway, I've got a spade. I've already put my boots on.",
+                          "Okay, thanks. I'm setting out. It's a proper spade I've got, and my boots are on already.",
+                          "All right. Thanks for looking. I'll come over with my spade, since I've got my boots on. Should I bring gloves?",
+                      },
+                      does = { {"visit", "asks", "caller"}, {"tie", "caller", "asks", 14} } },
+                },
+            },
+        },
+    },
+}

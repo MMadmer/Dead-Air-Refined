@@ -1,0 +1,238 @@
+-- A man thanks his helper in front of the whole net, and the helper begs him to stop.
+return {
+    story = 1,
+    on = "helped",
+    loud = 40,
+    rest = "3d",
+    cast = {
+        grateful = { part = {"suffered"} },
+        doer = { no = { player = true } },
+        needy = { later = true, needs = { supplies = 25 }, no = { with = "doer" } },
+    },
+    lines = {
+        {
+            rus = {
+                "Мужики, хочу сказать: $doer.last дал мне два фильтра, новые, и денег не взял. Просто взял и дал.",
+                "Народ, $doer.last человека выручил. Два фильтра отдал, когда у меня свои уже свистели. Ни копейки не попросил.",
+                "Пусть все знают, $doer.last дал мне два новых фильтра. Свои у меня вконец сдохли, а он даже разговора о деньгах не завёл.",
+            },
+            eng = {
+                "Listen, everyone, I want to say this: $doer.last gave me two filters, brand new, and wouldn't take a thing. Just handed them over.",
+                "Folks, $doer.last did me a good turn. Two filters when mine were already wheezing. Never asked for a penny.",
+                "Let everybody know, $doer.last gave me two new filters. Mine were done for, and he didn't even bring up money.",
+            }, tells = true,
+          voices = {
+              { as = { tie = { doer = 30 } },
+                rus = {
+                    "Этот жмот $doer.last мне два фильтра отдал и думает, я промолчу. А я вот всем говорю.",
+                    "$doer.last вечно ворчит, а сам мне два фильтра отдал и молчит. Думает, никто не узнает? Да я уже всем рассказал.",
+                },
+                eng = {
+                    "That tightwad $doer.last gave me two filters and thinks I'll keep quiet. Well, I'm telling everyone.",
+                    "$doer.last grumbles about everything, yet he handed me two filters and keeps quiet. Thinks it won't get out. It's out.",
+                } },
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Вы слышали? $doer.last поступил как надо. Два фильтра, ни копейки не попросил. Такое я запоминаю.",
+                    "Пусть народ знает, $doer.last меня выручил. Два фильтра отдал, базара о деньгах не было. Я такое не забываю.",
+                },
+                eng = {
+                    "You hear that? $doer.last did right by me. Two filters, never asked for a penny. That sort of thing is remembered.",
+                    "Let it be known, $doer.last came through for me. Two filters, no talk of money. I don't forget things like that.",
+                } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "$doer.last выручил, дал два фильтра. На складе мне их с весны обещают.",
+                    "Два фильтра получил, спасибо. $doer.last дал, хотя на складе их с весны обещают.",
+                },
+                eng = {
+                    "$doer.last came through, gave me two filters. The stores have been promising me some since spring.",
+                    "Got two filters, thanks. $doer.last gave them to me, though the store has been promising since spring.",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "Хочу выразить благодарность. $doer.last обеспечил меня двумя новыми фильтрами безвозмездно. Это достойный поступок, хотя уставом такие вещи...",
+                    "По форме надо бы рапорт, но скажу так. $doer.last дал два фильтра и не взял денег. Такого я не ожидал, если честно.",
+                },
+                eng = {
+                    "I want to express gratitude. $doer.last supplied me with two new filters free of charge. A decent act, although by regulations such things...",
+                    "By form there ought to be a report, but I'll say this. $doer.last gave two filters and took no money. Didn't expect that, honestly.",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "$doer.last молодец, всем ясно? Два фильтра, просто так. Вот это по-нашему.",
+                    "Народ, $doer.last наш герой. Отдал мне два фильтра и даже не заикнулся про деньги.",
+                },
+                eng = {
+                    "$doer.last is one of ours, everyone got that? Two filters, no strings. That's our kind of thing.",
+                    "People, $doer.last is a hero. Gave me two filters and never mentioned money.",
+                } },
+              { as = { rank = "novice" },
+                rus = {
+                    "Я думал, тут все только отбирают. А $doer.last взял и два фильтра дал. Я до сих пор не верю.",
+                    "Мужики, $doer.last мне два новых фильтра отдал, просто так. Я всё жду, когда он деньги попросит. Пока молчит.",
+                },
+                eng = {
+                    "I thought everyone here only takes. Then $doer.last just gave me two filters. I still can't believe it.",
+                    "Guys, $doer.last handed me two new filters for nothing. I keep waiting for him to ask for money. Not yet.",
+                } },
+          } },
+        { who = "doer", to = "grateful", after = {"1m", "6m"},
+          rus = {
+              "$grateful.last, хорош уже. К вечеру у двери очередь выстроится.",
+              "Ты это брось. Ещё напиши, где выдаю. К вечеру отбоя не будет.",
+              "Слышь, прекрати. Мне это потом боком выйдет.",
+          },
+          eng = {
+              "$grateful.last, that's enough already. By evening there'll be a queue at the door.",
+              "Quit it. You'll be writing where I hand things out next. I won't get a minute's peace.",
+              "Listen, stop. This is going to bite me later.",
+          },
+          voices = {
+              { as = { faction = {"army"} },
+                rus = {
+                    "Тише ты. Прапорщик эту сеть тоже читает, он фильтры по списку считает.",
+                    "Убери это. Если прапор увидит, у меня недостача нарисуется.",
+                },
+                eng = {
+                    "Keep it down. The warrant officer reads this net too, and he counts filters.",
+                    "Take it off. If the sarge sees this, I'll get hit with a shortage.",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "Они по учёту проходят. Я сам собирался доложить, не надо вслух.",
+                    "Про это лучше молча. Я по службе разберусь, а в сети пусть не висит.",
+                },
+                eng = {
+                    "They're on the books. I meant to report it myself, so don't put it out here.",
+                    "Better keep quiet about this. I'll sort it through channels, not on the net.",
+                } },
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Ты чего раззвонил? Пацаны скажут, я благотворительностью занялся. Замолчи, по-хорошему.",
+                    "Слушай, закрой тему. Мне потом на базе объяснят, что я тут добрым стал.",
+                },
+                eng = {
+                    "What are you shouting about? The lads will say I've gone into charity. Shut it, nice and quiet.",
+                    "Listen, drop the subject. I'll have to explain at the base why I turned into a kind soul.",
+                } },
+              { as = { faction = {"killer"} },
+                rus = {
+                    "Считай, меня там не было и никому я ничего не давал. Сотри.",
+                    "Не было этого, понял? Мне такие записки не нужны.",
+                },
+                eng = {
+                    "As far as you know, I wasn't there and never gave anybody anything. Delete it.",
+                    "That didn't happen, understood? I don't need posts like this.",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "Мэн, потише. Это из общего ящика, будет разбор.",
+                    "Сбавь обороты. Фильтры из общей коробки, и так уже пахнет собранием.",
+                },
+                eng = {
+                    "Dude, keep it down. Those came out of the common box, and there'll be a meeting.",
+                    "Easy, man. The filters are from the shared crate, and people are already talking about a meeting.",
+                } },
+          } },
+        { to = "doer", after = {"2m", "9m"},
+          rus = {
+              "Да ладно скромничать. Новые же, в бумажке, со штампом. Кто такое просто так отдаёт?",
+              "Чего ты ерепенишься? Два фильтра, новые, в заводской бумажке со штампом. Я таких щедрых давно не видел.",
+              "Не буду молчать. Новые фильтры, бумага со штампом, две штуки. Это ж не каждый день.",
+          },
+          eng = {
+              "Don't be modest. They were new, in paper, with a stamp. Who hands out things like that?",
+              "Why are you chewing my head off? Two filters, new, in stamped paper. Haven't seen generosity like that in ages.",
+              "I'm not keeping quiet. New filters, stamped paper, two of them. That doesn't happen every day.",
+          } },
+        { who = "needy", to = "doer", after = {"3m", "20m"},
+          rus = {
+              "$doer.last, а таких же не осталось? У меня свои уже так свистят, что не поспишь.",
+              "Слышь, $doer.last, ещё такие фильтры есть? У меня в маске уже свистит.",
+              "Здесь писали, что фильтры были в бумаге со штампом. Таких больше нет? Мои совсем никакие.",
+          },
+          eng = {
+              "$doer.last, any more like those left? Mine hiss so bad a man can't sleep.",
+              "Hey, $doer.last, got another pair of filters? My mask wheezes worse than an old smoker.",
+              "They said the filters come in stamped paper. Are there any more? Mine are finished.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Ага, значит, где-то склад. Сколько ещё осталось, скажи по-дружески?",
+                    "Так, а склад где? Шучу. Сколько у тебя ещё таких фильтров?",
+                },
+                eng = {
+                    "So there's a store somewhere. How many more, just between friends?",
+                    "Right, where's the stash? Joking. How many more filters do you have?",
+                } },
+              { as = { rank = "novice" },
+                rus = {
+                    "Извините, что влезаю. У меня вообще фильтров нет, дышу через шарф. Хоть один не найдётся?",
+                    "Простите, что спрашиваю. У меня ни одного, дышу через тряпку. Может, хоть пользованный есть?",
+                },
+                eng = {
+                    "Sorry to butt in. I've got no filters at all, breathing through a scarf. Could there be one left?",
+                    "Excuse me for asking. I haven't got a single one, I breathe through a rag. Maybe you've got a used one?",
+                } },
+          },
+          lines = {
+              {
+                  {   -- he cannot refuse
+                      who = "doer", to = "needy", after = {"5m", "30m"}, when = { doer = { greed = {-100, 5} } },
+                      rus = {
+                          "Один остался, из своих. Приходи, но чтоб в сеть ни слова, ни до, ни после.",
+                          "Последний отдам, из своего запаса. Приходи, только не пиши потом.",
+                          "Есть один. Держу в сумке от маски. Заходи, но без этих писулек.",
+                      },
+                      eng = {
+                          "One's left, one of my own. Come for it, but no writing, before or after.",
+                          "I'll give the last one, out of my own supply. Come by, just don't post about it.",
+                          "There's one. Keeping it in my mask bag. Drop by, but no more of these posts.",
+                      },
+                      does = { {"visit", "needy", "doer"}, {"tie", "needy", "doer", 14} },
+                      lines = {
+                          { who = "grateful", after = {"2m", "10m"},
+                            rus = {
+                                "Вот видите! Я же говорил. Совесть у человека есть.",
+                                "Ну вот, а сам отнекивался. Я знал, у него ещё найдётся.",
+                                "Слышали? Вот что я говорил. Не просто так про него написал.",
+                            },
+                            eng = {
+                                "See? I said so. The man's got a conscience.",
+                                "There, and he was making such a fuss. I knew he'd have another one.",
+                                "You heard him? That's what I was saying. Didn't write about him for nothing.",
+                            } },
+                      },
+                  },
+                  {   -- he can
+                      who = "doer", to = "grateful", after = {"5m", "30m"},
+                      rus = {
+                          "Всё, добился. Один из двух назад занеси.",
+                          "Ну что, доволен? Один фильтр верни, мне раздавать больше нечего.",
+                          "Ты своего добился. Один из двух возвращай, мне своих не хватает.",
+                      },
+                      eng = {
+                          "There, you got what you wanted. Bring one of the two back.",
+                          "Happy now? One filter goes back, I've got nothing left to hand out.",
+                          "You've had your way. One of the two comes back, I'm short myself.",
+                      },
+                      does = { {"tie", "doer", "grateful", -12} },
+                  },
+              },
+          } },
+        { who = "doer", to = "grateful", after = {"3m", "15m"},
+          rus = {
+              "Ладно, чёрт с тобой. Только про штамп больше не пиши.",
+              "Всё, хватит. Можешь трепать, но про бумажку со штампом ни слова.",
+              "Делай что хочешь. Один раз попрошу, не упоминай этот штамп.",
+          },
+          eng = {
+              "All right, damn you. Just don't mention the stamp again.",
+              "Enough. Tell the whole Zone, but not a word about the stamped paper.",
+              "Do what you like. One request: don't bring up that stamp.",
+          },
+          does = { {"tie", "doer", "grateful", 4} } },
+    },
+}

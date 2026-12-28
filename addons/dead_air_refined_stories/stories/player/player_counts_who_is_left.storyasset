@@ -1,0 +1,96 @@
+-- Somebody who came in the same weeks as the player counts who is left of them.
+return {
+    story = 1,
+    to_player = true,
+    loud = 45,
+    when = { age = 25 },
+    cast = { counter = { days = 30, knows_player = 2 } },
+    lines = {
+        {
+            rus = {
+                "Не спится. Лежу и считаю, кто со мной в те же недели пришёл. Нас тогда одиннадцать было, считая тебя, $player.",
+                "Ты как, спишь? Я вот лежу, считаю, кто в Зону вошёл примерно тогда же, когда я. Одиннадцать было. Ты, $player, тоже.",
+                "Ночью не спится, всякая дурь в голову. Стал считать, сколько нас пришло в те же недели. Одиннадцать вышло, с тобой, $player.",
+            },
+            eng = {
+                "Can't sleep. Lying here counting those who came in the same weeks I did. There were eleven of us then, counting you, $player.",
+                "You awake? I'm lying here counting. There were eleven who came into the Zone around the time I did. You too, $player.",
+                "Can't sleep at night, stupid thoughts. Started counting how many came in those same weeks. Eleven, with you, $player.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Сидели в карты играли, стали вспоминать, кто когда пришёл. Насчитали одиннадцать, тебя, $player, тоже приплели. Ты же с нами тогда пришёл?",
+                        "За картами разговор зашёл, кто из наших когда в Зону сунулся. Одиннадцать набрали, $player, и ты там же. Я аж удивился.",
+                    },
+                    eng = {
+                        "We were playing cards, got to recalling who came in when. Counted eleven, and dragged you in too, $player. You were with us then, weren't you?",
+                        "Over cards the talk turned to who of ours entered the Zone when. Got eleven, $player, and you're on the list. Surprised me.",
+                    } },
+                { as = { faction = {"army"} },
+                  rus = "У меня тогда пост был на воротах. За те недели через него одиннадцать прошло, $player, если и нас с тобой считать.",
+                  eng = "I was on the gate back then. Eleven came through my post in those weeks, $player, if you count the two of us." },
+                { as = { faction = {"dolg"} },
+                  rus = "Разбирал старые списки, сверял. За те недели одиннадцать человек пришло, $player, и ты тоже. Только в Долге из них почти никто не задержался.",
+                  eng = "Was sorting old lists, checking them. Eleven men came in during those weeks, $player, you too. Only almost none of them stayed with Duty." },
+                { as = { faction = {"freedom"} },
+                    rus = "Нашёл на дверном косяке чужие зарубки и сам стал считать, кто с нами тогда пришёл. Одиннадцать, $player, и ты в том числе. Вот так.",
+                    eng = "Found someone's notches on a doorpost and started counting myself, who came in back then. Eleven, $player, and you're in there too. There you go." },
+                { as = { faction = {"ecolog"} },
+                    rus = "Веду для себя маленькую статистику. Выборка: одиннадцать человек, пришедших примерно в те же недели, $player, и вы в их числе. Любопытно.",
+                    eng = "Keeping a little statistics for myself. Sample: eleven persons who came in roughly the same weeks, $player, you included. Curious." },
+                { as = { faction = {"csky"} },
+                  rus = "Мы своих каждый вечер пересчитываем. Потом я и про остальных тех недель прикинул. Одиннадцать вышло, $player, ты тоже там.",
+                  eng = "We count our own every evening. Then I counted the others from those weeks. Eleven, $player, you among them." },
+            },
+        },
+        { after = {"3m", "12m"},
+            rus = {
+                "Значит, так: Юрок, Пряник и Тихоня ушли домой. Ёрш и Гвоздь убиты. Лапоть и Штопор пропали, про Штопора ни слуха, только кашель его все помнят. Остались четверо.",
+                "Трое домой выбрались: Юрок, Пряник, Тихоня. Двое убиты: Ёрш, Гвоздь. Двое сгинули: Лапоть и Штопор, Штопора по кашлю только и помню. Четверо осталось.",
+            },
+            eng = {
+                "So: Yurok, Pryanik and Tikhonya went home. Yorsh and Gvozd are dead. Lapot and Shtopor vanished, not a word of Shtopor, all anyone remembers is his cough. Four left.",
+                "Three got home: Yurok, Pryanik, Tikhonya. Two dead: Yorsh, Gvozd. Two gone missing: Lapot and Shtopor, that one I recall only by the cough. Four remain.",
+            } },
+        { after = {"2m", "8m"},
+          rus = {
+              "Из четверых двое мне должны, Игнат и Кузьма. Пусть живут пока. Значит, я, ты и они. Но пересчитал снова, и вышло двенадцать. Кто ещё?",
+              "Игнат и Кузьма мне должны, так что этих хоронить рано, пусть рассчитываются. Четверо это я, ты и они. Только пересчитал опять, а там двенадцать. Откуда?",
+          },
+          eng = {
+              "Of the four, two owe me, Ignat and Kuzma. Let them live for now. So it's me, you and them. But I counted again and got twelve. Who else?",
+              "Ignat and Kuzma owe me, so it's too early to bury them, let them pay up. The four are me, you and them. Only I counted again, and it's twelve. Where did the extra one come from?",
+          },
+          voices = {
+              { as = { faction = {"ecolog"} },
+                rus = "Из четверых двое мне должны, Игнат и Кузьма, им желательно ещё пожить. Остальные двое это мы с вами. Но при повторном подсчёте вышло двенадцать. Кого я упустил?",
+                eng = "Two of the four owe me money, Ignat and Kuzma, so they had better live a while. The other two are you and I. But a second count came to twelve. Whom did I miss?" },
+          } },
+        {
+            {   -- he pays what he owes
+                after = {"5h", "12h"}, when = { counter = { loyalty = 0 } },
+                rus = {
+                    "Вспомнил, кто двенадцатый. Клёпа. Я ему сам сотню должен и одеяло. Одеяло ещё у меня, пойду искать, отдам.",
+                    "Дошло, двенадцатый Клёпа. Это я ему должен сто рублей и одеяло. Найду его, отдам. Одеяло, кстати, целое.",
+                },
+                eng = {
+                    "Remembered who the twelfth is. Klepa. I owe him a hundred and a blanket myself. The blanket's still with me, I'll go look for him and hand it over.",
+                    "It clicked: the twelfth is Klepa. I owe him a hundred roubles and a blanket. I'll find him and pay. The blanket's still good, by the way.",
+                },
+                does = { {"dream", "counter", "debt"} },
+            },
+            {   -- he would rather not have remembered
+                after = {"5h", "12h"},
+                rus = {
+                    "Вспомнил, кто двенадцатый. Одеяло у меня его лежит... Да ну его, пусть будет одиннадцать, так ровнее. Объявится, скажу, что не спрашивал.",
+                    "Двенадцатого вспомнил, сотню я ему должен. Да не хочу я его считать, пусть одиннадцать будет. Объявится, скажу, что не искал.",
+                },
+                eng = {
+                    "Remembered who the twelfth is. I've still got his blanket here... Forget him, let it be eleven, rounder number. If he turns up, I'll say I never asked about him.",
+                    "Remembered the twelfth, I owe him a hundred. I don't feel like counting him, let it be eleven. If he turns up, I'll say I never looked for him.",
+                },
+            },
+        },
+    },
+}

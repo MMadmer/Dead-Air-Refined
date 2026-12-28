@@ -1,0 +1,59 @@
+-- A guide has promised to take a novice to the Oasis; an old hand asks what the guide looks like.
+return {
+    story = 1,
+    loud = 50,
+    cast = {
+        novice = { faction = {"stalker"}, rank = "novice" },
+        guide = { faction = {"bandit"}, rank = {"experienced", "veteran"} },
+        old = { faction = {"stalker"}, rank = {"veteran", "master"}, later = true },
+    },
+    lines = {
+        {
+            rus = "Мужики, я нашёл человека, он меня к Оазису короткой дорогой сведёт! Правда, что там вода от спины помогает?",
+            eng = "Guys, I found a man, he'll take me to the Oasis by a short cut! Is it true the water there helps your back?" },
+        { who = "guide", to = "novice", after = {"2m", "6m"},
+          rus = "Пиши поменьше, нам толпа там ни к чему. И вторую тысячу не забудь, как договаривались.",
+          eng = "Write less, we don't need a crowd there. And don't forget the second thousand, as agreed." },
+        { who = "old", to = "novice", after = {"3m", "9m"},
+            rus = "А как он выглядит, твой проводник?",
+            eng = "What does he look like, your guide?" },
+        { after = {"2m", "6m"},
+            rus = "Серьёзный такой. Зуб стальной, кепка серая, семечки всё время щёлкает. Говорит, карта ему не нужна.",
+            eng = "A serious sort. Steel tooth, grey cap, cracks sunflower seeds all the time. Says he doesn't need a map." },
+        { who = "old", to = "novice", after = {"1m", "4m"},
+          rus = "А рюкзак он тебе не предлагал понести? Из-за спины твоей.",
+          eng = "Has he offered to carry your rucksack yet? Because of your back." },
+        {
+            {   -- he gets frightened
+                to = "guide", after = {"10m", "35m"}, when = { novice = { courage = {-100, 5} } },
+                rus = "Я сегодня не смогу, живот прихватило. А тысяча та, что я дал... её вернуть можно, да? Я аккуратно спрашиваю.",
+                eng = "I can't come today, my stomach's bad. And that thousand I gave... can I get it back? I'm asking politely.",
+                does = { {"tie", "novice", "guide", -15}, {"pay", "novice", "guide", 1000} },
+                lines = {
+                    { who = "guide", to = "novice", after = {"3m", "10m"},
+                      rus = "Первая тысяча за сборы уже ушла. От живота рисового отвара попей. Предложение в силе, поправишься и пойдём.",
+                      eng = "The first thousand went on preparations already. Drink boiled rice water for your stomach. The offer stands, get better and we'll go." },
+                },
+            },
+            {   -- he goes
+                after = {"10m", "30m"},
+                rus = "Мы выходим! Кому чего принести, пишите сейчас. Фляжка у меня одна, так что в очередь!",
+                eng = "We're off! Whoever wants something brought back, write now. I've only got one flask, so form a queue!",
+                does = { {"visit", "novice", "guide"} },
+                lines = {
+                    { after = {"3h", "6h"},
+                      rus = "Пришли. Вторая тысяча у него. Тут яма с лужей, а он за угол с рюкзаком пошёл тропу смотреть, ещё час назад.",
+                      eng = "We're here. He's got the second thousand. It's a pit with a puddle, and he went round the corner with the rucksack to check the path an hour ago.",
+                      does = { {"pay", "novice", "guide", 1000}, {"bond", "novice", "guide", "foe"} } },
+                    { who = "old", to = "novice", after = {"3m", "10m"},
+                      rus = "Из неё не пей. Посмотри, что в карманах осталось, и садись. Кто-нибудь придёт.",
+                      eng = "Don't drink from it. See what's left in your pockets and sit down. Somebody will come.",
+                      does = { {"visit", "old", "novice"}, {"tie", "novice", "old", 15} } },
+                    { who = "guide", to = "novice", after = {"40m", "1h30m"},
+                      rus = "Я тебе не грабитель. Носки и письма, брать нечего. Рюкзак на знаке висит. А вода не сразу помогает, между прочим.",
+                      eng = "I'm not a robber. Socks and letters, nothing worth taking. The rucksack's on the sign. And the water doesn't work right away, by the way." },
+                },
+            },
+        },
+    },
+}

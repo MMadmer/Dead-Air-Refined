@@ -1,0 +1,142 @@
+-- Somebody the player saved cannot find the words for it and reports that he has mended his jacket.
+return {
+    story = 1,
+    to_player = true,
+    loud = 35,
+    cast = { saved = { knows_player = "saviour" } },
+    lines = {
+        {
+            rus = {
+                "Куртку зашил. Левый рукав, от локтя. Нитки нашёл, правда, белые, а куртка серая. Но держится.",
+                "В общем, зашил я рукав. Толстой ниткой, в три строчки. Держится теперь. Вот.",
+                "Куртка целая снова. Рукав, который ты помнишь, зашил. Некрасиво, зато держит.",
+            },
+            eng = {
+                "I mended the jacket. Left sleeve, from the elbow. Found some thread, white, though, and the jacket's grey. But it holds.",
+                "Anyway, I sewed up the sleeve. Thick thread, three rows. It holds now. That's it.",
+                "The jacket's whole again. The sleeve, you'll remember it, I mended it. Not pretty, but it holds.",
+            },
+            voices = {
+                { as = { wounded = true },
+                    rus = {
+                        "Лежу, делать нечего, взял иголку. Рукав зашил, а пальцы все исколол. Вот, дело сделано.",
+                        "Я всё лежу. От скуки зашил куртку, чуть не пришил себя к ней. Рукав целый теперь.",
+                    },
+                    eng = {
+                        "Lying here with nothing to do, so I took a needle. Sewed up the sleeve, pricked every finger. There, job done.",
+                        "I'm still lying down. Got bored and sewed up the jacket, nearly sewed myself to it. The sleeve's whole now.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Рукав на куртке зашил. Она казённая, я теперь опять за неё расписался. Вместе с этим рукавом.",
+                        "Куртка снова в строю, рукав зашит. По описи числится годной. А без тебя бы списали.",
+                    },
+                    eng = {
+                        "I sewed up the sleeve. It's government property, so I've signed for the jacket again. That sleeve included.",
+                        "The jacket's back in service, sleeve mended. It's listed as serviceable. Without you they'd have written it off.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = "Докладываю: имущество отремонтировано, рукав зашит. По форме положено... Ладно, глупо звучит. Но я написал.",
+                    eng = "Reporting: equipment repaired, sleeve sewn. According to the form... All right, it sounds silly. But I wrote it." },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Куртку зашил, как в тюряге учили, через край. Прочно. Только ты не говори никому, что я иголку в руках держал.",
+                        "Рукав зашил. Не смотри, что криво, зато навек. И это, если спросят, не я шил.",
+                    },
+                    eng = {
+                        "Mended the jacket, whipstitch, like they taught us inside. Solid. Only don't tell anyone I held a needle.",
+                        "Sleeve's sewn. Never mind that it's crooked, it'll last forever. And if anyone asks, it wasn't me who sewed it.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = "Зашил рукав, точнее, заплату поставил. Из первого, что под руку попалось, красного. Теперь все ржут. Зато целое.",
+                    eng = "Mended the sleeve, or rather put a patch on it. A red one, it was the first thing that came to hand. Now everyone's laughing. But it's whole." },
+                { as = { faction = {"ecolog"} },
+                    rus = "Коллега, я впервые взял иголку и, признаться, сначала зашил рукав наглухо. Пришлось распарывать и начинать заново. Теперь рука проходит.",
+                    eng = "Colleague, I took a needle for the first time and, I confess, sewed the sleeve shut. Had to rip it open and start again. Now the arm goes through." },
+                { as = { faction = {"killer"} },
+                  rus = "Снаряжение в порядке. Рукав зашит. Всё.",
+                  eng = "Equipment is in order. The sleeve is sewn. That is all." },
+                { as = { rank = "novice" },
+                    rus = "Я зашил! Нитка суровая, иголку дал Рашпиль под честное слово, а булавку одолжил Компот. Сначала не лезло, потом пошло, и вот рукав держится! Правда держится!",
+                    eng = "I sewed it! Strong thread, Rashpil lent me the needle on my word, and Kompot lent me a pin. At first it wouldn't go, then it went, and the sleeve holds! It really holds!" },
+            },
+        },
+        {
+            after = {"3m", "15m"},
+            rus = {
+                "Я не про куртку вообще. Я хотел сказать... Ну, в общем. Пуговицу ещё пришил.",
+                "Не в куртке дело, ты понял. Я это... Ну ладно. И две пуговицы пришил, кстати.",
+                "Я не за тем написал, чтобы про рукав. Просто... Пуговицы там болтались. Пришил.",
+            },
+            eng = {
+                "It's not about the jacket at all. I wanted to say... Well, anyway. I sewed a button on too.",
+                "It's not the jacket, you know that. I just... Oh, never mind. And two buttons, by the way.",
+                "I didn't write to tell you about the sleeve. I just... The buttons were hanging loose. I sewed them on.",
+            },
+            voices = {
+                { as = { faction = {"ecolog"} },
+                    rus = "Простите, я ведь собирался писать не о куртке. Я хотел... Пуговицу тоже пришил, с третьей попытки.",
+                    eng = "Forgive me, I meant to write about something other than the jacket. I wanted to... I've sewn a button on too, at the third attempt." },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Ну ты понял, я больше и не скажу ничего.",
+                        "Сам всё понимаешь, чего мне тут расписывать.",
+                    },
+                    eng = {
+                        "Well, you know what I mean. I won't say any more.",
+                        "You know it all yourself, no point me spelling it out.",
+                    } },
+            },
+        },
+        {
+            {   -- a sociable one finds a way
+                after = {"30m", "3h"}, when = { saved = { company = 0 } },
+                rus = {
+                    "Ниток ещё много осталось. Если у тебя что порвалось, тащи. Хоть носки.",
+                    "У меня тут целый моток. Есть прореха какая? Неси, зашью, хоть рубаху, хоть носок.",
+                },
+                eng = {
+                    "I've got plenty of thread left. If something of yours is torn, bring it. Socks, even.",
+                    "I've got a whole spool here. Anything torn? Bring it, I'll sew it, a shirt, a sock, whatever.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "Ниток у меня ещё целая катушка. Если у вас что-нибудь порвалось, приносите. Хоть носки, я теперь умею.",
+                        eng = "I still have a whole spool of thread. If anything of yours is torn, do bring it. Even socks, I know how now." },
+                },
+            },
+            {   -- a sullen one regrets that he wrote
+                after = {"6h", "14h"},
+                rus = {
+                    "Забудь про то письмо, рукав у куртки опять разлезся по шву.",
+                    "Рукав, который я зашивал, снова треснул, так что нечего было и писать.",
+                },
+                eng = {
+                    "Forget that message, the sleeve's come apart at the seam again.",
+                    "The sleeve I mended split again, so there was no point writing.",
+                },
+                voices = {
+                    { as = { faction = {"ecolog"} },
+                        rus = "Забудьте, пожалуйста, моё письмо. Рукав опять разошёлся по шву, так что докладывать было не о чем.",
+                        eng = "Please forget my message. The sleeve has come apart at the seam again, so there was nothing to report." },
+                },
+            },
+        },
+    },
+    parts = {
+        greeting = {
+        rus = {
+            "Вот. Смотри, рукав. Фонарь не надо, тут видно.",
+            "Видишь? Вот шов. Я... Да ты потрогай, сам шил.",
+        },
+        eng = {
+            "Here. Look, the sleeve. No need for a torch, you can see it.",
+            "See? That's the seam. I... Go on, feel it, I sewed it myself.",
+        },
+            ecolog = {
+            rus = "Вот, посмотрите. Шов, как видите, неровный. Но я всё сам, без посторонней помощи.",
+            eng = "Here, take a look. The seam's crooked, as you can see. But I did it all myself, without any help." },
+        },
+    },
+    face = { rus = "$greeting", eng = "$greeting" },
+}

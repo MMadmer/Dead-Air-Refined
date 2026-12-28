@@ -1,0 +1,240 @@
+-- A man has paid for the way, another one boasts that he paid half as much, and the one who takes the money puts it right.
+return {
+    story = 1,
+    on = "paid_toll",
+    loud = 40,
+    rest = "3d",
+    when = { amount = 50 },
+    cast = {
+        other = { days = 8, no = { with = "doer", faction = {"army", "killer"} } },
+        doer = { no = { player = true, faction = {"army", "killer"} } },
+        victim = { no = { player = true, faction = {"army", "killer"} } },
+    },
+    lines = {
+        {
+            to = "doer",
+            rus = {
+                "$doer.last, ты только оттуда? Сколько сейчас берут за проход? Мне завтра идти, считаю.",
+                "Слышь, $doer.last. Я завтра мимо иду. Сколько они дерут сейчас? Ты ведь только прошёл.",
+                "$doer.last, нужен совет. Завтра идти, сколько с собой брать за проход? Ты как раз оттуда.",
+            },
+            eng = {
+                "$doer.last, you've just come from there? What do they take now for passage? I'm going tomorrow, counting my money.",
+                "Hey, $doer.last. I'm going past there tomorrow. How much are they charging now? You just went through.",
+                "$doer.last, I need advice. I'm going tomorrow, how much should I bring for the toll? You've just come from there.",
+            },
+            voices = {
+                { as = { tie = { doer = 25 } },
+                    rus = {
+                        "Ну что, $doer.last, прошёл? Много оставил? Мне тоже завтра.",
+                        "$doer.last, ты прошёл? Тебя не обобрали до нитки? Я завтра собираюсь, вот спрашиваю.",
+                    },
+                    eng = {
+                        "Well, $doer.last, are you through? Did you leave a lot there? I'm going tomorrow too.",
+                        "$doer.last, you got through? They didn't strip you? I'm going tomorrow, that's why I'm asking.",
+                    } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Любопытно. Сколько с такого человека, как $doer.last, сейчас берут? Сравниваю.",
+                      "А с тебя, $doer.last, сколько взяли? Хочу цены сравнить.",
+                  },
+                  eng = {
+                      "Just curious. What do they charge a man like $doer.last these days? I'm comparing.",
+                      "And how much did they take off you, $doer.last? I want to compare prices.",
+                  } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "$doer.last, как там с этой дорогой? Всё ещё по головам берут?",
+                        "Слышь, $doer.last, там всё ещё билеты продают? Или уже как получится?",
+                    },
+                    eng = {
+                        "$doer.last, how's the road there? Still charging per head?",
+                        "Hey, $doer.last, do they still sell tickets there? Or is it whatever they feel like?",
+                    } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "Собираю сведения о поборах. $doer.last, сколько взяли? Мне и самому интересно.",
+                      "$doer.last, факты по незаконному сбору. Назови сумму, сколько с тебя взяли.",
+                  },
+                  eng = {
+                      "Collecting facts on illegal tolls. $doer.last, how much did they take? I'm interested myself.",
+                      "$doer.last, facts on unlawful levies. Give me the sum they took off you.",
+                  } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "$doer.last, там правда платить надо? И бумажку какую-нибудь дают?",
+                      "Скажи, $doer.last, за проход правда деньги берут? А расписку дают или как?",
+                  },
+                  eng = {
+                      "$doer.last, is it true you have to pay there? And do they give you a paper?",
+                      "Tell me, $doer.last, do they really charge for passage? Do you get a receipt or what?",
+                  } },
+            },
+        },
+        {
+            who = "doer", to = "other", after = {"2m", "12m"}, tells = true,
+            stirs = { {"avoid", chance = 25, most = 3, reach = "6h"} },
+            rus = {
+                "$money рублей, $place, за то, что прошёл. Это цена или за мою рожу столько? У меня на хлеб не осталось.",
+                "Взяли $money рублей. $place. За что? За то, что шёл. На хлеб уже нет.",
+                "$money рублей, $place. Вот так просто пройти. Мне бы на еду теперь кто дал.",
+            },
+            eng = {
+                "$money roubles, $place, for walking through. Is that the price now, or was it for my face? I've nothing left for bread.",
+                "They took $money roubles. $place. What for? For walking. There's nothing left for bread.",
+                "$money roubles, $place. Just for walking past. Now I need somebody to give me money for food.",
+            },
+            voices = {
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "$money рублей, $place. Хоть бы музыку включили за такие деньги.",
+                        "За проход $money рублей. $place. За такие деньги могли бы и спеть.",
+                    },
+                    eng = {
+                        "$money roubles, $place. At that price they could have played some music.",
+                        "For passage, $money roubles. $place. At that price they might at least sing.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "$money рублей, $place, без квитанции. Не подскажете, по какой статье это списать?",
+                      "С меня взяли $money рублей, $place. Никакого документа. Как это в отчётности проводить?",
+                  },
+                  eng = {
+                      "$money roubles, $place, no receipt. Could you tell me what heading to put that under?",
+                      "They took $money roubles from me, $place. No document. How do I book that?",
+                  } },
+                { as = { faction = {"csky"} },
+                  rus = {
+                      "$money рублей, $place. На эти деньги мы бы обе лодки починили.",
+                      "Содрали $money рублей. $place. У нас на болотах это была бы половина ремонта.",
+                  },
+                  eng = {
+                      "$money roubles, $place. On that money we could have mended both boats.",
+                      "They charged $money roubles. $place. On the swamps that's half a repair job.",
+                  } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "$money рублей, $place. Отдал всё, что с собой было. Я думал, так все платят.",
+                        "$money рублей. $place. Это всё, что было. А разве можно не платить?",
+                    },
+                    eng = {
+                        "$money roubles, $place. I gave them all I had on me. I thought everybody pays like that.",
+                        "$money roubles. $place. That's everything I had. You mean you can just not pay?",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "$money рублей, $place. Заплатил и пошёл. Колено дороже лишнего круга.",
+                      "Отдал $money рублей. $place. Да и хрен с ними, пешком в обход мне сейчас хуже.",
+                  },
+                  eng = {
+                      "$money roubles, $place. Paid and went on. My knee is worth more than a detour.",
+                      "Gave them $money roubles. $place. To hell with them, walking round is worse for me now.",
+                  } },
+            },
+        },
+        {
+            to = "doer", after = {"2m", "9m"},
+            rus = {
+                "А странно. Во вторник меня там за половину пропустили. Ты им скажи, что ты свой, сразу меньше возьмут.",
+                "Хм. С меня во вторник взяли половину. Ты с ними помягче, они тогда уступают.",
+                "Вообще-то во вторник я прошёл за половину этой суммы. Ты бы с ними поговорил по-человечески.",
+            },
+            eng = {
+                "That's strange. On Tuesday they let me through for half that. Tell them you're one of their own, they'll take less right away.",
+                "Hm. They took half off me on Tuesday. Talk to them nicely, they give in.",
+                "Actually, on Tuesday I got through for half this sum. You should have a word with them, man to man.",
+            },
+        },
+        {
+            who = "victim", to = "doer", after = {"4m", "25m"},
+            does = { {"tie", "doer", "victim", -5} },
+            rus = {
+                "Так. С грузом одна цена, порожняком другая. Кто во вторник отдал половину, за тем вторая половина. Тариф на следующую неделю.",
+                "Слушайте все. Лёгкий проход столько, с грузом дороже. Кто спорит, ещё дороже. А кто во вторник заплатил половину, тот остальное должен.",
+                "На следующую неделю ставка такая. Пустой идёт по одной цене, с поклажей по другой. За разговоры отдельно. Со вторника половина за вами.",
+                "Не шумите. Тариф на неделю: без груза одно, с грузом другое. Кто во вторник прошёл за половину, тот вторую половину занесёт.",
+            },
+            eng = {
+                "Right. Loaded is one price, empty is another. Whoever paid half on Tuesday owes the other half. Rates for next week.",
+                "Listen, all of you. Light passage this much, with goods more. Arguing costs extra. And whoever paid half on Tuesday owes the rest.",
+                "Rates for next week are as follows. Empty is one price, loaded another. Talking back is charged separately. And you owe a half from Tuesday.",
+                "Keep it down. Rates for the week: no load is one thing, a load is another. Whoever got through for half on Tuesday brings the other half.",
+            },
+            voices = {
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                  rus = {
+                      "Тут написано... с грузом одна, без груза другая. А за базар... не, подождите. Во вторник половина, значит, вторая половина за тобой.",
+                      "Слушай сюда. По бумажке: лёгкий так, с грузом так. За язык дороже. А половина со вторника за тобой.",
+                  },
+                  eng = {
+                      "It says here... with a load it's one price, without it's another. And for lip... no, hang on. Half on Tuesday, so you owe the other half.",
+                      "Listen here. By the paper: light is this much, loaded that much. Lip costs extra. And you owe a half from Tuesday.",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Уважаемые, порядок на следующую неделю такой: с поклажей одна цена, налегке другая. А во вторник половина осталась за вами. Надо бы закрыть.",
+                      "Давайте по-людски. На неделю тариф: пустой, с грузом, за лишние слова. Во вторник кто прошёл за половину, за тем должок.",
+                  },
+                  eng = {
+                      "Respected people, the order for next week is as follows: loaded one price, light another. And there's a half from Tuesday still open. It ought to be settled.",
+                      "Let's do this decently. Rates for the week: empty, loaded, and for unnecessary words. Whoever got through for half on Tuesday has a debt.",
+                  } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "Это взнос за охрану дороги. На следующую неделю ставки: налегке и с грузом. Вторник был недосмотр, половина числится за вами.",
+                      "Сбор идёт на охрану прохода. Вот расценки на неделю. А кто во вторник заплатил половину, тому остаток внести.",
+                  },
+                  eng = {
+                      "It's a contribution to guarding the road. Next week's rates: light and loaded. Tuesday was an oversight, half is still on you.",
+                      "The collection goes to guarding the passage. Here are the rates for the week. And whoever paid half on Tuesday is to bring the rest.",
+                  } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Ставки на следующую неделю. Кто не ноет, тому дешевле. А со вторника половина за тобой, да.",
+                      "Тариф на неделю. Скидка тем, кто не устраивает разборок. И да, половина со вторника висит.",
+                  },
+                  eng = {
+                      "Rates for next week. Cheaper for whoever doesn't whine. And yes, Tuesday's half is on you.",
+                      "Tariff for the week. Discount for those who don't make a scene. And yes, half from Tuesday is still open.",
+                  } },
+            },
+        },
+        {
+            { who = "other", to = "victim", after = {"3m", "20m"}, when = { other = { courage = {-100, 5} } },
+              does = { {"pay", "other", "victim", 150}, {"tie", "other", "doer", -6} },
+              rus = {
+                  "Ладно, ладно. Половину отправляю. Я же помочь хотел. А завтра мне уже всё оплачено или снова?",
+                  "Всё, сдаюсь. Половину перевёл. Я ведь просто цену спросил. Завтра-то уже закрыто?",
+                  "Да переведу я половину. Что вы сразу. Я же не себе, людям помочь хотел. Завтра что платить?",
+              },
+              eng = {
+                  "All right, all right. I'll send the half. I only wanted to help. Is tomorrow paid up or do I pay again?",
+                  "Fine, I give up. I've sent the half. I was only asking the price. So tomorrow's covered now?",
+                  "I'll send the half, I will. No need to jump on me. I wasn't doing it for myself, I wanted to help. What do I pay tomorrow?",
+              } },
+            { who = "other", to = "victim", after = {"3m", "20m"},
+              does = { {"tie", "victim", "other", -14} },
+              rus = {
+                  "Во вторник ударили по рукам, значит, так и было. Захотят остаток, пусть приходят. Найду другую дорогу.",
+                  "Заплачено, и всё. Во вторник мы так и договорились. Если им мало, пусть ищут меня. Я обойду.",
+                  "Нет уж. Во вторник была одна цена, я её отдал. Кто хочет больше, пусть приходит. Найду обход.",
+              },
+              eng = {
+                  "We shook on it on Tuesday, so that's how it was. If they want the rest, let them come. I'll find another road.",
+                  "Paid is paid. That's what we agreed on Tuesday. If they want more, let them find me. I'll go round.",
+                  "Oh no. On Tuesday it was one price and I paid it. Anyone who wants more can come and get it. I'll find a way round.",
+              } },
+        },
+        {
+            who = "doer", to = "victim", after = {"2m", "15m"},
+            rus = {
+                "А мне-то скидка будет? Я ведь заплатил всё. На следующей неделе сколько?",
+                "Слушай, я же полную цену отдал. Мне на неделю скидка положена или нет?",
+            },
+            eng = {
+                "Do I get a discount? I paid the whole thing. How much next week?",
+                "Listen, I paid full price. Am I due a discount next week or not?",
+            },
+        },
+    },
+}

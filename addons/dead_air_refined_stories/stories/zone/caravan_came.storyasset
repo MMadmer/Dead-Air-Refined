@@ -1,0 +1,206 @@
+-- Goods have come at last, only the batteries are missing for the third time, and the leader's own torch shines like new.
+return {
+    story = 1,
+    on = "delivered",
+    loud = 35,
+    rest = "3d",
+    cast = {
+        crier = { with = "doer" },
+        asker = { fellow = "doer", no = { with = "doer" } },
+        doer = { no = { player = true } },
+    },
+    lines = {
+        {
+            tells = true,
+            stirs = { {"trade", chance = 30, most = 3, reach = "8h"} },
+            rus = {
+                "Караван пришёл! $place разгружают, привезли $good.whom. Кто опоздает, тому пустые коробки.",
+                "Народ, караван пришёл, $place. Привезли $good.whom. Пошевеливайтесь, а то без всего останетесь.",
+                "Дошли наконец. Привезли $good.whom, $place уже разгружают. Кто опоздает, коробки пустые получит.",
+            },
+            eng = {
+                "The caravan's here! They're unloading $place, they've brought $good.whom. Whoever's late gets the empty boxes.",
+                "Folks, the caravan's in, $place. They've brought $good.whom. Move it, or you'll get nothing.",
+                "They made it at last. They've brought $good.whom, $place, unloading now. Latecomers get empty boxes.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Товар пришёл, $place, $good. Откуда привезли, не вашего ума дело. Сперва старшие выбирают.",
+                      "Привезли $good.whom, $place. Откуда, спрашивать не надо. Первыми берут старшие.",
+                  },
+                  eng = {
+                      "Goods are in, $place, $good.whom. Where they came from is none of your business. Elders choose first.",
+                      "They brought $good.whom, $place. Don't ask where from. The elders take first.",
+                  } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "Привезли $good.whom, $place. Кладовщик там уже заперся, так что не толпитесь.",
+                      "Народ, караван $place, привезли $good.whom. Кладовщик заперся, будет выдавать по очереди.",
+                  },
+                  eng = {
+                      "They've brought $good.whom, $place. The storekeeper's already locked himself in with it, so don't crowd.",
+                      "Folks, they've brought $good.whom, $place. The storekeeper's locked himself in, he'll hand it out in turn.",
+                  } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Поставка прибыла, $place. Привезли $good.whom. Выдача по списку, не толпиться.",
+                        "Пришло снабжение, $place, $good. Фамилии зачитаю по списку, ждите.",
+                    },
+                    eng = {
+                        "Supply has arrived, $place. They've brought $good.whom. You'll be called off the list, no crowding.",
+                        "Supplies are in, $place, $good.whom. I'll read out the names from the list, wait for yours.",
+                    } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Праздник, народ! $place разгружают $good.whom. Только вот кто это всё понесёт?",
+                      "Ну наконец-то, привезли $good.whom, всё $place. Гуляем. Только таскать опять мне одному?",
+                  },
+                  eng = {
+                      "Party time, folks! They're unloading $good.whom, $place. Only who's going to carry it all?",
+                      "Finally, they've brought $good.whom, $place. Let's celebrate. Only am I doing the carrying on my own again?",
+                  } },
+                { as = { faction = {"csky"} },
+                  rus = {
+                      "Дошли, $place, все живые. Привезли $good.whom. Теперь протянем.",
+                      "Караван на месте, $place, никто не потерялся. Привезли $good.whom, на какое-то время хватит.",
+                  },
+                  eng = {
+                      "They got through, $place, all alive. Brought $good.whom. Now we'll manage.",
+                      "Caravan's here, $place, nobody lost. Brought $good.whom, enough for a while.",
+                  } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Поставка на месте, $place. Привезли $good.whom. Ничего из заказанного, естественно.",
+                      "Наконец-то доставили, $place, $good.whom. Только того, что я просил, опять нет.",
+                  },
+                  eng = {
+                      "Delivery is here, $place. They've brought $good.whom. Nothing I ordered, naturally.",
+                      "They delivered at last, $place, $good.whom. Only what I asked for is missing again.",
+                  } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Ого, $place раздают $good.whom, сколько всего! А к ним подходить можно, или нельзя?",
+                        "Смотрите, $place разгружают $good.whom! Так много. А просто подойти посмотреть разрешат?",
+                    },
+                    eng = {
+                        "Wow, they've brought $good.whom, $place, so much of it! Are we allowed to go up to it or not?",
+                        "Look, they've brought $good.whom, $place! So much. Will they let you just come and look?",
+                    } },
+            },
+        },
+        {
+            who = "asker", to = "doer", after = {"3m", "15m"},
+            rus = {
+                "Ну что, батарейки на этот раз есть? Я с первого каравана до нужника по памяти хожу.",
+                "Батарейки-то привезли? Я уж забыл, как фонарь включается, до ветру впотьмах хожу.",
+                "Батарейки, надеюсь, не забыли? Я ещё с первого каравана по нужде в темноте шастаю.",
+            },
+            eng = {
+                "So, batteries this time? I've been walking to the privy by feel since the first caravan.",
+                "Did they bring batteries? I've forgotten how to turn a torch on, going to the privy in the dark.",
+                "Hope they didn't forget batteries. I've been stumbling to the privy in the dark since the first caravan.",
+            },
+            voices = {
+                { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "Я заявку на батарейки три раза писал. По третьей хоть ответ есть?",
+                      "Батарейки по рапорту три раза запрашивали. Что по третьему, отказ?",
+                  },
+                  eng = {
+                      "I put in for batteries in writing three times. Is there an answer to the third?",
+                      "We put in three reports for batteries. What about the third one, refused?",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Про батарейки, извините, был разговор. И раз, и два. Теперь вот третий.",
+                      "Мы насчёт батареек уже беседовали. Два раза. Не пора ли в третий?",
+                  },
+                  eng = {
+                      "About the batteries, excuse me, there was a talk. Once, and twice. Now this makes three.",
+                      "We've already had this chat about batteries. Twice. Isn't it time for a third?",
+                  } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "Извините, я опять про батарейки. Если нет, так и ладно, просто темно очень.",
+                      "Простите, что спрашиваю, батарейки есть? Если нет, ничего, просто в темноте неудобно.",
+                  },
+                  eng = {
+                      "Sorry, it's me again about the batteries. If there aren't any, never mind, it's just very dark.",
+                      "Forgive me for asking, are there batteries? If not, it's all right, just awkward in the dark.",
+                  } },
+            },
+        },
+        {
+            who = "doer", to = "asker", after = {"3m", "20m"},
+            rus = {
+                "Батарейки были, целая коробка. Отдал на посту, иначе караван вообще не пропустили бы. Через неделю будут.",
+                "Были, конечно. Целую коробку пришлось оставить на посту, иначе бы ничего не довезли. Через неделю обещали.",
+                "Батарейки были, но на посту всё отдал. Не отдать, и груз бы не прошёл. На следующей неделе.",
+            },
+            eng = {
+                "There were batteries, a whole box. I had to give them away at a post, or the caravan wouldn't have got through at all. In a week, then.",
+                "There were, of course. Had to leave a whole box at a post, or we wouldn't have got anything through. They promised more in a week.",
+                "There were batteries, but I gave them all away at a post. If I hadn't, the load wouldn't have got through. Next week.",
+            },
+        },
+        {
+            {
+                to = "doer", after = {"2m", "10m"}, when = { hour = {20, 6}, crier = { courage = 0 } },
+                does = { {"tie", "doer", "crier", -8} },
+                rus = {
+                    "А что это у тебя в фонаре так ярко? Светит, как прожектор.",
+                    "Слушай, а фонарь у тебя откуда такой? Яркий, как прожектор.",
+                    "А фонарь-то у тебя новый, что ли? Я аж глаза прикрыл.",
+                },
+                eng = {
+                    "What's that in your torch, so bright? Shines like a searchlight.",
+                    "Listen, where did you get a torch like that? Bright as a searchlight.",
+                    "Is that torch of yours new, or what? I had to cover my eyes.",
+                },
+                lines = {
+                    {
+                        { who = "doer", to = "asker", after = {"3m", "15m"}, when = { doer = { loyalty = 5 } },
+                          does = { {"visit", "asker", "doer"}, {"tie", "asker", "doer", 6} },
+                          rus = {
+                              "Ладно, две осталось, придержал. Одну тебе, зайди, пока не передумал.",
+                              "Есть две штуки, придержал. Заходи за одной, только быстро.",
+                              "Две батарейки всё-таки есть, оставил. Одна твоя, приходи, пока не отдал.",
+                          },
+                          eng = {
+                              "All right, two left, I kept them back. One's yours, come by before I change my mind.",
+                              "There are two, I held them back. Come and get one, but be quick.",
+                              "Two batteries did survive, I kept them. One's yours, come before I give it away.",
+                          } },
+                        { who = "doer", to = "crier", after = {"3m", "15m"},
+                          does = { {"tie", "asker", "doer", -14} },
+                          rus = {
+                              "Батарейки там мои, ещё из дома. А у кого глаза хорошие, тот пусть сам следующий караван ведёт.",
+                              "Фонарь мой, с Большой земли ещё. И если у тебя зрение такое острое, веди караван в следующий раз.",
+                              "Не твоё дело. Батарейки домашние, последние. Кто такой глазастый, пусть сам караван водит.",
+                          },
+                          eng = {
+                              "The batteries in it are mine, from home. And whoever's got such good eyes can lead the next caravan himself.",
+                              "It's my torch, from the mainland. And if your eyesight's that sharp, lead the caravan next time.",
+                              "None of your business. They're batteries from home, the last ones. Whoever's so sharp-eyed can lead the caravan himself.",
+                          } },
+                    },
+                },
+            },
+            {
+                who = "asker", to = "doer", after = {"4m", "25m"},
+                does = { {"tie", "asker", "doer", -5} },
+                rus = {
+                    "Через неделю, хорошо. В прошлый раз тоже так говорили. Тогда запиши меня на свечи.",
+                    "Через неделю, значит. В прошлый раз тоже через неделю было. Ладно, внеси в список на свечи.",
+                    "Так и запишу: через неделю. В прошлый раз было то же самое. Мне тогда хоть свечей выпишите.",
+                },
+                eng = {
+                    "In a week, fine. That's what they said last time too. Then put me down for candles.",
+                    "A week, then. Last time it was a week too. Fine, put me on the list for candles.",
+                    "I'll write it down then: in a week. It was the same last time. At least put me down for some candles.",
+                },
+            },
+        },
+    },
+}

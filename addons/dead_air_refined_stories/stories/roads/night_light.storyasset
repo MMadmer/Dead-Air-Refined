@@ -1,0 +1,58 @@
+-- A man on his way at night asks for a lamp to be shown from the camp; its batteries turn out to be his own.
+return {
+    story = 1,
+    loud = 45,
+    when = { hour = {21, 4} },
+    cast = {
+        walker = { faction = {"stalker"}, home = false },
+        keeper = { faction = {"stalker"}, place = {"camp", "base"}, no = { with = "walker" } },
+        witness = { faction = {"stalker"}, with = "keeper", later = true },
+    },
+    lines = {
+        { to = "keeper",
+            rus = "Слышь, я тут рядом, не вижу ни черта. Повесь лампу на пять минут, а?",
+            eng = "I'm close by and can't see a damn thing. Hang the lamp out for five minutes, will you?" },
+        { who = "keeper", to = "walker", after = {"2m", "7m"},
+          rus = "Лампа у нас слабая стала. Давай я в кастрюлю постучу, ты на звук и иди.",
+          eng = "Our lamp's got weak lately. Tell you what, I'll bang a pot, you walk toward the sound." },
+        { to = "keeper", after = {"1m", "3m"},
+          rus = "И всех собак вокруг созовёшь. Со своим фонарём я бы не просил. Батарейки у меня унесли, четыре штуки, гвоздём были поцарапаны.",
+          eng = "And call every dog in the area. I wouldn't ask if I had my own torch. Somebody took my batteries, four of them, scratched with a nail." },
+        { who = "keeper", to = "walker", after = {"3m", "9m"},
+            rus = "Ну народ пошёл. До чего дошли, батарейки уже тащат. Ты луны подожди, может, выйдет.",
+            eng = "What's the world coming to. Stealing batteries now. Wait for the moon, it might come out." },
+        { who = "witness", to = "walker", after = {"1m", "5m"},
+          rus = "Чего слабая? Светит как прожектор. Мы под ней со вторника в карты режемся.",
+          eng = "Weak? It shines like a searchlight. We've been playing cards under it since Tuesday." },
+        {
+            {   -- he lights it
+                who = "keeper", to = "walker", after = {"2m", "6m"}, when = { keeper = { loyalty = 0 } },
+                rus = "Ладно, зажгу. Сейчас на крышу вынесу. Ты сначала зайди, потом батарейки свои посмотришь.",
+                eng = "All right, I'll light it. I'm taking it up on the roof now. Come in first, then we'll have a look at your batteries.",
+                does = { {"visit", "walker", "keeper"}, {"tie", "walker", "keeper", 4} },
+                lines = {
+                    { to = "keeper", after = {"5m", "15m"},
+                        rus = "Вижу. Хорошо светит, читать можно. Это кто ж так за ней смотрит?",
+                        eng = "I see it. Nice and bright, you could read by it. Who takes such good care of it?" },
+                    { who = "keeper", to = "walker", after = {"2m", "6m"},
+                      rus = "Слева от ямы, не через неё. Чай есть. Три твои, четвёртую я сам купил.",
+                      eng = "Left of the pit, not through it. There's tea. Three are yours, the fourth I bought myself." },
+                },
+            },
+            {   -- he would rather burn a tyre
+                who = "keeper", to = "walker", after = {"2m", "6m"},
+                rus = "Жаль, лампа только что совсем сдохла. Костёр тебе развожу, маленький.",
+                eng = "Pity, the lamp just died for good. I'm making you a small fire.",
+                does = { {"visit", "walker", "keeper"}, {"tie", "walker", "keeper", -16} },
+                lines = {
+                    { to = "keeper", after = {"25m", "55m"},
+                        rus = "Стою в дверях. Лампа под нарами лежит, тёплая ещё.",
+                        eng = "I'm standing in the doorway. The lamp's under the bunk and still warm." },
+                    { who = "keeper", to = "walker", after = {"1m", "4m"},
+                        rus = "Значит, отошла. Ты поел-то?",
+                        eng = "Then it must have come back to life. Have you eaten?" },
+                },
+            },
+        },
+    },
+}

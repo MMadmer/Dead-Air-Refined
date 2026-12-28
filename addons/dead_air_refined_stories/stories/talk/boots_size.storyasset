@@ -1,0 +1,66 @@
+-- A man bought boots two sizes too small, wants his money back, and meanwhile takes a knife to them.
+return {
+    story = 1,
+    loud = 38,
+    cast = {
+        buyer = { faction = {"stalker"}, purse = 200 },
+        seller = { faction = {"stalker"}, no = { with = "buyer" } },
+    },
+    lines = {
+        {
+            to = "seller",
+            rus = "Слушай, я в этих сапогах с утра час прошёл и пальцев не чувствую. Они какого размера, честно?",
+            eng = "Listen, I've been walking in these boots for an hour and can't feel my toes. What size are they, honestly?",
+            voices = {
+                { as = { rank = "novice" },
+                    rus = "Извини, что дёргаю. Купил у тебя утром сапоги, час прошёл, а пальцы немеют. Так и должно быть?",
+                    eng = "Sorry to bother you. Bought these boots from you this morning, hour later my toes are going numb. Is that normal?" },
+                { as = { rank = {"veteran", "master"} },
+                    rus = "Час в новых сапогах, пальцев не чую. Какой размер?",
+                    eng = "An hour in new boots and I can't feel my toes. What size are they?" },
+            },
+        },
+        { who = "seller", to = "buyer", after = {"2m", "8m"},
+            rus = "Кожа новая, разносится. Намочи и походи, пока высохнут.",
+            eng = "New leather, it'll give. Wet them and walk them dry." },
+        { to = "seller", after = {"4m", "12m"},
+          rus = "Намочил. Теперь они мокрые и жмут. Внутри сорок три, а я сорок пять ношу.",
+          eng = "Wetted them. Now they're wet and too tight. Says forty-three inside, and I take a forty-five." },
+        { who = "seller", to = "buyer", after = {"1m", "3m"},
+          rus = "Сорок три армейской колодки это почти сорок пять. Ты ж мерил, нет?",
+          eng = "Forty-three in an army last is nearly a forty-five. You did try them on, didn't you?" },
+        { to = "seller", after = {"2m", "6m"},
+            rus = "Вторую половину не заплачу. Несу обратно, готовь двести.",
+            eng = "I'm not paying the second half. Bringing them back, have my two hundred ready." },
+        { who = "seller", to = "buyer", after = {"15m", "45m"},
+          rus = "Да неси, кто спорит. Тут человек как раз с такой ногой объявился, шестьсот даёт.",
+          eng = "Bring them back, who's arguing. Fellow with just that size foot turned up, offering six hundred." },
+        { to = "seller", after = {"2m", "5m"},
+            rus = "Поздно. Я уже передок отрезал. Удобно теперь, только дует.",
+            eng = "Too late. I've cut the fronts off them already. Comfortable now, only it lets the wind in." },
+        {
+            {   -- it hurts him to lose money
+                who = "seller", to = "buyer", after = {"1m", "4m"}, when = { seller = { greed = 10 } },
+                rus = "Ты что, неоплаченный товар режешь? Так. Вторую половину гони, и сегодня.",
+                eng = "What are you doing, cutting up goods you haven't paid for? Right. Second half, today.",
+                does = { {"pay", "buyer", "seller", 200}, {"tie", "buyer", "seller", -10}, {"remember", "dealt", "buyer", "seller"} },
+                lines = {
+                    { to = "seller", after = {"2m", "9m"},
+                        rus = "Держи. А то, что отрезал, у меня осталось. Тоже забирай.",
+                        eng = "Here. And what I cut off is still with me. You can have that too." },
+                },
+            },
+            {   -- he sees the funny side
+                who = "seller", to = "buyer", after = {"1m", "4m"},
+                rus = "Ой, не могу... Ладно, сотня и разошлись. Только покажи, что там у тебя.",
+                eng = "Oh, I can't... Fine, a hundred and we're square. Just show me what you've done.",
+                does = { {"pay", "buyer", "seller", 100}, {"tie", "buyer", "seller", 7}, {"remember", "dealt", "buyer", "seller"} },
+                lines = {
+                    { after = {"5m", "20m"},
+                        rus = "Мужики, у кого есть кусок брезента и клей? Надо. Зачем, не ваше дело.",
+                        eng = "Anybody got a bit of tarpaulin and some glue? I need it. What for is none of your business." },
+                },
+            },
+        },
+    },
+}

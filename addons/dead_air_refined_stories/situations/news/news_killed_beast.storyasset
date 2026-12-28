@@ -1,4 +1,4 @@
--- Beasts killed somebody, and whoever saw it says where. The rest keep away from there.
+-- Beasts killed somebody, and whoever saw it says where; a friend of the dead man asks him what he himself was doing meanwhile.
 return {
     story = 1,
     edit = "news_killed_beast",
@@ -12,18 +12,385 @@ return {
         friend = { later = true, tie = { victim = 20 } },
     },
 
+    parts = {
+        in_person = {
+            rus = {
+                "Там всё написано, я не знаю, что добавить. Ты туда не ходи. Одному вообще не вздумай.",
+                "Я уже сказал, что мог. У тебя там дела? Отложи. Или хоть вдвоём идите.",
+                "Не хочу про это. Ты только не суйся туда, ладно? Особенно один.",
+            },
+            eng = {
+                "It's all written there, I don't know what to add. Don't go there. And don't you dare go alone.",
+                "I've said what I could. Have you got business there? Put it off. Or at least go in twos.",
+                "I don't want to talk about it. Just keep away from there, okay? By yourself especially.",
+            },
+            bandit = {
+            rus = {
+                "Свой, чужой, такого никому не желаю. На, выпей. Не спрашивай, пей.",
+                "Плохо ушёл человек. Садись, налью. Да не надо ничего говорить.",
+            },
+            eng = {
+                "One of ours or not, I wouldn't wish that on anyone. Here, have a drink. Don't ask, just drink.",
+                "That was a bad way for a man to go. Sit down, I'll pour you one. No, you needn't say anything.",
+            } },
+            army = {
+            rus = {
+                "У нас теперь даже в сортир по двое, приказ. Раньше бы такой приказ.",
+                "Старшина нас теперь по двое водит, даже до столовой. Надолго ли, не знаю. Ты чего один ходишь?",
+            },
+            eng = {
+                "We even go to the privy in twos now, that's an order. They could've ordered it earlier.",
+                "They march us about in twos now, even to the canteen. I don't know for how long. Why are you walking alone?",
+            } },
+            dolg = {
+            rus = {
+                "Для того мы здесь и стоим. Так говорят. Я сам так говорил, на построении.",
+                "Мы на то и поставлены, чтобы... Ладно. Ты иди, не стой тут.",
+            },
+            eng = {
+                "That's what we're here for. So they say. I used to say it myself, at roll call.",
+                "That's what they put us here for, to... Never mind. Go on, don't stand around here.",
+            } },
+            freedom = {
+            rus = {
+                "Потом, чувак. Видишь, ствол чищу. С утра чищу.",
+                "Слышал, да. Подай тряпку, а? Нет, вон ту, чистую.",
+            },
+            eng = {
+                "Later, man. I'm cleaning my rifle, see. Been at it since morning.",
+                "I heard, yeah. Pass me that rag, will you? No, the other one, the clean one.",
+            } },
+            ecolog = {
+            rus = {
+                "Мне нужно составить отчёт, а дальше первой строки не идёт. Вы не могли бы зайти позже?",
+                "Написал «в ходе наблюдения» и третий час сижу. А вы бы что написали дальше?",
+            },
+            eng = {
+                "I have to write a report, and I can't get past the first line. Could you come by later?",
+                "I wrote \"in the course of observation\" and I've been sitting here for hours. What would you have written next?",
+            } },
+        },
+    },
+
     lines = {
         {
             rus = "Погиб $victim, $place, в схватке с $beasts.by.",
             eng = "$victim died $place, fighting $beasts.",
+            voices = {
+                { as = { tie = { victim = 30 } },
+                    rus = {
+                        "Тут такое дело. $victim... $place, там $beasts. В общем, его не ждите. Всё, не могу писать.",
+                        "$victim, он... Подождите. Он $place на $beasts.whom напоролся. На ужин его не считайте.",
+                    },
+                    eng = {
+                        "Listen, the thing is. $victim... $place, there were $beasts. Anyway, don't wait for him. I can't write any more.",
+                        "$victim, he... Wait. He ran into $beasts $place. Don't count him in for supper.",
+                    } },
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                  rus = {
+                      "Сука, $place $beasts, они его порвали. $victim всё. Я видел, мля. Я всё видел.",
+                      "Пацаны, $victim... $beasts его, $place, мля, на куски. Налейте кто-нибудь. Чё вы молчите?",
+                  },
+                  eng = {
+                      "Damn it, $beasts $place, they tore him up. $victim's done. I saw it, damn it. I saw it all.",
+                      "Boys, $victim... $beasts got him $place, to bits, damn it. Someone pour me one. Why's nobody saying anything?",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "$victim погиб, $beasts задрали, $place. Не дело, когда человек так уходит. Своим его скажите, где лежит.",
+                      "Нет больше человека. $victim лежит $place, $beasts его взяли. Кто у него из родни, знаете?",
+                  },
+                  eng = {
+                      "$victim's dead, $beasts got him $place. That's no way for a man to go. Tell his people where he's lying.",
+                      "That's it, he's gone. $victim is lying $place, $beasts got him. Has he got any family, does anyone know?",
+                  } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "$victim убит, $place. Это $beasts. Кому докладывать-то? Тащ капитан, вы на связи?",
+                      "Погиб $victim, $place, $beasts задрали. Я не знаю, как это в рапорте пишут. Подскажет кто?",
+                  },
+                  eng = {
+                      "$victim's been killed, $place. It was $beasts. Who do I report to? Captain, are you on the net?",
+                      "$victim is dead, $place, $beasts got him. I don't know how you put that in a report. Can someone tell me?",
+                  } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "$victim погиб $place, в бою. Это были $beasts. Подход там теперь открыт, нужен человек.",
+                      "Докладываю: $victim погиб, $place, $beasts. Место без прикрытия. Кто заступит? Жду до смены.",
+                  },
+                  eng = {
+                      "$victim has fallen $place, in a fight. It was $beasts. The way is open there now, I need a man for it.",
+                      "Reporting: $victim killed, $place, $beasts. The spot has no cover now. Who takes it? I'll wait till the relief.",
+                  } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "$victim погиб. $place, $beasts. Мы с ним только что разговаривали, про ерунду какую-то. Я даже не помню, про что.",
+                      "Чуваки, всё. $victim... $beasts его, $place. Он мне как раз что-то рассказывал. Я не слушал.",
+                  },
+                  eng = {
+                      "$victim's dead. $place, $beasts. We were just talking, some rubbish or other. I don't even remember what about.",
+                      "That's it, people. $victim... $beasts got him, $place. He was just telling me something. I wasn't listening.",
+                  } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "$victim, $place, $beasts. Кто берёт там работу, берите второго. Сразу закладывайте в цену.",
+                        "Погиб $victim, $place. Это $beasts. Одному там больше не работать, учтите при расчёте.",
+                    },
+                    eng = {
+                        "$victim, $place, $beasts. If you take a job there, take a second man. Put it in the price from the start.",
+                        "$victim is dead, $place. It was $beasts. That's no place for one man any more, allow for it when you quote.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "$victim погиб, $place. Это $beasts, подошли с двух сторон. Я стоял в сорока метрах. Пишу по порядку, извините.",
+                      "Сообщаю: $place $beasts напали на... $victim мёртв. Это было при мне. Опечатки потом исправлю.",
+                  },
+                  eng = {
+                      "$victim has been killed, $place. It was $beasts, they came from two sides. I stood forty metres away. I'm writing it in order, sorry.",
+                      "I have to report: $place, $beasts attacked... $victim is dead. I was present. I'll correct the typing later.",
+                  } },
+                { as = { faction = {"csky"} },
+                  rus = {
+                      "$victim погиб $place, $beasts. Кто завтра в ту сторону, идите вдоль воды. И не по одному.",
+                      "Потеряли человека. $victim, $place, $beasts его взяли. Завтра туда не ходите. А кому надо, берите лодку.",
+                  },
+                  eng = {
+                      "$victim's dead, $place, $beasts. If you're going that way tomorrow, keep along the water. And don't go alone.",
+                      "We've lost a man. $victim, $place, $beasts took him. Don't go there tomorrow. If you have to, take a boat.",
+                  } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "$victim... его $beasts, $place. Так быстро всё. Я не знаю, кому про такое пишут. Можно сюда?",
+                      "Там $beasts его, он $place лежит. $victim. Я даже понять не успел. Что теперь делать надо?",
+                  },
+                  eng = {
+                      "$victim... $beasts got him, $place. It was so quick. I don't know who you write to about this. Is here okay?",
+                      "$beasts got him, he's lying $place. $victim. I didn't even understand what was happening. What are we supposed to do now?",
+                  } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "$victim погиб, $place. $beasts. Туда втроём надо было, а он впереди один шёл.",
+                      "Погиб $victim. $place $beasts, много. Втроём бы отбились. Он впереди шёл, один.",
+                  },
+                  eng = {
+                      "$victim's dead, $place. $beasts. It needed three men there, and he was out in front alone.",
+                      "$victim's dead. There were $beasts $place, a lot of them. Three men could've held. He walked ahead, alone.",
+                  } },
+            },
             tells = true,
             stirs = { { "avoid", chance = 50, most = 6 } },
         },
         {
             who = "friend", to = "witness", after = {"5m", "1h"},
-            rus = { "Говорил же я ему туда не ходить.", "Знал его. Нормальный был мужик.", "Ещё один." },
-            eng = { "I told him not to go there.", "I knew him. He was all right.", "Another one." },
-            does = { {"tie", "friend", "witness", 6} },
+            rus = {
+                "Как это было? А ты сам где стоял? Ты ему помог хоть?",
+                "Ты рядом был? Рядом, раз видел. И что ты делал, пока его...",
+                "Расскажи нормально. Где он был, где ты. Ты стрелял вообще?",
+            },
+            eng = {
+                "How did it happen? And where were you standing? Did you help him at all?",
+                "Were you close? You must've been, if you saw it. And what were you doing while they were...",
+                "Tell me properly. Where he was, where you were. Did you shoot at all?",
+            },
+            voices = {
+                { as = { tie = { victim = 55 } },
+                  rus = {
+                      "Он сказал что-нибудь? Нет, погоди. Ты где был, когда его рвали? Ты, который пишешь.",
+                      "Не верю. Он говорил что-нибудь? Хотя нет, сперва другое скажи. Ты сам в это время где был?",
+                  },
+                  eng = {
+                      "Did he say anything? No, wait. Where were you when they were tearing him? You, the one who's writing.",
+                      "I don't believe it. Did he say anything? No, tell me something else first. Where were you all that time?",
+                  } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Видел, говоришь. Это хорошо, что видел. А откуда смотрел, уважаемый?",
+                        "Спасибо, что написал. Один вопрос у людей: ты с какого места это видел?",
+                    },
+                    eng = {
+                        "You saw it, you say. Good that you saw it. And where were you looking from, friend?",
+                        "Thanks for writing. People have one question: from what spot did you see it?",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "Дистанция до него какая была? Сколько выстрелов сделал? Ладно... Ты хоть что-нибудь для него сделал?",
+                      "Уточните расстояние и расход патронов. Нет, не надо. Просто скажи, ты ему помог?",
+                  },
+                  eng = {
+                      "What was the distance to him? How many rounds did you fire? Never mind... Did you do anything for him at all?",
+                      "State the distance and the rounds used. No, forget it. Just tell me, did you help him?",
+                  } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "А что, никто ничего не мог сделать? Вы же там стояли. Вы же видели.",
+                        "Как так, а вы где были? Вы же рядом были, да? Почему никто не помог?",
+                    },
+                    eng = {
+                        "But couldn't anyone do anything? You were standing there. You saw it.",
+                        "How come, where were you? You were close by, weren't you? Why did nobody help him?",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Видел, значит. Стрелял?",
+                        "Близко стоял? Стрелял хоть раз?",
+                    },
+                    eng = {
+                        "So you saw it. Did you shoot?",
+                        "Were you standing close? Did you fire even once?",
+                    } },
+            },
+            lines = {
+                {
+                    {   -- he hid
+                        to = "friend", after = {"6m", "40m"}, when = { witness = { courage = {-100, -5} } },
+                        rus = {
+                            "Наверху я был. Залез, когда они пошли. Оттуда стрелять без толку, ветер, и затвор заедает. Я бы в него попал.",
+                            "Я к тому времени уже залез повыше. Думал, сверху прикрою. А там ветер, не видно ничего, и затвор ещё. Не стрелял я.",
+                            "Наверху сидел. Их много, я один. Два раза целился, а затвор заедает. Ну и всё. Так и просидел.",
+                        },
+                        eng = {
+                            "I was up high. I climbed up when they came. No use shooting from there, the wind, and my bolt sticks. I'd have hit him.",
+                            "I'd climbed up high by then. I thought I'd cover him from above. But there's the wind, you can't see a thing, and that bolt too. I didn't shoot.",
+                            "I was sitting up high. There were lots of them, and just me. I took aim twice, and the bolt sticks. That's all. I just sat there.",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Любой бы так сделал. Ну залез я, да, наверх. Ты только дальше не неси, я тебя прошу.",
+                                  "А ты бы не полез? Наверху я был, оттуда и видел. Давай это между нами останется, а?",
+                              },
+                              eng = {
+                                  "Anyone would've done the same. So I climbed up, yes. Just don't carry it any further, I'm asking you.",
+                                  "Wouldn't you have climbed? I was up there, that's where I saw it from. Let's keep that between us, okay?",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                              rus = {
+                                  "Занимал позицию на возвышенности. Огонь не вёл. Не было возможности... Не вёл, короче.",
+                                  "Находился выше, обзор был хороший. Ни одного выстрела не сделал, если вы об этом.",
+                              },
+                              eng = {
+                                  "I held a position higher up. I didn't open fire. There was no chance to... I didn't, that's all.",
+                                  "I was higher up, the view was good. I didn't fire a single shot, if that's what you mean.",
+                              } },
+                            { as = { rank = "novice" },
+                              rus = {
+                                  "Я повыше залез. И уши зажал. Не говорите его родным, пожалуйста, я вас очень прошу.",
+                                  "Я залез наверх и сидел. Не смотрел почти. Вы только его людям не говорите, что это я был.",
+                              },
+                              eng = {
+                                  "I climbed up high. And I covered my ears. Please don't tell his family, I beg you.",
+                                  "I climbed up and sat there. I hardly looked. Just don't tell his people that it was me, okay?",
+                              } },
+                        },
+                        does = { {"tie", "friend", "witness", -16} },
+                        lines = {
+                            {
+                                who = "friend", to = "witness", after = {"3m", "20m"},
+                                rus = {
+                                    "Он звал кого-нибудь? Кого он звал? Ответь, и всё, больше писать не буду.",
+                                    "Кричал он? По имени кого-то? Мне только это скажи. Потом можешь не писать мне.",
+                                    "Одно скажи. Он звал? Кого?",
+                                },
+                                eng = {
+                                    "Did he call for anybody? Who did he call for? Answer that and I won't write to you again.",
+                                    "Did he shout? Did he call someone's name? Just tell me that. After that you needn't write to me.",
+                                    "Tell me one thing. Did he call? Who?",
+                                },
+                                voices = {
+                                    { as = { faction = {"bandit"} },
+                                      rus = {
+                                          "Сидел, значит, сверху и слушал. Хорошо, что сам сказал. Увидимся.",
+                                          "Ну, хоть не соврал. Наверху, выходит, всё слышно было? Потом поговорим, при встрече.",
+                                      },
+                                      eng = {
+                                          "So you sat up there and listened. Good that you said it yourself. We'll be seeing each other.",
+                                          "Well, at least you didn't lie. So you could hear everything up there? We'll talk when we meet.",
+                                      } },
+                                    { as = { rank = {"veteran", "master"} },
+                                      rus = {
+                                          "Слезай давай. Поешь что-нибудь. Кто за ним пойдёт, решили?",
+                                          "Ладно. Слезай оттуда, хватит сидеть. Забрать его кто-нибудь пошёл уже?",
+                                      },
+                                      eng = {
+                                          "Come on, get down. Eat something. Who's going for him, is that decided?",
+                                          "All right. Get down from there, you've sat long enough. Has someone gone to fetch him already?",
+                                      } },
+                                },
+                            },
+                        },
+                    },
+                    {   -- he shot
+                        to = "friend", after = {"3m", "15m"},
+                        rus = {
+                            "Всё выпустил, что было, три патрона осталось. Не подойти было к нему. Он там и лежит, покажу, где.",
+                            "Стрелял, пока было чем. Три штуки осталось. Они от него не отходили. Место покажу, хоть сейчас.",
+                            "Я два магазина туда высадил. Осталось три патрона. Думал, отгоню. Лежит он там, я один не вытащу.",
+                        },
+                        eng = {
+                            "I fired all I had, three rounds left. There was no getting near him. He's still lying there, I'll show you where.",
+                            "I shot as long as I could. Three left. They wouldn't get off him. I'll show you the place, right now if you like.",
+                            "I put two magazines into them. Three rounds left. I thought I'd drive them off. He's still there, I can't drag him out alone.",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Всё в них вогнал, три осталось. Гильзы там лежат, пусть люди придут посчитают. И он там лежит.",
+                                  "Стрелял я, за это отвечу. Три патрона в кармане, могу показать. Он там так и лежит, забирать надо.",
+                              },
+                              eng = {
+                                  "I emptied everything into them, three left. The cases are there, let people come and count. And he's there too.",
+                                  "I did shoot, I'll answer for that. Three rounds in my pocket, I can show you. He's still lying there, we have to get him.",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                              rus = {
+                                  "Два магазина, остаток три патрона. Отошёл. Тело не вынесли. Оправдываться не буду.",
+                                  "Израсходовал всё, кроме трёх патронов. Подойти не смог, отступил. Тело на месте. Виноват.",
+                              },
+                              eng = {
+                                  "Two magazines, three rounds left. I fell back. The body wasn't recovered. I won't make excuses.",
+                                  "Used up all but three rounds. Couldn't get to him, fell back. The body's still there. My fault.",
+                              } },
+                            { as = { rank = "novice" },
+                              rus = {
+                                  "Я стрелял, стрелял, не знаю даже, куда. Три осталось. Они его не отпускали, понимаете? Никак.",
+                                  "Я всё выстрелил, честно! Вот, три штуки только. Они от него не отходили, я кричал на них.",
+                              },
+                              eng = {
+                                  "I shot and shot, I don't even know at what. Three left. They wouldn't let go of him, you see? They just wouldn't.",
+                                  "I fired everything, honest! Look, only three left. They wouldn't leave him, I was yelling at them.",
+                              } },
+                            { as = { rank = {"veteran", "master"} },
+                              rus = {
+                                  "Стрелял. Три осталось. Без толку всё. Место покажу, только не сегодня, там они ещё.",
+                                  "Три патрона у меня. Остальные в них сидят, и хоть бы что. Отведу тебя туда завтра. Сегодня нельзя.",
+                              },
+                              eng = {
+                                  "I did. Three left. It was no use. I'll show you the place, but not today, they're still there.",
+                                  "I've got three rounds. The rest are in them, and they didn't care. I'll take you there tomorrow. Not today.",
+                              } },
+                        },
+                        does = { {"tie", "friend", "witness", 6} },
+                        lines = {
+                            {
+                                who = "friend", to = "witness", after = {"3m", "25m"},
+                                rus = {
+                                    "Выйду, как рассветёт. Лопата есть, брезента кусок тоже. Тебе патронов принести? Каких?",
+                                    "Жди, с рассветом выхожу. У меня брезент, лопату у соседа возьму. Калибр у тебя какой, говори.",
+                                    "Ладно. Как светло станет, выйду к тебе. Лопата и брезент мои. Патроны тебе какие нужны?",
+                                },
+                                eng = {
+                                    "I'll set out at first light. I've got a spade, and a piece of tarp too. Should I bring you rounds? What kind?",
+                                    "Wait for me, I leave at dawn. I've got a tarp, I'll borrow a spade next door. Tell me, what calibre have you got?",
+                                    "All right. I'll set out as soon as it's light. The spade and the tarp are on me. What rounds do you need?",
+                                },
+                                does = { {"visit", "friend", "witness"} },
+                            },
+                        },
+                    },
+                },
+            },
         },
     },
+
+    face = { rus = "$in_person", eng = "$in_person" },
 }

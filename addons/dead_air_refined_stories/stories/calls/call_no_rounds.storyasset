@@ -1,0 +1,397 @@
+-- A man has three rounds left and counts them for the whole net to hear, robbers included.
+return {
+    story = 1,
+    call = "goods",
+    good = "rounds",
+    loud = 50,
+    rest = "3d",
+    when = { hour = {19, 5} },
+    cast = {
+        asker = {},
+        wolf = { later = true, faction = {"bandit"}, no = { fellow = "asker" } },
+    },
+    lines = {
+        {
+            rus = {
+                "Один, два, три. Всё, больше нету, я и карманы вывернул. Я $place, поделится кто патронами?",
+                "Пересчитал патроны, вышло три. Ещё раз пересчитал, опять три. Я $place, подкиньте, мужики.",
+                "Три патрона на всю ночь. Сижу $place, спать что-то неохота. Занесите хоть горсть, кто рядом.",
+                "Народ, с патронами совсем плохо, три штуки. Я $place, есть у кого лишние?",
+            },
+            eng = {
+                "One, two, three. That's all, I've turned my pockets out. I'm $place, can anyone share some rounds?",
+                "I counted my rounds and got three. Counted again, still three. I'm $place, spare me some, guys.",
+                "Three rounds for the whole night. I'm $place, don't feel like sleeping. Bring me a handful at least, if you're near.",
+                "People, it's really bad with ammo, I've got three. I'm $place, has anyone got extra?",
+            },
+            stirs = { {"waylay", chance = 12, most = 1, reach = "4h", when = { reader = { faction = {"bandit"}, no = { fellow = "writer" } } }} },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Пацаны, маслят совсем мало, три штуки на ствол. Позорище. Я $place, подгоните, а?",
+                        "Три патрона осталось, кому скажи, засмеют. Я $place, выручайте, пацаны.",
+                        "Слышьте, волына есть, а патронов к ней три. Сижу $place. Кто из наших с запасом?",
+                    },
+                    eng = {
+                        "Boys, I'm nearly out, three slugs for the gun. It's a disgrace. I'm $place, bring me some, eh?",
+                        "Three rounds left, they'd laugh if they knew. I'm $place, help me out, boys.",
+                        "Listen, I've got a gun and three rounds for it. Sitting $place. Have any of ours got spare?",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Три патрона осталось, а за остальные ещё объяснительную писать. Я $place. Есть у кого лишние?",
+                        "Осталось три штуки. Куда остальные дел, с меня спросят. Сижу $place, поделитесь, мужики.",
+                        "Я $place, в магазине три патрона. За каждый выпущенный с меня спросят. Подкинет кто?",
+                    },
+                    eng = {
+                        "Three rounds left, and I've still got to explain the rest in writing. I'm $place. Has anyone got extra?",
+                        "Three left. They'll ask me where the others went. I'm $place, share some, guys.",
+                        "I'm $place, three rounds in the mag. They'll ask me about every one I fired. Can anyone spare some?",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Три патрона, пост держу. Я $place. Прошу подбросить, сколько не жалко.",
+                        "На посту $place. Патронов три, считал дважды. Прошу помочь, мне тут до утра.",
+                    },
+                    eng = {
+                        "Three rounds, I'm holding the post. I'm $place. Please bring as many as you can spare.",
+                        "On post $place. Three rounds, I counted twice. Please help, I'm here till morning.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Слушайте, у меня три патрона, и настроение как-то не очень. Я $place. Поделитесь, а?",
+                        "Народ, три патрона осталось. Я их уже раз десять пересчитал, больше не стало. Сижу $place, подкиньте, кто может.",
+                    },
+                    eng = {
+                        "Listen, I've got three rounds and I'm not in a great mood. I'm $place. Share some, will you?",
+                        "People, three rounds left. I've counted them about ten times, there's still no more. I'm $place, spare some if you can.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Коллеги, у меня три патрона, и я не уверен, что они от моего пистолета. Нахожусь $place. Кто-нибудь поделится?",
+                        "Прошу прощения, мне выдали пистолет и три патрона. Кажется, от другого. Я $place, буду признателен за помощь.",
+                    },
+                    eng = {
+                        "Colleagues, I have three cartridges and I'm not sure they are for my pistol. I'm $place. Could anyone share some?",
+                        "Excuse me, I was issued a pistol and three cartridges. I think they're from another one. I'm $place, I'd be grateful for help.",
+                    } },
+                { as = { faction = {"killer"} },
+                    rus = {
+                        "Осталось три патрона. На работу хватит, на обратную дорогу нет. Я $place. Кто может поделиться?",
+                        "Нужны патроны. В наличии три, с таким возвращаться не хочется. Нахожусь $place.",
+                    },
+                    eng = {
+                        "Three rounds left. Enough for the job, not enough for the way back. I'm $place. Who can share?",
+                        "I need ammo. I have three rounds, I don't want to walk back with that. I'm $place.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Мужики, утром у меня было шестьдесят патронов, а сейчас три. Куда они делись-то? Я $place, дайте кто-нибудь, а?",
+                        "А это нормально, две пачки за день? Было шестьдесят, осталось три. Сижу $place, может, кто поделится?",
+                        "С утра было шестьдесят штук. Сейчас три, а я стрелял чуть-чуть. Я $place, выручите, а?",
+                    },
+                    eng = {
+                        "Guys, I had sixty rounds this morning and now I've got three. Where did they go? I'm $place, can someone give me some?",
+                        "Is that normal, two packs a day? I had sixty and there's three left. I'm $place, maybe someone could share?",
+                        "There were sixty this morning. Now it's three, and I only fired a little. I'm $place, help me out?",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Думал, в сумке ещё магазин есть, а там пусто. Три патрона, сижу $place. Поделится кто?",
+                        "Три патрона. Сам же всем говорю, считайте с вечера. Я $place, загляните, кто с запасом.",
+                    },
+                    eng = {
+                        "I thought there was another mag in the bag, but there isn't. Three rounds, I'm $place. Can anyone share?",
+                        "Three rounds. And I keep telling everyone to count in the evening. I'm $place, come by if you've got spare.",
+                    } },
+            },
+        },
+        {
+            after = {"10m", "40m"},
+            rus = {
+                "Уже два. Под стеной зашуршало, я и пальнул, а там никого. Идёт ко мне кто?",
+                "Два теперь. Шумело у стены, я стрельнул, сходил с фонарём, пусто. Больше не стреляю. Вышел кто-нибудь?",
+                "Это я стрелял, если кто слышал. Скреблось у стены, а там ничего. Два осталось. Что там с подмогой?",
+                "Два осталось. Один зря извёл, показалось. Патроны-то мне несут?",
+            },
+            eng = {
+                "Two now. Something rustled by the wall, so I fired, and there was nobody. Is anyone coming?",
+                "It's two now. There was a noise by the wall, I fired, went with a torch, nothing. I won't shoot any more. Has anyone set out?",
+                "That was me shooting, if anyone heard. Something scratched at the wall, and there was nothing there. Two left. What about that help?",
+                "Two left. I wasted one, I was hearing things. Is anyone bringing me those rounds?",
+            },
+        },
+        {
+            who = "wolf", to = "asker", after = {"5m", "20m"},
+            rus = {
+                "Два патрона, это нехорошо. А за какой ты там дверью, мил человек? Люди волнуются. Один хоть не скучаешь?",
+                "Сочувствую, браток. Где у тебя вход-то, а то люди ходят, ищут. И с кем ты там, неужто один?",
+                "Нехорошо как. Ты скажи, какая дверь твоя, чтоб людям в чужую не стучать. И есть с тобой кто живой?",
+                "Жалко тебя, ей-богу. Люди вот интересуются, один ты там или с товарищем? И дверь крепкая?",
+            },
+            eng = {
+                "Two rounds, that's not good. And which door are you behind, my friend? People are worried. Aren't you bored there alone?",
+                "I feel for you, brother. Where's your door, people are walking around looking for it. And who's with you, surely you're not alone?",
+                "That's not good. Tell me which door is yours, so people don't knock on the wrong one. And is anyone there with you?",
+                "I'm sorry for you, honest to God. People are asking, are you alone there or with a friend? And is it a strong door?",
+            },
+            voices = {
+                { as = { rank = {"novice", "experienced"} },
+                    rus = {
+                        "Слышь, братан, сочувствую. А кроме патронов у тебя всё есть? Еда там, деньги? И дверь какая?",
+                        "Ой, плохо дело. Ты там один, да? А вещей много при себе? Могу помочь донести, если что.",
+                        "Не боись, земеля, ща чё-нибудь придумаем. Ты точно скажи, где сидишь. А платить-то есть чем?",
+                    },
+                    eng = {
+                        "Hey, bro, I feel for you. Have you got everything else? Food, money? And which door is it?",
+                        "Oh, that's bad. You're alone there, right? Have you got many things with you? I can help you carry them, if you want.",
+                        "Don't worry, pal, we'll think of something. Just say exactly where you're sitting. Have you got anything to pay with?",
+                    } },
+            },
+        },
+        {
+            {   -- he keeps his head, more or less
+                to = "wolf", after = {"5m", "20m"}, when = { wolf = { dead = false }, asker = { courage = 10 } },
+                rus = {
+                    "Ой, а я целый ящик нашёл, под лавкой стоял. И нас тут пятеро. Спят все, с автоматами.",
+                    "Вообще-то нас тут пятеро, умаялись, спят. У каждого автомат. А патроны нашлись, я не туда смотрел.",
+                    "Повезло, коробка патронов в углу стояла. Даже две. Ребята храпят, пять человек, все с оружием.",
+                    "Да я пошутил, патронов у меня ящик. И ребят пятеро. Спят, но чутко.",
+                },
+                eng = {
+                    "Oh, I've found a whole crate, it was under the bench. And there's five of us here. All asleep, with rifles.",
+                    "Actually there's five of us here, they're tired and asleep. A rifle each. And I found the rounds, I was looking in the wrong place.",
+                    "I got lucky, there was a box of rounds in the corner. Two, even. The guys are snoring, five of them, all armed.",
+                    "I was joking, I've got a crate of rounds. And five guys. They're asleep, but they wake up easily.",
+                },
+                does = { {"tie", "asker", "wolf", -10}, {"tie", "wolf", "asker", 3} },
+            },
+            {   -- he does not
+                after = {"5m", "20m"}, when = { wolf = { dead = false } },
+                rus = {
+                    "Идите быстрее, кто вышел. И у двери назовитесь, а то не открою.",
+                    "Народ, кто вышел, можно побыстрее? И у двери скажите, кто. Я туда шкаф придвинул, его отодвигать долго.",
+                    "А кто-нибудь точно идёт? Имя у двери скажите, без имени не пущу. А то мне тут вопросы задают.",
+                },
+                eng = {
+                    "Come faster, whoever's on the way. And say your name at the door or I won't open it.",
+                    "People, if you've set out, can you be quicker? And say who it is at the door. I pushed a cupboard against it, it takes time to move.",
+                    "Is anyone really coming? Say your name at the door, I won't let you in without it. People are asking me questions here.",
+                },
+                does = { {"tie", "asker", "wolf", -14} },
+            },
+            {
+                after = {"30m", "1h"},
+                rus = {
+                    "Всё ещё два. Положил на стол, один, два. За стеной больше не шуршит, и это мне совсем не нравится.",
+                    "На месте оба, я проверил. Лежат на столе. Тихо у стены, раньше хоть скреблось.",
+                    "Раз, два. Тихо у меня. Вы там идёте или спите?",
+                },
+                eng = {
+                    "Still two. I put them on the table, one, two. There's no more rustling behind the wall, and I don't like that at all.",
+                    "They're both here, I checked. They're on the table. It's quiet by the wall, at least there was some scratching before.",
+                    "One, two. It's quiet here. Are you coming or are you asleep?",
+                },
+            },
+        },
+    },
+    coming = {
+        {   -- after such a polite reader
+            to = "asker", when = { wolf = { dead = false } },
+            rus = {
+                "Несу патроны. КПК убери и не говори больше, сколько их у тебя.",
+                "Вышел к тебе, горсть отсыпал. Сиди молча. Думаешь, тут одни добрые читают?",
+                "Иду, патроны есть. Только не пиши больше ни сколько, ни где сидишь. Приду, вместе посчитаем.",
+            },
+            eng = {
+                "I'm bringing rounds. Put the PDA away and don't tell people how many you've got.",
+                "I'm on my way, I've got a handful for you. Sit quietly. Do you think only good people read this?",
+                "I'm coming, I've got rounds. Just don't write how many you have or where you are. I'll come and we'll count them together.",
+            },
+        },
+        {
+            to = "asker",
+            rus = {
+                "Поделюсь. Калибр какой? А то принесу не те. Подойду, свистну два раза, по мне не пали.",
+                "Иду, горсти две наберу. Тебе пятёрка или семёрка? Свистну, это я, на меня не трать.",
+                "Ладно, отсыплю. Только напиши, от чего патроны. Свистну, значит, свои.",
+                "Выхожу. Калибр какой? Свистну у двери, не пальни.",
+            },
+            eng = {
+                "I'll share. What calibre? I don't want to bring the wrong ones. I'll whistle twice when I get there, don't shoot at me.",
+                "I'm coming, I'll find two handfuls. Do you need five or seven? If someone whistles, it's me, don't waste any on me.",
+                "All right, I'll give you some. Just write what they're for. If you hear a whistle, it's a friend.",
+                "I'm going now. What calibre? I'll whistle at the door, don't shoot.",
+            },
+            voices = {
+                { as = { tie = { asker = 25 } },
+                    rus = {
+                        "Куда ты их деваешь-то? Несу тебе свой магазин, полный. Магазин потом вернёшь.",
+                        "Опять всё расстрелял, да? Сиди, магазин свой несу.",
+                        "Я же тебе говорил, возьми ещё пачку. Ладно, бегу. У меня полный магазин есть.",
+                    },
+                    eng = {
+                        "Where do you put them all? I'm bringing you my mag, a full one. Give me the mag back later.",
+                        "You've shot them all again, haven't you? Sit there, I'm bringing you my mag.",
+                        "I told you to take another pack. All right, I'm running. I've got a full mag.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Найдётся тебе горсть. Подойду открыто, руки покажу. Не шмальни только.",
+                        "Отсыплю маслят, не обеднею. Я прямо к двери выйду и постучу, так что без нервов.",
+                    },
+                    eng = {
+                        "I'll find you a handful. I'll walk up in the open and show my hands. Just don't shoot.",
+                        "I'll give you some slugs, I won't go broke. I'll come right up to the door and knock, so don't be nervous.",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Есть у меня лишние, ни в одной ведомости нет. Принесу. Только я тебе ничего не давал.",
+                        "Занесу пачку. Если спросят, ты её на дороге нашёл.",
+                    },
+                    eng = {
+                        "I've got some extra, they're not on any list. I'll bring them. Only I didn't give you anything.",
+                        "I'll bring you a pack. If they ask, you found it on the road.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Выдвигаюсь, патроны беру из своих. До меня не стрелять.",
+                        "Иду. Патронов выделю, распишешься потом. Подойду к двери, назовусь.",
+                    },
+                    eng = {
+                        "I'm setting out, I'm taking my own rounds. No shooting until I get there.",
+                        "I'm coming. I'll issue you some rounds, you'll sign for them later. I'll say my name at the door.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "У меня у самого мало, но половину отдам. Ты не стреляй только, я иду!",
+                        "Я иду, десять штук взял. Больше не могу, сам потом пустой буду.",
+                    },
+                    eng = {
+                        "I don't have many myself, but I'll give you half. Just don't shoot, I'm coming!",
+                        "I'm coming, I took ten. I can't give more, I'd be empty myself.",
+                    } },
+            },
+        },
+    },
+    met = {
+        to = "helper",
+        rus = {
+            "Семь, восемь... или этот я уже считал? Спасибо тебе. Ладно, сначала: один, два, три.",
+            "Спасибо, выручил. Пять, шесть, семь... Сбился. Сейчас заново.",
+            "Спасибо. Сейчас я их в ряд поставлю и посчитаю. Нет, сбился. Ещё раз.",
+            "Раз, два, и дальше тоже есть! Спасибо. Подожди, я на восьмом сбился.",
+        },
+        eng = {
+            "Seven, eight... or did I count that one already? Thank you. All right, from the start: one, two, three.",
+            "Thanks, you helped me out. Five, six, seven... I lost count. Now again.",
+            "Thank you. I'll put them in a row now and count them. No, I lost count. Again.",
+            "One, two, and there's more after that! Thank you. Wait, I lost count at eight.",
+        },
+        does = { {"tie", "asker", "helper", 8} },
+    },
+    late = {
+    rus = {
+        "Обещали прийти, и нет никого. Шаги вроде были, а может, и нет. Идёт ещё кто-нибудь? Два у меня.",
+        "Никто не свистел. Идут ко мне или уже нет? Два у меня, два.",
+        "Кто нёс патроны, так и не дошёл. Ходил кто-то под окном, я окликнул, он ушёл. Есть ещё желающие?",
+    },
+    eng = {
+        "They promised to come and there's nobody. I think I heard steps, or maybe not. Is anyone still coming? I've got two.",
+        "Nobody whistled. Is anyone coming to me or not any more? I've got two, just two.",
+        "The man with the rounds never got here. Someone walked under the window, I called out, he left. Does anyone else want to come?",
+    } },
+    nobody = {
+    rus = {
+        "Никто не пришёл, ладно. Два осталось. Досижу как-нибудь до утра.",
+        "Не дождался я. Два патрона в кармане, пусть там и лежат. Без нужды не трону.",
+        "Можете уже не идти, поздно. Патронов два, на ночь хватит. Наверно.",
+    },
+    eng = {
+        "Nobody came, all right. Two left. I'll sit here till morning somehow.",
+        "I waited and nobody came. Two rounds in my pocket, let them stay there. I won't touch them unless I have to.",
+        "You don't have to come now, it's late. I've got two rounds, that's enough for a night. I think.",
+    } },
+    stranger = {
+    rus = {
+        "$player принёс патроны, а я его чуть последними двумя не встретил. Неудобно вышло.",
+        "Тут $player приходил, патронов дал. Я в него целился через дверь, пока он здоровался. Он, кажется, заметил.",
+        "Патроны есть, $player принёс. Я сначала не открыл и грозился последними двумя. Темно же, кто его знает.",
+    },
+    eng = {
+        "$player brought me rounds, and I nearly met him with my last two. That was awkward.",
+        "$player came by and gave me some rounds. I was aiming at him through the door while he said hello. I think he noticed.",
+        "I've got rounds, $player brought them. I didn't open at first and threatened him with my last two. It was dark, how could I know.",
+    } },
+    parts = {
+        hail = {
+        rus = {
+            "Кто там? Стой, где стоишь, у меня палец на крючке. Ты с патронами или так?",
+            "Не подходи, стрелять буду! Ты кто? А, за дверью постой. Принёс?",
+            "Тихо. Назовись сначала. Патроны у тебя? Ну так сразу и говори, я ж чуть не выстрелил.",
+        },
+        eng = {
+            "Who's there? Stay where you are, my finger's on the trigger. Have you got the rounds or not?",
+            "Don't come closer, I'll shoot! Who are you? Wait there behind the door. Did you bring them?",
+            "Quiet. Say your name first. Have you got the rounds? Then say so at once, I nearly fired.",
+        },
+            bandit = {
+            rus = {
+                "А, это ты. Я тебя по шагам узнал, ствол так, для порядка. Принёс маслят?",
+                "Заходи, чего встал. Я сразу понял, что свой, просто руки заняты были. Сколько там?",
+            },
+            eng = {
+                "Oh, it's you. I knew your steps, the gun's just in case. Did you bring the slugs?",
+                "Come in, what are you standing there for. I knew it was one of ours, my hands were just full. How many have you got?",
+            } },
+            army = {
+            rus = {
+                "Стой, кто идёт! Стой, говорю. А, с патронами? Ну наконец-то, заходи, дует.",
+                "Стой, стрелять буду! Пароль... да какой пароль. Принёс? Давай скорее, холодно.",
+            },
+            eng = {
+                "Halt, who goes there! Halt, I said. Oh, with the rounds? At last, come in, there's a draught.",
+                "Halt or I'll shoot! Password... never mind the password. Did you bring them? Come on, quick, it's cold.",
+            } },
+            dolg = {
+            rus = {
+                "Стоять. Калибр какой принёс? Наш, хорошо. Теперь назовись, как положено.",
+                "Сначала скажи, какие патроны. Эти годятся. А сам кто будешь?",
+            },
+            eng = {
+                "Stop. What calibre did you bring? That's ours, good. Now give your name, as you should.",
+                "First tell me what rounds they are. Those will do. And who are you?",
+            } },
+            freedom = {
+            rus = {
+                "О, гости. Заходи, дверь толкни посильнее. Патроны принёс? Вот это я понимаю.",
+                "Заходи, чувак, не бойся. Я уже не целюсь. Патроны у тебя?",
+            },
+            eng = {
+                "Oh, visitors. Come in, push the door harder. Did you bring the rounds? Now that's something.",
+                "Come in, man, don't be scared. I'm not aiming any more. Have you got the rounds?",
+            } },
+            ecolog = {
+            rus = {
+                "Проходите. Только взгляните, предохранитель включён или выключен? Я его трогал и теперь не помню.",
+                "Вы с патронами? Очень хорошо. Не подскажете, вот этот рычажок сейчас вверх или вниз должен быть?",
+            },
+            eng = {
+                "Come in. Only take a look, is the safety on or off? I touched it and now I don't remember.",
+                "You've got the cartridges? Very good. Could you tell me, should this little lever be up or down now?",
+            } },
+        },
+    },
+    face = { rus = "$hail", eng = "$hail" },
+    thanks = {
+    rus = {
+        "Сейчас, уронил один, под лавку закатился. Вот он. Денег у меня нет, но я отдам, слово даю.",
+        "Погоди, не наступи, там патрон упал. Заплатить нечем, буду должен.",
+        "Всё, заряжаю. Один укатился, посвети, а? Денег у меня нет, но я запомню, честное слово.",
+    },
+    eng = {
+        "Just a moment, I dropped one, it rolled under the bench. Here it is. I've got no money, but I'll pay you back, I give you my word.",
+        "Wait, don't step there, I dropped a round. I can't pay you, I'll owe you.",
+        "Right, I'm loading. One rolled away, give me some light, will you? I've got no money, but I'll remember it, honest.",
+    } },
+}

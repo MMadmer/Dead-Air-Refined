@@ -1,0 +1,89 @@
+-- A bandit offers a robbed man his own rucksack; only the photograph has been thrown away.
+return {
+    story = 1,
+    on = "robbed",
+    loud = 55,
+    rest = "never",
+    when = { ago = {"1h", "13h"} },
+    cast = {
+        thief = { part = {"did"}, faction = {"bandit"} },
+        victim = { faction = {"stalker"} },
+    },
+    lines = {
+        {
+            to = "victim",
+            rus = "Слышь, тут рюкзак нашёлся. Зелёный, лямка проволокой прикручена. Не твой, случаем? Четыреста, и забирай.",
+            eng = "Hey, a rucksack's turned up. Green, one strap fixed with wire. Wouldn't be yours, would it? Four hundred and you can have it.",
+            voices = {
+                { as = { rank = {"veteran", "master"} },
+                  rus = "Здравствуй, мил человек. Зла, надеюсь, не держишь. Тут рюкзак лежит, тебе он, думаю, дорог. Четыреста, и он дома.",
+                  eng = "Hello, my good man. No hard feelings, I hope. There's a rucksack lying here, I expect it's dear to you. Four hundred and it's home." },
+            },
+        },
+        { who = "victim", to = "thief", after = {"5m", "20m"},
+          rus = "Нашёлся, значит. Я помню, где вы его нашли, $place. И кто меня за воротник держал, тоже помню.",
+          eng = "Turned up, did it? I remember where you found it, $place. And I remember who had me by the collar, too." },
+        { to = "victim", after = {"2m", "6m"},
+          rus = "Да чего старое поминать. Там всё на месте: котелок, нож, носки, даже чай. Мы ж не звери.",
+          eng = "Come on, why drag that up? It's all in there: mess tin, knife, socks, even the tea. We're not animals.",
+          voices = {
+              { as = { rank = {"veteran", "master"} },
+                rus = "Кто старое помянет, тому глаз вон. Всё на месте, котелок, нож, чай. Я сам проверял, при мне складывали.",
+                eng = "Let's not rake up old things, it's bad for the eyes. It's all there, the mess tin, the knife, the tea. I checked it myself, they packed it in front of me." },
+          } },
+        { who = "victim", to = "thief", after = {"2m", "8m"},
+            rus = "Под клапаном пакетик был, в нём фотография. Она там?",
+            eng = "There was a plastic sleeve under the flap with a photograph in it. Is that there?" },
+        {
+            to = "victim", after = {"4m", "15m"},
+            rus = "А, это. Выкинули мы её, извини. Думали, бумажка какая-то, никто и не смотрел.",
+            eng = "Oh, that. We chucked it out, sorry. Thought it was just some paper, nobody even looked.",
+            voices = {
+                { as = { rank = {"veteran", "master"} },
+                    rus = "Ребята мои выкинули. Молодые, воспитания никакого. Мне правда неловко, мил человек.",
+                    eng = "My lads threw it out. They're young, nobody ever brought them up. I'm truly sorry about that, my good man." },
+            },
+        },
+        { who = "victim", to = "thief", after = {"5m", "20m"},
+          rus = "Это брат мой. Другой фотографии нет. Рюкзак мне не нужен, ты скажи, куда выкинули?",
+          eng = "That's my brother. There's no other photograph. I don't need the rucksack, just tell me where you threw it." },
+        {
+            {   -- he sends somebody to look
+                to = "victim", after = {"5m", "15m"}, when = { thief = { loyalty = -10 } },
+                rus = "В канаву, где курили. Ладно, сам схожу поищу, тут недалеко. За это денег не надо.",
+                eng = "In the ditch, where we stopped for a smoke. All right, I'll go look for it myself, it's not far. I don't want money for that.",
+                lines = {
+                    { to = "victim", after = {"1h", "3h"},
+                      rus = "Нашёл. Угол намок, лицо нормально. Я её на груди просушил, под курткой. Ну и это, четыреста-то как?",
+                      eng = "Found it. One corner got wet, the face is fine. I dried it on my chest, under my jacket. So, uh, what about the four hundred?",
+                      voices = {
+                          { as = { rank = {"veteran", "master"} },
+                            rus = "Нашли, ребята по канаве на коленях ползали. Лицо целое. Ну и четыреста, как говорили.",
+                            eng = "We found it, my lads were on their knees in that ditch. The face isn't touched. Well, and four hundred, as we said." },
+                      } },
+                    { who = "victim", to = "thief", after = {"4m", "15m"},
+                      rus = "Отправил. Оставь всё у костра, кому-нибудь из мужиков, и уходи. Сам не жди.",
+                      eng = "Sent. Leave it all at the fire with one of the men and go. Don't wait for me.",
+                      does = { {"pay", "victim", "thief", 400}, {"give", "thief", "victim", "meals", 1},
+                               {"tie", "victim", "thief", 6}, {"remember", "dealt", "victim", "thief"} } },
+                },
+            },
+            {   -- there is nothing to look for
+                to = "victim", after = {"5m", "15m"},
+                rus = "Да нету её. Мы там костёр бумагами разводили, смотреть нечего. Давай рюкзак за триста отдам, из уважения.",
+                eng = "It's gone, man. We lit the fire with the papers, there's nothing to look for. You can have the rucksack for three hundred, out of respect.",
+                voices = {
+                    { as = { rank = {"veteran", "master"} },
+                      rus = "Врать не буду, в огонь ушла, с остальными бумагами. Давай триста, раз такое горе.",
+                      eng = "I won't lie to you, it went in the fire with the other papers. Make it three hundred, seeing you've had a loss." },
+                },
+                lines = {
+                    { who = "victim", to = "thief", after = {"10m", "40m"},
+                      rus = "Оставь себе. И ходи теперь лицом к дороге, я твоё запомнил.",
+                      eng = "Keep it. And from now on you walk with your face to the road, I remember yours.",
+                      does = { {"tie", "victim", "thief", -25}, {"bond", "victim", "thief", "foe"}, {"remember", "threat", "victim", "thief"} } },
+                },
+            },
+        },
+    },
+}

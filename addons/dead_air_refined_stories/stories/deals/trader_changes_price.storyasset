@@ -1,0 +1,67 @@
+-- The price of stew has gone up overnight, and the man who sells it is more worried than the one who buys.
+return {
+    story = 1,
+    loud = 45,
+    cast = {
+        buyer = { faction = {"stalker"}, rank = {"experienced", "master"} },
+        seller = { faction = {"stalker", "freedom"}, calling = {"trader", "barman", "courier"}, no = { with = "buyer" } },
+    },
+    lines = {
+        { to = "seller",
+            rus = "Отложи мне десять банок по сто восемьдесят, как вчера. Сегодня заберу. Только без вмятин.",
+            eng = "Put ten tins aside for me at a hundred and eighty, like yesterday. I'll collect them today. Only no dented ones." },
+        {
+            who = "seller", to = "buyer", after = {"3m", "10m"},
+            rus = "По сто восемьдесят это вчера было. Сегодня двести шестьдесят. Я их на себе ношу, тележки у меня нет.",
+            eng = "A hundred and eighty was yesterday. Today it's two hundred and sixty. I carry them on my own back, I've got no cart.",
+            voices = {
+                { as = { calling = {"trader", "barman"} },
+                  rus = "Родной, вчерашняя цена вчера и была. Сегодня банка двести шестьдесят. И не тебе одному, я всем так говорю.",
+                  eng = "My friend, yesterday's price was yesterday. Today a tin is two hundred and sixty. And it's not only for you, I tell everyone the same." },
+                { as = { faction = {"freedom"} },
+                  rus = "Не, мэн, вчера уже кончилось. Сегодня двести шестьдесят. Мне самому это писать неприятно, ты уже пятый.",
+                  eng = "No, man, yesterday's over. Today it's two hundred and sixty. I don't like writing it myself, you're the fifth already." },
+            },
+        },
+        { to = "seller", after = {"1m", "4m"},
+          rus = "Она что, за ночь потяжелела? Вчера такая же банка была. Пойду тогда у соседа возьму.",
+          eng = "Did it get heavier overnight? It was the same tin yesterday. I'll go and buy from your neighbour, then." },
+        { who = "seller", to = "buyer", after = {"2m", "6m"},
+          rus = "Сходи, только сосед с понедельника сам у меня берёт. Девять банок осталось, и это на всех.",
+          eng = "Go, only he's been buying from me himself since Monday. There are nine tins left, and that's for everyone.",
+          stirs = { { "trade", chance = 20, most = 3, reach = "8h", when = { reader = { purse = 300 } } } } },
+        { to = "seller", after = {"2m", "6m"},
+            rus = "А караван где? Ты говорил, во вторник придёт. Сегодня у нас какой день?",
+            eng = "And where's the caravan? You said it would come on Tuesday. What day is it today?" },
+        { who = "seller", to = "buyer", after = {"6m", "20m"},
+          rus = "Во вторник и должен был. Девять банок, больше нету. А ты сегодня по дороге не шёл? Людей с тюками не видел?",
+          eng = "It was due on Tuesday. Nine tins, there aren't any more. You didn't come along the road today, did you? Didn't see any people with packs?" },
+        {
+            {   -- he understands what he is being asked
+                to = "seller", after = {"3m", "9m"}, when = { buyer = { courage = 0 } },
+                rus = "Никого не видел. А кто вёл? Я завтра в ту сторону иду, могу по канавам посмотреть.",
+                eng = "I didn't see anyone. Who was leading it? I'm going that way tomorrow, I can look in the ditches.",
+                lines = {
+                    { who = "seller", to = "buyer", after = {"3m", "12m"},
+                      rus = "Муж моей сестры. На нём шапка красная, вязаная. Пять банок тебе отложил, по сто восемьдесят, больше не могу.",
+                      eng = "My sister's husband. He's got a red knitted cap on. I've put five tins aside for you at a hundred and eighty, I can't do more.",
+                      does = { {"pay", "buyer", "seller", 900}, {"give", "seller", "buyer", "meals", 5}, {"tie", "seller", "buyer", 15} } },
+                    { to = "seller", after = {"2m", "8m"},
+                      rus = "Красная, вязаная, запомнил. Напишу в любом случае. А хлеба у тебя нет?",
+                      eng = "Red, knitted, I'll remember that. I'll write either way. Have you got any bread?" },
+                },
+            },
+            {   -- he counts tins
+                to = "seller", after = {"3m", "9m"},
+                rus = "Не видел, я под ноги смотрел. Давай четыре по двести шестьдесят, пока не стало триста.",
+                eng = "I didn't see, I was looking at my feet. Give me four at two hundred and sixty, before it's three hundred.",
+                does = { {"pay", "buyer", "seller", 1040}, {"give", "seller", "buyer", "meals", 4} },
+                lines = {
+                    { who = "seller", to = "buyer", after = {"4m", "15m"},
+                      rus = "Четыре отложил. Если встретишь человека в красной вязаной шапке, напиши мне. Можно и ночью, я всё равно не сплю.",
+                      eng = "I've put four aside. If you meet a man in a red knitted cap, write to me. Any time, even at night, I'm not sleeping anyway." },
+                },
+            },
+        },
+    },
+}

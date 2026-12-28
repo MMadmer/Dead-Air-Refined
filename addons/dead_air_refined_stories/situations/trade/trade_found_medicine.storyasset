@@ -1,43 +1,514 @@
--- Somebody near the player has just picked up medicine.
+-- Somebody near the player has just picked up medicine, and is told to look at the date before he uses it.
 return {
     story = 1,
     edit = "trade_found_medicine",
     event = "found_medicine",
     loud = 20,
-
     cast = {
         finder = {},
-        medic = { later = true, calling = {"medic"} },
+        medic = { later = true, calling = {"medic"}, no = { with = "finder" } },
+        seasoned = { later = true, days = 12, no = { with = "finder" } },
     },
-
     lines = {
         {
-            {
+            {   -- he is hurt himself
                 when = { finder = { wounded = true } },
                 rus = { "О! $thing! В самый раз здоровье поправить.", "$thing, пацаны, нашёл-таки! Пошли выздоравливать." },
                 eng = { "Oh! $thing! Just what I need to patch myself up.", "$thing, boys, found it at last! Off to get well." },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "$thing, прямо на дороге. Мне сейчас как раз, рукав мокрый. Хозяин объявится, сочтёмся.",
+                          "Хозяин, не ищи. $thing у меня, а мне сейчас нужнее, рукав мокрый весь. Потом сочтёмся.",
+                      },
+                      eng = {
+                          "$thing, right there on the road. Just what I need, my sleeve's wet. If the owner turns up, we'll settle.",
+                          "Owner, don't bother looking. $thing is with me, and I need it more right now, my sleeve's wet through. We'll settle up later.",
+                      } },
+                    { as = { faction = {"army"} },
+                        rus = {
+                            "В санчасти меня бы до понедельника в список записали. А тут $thing, и без очереди. Справлюсь.",
+                            "Меня зацепило, а в санчасти список до понедельника. И тут $thing. Не пойду я никуда, сам справлюсь.",
+                        },
+                        eng = {
+                            "The infirmary would've put me on a list till Monday. And here's $thing, no queue. I'll manage.",
+                            "I got hit, and the infirmary's got a list till Monday. And here's $thing. I'm not going anywhere, I'll manage by myself.",
+                        } },
+                    { as = { faction = {"dolg"} },
+                        rus = {
+                            "О ранении я не докладывал. Теперь и не надо, вот $thing. Завтра на пост, как обычно.",
+                            "$thing, вовремя. Ранение у меня лёгкое, я о нём и не докладывал. Теперь, думаю, и не буду.",
+                        },
+                        eng = {
+                            "I haven't reported the wound. Now I don't have to, there's $thing. I'm on post tomorrow as usual.",
+                            "$thing, just in time. The wound's a light one, I never reported it. Now I don't think I will.",
+                        } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "$thing, народ! А я второй день водкой рану лечу. Теперь хоть по-человечески попробую.",
+                            "Я до сих пор водкой лечился, рана вроде не хуже. А тут $thing. Кто знает, как этим пользуются?",
+                        },
+                        eng = {
+                            "$thing, people! And I've been treating this wound with vodka for two days. Now I can try it the normal way.",
+                            "I've been treating myself with vodka so far, the wound's no worse. And here's $thing. Anyone know how you use this?",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "$thing, весьма кстати, я ранен. Пытаюсь вспомнить, как это применяют. У кого можно спросить, чтобы не смеялись?",
+                          "Коллеги, я немного ранен, и тут $thing. Я доктор, но не медицинский. Не подскажете, как это правильно применить?",
+                      },
+                      eng = {
+                          "$thing, most timely, I am wounded. I'm trying to recall how it is applied. Whom can I ask without being laughed at?",
+                          "Colleagues, I am slightly wounded, and here is $thing. I am a doctor, but not of medicine. Could you tell me how it is applied?",
+                      } },
+                    { as = { faction = {"killer", "csky"} },
+                        rus = {
+                            "$thing. Царапина, но пригодится. Дальше иду сам.",
+                            "Зацепило немного, ничего серьёзного. $thing как раз вовремя. На связи.",
+                        },
+                        eng = {
+                            "$thing. It's a scratch, but this will help. I can walk on my own.",
+                            "Got nicked a little, nothing serious. $thing just in time. Staying on the air.",
+                        } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "$thing! А это прямо на грязь можно или сначала мыть? У меня воды полфляги всего.",
+                            "Меня зацепило, но тут $thing, повезло! Промывать сначала надо? Или сразу, пока течёт?",
+                        },
+                        eng = {
+                            "$thing! Can it go right on top of the dirt or do I wash first? I've only got half a flask of water.",
+                            "I got hit, but there's $thing, lucky me! Do I have to rinse it first? Or right away, while it's still bleeding?",
+                        } },
+                    { as = { rank = {"veteran", "master"} },
+                        rus = {
+                            "$thing, вот и хорошо. Рубаху рвать не придётся, она у меня последняя.",
+                            "Я уже собрался рубаху на тряпки рвать, а тут $thing. Вот и хорошо, рубаха у меня одна.",
+                        },
+                        eng = {
+                            "$thing, that's good. Won't have to tear up my shirt, it's the last one I've got.",
+                            "I was just about to tear up my shirt, and here's $thing. That's good, it's the only shirt I've got.",
+                        } },
+                },
             },
             {   -- he has bought something these days
                 when = { finder = { after = { dealt = "3d" } }, chance = 40 },
                 rus = "Вот же зараза… $thing, будь я проклят. На днях у торгаша выпросил, за тройную цену.",
                 eng = "Damn it... $thing, I will be damned. Only days ago I begged one from a trader at triple the price.",
+                voices = {
+                    { as = { faction = {"bandit"} },
+                        rus = {
+                            "Торгаш на днях клялся, что последнее отдаёт, и содрал втрое. И вот $thing, прямо в траве. Схожу я к нему, поговорим.",
+                            "$thing, просто так, на дороге. А на днях тройную цену отдал, он мне божился, последнее. Вот же гнида.",
+                        },
+                        eng = {
+                            "The shopkeeper swore the other day it was his last and took triple. And here's $thing, right in the grass. I'll go and have a word with him.",
+                            "$thing, just like that, on the road. And I paid triple the other day, he swore it was the last. What a louse.",
+                        } },
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "На складе нет, купил на днях со своей получки, втрое дороже. И вот $thing, иди и подбирай. Кому жаловаться?",
+                          "$thing, вот так, на дороге. А я на днях из своих втрое заплатил, потому что на складе пусто. Обидно.",
+                      },
+                      eng = {
+                          "None in the stores, so I bought it out of my own pay the other day, at triple. And here's $thing, just pick it up. Who do I complain to?",
+                          "$thing, just like that, on the road. And the other day I paid triple out of my own pocket, the stores were empty. It stings.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "Я на днях за такое втрое отдал и зажигалку сверху. А тут $thing, бесплатно. Зажигалку жалко, батина была.",
+                            "$thing под ногами, а я на днях тройную цену отдал и зажигалку в придачу. Хорошая была зажигалка.",
+                        },
+                        eng = {
+                            "The other day I gave triple for this and threw in my lighter. And here's $thing, free. I miss the lighter, it was my dad's.",
+                            "$thing at my feet, and the other day I paid triple and threw in my lighter. It was a good lighter.",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "Любопытно. На днях я заплатил у торговца тройную цену, а сегодня $thing в канаве. Не знаю, огорчаться или радоваться.",
+                          "$thing в канаве, совершенно бесплатно. А на днях я отдал за такое втрое и ещё благодарил.",
+                      },
+                      eng = {
+                          "Curious. The other day I paid a trader triple the price, and today $thing in a ditch. I don't know whether to be glad or upset.",
+                          "$thing in a ditch, entirely free. And the other day I paid triple for this and even said thank you.",
+                      } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "А торговцы назад принимают? Я на днях за такое втрое заплатил, а сейчас просто так нашлось: $thing.",
+                            "$thing! Вот зачем я на днях тройную цену платил? Если принести обратно, он деньги отдаст, как думаете?",
+                        },
+                        eng = {
+                            "Do traders take things back? I paid triple for this the other day, and now I've just found it: $thing.",
+                            "$thing! Why did I pay triple the other day? If I bring it back, do you think he'll return the money?",
+                        } },
+                },
             },
-            {
+            {   -- he does not need it now
                 rus = { "$thing, неплохо, на дороге такое обычно не валяется.",
                         "$thing у медиков нынче по чём? Или лучше себе оставить..?",
                         "Так-так, что тут у нас… $thing, хорошо, здоровее будем." },
                 eng = { "$thing, not bad, you do not usually find that lying on the road.",
                         "What does $thing go for with the medics now? Or should I keep it..?",
                         "So, so, what do we have here... $thing, good, all the healthier for it." },
+                voices = {
+                    { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                      rus = {
+                          "Есть $thing. Кому бы толкнуть? И почём, чтоб не продешевить?",
+                          "Пацаны, $thing на руках. Кому надо и сколько дадите? Только не смешите.",
+                      },
+                      eng = {
+                          "Got $thing here. Who can I push it on? And for how much, so I don't get stiffed?",
+                          "Boys, $thing in hand. Who needs it and what will you give? Just don't make me laugh.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                        rus = {
+                            "Печень мою уже ничем не возьмёшь. А тут $thing. Приберегу, мало ли кого завтра принесут.",
+                            "$thing. Мне с моей печенью уже ни к чему. Пусть полежит, найдётся человек, отдам.",
+                        },
+                        eng = {
+                            "Nothing's going to help my liver. But here's $thing. I'll keep it, you never know who they carry in tomorrow.",
+                            "$thing. No use to me, not with my liver. Let it lie, someone will turn up, he can have it.",
+                        } },
+                    { as = { faction = {"army"} },
+                        rus = {
+                            "$thing. Кто завтра в патруль, подойдите, отдам. Мне пока ни к чему, я на кухне.",
+                            "Завтра кто за периметр? У меня $thing, берите с собой. Расскажете потом, пригодилось или нет.",
+                        },
+                        eng = {
+                            "$thing. If you're on patrol tomorrow, come by, you can have it. I don't need it, I'm on kitchen duty.",
+                            "Who's going outside the wire tomorrow? I've got $thing, take it along. Tell me later if it came in handy.",
+                        } },
+                    { as = { faction = {"dolg"} },
+                        rus = {
+                            "$thing, сдам в отрядную аптечку. Прошу отметить, кто сдал. В прошлый раз не отметили.",
+                            "$thing, передаю в общую аптечку отряда. Запишите, что от меня. А то в прошлый раз забыли.",
+                        },
+                        eng = {
+                            "$thing, it goes in the squad's medical bag. Please note who handed it in. Last time nobody did.",
+                            "$thing, for the squad's medical bag. Put down that it's from me. They forgot last time.",
+                        } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "$thing, беру. У нас всё время кто-нибудь откуда-нибудь падает. Вчера с крыши, например.",
+                            "Сам здоров, но $thing возьму. Наши вечно откуда-нибудь падают, вчера один с лестницы навернулся.",
+                        },
+                        eng = {
+                            "$thing, I'm taking it. One of us is always falling off something. Yesterday it was the roof.",
+                            "I'm fine myself, but I'll take it, $thing. Our lot are always falling off something, yesterday one came off a ladder.",
+                        } },
+                    { as = { faction = {"killer"} },
+                        rus = {
+                            "$thing. Убрал в рюкзак, пригодится. На этом всё.",
+                            "По дороге $thing. Беру, места много не займёт. Больше сказать нечего.",
+                        },
+                        eng = {
+                            "$thing. Into the pack, it'll come in handy. That's all.",
+                            "On the way, $thing. Taking it, it won't need much room. Nothing more to say.",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "$thing, просто в траве. Мы на такое полгода заявки пишем, а кто-то, извините, разбрасывается.",
+                          "Невероятно, $thing, просто так на дороге. А нам по заявкам с весны ничего не дают. Кто же это потерял?",
+                      },
+                      eng = {
+                          "$thing, just lying in the grass. We spend half a year writing requests for this, and someone, excuse me, throws it about.",
+                          "Incredible, $thing, just like that, on the road. And our requests have brought nothing since spring. Who can have lost it?",
+                      } },
+                    { as = { faction = {"csky"} },
+                      rus = {
+                          "$thing. У нас сейчас четверо кашляют, одному ногу распороло. На всех не хватит, буду думать.",
+                          "Шёл и считал, кто у нас болеет. Пятеро. А тут $thing, хватит только одному. Отдам, наверное, младшему.",
+                      },
+                      eng = {
+                          "$thing. We've got four coughing now and one with his leg cut open. Won't be enough for everyone, I'll have to think.",
+                          "Was walking along counting who's ill at home. Five. And here's $thing, it'll only do for one man. The youngest gets it, I suppose.",
+                      } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "О, $thing! Хорошая примета. Или нет... А хозяин-то куда делся?",
+                            "$thing, повезло мне сегодня. Только почему это здесь лежит? Тот, кто нёс, он где?",
+                            "Смотрите, $thing. Я сначала обрадовался. А ему же, наверное, нужно было. Он далеко ушёл, как считаете?",
+                        },
+                        eng = {
+                            "Oh, $thing! That's a good sign. Or is it... Where did the owner go?",
+                            "$thing, my lucky day. Only why is it lying here? The guy who was carrying it, where is he?",
+                            "Look, $thing. I was glad at first. But he must have needed it, right? Do you think he got far?",
+                        } },
+                    { as = { rank = {"veteran", "master"} },
+                        rus = {
+                            "$thing. Хорошо бы год в рюкзаке проносить и не достать ни разу. Один раз получалось.",
+                            "Беру, $thing. В прошлый раз год носил и ни разу не открыл. Хорошо бы и теперь так.",
+                        },
+                        eng = {
+                            "$thing. I'd like to carry it a year and never take it out. I managed that once.",
+                            "Taking it, $thing. Last time I carried one for a year and never opened it. I'd like it to go the same way now.",
+                        } },
+                },
                 stirs = { { "trade", chance = 30, most = 1, reach = "4h", when = { reader = { wounded = true } } } },
             },
         },
         {
-            who = "medic", to = "finder", after = {"5m", "40m"},
-            when = { chance = 45 },
-            rus = { "Срок годности глянь, прежде чем колоть.", "Не нужно самому - неси сюда. Мне нужно." },
-            eng = { "Check the date before you inject it.", "If you do not need it, bring it here. I do." },
-            does = { {"tie", "finder", "medic", 3} },
+            {   -- a medic has read it
+                who = "medic", to = "finder", after = {"4m", "30m"}, when = { chance = 50 },
+                rus = {
+                    "Руки убрал. Не вскрывай, пока не скажу. Дата какая стоит, и упаковка целая?",
+                    "Рано радуешься. Прочти мне, что там напечатано. Срок до какого? И посмотри, не вскрыто ли.",
+                    "Стой. Ты на дату глядел? Прочитай мне её и глянь, запечатано ли. Только сам не открывай.",
+                },
+                eng = {
+                    "Hands off. Don't open it till I say so. What's the date on it, and is the seal whole?",
+                    "Too soon to be happy. Read me what's printed on it. Good till when? And check if it's been opened.",
+                    "Stop. Did you look at the date? Read it to me and see if it's sealed. Just don't open it.",
+                },
+                voices = {
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "Не вскрывать. Дату прочти, упаковку осмотри и доложи мне. У меня уже двое лежат, тоже на дороге нашли.",
+                          "Ничего пока не открывай. Какая дата, целая ли упаковка? У меня тут двое после таких находок лежат.",
+                      },
+                      eng = {
+                          "Don't open it. Read the date, check the seal and report to me. I've got two lying here already who found theirs on the road.",
+                          "Don't open anything yet. What's the date, is the seal whole? I've got two men lying here after finds like that.",
+                      } },
+                    { as = { faction = {"ecolog"} },
+                        rus = {
+                            "Прошу вас, пока не вскрывайте. Не будете ли вы любезны назвать дату и осмотреть упаковку? Я подожду.",
+                            "Извините, я как врач. Назовите, пожалуйста, срок годности. И целая ли упаковка? Не торопитесь.",
+                        },
+                        eng = {
+                            "Please, do not open it yet. Would you be so kind as to tell me the date and look at the seal? I'll wait.",
+                            "Excuse me, I'm asking as a doctor. What is the expiry date, please? And is the seal whole? Take your time.",
+                        } },
+                    { as = { faction = {"bandit"} },
+                        rus = {
+                            "Не открывай пока. Дата там какая? И упаковка целая? Быстро, у меня тут ещё один на столе.",
+                            "Э, ты сначала дату прочти. И глянь, запечатано ли. Потом же вас всех ко мне несут.",
+                        },
+                        eng = {
+                            "Don't open it yet. What's the date on it? And is it sealed? Quick, I've got another one on the table.",
+                            "Hey, read the date first. And see if it's sealed. It's me they carry you all to afterwards.",
+                        } },
+                },
+                does = { {"tie", "finder", "medic", 3} },
+                lines = {
+                    {
+                        to = "medic", after = {"2m", "12m"},
+                        rus = {
+                            "Дата стёрлась, не разобрать. Запечатано вроде как надо. Так можно или нельзя?",
+                            "Там, где дата, только пятно. Упаковка целая, я и так, и этак крутил. Ну что, годится?",
+                            "Не видно даты, стёрта. Но закрыто плотно, это точно. Выбросить теперь, что ли?",
+                        },
+                        eng = {
+                            "The date's rubbed off, can't read it. Sealed all right, looks like. So can I or can't I?",
+                            "Where the date was there's just a smudge. The seal's whole, I turned it every which way. So, is it any good?",
+                            "No date, it's worn off. But it's shut tight, that's for sure. So do I throw it away, or what?",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Дату стёрло, а упаковка целая. Ты мне одно скажи, от него помирают или просто не помогает?",
+                                  "Запечатано, а даты нет, стёрлась. Это сильно плохо? Я не боюсь, мне просто знать.",
+                              },
+                              eng = {
+                                  "The date's gone, the seal's whole. Just tell me one thing, does it kill you or just not help?",
+                                  "It's sealed, but there's no date, it rubbed off. Is that real bad? I'm not scared, I'd just like to know.",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                                rus = {
+                                    "Докладываю: дата не читается, упаковка не вскрыта. Жду указаний.",
+                                    "Дата стёрта, разобрать невозможно. Упаковка цела. Что дальше, применять или сдать?",
+                                },
+                                eng = {
+                                    "Reporting: date illegible, seal intact. Awaiting instructions.",
+                                    "The date is worn off, can't be read. The seal is whole. What next, do I use it or hand it in?",
+                                } },
+                            { as = { rank = "novice" },
+                                rus = {
+                                    "Дата стёрлась. Упаковка целая была, пока я не... А если уже чуть-чуть, это страшно?",
+                                    "Дату не видно совсем. Запечатано было, да. А если человек уже попробовал, немного, ему что делать?",
+                                },
+                                eng = {
+                                    "The date's rubbed off. The seal was whole until I... And if I've already used some, just a bit, is that bad?",
+                                    "You can't see the date at all. It was sealed, yeah. But if a person's already tried it, a little, what should he do?",
+                                } },
+                        },
+                    },
+                    {
+                        {   -- he is hurt, so it is not about the find
+                            who = "medic", to = "finder", after = {"2m", "15m"}, when = { finder = { wounded = true } },
+                            rus = {
+                                "Брось ты эту дрянь. Сюда иди, я сам твою дырку посмотрю. Сколько ты уже с ней ходишь, умник?",
+                                "Так, всё, живо ко мне. Раненый, а по дорогам шляешься, тебе лежать надо. И ничего туда не сыпь, пока не дойдёшь.",
+                                "Оставь, не трогай больше. Приходи, гляну твою рану, пока не загноилась. Вот же народ, по кустам лечиться.",
+                            },
+                            eng = {
+                                "Leave that crap alone. Get over here, I'll look at that hole myself. How long have you been walking around with it, genius?",
+                                "Right, get over here, now. Wounded, and he's roaming the roads, you ought to be lying down. And don't put anything on it till you get here.",
+                                "Leave it, don't touch it any more. Come here, I'll see to that wound before it goes bad. Doctoring themselves in the bushes, these people.",
+                            },
+                            voices = {
+                                { as = { faction = {"ecolog"} },
+                                    rus = {
+                                        "Оставьте это, прошу вас. Вам нужно немедленно ко мне, рану я осмотрю сам. Давно ли она у вас?",
+                                        "Простите, вы ведь писали, что ранены. Находку не применяйте и приходите сейчас же, я жду.",
+                                    },
+                                    eng = {
+                                        "Leave that alone, I beg you. You must come to me at once, I'll examine the wound myself. How long have you had it?",
+                                        "Forgive me, you did write that you were wounded. Do not use what you found and come right away, I'm waiting.",
+                                    } },
+                            },
+                            does = { {"visit", "finder", "medic"}, {"tie", "finder", "medic", 8} },
+                        },
+                        {   -- he could use it himself
+                            who = "medic", to = "finder", after = {"2m", "15m"}, when = { medic = { purse = 60 } },
+                            rus = {
+                                "Ничего оно не стоит. Но ты принеси, сорок рублей дам и разберусь. Только сразу неси, не раздумывай.",
+                                "Выбрасывать не надо! То есть хлам, конечно. Сорок дам, так и быть, неси ко мне.",
+                                "Толку от этого никакого. Давай так, сорок рублей, и я сам уничтожу. Когда придёшь, сейчас можешь?",
+                                "Без даты это мусор, я тебе как врач говорю. Сорок, и забираю мусор. Больше никому не показывай, хорошо?",
+                            },
+                            eng = {
+                                "It's worth nothing. But bring it over, I'll give you forty and deal with it. Bring it now, though, don't think about it.",
+                                "Don't throw it out! I mean, it's junk, of course. I'll give you forty, all right, bring it here.",
+                                "It's no good to anyone. Let's say forty roubles and I'll destroy it myself. When can you come, right now?",
+                                "Without a date it's garbage, I'm telling you as a medic. Forty, and I'll take the garbage. Don't show it to anyone else, all right?",
+                            },
+                            voices = {
+                                { as = { faction = {"ecolog"} },
+                                    rus = {
+                                        "Ценности оно не представляет. Но я заплачу сорок рублей, для коллекции. Вы не могли бы принести прямо сейчас?",
+                                        "Применять это нельзя. Впрочем, сорок рублей я бы дал, исключительно для анализа. Никому больше не предлагайте.",
+                                    },
+                                    eng = {
+                                        "It is of no value whatever. But I'll pay forty roubles, for the collection. Could you possibly bring it right now?",
+                                        "It must not be used. That said, I would give forty roubles, purely for analysis. Please don't offer it to anyone else.",
+                                    } },
+                            },
+                            does = { {"visit", "finder", "medic"}, {"pay", "medic", "finder", 40}, {"give", "finder", "medic", "dressings", 1} },
+                        },
+                        {
+                            who = "medic", to = "finder", after = {"2m", "15m"},
+                            rus = {
+                                "Если больше ничего под рукой нет, тогда можно. Есть что-то другое, бери другое. И не после водки, знаю я вас.",
+                                "Можно, но на самый крайний случай. Пусть лежит, пока совсем не прижмёт. Пил сегодня? Тогда вообще не трогай.",
+                                "Без даты я бы не стал. Ну, если совсем ничего не останется, тогда пробуй. С водкой не мешай, одного так уже промывал.",
+                            },
+                            eng = {
+                                "If there's nothing else to hand, then yes. If there is, use that. And not after vodka, I know you lot.",
+                                "You can, but only if it comes to the worst. Keep it till you've got no choice. Been drinking today? Then don't touch it at all.",
+                                "Without a date I wouldn't. Well, if you've got nothing else left, try it. Don't mix it with vodka, I've pumped one man out already.",
+                            },
+                            voices = {
+                                { as = { faction = {"ecolog"} },
+                                    rus = {
+                                        "Допустимо, если другого средства под рукой нет. Если есть, возьмите другое. И никакого спирта, прошу вас.",
+                                        "В крайнем случае, и только в крайнем. Вы сегодня не выпивали? Подумайте хорошо, это важно.",
+                                    },
+                                    eng = {
+                                        "Acceptable, if you have nothing else to hand. If you have, take that. And no alcohol, please.",
+                                        "As a last resort, and only as a last resort. You haven't been drinking today? Do think carefully, it matters.",
+                                    } },
+                            },
+                            does = { {"tie", "finder", "medic", 3} },
+                        },
+                    },
+                },
+            },
+            {   -- no medic, but somebody who has been through it
+                who = "seasoned", to = "finder", after = {"4m", "30m"}, when = { chance = 65 },
+                rus = {
+                    "Ты на дату посмотри сначала. Я вот не посмотрел однажды. Два дня за сараем сидел, рассказывать не буду.",
+                    "Дату проверь. Я тоже нашёл, тоже обрадовался, а потом двое суток за сараем просидел. Не спрашивай.",
+                    "А дата там какая? Я один раз не глянул, потом два дня за сараем просидел. Никому не желаю.",
+                    "Перед тем как пользоваться, глянь дату. Я поленился, так два дня из-за сарая не выходил.",
+                },
+                eng = {
+                    "Look at the date first. I didn't, once. Sat behind the shed for two days, and that's all you'll hear.",
+                    "Check the date. I found some too, I was glad too, and then I sat behind the shed for two days. Don't ask.",
+                    "What date does it say? I didn't look once, and then I sat behind the shed for two days. Wouldn't wish it on anyone.",
+                    "Before you use it, look at the date. I couldn't be bothered, and I didn't come out from behind the shed for two days.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Дату посмотри сначала. Я как-то не посмотрел, два дня за сараем просидел. Пацаны до сих пор вспоминают.",
+                          "Дату глянь, говорю. Я раз тоже нашёл, и два дня меня из-за сарая дозваться не могли. Смешного мало.",
+                      },
+                      eng = {
+                          "Look at the date first. I didn't once, and I sat behind the shed for two days. The boys still bring it up.",
+                          "Look at the date, I'm telling you. I found some once too, and for two days they couldn't call me out from behind the shed. It's not that funny.",
+                      } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "Проверь срок. Я нашёл такое перед проверкой и применил. Генерал приехал, а я два дня за сараем.",
+                          "На дату посмотри обязательно. Я перед самым смотром попробовал и два дня за сараем просидел. Капитан до сих пор припоминает.",
+                      },
+                      eng = {
+                          "Check the date. I found some before an inspection and used it. The general came and I was behind the shed for two days.",
+                          "Make sure you look at the date. I tried some right before a parade and sat behind the shed for two days. The captain still reminds me.",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "Проверь срок годности. Я такое применил перед проверкой постов. Проверяли без меня, я двое суток за сараем был.",
+                          "Дату посмотри обязательно. Я не посмотрел, и на построение не попал, два дня за сараем сидел. Объяснительную писал потом.",
+                      },
+                      eng = {
+                          "Check the expiry date. I used some before an inspection of the posts. They inspected without me, I was behind the shed for two days.",
+                          "Make sure you look at the date. I didn't, and I missed muster, sat behind the shed for two days. Had to explain it in writing after.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                        rus = {
+                            "Дату глянь сперва. Я от такой находки два дня за сараем просидел. Забор там, скажу тебе, скучный.",
+                            "Ты на дату посмотри, а то будет как у меня. Два дня за сараем, и вид один, на забор.",
+                        },
+                        eng = {
+                            "Look at the date first. A find like that cost me two days behind the shed. It's a boring fence, I can tell you.",
+                            "You look at the date, or it'll be like it was with me. Two days behind the shed and nothing to look at but the fence.",
+                        } },
+                    { as = { faction = {"ecolog"} },
+                        rus = {
+                            "Рекомендую проверить дату. Я однажды этим пренебрёг и двое суток провёл за сараем. Теперь всегда смотрю.",
+                            "Обратите, пожалуйста, внимание на срок годности. Я, признаться, не обратил. Два дня за сараем, очень неприятно.",
+                        },
+                        eng = {
+                            "I recommend checking the date. I once neglected to and spent two days behind the shed. Now I always look.",
+                            "Do please note the expiry date. I did not, I must admit. Two days behind the shed, most unpleasant.",
+                        } },
+                },
+                does = { {"tie", "finder", "seasoned", 4} },
+                lines = {
+                    {
+                        {   -- then somebody else shall have it
+                            to = "seasoned", after = {"2m", "15m"}, when = { finder = { greed = 20 } },
+                            rus = {
+                                "Дата стёрлась, не видно ничего. Ну, тогда я себе не оставлю, пристрою кому-нибудь.",
+                                "Нет даты, стёрта. Ничего, желающий и на такое найдётся. Спасибо, что сказал.",
+                                "А там, где дата, затёрто всё. Продам тогда подешевле. Хотя кто теперь возьмёт, я же сюда и написал.",
+                            },
+                            eng = {
+                                "The date's rubbed off, can't see a thing. Well, I won't keep it, then, I'll find it a home.",
+                                "There's no date, it's worn off. Never mind, someone will want it all the same. Thanks for telling me.",
+                                "Where the date was it's all rubbed. I'll sell it a bit cheaper, then. Only who'll take it now, I've just written it here.",
+                            },
+                            does = { {"tie", "seasoned", "finder", -6} },
+                        },
+                        {
+                            to = "seasoned", after = {"2m", "15m"},
+                            rus = {
+                                "Дата стёрта. Убрал обратно в карман. А это точно от него было, может, от тушёнки?",
+                                "Не прочитать, затёрлось всё. Пусть полежит пока. А может, там всё-таки тушёнка виновата была?",
+                                "Вот чёрт, даты-то нет, стёрлась. Спасибо, в карман спрятал. А ел что в тот день, не тушёнку случаем?",
+                                "Там, где число, одна царапина. Положил назад, от греха. Но ведь и от тушёнки так бывает, разве нет?",
+                            },
+                            eng = {
+                                "The date's rubbed off. Put it back in my pocket. And you're sure it was that, not the stew?",
+                                "Can't read it, it's all worn. It can stay where it is for now. But maybe it was the stew's fault after all?",
+                                "Oh hell, there's no date, it's rubbed off. Thanks, it's back in my pocket. What did you eat that day, stew by any chance?",
+                                "Where the date was there's just a scratch. Put it back, to be safe. But you can get that from stew too, can't you?",
+                            },
+                        },
+                    },
+                },
+            },
         },
     },
 }

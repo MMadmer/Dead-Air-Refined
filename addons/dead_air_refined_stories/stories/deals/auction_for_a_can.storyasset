@@ -1,0 +1,74 @@
+-- A tin of real coffee is put up for sale in the morning, and the bids get out of hand.
+return {
+    story = 1,
+    loud = 45,
+    when = { hour = {5, 12} },
+    cast = {
+        seller = { faction = {"stalker"}, days = 6 },
+        first = { faction = {"stalker", "freedom"}, purse = 300, no = { with = "seller" } },
+        second = { faction = {"bandit"}, later = true },
+    },
+    lines = {
+        {
+            rus = "Мужики, кому кофе? Настоящий, молотый, банка запечатана. Предлагайте, я не спешу.",
+            eng = "Lads, who wants coffee? Real, ground, the tin's still sealed. Make me an offer, I'm in no hurry.",
+          stirs = { { "trade", chance = 15, most = 2, reach = "6h" } } },
+        {
+            who = "first", to = "seller", after = {"1m", "4m"},
+            rus = "Триста, сразу. Только не открывай, он выдохнется. Я за ним сам приду.",
+            eng = "Three hundred, right now. Only don't open it, it'll lose its smell. I'll come and get it myself.",
+            voices = {
+                { as = { faction = {"freedom"} },
+                  rus = "Триста. Только честно, чувак, это не цикорий, как в тот раз? У меня уже руки трясутся.",
+                  eng = "Three hundred. But be honest, man, it's not chicory like last time, is it? My hands are shaking already." },
+            },
+        },
+        { to = "first", after = {"1m", "3m"},
+            rus = "Кофе это, на банке зёрна нарисованы. Только мне уже больше дают, в личном сообщении. Кто, не скажу.",
+            eng = "It's coffee all right, there's beans drawn on the tin. Only I've been offered more already, in private. I won't say who by." },
+        { who = "first", to = "seller", after = {"1m", "3m"},
+            rus = "Пятьсот. И две банки сгущёнки. Нет, три, у меня три есть.",
+            eng = "Five hundred. And two tins of condensed milk. No, three, I've got three." },
+        {
+            who = "second", to = "seller", after = {"2m", "6m"},
+            rus = "Часы даю, наручные, почти ходят. И личное уважение. Его, между прочим, не каждому дают.",
+            eng = "I'll give you a watch, a wristwatch, it nearly works. And my personal respect. Not everyone gets that, by the way.",
+            voices = {
+                { as = { rank = {"veteran", "master"} },
+                  rus = "Деньги мусор, мил человек. Месяц тебя никто ни о чём не спросит, я скажу кому надо. И часы, с ремешком.",
+                  eng = "Money's rubbish, my good man. For a month nobody asks you about anything, I'll tell the right people. And a watch, with a strap." },
+            },
+        },
+        { who = "first", to = "seller", after = {"1m", "4m"},
+          rus = "Ты других не слушай. Пятьсот, сгущёнка, и неделю за тебя по ночам дежурю. Ладно, две недели.",
+          eng = "Don't listen to anyone else. Five hundred, the milk, and I stand your night watch for a week. All right, two weeks." },
+        { to = "first", after = {"3m", "9m"},
+            rus = "Подождите минуту. Я её открою, проверить же надо. Вдруг там опилки, а мне потом отвечать.",
+            eng = "Give me a minute. I'll open it, I have to check, don't I? There might be sawdust in there, and I'd be the one to blame." },
+        {
+            {   -- there is enough for company
+                to = "first", after = {"15m", "50m"}, when = { seller = { company = 0 } },
+                rus = "Кофе, всё честно. Я котелок сварил, на пробу. Две кружки ещё есть, приходи, пока горячий.",
+                eng = "It's coffee, all above board. I made a potful, just to test it. There's two mugs left, come over while it's hot.",
+                does = { {"visit", "first", "seller"}, {"tie", "first", "seller", 10}, {"remember", "evening", "first", "seller"} },
+                lines = {
+                    { who = "first", to = "seller", after = {"1m", "3m"},
+                      rus = "Уже иду. А пятьсот нести или это ты так, угощаешь?",
+                      eng = "On my way. Do I bring the five hundred, or is this a treat?" },
+                },
+            },
+            {   -- there was enough for one
+                after = {"40m", "2h"},
+                rus = "Снимаю с продажи. Зато банка хорошая осталась, жестяная, крышка тугая. Кому банку? Соль держать можно.",
+                eng = "I'm taking it off sale. But there's a good tin left over, metal, with a tight lid. Who wants the tin? You could keep salt in it.",
+                does = { {"tie", "first", "seller", -8} },
+                lines = {
+                    { who = "first", to = "seller", after = {"4m", "20m"},
+                        rus = "Тридцать дам. Только если не мыл, понюхать хоть.",
+                        eng = "I'll give you thirty. Only if you haven't washed it, I'd like a sniff at least.",
+                      does = { {"pay", "first", "seller", 30} } },
+                },
+            },
+        },
+    },
+}

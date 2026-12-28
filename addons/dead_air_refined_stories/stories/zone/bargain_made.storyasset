@@ -1,0 +1,182 @@
+-- A buyer who has been had asks the net, as if by chance, what such a thing costs.
+return {
+    story = 1,
+    on = "dealt",
+    loud = 35,
+    rest = "3d",
+    cast = {
+        buyer = { part = {"did"} },
+        victim = { no = { player = true } },
+        wag = { later = true, days = 20, no = { with = "buyer" } },
+    },
+    lines = {
+        {
+            rus = {
+                "Мужики, почём сейчас бинокль? Мне не надо, просто интересно.",
+                "Никто не знает, сколько нынче просят за бинокль? Не то чтобы нужен, так, для понимания.",
+                "А бинокли сейчас в цене? Мне бы не надо, просто цену узнать.",
+            },
+            eng = {
+                "Hey, what do field glasses go for now? I don't need any, just curious.",
+                "Anybody know what they're asking for field glasses these days? Not that I need a pair, just to know.",
+                "Are field glasses expensive now? I don't want any, just asking the price.",
+            },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Один пацан хочет знать, почём бинокль, чтоб его за лоха не держали. Сколько просить?",
+                    "Сколько сейчас за бинокль дают, не в курсе? Знакомому надо, чтоб не облопошили.",
+                },
+                eng = {
+                    "A lad I know wants to know what field glasses cost so nobody takes him for a fool. What should he ask?",
+                    "Any idea what people pay for field glasses? A friend needs to know so he doesn't get cheated.",
+                } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "Интересно, сколько гражданские дают за бинокль. Чисто теоретически, продавать мне нечего.",
+                    "Сколько у вольных стоит бинокль, кто в курсе? Теоретически, у меня и продавать нечего.",
+                },
+                eng = {
+                    "Wonder what civilians pay for field glasses. Purely theoretical, I've nothing to sell.",
+                    "What do the free lads charge for field glasses, anyone know? Theoretically, I've got nothing to sell.",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "Уточняю текущую цену на бинокли для доклада. Доклада не будет, но цена нужна.",
+                    "Для рапорта нужно знать, почём бинокль. Рапорта нет, а цифра требуется.",
+                },
+                eng = {
+                    "Clarifying the current price of field glasses for a report. There'll be no report, but the price is needed.",
+                    "For the record, what do field glasses cost? There's no record, but a figure's required.",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "Тут спор, сколько стоит бинокль. Помогите, я сам с собой спорю.",
+                    "Мужики, кто знает, почём бинокль? У меня с самим собой не сходится.",
+                },
+                eng = {
+                    "There's an argument here about what field glasses cost. Help me out, I'm arguing with myself.",
+                    "Guys, anyone know what field glasses cost? I can't agree with myself.",
+                } },
+              { as = { faction = {"ecolog"} },
+                rus = {
+                    "Буду признателен за оценку подержанных оптических приборов, бинокля к примеру.",
+                    "Хотелось бы уточнить стоимость бывшего в употреблении бинокля. Для оценки.",
+                },
+                eng = {
+                    "I'd be grateful for an estimate of used optical instruments, field glasses for example.",
+                    "I'd like to clarify the cost of second-hand field glasses. For an estimate.",
+                } },
+              { as = { rank = "novice" },
+                rus = {
+                    "Это нормально, отдать фонарь и ещё доплатить за бинокль? Или я переплатил?",
+                    "За бинокль отдал хороший фонарь и деньги сверху. Это много или как?",
+                },
+                eng = {
+                    "Is it normal to give a torch and money on top for field glasses? Or did I overpay?",
+                    "I gave a good torch and money on top for a pair of field glasses. Is that a lot or what?",
+                } },
+          } },
+        { who = "wag", to = "buyer", after = {"3m", "15m"},
+          rus = {
+              "Тысячи две, не дороже. Это не $victim.last тебе всучил? С царапиной на ремне.",
+              "Да тыщ две, не больше. Не $victim.last ли продавал такой? У него царапина на ремне.",
+              "Тысячи две дадут, не больше. Это не тот, что $victim.last продавал? С царапиной на ремне.",
+          },
+          eng = {
+              "Two thousand, no more. $victim.last didn't sell you those, by any chance? Scratch on the strap.",
+              "About two grand, tops. A friend had a pair with a scratch on the strap. Wasn't $victim.last selling those?",
+              "Two thousand, not a penny more. These aren't the ones $victim.last sold, are they? Scratch on the strap.",
+          } },
+        { who = "victim", to = "buyer", after = {"3m", "15m"},
+          rus = {
+              "$buyer.last, тебе что-то нужно? Бинокль ты сам смотрел, был доволен.",
+              "Ты что-то хотел? Я ж дал посмотреть, тебе вроде понравилось.",
+              "Слышал, ты про бинокли спрашиваешь. Ты его при мне смотрел, претензий не было.",
+          },
+          eng = {
+              "$buyer.last, did you want something? You looked through the glasses yourself, seemed satisfied.",
+              "What did you want? I let you try them, you seemed happy enough.",
+              "Heard you asking about field glasses. You looked through them with me, no complaints then.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Сделка есть сделка, руки жали. Чего теперь про цены?",
+                    "Ты сам глядел и брал. Руки жали, а теперь разговоры?",
+                },
+                eng = {
+                    "A deal's a deal, we shook on it. What's this talk about prices now?",
+                    "You looked and you took them. We shook hands, and now you're talking prices?",
+                } },
+          } },
+        { to = "victim", after = {"2m", "9m"},
+          rus = {
+              "Я в левую половину глядел, ты так и давал. А правая грязью забита.",
+              "Мне его так и подсунули, я успел в левую глянуть. Правая у него одна грязь.",
+              "Слушай, в левую я смотрел, всё нормально. Правая показывает сплошную грязь.",
+          },
+          eng = {
+              "I looked through the left half, that's how you handed them to me. The right one's full of mud.",
+              "You handed them over like that, I only got a look through the left. The right one's all mud.",
+              "Listen, the left half was fine when I looked. The right shows nothing but mud.",
+          } },
+        {
+            {   -- the seller takes pity
+                who = "victim", to = "buyer", after = {"5m", "40m"}, when = { victim = { loyalty = 15 } },
+                rus = {
+                    "Так ты заметил всё-таки. Деньги забирай, фонарь остаётся. Напиши, что мы в расчёте.",
+                    "Значит, разглядел. Держи свои деньги, фонарь пусть остаётся у меня. Отпишись, что мы квиты.",
+                    "Ага, дошло. Вот деньги, фонарь оставлю себе. И напиши всем, что мы рассчитались.",
+                },
+                eng = {
+                    "So you did notice. Take the money back, the torch stays with me. Post that we're square.",
+                    "So you saw it. Here's your money, I keep the torch. Write to everyone that we're settled.",
+                    "Right, it got to you. Here's the money, torch stays. And post that we're even.",
+                },
+                does = { {"pay", "victim", "buyer", 200}, {"tie", "buyer", "victim", 6} },
+                lines = {
+                    { to = "victim", after = {"2m", "12m"},
+                      rus = {
+                          "Фонарь был лучшей половиной сделки. Ладно.",
+                          "Фонарь-то был хороший. Пусть.",
+                          "Ладно, фонарь лучше этих стёкол. Согласен.",
+                      },
+                      eng = {
+                          "The torch was the better half of the deal. Fine.",
+                          "The torch was good, anyway. All right.",
+                          "Fine, the torch is better than those lenses. Agreed.",
+                      } },
+                },
+            },
+            {   -- the seller does not
+                who = "victim", to = "buyer", after = {"5m", "40m"},
+                rus = {
+                    "Одним глазом смотри, другим щурься. Охотники всегда так. Возврата нет.",
+                    "Так все охотники делают, одним смотрят, другим щурятся. Не возвращаю.",
+                    "Ты глядел, брал. Хочешь, одним глазом смотри. Обмена нет.",
+                },
+                eng = {
+                    "Look through one eye and squint the other. Hunters always do. No returns.",
+                    "One eye for looking, the other for squinting. That's how hunters do it. No exchange.",
+                    "You looked, you took them. Use the good side. No returns.",
+                },
+                does = { {"tie", "buyer", "victim", -14} },
+                lines = {
+                    { after = {"30m", "2h"},
+                      rus = {
+                          "Продам отличный бинокль, почти новый. Левая половина вообще как новая.",
+                          "Отдам бинокль, почти не пользовался. Левый ствол видит отлично.",
+                          "Есть бинокль, состояние хорошее. Смотреть в левую половину одно удовольствие.",
+                      },
+                      eng = {
+                          "Selling excellent field glasses, hardly used. The left half is as good as new.",
+                          "Field glasses for sale, barely used. The left barrel sees perfectly.",
+                          "Got a pair of field glasses in good condition. Looking through the left half is a pleasure.",
+                      },
+                      stirs = { {"trade", chance = 15, most = 2, reach = "6h"} } },
+                },
+            },
+        },
+    },
+}

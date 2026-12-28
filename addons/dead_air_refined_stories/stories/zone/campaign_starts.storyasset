@@ -1,0 +1,198 @@
+-- One faction marches on another; a loner counts what will get dearer, and a man who has to march asks him for cartridges.
+return {
+    story = 1,
+    on = "campaign_began",
+    loud = 60,
+    rest = "2d",
+    cast = {
+        loner = { faction = {"stalker"}, part = {"saw", "heard", "told"} },
+        fighter = { fellow = "doer", rank = {"novice", "experienced"} },
+        doer = {},
+    },
+    lines = {
+        { tells = true, stirs = { {"avoid", chance = 35, most = 4, reach = "12h"} },
+          rus = {
+              "$doer.faction идут на $faction.whom, $place скоро начнётся. К выходным патронов на прилавке не найдёте. Берите сегодня.",
+              "Слыхали, $doer.faction на $faction.whom собрались? $place лучше не ходить. А тушёнка опять по сотне будет.",
+              "$doer.faction на $faction.whom поднялись, $place стрелять будут. Я в тот раз не запасся, потом за бинт нож отдал.",
+          },
+          eng = {
+              "$doer.faction are going for $faction.whom, it'll kick off $place. No ammo on the counter by the weekend. Buy today.",
+              "Heard $doer.faction are off to fight $faction.whom? Stay clear, it'll be $place. And canned meat's gonna be a hundred again.",
+              "$doer.faction are up against $faction.whom, there'll be shooting $place. Last time I ended up trading a knife for a bandage.",
+          },
+          voices = {
+              { as = { greed = 30 },
+                  rus = {
+                      "$doer.faction идут на $faction.whom, $place будет шумно. К вечеру патроны подорожают, а у меня две коробки лишние лежат.",
+                      "$doer.faction собрались на $faction.whom, $place. Цены завтра другие. А у меня две коробки патронов без дела.",
+                  },
+                  eng = {
+                      "$doer.faction are going for $faction.whom, it'll be noisy $place. Ammo goes up tonight, and I've got two boxes spare.",
+                      "$doer.faction are off to fight $faction.whom, $place. Prices change tomorrow. And I've got two boxes of rounds doing nothing.",
+                  } },
+              { as = { rank = "novice" },
+                  rus = {
+                      "Говорят, $doer.faction на $faction.whom идут. А меня это касается? Я $place за водой хожу, теперь нельзя?",
+                      "Мужики, а если $doer.faction с $faction.by воюют, одиночек тоже стреляют? Мне завтра $place быть надо.",
+                      "Все говорят, $doer.faction на $faction.whom собрались. Где такое пересиживают, в подвале? Я как раз $place живу.",
+                  },
+                  eng = {
+                      "They say $doer.faction are going for $faction.whom. Does that concern me? I go for water $place, can't I now?",
+                      "Lads, if $doer.faction are fighting $faction.whom, do they shoot loners too? I'm supposed to be $place tomorrow.",
+                      "Everyone says $doer.faction are going for $faction.whom. Where do people sit it out, in a cellar? I live $place.",
+                  } },
+              { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "$doer.faction на $faction.whom пошли. $place я теперь месяц не ходок. Соль и спички вчера взял.",
+                      "Опять $doer.faction с $faction.by сцепились. Месяц $place не появлюсь. Спички вчера купил, соль тоже.",
+                  },
+                  eng = {
+                      "$doer.faction have gone for $faction.whom. You won't see me $place for a month. Got my salt and matches yesterday.",
+                      "$doer.faction are at it with $faction.whom again. I won't be $place this month. Bought matches yesterday, salt too.",
+                  } },
+          } },
+        { who = "fighter", to = "loner", after = {"3m", "12m"},
+          rus = {
+              "У тебя две коробки патронов не найдётся? По вчерашней цене, триста за обе. Нам по два магазина выдали.",
+              "Мне бы две коробки патронов. Вчера триста стоили. Дали по два магазина, говорят, остальное там возьмёте.",
+          },
+          eng = {
+              "You wouldn't have two boxes of rounds? Yesterday's price, three hundred the pair. They gave us two mags each.",
+              "I need two boxes of rounds. Three hundred yesterday. We got two mags each, they say pick up the rest over there.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Слышь, торгаш, повезло тебе. Возьму две коробки патронов за триста, как вчера. Нам по два магазина дали.",
+                      "Помочь тебе хочу, пока патроны за так не забрали. Две коробки, триста, как вчера. У меня всего два магазина.",
+                      "Беру у тебя две коробки патронов и даже плачу. Триста, цена вчерашняя. У нас по два магазина на брата, понял?",
+                  },
+                  eng = {
+                      "Hey, shopkeeper, lucky you. I'll take two boxes of rounds at yesterday's price, three hundred. We only got two mags each.",
+                      "I'm helping you here, before someone takes that ammo for free. Two boxes, three hundred, like yesterday. I've got two mags.",
+                      "I take two boxes of rounds and I even pay. Three hundred, yesterday's price. We've got two mags apiece, get it?",
+                  } },
+              { as = { faction = {"dolg"} },
+                  rus = {
+                      "Вопрос частный. Две коробки патронов за триста, как вчера. Выдали по два магазина. Отвечай без фамилий.",
+                      "Патроны есть? Две коробки, вчера триста просили. Закупать нам запрещено, так что без имён. На руках по два магазина.",
+                  },
+                  eng = {
+                      "A private question. Two boxes of rounds for three hundred, like yesterday. We got two magazines each. Answer without names.",
+                      "Got ammunition? Two boxes, it was three hundred yesterday. We're forbidden to buy, so no names. Two magazines each.",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "Чувак, выручай. По два магазина дали, остальное на курево сменяли. Две коробки за триста, как вчера?",
+                      "У нас все с пустыми сумками бегают. По два магазина на руки, склад прокурили. Есть две коробки за триста, как вчера?",
+                  },
+                  eng = {
+                      "Dude, help me out. Two mags each, turns out the rest got swapped for smokes. Two boxes for three hundred, like yesterday?",
+                      "Everyone's running round with empty bags, we smoked the store. Two mags each. Got two boxes for yesterday's three hundred?",
+                  } },
+              { as = { faction = {"army"} },
+                  rus = {
+                      "Мужик, две коробки патронов не продашь? Вчера триста было. Склад опечатали, у нас по два магазина.",
+                      "Склад под пломбой до проверки, а выход раньше. По два магазина дали. Две коробки за триста есть, как вчера?",
+                  },
+                  eng = {
+                      "Mate, sell us two boxes of rounds? Three hundred yesterday. The store's sealed and we've got two mags each.",
+                      "Store's sealed till the inspection, we move out before. Two mags each. Got two boxes for three hundred, like yesterday?",
+                  } },
+          } },
+        { to = "fighter", after = {"2m", "7m"},
+            rus = {
+                "Патроны-то найдутся. Ты мне сначала скажи, чего вы там забыли?",
+                "Погоди с коробками. Вы вообще за чем туда идёте? Там же и взять нечего.",
+                "Посмотрю, что осталось. А чего вы с ними не поделили-то? Месяц назад вроде тихо было.",
+            },
+            eng = {
+                "I can find you the rounds. You tell me first, what do you want over there anyway?",
+                "Hold on with the boxes. What are you even going there for? There's nothing there to take.",
+                "I'll see what's left. What did you fall out over, though? It was quiet a month ago.",
+            } },
+        { who = "fighter", to = "loner", after = {"2m", "9m"},
+          rus = {
+              "Там вроде склад. Или они наш заняли, нам быстро объясняли. Так что с коробками?",
+              "Из-за дороги. Или из-за тех, кто на дороге стоял, я сзади сидел. Ты коробки посмотрел?",
+          },
+          eng = {
+              "There's a store there, I think. Or they took ours, it was explained pretty fast. So what about the boxes?",
+              "It's about the road. Or who was standing on the road, I was sat at the back. Did you look at those boxes?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Кого-то из старших не так встретили, не поздоровались, что ли. Больше мне не говорили. Патроны-то дашь?",
+                      "Там одного уважаемого человека обидели. Чем, не сказали, а я с вопросами не лезу. Коробки где?",
+                  },
+                  eng = {
+                      "Someone senior didn't get a proper hello or something. That's all I was told. So do I get the ammo?",
+                      "They were rude to a respected man over there. How, nobody said, and I don't go asking. Where's the boxes?",
+                  } },
+              { as = { faction = {"dolg"} },
+                  rus = {
+                      "Приказ зачитали два раза, причины там не было. Спрашивать не моё дело. Есть две коробки или нет?",
+                      "Нам два раза прочли, куда и во сколько. Зачем, там не написано. Я не спрашивал. Что с патронами?",
+                  },
+                  eng = {
+                      "The order was read out twice, there was no reason in it. Not my place to ask. Have you got two boxes or not?",
+                      "They read us twice where and at what time. It doesn't say why. I didn't ask. What about the rounds?",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "Голосовали вчера. Я спал, а утром выяснилось, что я тоже за. Ты про патроны не забудь, ладно?",
+                      "Собрание было, все руки подняли. Меня разбудили уже после, говорят, единогласно. Так что с коробками?",
+                  },
+                  eng = {
+                      "We had a vote yesterday. I was asleep, and it turned out I was for it too. Don't forget the ammo, okay?",
+                      "There was a meeting, all hands up. They woke me up after and said it was unanimous. So what's with the boxes, man?",
+                  } },
+              { as = { faction = {"army"} },
+                  rus = {
+                      "В штабе знают. Капитан приказ читал и в пол смотрел. Продашь или нет?",
+                      "Нам не сказали. Капитан второй день никому в глаза не смотрит. Давай про патроны, у меня времени до вечера.",
+                  },
+                  eng = {
+                      "They know at headquarters. The captain read the order and looked at the floor. You selling or not?",
+                      "They didn't tell us. Captain hasn't looked anybody in the eye for two days. Let's talk ammo, I've got till tonight.",
+                  } },
+              { as = { faction = {"killer"} },
+                  rus = {
+                      "Кто-то заплатил. Кто, нам не сказали, я не спросил. Две коробки, триста. Да или нет?",
+                      "Работа оплачена, остальное не моё дело. Заказчика не видел. По патронам что?",
+                  },
+                  eng = {
+                      "Someone paid. They didn't say who and I didn't ask. Two boxes, three hundred. Yes or no?",
+                      "The job's paid for, the rest is none of my business. Never saw the client. What about the ammo?",
+                  } },
+          } },
+        {
+            { to = "fighter", after = {"3m", "15m"}, when = { loner = { greed = 10 } },
+              rus = {
+                  "Шестьсот за обе. Завтра восемьсот будет. Это не я придумал, мне самому уже дороже отдают.",
+                  "За шестьсот отдам. Вчера вы ещё никуда не собирались. Завтра и за восемьсот не найдёшь.",
+                  "Шестьсот. Цены не я ставлю, это ты у своих командиров спроси. Завтра восемьсот.",
+              },
+              eng = {
+                  "Six hundred for the two. It'll be eight tomorrow. Not my idea, they're charging me more already.",
+                  "You can have them for six hundred. Yesterday you weren't going anywhere. Tomorrow you won't get them for eight.",
+                  "Six hundred. I don't set the prices, ask your commanders about that. Tomorrow it's eight.",
+              },
+              does = { {"pay", "fighter", "loner", 600}, {"give", "loner", "fighter", "rounds", 60}, {"tie", "fighter", "loner", -9} } },
+            { to = "fighter", after = {"3m", "15m"},
+              rus = {
+                  "Триста, как вчера. Только при мне пересчитай, чтоб потом разговоров не было. Там по тридцать в каждой.",
+                  "Ладно, забирай за триста. Дурак я, завтра бы вдвое дали. Считай сразу, потом не пиши, что не хватает.",
+                  "Триста так триста. Сам потом пустой ходить буду. Коробки сразу открой и пересчитай, а то знаю я вас.",
+              },
+              eng = {
+                  "Three hundred, same as yesterday. Only count them in front of me, so there's no talk later. Thirty in each.",
+                  "All right, take them for three hundred. I'm a fool, it'd be double tomorrow. Count them now, don't write later that you're short.",
+                  "Three hundred it is. And I'll be the one walking round empty. Open the boxes and count, I know what you lot are like.",
+              },
+              does = { {"pay", "fighter", "loner", 300}, {"give", "loner", "fighter", "rounds", 60}, {"tie", "fighter", "loner", 14} } },
+        },
+    },
+}

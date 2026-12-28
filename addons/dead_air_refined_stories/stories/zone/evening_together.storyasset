@@ -1,0 +1,226 @@
+-- The guest of an evening does not remember what he promised, and asks his host.
+return {
+    story = 1,
+    on = "evening",
+    loud = 35,
+    rest = "3d",
+    when = { ago = {"4h", "14h"} },
+    cast = {
+        guest = { part = {"did"} },
+        victim = { no = { player = true } },
+        witness = { later = true, part = {"saw", "heard"} },
+    },
+    lines = {
+        { to = "victim",
+          rus = {
+              "Слушай, $victim.last, спасибо за посиделки. Башка трещит, а помню, что мы руки жали. Я чего-то наобещал?",
+              "Спасибо за компанию. У меня в памяти провал, только рукопожатие и осталось. Мы о чём-то договорились?",
+              "Хорошо сидели, только голова чугунная. Помню, что руку жал, а что обещал, хоть убей, не помню. Не помнишь?",
+          },
+          eng = {
+              "Listen, $victim.last, thanks for the evening. My head's splitting, but I remember we shook on something. Did I promise anything?",
+              "Thanks for the company. There's a hole in my memory, only the handshake's left. Did we agree on something?",
+              "Good evening we had, only my head's like a brick. I remember shaking your hand, but what I promised I couldn't tell you to save my life. You don't remember?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                rus = {
+                    "Я за базар отвечаю, потому и спрашиваю. Руки жали, а о чём? Напомни.",
+                    "Слово я держу, но знать бы, какое. Помню, руку жал, а дальше провал.",
+                },
+                eng = {
+                    "I stand by my word, that's why I'm asking. We shook, but on what? Remind me.",
+                    "I keep my word, but I'd like to know which word. I remember the handshake, then nothing.",
+                } },
+              { as = { faction = {"army"} },
+                rus = {
+                    "Утром на построении стоял как столб. Скажи, мы о чём руки жали, не про склад ли?",
+                    "Я после посиделок на плацу еле стоял. Что я обещал, не про склад ли чего?",
+                },
+                eng = {
+                    "Stood at morning roll call like a post. Tell me, what did we shake on, not anything from the stores?",
+                    "I was barely standing on the parade ground after our sit-down. What did I promise, nothing about the stores?",
+                } },
+              { as = { faction = {"dolg"} },
+                rus = {
+                    "Про то, что я вообще пил, давай между нами. Но что я обещал, выяснить надо.",
+                    "Это останется между нами, ладно? А вот что я тебе пообещал, надо установить.",
+                },
+                eng = {
+                    "Let's keep it between us that I drank at all. But what I promised, we need to establish.",
+                    "This stays between us, all right? But what I gave my word on needs sorting out.",
+                } },
+              { as = { faction = {"freedom"} },
+                rus = {
+                    "Вечер отличный, половины не помню. Мы руки жали, только скажи, что без работы.",
+                    "Хорошо посидели, мэн, только память отшибло. Что я обещал, надеюсь, не ходку?",
+                },
+                eng = {
+                    "Great evening, half of it's gone. We shook hands, just tell me it's nothing to do with work.",
+                    "Good sit-down, man, only my memory's shot. What did I promise, not a run, I hope?",
+                } },
+              { as = { faction = {"ecolog"} },
+                rus = {
+                    "Был провал в памяти от третьего стакана до двери. Рукопожатие помню. Хотелось бы знать его предмет.",
+                    "После третьего стакана у меня пробел. Помню только рукопожатие, и хотелось бы уточнить, по какому поводу.",
+                },
+                eng = {
+                    "There's a gap from the third glass to the door. I remember the handshake. I'd like to know its subject.",
+                    "After the third glass my memory has a blank. I remember only the handshake and would like to clarify what for.",
+                } },
+              { as = { rank = "novice" },
+                rus = {
+                    "Это у меня первый такой вечер. Я не влип? Я вроде руку жал и говорил, что отвечаю.",
+                    "Я вроде кому-то руку жал и сказал, что зуб даю. Что я наобещал, не знаешь?",
+                },
+                eng = {
+                    "This is my first evening like that. Am I in trouble? I think I shook someone's hand and said I'd answer for it.",
+                    "I think I was shaking somebody's hand and said I swear. What did I promise, do you know?",
+                } },
+          } },
+        {
+            {   -- the host makes use of it
+                who = "victim", to = "guest", after = {"6m", "40m"}, when = { victim = { greed = 20 } },
+                rus = {
+                    "Пятьсот на новый тент. Ты сам предложил, я тебя не просил.",
+                    "А, было. Ты обещал пятьсот на тент, сам же и вызвался. Я бумажку не писал, но руку мы жали.",
+                    "Пятьсот, на новый тент. Ты всё твердил, что выделишь, я даже отнекивался.",
+                },
+                eng = {
+                    "Five hundred for a new awning. You offered yourself, I didn't ask.",
+                    "Ah, that. You promised five hundred for the awning, volunteered yourself. I didn't write it down, but we shook.",
+                    "Five hundred, for a new awning. You kept saying you'd chip in, I was even turning you down.",
+                },
+                lines = {
+                    { to = "victim", after = {"4m", "20m"},
+                      rus = {
+                          "Не помню такого. Но руку жал, значит, жал. Скидку никак?",
+                          "Что-то я себя таким не помню. Хотя раз жали, спорить не буду. Может, хоть половину?",
+                          "Вот это память у меня. Рукопожатие было, значит, я в ответе. Меньше нельзя?",
+                      },
+                      eng = {
+                          "I don't remember that. But I shook on it, so I shook. No discount possible?",
+                          "I don't recall being so generous. Still, if we shook, I won't argue. Half, maybe?",
+                          "Some memory I've got. The handshake happened, so I'm on the hook. Can it be less?",
+                      } },
+                    { who = "witness", to = "victim", after = {"3m", "25m"},
+                      rus = {
+                          "Я у стены лежал, не спал. Про тент ты уже после его ухода завёл.",
+                          "Не было такого при нём. Он ушёл, а ты потом про тент и завёл.",
+                          "Я всю ночь у стены пролежал. При нём про тент не говорили, это уже после.",
+                      },
+                      eng = {
+                          "I was lying by the wall, not asleep. You brought up the awning after he'd gone.",
+                          "Not in front of him. He left, and then you started about the awning.",
+                          "I lay by the wall all night. Nothing about the awning while he was there, that came after.",
+                      },
+                      does = { {"tie", "guest", "witness", 8} },
+                      lines = {
+                          { who = "guest", to = "victim", after = {"2m", "10m"},
+                            rus = {
+                                "Понятно. В следующий раз пью дома.",
+                                "Ну ты и жук. Всё, дома теперь сижу.",
+                                "Ясно. Спасибо за вечер, больше не зови.",
+                            },
+                            eng = {
+                                "I see. Next time I drink at home.",
+                                "You're a piece of work. Fine, I'm staying home from now on.",
+                                "Right. Thanks for the evening, don't invite me again.",
+                            },
+                            does = { {"tie", "guest", "victim", -16} } },
+                      } },
+                    { to = "victim", after = {"10m", "1h"},
+                      rus = {
+                          "Триста отдал, больше сейчас нет. Давай остальное забудем.",
+                          "Три сотни перевёл. Остальное давай замнём, я и так не помню.",
+                          "Больше трёхсот не наскребу. Забери, и на этом всё.",
+                      },
+                      eng = {
+                          "Three hundred sent, that's all I've got. Let's forget the rest.",
+                          "Three hundred transferred. Let's drop the rest, I don't remember it anyway.",
+                          "I can't scrape together more than three hundred. Take it and call it done.",
+                      },
+                      does = { {"pay", "guest", "victim", 300} } },
+                },
+            },
+            {   -- the host tells the truth
+                who = "victim", to = "guest", after = {"6m", "40m"},
+                rus = {
+                    "Ты напросился со мной на следующую ходку. Два раза руку жал, что точно идёшь.",
+                    "Обещал пойти со мной на следующую вылазку. Сам настаивал, даже дважды руки жали.",
+                    "Ты сказал, что идёшь со мной на следующую ходку. Руки жали, ты ещё повторил, что точно.",
+                },
+                eng = {
+                    "You asked to come with me on the next run. Shook my hand twice that you'd go.",
+                    "You promised to go with me on the next outing. Insisted yourself, we even shook twice.",
+                    "You said you'd come on the next run with me. We shook, and you repeated you'd be there.",
+                },
+                voices = {
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "Ты записался со мной за посты на следующую вылазку. Дважды руку жал. Даже козырнул.",
+                          "Сам напросился на следующую ходку за посты. Руки жали два раза, а потом чуть не честь отдал.",
+                      },
+                      eng = {
+                          "You signed up to come beyond the posts on the next outing. Shook twice. Even saluted.",
+                          "Volunteered for the next run past the posts. We shook twice, and then you nearly saluted.",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "Сказал, что идёшь со мной на следующую вылазку. Руки жали. Ладно, забудь, люди всякое говорят.",
+                          "Ты вызвался на следующую ходку. Жали руки. Не хочешь, не надо.",
+                      },
+                      eng = {
+                          "Said you'd come on the next run. We shook. Forget it, people say all sorts.",
+                          "You volunteered for the next outing. Hands were shaken. Don't want to, don't.",
+                      } },
+                },
+                lines = {
+                    {
+                        {   -- he keeps it
+                            to = "victim", after = {"10m", "1h"}, when = { guest = { loyalty = 5 } },
+                            rus = {
+                                "Так, а когда выходим? Фляги запасной нет, потерял где-то. Найдётся у тебя?",
+                                "Ладно. Когда отправляемся? У меня фляга пропала. Запасной не подкинешь?",
+                                "Значит, иду. Только скажи когда. И флягу бы, свою я где-то оставил.",
+                            },
+                            eng = {
+                                "So when do we set out? I've lost my spare flask. Could you find one?",
+                                "All right. When are we leaving? My flask's gone. Got a spare?",
+                                "Then I'm going. Just tell me when. And a flask, if you have one, I left mine somewhere.",
+                            },
+                            does = { {"join", "guest", "victim"}, {"tie", "victim", "guest", 12} },
+                        },
+                        {   -- he does not
+                            to = "victim", after = {"10m", "1h"},
+                            rus = {
+                                "На следующую ходку? Да я с коленом не дойду. И жду тут одного. Я ж в общем говорил.",
+                                "Не, я не могу. Колено, да и человек тут один должен подойти. Я в целом, не про эту вылазку.",
+                                "Слушай, нога. И жду я тут. Мало ли что сболтнул.",
+                            },
+                            eng = {
+                                "The next run? With my knee I won't make it. And I'm waiting on a man here. I meant it in general.",
+                                "No, I can't. My knee, and I've got somebody coming. I was talking in general, not about this outing.",
+                                "Listen, my leg. And I'm waiting here. I say all sorts.",
+                            },
+                            does = { {"tie", "victim", "guest", -9} },
+                            lines = {
+                                { who = "victim", to = "guest", after = {"2m", "12m"},
+                                  rus = {
+                                      "А я и не удивился. Кепку ты у меня оставил.",
+                                      "Так и думал. Кепка твоя у меня лежит.",
+                                      "Ладно. Кепку-то забери, забыл у меня.",
+                                  },
+                                  eng = {
+                                      "I wasn't surprised. You left your cap at my place.",
+                                      "Thought so. Your cap's here with me.",
+                                      "All right. Take your cap, you forgot it.",
+                                  } },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+}

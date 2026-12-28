@@ -1,0 +1,83 @@
+-- A loner cannot sleep for another man's music in a neutral place, and soon the question is who may give orders there.
+return {
+    story = 1,
+    loud = 45,
+    when = { hour = {22, 4} },
+    cast = {
+        sleeper = { faction = {"stalker"}, place = {"neutral"} },
+        music = { faction = {"dolg", "freedom"}, with = "sleeper" },
+        third = { faction = {"dolg", "freedom"}, no = { fellow = "music", with = "music" }, later = true },
+    },
+    lines = {
+        { to = "music",
+            rus = "Я уже два раза в стену стучал. Пишу вот. Одна и та же кассета второй час. Мне в пять вставать.",
+            eng = "I've knocked on the wall twice already. So now I'm writing. Same tape for the second hour. I'm up at five." },
+        { who = "music", to = "sleeper", after = {"2m", "6m"},
+            rus = "Тихо играет, мужик. Хорошая песня. Лучше послушай, чем в стену долбить.",
+            eng = "It's quiet, man. Good song. Listen to it instead of banging on the wall.",
+          voices = {
+              { as = { faction = {"dolg"} },
+                  rus = "Громкость в пределах нормы, я из коридора проверял. И песня нормальная, солдатская.",
+                  eng = "The volume's within the norm, I checked from the corridor. And it's a decent song, a soldiers' one." },
+          } },
+        { to = "music", after = {"1m", "3m"},
+          rus = "Ты у себя на базе громкость проверяй и культуру разводи. Здесь все гости, и я тут раньше тебя.",
+          eng = "You can check volumes and spread culture at your own base. Everyone's a guest here, and I was here first." },
+        { who = "music", to = "sleeper", after = {"2m", "5m"},
+          rus = "Значит, начальники всё-таки есть? Покажи бумагу, кто кому тут указывает.",
+          eng = "So there are bosses after all? Show me the paper that says who tells who what.",
+          voices = {
+              { as = { faction = {"dolg"} },
+                  rus = "С чего ты мне приказы раздаёшь? Начальства тут нет, а ты мне тем более не начальник.",
+                  eng = "What grounds have you got to give me orders? There's no superior here, and you least of all." },
+          } },
+        {
+            {   -- somebody else begins to command
+                who = "third", to = "music", after = {"3m", "9m"},
+                rus = "В нейтральных местах после десяти тишина. Выключай немедленно и назови фамилию.",
+                eng = "In neutral places it's quiet after ten. Switch it off at once and give your name.",
+                voices = {
+                    { as = { faction = {"freedom"} },
+                      rus = "Ты тут диджеем заделался? Вырубай свою казарменную, люди спят.",
+                      eng = "Who made you the disc jockey? Turn off that barracks racket, people are sleeping." },
+                },
+                does = { {"tie", "music", "third", -6} },
+                lines = {
+                    { to = "third", after = {"1m", "3m"},
+                      rus = "А тебя кто спрашивал? Тебя тут вообще нет. Мы сами со своей стеной разберёмся.",
+                      eng = "Who asked you? You're not even here. We'll sort out our own wall.",
+                      does = { {"tie", "third", "sleeper", -8} } },
+                    { to = "music", after = {"1m", "3m"},
+                      rus = "Теперь не выключай, из принципа. И сделай погромче, чтобы слова разобрать.",
+                      eng = "Now leave it on, out of principle. And a bit louder, so a man can make out the words." },
+                    { who = "music", to = "sleeper", after = {"4m", "10m"},
+                      rus = "Блин, батарейки сели. У тебя нет? Сам понимаю, как это звучит.",
+                      eng = "Damn, batteries just died. You got any? I know how that sounds.",
+                      does = { {"tie", "music", "sleeper", 12} } },
+                },
+            },
+            {   -- the loner cannot stand him anyway
+                to = "music", after = {"3m", "9m"}, when = { sleeper = { tie = { music = {-100, -8} } } },
+                rus = "Хватит разговоров. Пробки на весь коридор у меня в кармане. Спокойной ночи всем.",
+                eng = "Enough talk. The fuse for the whole corridor's in my pocket. Good night, all.",
+                does = { {"tie", "music", "sleeper", -15} },
+                lines = {
+                    { who = "music", to = "sleeper", after = {"1m", "4m"},
+                      rus = "У меня плеер на батарейках. Зато теперь в туалет никто не дойдёт, слышно, как стукаются.",
+                      eng = "Mine runs on batteries. But now nobody can find the toilet, I can hear them bumping about." },
+                },
+            },
+            {   -- just the two of them, awake
+                who = "music", to = "sleeper", after = {"3m", "9m"},
+                rus = "Ладно, это последняя на стороне, потом само щёлкнет. Без неё тихо, а у меня койка напротив третью ночь пустая.",
+                eng = "All right, last song on this side, then it clicks off by itself. It's too quiet without it. The bunk across from me's been empty three nights now.",
+                does = { {"tie", "sleeper", "music", 8} },
+                lines = {
+                    { to = "music", after = {"6m", "15m"},
+                        rus = "Щёлкнуло, а теперь и я не сплю. А на другой стороне что?",
+                        eng = "It's clicked off, and now I can't sleep either. What's on the other side?" },
+                },
+            },
+        },
+    },
+}

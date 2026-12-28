@@ -1,0 +1,78 @@
+-- A mercenary informs the player that he has been offered money for him and has refused.
+return {
+    story = 1,
+    to_player = true,
+    loud = 60,
+    cast = { mercenary = { faction = {"killer"}, no = { knows_player = {-100, -1} } } },
+    lines = {
+        {
+            rus = {
+                "Здравствуй. Поступил заказ на тебя. Я отказался. Ответ не нужен.",
+                "Добрый день. Мне предлагали работу по твоей голове. Я не взял. Сообщаю для сведения.",
+                "Уведомление: на тебя был заказ. Я от него отказался. Отвечать не требуется.",
+            },
+            eng = {
+                "Hello. An order came in on you. I declined. No answer needed.",
+                "Good day. I was offered work concerning your head. I did not take it. Telling you for your information.",
+                "Notice: there was a contract on you. I turned it down. No reply required.",
+            },
+            voices = {
+                { as = { rank = "novice" },
+                    rus = {
+                        "Здравствуй. Мне первый раз предложили заказ. На тебя. Я отказался. По инструкции должен сообщить.",
+                        "Добрый день. Это был мой первый заказ. На тебя. Я от него отказался. Как положено, уведомляю.",
+                    },
+                    eng = {
+                        "Hello. This was the first time I was offered a contract. On you. I refused. Procedure says I should report it.",
+                        "Good day. It was my first order. On you. I declined it. Reporting as required.",
+                    } },
+            },
+        },
+        { after = {"3m", "12m"},
+          rus = {
+              "Ставка ниже обычной. Для такой работы смешно. Я отказался.",
+              "В заявке неверно указан рост. Мелочь, а заказчик даже её не проверил. Я отказался.",
+              "Клиент не знал, с какой руки ты стреляешь. С такими данными я не работаю.",
+          },
+          eng = {
+              "The rate is below usual. Laughable for that kind of work. I refused.",
+              "The request has your height wrong. A small thing, and the client did not even check it. I declined.",
+              "The client did not know which hand you shoot with. I do not work with data like that.",
+          } },
+        {
+            {   -- one who counts everything
+                after = {"5m", "25m"}, when = { mercenary = { greed = 20 } },
+                rus = {
+                    "Предлагали четыре тысячи. За такие деньги я бы и за псом не пошёл. По обычной ставке ещё подумал бы.",
+                    "Сумма была три тысячи. Это не оплата, это оскорбление. При обычной ставке, может, и задумался бы.",
+                },
+                eng = {
+                    "They offered four thousand. For that I wouldn't go after a dog. At the usual rate I would have had to think.",
+                    "The sum was three thousand. That's not payment, that's an insult. At the usual rate I might have considered it.",
+                },
+            },
+            {   -- one who has a memory
+                after = {"20m", "2h"}, when = { mercenary = { loyalty = 10 } },
+                rus = {
+                    "Ты как-то дал мне прикурить и ничего не спросил. На решение это не повлияло. Просто отметил.",
+                    "Помню, ты однажды дал огня и не задавал вопросов. К отказу это отношения не имеет.",
+                },
+                eng = {
+                    "You once gave me a light and asked nothing. It had no bearing on the decision. Just noted.",
+                    "I remember you gave me a light once and asked no questions. That has nothing to do with the refusal.",
+                },
+            },
+            {   -- the client does not give up
+                after = {"6h", "14h"},
+                rus = {
+                    "Клиент приходил ещё раз, приносил аванс. Две купюры были левые. Вопрос закрыт, но другие могут оказаться менее разборчивыми.",
+                    "Заказчик вернулся с авансом. Две бумажки фальшивые. Я отказал окончательно. Другие могут быть не такими разборчивыми.",
+                },
+                eng = {
+                    "The client came again with an advance. Two notes were false. The matter is closed, but others may be less particular.",
+                    "The client came back with an advance. Two of the notes were fake. I refused for good. Others may be less particular.",
+                },
+            },
+        },
+    },
+}

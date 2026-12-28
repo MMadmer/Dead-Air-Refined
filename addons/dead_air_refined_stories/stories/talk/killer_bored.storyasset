@@ -1,0 +1,61 @@
+-- A mercenary has waited on a roof for three days with only a cat for company, and nobody has told him that the job is off.
+return {
+    story = 1,
+    loud = 40,
+    cast = {
+        watcher = { faction = {"killer"} },
+        other = { faction = {"killer"}, later = true },
+    },
+    lines = {
+        {
+            rus = "Кошка опять вышла на крышу напротив. Вчера тоже в это время выходила. Прямо как на смену.",
+            eng = "The cat's out on the opposite roof again. Same time as yesterday. Like she's coming on shift." },
+        { after = {"25m", "50m"},
+          rus = "Кинул ей тушёнки из банки, не долетело. Села на край и смотрит на меня, как на идиота.",
+          eng = "Threw her some meat out of the tin, it fell short. She sat down on the edge and she's looking at me like I'm an idiot." },
+        {
+            {
+                who = "other", to = "watcher", after = {"4m", "15m"},
+                rus = "Извините, а вы на какой крыше? Вы что, всё ещё там сидите?",
+                eng = "Excuse me, which roof would that be? You're not still sitting there, are you?",
+                lines = {
+                    { to = "other", after = {"1m", "3m"},
+                        rus = "А где мне быть. Третий день сижу. Команды уходить не было.",
+                        eng = "Where else would I be. It's my third day. Nobody gave the word to leave." },
+                    { who = "other", to = "watcher", after = {"5m", "15m"},
+                      rus = "Так ведь отменили. Позавчера ещё. Я думал, вам кто-нибудь передал. Там наверху не холодно?",
+                      eng = "But it was called off. The day before yesterday. I thought someone had passed it on to you. It's not cold up there, is it?" },
+                    { to = "other", after = {"2m", "6m"},
+                        rus = "Нормально. А кто этот кто-нибудь? И три дня мне кто оплачивает?",
+                        eng = "It's fine. Who is this somebody? And who's paying me for the three days?" },
+                    { who = "other", to = "watcher", after = {"3m", "10m"},
+                      rus = "Передать должен был я. Аванс остаётся у вас, за дни простоя ничего не положено. Условия не я писал.",
+                      eng = "It was me who had to pass it on. You keep the advance, there's nothing for the days you waited. I didn't write the terms." },
+                    {
+                        { to = "other", after = {"4m", "15m"}, when = { watcher = { greed = 10 } },
+                          rus = "Давайте посчитаем. Три дня по две тысячи, итого шесть. Забыли вы, значит, с вас лично. Я к вам зайду.",
+                          eng = "Let's add it up, then. Three days at two thousand makes six. You forgot, so it comes from you personally. I'll stop by.",
+                          does = { {"visit", "watcher", "other"}, {"tie", "watcher", "other", -18} } },
+                        { to = "other", after = {"4m", "15m"},
+                          rus = "Ладно, бог с ними, с деньгами. Собираюсь. Вам кошка не нужна? Тихая, пол-уха нет.",
+                          eng = "All right, never mind the money. I'm packing up. You don't need a cat, do you? A quiet one, half an ear missing.",
+                          does = { {"tie", "watcher", "other", -5} } },
+                    },
+                    { who = "other", to = "watcher", after = {"3m", "12m"},
+                      rus = "Вы сначала оттуда спуститесь, потом поговорим. И про крыши сюда больше не пишите, прошу вас.",
+                      eng = "Come down from there first, then we'll talk. And please don't write about roofs on here any more." },
+                },
+            },
+            {   -- nobody answers him at all
+                after = {"40m", "1h"},
+                rus = "Тушёнка кончилась. Кошка не уходит. Если меня собираются менять, то сейчас самое время.",
+                eng = "The meat's run out. The cat's still here. If anyone's coming to relieve me, now would be a good time.",
+                lines = {
+                    { after = {"30m", "1h"},
+                        rus = "Спускаюсь сам, указаний так и не было. Кому нужен, тот знает, куда писать. Банку ей оставил открытую, там на стенках ещё есть.",
+                        eng = "I'm coming down on my own, no word ever came. Whoever needs me knows where to write. I left the tin open for her, there's still some on the sides." },
+                },
+            },
+        },
+    },
+}

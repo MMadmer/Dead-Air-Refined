@@ -197,6 +197,7 @@ last of them usually has none.
 | `stirs` | what readers may do, below |
 | `tells = true` | whoever reads it knows of what the story is `on`, as if told at a fire: he avoids the place, mourns, remembers |
 | `ends = true` | the story ends here |
+| `voices = { ... }` | other words of the line for whoever is such a one, below |
 | `lines = { ... }` | what is said once this line has been; the lines after it are then left out. Not with `ends`, nor of a line beside `lines` (section 7) |
 
 **A story that parts.** A choice whose lines have `lines` of their own is where a story goes different ways: each way
@@ -214,6 +215,24 @@ lines = {
     },
 },
 ```
+
+**Voices.** Where the cast does not fix who speaks, a bandit, a scientist and a novice would not say a thing alike. `voices`
+is a list of up to 32 other wordings of the line; what the line changes is the same in all of them:
+
+```lua
+{
+    rus = "Кто не спит? У меня тут чай.", eng = "Anybody awake? I have tea here.",
+    voices = {
+        { as = { faction = {"bandit"}, rank = "novice" }, rus = "...", eng = "..." },
+        { as = { faction = {"army"} }, when = { hour = {22, 6} }, rus = { "...", "..." }, eng = { "...", "..." } },
+        { as = { tie = { host = 25 } }, rus = "...", eng = "..." },
+    },
+},
+```
+
+`as` holds conditions of section 4 of whoever says the line, `when` is section 5 and may ask of the others too; at least one of
+the two is there. The first voice whose conditions all hold speaks, so the narrow ones stand first; when none does, the
+line's own words are said.
 
 `does = { {"tie", "asker", "friend", -20}, ... }`:
 
@@ -307,6 +326,11 @@ an `event` is told at once, but by nobody who has written within ten hours, unle
 worth a line for fourteen hours. Stories that nothing caused begin once or twice a day all together, the steps of the long
 ones included. The paces are `air_pause`, `air_story`, `air_stories`, `air_talks`, `air_person` and `air_news` of `[life]`
 in `configs\dead_air_x64_life.ltx`.
+
+**Who is read.** The player reads the common net and that of his own faction. What his enemies write in the common net reaches him
+only when they call for help; `air_enemies = yes` of `[life]` lets him read all of it. The lines of a talk he is already
+reading follow each other whatever they are worth; of the rest the louder is shown, and what has waited too long goes to the
+log of the PDA.
 
 A module with much to tell sets a pace of its own by a section `[life_module_<id>]`, `<id>` being its own: the keys of
 `[life]` it gives there hold in the games the module is made for and in no other. The official module lets a story begin

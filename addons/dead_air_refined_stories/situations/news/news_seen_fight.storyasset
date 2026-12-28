@@ -1,4 +1,4 @@
--- Somebody watched others fight and says who and where.
+-- Somebody watched others fight and says who and where; those who were in it have a word to say about spectators, or a man asks what is left lying there.
 return {
     story = 1,
     edit = "news_seen_fight",
@@ -26,70 +26,1074 @@ return {
                     "Just watched a skirmish between", "A minute ago I watched a fight between",
                     "A couple of minutes ago I saw a skirmish between", "Guys, just saw a fight between" },
         },
+        in_person = {
+            rus = {
+                "Кто там был, тот был. Я уже раз пять рассказывал, всё короче выходит. Ты в какую сторону идёшь?",
+                "Да что рассказывать, всё в сети. Ну, стреляли. Ты сам куда сейчас, не туда?",
+                "Было дело. Надоело уже про него говорить. Ты мимо того места пойдёшь или кругом?",
+            },
+            eng = {
+                "Whoever was there was there. I've told it five times and it gets shorter every time. Which way are you going?",
+                "What's there to tell, it's all on the net. There was shooting. Where are you off to, not over there?",
+                "It happened. I'm tired of talking about it. Are you walking past that place or going round?",
+            },
+            bandit = {
+            rus = {
+                "Там написано всё, что чужим знать можно. А ты кому свой, кому чужой, я не в курсе.",
+                "Тебе зачем? Прочёл, и иди себе. Про остальное с чужими не говорят.",
+            },
+            eng = {
+                "Everything strangers need to know is up there already. Who you're with and who you're against, I've no idea.",
+                "What's it to you? You read it, now move along. The rest isn't for strangers.",
+            } },
+            army = {
+            rus = {
+                "Я это уже трём взводам рассказал. За добавку рассказываю, если что. У тебя есть чего поесть?",
+                "Повар мне за этот рассказ вторую порцию налил. Тебе так скажу: стреляли много, попадали мало.",
+            },
+            eng = {
+                "I've told it to three platoons by now. I tell it for a second helping, in case you're asking. Got anything to eat?",
+                "The cook gave me a second helping for that story. You get it free: a lot of shooting, not much hitting.",
+            } },
+            dolg = {
+            rus = {
+                "Ход боя доложил начальству. Больше рассказывать нечего. Сплю нормально, если вы об этом.",
+                "Доложил по форме, со схемой. Вопросов ко мне больше нет. Или у вас есть?",
+            },
+            eng = {
+                "I've reported the course of the fight. There's nothing more to tell. I sleep fine, if that's what you mean.",
+                "Reported it by the book, with a sketch. They have no more questions for me. Or do you?",
+            } },
+            freedom = {
+            rus = {
+                "Издалека посмотришь, ерунда, хлопушки. А вблизи... Давай не надо, ладно?",
+                "Не, чувак, не хочу про это. Издали оно ничего, даже красиво. У вас там как, тихо?",
+            },
+            eng = {
+                "From a distance it looks like nothing, firecrackers. But up close... Let's not, okay?",
+                "Nah, man, I don't want to talk about it. From far off it's all right, pretty even. How is it at yours, quiet?",
+            } },
+            ecolog = {
+            rus = {
+                "Вы знаете, я с тех пор не могу есть. У вас нет чего-нибудь простого? Сухаря, например.",
+                "Благодарю, я в порядке. Вот только мясное не идёт. Хлеба у вас не найдётся? Просто хлеба.",
+            },
+            eng = {
+                "You know, I haven't been able to eat since. Do you have anything plain on you? A rusk, for instance.",
+                "Thank you, I'm all right. It's just that I can't look at meat. Would you have some bread? Just bread.",
+            } },
+        },
     },
 
     lines = {
         {
-            {   -- the people held the ground
+            {   -- fresh; people against beasts, the people held the ground
                 when = { by = {"beast"}, doer = { dead = false }, ago = "10m" },
                 rus = "$just $doer.faction.by и $beasts.by $place.",
                 eng = "$just $doer.faction and $beasts $place.",
+                voices = {
+                    { as = { fellow = "doer" },
+                      rus = {
+                          "Наши $place от $beasts.whom отбиваются, держат пока. Кто рядом, помогите им. Мне туда не пройти.",
+                          "Народ, наши там $place, с $beasts.by дерутся. Стоят, ни шагу назад не сделали! Есть кто поближе?",
+                      },
+                      eng = {
+                          "Our guys $place are fighting off $beasts, holding so far. If you're near, help them. I can't get through.",
+                          "People, that's ours $place, fighting $beasts. They haven't moved back a step! Is anybody closer?",
+                      } },
+                    { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                      rus = {
+                          "Пацаны, $doer.faction против $beasts.whom, $place! У меня место как в первом ряду. Стоят пока, прикинь.",
+                          "Видели бы вы! $doer.faction $place от $beasts.whom отбиваются. Я думал, им конец, а они стоят.",
+                      },
+                      eng = {
+                          "Boys, $doer.faction against $beasts, $place! I've got a front row seat. They're still standing, how about that.",
+                          "You should've seen it! $doer.faction beating off $beasts $place. I thought they were done for, but they're standing.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "$doer.faction с $beasts.by схлестнулись, $place. Устояли. Надо отдать людям должное.",
+                          "Смотрел я сейчас, как $doer.faction $place от $beasts.whom отбивались. Не побежали. А наши бы как, интересно?",
+                      },
+                      eng = {
+                          "$doer.faction had a run-in with $beasts, $place. They held. You've got to give them their due.",
+                          "I've just watched $doer.faction fight off $beasts $place. They didn't run. I wonder what ours would've done?",
+                      } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "Наблюдаю: $doer.faction дерутся с $beasts.by, $place. Приказ наблюдать, вот и наблюдаю.",
+                          "$doer.faction $place бой ведут с $beasts.by. Спросил, что делать. Сказали, смотри. Смотрю.",
+                      },
+                      eng = {
+                          "I'm observing $doer.faction in a fight with $beasts, $place. The order is to observe, so I observe.",
+                          "$doer.faction are fighting $beasts $place. I asked what to do. They said, watch. I'm watching.",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "$doer.faction отбили $beasts.whom, $place. Хвалить не люблю, но сработали грамотно.",
+                          "Докладываю: $place $doer.faction не пустили $beasts.whom. Держали строй, стреляли по очереди. Замечаний нет.",
+                      },
+                      eng = {
+                          "$doer.faction beat off $beasts, $place. I don't like to praise, but it was properly done.",
+                          "Reporting: $doer.faction stopped $beasts $place. They kept the line and fired by turns. No remarks.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "Фух. $doer.faction $beasts.whom отогнали, $place. Я тут весь рукав себе сжевал.",
+                          "Чуваки, $place $doer.faction от $beasts.whom отбились! Я лежу, рукав в зубах, чтоб не заорать.",
+                      },
+                      eng = {
+                          "Phew. $doer.faction drove off $beasts, $place. I've chewed up my whole sleeve here.",
+                          "Dudes, $doer.faction beat off $beasts $place! I'm lying here with my sleeve in my teeth so I don't yell.",
+                      } },
+                    { as = { faction = {"killer"} },
+                      rus = {
+                          "$doer.faction и $beasts, $place. Удержали. Патронов ушло втрое больше, чем надо.",
+                          "$place $doer.faction отбили $beasts.whom. Результат есть, расход плохой. Кто у них старший?",
+                      },
+                      eng = {
+                          "$doer.faction and $beasts, $place. They held. Used three times the ammunition they needed.",
+                          "$doer.faction beat off $beasts $place. The result's fine, the spending isn't. Who's in charge there?",
+                      } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "Наблюдал, как $beasts атакуют $doer.faction.whom, $place. Они идут полукругом, понимаете? Полукругом!",
+                          "$place $beasts напали на $doer.faction.whom, и напали полукругом. Это нигде не описано. Те, кстати, отбились.",
+                      },
+                      eng = {
+                          "I watched $beasts attack $doer.faction, $place. They come in a half circle, do you see? A half circle!",
+                          "$beasts attacked $doer.faction $place, and they did it in a half circle. That's not described anywhere. The men held, by the way.",
+                      } },
+                    { as = { faction = {"csky"} },
+                      rus = {
+                          "$doer.faction $place от $beasts.whom отбились, только что. Им там перевязка понадобится. У кого что есть?",
+                          "Устояли $doer.faction, $place. $beasts отошли. Бинты им кто-нибудь отнесёт? Я бы сам, да у меня кончились.",
+                      },
+                      eng = {
+                          "$doer.faction have just held out against $beasts, $place. They'll need dressings there. Who's got any?",
+                          "$doer.faction held, $place. The $beasts have drawn off. Will somebody take them bandages? I would, but I've run out.",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Я сейчас видел, как $doer.faction с $beasts.by дерутся, $place! У меня же тоже ружьё есть. Я про него забыл.",
+                          "$place $doer.faction от $beasts.whom отстреливались и отбились! А я лежал. Потом только вспомнил, что вооружён.",
+                      },
+                      eng = {
+                          "I just saw $doer.faction fighting $beasts, $place! But I've got a gun too. I forgot about it.",
+                          "$doer.faction were shooting at $beasts $place and beat them off! And I lay there. Only then I remembered I'm armed.",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "$doer.faction против $beasts.whom, $place. Встали спина к спине. Один перезаряжал, двое его прикрывали.",
+                          "$place $doer.faction $beasts.whom отбили. Встали спинами, никто не дёрнулся. Давно такого не видел.",
+                      },
+                      eng = {
+                          "$doer.faction against $beasts, $place. They stood back to back. One reloaded, two covered him.",
+                          "$doer.faction beat off $beasts $place. Stood back to back, nobody flinched. Haven't seen that in a long time.",
+                      } },
+                },
                 tells = true,
                 stirs = { { "avoid", chance = 30, most = 4 } },
             },
-            {   -- the beasts did
+            {   -- fresh; people against beasts, the beasts held it
                 when = { by = {"beast"}, victim = { dead = false }, ago = "10m" },
                 rus = "$just $victim.faction.by и $beasts.by $place.",
                 eng = "$just $victim.faction and $beasts $place.",
+                voices = {
+                    { as = { fellow = "victim" },
+                      rus = {
+                          "$beasts наших выбили, $place. Кто их первый встретит, возьмите к себе. Они пешком и злые.",
+                          "Наших погнали $beasts, $place. Разбежались кто куда. Увидите кого, не стреляйте, это свои.",
+                      },
+                      eng = {
+                          "$beasts drove ours out, $place. Whoever meets them first, take them in. They're on foot and angry.",
+                          "$beasts have chased ours off, $place. They ran every which way. If you see anybody, don't shoot, they're ours.",
+                      } },
+                    { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                      rus = {
+                          "Ха, $beasts $victim.faction.whom погнали, $place! Драпают, любо посмотреть. Э, а чё они сюда повернули?",
+                          "Пацаны, умора. $place $victim.faction от $beasts.whom тикают, один упал. Так. Они на меня бегут.",
+                      },
+                      eng = {
+                          "Ha, $beasts are chasing $victim.faction, $place! Look at them go. Hey, why are they turning this way?",
+                          "Boys, this is a riot. $victim.faction legging it from $beasts $place, one fell over. Wait. They're running at me.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "$victim.faction не удержались, $place. Там теперь $beasts гуляют. Ничего смешного не вижу, молодёжь.",
+                          "Согнали $beasts людей, $place. $victim.faction там были. Кто заржёт, того я запомню.",
+                      },
+                      eng = {
+                          "$victim.faction couldn't hold, $place. There are $beasts walking about there now. I see nothing funny in it, kids.",
+                          "$beasts have driven people off, $place. It was $victim.faction there. Whoever laughs, I'll remember him.",
+                      } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "$victim.faction от $beasts.whom отошли, $place. И кто их теперь держать будет, повар?",
+                          "$place $beasts прорвались, $victim.faction отступают. Между ними и нами одна кухня. Тащ капитан, вы это читаете?",
+                      },
+                      eng = {
+                          "$victim.faction have fallen back from $beasts, $place. So who's going to stop them now, the cook?",
+                          "$beasts broke through $place, $victim.faction are pulling back. There's one kitchen between them and us. Captain, are you reading this?",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "$victim.faction оставили позицию, $place, там $beasts. Направление открыто. Кем закрывать будем?",
+                          "$beasts заняли место, $place. $victim.faction отошли. Дорога открыта, кто из наших ближе?",
+                      },
+                      eng = {
+                          "$victim.faction have given up the position, $place, there are $beasts now. The way is open. Who do we close it with?",
+                          "$beasts have taken the place, $place. $victim.faction fell back. The road's open, who of ours is closest?",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "$beasts $victim.faction.whom разогнали, $place. Вроде все выскочили. Я семерых насчитал, а сколько было?",
+                          "Блин, $place $beasts людей погнали, $victim.faction это. Надеюсь, все ушли. Последний хромал сильно.",
+                      },
+                      eng = {
+                          "$beasts scattered $victim.faction, $place. I think they all got out. I counted seven, how many were there?",
+                          "Damn, $beasts are chasing people off $place, it's $victim.faction. I hope they all got away. The last one limped badly.",
+                      } },
+                    { as = { faction = {"killer"} },
+                      rus = {
+                          "$beasts против $victim.faction.whom, $place. Место потеряно. Проход туда с сегодняшнего дня дороже.",
+                          "$victim.faction ушли, $place теперь $beasts. Кому туда надо, цену я уже поднял.",
+                      },
+                      eng = {
+                          "$beasts against $victim.faction, $place. The place is lost. Getting there costs more from today.",
+                          "$victim.faction have left, there are $beasts $place now. If you need to go there, I've already raised my price.",
+                      } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "$beasts вытеснили $victim.faction.whom, $place. Я сижу на дереве. Кто-нибудь знает, как долго они обычно остаются?",
+                          "Простите, $victim.faction убежали, а $beasts нет. Это $place. Я на дереве, довольно высоко. Сколько мне здесь быть?",
+                      },
+                      eng = {
+                          "$beasts have forced back $victim.faction, $place. I'm sitting in a tree. Does anybody know how long they usually stay?",
+                          "Excuse me, $victim.faction have run away, and $beasts haven't. This is $place. I'm in a tree, quite high up. How long do I wait?",
+                      } },
+                    { as = { faction = {"csky"} },
+                      rus = {
+                          "$victim.faction бежали от $beasts.whom, $place. Как стемнеет, никого туда не посылайте.",
+                          "$place $beasts, $victim.faction еле ушли. Наши, кто собирался в ту сторону, сидите дома. Завтра посмотрим.",
+                      },
+                      eng = {
+                          "$victim.faction ran from $beasts, $place. Don't send anyone there after dark.",
+                          "There are $beasts $place, $victim.faction barely got away. If any of ours meant to go there, stay in. We'll see tomorrow.",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Там $beasts, $place, а $victim.faction взяли и побежали. Если уж они бегут, мне-то что делать?",
+                          "Мужики, $victim.faction драпанули! От $beasts.whom, $place. Они же все с автоматами. А у меня обрез.",
+                      },
+                      eng = {
+                          "There are $beasts $place, and $victim.faction just ran. If even they run, what am I supposed to do?",
+                          "Guys, $victim.faction legged it! From $beasts, $place. They've all got rifles. And I've got a sawn-off.",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "$beasts взяли место, $place. $victim.faction побежали по одному. Последний автомат бросил, чтобы легче было.",
+                          "$place теперь $beasts. $victim.faction держались, пока один не побежал. Дальше все.",
+                      },
+                      eng = {
+                          "$beasts have taken it, $place. $victim.faction ran one by one. The last one threw his rifle away to run faster.",
+                          "It's $beasts $place now. $victim.faction held till one of them ran. Then all of them did.",
+                      } },
+                },
                 tells = true,
                 stirs = {
                     { "avoid", chance = 50, most = 6 },
                     { "hunt", chance = 25, most = 1, reach = "6h", when = { reader = { calling = "hunter" } } },
                 },
             },
-            {
+            {   -- fresh; people against people
                 when = { doer = { dead = false }, victim = { dead = false }, ago = "10m" },
                 rus = "$just $doer.faction.by и $victim.faction.by $place.",
                 eng = "$just $doer.faction and $victim.faction $place.",
+                voices = {
+                    { as = { fellow = "doer" },
+                      rus = {
+                          "Наши $place с $victim.faction.by сцепились, наша берёт. Патроны туда кто может поднести?",
+                          "$victim.faction против наших, $place. Наши сверху! Только боюсь, патронов не хватит. Кто рядом, захватите.",
+                      },
+                      eng = {
+                          "Ours are at it with $victim.faction $place, and ours are winning. Can anyone bring rounds over there?",
+                          "$victim.faction against ours, $place. Ours are on top! I'm just afraid they'll run out of rounds. If you're near, bring some.",
+                      } },
+                    { as = { fellow = "victim" },
+                      rus = {
+                          "Наши $place на $doer.faction.whom нарвались. Плохо там. Кто близко, идите, я вас прошу.",
+                          "$place наших бьют, $doer.faction. Сам не пройду, всё простреливается. Есть кто с той стороны?",
+                      },
+                      eng = {
+                          "Ours ran into $doer.faction $place. It's bad there. If you're close, go, I'm asking you.",
+                          "They're beating ours $place, it's $doer.faction. I can't get through, it's all under fire. Anyone on the other side?",
+                      } },
+                    { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                      rus = {
+                          "О, $doer.faction и $victim.faction $place друг друга мочат! Пускай, нам больше останется.",
+                          "Пацаны, тихо сидим. $place $doer.faction с $victim.faction.by махаются. Закончат, сходим, глянем, чё осталось.",
+                      },
+                      eng = {
+                          "Oh, $doer.faction and $victim.faction are wasting each other $place! Let them, all the more left for us.",
+                          "Boys, sit quiet. $doer.faction and $victim.faction are at it $place. When they're done we'll go see what's left.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "$doer.faction с $victim.faction.by беседуют, $place. На языке дураков. Обходите, уважаемые.",
+                          "$place неумный разговор идёт, $doer.faction и $victim.faction. Со стрельбой. Кто с делом шёл, идите кругом.",
+                      },
+                      eng = {
+                          "$doer.faction are having a chat with $victim.faction, $place. In the language of fools. Go round, gentlemen.",
+                          "There's a stupid conversation going on $place, $doer.faction and $victim.faction. With guns. If you've got business, go round.",
+                      } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "$doer.faction и $victim.faction, $place. По посту никто не стрелял, значит, ничего не было.",
+                          "Стреляются $doer.faction с $victim.faction.by, $place. Нас не задело. Можно я не буду это в журнал писать?",
+                      },
+                      eng = {
+                          "$doer.faction and $victim.faction, $place. Nobody fired at the post, so nothing happened.",
+                          "$doer.faction are shooting it out with $victim.faction, $place. Nothing came our way. Can I leave it out of the log?",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "Бой $place, $doer.faction и $victim.faction. Нашим не вмешиваться до приказа. Приказ запросил.",
+                          "$doer.faction против $victim.faction.whom, $place. Всем оставаться на местах. Рашпиль, это и тебя касается, понял?",
+                      },
+                      eng = {
+                          "A fight $place, $doer.faction and $victim.faction. Our men stay out of it until ordered. I've asked for orders.",
+                          "$doer.faction against $victim.faction, $place. Everyone stay where you are. Rasp, that means you too, got it?",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "$doer.faction с $victim.faction.by рубятся, $place. Из-за чего, спорим, сами не знают.",
+                          "Чуваки, $place война, $doer.faction и $victim.faction. Кто-нибудь вообще знает, с чего началось?",
+                      },
+                      eng = {
+                          "$doer.faction are going at it with $victim.faction, $place. I bet they don't know what it's about either.",
+                          "Dudes, it's war $place, $doer.faction and $victim.faction. Does anyone even know how it started?",
+                      } },
+                    { as = { faction = {"killer"} },
+                      rus = {
+                          "$doer.faction, $victim.faction, $place. Вторым платили меньше, это видно.",
+                          "$place контакт, $doer.faction против $victim.faction.whom. Первые отработали. Вторые сэкономили на людях.",
+                      },
+                      eng = {
+                          "$doer.faction, $victim.faction, $place. The second lot were paid less, you can tell.",
+                          "Contact $place, $doer.faction against $victim.faction. The first lot did their job. The second lot saved on men.",
+                      } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "$doer.faction стреляют в $victim.faction.whom, $place. А между ними, простите, мои зонды. Пять штук!",
+                          "Прошу обе стороны, $place: вы стоите вокруг моей аппаратуры. $doer.faction, $victim.faction, нельзя ли чуть левее?",
+                      },
+                      eng = {
+                          "$doer.faction are shooting at $victim.faction, $place. And in between, pardon me, are my probes. Five of them!",
+                          "I appeal to both sides $place: you're standing round my equipment. $doer.faction, $victim.faction, could you move a bit to the left?",
+                      } },
+                    { as = { faction = {"csky"} },
+                      rus = {
+                          "Люди людей бьют, $place. $doer.faction и $victim.faction. Будто нас тут много.",
+                          "$doer.faction с $victim.faction.by дерутся, $place. Нашли время. Кто из наших там рядом, отойдите к воде.",
+                      },
+                      eng = {
+                          "People killing people, $place. $doer.faction and $victim.faction. As if there were so many of us here.",
+                          "$doer.faction are fighting $victim.faction, $place. What a time for it. If any of ours are near, move back to the water.",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Я сейчас $doer.faction.whom и $victim.faction.whom видел, $place, они друг в друга стреляли. Я лежал и не понял, кто прав.",
+                          "$place $doer.faction с $victim.faction.by дерутся. А за кого надо быть? Я лежу, мне отсюда непонятно.",
+                      },
+                      eng = {
+                          "I just saw $doer.faction and $victim.faction, $place, they were shooting at each other. I lay there and couldn't tell who was right.",
+                          "$doer.faction are fighting $victim.faction $place. Who are you supposed to be for? I'm lying here, I can't tell.",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "$doer.faction и $victim.faction, $place. До завтра туда не суйтесь. Вернутся своих искать.",
+                          "Постреляли $place, $doer.faction с $victim.faction.by. Сейчас искать своих начнут, будут нервные. Переждите.",
+                      },
+                      eng = {
+                          "$doer.faction and $victim.faction, $place. Stay away till tomorrow. They'll be back to look for theirs.",
+                          "There was shooting $place, $doer.faction and $victim.faction. They'll start looking for their own now, all nerves. Wait it out.",
+                      } },
+                },
                 tells = true,
                 stirs = { { "avoid", chance = 50, most = 5 } },
             },
-            {   -- the people held the ground
+            {   -- older; people against beasts, the people held the ground
                 when = { by = {"beast"}, doer = { dead = false } },
                 rus = "$seen $doer.faction.by и $beasts.by $place.",
                 eng = "$seen $doer.faction and $beasts $place.",
+                voices = {
+                    { as = { fellow = "doer" },
+                      rus = {
+                          "Сам видел, как наши $beasts.whom сдержали, $place. Чтоб я больше не слышал, что они там бездельничают.",
+                          "Наши $place от $beasts.whom отбились, я смотрел. Кто их лентяями звал? Напишите им теперь что-нибудь хорошее.",
+                      },
+                      eng = {
+                          "I saw ours hold off $beasts $place. I don't want to hear any more that they sit about doing nothing.",
+                          "Ours beat off $beasts $place, I was watching. Who called them lazy? Now write them something nice.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "На $doer.faction.whom $beasts вышли, $place. Никто не побежал. Видал я и других.",
+                          "$beasts на $doer.faction.whom насели, $place. Стояли мужики. У нас бы половина уже на дереве сидела.",
+                      },
+                      eng = {
+                          "$beasts came at $doer.faction $place. Nobody ran. I've seen others.",
+                          "$beasts went for $doer.faction, $place. They stood fast. Half of ours would've been up a tree.",
+                      } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "$doer.faction воевали с $beasts.by, $place. С меня рапорт потребовали. Я схему нарисовал, сойдёт?",
+                          "Видел, как $doer.faction дерутся с $beasts.by, $place. Велели описать, я нарисовал. Лейтенант спрашивает, кто тут лошадь.",
+                      },
+                      eng = {
+                          "$doer.faction fought $beasts, $place. They wanted a report from me. I drew a sketch, will that do?",
+                          "Saw $doer.faction fight $beasts, $place. They told me to describe it, I drew it. The lieutenant's asking which one's the horse.",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "$doer.faction удержали место, $place, против $beasts.whom. Я это записал, как было.",
+                          "$place держались $doer.faction, от $beasts.whom отбились. Я по часам смотрел, двадцать минут.",
+                      },
+                      eng = {
+                          "$doer.faction held the place against $beasts, $place. I wrote it down as it was.",
+                          "$doer.faction stood their ground $place, beat off $beasts. I looked at my watch, it took twenty minutes.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "Я видел, как $doer.faction $beasts.whom отбили, $place. Весь день рассказываю, никто не верит. Хоть вы поверите?",
+                          "Народ, $doer.faction против $beasts.whom, $place, я там был! Ну, рядом. Третьему человеку рассказываю, все ржут.",
+                      },
+                      eng = {
+                          "I saw $doer.faction beat off $beasts, $place. I've been telling it all day and nobody believes me. Do you at least?",
+                          "People, $doer.faction against $beasts, $place, I was there! Well, near by. You're the third I'm telling, they all laugh.",
+                      } },
+                    { as = { faction = {"killer"} },
+                      rus = {
+                          "$doer.faction, $beasts, $place, несколько часов назад. Место удержали. У меня всё.",
+                          "Раньше $place $doer.faction отбились от $beasts.whom. Точка занята, проход есть.",
+                      },
+                      eng = {
+                          "$doer.faction, $beasts, $place, some hours ago. They kept the place. That's all from me.",
+                          "Earlier $doer.faction beat off $beasts $place. The spot's taken, you can get through.",
+                      } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "$doer.faction отбили $beasts.whom, $place. У меня четыре страницы записей. Может быть, кто-нибудь их прочтёт?",
+                          "Имел возможность наблюдать: $doer.faction и $beasts, $place. Записал всё, четыре страницы. Коллеги говорят, потом.",
+                      },
+                      eng = {
+                          "$doer.faction beat off $beasts, $place. I've got four pages of notes. Perhaps someone would like to read them?",
+                          "I had occasion to observe $doer.faction and $beasts, $place. I wrote it all down, four pages. My colleagues say, later.",
+                      } },
+                    { as = { faction = {"csky"} },
+                      rus = {
+                          "$doer.faction $place от $beasts.whom отбились. Надо бы сходить к ним, узнать, как они.",
+                          "Устояли $doer.faction, $place, $beasts ушли. С тех пор от них ничего не слышно. Сходит кто?",
+                      },
+                      eng = {
+                          "$doer.faction beat off $beasts $place. Somebody ought to go over and see how they are.",
+                          "$doer.faction stood fast, $place, the $beasts left. Not a word from them since. Will anyone go?",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Я видел $doer.faction.whom с $beasts.by, $place. Третий раз с тех пор ружьё чищу. Оно уже чистое.",
+                          "$doer.faction от $beasts.whom отбивались, $place, я всё видел. Теперь ружьё разбираю и собираю. Две детали лишние.",
+                      },
+                      eng = {
+                          "I saw $doer.faction with $beasts, $place. I've cleaned my gun three times since. It's clean by now.",
+                          "$doer.faction were fighting off $beasts $place, I saw it all. Now I keep taking my gun apart. There's two bits left over.",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "$doer.faction $beasts.whom отбили, $place. Придут ещё раз. Они всегда второй раз пробуют.",
+                          "Удержались $doer.faction, $place. Рано им радоваться, $beasts вернутся. Пусть сегодня хоть не пьют.",
+                      },
+                      eng = {
+                          "$doer.faction beat off $beasts, $place. They'll come again. They always try twice.",
+                          "$doer.faction held, $place. It's too soon to be glad, the $beasts will be back. They'd better not drink tonight.",
+                      } },
+                },
                 tells = true,
                 stirs = { { "avoid", chance = 30, most = 4 } },
             },
-            {   -- the beasts did
+            {   -- older; people against beasts, the beasts held it
                 when = { by = {"beast"}, victim = { dead = false } },
                 rus = "$seen $victim.faction.by и $beasts.by $place.",
                 eng = "$seen $victim.faction and $beasts $place.",
+                voices = {
+                    { as = { fellow = "victim" },
+                      rus = {
+                          "$beasts наших выгнали, $place. Не все пока вернулись. Сижу, жду.",
+                          "Наших $place выбили, $beasts. Трое пришли, остальных нет ещё. Кто видел, напишите сразу.",
+                      },
+                      eng = {
+                          "$beasts drove ours out, $place. They're not all back yet. I'm sitting here waiting.",
+                          "Ours were pushed out $place, by $beasts. Three came in, the rest aren't here yet. If you saw them, write at once.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "$victim.faction ушли, $place теперь $beasts. У кого там заначка была, могу посочувствовать.",
+                          "$beasts там хозяева теперь, $place. $victim.faction еле ноги унесли. Кто что прятал рядом, забудьте пока.",
+                      },
+                      eng = {
+                          "$victim.faction left, it's $beasts $place now. If you had something stashed there, my sympathies.",
+                          "$beasts run the place now, $place. $victim.faction barely got away. If you hid anything near by, forget it for now.",
+                      } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "$beasts $victim.faction.whom выбили, $place. А в штабе на карте всё по-старому, я заходил, смотрел.",
+                          "$victim.faction ушли, $place $beasts сидят. Карту в штабе никто не правил. Нас по ней завтра пошлют, что ли?",
+                      },
+                      eng = {
+                          "$beasts drove out $victim.faction, $place. And on the map at headquarters nothing has changed, I went in and looked.",
+                          "$victim.faction left, there are $beasts $place. Nobody's corrected the map at headquarters. Are they going to send us by it tomorrow?",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "$victim.faction потеряли место, $place, там $beasts. Дорога открыта, ночью туда не ходить.",
+                          "$place теперь $beasts. $victim.faction отошли. Дорога открыта, я её на схеме отметил.",
+                      },
+                      eng = {
+                          "$victim.faction lost the place, $place, there are $beasts now. The road is open, don't go there at night.",
+                          "There are $beasts $place now. $victim.faction fell back. The road is open, I've marked it on the plan.",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "$beasts $victim.faction.whom прогнали, $place. Мимо меня пробежали, один шапку потерял. Я её подобрал, кому отдать?",
+                          "Видел, как $victim.faction от $beasts.whom неслись, $place. Один куртку на кусте оставил. Дошли они хоть?",
+                      },
+                      eng = {
+                          "$beasts chased off $victim.faction, $place. They ran past me, one lost his hat. I picked it up, who do I give it to?",
+                          "Saw $victim.faction running from $beasts, $place. One left his jacket on a bush. Did they get home at least?",
+                      } },
+                    { as = { faction = {"killer"} },
+                      rus = {
+                          "$victim.faction уступили место, $place, там $beasts. Мне пришлось менять маршрут. Два часа потерял.",
+                          "$place закрыто, там $beasts. $victim.faction ушли. Кому я обещал к вечеру, буду к утру.",
+                      },
+                      eng = {
+                          "$victim.faction gave up the place, $place, there are $beasts now. I had to change my route. Lost two hours.",
+                          "It's closed $place, $beasts. $victim.faction have left. If I promised you this evening, make it tomorrow morning.",
+                      } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "$place теперь обитают $beasts. $victim.faction ушли, а продукты там оставили. Подкармливать их ни в коем случае нельзя.",
+                          "$victim.faction отступили, $place расположились $beasts. Костёр, между прочим, никто не потушил. Это небезопасно.",
+                      },
+                      eng = {
+                          "$beasts now live $place. $victim.faction left, and their food is still there. One must never feed them.",
+                          "$victim.faction retreated, and $beasts have settled $place. Nobody put out the campfire, by the way. That is not safe.",
+                      } },
+                    { as = { faction = {"csky"} },
+                      rus = {
+                          "$beasts $victim.faction.whom выжили, $place. Одним ночлегом меньше. Где теперь людям по дороге спать?",
+                          "$place больше не заночуешь, $beasts там. $victim.faction ушли. Отметьте у себя, кто ходит по ночам.",
+                      },
+                      eng = {
+                          "$beasts pushed $victim.faction out, $place. One place fewer to spend the night. Where do people sleep on the way now?",
+                          "You can't spend the night $place any more, there are $beasts. $victim.faction left. Make a note of it if you walk at night.",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Я видел, как $beasts гнали $victim.faction.whom, $place. Я тоже побежал. Это я только вам говорю.",
+                          "$victim.faction от $beasts.whom бежали, $place. И я, ну, в ту же сторону шёл. Быстро. Это не считается?",
+                      },
+                      eng = {
+                          "I saw $beasts chasing $victim.faction, $place. I ran too. I'm only telling you this.",
+                          "$victim.faction ran from $beasts, $place. And I was, well, walking the same way. Fast. That doesn't count, does it?",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "Не удержали $victim.faction, $place, $beasts их выбили. Я там ночевал когда-то. Место было сухое.",
+                          "Отдали $victim.faction место, $place. $beasts там. Жалко, я там однажды ночь провёл, ветра нет, спать можно.",
+                      },
+                      eng = {
+                          "$victim.faction couldn't hold it, $place, $beasts drove them out. I slept there once. It was a dry place.",
+                          "$victim.faction lost their place, $place. It's $beasts there now. Pity, I spent a night there once, there's no wind, you can sleep.",
+                      } },
+                },
                 tells = true,
                 stirs = {
                     { "avoid", chance = 50, most = 6 },
                     { "hunt", chance = 25, most = 1, reach = "6h", when = { reader = { calling = "hunter" } } },
                 },
             },
-            {
+            {   -- older; people against people
                 when = { doer = { dead = false }, victim = { dead = false } },
                 rus = "$seen $doer.faction.by и $victim.faction.by $place.",
                 eng = "$seen $doer.faction and $victim.faction $place.",
+                voices = {
+                    { as = { fellow = "doer" },
+                      rus = {
+                          "Наши $place с $victim.faction.by разобрались. Остались наши. Больше в сети ничего не скажу.",
+                          "Было дело $place, $victim.faction против наших. Место за нами. Кому надо подробнее, спросите лично.",
+                      },
+                      eng = {
+                          "Ours had it out with $victim.faction $place. Ours stayed. I won't say any more on the net.",
+                          "There was a fight $place, $victim.faction against ours. The place is ours. If you want details, ask me in person.",
+                      } },
+                    { as = { fellow = "victim" },
+                      rus = {
+                          "$doer.faction наших подловили, $place. Я видел и сделать ничего не мог. За это с них спросят.",
+                          "Наших $place прижали, $doer.faction. Я лежал рядом, пустой. Мы это так не оставим, слышите?",
+                      },
+                      eng = {
+                          "$doer.faction caught ours, $place. I saw it and couldn't do a thing. They'll answer for that.",
+                          "$doer.faction got ours in a corner $place. I was lying near by, out of rounds. We won't leave it at that, you hear?",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "$doer.faction с $victim.faction.by сцепились, $place. Надо у людей узнать, что делили.",
+                          "Видел я, как $doer.faction $victim.faction.whom гоняли, $place. Из-за чего сыр-бор, кто в курсе? Вдруг и наша доля там есть.",
+                      },
+                      eng = {
+                          "$doer.faction and $victim.faction went for each other, $place. We'll have to ask people what they fell out over.",
+                          "I saw $doer.faction chasing $victim.faction, $place. What's the fuss about, who knows? Maybe there's a share in it for us.",
+                      } },
+                    { as = { faction = {"army"} },
+                      rus = {
+                          "$doer.faction дрались с $victim.faction.by, $place. По рации и те и другие говорят, что победили.",
+                          "$place $doer.faction воевали с $victim.faction.by. Слушал рацию, выиграли оба. Кого в сводку писать?",
+                      },
+                      eng = {
+                          "$doer.faction fought $victim.faction, $place. On the radio they both say they won.",
+                          "$doer.faction and $victim.faction had a war $place. I listened to the radio, both of them won. Who do I put in the summary?",
+                      } },
+                    { as = { faction = {"dolg"} },
+                      rus = {
+                          "$doer.faction и $victim.faction, $place. Начали, похоже, первые. Утверждать не берусь, обзор был плохой.",
+                          "Зафиксировал бой $place: $doer.faction и $victim.faction. Кто открыл огонь первым, не разобрал. Кто видел лучше?",
+                      },
+                      eng = {
+                          "$doer.faction and $victim.faction, $place. It looks like the first ones began it. I can't swear to it, the view was poor.",
+                          "Recorded a fight $place, $doer.faction and $victim.faction. Couldn't make out who fired first. Did anybody see it better?",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "Видел, как $doer.faction и $victim.faction друг друга лупят, $place. А в том месяце бухали там вместе.",
+                          "$doer.faction с $victim.faction.by, $place. Месяц назад из одного котелка ели, я сам с ними сидел. Чего людям не живётся?",
+                      },
+                      eng = {
+                          "Saw $doer.faction and $victim.faction laying into each other, $place. Last month they were boozing there together.",
+                          "$doer.faction and $victim.faction, $place. A month ago they ate from one pot, I sat with them. What's wrong with people?",
+                      } },
+                    { as = { faction = {"killer"} },
+                      rus = {
+                          "$doer.faction, $victim.faction, $place. Вопрос закрыт. Кому нужны исполнители, теперь знаете, кого спрашивать.",
+                          "$place отработали $doer.faction. $victim.faction отошли. Кто набирает людей, возьмите на заметку.",
+                      },
+                      eng = {
+                          "$doer.faction, $victim.faction, $place. The matter's closed. If you need hands, now you know whom to ask.",
+                          "$doer.faction did the job $place. $victim.faction fell back. If you're hiring, make a note of it.",
+                      } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "$doer.faction и $victim.faction, $place. Убедительно прошу обе стороны не прятаться за мачтой с приборами.",
+                          "После вашей перестрелки, $place, в моей метеомачте четыре дыры. $doer.faction, $victim.faction, кому выставить счёт?",
+                      },
+                      eng = {
+                          "$doer.faction and $victim.faction, $place. I urge both sides not to hide behind the mast with the instruments.",
+                          "After your shooting $place there are four holes in my weather mast. $doer.faction, $victim.faction, who gets the bill?",
+                      } },
+                    { as = { faction = {"csky"} },
+                      rus = {
+                          "$doer.faction и $victim.faction, $place. Второй раз за месяц такое вижу. Я потом плохо сплю.",
+                          "Опять люди с людьми, $place. $doer.faction, $victim.faction. Тетрадку под это завёл, там уже четвёртая страница.",
+                      },
+                      eng = {
+                          "$doer.faction and $victim.faction, $place. It's the second time this month I've seen that. I sleep badly afterwards.",
+                          "People against people again, $place. $doer.faction, $victim.faction. I started a notebook for that, I'm on page four.",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Я видел бой, $place, $doer.faction и $victim.faction. Это вообще не так, как рассказывают. Вообще.",
+                          "$doer.faction с $victim.faction.by стрелялись, $place. Мне говорили, там кричат «ура». Никто не кричал.",
+                      },
+                      eng = {
+                          "I saw a fight, $place, $doer.faction and $victim.faction. It's nothing like what they tell you. Nothing.",
+                          "$doer.faction and $victim.faction were shooting at each other, $place. They told me people shout hurrah. Nobody shouted.",
+                      } },
+                    { as = { rank = {"veteran", "master"} },
+                      rus = {
+                          "$doer.faction и $victim.faction, $place. А за что воевали? Я там был, место сырое, даже костёр толком не горит.",
+                          "Воевали $place, $doer.faction с $victim.faction.by. Я там ночевал однажды, утром всё мокрое было. Не стоит оно того.",
+                      },
+                      eng = {
+                          "$doer.faction and $victim.faction, $place. What were they fighting for? I've been there, it's damp, even a fire won't burn properly.",
+                          "There was a fight $place, $doer.faction and $victim.faction. I slept there once, in the morning everything was wet. It isn't worth it.",
+                      } },
+                },
                 tells = true,
                 stirs = { { "avoid", chance = 50, most = 5 } },
             },
         },
         {
-            who = "reader", to = "witness", after = {"3m", "20m"},
-            when = { chance = 35 },
-            rus = { "Чем кончилось?", "И чья взяла?" },
-            eng = { "How did it end?", "And who won?" },
-        },
-        {
-            who = "witness", to = "reader", after = {"2m", "15m"},
-            rus = { "Не досмотрел. Ноги уносил.", "Тишиной." },
-            eng = { "Did not stay to see. I was running.", "In silence." },
-            does = { {"tie", "reader", "witness", 3} },
+            {   -- those who held the ground
+                who = "doer", to = "witness", after = {"4m", "35m"}, when = { doer = { part = {"did"} }, chance = 45 },
+                rus = {
+                    "Так это ты в кустах лежал. А я думаю, что там блестит. Хорошо видно было? Ружьё у тебя для красоты?",
+                    "Значит, не показалось, сидел кто-то в кустах. Ну и как тебе, понравилось? Стрелять, я так понял, ты не умеешь.",
+                    "Спасибо, что посмотрел. Мы там, между прочим, последние патроны считали. А ты в кустах стёклышком блестел.",
+                },
+                eng = {
+                    "So that was you in the bushes. And I'm wondering what's glinting there. Good view, was it? Your gun's for decoration, is it?",
+                    "So I didn't imagine it, there was somebody in the bushes. Well, did you like it? I take it you don't know how to shoot.",
+                    "Thanks for watching. We were counting our last rounds there, by the way. And you were in the bushes, glinting.",
+                },
+                voices = {
+                    { as = { tie = { witness = 25 } },
+                      rus = {
+                          "Хоть бы раз пальнул, из вежливости. Блестел там в кустах, как самовар. Ужинать-то придёшь?",
+                          "Я тебя по стёклам узнал. Лежит в кустах, смотрит, зараза. Приходи есть, расскажешь, как мы со стороны выглядели.",
+                      },
+                      eng = {
+                          "You could've fired once, just to be polite. Shining in those bushes like a samovar. Are you coming for supper?",
+                          "I knew you by those glasses. Lying in the bushes watching, the rat. Come and eat, tell us what we looked like.",
+                      } },
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Люди заметили, что в кустах кто-то лежит. Кто смотрит, тот или помогает, или платит за место.",
+                          "Хорошо тебе было в кустах? Видно всё? За такие места деньги берут, уважаемый. Или помогают.",
+                      },
+                      eng = {
+                          "People noticed someone lying in the bushes. If you watch, you either help or pay for your seat.",
+                          "Comfortable in those bushes, were you? See everything? People pay for seats like that, friend. Or they help.",
+                      } },
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "Объясните, что вы делали в секторе обстрела. И почему не обозначили себя.",
+                          "Это вы лежали в кустах? Почему сигнала не подали? Мой человек чуть не снял вас.",
+                      },
+                      eng = {
+                          "Explain what you were doing in the line of fire. And why you didn't identify yourself.",
+                          "Was that you lying in the bushes? Why didn't you give a signal? My man nearly picked you off.",
+                      } },
+                    { as = { faction = {"killer"} },
+                      rus = {
+                          "Две минуты держал вас на прицеле. Там, в кустах. Больше так не лежите.",
+                          "Кусты, слева от нас. Вы блестите. Я решил не тратить патрон, в другой раз могу передумать.",
+                      },
+                      eng = {
+                          "I had you in my sights for two minutes. In the bushes there. Don't lie like that again.",
+                          "The bushes, to our left. You glint. I decided not to waste a round, next time I might think again.",
+                      } },
+                    { as = { rank = "novice" },
+                        rus = {
+                            "Мы думали, придёт кто-нибудь, поможет. А вы там лежали и смотрели. Всё время, да?",
+                            "Так это вы были в кустах? Мы же кричали. Вы что, не слышали?",
+                        },
+                        eng = {
+                            "We thought someone would come and help. And you were lying there watching. All that time, right?",
+                            "So that was you in the bushes? We were shouting. Didn't you hear us?",
+                        } },
+                },
+                does = { {"tie", "doer", "witness", -7} },
+                lines = {
+                    {
+                        {
+                            to = "doer", after = {"3m", "20m"}, when = { witness = { courage = 10 } },
+                            rus = {
+                                "Сказать нечего. Два магазина было, а там всё вперемешку, я и не понял, куда стрелять. Нужны руки, приду.",
+                                "Виноват. Лежал и соображал, пока всё не кончилось. Давайте я приду, помогу. Что нести?",
+                                "Было у меня два магазина. Побоялся в вас попасть. Если таскать что надо или перевязать, выхожу сейчас.",
+                            },
+                            eng = {
+                                "I've got nothing to say. I had two magazines, but it was all a jumble, I didn't know where to shoot. If you need hands, I'll come.",
+                                "My fault. I lay there thinking till it was over. Let me come and help. What do I bring?",
+                                "I had two magazines. I was afraid of hitting you. If there's anything to carry or bandage, I'm leaving now.",
+                            },
+                            does = { {"tie", "doer", "witness", 9}, {"visit", "witness", "doer"} },
+                        },
+                        {
+                            to = "doer", after = {"2m", "15m"},
+                            rus = {
+                                "Драка не моя была. И патронов пять штук. Кто-то ведь должен и рассказать потом.",
+                                "А что я с пятью патронами? Меня бы там и положили. Не моё это дело было, если честно.",
+                                "Пять патронов у меня. Пять! Лежал, дышать боялся. Да и не звал меня никто.",
+                            },
+                            eng = {
+                                "It wasn't my fight. And I had five rounds. Someone's got to be left to tell about it.",
+                                "What could I do with five rounds? They'd have laid me down right there. It was none of my business, to be honest.",
+                                "I had five rounds. Five! I was afraid to breathe. And nobody called me, either.",
+                            },
+                            voices = {
+                                { as = { faction = {"bandit"} },
+                                  rus = {
+                                      "Меня никто не звал. Кому помощь нужна, тот говорит и цену называет.",
+                                      "Нанимали меня? Нет. В другой раз крикните, сколько даёте, я подумаю.",
+                                  },
+                                  eng = {
+                                      "Nobody called me. If you want help, you say so and name a price.",
+                                      "Did anyone hire me? No. Next time shout how much you're paying and I'll think about it.",
+                                  } },
+                                { as = { faction = {"army", "dolg"} },
+                                    rus = {
+                                        "Приказа открывать огонь не было. Повторяю, не было приказа.",
+                                        "Действовал по инструкции. Приказа стрелять не получал. Не получал я приказа, понимаете?",
+                                    },
+                                    eng = {
+                                        "There was no order to open fire. I repeat, there was no order.",
+                                        "I acted according to instructions. I got no order to shoot. I didn't get one, do you understand?",
+                                    } },
+                                { as = { rank = "novice" },
+                                  rus = {
+                                      "Я лежал, и руки не шевелились. Я не вру. Вообще не шевелились.",
+                                      "Я хотел. Честно хотел. А руки как чужие, даже предохранитель не снял.",
+                                  },
+                                  eng = {
+                                      "I was lying there and my hands wouldn't move. I'm not lying. They wouldn't move at all.",
+                                      "I wanted to. Honest, I did. But my hands weren't mine, I never even got the safety off.",
+                                  } },
+                            },
+                        },
+                    },
+                },
+            },
+            {   -- those who were driven off
+                who = "victim", to = "witness", after = {"8m", "50m"}, when = { victim = { part = {"suffered"} }, chance = 55 },
+                rus = {
+                    "Ушли мы. Раз уж ты смотрел, у стены рюкзак остался, зелёный, лямка проволокой скручена. Лежит ещё?",
+                    "Живы, хоть и пришлось бежать. Рюкзак зелёный не видел, с проволокой на лямке? У стены бросил.",
+                    "Отошли, чего там. Ты же всё видел? Тогда скажи, зелёный рюкзак у стены так и лежит? Лямка у него на проволоке.",
+                },
+                eng = {
+                    "We got away. Since you were watching, there's a pack left by the wall, green, one strap fixed with wire. Is it still there?",
+                    "We're alive, though we had to run. You didn't see a green pack, wire on the strap? I dropped it by the wall.",
+                    "We fell back, so what. You saw it all, right? Then tell me, is there still a green pack by the wall? It's got wire on the strap.",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "Что было, то было. Там рюкзак лежит, зелёный, на лямке проволока. Вещь людская. Цел он?",
+                          "Бывает, сегодня нас. Ты мне про рюкзак скажи, зелёный, лямка проволокой замотана. Никто не подходил к нему?",
+                      },
+                      eng = {
+                          "What happened, happened. There's a pack lying there, green, wire on the strap. It belongs to people. Is it in one piece?",
+                          "It happens, today it was us. Tell me about the pack, a green one, wire round the strap. Has anybody been near it?",
+                      } },
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "Отошли организованно. Оставлен один рюкзак, зелёный, на лямке проволока. Там документы. Он на месте?",
+                          "Отход был плановый. Рюкзак только забыли, зелёный, лямка на проволоке. В нём бумаги. Вы его видели?",
+                      },
+                      eng = {
+                          "We fell back in good order. One pack was left behind, green, wire on the strap. There are papers in it. Is it in place?",
+                          "It was a planned withdrawal. We just forgot a pack, green, wire on the strap. It's got documents in it. Did you see it?",
+                      } },
+                    { as = { faction = {"freedom"} },
+                      rus = {
+                          "Ну драпанули, да, чего уж. Там рюкзак остался, зелёный, проволока на лямке. А в нём банка кофе, целая! Лежит?",
+                          "Бежали красиво, ты видел. А рюкзак зелёный, с проволокой на лямке, бросили. А там кофе был, настоящий. Он ещё лежит?",
+                      },
+                      eng = {
+                          "So we ran, yeah, what of it. There's a pack left there, green, wire on the strap. With a whole tin of coffee in it! Is it there?",
+                          "We ran beautifully, you saw it. But we left the green pack, the one with wire on the strap. There was coffee in it, the real stuff. Is it still there?",
+                      } },
+                },
+                lines = {
+                    {
+                        {
+                            to = "victim", after = {"3m", "20m"}, when = { witness = { greed = 15 } },
+                            rus = {
+                                "Рюкзак? Не видел никакого. А сколько дал бы хозяин, если б вдруг нашёлся?",
+                                "Нет, не припомню. Там травы по пояс. А он дорогой? Ну, тебе, в смысле, сколько не жалко?",
+                                "Не было там ничего. Хотя могу сходить, глянуть. Что мне с этого будет?",
+                            },
+                            eng = {
+                                "A pack? Didn't see any. And what would the owner give, if it happened to turn up?",
+                                "No, don't recall one. The grass is waist high there. Is it worth much? I mean, how much would you spare?",
+                                "There was nothing there. I could go and take a look, though. What's in it for me?",
+                            },
+                            voices = {
+                                { as = { faction = {"bandit"} },
+                                  rus = {
+                                      "Кто поднял, того и вещь. Но поспрашивать могу. За треть.",
+                                      "Рюкзак, говоришь. Не видал. Есть у меня люди, могут поискать, им треть.",
+                                  },
+                                  eng = {
+                                      "Whoever picked it up, it's his. But I can ask around. For a third.",
+                                      "A pack, you say. Haven't seen it. I've got people who could look, that'd be a third for them.",
+                                  } },
+                                { as = { rank = "novice" },
+                                  rus = {
+                                      "Нет. То есть был какой-то, но я не знаю чей. А тут нашедшему платят?",
+                                      "Не видел. Ну, видел. Зелёный, да. Мне за него что-нибудь полагается?",
+                                  },
+                                  eng = {
+                                      "No. I mean, there was one, but I don't know whose. Do they pay the finder here?",
+                                      "I didn't see it. Well, I did. Green, yes. Do I get anything for it?",
+                                  } },
+                            },
+                            does = { {"tie", "victim", "witness", -10} },
+                        },
+                        {
+                            to = "victim", after = {"3m", "20m"},
+                            rus = {
+                                "Лежал у стены, когда я уходил. Туда не полезу, извини. Могу показать, откуда видно.",
+                                "Видел, у стены, зелёный. Никто при мне не трогал. Я тебе место покажу, с пригорка его видать. Дальше сам.",
+                                "Там он, у самой стены. Внутрь не пойду, хоть режь. А с дороги покажу, куда смотреть.",
+                            },
+                            eng = {
+                                "It was lying by the wall when I left. I'm not going in there, sorry. I can show you where you can see it from.",
+                                "I saw it, by the wall, green. Nobody touched it while I was there. I'll show you a hillock you can see it from. The rest is yours.",
+                                "It's there, right by the wall. I'm not going in, not for anything. But I'll show you from the road where to look.",
+                            },
+                            voices = {
+                                { as = { faction = {"army", "dolg"} },
+                                  rus = {
+                                      "Подтверждаю, зелёный рюкзак, у стены. Когда уходил, лежал. Видно его со стороны дороги, в бинокль.",
+                                      "Был такой. Зелёный, у стены лежал, когда я снимался. С дороги просматривается, метров сто пятьдесят.",
+                                  },
+                                  eng = {
+                                      "Confirmed, a green pack, by the wall. It was there when I left. You can see it from the road, with binoculars.",
+                                      "There was one. Green, lying by the wall when I moved off. It's visible from the road, a hundred and fifty metres.",
+                                  } },
+                                { as = { rank = {"veteran", "master"} },
+                                  rus = {
+                                      "Лежит. Подожди три дня. Потом вместе сходим.",
+                                      "У стены он, никуда не денется. Дня три потерпи, пусть там уляжется. Сходим вдвоём.",
+                                  },
+                                  eng = {
+                                      "It's there. Wait three days. Then we'll go together.",
+                                      "It's by the wall, it won't run away. Wait three days or so, let things settle. We'll go, the two of us.",
+                                  } },
+                            },
+                            does = { {"tie", "victim", "witness", 8} },
+                        },
+                    },
+                },
+            },
+            {   -- a man who lives by what is left
+                who = "reader", to = "witness", after = {"4m", "25m"}, when = { reader = { greed = 10 }, chance = 60 },
+                rus = {
+                    "А что там осталось лежать? Я прямо спрашиваю, намокнет же. Или уже прошёлся кто?",
+                    "И добро, значит, валяется? Дождь пойдёт, всё пропадёт. Никто туда ещё не ходил?",
+                    "Меня другое интересует. Стволы там, рюкзаки, это всё лежит? Лазил уже кто-нибудь?",
+                },
+                eng = {
+                    "And what's left lying there? I'm asking straight out, it'll only get wet. Or has someone been through it?",
+                    "So there's stuff lying about? It'll rain and it'll all go to waste. Has nobody been there yet?",
+                    "I'm interested in something else. Guns, packs, is all that lying there? Has anybody been through it?",
+                },
+                voices = {
+                    { as = { faction = {"bandit"} },
+                      rus = {
+                          "А вещички теперь чьи? Люди могли бы присмотреть, пока чужие не набежали.",
+                          "Слышь, а барахло там осталось? Мы бы его прибрали, чтоб не мокло. Чисто из уважения.",
+                      },
+                      eng = {
+                          "And the goods, whose are they now? People could look after them, before strangers turn up.",
+                          "Hey, is there any stuff left there? We'd take it in so it doesn't get wet. Purely out of respect.",
+                      } },
+                    { as = { faction = {"army", "dolg"} },
+                      rus = {
+                          "Оружие и гильзы на месте остались? Спрашиваю для склада, естественно.",
+                          "Уточните, что там брошено. Стволы, патроны, гильзы. Это на учёт, сам понимаешь.",
+                      },
+                      eng = {
+                          "Were any weapons and cases left there? I'm asking for the store, naturally.",
+                          "Tell me exactly what was left there. Guns, rounds, cases. It's for the inventory, you understand.",
+                      } },
+                    { as = { faction = {"ecolog"} },
+                      rus = {
+                          "Простите за вопрос, а дозиметр там ни у кого не остался? Исправный. Всё остальное я бы и трогать не стал.",
+                          "Говорят, в таких местах попадаются исправные дозиметры. Это правда? Меня больше ничего не интересует, поверьте.",
+                      },
+                      eng = {
+                          "Forgive me for asking, but was there a dosimeter left there? A working one. I wouldn't touch anything else.",
+                          "They say one finds working dosimeters in such places. Is that true? I'm interested in nothing else, believe me.",
+                      } },
+                    { as = { rank = "novice" },
+                      rus = {
+                          "Я ничего такого, но куртка у меня совсем всё. Там какая-нибудь не лежит?",
+                          "Вы только не подумайте. У меня куртка развалилась, рукав на скотче. Может, там есть ничья?",
+                      },
+                      eng = {
+                          "I don't mean anything by it, but my jacket's had it. There wouldn't be one lying there?",
+                          "Don't think badly of me. My jacket's fallen apart, the sleeve's held on with tape. Maybe there's one there that's nobody's?",
+                      } },
+                },
+                lines = {
+                    {
+                        {
+                            to = "reader", after = {"2m", "15m"}, when = { witness = { greed = 15 } },
+                            rus = {
+                                "Половина моя, я первый увидел. Подходи ко мне, как рассветёт, сходим. И не пиши тут больше.",
+                                "Пополам, и идём вместе, когда светло. Давай ко мне. Всё, в сети об этом молчок.",
+                                "Есть там кое-что. Делим поровну, место покажу. Приходи, с утра пойдём. Мешков возьми побольше.",
+                            },
+                            eng = {
+                                "Half of it's mine, I saw it first. Come over, we'll go when it's light. And no more writing here.",
+                                "Fifty-fifty, and we go together, in daylight. Come to me. And not a word about it on the net.",
+                                "There's a thing or two there. We split it even, I'll show you the place. Come over, we go in the morning. Bring plenty of sacks.",
+                            },
+                            voices = {
+                                { as = { faction = {"bandit"} },
+                                  rus = {
+                                      "Треть старшему, остальное пополам. Мешок захвати.",
+                                      "Третью часть наверх отдаём, дальше делим. Подгребай ко мне, и мешок возьми покрепче.",
+                                  },
+                                  eng = {
+                                      "A third goes to the boss, the rest we split. Bring a sack.",
+                                      "We hand a third upstairs, then we share. Come on over, and bring a good strong sack.",
+                                  } },
+                                { as = { rank = "novice" },
+                                  rus = {
+                                      "Я бы с вами пошёл. Один боюсь. Только можно мне сначала куртку?",
+                                      "А меня возьмёте? Я место знаю. Мне много не надо, куртку бы. Можно я первый выберу?",
+                                  },
+                                  eng = {
+                                      "I'd come with you. I'm scared to go alone. Only, could I have a jacket first?",
+                                      "Will you take me? I know the place. I don't need much, just a jacket. Can I choose first?",
+                                  } },
+                            },
+                            does = { {"visit", "reader", "witness"}, {"tie", "reader", "witness", 5} },
+                        },
+                        {
+                            to = "reader", after = {"3m", "20m"},
+                            rus = {
+                                "Иди и смотри сам, если не стыдно. Мне больше не пиши.",
+                                "Там людей положить могли, а тебе шмотки. Сам иди. Я тебе больше не отвечаю.",
+                                "Сходи посмотри, раз совести хватает. И всё, разговор окончен.",
+                            },
+                            eng = {
+                                "Go and look yourself, if you're not ashamed. Don't write to me again.",
+                                "People could have been killed there, and you want rags. Go yourself. I'm not answering you any more.",
+                                "Go and take a look, if you've got the nerve. And that's it, end of conversation.",
+                            },
+                            voices = {
+                                { as = { faction = {"bandit"} },
+                                  rus = {
+                                      "Там не твоё лежит. За такое раньше спрашивали, забыл?",
+                                      "Чужое это. В старое время тебя бы за такой вопрос уже позвали поговорить.",
+                                  },
+                                  eng = {
+                                      "What's lying there isn't yours. People used to answer for that, have you forgotten?",
+                                      "That's other people's. In the old days they'd have called you in for a talk over a question like that.",
+                                  } },
+                                { as = { faction = {"army", "dolg"} },
+                                  rus = {
+                                      "За мародёрство отвечают отдельно. Назовите фамилию, я запишу.",
+                                      "Это называется мародёрство. Фамилия ваша как? По буквам, пожалуйста.",
+                                  },
+                                  eng = {
+                                      "Looting is dealt with separately. Give me your surname, I'll write it down.",
+                                      "That's called looting. What's your surname? Spell it, please.",
+                                  } },
+                            },
+                            does = { {"tie", "witness", "reader", -9} },
+                        },
+                    },
+                },
+            },
         },
     },
+
+    face = { rus = "$in_person", eng = "$in_person" },
 }

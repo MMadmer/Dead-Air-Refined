@@ -1,0 +1,77 @@
+-- A novice thanks the man who led him last week for the fourth time and wants something.
+return {
+    story = 1,
+    loud = 35,
+    cast = {
+        client = { faction = {"stalker"}, rank = "novice" },
+        guide = { faction = {"stalker"}, rank = {"veteran", "master"}, no = { with = "client" } },
+    },
+    lines = {
+        { to = "guide",
+            rus = "Ещё раз спасибо за прошлую неделю. Я всем рассказал, как ты меня за воротник оттащил. Вот хороший человек, мужики!",
+            eng = "Thanks again for last week. I've told everyone how you hauled me back by the collar. Now there's a good man, lads!" },
+        {
+            who = "guide", to = "client", after = {"10m", "35m"},
+            rus = "Ты мне это третий раз уже говоришь, а я за переход деньги взял, и всё.",
+            eng = "You've told me that three times already, and I got paid for the crossing, that's all.",
+            voices = {
+                { as = { calling = {"guide"} },
+                    rus = "Воротник в цену входит, так что ты лучше сапоги подшей.",
+                    eng = "The collar's included in the price, so you'd better get your boots mended." },
+            },
+        },
+        { to = "guide", after = {"1m", "3m"},
+            rus = "Да нет, ну правда. Я всем рассказал. Все теперь спрашивают, кто это был.",
+            eng = "No, really. I've told everyone. Now they all want to know who it was." },
+        { who = "guide", to = "client", after = {"3m", "9m"},
+            rus = "Тебе чего надо?",
+            eng = "What do you need?" },
+        { to = "guide", after = {"1m", "2m"},
+            rus = "Да ничего. Просто если вдруг пойдёшь той дорогой на днях...",
+            eng = "Nothing. Just if you happen to go that way one of these days..." },
+        { who = "guide", to = "client", after = {"2m", "7m"},
+            rus = "Восемьсот, как и было.",
+            eng = "Eight hundred, same as before." },
+        { to = "guide", after = {"3m", "10m"},
+            rus = "Я думал, мы теперь вроде как свои. Я бы оба рюкзака понёс.",
+            eng = "I thought we were sort of friends now. I'd carry both packs." },
+        {
+            {   -- he has taken to the boy
+                who = "guide", to = "client", after = {"8m", "25m"}, when = { guide = { greed = {-100, 0} } },
+                rus = "Ладно, неси. Завтра до света. Только не благодари, а то развернусь.",
+                eng = "Fine, carry it. Tomorrow before light. Just don't thank me, or I'll turn round.",
+                does = { {"join", "client", "guide"}, {"tie", "client", "guide", 15} },
+                lines = {
+                    { to = "guide", after = {"1m", "2m"},
+                        rus = "Спаси... а, нет. Понял. Молчу.",
+                        eng = "Tha... ah, no. Got it. Keep quiet." },
+                },
+            },
+            {   -- his feet hurt, but the boy will go in any case
+                who = "guide", to = "client", after = {"8m", "25m"}, when = { guide = { loyalty = 0 } },
+                rus = "На этой неделе никуда не пойду, ноги. Записывай: держись столбов, к воде не суйся, на низине болт бросай.",
+                eng = "I'm going nowhere this week, my feet are done. Write this down: keep to the poles, never go by the water, throw a bolt at the dip.",
+                does = { {"tie", "client", "guide", 8}, {"remember", "helped", "guide", "client"} },
+                lines = {
+                    { to = "guide", after = {"3m", "9m"},
+                        rus = "Записал. Столбы-то с какой стороны?",
+                        eng = "Written down. Which side are the poles on?" },
+                    { who = "guide", to = "client", after = {"2m", "6m"},
+                      rus = "Ты там шёл. Слева. И давай до следующей недели, а?",
+                      eng = "You walked there. On the left. And let's leave it till next week, all right?" },
+                },
+            },
+            {   -- business is business
+                who = "guide", to = "client", after = {"3m", "9m"},
+                rus = "Знакомство знакомством, а четыреста сейчас и четыреста там. Не устроит, ищи другого.",
+                eng = "Being acquainted doesn't fill my pockets. Four hundred now and four hundred there. If that doesn't suit you, find somebody else.",
+                does = { {"tie", "client", "guide", -9} },
+                lines = {
+                    { to = "guide", after = {"5m", "20m"},
+                        rus = "Ладно, я подумаю, может, и наскребу.",
+                        eng = "Fine, I'll think about it, maybe I can scrape it together." },
+                },
+            },
+        },
+    },
+}

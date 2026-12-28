@@ -1,0 +1,60 @@
+-- A loner and a bandit learn that both have been sleeping by the same stove for months, and neither gives the place up.
+return {
+    story = 1,
+    loud = 45,
+    cast = {
+        bandit = { faction = {"bandit"}, days = 20 },
+        loner = { faction = {"stalker"}, days = 30, no = { with = "bandit" } },
+    },
+    lines = {
+        {
+            rus = "Народ, кто в старой котельной у печки барахло держал, ищите его во дворе. Место с зимы моё.",
+            eng = "Everyone, whoever kept his rags by the stove in the old boiler house, look for them out in the yard. That place has been mine since winter." },
+        { who = "loner", to = "bandit", after = {"3m", "9m"},
+          rus = "Эта подстилка моя. Я на ней с осени. Кто тебе разрешил её трогать?",
+          eng = "That mattress is mine. I've slept on it since autumn. Who said you could touch it?" },
+        { to = "loner", after = {"1m", "4m"},
+          rus = "Я там дверь навесил, трубу жестью обшил. Кто хозяин, если не я?",
+          eng = "I hung the door there, patched the pipe with tin. So who's the owner if not me?" },
+        { who = "loner", to = "bandit", after = {"2m", "6m"},
+          rus = "Так она от твоей жести и дымит. А дрова кто колол? Я колол, а ты жёг.",
+          eng = "So it's your tin that makes it smoke. And who chopped the wood? I chopped it and you burned it." },
+        { to = "loner", after = {"3m", "8m"},
+          rus = "Я думал, дрова там всегда лежали. А шесть картох под половицей? Кто ел?",
+          eng = "I thought that wood had always been there. And the six potatoes under the floorboard? Who ate them?" },
+        { who = "loner", to = "bandit", after = {"10m", "25m"},
+          rus = "Четыре. Две сгнившие были. Я тебе сигареты на трубе оставил. Я не вор.",
+          eng = "Four. Two were rotten. I left you cigarettes on the pipe. I'm no thief." },
+        {
+            {   -- not greedy: they share it
+                to = "loner", after = {"4m", "12m"}, when = { bandit = { greed = {-100, 20} } },
+                rus = "Сигареты твои скурил, думал, забыл кто. Давай по очереди: кто уходит, тот дров на следующего колет.",
+                eng = "I smoked those cigarettes, thought somebody'd forgotten them. Let's take turns: whoever leaves chops wood for the next one.",
+                does = { {"tie", "bandit", "loner", 10} },
+                lines = {
+                    { who = "loner", to = "bandit", after = {"2m", "8m"},
+                        rus = "Погоди. Где подстилка моя лежит?",
+                        eng = "Hang on. Where's my mattress now?" },
+                    { to = "loner", after = {"1m", "4m"},
+                      rus = "Да внутри. Вчера сам занёс, на улице сырела. Ну занёс и занёс.",
+                      eng = "It's inside. I took it back in yesterday, it was getting damp out there. So I took it in, so what." },
+                },
+            },
+            {   -- greedy: he wants rent
+                to = "loner", after = {"4m", "12m"},
+                rus = "Ладно, спи. Только за место платить надо: две пачки сигарет в неделю. По-людски ведь.",
+                eng = "Fine, sleep there. But the place costs: two packs of smokes a week. That's a decent price.",
+                does = { {"tie", "loner", "bandit", -18} },
+                lines = {
+                    { who = "loner", to = "bandit", after = {"5m", "15m"},
+                      rus = "У меня дверца от печки в рюкзаке. Снял, когда тебя там не было. Топи без неё.",
+                      eng = "I've got the little stove door in my rucksack. Took it off when you weren't there. Heat the place without it." },
+                    { to = "loner", after = {"1m", "3m"},
+                        rus = "Так вот кто дверцу снял! Верни, слышь. Хрен с ними, с пачками.",
+                        eng = "So that's who took the stove door! Give it back, you hear? Forget the damn smokes.",
+                      does = { {"tie", "bandit", "loner", -8} } },
+                },
+            },
+        },
+    },
+}

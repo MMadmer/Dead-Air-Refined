@@ -116,7 +116,9 @@ public:
     xr_vector<Term> terms;
     xr_vector<Effect> effects;
     xr_vector<Stir> stirs;
+    xr_vector<Voice> voices;
     xr_vector<std::pair<xr_string, Languages>> lines; // of each remark: its name in the story and its texts
+    xr_vector<std::pair<xr_string, Languages>> manners; // the same of each voice
     xr_vector<Role> roles;
     xr_vector<Part> parts;
     xr_vector<std::pair<xr_string, Languages>> asides; // `face`, `thanks`
@@ -278,6 +280,7 @@ private:
     bool deed(const LuaValue& value);
     bool stir(const LuaValue& value);
     bool line(const LuaValue& value, u8 step, const xr_string& label);
+    bool voices_of(const LuaValue& value, const xr_string& label, Remark& remark);
     bool step_of(const LuaValue& value, u8 step, const xr_string& label);
     bool lines_from(const LuaValue& value, const xr_string& label);
     bool words(const xr_string& language, const LuaValue& value, Languages& to);
@@ -361,7 +364,9 @@ bool Reader::of_somebody(const LuaValue& table, const u8 a, const bool no)
                 if (!name(key, value.arr[0], find, from) || !name(key, value.arr[1], find, to))
                     return false;
             }
-            else if (!name(key, value, find, from))
+            else if (name(key, value, find, from))
+                to = from;
+            else
                 return false;
             term.least = from;
             term.most = to;
@@ -799,6 +804,46 @@ bool Reader::put_together(const LuaValue& value)
     return true;
 }
 
+// { { as = { faction = {"bandit"} }, rus = "...", eng = "..." }, ... }: other words of a line for whoever is such a one.
+bool Reader::voices_of(const LuaValue& value, const xr_string& label, Remark& remark)
+{
+    if (!is_table(value) || value.arr.empty() || !value.keys.empty() || value.arr.size() > 32)
+        return fail("'voices' is a list of { as = { ... }, rus = \"...\", eng = \"...\" }, 32 at most");
+    remark.first_voice = u16(voices.size());
+    remark.voices = u8(value.arr.size());
+    for (size_t i = 0; i < value.arr.size(); ++i)
+    {
+        const LuaValue& one = value.arr[i];
+        const xr_string name = label + "~" + xr_string(std::to_string(i + 1).c_str());
+        where = name;
+        if (!is_table(one) || !one.arr.empty())
+            return fail("a voice is written { as = { ... }, rus = \"...\", eng = \"...\" }");
+        Voice voice{.first_term = u16(terms.size())};
+        Languages texts;
+        for (size_t k = 0; k < one.keys.size(); ++k)
+        {
+            const xr_string& key = one.keys[k];
+            if (key == "as" ? !of_somebody(one.vals[k], remark.role, false) :
+                    key == "when" ? !when(one.vals[k]) :
+                    is_language(key) ? !words(key, one.vals[k], texts) :
+                                       !fail("a voice has no '", key, "'"))
+                return false;
+        }
+        if (!counted(voice.first_term, voice.terms))
+            return false;
+        if (!voice.terms)
+            return fail("whose voice is it? 'as' says who speaks so, 'when' what else is asked");
+        if (texts.empty())
+            return fail("nothing is said: rus = \"...\", eng = \"...\"");
+        for (const auto& [language, variants] : texts)
+            voice.words.count = std::max(voice.words.count, u8(variants.size()));
+        voices.push_back(voice);
+        manners.emplace_back(name, std::move(texts));
+    }
+    where = label;
+    return true;
+}
+
 bool Reader::line(const LuaValue& value, const u8 step, const xr_string& label)
 {
     if (!is_table(value))
@@ -849,7 +894,7 @@ bool Reader::line(const LuaValue& value, const u8 step, const xr_string& label)
             if (!when(field))
                 return false;
         }
-        else if (key == "does" || key == "stirs")
+        else if (key == "does" || key == "stirs" || key == "voices")
             continue; // after everything else: their conditions lie apart
         else if (key == "lines")
         {
@@ -890,6 +935,8 @@ bool Reader::line(const LuaValue& value, const u8 step, const xr_string& label)
         if (one ? !stir(*doing) : !std::ranges::all_of(doing->arr, [&](const LuaValue& each) { return stir(each); }))
             return false;
     }
+    if ((doing = value.get("voices")) && !voices_of(*doing, label, remark))
+        return false;
     remark.effects = u8(effects.size() - remark.first_effect);
     remark.stirs = u8(stirs.size() - remark.first_stir);
     if (remark.tells && !story.on)
@@ -1215,7 +1262,16 @@ xr_string name_of(const Source& source, const LuaValue& data)
 void append(Rules& rules, Reader& read)
 {
     const auto beyond = [](const auto& rows) { return u16(rows.size()); };
-    const u16 terms = beyond(rules.terms), effects = beyond(rules.effects), stirs = beyond(rules.stirs);
+    const u16 terms = beyond(rules.terms), effects = beyond(rules.effects), stirs = beyond(rules.stirs),
+              voices = beyond(rules.voices);
+    // The texts of a line or of a voice, by their names.
+    const auto told = [&](const xr_string& label, Languages& texts, Words& words) {
+        words.first = u32(rules.texts.size());
+        const xr_string line = read.story.name + "/" + label;
+        for (u32 variant = 0; variant < words.count; ++variant)
+            rules.texts.push_back(line + "/" + xr_string(std::to_string(variant + 1).c_str()));
+        s_texts.lines[line] = std::move(texts);
+    };
     if (!read.event.empty())
     {
         const auto known = std::ranges::find(rules.events, read.event);
@@ -1232,17 +1288,20 @@ void append(Rules& rules, Reader& read)
         remark.first_term = u16(remark.first_term + terms);
         remark.first_effect = u16(remark.first_effect + effects);
         remark.first_stir = u16(remark.first_stir + stirs);
-        remark.words.first = u32(rules.texts.size());
-        const xr_string line = read.story.name + "/" + read.lines[i].first;
-        for (u32 variant = 0; variant < remark.words.count; ++variant)
-            rules.texts.push_back(line + "/" + xr_string(std::to_string(variant + 1).c_str()));
-        s_texts.lines[line] = std::move(read.lines[i].second);
+        remark.first_voice = u16(remark.first_voice + voices);
+        told(read.lines[i].first, read.lines[i].second, remark.words);
+    }
+    for (size_t i = 0; i < read.voices.size(); ++i)
+    {
+        read.voices[i].first_term = u16(read.voices[i].first_term + terms);
+        told(read.manners[i].first, read.manners[i].second, read.voices[i].words);
     }
     for (Stir& stir : read.stirs)
         stir.first_term = u16(stir.first_term + terms);
     rules.terms.insert(rules.terms.end(), read.terms.begin(), read.terms.end());
     rules.effects.insert(rules.effects.end(), read.effects.begin(), read.effects.end());
     rules.stirs.insert(rules.stirs.end(), read.stirs.begin(), read.stirs.end());
+    rules.voices.insert(rules.voices.end(), read.voices.begin(), read.voices.end());
     rules.remarks.insert(rules.remarks.end(), read.remarks.begin(), read.remarks.end());
     for (auto& [which, texts] : read.asides)
         s_texts.lines[read.story.name + "/" + which] = std::move(texts);
@@ -1256,7 +1315,7 @@ bool full(const Rules& rules, const Reader& read)
     constexpr size_t most = 0xffff;
     return rules.stories.size() + 1 > 4096 || rules.terms.size() + read.terms.size() > most ||
         rules.effects.size() + read.effects.size() > most || rules.stirs.size() + read.stirs.size() > most ||
-        rules.remarks.size() + read.remarks.size() > most;
+        rules.voices.size() + read.voices.size() > most || rules.remarks.size() + read.remarks.size() > most;
 }
 
 // ---- how a line reads -----------------------------------------------------------------------------------------------
@@ -1316,6 +1375,7 @@ void Read(Rules& rules, const std::span<const Source> sources, xr_vector<xr_stri
     rules.terms.clear();
     rules.effects.clear();
     rules.stirs.clear();
+    rules.voices.clear();
     rules.events.clear();
 
     const auto say = [&](const Source& source, const xr_string& error) {

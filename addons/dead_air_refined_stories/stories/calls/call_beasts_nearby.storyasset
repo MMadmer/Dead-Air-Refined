@@ -1,0 +1,446 @@
+-- Beasts have settled next door, and sleepless neighbours collect the pay of whoever will clear the lair, all but one, who hears nothing.
+return {
+    story = 1,
+    call = "nest",
+    pay = 35,
+    loud = 45,
+    rest = "3d",
+    cast = {
+        asker = { purse = 800 },
+        second = { later = true, with = "asker", purse = 200 },
+        miser = { later = true, with = "asker", greed = 15 },
+    },
+    lines = {
+        {
+            rus = {
+                "$beasts завелись $place, прямо под боком. Которую ночь не спим. Скинулись, вышло $money. Кто сходит?",
+                "Мужики, $place поселились $beasts. Воют, скребут, мы глаз не сомкнули. $money тому, кто их уберёт.",
+                "Кому деньги нужны? Есть $money, со всех собирали. $place $beasts засели, рядом спать невозможно.",
+                "Тут $beasts $place, нам каждый шорох слышно. Даём $money, только чтобы сегодня. Есть охотники?",
+            },
+            eng = {
+                "We've got $beasts $place, right next door. Nobody's slept for nights. We passed the cap and got $money. Who'll go in?",
+                "Guys, $beasts moved in $place. Howling, scratching, we can't get any sleep. $money for whoever gets rid of them.",
+                "Who needs money? There's $money, we all put in. $beasts settled $place and there's no sleeping next to that.",
+                "There's $beasts $place, we can hear every move. We'll give $money, but it has to be today. Any takers?",
+            },
+            voices = {
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                    rus = {
+                        "$beasts $place засели, пацаны уже друг на друга кидаются с недосыпу. $money башляем. Кто смелый?",
+                        "Слышьте, $place $beasts, всю ночь воют. Вчера один наш с перепугу свою куртку прострелил. $money, кто уберёт.",
+                    },
+                    eng = {
+                        "$beasts $place, and the boys are at each other's throats from no sleep. We're paying $money. Who's got the guts?",
+                        "Listen, $beasts $place, howling all night. Yesterday one of ours got jumpy and shot his own jacket. $money to clear them out.",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Люди добрые, в мои годы спать надо, а $place $beasts голосят. Собрали $money. Кто возьмётся?",
+                        "Возраст у меня, без сна никак. $beasts $place, через стенку всё слышно. Братва $money собрала. Кому прогуляться не лень?",
+                    },
+                    eng = {
+                        "Good people, a man my age needs his sleep, and $beasts are singing $place. We put $money together. Who'll take it on?",
+                        "I'm at an age where I need my sleep. $beasts $place, you hear it through the wall. The boys raised $money. Anyone fancy a walk?",
+                    } },
+                { as = { faction = {"army"} },
+                    rus = {
+                        "Просили подмогу, сказали, справляйтесь сами. $beasts $place, под самым забором. Скинулись с получки, $money. Кто пойдёт?",
+                        "$place $beasts, взвод не спит. Подкрепления не дали. Даём $money из своих, кому надо?",
+                        "Нам в усилении отказали, а $beasts $place каждую ночь орут. С жалованья собрали $money, выручайте.",
+                    },
+                    eng = {
+                        "We asked for support, got told to handle it. $beasts $place, right by the fence. We chipped in from our pay, $money. Who'll go?",
+                        "$beasts $place, the platoon's not sleeping. No support for us. We're giving $money of our own, anyone want it?",
+                        "They turned down our request, and $beasts are yelling $place every night. We got $money together from our wages, help us out.",
+                    } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "$place $beasts, рядом с расположением. Послать некого, все в нарядах. Неловко, но собрали $money. Кто возьмётся?",
+                        "Положено самим, я знаю, но людей нет. $beasts $place, отдаём $money. Кто может помочь?",
+                    },
+                    eng = {
+                        "$beasts $place, next to our position. Nobody to send, they're all on duty. It's awkward, but we've raised $money. Who'll take it?",
+                        "We're supposed to do it ourselves, I know, but I haven't got the men. $beasts $place, we're offering $money. Who can help?",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "У нас каждую ночь концерт, и выйти нельзя. $beasts $place. Даём $money за тишину.",
+                        "Кто любит живую музыку? $beasts $place, начинают в полночь и без перерыва. $money, чтобы помолчали.",
+                    },
+                    eng = {
+                        "We've got a concert every night and you can't walk out. $beasts $place. $money for some quiet.",
+                        "Anyone into live music? $beasts $place, on at midnight, no interval. $money to give us a bit of quiet.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                    rus = {
+                        "Коллеги, $place обитают $beasts. Я вёл таблицу их воя, данных достаточно. Вознаграждение $money.",
+                        "Наблюдения за воем завершены, шесть листов. $beasts $place, совсем рядом, а мы не спим. Заплатим $money. Кто возьмётся?",
+                    },
+                    eng = {
+                        "Colleagues, there are $beasts $place. I've kept a table of the howling and we have ample data. The reward is $money.",
+                        "Observation of the howling is complete, six sheets. $beasts are $place, very close, and we can't sleep. We'll pay $money. Any volunteers?",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Я сначала думал, это ветер. А это $beasts, $place, совсем рядом! Мы все скинулись, $money. Кто-нибудь умеет с ними?",
+                        "Я думал, ветер воет, а там $beasts. $place, через дорогу от нас. Далеко они ходят? Собрали $money, приходите.",
+                        "Мне говорили, ветер, спи. Какой ветер, там $beasts $place! Даём $money, я тоже вложился. Сходите, а?",
+                    },
+                    eng = {
+                        "I thought it was the wind at first. It's $beasts, $place, really close! We all chipped in, $money. Can anybody deal with them?",
+                        "I figured it was wind, and it's $beasts. $place, just across from us. Do they go far? We've got $money, please come.",
+                        "They told me it's the wind, go to sleep. Some wind, it's $beasts $place! We're giving $money, some of it's mine. Please go?",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                    rus = {
+                        "Сам бы сходил, да колено не гнётся. $beasts $place, никто не спит. $money собрали. Кто помоложе?",
+                        "Было бы колено целое, я бы вас не звал. $place $beasts. $money уже на столе лежит.",
+                    },
+                    eng = {
+                        "I'd go myself, but my knee won't bend. $beasts $place, nobody sleeps. We've collected $money. Anyone younger?",
+                        "If my knee was any good I wouldn't be asking. $beasts $place. The $money's on the table already.",
+                    } },
+            },
+        },
+        {
+            who = "second", to = "asker", after = {"5m", "20m"},
+            rus = {
+                "Ещё сотню докину. Только с предрассветной смены меня сними.",
+                "Пиши меня, сотня. А под утро пусть другой дежурит, ладно? Я там в прошлый раз стоя заснул.",
+                "Сотня с меня, мелкими. Но на рассвете меня не будить, с фонарём пусть другой ходит. Договорились?",
+                "Держи ещё сотню. Тушёнку хотел купить, ну да ладно. Утреннюю смену за это с меня снимаешь, да?",
+            },
+            eng = {
+                "I'll put in another hundred. Just take me off the shift before dawn.",
+                "Put me down for a hundred. But somebody else does the watch before morning, okay? Last time I fell asleep on my feet.",
+                "A hundred from me, small notes. But nobody wakes me at dawn, someone else can walk round with the torch. Deal?",
+                "Here's another hundred. I was gonna buy stew with it, but never mind. That gets me off the dawn shift, right?",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Кидаю сотню. А кто пишет, кто сколько дал? Покажешь потом.",
+                        "С меня сотня, не обеднею. Только запишите, кто дал, а кто зажал. У кого бумажка?",
+                    },
+                    eng = {
+                        "There's a hundred. Who's writing down who gave what? You'll show me after.",
+                        "A hundred from me, it won't kill me. Just write down who paid and who's sitting on it. Who's got the list?",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Сотню сдаю. Если они сами уйдут, прошу вернуть.",
+                        "Вношу сотню, отметь. А если они за ночь сами снимутся, деньги назад? Давай сразу оговорим.",
+                    },
+                    eng = {
+                        "Handing in a hundred. If they leave by themselves I want it back.",
+                        "That's a hundred from me, make a note. And if they clear off on their own overnight, do I get it back? Let's settle that now.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Вот сотня, у меня ещё тридцать останется. А они лазить умеют? Я просто сплю наверху.",
+                        "Я тоже дам, сто рублей, это почти всё. А по стенам они могут? У нас окно не закрывается.",
+                    },
+                    eng = {
+                        "Here's a hundred, that leaves me thirty. Can they climb, though? It's just that I sleep on the top bunk.",
+                        "I'll give too, a hundred, that's nearly all I have. Can they do walls? Our window doesn't shut.",
+                    } },
+            },
+            does = { {"pay", "second", "asker", 100}, {"tie", "asker", "second", 6} },
+        },
+        {
+            who = "miser", to = "asker", after = {"5m", "20m"},
+            rus = {
+                "А я сплю как младенец и ничего не слышу. С чего мне за чужие нервы платить?",
+                "Кто воет? Никто не воет. Лёг, уснул, встал. Вы бы ели на ночь поменьше, и деньги были бы целы.",
+                "Меня не считайте. Как лёг, так до утра и не шевельнулся. У кого бессонница, тот пусть и скидывается.",
+                "Какие ещё деньги? У меня тихо.",
+            },
+            eng = {
+                "I sleep like a baby and don't hear a thing. Why should I pay for other people's nerves?",
+                "Who's howling? Nobody's howling. I lie down, I sleep, I get up. Eat a bit less before bed and you'd save your money.",
+                "Count me out. I lay down and didn't stir till morning. Them that can't sleep can chip in.",
+                "What money? It's quiet where I am.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Я в принципе не против. Но ты людям объясни, за что сбор. За вой? Так я воя не слышал.",
+                        "Растолкуй сначала, на что деньги. Меня вот никто не будил.",
+                    },
+                    eng = {
+                        "I'm not against it in principle. But explain to people what you're collecting for. Howling? I never heard any howling.",
+                        "Tell me first what the money's for. Nobody woke me up.",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Тварями пусть командование занимается. Из моего кармана не положено. И сплю я нормально.",
+                        "Напиши рапорт, выделят людей. А я ночью ничего не слышал.",
+                    },
+                    eng = {
+                        "Beasts are for the command to deal with. Not out of my pocket. And I sleep fine.",
+                        "Write a report and they'll assign someone. I heard nothing last night.",
+                    } },
+            },
+            does = { {"tie", "asker", "miser", -6} },
+        },
+        {
+            {   -- he has heard it after all
+                who = "miser", to = "asker", after = {"30m", "2h"}, when = { miser = { courage = {-100, 5}, purse = 60 } },
+                rus = {
+                    "Слушай, тут под моим окном сейчас что-то скребло. Ладно, полсотни дам. Но чтобы сегодня.",
+                    "Полсотни, и чтобы сегодня. Кто у меня под окном царапался, вы?",
+                    "Короче, полтинник. Под окном кто-то скрёбся, и миски на подоконнике теперь нет. Сегодня сделают или как?",
+                },
+                eng = {
+                    "Listen, something was scratching under my window just now. All right, I'll give you fifty. But it's got to be today.",
+                    "Fifty, and it's got to be today. Who was that scratching under my window, you lot?",
+                    "Okay, fifty. Something was scratching under the window, and now my bowl's gone off the sill. Is it today or what?",
+                },
+                does = { {"pay", "miser", "asker", 50}, {"tie", "asker", "miser", 5} },
+            },
+            {   -- the other one tells what the sleeper is like at night
+                who = "second", to = "miser", after = {"5m", "20m"}, when = { second = { dead = false }, miser = { dead = false } },
+                rus = {
+                    "Спит он. А топор ночью зачем на коленях держал? Я три раза просыпался, всё ты со своим «слышишь, слышишь».",
+                    "Ничего ты не слышишь, ага. А кто вчера с топором у двери сидел и меня каждый час спрашивал, слышно или нет?",
+                    "Топор мой верни, с которым ты вчера у двери сидел. И не буди меня каждый час, слышу я или не слышу.",
+                },
+                eng = {
+                    "Sleeps, does he. So what was the axe on your lap for last night? I woke up three times with your 'hear that, hear that'.",
+                    "You don't hear a thing, sure. So who sat at the door last night with an axe, asking me every hour if I heard it?",
+                    "Give me back my axe, the one you sat at the door with last night. And quit waking me every hour to ask if I hear it.",
+                },
+                does = { {"tie", "second", "miser", -8}, {"tie", "miser", "second", -8} },
+            },
+        },
+    },
+    coming = {
+        {   -- it is his trade
+            to = "asker", when = { helper = { calling = {"hunter"} } },
+            rus = {
+                "Сколько там $beasts.whom, считали? Выходят с какой стороны? Иду один, помощников мне не надо.",
+                "Откуда выходят и во сколько? Сам посмотрю. За мной не ходить.",
+                "Насчёт $beasts.whom. Мелкие есть? Днём показываются? Скоро буду, под ногами у меня не мешаться.",
+            },
+            eng = {
+                "How many $beasts.whom, did anyone count? Which side do they come out? I'm going alone, I don't need helpers.",
+                "Where do they come out and what time? I'll look myself. Nobody follows me.",
+                "About these $beasts.whom. Any young ones? Do they show in daylight? I'll be there soon, keep out from under my feet.",
+            },
+        },
+        {
+            to = "asker",
+            rus = {
+                "За $money берусь. Деньги держите наготове, советов не надо.",
+                "Схожу. $money, как написано, так? Мелкими, крупными, мне всё равно. Только не ходите за мной толпой.",
+                "Ладно, за $money пойду. Фонарь свой, патроны свои. Кто знает, как лучше, пусть сам сначала сходит.",
+                "Беру. Деньги посчитайте заранее. И под руку не подсказывайте.",
+            },
+            eng = {
+                "I'll do it for $money. Keep the cash ready, and no advice.",
+                "I'll go. $money, like it says, right? Small notes, big notes, I don't care. Just don't come after me in a crowd.",
+                "All right, I'll go for $money. My own torch, my own rounds. Anyone who knows better can go in first.",
+                "I'll take it. Count the money beforehand. And no coaching from the back.",
+            },
+            voices = {
+                { as = { tie = { asker = 25 } },
+                    rus = {
+                        "Ради тебя схожу, деньги дело десятое. Но койку мне освободи, я потом сутки спать буду.",
+                        "Мог бы сразу позвать, без шапки по кругу. Выхожу. Койка найдётся?",
+                    },
+                    eng = {
+                        "I'll go for your sake, never mind the money. But clear me a bunk, I'm gonna sleep a whole day after.",
+                        "You could've just called me, without the cap going round. Heading out. Got a bunk for me?",
+                    } },
+                { as = { faction = {"bandit"} },
+                    rus = {
+                        "Согласен. Но $money пересчитать при людях, чтоб потом никто не обиделся. Кто у вас самый честный?",
+                        "Иду. Только бабки пересчитать при свидетелях, до рубля.",
+                    },
+                    eng = {
+                        "Agreed. But count the $money in front of people, so there's no hard feelings later. Who's the honest one among you?",
+                        "Coming. But the cash gets counted with witnesses, to the last rouble.",
+                    } },
+                { as = { faction = {"army", "dolg"} },
+                    rus = {
+                        "Выдвигаюсь. Всем сидеть внутри, пока не скажу.",
+                        "Иду к вам. До моей команды из помещения не выходить, свет погасить. Вопросы есть?",
+                    },
+                    eng = {
+                        "Moving out. Everybody stays inside till I say so.",
+                        "On my way to you. Nobody leaves the building till I give the word, lights off. Any questions?",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "Иду убавить вам громкость, полчаса ещё потерпите. Музыкальные, значит, попались?",
+                        "Ладно, схожу попрошу их потише. Если не поймут, буду громко объяснять. С вас деньги и закурить.",
+                    },
+                    eng = {
+                        "Off to turn the volume down for you, give me another half an hour. Musical lot, are they?",
+                        "Okay, I'll go ask them to keep it down. If they don't get it, I'll explain it loud. You owe me the money and a smoke.",
+                    } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Я пойду! Я про них читал, главное с правильной стороны зайти. А они головой куда спят?",
+                        "Можно я? У меня тетрадка есть, там всё записано. Только не написано, с какой стороны они спят.",
+                    },
+                    eng = {
+                        "I'll go! I've read about them, you have to come in from the right side. Which way do their heads point when they sleep?",
+                        "Can I do it? I've got a notebook, it's all in there. It just doesn't say which side they sleep on.",
+                    } },
+            },
+        },
+    },
+    met = {
+        {
+            who = "second", when = { second = { dead = false }, chance = 50 },
+            rus = {
+                "Всё, тихо у нас. Лежу вот, слушаю, как тихо, и не сплю. Есть кто живой, поговорить?",
+                "Вывели их. Казалось бы, спи. А я уже час на потолок смотрю, там трещина, оказывается.",
+                "Не воет больше никто. Зато теперь слышно, как сосед храпит, раньше я и не знал. Опять не сплю.",
+            },
+            eng = {
+                "That's it, it's quiet. I'm lying here listening to how quiet it is. Anyone up for a talk?",
+                "They're cleared out. You'd think I'd sleep. An hour I've been looking at the ceiling, turns out there's a crack in it.",
+                "Nobody's howling anymore. So now I can hear the man next to me snore, never knew he did. Awake again.",
+            },
+            does = { {"tie", "second", "helper", 8} },
+        },
+        {
+            to = "helper",
+            rus = {
+                "Приходи за деньгами, всё собрано. Там точно никого не осталось? Извини, сижу, а глаза сами...",
+                "Деньги твои, забирай. Ты всех проверил, и в углу? А то я сейчас лягу и всё, меня уже не",
+                "Тихо стало, я аж вышел проверить. Деньги твои под кружкой. Это все были или ещё придут? Если сплю, буди.",
+                "Выспимся наконец, спасибо. Зайди за деньгами, только стучи громче. Они там все, да? Все до одн",
+            },
+            eng = {
+                "Come get your money, it's all here. You're sure there's none left? Sorry, I'm just sitting here and my eyes keep...",
+                "The money's yours, come and take it. You checked them all, the corners too? Because I'm about to lie down and then you won't",
+                "It got so quiet I went out to check. Your money's under the mug. Was that all of them? If I'm asleep, wake me.",
+                "We'll finally get some sleep, thanks. Come by for the money, knock hard. That was all of them, yeah? Every last o",
+            },
+            does = { {"tie", "asker", "helper", 6} },
+        },
+    },
+    cheated = {
+        to = "asker",
+        rus = {
+            "Логово пустое. А деньги, говорят, у другого. У какого другого?",
+            "Выхожу оттуда весь в грязи, а они: мы думали, деньги у него. А он думал, у вас. Так кто платит?",
+            "Один кивает на второго, второй на третьего, третий спит. А $money где? Я не за бесплатно лез.",
+        },
+        eng = {
+            "The lair's empty. And the money, they say, the other fellow's got it. What other fellow?",
+            "I come out covered in muck, and they go, we thought he had the money. And he thought you did. So who's paying?",
+            "One points at the second, the second at the third, the third's asleep. So where's the $money? I didn't go in for free.",
+        },
+    },
+    late = {
+    rus = {
+        "Кто брался, так и не вышел. Или не дошёл, отсюда не видно. Воет всё так же. Кто ещё возьмётся?",
+        "Ждём, а толку нет. Может, передумал человек, хорошо бы. Деньги на месте, есть ещё желающие?",
+        "Обещался один, и нет его. Воют по-прежнему. Кто ещё может сходить? И заодно глянуть, где он там.",
+    },
+    eng = {
+        "The man who took it on never came out. Or never got there, can't see from here. It's howling same as before. Who else?",
+        "We're waiting and nothing. Maybe he changed his mind, I hope so. The money's still here, anyone else?",
+        "One fellow promised and there's no sign of him. Still howling. Who else can go? And see where he's got to.",
+    } },
+    nobody = {
+        rus = {
+            "Деньги, значит, никому не нужны. Дежурим по очереди, список на двери.",
+            "Деньги раздаю обратно, у меня записано. Спать будем по очереди. И не надо мне про больную спину.",
+            "Не пошёл никто. Сидим по двое, по три часа. Себя я в список тоже вписал, так что без криков.",
+        },
+        eng = {
+            "So nobody needs money. We sit up in turns, the list's on the door.",
+            "Giving the money back, I've got it written down. We'll sleep in shifts. And I don't want to hear about anyone's bad back.",
+            "Nobody went. We sit in pairs, three hours each. I'm on the list too, so no shouting.",
+        },
+        stirs = { {"guard", chance = 50} },
+    },
+    stranger = {
+    rus = {
+        "$player туда сходил и вышел. Тихо теперь, а мы всё шёпотом.",
+        "Всё, $player их вывел. Сидим, ужинаем, и никто ложкой не стукнет. Потом вспомнили, что можно.",
+        "Вроде всех вывел $player. Я у наших спрашиваю в полный голос, а они на меня шикают. Отвыкли.",
+    },
+    eng = {
+        "$player went in and came out again. It's quiet now, and we're still whispering.",
+        "That's it, $player cleared them out. We sat there eating and nobody clinked a spoon. Then we remembered we're allowed.",
+        "Looks like $player got them all. I said something out loud and our guys shushed me. Out of practice.",
+    } },
+    parts = {
+        hail = {
+        rus = {
+            "Тихо. Слышишь? Вот, опять. Ты по поводу них пришёл, да?",
+            "Погоди, послушай. Там, за стенкой. Ты из-за этих? Ну слава богу, мы уж не надеялись.",
+            "Не топай. Они сейчас начнут, как раз их время. Ты же к ним, нет?",
+        },
+        eng = {
+            "Shh. Hear that? There, again. You're here about them, right?",
+            "Hold on, listen. There, behind the wall. You've come because of those? Thank God, we'd about given up.",
+            "Don't stomp. They're about to start, it's just their time. You're here for them, aren't you?",
+        },
+            bandit = {
+            rus = {
+                "Вот бабки, видишь? Отсюда смотри, ближе не надо. Сначала работа, потом в руки.",
+                "Деньги есть, вон, в кепке. Трогать пока не надо. Сделаешь, и твои, как люди договорились.",
+            },
+            eng = {
+                "There's the cash, see? Look from there, no need to come closer. Work first, then it's in your hand.",
+                "The money's there, in the cap. No touching yet. Do the job and it's yours, like people agreed.",
+            } },
+            army = {
+            rus = {
+                "Докладываю: твари рядом, выходят после отбоя, числом... а-ах, извини. Числом не знаю сколько.",
+                "Значит, так. Обстановка сложная, личный состав... ой, не могу, зеваю. Короче, вон там они.",
+            },
+            eng = {
+                "Reporting: beasts close by, they come out after lights out, numbering... aah, sorry. Numbering I don't know how many.",
+                "Right then. Situation's difficult, the men are... oh God, can't stop yawning. Anyway, they're over there.",
+            } },
+            dolg = {
+            rus = {
+                "Выход у них вон там, сорок два метра отсюда. Второй в семи от него. Мерил сам, рулеткой.",
+                "Вон туда смотри, метров тридцать прямо. Оттуда и выходят. Сам бы пошёл, да пост не на кого оставить.",
+            },
+            eng = {
+                "They come out over there, forty-two metres from here. The second one's seven from that. Measured it myself, with a tape.",
+                "Look over there, thirty metres straight on. That's where they come out. I'd go, but there's nobody to hold the post.",
+            } },
+            freedom = {
+            rus = {
+                "Вату будешь? Бери, у нас её полпачки осталось. Без неё там уши отвалятся.",
+                "На вату, засунь в уши, чистая. Мы тут все так ходим, потому и орём.",
+            },
+            eng = {
+                "Want some cotton wool? Take it, we've got half a pack left. Your ears will drop off without it.",
+                "Here's cotton wool, stick it in your ears, it's clean. We all go round like that, that's why we shout.",
+            } },
+            ecolog = {
+            rus = {
+                "Возьмите таблицу, здесь вой по часам. Обратите внимание на третий столбец, после двух ночи.",
+                "Прошу, захватите мои записи. Красным отмечено, когда выли хором. Если можно, верните потом.",
+            },
+            eng = {
+                "Do take the table, it's the howling by the hour. Note the third column, after two in the morning.",
+                "Please take my notes along. Red marks where they howled in chorus. I'd like them back, if possible.",
+            } },
+        },
+    },
+    face = { rus = "$hail", eng = "$hail" },
+    thanks = {
+    rus = {
+        "Вот, держи. Тут мелкими, со всех собирали. Двадцать, ещё двадцать, десятка мятая... Извини, зеваю.",
+        "Считай сам, я уже цифр не вижу. Спасибо, пойду лягу.",
+        "Сто, сто двадцать... а-ах. Сто двадцать я говорил? Тут всё, бери, не хватит, скажешь.",
+    },
+    eng = {
+        "Here you go. All small notes, everyone gave. Twenty, another twenty, a crumpled ten... Sorry, I keep yawning.",
+        "Count it yourself, I can't see numbers anymore. Thanks, I'm off to bed.",
+        "A hundred, hundred and twenty... aah. Did I say hundred and twenty? It's all there, take it, tell me if it's short.",
+    } },
+}

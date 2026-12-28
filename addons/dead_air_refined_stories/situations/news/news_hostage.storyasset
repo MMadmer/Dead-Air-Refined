@@ -1,4 +1,4 @@
--- Somebody was taken alive. Said to his own people alone.
+-- Somebody was taken alive. Said to his own people alone, and one of them would like to have a mate of his back for him.
 return {
     story = 1,
     edit = "news_hostage",
@@ -13,6 +13,66 @@ return {
         pal = { later = true, fellow = "captor", no = { with = "captor" } },
     },
 
+    parts = {
+        in_person = {
+            rus = {
+                "Не решили пока с ним. Слушай, у тебя на той стороне знакомых нет? С кем нормально поговорить можно.",
+                "Сидит пока, ничего не решили. Ты никого оттуда не знаешь? Чтоб спокойно договориться.",
+                "Читал, да? Непонятно ещё ничего. Вот бы кто с ихними перетёр, по-тихому. Не знаешь никого?",
+            },
+            eng = {
+                "It's not settled yet. Listen, do you know anyone on the other side? Someone you can talk to properly.",
+                "He's sitting there, nothing's settled. You don't know anyone over there? Just to talk it over quietly.",
+                "You read it? Nothing's clear yet. If only someone would talk to them, on the quiet. Do you know anyone?",
+            },
+            bandit = {
+            rus = {
+                "Гость он и есть гость, никто его не тронет. Про деньги ты тут громко не спрашивай, ладно?",
+                "Сидит человек, кормим, всё по-людски. Только про деньги при нём не надо, он нервничает.",
+            },
+            eng = {
+                "A guest is a guest, nobody's going to touch him. Just don't ask about money out loud here, all right?",
+                "The man's sitting there, we feed him, all decent. Only don't talk money in front of him, it makes him nervous.",
+            } },
+            army = {
+            rus = {
+                "Официально у нас никого нет. Ну сидит один, ест за двоих. Ты этого от меня не слышал.",
+                "Какой пленный? Нету никакого пленного. Ест он, правда, за двоих, повар уже ругается.",
+            },
+            eng = {
+                "Officially we've got nobody. Well, there's one sitting there, eating for two. You didn't hear it from me.",
+                "What prisoner? There's no prisoner. He does eat for two, mind, the cook's swearing already.",
+            } },
+            dolg = {
+            rus = {
+                "С задержанным поступают по правилам. Я вот сижу листаю, по каким. Второй час уже.",
+                "Всё будет по правилам, не переживай. Я их, правда, с обеда ищу.",
+            },
+            eng = {
+                "The detained man is dealt with by the rules. I'm sitting here looking up which ones. Second hour now.",
+                "It'll all go by the rules, don't worry. I've been looking for them since lunch, though.",
+            } },
+            freedom = {
+            rus = {
+                "Да нормальный он мужик, в карты с нами играл. Сотню проиграл и не отдаёт. Дурь какая-то вся эта история.",
+                "Сидит, в карты с нашими режется, анекдоты травит. Глупо всё это. Вот ты бы что с ним сделал?",
+            },
+            eng = {
+                "He's a normal guy, he's been playing cards with us. Lost a hundred and won't pay up. The whole thing's just stupid.",
+                "He sits there playing cards with our lot, telling jokes. It's all so dumb. What would you do with him?",
+            } },
+            killer = {
+            rus = {
+                "В договоре его нет. Пока за него не заплатят, он просто место занимает.",
+                "Живой, под замком. Платить за него пока никто не приходил, место только занимает. Вы насчёт денег?",
+            },
+            eng = {
+                "He's not in the contract. Until someone pays for him, he just takes up space.",
+                "Alive, under lock. Nobody's come to pay for him yet, so he's just taking up space. Is it about the money?",
+            } },
+        },
+    },
+
     lines = {
         {
             rus = { "Опа! Похоже, у нас тут заложник, ребята.",
@@ -25,13 +85,357 @@ return {
                     "You think anybody will pay a ransom for him?", "I do not think your pals are coming back for you.",
                     "See if anybody offers a ransom for this jerk. If not, finish him.",
                     "Let us see if we can shake something out of him." },
+            voices = {
+                { as = { faction = {"bandit"}, rank = {"novice", "experienced"} },
+                  rus = {
+                      "Пацаны, я одного взял! Сам, ну почти. Сколько за такого просят? Куртка на нём хорошая.",
+                      "Слыхали, у нас пленный! Это я его скрутил, если чё. За него дадут чего-нибудь? Куртка на нём дорогая.",
+                  },
+                  eng = {
+                      "Boys, I caught one! By myself, well, nearly. How much do you ask for one like that? He's got a good jacket on.",
+                      "Heard it? We've got a prisoner! I'm the one who took him, by the way. Will they pay anything for him? That's an expensive jacket he's got.",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Гость у нас. Руками не трогать, я сказал. Узнайте тихонько, чей он и кто по нему плакать будет.",
+                      "Человек у нас сидит, не наш. Кормить, не бить. Пусть кто-нибудь узнает, чей он и кто о нём спросит.",
+                  },
+                  eng = {
+                      "We have a guest. Hands off him, I said. Find out quietly whose he is and who'll be crying for him.",
+                      "There's a man sitting here, not one of ours. Feed him, don't hit him. Someone find out whose he is and who'll be asking after him.",
+                  } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "У нас тут пленный. Сержант велел в журнал не писать, а то его по журналу и кормить придётся. А как тогда кормить?",
+                      "Мужики, пленного взяли. Куда его девать-то? Сержант орёт, чтоб без журнала, повар без журнала не кормит.",
+                  },
+                  eng = {
+                      "We've got a prisoner. Sarge says keep him out of the log, or we'll have to feed him by the log. So how do we feed him?",
+                      "Guys, we took a prisoner. Where do we put him? Sarge yells to keep him out of the log, and the cook won't feed him without the log.",
+                  } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "Задержан один. Ругается, фамилию не называет. Прошу двух человек для конвоя, не из новеньких.",
+                      "Задержанный у меня. Документов нет, на все вопросы ругается. Нужен конвой, двое. Кто свободен?",
+                  },
+                  eng = {
+                      "One man detained. He curses, won't give his name. I need two men for the escort, and no new ones.",
+                      "I've got a detained man here. No papers, swears at every question. I need an escort of two. Who's free?",
+                  } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Ну вот, у нас теперь мужик сидит. Пленный типа. Дали ему поесть, а дальше что, кто-нибудь знает?",
+                      "Народ, мы, кажется, человека в плен взяли. Сидит, гитару мою настраивает. Чего с ними вообще делают?",
+                  },
+                  eng = {
+                      "So now we've got a guy sitting here. A prisoner, like. We gave him something to eat, and what comes next, anyone know?",
+                      "Guys, I think we've taken a prisoner. He's sitting here tuning my guitar. What do people do with them?",
+                  } },
+                { as = { faction = {"killer"} },
+                  rus = {
+                      "Один живой. В заказе его не было. Кому нужен, до завтра называйте сумму.",
+                      "Есть лишний человек, живой, целый. Ни в каком заказе его нет. До завтра жду предложений, с цифрой.",
+                  },
+                  eng = {
+                      "One alive. He wasn't in the contract. If you want him, name a sum by tomorrow.",
+                      "I have a spare man, alive, undamaged. He's not in any contract. I'll take offers till tomorrow, with a figure.",
+                  } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Коллеги, у нас тут сидит человек, привязан сетевым кабелем. Я не уверен, что мы имеем на это право.",
+                      "Видите ли, мы его связали кабелем от самописца. Теперь самописец не работает, и человек недоволен. Что дальше?",
+                  },
+                  eng = {
+                      "Colleagues, there's a man sitting here, tied up with a mains cable. I'm not sure we're entitled to do that.",
+                      "You see, we tied him up with the cable of the recorder. Now the recorder doesn't work and the man is upset. What next?",
+                  } },
+                { as = { faction = {"csky"} },
+                  rus = {
+                      "Сидит у нас один из этих. А сухого угла и своим не хватает. Кто с ихними говорить умеет?",
+                      "Взяли одного. Мокрый весь, а сухого места у нас и для своих нет. Кто может с его людьми связаться?",
+                  },
+                  eng = {
+                      "We've got one of them sitting here. There's hardly a dry corner for our own. Who knows how to talk to them?",
+                      "We took one. He's soaked, and we've no dry place even for our own. Who can get in touch with his people?",
+                  } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "Я пленного сторожу. Он воды просит. Давать можно? И разговаривать с ним можно или нельзя?",
+                        "Мужики, меня с пленным оставили. Он пить просит. Можно ему дать? Или с ним вообще не разговаривать?",
+                    },
+                    eng = {
+                        "I'm guarding the prisoner. He's asking for water. Can I give him any? And am I allowed to talk to him?",
+                        "Guys, they've left me with the prisoner. He's asking for a drink. Can I give him one? Or am I not to talk to him at all?",
+                    } },
+                { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Взяли одного, живой. Руки связаны, воды дал. Заберите его кто-нибудь, я двое суток не спал.",
+                      "Пленный у меня. Руки связал, попить дал. Пришлите смену, я уже сидя засыпаю.",
+                  },
+                  eng = {
+                      "We took one alive. Hands tied, I gave him water. Someone take him over, I haven't slept for two days.",
+                      "I've got a prisoner. Tied him up, gave him a drink. Send someone to take over, I'm falling asleep sitting up.",
+                  } },
+            },
         },
         {
-            who = "pal", to = "captor", after = {"2m", "15m"},
-            when = { chance = 50 },
-            rus = { "Обыщи сначала. У таких всегда заначка.", "Воды ему дай. Живой он дороже." },
-            eng = { "Search him first. His kind always has a stash.", "Give him water. He is worth more alive." },
+            who = "pal", to = "captor", after = {"2m", "15m"}, when = { chance = 65 },
+            rus = {
+                "Ты его продавать не спеши. У них наш Генка две недели сидит. Спроси про него. Может, поменяемся?",
+                "Ты с деньгами не торопись. Наш Генка у них, две недели уже. Расспроси этого, а? Обменять бы.",
+                "Слушай, а этот твой случайно про Генку не знает? Его две недели назад забрали. Я к тому, что можно бы один на один.",
+            },
+            eng = {
+                "Don't be in a hurry to sell him. They've had our Genka for two weeks. Ask him about it. Maybe we could swap?",
+                "Don't rush with the money. They've got our Genka, it's been two weeks. Ask this one, will you? We could swap them.",
+                "Listen, does that one of yours know about Genka, by any chance? They took him two weeks ago. I mean, it could be one for one.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Генка наш у них две недели парится. Сменяешь, люди поймут. Возьмёшь деньгами, могут не понять.",
+                      "Ты подумай, у них Генка сидит, две недели уже. Один на один, по-честному. Бабки с кого другого возьмёшь.",
+                  },
+                  eng = {
+                      "Our Genka's been doing time over there for two weeks. Swap him, people will understand. Take money, they might not.",
+                      "Think about it, they've had Genka for two weeks now. One for one, fair and square. You'll get your money somewhere else.",
+                  } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "Генка наш у них, две недели уже. Сменяй по-тихому, а? С бумагами потом разберёмся.",
+                      "Не отдавай его за деньги. Генка наш у них сидит, две недели. Давай обменяем, а бумаги потом напишем.",
+                  },
+                  eng = {
+                      "They've got our Genka, two weeks now. Swap him on the quiet, will you? We'll sort the papers out later.",
+                      "Don't sell him. They've got our Genka, it's been two weeks. Let's swap them and write it up after.",
+                  } },
+                { as = { faction = {"dolg"} },
+                  rus = {
+                      "Предлагаю обмен. Наш Генка у них две недели. Знаю, что не предусмотрено. Можешь запросить?",
+                      "Имею предложение не по уставу. У них две недели сидит наш Генка. Обменять одного на одного. Что скажешь?",
+                  },
+                  eng = {
+                      "I propose an exchange. Our Genka's been with them for two weeks. I know it's not provided for. Can you ask?",
+                      "I have a proposal, not by the book. Our Genka's been in their hands for two weeks. One man for one man. What do you say?",
+                  } },
+                { as = { faction = {"freedom"} },
+                  rus = {
+                      "Чувак, у них же наш Генка сидит, две недели! Давай махнёмся, и всё, без всяких там переговоров.",
+                      "Так это ж удача. Генка у них уже две недели. Меняем, и пусть каждый своего кормит. Ты как?",
+                  },
+                  eng = {
+                      "But they've had our Genka for two weeks! Let's just swap them, no big negotiations.",
+                      "But that's a stroke of luck. They've had Genka for two weeks. We swap, and everyone feeds his own. You in?",
+                  } },
+                { as = { faction = {"killer"} },
+                  rus = {
+                      "У них наш человек, Генка, две недели. Предлагаю один к одному. Расходы на мне.",
+                      "Не продавайте. Генка у них, две недели уже. Меняем один на один, расходы беру на себя.",
+                  },
+                  eng = {
+                      "They have a man of ours, Genka, two weeks. I suggest one for one. Expenses are on me.",
+                      "Don't sell him. They've had Genka for two weeks. One for one, and I'll cover the expenses.",
+                  } },
+                { as = { faction = {"ecolog", "csky"} },
+                  rus = {
+                      "Нас и так мало осталось. Генка у них две недели. Попробуйте обменять, прошу вас. Хотя бы спросите.",
+                      "Подождите с ним, пожалуйста. Генка наш две недели у них сидит. Вдруг согласятся обменять?",
+                  },
+                  eng = {
+                      "There are few enough of us left. They've had Genka for two weeks. Please try to exchange him. At least ask them.",
+                      "Wait with him, please. Our Genka's been with them for two weeks. What if they agree to an exchange?",
+                  } },
+                { as = { rank = "novice" },
+                  rus = {
+                      "А если его на нашего Генку поменять? Он же у них две недели уже. Или так не делают?",
+                      "Можно спросить? Генка же у них, две недели. А этого нельзя отдать, чтоб Генку вернули? Я бы сам отвёл.",
+                  },
+                  eng = {
+                      "What if we swapped him for our Genka? He's been there two weeks now. Or don't people do that?",
+                      "Can I ask something? They've had Genka for two weeks. Couldn't we give them this one and get him back? I'd take him there myself.",
+                  } },
+            },
             does = { {"tie", "pal", "captor", 3} },
+            lines = {
+                {
+                    {   -- money
+                        to = "pal", after = {"3m", "15m"}, when = { captor = { greed = 20 } },
+                        rus = {
+                            "С обмена мне что? Я на этого день потратил и целый магазин. Доплатишь разницу, тогда пожалуйста.",
+                            "Меняться можно, только я в минусе выхожу. День на него ушёл и целый магазин. Кто мне это вернёт, ты?",
+                            "Генку жалко, не спорю. А за этого дают живые деньги. Давай разницу, и меняйся на здоровье.",
+                        },
+                        eng = {
+                            "What do I get out of a swap? This one cost me a day and a whole magazine. Pay the difference and you're welcome.",
+                            "We can swap, only I end up out of pocket. A whole day went on him, and a magazine. Who's paying me back, you?",
+                            "I'm sorry for Genka, no argument. But this one's worth real money. Pay me the difference and swap all you like.",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Дело есть дело. Генке попадаться не надо было. Скинешься, тогда поговорим.",
+                                  "Ты не обижайся, но тут бабки. Генка сам подставился, все знают. Вложись, и решим по-людски.",
+                              },
+                              eng = {
+                                  "Business is business. Genka shouldn't have got caught. Chip in and we'll talk.",
+                                  "No offence, but this is money. Genka walked right into it, everyone knows. Put something in and we'll sort it out.",
+                              } },
+                            { as = { faction = {"army"} },
+                              rus = {
+                                  "За пленного премия положена. А за того, кто сам в плен попал, одни бумаги. Ты доплатишь?",
+                                  "По приказу за живого выплата. А за Генку мне что дадут, выговор? Хочешь меняться, давай из своих.",
+                              },
+                              eng = {
+                                  "There's a bonus for a prisoner. For a man who got himself taken there's only paperwork. Will you make it up to me?",
+                                  "Orders say there's a payment for a live one. And for Genka what do I get, a reprimand? You want a swap, pay it yourself.",
+                              } },
+                            { as = { faction = {"dolg"} },
+                              rus = {
+                                  "За задержанного мне благодарность обещана, в приказе. А за обмен что, рапорт на три листа? Ты писать будешь?",
+                                  "За живого благодарность перед строем. За обмен одна писанина, и ещё неизвестно, как командир посмотрит. Оно мне надо?",
+                              },
+                              eng = {
+                                  "I've been promised a commendation for him, in orders. And for a swap, what, a report three pages long? Will you be writing it?",
+                                  "A live one is a commendation in front of the ranks. A swap is nothing but paperwork, and who knows how the commander takes it. Do I need that?",
+                              } },
+                            { as = { faction = {"killer"} },
+                              rus = {
+                                  "Живой стоит четыре тысячи. Обмен дольше, это ещё две сверху. Оплата завтра.",
+                                  "За живого четыре тысячи. С обменом возни больше, плюс две. Рассчитаться можно завтра.",
+                              },
+                              eng = {
+                                  "A live one is four thousand. A swap takes longer, that's two more on top. Payment tomorrow.",
+                                  "Four thousand for a live one. A swap is more trouble, so plus two. You can settle up tomorrow.",
+                              } },
+                        },
+                        does = { {"tie", "pal", "captor", -14} },
+                        lines = {
+                            {
+                                who = "pal", to = "captor", after = {"5m", "30m"},
+                                rus = {
+                                    "Сколько? Я с ним в тот день был, с Генкой. Соберу. Только не отдавай его сегодня никому.",
+                                    "Говори, сколько. Мы вдвоём тогда шли, я успел уйти, Генка не успел. Дай день, я найду.",
+                                    "Ладно, понял. Цифру назови. Я там был, когда его взяли, понимаешь... День подожди, я соберу.",
+                                },
+                                eng = {
+                                    "How much? I was with him that day, with Genka. I'll get it together. Just don't give him to anyone today.",
+                                    "Say how much. There were two of us that day, I got away and Genka didn't. Give me a day, I'll find it.",
+                                    "All right, I get it. Name the figure. I was there when they took him, you know... Wait one day, I'll collect it.",
+                                },
+                                voices = {
+                                    { as = { faction = {"bandit"} },
+                                      rus = {
+                                          "Люди услышат, на что ты ценник повесил. Ну, говори, сколько.",
+                                          "Я запомню, и другие тоже. Сколько хочешь-то? Только до завтра никому его не отдавай.",
+                                      },
+                                      eng = {
+                                          "People will hear what you've put a price tag on. Well, go on, how much.",
+                                          "I'll remember that, and so will others. So what do you want? Just don't let him go to anyone before tomorrow.",
+                                      } },
+                                    { as = { faction = {"killer"} },
+                                      rus = {
+                                          "Шесть, хорошо. Завтра будут. До завтра никому его не отдавайте, я с Генкой в тот день вместе шёл.",
+                                          "Согласен на шесть. Мне нужен день. Я там был, когда его взяли... Неважно. До завтра держите у себя.",
+                                      },
+                                      eng = {
+                                          "Six, all right. You'll have it tomorrow. Don't give him to anyone before that, I was walking with Genka that day.",
+                                          "I agree to six. I need a day. I was there when they took him... Never mind. Keep him till tomorrow.",
+                                      } },
+                                    { as = { faction = {"dolg"} },
+                                      rus = {
+                                          "Рапорт я сам напишу, и подпись моя будет. Я с ним в тот день был, с Генкой. Только не отправляй этого сегодня никуда.",
+                                          "Все бумаги возьму на себя. Мы вдвоём тогда шли, я отойти успел, а Генка нет. Подожди день, прошу.",
+                                      },
+                                      eng = {
+                                          "I'll write the report myself and sign it. I was with him that day, with Genka. Just don't send this one anywhere today.",
+                                          "I'll take all the papers on myself. There were two of us that day, I got clear and Genka didn't. Wait one day, please.",
+                                      } },
+                                    { as = { purse = {0, 800} },
+                                      rus = {
+                                          "Денег нет сейчас. Часы есть, хорошие, идут. И всё, что в следующий раз заработаю. Подожди день, а?",
+                                          "У меня рублей двести от силы. Возьми часы, остальное потом отдам. Только до завтра не продавай, я прошу.",
+                                      },
+                                      eng = {
+                                          "I've got no money now. I've got a watch, a good one, it runs. And whatever I earn next. Wait a day, will you?",
+                                          "I've got two hundred roubles, tops. Take my watch, the rest I'll pay later. Just don't sell him before tomorrow, I'm asking you.",
+                                      } },
+                                },
+                            },
+                        },
+                    },
+                    {   -- a mate for a mate
+                        to = "pal", after = {"4m", "25m"},
+                        rus = {
+                            "Спросил уже. Живой Генка. Зуб у него болит, воет так, что там никто не спит. Меняемся, я не против.",
+                            "Я этого первым делом про Генку спросил. Говорит, живой, только с зубом мается, всех достал. Давай менять.",
+                            "Да жив он. Этот говорит, там уже неделю из-за Генкиного зуба не спят. Отдадут с радостью. Кому писать?",
+                        },
+                        eng = {
+                            "I've asked already. Genka's alive. He's got a bad tooth and howls so nobody there gets any sleep. We'll swap, fine by me.",
+                            "First thing I asked this one was about Genka. Alive, he says, just that tooth, he's driving them all mad. Let's swap.",
+                            "He's alive. This one says they haven't slept for a week because of Genka's tooth. They'll be glad to give him up. Who do I write to?",
+                        },
+                        voices = {
+                            { as = { faction = {"bandit"} },
+                              rus = {
+                                  "Гость говорит, Генка целый. Зуб только замучил. Старшему их я уже весточку послал, жди.",
+                                  "Спрашивал я. Не бьют Генку, зубом мается, бедолага. Бугру ихнему уже передали, к вечеру ответит.",
+                              },
+                              eng = {
+                                  "Our guest says Genka's in one piece. It's just his tooth giving him hell. I've sent word to their boss, so wait.",
+                                  "I did ask. They don't beat Genka, he's got a bad tooth, poor devil. We've sent word to their boss, he'll answer by evening.",
+                              } },
+                            { as = { faction = {"army", "dolg"} },
+                              rus = {
+                                  "По словам пленного, Генка жив, жалуется на зуб. Обмен организую без бумаг, по-тихому.",
+                                  "Выяснил: Генка жив, кормят, болит зуб. Меняем один на один. В журнал заносить не буду.",
+                              },
+                              eng = {
+                                  "According to the prisoner Genka's alive, complains of a tooth. I'll arrange the swap without papers, on the quiet.",
+                                  "Found out: Genka's alive, they feed him, he's got a toothache. We swap one for one. I won't put it in the log.",
+                              } },
+                            { as = { faction = {"freedom"} },
+                              rus = {
+                                  "Да этот Генку знает! Гвоздику ему для зуба давал. Конечно, меняемся, какие деньги.",
+                                  "Прикинь, они там с Генкой кореша почти. Зуб ему гвоздикой лечили. Меняем, о чём разговор.",
+                              },
+                              eng = {
+                                  "But this one knows Genka! He gave him cloves for his tooth. Of course we swap, what money.",
+                                  "Get this, he and Genka are practically pals. They treated his tooth with cloves. We swap, no question.",
+                              } },
+                        },
+                        does = { {"tie", "pal", "captor", 12} },
+                        lines = {
+                            {
+                                who = "pal", to = "captor", after = {"2m", "12m"},
+                                rus = {
+                                    "Зуб, точно он. Он и у нас всю зиму ныл. Сам тем напишу. Этого не бейте пока никто.",
+                                    "Слева, внизу? Это Генка. Давай я им сам напишу. И проследи, чтоб этого никто не трогал.",
+                                    "Значит, точно он. Я ему говорил, выдери. Сейчас тем напишу. Вы только этого не бейте, ладно?",
+                                },
+                                eng = {
+                                    "The tooth, that's him all right. He whined about it here all winter. I'll write to them myself. Nobody hit this one meanwhile.",
+                                    "Bottom left? That's Genka. Let me write to them myself. And see that nobody touches this one.",
+                                    "Then it's really him. I told him to have it out. I'll write to them now. Just don't hit this one, all right?",
+                                },
+                                voices = {
+                                    { as = { faction = {"bandit"} },
+                                      rus = {
+                                          "Зуб, точно он. Когда меняться пойдёте, меня возьмите. И гостя пусть пока никто не трогает.",
+                                          "Раз зуб, значит, Генка. Напиши им ещё, чтоб сами рвать не лезли, он кусается. И гостя нашего не бейте.",
+                                      },
+                                      eng = {
+                                          "That tooth, it's him all right. When you go to do the swap, take me along. And nobody touches the guest till then.",
+                                          "If it's a tooth, it's Genka. Tell them not to try pulling it themselves, he bites. And leave our guest alone.",
+                                      } },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
         },
     },
+
+    face = { rus = "$in_person", eng = "$in_person" },
 }

@@ -1,0 +1,204 @@
+-- A caravan has not come; the talk begins with the goods and turns to the man who led it.
+return {
+    story = 1,
+    on = "caravan_lost",
+    loud = 45,
+    rest = "3d",
+    cast = {
+        waiter = { part = {"saw", "heard", "told"} },
+        mate = { no = { with = "waiter" } },
+    },
+    lines = {
+        { tells = true, stirs = { {"trade", chance = 25, most = 2, reach = "8h", when = { reader = { has = { meals = 3 } } } } },
+          rus = {
+              "Мужики, $place караван второй день ждём. Везли $good. Никто их по дороге не встречал?",
+              "Позавчера должны были $good привезти, а их всё нет. Сижу $place, встречаю. Может, кто обогнал их?",
+              "Кто по дороге шёл, носильщиков с тачкой не видели? Везут $good, опаздывают на двое суток. Ждём $place.",
+          },
+          eng = {
+              "Lads, two days we've been waiting for a caravan $place. It's bringing $good. Nobody met them on the road?",
+              "They were due with $good two days ago. I'm $place to meet them. Did anyone pass them on the way?",
+              "Anyone on the road, did you see porters with a cart? They've got $good, two days late. We're $place.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Нам $good везли, второй день каравана нет. Ждём $place. Наши его не трогали, сразу говорю, сами сидим как дураки.",
+                      "Кто караван тормознул, лучше сами скажите. Везли $good, второй день $place ни слуху. Мои ни при чём.",
+                      "Только на нас не думайте. Нам самим $good везли, позавчера должны были $place быть. Видел их кто?",
+                  },
+                  eng = {
+                      "They were bringing us $good, two days and no caravan. We're $place. It wasn't our boys, we're sat here like idiots.",
+                      "Whoever stopped that caravan, better say so. It had $good, two days and no word $place. Wasn't mine.",
+                      "Don't go looking at us. It was our own $good, due $place two days ago. Anyone seen them?",
+                  } },
+              { as = { faction = {"army"} },
+                  rus = {
+                      "Докладываю: груз $place не поступил, опоздание двое суток. Везли $good. Мужики, гляньте на дороге, а? С меня прапор голову снимет.",
+                      "Снабжение $place не прибыло, срок был позавчера. Везли $good. Прапор каждый час спрашивает, а я что ему скажу?",
+                  },
+                  eng = {
+                      "Reporting: load not received $place, two days overdue. It was $good. Lads, check the road, eh? Sarge'll have my head.",
+                      "Supplies did not arrive $place, due two days ago. It's $good. Sarge asks me every hour, and what do I tell him?",
+                  } },
+              { as = { faction = {"dolg"} },
+                  rus = {
+                      "Караван ожидался $place позавчера, к восемнадцати. Груз: $good. Шли старой дорогой. Патрули, чужие тоже, прошу сообщить.",
+                      "Караван опаздывает на двое суток, груз: $good. Ждём $place. Ответить может кто угодно, даже «Свобода».",
+                  },
+                  eng = {
+                      "Caravan was due $place two days ago, eighteen hundred. Load: $good. Old road. Patrols, others' too, please report.",
+                      "A caravan is two days late, load: $good. Expected $place. Anyone may answer, even Freedom.",
+                  } },
+              { as = { faction = {"freedom"} },
+                  rus = {
+                      "Наши носильщики, похоже, с бутылкой заблудились. Второй день $place никого, а везли $good. Кто видел, пните их сюда.",
+                      "Второй день $place караван ждём. Отмечают где-то под кустом. Да, я это вчера уже говорил. Везли $good, не попадались?",
+                  },
+                  eng = {
+                      "Our porters got lost with a bottle, looks like. Two days, nobody $place, and they had $good. Kick them our way, man.",
+                      "Two days waiting for the caravan $place. Partying under some bush. Yeah, I said that yesterday. It had $good, seen it?",
+                  } },
+              { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Прошу прощения. Позавчера $place должны были доставить $good, и я заранее за всё расписался. Вы караван не встречали?",
+                      "Простите, караван никто не видел? Опаздывает на двое суток, ждём $place. Я, видите ли, уже подписал, что получил $good.",
+                  },
+                  eng = {
+                      "Forgive me. We expected $good $place two days ago, and I signed for all of it in advance. Have you met the caravan?",
+                      "Excuse me, has anyone seen a caravan? Two days overdue $place. You see, I already signed for $good.",
+                  } },
+              { as = { rank = "novice" },
+                  rus = {
+                      "Мне сказали стоять $place и караван встречать. Везут $good, только второй день никого. А до скольки стоять надо?",
+                      "Меня поставили караван смотреть, а его нет. Позавчера ещё должен был $place быть, $good везут. Он вообще идёт? Я с утра тут.",
+                  },
+                  eng = {
+                      "They told me to stand $place and meet the caravan. It's got $good, only it's two days late. How long do I stand here?",
+                      "I'm meant to look out for the caravan and there isn't one. Due $place two days ago, with $good. Is it coming at all?",
+                  } },
+          } },
+        { who = "mate", to = "waiter", after = {"4m", "15m"},
+          rus = {
+              "А вёл кто? Степаныч?",
+              "Погоди ты с грузом. Кто у них старший был, не Степаныч случайно?",
+              "Тачка у них какая, со скрипучим колесом? Степаныч, что ли, с ними пошёл?",
+          },
+          eng = {
+              "Who was leading it? Stepanych?",
+              "Never mind the load a minute. Who was in charge, it wasn't Stepanych, was it?",
+              "What cart have they got, the one with the squeaky wheel? Did Stepanych go with them?",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Это где тачка на всю дорогу скрипит? Мы со Степаныча за проход брали, он ещё сдачу требовал. Он вёл?",
+                      "Степаныча караван, что ли? Я его по колесу узнавал, ещё из-за поворота. Платил всегда, не спорил.",
+                  },
+                  eng = {
+                      "The one with the squeaky cart? We used to take the toll off Stepanych, he'd ask for change. Was it him?",
+                      "Stepanych's caravan, is it? I'd know him by that wheel, from round the bend. Always paid up, never argued.",
+                  } },
+              { as = { rank = {"veteran", "master"} },
+                  rus = {
+                      "Степаныч вёл?",
+                      "Кто вёл? Степаныч?",
+                  },
+                  eng = {
+                      "Stepanych leading?",
+                      "Who led it? Stepanych?",
+                  } },
+          } },
+        { who = "waiter", to = "mate", after = {"2m", "8m"},
+          rus = {
+              "Он. В прошлый раз всё колесо ругал, смазать нечем. Просил койку у стены за ним держать, я держу.",
+              "Степаныч, кто ж ещё. Говорил, колесо до весны доскрипит. Койка у стены за ним, туда уже двое лезли.",
+              "Ну Степаныч. Он масла для колеса просил, а я не дал, самим мало. Койка его у стены пустая стоит.",
+          },
+          eng = {
+              "Him. Last time he kept cursing that wheel. Asked me to keep him the bunk by the wall, so I'm keeping it.",
+              "Stepanych, who else. Said the wheel would squeak on till spring. The bunk by the wall's his, two men tried it already.",
+              "Stepanych, yes. He asked for oil for the wheel and I didn't give him any. His bunk by the wall's empty.",
+          },
+          voices = {
+              { as = { greed = 30 },
+                  rus = {
+                      "Он, он. А на тачке по списку девять мест, и за каждое я отвечаю. Ну и койку у стены просил придержать.",
+                      "Степаныч, да. Там по списку тысяч на сорок, а колесо у него скрипит, менять не хочет. Койка его у стены, занимать не велел.",
+                  },
+                  eng = {
+                      "Him, yes. And there's nine pieces on that cart by the list, all on me. And he wanted the bunk by the wall kept.",
+                      "Stepanych, yeah. Forty thousand on that list, and he won't change his squeaky wheel. His bunk's by the wall, not to be touched.",
+                  } },
+          } },
+        {
+            { who = "mate", to = "waiter", after = {"3m", "20m"}, when = { mate = { greed = 25 } },
+              rus = {
+                  "Неудобно спрашивать. Я ему две тысячи на посылку дал. Если тачка найдётся, напиши мне первому, ладно?",
+                  "Он мне посылку вёз, деньги я вперёд отдал. Нехорошо, знаю. Но найдут тачку, скажи сначала мне.",
+                  "Я понимаю, не время. Только у него моих две тысячи, на мыло и батарейки. Объявится тачка, свистни, а?",
+              },
+              eng = {
+                  "Feels bad to ask. I gave him two thousand for a parcel. If the cart turns up, write to me first, all right?",
+                  "He was bringing me a parcel, I paid up front. Not nice, I know. But if they find the cart, tell me first.",
+                  "I know, it's not the time. Only he's got two thousand of mine, for soap and batteries. Shout if the cart shows up, eh?",
+              },
+              does = { {"tie", "waiter", "mate", -7} } },
+            { who = "mate", to = "waiter", after = {"3m", "20m"}, when = { mate = { loyalty = 10 } },
+              rus = {
+                  "Он, когда дорога плохая, кругом ходит, через насыпь. Я знаю, кто на той стороне сидит. Спрошу сейчас.",
+                  "Степаныч в дождь низом не пойдёт, колесо вязнет. Есть обходная, мы там вдвоём таскали. Напишу мужикам.",
+                  "Есть у него своя дорога, длинная, он мне показывал. Поспрашиваю там по людям. Койку никому не отдавай.",
+              },
+              eng = {
+                  "When the road's bad he goes round, over the embankment. I know who sits on that side. I'll ask them now.",
+                  "Stepanych won't take the low road in the rain, the wheel sinks. There's a way round. I'll write to the lads there.",
+                  "He's got a long road of his own, he showed me once. I'll ask around up there. Don't give his bunk away.",
+              },
+              does = { {"tie", "waiter", "mate", 9} } },
+            { who = "mate", to = "waiter", after = {"3m", "20m"},
+              rus = {
+                  "Да он и раньше опаздывал. Весной на неделю, и ничего, пришёл. Опаздывал он уже. А вы как, протянете пока?",
+                  "Придёт. Он один раз неделю шёл, все рукой махнули. Неделю, точно говорю. Вам самим-то хватит пока?",
+                  "Два дня это ничего, он и на неделю пропадал. Пропадал ведь. А вы-то как теперь без груза?",
+              },
+              eng = {
+                  "He's been late before. A week, in spring, and he came in. He's been late before. Can you hold out for now?",
+                  "He'll come. Took him a week once, everybody gave up on him. A week, I'm telling you. Have you got enough for now?",
+                  "Two days is nothing, he's been gone a week before. He has, you know. How will you manage without the load?",
+              },
+              does = { {"tie", "waiter", "mate", 3} } },
+        },
+        { who = "waiter", after = {"40m", "3h"},
+          rus = {
+              "Всем нашим. С завтрашнего дня $good по головам, список у меня. Спорить ко мне не ходите.",
+              "Народ, с утра $good по списку, на каждого поровну. И не надо у меня под дверью стоять.",
+              "Завтра начинаем $good делить, по головам. Кто не в списке, тому не дам. Ругаться идите к старшему.",
+          },
+          eng = {
+              "To all of ours. From tomorrow it's $good by the head, I've got the list. Don't come to me to argue.",
+              "Folks, from the morning it's $good by the list, the same for each. And don't stand outside my door.",
+              "Tomorrow we share out $good, by the head. Not on the list, you don't get any. Go and shout at the boss.",
+          },
+          voices = {
+              { as = { faction = {"bandit"} },
+                  rus = {
+                      "Пацаны, $good с завтрашнего дня по списку, всем поровну. Кто ночью сам возьмёт, с того старшие спросят.",
+                      "Это для своих. С утра $good по головам. Замок я повесил, кто ночью полезет, пойдёт к старшим.",
+                  },
+                  eng = {
+                      "Lads, from tomorrow it's $good by the list, same for all. Help yourself at night and the elders will have a word.",
+                      "This is for our own. From the morning $good goes by the head. There's a lock on, whoever tries it sees the elders.",
+                  } },
+              { as = { faction = {"army", "dolg"} },
+                rus = {
+                    "С сегодняшнего дня норма урезана, $good по списку. Подписал не я. Сам вижу, как это выглядит.",
+                    "Личному составу. $good выдаём по урезанной норме, командир подписал. Да, знаю. Я столько же получаю.",
+                },
+                eng = {
+                    "As of today the ration is cut, $good by the list. I didn't sign it. I can see how it looks.",
+                    "To all personnel. $good at the reduced norm, signed by the commander. Yes, I know. I get the same.",
+                } },
+          } },
+    },
+}

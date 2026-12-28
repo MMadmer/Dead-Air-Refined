@@ -1,0 +1,204 @@
+-- A man warns of a new lair and gives himself away: at that hour he was supposed to be lying ill.
+return {
+    story = 1,
+    on = "nest_settled",
+    loud = 40,
+    rest = "3d",
+    cast = {
+        finder = { part = {"saw", "heard"} },
+        elder = { fellow = "finder", rank = {"experienced", "master"} },
+    },
+    lines = {
+        {
+            tells = true,
+            stirs = { {"hunt", chance = 35, most = 2, reach = "8h", when = { reader = { calling = "hunter" } }},
+                      {"avoid", chance = 30, most = 3, reach = "6h"} },
+            rus = {
+                "Мужики, $beasts засели $place. Я так близко был, что пересчитал: $count. Обходите стороной.",
+                "Теперь $place $beasts, $count штук. Я рядом был, чуть не поздоровался. Ходите другой дорогой.",
+                "Замечено: $beasts, $place, $count. Я был близко, успел посчитать. Обходите стороной.",
+            },
+            eng = {
+                "Guys, $beasts have settled $place. I got close enough to count them: $count. Go around.",
+                "There are $beasts $place now, $count of them. I was right by them, nearly said hello. Take another road.",
+                "Heads up: $beasts, $place, $count. I was close enough to count. Give that place a wide berth.",
+            },
+            voices = {
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "$place теперь $beasts, $count. Я чуть к ним в гости не зашёл. У кого дела там, подождите.",
+                      "У нас новости: $beasts $place, $count. Я близко был, чуть не поздоровался. Кто собирался туда, отложите.",
+                  },
+                  eng = {
+                      "We've got $beasts $place now, $count. I nearly went visiting them. If you had business there, wait.",
+                      "Now there are $beasts $place, $count of them. I was close, almost said hello. Put off whatever you had there.",
+                  } },
+                { as = { faction = {"army"} },
+                  rus = {
+                      "Наблюдал $beasts $place, числом $count. Передайте патрулям, меня не называть.",
+                      "Заметил $beasts, $place, $count. Прошу сообщить патрулям. Без моей фамилии.",
+                  },
+                  eng = {
+                      "Observed $beasts $place, number $count. Pass it on to the patrols, don't mention me.",
+                      "Sighted $beasts, $place, $count. Please tell the patrols. Without my name.",
+                  } },
+                { as = { faction = {"dolg"} },
+                    rus = {
+                        "Логово: $beasts, $place, $count. Пересчитал сам, точно $count, не сомневайтесь.",
+                        "Обнаружено логово $beasts.whom. $place. Численность $count. Считал лично.",
+                    },
+                    eng = {
+                        "Lair: $beasts, $place, $count. Counted them myself, exactly $count, no doubt.",
+                        "Lair of $beasts.whom discovered $place. Strength $count. Counted them personally.",
+                    } },
+                { as = { faction = {"freedom"} },
+                    rus = {
+                        "$place новые соседи: $beasts, $count. Поздороваться не захотели.",
+                        "$place появились $beasts, $count штук. Новые соседи, а здороваться не хотят.",
+                    },
+                    eng = {
+                        "New neighbours $place: $beasts, $count. Didn't say hello.",
+                        "There are $beasts $place now, $count of them. New neighbours, won't even say hello.",
+                    } },
+                { as = { faction = {"csky"} },
+                    rus = {
+                        "Тихо, для своих: $beasts $place, $count. Дорогу туда пока вычёркиваем.",
+                        "Без шума: $beasts $place, $count. Тропу туда закрыть пока.",
+                    },
+                    eng = {
+                        "Quietly, for our own: $beasts $place, $count. Strike that path off for now.",
+                        "Keep it low: $beasts, $place, $count. Close the trail there for the time being.",
+                    } },
+                { as = { faction = {"ecolog"} },
+                  rus = {
+                      "Наблюдается устойчивая группа $beasts.whom $place, числом $count. Фотоаппарат, разумеется, забыл.",
+                      "Стабильная группа $beasts.whom $place, числом $count. Камеру, конечно, забыл.",
+                  },
+                  eng = {
+                      "A stable group of $beasts.whom is being observed $place, number $count. Forgot the camera, naturally.",
+                      "Stable group, $beasts.whom, $place, number $count. Camera left behind, of course.",
+                  } },
+                { as = { rank = "novice" },
+                    rus = {
+                        "$beasts $place, $count! Сам пересчитал и даже сначала не побежал.",
+                        "$place $beasts, я сам считал, $count. Стоял как дурак, не сразу побежал.",
+                    },
+                    eng = {
+                        "$beasts $place, $count! I counted them myself and didn't even run at first.",
+                        "$place there are $beasts, I counted, $count. Stood there like a fool before I ran.",
+                    } },
+            },
+        },
+        {
+            who = "elder", to = "finder", after = {"3m", "15m"},
+            rus = {
+                "Спасибо, знать полезно. А когда это было, в каком часу?",
+                "Спасибо, пригодится. Только когда ты их видел, во сколько?",
+                "Полезные сведения, благодарю. А в котором часу это случилось?",
+            },
+            eng = {
+                "Thanks, useful to know. When was it, what hour?",
+                "Thank you, that's worth knowing. Only when did you see them, what time?",
+                "Useful information, thank you. And what time was it when it happened?",
+            },
+        },
+        {
+            to = "elder", after = {"1m", "5m"},
+            rus = {
+                "Да перед рассветом ещё, темно было. Я даже дышать перестал, минуты две стоял. Я в темноте хорошо вижу.",
+                "Перед светом это было, темно. Я замер и не дышал, а они всё ходили. Я по звуку сразу понял.",
+                "До рассвета, пока темень. Стоял, не дышал, думал сердце услышат. Я вообще удачно подошёл.",
+            },
+            eng = {
+                "Before dawn, still dark. I even stopped breathing, stood for a minute or two. I see well in the dark.",
+                "It was just before light, dark. I froze and didn't breathe, and they kept moving about. I could tell right away by the sound.",
+                "Before dawn, while it was dark. I stood there not breathing, thought they'd hear my heart. I picked a good spot, actually.",
+            },
+        },
+        {
+            who = "elder", to = "finder", after = {"2m", "9m"},
+            rus = {
+                "Перед рассветом, значит. А я в это время стоял на часах и мёрз вместо человека с температурой. Как там твоя лихорадка?",
+                "До рассвета. А я тогда на часах дубел за того, у кого жар. Как температура?",
+                "Вот как. А я в это время ноги морозил на посту, подменял больного с температурой. Ну как, полегчало?",
+            },
+            eng = {
+                "Before dawn, then. And I was on watch at that time, freezing for a man with a fever. How's the fever?",
+                "Before dawn. I was on sentry duty then, freezing in place of someone with a temperature. How is it now?",
+                "So, before dawn. I was standing my watch and shivering for a sick man. And how's your fever?",
+            },
+            voices = {
+                { as = { faction = {"army", "dolg"} },
+                  rus = {
+                      "До рассвета, значит. А в ведомости я в это время расписался за больного. Теперь чьё имя вписывать?",
+                      "Перед рассветом. По списку я стоял на посту вместо заболевшего. Как теперь записывать, чья смена?",
+                  },
+                  eng = {
+                      "Before dawn, then. And I signed the log for a sick man at that time. Whose name do I put down now?",
+                      "Before dawn. According to the roster I stood the watch for the sick man. How do I record whose shift it was?",
+                  } },
+                { as = { faction = {"bandit"} },
+                  rus = {
+                      "Перед рассветом, а я у двери мёрз за кореша больного. Ну и как твоё здоровье?",
+                      "До рассвета. Я тогда на шухере за больного пацана дубел. Как жар?",
+                  },
+                  eng = {
+                      "Before dawn, and I was freezing by the door for a sick pal. So how's your health?",
+                      "Before dawn. I was on lookout then, freezing for a sick lad. How's that fever?",
+                  } },
+            },
+        },
+        {
+            {   -- owns up
+                to = "elder", after = {"5m", "35m"}, when = { finder = { loyalty = 0 } },
+                does = { {"tie", "elder", "finder", 4} },
+                rus = {
+                    "Были карты, у соседей. И проигрался там. Я за это два дежурства отстою.",
+                    "Карты, у соседей сидел. Ещё и проиграл. Отстою два поста, слово даю.",
+                    "Да в карты я ходил, к соседям. И там, как назло, проиграл. Постою за тебя два дежурства.",
+                },
+                eng = {
+                    "It was cards, at the neighbours'. And I lost there too. I'll stand two watches for it.",
+                    "Cards, sitting at the neighbours'. Lost, as bad luck would have it. I'll stand two duties for you.",
+                    "I went to play cards with the neighbours. Lost there too. I'll take two watches, my word.",
+                },
+                lines = {
+                    { who = "elder", to = "finder", after = {"2m", "10m"},
+                      rus = {
+                          "Три. И сегодня уже. И верни то, что занял под лихорадку.",
+                          "Три, и первое сегодня. И верни, что брал под болезнь.",
+                      },
+                      eng = {
+                          "Three. Starting tonight. And give back what you borrowed on account of the fever.",
+                          "Three, and the first one's tonight. And give back what you took for being sick.",
+                      } },
+                },
+            },
+            {   -- wriggles
+                to = "elder", after = {"5m", "35m"},
+                does = { {"tie", "elder", "finder", -14} },
+                rus = {
+                    "Это не я видел, мне один знакомый рассказывал. И жар не выдуманный, меня до сих пор трясёт.",
+                    "Не я это видел, друг передал. А лихорадка настоящая, до сих пор знобит.",
+                    "Мне знакомый сказал, я только передаю. И температура у меня была, до сих пор колотит.",
+                },
+                eng = {
+                    "It wasn't me who saw it, a friend told me. And the fever's real, I'm still shaking.",
+                    "A mate passed it on, I'm just telling you. And the temperature was real, I'm still shivering.",
+                    "I heard it from someone, just repeating. And I did have a fever, it's still knocking me about.",
+                },
+                lines = {
+                    { who = "elder", to = "finder", after = {"2m", "10m"},
+                      rus = {
+                          "Привет знакомому, сегодня он стоит на часах до утра.",
+                          "Передай привет знакомому. Ночью он на посту, до рассвета.",
+                      },
+                      eng = {
+                          "My regards to your friend, he's standing watch tonight till morning.",
+                          "Pass my greetings to the friend. He's on sentry duty tonight, till dawn.",
+                      } },
+                },
+            },
+        },
+    },
+}

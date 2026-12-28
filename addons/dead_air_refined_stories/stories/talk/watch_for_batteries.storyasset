@@ -1,0 +1,70 @@
+-- A novice asks what time it is for the third time today, and it comes out what he has been living on.
+return {
+    story = 1,
+    loud = 45,
+    cast = {
+        novice = { faction = {"stalker"}, rank = "novice" },
+        man = { faction = {"stalker"}, rank = {"experienced", "veteran"} },
+    },
+    lines = {
+        {
+            rus = "Извините, это опять я. Не подскажет кто, который час?",
+            eng = "Sorry, me again. Anyone know what time it is?" },
+        { who = "man", to = "novice", after = {"2m", "6m"},
+            rus = "Третий раз уже с утра. У тебя же КПК в руках, там часы есть.",
+            eng = "Third time since morning. You've got a PDA in your hands, there's a clock on it." },
+        { to = "man", after = {"1m", "3m"},
+            rus = "Там сбилось, он гас всё время. А свои часы я на батарейки поменял. Хорошие были, от брата.",
+            eng = "It's all wrong, the thing kept dying on me. And I traded my watch for batteries. It was a good one, my brother's." },
+        { who = "man", to = "novice", after = {"1m", "4m"},
+            rus = "Часы на батарейки? Ну ты даёшь. А ещё что отдал?",
+            eng = "A watch for batteries? Good grief. What else did you trade?" },
+        { to = "man", after = {"3m", "9m"},
+            rus = "Да фонарь ещё. Я ночью всё равно сплю. И сапоги запасные... а ног у меня всего две.",
+            eng = "The torch too. I sleep at night anyway. And my spare boots... I've only got two feet." },
+        { who = "man", to = "novice", after = {"1m", "3m"},
+            rus = "А ел когда в последний раз?",
+            eng = "When did you last eat?" },
+        { to = "man", after = {"4m", "12m"},
+            rus = "Да пил сегодня чай. И вчера чай был. А время-то сейчас какое?",
+            eng = "Had tea today. And tea yesterday. What time is it now?" },
+        {
+            {   -- a kind one with something in his pack
+                who = "man", to = "novice", after = {"3m", "10m"}, when = { man = { greed = {-100, 15}, has = { meals = 2 } } },
+                rus = "Чёрт, ну ты и дурень. Я всё равно в ту сторону, зайду. Вскипяти воды и больше ничего не продавай до меня, понял?",
+                eng = "Damn, you're a fool. I'm going that way anyway. Boil some water and don't sell anything else till I get there, got it?",
+                does = { {"give", "man", "novice", "meals", 2}, {"visit", "man", "novice"}, {"tie", "novice", "man", 18} },
+                lines = {
+                    { to = "man", after = {"1m", "3m"},
+                        rus = "Да не надо, чего ты... А когда ждать-то? По времени сколько?",
+                        eng = "No need, really... When should I expect you? What time?" },
+                },
+            },
+            {   -- a man of business
+                who = "man", to = "novice", after = {"3m", "10m"}, when = { man = { greed = 16, has = { meals = 2 } } },
+                rus = "Я не кормлю за просто так. Две банки в долг, отдашь три. За ними сам ко мне придёшь. Идёт?",
+                eng = "I don't feed people for free. Two tins on credit, you pay back three. Come get them yourself. Deal?",
+                does = { {"visit", "novice", "man"}, {"give", "man", "novice", "meals", 2}, {"bond", "novice", "man", "debtor"} },
+                lines = {
+                    { to = "man", after = {"1m", "2m"},
+                        rus = "Согласен! Да я на всё согласен, давай!",
+                        eng = "Deal! Yeah, I agree to all of it, let's do it!" },
+                    { who = "man", to = "novice", after = {"2m", "7m"},
+                      rus = "Да поспорил бы хоть для вида. Ладно. Часы у меня на руке, придёшь и посмотришь.",
+                      eng = "You could've haggled at least for show. Fine. I've got a watch on my wrist, you can look when you get here." },
+                },
+            },
+            {   -- he has nothing to spare himself
+                who = "man", to = "novice", after = {"3m", "10m"},
+                rus = "У меня дрова лежат, плечо не гнётся. Приходи, наколешь, кашу сварим. Рукавицы свои бери, у меня одни.",
+                eng = "I've got firewood to split and my shoulder's shot. Come split it, we'll have porridge. Bring your own gloves, I've only got the one pair.",
+                does = { {"visit", "novice", "man"}, {"tie", "novice", "man", 12} },
+                lines = {
+                    { to = "man", after = {"1m", "3m"},
+                        rus = "Уже иду! Топор у тебя есть или свой искать?",
+                        eng = "On my way! You got an axe or should I look for one?" },
+                },
+            },
+        },
+    },
+}
