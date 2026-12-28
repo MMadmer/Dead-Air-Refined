@@ -1,0 +1,27 @@
+-- Somebody has left the Zone alive.
+return {
+    story = 1,
+    on = "left",
+    loud = 35,
+    rest = "3d",
+
+    cast = {
+        teller = {},
+        doer = {},
+        other = { later = true, no = { with = "teller" } },
+    },
+
+    lines = {
+        {
+            rus = { "$doer ушёл. Совсем, за Периметр.", "Минус один. Но этот хотя бы живой: $doer ушёл домой." },
+            eng = { "$doer has left. For good, past the Perimeter.", "One less. But this one is alive at least: $doer has gone home." },
+            tells = true,
+        },
+        {
+            who = "other", to = "teller", after = {"5m", "1h"},
+            when = { chance = 60 },
+            rus = { "Вернётся. Все возвращаются.", "Счастливый.", "Он теперь там спать не сможет. Слишком тихо." },
+            eng = { "He will be back. They all come back.", "Lucky man.", "He will not be able to sleep out there. Too quiet." },
+        },
+    },
+}

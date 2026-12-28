@@ -1,0 +1,63 @@
+-- Two are paid to bury strangers.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        boss = { home = true, purse = 1500, people = {3, 9}, days = 8 },
+        digger = { purse = {0, 500}, no = { with = "boss" } },
+    },
+
+    lines = {
+        {
+            to = "digger",
+            rus = "$digger, есть работа на одну ночь. Копать. Четверых. Чужие, но не лежать же им у дороги.",
+            eng = "$digger, a night's work. Digging. Four of them. Strangers, but they cannot just lie by the road.",
+        },
+        {
+            who = "digger", to = "boss", after = {"20m", "5h"},
+            rus = "По сколько?",
+            eng = "How much a head?",
+        },
+        {
+            {
+                to = "digger", after = {"5m", "2h"},
+                rus = "По сотне.",
+                eng = "A hundred.",
+                does = { {"visit", "digger", "boss"}, {"pay", "boss", "digger", 400}, {"tie", "digger", "boss", 8} },
+                lines = {
+                    {
+                        who = "digger", to = "boss", after = {"14h", "1d"},
+                        rus = "Готово. Пятую выкопал на запас. Не благодари.",
+                        eng = "Done. I dug a fifth, to have one ready. Do not thank me.",
+                        does = { {"tie", "boss", "digger", 4} },
+                    },
+                    {
+                        {
+                            to = "digger", after = {"1h", "9h"},
+                            when = { chance = 35 },
+                            rus = "Уже занята.",
+                            eng = "It is taken already.",
+                            does = { {"dream", "digger", "home"} },
+                        },
+                    },
+                },
+            },
+            {
+                to = "digger", after = {"5m", "2h"},
+                when = { digger = { loyalty = 10 } },
+                rus = "По-человечески.",
+                eng = "Like decent people do.",
+                does = { {"visit", "digger", "boss"}, {"tie", "boss", "digger", 16} },
+                lines = {
+                    {
+                        who = "digger", to = "boss", after = {"14h", "1d"},
+                        rus = "Сделал. Одного знал, оказывается.",
+                        eng = "Done. I knew one of them, it turns out.",
+                        does = { {"tie", "digger", "boss", 6} },
+                    },
+                },
+            },
+        },
+    },
+}

@@ -1,0 +1,41 @@
+-- Two heads of small bands want the same roof.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { leads = true, people = {2, 6} },
+        two = { leads = true, people = {2, 6}, fellow = "one", no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            to = "two",
+            rus = "$two, мы на эту крышу неделю смотрели. Вы пришли и легли.",
+            eng = "$two, we had our eye on that roof for a week. You came and lay down.",
+        },
+        {
+            {
+                who = "two", to = "one", after = {"5m", "3h"},
+                when = { two = { company = -10 } },
+                rus = "Крыша большая. Подвинемся.",
+                eng = "It is a big roof. We will move over.",
+                does = { {"visit", "one", "two"}, {"tie", "one", "two", 16}, {"bond", "one", "two", "friend"} },
+            },
+            {
+                who = "two", to = "one", after = {"5m", "3h"},
+                rus = "Смотреть надо было ближе.",
+                eng = "You should have looked from closer up.",
+                does = { {"tie", "one", "two", -14} },
+                lines = {
+                    {
+                        to = "two", after = {"1d", "3d"},
+                        rus = "Крыша, кстати, течёт. Мы потому и смотрели.",
+                        eng = "The roof leaks, by the way. That is why we were only looking.",
+                        does = { {"tie", "two", "one", -4} },
+                    },
+                },
+            },
+        },
+    },
+}

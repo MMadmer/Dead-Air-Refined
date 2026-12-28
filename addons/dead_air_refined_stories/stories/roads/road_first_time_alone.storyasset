@@ -1,0 +1,65 @@
+-- A novice goes his first long way alone.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        novice = { rank = {"novice", "novice"}, days = {1, 20}, no = { travels = true } },
+        old = { rank = {"veteran", "master"}, tie = { novice = {-20, 100} }, no = { with = "novice" } },
+    },
+
+    lines = {
+        {
+            to = "old",
+            rus = "$old, иду к вам. Один. Первый раз.",
+            eng = "$old, I am coming to you. Alone. For the first time.",
+            does = { {"visit", "novice", "old"} },
+        },
+        {
+            who = "old", to = "novice", after = {"5m", "1h"},
+            rus = "Пиши каждый час. Просто точку.",
+            eng = "Write to me every hour. Just a full stop.",
+        },
+        {
+            who = "novice", to = "old", after = {"1h", "2h"},
+            rus = ".",
+            eng = ".",
+        },
+        {
+            {
+                who = "novice", to = "old", after = {"4h", "12h"},
+                when = { novice = { with = "old" } },
+                rus = "Дошёл!",
+                eng = "I made it!",
+                does = { {"tie", "novice", "old", 16} },
+                lines = {
+                    {
+                        who = "old", after = {"5m", "1h"},
+                        rus = "Он дошёл. Кто спорил на патроны, несите.",
+                        eng = "He made it. Those who bet rounds, bring them.",
+                        does = { {"tie", "old", "novice", 12} },
+                    },
+                },
+            },
+            {
+                who = "old", to = "novice", after = {"8h", "14h"},
+                rus = "Где моя точка?",
+                eng = "Where is my full stop?",
+                lines = {
+                    {
+                        who = "novice", to = "old", after = {"3h", "14h"},
+                        rus = ".",
+                        eng = ".",
+                        does = { {"tie", "old", "novice", 14} },
+                    },
+                    {
+                        who = "old", to = "novice", after = {"5m", "1h"},
+                        rus = "Никогда больше так не молчи.",
+                        eng = "Never keep silent like that again.",
+                        does = { {"tie", "novice", "old", 10} },
+                    },
+                },
+            },
+        },
+    },
+}

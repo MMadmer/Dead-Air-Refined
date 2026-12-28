@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="dead_air_refined_stories_name">
+        <text>Живая зона</text>
+    </string>
+    <string id="dead_air_refined_stories_description">
+        <text>Сталкеры вокруг живут своей жизнью, и теперь её слышно в эфире. За каждым сообщением стоит тот, кого можно встретить в Зоне, и его история продолжится с вами или без вас.</text>
+    </string>
+</string_table>

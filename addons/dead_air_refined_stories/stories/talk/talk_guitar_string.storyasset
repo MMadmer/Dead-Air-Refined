@@ -1,0 +1,24 @@
+-- One string less.
+return {
+    story = 1,
+    when = { hour = {18, 1} },
+    loud = 15,
+
+    cast = {
+        one = { home = true, company = 0 },
+        other = { later = true, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Струна лопнула. Осталось четыре и одна песня.",
+            eng = "A string has snapped. Four left, and one song.",
+        },
+        {
+            who = "other", to = "one", after = {"3m", "30m"},
+            rus = { "Хватит и одной. Лишь бы не та самая.", "Кончатся струны, начнём подпевать собакам." },
+            eng = { "One will do. As long as it is not that one.", "When the strings run out we will sing along with the dogs." },
+            does = { {"tie", "one", "other", 6} },
+        },
+    },
+}

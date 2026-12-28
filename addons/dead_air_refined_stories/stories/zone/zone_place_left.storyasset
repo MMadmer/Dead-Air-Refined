@@ -1,0 +1,27 @@
+-- A place was given up without a fight: there was nobody left to hold it with.
+return {
+    story = 1,
+    on = "place_given",
+    loud = 50,
+    rest = "1d",
+
+    cast = {
+        witness = {},
+        other = { later = true, no = { with = "witness" } },
+    },
+
+    lines = {
+        {
+            rus = { "$place больше никого. Ушли сами, пока было кому уходить.", "Ушли оттуда. Держать больше некем. $place теперь пусто." },
+            eng = { "There is nobody $place any more. They left by themselves while there was somebody to leave.",
+                    "They have gone. Nobody left to hold it. It is empty $place now." },
+            tells = true,
+        },
+        {
+            who = "other", to = "witness", after = {"10m", "2h"},
+            when = { chance = 45 },
+            rus = { "Дверь хоть закрыли?", "Правильно. Мёртвым стены ни к чему." },
+            eng = { "Did they at least shut the door?", "Quite right. The dead need no walls." },
+        },
+    },
+}

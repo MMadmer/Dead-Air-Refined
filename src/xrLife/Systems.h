@@ -371,6 +371,11 @@ struct Line
     u8 flags = 0;
     s32 amount = 0;
 };
+// Of these kinds `who` is no more, whatever his record still says.
+[[nodiscard]] constexpr bool of_death(const EntryKind kind)
+{
+    return kind == EntryKind::Killed || kind == EntryKind::Lost || kind == EntryKind::FoundDead;
+}
 // Writes it, tells those who were there and the ties of the people in it, and the radio when it is worth it. Its
 // number.
 u32 write(Life& life, const Line& line);

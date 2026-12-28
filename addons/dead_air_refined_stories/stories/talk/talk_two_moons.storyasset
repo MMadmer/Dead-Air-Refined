@@ -1,0 +1,30 @@
+-- Two men at different ends see different skies.
+return {
+    story = 1,
+    when = { hour = {22, 4} },
+    loud = 25,
+
+    cast = {
+        one = { days = 10 },
+        two = { later = true, no = { with = "one", within = { one = "4h" } } },
+    },
+
+    lines = {
+        {
+            rus = "Луна сегодня красная. У всех так?",
+            eng = "The moon is red tonight. Is it the same for everybody?",
+        },
+        {
+            who = "two", to = "one", after = {"3m", "40m"},
+            rus = "У нас её нет. Небо чистое, а её нет.",
+            eng = "We have none. The sky is clear, and there is no moon.",
+            does = { {"tie", "one", "two", 6} },
+        },
+        {
+            to = "two", after = {"3m", "20m"},
+            rus = "Тогда на что я смотрю?",
+            eng = "Then what am I looking at?",
+            does = { {"dream", "one", "centre"}, {"tie", "two", "one", 4} },
+        },
+    },
+}

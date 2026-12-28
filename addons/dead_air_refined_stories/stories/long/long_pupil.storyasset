@@ -1,0 +1,75 @@
+-- A veteran lets a novice walk with him. The pupil grows up, or the Zone takes him.
+return {
+    story = 1,
+    long = true,
+    loud = 40,
+
+    cast = {
+        pupil = { rank = {"novice", "novice"}, people = {1, 1}, courage = -20 },
+        teacher = { rank = {"veteran", "master"}, loyalty = 15, fellow = "pupil", with = "pupil", people = {1, 4} },
+    },
+
+    lines = {
+        {
+            to = "teacher",
+            rus = "$teacher, возьми с собой. Обузой не буду, стреляю нормально.",
+            eng = "$teacher, take me along. I will not be a burden, I can shoot.",
+        },
+        {
+            {
+                who = "teacher", to = "pupil", after = {"10m", "3h"},
+                when = { chance = 45 },
+                rus = "Все так говорят. Нет.",
+                eng = "They all say that. No.",
+                does = { {"tie", "pupil", "teacher", -6} },
+                ends = true,
+            },
+            {
+                who = "teacher", to = "pupil", after = {"10m", "3h"},
+                rus = "Делаешь, что скажу, и молчишь. Собирайся.",
+                eng = "You do as I say and keep quiet. Get your things.",
+                does = { {"join", "pupil", "teacher"}, {"tie", "pupil", "teacher", 20} },
+            },
+        },
+        {
+            who = "teacher", to = "pupil", after = {"5d", "9d"}, wait = "8d",
+            when = { pupil = { with = "teacher" } },
+            rus = { "Из малого выйдет толк. Если доживёт.", "$pupil.first стал под ноги смотреть. Учится." },
+            eng = { "The kid will turn out all right. If he lives.", "$pupil.first keeps his eyes open now. He is learning." },
+            does = { {"tie", "teacher", "pupil", 12} },
+        },
+        {
+            who = "pupil", to = "teacher", after = {"10d", "18d"}, wait = "20d",
+            when = { pupil = { rank = {"experienced", "master"} } },
+            rus = "Спасибо, $teacher.first. Дальше я сам.",
+            eng = "Thank you, $teacher.first. I will go on by myself now.",
+            does = { {"bond", "pupil", "teacher", "friend"}, {"leave", "pupil"} },
+        },
+    },
+
+    dead = {
+        {
+            who = "teacher",
+            rus = "Говорил же ему сидеть дома. Больше никого не беру.",
+            eng = "I told him to stay home. I am not taking anybody again.",
+        },
+        {
+            who = "pupil",
+            rus = "Он говорил: шаг, потом смотри, потом ещё шаг. Хожу так.",
+            eng = "He used to say: a step, then look, then another step. That is how I walk.",
+        },
+    },
+
+    silence = {
+        {
+            who = "teacher",
+            rus = "Ученик не отзывается. Учил же отвечать сразу.",
+            eng = "The pupil does not answer. I taught him to answer at once.",
+        },
+        {
+            who = "pupil",
+            rus = "Учитель молчит. Иду, как показывал.",
+            eng = "My teacher is silent. I walk the way he showed me.",
+        },
+    },
+}

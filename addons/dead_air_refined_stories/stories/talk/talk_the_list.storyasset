@@ -1,0 +1,29 @@
+-- A trader reads what people asked him for this week.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        trader = { calling = {"trader", "barman"} },
+        one = { later = true, purse = 300, no = { with = "trader" } },
+    },
+
+    lines = {
+        {
+            rus = "За неделю спрашивали: патроны, бинты, икону, патроны, губную помаду, патроны. Помаду не продал, не спросил зачем.",
+            eng = "Asked for this week: rounds, bandages, an icon, rounds, a lipstick, rounds. I did not sell the lipstick, and I did not ask why.",
+        },
+        {
+            who = "one", to = "trader", after = {"1h", "9h"},
+            rus = "Это я. Письма запечатывать. Она так делала.",
+            eng = "It was me. To seal letters with. She used to do that.",
+            does = { {"tie", "trader", "one", 8} },
+        },
+        {
+            to = "one", after = {"10m", "3h"},
+            rus = "Зайди. Отложил.",
+            eng = "Drop in. I have put it by.",
+            does = { {"visit", "one", "trader"}, {"pay", "one", "trader", 150}, {"tie", "one", "trader", 12} },
+        },
+    },
+}

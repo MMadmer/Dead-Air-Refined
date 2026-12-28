@@ -19,6 +19,7 @@ constexpr Time asks_again = 30 * minute;
 constexpr Time kept_after = 12 * hour; // a call that was met: whoever comes late is told so
 constexpr Time call_least = 3 * hour, call_most = 24 * hour;
 constexpr Time mourned = 3 * day;
+constexpr u32 castings = 12; // of one story before it is left for another time
 constexpr Time remembered_offer = 3 * day; // why it is no more, for whoever asks
 constexpr s32 friendship = 30;
 constexpr s32 liking = 10; // of a tie: his death is a loss
@@ -98,9 +99,6 @@ constexpr bool of_two(const Ask what)
         what == Ask::More || what == Ask::Distance;
 }
 constexpr bool of_nobody(const Ask what) { return what >= Ask::Motive; }
-// The role that is cast last of those a term speaks of: then it is asked.
-constexpr u32 asked_at(const Term& t) { return of_two(t.what) ? std::max(t.a, t.b) : t.a; }
-
 const Tie* tie_between(const State& s, const Index person, const Serial other)
 {
     for (const Tie& bond : s.pasts[person].ties)
@@ -257,7 +255,12 @@ bool true_of(const Life& life, const Talk& talk, const Term& t, const Index i)
     }
     case Ask::Distance:
     {
-        const Index from = place_of(s, p.serial), to = place_of(s, other);
+        // (Who is on his way is nearest to where he goes.)
+        const auto about = [&](const Serial who) {
+            const Index at = place_of(s, who), walks = company_of(s, who);
+            return at == none && walks < s.companies.size() ? s.companies[walks].goal : at;
+        };
+        const Index from = about(p.serial), to = about(other);
         if (from == none || to == none)
             return false;
         const u32 way = from == to ? 0 : life.m.metres(from, to);
@@ -325,11 +328,15 @@ bool all_hold(const Life& life, const Talk& talk, const std::span<const Term> te
     return std::ranges::all_of(terms, [&](const Term& t) { return holds(life, talk, t); });
 }
 
-// What is asked once `role` is cast.
+// What is asked once `role` is cast. What two have to be to each other waits until both of them are there: whom the
+// matter names is known from the beginning, a friend of his may be looked for days later.
 bool fits(const Life& life, const Talk& talk, const std::span<const Term> terms, const u32 role)
 {
-    return std::ranges::all_of(terms,
-        [&](const Term& t) { return of_nobody(t.what) || asked_at(t) != role || holds(life, talk, t); });
+    return std::ranges::all_of(terms, [&](const Term& t) {
+        if (of_nobody(t.what) || (t.a != role && !(of_two(t.what) && t.b == role)))
+            return true;
+        return (of_two(t.what) && talk.cast[t.a == role ? t.b : t.a] == nobody) || holds(life, talk, t);
+    });
 }
 
 // ---- who writes and who reads ---------------------------------------------------------------------------------------
@@ -1220,8 +1227,10 @@ void say(Life& life, const u32 key, const u32 index)
         line.about = entry->about;
         line.amount = entry->amount;
         line.flags = entry->flags & (EntryFlags::Beasts | EntryFlags::Community | EntryFlags::Company);
-        if (entry->kind == EntryKind::Delivered || entry->kind == EntryKind::CaravanLost ||
-            entry->kind == EntryKind::Ordered || entry->kind == EntryKind::Robbed)
+        // (Who was robbed of money alone has lost no goods.)
+        const bool of_goods = entry->kind == EntryKind::Delivered || entry->kind == EntryKind::CaravanLost ||
+            entry->kind == EntryKind::Ordered || entry->kind == EntryKind::Robbed;
+        if (of_goods && entry->about < Limits::goods)
             line.flags |= EntryFlags::Good;
         line.place = entry->place;
         line.vertex = entry->vertex;
@@ -1282,13 +1291,13 @@ bool say_turn(Life& life, const u32 key, const u8 turn)
     return false;
 }
 
-// Dates the line after the one that was said or passed over; ends the talk when there is none.
+// Dates the line that is due after one was said or passed over; ends the talk when there is none.
 void go_on(Life& life, const u32 key)
 {
     Talk* const talk = keyed(life.s, key);
     if (!talk)
         return;
-    const Lines lines = lines_of(life, life.r.stories[talk->row], u8(talk->step + 1));
+    const Lines lines = lines_of(life, life.r.stories[talk->row], talk->step);
     if (!lines.count)
     {
         if (!stays_open(*talk))
@@ -1296,7 +1305,7 @@ void go_on(Life& life, const u32 key)
         return;
     }
     const Remark& next = life.r.remarks[lines.first];
-    Dice dice{life.s.seed ^ 0x70617573ull, key, talk->step};
+    Dice dice{life.s.seed ^ 0x70617573ull, key, talk->step - 1u};
     if (!stays_open(*talk))
         talk->until = 0;
     date(life, *talk, Time(dice.between(s32(next.least), s32(std::max(next.least, next.most)))));
@@ -1310,9 +1319,10 @@ bool next_line(Life& life, const u32 key)
     if (!talk)
         return false;
     const Story& story = life.r.stories[talk->row];
-    const Lines lines = lines_of(life, story, u8(talk->step + 1));
+    const Lines lines = lines_of(life, story, talk->step);
     if (!lines.count)
         return false;
+    const u8 passed = life.r.remarks[lines.first].passed;
     bool sleeps = false;
     Time patience = 0;
     for (u32 i = lines.first; i < lines.first + lines.count; ++i)
@@ -1344,7 +1354,7 @@ bool next_line(Life& life, const u32 key)
         }
         if (!all_hold(life, *talk, terms))
             continue;
-        ++talk->step;
+        talk->step = remark.next;
         const bool ends = remark.ends;
         // What goes on for days takes its share of the stories of a day.
         if (story.slow)
@@ -1358,7 +1368,7 @@ bool next_line(Life& life, const u32 key)
     }
     if (stays_open(*talk))
     {
-        ++talk->step;
+        talk->step = passed;
         return false;
     }
     if (!talk->until)
@@ -1374,52 +1384,85 @@ bool next_line(Life& life, const u32 key)
         finish(life, key);
         return false;
     }
-    ++talk->step;
+    talk->step = passed;
     go_on(life, key);
     return false;
 }
 
-// Somebody of the cast has died: whoever has heard of it may say so, and that is the end.
+// Somebody of the cast has died or gone. Whoever has heard of a death says so; the others wait for word of him, ask
+// around at last, and speak of the silence when nobody knows anything. That is the end.
 void mourn(Life& life, const u32 key)
 {
     State& s = life.s;
     Talk* const talk = keyed(s, key);
+    const Story& story = life.r.stories[talk->row];
+    const auto was_of_it = [&](const Serial who) {
+        return who != nobody && std::ranges::find(talk->cast, who) != std::end(talk->cast) && s.person(who) == none;
+    };
+    const auto of_a_death = [&](const Memory& memory) {
+        const Entry* const entry = memory.entry ? s.entry(memory.entry) : nullptr;
+        const bool told = entry && was_of_it(victim_of(*entry)) &&
+            (journal::of_death(entry->kind) || entry->kind == EntryKind::Turned);
+        return told ? entry : nullptr;
+    };
     const auto knows = [&](const Index person) {
+        return std::ranges::any_of(s.pasts[person].memories, of_a_death);
+    };
+    const auto saw_him_off = [&](const Index person) {
         return std::ranges::any_of(s.pasts[person].memories, [&](const Memory& memory) {
             const Entry* const entry = memory.entry ? s.entry(memory.entry) : nullptr;
-            return entry && std::ranges::find(talk->cast, entry->who) != std::end(talk->cast) &&
-                s.person(entry->who) == none && entry->who != nobody && entry->who != the_player;
+            return entry && entry->kind == EntryKind::Left && was_of_it(entry->who);
         });
     };
-    const Lines lines = lines_of(life, life.r.stories[talk->row], Turns::Dead);
-    bool waits = false;
-    for (u32 i = lines.first; i < lines.first + lines.count; ++i)
-    {
-        const Remark& remark = life.r.remarks[i];
-        const Index writer = s.person(talk->cast[remark.role]);
-        if (writer == none || !all_hold(life, *talk, terms_of(life, remark.first_term, remark.terms)))
-            continue;
-        if (!knows(writer) || !can_write(life, writer, false))
+    // The first line of `turn` that one of those who are left may write; false when there is none now.
+    const auto say_one = [&](const u8 turn, const auto& may) {
+        const Lines lines = lines_of(life, story, turn);
+        for (u32 i = lines.first; i < lines.first + lines.count; ++i)
         {
-            waits = true;
-            continue;
+            const Remark& remark = life.r.remarks[i];
+            const Index writer = s.person(talk->cast[remark.role]);
+            if (writer == none || !may(writer) || !can_write(life, writer, false) ||
+                !all_hold(life, *talk, terms_of(life, remark.first_term, remark.terms)))
+                continue;
+            say(life, key, i);
+            return true;
         }
-        say(life, key, i);
-        waits = false;
-        break;
-    }
-    Talk* const still = keyed(s, key);
-    if (!still)
-        return;
-    if (!(still->flags & TalkFlags::Mourns))
+        return false;
+    };
+
+    if (!(talk->flags & TalkFlags::Mourns))
     {
-        still->flags |= TalkFlags::Mourns;
-        still->until = s.now + mourned;
+        talk->flags |= TalkFlags::Mourns;
+        talk->until = s.now + (story.slow ? mourned : day);
     }
-    if (waits && s.now < still->until)
-        date(life, *still, 6 * hour);
+    if (say_one(Turns::Dead, knows))
+        return finish(life, key);
+    const bool anybody = std::ranges::any_of(talk->cast, [&](const Serial one) { return s.person(one) != none; });
+    const bool has_word = lines_of(life, story, Turns::Dead).count || lines_of(life, story, Turns::Silence).count;
+    if (anybody && has_word && s.now < talk->until)
+        return date(life, *talk, 6 * hour);
+
+    // What anybody at all remembers of it has come to him by now.
+    const Entry* word = nullptr;
+    for (size_t i = 0; i < s.people.size() && !word; ++i)
+        if (s.people[i].alive())
+            for (const Memory& memory : s.pasts[i].memories)
+                if ((word = of_a_death(memory)))
+                    break;
+    if (word)
+    {
+        const Entry told = *word;
+        for (const Serial one : talk->cast)
+            if (const Index person = s.person(one); person != none)
+            {
+                people::hear(life, person, told, Part::Told);
+                people::remember(life, person, told.number, Part::Told, 100);
+            }
+        say_one(Turns::Dead, knows);
+    }
     else
-        finish(life, key);
+        say_one(Turns::Silence, [&](const Index person) { return !saw_him_off(person); });
+    finish(life, key);
 }
 
 bool lost_somebody(const State& s, const Talk& talk)
@@ -1494,21 +1537,30 @@ bool begin(Life& life, const Index row, const u32 entry, const Serial writer, co
     const std::span<const Term> terms = terms_of(life, story.first_term, story.terms);
     if (!time_for(life, talk, terms))
         return false;
-    Dice dice{s.seed ^ 0x63617374ull, talk.key, row};
-    // Whoever writes first is found among those who may write, the others among all.
+    Dice dice{s.seed ^ 0x63617374ull ^ s.now, talk.key, row};
+    // Whoever writes first is found among those who may write, the others among all. The one drawn first may have
+    // nobody who is to him what the story asks: then another is looked for.
     const Lines lines = lines_of(life, story, 1);
     const u32 opens = lines.count ? life.r.remarks[lines.first].role : 0;
-    for (u32 role = 0; role < Limits::roles; ++role)
-    {
-        if (talk.cast[role] != nobody || (story.on && role > 1) || (story.event && role == 3))
+    const xr_vector<Index> may_write = writers(life, story.urgent), all = living(s);
+    const auto is_cast = [&] {
+        for (u32 role = 0; role < Limits::roles; ++role)
         {
-            if (!fits(life, talk, terms, role))
+            if (talk.cast[role] != nobody || (story.on && role > 1) || (story.event && role == 3))
+            {
+                if (!fits(life, talk, terms, role))
+                    return false;
+            }
+            else if (in(story.cast, role) &&
+                choose(life, talk, role == opens ? may_write : all, terms, {}, role, dice) == none)
                 return false;
         }
-        else if (in(story.cast, role) &&
-            choose(life, talk, role == opens ? writers(life, story.urgent) : living(s), terms, {}, role, dice) == none)
+        return true;
+    };
+    const Talk known = talk;
+    for (u32 tries = 1; !is_cast(); ++tries, talk = known)
+        if (tries == castings)
             return false;
-    }
     u32 first = ~0u;
     for (u32 i = lines.first; i < lines.first + lines.count && first == ~0u; ++i)
         if (all_hold(life, talk, terms_of(life, life.r.remarks[i].first_term, life.r.remarks[i].terms)))
@@ -1526,7 +1578,7 @@ bool begin(Life& life, const Index row, const u32 entry, const Serial writer, co
     }
     if (const auto offer = std::ranges::find(s.offers, need, &Offer::key); need && offer != s.offers.end())
         offer->pay = talk.amount; // what is said over the air is what is paid
-    talk.step = 1;
+    talk.step = life.r.remarks[first].next;
     ++s.air.next_talk;
     s.stories_at[row] = s.now;
     s.talks.push_back(talk);
@@ -1715,7 +1767,7 @@ void call_on(Life& life, const u32 key)
         return finish(life, key);
     }
     // Others may put in a word before somebody goes.
-    if (lines_of(life, life.r.stories[talk->row], u8(talk->step + 1)).count)
+    if (lines_of(life, life.r.stories[talk->row], talk->step).count)
     {
         next_line(life, key);
         if (talk = keyed(s, key); !talk)
@@ -1735,18 +1787,17 @@ bool rested(const Life& life, const Index row)
     return std::ranges::none_of(s.talks, [&](const Talk& talk) { return talk.row == row; });
 }
 
-// One of those that have not been told for long comes before one that has.
+// What has never been told comes first, then what still has other words; the rest when there is nothing else.
 s32 fresh(const Life& life, const Index row)
 {
     const Story& story = life.r.stories[row];
-    s32 weight = story.weight;
     if (!life.s.stories_at[row])
-        weight = part(weight, 1500);
+        return story.weight;
     const Lines lines = lines_of(life, story, 1);
     bool new_words = false;
     for (u32 i = lines.first; i < lines.first + lines.count; ++i)
         new_words |= std::popcount(life.s.words_used[i]) < life.r.remarks[i].words.count;
-    return new_words ? weight : part(weight, 400);
+    return part(story.weight, new_words ? 250 : 80);
 }
 
 // Told because people are what they are, not because something happened or is needed.

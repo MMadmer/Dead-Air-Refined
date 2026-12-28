@@ -1,0 +1,56 @@
+-- A bounty on oneself.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        hunted = { courage = 0, days = 15, purse = 600 },
+        killer = { faction = {"killer"}, no = { with = "hunted" } },
+    },
+
+    lines = {
+        {
+            to = "killer",
+            rus = "$killer, говорят, за меня назначили. Сколько?",
+            eng = "$killer, they say there is a price on me. How much?",
+        },
+        {
+            who = "killer", to = "hunted", after = {"20m", "9h"},
+            rus = "Обидишься.",
+            eng = "You will be hurt.",
+        },
+        {
+            to = "killer", after = {"5m", "2h"},
+            rus = "Говори.",
+            eng = "Tell me.",
+        },
+        {
+            {
+                who = "killer", to = "hunted", after = {"5m", "2h"},
+                when = { hunted = { rank = {"novice", "experienced"} } },
+                rus = "Триста.",
+                eng = "Three hundred.",
+                lines = {
+                    {
+                        to = "killer", after = {"5m", "3h"},
+                        rus = "Держи четыреста и забудь, как я выгляжу.",
+                        eng = "Take four hundred and forget what I look like.",
+                        does = { {"pay", "hunted", "killer", 400}, {"tie", "killer", "hunted", 14} },
+                    },
+                    {
+                        who = "killer", to = "hunted", after = {"5m", "2h"},
+                        rus = "Кто это пишет?",
+                        eng = "Who is this?",
+                        does = { {"tie", "hunted", "killer", 4} },
+                    },
+                },
+            },
+            {
+                who = "killer", to = "hunted", after = {"5m", "2h"},
+                rus = "Много. Но я тебе должен за прошлую зиму. Ходи пока.",
+                eng = "A lot. But I owe you for last winter. Walk about for now.",
+                does = { {"tie", "hunted", "killer", 6}, {"tie", "killer", "hunted", 5} },
+            },
+        },
+    },
+}

@@ -1,0 +1,23 @@
+-- Somebody picks mushrooms.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 3 },
+        two = { calling = {"medic", "scientist"}, later = true, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Белые пошли. Вот такие. Одна проблема: они сами пошли.",
+            eng = "The mushrooms are up and coming. Trouble is, they are coming this way.",
+        },
+        {
+            who = "two", to = "one", after = {"10m", "5h"},
+            rus = "Образец принесите. Живой. Гриб, не себя.",
+            eng = "Bring me a specimen. Alive. The mushroom, not you.",
+            does = { {"visit", "one", "two"}, {"pay", "two", "one", 200}, {"tie", "one", "two", 6} },
+        },
+    },
+}

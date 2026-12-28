@@ -1,0 +1,40 @@
+-- Somebody has got what he came for.
+return {
+    story = 1,
+    on = "dream_reached",
+    rest = "8d",
+    loud = 25,
+
+    cast = {
+        one = { part = {"did"} },
+        other = { later = true, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Всё. Набрал, сколько хотел. Сижу и не знаю, что дальше.",
+            eng = "That is it. I have what I wanted. I am sitting here and do not know what comes next.",
+        },
+        {
+            {
+                who = "other", to = "one", after = {"30m", "9h"},
+                rus = "Уходи. Сегодня. Не прощаясь.",
+                eng = "Leave. Today. Without goodbyes.",
+                does = { {"tie", "one", "other", 8}, {"dream", "one", "home"} },
+                lines = {
+                    {
+                        to = "other", after = {"1d", "3d"},
+                        rus = "Завтра уйду.",
+                        eng = "I will leave tomorrow.",
+                    },
+                },
+            },
+            {
+                who = "other", to = "one", after = {"30m", "9h"},
+                rus = "Дальше обычно хочется ещё.",
+                eng = "What comes next is usually more.",
+                does = { {"tie", "one", "other", 3} },
+            },
+        },
+    },
+}

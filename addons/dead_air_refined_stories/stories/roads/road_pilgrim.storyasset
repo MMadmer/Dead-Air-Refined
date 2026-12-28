@@ -1,0 +1,58 @@
+-- Somebody wants to see the centre once.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        pilgrim = { days = 20, dream = "centre" },
+        guide = { calling = {"guide"}, later = true, no = { with = "pilgrim" } },
+    },
+
+    lines = {
+        {
+            rus = "Кто был у самой станции? Просто скажите, оно того стоит?",
+            eng = "Has anybody been right up to the station? Just tell me, is it worth it?",
+        },
+        {
+            who = "guide", to = "pilgrim", after = {"1h", "9h"},
+            rus = "Был.",
+            eng = "I have.",
+        },
+        {
+            to = "guide", after = {"5m", "1h"},
+            rus = "И?",
+            eng = "And?",
+        },
+        {
+            {
+                who = "guide", to = "pilgrim", after = {"1h", "9h"},
+                rus = "Приходи, расскажу. Не для эфира.",
+                eng = "Come over and I will tell you. Not on the net.",
+                does = { {"visit", "pilgrim", "guide"} },
+                lines = {
+                    {
+                        {
+                            after = {"10h", "1d"},
+                            when = { pilgrim = { with = "guide" } },
+                            rus = "Поговорили. Иду домой.",
+                            eng = "We have talked. I am going home.",
+                            does = { {"dream", "pilgrim", "home"}, {"tie", "pilgrim", "guide", 16} },
+                        },
+                        {
+                            who = "guide", to = "pilgrim", after = {"1d", "3d"},
+                            rus = "Не дождался меня? Тогда одно скажу: там никого нет. Совсем.",
+                            eng = "You would not wait? Then I will say one thing: there is nobody there. Nobody at all.",
+                        },
+                    },
+                },
+            },
+            {
+                who = "guide", to = "pilgrim", after = {"1h", "9h"},
+                when = { chance = 35 },
+                rus = "Не помню. В этом и ответ.",
+                eng = "I do not remember. That is the answer.",
+                does = { {"tie", "pilgrim", "guide", 4} },
+            },
+        },
+    },
+}

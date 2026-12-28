@@ -1,0 +1,47 @@
+-- A veteran laughs at how a novice holds his rifle. It may end in a lesson.
+return {
+    story = 1,
+    loud = 20,
+
+    cast = {
+        rude = { rank = {"veteran", "master"}, courage = 0, company = {-100, 30} },
+        butt = { rank = {"novice", "novice"}, no = { with = "rude" } },
+    },
+
+    lines = {
+        {
+            to = "butt",
+            rus = { "$butt, ты автомат держишь, как веник. Подметать собрался?", "$butt, предохранитель у тебя для красоты?" },
+            eng = { "$butt, you hold that rifle like a broom. Going to sweep up?", "$butt, is that safety catch just an ornament?" },
+            does = { {"tie", "butt", "rude", -5} },
+        },
+        {
+            {
+                who = "butt", to = "rude", after = {"2m", "20m"},
+                when = { butt = { courage = {-100, -15} } },
+                rus = { "Извините.", "Я учусь." },
+                eng = { "Sorry.", "I am learning." },
+                ends = true,
+            },
+            {
+                who = "butt", to = "rude", after = {"2m", "20m"},
+                when = { chance = 50 },
+                rus = { "Зато меня из-за моего ещё ни разу не вытаскивали.", "Приходи под мой веник, проверим." },
+                eng = { "At least nobody has ever had to drag me out because of mine.", "Come and stand in front of my broom, we will see." },
+                does = { {"tie", "rude", "butt", -10}, {"tie", "butt", "rude", -8} },
+                ends = true,
+            },
+            {
+                who = "butt", to = "rude", after = {"2m", "20m"},
+                rus = "Так покажи, как надо.",
+                eng = "Then show me how it is done.",
+            },
+        },
+        {
+            to = "butt", after = {"5m", "1h"},
+            rus = { "Приходи. Показываю один раз.", "Ладно. Патроны свои неси." },
+            eng = { "Come over. I will show you once.", "Fine. Bring your own rounds." },
+            does = { {"visit", "butt", "rude"}, {"tie", "butt", "rude", 18}, {"tie", "rude", "butt", 8} },
+        },
+    },
+}

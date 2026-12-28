@@ -1,0 +1,48 @@
+-- A bandit sells peace of mind.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        thug = { faction = {"bandit"}, courage = 0 },
+        client = { purse = 900, home = true, no = { with = "thug", faction = {"bandit"} } },
+    },
+
+    lines = {
+        {
+            to = "client",
+            rus = "$client, предлагаю страховку. От меня. Триста в месяц.",
+            eng = "$client, I offer you insurance. Against me. Three hundred a month.",
+        },
+        {
+            {
+                who = "client", to = "thug", after = {"10m", "5h"},
+                when = { client = { courage = {-100, 10} } },
+                rus = "А от других страхуешь?",
+                eng = "Do you insure against others too?",
+                does = { {"pay", "client", "thug", 300}, {"tie", "client", "thug", -8}, {"tie", "thug", "client", 6} },
+                lines = {
+                    {
+                        to = "client", after = {"5m", "2h"},
+                        rus = "От других дороже. Они мне родня.",
+                        eng = "That costs more. The others are family.",
+                    },
+                },
+            },
+            {
+                who = "client", to = "thug", after = {"10m", "5h"},
+                rus = "У меня уже есть. Двенадцатый калибр, полис бессрочный.",
+                eng = "I am covered. Twelve gauge, a policy with no end date.",
+                does = { {"tie", "thug", "client", -6} },
+                lines = {
+                    {
+                        to = "client", after = {"5m", "2h"},
+                        rus = "Уважаю конкурентов.",
+                        eng = "I respect the competition.",
+                        does = { {"tie", "thug", "client", 10}, {"bond", "thug", "client", "friend"} },
+                    },
+                },
+            },
+        },
+    },
+}

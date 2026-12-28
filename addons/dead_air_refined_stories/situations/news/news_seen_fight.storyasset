@@ -1,0 +1,95 @@
+-- Somebody watched others fight and says who and where.
+return {
+    story = 1,
+    edit = "news_seen_fight",
+    on = "fought",
+    loud = 30,
+
+    cast = {
+        witness = { part = {"saw"} },
+        reader = { later = true, no = { with = "witness" } },
+    },
+
+    parts = {
+        seen = {
+            rus = { "Наблюдал схватку между", "Видел бой между", "Видел схватку между", "Мужики, видел бой между" },
+            eng = { "Watched a skirmish between", "Saw a fight between", "Saw a skirmish between",
+                    "Guys, saw a fight between" },
+        },
+        just = {    -- as long as it is true
+            rus = { "Наблюдал схватку между", "Только что видел бой между", "Минуту назад видел схватку между",
+                    "Пару минут назад наблюдал схватку между", "Пять минут назад наблюдал бой между",
+                    "Только что наблюдал схватку между", "Минуту назад наблюдал бой между",
+                    "Пару минут назад видел схватку между", "Мужики, только что видел бой между" },
+            eng = { "Watched a skirmish between", "Just saw a fight between", "A minute ago I saw a skirmish between",
+                    "A couple of minutes ago I watched a skirmish between", "Five minutes ago I watched a fight between",
+                    "Just watched a skirmish between", "A minute ago I watched a fight between",
+                    "A couple of minutes ago I saw a skirmish between", "Guys, just saw a fight between" },
+        },
+    },
+
+    lines = {
+        {
+            {   -- the people held the ground
+                when = { by = {"beast"}, doer = { dead = false }, ago = "10m" },
+                rus = "$just $doer.faction.by и $beasts.by $place.",
+                eng = "$just $doer.faction and $beasts $place.",
+                tells = true,
+                stirs = { { "avoid", chance = 30, most = 4 } },
+            },
+            {   -- the beasts did
+                when = { by = {"beast"}, victim = { dead = false }, ago = "10m" },
+                rus = "$just $victim.faction.by и $beasts.by $place.",
+                eng = "$just $victim.faction and $beasts $place.",
+                tells = true,
+                stirs = {
+                    { "avoid", chance = 50, most = 6 },
+                    { "hunt", chance = 25, most = 1, reach = "6h", when = { reader = { calling = "hunter" } } },
+                },
+            },
+            {
+                when = { doer = { dead = false }, victim = { dead = false }, ago = "10m" },
+                rus = "$just $doer.faction.by и $victim.faction.by $place.",
+                eng = "$just $doer.faction and $victim.faction $place.",
+                tells = true,
+                stirs = { { "avoid", chance = 50, most = 5 } },
+            },
+            {   -- the people held the ground
+                when = { by = {"beast"}, doer = { dead = false } },
+                rus = "$seen $doer.faction.by и $beasts.by $place.",
+                eng = "$seen $doer.faction and $beasts $place.",
+                tells = true,
+                stirs = { { "avoid", chance = 30, most = 4 } },
+            },
+            {   -- the beasts did
+                when = { by = {"beast"}, victim = { dead = false } },
+                rus = "$seen $victim.faction.by и $beasts.by $place.",
+                eng = "$seen $victim.faction and $beasts $place.",
+                tells = true,
+                stirs = {
+                    { "avoid", chance = 50, most = 6 },
+                    { "hunt", chance = 25, most = 1, reach = "6h", when = { reader = { calling = "hunter" } } },
+                },
+            },
+            {
+                when = { doer = { dead = false }, victim = { dead = false } },
+                rus = "$seen $doer.faction.by и $victim.faction.by $place.",
+                eng = "$seen $doer.faction and $victim.faction $place.",
+                tells = true,
+                stirs = { { "avoid", chance = 50, most = 5 } },
+            },
+        },
+        {
+            who = "reader", to = "witness", after = {"3m", "20m"},
+            when = { chance = 35 },
+            rus = { "Чем кончилось?", "И чья взяла?" },
+            eng = { "How did it end?", "And who won?" },
+        },
+        {
+            who = "witness", to = "reader", after = {"2m", "15m"},
+            rus = { "Не досмотрел. Ноги уносил.", "Тишиной." },
+            eng = { "Did not stay to see. I was running.", "In silence." },
+            does = { {"tie", "reader", "witness", 3} },
+        },
+    },
+}

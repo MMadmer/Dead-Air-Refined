@@ -1,0 +1,24 @@
+-- A friend saves something for the player.
+return {
+    story = 1,
+    to_player = true,
+    loud = 25,
+
+    cast = {
+        one = { knows_player = 30, home = true, purse = 500 },
+    },
+
+    lines = {
+        {
+            rus = "Нашёл бутылку, довоенную. Стоит, тебя ждёт. Не тяни, я не железный.",
+            eng = "I have found a bottle, an old one. It is waiting for you. Do not be long, I am not made of iron.",
+        },
+        {
+            after = {"3d", "6d"},
+            when = { chance = 60 },
+            rus = "Бутылку выпил. Стыдно. Стакан твой вылил на землю, по-честному.",
+            eng = "I have drunk the bottle. I am ashamed. Your glass I poured on the ground, fair and square.",
+            does = { {"dream", "one", "home"} },
+        },
+    },
+}

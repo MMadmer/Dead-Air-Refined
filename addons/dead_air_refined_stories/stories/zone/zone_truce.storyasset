@@ -1,0 +1,22 @@
+-- Two factions have agreed not to shoot for a while.
+return {
+    story = 1,
+    on = "truce_made",
+    loud = 55,
+
+    cast = {
+        teller = {},
+        doer = {},
+        victim = {},
+    },
+
+    lines = {
+        {
+            rus = { "Перемирие между $doer.faction.by и $victim.faction.by. Посмотрим, кто выстрелит первым.",
+                    "Договорились, значит. $doer.faction и $victim.faction пока не стреляют. Пока." },
+            eng = { "A truce between $doer.faction and $victim.faction. Let us see who shoots first.",
+                    "So they have agreed. $doer.faction and $victim.faction are not shooting for now. For now." },
+            tells = true,
+        },
+    },
+}

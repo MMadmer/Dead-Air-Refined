@@ -1,0 +1,21 @@
+-- Late in the evening somebody who is fond of the player makes sure that he is alive.
+return {
+    story = 1,
+    to_player = true,
+    when = { hour = {20, 2} },
+    loud = 80,
+
+    cast = { friend = { knows_player = 30, home = true } },
+
+    lines = {
+        {
+            rus = { "$player, ты живой? Просто проверяю.", "$player, тихо что-то сегодня. Ты там держись." },
+            eng = { "$player, are you alive? Just checking.", "$player, it is somehow quiet today. Hold on out there." },
+        },
+    },
+
+    face = {
+        rus = "Живой! Ну и хорошо. Больше мне ничего и не надо было.",
+        eng = "Alive! Good. That was all I wanted to know.",
+    },
+}

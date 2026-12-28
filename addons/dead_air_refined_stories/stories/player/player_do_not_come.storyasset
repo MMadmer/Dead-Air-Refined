@@ -1,0 +1,22 @@
+-- A friend asks the player to keep away for a while.
+return {
+    story = 1,
+    to_player = true,
+    loud = 25,
+
+    cast = {
+        one = { knows_player = 20, home = true, war = true },
+    },
+
+    lines = {
+        {
+            rus = "К нам пока не ходи. Наши на взводе, стреляют на шорох. Я потом скажу.",
+            eng = "Do not come to us for now. Our men are on edge, they shoot at a rustle. I will tell you when.",
+        },
+        {
+            after = {"2d", "4d"},
+            rus = "Можно. Но кричи издалека. Что-нибудь весёлое.",
+            eng = "You can come. But shout from afar. Something cheerful.",
+        },
+    },
+}

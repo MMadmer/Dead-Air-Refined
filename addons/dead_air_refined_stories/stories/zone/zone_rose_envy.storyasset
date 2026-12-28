@@ -1,0 +1,23 @@
+-- Somebody rises, and somebody who has been here longer does not.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        old = { rank = {"novice", "experienced"}, days = 45 },
+        young = { rank = {"experienced", "master"}, days = {3, 44}, tie = { old = {-100, 40} } },
+    },
+
+    lines = {
+        {
+            rus = "$young тут меньше моего, а уже человек. Я тут дольше, а всё ещё «эй, ты».",
+            eng = "$young has been here less than me and is somebody already. I have been here longer and I am still \"hey, you\".",
+        },
+        {
+            who = "young", to = "old", after = {"20m", "9h"},
+            rus = "«Эй, ты» дольше живут.",
+            eng = "\"Hey, you\" live longer.",
+            does = { {"tie", "old", "young", 6}, {"tie", "young", "old", 4} },
+        },
+    },
+}

@@ -1,0 +1,96 @@
+-- Whoever was near a fight and saw nothing tells what he heard and where. Who it was he does not know.
+return {
+    story = 1,
+    edit = "news_heard",
+    on = "fought",
+    loud = 25,
+
+    cast = {
+        listener = { part = {"heard"} },
+        near = { later = true, within = { listener = "1h" }, no = { with = "listener" } },
+    },
+
+    parts = {
+        heard = {
+            rus = { "Я слышал", "Слышал", "Ребят, слышал", "Народ, я слышал" },
+            eng = { "I heard", "I have heard", "Guys, I heard", "People, I heard" },
+        },
+        just = {    -- as long as it is true
+            rus = { "Я слышал", "Только что слышал", "Минуту назад слышал", "Пару минут назад слышал",
+                    "Минут пять назад слышал", "Ребят, только что слышал", "Народ, я слышу" },
+            eng = { "I heard", "I just heard", "A minute ago I heard", "A couple of minutes ago I heard",
+                    "Some five minutes ago I heard", "Guys, I just heard", "People, I hear" },
+        },
+        shots = {
+            rus = "выстрелы",
+            eng = "shots",
+            rifle = { rus = "выстрелы из автомата", eng = "shots of an assault rifle" },
+            pistol = { rus = "выстрелы из пистолета", eng = "shots of a pistol" },
+            sniper = { rus = "выстрелы из винтовки", eng = "shots of a rifle" },
+            shotgun = { rus = "выстрелы из дробовика", eng = "shots of a shotgun" },
+            knife = { rus = "жуткую ругань", eng = "awful swearing" },
+            launcher = { rus = "взрыв", eng = "an explosion" },
+            grenade = { rus = "взрыв", eng = "an explosion" },
+        },
+        cries = {
+            rus = { "чьи-то крики", "какие-то крики", "крики о помощи", "неразборчивые крики", "какую-то хрень",
+                    "чьи-то визги и рычание" },
+            eng = { "somebody's screams", "some screams", "cries for help", "screams I could not make out",
+                    "some weird shit", "squealing and growling" },
+        },
+        ending = {
+            rus = { "Смотрите в оба.", "Глядите в оба.", "Интересно, что это там происходит.", "Хреново всё это.",
+                    "Кто-то в курсе, что там вообще такое?", "Есть кто рядом?", "Не теряйте бдительности.",
+                    "Не зевайте там.", "Осторожнее там.", "Глядите в оба, если будете рядом.", "Будьте осторожны.",
+                    "Я б на вашем месте туда не совался.", "Никто не хочет проверить?",
+                    "Чёрт, надо бы убираться оттуда.", "Чего там творится, в курсе кто?" },
+            eng = { "Keep your eyes open.", "Look sharp.", "I wonder what is going on there.", "This is all bad.",
+                    "Anybody know what that even is?", "Is anybody near?", "Stay alert.", "Do not doze off there.",
+                    "Careful out there.", "Look sharp if you are near.", "Be careful.",
+                    "I would not go there if I were you.", "Anybody want to check?",
+                    "Damn, better get away from there.", "What is going on there, anybody know?" },
+        },
+    },
+
+    lines = {
+        {
+            {
+                when = { by = {"beast"}, ago = "10m" },
+                rus = { "$just $cries $place. $ending", "$just $shots $place. $ending" },
+                eng = { "$just $cries $place. $ending", "$just $shots $place. $ending" },
+                tells = true,
+                stirs = { { "avoid", chance = 50, most = 5 } },
+            },
+            {
+                when = { by = {"beast"} },
+                rus = { "$heard $cries $place. $ending", "$heard $shots $place. $ending" },
+                eng = { "$heard $cries $place. $ending", "$heard $shots $place. $ending" },
+                tells = true,
+                stirs = { { "avoid", chance = 50, most = 5 } },
+            },
+            {
+                when = { ago = "10m" },
+                rus = { "$just $shots $place. $ending", "$just $shots $place. $ending",
+                        "Минуту назад послышались выстрелы $place. $ending",
+                        "Только что послышались выстрелы $place. $ending" },
+                eng = { "$just $shots $place. $ending", "$just $shots $place. $ending",
+                        "Shots rang out a minute ago $place. $ending", "Shots just rang out $place. $ending" },
+                tells = true,
+                stirs = { { "avoid", chance = 50, most = 5 } },
+            },
+            {
+                rus = "$heard $shots $place. $ending",
+                eng = "$heard $shots $place. $ending",
+                tells = true,
+                stirs = { { "avoid", chance = 50, most = 5 } },
+            },
+        },
+        {
+            who = "near", to = "listener", after = {"3m", "20m"},
+            when = { chance = 35 },
+            rus = { "Тоже слышал. Думал, показалось.", "Не у нас. У нас тихо." },
+            eng = { "Heard it too. Thought I was imagining things.", "Not here. It is quiet here." },
+            does = { {"tie", "near", "listener", 2} },
+        },
+    },
+}

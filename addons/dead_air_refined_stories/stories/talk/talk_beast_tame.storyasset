@@ -1,0 +1,43 @@
+-- A young beast follows a man.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 6, courage = 0, people = {1, 2} },
+        hunter = { later = true, calling = {"hunter"}, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "За мной кабанёнок ходит. Мелкий. Мать убили не мы.",
+            eng = "A little boar follows me about. A small one. It was not us who killed the mother.",
+        },
+        {
+            who = "hunter", to = "one", after = {"10m", "5h"},
+            rus = "Он вырастет.",
+            eng = "It will grow.",
+            does = { {"tie", "one", "hunter", -2} },
+        },
+        {
+            to = "hunter", after = {"5m", "1h"},
+            rus = "Все вырастут.",
+            eng = "So does everybody.",
+        },
+        {
+            {
+                after = {"5d", "9d"},
+                when = { chance = 50 },
+                rus = "Ушёл ночью. Оглянулся. Или мне хочется, чтобы оглянулся.",
+                eng = "It left at night. It looked back. Or I would like it to have.",
+                does = { {"tie", "one", "hunter", 6} },
+            },
+            {
+                after = {"5d", "9d"},
+                rus = "Пришлось. Он уже не оглядывался на имя.",
+                eng = "I had to. It no longer turned at its name.",
+                does = { {"tie", "hunter", "one", 10}, {"dream", "one", "home"} },
+            },
+        },
+    },
+}

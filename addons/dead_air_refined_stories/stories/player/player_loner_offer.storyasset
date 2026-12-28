@@ -1,0 +1,23 @@
+-- A loner thinks aloud about a home for two.
+return {
+    story = 1,
+    to_player = true,
+    loud = 25,
+
+    cast = {
+        one = { knows_player = 40, people = {1, 1}, days = 15 },
+    },
+
+    lines = {
+        {
+            rus = "Когда всё кончится, у меня под Житомиром дом. Пустой. Второй ключ могу сделать.",
+            eng = "When all this is over, I have a house out there. Empty. I can have a second key made.",
+        },
+        {
+            after = {"2d", "5d"},
+            rus = "Ключ сделал. Из гильзы. Смешно вышло.",
+            eng = "I have made the key. Out of a cartridge case. It looks funny.",
+            does = { {"dream", "one", "home"} },
+        },
+    },
+}

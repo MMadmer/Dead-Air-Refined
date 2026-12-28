@@ -1,0 +1,45 @@
+-- A guide led people in a circle.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        client = { purse = {0, 4000} },
+        guide = { calling = {"guide"}, no = { with = "client" } },
+    },
+
+    lines = {
+        {
+            to = "guide",
+            rus = "$guide, мы мимо одного трактора прошли четыре раза.",
+            eng = "$guide, we passed the same tractor four times.",
+        },
+        {
+            {
+                who = "guide", to = "client", after = {"5m", "3h"},
+                rus = "Тракторов было четыре.",
+                eng = "There were four tractors.",
+                does = { {"tie", "client", "guide", -8} },
+                lines = {
+                    {
+                        to = "guide", after = {"5m", "2h"},
+                        rus = "С одной и той же кепкой на руле?",
+                        eng = "With the same cap on the wheel?",
+                    },
+                    {
+                        who = "guide", to = "client", after = {"1h", "1d"},
+                        rus = "Вот это меня и беспокоит.",
+                        eng = "That is what worries me.",
+                        does = { {"tie", "client", "guide", 12}, {"dream", "guide", "centre"} },
+                    },
+                },
+            },
+            {
+                who = "guide", to = "client", after = {"5m", "3h"},
+                rus = "Прямо там стояли. Ждали, пока пройдём.",
+                eng = "They were standing straight ahead. They waited till we had gone round.",
+                does = { {"tie", "client", "guide", 16} },
+            },
+        },
+    },
+}

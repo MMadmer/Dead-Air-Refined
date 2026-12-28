@@ -1,0 +1,29 @@
+-- A soldier reads out an order, and somebody cannot keep quiet.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        soldier = { faction = {"army"} },
+        loner = { later = true, faction = {"stalker", "freedom", "bandit"}, courage = 0 },
+    },
+
+    lines = {
+        {
+            rus = "Всем лицам в районе Периметра: огонь ведём без предупреждения.",
+            eng = "To all persons near the Perimeter: we open fire without warning.",
+        },
+        {
+            who = "loner", to = "soldier", after = {"5m", "40m"},
+            rus = { "А это тогда что было?", "Вы бы хоть раз попали без предупреждения." },
+            eng = { "Then what was that?", "If only you hit something without warning for once." },
+            does = { {"tie", "soldier", "loner", -12} },
+        },
+        {
+            to = "loner", after = {"2m", "20m"},
+            when = { chance = 60 },
+            rus = { "Разговорчики в эфире.", "Координаты свои назови, предупредим лично." },
+            eng = { "Cut the chatter.", "Name your position and we will warn you in person." },
+        },
+    },
+}

@@ -1,0 +1,49 @@
+-- A soldier of Duty stops a man of Freedom over a patch.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        guard = { faction = {"dolg"}, home = true, loyalty = 0 },
+        free = { faction = {"freedom"}, no = { with = "guard" } },
+    },
+
+    lines = {
+        {
+            to = "free",
+            rus = "$free, видел тебя у нашей границы. Нашивку хоть снимай, когда ходишь. Стрелять же обязаны.",
+            eng = "$free, I saw you near our line. At least take the patch off. We are obliged to shoot.",
+        },
+        {
+            {
+                who = "free", to = "guard", after = {"5m", "3h"},
+                when = { free = { company = 0 } },
+                rus = "А ты моргай чаще.",
+                eng = "Then blink more often.",
+                does = { {"tie", "guard", "free", 6} },
+                lines = {
+                    {
+                        to = "free", after = {"5m", "2h"},
+                        rus = "Моргнул. Один раз. За всю службу.",
+                        eng = "I blinked. Once. In all my service.",
+                        does = { {"tie", "free", "guard", 14} },
+                    },
+                },
+            },
+            {
+                who = "free", to = "guard", after = {"5m", "3h"},
+                rus = "Снимай свою.",
+                eng = "Take off yours.",
+                does = { {"tie", "guard", "free", -10} },
+                lines = {
+                    {
+                        to = "free", after = {"5m", "2h"},
+                        rus = "Не могу. Под ней дырка.",
+                        eng = "I cannot. There is a hole under it.",
+                        does = { {"tie", "free", "guard", 4} },
+                    },
+                },
+            },
+        },
+    },
+}

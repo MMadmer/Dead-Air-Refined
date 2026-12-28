@@ -1,0 +1,47 @@
+-- Somebody says the zealots are the only happy ones.
+return {
+    story = 1,
+    when = { age = 20 },
+    loud = 25,
+
+    cast = {
+        one = { days = 15, loyalty = {-100, 10} },
+        two = { later = true, days = 15, loyalty = 0, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "А ведь эти, у камня, единственные тут, кто спит спокойно.",
+            eng = "You know, those by the stone are the only ones here who sleep well.",
+        },
+        {
+            who = "two", to = "one", after = {"5m", "3h"},
+            rus = "Сходи, спроси рецепт.",
+            eng = "Go and ask for the recipe.",
+            does = { {"tie", "one", "two", -6} },
+        },
+        {
+            {
+                to = "two", after = {"1h", "1d"},
+                when = { chance = 45 },
+                rus = "Думаю об этом.",
+                eng = "I am thinking about it.",
+                does = { {"dream", "one", "centre"} },
+                lines = {
+                    {
+                        who = "two", to = "one", after = {"10m", "5h"},
+                        rus = "Ты чего? Приходи к нам. Просто посиди.",
+                        eng = "What is the matter with you? Come to us. Just sit a while.",
+                        does = { {"visit", "one", "two"}, {"tie", "one", "two", 16} },
+                    },
+                },
+            },
+            {
+                to = "two", after = {"1h", "1d"},
+                rus = "Они не спят. Я проверял в бинокль. Стоят.",
+                eng = "They do not sleep. I checked with binoculars. They stand.",
+                does = { {"tie", "two", "one", 5} },
+            },
+        },
+    },
+}

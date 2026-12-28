@@ -26,7 +26,7 @@ using XMS::LuaValue;
 
 constexpr int version = 1;
 constexpr pcstr extension = ".storyasset";
-constexpr Time long_rest = 60 * day, short_rest = 12 * hour;
+constexpr Time caused_rest = 12 * hour;
 
 // ---- the texts ------------------------------------------------------------------------------------------------------
 
@@ -105,6 +105,14 @@ public:
 
     Story story;
     xr_vector<Remark> remarks;
+    u8 steps = 0;
+    struct Branch
+    {
+        const LuaValue* lines;
+        xr_string label;
+        size_t of; // of remarks: the line it goes on from
+    };
+    xr_vector<Branch> branches;
     xr_vector<Term> terms;
     xr_vector<Effect> effects;
     xr_vector<Stir> stirs;
@@ -271,6 +279,7 @@ private:
     bool stir(const LuaValue& value);
     bool line(const LuaValue& value, u8 step, const xr_string& label);
     bool step_of(const LuaValue& value, u8 step, const xr_string& label);
+    bool lines_from(const LuaValue& value, const xr_string& label);
     bool words(const xr_string& language, const LuaValue& value, Languages& to);
     bool all_words(const LuaValue& value, Languages& to);
     bool tokens(const xr_string& text);
@@ -801,7 +810,7 @@ bool Reader::line(const LuaValue& value, const u8 step, const xr_string& label)
     remark.first_stir = u16(stirs.size());
     // Who comes says that he comes, and that he was cheated.
     const bool by_helper = step == Turns::Coming || step == Turns::Cheated;
-    if (by_helper || step == Turns::Dead)
+    if (by_helper || step == Turns::Dead || step == Turns::Silence)
         remark.role = 1;
     Languages texts;
     const LuaValue* doing = nullptr;
@@ -842,6 +851,12 @@ bool Reader::line(const LuaValue& value, const u8 step, const xr_string& label)
         }
         else if (key == "does" || key == "stirs")
             continue; // after everything else: their conditions lie apart
+        else if (key == "lines")
+        {
+            if (step >= Turns::Coming)
+                return fail("only a line of 'lines' has lines of its own");
+            branches.push_back({&field, label, remarks.size()});
+        }
         else if (key == "tells" || key == "ends")
         {
             if (!truth(key, field, key == "tells" ? remark.tells : remark.ends))
@@ -879,6 +894,8 @@ bool Reader::line(const LuaValue& value, const u8 step, const xr_string& label)
     remark.stirs = u8(stirs.size() - remark.first_stir);
     if (remark.tells && !story.on)
         return fail("'tells' hands on what happened: the story is `on` nothing");
+    if (remark.ends && !branches.empty() && branches.back().of == remarks.size())
+        return fail("a line that `ends` the story has no lines of its own");
     for (const auto& [language, variants] : texts)
         remark.words.count = std::max(remark.words.count, u8(variants.size()));
     remarks.push_back(remark);
@@ -902,6 +919,28 @@ bool Reader::step_of(const LuaValue& value, const u8 step, const xr_string& labe
         where = of_these;
         if (!line(value.arr[i], step, of_these))
             return false;
+    }
+    return true;
+}
+
+// What is said one after another. The steps of a list have numbers in a row; a branch has its own after all of those.
+bool Reader::lines_from(const LuaValue& value, const xr_string& label)
+{
+    if (!is_table(value) || value.arr.empty() || !value.keys.empty())
+        return fail("'lines' is a list of what is said");
+    if (steps + value.arr.size() > 100)
+        return fail("a story has a hundred lines at most");
+    for (size_t i = 0; i < value.arr.size(); ++i)
+    {
+        const size_t first = remarks.size();
+        ++steps;
+        if (!step_of(value.arr[i], steps, label + xr_string(std::to_string(i + 1).c_str())))
+            return false;
+        for (Remark& remark : std::span(remarks).subspan(first))
+        {
+            remark.passed = i + 1 < value.arr.size() ? u8(steps + 1) : u8(0);
+            remark.next = remark.ends ? u8(0) : remark.passed;
+        }
     }
     return true;
 }
@@ -1056,7 +1095,10 @@ bool Reader::read(const LuaValue& file, const xr_string& name)
     story.name = name;
     if (!file.arr.empty())
         return fail("a story is written { name = value }: its lines stand in `lines`");
-    story.rest = file.flag("long", false) ? long_rest : short_rest;
+    // What happens again is told again. A story of its own, which nothing caused, is lived through once.
+    const bool caused = std::ranges::any_of(
+        std::initializer_list<pcstr>{"on", "event", "offer", "call"}, [&](const pcstr by) { return file.get(by); });
+    story.rest = caused && !file.flag("long", false) ? caused_rest : never;
     for (size_t i = 0; i < file.keys.size(); ++i)
         if (!head(file.keys[i], file.vals[i]))
             return false;
@@ -1093,13 +1135,18 @@ bool Reader::read(const LuaValue& file, const xr_string& name)
         return false;
 
     const LuaValue* const all = file.get("lines");
-    if (!all || !is_table(*all) || all->arr.empty() || !all->keys.empty())
-        return fail("'lines' is a list of what is said");
-    if (all->arr.size() > 100)
-        return fail("a story has a hundred lines at most");
-    for (size_t i = 0; i < all->arr.size(); ++i)
-        if (!step_of(all->arr[i], u8(i + 1), xr_string(std::to_string(i + 1).c_str())))
+    if (!all)
+        return fail("there is no 'lines'");
+    if (!lines_from(*all, {}))
+        return false;
+    for (size_t i = 0; i < branches.size(); ++i)
+    {
+        const Branch branch = branches[i];
+        where = branch.label;
+        remarks[branch.of].next = u8(steps + 1);
+        if (!lines_from(*branch.lines, branch.label + "."))
             return false;
+    }
     // Of a need of somebody another may tell.
     const u8 opens = remarks.front().role;
     where = "lines";
@@ -1116,7 +1163,7 @@ bool Reader::read(const LuaValue& file, const xr_string& name)
             continue;
         const u8 step = u8(Turns::Coming + i);
         where = names::turns[i];
-        if (!asks && step != Turns::Dead)
+        if (!asks && step != Turns::Dead && step != Turns::Silence)
             return fail("only a call has such a line");
         if (!step_of(*turn, step, names::turns[i]))
             return false;
@@ -1338,9 +1385,12 @@ void Read(Rules& rules, xr_vector<xr_string>& faults)
         sources.push_back({{}, name, {static_cast<const char*>(reader->pointer()), size_t(reader->elapsed())}});
         FS.r_close(reader);
     }
-    // What a module lays under gamedata\stories has come with the game's: there it replaces and adds.
+    // What a module lays under gamedata\stories has come with the game's: there it replaces and adds. The rest is told
+    // in the games the module is made for.
     for (const XMS::Module& module : XMS::Modules())
     {
+        if (!XMS::ModuleApplies(module))
+            continue;
         xr_vector<xr_string> files;
         XMS::ListFilesRelative(module.root.c_str(), "*.storyasset", true, files);
         for (xr_string& file : files)

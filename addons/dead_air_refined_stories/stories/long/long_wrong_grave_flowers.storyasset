@@ -1,0 +1,85 @@
+-- Flowers appear on a grave, and a man wants to know who brings them.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        one = { after = { killed = "30d" }, days = 10 },
+        two = { later = true, days = 10, loyalty = -30, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "На могиле друга цветы. Свежие. Я не приносил. Здесь цветов на день ходьбы нет.",
+            eng = "There are flowers on my friend's grave. Fresh ones. I did not bring them. There are none within a day's walk.",
+        },
+        {
+            after = {"4d", "7d"},
+            rus = "Опять. Синие.",
+            eng = "Again. Blue ones.",
+        },
+        {
+            {
+                who = "two", to = "one", after = {"1h", "1d"},
+                when = { chance = 60 },
+                rus = "Это я. Он мне однажды воды дал. Имени не спросил.",
+                eng = "It is me. He gave me water once. He did not ask my name.",
+                does = { {"bond", "one", "two", "friend"}, {"tie", "one", "two", 25} },
+                lines = {
+                    {
+                        to = "two", after = {"1h", "1d"},
+                        rus = "Где берёшь синие?",
+                        eng = "Where do you find blue ones?",
+                    },
+                    {
+                        who = "two", to = "one", after = {"1h", "1d"},
+                        rus = "Лучше не знать.",
+                        eng = "Better not to know.",
+                        does = { {"tie", "two", "one", 10} },
+                    },
+                },
+            },
+            {
+                after = {"3d", "6d"},
+                rus = "Караулил две ночи. Никого. Утром цветы.",
+                eng = "I kept watch for two nights. Nobody. Flowers in the morning.",
+                does = { {"dream", "one", "centre"} },
+                lines = {
+                    {
+                        who = "two", to = "one", after = {"1h", "1d"},
+                        rus = "Не карауль больше. Кому-то же это надо.",
+                        eng = "Stop watching. Somebody needs to do it.",
+                        does = { {"tie", "one", "two", 12} },
+                    },
+                },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "two",
+            rus = "Синих больше нет. Нашёл жёлтые.",
+            eng = "There are no more blue ones. I found yellow ones.",
+        },
+        {
+            who = "one",
+            rus = "Теперь там две могилы рядом. Цветов хватит.",
+            eng = "There are two graves side by side now. There will be flowers enough.",
+        },
+    },
+
+    silence = {
+        {
+            who = "two",
+            rus = "Две недели без цветов.",
+            eng = "Two weeks without flowers.",
+        },
+        {
+            who = "one",
+            rus = "Приношу на одну, а прихожу к двум.",
+            eng = "I bring them for one and come to see two.",
+        },
+    },
+}

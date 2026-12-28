@@ -1,0 +1,49 @@
+-- Freedom sells vegetables.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        grower = { faction = {"freedom"}, home = true },
+        buyer = { later = true, purse = 300, no = { with = "grower" } },
+    },
+
+    lines = {
+        {
+            rus = "Огурцы, свои. Светятся чуть-чуть, зато ночью видно, где лежат.",
+            eng = "Cucumbers, home-grown. They glow a little, but at night one can see where they are.",
+        },
+        {
+            who = "buyer", to = "grower", after = {"20m", "9h"},
+            rus = "Сам ешь?",
+            eng = "Do you eat them yourself?",
+        },
+        {
+            {
+                to = "buyer", after = {"5m", "1h"},
+                rus = "Второй год.",
+                eng = "For two years now.",
+                does = {
+                    {"visit", "buyer", "grower"},
+                    {"pay", "buyer", "grower", 150},
+                    {"give", "grower", "buyer", "meals", 2},
+                    {"tie", "buyer", "grower", 10},
+                },
+                lines = {
+                    {
+                        who = "buyer", to = "grower", after = {"1d", "3d"},
+                        rus = "Вкусно. Теперь и меня видно.",
+                        eng = "Tasty. Now one can see where I am, too.",
+                        does = { {"tie", "grower", "buyer", 8} },
+                    },
+                },
+            },
+            {
+                to = "buyer", after = {"5m", "1h"},
+                rus = "Соседям продаём.",
+                eng = "We sell them to the neighbours.",
+                does = { {"tie", "buyer", "grower", -6} },
+            },
+        },
+    },
+}

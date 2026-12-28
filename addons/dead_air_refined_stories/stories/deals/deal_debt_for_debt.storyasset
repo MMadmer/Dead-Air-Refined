@@ -1,0 +1,48 @@
+-- A debt is sold on.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        holder = { purse = {0, 3000}, days = 5 },
+        buyer = { faction = {"bandit"}, purse = 500, no = { with = "holder" } },
+    },
+
+    lines = {
+        {
+            to = "buyer",
+            rus = "$buyer, купи долг. Должен мне один, пять сотен, прячется хорошо. Отдам за двести.",
+            eng = "$buyer, buy a debt. A man owes me five hundred and hides well. You can have it for two.",
+        },
+        {
+            {
+                who = "buyer", to = "holder", after = {"20m", "9h"},
+                rus = "Кто?",
+                eng = "Who is it?",
+                lines = {
+                    {
+                        to = "buyer", after = {"5m", "2h"},
+                        rus = "Ты. С прошлого года.",
+                        eng = "You. Since last year.",
+                    },
+                    {
+                        who = "buyer", to = "holder", after = {"1h", "1d"},
+                        rus = "Красиво. Держи двести. Мы в расчёте.",
+                        eng = "Neat. Here are two hundred. We are even.",
+                        does = {
+                            {"pay", "buyer", "holder", 200},
+                            {"tie", "buyer", "holder", 8},
+                            {"tie", "holder", "buyer", 6},
+                        },
+                    },
+                },
+            },
+            {
+                who = "buyer", to = "holder", after = {"20m", "9h"},
+                rus = "Долги не покупаю, я их делаю.",
+                eng = "I do not buy debts, I make them.",
+                does = { {"tie", "holder", "buyer", -3} },
+            },
+        },
+    },
+}

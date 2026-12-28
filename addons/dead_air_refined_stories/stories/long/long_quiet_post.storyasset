@@ -1,0 +1,66 @@
+-- A guard reports to nobody. One day somebody answers.
+return {
+    story = 1,
+    long = true,
+    loud = 30,
+
+    cast = {
+        guard = { calling = {"guard"}, home = true, company = {-100, 30} },
+        reader = { later = true, no = { with = "guard" } },
+    },
+
+    lines = {
+        {
+            rus = "Пост. Тихо.",
+            eng = "The post. All quiet.",
+        },
+        {
+            after = {"3d", "6d"},
+            rus = "Пост. Тихо. Сменщика нет.",
+            eng = "The post. All quiet. My relief has not come.",
+        },
+        {
+            after = {"3d", "6d"},
+            rus = "Пост. Опять я.",
+            eng = "The post. Me again.",
+        },
+        {
+            who = "reader", to = "guard", after = {"5m", "1h"},
+            rus = "Мы тебя читаем. Пиши.",
+            eng = "We read you. Keep writing.",
+            does = { {"tie", "guard", "reader", 20}, {"tie", "reader", "guard", 10} },
+        },
+        {
+            to = "reader", after = {"4d", "8d"},
+            rus = "Пост. Тихо. Спасибо.",
+            eng = "The post. All quiet. Thank you.",
+            does = { {"bond", "guard", "reader", "friend"} },
+        },
+    },
+
+    dead = {
+        {
+            who = "reader",
+            rus = "Пост молчит.",
+            eng = "The post is silent.",
+        },
+        {
+            who = "guard",
+            rus = "Тот, кто мне отвечал, убит. Докладываю дальше.",
+            eng = "The one who answered me has been killed. I go on reporting.",
+        },
+    },
+
+    silence = {
+        {
+            who = "reader",
+            rus = "Пост, доложи обстановку. Пост.",
+            eng = "Post, report. Post.",
+        },
+        {
+            who = "guard",
+            rus = "Доклад принял? Приём. Ладно, буду считать, что принял.",
+            eng = "Report received? Over. All right, I will take it as received.",
+        },
+    },
+}

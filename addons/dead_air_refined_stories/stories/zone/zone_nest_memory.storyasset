@@ -1,0 +1,25 @@
+-- Somebody used to sleep where beasts live now.
+return {
+    story = 1,
+    on = "place_lost",
+    rest = "12d",
+    when = { age = 25 },
+    loud = 25,
+
+    cast = {
+        one = { days = 25 },
+    },
+
+    lines = {
+        {
+            rus = "$place. Мы там в домино играли. Стол, наверное, ещё стоит. Они его обходят.",
+            eng = "$place. We used to play dominoes there. The table must still be standing. They walk around it.",
+        },
+        {
+            after = {"1d", "4d"},
+            rus = "Домино я забрал тогда? Не помню. Надо было забрать.",
+            eng = "Did I take the dominoes with me? I cannot remember. I ought to have.",
+            does = { {"dream", "one", "region"} },
+        },
+    },
+}

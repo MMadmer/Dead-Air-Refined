@@ -1,0 +1,51 @@
+-- He has more medicine than he needs. The player may buy it from him.
+return {
+    story = 1,
+    edit = "trade_sell_medicine",
+    call = "sale",
+    good = "dressings",
+    loud = 30,
+
+    cast = { seller = { no = { wounded = true } } },
+
+    lines = {
+        {
+            rus = "Мужики, медицину кто лучше скупает? $thing имеется, мне не особо нужно. Я $place.",
+            eng = "Guys, who pays best for medicine? I have $thing, do not really need it. I am $place.",
+        },
+    },
+
+    face = {
+        rus = "За товаром? Сначала покажи деньги.",
+        eng = "Here for the goods? Show me the money first.",
+    },
+    thanks = {
+        rus = "Приятно иметь дело.",
+        eng = "A pleasure doing business.",
+    },
+
+    coming = {
+        rus = { "Придержи для меня. Иду с деньгами.", "Не отдавай никому, я уже вышел." },
+        eng = { "Hold it for me. I am coming with the money.", "Do not give it to anybody, I am on my way." },
+    },
+
+    met = {
+        rus = { "Продал. Не болейте.", "Всё, забрали." },
+        eng = { "Sold. Stay healthy.", "It is taken." },
+    },
+
+    nobody = {
+        rus = { "Здоровые все, что ли? Ну и хорошо.", "Не надо - так не надо. Пригодится." },
+        eng = { "Everybody healthy? Good for you.", "No means no. It will come in handy." },
+    },
+
+    late = {
+        rus = "Покупатель не дошёл. Ещё продаю.",
+        eng = "The buyer did not make it. Still for sale.",
+    },
+
+    stranger = {
+        rus = "Продано. Можно больше не писать.",
+        eng = "Sold. No need to write any more.",
+    },
+}

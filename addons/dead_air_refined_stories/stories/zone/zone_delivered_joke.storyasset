@@ -1,0 +1,31 @@
+-- A caravan came with the wrong load.
+return {
+    story = 1,
+    on = "delivered",
+    rest = "10d",
+    loud = 25,
+
+    cast = {
+        keeper = { home = true, people = {2, 9} },
+        doer = { no = { player = true } },
+    },
+
+    lines = {
+        {
+            to = "doer",
+            rus = "$doer, просили патроны. Открываем ящик, там новогодние гирлянды.",
+            eng = "$doer, we asked for rounds. We open a crate and it is full of Christmas lights.",
+        },
+        {
+            who = "doer", to = "keeper", after = {"1h", "9h"},
+            rus = "Второй ящик смотрели?",
+            eng = "Have you looked into the second one?",
+        },
+        {
+            to = "doer", after = {"10m", "3h"},
+            rus = "Второй нормальный. Но гирлянду повесили. Красиво и страшно.",
+            eng = "The second is all right. But we have hung the lights. Pretty and frightening.",
+            does = { {"tie", "doer", "keeper", 8} },
+        },
+    },
+}

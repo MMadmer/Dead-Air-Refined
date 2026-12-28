@@ -1,0 +1,96 @@
+-- A guide takes a man on credit.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        guide = { calling = {"guide"}, purse = 300 },
+        client = { purse = {0, 900}, no = { with = "guide" } },
+    },
+
+    lines = {
+        {
+            to = "client",
+            rus = "$client, слышал, ты дорогу к нашим ищешь. Денег у тебя, вижу, нет.",
+            eng = "$client, I hear you are looking for a way to our people. No money on you, I see.",
+        },
+        {
+            who = "client", to = "guide", after = {"5m", "2h"},
+            rus = "Нет. Проведи, отдам потом.",
+            eng = "None. Take me there, I will pay later.",
+        },
+        {
+            {
+                to = "client", after = {"20m", "5h"},
+                when = { guide = { loyalty = 0 } },
+                rus = "Потом у меня целое кладбище. Но ладно, приходи.",
+                eng = "I have a whole graveyard of laters. All right then, come.",
+                does = {
+                    {"visit", "client", "guide"},
+                    {"bond", "client", "guide", "debtor"},
+                    {"tie", "client", "guide", 14},
+                },
+            },
+            {
+                to = "client", after = {"20m", "5h"},
+                rus = "Потом не бывает. Деньги вперёд.",
+                eng = "There is no later. Money first.",
+                ends = true,
+                does = { {"tie", "client", "guide", -10} },
+            },
+        },
+        {
+            {
+                who = "client", to = "guide", after = {"8d", "14d"},
+                when = { client = { purse = 1200 } },
+                rus = "Помнишь меня? Вот деньги. И сверху, за то, что поверил.",
+                eng = "Remember me? Here is the money. And some more for trusting me.",
+                does = {
+                    {"pay", "client", "guide", 1200},
+                    {"tie", "guide", "client", 20},
+                    {"bond", "guide", "client", "friend"},
+                },
+            },
+            {
+                who = "client", to = "guide", after = {"8d", "14d"},
+                when = { client = { loyalty = -10 } },
+                rus = "Денег так и нет. Отработаю, скажи где.",
+                eng = "Still no money. I will work it off, tell me where.",
+                does = { {"visit", "client", "guide"}, {"tie", "guide", "client", 8} },
+            },
+            {
+                to = "client", after = {"8d", "14d"},
+                rus = "Две недели. Пополнил ты моё кладбище.",
+                eng = "Two weeks. You have joined my graveyard.",
+                does = { {"bond", "guide", "client", "foe"}, {"tie", "guide", "client", -30} },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "client",
+            rus = "Хотел отдать долг. Теперь ношу эти деньги отдельно.",
+            eng = "I meant to pay him back. I carry that money separately now.",
+        },
+        {
+            who = "guide",
+            rus = "С покойников не беру.",
+            eng = "I do not charge the dead.",
+        },
+    },
+
+    silence = {
+        {
+            who = "client",
+            rus = "Проводник не отвечает. Дорогу назад помню плохо.",
+            eng = "The guide does not answer. I do not remember the way back well.",
+        },
+        {
+            who = "guide",
+            rus = "Ни денег, ни его самого.",
+            eng = "No money, and no sign of him.",
+        },
+    },
+}

@@ -1,0 +1,41 @@
+-- Dry socks.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { travels = true },
+        two = { later = true, home = true, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Полцарства за сухие носки.",
+            eng = "Half a kingdom for dry socks.",
+        },
+        {
+            {
+                who = "two", to = "one", after = {"5m", "3h"},
+                when = { two = { company = -10 } },
+                rus = "Есть. Покажи царство.",
+                eng = "I have a pair. Show me the kingdom.",
+                does = { {"visit", "one", "two"}, {"tie", "one", "two", 12} },
+                lines = {
+                    {
+                        who = "two", after = {"5h", "20h"},
+                        when = { one = { with = "two" } },
+                        rus = "Царство маленькое, но с тушёнкой. Носки отдал.",
+                        eng = "It is a small kingdom, but there is stew in it. He has got the socks.",
+                        does = { {"give", "one", "two", "meals", 1} },
+                    },
+                },
+            },
+            {
+                who = "two", to = "one", after = {"5m", "3h"},
+                rus = "Ноги отрежь, и не мокнут.",
+                eng = "Cut your feet off and they will stay dry.",
+                does = { {"tie", "one", "two", -6} },
+            },
+        },
+    },
+}

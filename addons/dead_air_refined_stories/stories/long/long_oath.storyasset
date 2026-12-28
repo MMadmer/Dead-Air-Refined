@@ -1,0 +1,76 @@
+-- Two enemies agree not to shoot each other until a day comes.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        one = { tie = { two = {-100, -10} }, courage = 0 },
+        two = { courage = 0, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            to = "two",
+            rus = "$two, у нас с тобой счёт. Предлагаю отложить. И без нас мрут.",
+            eng = "$two, there is a score between us. I propose we put it off. Enough people die without us.",
+        },
+        {
+            who = "two", to = "one", after = {"1h", "12h"},
+            rus = "До конца месяца. Потом как встретимся.",
+            eng = "Till the end of the month. Then as we meet.",
+            does = { {"tie", "one", "two", 10} },
+        },
+        {
+            to = "two", after = {"7d", "10d"},
+            rus = "Видел тебя сегодня в прицел. Слово держу.",
+            eng = "I had you in my sights today. I keep my word.",
+            does = { {"tie", "two", "one", 12} },
+        },
+        {
+            {
+                who = "two", to = "one", after = {"8d", "12d"},
+                when = { two = { loyalty = -10 } },
+                rus = "Срок вышел. Я не пойду. Если и ты не пойдёшь.",
+                eng = "Time is up. I will not come for you. If you do not come for me.",
+                does = {
+                    {"bond", "one", "two", "friend"},
+                    {"bond", "two", "one", "friend"},
+                    {"tie", "one", "two", 30},
+                },
+            },
+            {
+                who = "two", to = "one", after = {"8d", "12d"},
+                rus = "Срок вышел. Я иду.",
+                eng = "Time is up. I am coming.",
+                does = { {"pursue", "two", "one"}, {"tie", "one", "two", -30} },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "two",
+            rus = "Не я его. Жаль, честно говоря.",
+            eng = "It was not me. A pity, to be honest.",
+        },
+        {
+            who = "one",
+            rus = "Счёт закрыт. Не мной.",
+            eng = "The score is settled. Not by me.",
+        },
+    },
+
+    silence = {
+        {
+            who = "two",
+            rus = "Срок прошёл. Где он, не знаю. Дальше не жду.",
+            eng = "The time has passed. I do not know where he is. I am not waiting any more.",
+        },
+        {
+            who = "one",
+            rus = "$two не ответил. Хожу и оглядываюсь.",
+            eng = "$two did not answer. I walk about looking over my shoulder.",
+        },
+    },
+}

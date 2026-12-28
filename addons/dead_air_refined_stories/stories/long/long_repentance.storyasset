@@ -1,0 +1,73 @@
+-- One who has robbed another cannot sleep.
+return {
+    story = 1,
+    long = true,
+    loud = 50,
+
+    cast = {
+        thief = { purse = 1500, after = { cheated = "180d" } },
+        wronged = { bond = { thief = "foe" }, no = { with = "thief" } },
+    },
+
+    lines = {
+        {
+            to = "wronged",
+            rus = "$wronged, это я. Не сплю которую ночь. Деньги верну.",
+            eng = "$wronged, it is me. I have not slept for nights. I will return the money.",
+        },
+        {
+            {
+                who = "wronged", to = "thief", after = {"30m", "8h"},
+                when = { wronged = { courage = 20, loyalty = {-100, 20} } },
+                rus = "Деньги оставь себе. Скажи, где ты.",
+                eng = "Keep the money. Tell me where you are.",
+                does = { {"pursue", "wronged", "thief"} },
+                ends = true,
+            },
+            {
+                who = "wronged", to = "thief", after = {"30m", "8h"},
+                rus = "Верни. И больше мне не пиши.",
+                eng = "Return it. And do not write to me again.",
+            },
+        },
+        {
+            to = "wronged", after = {"1h", "1d"},
+            rus = "Отправил. Всё, что было, и сверху. Спасибо, что ответил.",
+            eng = "I have sent it. Everything there was, and more on top. Thank you for answering.",
+            does = { {"pay", "thief", "wronged", 1500}, {"tie", "wronged", "thief", 30} },
+        },
+        {
+            who = "wronged", to = "thief", after = {"3d", "7d"},
+            when = { chance = 50 },
+            rus = "Дошло. Спи.",
+            eng = "I got it. Go to sleep.",
+            does = { {"tie", "wronged", "thief", 25}, {"bond", "wronged", "thief", "friend"} },
+        },
+    },
+
+    dead = {
+        {
+            who = "wronged",
+            rus = "Говорят, его больше нет. Думал, станет легче.",
+            eng = "They say he is gone. I thought it would feel better.",
+        },
+        {
+            who = "thief",
+            rus = "Опоздал я с извинениями. Теперь навсегда.",
+            eng = "I was late with my apology. For good now.",
+        },
+    },
+
+    silence = {
+        {
+            who = "wronged",
+            rus = "Каялся и пропал. Мог бы и дождаться ответа.",
+            eng = "He repented and vanished. He could have waited for an answer.",
+        },
+        {
+            who = "thief",
+            rus = "Молчит. Понимаю. Я бы тоже молчал.",
+            eng = "He is silent. I understand. I would be, too.",
+        },
+    },
+}

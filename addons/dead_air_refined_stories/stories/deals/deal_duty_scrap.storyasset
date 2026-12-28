@@ -1,0 +1,50 @@
+-- Duty buys what it is supposed to hate.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        officer = { faction = {"dolg"}, purse = 2500, loyalty = {-100, 40} },
+        stalker = { after = { found = "6d" }, no = { with = "officer", faction = {"dolg"} } },
+    },
+
+    lines = {
+        {
+            to = "stalker",
+            rus = "$stalker, артефакты мы не покупаем. Но если тебе тяжело нести, приходи. Тысяча. На дорогу.",
+            eng = "$stalker, we do not buy artefacts. But if yours is too heavy for you, come over. A thousand. For travel expenses.",
+        },
+        {
+            {
+                who = "stalker", to = "officer", after = {"10m", "5h"},
+                rus = "Очень тяжело.",
+                eng = "It is very heavy.",
+                does = {
+                    {"visit", "stalker", "officer"},
+                    {"pay", "officer", "stalker", 1000},
+                    {"tie", "stalker", "officer", 10},
+                    {"tie", "officer", "stalker", 8},
+                },
+                lines = {
+                    {
+                        to = "stalker", after = {"1h", "1d"},
+                        rus = "Уничтожен согласно уставу.",
+                        eng = "Destroyed according to regulations.",
+                    },
+                    {
+                        who = "stalker", to = "officer", after = {"5m", "2h"},
+                        rus = "Конечно.",
+                        eng = "Of course.",
+                        does = { {"tie", "officer", "stalker", 4} },
+                    },
+                },
+            },
+            {
+                who = "stalker", to = "officer", after = {"10m", "5h"},
+                rus = "Донесу. Я сильный.",
+                eng = "I will manage. I am strong.",
+                does = { {"tie", "officer", "stalker", -8} },
+            },
+        },
+    },
+}

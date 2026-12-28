@@ -883,7 +883,8 @@ void remember(Life& life, const Index person, const u32 entry, const Part part_i
 void dream(Life& life, const Index person, const u8 row)
 {
     State& s = life.s;
-    if (person >= s.people.size() || !s.people[person].alive() || row >= life.r.dreams.size())
+    if (person >= s.people.size() || !s.people[person].alive() || row >= life.r.dreams.size() ||
+        !life.r.dreams[row].weight)
         return;
     Dice dice = life.dice(s.people[person]);
     takes_dream(life, person, s.people[person].company, row, dice);

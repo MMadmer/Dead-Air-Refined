@@ -1,0 +1,31 @@
+-- After an emission the living count each other.
+return {
+    story = 1,
+    on = "emission",
+    loud = 40,
+    rest = "3d",
+
+    cast = {
+        caller = { home = true, company = -10 },
+        second = { later = true, no = { with = "caller" } },
+    },
+
+    lines = {
+        {
+            rus = { "Стихло. Кто живой, отзовитесь.", "Кончилось. Все добежали?", "Перекличка. Давайте по одному." },
+            eng = { "It is over. Whoever is alive, answer.", "It has passed. Did everybody make it?", "Roll call. One at a time." },
+        },
+        {
+            who = "second", to = "caller", after = {"2m", "25m"},
+            rus = { "Живой.", "Тут мы.", "Живы. Крыша текла, но живы." },
+            eng = { "Alive.", "We are here.", "Alive. The roof leaked, but alive." },
+            does = { {"tie", "caller", "second", 6}, {"tie", "second", "caller", 6} },
+        },
+        {
+            after = {"30m", "2h"},
+            when = { amount = 3 },
+            rus = { "Отозвались не все.", "Остальных больше не жду." },
+            eng = { "Not everybody has answered.", "I am not waiting for the rest any more." },
+        },
+    },
+}

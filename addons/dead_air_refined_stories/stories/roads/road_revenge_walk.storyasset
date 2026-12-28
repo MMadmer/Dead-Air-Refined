@@ -1,0 +1,59 @@
+-- Somebody goes after the one who killed a friend, and may think better of it.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { after = { killed = "10d" }, courage = 0 },
+        friend = { tie = { one = 5 }, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Собираюсь в дорогу. Не за хабаром.",
+            eng = "I am getting ready for the road. Not for loot.",
+        },
+        {
+            who = "friend", to = "one", after = {"20m", "5h"},
+            rus = "Он уже умер. Второй раз ты его не спасёшь.",
+            eng = "He is dead already. You will not save him a second time.",
+        },
+        {
+            {
+                to = "friend", after = {"1h", "9h"},
+                when = { one = { loyalty = {-100, 15} } },
+                rus = "Я не спасать.",
+                eng = "I am not going to save anybody.",
+                lines = {
+                    {
+                        who = "friend", to = "one", after = {"10m", "3h"},
+                        rus = "Тогда хоть поешь перед дорогой. Заходи.",
+                        eng = "Then at least eat before you go. Come by.",
+                        does = { {"visit", "one", "friend"}, {"tie", "one", "friend", 10} },
+                    },
+                    {
+                        {
+                            to = "friend", after = {"1d", "2d"},
+                            when = { one = { with = "friend" } },
+                            rus = "Поел. Выспался. Не пошёл.",
+                            eng = "I have eaten. I have slept. I did not go.",
+                            does = { {"tie", "one", "friend", 20}, {"bond", "one", "friend", "friend"} },
+                        },
+                        {
+                            who = "friend", to = "one", after = {"1d", "3d"},
+                            rus = "Каша стоит. Ты мимо прошёл?",
+                            eng = "The porridge is waiting. Did you walk past?",
+                            does = { {"tie", "friend", "one", -4} },
+                        },
+                    },
+                },
+            },
+            {
+                to = "friend", after = {"1h", "9h"},
+                rus = "Знаю. Просто собираюсь. Каждый вечер.",
+                eng = "I know. I am just getting ready. Every evening.",
+                does = { {"dream", "one", "home"}, {"tie", "one", "friend", 8} },
+            },
+        },
+    },
+}

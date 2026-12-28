@@ -1,0 +1,51 @@
+-- Somebody has been walking in the wrong direction.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        lost = { travels = true, rank = {"novice", "experienced"} },
+        home = { home = true, days = 20, later = true, no = { with = "lost" } },
+    },
+
+    lines = {
+        {
+            rus = "Мужики, если солнце слева, а вышка справа, я где?",
+            eng = "Fellows, if the sun is on my left and the mast on my right, where am I?",
+        },
+        {
+            who = "home", to = "lost", after = {"5m", "1h"},
+            rus = "Какая вышка?",
+            eng = "What mast?",
+        },
+        {
+            to = "home", after = {"5m", "1h"},
+            rus = "Которая моргает.",
+            eng = "The one that blinks.",
+        },
+        {
+            {
+                who = "home", to = "lost", after = {"5m", "1h"},
+                rus = "Она не моргает третий год. Иди от неё. Иди ко мне.",
+                eng = "It has not blinked for three years. Walk away from it. Walk to me.",
+                does = { {"visit", "lost", "home"}, {"tie", "lost", "home", 10} },
+                lines = {
+                    {
+                        {
+                            who = "lost", after = {"5h", "20h"},
+                            when = { lost = { with = "home" } },
+                            rus = "Дошёл. Не моргает, говорите.",
+                            eng = "I am here. It does not blink, you say.",
+                            does = { {"tie", "home", "lost", 6}, {"dream", "lost", "region"} },
+                        },
+                        {
+                            who = "home", after = {"10h", "1d"},
+                            rus = "Кто его видел, пусть скажет, что свет я не гашу.",
+                            eng = "If anybody sees him, tell him I keep the light on.",
+                        },
+                    },
+                },
+            },
+        },
+    },
+}

@@ -1,0 +1,46 @@
+-- Who hit it first.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { after = { hunted = "4d" }, courage = 0 },
+        two = { calling = {"hunter"}, tie = { one = {-100, 40} }, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Завалил. Чисто, одним.",
+            eng = "Got it. Clean, with one shot.",
+        },
+        {
+            who = "two", to = "one", after = {"20m", "5h"},
+            rus = "После моих трёх. Он уже лежал, ты ему в спину.",
+            eng = "After three of mine. It was down already, you shot it in the back.",
+            does = { {"tie", "one", "two", -12} },
+        },
+        {
+            {
+                to = "two", after = {"5m", "2h"},
+                when = { one = { greed = {-100, 10} } },
+                rus = "Значит, половина твоя. Приходи за половиной.",
+                eng = "Then half of it is yours. Come and get your half.",
+                does = { {"visit", "two", "one"}, {"tie", "two", "one", 16} },
+            },
+            {
+                to = "two", after = {"5m", "2h"},
+                rus = "Твои три я нашёл. В берёзе.",
+                eng = "I have found your three. In a birch.",
+                does = { {"tie", "two", "one", -14} },
+                lines = {
+                    {
+                        who = "two", to = "one", after = {"5m", "2h"},
+                        rus = "Приду и четвёртую покажу.",
+                        eng = "I will come and show you a fourth.",
+                        does = { {"bond", "two", "one", "foe"} },
+                    },
+                },
+            },
+        },
+    },
+}

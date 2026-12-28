@@ -1,0 +1,44 @@
+-- Two meet at a dead station every year.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 40 },
+        two = { days = 40, tie = { one = 5 }, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            to = "two",
+            rus = "$two, в этом году встречаемся?",
+            eng = "$two, do we meet this year?",
+        },
+        {
+            who = "two", to = "one", after = {"1h", "9h"},
+            rus = "Каждый год встречаемся. Нас было шестеро.",
+            eng = "We meet every year. There were six of us.",
+        },
+        {
+            to = "two", after = {"5m", "2h"},
+            rus = "Нас двое. Я выхожу.",
+            eng = "There are two of us. I am setting out.",
+            does = { {"visit", "one", "two"} },
+        },
+        {
+            {
+                who = "two", to = "one", after = {"8h", "1d"},
+                when = { one = { with = "two" } },
+                rus = "Посидели хорошо. За тех четверых тоже.",
+                eng = "It was a good evening. For the other four as well.",
+                does = { {"tie", "one", "two", 14}, {"tie", "two", "one", 14}, {"bond", "one", "two", "friend"} },
+            },
+            {
+                who = "two", to = "one", after = {"1d", "2d"},
+                rus = "Просидел один. Налил тебе. Выпил за тебя.",
+                eng = "I sat alone. I poured yours. I drank yours.",
+                does = { {"tie", "one", "two", 8} },
+            },
+        },
+    },
+}

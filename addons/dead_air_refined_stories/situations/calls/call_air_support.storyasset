@@ -1,0 +1,63 @@
+-- Whoever fights and may call a helicopter calls it: the game itself sends one.
+return {
+    story = 1,
+    edit = "call_air_support",
+    event = "air_support",
+    urgent = true,
+    loud = 55,
+    rest = "1h",
+
+    cast = {
+        asker = {},
+        base = { later = true, fellow = "asker", home = true, no = { with = "asker" } },
+    },
+
+    lines = {
+        {
+            {
+                when = { by = {"person"} },
+                rus = { "Запрашиваю поддержку с воздуха. Противник $place.",
+                        "Запрашиваю вертолёт в данный сектор; нам нужно подкрепление!",
+                        "Вижу врага $place. Нужна поддержка с воздуха, приём.",
+                        "«Воздух», это «Земля», нужна поддержка, как можно быстрее!",
+                        "Запрашиваю поддержку с воздуха $place. Ведём бой с $faction.by.",
+                        "Противник $place. Наш отряд атакован $faction.by.",
+                        "«Земля» «Воздуху», нужна помощь $place. Мы атакованы $faction.by!" },
+                eng = { "Requesting air support. Enemy $place.",
+                        "Requesting a helicopter to this sector; we need reinforcements!",
+                        "I see the enemy $place. Air support needed, over.",
+                        "Air, this is Ground, we need support as soon as possible!",
+                        "Requesting air support $place. We are fighting $faction.",
+                        "Enemy $place. Our squad is attacked by $faction.by.",
+                        "Ground to Air, help needed $place. We are attacked by $faction.by!" },
+            },
+            {
+                when = { by = {"beast"} },
+                rus = { "Запрашиваю вертолёт в данный сектор; нам нужно подкрепление!",
+                        "«Воздух», это «Земля», нужна поддержка, как можно быстрее!",
+                        "Запрашиваю поддержку с воздуха $place. Ведём бой с $beasts.by.",
+                        "«Земля» «Воздуху», нужна помощь $place. Мы атакованы $beasts.by!" },
+                eng = { "Requesting a helicopter to this sector; we need reinforcements!",
+                        "Air, this is Ground, we need support as soon as possible!",
+                        "Requesting air support $place. We are fighting $beasts.",
+                        "Ground to Air, help needed $place. We are attacked by $beasts.by!" },
+            },
+            {
+                rus = { "Запрашиваю поддержку с воздуха. Противник $place.",
+                        "Запрашиваю вертолёт в данный сектор; нам нужно подкрепление!",
+                        "Вижу врага $place. Нужна поддержка с воздуха, приём.",
+                        "«Воздух», это «Земля», нужна поддержка, как можно быстрее!" },
+                eng = { "Requesting air support. Enemy $place.",
+                        "Requesting a helicopter to this sector; we need reinforcements!",
+                        "I see the enemy $place. Air support needed, over.",
+                        "Air, this is Ground, we need support as soon as possible!" },
+            },
+        },
+        {
+            who = "base", to = "asker", after = {"1m", "4m"},
+            rus = { "Принято, «Земля». Борт поднят, держитесь.", "Принято. Обозначьте себя, чтобы по своим не отработали." },
+            eng = { "Copy that, Ground. The bird is up, hold on.", "Copy that. Mark your position so that we do not hit our own." },
+            does = { {"tie", "asker", "base", 4} },
+        },
+    },
+}

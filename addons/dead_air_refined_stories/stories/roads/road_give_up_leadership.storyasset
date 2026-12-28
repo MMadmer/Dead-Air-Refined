@@ -1,0 +1,41 @@
+-- A leader hands his men to another.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        boss = { leads = true, people = {3, 9}, days = 25 },
+        next = { with = "boss", days = 10, loyalty = 0 },
+    },
+
+    lines = {
+        {
+            to = "next",
+            rus = "$next, веди дальше ты. Я последние три раза свернул не туда, и ты это видел.",
+            eng = "$next, you lead from now on. I took the wrong turn the last three times, and you saw it.",
+        },
+        {
+            {
+                who = "next", to = "boss", after = {"10m", "5h"},
+                when = { next = { loyalty = 20 } },
+                rus = "Видел. И все живы. Веди.",
+                eng = "I did. And we are all alive. Lead.",
+                does = { {"tie", "boss", "next", 18}, {"bond", "next", "boss", "friend"} },
+            },
+            {
+                who = "next", to = "boss", after = {"10m", "5h"},
+                rus = "Хорошо. Куда?",
+                eng = "All right. Where to?",
+                does = { {"tie", "boss", "next", 6} },
+                lines = {
+                    {
+                        to = "next", after = {"5m", "1h"},
+                        rus = "Вот теперь ты понял.",
+                        eng = "Now you understand.",
+                        does = { {"leave", "boss"}, {"tie", "next", "boss", 6} },
+                    },
+                },
+            },
+        },
+    },
+}

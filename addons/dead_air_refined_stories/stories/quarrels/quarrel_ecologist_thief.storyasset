@@ -1,0 +1,54 @@
+-- A scientist accuses a stalker of taking a device.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        prof = { faction = {"ecolog"}, home = true },
+        stalker = { days = 5, no = { with = "prof", faction = {"ecolog"} } },
+    },
+
+    lines = {
+        {
+            to = "stalker",
+            rus = "$stalker, верните измеритель. Он не золотой, он просто на ощупь тёплый.",
+            eng = "$stalker, return the meter. It is not gold, it only feels warm.",
+        },
+        {
+            {
+                who = "stalker", to = "prof", after = {"10m", "5h"},
+                when = { stalker = { loyalty = -10 } },
+                rus = "Я думал, он тёплый, потому что дорогой. Отнесу.",
+                eng = "I thought it was warm because it was dear. I will bring it back.",
+                does = { {"visit", "stalker", "prof"}, {"tie", "prof", "stalker", 10} },
+                lines = {
+                    {
+                        to = "stalker", after = {"1h", "1d"},
+                        rus = "Вы его в кармане носили? Сколько дней?",
+                        eng = "You carried it in your pocket? For how many days?",
+                        does = { {"tie", "stalker", "prof", 6} },
+                    },
+                    {
+                        who = "stalker", to = "prof", after = {"5m", "1h"},
+                        rus = "А что?",
+                        eng = "Why?",
+                    },
+                },
+            },
+            {
+                who = "stalker", to = "prof", after = {"10m", "5h"},
+                rus = "Какой измеритель?",
+                eng = "What meter?",
+                does = { {"tie", "prof", "stalker", -14} },
+                lines = {
+                    {
+                        to = "stalker", after = {"1d", "4d"},
+                        rus = "Уже неважно. Проверьте тот карман. И ногу.",
+                        eng = "It does not matter now. Check that pocket. And the leg.",
+                        does = { {"tie", "stalker", "prof", -4} },
+                    },
+                },
+            },
+        },
+    },
+}

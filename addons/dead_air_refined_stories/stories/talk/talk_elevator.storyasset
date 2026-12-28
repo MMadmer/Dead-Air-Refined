@@ -1,0 +1,28 @@
+-- A man stayed the night in a dead block of flats.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 5, no = { home = true } },
+        two = { later = true, days = 20 },
+    },
+
+    lines = {
+        {
+            rus = "Ночевал в девятиэтажке. Всю ночь ездил лифт.",
+            eng = "I slept in an old block of flats. All night the lift went up and down.",
+        },
+        {
+            who = "two", to = "one", after = {"10m", "5h"},
+            rus = "Там света нет с аварии.",
+            eng = "There has been no power there since the accident.",
+        },
+        {
+            to = "two", after = {"5m", "1h"},
+            rus = "Я знаю. Я сидел тихо и слушал, на каком он остановится.",
+            eng = "I know. I sat still and listened at which floor it would stop.",
+            does = { {"dream", "one", "region"} },
+        },
+    },
+}

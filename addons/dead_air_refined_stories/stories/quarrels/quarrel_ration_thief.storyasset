@@ -1,0 +1,41 @@
+-- Bread is missing in a hungry camp.
+return {
+    story = 1,
+    when = { age = 25 },
+    loud = 25,
+
+    cast = {
+        one = { needs = { food = 20 }, people = {2, 8} },
+        thief = { with = "one", needs = { food = 35 } },
+    },
+
+    lines = {
+        {
+            rus = "Полбуханки не хватает. Я не полиция. Просто скажите, что не крыса.",
+            eng = "Half a loaf is missing. I am not the police. Just tell me it was not a rat.",
+        },
+        {
+            {
+                who = "thief", to = "one", after = {"20m", "5h"},
+                when = { thief = { loyalty = -10 } },
+                rus = "Не крыса.",
+                eng = "It was not a rat.",
+                does = { {"tie", "one", "thief", 8}, {"bond", "thief", "one", "debtor"} },
+                lines = {
+                    {
+                        to = "thief", after = {"5m", "2h"},
+                        rus = "Вторую половину дели на всех. Ты делишь.",
+                        eng = "Share out the other half. You do the cutting.",
+                        does = { {"tie", "thief", "one", 16} },
+                    },
+                },
+            },
+            {
+                after = {"5h", "20h"},
+                rus = "Молчат. Значит, крыса. Большая и в сапогах.",
+                eng = "Nobody speaks. A rat, then. A big one, in boots.",
+                does = { {"tie", "one", "thief", -10}, {"tie", "thief", "one", -6} },
+            },
+        },
+    },
+}

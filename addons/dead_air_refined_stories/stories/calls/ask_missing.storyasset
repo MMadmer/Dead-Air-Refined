@@ -1,0 +1,35 @@
+-- Some did not come home. Whoever lives with them asks the others to look.
+return {
+    story = 1,
+    on = "missing",
+    call = "missing",
+    pay = 20,
+    loud = 55,
+
+    cast = { asker = { home = true } },
+
+    lines = {
+        {
+            {
+                when = { asker = { purse = 1500 } },
+                rus = { "Наши ушли и не вернулись. Должны быть $place. Кто пройдёт рядом, посмотрите. Заплачу $money.", "Ждём своих, а их нет. Уходили туда, где вы ходите: $place. За новости заплачу $money." },
+                eng = { "Ours went out and did not come back. They should be $place. If you pass by, have a look. I will pay $money.",
+                        "We are waiting for ours and they are not coming. They went where you walk: $place. I will pay $money for news." },
+            },
+            {
+                rus = "Наши ушли и не вернулись. Должны быть $place. Заплатить нечем. Просто посмотрите.",
+                eng = "Ours went out and did not come back. They should be $place. I have nothing to pay with. Just have a look.",
+            },
+        },
+    },
+
+    coming = { rus = { "Поищем.", "Схожу. Не обещаю, что понравится." }, eng = { "We will look.", "I will go. I do not promise you will like it." } },
+    met = { rus = { "Нашли. Спасибо, что не прошли мимо.", "Всё, можно не искать. Спасибо, $helper.first." }, eng = { "They are found. Thank you for not passing by.", "That is it, no need to look any more. Thank you, $helper.first." } },
+    cheated = { rus = "Нашёл, о ком просили. $asker, за такое не платить - это надо уметь.", eng = "I found those you asked about. $asker, it takes a special man not to pay for that." },
+    nobody = { rus = { "Больше не ждём.", "Ладно. Их койки свободны." }, eng = { "We are not waiting any more.", "Fine. Their bunks are free." } },
+    late = { rus = "Кто обещал поискать, сам пропал. Есть ещё кто?", eng = "Whoever promised to look is gone himself. Is there anybody else?" },
+    stranger = { rus = "$player нашёл. Остальным спасибо за сочувствие.", eng = "$player found them. Thanks to the rest for their sympathy." },
+
+    face = { rus = "Ты по поводу наших? Скажи сразу, живые или нет.", eng = "Is it about ours? Tell me right away, alive or not." },
+    thanks = { rus = "Теперь хоть знаем. Держи.", eng = "At least we know now. Here." },
+}

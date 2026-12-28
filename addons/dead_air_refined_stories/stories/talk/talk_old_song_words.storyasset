@@ -1,0 +1,29 @@
+-- Two argue about the words of a song.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { home = true },
+        two = { later = true, home = true, tie = { one = {-40, 100} }, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Как там дальше? «А на том берегу...» И всё, провал.",
+            eng = "How does it go on? \"And on the other shore...\" And then nothing.",
+        },
+        {
+            who = "two", to = "one", after = {"5m", "2h"},
+            rus = "«Незабудки цветут». Дальше сам не знаю.",
+            eng = "\"Forget-me-nots bloom\". That is as far as I know.",
+            does = { {"tie", "one", "two", 8} },
+        },
+        {
+            to = "two", after = {"5m", "1h"},
+            rus = "Там был на том берегу. Не цветут.",
+            eng = "I have been on the other shore. They do not.",
+            does = { {"tie", "two", "one", 5} },
+        },
+    },
+}

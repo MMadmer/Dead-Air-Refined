@@ -1,0 +1,34 @@
+-- Ash is taken for snow.
+return {
+    story = 1,
+    when = { age = 35 },
+    loud = 25,
+
+    cast = {
+        one = { rank = {"novice", "experienced"} },
+        old = { later = true, days = 30, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Снег пошёл! Тёплый!",
+            eng = "It is snowing! Warm snow!",
+        },
+        {
+            who = "old", to = "one", after = {"3m", "30m"},
+            rus = "Рот закрой и под крышу. Быстро.",
+            eng = "Shut your mouth and get under a roof. Now.",
+        },
+        {
+            to = "old", after = {"20m", "3h"},
+            rus = "Это что было?",
+            eng = "What was that?",
+        },
+        {
+            who = "old", to = "one", after = {"5m", "1h"},
+            rus = "Лес. Был.",
+            eng = "A forest. Once.",
+            does = { {"tie", "one", "old", 12} },
+        },
+    },
+}

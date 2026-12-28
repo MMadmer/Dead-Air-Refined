@@ -1,0 +1,107 @@
+-- A man's stories are not his own.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        liar = { company = 5, days = {5, 60}, rank = {"novice", "experienced"} },
+        listener = { rank = {"veteran", "master"}, no = { with = "liar" } },
+    },
+
+    lines = {
+        {
+            rus = "Помню, шли мы вчетвером через туннель. Без света. Я первый.",
+            eng = "I remember the four of us walking through a tunnel. No light. I was in front.",
+        },
+        {
+            who = "listener", to = "liar", after = {"1h", "9h"},
+            rus = "Хорошо рассказываешь. Дальше что?",
+            eng = "You tell it well. What then?",
+        },
+        {
+            to = "listener", after = {"5m", "2h"},
+            rus = "Дальше я вывел троих.",
+            eng = "Then I led three of them out.",
+        },
+        {
+            after = {"4d", "8d"},
+            rus = "Ещё случай был. На крыше держались двое суток. Я последний патрон себе берёг.",
+            eng = "There was another time. We held a roof for two days and nights. I kept the last round for myself.",
+        },
+        {
+            who = "listener", to = "liar", after = {"1h", "9h"},
+            rus = "$liar, это я на крыше был.",
+            eng = "$liar, that was me on that roof.",
+        },
+        {
+            {
+                to = "listener", after = {"10m", "5h"},
+                when = { liar = { loyalty = -25 } },
+                rus = "Я знаю. Вы рассказывали, а я запомнил. У меня своих нет, а слушать меня хотят.",
+                eng = "I know. You told it and I remembered. I have none of my own, and they want to listen to me.",
+                does = { {"tie", "listener", "liar", 8} },
+                lines = {
+                    {
+                        who = "listener", to = "liar", after = {"6h", "1d"},
+                        rus = "Рассказывай. Только правильно. Нас там было трое, и один плакал. Скажи, что я.",
+                        eng = "Go on telling it. But get it right. There were three of us, and one was crying. Say it was me.",
+                        does = { {"tie", "liar", "listener", 20} },
+                    },
+                    {
+                        after = {"8d", "15d"},
+                        rus = "На крыше нас было трое. Один плакал. Это был не трус.",
+                        eng = "There were three of us on that roof. One was crying. He was no coward.",
+                        does = { {"bond", "liar", "listener", "friend"}, {"tie", "listener", "liar", 14} },
+                    },
+                },
+            },
+            {
+                to = "listener", after = {"10m", "5h"},
+                rus = "Крыш много.",
+                eng = "There are many roofs.",
+                does = { {"tie", "listener", "liar", -16} },
+                lines = {
+                    {
+                        who = "listener", to = "liar", after = {"7d", "14d"},
+                        rus = "Был на твоей крыше. Там надпись. С моим именем. Сходи, почитай.",
+                        eng = "I have been to your roof. There is writing on it. With my name. Go and read it.",
+                        does = { {"tie", "liar", "listener", -10} },
+                    },
+                    {
+                        after = {"2d", "5d"},
+                        rus = "Больше не рассказываю.",
+                        eng = "I tell no more stories.",
+                        does = { {"dream", "liar", "home"} },
+                    },
+                },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "liar",
+            rus = "$listener погиб. Теперь его истории правда мои. Больше некому.",
+            eng = "$listener is dead. Now his stories really are mine. There is nobody else.",
+        },
+        {
+            who = "listener",
+            rus = "$liar не стало. Последнюю историю он прожил сам. Я проверил.",
+            eng = "$liar is gone. The last story was his own. I made sure.",
+        },
+    },
+
+    silence = {
+        {
+            who = "liar",
+            rus = "$listener замолчал. Рассказываю про него правду, чтобы поправил. Не поправляет.",
+            eng = "$listener has gone silent. I tell the truth about him so that he would correct me. He does not.",
+        },
+        {
+            who = "listener",
+            rus = "Давно не врёт $liar. Скучно без него.",
+            eng = "$liar has not lied for a long time. It is dull without him.",
+        },
+    },
+}

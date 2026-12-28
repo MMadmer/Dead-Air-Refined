@@ -1,0 +1,33 @@
+-- Somebody has become a name.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        teller = { days = 5 },
+        known = { rank = {"veteran", "master"}, counts = { outings = 5 }, no = { with = "teller" } },
+    },
+
+    lines = {
+        {
+            to = "known",
+            rus = "$known, говорят, тебя теперь узнают со спины. Поздравляю и сочувствую.",
+            eng = "$known, they say people know you by your back now. Congratulations and my condolences.",
+        },
+        {
+            {
+                who = "known", to = "teller", after = {"10m", "5h"},
+                when = { known = { company = {-100, 10} } },
+                rus = "Спина болит.",
+                eng = "My back aches.",
+                does = { {"tie", "known", "teller", 5} },
+            },
+            {
+                who = "known", to = "teller", after = {"10m", "5h"},
+                rus = "Приходите, расскажу, как не надо.",
+                eng = "Come over, I will tell you how not to do it.",
+                does = { {"tie", "teller", "known", 8} },
+            },
+        },
+    },
+}

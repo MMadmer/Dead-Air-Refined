@@ -1,0 +1,8 @@
+; How often people write to each other over the air. The game itself keeps to one or two stories a day; with the
+; news and the needs of people (air_pause, 3h) this makes a subject in about an hour and a half of the game's time,
+; less often by night and the less often the fewer are left. Raise the time and the air grows quieter. The section is
+; [life] of the game for the games this module is made for, the plain one; any other key of it may stand here too.
+[life_module_dead_air_refined_stories]
+air_story   = 3h     ; between two stories nothing has caused
+air_stories = 6      ; long stories that go on at once
+air_talks   = 40     ; talks of every kind that go on at once

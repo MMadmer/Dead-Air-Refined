@@ -1,0 +1,38 @@
+-- He called and nobody came. Now he says what he thinks of it.
+return {
+    story = 1,
+    loud = 35,
+
+    cast = {
+        bitter = { after = { unanswered = "2d" }, wounded = false, courage = 0 },
+        ashamed = { later = true, tie = { bitter = 5 }, no = { with = "bitter" } },
+    },
+
+    lines = {
+        {
+            rus = {
+                "Я звал. Все читали, никто не пришёл. Теперь и вы на меня не рассчитывайте.",
+                "Выжил. Не благодаря вам.",
+            },
+            eng = {
+                "I called. You all read it and nobody came. Do not count on me now either.",
+                "I survived. No thanks to you.",
+            },
+        },
+        {
+            {
+                who = "ashamed", to = "bitter", after = {"10m", "1h"},
+                when = { ashamed = { loyalty = 20 } },
+                rus = "Виноват. Надо было идти.",
+                eng = "My fault. I should have gone.",
+                does = { {"tie", "bitter", "ashamed", 8} },
+            },
+            {
+                who = "ashamed", to = "bitter", after = {"10m", "1h"},
+                rus = "Тут каждый сам за себя. Привыкай.",
+                eng = "Everyone is on his own here. Get used to it.",
+                does = { {"tie", "bitter", "ashamed", -15} },
+            },
+        },
+    },
+}

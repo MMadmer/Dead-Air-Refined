@@ -1,0 +1,27 @@
+-- Somebody new answers for a place.
+return {
+    story = 1,
+    on = "succeeded",
+    loud = 40,
+
+    cast = {
+        teller = { no = { part = {"did"} } },
+        doer = {},
+    },
+
+    lines = {
+        {
+            {
+                when = { victim = { dead = true } },
+                rus = { "$victim.last погиб. $place теперь за всё отвечает $doer.", "Вместо того, кого больше нет, $place теперь $doer. Помянули и работаем." },
+                eng = { "$victim.last is dead. $doer answers for everything $place now.", "In place of the one who is gone there is $doer now $place. We drank to him and went back to work." },
+                tells = true,
+            },
+            {
+                rus = "$place теперь за всё отвечает $doer. Привыкайте.",
+                eng = "$doer answers for everything $place now. Get used to it.",
+                tells = true,
+            },
+        },
+    },
+}

@@ -508,7 +508,8 @@ enum : u8
     Nobody,       // came: role 0
     Late,         // who was on his way does not come: role 0
     Stranger,     // the player met it: role 0
-    Dead          // somebody of the cast has died and the speaker has heard of it
+    Dead,         // somebody of the cast has died and the speaker has heard of it
+    Silence       // somebody of the cast is no more, and the speaker has heard nothing of him for long
 };
 }
 
@@ -518,6 +519,8 @@ enum : u8
 struct Remark
 {
     u8 step = 0;             // 1 and on, or of Turns
+    u8 next = 0;             // the step that comes when it was said: the one after it or a branch of its own; 0 none
+    u8 passed = 0;           // and when nobody said anything
     u8 role = 0, to = none8; // who writes, and to whom
     Time least = minute, most = 10 * minute; // after the last one
     Time patience = 0;       // how long its terms are waited for; then the story is over. 0: it is passed over
@@ -525,7 +528,7 @@ struct Remark
     u16 first_term = 0, first_effect = 0, first_stir = 0;
     u8 terms = 0, effects = 0, stirs = 0;
     bool tells = false;      // hands on the entry it is about: whoever reads it knows it from now on
-    bool ends = false;       // nothing comes after it
+    bool ends = false;       // the talk is over with it, a call too
 };
 
 // What people write about: a matter of a few lines that an entry of the journal, a need or a state of somebody brings,
@@ -589,7 +592,7 @@ struct Limit
     Time air_pause = 3 * hour, air_story = 16 * hour;
     u32 air_stories = 3, air_talks = 24;
     Time air_person = 10 * hour;  // of one who has written, unless he is asked or in need
-    Time air_news = 8 * hour;     // how long an entry is worth a line
+    Time air_news = 14 * hour;    // how long an entry is worth a line
     s32 answer_chance = 600;      // of a call by who is willing with all his heart
     s32 order_below = 500;         // of its intended store: a base sends for goods
     s32 caravan_days = 3000, caravan_people = 25; // what one company brings of one good: days of need of so many people

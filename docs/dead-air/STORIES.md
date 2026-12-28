@@ -17,11 +17,16 @@ begins.
 | `<module>\<any folders>\<name>.storyasset` | the stories of a module; the story is called `<module>/<name>` |
 
 The game itself has only the **situations** of the original: who died and of what, shots and beasts, a cry for help,
-trade, work. Everything beyond that is the official module `dead_air_refined_stories` (`addons\`, a project of Grizzly
-Editor): under `situations\` a file for each situation of the game with what others answer to it, and under `stories\`
-the talks, the quarrels, the long stories and the news of the Zone that are its own. A file is opened, corrected or
-deleted there like any other asset. The module is switched off in the Mods window: the situations of the game stay with
-the words of the original.
+trade, work. Everything beyond that is the official module "Living Zone" (`addons\dead_air_refined_stories\`, a project
+of Grizzly Editor): under `situations\` a file for each situation of the game with what others answer to it, and under `stories\`
+the talks, the quarrels, the deals, the long stories and the news of the Zone that are its own. A file is opened,
+corrected or deleted there like any other asset: as text, or as a graph with a card for every line, which is a second
+view of the same text. The module is switched off in the Mods window, from the next start of the game: the situations of
+the game stay with the words of the original.
+
+The stories of a module are told in the games it is made for (`target`, `mode` of its `mod.ltx`, MODDING.md): the
+official one has no `mode`, so it speaks in the ordinary game alone, and a game with a mode has the situations of the
+original until a module made for that mode brings more.
 
 A module may also
 
@@ -31,7 +36,7 @@ A module may also
 - **remove** one: `edit = "<name>"`, `off = true`.
 
 **A game that is going on.** A save knows a story by its name. When a module is switched off, the talks of its stories
-end, and what the save remembers of them sleeps until the module is back; a situation that a module had changed goes on
+end, and what the save remembers of them - the ones already told among it - sleeps until the module is back; a situation that a module had changed goes on
 with the words it has now. So a module may be switched on and off in the middle of a game.
 
 A file is data in Lua's own notation: `return` and one table of texts, numbers, `true`, `false` and tables, with
@@ -103,7 +108,7 @@ One such file serves every killing in the Zone: who, where, by whom and by what 
 | `to_player = true` | to the player alone; whoever writes knows him |
 | `weight` | how often, 1..1000 percent; 100 without it |
 | `loud` | what it is worth to the player's eye, 0..100: the quiet ones are read in the PDA alone |
-| `rest` | the same story not again sooner: `"12h"`, `"30d"`, `"never"` for once in a game; 12 hours, and 60 days for a long one |
+| `rest` | the same story not again sooner: `"12h"`, `"30d"`, `"never"` for once in a game. Without it a story `on` something, of an `event`, an `offer` or a call may come again after 12 hours; one that nothing caused, and every long one, is told once in a game |
 | `reach` | from how far a call is answered: hours of walk |
 | `face`, `thanks` | what whoever wrote says when the player comes to him, and when the player has helped |
 
@@ -151,7 +156,7 @@ Conditions of a person:
 | `with = "asker"`, `fellow = "asker"` | is at one place with him; is of his faction |
 | `tie = { asker = 20 }` | what he thinks of him, -100..100; `{-100, -20}` an enemy |
 | `bond = { asker = "debtor" }` | what binds him: `friend`, `debtor`, `saviour`, `foe`, `leader` |
-| `within = { asker = "6h" }` | so far away on foot |
+| `within = { asker = "6h" }` | so far away on foot; who is on his way counts as being where he goes |
 | `more = { count = "beasts", than = "asker" }` | has more of it than the other |
 | `player = true`, `player_near`, `knows_player = 20` | is the player; is on the player's level; what he thinks of the player, or what binds him to the player: `knows_player = "saviour"` |
 | `no = { ... }` | none of these |
@@ -192,6 +197,23 @@ last of them usually has none.
 | `stirs` | what readers may do, below |
 | `tells = true` | whoever reads it knows of what the story is `on`, as if told at a fire: he avoids the place, mourns, remembers |
 | `ends = true` | the story ends here |
+| `lines = { ... }` | what is said once this line has been; the lines after it are then left out. Not with `ends`, nor of a line beside `lines` (section 7) |
+
+**A story that parts.** A choice whose lines have `lines` of their own is where a story goes different ways: each way
+runs by itself to its own end, and may part again. All of them count together, a hundred steps and 255 lines at most.
+
+```lua
+lines = {
+    { rus = "...", eng = "..." },
+    {
+        { who = "debtor", when = { debtor = { loyalty = 20 } }, rus = "...", eng = "...",   -- he pays
+          does = { "pay", "debtor", "lender", 40 },
+          lines = { { rus = "...", eng = "..." } } },                                     -- and is thanked
+        { who = "debtor", rus = "...", eng = "...",                                       -- he does not
+          lines = { { after = "2d", rus = "...", eng = "...", does = { "bond", "lender", "debtor", "foe" } } } },
+    },
+},
+```
 
 `does = { {"tie", "asker", "friend", -20}, ... }`:
 
@@ -281,9 +303,14 @@ out, walks the way there, and what was asked for is done when he arrives. Some d
 somebody is in it, and nothing holds them back, their own `rest` neither: when he is hurt away from home and nobody of
 his company can dress him, when the others are twice as strong. Whoever has called in vain does not call again for ten
 hours. Stories `on` something, offers and other calls are told as things happen, one in about three hours of the game;
-an `event` is told at once, but by nobody who has written within ten hours, unless it is `urgent`. Stories that nothing
-caused begin once or twice a day all together, the steps of the long ones included. The paces are `air_pause`,
-`air_story` and `air_person` of `[life]` in `configs\dead_air_x64_life.ltx`.
+an `event` is told at once, but by nobody who has written within ten hours, unless it is `urgent`. What has happened is
+worth a line for fourteen hours. Stories that nothing caused begin once or twice a day all together, the steps of the long
+ones included. The paces are `air_pause`, `air_story`, `air_stories`, `air_talks`, `air_person` and `air_news` of `[life]`
+in `configs\dead_air_x64_life.ltx`.
+
+A module with much to tell sets a pace of its own by a section `[life_module_<id>]`, `<id>` being its own: the keys of
+`[life]` it gives there hold in the games the module is made for and in no other. The official module lets a story begin
+every three hours: `patch\dead_air_refined_stories.ltxp`.
 
 Lines a call may have beside `lines`, each a line or a choice of lines:
 
@@ -295,7 +322,25 @@ Lines a call may have beside `lines`, each a line or a choice of lines:
 | `nobody` | when nobody came | the first |
 | `late` | when whoever had promised does not come | the first |
 | `stranger` | when it was the player who helped | the first |
-| `dead` | when whoever wrote first is dead; any story may have it | the second of the cast; in a call name him by `who` |
+| `dead` | when somebody of the cast is dead; any story may have it | whoever of the others has heard of the death: the second of the cast, or whom `who` names |
+| `silence` | when somebody of the cast is no more and nobody knows what became of him; any story may have it | the second of the cast, or whom `who` names |
+
+**When somebody dies.** The people of a story are the same who live, walk and are killed in the world, so any story may
+lose one of them between two lines. No line is said by the dead or to them from then on. Whoever has heard of the death
+says `dead`. Whoever has not waits - three days, one in a short story - and asks around: when anybody alive remembers how
+it ended, word of it reaches him, and he says `dead` after all; when nobody does, he writes `silence` and never learns
+more. Where neither fits, the story breaks off without a word, and so it does when nobody is left. Give a long story
+both, with a choice for each of the cast:
+
+```lua
+dead = {
+    { who = "lender", rus = "...", eng = "..." },   -- the debtor has died
+    { who = "debtor", rus = "...", eng = "..." },   -- the lender has
+},
+```
+
+A death may also be a turn of the story and not its end: `when = { debtor = { dead = true } }` of somebody the lines do
+not need any more, such as whom an entry is about.
 
 ## 8. Names
 
@@ -308,7 +353,7 @@ Lines a call may have beside `lines`, each a line or a choice of lines:
 | `wounded` | who hurt him; who was hurt |
 | `saved` | who saved; whom |
 | `fought` | the leader of those who held the ground; the leader of the others. Beasts have no name |
-| `fled` | who ran; from whom |
+| `fled` | the leader of those whom beasts drove off; nobody. `$beasts` |
 | `robbed` | the robber; the robbed |
 | `paid_toll` | who paid; who took it |
 | `came_in`, `left`, `rose`, `dream_reached` | who came into the Zone, left it alive, rose in rank, got what he wanted |

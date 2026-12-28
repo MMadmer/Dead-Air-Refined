@@ -1,0 +1,39 @@
+-- A camp has a wall of photographs.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { home = true, days = 20, people = {2, 8} },
+        two = { later = true, days = 10, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "У нас стена с фотографиями. Живых на ней уже меньше. Перевесил, чтобы живые были на уровне глаз.",
+            eng = "We have a wall of photographs. The living are fewer on it by now. I have hung them anew, the living at eye level.",
+        },
+        {
+            who = "two", to = "one", after = {"20m", "9h"},
+            rus = "Я там есть?",
+            eng = "Am I on it?",
+            does = { {"tie", "two", "one", 6} },
+        },
+        {
+            {
+                to = "two", after = {"10m", "3h"},
+                rus = "Слева от окна. На уровне глаз.",
+                eng = "Left of the window. At eye level.",
+                does = { {"tie", "two", "one", 16}, {"bond", "two", "one", "friend"} },
+                lines = {
+                    {
+                        who = "two", to = "one", after = {"1d", "5d"},
+                        rus = "Не перевешивай.",
+                        eng = "Do not move me.",
+                        does = { {"tie", "one", "two", 12} },
+                    },
+                },
+            },
+        },
+    },
+}

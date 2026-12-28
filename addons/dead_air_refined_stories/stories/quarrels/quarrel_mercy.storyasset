@@ -1,0 +1,47 @@
+-- One finished off a wounded beast's prey, another calls it murder.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        hard = { days = 20, loyalty = {-60, 30}, courage = 10 },
+        soft = { days = 3, loyalty = 20, no = { with = "hard" } },
+    },
+
+    lines = {
+        {
+            to = "soft",
+            rus = "$soft, хватит всем рассказывать. Он просил.",
+            eng = "$soft, stop telling everybody. He asked me to.",
+        },
+        {
+            who = "soft", to = "hard", after = {"10m", "5h"},
+            rus = "Он просил воды.",
+            eng = "He asked for water.",
+            does = { {"tie", "hard", "soft", -10} },
+        },
+        {
+            {
+                to = "soft", after = {"1h", "1d"},
+                rus = "Воды не было. Было только второе.",
+                eng = "There was no water. There was only the other thing.",
+                does = { {"tie", "soft", "hard", 8} },
+                lines = {
+                    {
+                        who = "soft", to = "hard", after = {"1h", "1d"},
+                        rus = "Теперь я ношу две фляги.",
+                        eng = "I carry two flasks now.",
+                        does = { {"tie", "hard", "soft", 14}, {"dream", "soft", "region"} },
+                    },
+                },
+            },
+            {
+                to = "soft", after = {"1h", "1d"},
+                when = { chance = 40 },
+                rus = "В следующий раз сам решай.",
+                eng = "Decide for yourself next time.",
+                does = { {"bond", "hard", "soft", "foe"} },
+            },
+        },
+    },
+}

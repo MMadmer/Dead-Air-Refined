@@ -1,0 +1,40 @@
+-- A dead comrade is carried home.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { after = { killed = "3d" }, loyalty = 5 },
+        base = { home = true, people = {3, 9}, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            to = "base",
+            rus = "$base, несу нашего. Двенадцать километров. Не говорите, что зря.",
+            eng = "$base, I am bringing our man back. Twelve kilometres. Do not tell me it is no use.",
+            does = { {"visit", "one", "base"} },
+        },
+        {
+            who = "base", to = "one", after = {"5m", "1h"},
+            rus = "Не скажем. Выходим навстречу.",
+            eng = "We will not. We are coming to meet you.",
+            does = { {"tie", "one", "base", 14} },
+        },
+        {
+            {
+                who = "base", after = {"8h", "1d"},
+                when = { one = { with = "base" } },
+                rus = "Принёс. Похоронили рядом с забором, откуда дорогу видно.",
+                eng = "He has brought him. We have buried him by the fence, where he can see the road.",
+                does = { {"tie", "base", "one", 16} },
+            },
+            {
+                to = "base", after = {"14h", "2d"},
+                rus = "Не донёс. Закопал сам. Место помню.",
+                eng = "I could not carry him all the way. I buried him myself. I remember the place.",
+                does = { {"tie", "base", "one", 10}, {"dream", "one", "home"} },
+            },
+        },
+    },
+}

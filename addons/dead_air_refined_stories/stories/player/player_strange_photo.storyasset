@@ -1,0 +1,29 @@
+-- Somebody has a photograph with the player in it.
+return {
+    story = 1,
+    to_player = true,
+    when = { age = 20 },
+    loud = 25,
+
+    cast = {
+        one = { knows_player = 5, days = 15 },
+    },
+
+    lines = {
+        {
+            rus = "Нашёл в доме фотографию. На ней ты. Снято лет тридцать назад.",
+            eng = "I found a photograph in a house. You are in it. It was taken some thirty years ago.",
+        },
+        {
+            after = {"20m", "6h"},
+            rus = "Присмотрелся. Не ты. Но стоит так же.",
+            eng = "I have had a closer look. It is not you. But he stands the same way.",
+        },
+        {
+            after = {"1d", "4d"},
+            rus = "Сжёг на всякий случай. Не обижайся.",
+            eng = "I burned it, just in case. No offence.",
+            does = { {"dream", "one", "region"} },
+        },
+    },
+}

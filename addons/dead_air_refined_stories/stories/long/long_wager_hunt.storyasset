@@ -1,0 +1,95 @@
+-- Two hunters wager who brings down more beasts in a fortnight. What they shoot is really counted.
+return {
+    story = 1,
+    long = true,
+    loud = 45,
+
+    cast = {
+        first = { calling = "hunter", courage = 10, purse = 2000, counts = { beasts = 5 } },
+        second = { calling = "hunter", purse = 2000, counts = { beasts = 5 }, no = { with = "first" } },
+    },
+
+    lines = {
+        {
+            to = "second",
+            rus = "$second, хватит заливать про свою охоту. Две недели, две тысячи. Кто больше зверья положит. Идёт?",
+            eng = "$second, enough tall tales about your hunting. Two weeks, two thousand. Whoever drops more beasts. Deal?",
+        },
+        {
+            {
+                who = "second", to = "first", after = {"10m", "3h"},
+                when = { second = { greed = 50 }, chance = 40 },
+                rus = "Две тысячи? Я за две тысячи с койки не встану. Мимо.",
+                eng = "Two thousand? I do not get out of bed for two thousand. Pass.",
+                does = { {"tie", "first", "second", -5} },
+                ends = true,
+            },
+            {
+                who = "second", to = "first", after = {"10m", "3h"},
+                rus = "Идёт. Все свидетели. Готовь деньги.",
+                eng = "Deal. Everybody is a witness. Get the money ready.",
+                does = { {"mark", "beasts"} },
+            },
+        },
+        {
+            {
+                who = "second", to = "first", after = {"5d", "7d"},
+                when = { second = { more = { count = "beasts", than = "first" } } },
+                rus = "$first, половина срока вышла. Я впереди, если что.",
+                eng = "$first, half the time is gone. I am ahead, by the way.",
+            },
+            {
+                to = "second", after = {"5d", "7d"},
+                rus = "$second, неделя прошла. Ты там живой вообще? А то я один стреляю.",
+                eng = "$second, a week is gone. Are you even alive? Seems I am the only one shooting.",
+            },
+        },
+        {
+            {
+                who = "second", to = "first", after = {"7d", "8d"},
+                when = { second = { more = { count = "beasts", than = "first" } } },
+                rus = "Срок. Считали при свидетелях, моих больше. Где деньги, $first?",
+                eng = "Time. We counted in front of witnesses, mine are more. Where is the money, $first?",
+                does = { {"pay", "first", "second", 2000}, {"tie", "first", "second", 10} },
+            },
+            {
+                to = "second", after = {"7d", "8d"},
+                when = { first = { more = { count = "beasts", than = "second" } } },
+                rus = "Всё, две недели. Моя взяла. $second, деньги на бочку.",
+                eng = "That is it, two weeks. I win. $second, pay up.",
+                does = { {"pay", "second", "first", 2000}, {"tie", "second", "first", 10} },
+            },
+            {
+                to = "second", after = {"7d", "8d"},
+                rus = "Поровну. Ну и ладно. $second, с меня бутылка, с тебя закуска.",
+                eng = "A draw. Fine by me. $second, I bring the bottle, you bring the food.",
+                does = { {"visit", "second", "first"}, {"bond", "first", "second", "friend"}, {"tie", "first", "second", 20} },
+            },
+        },
+    },
+
+    dead = {
+        {
+            rus = "Не доспорили мы с $first. Две тысячи отдам тому, кто принесёт его КПК.",
+            eng = "$first and I never finished that wager. Two thousand to whoever brings me his PDA.",
+        },
+        {
+            who = "first",
+            rus = "Спор закрыт. Все его трофеи засчитываю.",
+            eng = "The wager is closed. I count all his kills.",
+        },
+    },
+
+    silence = {
+        {
+            who = "second",
+            rus = "Срок вышел, а счёт сверить не с кем.",
+            eng = "The time is up, and there is nobody to compare the count with.",
+        },
+        {
+            who = "first",
+            rus = "Соперник молчит. Не считается, если один.",
+            eng = "My rival is silent. It does not count if there is only one.",
+        },
+    },
+}

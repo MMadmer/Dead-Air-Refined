@@ -1,0 +1,55 @@
+-- A man leaves his band without a quarrel.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { people = {3, 9}, company = {-100, -15}, days = 15, no = { leads = true } },
+        boss = { with = "one", leads = true },
+    },
+
+    lines = {
+        {
+            to = "boss",
+            rus = "$boss, ухожу. Никто не виноват. Шумно мне стало.",
+            eng = "$boss, I am leaving. It is nobody's fault. It has become too loud for me.",
+        },
+        {
+            who = "boss", to = "one", after = {"5m", "1h"},
+            rus = "Нас четверо, и мы молчим.",
+            eng = "We hardly talk at all.",
+        },
+        {
+            to = "boss", after = {"5m", "1h"},
+            rus = "Вот именно.",
+            eng = "That is just it.",
+            does = { {"leave", "one"} },
+        },
+        {
+            {
+                who = "boss", to = "one", after = {"1d", "3d"},
+                when = { boss = { company = -20 } },
+                rus = "Твоя кружка на месте.",
+                eng = "Your mug is where you left it.",
+                does = { {"tie", "one", "boss", 14} },
+                lines = {
+                    {
+                        {
+                            to = "boss", after = {"4d", "9d"},
+                            when = { chance = 45 },
+                            rus = "Пойду за кружкой.",
+                            eng = "I am coming for the mug.",
+                            does = { {"visit", "one", "boss"}, {"tie", "boss", "one", 16} },
+                        },
+                        {
+                            to = "boss", after = {"4d", "9d"},
+                            rus = "Пусть стоит.",
+                            eng = "Let it stand there.",
+                            does = { {"tie", "boss", "one", 5} },
+                        },
+                    },
+                },
+            },
+        },
+    },
+}

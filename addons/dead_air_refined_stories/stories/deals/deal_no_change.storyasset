@@ -1,0 +1,37 @@
+-- Money is worth less than small things.
+return {
+    story = 1,
+    when = { age = 15 },
+    loud = 25,
+
+    cast = {
+        rich = { purse = 6000 },
+        one = { later = true, purse = {0, 1500}, has = { meals = 2 }, no = { with = "rich" } },
+    },
+
+    lines = {
+        {
+            rus = "Даю тысячу за банку тушёнки. Да, я считал.",
+            eng = "A thousand for a tin of stew. Yes, I have done the sum.",
+        },
+        {
+            who = "one", to = "rich", after = {"20m", "9h"},
+            rus = "Деньги не едят. Но давай, я ими стену заклею, дует.",
+            eng = "One cannot eat money. But let me have it, I will paper the wall with it, there is a draught.",
+            does = {
+                {"visit", "one", "rich"},
+                {"pay", "rich", "one", 1000},
+                {"give", "one", "rich", "meals", 1},
+                {"tie", "rich", "one", 12},
+            },
+        },
+        {
+            {
+                who = "one", after = {"1d", "3d"},
+                when = { one = { company = -20 } },
+                rus = "Не дует. Богато живу.",
+                eng = "No more draught. I live in luxury.",
+            },
+        },
+    },
+}

@@ -1,0 +1,16 @@
+-- Late in the decline whoever knows the player counts him, too.
+return {
+    story = 1,
+    to_player = true,
+    when = { age = 75 },
+    loud = 80,
+
+    cast = { friend = { knows_player = 10, days = 30 } },
+
+    lines = {
+        {
+            rus = { "$player, нас всё меньше. Хоть ты не пропадай.", "$player, листаю список контактов. Отвечаешь один ты." },
+            eng = { "$player, there are fewer and fewer of us. At least you, do not disappear.", "$player, I am going through my contacts. You are the only one who answers." },
+        },
+    },
+}

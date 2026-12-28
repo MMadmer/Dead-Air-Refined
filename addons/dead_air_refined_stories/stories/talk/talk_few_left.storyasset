@@ -1,0 +1,34 @@
+-- Late in the decline: a call into the net, and mostly nobody answers.
+return {
+    story = 1,
+    when = { age = 75 },
+    loud = 30,
+
+    cast = {
+        caller = { home = true, days = 30 },
+        other = { later = true, no = { with = "caller" }, tie = { caller = 1 } },
+    },
+
+    lines = {
+        {
+            rus = {
+                "Есть кто на связи? Хоть кто-нибудь.",
+                "Проверка сети. Кто слышит, ответьте.",
+                "Нас тут горстка осталась. Кто ещё живой?",
+            },
+            eng = {
+                "Is anybody on the net? Anybody at all.",
+                "Checking the net. Whoever hears this, answer.",
+                "There is a handful of us left here. Who else is alive?",
+            },
+            stirs = { { "join", chance = 10, most = 1, reach = "10h", when = { reader = { people = {1, 2} } } } },
+        },
+        {
+            who = "other", to = "caller", after = {"20m", "3h"},
+            when = { chance = 40 },
+            rus = { "Слышу тебя. Мы ещё здесь.", "Живой. Не пропадай." },
+            eng = { "I hear you. We are still here.", "Alive. Keep in touch." },
+            does = { {"tie", "caller", "other", 15} },
+        },
+    },
+}

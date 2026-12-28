@@ -1,0 +1,61 @@
+-- A message that is not trusted to the net.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { home = true, purse = 700, days = 8 },
+        runner = { with = "one", rank = {"novice", "experienced"}, purse = {0, 900} },
+        far = { home = true, tie = { one = 3 }, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            to = "runner",
+            rus = "$runner, отнеси записку. В эфире такое не говорят. Заплачу сразу.",
+            eng = "$runner, carry a note for me. It is not for the open net. I pay now.",
+            does = { {"pay", "one", "runner", 400}, {"visit", "runner", "far"} },
+        },
+        {
+            to = "far", after = {"10m", "3h"},
+            rus = "$far, к тебе идёт человек. Прочти и сожги.",
+            eng = "$far, there is a man on his way to you. Read it and burn it.",
+        },
+        {
+            {
+                who = "far", to = "one", after = {"6h", "1d"},
+                when = { runner = { with = "far" } },
+                rus = "Прочёл. Сжёг. Согласен.",
+                eng = "I have read it. I have burned it. I agree.",
+                does = { {"tie", "one", "far", 14}, {"tie", "far", "one", 10}, {"tie", "one", "runner", 8} },
+                lines = {
+                    {
+                        who = "runner", to = "one", after = {"1h", "1d"},
+                        rus = "Что там было-то?",
+                        eng = "What did it say?",
+                    },
+                    {
+                        to = "runner", after = {"5m", "1h"},
+                        rus = "Что почтальону можно верить.",
+                        eng = "That the postman can be trusted.",
+                        does = { {"tie", "runner", "one", 12} },
+                    },
+                },
+            },
+            {
+                who = "far", to = "one", after = {"14h", "2d"},
+                rus = "Никого не было.",
+                eng = "Nobody has come.",
+                does = { {"tie", "one", "runner", -6} },
+                lines = {
+                    {
+                        to = "far", after = {"10m", "5h"},
+                        rus = "Тогда забудь. Там был пустяк. Важен был он.",
+                        eng = "Then forget it. The note was nothing. The man mattered.",
+                        does = { {"dream", "one", "home"} },
+                    },
+                },
+            },
+        },
+    },
+}

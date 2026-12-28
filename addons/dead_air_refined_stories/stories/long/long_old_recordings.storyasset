@@ -1,0 +1,94 @@
+-- A man sells recordings of ordinary sounds.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        seller = { days = 10, courage = {-100, 40} },
+        buyer = { later = true, purse = 700, days = 15, no = { with = "seller" } },
+    },
+
+    lines = {
+        {
+            rus = "Есть записи. Метро. Рынок. Школьный двор, большая перемена. Кому?",
+            eng = "I have recordings. An underground station. A market. A school yard at break. Who wants one?",
+        },
+        {
+            who = "buyer", to = "seller", after = {"20m", "9h"},
+            rus = "Двор. Сколько?",
+            eng = "The yard. How much?",
+        },
+        {
+            {
+                to = "buyer", after = {"10m", "3h"},
+                rus = "Триста. И не слушай ночью.",
+                eng = "Three hundred. And do not listen to it at night.",
+                does = { {"pay", "buyer", "seller", 300}, {"tie", "buyer", "seller", 10} },
+            },
+        },
+        {
+            who = "buyer", after = {"3d", "7d"},
+            rus = "Там кто-то кричит «Серёжа, домой». Я Серёжа.",
+            eng = "Somebody there shouts \"Seryozha, come home\". I am Seryozha.",
+            does = { {"dream", "buyer", "home"}, {"tie", "buyer", "seller", 8} },
+        },
+        {
+            {
+                to = "buyer", after = {"1h", "1d"},
+                when = { seller = { loyalty = 5 } },
+                rus = "Верну деньги. Сотри.",
+                eng = "I will give you the money back. Wipe it.",
+                does = { {"pay", "seller", "buyer", 300}, {"tie", "buyer", "seller", 6} },
+                lines = {
+                    {
+                        who = "buyer", to = "seller", after = {"1h", "1d"},
+                        rus = "Нет. Это теперь моё.",
+                        eng = "No. It is mine now.",
+                        does = { {"bond", "buyer", "seller", "friend"} },
+                    },
+                },
+            },
+            {
+                to = "buyer", after = {"1h", "1d"},
+                rus = "Каждый третий там Серёжа. Не бери в голову.",
+                eng = "Every third man is a Seryozha here. Do not take it to heart.",
+                does = { {"tie", "buyer", "seller", -5} },
+                lines = {
+                    {
+                        who = "buyer", to = "seller", after = {"3d", "7d"},
+                        rus = "Раздал запись парням. Все нашли себя.",
+                        eng = "I passed the recording on to the lads. Every one of them found himself in it.",
+                        does = { {"tie", "seller", "buyer", 10}, {"tie", "buyer", "seller", 10} },
+                    },
+                },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "buyer",
+            rus = "Позвали-таки домой.",
+            eng = "So they did call him home.",
+        },
+        {
+            who = "seller",
+            rus = "Запись осталась. Большая перемена. Не кончается.",
+            eng = "The recording is still here. The long break. It does not end.",
+        },
+    },
+
+    silence = {
+        {
+            who = "buyer",
+            rus = "Серёжа, отзовись.",
+            eng = "Seryozha, answer.",
+        },
+        {
+            who = "seller",
+            rus = "Хотел купить ещё метро. Продавца нет.",
+            eng = "I wanted to buy the underground as well. The seller is gone.",
+        },
+    },
+}

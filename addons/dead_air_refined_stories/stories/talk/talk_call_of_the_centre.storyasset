@@ -1,0 +1,39 @@
+-- Somebody hears himself being called from the north. It changes what he wants.
+return {
+    story = 1,
+    when = { age = 25 },
+    loud = 35,
+
+    cast = {
+        one = { days = 20, no = { dream = {"centre"} } },
+        other = { later = true, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = { "Опять снилась станция. Светло, тихо и никого.", "Кто-нибудь ещё слышит? Как будто зовут. С севера." },
+            eng = { "Dreamt of the power plant again. Bright, quiet and nobody there.", "Does anybody else hear it? As if somebody called. From the north." },
+        },
+        {
+            {
+                who = "other", to = "one", after = {"5m", "1h"},
+                when = { other = { courage = {-100, 0} } },
+                rus = { "Слышу. Не ходи.", "Мне тоже снится. Я привязываю ногу к койке." },
+                eng = { "I hear it. Do not go.", "I dream of it, too. I tie my leg to the bunk." },
+                does = { {"tie", "one", "other", 8} },
+            },
+            {
+                who = "other", to = "one", after = {"5m", "1h"},
+                rus = { "Выпей и ложись.", "Это не зовут. Это контузия." },
+                eng = { "Have a drink and go to bed.", "Nobody is calling. You have a concussion." },
+            },
+        },
+        {
+            after = {"3h", "9h"},
+            when = { chance = 45 },
+            rus = { "Не помогает. Пойду посмотрю.", "Там кто-то ждёт. Я пойду, наверное." },
+            eng = { "It does not help. I will go and see.", "Somebody is waiting there. I think I will go." },
+            does = { {"dream", "one", "centre"} },
+        },
+    },
+}

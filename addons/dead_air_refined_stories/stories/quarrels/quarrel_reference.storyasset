@@ -1,0 +1,28 @@
+-- A mercenary looks for work.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        merc = { faction = {"killer"} },
+        other = { later = true, no = { with = "merc", faction = {"killer"} } },
+    },
+
+    lines = {
+        {
+            rus = "Свободен. Берусь за работу, о которой не спрашивают.",
+            eng = "Available. I take the kind of work nobody asks about.",
+        },
+        {
+            who = "other", to = "merc", after = {"5m", "1h"},
+            rus = { "А прошлый заказчик живой?", "Рекомендации есть?" },
+            eng = { "Is your last client alive?", "Any references?" },
+        },
+        {
+            to = "other", after = {"3m", "30m"},
+            rus = { "Заказчик доволен. Заказ - нет.", "Есть. Но они не разговаривают." },
+            eng = { "The client is happy. The job is not.", "I have. But they do not talk." },
+            does = { {"tie", "other", "merc", -5} },
+        },
+    },
+}

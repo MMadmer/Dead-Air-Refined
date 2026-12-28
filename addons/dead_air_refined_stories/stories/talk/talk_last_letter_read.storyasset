@@ -1,0 +1,22 @@
+-- A letter read too late.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 25 },
+    },
+
+    lines = {
+        {
+            rus = "Полгода носил письмо нераспечатанным. Боялся. Открыл. Там фотография кота.",
+            eng = "For half a year I carried a letter I had not opened. I was afraid. I have opened it. It is a photograph of a cat.",
+        },
+        {
+            after = {"1d", "3d"},
+            rus = "На обороте: «Мурзик тоже ждёт».",
+            eng = "On the back it says: \"The cat is waiting too.\"",
+            does = { {"dream", "one", "home"} },
+        },
+    },
+}

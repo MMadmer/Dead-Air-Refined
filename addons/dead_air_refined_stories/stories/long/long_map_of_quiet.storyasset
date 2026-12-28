@@ -1,0 +1,108 @@
+-- Somebody draws a map of places where nothing happens.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        mapper = { days = 15, no = { calling = {"trader"} } },
+        buyer = { later = true, purse = 800, rank = {"novice", "experienced"}, no = { with = "mapper" } },
+    },
+
+    lines = {
+        {
+            rus = "Рисую карту тихих мест. Где можно сесть и час ни о чём не думать. Пока их четыре.",
+            eng = "I am drawing a map of quiet places. Where one can sit for an hour and think of nothing. Four so far.",
+        },
+        {
+            after = {"4d", "8d"},
+            rus = "Уже три.",
+            eng = "Three now.",
+        },
+        {
+            who = "buyer", to = "mapper", after = {"1h", "9h"},
+            rus = "Продай, пока хоть три.",
+            eng = "Sell it to me while there are three.",
+        },
+        {
+            {
+                to = "buyer", after = {"1h", "1d"},
+                when = { mapper = { greed = {-100, 15} } },
+                rus = "Держи даром. Продавать тишину нехорошо.",
+                eng = "Have it for nothing. It is wrong to sell quiet.",
+                does = { {"tie", "buyer", "mapper", 18} },
+                lines = {
+                    {
+                        who = "buyer", to = "mapper", after = {"3d", "7d"},
+                        rus = "Был на втором. Просидел до темноты. Спасибо.",
+                        eng = "I went to the second. Sat there till dark. Thank you.",
+                        does = { {"bond", "buyer", "mapper", "friend"}, {"dream", "buyer", "region"} },
+                    },
+                    {
+                        after = {"2d", "6d"},
+                        rus = "Одно стёр. Одно дорисовал. Работаем.",
+                        eng = "Rubbed one out. Drew one in. We carry on.",
+                        does = { {"tie", "mapper", "buyer", 10} },
+                    },
+                },
+            },
+            {
+                to = "buyer", after = {"1h", "1d"},
+                rus = "Шестьсот. За тишину недорого.",
+                eng = "Six hundred. Quiet is cheap at that.",
+                does = { {"pay", "buyer", "mapper", 600} },
+                lines = {
+                    {
+                        {
+                            who = "buyer", after = {"3d", "7d"},
+                            when = { chance = 55 },
+                            rus = "На первом тихо. Потому что все, кто там был, мёртвые.",
+                            eng = "The first one is quiet. That is because everybody in it is dead.",
+                            does = { {"tie", "buyer", "mapper", -14} },
+                            lines = {
+                                {
+                                    to = "buyer", after = {"1h", "1d"},
+                                    rus = "Я же не говорил, почему тихо.",
+                                    eng = "I never said why it was quiet.",
+                                    does = { {"tie", "buyer", "mapper", -6} },
+                                },
+                            },
+                        },
+                        {
+                            who = "buyer", after = {"3d", "7d"},
+                            rus = "Нормальная карта. Поспал впервые за неделю.",
+                            eng = "A decent map. I slept for the first time in a week.",
+                            does = { {"tie", "buyer", "mapper", 14} },
+                        },
+                    },
+                },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "buyer",
+            rus = "Карта у меня. Обновлять её больше некому.",
+            eng = "I have the map. There is nobody left to keep it up.",
+        },
+        {
+            who = "mapper",
+            rus = "Отметил и его место. Теперь тихое.",
+            eng = "I have marked his place as well. It is quiet now.",
+        },
+    },
+
+    silence = {
+        {
+            who = "buyer",
+            rus = "Сколько сейчас мест на карте?",
+            eng = "How many places are there on the map now?",
+        },
+        {
+            who = "mapper",
+            rus = "Кому я её рисовал? Он не отвечает.",
+            eng = "Whom did I draw it for? He does not answer.",
+        },
+    },
+}

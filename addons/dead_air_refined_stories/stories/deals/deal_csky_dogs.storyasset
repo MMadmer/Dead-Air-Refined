@@ -1,0 +1,49 @@
+-- A clear of the marsh trades a dog.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        marsh = { faction = {"csky"}, days = 5 },
+        lone = { later = true, company = {-100, 10}, purse = 400, no = { with = "marsh" } },
+    },
+
+    lines = {
+        {
+            rus = "Щенок. Обычный, не от этих. Проверяли. Кому с ним будет нескучно?",
+            eng = "A puppy. An ordinary one, not of those. We have checked. Who wants somebody to talk to?",
+        },
+        {
+            who = "lone", to = "marsh", after = {"30m", "9h"},
+            rus = "Чем кормить?",
+            eng = "What does it eat?",
+        },
+        {
+            to = "lone", after = {"5m", "2h"},
+            rus = "Тем же, чем себя.",
+            eng = "The same as you.",
+        },
+        {
+            {
+                who = "lone", to = "marsh", after = {"10m", "5h"},
+                rus = "Тогда не потяну.",
+                eng = "Then I cannot afford it.",
+                does = { {"tie", "marsh", "lone", 5} },
+                lines = {
+                    {
+                        to = "lone", after = {"1h", "1d"},
+                        rus = "Приходи всё равно. Он уже на твоё имя отзывается.",
+                        eng = "Come anyway. It already answers to your name.",
+                        does = { {"visit", "lone", "marsh"}, {"tie", "lone", "marsh", 18} },
+                    },
+                },
+            },
+            {
+                who = "lone", to = "marsh", after = {"10m", "5h"},
+                rus = "Приду.",
+                eng = "I will come.",
+                does = { {"visit", "lone", "marsh"}, {"pay", "lone", "marsh", 200}, {"tie", "lone", "marsh", 12} },
+            },
+        },
+    },
+}

@@ -1,0 +1,34 @@
+-- A man buries a dog.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 8, loyalty = -5 },
+        two = { later = true, tie = { one = 2 }, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Пёс умер. Обычный, не мутант. Семь лет тут прожил и никого не укусил. Кто из нас так может?",
+            eng = "The dog has died. An ordinary one, not a mutant. Seven years here and he never bit anybody. Which of us can say that?",
+        },
+        {
+            who = "two", to = "one", after = {"1h", "9h"},
+            rus = "Как звали?",
+            eng = "What was his name?",
+        },
+        {
+            to = "two", after = {"5m", "1h"},
+            rus = "Никак. Свистел, он приходил.",
+            eng = "He had none. I whistled and he came.",
+            does = { {"tie", "one", "two", 10} },
+        },
+        {
+            after = {"1d", "3d"},
+            rus = "Свистнул по привычке. Пришёл другой. Стоит, не подходит.",
+            eng = "I whistled out of habit. Another one came. He stands there and does not come near.",
+            does = { {"dream", "one", "home"} },
+        },
+    },
+}

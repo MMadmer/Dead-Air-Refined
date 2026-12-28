@@ -1,0 +1,56 @@
+-- A medic runs out of bandages, and somebody shares his.
+return {
+    story = 1,
+    long = true,
+    loud = 40,
+
+    cast = {
+        medic = { calling = {"medic"}, home = true },
+        other = { later = true, has = { dressings = 3 }, loyalty = 0, no = { with = "medic" } },
+    },
+
+    lines = {
+        {
+            rus = "Стираю старые бинты. Чистые кончаются. У кого есть лишние, занесите.",
+            eng = "I am washing the old bandages. The clean ones are running out. If you have any to spare, bring them.",
+        },
+        {
+            who = "other", to = "medic", after = {"30m", "10h"},
+            rus = "Есть несколько. Занесу.",
+            eng = "I have a few. I will bring them.",
+            does = { {"visit", "other", "medic"}, {"give", "other", "medic", "dressings", 2}, {"tie", "medic", "other", 18} },
+        },
+        {
+            to = "other", after = {"5d", "10d"},
+            rus = { "Твои бинты пошли в дело. Двое ходят, один нет.", "Бинтов хватило. Рук не хватило." },
+            eng = { "Your bandages were put to use. Two are walking, one is not.", "There were enough bandages. Not enough hands." },
+            does = { {"tie", "other", "medic", 8} },
+        },
+    },
+
+    dead = {
+        {
+            who = "other",
+            rus = "Штопал всех, а его самого было некому.",
+            eng = "He stitched everybody up, and there was nobody to do it for him.",
+        },
+        {
+            who = "medic",
+            rus = "Он поделился бинтами. Ему самому не хватило.",
+            eng = "He shared his bandages. He ran short of them himself.",
+        },
+    },
+
+    silence = {
+        {
+            who = "other",
+            rus = "Доктор, бинты дошли? Доктор.",
+            eng = "Doctor, did the bandages reach you? Doctor.",
+        },
+        {
+            who = "medic",
+            rus = "Тот, кто принёс бинты, не отзывается. Одну пачку держу для него.",
+            eng = "The one who brought the bandages does not answer. I keep one pack for him.",
+        },
+    },
+}

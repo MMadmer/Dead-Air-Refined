@@ -126,6 +126,28 @@ TEST(life_stories, every_file_that_ships_is_whole)
     }
 }
 
+// A story that goes on for days outlives somebody of its cast sooner or later: each of them has a word for the death of
+// another, and one for an answer that never comes.
+TEST(life_stories, a_long_story_has_a_word_for_a_death)
+{
+    xr_vector<xr_string> faults;
+    const life::Rules rules = read_all(all_sources(true), faults);
+    for (const life::Story& story : rules.stories)
+    {
+        if (!story.slow)
+            continue;
+        u32 mourn = 0, wonder = 0;
+        for (u32 i = 0; i < story.remarks; ++i)
+        {
+            const life::Remark& line = rules.remarks[story.first_remark + i];
+            mourn |= line.step == life::Turns::Dead ? 1u << line.role : 0;
+            wonder |= line.step == life::Turns::Silence ? 1u << line.role : 0;
+        }
+        CHECK(std::popcount(mourn) > 1, "%s: dead", story.name.c_str());
+        CHECK(std::popcount(wonder) > 1, "%s: silence", story.name.c_str());
+    }
+}
+
 // An official module may be switched off in the middle of a game: what it changes are situations of the game, which
 // stay, and what it adds bears its own name.
 TEST(life_stories, the_game_has_its_situations_without_the_modules)
@@ -177,6 +199,72 @@ TEST(life_stories, a_file_becomes_rows)
     CHECK(LifeStories::Text("talk/1/2", "rus") == Utf8ToPage("Два"));
     CHECK(LifeStories::Text("talk/1/2", "eng") == "One, $two");
     CHECK(LifeStories::Text("talk/2/1", "pol") == "Three");
+}
+
+// Lines inside a line are where the story goes on when that line was said; what stands after it is of the others.
+TEST(life_stories, a_line_leads_to_lines_of_its_own)
+{
+    constexpr pcstr file = R"(return { story = 1, cast = { a = {}, b = { no = { with = "a" } } }, lines = {
+        { to = "b", eng = "0", does = { "tie", "a", "b", 5 } },
+        {
+            { who = "b", eng = "1", lines = {
+                { eng = "2" },
+                { { eng = "3", when = { chance = 50 }, lines = { { eng = "4" } } }, { eng = "5" } },
+                { eng = "6" } } },
+            { who = "b", eng = "7", ends = true },
+            { eng = "8" },
+        },
+        { eng = "9" } } })";
+    xr_vector<xr_string> faults;
+    const life::Rules rules = read_all({{{}, "stories/fork.storyasset", file}}, faults);
+    CHECK(faults.empty(), "%s", faults.empty() ? "" : faults[0].c_str());
+    const auto line = [&](const std::string_view text) {
+        return std::ranges::find_if(rules.remarks,
+            [&](const life::Remark& one) { return LifeStories::Text(rules.texts[one.words.first], "eng") == text; });
+    };
+    // Whom each leads to when it was said, and when nobody said anything.
+    const std::pair<pcstr, std::pair<pcstr, pcstr>> ways[]{{"0", {"1", "1"}}, {"1", {"2", "9"}}, {"2", {"3", "3"}},
+        {"3", {"4", "6"}}, {"4", {"", ""}}, {"5", {"6", "6"}}, {"6", {"", ""}}, {"7", {"", "9"}}, {"8", {"9", "9"}},
+        {"9", {"", ""}}};
+    for (const auto& [from, to] : ways)
+    {
+        const auto it = line(from);
+        CHECK(it != rules.remarks.end(), "%s", from);
+        if (it == rules.remarks.end())
+            continue;
+        const auto leads = [&](const u8 step, const std::string_view text) {
+            return text.empty() ? !step : line(text) != rules.remarks.end() && line(text)->step == step;
+        };
+        CHECK(leads(it->next, to.first) && leads(it->passed, to.second), "%s: %u and %u", from, it->next, it->passed);
+    }
+    CHECK(LifeStories::Text("fork/2.1.2.1.1/1", "eng") == "4");
+
+    faults.clear();
+    xr_string both = file;
+    both.replace(both.find("eng = \"1\","), 10, "eng = \"1\", ends = true,");
+    read_all({{{}, "stories/fork.storyasset", both}}, faults);
+    CHECK(faults.size() == 1, "a line that ends the story and goes on");
+}
+
+// What happens again is told again; what nothing caused, and what goes on for days, is lived through once in a game.
+TEST(life_stories, a_story_of_its_own_is_told_once)
+{
+    const auto file = [](const xr_string& head) {
+        return "return { story = 1, " + head + R"(cast = { a = {}, b = { no = { with = "a" } } }, lines = {
+            { to = "b", eng = "One", does = { "tie", "a", "b", 5 } } } })";
+    };
+    xr_vector<xr_string> faults;
+    const life::Rules rules = read_all({{{}, "stories/own.storyasset", file("")},
+        {{}, "stories/caused.storyasset", file("on = \"emission\", ")},
+        {{}, "stories/chain.storyasset", file("on = \"emission\", long = true, ")},
+        {{}, "stories/asked.storyasset", file("rest = \"9d\", ")}}, faults);
+    CHECK(faults.empty(), "%s", faults.empty() ? "" : faults[0].c_str());
+    const auto rest = [&](const pcstr name) {
+        const life::Story* const story = named(rules, name);
+        return story ? story->rest : life::Time(0);
+    };
+    CHECK(rest("own") == life::never && rest("chain") == life::never);
+    CHECK(rest("caused") == 12 * life::hour && rest("asked") == 9 * life::day);
 }
 
 // One text for every killing: who, where and by what is put in, in the words of whoever writes.

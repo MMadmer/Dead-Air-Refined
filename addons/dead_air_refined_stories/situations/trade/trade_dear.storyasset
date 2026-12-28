@@ -1,0 +1,42 @@
+-- Somebody bought from a trader who has almost none of it left: `amount` is his stock in percent of the usual one.
+return {
+    story = 1,
+    edit = "trade_dear",
+    event = "bought",
+    when = { amount = {0, 60} },
+    loud = 25,
+    rest = "1d",
+
+    cast = { buyer = {}, other = {} },
+
+    lines = {
+        {
+            {
+                when = { amount = {0, 40} },
+                rus = { "$other - жмот и козёл. $thing вдвое дороже, чем раньше. Ну не свинство ли?",
+                        "Когда $other получит новую партию товара, в курсе кто? $thing вроде не такая уж и редкость, а хрен теперь где достанешь.",
+                        "$thing по такой зверской цене, что охренеть можно!",
+                        "$thing снова у торгашей в дефиците, выкупайте при первой возможности." },
+                eng = { "$other is a miser and a jerk. $thing at twice the old price. Is that not a dirty trick?",
+                        "Anybody know when $other gets new stock? $thing is no rarity, and now you cannot get it anywhere.",
+                        "$thing at such a beastly price, it is unbelievable!",
+                        "The traders are short of $thing again, buy it up at the first chance." },
+                does = { {"tie", "buyer", "other", -5} },
+            },
+            {
+                rus = { "$other совсем уже зажрался - с такими ценами удавиться проще, чем что-либо купить.",
+                        "$thing у кого из торговцев сейчас есть, кто знает? $other сильно цены перегибает, уже спрашивал." },
+                eng = { "$other has got really greedy - at such prices it is easier to hang yourself than to buy anything.",
+                        "Which of the traders has $thing now, anybody know? $other asks far too much, I have been there." },
+                does = { {"tie", "buyer", "other", -3} },
+            },
+        },
+        {
+            who = "other", to = "buyer", after = {"5m", "1h"},
+            when = { other = { dead = false, player = false }, chance = 50 },
+            rus = { "Сходи сам за Периметр и привези. Потом поговорим о ценах.", "Жмот, говоришь? Запомнил.", "Дорого - не бери. Завтра будет дороже." },
+            eng = { "Go past the Perimeter and haul it here yourself. Then we will talk prices.", "A miser, you say? Noted.", "Too dear, do not buy. Tomorrow it will be dearer." },
+            does = { {"tie", "other", "buyer", -6} },
+        },
+    },
+}

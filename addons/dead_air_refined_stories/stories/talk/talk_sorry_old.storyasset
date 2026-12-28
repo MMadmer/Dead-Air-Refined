@@ -1,0 +1,41 @@
+-- An apology that is years late.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 25, tie = { two = {-60, 10} } },
+        two = { days = 20, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            to = "two",
+            rus = "$two, я тогда был неправ. Ты знаешь когда.",
+            eng = "$two, I was wrong that time. You know when.",
+        },
+        {
+            {
+                who = "two", to = "one", after = {"1h", "1d"},
+                when = { two = { loyalty = -10 } },
+                rus = "Знаю. Ждал три года. Уже придумал, что отвечу. Забыл.",
+                eng = "I know. I waited three years. I had thought out what to say. I have forgotten it.",
+                does = { {"tie", "two", "one", 40}, {"tie", "one", "two", 20}, {"bond", "two", "one", "friend"} },
+            },
+            {
+                who = "two", to = "one", after = {"1h", "1d"},
+                rus = "Нет, не знаю. Их было несколько.",
+                eng = "No, I do not. There were several.",
+                does = { {"tie", "one", "two", 5} },
+                lines = {
+                    {
+                        to = "two", after = {"1h", "1d"},
+                        rus = "Тогда за все.",
+                        eng = "Then for all of them.",
+                        does = { {"tie", "two", "one", 20} },
+                    },
+                },
+            },
+        },
+    },
+}

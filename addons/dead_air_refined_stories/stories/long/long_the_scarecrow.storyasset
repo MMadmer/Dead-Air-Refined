@@ -1,0 +1,107 @@
+-- A post is held by a scarecrow.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        post = { home = true, people = {1, 4}, days = 8 },
+        other = { home = true, people = {2, 8}, no = { with = "post" } },
+    },
+
+    lines = {
+        {
+            to = "other",
+            rus = "$other, нас мало, так мы чучело на вышку поставили. В каске.",
+            eng = "$other, there are few of us, so we have put a scarecrow in the tower. With a helmet on.",
+        },
+        {
+            who = "other", to = "post", after = {"3h", "1d"},
+            rus = "И как?",
+            eng = "And does it work?",
+        },
+        {
+            to = "other", after = {"1h", "9h"},
+            rus = "Уважают. Стороной обходят.",
+            eng = "They respect it. They keep well away.",
+            does = { {"tie", "other", "post", 4} },
+        },
+        {
+            to = "other", after = {"6d", "11d"},
+            rus = "$other, вопрос. Вы к нам на вышку никого не присылали?",
+            eng = "$other, a question. You have not sent anybody up our tower, have you?",
+        },
+        {
+            who = "other", to = "post", after = {"1h", "9h"},
+            rus = "Нет.",
+            eng = "No.",
+        },
+        {
+            {
+                to = "other", after = {"10m", "3h"},
+                when = { chance = 55 },
+                rus = "Просто утром оно смотрит в другую сторону.",
+                eng = "It is just that by morning it faces the other way.",
+                lines = {
+                    {
+                        who = "other", to = "post", after = {"3h", "1d"},
+                        rus = "Ветер.",
+                        eng = "The wind.",
+                    },
+                    {
+                        to = "other", after = {"5d", "9d"},
+                        rus = "Вчера упало и нас разбудило. С той стороны, куда смотрело, шли. Отбились.",
+                        eng = "Yesterday it fell and woke us. They were coming from where it had been looking. We beat them off.",
+                        does = { {"tie", "post", "other", 4} },
+                        stirs = { { "guard", chance = 40 } },
+                    },
+                    {
+                        to = "other", after = {"2d", "5d"},
+                        rus = "Дали ему паёк. Не ест, но стоит ровнее.",
+                        eng = "We have put it on rations. It does not eat, but it stands straighter.",
+                        does = { {"tie", "other", "post", 10} },
+                    },
+                },
+            },
+            {
+                to = "other", after = {"10m", "3h"},
+                rus = "Чучело украли. Вместе с каской.",
+                eng = "The scarecrow has been stolen. Helmet and all.",
+                lines = {
+                    {
+                        who = "other", to = "post", after = {"5d", "9d"},
+                        rus = "Нашли ваше чучело. Стоит у соседей на вышке. У них тоже людей мало.",
+                        eng = "We have found your scarecrow. It stands in our neighbours' tower. They are short of men, too.",
+                        does = { {"visit", "post", "other"}, {"tie", "post", "other", 12} },
+                    },
+                },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "post",
+            rus = "У $other всё кончилось. Сделали второе чучело, поставили лицом туда.",
+            eng = "It is over for $other. We have made a second scarecrow and turned it to face that way.",
+        },
+        {
+            who = "other",
+            rus = "На посту у $post остался один. Соломенный.",
+            eng = "There is one left at the post of $post. The straw one.",
+        },
+    },
+
+    silence = {
+        {
+            who = "post",
+            rus = "$other, вы молчите, а чучело машет. Как понимать?",
+            eng = "$other, you are silent, and the scarecrow is waving. What are we to make of it?",
+        },
+        {
+            who = "other",
+            rus = "От $post ни слова. На вышке кто-то стоит, руку не поднимает.",
+            eng = "Not a word from $post. There is somebody in the tower, but he does not raise a hand.",
+        },
+    },
+}

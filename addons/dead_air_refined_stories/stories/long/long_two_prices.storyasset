@@ -1,0 +1,117 @@
+-- A trader and a stalker bargain for a month over one knife.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        trader = { calling = {"trader"} },
+        buyer = { purse = {300, 4000}, days = 5, no = { with = "trader" } },
+    },
+
+    lines = {
+        {
+            to = "buyer",
+            rus = "$buyer, нож ещё тут. Тысяча.",
+            eng = "$buyer, the knife is still here. A thousand.",
+        },
+        {
+            who = "buyer", to = "trader", after = {"6h", "1d"},
+            rus = "Пятьсот.",
+            eng = "Five hundred.",
+        },
+        {
+            to = "buyer", after = {"3d", "6d"},
+            rus = "Девятьсот пятьдесят. Был покупатель, я его прогнал.",
+            eng = "Nine hundred and fifty. There was a buyer, I sent him away.",
+            does = { {"tie", "buyer", "trader", 3} },
+        },
+        {
+            who = "buyer", to = "trader", after = {"1h", "1d"},
+            rus = "Пятьсот десять.",
+            eng = "Five hundred and ten.",
+        },
+        {
+            to = "buyer", after = {"5d", "9d"},
+            rus = "Девятьсот и ножны. Скажи, зачем он тебе?",
+            eng = "Nine hundred, and the sheath. Tell me, what do you want it for?",
+        },
+        {
+            {
+                who = "buyer", to = "trader", after = {"1h", "1d"},
+                when = { chance = 60 },
+                rus = "Отцовский. С зарубкой.",
+                eng = "It was my father's. With a notch.",
+                lines = {
+                    {
+                        to = "buyer", after = {"10m", "5h"},
+                        rus = "Что ж ты месяц молчал.",
+                        eng = "And you kept silent for a month.",
+                    },
+                    {
+                        who = "buyer", to = "trader", after = {"5m", "2h"},
+                        rus = "Ты бы поднял до двух.",
+                        eng = "You would have made it two thousand.",
+                    },
+                    {
+                        to = "buyer", after = {"6h", "1d"},
+                        rus = "Поднял бы. Приходи, пятьсот.",
+                        eng = "I would. Come. Five hundred.",
+                        does = {
+                            {"visit", "buyer", "trader"},
+                            {"pay", "buyer", "trader", 500},
+                            {"tie", "buyer", "trader", 20},
+                            {"tie", "trader", "buyer", 10},
+                            {"bond", "buyer", "trader", "friend"},
+                        },
+                    },
+                },
+            },
+            {
+                who = "buyer", to = "trader", after = {"1h", "1d"},
+                rus = "Незачем. Нравится торговаться.",
+                eng = "For nothing. I like bargaining.",
+                lines = {
+                    {
+                        to = "buyer", after = {"1h", "1d"},
+                        rus = "Мне тоже. Больше ведь никто не заходит.",
+                        eng = "So do I. Nobody else ever drops in.",
+                        does = { {"tie", "trader", "buyer", 18} },
+                    },
+                    {
+                        to = "buyer", after = {"6d", "12d"},
+                        rus = "Нож продал. Поставил другой. Тысяча.",
+                        eng = "I have sold the knife. I have put out another. A thousand.",
+                        does = { {"tie", "buyer", "trader", 10} },
+                    },
+                },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "trader",
+            rus = "$buyer погиб. Нож сняли с витрины и положили с ним. Без торга.",
+            eng = "$buyer is dead. I took the knife out of the window and laid it with him. No bargaining.",
+        },
+        {
+            who = "buyer",
+            rus = "$trader убили. Нож лежал на прилавке с ценой: пятьсот десять.",
+            eng = "$trader has been killed. The knife was on the counter with a price on it: five hundred and ten.",
+        },
+    },
+
+    silence = {
+        {
+            who = "trader",
+            rus = "$buyer давно не торгуется. Нож стоит. Цена упала до «забери».",
+            eng = "$buyer has not bargained for a long time. The knife is still here. The price is down to \"take it\".",
+        },
+        {
+            who = "buyer",
+            rus = "$trader не отвечает. Даю шестьсот. Семьсот. Отзовись.",
+            eng = "$trader does not answer. Six hundred. Seven hundred. Say something.",
+        },
+    },
+}

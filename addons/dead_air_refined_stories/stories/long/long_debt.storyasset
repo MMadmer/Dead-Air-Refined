@@ -1,0 +1,116 @@
+-- A loan between friends. He pays it back, dies owing it, or thinks he can keep it.
+return {
+    story = 1,
+    long = true,
+    loud = 45,
+
+    cast = {
+        debtor = { purse = {0, 900} },
+        lender = { tie = { debtor = 15 }, purse = 2500, loyalty = 0, no = { with = "debtor" } },
+    },
+
+    lines = {
+        {
+            to = "lender",
+            rus = "$lender.first, выручай. Нужна тысяча, снаряга совсем развалилась. Через неделю отдам.",
+            eng = "$lender.first, help me out. I need a thousand, my gear is falling apart. You will have it back in a week.",
+        },
+        {
+            {
+                who = "lender", to = "debtor", after = {"10m", "2h"},
+                when = { lender = { greed = 45 } },
+                rus = "Нет. Ничего личного.",
+                eng = "No. Nothing personal.",
+                does = { {"tie", "debtor", "lender", -12} },
+                ends = true,
+            },
+            {
+                who = "lender", to = "debtor", after = {"10m", "2h"},
+                rus = "Держи. Неделя, не больше.",
+                eng = "Here. A week, no longer.",
+                does = { {"pay", "lender", "debtor", 1000}, {"bond", "debtor", "lender", "debtor"} },
+            },
+        },
+        {
+            {
+                who = "debtor", to = "lender", after = {"6d", "8d"}, wait = "4d",
+                when = { debtor = { purse = 1200, loyalty = 0 } },
+                rus = "$lender.first, деньги твои. Мы в расчёте.",
+                eng = "$lender.first, here is your money. We are even.",
+                does = { {"pay", "debtor", "lender", 1000}, {"tie", "lender", "debtor", 15}, {"bond", "debtor", "lender", "friend"} },
+                ends = true,
+            },
+            {
+                who = "lender", to = "debtor", after = {"6d", "8d"},
+                rus = "$debtor.first, неделя прошла. Я жду.",
+                eng = "$debtor.first, the week is over. I am waiting.",
+            },
+        },
+        {
+            {
+                who = "debtor", to = "lender", after = {"1h", "1d"},
+                when = { debtor = { purse = 1000, loyalty = 0 } },
+                rus = "Помню. Вот, забирай. Прости, что тянул.",
+                eng = "I remember. Here, take it. Sorry it took so long.",
+                does = { {"pay", "debtor", "lender", 1000}, {"tie", "lender", "debtor", 6} },
+                ends = true,
+            },
+            {
+                who = "debtor", to = "lender", after = {"1h", "1d"},
+                when = { debtor = { loyalty = {-100, -1} } },
+                rus = "Какая тысяча? Ты что-то путаешь.",
+                eng = "What thousand? You must be mixing something up.",
+                does = { {"tie", "lender", "debtor", -45}, {"bond", "lender", "debtor", "foe"} },
+            },
+            {
+                who = "debtor", to = "lender", after = {"1h", "1d"},
+                rus = "Нет пока. Дай ещё неделю.",
+                eng = "I do not have it yet. Give me another week.",
+                does = { {"tie", "lender", "debtor", -8} },
+            },
+        },
+        {
+            {
+                who = "lender", to = "debtor", after = {"4d", "7d"},
+                when = { lender = { bond = { debtor = "foe" }, courage = 10 } },
+                rus = "Я никогда ничего не путаю. Сам приду.",
+                eng = "I never mix anything up. I will come myself.",
+                does = { {"pursue", "lender", "debtor"} },
+                ends = true,
+            },
+            {
+                who = "debtor", to = "lender", after = {"4d", "7d"}, wait = "10d",
+                when = { debtor = { purse = 1000, loyalty = 0 } },
+                rus = "Всё, тысяча. Больше не занимаю.",
+                eng = "There, a thousand. I am not borrowing again.",
+                does = { {"pay", "debtor", "lender", 1000}, {"tie", "lender", "debtor", 10} },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "debtor",
+            rus = "Я ему тысячу остался должен. Теперь уже некому.",
+            eng = "I still owed him a thousand. Now there is nobody to give it to.",
+        },
+        {
+            who = "lender",
+            rus = "Долг прощаю. Ему там не пригодится.",
+            eng = "I forgive the debt. It is of no use to him there.",
+        },
+    },
+
+    silence = {
+        {
+            who = "debtor",
+            rus = "Хотел отдать, а он не отвечает.",
+            eng = "I wanted to pay it back, and he does not answer.",
+        },
+        {
+            who = "lender",
+            rus = "Ни денег, ни должника. Хоть бы жив был.",
+            eng = "No money and no debtor. I only hope he is alive.",
+        },
+    },
+}

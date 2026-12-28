@@ -1,0 +1,31 @@
+-- Loners wait for others' war to pass.
+return {
+    story = 1,
+    on = "campaign_began",
+    rest = "8d",
+    loud = 25,
+
+    cast = {
+        loner = { faction = {"stalker", "ecolog", "csky"} },
+        friend = { later = true, tie = { loner = 3 }, no = { with = "loner" } },
+    },
+
+    lines = {
+        {
+            rus = "Опять делят. Когда поделят, хоронить будем мы.",
+            eng = "They are carving it up again. When they are done, we will do the burying.",
+            stirs = { { "avoid", chance = 15, most = 3 } },
+        },
+        {
+            who = "friend", to = "loner", after = {"30m", "9h"},
+            rus = "Лопаты есть?",
+            eng = "Do you have shovels?",
+        },
+        {
+            to = "friend", after = {"5m", "2h"},
+            rus = "С прошлого раза не убирал.",
+            eng = "I never put them away since last time.",
+            does = { {"tie", "friend", "loner", 5} },
+        },
+    },
+}

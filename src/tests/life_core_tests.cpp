@@ -582,9 +582,9 @@ TEST(life_core, the_air_keeps_to_its_files)
     const Rows few = changed(rows(), [](Rules& rules) {
         rules.limit.air_story = 2 * hour;
         rules.limit.air_pause = 30 * minute;
+        rules.limit.air_stories = 8;
         xr_vector<xr_string> faults;
-        LifeStories::Read(rules,
-            std::vector<LifeStories::Source>{
+        std::vector<LifeStories::Source> sources{
                 {{}, "stories/patient.storyasset", R"(return { story = 1, rest = "1h", cast = { a = {} }, lines = {
                     { eng = "a", does = { "dream", "a", "home" } },
                     { after = "10m", wait = "2h", when = { a = { purse = 9000000 } }, eng = "b" },
@@ -593,36 +593,78 @@ TEST(life_core, the_air_keeps_to_its_files)
                     when = { ago = {"1h", "3h"} }, cast = { a = {} }, lines = { { eng = "a", tells = true } } })"},
                 {{}, "stories/storm.storyasset", R"(return { story = 1, on = "emission", cast = { a = {} },
                     lines = { { eng = "a", tells = true } } })"},
-            },
-            faults);
+                {{}, "stories/news.storyasset", R"(return { story = 1, on = "killed", rest = "1h",
+                    cast = { a = {}, victim = {}, friend = { later = true, tie = { victim = 1 } } },
+                    lines = { { eng = "a", tells = true }, { who = "friend", after = "10m", wait = "1d", eng = "b" } } })"},
+        };
+        // Several games of it at once, long enough for the Zone to take a player.
+        for (u32 i = 0; i < 8; ++i)
+            sources.push_back({{}, xr_string("stories/chess") + char('a' + i) + ".storyasset",
+                R"(return { story = 1, long = true, rest = "1h",
+                    cast = { a = {}, b = { no = { with = "a" } } }, lines = {
+                    { to = "b", eng = "a", does = { "tie", "a", "b", 30 } },
+                    { who = "b", to = "a", after = "20d", eng = "b" } },
+                    dead = { { who = "b", eng = "c" }, { who = "a", eng = "d" } },
+                    silence = { { who = "b", eng = "e" }, { who = "a", eng = "f" } } })"});
+        LifeStories::Read(rules, sources, faults);
         CHECK(faults.empty(), "%s", faults.empty() ? "" : faults[0].c_str());
     });
     const Ground made = ground_of(few);
-    life::Alone alone;
-    Game game(made, {.seed = 21}, alone);
-    std::map<std::string, u32> said;
-    u32 last = 0;
-    game.live(20 * day, [&](const Game& now) {
-        const State& s = *now.state;
-        for (const life::Said& line : s.said)
-        {
-            if (line.number <= last)
-                continue;
-            last = line.number;
-            const std::string id = now.rules().texts[line.text].c_str();
-            ++said[id];
-            const auto talk = std::ranges::find(s.talks, line.talk, &life::Talk::key);
-            const life::Entry* const entry = talk == s.talks.end() ? nullptr : s.entry(talk->entry);
-            if (id.starts_with("old/") && entry)
-                CHECK(line.time - entry->time >= hour && line.time - entry->time <= 3 * hour, "told after %u s",
-                    line.time - entry->time);
-        }
+    constexpr size_t games = 6; // of one it is chance who dies in it and who hears of that
+    std::map<std::string, u32> heard_in[games];
+    side_by_side(games, [&](const size_t i) {
+        life::Alone alone;
+        Game game(made, {.seed = 21 + i}, alone);
+        std::map<std::string, u32>& said = heard_in[i];
+        u32 last = 0;
+        game.live(60 * day, [&](const Game& now) {
+            const State& s = *now.state;
+            for (const life::Said& line : s.said)
+            {
+                if (line.number <= last)
+                    continue;
+                last = line.number;
+                const std::string id = now.rules().texts[line.text].c_str();
+                ++said[id];
+                const auto talk = std::ranges::find(s.talks, line.talk, &life::Talk::key);
+                const life::Entry* const entry = talk == s.talks.end() ? nullptr : s.entry(talk->entry);
+                if (id.starts_with("old/") && entry)
+                    CHECK(line.time - entry->time >= hour && line.time - entry->time <= 3 * hour, "told after %u s",
+                        line.time - entry->time);
+                // Of a death only he speaks who has heard of it, of a silence only he who has not.
+                const bool mourns = id.contains("/dead."), wonders = id.contains("/silence.");
+                const Index writer = s.person(line.who);
+                if ((mourns || wonders) && writer != none)
+                {
+                    const Serial other = line.cast[line.cast[0] == line.who];
+                    const bool heard = std::ranges::any_of(s.pasts[writer].memories, [&](const life::Memory& memory) {
+                        constexpr EntryKind deaths[]{
+                            EntryKind::Killed, EntryKind::Lost, EntryKind::FoundDead, EntryKind::Turned};
+                        const life::Entry* const of = memory.entry ? s.entry(memory.entry) : nullptr;
+                        return of && of->who == other && std::ranges::find(deaths, of->kind) != std::end(deaths);
+                    });
+                    CHECK(s.person(other) == none && heard == mourns, "%s, and he has%s heard", id.c_str(),
+                        heard ? "" : " not");
+                }
+            }
+        });
+        in_order(game.world, "after stories");
     });
+    std::map<std::string, u32> said;
+    u32 mourned = 0, wondered = 0;
+    for (const std::map<std::string, u32>& one : heard_in)
+        for (const auto& [id, times] : one)
+        {
+            said[id] += times;
+            mourned += id.contains("/dead.") * times, wondered += id.contains("/silence.") * times;
+        }
     CHECK(said["patient/1/1"] > 5 && !said["patient/2/1"] && !said["patient/3/1"], "%u, %u and %u lines",
         said["patient/1/1"], said["patient/2/1"], said["patient/3/1"]);
     CHECK(said["old/1/1"], "no fight was told of");
     CHECK(said["storm/1/1"], "nobody spoke of an emission");
-    in_order(game.world, "after three stories");
+    CHECK(said["news/1/1"] && said["news/2/1"], "%u killings told of, %u friends of the dead", said["news/1/1"],
+        said["news/2/1"]);
+    CHECK(mourned && wondered, "%u lines of a death, %u of a silence", mourned, wondered);
 }
 
 // ---- modes and worlds that are not like the others ------------------------------------------------------------------

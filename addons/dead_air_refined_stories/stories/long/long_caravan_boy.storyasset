@@ -1,0 +1,124 @@
+-- A novice runs errands for a courier until he is trusted with a load.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        courier = { calling = {"courier", "trader"}, days = 10 },
+        boy = { rank = {"novice", "novice"}, purse = {0, 1200}, no = { with = "courier" } },
+    },
+
+    lines = {
+        {
+            to = "boy",
+            rus = "$boy, ноги целые? Есть работа. Отнести, не открывать, не спрашивать.",
+            eng = "$boy, are your legs whole? There is work. Carry it, do not open it, do not ask.",
+        },
+        {
+            who = "boy", to = "courier", after = {"20m", "6h"},
+            rus = "А что там?",
+            eng = "What is in it?",
+            does = { {"tie", "courier", "boy", -2} },
+        },
+        {
+            to = "boy", after = {"5m", "1h"},
+            rus = "Вот на этом прошлый и закончился. Триста.",
+            eng = "That is how the last one ended. Three hundred.",
+            does = { {"pay", "courier", "boy", 300}, {"visit", "boy", "courier"}, {"tie", "boy", "courier", 6} },
+        },
+        {
+            {
+                who = "boy", to = "courier", after = {"3d", "6d"},
+                when = { chance = 60 },
+                rus = "Донёс. Не открывал. Оно тикало.",
+                eng = "Delivered. I did not open it. It was ticking.",
+                does = { {"tie", "courier", "boy", 14} },
+                lines = {
+                    {
+                        to = "boy", after = {"1h", "9h"},
+                        rus = "Будильник это. Молодец. Теперь серьёзное.",
+                        eng = "It is an alarm clock. Well done. Now for the serious one.",
+                        does = { {"pay", "courier", "boy", 600}, {"bond", "boy", "courier", "friend"} },
+                    },
+                    {
+                        {
+                            who = "boy", to = "courier", after = {"6d", "10d"},
+                            when = { boy = { loyalty = -20 } },
+                            rus = "Отдал из рук в руки. Он сказал спасибо и имя твоё назвал неправильно.",
+                            eng = "I handed it over in person. He said thank you and got your name wrong.",
+                            does = { {"bond", "courier", "boy", "friend"}, {"tie", "courier", "boy", 20} },
+                            lines = {
+                                {
+                                    to = "boy", after = {"1h", "9h"},
+                                    rus = "Правильно он назвал. Это ты неправильно знаешь.",
+                                    eng = "He got it right. It is you who has it wrong.",
+                                    does = { {"tie", "boy", "courier", 8} },
+                                },
+                            },
+                        },
+                        {
+                            who = "boy", to = "courier", after = {"6d", "10d"},
+                            rus = "Я открыл. Извини. Мне теперь хватит на дом.",
+                            eng = "I opened it. I am sorry. I have enough to go home now.",
+                            does = {
+                                {"pay", "courier", "boy", 1500},
+                                {"bond", "courier", "boy", "foe"},
+                                {"dream", "boy", "home"},
+                                {"remember", "cheated", "boy", "courier"},
+                            },
+                            lines = {
+                                {
+                                    to = "boy", after = {"1h", "9h"},
+                                    rus = "Не хватит. Там было меньше, чем за это убивают.",
+                                    eng = "You have not. There was less in it than they kill for.",
+                                    does = { {"pursue", "courier", "boy"} },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+            {
+                who = "boy", to = "courier", after = {"3d", "6d"},
+                rus = "Открыл. Там камни. Ты меня проверял?",
+                eng = "I opened it. Stones. Were you testing me?",
+                does = { {"tie", "courier", "boy", -10} },
+                lines = {
+                    {
+                        to = "boy", after = {"1h", "9h"},
+                        rus = "Проверил. Триста оставь себе. На память.",
+                        eng = "I was. Keep the three hundred. To remember it by.",
+                        does = { {"tie", "boy", "courier", -6}, {"dream", "boy", "kit"} },
+                    },
+                },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "courier",
+            rus = "Груз остался, а отдавать некому. Открою, наверное.",
+            eng = "I still have the load, and nobody to give it to. I think I will open it.",
+        },
+        {
+            who = "boy",
+            rus = "Говорил ему, не открывай и не спрашивай. Про «не ходи» не сказал.",
+            eng = "I told him not to open and not to ask. I never said not to go.",
+        },
+    },
+
+    silence = {
+        {
+            who = "courier",
+            rus = "Работа есть? Эй.",
+            eng = "Any work? Hey.",
+        },
+        {
+            who = "boy",
+            rus = "Парень с посылкой не отзывается. Послал другого.",
+            eng = "The lad with the parcel does not answer. I have sent another.",
+        },
+    },
+}

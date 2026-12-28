@@ -1,0 +1,32 @@
+-- A load did not arrive, and nor did those who carried it.
+return {
+    story = 1,
+    on = "caravan_lost",
+    loud = 45,
+    rest = "1d",
+
+    cast = {
+        keeper = {},
+        other = { later = true, no = { with = "keeper" } },
+    },
+
+    lines = {
+        {
+            rus = { "Караван не дошёл. $good больше не ждём.", "Груз пропал вместе с людьми. Затягивайте пояса." },
+            eng = { "The caravan did not make it. No more waiting for $good.", "The load is gone and the people with it. Tighten your belts." },
+            tells = true,
+        },
+        {
+            who = "other", to = "keeper", after = {"10m", "1h"},
+            when = { chance = 55 },
+            rus = { "Искать их будут?", "Кто вёл?" },
+            eng = { "Will anybody look for them?", "Who was leading it?" },
+        },
+        {
+            who = "keeper", to = "other", after = {"5m", "40m"},
+            rus = { "Ты пойдёшь?", "Теперь уже неважно." },
+            eng = { "Will you go?", "It does not matter now." },
+            does = { {"tie", "other", "keeper", -3} },
+        },
+    },
+}

@@ -27,6 +27,7 @@
 #include "xrAICore/Navigation/ai_object_location.h"
 #include "xrCore/Prof.h"
 #include "xrCore/Threading/TaskManager.hpp"
+#include "xrCore/XMS/xms_core.h"
 #include "xrEngine/device.h"
 
 #include "xrLife/Record.h"
@@ -150,6 +151,7 @@ struct Session
     size_t at = 0;            // where the round through the queue stands
     xr_vector<u16> put_off;   // squads whose last plan was put off in this round: a later one waits behind it
 
+    xr_string modes; // of the game when the rows were read
     xr_vector<life::Fact> pending; // out of the save: for the first step
     xr_vector<u8> asleep;
     life::Time next_event = life::never;
@@ -722,6 +724,7 @@ bool begin()
     LifeView::Show(world); // the ground is known before anybody lives on it
     LifeFacts::Open();
     s_session.begun = true;
+    s_session.modes = XMS::ActiveModesCsv();
     s_session.core = std::make_shared<life::World>(world.rules, world.map);
 
     const auto work = std::make_shared<Work>();
@@ -836,6 +839,30 @@ void begin_due_job()
 
 // ---- the line of the frame ------------------------------------------------------------------------------------------
 
+namespace
+{
+// A save older than the record of modes learns them from the scripts when the life goes on already
+// (dead_air_x64_mode_restore.script): the rows and stories of the modules are read again, as after a load.
+void begin_anew()
+{
+    if (s_session.work)
+        TaskScheduler->Wait(s_session.job);
+    take_job();
+    const std::shared_ptr<const Saved> saved = Save();
+    if (!saved)
+        return;
+    life::record::Bytes bytes;
+    Write(*saved, SaveExtensionChunkIds::LifeZone, bytes.zone);
+    Write(*saved, SaveExtensionChunkIds::LifeWorld, bytes.world);
+    Write(*saved, SaveExtensionChunkIds::LifeJournal, bytes.journal);
+    LifeFacts::Close();
+    LifeTurns::End();
+    s_session = {.settled = true};
+    s_loaded = std::move(bytes);
+    begin();
+}
+} // namespace
+
 void Run()
 {
     const CALifeSimulator* const alife = ai().get_alife();
@@ -848,6 +875,8 @@ void Run()
     }
     if (!s_session.begun && !begin())
         return;
+    if (s_session.modes != XMS::ActiveModesCsv())
+        begin_anew();
 
     // Behind the loading screen the life is waited for: the player comes into a world that goes on.
     const bool is_loading = Device.dwPrecacheFrame > 0;

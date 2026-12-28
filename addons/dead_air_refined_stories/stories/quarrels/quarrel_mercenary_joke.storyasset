@@ -1,0 +1,32 @@
+-- A mercenary reads out his price list.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        merc = { faction = {"killer"}, company = -20 },
+        one = { later = true, no = { with = "merc", faction = {"killer"} } },
+    },
+
+    lines = {
+        {
+            rus = "Прейскурант обновлён. Командир: дорого. Торговец: очень дорого. Тот, кто свистит по ночам: бесплатно.",
+            eng = "The price list is updated. A leader: dear. A trader: very dear. Whoever whistles at night: free of charge.",
+        },
+        {
+            {
+                who = "one", to = "merc", after = {"5m", "3h"},
+                when = { one = { loyalty = {-100, 0} } },
+                rus = "Это сосед свистит. Адрес нужен?",
+                eng = "It is my neighbour. Do you want the address?",
+                does = { {"tie", "merc", "one", 5} },
+            },
+            {
+                who = "one", to = "merc", after = {"5m", "3h"},
+                rus = "Понял. Перехожу на гудение.",
+                eng = "Understood. I am switching to humming.",
+                does = { {"tie", "merc", "one", 8}, {"tie", "one", "merc", -5} },
+            },
+        },
+    },
+}

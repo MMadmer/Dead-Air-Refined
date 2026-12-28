@@ -1,0 +1,29 @@
+-- Somebody has found one glove and looks for the other hand.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        finder = { travels = false },
+        owner = { later = true, days = 3, no = { with = "finder" } },
+    },
+
+    lines = {
+        {
+            rus = "Найдена перчатка. Левая. Внутри вышито «Боря». Боря, руки целы?",
+            eng = "Found: a glove. The left one. \"Borya\" stitched inside. Borya, are your hands all right?",
+        },
+        {
+            who = "owner", to = "finder", after = {"1h", "9h"},
+            rus = "Борю я знал. Он всё терял. Кроме руки, рука была при нём.",
+            eng = "I knew Borya. He lost everything. But not the hand, he had that on him.",
+            does = { {"tie", "finder", "owner", 8} },
+        },
+        {
+            to = "owner", after = {"10m", "3h"},
+            rus = "Тогда себе оставлю. Правую найду, напишу.",
+            eng = "Then I will keep it. I will write when I find the right one.",
+            does = { {"tie", "owner", "finder", 8} },
+        },
+    },
+}

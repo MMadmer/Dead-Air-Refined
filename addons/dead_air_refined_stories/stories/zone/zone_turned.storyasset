@@ -1,0 +1,35 @@
+-- The Zone took somebody's mind. For whoever knew him it is worse than a death.
+return {
+    story = 1,
+    on = "turned",
+    loud = 60,
+    rest = "3d",
+
+    cast = {
+        friend = { no = { tie = { victim = {-100, -1} } } },
+        victim = {},
+        other = { later = true, no = { with = "friend" } },
+    },
+
+    lines = {
+        {
+            {
+                when = { friend = { part = {"saw"} } },
+                rus = { "$victim прошёл мимо и не узнал меня. Глаза пустые.", "Я звал его по имени. $victim даже не обернулся." },
+                eng = { "$victim walked past me and did not know me. Empty eyes.", "I called him by his name. $victim did not even turn round." },
+                tells = true,
+            },
+            {
+                rus = { "Говорят, $victim теперь ходит с теми. Встретите - не мучайте его.", "$victim больше не вернётся. Ходит где-то, а не вернётся." },
+                eng = { "They say $victim walks with those others now. If you meet him, do not make him suffer.", "$victim is not coming back. He walks out there somewhere, but he is not coming back." },
+                tells = true,
+            },
+        },
+        {
+            who = "other", to = "friend", after = {"10m", "2h"},
+            rus = { "Его уже нет. То, что ходит, это не он.", "Лучше бы сразу." },
+            eng = { "He is gone. What walks there is not him.", "Better if it had been quick." },
+            does = { {"tie", "friend", "other", 5} },
+        },
+    },
+}

@@ -1,0 +1,57 @@
+-- A stranger is let in from a storm.
+return {
+    story = 1,
+    when = { hour = {18, 3} },
+    loud = 25,
+
+    cast = {
+        wet = { travels = true },
+        warm = { home = true, people = {2, 8}, within = { wet = "8h" }, no = { with = "wet" } },
+    },
+
+    lines = {
+        {
+            rus = "Промок. Вижу огонь на той стороне. Чей?",
+            eng = "I am wet through. I see a fire on the other side. Whose is it?",
+        },
+        {
+            {
+                who = "warm", to = "wet", after = {"5m", "40m"},
+                when = { warm = { company = -10 } },
+                rus = "Наш. Подходи с руками на виду. Чай горячий.",
+                eng = "Ours. Come with your hands where we see them. The tea is hot.",
+                does = { {"visit", "wet", "warm"}, {"tie", "wet", "warm", 12} },
+                lines = {
+                    {
+                        {
+                            who = "warm", after = {"4h", "10h"},
+                            when = { wet = { with = "warm" } },
+                            rus = "Высох, поел, молчит. Нормальный.",
+                            eng = "He is dry, fed and silent. He will do.",
+                            does = { {"tie", "warm", "wet", 10} },
+                        },
+                        {
+                            who = "warm", to = "wet", after = {"5h", "10h"},
+                            rus = "Чай остыл. Ты в канаве там?",
+                            eng = "The tea has gone cold. Are you in some ditch?",
+                        },
+                    },
+                },
+            },
+            {
+                who = "warm", to = "wet", after = {"5m", "40m"},
+                rus = "Чужой. Для тебя.",
+                eng = "Not yours.",
+                does = { {"tie", "wet", "warm", -12} },
+                lines = {
+                    {
+                        who = "wet", after = {"5h", "10h"},
+                        rus = "Переночевал под мостом. Мост вежливее.",
+                        eng = "I spent the night under a bridge. The bridge has better manners.",
+                        does = { {"tie", "wet", "warm", -6} },
+                    },
+                },
+            },
+        },
+    },
+}

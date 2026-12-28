@@ -1,0 +1,37 @@
+-- A scarf in the colours of one team.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 3, company = -10 },
+        two = { days = 3, courage = -10, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            to = "two",
+            rus = "$two, шарф у тебя чей? Не тех ли, что в финале легли?",
+            eng = "$two, whose scarf is that? Not of those who lay down in the final?",
+        },
+        {
+            who = "two", to = "one", after = {"5m", "3h"},
+            rus = "Судью купили.",
+            eng = "The referee was bought.",
+            does = { {"tie", "one", "two", -4} },
+        },
+        {
+            to = "two", after = {"5m", "2h"},
+            rus = "Двадцать лет прошло.",
+            eng = "It was twenty years ago.",
+        },
+        {
+            {
+                who = "two", to = "one", after = {"5m", "2h"},
+                rus = "И что, он вернул?",
+                eng = "So what, did he give the money back?",
+                does = { {"tie", "one", "two", 12}, {"tie", "two", "one", 10} },
+            },
+        },
+    },
+}

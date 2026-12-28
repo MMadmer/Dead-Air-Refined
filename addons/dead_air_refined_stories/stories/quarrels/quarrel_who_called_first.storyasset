@@ -1,0 +1,40 @@
+-- Two brothers in arms stop speaking over nothing.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { bond = { two = "friend" }, days = 5 },
+        two = { no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            to = "two",
+            rus = "$two, мог бы и написать. Я вообще-то ранен был.",
+            eng = "$two, you might have written. I was wounded, you know.",
+        },
+        {
+            who = "two", to = "one", after = {"10m", "9h"},
+            rus = "А ты мог бы и сказать. Я откуда знаю?",
+            eng = "And you might have told me. How am I to know?",
+            does = { {"tie", "one", "two", -8} },
+        },
+        {
+            {
+                to = "two", after = {"1d", "3d"},
+                rus = "Говорю. Я был ранен.",
+                eng = "I am telling you. I was wounded.",
+                does = { {"tie", "two", "one", 5} },
+                lines = {
+                    {
+                        who = "two", to = "one", after = {"5m", "2h"},
+                        rus = "Иду, дурак.",
+                        eng = "I am coming, you fool.",
+                        does = { {"visit", "two", "one"}, {"tie", "one", "two", 20} },
+                    },
+                },
+            },
+        },
+    },
+}

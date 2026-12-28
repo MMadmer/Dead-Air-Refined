@@ -7,6 +7,8 @@
 --
 -- qa_life_seconds: how long it is watched (60). qa_life_days: how many days pass after that (0); with -dbg alone.
 -- qa_life_save: the name of a save made two seconds after they have passed, while most of what they brought still waits.
+-- qa_life_after: the name of a save made at the end.
+-- qa_life_mode: the name of a game mode that is on for ten seconds after the first check, the way an old save learns it.
 -- qa_life_profile: what the thread of the game does in the first twenty seconds after them (dar_profile_stop).
 -- With a new game the script runs twice: on fake_start, where it waits, and on the level the player starts at.
 local function cmd(s) get_console():execute(s) end
@@ -22,11 +24,25 @@ end
 local steps = {
 	function()
 		cmd("life_facts qa_life")
+		cmd("life_stories")
 		cmd("life_faction")
 		cmd("life_check")
 		return watched
 	end,
 	function()
+		if not qa_life_mode then return 0 end
+		cmd("xms_modes " .. qa_life_mode)
+		return 10
+	end,
+	function()
+		if not qa_life_mode then return 0 end
+		cmd("life_stories")
+		cmd("life_check")
+		cmd("xms_modes none")
+		return 10
+	end,
+	function()
+		if qa_life_mode then cmd("life_stories") end
 		cmd("life_facts off")
 		cmd("life_decisions")
 		cmd("life_check")
@@ -57,6 +73,11 @@ local steps = {
 			cmd("life_decisions")
 			cmd("life_check")
 		end
+		if not qa_life_after then return 0 end
+		cmd("save " .. qa_life_after)
+		return 5 -- the files are written beside the game, and the mark below ends it
+	end,
+	function()
 		say("level=%s done", level.name())
 		printf("%s", "DA_WATER_PROBE_DONE")
 		cmd("flush")

@@ -374,6 +374,8 @@ Runtime facts:
   several modes is for Dead Air: Refined 1.6.5 or newer. One old shape reads
   wider since 1.6.5: a module with `[provides_mode] Y` and `mode = X` applied
   in X alone before; it applies in X and in its own Y now, as the line says.
+- The life of the world asks the same: the stories of a module (`.storyasset`)
+  and its row `[life_module_<id>]` count in the games it is made for only.
 - What it does NOT gate: the VFS mount, the config stage (`.ltxp`, new LTX
   sections), XML patches and module scripts. Those run at engine start, before
   the player has chosen anything, so they apply in every game. Keep
@@ -5756,6 +5758,7 @@ it, and a section of `configs\xms\*.ltx` with one of these prefixes is one more 
 | `[life_family_<name>]` | families of beasts by class, species or section |
 | `[life_hazard_<name>]`, `[life_zone]`, `[life_curve_<name>]`, `[life_region_<name>]` | emissions and storms, the age of the Zone and what it changes, the regions |
 | `[life_goods_<name>]`, `[life_news]` | what bases use up and trade, and what is told of it |
+| `[life_module_<id>]` | any keys of `[life]`, for the games the module `<id>` is made for (its `mode`); when several modules give one key, the later in the load order is right |
 
 `[life_faction_default]`, `[life_pair_default]` and `[life_family_default]` fill what a row does not say. A value that is
 no good is one line in the log with its section and key, and the default stands. A row is taken out with `[!section]`.
@@ -5794,7 +5797,8 @@ A script of a module that reads the age of the Zone by a function of its own nam
 while it runs, the date it asks for is the one that belongs to the age. A listed function that hands its work on with
 `return other(n)` has ended by then, so `other` is listed as well. Within a birth the age is that of the region.
 
-What people write to each other over their PDAs are `.storyasset` files: [`STORIES.md`](STORIES.md).
+What people write to each other over their PDAs are `.storyasset` files: [`STORIES.md`](STORIES.md). They too are told in
+the games their module is made for.
 
 ### Keys on what a module already has
 

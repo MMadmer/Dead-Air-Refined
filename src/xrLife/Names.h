@@ -61,8 +61,8 @@ static_assert(std::size(causes) == size_t(Cause::Player) + 1);
 constexpr pcstr moves[]{"trade", "search", "hunt", "waylay", "avoid", "join", "pursue", "guard", "home"};
 static_assert(std::size(moves) == size_t(Move::Count));
 
-constexpr pcstr turns[]{"coming", "met", "cheated", "nobody", "late", "stranger", "dead"}; // from Turns::Coming on
-static_assert(std::size(turns) == Turns::Dead - Turns::Coming + 1);
+constexpr pcstr turns[]{"coming", "met", "cheated", "nobody", "late", "stranger", "dead", "silence"}; // from Coming on
+static_assert(std::size(turns) == Turns::Silence - Turns::Coming + 1);
 
 // The index of a name; none8 for one that is not among them.
 template <size_t Count>

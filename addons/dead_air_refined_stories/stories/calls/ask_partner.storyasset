@@ -1,0 +1,26 @@
+-- He is tired of walking alone.
+return {
+    story = 1,
+    call = "comrades",
+    loud = 35,
+    rest = "2d",
+
+    cast = { asker = { people = {1, 1}, courage = {-100, 45} } },
+
+    lines = {
+        {
+            rus = { "Надоело ходить одному. Ищу напарника, делим поровну. Я $place.", "Одному спину не прикрыть. Кто со мной? Я $place.", "Нужен второй. Болтливых не надо, молчаливых тоже. Я $place." },
+            eng = { "I am sick of walking alone. Looking for a partner, we share equally. I am $place.", "One man cannot watch his own back. Who is with me? I am $place.",
+                    "I need a second man. No talkers, and no silent ones either. I am $place." },
+        },
+    },
+
+    coming = { rus = { "Я с тобой.", "Вдвоём веселее. Иду." }, eng = { "I am with you.", "Two are merrier. Coming." } },
+    met = { rus = { "Теперь нас двое.", "Нашёлся второй. Уходим." }, eng = { "There are two of us now.", "Found my second. We are off." } },
+    nobody = { rus = { "Ну, один так один.", "Никого. Понимаю, сам бы не пошёл." }, eng = { "Alone it is, then.", "Nobody. I understand, I would not have gone either." } },
+    late = { rus = "Напарник не дошёл. Место ещё свободно.", eng = "My partner did not make it. The place is still free." },
+    stranger = { rus = "Напарника нашёл. $player, если что, ищите нас вместе.", eng = "Found a partner. $player. If anything happens, look for us together." },
+
+    face = { rus = "Ты насчёт напарника? Стреляешь нормально?", eng = "Is it about the partner? Can you shoot?" },
+    thanks = { rus = "Тогда пошли. Впереди не беги.", eng = "Then let us go. Do not run ahead." },
+}

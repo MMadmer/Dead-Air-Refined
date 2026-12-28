@@ -1,0 +1,34 @@
+-- He is out of what one cannot do without here.
+return {
+    story = 1,
+    call = "goods",
+    pay = 20,
+    loud = 40,
+    rest = "10h",
+
+    cast = { asker = {} },
+
+    lines = {
+        {
+            {
+                when = { asker = { purse = 1500 } },
+                rus = { "$good кончились. Я $place. Выручайте, заплачу $money.", "Сижу $place. $good на нуле. Кто поделится, тому $money." },
+                eng = { "Out of $good. I am $place. Help me out, I will pay $money.", "I am stuck $place. No $good left. $money to whoever shares." },
+            },
+            {
+                rus = { "$good кончились, денег тоже нет. Я $place. Сочтёмся, если доживу.", "Стыдно просить, но $good кончились. Я $place." },
+                eng = { "Out of $good, and out of money, too. I am $place. We will settle it if I live.", "I am ashamed to ask, but I am out of $good. I am $place." },
+            },
+        },
+    },
+
+    coming = { rus = { "Есть лишнее. Иду.", "Поделюсь. Не уходи никуда." }, eng = { "I have some to spare. Coming.", "I will share. Do not go anywhere." } },
+    met = { rus = { "Живём. Спасибо, $helper.first.", "Есть ещё нормальные люди. Немного, но есть." }, eng = { "We live. Thank you, $helper.first.", "There are still decent people. Not many, but there are." } },
+    cheated = { rus = "Отдал ему своё. А денег он, оказывается, не обещал. $asker, буду знать.", eng = "I gave him mine. And he never promised any money, it turns out. $asker, now I know." },
+    nobody = { rus = { "Ясно. Значит, сам.", "Все прочитали, все промолчали. Нормально." }, eng = { "I see. By myself, then.", "Everybody read it, everybody kept quiet. As usual." } },
+    late = { rus = "Не дошёл мой спаситель. Прошу ещё раз.", eng = "My saviour did not make it. I am asking once more." },
+    stranger = { rus = "$player поделился. Запомните имя, такие тут долго не живут.", eng = "$player shared. Remember the name, his kind do not live long here." },
+
+    face = { rus = "Ты с припасами? Скажи, что да.", eng = "Did you bring supplies? Say yes." },
+    thanks = { rus = "Вот. Немного, но честно.", eng = "Here. Not much, but honest." },
+}

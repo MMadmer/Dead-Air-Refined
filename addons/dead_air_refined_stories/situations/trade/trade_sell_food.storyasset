@@ -1,0 +1,51 @@
+-- He has more food than he can eat. The player may buy it from him.
+return {
+    story = 1,
+    edit = "trade_sell_food",
+    call = "sale",
+    good = "meals",
+    loud = 25,
+
+    cast = { seller = { no = { needs = { food = 50 } } } },
+
+    lines = {
+        {
+            rus = "Эй, еду кому лучше продать? $thing имеется, мне не особо нужно. Я $place.",
+            eng = "Hey, who is the best one to sell food to? I have $thing, do not really need it. I am $place.",
+        },
+    },
+
+    face = {
+        rus = "За товаром? Сначала покажи деньги.",
+        eng = "Here for the goods? Show me the money first.",
+    },
+    thanks = {
+        rus = "Приятно иметь дело.",
+        eng = "A pleasure doing business.",
+    },
+
+    coming = {
+        rus = { "Придержи для меня. Иду с деньгами.", "Не отдавай никому, я уже вышел." },
+        eng = { "Hold it for me. I am coming with the money.", "Do not give it to anybody, I am on my way." },
+    },
+
+    met = {
+        rus = { "Продал. Приятного аппетита.", "Всё, еда кончилась." },
+        eng = { "Sold. Enjoy your meal.", "That is it, the food is gone." },
+    },
+
+    nobody = {
+        rus = { "Не голодные, значит. Сам съем.", "Ладно, себе оставлю. Не пропадёт." },
+        eng = { "Not hungry, then. I will eat it myself.", "Fine, I will keep it. It will not go to waste." },
+    },
+
+    late = {
+        rus = "Покупатель не дошёл. Ещё продаю.",
+        eng = "The buyer did not make it. Still for sale.",
+    },
+
+    stranger = {
+        rus = "Продано. Можно больше не писать.",
+        eng = "Sold. No need to write any more.",
+    },
+}

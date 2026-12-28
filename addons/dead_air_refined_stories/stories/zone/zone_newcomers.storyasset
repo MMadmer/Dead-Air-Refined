@@ -1,0 +1,33 @@
+-- New people have come in, and an old hand looks at them.
+return {
+    story = 1,
+    on = "came_in",
+    loud = 25,
+    rest = "6d",
+
+    cast = {
+        old = { rank = {"veteran", "master"}, part = {"saw", "heard", "told"} },
+        doer = { player = false },
+    },
+
+    lines = {
+        {
+            rus = { "Новые пришли. Рюкзаки чистые, ботинки целые. Жалко их.", "Пополнение. Старший у них $doer. Остальных пока не запоминаю." },
+            eng = { "New ones have come. Clean rucksacks, whole boots. I am sorry for them.", "Fresh people. $doer leads them. I am not learning the other names yet." },
+            tells = true,
+        },
+        {
+            who = "doer", to = "old", after = {"5m", "1h"},
+            when = { doer = { dead = false }, chance = 60 },
+            rus = { "Мы вообще-то читаем.", "Себя пожалей, дед." },
+            eng = { "We can read, you know.", "Be sorry for yourself, grandpa." },
+            does = { {"tie", "old", "doer", 4} },
+        },
+        {
+            to = "doer", after = {"3m", "20m"},
+            rus = { "Вот и хорошо. Кто читает, тот дольше живёт.", "Себя мне уже поздно." },
+            eng = { "Good. Those who read live longer.", "It is too late to be sorry for me." },
+            does = { {"tie", "doer", "old", 6} },
+        },
+    },
+}

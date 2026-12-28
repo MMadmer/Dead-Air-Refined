@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="windows-1251"?>
+<string_table>
+    <string id="dead_air_refined_stories_name">
+        <text>Living Zone</text>
+    </string>
+    <string id="dead_air_refined_stories_description">
+        <text>The stalkers around you live lives of their own, and now you can hear them over the air. Behind every message stands somebody you can meet in the Zone, and their story goes on with you or without you.</text>
+    </string>
+</string_table>

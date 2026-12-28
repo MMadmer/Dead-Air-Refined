@@ -239,6 +239,23 @@ struct Rows
     xr_vector<xr_string> faults;
 };
 
+// What the patches of the official modules set of the rows that ship: a module of stories brings its own pace.
+inline std::string patched(std::string text)
+{
+    for (const auto& module : std::filesystem::directory_iterator(shipped_gamedata / "../../../../addons"))
+        for (std::error_code none_there;
+            const auto& patch : std::filesystem::directory_iterator(module.path() / "patch", none_there))
+            each_line(whole_file(patch.path()), [&](const std::string& section, const std::string& line) {
+                const std::string of = section.starts_with("life_module_") ? "life" : section;
+                const size_t head = line.contains('=') && !line.starts_with(';') && of.starts_with("life") ?
+                    text.find("\n[" + of + ']') : std::string::npos;
+                const size_t at = head == std::string::npos ? head : text.find('\n' + key_of(line) + ' ', head);
+                if (at != std::string::npos)
+                    text.replace(at + 1, text.find('\n', at + 1) - at - 1, line);
+            });
+    return text;
+}
+
 // The stories of the game and, after them, those of the official modules (addons/).
 inline const std::vector<LifeStories::Source>& shipped_stories()
 {
@@ -589,7 +606,7 @@ inline std::string relations_of_the_game()
 inline Rows rows_of_the_game(const std::string& relations)
 {
     xr_vector<xr_string> communities;
-    std::string text = shipped_text() + "\n[communities_relations]\n";
+    std::string text = patched(shipped_text()) + "\n[communities_relations]\n";
     each_line(relations, [&](const std::string& section, const std::string& line) {
         const size_t equals = line.find('=');
         if (equals == std::string::npos || line.starts_with(';'))

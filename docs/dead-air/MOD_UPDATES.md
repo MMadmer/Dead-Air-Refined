@@ -495,7 +495,7 @@ hand is installed again by the next one.
 | Module | Holds |
 |---|---|
 | `dead_air_refined` | the screens of the game: the seasonal main menu, a loading screen, the cursor |
-| `dead_air_refined_stories` | what people write to each other over their PDAs beyond the messages of the original ([`STORIES.md`](STORIES.md)) |
+| `dead_air_refined_stories` | "Living Zone": what people write to each other over their PDAs beyond the messages of the original ([`STORIES.md`](STORIES.md)) |
 
 Every release of an official module adds its digest: `tools\remote\remote_config.py official-add
 <built module folder>` appends it to `remote\official.txt` (a column of digests), and `publish` signs the list with

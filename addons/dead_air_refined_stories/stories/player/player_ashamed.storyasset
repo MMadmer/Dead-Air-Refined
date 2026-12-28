@@ -1,0 +1,22 @@
+-- One who cheated the player writes.
+return {
+    story = 1,
+    to_player = true,
+    loud = 25,
+
+    cast = {
+        one = { knows_player = {-40, -5}, loyalty = -30, after = { cheated = "60d" } },
+    },
+
+    lines = {
+        {
+            rus = "Это я тогда не заплатил. Ты, наверное, забыл. А я нет. Противно.",
+            eng = "It was I who did not pay you then. You have forgotten, I suppose. I have not. It is vile.",
+        },
+        {
+            after = {"1d", "3d"},
+            rus = "Подойдёшь, отдам. Без разговоров.",
+            eng = "If you come, I will pay. No talk.",
+        },
+    },
+}

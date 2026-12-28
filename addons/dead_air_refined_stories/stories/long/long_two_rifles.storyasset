@@ -1,0 +1,82 @@
+-- Two share one good rifle, turn and turn about, until one of them has to say whose it is.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        one = { with = "two", purse = {0, 3000}, people = {2, 5} },
+        two = { purse = {0, 3000}, loyalty = -40 },
+    },
+
+    lines = {
+        {
+            to = "two",
+            rus = "$two, ствол один на двоих. Неделя твоя, неделя моя.",
+            eng = "$two, one rifle for the two of us. A week yours, a week mine.",
+            does = { {"tie", "one", "two", 5} },
+        },
+        {
+            who = "two", to = "one", after = {"5d", "8d"},
+            rus = "Моя неделя кончилась. Он сегодня чище, чем когда ты его отдал.",
+            eng = "My week is over. It is cleaner now than when you gave it to me.",
+            does = { {"tie", "one", "two", 8}, {"tie", "two", "one", 8} },
+        },
+        {
+            {
+                to = "two", after = {"6d", "9d"},
+                when = { one = { with = "two", has = { rounds = 10 } } },
+                rus = "Держи. И патронов к нему, сколько есть.",
+                eng = "Here. And what rounds I have for it.",
+                does = { {"give", "one", "two", "rounds", 10}, {"tie", "two", "one", 14} },
+            },
+            {
+                to = "two", after = {"6d", "9d"},
+                rus = "Держи. Патронов к нему нет, извини.",
+                eng = "Here. No rounds for it, sorry.",
+                does = { {"tie", "two", "one", 4} },
+            },
+        },
+        {
+            {
+                who = "two", after = {"6d", "10d"},
+                when = { chance = 45, two = { with = "one", people = {3, 6} } },
+                rus = "Мы с $one.first разошлись. Ствол он оставил мне. Я не просил.",
+                eng = "$one.first and I have parted. He left me the rifle. I did not ask for it.",
+                does = { {"leave", "one"}, {"bond", "two", "one", "friend"}, {"tie", "two", "one", 20} },
+            },
+            {
+                who = "two", to = "one", after = {"6d", "10d"},
+                rus = "Оставь себе насовсем. Я к своему старому привык.",
+                eng = "Keep it for good. I am used to my old one.",
+                does = { {"bond", "one", "two", "friend"}, {"tie", "one", "two", 20} },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "two",
+            rus = "Ствол теперь мой каждую неделю.",
+            eng = "The rifle is mine every week now.",
+        },
+        {
+            who = "one",
+            rus = "Чищу его за двоих.",
+            eng = "I clean it for the two of us.",
+        },
+    },
+
+    silence = {
+        {
+            who = "two",
+            rus = "Неделя кончилась давно. Держу его для $one.",
+            eng = "The week ended long ago. I am keeping it for $one.",
+        },
+        {
+            who = "one",
+            rus = "Срок вышел, а $two не пришёл меняться.",
+            eng = "The time is up, and $two has not come to swap.",
+        },
+    },
+}

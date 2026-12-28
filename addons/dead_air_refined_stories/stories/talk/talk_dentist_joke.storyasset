@@ -1,0 +1,28 @@
+-- A joke nobody laughs at.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { company = 5 },
+        two = { later = true, company = {-100, 10}, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Приходит кровосос к зубному.",
+            eng = "A bloodsucker walks into a dentist's.",
+        },
+        {
+            who = "two", to = "one", after = {"10m", "5h"},
+            rus = "И?",
+            eng = "And?",
+        },
+        {
+            to = "two", after = {"5m", "1h"},
+            rus = "Дальше не придумал. Зубного жалко.",
+            eng = "I have not thought of the rest. I am sorry for the dentist.",
+            does = { {"tie", "two", "one", 5} },
+        },
+    },
+}

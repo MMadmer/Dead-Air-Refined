@@ -1,0 +1,53 @@
+-- A hunter follows a wounded beast too far.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        hunter = { calling = {"hunter"}, counts = { beasts = 3 }, no = { travels = true } },
+        friend = { tie = { hunter = 0 }, home = true, no = { with = "hunter" } },
+    },
+
+    lines = {
+        {
+            rus = "Подранок ушёл в ночь. Нельзя так бросать. Иду следом.",
+            eng = "A wounded one has gone off into the night. One does not leave it like that. I am going after it.",
+        },
+        {
+            who = "friend", to = "hunter", after = {"5m", "1h"},
+            rus = "Ему больно, а тебе потом будет никак. Вернись.",
+            eng = "It is in pain. You will be in nothing at all. Come back.",
+        },
+        {
+            {
+                to = "friend", after = {"5h", "14h"},
+                when = { chance = 50 },
+                rus = "Нашёл. Она вела меня от норы. Там трое маленьких.",
+                eng = "I found it. She was leading me away from the den. There are three small ones.",
+                lines = {
+                    {
+                        {
+                            to = "friend", after = {"10m", "3h"},
+                            when = { hunter = { loyalty = 0 } },
+                            rus = "Ушёл. Пусть.",
+                            eng = "I left. Let them be.",
+                            does = { {"dream", "hunter", "home"}, {"tie", "friend", "hunter", 6} },
+                        },
+                        {
+                            to = "friend", after = {"10m", "3h"},
+                            rus = "Теперь их четверо, и никто не мучается.",
+                            eng = "Now there are four of them, and nobody suffers.",
+                            does = { {"tie", "friend", "hunter", -10} },
+                        },
+                    },
+                },
+            },
+            {
+                to = "friend", after = {"5h", "14h"},
+                rus = "Нашёл. Лежит. Рядом лежал ещё один, позапрошлогодний. С ружьём.",
+                eng = "I found it lying there. Beside it lay another one, from the year before last. With a rifle.",
+                does = { {"visit", "hunter", "friend"}, {"tie", "hunter", "friend", 6} },
+            },
+        },
+    },
+}

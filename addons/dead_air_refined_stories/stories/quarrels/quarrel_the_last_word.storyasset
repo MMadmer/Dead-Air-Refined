@@ -1,0 +1,45 @@
+-- An argument nobody remembers the beginning of.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { diligence = {-100, 40}, company = -10 },
+        two = { tie = { one = {-60, 40} }, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            to = "two",
+            rus = "$two, и всё равно ты неправ.",
+            eng = "$two, and you are wrong all the same.",
+        },
+        {
+            who = "two", to = "one", after = {"10m", "9h"},
+            rus = "Насчёт чего?",
+            eng = "About what?",
+        },
+        {
+            to = "two", after = {"10m", "9h"},
+            rus = "Не помню. Но неправ.",
+            eng = "I do not remember. But you are.",
+            does = { {"tie", "two", "one", 4} },
+        },
+        {
+            {
+                who = "two", to = "one", after = {"1d", "4d"},
+                rus = "Вспомнил. Я был прав.",
+                eng = "I have remembered. I was right.",
+                does = { {"tie", "one", "two", 5} },
+                lines = {
+                    {
+                        to = "two", after = {"5m", "2h"},
+                        rus = "Вот. Теперь можно жить дальше.",
+                        eng = "There. Now we can go on living.",
+                        does = { {"tie", "one", "two", 6}, {"bond", "one", "two", "friend"} },
+                    },
+                },
+            },
+        },
+    },
+}

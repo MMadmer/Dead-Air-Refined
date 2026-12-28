@@ -1,0 +1,91 @@
+-- A man says aloud whom he once left behind.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        one = { days = 20, company = {-100, 30} },
+        judge = { later = true, days = 10, loyalty = 10, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Скажу один раз. Я оставил человека. Он кричал, я шёл. Давно.",
+            eng = "I will say it once. I left a man behind. He was screaming, and I walked. Long ago.",
+        },
+        {
+            who = "judge", to = "one", after = {"1h", "1d"},
+            rus = "Почему сейчас говоришь?",
+            eng = "Why say it now?",
+        },
+        {
+            to = "judge", after = {"1h", "1d"},
+            rus = "Сегодня проходил там. Он ещё кричит. Тише только.",
+            eng = "I passed there today. He is still screaming. Only quieter.",
+            does = { {"tie", "judge", "one", 4} },
+        },
+        {
+            {
+                who = "judge", to = "one", after = {"1h", "1d"},
+                when = { judge = { loyalty = 25 } },
+                rus = "Вернись и посиди там. Больше ничего не надо.",
+                eng = "Go back and sit there. That is all.",
+                does = { {"tie", "one", "judge", 10} },
+                lines = {
+                    {
+                        after = {"3d", "6d"},
+                        rus = "Посидел. До рассвета. Перестал. То ли он, то ли я.",
+                        eng = "I sat there. Till dawn. It stopped. Either he did or I did.",
+                        does = {
+                            {"bond", "one", "judge", "friend"},
+                            {"tie", "judge", "one", 14},
+                            {"dream", "one", "home"},
+                        },
+                    },
+                },
+            },
+            {
+                who = "judge", to = "one", after = {"1h", "1d"},
+                rus = "Все кого-то оставили. Не все говорят.",
+                eng = "Everybody has left somebody. Not everybody says so.",
+                does = { {"tie", "one", "judge", 12} },
+                lines = {
+                    {
+                        after = {"3d", "6d"},
+                        rus = "Прочитали все. Никто не плюнул. Я ждал.",
+                        eng = "Everybody read it. Nobody spat. I was waiting for it.",
+                        does = { {"tie", "judge", "one", 6} },
+                        stirs = { { "join", chance = 6, most = 1, reach = "6h", when = { reader = { people = {1, 2}, loyalty = 20 } } } },
+                    },
+                },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "judge",
+            rus = "Он сказал мне вернуться и посидеть. Теперь сижу за двоих.",
+            eng = "He told me to go back and sit. Now I sit for two.",
+        },
+        {
+            who = "one",
+            rus = "Рядом с ним кто-нибудь был? Скажите, что был.",
+            eng = "Was there anybody with him? Tell me there was.",
+        },
+    },
+
+    silence = {
+        {
+            who = "judge",
+            rus = "Ты дошёл туда?",
+            eng = "Did you get there?",
+        },
+        {
+            who = "one",
+            rus = "Тот, кто меня не осудил, молчит.",
+            eng = "The one who did not judge me is silent.",
+        },
+    },
+}

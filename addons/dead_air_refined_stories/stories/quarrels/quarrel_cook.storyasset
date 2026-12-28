@@ -1,0 +1,41 @@
+-- A camp's cook is offended.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        cook = { home = true, people = {3, 9}, has = { meals = 2 } },
+        critic = { with = "cook", loyalty = {-100, 40} },
+    },
+
+    lines = {
+        {
+            to = "critic",
+            rus = "$critic, кто сказал «опять эта каша», тот сегодня готовит.",
+            eng = "$critic, whoever said \"that porridge again\" cooks tonight.",
+        },
+        {
+            {
+                who = "critic", to = "cook", after = {"5m", "2h"},
+                when = { critic = { diligence = {-100, 20} } },
+                rus = "Приготовил. Съели молча. Кастрюлю закопали.",
+                eng = "I did. They ate it in silence. We have buried the pot.",
+                does = { {"tie", "cook", "critic", 10} },
+                lines = {
+                    {
+                        after = {"1h", "1d"},
+                        rus = "Каша моя снова всем нравится.",
+                        eng = "They all like my porridge again.",
+                        does = { {"tie", "critic", "cook", 12} },
+                    },
+                },
+            },
+            {
+                who = "critic", to = "cook", after = {"5m", "2h"},
+                rus = "Я сказал «опять, и слава богу».",
+                eng = "I said \"again, thank God\".",
+                does = { {"tie", "cook", "critic", -4} },
+            },
+        },
+    },
+}

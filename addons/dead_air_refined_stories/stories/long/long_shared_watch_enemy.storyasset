@@ -1,0 +1,85 @@
+-- A soldier of the army and a stalker trade weather for silence.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        soldier = { faction = {"army"}, home = true, loyalty = {-100, 40} },
+        stalker = { faction = {"stalker", "csky"}, days = 8, purse = 600 },
+    },
+
+    lines = {
+        {
+            to = "stalker",
+            rus = "$stalker, завтра с шести до семи смотрю на другую сторону. Просто так говорю.",
+            eng = "$stalker, tomorrow from six to seven I will be looking the other way. Just mentioning it.",
+            does = { {"tie", "stalker", "soldier", 10} },
+        },
+        {
+            {
+                who = "stalker", to = "soldier", after = {"30m", "5h"},
+                rus = "Просто так оставлю под камнем.",
+                eng = "I will just leave something under a stone.",
+                does = { {"pay", "stalker", "soldier", 500}, {"tie", "soldier", "stalker", 10} },
+            },
+        },
+        {
+            to = "stalker", after = {"6d", "9d"},
+            rus = "Новый старшина. Не ходи. Совсем не ходи.",
+            eng = "A new sergeant. Do not come. Do not come at all.",
+            does = { {"bond", "stalker", "soldier", "friend"} },
+        },
+        {
+            {
+                who = "stalker", to = "soldier", after = {"5d", "9d"},
+                rus = "Обошли. Спасибо. Как старшина?",
+                eng = "We went round. Thank you. How is the sergeant?",
+                does = { {"tie", "soldier", "stalker", 8} },
+                lines = {
+                    {
+                        {
+                            to = "stalker", after = {"1h", "1d"},
+                            when = { chance = 50 },
+                            rus = "Ушёл за проволоку ночью. Сам. Теперь я старшина. С шести до семи.",
+                            eng = "He went over the wire one night. On his own. I am the sergeant now. From six to seven.",
+                            does = { {"tie", "stalker", "soldier", 14}, {"bond", "soldier", "stalker", "friend"} },
+                        },
+                        {
+                            to = "stalker", after = {"1h", "1d"},
+                            rus = "Читает этот канал. Привет старшине. Больше не пишу.",
+                            eng = "He reads this channel. My regards to the sergeant. I am done writing.",
+                            does = { {"dream", "soldier", "home"}, {"tie", "stalker", "soldier", 6} },
+                        },
+                    },
+                },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "stalker",
+            rus = "С шести до семи больше никто не ходит. Смотрю всё равно в другую сторону.",
+            eng = "Nobody comes from six to seven any more. I still look the other way.",
+        },
+        {
+            who = "soldier",
+            rus = "На посту новый. Этот смотрит куда надо. Жаль того.",
+            eng = "There is a new one at the post. He looks where he should. I am sorry for the other.",
+        },
+    },
+
+    silence = {
+        {
+            who = "stalker",
+            rus = "Под камнем пусто. Не в деньгах дело.",
+            eng = "There is nothing under the stone. It is not about the money.",
+        },
+        {
+            who = "soldier",
+            rus = "Шесть утра. Никто не отвернулся.",
+            eng = "Six in the morning. Nobody looked away.",
+        },
+    },
+}

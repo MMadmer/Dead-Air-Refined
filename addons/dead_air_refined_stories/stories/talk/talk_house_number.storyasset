@@ -1,0 +1,28 @@
+-- Somebody finds his own street.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 15 },
+        two = { later = true, company = -20, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Дошёл до улицы, где вырос. Дома чётные стоят, нечётных нет. Я жил в нечётном.",
+            eng = "I got to the street where I grew up. The even houses are standing, the odd ones are gone. I lived in an odd one.",
+        },
+        {
+            who = "two", to = "one", after = {"1h", "9h"},
+            rus = "Ключ у тебя остался?",
+            eng = "Have you still got the key?",
+        },
+        {
+            to = "two", after = {"5m", "1h"},
+            rus = "Ношу.",
+            eng = "I carry it.",
+            does = { {"tie", "one", "two", 10}, {"dream", "one", "home"} },
+        },
+    },
+}

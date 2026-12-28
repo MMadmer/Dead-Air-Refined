@@ -20,12 +20,6 @@ struct Witnesses
     xr_vector<Index> companies, persons;
 };
 
-// Of these kinds `who` is no more, whatever his record still says.
-bool of_death(const EntryKind kind)
-{
-    return kind == EntryKind::Killed || kind == EntryKind::Lost || kind == EntryKind::FoundDead;
-}
-
 Witnesses witnesses(const Life& life, const Entry& entry)
 {
     const State& s = life.s;

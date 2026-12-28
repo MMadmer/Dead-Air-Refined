@@ -1,0 +1,43 @@
+-- An old superstition.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { home = true, people = {2, 8} },
+        two = { with = "one", days = 12 },
+    },
+
+    lines = {
+        {
+            rus = "Кто порог солью посыпал?",
+            eng = "Who has put salt on the doorstep?",
+        },
+        {
+            who = "two", to = "one", after = {"5m", "2h"},
+            rus = "Я. От этих.",
+            eng = "I did. Against those.",
+        },
+        {
+            to = "two", after = {"5m", "1h"},
+            rus = "Помогает?",
+            eng = "Does it help?",
+        },
+        {
+            {
+                who = "two", to = "one", after = {"10h", "20h"},
+                when = { chance = 55 },
+                rus = "Утром соль слизали.",
+                eng = "Somebody had licked it off by morning.",
+                does = { {"tie", "one", "two", 3} },
+                stirs = { { "guard", chance = 30 } },
+            },
+            {
+                who = "two", to = "one", after = {"5m", "1h"},
+                rus = "Пока никто не жаловался.",
+                eng = "Nobody has complained so far.",
+                does = { {"tie", "one", "two", 5} },
+            },
+        },
+    },
+}

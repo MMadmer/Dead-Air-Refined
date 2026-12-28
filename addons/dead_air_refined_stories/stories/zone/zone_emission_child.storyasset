@@ -1,0 +1,31 @@
+-- After an emission somebody has heard a voice he knows.
+return {
+    story = 1,
+    on = "emission",
+    rest = "15d",
+    when = { age = 20 },
+    loud = 25,
+
+    cast = {
+        one = { days = 15 },
+        friend = { later = true, tie = { one = 5 }, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Во время выброса звонил домашний телефон. В поле. Я трубку не взял.",
+            eng = "While it was red a telephone was ringing. In a field. I did not pick it up.",
+        },
+        {
+            who = "friend", to = "one", after = {"20m", "6h"},
+            rus = "И правильно.",
+            eng = "Quite right.",
+        },
+        {
+            to = "friend", after = {"1d", "3d"},
+            rus = "Я знаю этот номер.",
+            eng = "I know that number.",
+            does = { {"dream", "one", "home"} },
+        },
+    },
+}

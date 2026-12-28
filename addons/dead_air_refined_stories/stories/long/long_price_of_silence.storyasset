@@ -1,0 +1,106 @@
+-- One has seen another sell his own.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        witness = { loyalty = {-60, 60}, courage = -20 },
+        seller = { loyalty = {-100, -20}, purse = 1500, no = { with = "witness" } },
+    },
+
+    lines = {
+        {
+            to = "seller",
+            rus = "$seller, я видел, с кем ты говорил у реки. И что взял.",
+            eng = "$seller, I saw whom you talked to by the river. And what you took.",
+        },
+        {
+            {
+                who = "seller", to = "witness", after = {"10m", "5h"},
+                when = { witness = { greed = 0 } },
+                rus = "Сколько?",
+                eng = "How much?",
+                does = { {"pay", "seller", "witness", 900} },
+                lines = {
+                    {
+                        after = {"9d", "14d"},
+                        rus = "Кончились. Река на месте.",
+                        eng = "It is all gone. The river is still there.",
+                        does = { {"tie", "seller", "witness", -20} },
+                    },
+                    {
+                        {
+                            who = "seller", after = {"1h", "1d"},
+                            when = { seller = { courage = 0 } },
+                            rus = "Приходи к реке. Принесу.",
+                            eng = "Come to the river. I will bring it.",
+                            does = { {"pursue", "seller", "witness"}, {"bond", "seller", "witness", "foe"} },
+                        },
+                        {
+                            who = "seller", after = {"1h", "1d"},
+                            rus = "Больше нет. Рассказывай, мне уже всё равно.",
+                            eng = "There is no more. Go on, tell them, I do not care by now.",
+                            does = { {"dream", "seller", "region"} },
+                            lines = {
+                                {
+                                    after = {"1d", "3d"},
+                                    rus = "Не расскажу. Сам теперь такой же.",
+                                    eng = "I will not. I am no better by now.",
+                                    does = { {"tie", "witness", "seller", 6}, {"tie", "seller", "witness", 10} },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+            {
+                who = "seller", to = "witness", after = {"10m", "5h"},
+                when = { chance = 50 },
+                rus = "Они спросили про дорогу. Я сказал не ту.",
+                eng = "They asked about the road. I told them the wrong one.",
+                does = { {"tie", "witness", "seller", 5} },
+                lines = {
+                    {
+                        after = {"3d", "6d"},
+                        rus = "Проверил. Правда не ту. Прости, что так подумал.",
+                        eng = "I have checked. The wrong one, true. Forgive me for what I thought.",
+                        does = { {"bond", "witness", "seller", "friend"}, {"tie", "seller", "witness", 12} },
+                    },
+                },
+            },
+            {
+                who = "seller", to = "witness", after = {"10m", "5h"},
+                rus = "Тебе показалось. Повтори это слово. Показалось.",
+                eng = "You imagined it. Say the word after me. Imagined.",
+                does = { {"bond", "witness", "seller", "foe"}, {"tie", "witness", "seller", -25} },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "seller",
+            rus = "С ним расплатились те, у реки. Я никому не говорил.",
+            eng = "Those by the river have settled with him. I told nobody.",
+        },
+        {
+            who = "witness",
+            rus = "Кто видел, тот не скажет. Я тут ни при чём. Правда.",
+            eng = "The one who saw will not tell. I had nothing to do with it. Truly.",
+        },
+    },
+
+    silence = {
+        {
+            who = "seller",
+            rus = "У реки пусто.",
+            eng = "There is nobody by the river.",
+        },
+        {
+            who = "witness",
+            rus = "Он больше не просит денег. Не к добру.",
+            eng = "He does not ask for money any more. That bodes ill.",
+        },
+    },
+}

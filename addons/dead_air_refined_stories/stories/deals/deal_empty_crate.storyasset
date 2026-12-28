@@ -1,0 +1,61 @@
+-- A crate is sold unopened.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        seller = { purse = {0, 2000}, days = 3 },
+        buyer = { later = true, purse = 1100, no = { with = "seller" } },
+    },
+
+    lines = {
+        {
+            rus = "Ящик армейский, опечатан. Открывать боюсь, продать нет. Тысяча.",
+            eng = "An army crate, sealed. I am afraid to open it, not to sell it. A thousand.",
+        },
+        {
+            who = "buyer", to = "seller", after = {"30m", "9h"},
+            rus = "Тяжёлый?",
+            eng = "Is it heavy?",
+        },
+        {
+            to = "buyer", after = {"5m", "1h"},
+            rus = "По-разному.",
+            eng = "It depends.",
+        },
+        {
+            {
+                who = "buyer", to = "seller", after = {"10m", "5h"},
+                rus = "Беру. Люблю подарки.",
+                eng = "I will take it. I like presents.",
+                does = {
+                    {"visit", "buyer", "seller"},
+                    {"pay", "buyer", "seller", 1000},
+                    {"tie", "seller", "buyer", 10},
+                },
+                lines = {
+                    {
+                        {
+                            who = "buyer", to = "seller", after = {"1h", "1d"},
+                            when = { chance = 55 },
+                            rus = "Сапоги. Сорок пар. Все левые.",
+                            eng = "Boots. Forty pairs. All for the left foot.",
+                            does = { {"tie", "buyer", "seller", -14} },
+                        },
+                        {
+                            who = "buyer", to = "seller", after = {"1h", "1d"},
+                            rus = "Не открыл. Поставил печать обратно. Кому продать?",
+                            eng = "I did not open it. I have put the seal back. Whom can I sell it to?",
+                            does = { {"tie", "buyer", "seller", -4} },
+                        },
+                    },
+                },
+            },
+            {
+                who = "buyer", to = "seller", after = {"10m", "5h"},
+                rus = "Пусть стоит.",
+                eng = "Let it stand where it is.",
+            },
+        },
+    },
+}

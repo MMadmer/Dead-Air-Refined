@@ -1,0 +1,25 @@
+-- A hunter has seen something in the beasts he shot.
+return {
+    story = 1,
+    on = "hunted",
+    rest = "14d",
+    when = { age = 30 },
+    loud = 25,
+
+    cast = {
+        one = { part = {"did"}, days = 10 },
+    },
+
+    lines = {
+        {
+            rus = "Разделывали. У одного в желудке ошейник. С именем. Моей собаки.",
+            eng = "We were skinning them. One had a collar in its stomach. With a name on it. My dog's.",
+        },
+        {
+            after = {"1d", "2d"},
+            rus = "Она пропала в восемьдесят шестом.",
+            eng = "She went missing in eighty-six.",
+            does = { {"dream", "one", "home"} },
+        },
+    },
+}

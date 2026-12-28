@@ -1,0 +1,41 @@
+-- A man of Freedom believes in no money, but asks for his back.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        free = { faction = {"freedom"}, purse = {0, 2500} },
+        debtor = { purse = 500, no = { with = "free" } },
+    },
+
+    lines = {
+        {
+            to = "debtor",
+            rus = "$debtor, деньги это зло. Верни мне мои триста зла.",
+            eng = "$debtor, money is evil. Give me back my three hundred of evil.",
+        },
+        {
+            {
+                who = "debtor", to = "free", after = {"5m", "5h"},
+                when = { debtor = { greed = {-100, 20} } },
+                rus = "Лови. Очистился.",
+                eng = "Here. I am cleansed.",
+                does = { {"pay", "debtor", "free", 300}, {"tie", "free", "debtor", 8} },
+            },
+            {
+                who = "debtor", to = "free", after = {"5m", "5h"},
+                rus = "Берегу тебя от них.",
+                eng = "I am keeping you safe from it.",
+                does = { {"tie", "free", "debtor", -12} },
+                lines = {
+                    {
+                        to = "debtor", after = {"1d", "4d"},
+                        rus = "Проценты добром не беру.",
+                        eng = "I take no interest in kindness.",
+                        does = { {"tie", "debtor", "free", 4}, {"bond", "free", "debtor", "foe"} },
+                    },
+                },
+            },
+        },
+    },
+}

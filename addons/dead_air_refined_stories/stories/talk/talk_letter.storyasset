@@ -1,0 +1,23 @@
+-- A letter home, and nobody to carry it.
+return {
+    story = 1,
+    loud = 20,
+
+    cast = {
+        writer = { dream = {"home", "family"}, home = true },
+        friend = { later = true, no = { with = "writer" } },
+    },
+
+    lines = {
+        {
+            rus = { "Написал письмо домой. Отнести некому.", "Пишу домой, что всё нормально. Кто-нибудь ещё врёт своим?" },
+            eng = { "Wrote a letter home. Nobody to carry it.", "Writing home that everything is fine. Does anybody else lie to his family?" },
+        },
+        {
+            who = "friend", to = "writer", after = {"5m", "1h"},
+            rus = { "Оставь у бармена. Кто-нибудь да уйдёт.", "Пиши. Им там так спится лучше." },
+            eng = { "Leave it with the barman. Somebody is bound to go.", "Keep writing. They sleep better for it." },
+            does = { {"tie", "writer", "friend", 8} },
+        },
+    },
+}

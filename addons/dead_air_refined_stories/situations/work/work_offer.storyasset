@@ -1,0 +1,51 @@
+-- A base needs something, and somebody who lives near passes on who is looking for people.
+return {
+    story = 1,
+    edit = "work_offer",
+    offer = {"goods", "nest", "missing", "escort", "captive"},
+    loud = 35,
+
+    cast = {
+        giver = {},
+        teller = { within = { giver = "3h" } },
+    },
+
+    lines = {
+        {
+            who = "teller",
+            rus = { "Тут, кажется, $giver ищет сталкеров для какого-то задания. Попробуйте, кому деньги нужны.",
+                    "Мужики, тут $giver снова предлагает неплохую работу, если интересно кому.",
+                    "Нужна кому работа? Слышал, $giver ищет сталкеров для одного дела.",
+                    "$giver работу новую предлагает, если кому интересно…" },
+            eng = { "It seems $giver is looking for stalkers for some task. Try it, whoever needs money.",
+                    "Guys, $giver offers decent work again, if anybody is interested.",
+                    "Anybody need work? I heard $giver is looking for stalkers for a job.",
+                    "$giver has new work to offer, if anybody is interested..." },
+        },
+    },
+
+    coming = {
+        rus = { "Возьмусь.", "Ладно, схожу. Всё равно без дела сижу." },
+        eng = { "I will take it.", "Fine, I will go. I have nothing to do anyway." },
+    },
+
+    met = {
+        rus = { "Сделано. Спасибо.", "Всё, вопрос закрыт. Деньги на месте." },
+        eng = { "Done. Thank you.", "That is settled. The money is here." },
+    },
+
+    cheated = {
+        rus = "Сделал, что просили. Про деньги мне сказали: потом. $giver, потом - это когда?",
+        eng = "I did what was asked. About the money they said: later. $giver, when is later?",
+    },
+
+    nobody = {
+        rus = "Ладно. Сами как-нибудь.",
+        eng = "Fine. We will manage by ourselves.",
+    },
+
+    stranger = {
+        rus = "$player сделал. Вопрос закрыт.",
+        eng = "$player has done it. That is settled.",
+    },
+}

@@ -1,0 +1,99 @@
+-- Hurt, away from home, and nobody of his own can dress it: he asks everybody.
+return {
+    story = 1,
+    edit = "call_wounded",
+    call = "wounded",
+    urgent = true,
+    pay = 25,
+    loud = 60,
+
+    cast = {
+        asker = {},
+        friend = { later = true, tie = { asker = 15 } },
+    },
+
+    parts = {
+        plea = {
+            rus = { "Брат, спасай, подыхаю!..", "Выручай, мужик… А-а, мля! Больно-о!", "Дядя, аптеку… Аптеку дай!..",
+                    "Чувак… Ох-х… Выручай, чувак!..", "Мэн, нужна аптечка… Срочно…", "Сталкер, помоги… Дай аптечку!..",
+                    "Я ранен… Помоги!", "Ах-х… Грёбанная Зона! Дай аптечку, сталкер!", "Аптечку!",
+                    "Нужна медпомощь!", "Аптечку! Быстрее!", "Спасите! Помираю!", "Нужна аптечка! Быстрее!",
+                    "Аптечку! Помогите!", "Медик!", "Ох… Братан, аптечкой не поделишься?",
+                    "Чёрт! Врача!.. Ох, у тебя есть аптечка? Поделись, молю!" },
+            eng = { "Brother, save me, I am dying!..", "Help me out, man... Ah, damn! It hurts!", "Man, a medkit... Give me a medkit!..",
+                    "Dude... Oh... Help me out, dude!..", "Man, I need a medkit... Now...", "Stalker, help... Give me a medkit!..",
+                    "I am wounded... Help!", "Ah... This damned Zone! Give me a medkit, stalker!", "A medkit!",
+                    "I need medical help!", "A medkit! Quick!", "Save me! I am dying!", "I need a medkit! Quick!",
+                    "A medkit! Help!", "Medic!", "Oh... Bro, can you spare a medkit?",
+                    "Damn! A doctor!.. Oh, have you got a medkit? Share it, I beg you!" },
+        },
+        medic = {
+            rus = { "Аптечку!", "Нужна медпомощь!", "Аптечку! Быстрее!", "Нужна аптечка! Быстрее!", "Медик!" },
+            eng = { "A medkit!", "We need medical help!", "A medkit! Quick!", "We need a medkit! Quick!", "Medic!" },
+        },
+    },
+
+    lines = {
+        {
+            {
+                when = { asker = { wounded = true, purse = 1500 } },
+                rus = "$plea Я $place. Заплачу $money.",
+                eng = "$plea I am $place. I will pay $money.",
+            },
+            {
+                when = { asker = { wounded = true } },
+                rus = "$plea Я $place.",
+                eng = "$plea I am $place.",
+            },
+            {
+                rus = "$medic У нас раненый, $place.",
+                eng = "$medic We have a wounded man $place.",
+            },
+        },
+    },
+
+    coming = {
+        rus = { "Эй, кто там недавно чуть не помирал? $thing подойдёт?" },
+        eng = { "Hey, who was about to die there just now? Will $thing do?" },
+    },
+
+    face = {
+        rus = { "Думал, так тут и останусь. Перевязать есть чем?", "Дошёл! Кровь никак не уймётся, помоги." },
+        eng = { "I thought I would stay here. Got anything to dress it with?", "You made it! It will not stop bleeding, help me." },
+    },
+    thanks = {
+        rus = "Держи, это твоё. Я бы тут и помер.",
+        eng = "Take it, it is yours. I would have died here.",
+    },
+
+    cheated = {
+        rus = "Перевязал его, а он делает вид, что мы ни о чём не договаривались. Запомните имя: $asker.",
+        eng = "I dressed his wound, and he pretends we never agreed on anything. Remember the name: $asker.",
+    },
+
+    met = {
+        rus = { "Живой. Спасибо, $helper.first.", "Заштопали. Побегаю ещё." },
+        eng = { "Alive. Thank you, $helper.first.", "Stitched up. I will run around a while yet." },
+    },
+
+    nobody = {
+        rus = { "Перетянул ремнём, держусь. Всем, кто прочитал, отдельное спасибо.", "Обошёлся. Сам." },
+        eng = { "Tied it off with a belt, holding on. Special thanks to everybody who read it.", "I managed. By myself." },
+    },
+
+    late = {
+        rus = "Не дошёл тот, кто обещал. Есть ещё кто-нибудь?",
+        eng = "Whoever promised did not make it. Is there anybody else?",
+    },
+
+    stranger = {
+        rus = "$player перевязал. Есть ещё люди.",
+        eng = "$player patched me up. There are still people around.",
+    },
+
+    dead = {
+        who = "friend",
+        rus = { "Он больше не отвечает.", "Не пишите ему. Уже некому." },
+        eng = { "He does not answer any more.", "Do not write to him. There is nobody there." },
+    },
+}

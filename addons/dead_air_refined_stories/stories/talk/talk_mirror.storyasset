@@ -1,0 +1,28 @@
+-- Somebody sees himself in a mirror for the first time in months.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 25 },
+        two = { later = true, tie = { one = 1 }, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Увидел себя в зеркале. Поднял руки.",
+            eng = "I saw myself in a mirror. I put my hands up.",
+        },
+        {
+            who = "two", to = "one", after = {"10m", "5h"},
+            rus = "И он?",
+            eng = "And he?",
+        },
+        {
+            to = "two", after = {"5m", "1h"},
+            rus = "Он позже.",
+            eng = "He did it later.",
+            does = { {"tie", "one", "two", 6}, {"dream", "one", "home"} },
+        },
+    },
+}

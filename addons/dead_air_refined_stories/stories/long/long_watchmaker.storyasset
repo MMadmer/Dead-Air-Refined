@@ -1,0 +1,87 @@
+-- A mechanic keeps a dead man's watch going.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        smith = { calling = {"mechanic", "craft"}, home = true },
+        owner = { later = true, purse = 700, no = { with = "smith" } },
+    },
+
+    lines = {
+        {
+            rus = "Принесли часы с руки, без руки. Стоят на трёх десяти. Чьи, никто не говорит.",
+            eng = "They brought me a watch off a wrist, without the wrist. It stopped at ten past three. Nobody says whose it is.",
+        },
+        {
+            after = {"2d", "5d"},
+            rus = "Починил. Идут. В три десять каждый раз останавливаются.",
+            eng = "Mended. It goes. Every time it stops at ten past three.",
+        },
+        {
+            who = "owner", to = "smith", after = {"1h", "1d"},
+            rus = "Это наш командир. В три десять он сказал ждать. Мы ждали.",
+            eng = "That was our leader. At ten past three he told us to wait. We waited.",
+            does = { {"tie", "owner", "smith", 8} },
+        },
+        {
+            {
+                to = "owner", after = {"1h", "2d"},
+                when = { smith = { greed = {-100, 20} } },
+                rus = "Забери. Денег не надо.",
+                eng = "Come and take it. No money.",
+                does = { {"visit", "owner", "smith"}, {"tie", "owner", "smith", 15} },
+                lines = {
+                    {
+                        {
+                            who = "owner", after = {"1d", "3d"},
+                            when = { owner = { with = "smith" } },
+                            rus = "Забрал. Идут. Прошли мимо трёх десяти, и ничего. Можно, значит.",
+                            eng = "I have it. It goes. It went past ten past three as if nothing were there. So one can.",
+                            does = { {"bond", "owner", "smith", "friend"}, {"dream", "owner", "home"} },
+                        },
+                        {
+                            after = {"1d", "3d"},
+                            rus = "Никто не пришёл. Лежат. Тикают.",
+                            eng = "Nobody has come. It lies here. It ticks.",
+                            does = { {"tie", "smith", "owner", 3} },
+                        },
+                    },
+                },
+            },
+            {
+                to = "owner", after = {"1h", "2d"},
+                rus = "Работа пятьсот. Командир бы понял.",
+                eng = "The work is five hundred. Your leader would understand.",
+                does = { {"pay", "owner", "smith", 500}, {"tie", "owner", "smith", -8} },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "owner",
+            rus = "Часы остались у меня. Опять стоят.",
+            eng = "The watch stays with me. It has stopped again.",
+        },
+        {
+            who = "smith",
+            rus = "Мастера нет. Часы пока идут.",
+            eng = "The smith is dead. The watch still goes.",
+        },
+    },
+
+    silence = {
+        {
+            who = "owner",
+            rus = "За часами так никто и не пришёл.",
+            eng = "Nobody ever came for the watch.",
+        },
+        {
+            who = "smith",
+            rus = "Хотел спросить про часы. Не отвечает мастер.",
+            eng = "I meant to ask about the watch. The smith does not answer.",
+        },
+    },
+}

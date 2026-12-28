@@ -1,0 +1,44 @@
+-- A sick one is seen home.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        strong = { loyalty = 5, no = { wounded = true, home = true } },
+        sick = { with = "strong", wounded = true },
+        home = { home = true, tie = { sick = {-20, 100} }, no = { with = "sick" } },
+    },
+
+    lines = {
+        {
+            to = "home",
+            rus = "$home, веду к вам раненого. Это $sick. Идёт сам, почти. Ставьте воду.",
+            eng = "$home, I am bringing you a wounded man, $sick. On his own feet, nearly. Put the water on.",
+            does = { {"visit", "strong", "home"}, {"visit", "sick", "home"} },
+        },
+        {
+            who = "home", to = "strong", after = {"5m", "1h"},
+            rus = "Вода стоит. Мы у ворот.",
+            eng = "The water is on. We are at the gate.",
+        },
+        {
+            {
+                who = "home", to = "strong", after = {"4h", "20h"},
+                when = { sick = { with = "home" } },
+                rus = "Дошли оба. Ты сам-то когда ел?",
+                eng = "Both of you are here. When did you last eat yourself?",
+                does = {
+                    {"give", "home", "strong", "meals", 2},
+                    {"tie", "sick", "strong", 24},
+                    {"bond", "sick", "strong", "debtor"},
+                },
+            },
+            {
+                who = "home", to = "strong", after = {"10h", "20h"},
+                rus = "Вода остыла. Греем второй раз.",
+                eng = "The water has gone cold. We are warming it again.",
+                does = { {"dream", "home", "home"} },
+            },
+        },
+    },
+}

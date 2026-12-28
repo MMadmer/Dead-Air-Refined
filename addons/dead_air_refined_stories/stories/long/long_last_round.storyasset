@@ -1,0 +1,77 @@
+-- A man keeps one round apart, and somebody talks him out of it.
+return {
+    story = 1,
+    long = true,
+    loud = 35,
+
+    cast = {
+        one = { days = 15, company = {-100, 20}, people = {1, 1} },
+        other = { later = true, loyalty = 0, days = 15, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Один патрон ношу отдельно. Кто здесь давно, тот поймёт.",
+            eng = "I carry one round apart from the rest. Whoever has been here long will understand.",
+        },
+        {
+            who = "other", to = "one", after = {"5m", "1h"},
+            rus = "Понял. Свой я в прошлом году потратил на кабана. Ни разу не пожалел.",
+            eng = "I do. I spent mine on a boar last year. Never been sorry.",
+            does = { {"tie", "one", "other", 14} },
+        },
+        {
+            to = "other", after = {"1h", "1d"},
+            rus = "Вкусный был?",
+            eng = "Was it any good?",
+        },
+        {
+            who = "other", to = "one", after = {"10m", "3h"},
+            rus = "Дрянь. Но мы его ели впятером и ржали. Приходи к людям.",
+            eng = "Rotten. But five of us ate it, and we laughed. Come to where people are.",
+            does = { {"visit", "one", "other"}, {"tie", "one", "other", 12} },
+        },
+        {
+            {
+                after = {"1d", "4d"},
+                when = { one = { with = "other" } },
+                rus = "Сижу у них. Патрон лежит вместе со всеми. Уже не найду который.",
+                eng = "I am sitting with them. The round is in with the others. I could not tell you which one it is.",
+                does = { {"bond", "one", "other", "friend"}, {"tie", "other", "one", 14} },
+                stirs = { { "join", chance = 15, most = 1, reach = "10h", when = { reader = { people = {1, 2} } } } },
+            },
+            {
+                after = {"1d", "4d"},
+                rus = "Не дошёл. Встретил собак. Патрон пригодился. Теперь все одинаковые.",
+                eng = "I did not get there. I met dogs. The round came in handy. Now they are all alike.",
+                does = { {"tie", "one", "other", 14}, {"bond", "one", "other", "friend"} },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "other",
+            rus = "Он дошёл бы. Я уверен.",
+            eng = "He would have got here. I am sure of it.",
+        },
+        {
+            who = "one",
+            rus = "Приду к людям, как обещал. К другим уже.",
+            eng = "I will come to where people are, as I promised. To others, now.",
+        },
+    },
+
+    silence = {
+        {
+            who = "other",
+            rus = "Эй, с патроном. Отзовись. Просто напиши что-нибудь.",
+            eng = "Hey, you with the round. Answer. Just write anything.",
+        },
+        {
+            who = "one",
+            rus = "Кабана мне так и не показали.",
+            eng = "They never did show me that boar.",
+        },
+    },
+}

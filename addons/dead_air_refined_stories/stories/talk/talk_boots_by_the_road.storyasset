@@ -1,0 +1,30 @@
+-- Empty boots stand in the middle of a road.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 5 },
+        two = { later = true, days = 20, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Стоят сапоги посреди дороги. Зашнурованы. Человека в них нет.",
+            eng = "There are boots in the middle of the road. Laced up. Nobody in them.",
+        },
+        {
+            who = "two", to = "one", after = {"5m", "2h"},
+            rus = "Не трогай. Обойди по траве. Нет, по траве не надо.",
+            eng = "Do not touch them. Go round, through the grass. No, not through the grass.",
+            does = { {"tie", "one", "two", 10} },
+        },
+        {
+            after = {"10m", "3h"},
+            rus = "Обошёл. Оглянулся. Стоят уже носками ко мне.",
+            eng = "I went round. I looked back. The toes point at me now.",
+            does = { {"tie", "one", "two", 8} },
+            stirs = { { "home", chance = 6, most = 2, reach = "8h", when = { reader = { rank = {"novice", "novice"} } } } },
+        },
+    },
+}

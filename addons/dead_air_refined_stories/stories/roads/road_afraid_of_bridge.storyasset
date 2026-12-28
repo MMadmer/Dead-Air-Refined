@@ -1,0 +1,57 @@
+-- One cannot make himself cross a certain place.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 5, courage = {-100, 10}, no = { travels = true } },
+        two = { home = true, courage = 10, tie = { one = {-20, 100} }, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            to = "two",
+            rus = "$two, третий раз выхожу к тебе и третий раз возвращаюсь с полдороги. Там место есть.",
+            eng = "$two, three times I have set out to you, and three times I turned back halfway. There is this place.",
+        },
+        {
+            who = "two", to = "one", after = {"10m", "3h"},
+            rus = "Знаю я это место. Не смотри вправо.",
+            eng = "I know the place. Do not look to the right.",
+        },
+        {
+            to = "two", after = {"5m", "1h"},
+            rus = "А что справа?",
+            eng = "What is on the right?",
+        },
+        {
+            who = "two", to = "one", after = {"5m", "1h"},
+            rus = "Ты уже смотришь.",
+            eng = "You are looking already.",
+            does = { {"visit", "one", "two"} },
+        },
+        {
+            {
+                to = "two", after = {"5h", "20h"},
+                when = { one = { with = "two" } },
+                rus = "Прошёл. Там берёза. Просто берёза.",
+                eng = "I got through. It is a birch. Just a birch.",
+                does = { {"tie", "one", "two", 14} },
+                lines = {
+                    {
+                        who = "two", to = "one", after = {"5m", "1h"},
+                        rus = "Берёз там нет.",
+                        eng = "There are no birches there.",
+                        does = { {"dream", "one", "region"} },
+                    },
+                },
+            },
+            {
+                to = "two", after = {"14h", "1d"},
+                rus = "Вернулся. Завтра попробую ещё.",
+                eng = "I turned back. I will try again tomorrow.",
+                does = { {"tie", "two", "one", -2} },
+            },
+        },
+    },
+}

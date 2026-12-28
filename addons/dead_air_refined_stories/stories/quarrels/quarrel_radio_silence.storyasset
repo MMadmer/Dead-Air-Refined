@@ -1,0 +1,46 @@
+-- Somebody demands silence on the net.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        nerve = { days = 15, company = {-100, 0} },
+        chatter = { later = true, company = 10, no = { with = "nerve" } },
+    },
+
+    lines = {
+        {
+            rus = "Можно хоть одну ночь помолчать? Батарейки берегите. Или меня.",
+            eng = "Could everybody keep quiet for one night? Spare your batteries. Or me.",
+        },
+        {
+            {
+                who = "chatter", to = "nerve", after = {"2m", "40m"},
+                rus = "Можно.",
+                eng = "We could.",
+                does = { {"tie", "nerve", "chatter", -3} },
+            },
+        },
+        {
+            who = "chatter", to = "nerve", after = {"1m", "9m"},
+            rus = "Слышишь, как хорошо молчим?",
+            eng = "Do you hear how well we keep quiet?",
+            does = { {"tie", "nerve", "chatter", -8} },
+        },
+        {
+            {
+                to = "chatter", after = {"1m", "20m"},
+                when = { nerve = { courage = 25 } },
+                rus = "Я приду.",
+                eng = "I am coming.",
+                does = { {"visit", "nerve", "chatter"}, {"tie", "chatter", "nerve", -4} },
+            },
+            {
+                to = "chatter", after = {"1m", "20m"},
+                rus = "Ладно. Говорите. Без вас ещё хуже.",
+                eng = "All right. Talk. It is worse without you.",
+                does = { {"tie", "nerve", "chatter", 14}, {"tie", "chatter", "nerve", 10} },
+            },
+        },
+    },
+}

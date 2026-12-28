@@ -1,0 +1,27 @@
+# Grizzly Editor: its own files, never part of the mod. Written once because
+# this project is a git repository - edit it freely, the editor will not again.
+
+# the Start page's picture of the project
+/preview.png
+# packaged releases - rebuilt from the sources, published on GitHub
+/releases/
+# scratch
+/backup/
+/temp/
+/logs/
+/import/
+/savedgames/
+/screenshots/
+
+# author key files: never published, never shipped (Mod > Submit to Mod Browser)
+*.xkey
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# the level build's own files: what the compiler reads, never what the game does
+/gamedata/levels/*/build.*
+/gamedata/levels/*/level_stat.*
+# the spawn Play starts the game on: a game with the module reads its spawn layer
+/gamedata/spawns/editor.spawn

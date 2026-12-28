@@ -1,0 +1,39 @@
+-- A hunt went well.
+return {
+    story = 1,
+    on = "hunted",
+    rest = "4d",
+    loud = 25,
+
+    cast = {
+        one = { part = {"did"} },
+        eater = { later = true, needs = { food = 35 }, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Сегодня мы их, а не они нас. Записываю дату.",
+            eng = "Today it was us who got them and not the other way round. I am writing down the date.",
+        },
+        {
+            who = "eater", to = "one", after = {"20m", "6h"},
+            rus = "Поделишься?",
+            eng = "Will you share?",
+        },
+        {
+            {
+                to = "eater", after = {"5m", "1h"},
+                when = { one = { greed = {-100, 15}, has = { meals = 1 } } },
+                rus = "Приходи.",
+                eng = "Come.",
+                does = { {"visit", "eater", "one"}, {"give", "one", "eater", "meals", 1}, {"tie", "eater", "one", 14} },
+            },
+            {
+                to = "eater", after = {"5m", "1h"},
+                rus = "Делюсь. Датой.",
+                eng = "Gladly. The date.",
+                does = { {"tie", "eater", "one", -6} },
+            },
+        },
+    },
+}

@@ -1,0 +1,19 @@
+-- Somebody has paid for the road and warns whoever comes after him.
+return {
+    story = 1,
+    on = "paid_toll",
+    loud = 25,
+    rest = "3d",
+
+    cast = { payer = { part = {"did"} } },
+
+    lines = {
+        {
+            rus = { "$place берут за проход. Готовьте мелочь.", "Заплатил и прошёл. $place теперь только так.", "За дорогу уже берут. Скоро и за воздух начнут. Это $place, если кому интересно." },
+            eng = { "They charge for passage $place. Have your change ready.", "Paid and passed. There is no other way $place now.",
+                    "They charge for the road already. Soon it will be for the air. This is $place, if anybody cares." },
+            tells = true,
+            stirs = { { "avoid", chance = 25, most = 4 } },
+        },
+    },
+}

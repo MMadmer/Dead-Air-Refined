@@ -1,0 +1,23 @@
+-- A birthday nobody would know of.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { company = -20, home = true, days = 20 },
+        friend = { later = true, tie = { one = 3 }, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = { "У меня сегодня день рождения. Никто не знает. Вот, пишу.", "День рождения. Подарил себе чистые носки." },
+            eng = { "It is my birthday today. Nobody knows. So I am writing it here.", "My birthday. I gave myself clean socks." },
+        },
+        {
+            who = "friend", to = "one", after = {"5m", "2h"},
+            rus = { "С днём рождения. Живи.", "Поздравляю. Сиди там, зайду. С пустыми руками, но зайду." },
+            eng = { "Happy birthday. Stay alive.", "Congratulations. Stay there, I will come by. With empty hands, but I will come." },
+            does = { {"tie", "one", "friend", 14}, {"visit", "friend", "one"} },
+        },
+    },
+}

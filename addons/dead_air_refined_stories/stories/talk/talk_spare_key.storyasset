@@ -1,0 +1,29 @@
+-- A man still carries the key of his flat.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { dream = {"home", "family"} },
+        two = { later = true, days = 20, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Ношу ключ от квартиры. Замок, наверное, уже сменили.",
+            eng = "I still carry the key to my flat. They have changed the lock by now, I suppose.",
+        },
+        {
+            who = "two", to = "one", after = {"10m", "5h"},
+            rus = "Я свой выбросил на третий год. До сих пор ищу глазами, когда там прохожу.",
+            eng = "I threw mine away in the third year. I still look for it whenever I pass there.",
+            does = { {"tie", "one", "two", 12} },
+        },
+        {
+            to = "two", after = {"10m", "3h"},
+            rus = "Скажи место. Поищу.",
+            eng = "Tell me where. I will look for it.",
+            does = { {"bond", "two", "one", "friend"}, {"tie", "two", "one", 12} },
+        },
+    },
+}

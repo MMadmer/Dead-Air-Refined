@@ -1,0 +1,31 @@
+-- He has lost a friend and does not know whom to tell.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        mourner = { after = { killed = "2d" }, loyalty = 10, home = true },
+        listener = { later = true, tie = { mourner = 10 } },
+    },
+
+    lines = {
+        {
+            rus = {
+                "Всё думаю, мог ведь пойти с ним. Не пошёл.",
+                "Его рюкзак так и стоит. Никто не трогает.",
+                "Вчера нас тут больше было.",
+            },
+            eng = {
+                "I keep thinking I could have gone with him. I did not.",
+                "His rucksack is still standing there. Nobody touches it.",
+                "There were more of us here yesterday.",
+            },
+        },
+        {
+            who = "listener", to = "mourner", after = {"10m", "1h"},
+            rus = { "Не вини себя. Здесь всех заберут, вопрос когда.", "Сиди там. Зайду, помянем." },
+            eng = { "Do not blame yourself. This place takes everybody, it is only a question of when.", "Stay there. I will come over, we will drink to him." },
+            does = { {"tie", "mourner", "listener", 10}, {"visit", "listener", "mourner"} },
+        },
+    },
+}

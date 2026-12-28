@@ -1,0 +1,30 @@
+-- A medic charges for what others think free.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        medic = { calling = {"medic"}, greed = -10 },
+        one = { later = true, loyalty = {-100, 30}, no = { with = "medic" } },
+    },
+
+    lines = {
+        {
+            rus = "Объявляю: стреляные раны лечу бесплатно, глупые за деньги.",
+            eng = "Notice: bullet wounds are treated free, stupid ones for money.",
+        },
+        {
+            who = "one", to = "medic", after = {"5m", "5h"},
+            rus = "А если стреляная по глупости?",
+            eng = "And a bullet wound out of stupidity?",
+            does = { {"tie", "medic", "one", 4} },
+        },
+        {
+            to = "one", after = {"5m", "2h"},
+            rus = "Двойной тариф.",
+            eng = "Double rate.",
+            does = { {"tie", "one", "medic", 6} },
+            stirs = { { "trade", chance = 6, most = 2, reach = "6h", when = { reader = { wounded = true } } } },
+        },
+    },
+}

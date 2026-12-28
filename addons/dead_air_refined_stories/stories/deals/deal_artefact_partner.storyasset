@@ -1,0 +1,53 @@
+-- Two found a thing together and cannot divide it.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { after = { found = "4d" }, purse = {0, 9000} },
+        two = { tie = { one = 5 }, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            to = "two",
+            when = { one = { purse = 1500 } },
+            rus = "$two, вещь нашу продал. Половина твоя, забирай, пока я добрый.",
+            eng = "$two, I have sold our thing. Half is yours, come and take it while I am kind.",
+        },
+        {
+            {
+                who = "two", to = "one", after = {"10m", "5h"},
+                rus = "Иду. Не остывай.",
+                eng = "On my way. Do not cool down.",
+                does = {
+                    {"visit", "two", "one"},
+                    {"pay", "one", "two", 900},
+                    {"tie", "two", "one", 16},
+                    {"bond", "two", "one", "friend"},
+                },
+            },
+            {
+                who = "two", to = "one", after = {"10m", "5h"},
+                when = { two = { loyalty = 25 } },
+                rus = "Оставь себе. Мне за неё не платили, за неё платил третий.",
+                eng = "Keep it. Nobody paid me for it. The third of us did.",
+                does = { {"tie", "one", "two", 10}, {"dream", "two", "home"} },
+                lines = {
+                    {
+                        to = "two", after = {"1h", "1d"},
+                        rus = "Отложил его долю. Есть кому отнести?",
+                        eng = "I have put his share aside. Is there anybody to take it to?",
+                        does = { {"tie", "two", "one", 12} },
+                    },
+                    {
+                        who = "two", to = "one", after = {"1h", "1d"},
+                        rus = "Некому. Но отложи.",
+                        eng = "Nobody. But put it aside.",
+                        does = { {"tie", "one", "two", 8} },
+                    },
+                },
+            },
+        },
+    },
+}

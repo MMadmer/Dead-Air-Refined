@@ -1,0 +1,50 @@
+-- Somebody has taken things off a dead friend.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        friend = { after = { killed = "20d" } },
+        looter = { greed = 20, no = { with = "friend" } },
+    },
+
+    lines = {
+        {
+            to = "looter",
+            rus = "$looter, на тебе его куртка. С заплатой на локте. Эту заплату я шил.",
+            eng = "$looter, you are wearing his jacket. With a patch on the elbow. I sewed that patch.",
+        },
+        {
+            {
+                who = "looter", to = "friend", after = {"10m", "5h"},
+                when = { looter = { loyalty = -40 } },
+                rus = "Он замёрз бы и так. А я нет. Забери, если надо.",
+                eng = "He would have been cold either way. I would not. Take it if you need it.",
+                does = { {"visit", "looter", "friend"}, {"tie", "friend", "looter", 10} },
+                lines = {
+                    {
+                        to = "looter", after = {"5m", "3h"},
+                        rus = "Носи. Локоть береги.",
+                        eng = "Wear it. Mind the elbow.",
+                        does = { {"bond", "looter", "friend", "debtor"}, {"tie", "looter", "friend", 15} },
+                    },
+                },
+            },
+            {
+                who = "looter", to = "friend", after = {"10m", "5h"},
+                rus = "Хорошо шьёшь. Ещё есть заказ.",
+                eng = "You sew well. I have another job for you.",
+                does = { {"bond", "friend", "looter", "foe"}, {"tie", "friend", "looter", -40} },
+                lines = {
+                    {
+                        after = {"1d", "3d"},
+                        when = { friend = { courage = 0 } },
+                        rus = "Иду за курткой.",
+                        eng = "I am coming for the jacket.",
+                        does = { {"pursue", "friend", "looter"} },
+                    },
+                },
+            },
+        },
+    },
+}

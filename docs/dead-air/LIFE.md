@@ -557,7 +557,8 @@ saw, does and lives for, needs that become tasks (`fact::Offered`, `intent::Offe
 on who has killed. When somebody else saw to it meanwhile, the giver says so. No task is announced that nobody has.
 
 **The air** is what people write over their PDAs, in stories out of files: [`STORIES.md`](STORIES.md). The game has the
-situations of the original, the official module `dead_air_refined_stories` everything beyond them.
+situations of the original and tells one or two stories a day; the official module `dead_air_refined_stories` has
+everything beyond them and a livelier pace, in the ordinary game alone.
 
 ## 15. The save
 

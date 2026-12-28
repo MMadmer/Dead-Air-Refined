@@ -1,0 +1,27 @@
+-- Whoever has cleared a lair says that the road is open.
+return {
+    story = 1,
+    on = "nest_cleared",
+    loud = 40,
+    rest = "12h",
+
+    cast = {
+        hunter = { part = {"did", "saw"} },
+        other = { later = true, no = { with = "hunter" } },
+    },
+
+    lines = {
+        {
+            rus = { "$place чисто. Можно ходить. Пока.", "Логова $place больше нет. $beasts кончились, патроны тоже." },
+            eng = { "It is clear $place. You can walk there. For now.", "No more lair $place. We are out of $beasts, and out of rounds." },
+            tells = true,
+        },
+        {
+            who = "other", to = "hunter", after = {"10m", "2h"},
+            when = { chance = 50 },
+            rus = { "Надолго ли?", "Спасибо. Месяц туда ходить боялись." },
+            eng = { "For how long?", "Thank you. We have been afraid to go there." },
+            does = { {"tie", "other", "hunter", 6} },
+        },
+    },
+}

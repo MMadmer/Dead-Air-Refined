@@ -1,0 +1,143 @@
+-- Somebody is under fire and the others are stronger: he calls for help. Whoever is near may come, the player too.
+return {
+    story = 1,
+    edit = "call_attacked",
+    call = "attacked",
+    loud = 70,
+
+    cast = {
+        asker = {},
+        friend = { later = true, tie = { asker = 15 } },
+    },
+
+    parts = {
+        cry = {
+            rus = { "Мужики, нужна помощь!", "Нужна помощь!", "Выручайте!", "Мужики, на помощь!" },
+            eng = { "Guys, I need help!", "Help needed!", "Help me out!", "Guys, help!" },
+            bandit = {
+                rus = { "Помогайте, пацаны!", "SOS, вашу мать!", "Пацаны, выручайте!", "Пацаны, мля, сюда!" },
+                eng = { "Help, boys!", "SOS, damn you!", "Boys, help me out!", "Boys, get over here, damn it!" },
+            },
+            dolg = {
+                rus = { "Нужно подкрепление!", "Запрашиваю подкрепление!", "Запрашиваю поддержку, срочно!",
+                        "Нужна поддержка!" },
+                eng = { "Reinforcements needed!", "Requesting reinforcements!", "Requesting support, urgently!",
+                        "Support needed!" },
+            },
+            freedom = {
+                rus = { "Чуваки, на помощь!", "Народ, нам тут помощь нужна!", "Нужна подмога, чуваки!",
+                        "Чёрт, на помощь!" },
+                eng = { "Dudes, help!", "People, we need help here!", "Backup needed, dudes!", "Damn it, help!" },
+            },
+            killer = {
+                rus = { "Нужно подкрепление!", "Нужна подмога!", "Запрашиваю подкрепление!",
+                        "Пришлите чёртово подкрепление!" },
+                eng = { "Reinforcements needed!", "Backup needed!", "Requesting reinforcements!",
+                        "Send the damned reinforcements!" },
+            },
+            army = {
+                rus = { "Запрашиваю поддержку!", "Нужно подкрепление!", "Запрашиваю подкрепление!",
+                        "База, приём! Запрашиваю подкрепление, срочно!" },
+                eng = { "Requesting support!", "Reinforcements needed!", "Requesting reinforcements!",
+                        "Base, come in! Requesting reinforcements, urgently!" },
+            },
+            csky = {
+                rus = { "Нужна помощь!", "Это отряд «Чистого неба», нам нужна помощь!", "Сталкеры, помогите!", "SOS!" },
+                eng = { "Help needed!", "This is a squad of Clear Sky, we need help!", "Stalkers, help!", "SOS!" },
+            },
+            ecolog = {
+                rus = { "Кто-нибудь, пожалуйста, помогите!", "Помогите, кто-нибудь!",
+                        "Это группа учёных, нам нужна помощь!", "Кто-нибудь, помогите!" },
+                eng = { "Somebody, please, help!", "Help, anybody!", "This is a group of scientists, we need help!",
+                        "Somebody, help!" },
+            },
+            monolith = {
+                rus = { "Помогите, братья!", "Братья, на помощь!", "Братья, нам нужна помощь!", "На помощь!" },
+                eng = { "Help, brothers!", "Brothers, to our aid!", "Brothers, we need help!", "To our aid!" },
+            },
+        },
+    },
+
+    -- One beast or many, one man or a squad: the first that fits is said.
+    lines = {
+        {
+            {
+                when = { by = {"beast"}, foes = {1, 1} },
+                rus = { "$cry Напоролись на $beasts.whom_one $place!", "$cry Мы атакованы $beasts.by_one $place!" },
+                eng = { "$cry We ran into $beasts.whom_one $place!", "$cry We are attacked by $beasts.by_one $place!" },
+                stirs = { { "avoid", chance = 40, most = 6 } },
+            },
+            {
+                when = { by = {"beast"}, foes = {2, 3} },
+                rus = { "$cry Нас атаковали $beasts $place!", "$cry Мы атакованы $beasts.by $place!",
+                        "$cry Напоролись на $beasts.whom $place!" },
+                eng = { "$cry $beasts attacked us $place!", "$cry We are attacked by $beasts.by $place!",
+                        "$cry We ran into $beasts $place!" },
+                stirs = { { "avoid", chance = 40, most = 6 } },
+            },
+            {
+                when = { by = {"beast"} },
+                rus = { "$cry Нас атаковала группа $beasts.whom $place!", "$cry Стая $beasts.whom $place!",
+                        "$cry Мы атакованы $beasts.by $place!" },
+                eng = { "$cry A group of $beasts.whom attacked us $place!", "$cry A pack of $beasts.whom $place!",
+                        "$cry We are attacked by $beasts.by $place!" },
+                stirs = { { "avoid", chance = 40, most = 6 } },
+            },
+            {
+                when = { foes = {1, 1} },
+                rus = { "$cry Мы атакованы $faction.by_one $place!", "$cry Столкнулись с $faction.by_one $place!",
+                        "$cry Ведём бой с $faction.by_one $place!" },
+                eng = { "$cry We are attacked by $faction.by_one $place!", "$cry We ran into $faction.by_one $place!",
+                        "$cry We are fighting $faction.by_one $place!" },
+                stirs = { { "avoid", chance = 40, most = 6 } },
+            },
+            {
+                rus = { "$cry Мы атакованы $faction.by $place!", "$cry Столкнулись с $faction.by $place!",
+                        "$cry Ведём бой с $faction.by $place!" },
+                eng = { "$cry We are attacked by $faction.by $place!", "$cry We ran into $faction $place!",
+                        "$cry We are fighting $faction $place!" },
+                stirs = { { "avoid", chance = 40, most = 6 } },
+            },
+        },
+    },
+
+    face = {
+        rus = "Вовремя ты. Ещё немного, и некого было бы искать.",
+        eng = "Just in time. A little longer and there would be nobody to look for.",
+    },
+    thanks = {
+        rus = "За нами должок.",
+        eng = "We owe you.",
+    },
+
+    coming = {
+        rus = { "Держитесь. Идём.", "Слышу вас. Выдвигаемся.", "Не геройствуйте там. Идём." },
+        eng = { "Hold on. We are coming.", "I hear you. Moving out.", "No heroics. We are on our way." },
+    },
+
+    met = {
+        rus = { "Отбились. Спасибо, что пришли.", "Всё, стихло. $helper.first, я твой должник." },
+        eng = { "We held. Thank you for coming.", "It is over. $helper.first, I owe you." },
+    },
+
+    nobody = {
+        rus = { "Отбились. Сами, если кому интересно.", "Всё, можете не приходить." },
+        eng = { "We held. By ourselves, if anybody cares.", "It is over, no need to come." },
+    },
+
+    late = {
+        rus = "Помощь не дошла. Кто ещё рядом?",
+        eng = "The help did not make it. Who else is near?",
+    },
+
+    stranger = {
+        rus = { "$player вытащил нас. Остальные, видно, читали.", "$player пришёл. Один на весь эфир." },
+        eng = { "$player got us out. The rest of you were reading, I suppose.", "$player came. One man out of the whole net." },
+    },
+
+    dead = {
+        who = "friend",
+        rus = { "Он больше не отвечает.", "Тишина. Всё." },
+        eng = { "He does not answer any more.", "Silence. That is that." },
+    },
+}

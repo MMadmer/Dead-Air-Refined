@@ -1,0 +1,36 @@
+-- The guest of an evening left something behind.
+return {
+    story = 1,
+    on = "evening",
+    rest = "5d",
+    loud = 25,
+
+    cast = {
+        one = { part = {"suffered"}, home = true },
+        doer = { no = { player = true } },
+    },
+
+    lines = {
+        {
+            to = "doer",
+            rus = "$doer, ты ложку забыл. Свою. И унёс мою.",
+            eng = "$doer, you forgot your spoon. And took mine.",
+        },
+        {
+            {
+                who = "doer", to = "one", after = {"1h", "9h"},
+                rus = "Моя лучше. Береги.",
+                eng = "Mine is better. Take care of it.",
+                does = { {"tie", "one", "doer", 5} },
+                lines = {
+                    {
+                        to = "doer", after = {"1d", "3d"},
+                        rus = "Ем твоей. Вкуснее. Подозрительно.",
+                        eng = "I eat with yours. It tastes better. Suspicious.",
+                        does = { {"tie", "doer", "one", 8}, {"bond", "one", "doer", "friend"} },
+                    },
+                },
+            },
+        },
+    },
+}

@@ -1,0 +1,39 @@
+-- Somebody boasts of a find, and regrets it.
+return {
+    story = 1,
+    on = "found",
+    rest = "4d",
+    loud = 25,
+
+    cast = {
+        one = { part = {"did"}, company = -10, rank = {"novice", "experienced"} },
+        wise = { later = true, rank = {"veteran", "master"}, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Нашёл! Настоящий! Греет!",
+            eng = "I have found one! A real one! It is warm!",
+        },
+        {
+            who = "wise", to = "one", after = {"3m", "30m"},
+            rus = "Сотри. Сейчас же сотри и смени место.",
+            eng = "Delete that. Delete it now and move somewhere else.",
+        },
+        {
+            {
+                to = "wise", after = {"1h", "9h"},
+                when = { chance = 60 },
+                rus = "Сменил. Из окна видел, как к старому подошли двое.",
+                eng = "I have moved. I saw two of them come to the old place, from a window.",
+                does = { {"tie", "one", "wise", 20}, {"bond", "one", "wise", "debtor"} },
+            },
+            {
+                to = "wise", after = {"1h", "9h"},
+                rus = "Да ладно вам. Тихо же.",
+                eng = "Oh, come on. It is quiet.",
+                stirs = { { "waylay", chance = 25, most = 1, reach = "4h", when = { reader = { faction = {"bandit"} } } } },
+            },
+        },
+    },
+}

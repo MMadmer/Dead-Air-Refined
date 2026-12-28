@@ -1,0 +1,94 @@
+-- A scientist asks for something small out of a dead town.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        prof = { faction = {"ecolog"}, purse = 1500 },
+        finder = { later = true, days = 8, no = { with = "prof" } },
+    },
+
+    lines = {
+        {
+            rus = "Не по работе. Нужна любая детская вещь из старых домов. Плачу. Зачем, не спрашивайте.",
+            eng = "This is not for work. I need any child's thing out of the old houses. I pay. Do not ask what for.",
+        },
+        {
+            who = "finder", to = "prof", after = {"1d", "3d"},
+            rus = "Есть медведь без уха. И шар, где снег. Что нести?",
+            eng = "I have a bear with one ear. And a globe with snow in it. Which one?",
+            does = { {"tie", "prof", "finder", 8} },
+        },
+        {
+            to = "finder", after = {"1h", "9h"},
+            rus = "Шар. Только осторожно.",
+            eng = "The globe. Only be careful.",
+            does = { {"visit", "finder", "prof"} },
+        },
+        {
+            {
+                after = {"1d", "3d"},
+                when = { finder = { with = "prof" } },
+                rus = "Принёс. Снег в нём падает вверх. Я этого ждал и всё равно сел.",
+                eng = "He brought it. The snow in it falls upwards. I expected that, and I had to sit down all the same.",
+                does = { {"pay", "prof", "finder", 1200}, {"tie", "finder", "prof", 14} },
+                lines = {
+                    {
+                        who = "finder", to = "prof", after = {"1d", "3d"},
+                        rus = "А медведя я оставил себе. Он ночью поворачивается. Это нормально?",
+                        eng = "I have kept the bear. It turns over at night. Is that normal?",
+                        does = { {"tie", "prof", "finder", 6} },
+                    },
+                    {
+                        {
+                            to = "finder", after = {"1h", "9h"},
+                            when = { chance = 50 },
+                            rus = "Нет. Несите и его.",
+                            eng = "No. Bring it, too.",
+                            does = { {"visit", "finder", "prof"} },
+                        },
+                        {
+                            to = "finder", after = {"1h", "9h"},
+                            rus = "Для этих мест да. Не ставьте его лицом к двери.",
+                            eng = "For these parts, yes. Do not put it facing the door.",
+                            does = { {"bond", "finder", "prof", "friend"} },
+                        },
+                    },
+                },
+            },
+            {
+                after = {"1d", "3d"},
+                rus = "Не донесли. Наверное, к лучшему.",
+                eng = "It never got here. For the best, I suppose.",
+                does = { {"tie", "finder", "prof", 3} },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "finder",
+            rus = "Он искал для меня игрушку. Напишу это в отчёте, пусть спросят.",
+            eng = "He was looking for a toy for me. I will put that in the report, let them ask.",
+        },
+        {
+            who = "prof",
+            rus = "Кому теперь нести? Снег в шаре остановился.",
+            eng = "Who do I take it to now? The snow in the globe has stopped.",
+        },
+    },
+
+    silence = {
+        {
+            who = "finder",
+            rus = "Он был где-то в старых домах. Не надо было просить.",
+            eng = "He was somewhere in the old houses. I should not have asked.",
+        },
+        {
+            who = "prof",
+            rus = "Наука молчит. Шар у меня, если что.",
+            eng = "Science is silent. I have the globe, in case.",
+        },
+    },
+}

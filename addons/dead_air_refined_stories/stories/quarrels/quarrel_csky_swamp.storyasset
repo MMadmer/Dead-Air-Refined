@@ -1,0 +1,47 @@
+-- Somebody laughs at those who live in the marsh.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        rude = { loyalty = {-100, 20}, no = { faction = {"csky"} } },
+        marsh = { later = true, faction = {"csky"}, no = { with = "rude" } },
+    },
+
+    lines = {
+        {
+            rus = "Кто живёт на болоте, у того и мозги с тиной.",
+            eng = "Those who live in a marsh have weed for brains.",
+        },
+        {
+            who = "marsh", to = "rude", after = {"5m", "3h"},
+            rus = "Зато к нам никто не приходит дважды.",
+            eng = "But then nobody comes to us twice.",
+            does = { {"tie", "rude", "marsh", -8} },
+        },
+        {
+            {
+                to = "marsh", after = {"5m", "2h"},
+                when = { rude = { courage = 10 } },
+                rus = "Это угроза?",
+                eng = "Is that a threat?",
+                does = { {"tie", "marsh", "rude", -6} },
+                lines = {
+                    {
+                        who = "marsh", to = "rude", after = {"5m", "2h"},
+                        rus = "Это глубина.",
+                        eng = "It is the depth.",
+                        ends = true,
+                        does = { {"tie", "rude", "marsh", -4} },
+                    },
+                },
+            },
+            {
+                to = "marsh", after = {"5m", "2h"},
+                rus = "Ладно, погорячился. Утки у вас вкусные.",
+                eng = "All right, I went too far. Your ducks are good.",
+                does = { {"tie", "marsh", "rude", 12} },
+            },
+        },
+    },
+}

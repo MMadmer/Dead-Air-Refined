@@ -1,0 +1,31 @@
+-- Somebody has lost count of the days.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 12, people = {1, 2} },
+        two = { later = true, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Какое сегодня число? Я думал, вторник, а меня поправили. Вторник был в марте.",
+            eng = "What day is it? I thought Tuesday, and they corrected me. Tuesday was in March.",
+        },
+        {
+            who = "two", to = "one", after = {"5m", "3h"},
+            rus = "Сегодня день. Потом будет ночь. Больше тут ничего не меняется.",
+            eng = "Today is a day. Then there will be a night. Nothing else changes here.",
+            does = { {"tie", "one", "two", 5} },
+        },
+        {
+            {
+                after = {"2h", "1d"},
+                rus = "Зарубил на прикладе новую первую зарубку.",
+                eng = "I have cut a new first notch on the stock.",
+                does = { {"tie", "one", "two", 5}, {"dream", "one", "home"} },
+            },
+        },
+    },
+}

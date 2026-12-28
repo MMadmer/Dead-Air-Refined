@@ -1,0 +1,31 @@
+-- A scientist reads his devices aloud.
+return {
+    story = 1,
+    on = "studied",
+    rest = "4d",
+    loud = 25,
+
+    cast = {
+        one = { part = {"did"}, faction = {"ecolog"} },
+        stalker = { later = true, no = { faction = {"ecolog"} } },
+    },
+
+    lines = {
+        {
+            rus = "Измерения закончены. Следующий выброс, если верить приборам, через $hours часов. Если верить мне, раньше.",
+            eng = "The measurements are done. The next emission, if one believes the instruments, is in $hours hours. If one believes me, sooner.",
+            stirs = { { "home", chance = 12, most = 4 } },
+        },
+        {
+            who = "stalker", to = "one", after = {"10m", "3h"},
+            rus = "А колено говорит, что через сутки.",
+            eng = "And my knee says in a day.",
+        },
+        {
+            who = "one", to = "stalker", after = {"10m", "3h"},
+            rus = "Не хотите продать нам колено?",
+            eng = "Would you sell us the knee?",
+            does = { {"tie", "stalker", "one", 6} },
+        },
+    },
+}

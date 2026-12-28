@@ -1,0 +1,45 @@
+-- A tooth hurts, and advice is cheap.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 3, courage = {-100, 40} },
+        joker = { later = true, loyalty = {-100, 20}, no = { with = "one" } },
+        medic = { later = true, calling = {"medic"} },
+    },
+
+    lines = {
+        {
+            rus = "Зуб. Третьи сутки. Согласен на гранату.",
+            eng = "A tooth. Third day. I would settle for a grenade.",
+        },
+        {
+            who = "joker", to = "one", after = {"5m", "1h"},
+            rus = "Гранаты дорогие. Есть верёвка и дверь.",
+            eng = "Grenades are expensive. I have a string and a door.",
+            does = { {"tie", "one", "joker", -4} },
+        },
+        {
+            who = "medic", to = "one", after = {"20m", "9h"},
+            rus = "Не слушай. Приходи ко мне. Плоскогубцы чистые, водка есть.",
+            eng = "Do not listen to him. Come to me. The pliers are clean, and there is vodka.",
+            does = { {"visit", "one", "medic"}, {"tie", "one", "medic", 14} },
+        },
+        {
+            {
+                after = {"1d", "3d"},
+                when = { one = { with = "medic" } },
+                rus = "Вырвал. Ношу в кармане. Пусть теперь он боится.",
+                eng = "It is out. I carry it in my pocket. Let it be the one that is afraid.",
+                does = { {"bond", "one", "medic", "debtor"}, {"pay", "one", "medic", 200} },
+            },
+            {
+                after = {"1d", "3d"},
+                rus = "Само прошло. Щека как подушка, зато сплю на своём.",
+                eng = "It stopped by itself. My cheek is like a pillow, but at least it is my own.",
+                does = { {"tie", "one", "medic", 4} },
+            },
+        },
+    },
+}

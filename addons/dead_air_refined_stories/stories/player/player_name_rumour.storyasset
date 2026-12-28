@@ -1,0 +1,30 @@
+-- Somebody tells the player what is said of him.
+return {
+    story = 1,
+    to_player = true,
+    loud = 25,
+
+    cast = {
+        one = { knows_player = 15, company = 0, days = 5 },
+    },
+
+    lines = {
+        {
+            rus = "Про тебя у костра рассказывали. Половина враньё, но вторая половина мне понравилась.",
+            eng = "They told stories about you by the fire. Half of it is lies, but I liked the other half.",
+        },
+        {
+            {
+                after = {"1h", "9h"},
+                when = { chance = 50 },
+                rus = "Говорят, ты по ночам один ходишь. Скажи, что это враньё.",
+                eng = "They say you walk alone at night. Tell me that is a lie.",
+            },
+            {
+                after = {"1h", "9h"},
+                rus = "Молодые теперь у меня спрашивают, какой ты. Говорю: уставший.",
+                eng = "The young ones ask me now what you are like. Tired, I tell them.",
+            },
+        },
+    },
+}

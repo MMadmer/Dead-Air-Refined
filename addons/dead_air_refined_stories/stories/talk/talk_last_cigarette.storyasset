@@ -1,0 +1,39 @@
+-- The last cigarette of a pack, and what to do with it.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 5 },
+        other = { later = true, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Последняя сигарета. Смотрим друг на друга третий час.",
+            eng = "The last cigarette. We have been staring at each other for three hours.",
+        },
+        {
+            who = "other", to = "one", after = {"5m", "1h"},
+            rus = "Кури. Завтра может не быть кому.",
+            eng = "Smoke it. Tomorrow there may be nobody to.",
+            does = { {"tie", "one", "other", 6} },
+        },
+        {
+            {
+                after = {"10m", "3h"},
+                when = { one = { diligence = {-100, 10} } },
+                rus = "Скурил. Мир не изменился. Ладно, немного изменился.",
+                eng = "Smoked it. The world has not changed. All right, a little.",
+                does = { {"tie", "one", "other", 6} },
+            },
+            {
+                after = {"10m", "3h"},
+                rus = "Разломил пополам. Полсигареты жду гостей.",
+                eng = "I broke it in two. Half a cigarette is waiting for a guest.",
+                does = { {"tie", "one", "other", 8} },
+                stirs = { { "join", chance = 6, most = 1, reach = "5h", when = { reader = { people = {1, 1} } } } },
+            },
+        },
+    },
+}

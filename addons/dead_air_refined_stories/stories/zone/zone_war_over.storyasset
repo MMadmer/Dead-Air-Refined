@@ -1,0 +1,29 @@
+-- How it ended; `amount` is 1 when those who attacked have won.
+return {
+    story = 1,
+    on = "campaign_over",
+    loud = 65,
+
+    cast = {
+        teller = {},
+        doer = {},
+        victim = {},
+    },
+
+    lines = {
+        {
+            {
+                when = { amount = 1 },
+                rus = { "Всё кончено. $place теперь $doer.faction. Сколько это стоило, не говорят.", "$victim.faction не удержались. $place догорает." },
+                eng = { "It is over. $doer.faction stand $place now. They do not say what it cost.", "$victim.faction could not hold. It is burning out $place." },
+                tells = true,
+                stirs = { { "avoid", chance = 30, most = 6 } },
+            },
+            {
+                rus = { "$victim.faction устояли $place. Сколько их там осталось, лучше не спрашивать.", "Отбились. $place тихо, и это плохая тишина." },
+                eng = { "$victim.faction held $place. Better not ask how many of them are left.", "They held. It is quiet $place, and it is a bad kind of quiet." },
+                tells = true,
+            },
+        },
+    },
+}

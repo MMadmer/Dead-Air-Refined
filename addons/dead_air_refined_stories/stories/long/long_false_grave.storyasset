@@ -1,0 +1,91 @@
+-- A man reads that he is dead.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        dead_man = { days = 12, people = {1, 3} },
+        digger = { later = true, days = 12, no = { with = "dead_man" } },
+    },
+
+    lines = {
+        {
+            rus = "Иду мимо кладбища, а там крест. На кресте я. Дата вчерашняя.",
+            eng = "I was passing the graveyard, and there is a cross. With me on it. Yesterday's date.",
+        },
+        {
+            who = "digger", to = "dead_man", after = {"1h", "9h"},
+            rus = "Это я ставил. Нашли без лица, в твоей куртке. Рад, что ошибся.",
+            eng = "I put it up. We found him without a face, in your jacket. Glad I was wrong.",
+            does = { {"tie", "dead_man", "digger", 10} },
+        },
+        {
+            {
+                to = "digger", after = {"30m", "9h"},
+                when = { dead_man = { courage = -40 } },
+                rus = "Куртку я в карты проиграл. Месяц назад. Парню с севера.",
+                eng = "I lost the jacket at cards. A month ago. To a lad from the north.",
+                lines = {
+                    {
+                        who = "digger", to = "dead_man", after = {"1h", "1d"},
+                        rus = "Имя его помнишь? Перепишу.",
+                        eng = "Do you remember his name? I will repaint it.",
+                    },
+                    {
+                        to = "digger", after = {"1h", "1d"},
+                        rus = "Нет. Оставь моё. Ему нужнее.",
+                        eng = "No. Leave mine. He needs it more.",
+                        does = { {"bond", "digger", "dead_man", "friend"}, {"tie", "digger", "dead_man", 14} },
+                    },
+                    {
+                        after = {"5d", "9d"},
+                        rus = "Прохожу мимо, здороваюсь. С собой. Привык уже.",
+                        eng = "I say hello when I pass. To myself. I am used to it by now.",
+                        does = { {"tie", "dead_man", "digger", 5} },
+                    },
+                },
+            },
+            {
+                to = "digger", after = {"30m", "9h"},
+                rus = "Сними. Сегодня же.",
+                eng = "Take it down. Today.",
+                does = { {"tie", "digger", "dead_man", -5} },
+                lines = {
+                    {
+                        who = "digger", to = "dead_man", after = {"1d", "3d"},
+                        rus = "Снял. Но место, говорят, пустым не бывает. Осторожнее там.",
+                        eng = "I did. But they say such a place does not stay empty. Take care out there.",
+                        does = { {"tie", "dead_man", "digger", 6}, {"dream", "dead_man", "home"} },
+                    },
+                },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "digger",
+            rus = "Он первым узнал бы, если б я ошибся ещё раз. Больше не ошибусь.",
+            eng = "He would have been the first to know of another mistake. I will make no more.",
+        },
+        {
+            who = "dead_man",
+            rus = "Крест стоял. Пригодился. Дату поправил.",
+            eng = "The cross was there. It came in handy. I corrected the date.",
+        },
+    },
+
+    silence = {
+        {
+            who = "digger",
+            rus = "Тот, кто меня хоронил, пропал. Крест ему не ставлю. Из принципа.",
+            eng = "The one who buried me is missing. No cross from me. On principle.",
+        },
+        {
+            who = "dead_man",
+            rus = "Ты живой там? Второй раз спрашиваю.",
+            eng = "Are you alive out there? This is the second time I ask.",
+        },
+    },
+}

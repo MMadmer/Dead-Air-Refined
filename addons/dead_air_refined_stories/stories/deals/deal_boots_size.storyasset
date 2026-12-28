@@ -1,0 +1,61 @@
+-- Boots of the wrong size look for an owner.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        seller = { purse = {0, 5000} },
+        buyer = { later = true, purse = 900, no = { with = "seller" } },
+    },
+
+    lines = {
+        {
+            rus = "Берцы, сорок пятый, почти новые. Мне жмут. Мне сорок пятый жмёт, представляете, что со мной тут стало.",
+            eng = "Boots, size eleven, almost new. Too tight. An eleven is too tight for me, imagine what this place has done.",
+        },
+        {
+            who = "buyer", to = "seller", after = {"20m", "9h"},
+            rus = "Откуда они?",
+            eng = "Where are they from?",
+        },
+        {
+            {
+                to = "buyer", after = {"5m", "1h"},
+                when = { seller = { loyalty = {-100, 0} } },
+                rus = "С витрины.",
+                eng = "Off a shop window.",
+                does = {
+                    {"visit", "buyer", "seller"},
+                    {"pay", "buyer", "seller", 600},
+                    {"tie", "buyer", "seller", -4},
+                },
+                lines = {
+                    {
+                        who = "buyer", to = "seller", after = {"1d", "3d"},
+                        rus = "В левом нашёл записку. «Коле от мамы». Больше так не продавай.",
+                        eng = "I found a note in the left one. \"To Kolya from mum\". Do not sell like that again.",
+                        does = { {"tie", "buyer", "seller", -16} },
+                    },
+                },
+            },
+            {
+                to = "buyer", after = {"5m", "1h"},
+                rus = "С того, кому уже не жмут. Говорю как есть.",
+                eng = "Off somebody they no longer pinch. I tell you as it is.",
+                does = {
+                    {"visit", "buyer", "seller"},
+                    {"pay", "buyer", "seller", 500},
+                    {"tie", "buyer", "seller", 12},
+                },
+                lines = {
+                    {
+                        who = "buyer", to = "seller", after = {"1d", "3d"},
+                        rus = "Хожу. Он, видно, был лёгкий человек. Ноги сами идут.",
+                        eng = "I am wearing them. He must have been a light man. My feet go by themselves.",
+                        does = { {"tie", "buyer", "seller", 8} },
+                    },
+                },
+            },
+        },
+    },
+}

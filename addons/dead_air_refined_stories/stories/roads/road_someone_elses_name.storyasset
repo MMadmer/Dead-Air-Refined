@@ -1,0 +1,53 @@
+-- Somebody is taken for a dead man on the road.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { travels = true, rank = {"novice", "experienced"} },
+        old = { home = true, days = 20, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            to = "old",
+            rus = "$old, меня на дороге окликнули чужим именем. Два раза.",
+            eng = "$old, on the road somebody called me by another man's name. Twice.",
+        },
+        {
+            who = "old", to = "one", after = {"5m", "1h"},
+            rus = "Каким?",
+            eng = "What name?",
+        },
+        {
+            to = "old", after = {"5m", "1h"},
+            rus = "Не разобрал.",
+            eng = "I did not catch it.",
+        },
+        {
+            {
+                who = "old", to = "one", after = {"5m", "1h"},
+                rus = "Хорошо. Иди ко мне и не оборачивайся на своё.",
+                eng = "Good. Come to me, and do not turn round at your own.",
+                does = { {"visit", "one", "old"}, {"tie", "one", "old", 8} },
+                lines = {
+                    {
+                        {
+                            who = "old", after = {"4h", "14h"},
+                            when = { one = { with = "old" } },
+                            rus = "Пришёл. Представился сам. Впустил.",
+                            eng = "He is here. He gave his name himself. I let him in.",
+                            does = { {"tie", "old", "one", 8} },
+                        },
+                        {
+                            who = "old", after = {"8h", "20h"},
+                            rus = "За дверью зовут меня. Голосом того парня. Не открываю.",
+                            eng = "Somebody at the door calls my name. In that lad's voice. I am not opening.",
+                            does = { {"dream", "old", "region"} },
+                        },
+                    },
+                },
+            },
+        },
+    },
+}

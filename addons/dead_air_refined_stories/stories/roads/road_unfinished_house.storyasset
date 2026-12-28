@@ -1,0 +1,44 @@
+-- A builder goes back to a house he never finished.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 15, diligence = 10, no = { travels = true } },
+        two = { later = true, tie = { one = {-20, 100} }, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Нашёл дом, который строил в восемьдесят пятом. Крышу так и не положили.",
+            eng = "I have found the house I was building in eighty-five. They never did put the roof on.",
+        },
+        {
+            who = "two", to = "one", after = {"1h", "9h"},
+            rus = "Доделаешь?",
+            eng = "Will you finish it?",
+        },
+        {
+            {
+                to = "two", after = {"1d", "3d"},
+                when = { one = { diligence = 25 } },
+                rus = "Половину положил.",
+                eng = "I have done half of it.",
+                lines = {
+                    {
+                        who = "two", to = "one", after = {"1h", "9h"},
+                        rus = "Гвозди есть. Иду.",
+                        eng = "I have nails. I am on my way.",
+                        does = { {"visit", "two", "one"}, {"tie", "one", "two", 18}, {"bond", "one", "two", "friend"} },
+                    },
+                },
+            },
+            {
+                to = "two", after = {"1d", "3d"},
+                rus = "Некому сдавать.",
+                eng = "There is nobody to hand it over to.",
+                does = { {"dream", "one", "home"} },
+            },
+        },
+    },
+}

@@ -1,0 +1,93 @@
+-- A man keeps count of the dead he has buried.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        digger = { days = 25, loyalty = 0, home = true },
+        mocker = { later = true, loyalty = {-100, 0}, no = { with = "digger" } },
+    },
+
+    lines = {
+        {
+            rus = "Закопал сегодня чужого. Девятнадцатый. Кто-то же должен.",
+            eng = "Buried a stranger today. The nineteenth. Somebody has to.",
+        },
+        {
+            who = "mocker", to = "digger", after = {"20m", "5h"},
+            rus = "За штуку сколько берёшь?",
+            eng = "What do you charge apiece?",
+            does = { {"tie", "digger", "mocker", -5} },
+        },
+        {
+            to = "mocker", after = {"1h", "9h"},
+            rus = "Ничего. Ты у меня в очереди бесплатно.",
+            eng = "Nothing. You are in my line for free.",
+            does = { {"tie", "mocker", "digger", 3} },
+        },
+        {
+            after = {"5d", "9d"},
+            rus = "Двадцать третий. Лопата треснула.",
+            eng = "The twenty-third. The spade has cracked.",
+        },
+        {
+            {
+                who = "mocker", to = "digger", after = {"1h", "1d"},
+                when = { mocker = { loyalty = -60 } },
+                rus = "Лопата есть. Принесу. И про штуку я зря.",
+                eng = "I have a spade. I will bring it. And I should not have said that about apiece.",
+                does = { {"visit", "mocker", "digger"}, {"tie", "digger", "mocker", 18} },
+                lines = {
+                    {
+                        {
+                            after = {"1d", "3d"},
+                            when = { mocker = { with = "digger" } },
+                            rus = "Копаем вдвоём. Молчит. Хорошо копает.",
+                            eng = "We dig together. He says nothing. He digs well.",
+                            does = { {"bond", "digger", "mocker", "friend"}, {"bond", "mocker", "digger", "friend"} },
+                        },
+                        {
+                            after = {"1d", "3d"},
+                            rus = "Копаю доской. Привык.",
+                            eng = "I dig with a board. I am used to it.",
+                            does = { {"dream", "digger", "home"} },
+                        },
+                    },
+                },
+            },
+            {
+                who = "mocker", to = "digger", after = {"1h", "1d"},
+                rus = "Значит, пора заканчивать.",
+                eng = "Then it is time to stop.",
+                does = { {"tie", "digger", "mocker", -8} },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "mocker",
+            rus = "Двадцать четвёртого закопал я. Лопата нормальная.",
+            eng = "I buried the twenty-fourth. The spade is all right.",
+        },
+        {
+            who = "digger",
+            rus = "Место в очереди подошло. Я обещал. Бесплатно.",
+            eng = "His turn has come. I promised. For free.",
+        },
+    },
+
+    silence = {
+        {
+            who = "mocker",
+            rus = "Кто теперь считает?",
+            eng = "Who does the counting now?",
+        },
+        {
+            who = "digger",
+            rus = "Тот, кто смеялся, пропал. Не хочу его находить.",
+            eng = "The one who laughed is missing. I do not want to find him.",
+        },
+    },
+}

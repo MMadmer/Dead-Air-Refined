@@ -1,0 +1,64 @@
+-- A base pays for a lair to be cleared; one who was offered the work tells of it.
+return {
+    story = 1,
+    edit = "work_nest",
+    offer = "nest",
+    loud = 35,
+
+    cast = {
+        giver = {},
+        teller = { within = { giver = "3h" } },
+    },
+
+    parts = {
+        ending = {
+            rus = { "Хреново всё это.", "Есть кто рядом?", "Осторожнее там.", "Глядите в оба, если будете рядом.",
+                    "Я б на вашем месте туда не совался.", "Никто не хочет проверить?" },
+            eng = { "This is all bad.", "Is anybody near?", "Careful out there.", "Look sharp if you are near.",
+                    "I would not go there if I were you.", "Anybody want to check?" },
+        },
+    },
+
+    lines = {
+        {
+            {
+                when = { teller = { calling = {"hunter", "guard"} } },
+                who = "teller",
+                rus = { "Мне тут задание предлагают, устроить рейд на $beasts.whom $place. $ending",
+                        "Охотники собираются устроить засаду на $beasts.whom $place. $ending" },
+                eng = { "I am being offered a task, a raid on $beasts $place. $ending",
+                        "Hunters are going to lay an ambush for $beasts $place. $ending" },
+            },
+            {
+                who = "teller",
+                rus = "Охотники собираются устроить засаду на $beasts.whom $place. $ending",
+                eng = "Hunters are going to lay an ambush for $beasts $place. $ending",
+            },
+        },
+    },
+
+    coming = {
+        rus = { "Берёмся. Готовьте деньги.", "Схожу. Патроны без дела лежат." },
+        eng = { "We are in. Get the money ready.", "I will go. My rounds are lying idle." },
+    },
+
+    met = {
+        rus = { "Логово вычищено. Рассчитаемся, как договаривались.", "Тихо стало. Хорошая работа." },
+        eng = { "The lair is cleared. We will settle as agreed.", "It is quiet now. Good work." },
+    },
+
+    cheated = {
+        rus = "Вычистили. А денег, оказывается, нет. $giver, я запомнил.",
+        eng = "Cleared. And there is no money, it turns out. $giver, I will remember.",
+    },
+
+    nobody = {
+        rus = { "Никто не взялся. Значит, ходите осторожнее.", "Ясно. Каждый сам за себя." },
+        eng = { "Nobody took it. Then tread carefully.", "I see. Everyone for himself." },
+    },
+
+    stranger = {
+        rus = "$player всё сделал. Остальным спасибо за внимание.",
+        eng = "$player has done it all. Thanks to the rest for their attention.",
+    },
+}

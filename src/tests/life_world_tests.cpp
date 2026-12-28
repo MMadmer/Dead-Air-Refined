@@ -80,7 +80,7 @@ constexpr Counter table[]{
     {Of::AirTrue, 20, "lines of the air by somebody alive and of what has happened, %", 100, 100},
     {Of::AirRepeated, 20, "things that happened begun to be told twice", 0, 0},
     {Of::AirMatters, 20, "what goes on, begun over the air in a day, the most", 0, 12},
-    {Of::AirStories, 20, "stories nothing caused, begun in a day, the most", 0, 2},
+    {Of::AirStories, 20, "stories nothing caused, begun in a day, the most", 0, 10},
     {Of::Unseen, 21, "attacks on the player nobody saw, heard or reported", 0, 0},
     {Of::Thread, 22, "milliseconds of the primary thread, 99 frames of 100", 0, 0.3},
     {Of::Arrival, 22, "arrival at the fullest base against the median frame", 0, 1.5},
@@ -110,6 +110,8 @@ struct Happened // on a day of the whole Zone
     double by_people = 0, by_beasts = 0, by_hazards = 0, by_fields = 0, otherwise = 0; // people who died
     double packs = 0;                                                                  // gone, of whatever cause
     std::map<Index, double> crowded; // bases: the share of the time with a crowd of beasts at the entrance, %
+    std::map<xr_string, u32> told;   // stories: how often one has begun in all these days
+    u32 mourned = 0, wondered = 0;   // of them: a word for the death of somebody in it, one for his silence
 };
 
 struct Side // a community on the last day
@@ -541,6 +543,9 @@ private:
             return;
         const life::Story& story = *m_story_of[line->text];
         const bool first = m_talks.insert(line->talk).second;
+        m_happened.told[story.name] += first;
+        m_happened.mourned += game.rules().texts[line->text].contains("/dead");
+        m_happened.wondered += game.rules().texts[line->text].contains("/silence");
         if (first && story.on)
         {
             // Whom the writer does not know he does not name.
@@ -908,7 +913,7 @@ std::optional<Ground> ground_out_of(const std::string& file, xr_string& why, con
         why = "its relations are incomplete";
         return {};
     }
-    std::string text = shipped_text() + "\n[communities_relations]\n";
+    std::string text = patched(shipped_text()) + "\n[communities_relations]\n";
     for (size_t a = 0; a < factions; ++a)
     {
         text += read.communities[a].c_str();
@@ -1114,6 +1119,20 @@ int print_table(const int argc, char** argv)
             const auto found = one.crowded.find(at);
             return found != one.crowded.end() ? found->second : 0;
         });
+
+    u32 mourned = 0, wondered = 0;
+    for (const Counters& one : all)
+        mourned += one.happened.mourned, wondered += one.happened.wondered;
+    printf("\nStories, the times each has begun in all the runs; %u words for a death in one, %u for a silence:\n",
+        mourned, wondered);
+    for (const life::Story& story : land.rules->stories)
+    {
+        u32 times = 0;
+        for (const Counters& one : all)
+            if (const auto found = one.happened.told.find(story.name); found != one.happened.told.end())
+                times += found->second;
+        printf("  %-52s %6u\n", story.name.c_str(), times);
+    }
 
     printf("\nOutside the limits:\n");
     for (size_t i = 0; i < all.size(); ++i)

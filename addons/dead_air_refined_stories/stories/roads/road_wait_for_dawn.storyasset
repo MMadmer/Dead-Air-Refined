@@ -1,0 +1,51 @@
+-- Two on different sides of the night keep each other company.
+return {
+    story = 1,
+    when = { hour = {22, 3} },
+    loud = 25,
+
+    cast = {
+        one = { travels = true, people = {1, 1} },
+        two = { home = true, calling = {"guard"}, later = true, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Кто не спит? Сижу на дереве. Внизу ждут.",
+            eng = "Is anybody awake? I am up a tree. They are waiting below.",
+        },
+        {
+            who = "two", to = "one", after = {"3m", "20m"},
+            rus = "Не сплю. Рассказывай, какие они.",
+            eng = "I am. Tell me what they are like.",
+        },
+        {
+            to = "two", after = {"5m", "30m"},
+            rus = "Терпеливые.",
+            eng = "Patient.",
+        },
+        {
+            who = "two", to = "one", after = {"5m", "30m"},
+            rus = "До рассвета четыре часа. Я тоже терпеливый.",
+            eng = "Dawn is a while off. I am patient too.",
+            does = { {"tie", "one", "two", 16} },
+        },
+        {
+            {
+                to = "two", after = {"4h", "7h"},
+                rus = "Ушли. Слезаю. Спасибо, что не спал.",
+                eng = "They are gone. I am climbing down. Thank you for not sleeping.",
+                does = { {"visit", "one", "two"}, {"tie", "one", "two", 10}, {"bond", "one", "two", "friend"} },
+                lines = {
+                    {
+                        who = "two", to = "one", after = {"3h", "14h"},
+                        when = { one = { with = "two" } },
+                        rus = "Я на службе.",
+                        eng = "I am on duty.",
+                        does = { {"tie", "two", "one", 10} },
+                    },
+                },
+            },
+        },
+    },
+}

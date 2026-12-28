@@ -1,0 +1,27 @@
+-- One who did not come home has been found, too late.
+return {
+    story = 1,
+    edit = "news_found_dead",
+    on = "found_dead",
+    loud = 45,
+
+    cast = {
+        finder = { part = {"did", "saw", "heard", "told"} },
+        victim = {},
+        friend = { later = true, tie = { victim = 15 } },
+    },
+
+    lines = {
+        {
+            rus = "Найден $victim, $place. Мёртв.",
+            eng = "$victim was found $place. Dead.",
+            tells = true,
+        },
+        {
+            who = "friend", to = "finder", after = {"5m", "1h"},
+            rus = { "Значит, всё-таки он. Спасибо, что написал.", "До последнего думал, что у него просто КПК сел.", "Хоть будем знать." },
+            eng = { "So it is him after all. Thank you for writing.", "Until now I kept thinking his PDA had just run flat.", "At least we know." },
+            does = { {"tie", "friend", "finder", 8} },
+        },
+    },
+}

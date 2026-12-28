@@ -1,0 +1,35 @@
+-- Two find out they went to the same school.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { days = 4 },
+        two = { later = true, days = 4, company = -10, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Кто тут из сорок восьмой школы? С трубой котельной, на которую все лазили.",
+            eng = "Anybody here from School 48? The one with the boiler chimney everybody used to climb.",
+        },
+        {
+            who = "two", to = "one", after = {"1h", "1d"},
+            rus = "Я с этой трубы упал в пятом классе.",
+            eng = "I fell off that chimney in the fifth form.",
+            does = { {"tie", "one", "two", 14} },
+        },
+        {
+            to = "two", after = {"5m", "3h"},
+            rus = "Так это был ты! Нас же потом всех наказали.",
+            eng = "So it was you! They punished all of us for that.",
+            does = { {"tie", "two", "one", 14} },
+        },
+        {
+            who = "two", to = "one", after = {"5m", "3h"},
+            rus = "Приходи. Сломаю тебе что-нибудь в ответ.",
+            eng = "Come over. I will break something of yours in return.",
+            does = { {"visit", "one", "two"}, {"bond", "one", "two", "friend"}, {"bond", "two", "one", "friend"} },
+        },
+    },
+}

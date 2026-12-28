@@ -1,0 +1,100 @@
+-- Two who have never met share supper over the net.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        one = { home = true, company = 10, people = {1, 3} },
+        two = { home = true, company = 0, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            to = "two", after = "1h",
+            rus = "$two, у меня гречка. А у тебя? Давай как будто за одним столом.",
+            eng = "$two, I have buckwheat. And you? Let us pretend it is one table.",
+        },
+        {
+            who = "two", to = "one", after = {"5m", "1h"},
+            rus = "Тушёнка. Хлеба нет. Двигай тарелку.",
+            eng = "Canned meat. No bread. Push your plate over.",
+            does = { {"tie", "one", "two", 8}, {"tie", "two", "one", 8} },
+        },
+        {
+            to = "two", after = {"1d", "2d"}, wait = "2d",
+            when = { hour = {18, 23} },
+            rus = "Сегодня чай. Второй раз заварил.",
+            eng = "Tea tonight. Second brew.",
+        },
+        {
+            who = "two", to = "one", after = {"5m", "1h"},
+            rus = "А у меня день рождения, оказывается. Вспомнил по дате в журнале.",
+            eng = "And it turns out to be my birthday. I saw the date in the log.",
+            does = { {"tie", "one", "two", 8} },
+        },
+        {
+            {
+                to = "two", after = {"1h", "1d"},
+                when = { one = { has = { meals = 2 } } },
+                rus = "Сиди там. Иду. С хлебом.",
+                eng = "Stay there. I am coming. With bread.",
+                does = { {"visit", "one", "two"} },
+                lines = {
+                    {
+                        {
+                            who = "two", after = {"1d", "3d"},
+                            when = { one = { with = "two" } },
+                            rus = "Пришёл. Молчим. По рации болтали больше.",
+                            eng = "He came. We say nothing. We talked more over the net.",
+                            does = {
+                                {"give", "one", "two", "meals", 1},
+                                {"bond", "one", "two", "friend"},
+                                {"bond", "two", "one", "friend"},
+                                {"remember", "evening", "one", "two"},
+                            },
+                        },
+                        {
+                            who = "two", after = {"1d", "3d"},
+                            rus = "Не дошёл пока. Хлеб, говорит, цел.",
+                            eng = "He is not here yet. The bread is safe, he says.",
+                            does = { {"tie", "two", "one", 10} },
+                        },
+                    },
+                },
+            },
+            {
+                to = "two", after = {"1h", "1d"},
+                rus = "Тогда поднимаю чашку. Живи долго.",
+                eng = "Then I raise my cup. Live long.",
+                does = { {"bond", "two", "one", "friend"}, {"tie", "two", "one", 14} },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "two",
+            rus = "Ем один. Вторую тарелку всё равно ставлю.",
+            eng = "I eat alone. I still put out the second plate.",
+        },
+        {
+            who = "one",
+            rus = "Стол опять на одного.",
+            eng = "The table is laid for one again.",
+        },
+    },
+
+    silence = {
+        {
+            who = "two",
+            rus = "Ужин. Гречка есть у кого?",
+            eng = "Supper. Has anybody got buckwheat?",
+        },
+        {
+            who = "one",
+            rus = "Чай остыл, а от него ни слова.",
+            eng = "The tea is cold, and not a word from him.",
+        },
+    },
+}

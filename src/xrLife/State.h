@@ -703,7 +703,7 @@ struct Talk
     Index row = none;        // of Rules::stories
     Index place = none;
     u16 flags = 0;
-    u8 step = 0;
+    u8 step = 0;             // the one that is due; 0 none
     CallKind call = CallKind::None;
     Motive motive = Motive::None;
     u8 is = 0;               // EntryFlags: what `about` is

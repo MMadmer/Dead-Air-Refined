@@ -1,0 +1,85 @@
+-- A soldier of Duty has stopped believing and tells it to the wrong man.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        soldier = { faction = {"dolg"}, days = 15, loyalty = {-100, 30} },
+        other = { faction = {"freedom", "stalker"}, days = 10, no = { with = "soldier" } },
+    },
+
+    lines = {
+        {
+            to = "other",
+            rus = "$other, вопрос не по уставу. Ты сам веришь в то, за что воюешь?",
+            eng = "$other, a question outside the manual. Do you believe in what you fight for?",
+        },
+        {
+            who = "other", to = "soldier", after = {"30m", "9h"},
+            rus = "Я не воюю. Я живу, а в меня стреляют. А ты?",
+            eng = "I do not fight. I live, and people shoot at me. And you?",
+            does = { {"tie", "soldier", "other", 6} },
+        },
+        {
+            to = "other", after = {"2h", "1d"},
+            rus = "Раньше верил. Теперь просто умею.",
+            eng = "I used to believe. Now I just know how.",
+            does = { {"tie", "other", "soldier", 6} },
+        },
+        {
+            {
+                after = {"4d", "8d"},
+                when = { soldier = { diligence = {-100, 20} } },
+                rus = "Сдал шеврон. Командир молча взял. Лучше бы орал.",
+                eng = "I handed in my badge. The commander took it without a word. I would rather he had shouted.",
+                does = { {"leave", "soldier"}, {"dream", "soldier", "region"} },
+                lines = {
+                    {
+                        who = "other", to = "soldier", after = {"1h", "1d"},
+                        rus = "Куда теперь?",
+                        eng = "Where to now?",
+                    },
+                    {
+                        to = "other", after = {"1h", "1d"},
+                        rus = "Не знаю. Первый раз не знаю, и ничего, живой.",
+                        eng = "I do not know. The first time in my life I do not, and look, I am alive.",
+                        does = { {"bond", "soldier", "other", "friend"}, {"tie", "other", "soldier", 14} },
+                    },
+                },
+            },
+            {
+                after = {"4d", "8d"},
+                rus = "Вышел на пост, как всегда. Там новичок стоит и верит. Не стал ему ничего говорить.",
+                eng = "I went on watch as always. There is a novice there, and he believes. I said nothing to him.",
+                does = { {"tie", "soldier", "other", 8}, {"tie", "other", "soldier", 8} },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "other",
+            rus = "Тот, кто спросил меня первым, был вольный. Убит. Рапорт писать не о чем.",
+            eng = "The man I asked was a free one. Killed. There is nothing to put in a report.",
+        },
+        {
+            who = "soldier",
+            rus = "Солдат, который спрашивал. Не успел выбрать.",
+            eng = "The soldier who asked. He had no time to choose.",
+        },
+    },
+
+    silence = {
+        {
+            who = "other",
+            rus = "Эй, служивый. Ты там решил что-нибудь?",
+            eng = "Hey, soldier. Have you decided anything yet?",
+        },
+        {
+            who = "soldier",
+            rus = "Вольный не отвечает. Спросить больше некого.",
+            eng = "The free one does not answer. There is nobody else to ask.",
+        },
+    },
+}

@@ -1,0 +1,42 @@
+-- Somebody is looking for a man and wants him to know it.
+return {
+    story = 1,
+    on = "threat",
+    loud = 50,
+    rest = "2d",
+
+    cast = {
+        hunter = { part = {"did"} },
+        victim = {},
+    },
+
+    lines = {
+        {
+            to = "victim",
+            rus = {
+                "$victim, я знаю, что ты это читаешь. Я тебя найду.",
+                "$victim, можешь не отвечать. Увидимся.",
+            },
+            eng = {
+                "$victim, I know you are reading this. I will find you.",
+                "$victim, no need to answer. I will see you.",
+            },
+            tells = true,
+        },
+        {
+            {
+                who = "victim", to = "hunter", after = {"5m", "1h"},
+                when = { victim = { courage = 25 } },
+                rus = "Ищи. Я не прячусь.",
+                eng = "Go ahead. I am not hiding.",
+            },
+            {
+                who = "victim", to = "hunter", after = {"10m", "2h"},
+                when = { victim = { courage = {-100, -10} } },
+                rus = "Давай договоримся. Я всё верну.",
+                eng = "Let us settle this. I will give it all back.",
+                does = { {"pay", "victim", "hunter", 500}, {"tie", "hunter", "victim", 10} },
+            },
+        },
+    },
+}

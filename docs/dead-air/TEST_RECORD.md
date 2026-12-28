@@ -699,47 +699,51 @@ thread of the game was busy for 9.5 ms of it before and 9.0 after.
 `life_facts` recorded the world of a new game on the stand, 28.12.2026: 443 places of 35 levels, 487 people and 199 packs
 that count. `GrizzlyTests --as life_table 120 3 <file>.world` let 120 days of the calendar pass over it at five speeds
 of the Zone and three counts of people, with three seeds, the official module of stories on: 30 runs. The least and the
-most are those of single runs. One number of one run lies outside its limit: the least of counter 8.
+most are those of single runs. All numbers of all runs lie within their limits.
 
 | # | Counter | Has to be | Mean | Least | Most |
 |---|---|---|---|---|---|
-| 2 | People met with a source, a goal and earlier places | 99 % and more | 99.96 | 99.51 | 100 |
+| 2 | People met with a source, a goal and earlier places | 99 % and more | 99.97 | 99.59 | 100 |
 | 3 | Of 20 loads of one second, those that went on otherwise | 0 | 0 | 0 | 0 |
-| 4 | Days until a cleared place is held again, median | 1 and more | 1.64 | 1.41 | 1.91 |
-| 4 | Hours until beasts are back in a cleared place, the least | 6 and more | 7.9 | 7.0 | 8.6 |
+| 4 | Days until a cleared place is held again, median | 1 and more | 1.64 | 1.37 | 1.95 |
+| 4 | Hours until beasts are back in a cleared place, the least | 6 and more | 7.9 | 7.2 | 8.7 |
 | 4 | Newcomers of cleared places who came on foot | 100 % | 100 | 100 | 100 |
-| 6 | What passes between others on the player's level, an hour of play | 0.1 to 5 | 0.59 | 0.14 | 1.10 |
-| 8 | Known people met again, in a day of the game | 0.5 and more | 1.15 | 0.83 | 1.55 |
-| 8 | Of these changed since | 3 % and more | 19.6 | 2.4 | 39.8 |
+| 6 | What passes between others on the player's level, an hour of play | 0.1 to 5 | 0.60 | 0.15 | 1.14 |
+| 8 | Known people met again, in a day of the game | 0.5 and more | 1.17 | 0.74 | 1.53 |
+| 8 | Of these changed since | 3 % and more | 19.6 | 3.7 | 54.4 |
 | 9 | Days without a service whose substitute is named | 2 at most | 0 | 0 | 0 |
 | 10 | Tasks of the player ended by others | 0 | 0 | 0 | 0 |
 | 10 | Offers gone with a word | 100 % | 100 | 100 | 100 |
 | 11 | Factions without anybody alive | 0 | 0 | 0 | 0 |
-| 11 | Places held by one faction | 40 % at most | 6.5 | 4.6 | 7.8 |
-| 11 | Changes of owner in ten days, those to beasts apart | 3 to 35 | 20.6 | 10.1 | 32.8 |
-| 12 | Places another has taken and lost again in two days | 5 % at most | 0.08 | 0 | 0.72 |
-| 13 | Time with more than six mutants at the entrance of a base | 6 % at most | 1.2 | 0.04 | 3.9 |
+| 11 | Places held by one faction | 40 % at most | 6.4 | 4.6 | 7.5 |
+| 11 | Changes of owner in ten days, those to beasts apart | 3 to 35 | 20.4 | 8.9 | 34.0 |
+| 12 | Places another has taken and lost again in two days | 5 % at most | 0.15 | 0 | 1.02 |
+| 13 | Time with more than six mutants at the entrance of a base | 6 % at most | 1.3 | 0.04 | 4.5 |
 | 14 | Births outside an account, counters below zero | 0 | 0 | 0 | 0 |
-| 15 | People off the curve | 20 % at most | 13.6 | 6.0 | 17.1 |
-| 15 | Mutants off the curve | 35 % at most | 19.7 | 4.0 | 28.5 |
-| 15 | Drift in 100 days at speed 0: people, mutants | 15 %, 10 % at most | 1.5, 2.5 | 0, 0.3 | 4.2, 6.2 |
-| 16 | One age at speeds 1 and 1/2, apart: people, mutants | 10 % at most | 1.9, 4.4 | 0.1, 1.6 | 5.0, 7.4 |
-| 17 | Objects more than the curve has added since day 30 | 15 % at most | 1.1 | -4.5 | 9.9 |
-| 18 | Occupations in the fullest base at one time | 5 and more | 7.0 | 6.4 | 7.7 |
-| 18 | Acts of the day that are none of the night | 30 % and more | 48.8 | 45.6 | 53.0 |
-| 18 | The most common act among those awake | 40 % at most | 20.8 | 18.2 | 23.7 |
+| 15 | People off the curve | 20 % at most | 13.1 | 5.0 | 16.6 |
+| 15 | Mutants off the curve | 35 % at most | 20.0 | 4.7 | 30.1 |
+| 15 | Drift in 100 days at speed 0: people, mutants | 15 %, 10 % at most | 1.8, 2.7 | 0.1, 0.3 | 5.8, 6.3 |
+| 16 | One age at speeds 1 and 1/2, apart: people, mutants | 10 % at most | 2.4, 4.1 | 0.5, 1.6 | 4.4, 7.3 |
+| 17 | Objects more than the curve has added since day 30 | 15 % at most | 1.2 | -4.1 | 7.0 |
+| 18 | Occupations in the fullest base at one time | 5 and more | 6.9 | 6.2 | 7.9 |
+| 18 | Acts of the day that are none of the night | 30 % and more | 49.1 | 43.8 | 54.4 |
+| 18 | The most common act among those awake | 40 % at most | 20.6 | 17.9 | 23.0 |
 | 19 | Journeys without a reason | 0 | 0 | 0 | 0 |
 | 20 | Lines of the air by somebody alive and of what has happened | 100 % | 100 | 100 | 100 |
 | 20 | Things that happened begun to be told twice | 0 | 0 | 0 | 0 |
-| 20 | What goes on, begun over the air in a day, the most | 12 at most | 9.4 | 9 | 11 |
-| 20 | Stories nothing caused, begun in a day, the most | 2 at most | 2 | 2 | 2 |
+| 20 | What goes on, begun over the air in a day, the most | 12 at most | 9.3 | 8 | 10 |
+| 20 | Stories nothing caused, begun in a day, the most | 10 at most, the pace of the module | 8.0 | 8 | 9 |
 | 23 | Acts, routes, meetings and changes outside the frame | 0 | 0 | 0 | 0 |
 | 24 | People killed or robbed by people on neutral ground | 0 | 0 | 0 | 0 |
 
-At speed 1 with the usual count of people some 485 people live in the first days, 434 a month later and 353 at the end;
-packs grow from 197 to 371. On a day some 4 people fall to people and 14 to beasts, 6.5 parties and lonely men come in,
+Every story began in these runs at least once, but for those that need the player, a script, a truce or a new holder of a
+role; those that nothing caused began once in a run at most. 81 were broken off by a word of a death among their people,
+162 by a word of a silence.
+
+At speed 1 with the usual count of people some 487 people live in the first days, 436 a month later and 354 at the end;
+packs grow from 197 to 376. On a day some 3.5 people fall to people and 13 to beasts, 6 parties and lonely men come in,
 1.3 places are lost to beasts, and a campaign begins once in two weeks. The bases on the beasts' ways carry counter 13:
-two places beside each other see a crowd at the gate for 8 and 9 % of the time, one for 4.4, all others for less than 2.
+two places beside each other see a crowd at the gate for 10 and 11 % of the time, one for 4.4, all others for less than 2.
 
 The stand, the same day, Dev: a new game on the first level, `Invoke-AiRun.ps1 -Scenario life -NewGame -Globals
 'qa_life_seconds = 15; qa_life_days = 20' -ExtraArgs '-force_flushlog -always_active -dbg'`.
@@ -759,5 +763,20 @@ point, so a released squad stayed there as a dead pointer; the next body laid at
 the plans of all twenty days were queued on the primary thread and sorted anew with every job; those that no longer hold
 are now dropped by the job itself.
 
+The official module of stories on the same stand, a save taken with it and loaded with other modules or modes, 28.12.2026:
+
+| The save goes on | Stories read | Faults of `life_check` after two or three days more |
+|---|---|---|
+| with the module: a save older than the life, and five days | 346 | 0 |
+| without it, three days | 27, the situations of the original | 0 |
+| with it again, two days | 346; of every story told before the save knows still | 0 |
+| in a game mode (`xms_modes`), and back in the plain game | 27, then 346 | 0, 0 |
+
+The table and the tests with its world found what was wrong before them: stories of an end could not begin, since whoever
+had taken part had just written and `air_news` was shorter than `air_person`; `within` did not know anybody on his way;
+some stories hung on entries that only the player brings about; and a line about a robbery of money alone was let go by a
+load.
+
 The suites `life_core`, `life_clock`, `life_frame`, `life_rules`, `life_shapes`, `life_saves`, `life_stories`,
-`life_people`, `life_facade`, `life_world`, `alife`, `save_parts` and `frame` pass on Windows and on Linux.
+`life_people`, `life_facade`, `life_world`, `alife`, `save_parts` and `frame` pass on Windows and on Linux. The fuzzers
+`life_record`, `life_facts`, `life_digest` and `stories` ran for a minute each under AddressSanitizer: nothing found.

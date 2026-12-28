@@ -1,0 +1,33 @@
+-- Somebody has decided that it is New Year's Eve.
+return {
+    story = 1,
+    when = { hour = {20, 4} },
+    loud = 25,
+
+    cast = {
+        one = { home = true, company = 0, people = {2, 6} },
+        two = { later = true, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Мы тут посовещались и решили, что сегодня Новый год. Ёлки нет, но есть антенна.",
+            eng = "We have talked it over and decided it is New Year's Eve. No tree, but we have an aerial.",
+        },
+        {
+            {
+                who = "two", to = "one", after = {"5m", "1h"},
+                rus = "Поддерживаю. С прошедшим годом. Он наконец прошёл.",
+                eng = "Seconded. Here is to the old year. It is over at last.",
+                does = { {"tie", "one", "two", 10}, {"tie", "two", "one", 10} },
+            },
+        },
+        {
+            after = {"1h", "3h"},
+            rus = "Часов ни у кого нет. Пробили в каску двенадцать раз. Кто-то издалека ответил.",
+            eng = "Nobody has a clock. We struck a helmet twelve times. Somebody far away answered.",
+            does = { {"tie", "one", "two", 5} },
+            stirs = { { "join", chance = 6, most = 1, reach = "6h", when = { reader = { people = {1, 1} } } } },
+        },
+    },
+}

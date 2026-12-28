@@ -1,0 +1,76 @@
+-- Somebody carries a stranger's photograph and looks for whoever is on it.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        finder = { days = 5, loyalty = -10 },
+        known = { later = true, days = 25, no = { with = "finder" } },
+    },
+
+    lines = {
+        {
+            rus = "Нашёл фото в разбитом КПК. Женщина, мальчик, дача. На обороте «Ждём». Чьё?",
+            eng = "I found a photo in a broken PDA. A woman, a boy, a summer house. \"We are waiting\" on the back. Whose is it?",
+        },
+        {
+            who = "known", to = "finder", after = {"1d", "3d"},
+            rus = "Дачу узнал. Он всем её показывал. Имени не помню, стыдно.",
+            eng = "I know that house. He showed it to everybody. I cannot remember his name, and I am ashamed of it.",
+            does = { {"tie", "finder", "known", 8} },
+        },
+        {
+            to = "known", after = {"1h", "1d"},
+            rus = "А куда ушёл, помнишь?",
+            eng = "Do you remember where he went?",
+            does = { {"tie", "known", "finder", 4} },
+        },
+        {
+            who = "known", to = "finder", after = {"1h", "1d"},
+            rus = "На север. Они все на север.",
+            eng = "North. They all go north.",
+        },
+        {
+            {
+                after = {"5d", "10d"},
+                when = { finder = { purse = 700 } },
+                rus = "Отдал фото курьеру. Пусть хоть узнают, что ждать не надо.",
+                eng = "I gave the photo to a courier. Let them at least know there is no need to wait.",
+                does = { {"dream", "finder", "family"}, {"tie", "known", "finder", 14} },
+            },
+            {
+                after = {"5d", "10d"},
+                rus = "Фото оставил себе. Своего у меня всё равно нет.",
+                eng = "I kept the photo. I have none of my own anyway.",
+                does = { {"dream", "finder", "home"}, {"tie", "known", "finder", 6} },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "known",
+            rus = "Теперь и фото, и он. Дачу помню только я.",
+            eng = "Now the photo is gone, and he is too. Nobody but me remembers that house.",
+        },
+        {
+            who = "finder",
+            rus = "Больше про ту дачу спросить не у кого.",
+            eng = "There is nobody left to ask about that house.",
+        },
+    },
+
+    silence = {
+        {
+            who = "known",
+            rus = "Нашёл он хозяина фотографии или нет? Не пишет.",
+            eng = "Did he find the owner of the photo? He does not write.",
+        },
+        {
+            who = "finder",
+            rus = "Спросил ещё раз про фото. Тишина.",
+            eng = "I asked about the photo again. Silence.",
+        },
+    },
+}

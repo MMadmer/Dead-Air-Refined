@@ -1,0 +1,38 @@
+-- One used to the open cannot sleep under a roof.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        two = { home = true, people = {2, 9} },
+        one = { with = "two", days = 25, company = {-100, 0} },
+    },
+
+    lines = {
+        {
+            rus = "Наш опять спит на улице. Кровать стоит, одеяло, а он на улице.",
+            eng = "Ours is sleeping outside again. There is a bed, a blanket, and he is outside.",
+        },
+        {
+            who = "one", to = "two", after = {"1h", "9h"},
+            rus = "Под крышей не слышно, как подходят.",
+            eng = "Under a roof one does not hear them come.",
+        },
+        {
+            {
+                who = "two", to = "one", after = {"5m", "2h"},
+                rus = "К нам три месяца никто не подходил.",
+                eng = "Nobody has come near us for three months.",
+                lines = {
+                    {
+                        who = "one", to = "two", after = {"5m", "1h"},
+                        rus = "Вот. Потому что я на улице.",
+                        eng = "There. Because I am outside.",
+                        does = { {"tie", "two", "one", 12} },
+                        stirs = { { "guard", chance = 20 } },
+                    },
+                },
+            },
+        },
+    },
+}

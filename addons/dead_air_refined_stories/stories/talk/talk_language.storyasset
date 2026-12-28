@@ -1,0 +1,33 @@
+-- Two argue what the beasts say to each other.
+return {
+    story = 1,
+    loud = 25,
+
+    cast = {
+        one = { faction = {"ecolog"} },
+        two = { calling = {"hunter"}, later = true, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Псевдособаки используют до сорока разных сигналов.",
+            eng = "Pseudodogs use up to forty different signals.",
+        },
+        {
+            who = "two", to = "one", after = {"10m", "5h"},
+            rus = "Я знаю два. «Идёт» и «их двое».",
+            eng = "I know two. \"He is coming\" and \"there are two of them\".",
+        },
+        {
+            to = "two", after = {"5m", "1h"},
+            rus = "Поразительно. А «их двое» как звучит?",
+            eng = "Astonishing. And how does \"there are two of them\" sound?",
+        },
+        {
+            who = "two", to = "one", after = {"5m", "1h"},
+            rus = "Громче.",
+            eng = "Louder.",
+            does = { {"tie", "one", "two", 8} },
+        },
+    },
+}

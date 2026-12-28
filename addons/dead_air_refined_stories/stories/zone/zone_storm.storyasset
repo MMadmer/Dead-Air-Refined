@@ -1,0 +1,25 @@
+-- After a storm heads ache for a long time.
+return {
+    story = 1,
+    on = "storm",
+    loud = 25,
+    rest = "6d",
+
+    cast = {
+        one = { travels = false },
+        other = { later = true, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = { "Голова до сих пор гудит. У всех так?", "Кровь из носа не остановить. Это пройдёт?" },
+            eng = { "My head is still humming. Is it the same for everybody?", "The nosebleed will not stop. Does it pass?" },
+        },
+        {
+            who = "other", to = "one", after = {"3m", "30m"},
+            rus = { "У всех. Пей воду и не смотри на небо.", "К утру пройдёт. Или уже не пройдёт." },
+            eng = { "For everybody. Drink water and do not look at the sky.", "It will pass by morning. Or it will not pass at all." },
+            does = { {"tie", "one", "other", 5} },
+        },
+    },
+}

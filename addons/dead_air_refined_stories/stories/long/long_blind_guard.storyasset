@@ -1,0 +1,89 @@
+-- A guard is losing his sight and asks one man to keep it quiet.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        guard = { calling = {"guard"}, home = true, days = 20 },
+        friend = { with = "guard", loyalty = 0, tie = { guard = 5 } },
+    },
+
+    lines = {
+        {
+            to = "friend",
+            rus = "$friend, вопрос. Ты вон ту вышку чётко видишь?",
+            eng = "$friend, a question. Can you see that tower clearly?",
+            does = { {"tie", "guard", "friend", 4} },
+        },
+        {
+            who = "friend", to = "guard", after = {"5m", "1h"},
+            rus = "Чётко. А ты?",
+            eng = "Clearly. And you?",
+            does = { {"tie", "friend", "guard", 5} },
+        },
+        {
+            to = "friend", after = {"10m", "3h"},
+            rus = "Нет никакой вышки, да?",
+            eng = "There is no tower, is there?",
+        },
+        {
+            {
+                who = "friend", to = "guard", after = {"10m", "3h"},
+                when = { friend = { loyalty = 15 } },
+                rus = "Нет. Никому не скажу. Буду стоять рядом.",
+                eng = "There is not. I will tell nobody. I will stand next to you.",
+                does = { {"bond", "guard", "friend", "friend"}, {"tie", "guard", "friend", 25} },
+                stirs = { { "guard", chance = 60 } },
+                lines = {
+                    {
+                        after = {"6d", "10d"},
+                        rus = "Сегодня различил лица. Все. Даже его. Врач говорит, бывает.",
+                        eng = "I could tell the faces today. All of them. His too. It happens, says the medic.",
+                        does = { {"tie", "friend", "guard", 10} },
+                    },
+                },
+            },
+            {
+                who = "friend", to = "guard", after = {"10m", "3h"},
+                rus = "Надо сказать старшему. Ты же людей положишь.",
+                eng = "We have to tell the chief. You will get people killed.",
+                does = { {"tie", "guard", "friend", -10} },
+                lines = {
+                    {
+                        after = {"3d", "6d"},
+                        rus = "Сняли с поста. Чищу картошку на ощупь. Он был прав.",
+                        eng = "They took me off the post. I peel potatoes by touch. He was right.",
+                        does = { {"dream", "guard", "home"}, {"tie", "guard", "friend", 15} },
+                    },
+                },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "friend",
+            rus = "Он всё слышал лучше всех. Не помогло.",
+            eng = "He heard better than any of us. It did not help.",
+        },
+        {
+            who = "guard",
+            rus = "Мои глаза ушли раньше меня.",
+            eng = "My eyes went before I did.",
+        },
+    },
+
+    silence = {
+        {
+            who = "friend",
+            rus = "Вышку так и не построили. А он не пришёл на смену.",
+            eng = "They never built that tower. And he did not come for his shift.",
+        },
+        {
+            who = "guard",
+            rus = "Кто сейчас стоит слева от меня?",
+            eng = "Who is standing on my left now?",
+        },
+    },
+}

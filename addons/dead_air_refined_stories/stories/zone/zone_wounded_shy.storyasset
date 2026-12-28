@@ -1,0 +1,31 @@
+-- Somebody hides that he was hurt.
+return {
+    story = 1,
+    on = "wounded",
+    rest = "5d",
+    loud = 25,
+
+    cast = {
+        friend = { part = {"saw"}, tie = { victim = 3 } },
+        victim = { dead = false, no = { player = true } },
+    },
+
+    lines = {
+        {
+            rus = "$victim говорит, что споткнулся. На три пули.",
+            eng = "$victim says he tripped. Over three bullets.",
+        },
+        {
+            who = "victim", to = "friend", after = {"20m", "6h"},
+            rus = "На две. Третья твоя.",
+            eng = "Over two. The third was yours.",
+            does = { {"tie", "friend", "victim", -3} },
+        },
+        {
+            to = "victim", after = {"5m", "1h"},
+            rus = "Я в темноте всегда на голос стреляю. Не пой.",
+            eng = "In the dark I always shoot at the voice. Do not sing.",
+            does = { {"tie", "victim", "friend", 5} },
+        },
+    },
+}

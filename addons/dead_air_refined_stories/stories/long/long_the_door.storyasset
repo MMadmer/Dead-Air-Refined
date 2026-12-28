@@ -1,0 +1,95 @@
+-- Somebody has found a locked door underground and cannot leave it alone.
+return {
+    story = 1,
+    long = true,
+    loud = 25,
+
+    cast = {
+        one = { days = 15, courage = 0, people = {1, 4} },
+        sceptic = { later = true, days = 20, no = { with = "one" } },
+    },
+
+    lines = {
+        {
+            rus = "Дверь в подвале. Приварена снаружи. Кто приваривает подвалы снаружи?",
+            eng = "There is a door in a cellar. Welded from the outside. Who welds a cellar from the outside?",
+        },
+        {
+            who = "sceptic", to = "one", after = {"20m", "6h"},
+            rus = "Тот, кто видел, что внутри. Не трогай.",
+            eng = "Somebody who has seen what is inside. Leave it.",
+            does = { {"tie", "one", "sceptic", 5} },
+        },
+        {
+            {
+                after = {"2d", "4d"},
+                when = { one = { courage = 20 } },
+                rus = "Приложил ухо. Там дышат. Ровно, как во сне.",
+                eng = "I put my ear to it. Something breathes there. Evenly, like somebody asleep.",
+                lines = {
+                    {
+                        who = "sceptic", to = "one", after = {"10m", "5h"},
+                        rus = "Уходи оттуда. Я серьёзно.",
+                        eng = "Get away from there. I mean it.",
+                        does = { {"tie", "one", "sceptic", 6} },
+                    },
+                    {
+                        {
+                            who = "one", after = {"2d", "5d"},
+                            when = { chance = 50 },
+                            rus = "Срезал шов. За дверью пусто. Кровать, тетрадь, чашка. Чай ещё тёплый.",
+                            eng = "I cut the weld. Nothing behind the door. A bed, a notebook, a cup. The tea was still warm.",
+                            does = { {"dream", "one", "centre"}, {"tie", "one", "sceptic", 8} },
+                        },
+                        {
+                            who = "one", after = {"2d", "5d"},
+                            rus = "Ночью оно постучало. Изнутри. Три раза, вежливо. Мы ушли.",
+                            eng = "It knocked at night. From the inside. Three times, politely. We left.",
+                            does = { {"tie", "one", "sceptic", 15} },
+                        },
+                    },
+                },
+            },
+            {
+                after = {"2d", "4d"},
+                rus = "Ты прав. Завалили её шкафом и спим наверху.",
+                eng = "You are right. We pushed a wardrobe against it and sleep upstairs.",
+                does = { {"bond", "one", "sceptic", "friend"}, {"tie", "one", "sceptic", 12} },
+                lines = {
+                    {
+                        who = "sceptic", to = "one", after = {"1d", "3d"},
+                        rus = "Правильно. Я одну такую открыл. С тех пор не люблю чай.",
+                        eng = "You did right. I opened one like that once. I have not liked tea since.",
+                        does = { {"tie", "sceptic", "one", 12} },
+                    },
+                },
+            },
+        },
+    },
+
+    dead = {
+        {
+            who = "sceptic",
+            rus = "Говорил ему, не трогай.",
+            eng = "I told him to leave it.",
+        },
+        {
+            who = "one",
+            rus = "Он знал, что там. Теперь не спросишь.",
+            eng = "He knew what was in there. Too late to ask.",
+        },
+    },
+
+    silence = {
+        {
+            who = "sceptic",
+            rus = "Ну что там с дверью?",
+            eng = "What about that door?",
+        },
+        {
+            who = "one",
+            rus = "Хотел рассказать про дверь тому, кто отговаривал. Молчит.",
+            eng = "I wanted to tell the one who talked me out of it. He keeps silent.",
+        },
+    },
+}

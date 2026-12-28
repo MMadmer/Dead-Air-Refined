@@ -14,6 +14,7 @@
 
 #include "xrCommon/xr_map.h"
 #include "xrCommon/xr_set.h"
+#include "xrCore/XMS/xms_core.h"
 
 #include <algorithm>
 #include <array>
@@ -74,7 +75,7 @@ constexpr std::string_view world = "life", rank = "life_rank", zone = "life_zone
                            calling = "life_calling_", days = "life_day_", activity = "life_activity_",
                            outing = "life_outing_", dream = "life_dream_", origin = "life_origin_",
                            family = "life_family_", hazard = "life_hazard_", curve = "life_curve_",
-                           region = "life_region_", goods = "life_goods_";
+                           region = "life_region_", goods = "life_goods_", module = "life_module_";
 }
 
 constexpr std::string_view the_others = "default";
@@ -679,7 +680,14 @@ void each_row(Reader& reader, const std::string_view table, Table& rows, const R
 void read_limits(Reader& reader)
 {
     Limit& limit = reader.rules.limit;
-    Row row(reader, tables::world, {xr_string(tables::world)});
+    // What a module sets of [life] for the games it is made for goes before what the game says, the last module first.
+    xr_vector<xr_string> sections;
+    const auto& modules = XMS::Modules();
+    for (auto it = modules.rbegin(); it != modules.rend(); ++it)
+        if (XMS::ModuleApplies(*it))
+            sections.push_back(joined({tables::module, xr_lowered(it->id)}));
+    sections.emplace_back(tables::world);
+    Row row(reader, tables::world, std::move(sections));
     row.also({"neutral", "never_falls", "radio_things", "not_beasts"});
     row.pairs("needs", among(names::needs), std::span<s32>(reader.rules.needs_period), duration);
 
@@ -717,6 +725,7 @@ void read_limits(Reader& reader)
         {"paid", &limit.paid}, {"call_reach", &limit.call_reach}};
     for (const auto& [key, value] : times)
         row.time(key, *value);
+    reader.keys[xr_string(tables::module)] = reader.keys[xr_string(tables::world)];
 }
 
 using Said = Acts<Limits::communities>; // of one outing, who may
